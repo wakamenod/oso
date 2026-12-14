@@ -9,7 +9,7 @@ use oso_core::frame::{CellRect, FrameSize};
 use oso_core::key::KeySequence;
 use oso_core::keymap::Keymap;
 use oso_core::menu::{Definition, Head, HeadAction, Menus, Note, Notes, Open, Stay};
-use oso_render::{Face, Layer, PaneContent};
+use oso_render::{Face, FloatFill, Layer, PaneContent};
 
 use super::super::{Cells, statuses_into, with_frame};
 use crate::dispatch::Dispatcher;
@@ -128,7 +128,7 @@ fn drawn(d: &Dispatcher, editor: &Editor) -> Drawn {
                     if let Some(panel) = pane.panel.as_ref().filter(|_| pane.id.0 == super::PANEL) {
                         chips.extend_from_slice(panel.keys);
                         marked = panel.marked;
-                        assert!(panel.border, "a completion's panel");
+                        assert_eq!(panel.fill, FloatFill::Surface, "a list's panel");
                     }
                     let rows = match &pane.content {
                         PaneContent::Lines(lines) => lines

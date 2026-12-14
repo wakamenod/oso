@@ -14,8 +14,8 @@ use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatFamily};
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, GridCell, Layer, Pane, PaneContent, PaneId, PaneImage, PaneRows, Panel,
-    Rules, Span, TextMarks, TextView,
+    Bands, CursorStyle, FloatFill, GridCell, Layer, Pane, PaneContent, PaneId, PaneImage, PaneRows,
+    Panel, Rules, Span, TextMarks, TextView,
 };
 
 use crate::app::draw::LIST_ICON_CELLS;
@@ -140,8 +140,8 @@ fn panel_pane(
             keys: &[],
             selected: bar,
             marked: None,
-            // A completion's float's looks: the text's background, framed, square corners.
-            border: true,
+            // Its rows are a buffer's, on the text's background (ADR 0299).
+            fill: FloatFill::Content,
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,
@@ -208,7 +208,7 @@ mod tests {
     use oso_core::buffer::{Buffer, BufferId, Mode};
     use oso_core::editor::Editor;
     use oso_core::frame::{CellRect, FloatPlace, FrameSize};
-    use oso_render::{Layer, PaneContent, PaneImage};
+    use oso_render::{FloatFill, Layer, PaneContent, PaneImage};
 
     use crate::app::draw::{Cells, with_panes};
 
@@ -254,7 +254,11 @@ mod tests {
             });
             let bar = panes
                 .iter()
-                .find_map(|pane| pane.panel.as_ref().filter(|panel| panel.border))
+                .find_map(|pane| {
+                    pane.panel
+                        .as_ref()
+                        .filter(|panel| panel.fill == FloatFill::Content)
+                })
                 .and_then(|panel| panel.selected);
             (icons, bar)
         })

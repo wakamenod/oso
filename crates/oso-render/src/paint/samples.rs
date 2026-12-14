@@ -16,8 +16,8 @@ use oso_core::window::{Screen, ViewSize, ViewTop};
 use oso_platform::text::{self, FontRequest};
 
 use crate::pane::{
-    Bands, CursorStyle, Face, FlashFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Span,
-    TextView,
+    Bands, CursorStyle, Face, FlashFill, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows,
+    Panel, Span, TextView,
 };
 use crate::theme::{Theme, themes};
 
@@ -232,7 +232,7 @@ fn completion_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
                 keys: &[],
                 marked: None,
                 selected: Some(cells(14, 11, 1, 58)),
-                border: true,
+                fill: FloatFill::Surface,
             }),
             ..lines(3, cells(0, 0, TEXT_ROWS, COLUMNS), Layer::FLOAT, &[])
         },
@@ -305,7 +305,7 @@ fn question_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
                 keys: &chips,
                 marked: None,
                 selected: None,
-                border: false,
+                fill: FloatFill::Prompt,
             }),
             bands: Bands::NONE,
             rules: crate::pane::Rules::NONE,

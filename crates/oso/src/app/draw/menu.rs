@@ -18,7 +18,9 @@ use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatFamily};
 use oso_core::menu::{self, Definition, HeadAction, Layout, Open, Stay};
 use oso_core::minibuffer::cells_of;
-use oso_render::{Bands, Face, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span};
+use oso_render::{
+    Bands, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
+};
 
 use super::reuse;
 use crate::dispatch::{Described, HeadNow, OpenMenu};
@@ -469,7 +471,7 @@ pub(super) fn panes<'a>(
             keys: &cells.chips,
             selected: None,
             marked: cells.marked,
-            border: true,
+            fill: FloatFill::Surface,
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,

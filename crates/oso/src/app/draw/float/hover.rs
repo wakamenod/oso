@@ -9,8 +9,8 @@ use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, TextMarks,
-    TextView,
+    Bands, CursorStyle, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules,
+    TextMarks, TextView,
 };
 
 /// The base of the description's panes, a range of its own past the menus' and the
@@ -44,8 +44,7 @@ pub(in crate::app::draw) fn hover_panes<'a>(
             keys: &[],
             selected: None,
             marked: None,
-            // Framed, as a completion's float is, so it stands apart from the text beneath.
-            border: true,
+            fill: FloatFill::Surface,
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,

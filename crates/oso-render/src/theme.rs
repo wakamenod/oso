@@ -5,7 +5,7 @@
 //! Must not depend on: `atlas`, `grid`, `rows`, `scene`, `shape`, `text` or the GPU. It reads
 //! the faces, and the renderer reads it.
 
-use crate::pane::Face;
+use crate::pane::{Face, FloatFill};
 
 mod edges;
 mod faces;
@@ -86,14 +86,12 @@ const TERMINAL: [Face; 16] = [
     Face::TerminalColor15,
 ];
 
-/// How a float's panel is drawn, beyond its faces' colours: sizes in points (the cell's height
-/// over 16), and the shadow's, the border's and a prompt's fill's colours (ADR 0075, ADR 0076,
-/// ADR 0241). A light theme wants a lighter, smaller shadow.
+/// How every float's panel is drawn (ADR 0299), beyond its faces' colours: sizes in points
+/// (the cell's height over 16), and the shadow's and the fills' colours (ADR 0075, ADR 0241).
+/// Its edge is one device pixel in [`Face::FloatEdge`]. A light theme wants a lighter shadow.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct PanelStyle {
+pub(crate) struct FloatStyle {
     pub(crate) radius: f32,
-    /// Outside the fill, in [`Face::FloatBorder`].
-    pub(crate) hairline: f32,
     /// Linear RGB and its strength, straight alpha.
     pub(crate) shadow: [f32; 4],
     pub(crate) shadow_down: f32,
@@ -107,22 +105,19 @@ pub(crate) struct PanelStyle {
     pub(crate) key_radius: f32,
     /// How far a menu key's chip reaches past its cells, across, which hold only the key.
     pub(crate) key_reach: f32,
-    /// How far the selected candidate's box reaches past its row's cells, across.
+    /// How far the selected candidate's band stays inside the fill, across, and a menu's
+    /// marked head reaches past its cells.
     pub(crate) selected_reach: f32,
     pub(crate) selected_radius: f32,
-    /// The border of a panel that has one, such as a completion's (ADR 0076), in place of the
-    /// hairline: its width, and its colour in linear RGB.
-    pub(crate) border_width: f32,
-    pub(crate) border: [f32; 4],
-    /// A prompt's panel's fill, which has no border, in linear RGB: lit apart from the text
-    /// (ADR 0241).
-    pub(crate) fill: [f32; 4],
+    /// A prompt's fill, in linear RGB: lit apart from the text (ADR 0241).
+    pub(crate) prompt: [f32; 4],
+    /// A list's, a menu's, a popup's and a hover's fill, in linear RGB: a step above the text.
+    pub(crate) surface: [f32; 4],
 }
 
 /// The panel's sizes, which every theme shares so far. Its colours come from the palette.
-const SIZES: PanelStyle = PanelStyle {
+const SIZES: FloatStyle = FloatStyle {
     radius: 8.0,
-    hairline: 1.0,
     shadow: [0.0; 4],
     shadow_down: 10.0,
     shadow_sigma: 14.0,
@@ -134,9 +129,8 @@ const SIZES: PanelStyle = PanelStyle {
     key_reach: 3.0,
     selected_reach: 6.0,
     selected_radius: 4.0,
-    border_width: 5.0,
-    border: [0.0; 4],
-    fill: [0.0; 4],
+    prompt: [0.0; 4],
+    surface: [0.0; 4],
 };
 
 /// How a theme corrects text's coverage (ADR 0089): `strength` 0 blends coverage in linear
@@ -168,7 +162,7 @@ pub struct Theme {
     faded: [[f32; 4]; FACES.len()],
     /// How far each face's glyphs may be dimmed in a window not in use (ADR 0298).
     inactive_cap: [f32; FACES.len()],
-    panel: PanelStyle,
+    panel: FloatStyle,
     text: TextGamma,
     terminal: TerminalPalette,
     /// A float's background in sRGB bytes, for the host's pictures drawn on it (ADR 0253).
@@ -219,8 +213,17 @@ impl Theme {
         self.background[index(face)]
     }
 
-    pub(crate) fn panel(&self) -> &PanelStyle {
+    pub(crate) fn panel(&self) -> &FloatStyle {
         &self.panel
+    }
+
+    /// What a float's panel is filled with, in its role (ADR 0299).
+    pub(crate) fn float_fill(&self, fill: FloatFill) -> [f32; 4] {
+        match fill {
+            FloatFill::Prompt => self.panel.prompt,
+            FloatFill::Surface => self.panel.surface,
+            FloatFill::Content => self.background(Face::Text),
+        }
     }
 
     pub(crate) fn text(&self) -> TextGamma {
@@ -262,17 +265,21 @@ impl Theme {
         let mut foreground = colors(|(fg, _)| fg);
         foreground[index(Face::PaneEdge)] = edges::edge(source);
         foreground[index(Face::PaneEdgeFocused)] = edges::focused(source);
+        let mut background = colors(|(_, bg)| bg);
+        let float_edge = edges::float(source);
+        foreground[index(Face::FloatEdge)] = float_edge;
+        background[index(Face::FloatEdge)] = float_edge;
         Self {
             name: source.name,
             kind: source.kind,
             foreground,
             faded,
             inactive_cap,
-            background: colors(|(_, bg)| bg),
-            panel: PanelStyle {
+            background,
+            panel: FloatStyle {
                 shadow: palette(Name::Shadow),
-                border: palette(Name::Border),
-                fill: palette(Name::BgPrompt),
+                prompt: palette(Name::BgPrompt),
+                surface: palette(Name::BgFloat),
                 ..SIZES
             },
             text: source.text,
@@ -839,7 +846,8 @@ pub(crate) mod tests {
         // Text read on the current hunk's bands in a review's two panes: AA, below the rest of
         // oso, as 7:1 leaves the dark themes no room for a band that stands out (ADR 0201).
         const CURRENT: f32 = 4.5;
-        const LIST: [Face; 2] = [Face::Text, Face::CompletionSelected];
+        // A list's rows are on a surface's fill, `Float`'s background (ADR 0299).
+        const LIST: [Face; 2] = [Face::Float, Face::CompletionSelected];
         match face {
             Face::Text => &TEXT,
             Face::Cursor => &[(Face::Cursor, READ)],
@@ -877,11 +885,11 @@ pub(crate) mod tests {
             Face::CompletionAnnotation | Face::CompletionBinding | Face::MenuNote => {
                 &[(LIST[0], LABEL), (LIST[1], LABEL)]
             }
-            Face::CompletionPrompt => &[(Face::Text, LABEL)],
-            // The gutter has no band, and a menu's titles are on the text's background.
+            Face::CompletionPrompt => &[(Face::Float, LABEL)],
+            // The gutter has no band, and a menu's titles are on a surface's fill (ADR 0299).
             // A composer's mark is in a line number's face, on the float's background (ADR 0170).
             Face::LineNumber => &[(Face::Text, LABEL), (Face::Float, MARK)],
-            Face::MenuTitle => &[(Face::Text, LABEL)],
+            Face::MenuTitle => &[(Face::Float, LABEL)],
             Face::LineNumberCurrent => &[(Face::Text, READ)],
             // The current hunk's bar in a review's two panes' gutters, a mark on the gutter's
             // background (ADR 0201).
@@ -1153,7 +1161,7 @@ pub(crate) mod tests {
             | Face::TerminalColor15 => &[],
             // Drawn as fills or lines, checked as such below.
             Face::Preedit
-            | Face::FloatBorder
+            | Face::FloatEdge
             | Face::Field
             | Face::Region
             | Face::CompletionSelected
@@ -1397,11 +1405,8 @@ pub(crate) mod tests {
             (Face::Warning, [1.0, 0.72, 0.16, 1.0], bg),
             (Face::Preedit, fg, fg),
             (Face::Float, fg, float),
-            (
-                Face::FloatBorder,
-                [1.0, 1.0, 1.0, 0.035],
-                [1.0, 1.0, 1.0, 0.035],
-            ),
+            // The float's hairline and a completion's border gave way to one derived edge
+            // (ADR 0299).
             (Face::Prompt, [0.52, 0.57, 0.74, 1.0], float),
             (Face::Field, [0.159, 0.2384, 0.5089, 1.0], bg),
             // A key's chip stands a step darker than a prompt's panel instead (ADR 0241).
@@ -1410,9 +1415,8 @@ pub(crate) mod tests {
                 [0.73, 0.77, 0.88, 1.0],
                 [0.0423, 0.0452, 0.0704, 1.0],
             ),
-            (Face::CompletionMatch, [1.0, 0.62, 0.20, 1.0], bg),
-            (Face::CompletionAnnotation, [0.423, 0.479, 0.730, 1.0], bg),
-            (Face::CompletionBinding, [0.078, 0.546, 1.0, 1.0], bg),
+            // A list's match, annotation and key are the nearest colours that meet their
+            // floors on a surface's fill instead (ADR 0299).
             (Face::CompletionPrompt, [0.114, 0.680, 0.429, 1.0], bg),
             (Face::SearchMatch, fg, [0.12, 0.05, 0.005, 1.0]),
         ];
@@ -1426,7 +1430,6 @@ pub(crate) mod tests {
             assert!(close(dusk.background(face), bg), "{face:?}'s background");
         }
         assert!(close(dusk.panel().shadow, [0.0024, 0.0027, 0.0044, 0.55]));
-        assert!(close(dusk.panel().border, [0.08, 0.085, 0.13, 1.0]));
     }
 
     /// Every pair below its floor in every theme, as `theme: face on behind (ratio < floor)`.
@@ -1545,8 +1548,8 @@ pub(crate) mod tests {
                 (Face::CardTitle, theme.background(Face::Card)),
                 (Face::Boxed, behind_text),
                 // A key's chip and an input field sit on a prompt's panel (ADR 0241).
-                (Face::Key, theme.panel().fill),
-                (Face::Field, theme.panel().fill),
+                (Face::Key, theme.panel().prompt),
+                (Face::Field, theme.panel().prompt),
                 (Face::Field, float),
                 (Face::CurrentLine, behind_text),
                 (Face::OrgBlock, behind_text),
@@ -1620,7 +1623,7 @@ pub(crate) mod tests {
         let lightness = |color: [f32; 4]| oklab(color)[0];
         for theme in &themes() {
             let name = theme.name();
-            let fill = theme.panel().fill;
+            let fill = theme.panel().prompt;
             let step = (lightness(fill) - lightness(theme.background(Face::Text))).abs();
             assert!(step >= STEP, "{name}: the panel on the text {step:.3}");
             for face in [Face::Float, Face::Prompt, Face::Question] {

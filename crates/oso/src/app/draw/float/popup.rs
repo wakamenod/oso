@@ -9,7 +9,9 @@ use std::ops::Range;
 use oso_core::editor::Editor;
 use oso_core::frame::FloatRegions;
 use oso_core::window::Screen;
-use oso_render::{Bands, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span};
+use oso_render::{
+    Bands, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
+};
 
 use super::row::{annotation_column, candidate_spans, lead_of};
 
@@ -59,7 +61,7 @@ impl<'a> PopupSpans<'a> {
         self.rows.iter().map(|row| &row[..]).collect()
     }
 
-    /// Adds the popup's panes to `list`: its panel, framed as a completion's float, and its rows.
+    /// Adds the popup's panes to `list`: its panel, on a surface's fill, and its rows.
     pub(in crate::app::draw) fn panes(
         &self,
         editor: &'a Editor,
@@ -69,10 +71,11 @@ impl<'a> PopupSpans<'a> {
         let (outer, inner) = (self.regions.outer, self.regions.inner);
         // At the cursor's row's pixel edge, off the grid where the row is (ADR 0246).
         let shifted = PaneRows::Shifted(self.regions.shift);
+        // Across the panel, as a completion's band is, which keeps it inside the edges.
         let selected = self.selected.map(|index| oso_core::frame::CellRect {
             row: inner.row + index,
             rows: 1,
-            ..inner
+            ..outer
         });
         list.push(Pane {
             id: PANEL,
@@ -86,7 +89,7 @@ impl<'a> PopupSpans<'a> {
                 keys: &[],
                 selected,
                 marked: None,
-                border: true,
+                fill: FloatFill::Surface,
             }),
             bands: Bands::NONE,
             rules: Rules::NONE,

@@ -121,7 +121,7 @@ pub oso_render::Face::Escape
 pub oso_render::Face::Field
 pub oso_render::Face::Flash
 pub oso_render::Face::Float
-pub oso_render::Face::FloatBorder
+pub oso_render::Face::FloatEdge
 pub oso_render::Face::FoldPlaceholder
 pub oso_render::Face::GitAge0
 pub oso_render::Face::GitAge1
@@ -301,6 +301,19 @@ impl core::fmt::Debug for oso_render::Face
 pub fn oso_render::Face::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_render::Face
 impl core::marker::StructuralPartialEq for oso_render::Face
+pub enum oso_render::FloatFill
+pub oso_render::FloatFill::Content
+pub oso_render::FloatFill::Prompt
+pub oso_render::FloatFill::Surface
+impl core::clone::Clone for oso_render::FloatFill
+pub fn oso_render::FloatFill::clone(&self) -> oso_render::FloatFill
+impl core::cmp::Eq for oso_render::FloatFill
+impl core::cmp::PartialEq for oso_render::FloatFill
+pub fn oso_render::FloatFill::eq(&self, &oso_render::FloatFill) -> bool
+impl core::fmt::Debug for oso_render::FloatFill
+pub fn oso_render::FloatFill::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_render::FloatFill
+impl core::marker::StructuralPartialEq for oso_render::FloatFill
 pub enum oso_render::GridColor
 pub oso_render::GridColor::Default
 pub oso_render::GridColor::Face(oso_render::Face)
@@ -642,10 +655,10 @@ pub oso_render::PaneImage::width: u32
 impl core::clone::Clone for oso_render::PaneImage
 pub fn oso_render::PaneImage::clone(&self) -> oso_render::PaneImage
 pub struct oso_render::Panel<'a>
-pub oso_render::Panel::border: bool
 pub oso_render::Panel::cells: oso_core::frame::CellRect
 pub oso_render::Panel::field: core::option::Option<oso_core::frame::CellRect>
 pub oso_render::Panel::field_room: oso_core::frame::CellRect
+pub oso_render::Panel::fill: oso_render::FloatFill
 pub oso_render::Panel::keys: &'a [(oso_core::frame::CellRect, oso_render::Face)]
 pub oso_render::Panel::marked: core::option::Option<oso_core::frame::CellRect>
 pub oso_render::Panel::selected: core::option::Option<oso_core::frame::CellRect>

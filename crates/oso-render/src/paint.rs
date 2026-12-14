@@ -256,7 +256,7 @@ mod tests {
     //! system, so these assert the same on an OS with no text backend.
 
     use super::*;
-    use crate::pane::{Bands, Layer, PaneContent, PaneId, PaneRows, Panel, Span};
+    use crate::pane::{Bands, FloatFill, Layer, PaneContent, PaneId, PaneRows, Panel, Span};
     use crate::theme::TextGamma;
     use oso_core::frame::CellRect;
     use oso_platform::text::{
@@ -796,7 +796,7 @@ mod tests {
                 keys: &keys,
                 marked: None,
                 selected: None,
-                border: false,
+                fill: FloatFill::Prompt,
             }),
             ..pane(0, (0, 0, rows, 12), 16, None, &[])
         }];
@@ -807,7 +807,7 @@ mod tests {
     #[ignore = "needs a GPU"]
     fn a_panel_hangs_from_the_top_with_its_bottom_corners_rounded() {
         let pixels = panel(6);
-        let fill = theme().panel().fill;
+        let fill = theme().panel().prompt;
         assert_is(&pixels, (28, 0), fill, "the square top corner");
         assert_is(&pixels, (29, 38), fill, "the panel's left edge");
         assert_is(&pixels, (58, 66), fill, "the panel's bottom edge");
@@ -871,7 +871,7 @@ mod tests {
             theme().foreground(Face::Field),
             "its top outline",
         );
-        assert_is(&pixels, (58, 22), theme().panel().fill, "above it");
+        assert_is(&pixels, (58, 22), theme().panel().prompt, "above it");
         assert_is(
             &pixels,
             (30, 38),
@@ -907,7 +907,7 @@ mod tests {
                     rows: 1,
                     columns: 8,
                 }),
-                border: false,
+                fill: FloatFill::Prompt,
             }),
             ..pane(0, (0, 0, 6, 12), 16, None, &[])
         }];
@@ -916,8 +916,8 @@ mod tests {
         let selected = theme().background(Face::CompletionSelected);
         assert_is(&pixels, (60, 78), selected, "on the row");
         assert_is(&pixels, (24, 78), selected, "past the row's left cell");
-        assert_is(&pixels, (60, 66), theme().panel().fill, "the row above");
-        assert_is(&pixels, (60, 90), theme().panel().fill, "the row below");
+        assert_is(&pixels, (60, 66), theme().panel().prompt, "the row above");
+        assert_is(&pixels, (60, 90), theme().panel().prompt, "the row below");
     }
 
     #[test]
@@ -926,8 +926,13 @@ mod tests {
         // Its cells are x 58..88 and y 48..68, inset 1 and 3 px: below the field's reach.
         let pixels = panel(6);
         assert_is(&pixels, (73, 60), theme().background(Face::Key), "the chip");
-        assert_is(&pixels, (73, 66), theme().panel().fill, "below the chip");
-        assert_is(&pixels, (58, 60), theme().panel().fill, "left of the chip");
+        assert_is(&pixels, (73, 66), theme().panel().prompt, "below the chip");
+        assert_is(
+            &pixels,
+            (58, 60),
+            theme().panel().prompt,
+            "left of the chip",
+        );
     }
 
     #[test]
@@ -985,7 +990,7 @@ mod tests {
                 keys: &[],
                 marked: None,
                 selected: None,
-                border: false,
+                fill: FloatFill::Prompt,
             }),
             ..pane(0, (0, 0, 6, 12), 16, None, &[])
         }];
@@ -995,7 +1000,12 @@ mod tests {
             let got = i32::from(red(&pixels, x, y));
             assert!(got <= paper, "({x}, {y}): {got}, lighter than {paper}");
         }
-        assert_is(&pixels, (33, 30), theme().panel().fill, "the panel itself");
+        assert_is(
+            &pixels,
+            (33, 30),
+            theme().panel().prompt,
+            "the panel itself",
+        );
         let below = i32::from(red(&pixels, 33, 72));
         assert!(below < paper, "its shadow still shows below it: {below}");
     }

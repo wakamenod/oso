@@ -33,8 +33,9 @@ pub enum Face {
     Preedit,
     /// A float's text, on its own background (ADR 0072).
     Float,
-    /// The hairline around a float's panel (ADR 0075).
-    FloatBorder,
+    /// The one-pixel edge around every float's panel (ADR 0299), derived from each theme's
+    /// fills.
+    FloatEdge,
     /// What a prompt says before its answer, dim on the float's background.
     Prompt,
     /// What a question asks, in a colour no buffer text is drawn in (ADR 0089).

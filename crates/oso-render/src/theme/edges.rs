@@ -1,10 +1,12 @@
 //! The colours of a card's edge (ADR 0298), derived from each theme's own: another card's edge
 //! is the text's background mixed toward the text's colour, and the edge of the card in use is
 //! the selected modeline's background, moved in lightness until it keeps 3:1 on the text's
-//! background, as a focus indicator must (WCAG 1.4.11).
+//! background, as a focus indicator must (WCAG 1.4.11). A float's edge (ADR 0299) is a
+//! prompt's fill moved the same way until it stands apart from every fill and the text.
 //!
 //! Must not depend on: the GPU or a font backend; colours alone.
 
+use super::palettes::Name;
 use super::{Source, contrast, decode, encode};
 use crate::pane::Face;
 
@@ -16,6 +18,12 @@ const FOCUSED_FLOOR: f32 = 3.0;
 
 /// How far one step moves the focused edge's lightness, in OKLab.
 const STEP: f32 = 0.005;
+
+/// The contrast a float's edge keeps on each fill a float has (ADR 0299).
+pub(crate) const FLOAT_EDGE_ON_FILL: f32 = 1.6;
+
+/// The contrast a float's edge keeps on the text's background, beside the float (ADR 0299).
+pub(crate) const FLOAT_EDGE_ON_TEXT: f32 = 3.0;
 
 /// Another card's edge: the text's background [`EDGE`] of the way toward its colour, in sRGB.
 pub(super) fn edge(source: &Source) -> [f32; 4] {
@@ -39,6 +47,31 @@ pub(super) fn focused(source: &Source) -> [f32; 4] {
     let mut lightness = lightness;
     let mut edge = accent;
     while contrast(edge, paper) < FOCUSED_FLOOR && (0.0..=1.0).contains(&(lightness + away)) {
+        lightness += away;
+        edge = linear([lightness, a, b]);
+    }
+    edge
+}
+
+/// A float's edge (ADR 0299): a prompt's fill, its hue and chroma kept, made lighter on a
+/// dark text background or darker on a light one until it keeps [`FLOAT_EDGE_ON_FILL`] on
+/// every fill, a prompt's, a surface's and the text's, and [`FLOAT_EDGE_ON_TEXT`] on the text's.
+pub(super) fn float(source: &Source) -> [f32; 4] {
+    let colour = |name| (source.palette)(name).linear();
+    let paper = colour((source.faces)(Face::Text).1);
+    let fills = [colour(Name::BgPrompt), colour(Name::BgFloat), paper];
+    // The prompt's hue, bluer than the surface's (the author, 2026-12-14).
+    let prompt = fills[0];
+    let [mut lightness, a, b] = oklab(prompt);
+    let away = if oklab(paper)[0] < 0.5 { STEP } else { -STEP };
+    let mut edge = prompt;
+    let short = |edge: [f32; 4]| {
+        contrast(edge, paper) < FLOAT_EDGE_ON_TEXT
+            || fills
+                .iter()
+                .any(|&fill| contrast(edge, fill) < FLOAT_EDGE_ON_FILL)
+    };
+    while short(edge) && (0.0..=1.0).contains(&(lightness + away)) {
         lightness += away;
         edge = linear([lightness, a, b]);
     }
@@ -73,8 +106,8 @@ fn linear([lightness, a, b]: [f32; 3]) -> [f32; 4] {
 
 #[cfg(test)]
 mod tests {
-    use super::{FOCUSED_FLOOR, linear, oklab};
-    use crate::pane::Face;
+    use super::{FLOAT_EDGE_ON_FILL, FLOAT_EDGE_ON_TEXT, FOCUSED_FLOOR, linear, oklab};
+    use crate::pane::{Face, FloatFill};
     use crate::theme::{contrast, themes};
 
     /// The hue of a linear colour, in OKLab's a-b plane, in radians.
@@ -102,6 +135,26 @@ mod tests {
                 turn < 0.2,
                 "{name}: hue moved {turn} rad, {focused:?} from {accent:?}"
             );
+        }
+    }
+
+    #[test]
+    fn a_float_s_edge_stands_apart_from_every_fill_and_the_text() {
+        for theme in themes() {
+            let name = theme.name();
+            let edge = theme.foreground(Face::FloatEdge);
+            let paper = theme.background(Face::Text);
+            let fills = [FloatFill::Prompt, FloatFill::Surface, FloatFill::Content];
+            for fill in fills.map(|fill| theme.float_fill(fill)) {
+                let ratio = contrast(edge, fill);
+                assert!(ratio >= FLOAT_EDGE_ON_FILL, "{name}: {ratio} on {fill:?}");
+            }
+            let ratio = contrast(edge, paper);
+            assert!(ratio >= FLOAT_EDGE_ON_TEXT, "{name}: {ratio} on the text's");
+            // A prompt's hue, not grey.
+            let prompt = theme.float_fill(FloatFill::Prompt);
+            let turn = (hue(edge) - hue(prompt)).abs();
+            assert!(turn < 0.2, "{name}: hue moved {turn} rad");
         }
     }
 
