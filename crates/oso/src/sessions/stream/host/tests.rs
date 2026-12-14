@@ -451,14 +451,21 @@ fn the_start_carries_the_blob() {
 }
 
 /// What is not a host, or ends before its hello, starts nothing: the session starts as
-/// before.
+/// before. How its going shows depends on the system and on when it went: an end of the
+/// connection; on Linux, a reset, as it closed with the start unread; or a broken pipe, had it
+/// gone before the start was written. oso takes each alike, and only logs which.
 #[test]
 fn no_hello_is_an_error() {
     let scratch = scratch();
     let cat = Executable::absolute("/bin/cat").unwrap();
     let not_a_host = Executable::absolute("/usr/bin/true").unwrap();
     let error = connect(&not_a_host, &start_for(&cat, &scratch)).unwrap_err();
-    assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof, "{error}");
+    let gone = [
+        io::ErrorKind::UnexpectedEof,
+        io::ErrorKind::ConnectionReset,
+        io::ErrorKind::BrokenPipe,
+    ];
+    assert!(gone.contains(&error.kind()), "{error}");
     let _ = std::fs::remove_dir_all(&scratch);
 }
 
