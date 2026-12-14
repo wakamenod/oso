@@ -8,7 +8,8 @@
 //! their marks. `next-line` and `previous-line` go to the buffer's goal column while one is
 //! set (`commands::point`, ADR 0190). With Shift they select, and `M-<` and `M->` set the mark where the
 //! cursors were (ADR 0071). After each command the dispatcher scrolls the window to
-//! keep its cursor in view (`Editor::follow_cursor`).
+//! keep its cursor in view (`Editor::follow_cursor`); `goto-line` and `consult-goto-line`
+//! follow first as a jump does, centered on a line out of view (ADR 0317).
 
 use oso_core::buffer::Mode;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Prefix, Reach};
@@ -311,7 +312,10 @@ fn goto_line(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         .min(last);
     let offset = text.line_start(row);
     // As `M-<` does: the mark where the cursors were, so that `C-u C-SPC` comes back.
-    jump(ctx, Args::NONE, |_, _| offset)
+    jump(ctx, Args::NONE, |_, _| offset)?;
+    // A jump to a place: a line out of view lands in the middle (ADR 0317).
+    ctx.editor.follow_jump(false);
+    Ok(())
 }
 
 fn consult_goto_line(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -325,7 +329,10 @@ fn consult_goto_line(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     // in `é` typed as two characters, goes to its start.
     jump(ctx, Args::NONE, |display, _| {
         motion::cluster_start(display, offset)
-    })
+    })?;
+    // As `goto-line`, a line out of view lands in the middle (ADR 0317).
+    ctx.editor.follow_jump(false);
+    Ok(())
 }
 
 /// Moves every cursor to the offset `target` gives, from the buffer's length, as

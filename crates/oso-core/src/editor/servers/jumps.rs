@@ -155,13 +155,14 @@ impl Editor {
     /// a cluster's start, as a visit at a place lands.
     fn go_to(&mut self, buffer: BufferId, target: usize) {
         let index = self.selected;
-        if self.windows[index].buffer() != buffer {
+        let fresh = self.windows[index].buffer() != buffer;
+        if fresh {
             self.show(buffer);
             if self.windows[index].buffer() != buffer {
                 return;
             }
         }
-        self.land_primary(index, target);
+        self.land_primary(index, target, fresh);
     }
 }
 

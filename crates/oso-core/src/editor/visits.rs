@@ -47,8 +47,10 @@ pub(super) struct Visits {
     large: Option<(PathBuf, u64)>,
 }
 
-/// A file to go to a place in once a visit shows it, with the line and column.
-pub(super) type VisitPlace = (PathBuf, usize, VisitColumn);
+/// A file to go to a place in once a visit shows it, with the line and column, and whether the
+/// selected window showed another file as it was asked for, so that it lands as in a buffer
+/// newly shown (ADR 0317).
+pub(super) type VisitPlace = (PathBuf, usize, VisitColumn, bool);
 
 impl Editor {
     /// Asks the host to visit `path` in the selected window, reading at most `limit` bytes, as a
@@ -144,8 +146,12 @@ impl Editor {
         line: usize,
         column: VisitColumn,
     ) {
+        // As a jump into a buffer newly shown, unless the same window showed the file already.
+        let (window, shown) = self.current();
+        let was = (window.id(), shown.path() == Some(path.as_path()));
         self.request_visit(path.clone(), limit);
-        self.visit_place = Some((path, line, column));
+        let fresh = !was.1 || self.window().id() != was.0;
+        self.visit_place = Some((path, line, column, fresh));
         let (_, buffer) = self.current();
         let shown = buffer.path() == Some(self.visit_place_path()) && buffer.loading().is_none();
         if shown {
@@ -157,13 +163,13 @@ impl Editor {
     fn visit_place_path(&self) -> &Path {
         self.visit_place
             .as_ref()
-            .map_or(Path::new(""), |(path, _, _)| path)
+            .map_or(Path::new(""), |(path, ..)| path)
     }
 
     /// Goes to the place a visit asked for, in the window showing `id`, if `id` visits its file
     /// and has loaded, or has loaded as far as the line.
     pub(super) fn go_to_visit_place(&mut self, id: BufferId) {
-        let Some((path, line, column)) = &self.visit_place else {
+        let Some((path, line, column, fresh)) = &self.visit_place else {
             return;
         };
         let Some(buffer) = self.buffer(id) else {
@@ -179,6 +185,7 @@ impl Editor {
             return;
         }
         let offset = column_offset(text, row, *column);
+        let fresh = *fresh;
         self.visit_place = None;
         let index = self.selected;
         if index >= self.tiled_count() || self.windows[index].buffer() != id {
@@ -188,13 +195,14 @@ impl Editor {
         let target = display.map_or(offset, |display| {
             crate::motion::cluster_start(&display, offset)
         });
-        self.land_primary(index, target);
+        self.land_primary(index, target, fresh);
     }
 
     /// Leaves the primary cursor of the window at `index` alone at `target`, a cluster's start,
     /// with the place before on the mark ring unless a region shows or it does not move, as
-    /// avy's jumps do (ADR 0116), and the window following it.
-    pub(super) fn land_primary(&mut self, index: usize, target: usize) {
+    /// avy's jumps do (ADR 0116), and the window following it as after a jump, centered on it
+    /// if it was out of view or `fresh`, a buffer the jump put in the window (ADR 0317).
+    pub(super) fn land_primary(&mut self, index: usize, target: usize, fresh: bool) {
         let selections = &mut self.windows[index].selections;
         let from = selections.primary().cursor;
         if !selections.mark_active().is_active() && from != target {
@@ -202,7 +210,7 @@ impl Editor {
         }
         selections.keep_primary();
         selections.move_primary(target);
-        self.follow_window(index);
+        self.follow_jump_at(index, fresh);
     }
 }
 

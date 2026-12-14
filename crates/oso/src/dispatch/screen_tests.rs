@@ -310,7 +310,9 @@ mod other_window {
     fn c_m_s_l_recenters_the_other_window() {
         let (mut d, mut editor, upper, lower) = split();
         let rows = window(&editor, lower).size().rows;
-        send(&mut d, &mut editor, "C-x o M-g g 5 0 RET C-x o");
+        // By lines, which scroll as little as shows the cursor: `M-g g` would center it
+        // (ADR 0317).
+        send(&mut d, &mut editor, "C-x o M-4 9 C-n C-x o");
         assert_eq!(editor.window().id(), upper);
         let followed = top_of(&editor, lower);
         assert_eq!(followed, 50 - rows, "line 50 is row 49");
@@ -420,5 +422,26 @@ mod sideways {
         assert_eq!(send(&mut d, &mut editor, "C-x <"), NOTHING);
         assert_eq!((left(&editor), cursors(&editor)), (0, vec![0]));
         assert_eq!(send(&mut d, &mut editor, "C-x >"), NOTHING);
+    }
+}
+
+/// A jump to a line (ADR 0317): one out of view lands in the middle row, one in view stays.
+mod jumps {
+    use super::*;
+
+    #[test]
+    fn goto_line_centers_a_line_out_of_view_and_leaves_one_in_view() {
+        let (mut d, mut editor) = at(&numbered(), &[0]);
+        editor.set_view_size(ViewSize::new(10, 20));
+        let id = editor.window().id();
+        send(&mut d, &mut editor, "M-g g 8 RET");
+        assert_eq!((top_of(&editor, id), cursors(&editor)), (0, vec![7 * 3]));
+        send(&mut d, &mut editor, "M-g g 6 1 RET");
+        assert_eq!(top_of(&editor, id), 55, "line 61 is row 60, in the middle");
+        send(&mut d, &mut editor, "M-g g 5 8 RET");
+        assert_eq!(top_of(&editor, id), 55, "in view");
+        send(&mut d, &mut editor, "M-g M-g 2 1 RET");
+        assert_eq!(cursors(&editor), [20 * 3]);
+        assert_eq!(top_of(&editor, id), 15, "consult-goto-line too");
     }
 }

@@ -487,12 +487,15 @@ fn secret_buffer(editor: &Editor, places: &[PathBuf]) -> bool {
         .any(oso_core::buffer::Buffer::is_secret)
 }
 
-/// Puts the selected window's cursor alone at the start of line `line`, from 1, or the last.
+/// Puts the selected window's cursor alone at the start of line `line`, from 1, or the last,
+/// and centers that line, as a jump into a buffer newly shown lands (ADR 0317): the side's text
+/// was just put in.
 fn put_cursor_on_line(editor: &mut Editor, line: u32) {
     let (window, shown) = editor.current_mut();
     let text = shown.text();
     let row = (line.max(1) as usize - 1).min(text.max_point().row);
     window.selections = SelectionSet::new(text.line_start(row));
+    editor.follow_jump(true);
     editor.follow_cursor();
 }
 

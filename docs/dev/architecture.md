@@ -219,8 +219,11 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   ([ADR 0058](adr/0058-word-motion-prefix-argument-and-secret-positions.md),
   [ADR 0101](adr/0101-word-checks-by-offset-and-reading-shared-by-cursors.md)). After every
   command the dispatcher scrolls the window by the fewest rows and columns
-  that show the cursor (`scroll-conservatively` 101). `C-v`, `M-v` and the
-  mouse wheel set the window's top row with `Window::set_top`, the one
+  that show the cursor (`scroll-conservatively` 101). A jump to a place
+  follows first with `Editor::follow_jump`, which centers a place out of view
+  or in a buffer newly shown
+  ([ADR 0317](adr/0317-a-jump-centers-a-place-out-of-view.md)). `C-v`, `M-v`
+  and the mouse wheel set the window's top row with `Window::set_top`, the one
   place that moves cursors left behind into view. `Editor::restore_positions`
   puts back cursors and a view saved together and then follows the cursor.
   The top is an offset, which follows edits as a marker; scrolling counts view

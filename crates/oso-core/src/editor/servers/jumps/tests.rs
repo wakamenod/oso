@@ -123,3 +123,32 @@ fn the_agent_goes_back_to_no_buffer_it_may_not_be_shown() {
     assert_eq!(editor.xref_back(), Ok(()), "the person may");
     assert_eq!(cursor(&editor).0, a);
 }
+
+#[test]
+fn a_jump_back_out_of_view_centers_its_place_and_one_in_view_stays() {
+    let text: String = (0..100).map(|line| format!("line {line}\n")).collect();
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", &text));
+    editor.set_view_size(crate::window::ViewSize::new(10, 40));
+    let start = |editor: &Editor, line| editor.current().1.text().line_start(line);
+    let (a, far, near) = (
+        editor.window().buffer(),
+        start(&editor, 70),
+        start(&editor, 72),
+    );
+    editor.xref_to_place(a, far);
+    assert_eq!(editor.top_row(), 65);
+    editor.xref_to_place(a, near);
+    assert_eq!(editor.top_row(), 65, "in view");
+    assert_eq!(editor.xref_back(), Ok(()));
+    assert_eq!(editor.xref_back(), Ok(()));
+    assert_eq!(
+        editor.top_row(),
+        0,
+        "line 0 again, as far as the first row lets it"
+    );
+    // Into another buffer, newly shown: centered though its row shows from the top.
+    let b = editor.add_buffer(Buffer::from_text("b.rs", &text));
+    let eight = start(&editor, 8);
+    editor.xref_to_place(b, eight);
+    assert_eq!(editor.top_row(), 3);
+}

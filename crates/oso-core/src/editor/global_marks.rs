@@ -203,7 +203,8 @@ impl Editor {
         let clipped = shown.text().clip_offset(offset, Bias::Left);
         let target = crate::motion::cluster_start(&shown.display(), clipped);
         let index = self.selected;
-        if self.windows[index].buffer() != buffer {
+        let fresh = self.windows[index].buffer() != buffer;
+        if fresh {
             self.show(buffer);
             if self.windows[index].buffer() != buffer {
                 return Err(NO_GLOBAL_MARK);
@@ -213,7 +214,8 @@ impl Editor {
         let selections = &mut self.windows[index].selections;
         selections.keep_primary();
         selections.move_primary(target);
-        self.follow_window(index);
+        // As a jump lands, centered if out of view (ADR 0317).
+        self.follow_jump_at(index, fresh);
         Ok(())
     }
 }

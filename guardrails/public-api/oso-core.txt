@@ -4901,6 +4901,15 @@ pub fn oso_core::editor::Editor::fold(&mut self, oso_core::buffer::BufferId, cor
 pub fn oso_core::editor::Editor::refold(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>, impl core::ops::function::Fn(&core::ops::range::Range<usize>) -> bool, &[core::ops::range::Range<usize>], &str) -> bool
 pub fn oso_core::editor::Editor::unfold(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>) -> bool
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::follow_jump(&mut self, bool) -> bool
+pub fn oso_core::editor::Editor::recenter(&mut self, oso_core::window::Recenter) -> bool
+pub fn oso_core::editor::Editor::recenter_of(&mut self, oso_core::window::WindowId, oso_core::window::Recenter) -> bool
+pub fn oso_core::editor::Editor::scroll_lines(&mut self, isize) -> core::result::Result<bool, oso_core::motion::Edge>
+pub fn oso_core::editor::Editor::scroll_lines_of(&mut self, oso_core::window::WindowId, isize) -> core::result::Result<bool, oso_core::motion::Edge>
+pub fn oso_core::editor::Editor::scroll_screen(&mut self, bool) -> core::result::Result<bool, oso_core::motion::Edge>
+pub fn oso_core::editor::Editor::scroll_screen_of(&mut self, oso_core::window::WindowId, bool) -> core::result::Result<bool, oso_core::motion::Edge>
+pub fn oso_core::editor::Editor::scroll_view(&mut self, oso_core::window::WindowId, isize) -> bool
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::follow_text(&mut self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::forget_recent_file(&mut self, &std::path::Path)
@@ -5162,14 +5171,6 @@ pub fn oso_core::editor::Editor::preview_selected_file(&mut self) -> core::resul
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::quit_window(&mut self) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::walk_buffers(&mut self, isize) -> core::result::Result<(), &'static str>
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::recenter(&mut self, oso_core::window::Recenter) -> bool
-pub fn oso_core::editor::Editor::recenter_of(&mut self, oso_core::window::WindowId, oso_core::window::Recenter) -> bool
-pub fn oso_core::editor::Editor::scroll_lines(&mut self, isize) -> core::result::Result<bool, oso_core::motion::Edge>
-pub fn oso_core::editor::Editor::scroll_lines_of(&mut self, oso_core::window::WindowId, isize) -> core::result::Result<bool, oso_core::motion::Edge>
-pub fn oso_core::editor::Editor::scroll_screen(&mut self, bool) -> core::result::Result<bool, oso_core::motion::Edge>
-pub fn oso_core::editor::Editor::scroll_screen_of(&mut self, oso_core::window::WindowId, bool) -> core::result::Result<bool, oso_core::motion::Edge>
-pub fn oso_core::editor::Editor::scroll_view(&mut self, oso_core::window::WindowId, isize) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::replace_answer(&mut self, oso_core::editor::ReplaceAnswer)
 impl oso_core::editor::Editor

@@ -81,3 +81,36 @@ fn a_column_is_read_as_its_source_counts_it() {
         "the last line"
     );
 }
+
+/// `/w/oso/a.rs` of 100 lines, `line 0` to `line 99`, shown in a window of 10 rows.
+fn hundred_lines() -> Editor {
+    let text: String = (0..100).map(|line| format!("line {line}\n")).collect();
+    let mut editor = showing(text.as_bytes());
+    editor.set_view_size(crate::window::ViewSize::new(10, 40));
+    editor
+}
+
+#[test]
+fn a_visit_at_a_place_out_of_view_centers_it_and_one_in_view_stays() {
+    let mut editor = hundred_lines();
+    // Lines from 1: line 61 is row 60.
+    editor.request_visit_at(PathBuf::from("/w/oso/a.rs"), 1 << 20, 61, 0);
+    assert_eq!(editor.top_row(), 55);
+    editor.request_visit_at(PathBuf::from("/w/oso/a.rs"), 1 << 20, 63, 0);
+    assert_eq!(editor.top_row(), 55, "in view");
+}
+
+#[test]
+fn a_visit_that_waits_for_its_file_lands_as_in_a_buffer_newly_shown() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", ""));
+    editor.set_view_size(crate::window::ViewSize::new(10, 40));
+    editor.request_visit_at(PathBuf::from("/w/oso/a.rs"), 1 << 20, 9, 0);
+    let text: String = (0..100).map(|line| format!("line {line}\n")).collect();
+    let mut buffer = Buffer::visiting(PathBuf::from("/w/oso/a.rs"));
+    buffer.apply_load(crate::load::decode_all(text.as_bytes(), Default::default()));
+    let id = editor.add_buffer(buffer);
+    editor.show(id);
+    editor.loaded(id);
+    // Row 8 would show from the top; it goes to the middle instead.
+    assert_eq!(editor.top_row(), 3);
+}

@@ -137,6 +137,8 @@ impl Editor {
         selections.push_primary_mark(from);
         selections.move_primary(offset);
         selections.set_mark_active(crate::selection::MarkActive::Inactive);
+        // As a jump lands, centered if out of view (ADR 0317), then as every command ends.
+        self.follow_jump(false);
         self.follow_cursor();
     }
 

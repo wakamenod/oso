@@ -421,7 +421,9 @@ keeps its own history. With several definitions, and for `M-?`, the references, 
 each row `path:line: text` with a preview of its place; `RET` goes there. `M-x
 lsp-find-implementation` goes to the implementation of what is at point, such as the types that
 implement a trait, or lists several the same way; it has no key, and a server that finds no
-implementations says so. An agent can look at
+implementations says so. A place a jump goes to, here or from a review, a list, a register or
+`M-g g`, shows in the middle of the window if it was out of view or in another buffer; one
+already in view stays where it is. An agent can look at
 the list you have open, its rows and the preview's lines, but never opens one itself. A file outside any
 project that they lead to, such as the standard library's, joins the server until its buffer is
 killed. `C-M-i` completes the word before point in a popup under it, as Corfu does, and so does
