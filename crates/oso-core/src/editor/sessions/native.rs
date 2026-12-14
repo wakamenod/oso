@@ -283,7 +283,8 @@ pub enum NativeAction {
     /// Move to the start of the tool row this many after, before if negative.
     Tool(isize),
     /// From the composer (ADR 0165, step 2): send its text, or queue it while a turn runs;
-    /// while a queued message is edited there, put it back in its place.
+    /// while a queued message is edited there, put it back in its place. From the questions
+    /// float (ADR 0310): send every question's answer.
     Send,
     /// From the composer: interrupt the turn, then send its text ahead of the queue.
     SendNow,
@@ -295,7 +296,8 @@ pub enum NativeAction {
     History(isize),
     /// From the composer: put in the past prompt its list picked, at point, not sent.
     PastPrompt,
-    /// From the composer: back to the transcript.
+    /// From the composer: back to the transcript. From the questions float (ADR 0310): hide it,
+    /// its picks kept, back to the transcript.
     Transcript,
     /// From the transcript: to the composer.
     Compose,
@@ -312,21 +314,29 @@ pub enum NativeAction {
     MoveQueued(isize),
     /// From a request's line (ADR 0182): allow the call; from a plan's card (step 2e-2): approve it.
     Allow,
-    /// From a line or a card: deny the call, decline the questions, or keep planning.
+    /// From a line, a card or the questions float: deny the call, decline the questions, or keep
+    /// planning.
     Deny,
     /// From a line or a card: deny, with a note the host reads in the minibuffer.
     Note,
     /// From a question's answer input (ADR 0182): move the mark this many options on, back if
-    /// negative; past the last option, to the input.
+    /// negative; past the last option, to the input. From the questions float (ADR 0310): move
+    /// the mark this many rows of options, `Other` and `Send` on.
     Choice(isize),
+    /// From the questions float (ADR 0310): to the first option of the question this many on,
+    /// back if negative.
+    Question(isize),
     /// From a question's answer input: mark or unmark the marked option of a question that takes
     /// several.
     Mark,
     /// From a question's answer input: take the marked option, or give those marked; on the
-    /// input, a line break.
+    /// input, a line break. From the questions float (ADR 0310): take or toggle the marked
+    /// option, read the person's own words on `Other`, or send on `Send`.
     Take,
     /// From a question's answer input with nothing typed in it: pick its option of this number,
     /// from 1, as the mark on it and `RET` would, or `TAB` where several may be taken (ADR 0315).
+    /// From the questions float (ADR 0310): the option of this number of the question at the
+    /// mark, as `RET` on it would.
     Pick(usize),
     /// From the transcript or the composer: to the request that waits, its line or its card
     /// (ADR 0182).

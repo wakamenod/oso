@@ -49,7 +49,7 @@ impl Editor {
         let open = (self.buffer_float)
             .filter(|float| matches!(float.shows, Shows::Terminal | Shows::TerminalCopy));
         let (Some(float), Some(index)) = (open, self.buffer_float_index()) else {
-            self.open_float(buffer, place, shows);
+            self.open_float(buffer, place, shows, FloatFamily::View);
             return Ok(());
         };
         if self.windows[index].buffer() != buffer {
@@ -104,7 +104,7 @@ impl Editor {
         if float.shows != Shows::TerminalCopy || float.window != id {
             return None;
         }
-        let text = buffer_float_regions(self.float_anchor(FloatFamily::View), float.place).inner;
+        let text = buffer_float_regions(self.float_anchor(float.family), float.place).inner;
         Some(WindowRegions::bare(CellRect { columns: 0, ..text }, text))
     }
 

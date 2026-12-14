@@ -162,7 +162,7 @@ fn what_a_block_costs_the_ui_thread() {
 fn what_a_question_costs_the_ui_thread() {
     use oso_core::syntax::Highlights;
 
-    use crate::sessions::native::request::choices::{Says, choices};
+    use crate::sessions::native::request::float::{Says, float};
     use crate::sessions::native::request::questions::read;
     for columns in [20, 62, 100, 400] {
         let (mut editor, mut natives) = transcript(columns);
@@ -172,8 +172,8 @@ fn what_a_question_costs_the_ui_thread() {
             .dock_window(natives.map.get(&KEY).unwrap().buffer, DockSlot::Card)
             .unwrap();
         for (what, input) in &asks() {
-            let (mut questions, blocks) = read(Some(input)).unwrap();
-            let block = &blocks[0];
+            let (mut picks, block) = read(Some(input)).unwrap();
+            let block = &block;
             let body = block.body();
             let mut screen = Screen::default();
             // Put as it comes, with the rows of the first frame; then taken away.
@@ -193,19 +193,14 @@ fn what_a_question_costs_the_ui_thread() {
                 put_took.push(started.elapsed());
             }
             put_took.sort_unstable();
-            // A key: the mark moved, the choices written in the line's buffer with their faces, and
-            // the line's rows laid out.
-            let says = Says {
-                answers: true,
-                text: false,
-            };
-            let (mut top, mut by) = (0, 1);
+            // A key: the mark moved, the float's text written in a buffer with its faces, and its
+            // rows laid out, as in the line's buffer here.
+            let mut by = 1;
             let per_key = times(|| {
-                if !questions.move_mark(by) {
+                if !picks.move_spot(by) {
                     by = -by;
                 }
-                let shown = choices(&questions, says, top, columns, 10);
-                top = shown.top;
+                let shown = float(&picks, Says::default(), columns.min(78));
                 editor.set_internal_text(line, &shown.shown.text);
                 let mut highlights = Highlights::new(shown.shown.text.len());
                 highlights.replace(0..shown.shown.text.len(), runs(&shown.shown));
@@ -213,7 +208,7 @@ fn what_a_question_costs_the_ui_thread() {
                 editor.screen_of(line_window, &mut screen);
             });
             eprintln!(
-                "{columns} columns, {what}: put p50 {:?} p98 {:?}; a key's choices written {per_key}",
+                "{columns} columns, {what}: put p50 {:?} p98 {:?}; a key's float written {per_key}",
                 put_took[50], put_took[98]
             );
         }

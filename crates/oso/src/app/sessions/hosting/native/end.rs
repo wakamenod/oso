@@ -29,14 +29,13 @@ use crate::sessions::state::Exit;
 use crate::sessions::worker::{Job, SessionKey};
 
 impl super::NativeSessions {
-    /// Where the person may hold a draft of native session `key`'s: its composer and a
-    /// question's answer input. None for a session that is not native.
-    pub(in crate::app::sessions::hosting) fn draft_buffers(
+    /// Where the person may hold a draft of native session `key`'s: its composer, once made.
+    /// None for a session that is not native.
+    pub(in crate::app::sessions::hosting) fn draft_buffer(
         &self,
         key: SessionKey,
-    ) -> Option<[Option<oso_core::buffer::BufferId>; 2]> {
-        let native = self.map.get(&key)?;
-        Some([native.composing.buffer, native.answer])
+    ) -> Option<Option<oso_core::buffer::BufferId>> {
+        Some(self.map.get(&key)?.composing.buffer)
     }
 }
 
@@ -213,15 +212,14 @@ impl App {
 
     /// Kills `native`'s transcript and composer, as its session goes.
     pub(super) fn kill_native_buffers(&mut self, native: &Native) {
-        // A question's answer input is a draft, as the composer is.
-        for draft in [native.composing.buffer, native.answer]
-            .into_iter()
-            .flatten()
-        {
+        if let Some(draft) = native.composing.buffer {
             self.editor.kill_buffer(draft);
         }
         // An internal buffer no kill takes away.
-        for id in [native.card, native.line].into_iter().flatten() {
+        for id in [native.card, native.line, native.questions]
+            .into_iter()
+            .flatten()
+        {
             self.editor.remove_internal_buffer(id);
         }
         if let Some(strip) = native.todo.buffer {

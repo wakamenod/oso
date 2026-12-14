@@ -1,0 +1,336 @@
+//! The keys of a call's questions' float carried out (ADR 0310, "Keys"): `C-n` and `C-p` move the
+//! mark across every option and `Other` row, `M-n` and `M-p` jump between questions, `RET` and
+//! `SPC` take or toggle the option at the mark, open `Other`'s prompt or send, a digit picks an
+//! option of the question at the mark, `C-c C-c` sends every answer, `C-c C-k` declines, `C-v` and
+//! `M-v` scroll, and `q` and `C-g` hide the float.
+//!
+//! Must not depend on: key presses or how a frame is drawn; the commands ask, and this carries out.
+//!
+//! - Picks are free, but a digit picks nothing in the float's first quiet wait, or from a macro.
+//!   The send is the one gated act, and where a pick sends, in a call of one single-choice
+//!   question, the pick is: one refused there picks nothing (`gate`).
+//! - The send waits until every question has an answer and was read.
+//! - The transcript shows the rows of the option at the mark, as the mark moves.
+//! - `Other`'s words are read in a prompt of their own, whose history `M-p` walks; one a yank made
+//!   secret is refused, and so are words over [`MAX_OWN`] bytes.
+
+use std::time::Instant;
+
+use oso_core::buffer::BufferId;
+use oso_core::editor::NativeAction;
+use oso_core::minibuffer::Kind;
+
+use super::gate::Gives;
+use super::keys::At;
+use crate::app::App;
+use crate::app::sessions::hosting::native::permissions::card::{
+    Answer, BY_THE_PERSON, By, Writing,
+};
+use crate::channel::protocol::permission;
+use crate::commands::agent_sessions::OWN_TEXT;
+use crate::sessions::native::request::float::named;
+use crate::sessions::native::request::picks::{Picks, Spot, Step};
+use crate::sessions::worker::SessionKey;
+
+/// The most bytes of an own answer, as of a plan's edit: what the bridge carries whole.
+const MAX_OWN: usize = 64 << 10;
+
+/// What the CLI is told as the person declines the questions.
+const DECLINED: &str = "The person declined to answer in oso.";
+
+/// The history of own answers, which `M-p` walks in `Other`'s prompt.
+const OWN_HISTORY: &str = "native-question-answer";
+
+/// What an own answer too long to keep says.
+const LONG: &str = "The answer is over 64 KiB: write a shorter one";
+
+/// Whether an own answer, `text`, is within [`MAX_OWN`] as JSON too, as it goes: four of them and
+/// their questions stay within a line the sessions' socket carries, escaped again.
+fn fits(text: &str) -> bool {
+    text.len() <= MAX_OWN && permission::within(&serde_json::Value::from(text), MAX_OWN)
+}
+
+impl App {
+    /// A key of session `key`'s questions' float, `buffer`: `action`. Whether it was one of the
+    /// float's.
+    pub(in crate::app::sessions::hosting::native) fn questions_key(
+        &mut self,
+        key: SessionKey,
+        buffer: BufferId,
+        action: NativeAction,
+    ) -> bool {
+        let its = matches!(
+            action,
+            NativeAction::Choice(_)
+                | NativeAction::Question(_)
+                | NativeAction::Take
+                | NativeAction::Pick(_)
+                | NativeAction::Send
+                | NativeAction::Deny
+                | NativeAction::Transcript
+                | NativeAction::ReadOn(_)
+        );
+        if !its {
+            return false;
+        }
+        if !self.asks_question(key) {
+            self.hide_questions(key);
+            self.editor.message("No question waits for you here");
+            return true;
+        }
+        match action {
+            NativeAction::Choice(by) => self.move_mark(key, by, false),
+            NativeAction::Question(by) => self.move_mark(key, by, true),
+            NativeAction::Take => self.take_at_mark(key, buffer),
+            NativeAction::Pick(number) => self.pick_number(key, buffer, number),
+            NativeAction::Send => self.send_questions(key, buffer),
+            NativeAction::Deny => {
+                if self.question_admits(key, buffer, Gives::Send).is_some() {
+                    let denied =
+                        Answer::Deny(DECLINED.to_owned(), BY_THE_PERSON.to_owned(), By::Person);
+                    self.answer_card(key, denied);
+                }
+            }
+            NativeAction::Transcript => self.hide_questions(key),
+            NativeAction::ReadOn(pages) => self.scroll_questions(key, pages),
+            _ => {}
+        }
+        self.request_redraw();
+        true
+    }
+
+    /// Session `key`'s picks, to change.
+    pub(super) fn picks_mut(&mut self, key: SessionKey) -> Option<&mut Picks> {
+        let asks = &mut self.hosting.natives.permissions.asks;
+        Some(asks.shown_mut(key)?.asking_mut()?.picks_mut())
+    }
+
+    /// Session `key`'s picks.
+    fn picks(&self, key: SessionKey) -> Option<&Picks> {
+        Some(
+            self.hosting
+                .natives
+                .permissions
+                .asks
+                .shown(key)?
+                .asking()?
+                .picks(),
+        )
+    }
+
+    /// `C-n` and `C-p`, or with `questions` `M-n` and `M-p`: the mark `by` rows or questions on,
+    /// back if negative.
+    fn move_mark(&mut self, key: SessionKey, by: isize, questions: bool) {
+        let Some(picks) = self.picks_mut(key) else {
+            return;
+        };
+        let moved = match questions {
+            true => picks.jump(by),
+            false => picks.move_spot(by),
+        };
+        if !moved {
+            let edge = match (questions, by < 0) {
+                (true, true) => "At the first question",
+                (true, false) => "At the last question",
+                (false, true) => "At the first option",
+                (false, false) => "At the last row",
+            };
+            return self.editor.message(edge);
+        }
+        self.draw_questions(key);
+        self.show_marked(key);
+    }
+
+    /// The transcript shows the rows of the option at session `key`'s mark, unless they are in view.
+    pub(super) fn show_marked(&mut self, key: SessionKey) {
+        let shown = self.hosting.natives.permissions.asks.shown(key);
+        let Some(asking) = shown.and_then(|ask| ask.asking()) else {
+            return;
+        };
+        let request = asking.request();
+        let Spot::Option { question, option } = asking.picks().spot() else {
+            return;
+        };
+        let places = request
+            .block
+            .places()
+            .and_then(|places| places.get(question));
+        let Some(rows) = places
+            .and_then(|places| places.options.get(option))
+            .cloned()
+        else {
+            return;
+        };
+        if !request.reading.in_view(rows.clone()) {
+            self.show_in_block(key, At::Body(rows.start));
+        }
+    }
+
+    /// The picks of session `key` changed: the float is written again, and the send waits.
+    fn picks_changed(&mut self, key: SessionKey) {
+        if let Some(floated) = self.hosting.natives.permissions.requests.floated(key) {
+            floated.changed(Instant::now());
+        }
+        self.draw_questions(key);
+    }
+
+    /// `RET` or `SPC` at session `key`'s mark: an option taken or toggled, `Other`'s prompt, or the
+    /// send. In a call of one single-choice question, an option's pick sends, as one gated act.
+    fn take_at_mark(&mut self, key: SessionKey, buffer: BufferId) {
+        let Some(mut trial) = self.picks(key).cloned() else {
+            return;
+        };
+        match trial.take() {
+            Step::Sends => self.pick_and_send(key, buffer, trial),
+            Step::Other(question) => self.ask_own(key, question),
+            Step::Send => self.send_questions(key, buffer),
+            Step::Taken | Step::Toggled => self.keep_picks(key, trial),
+            Step::NoOption(_) | Step::Nothing => {}
+        }
+    }
+
+    /// A digit, `number` from 1, in session `key`'s float: that option of the question at the mark,
+    /// as `RET` on it. Nothing in the float's first quiet wait, nor from a macro.
+    fn pick_number(&mut self, key: SessionKey, buffer: BufferId, number: usize) {
+        let Some(mut trial) = self.picks(key).cloned() else {
+            return;
+        };
+        match trial.pick(number) {
+            Step::NoOption(number) => self.editor.message(format!("No option {number}")),
+            Step::Nothing => self.editor.message("Go to a question first: C-n moves"),
+            Step::Sends => self.pick_and_send(key, buffer, trial),
+            _ => {
+                if self.question_admits(key, buffer, Gives::Pick).is_some() {
+                    self.keep_picks(key, trial);
+                }
+            }
+        }
+    }
+
+    /// The picks of session `key` become `picks`.
+    fn keep_picks(&mut self, key: SessionKey, picks: Picks) {
+        if let Some(kept) = self.picks_mut(key) {
+            *kept = picks;
+        }
+        self.picks_changed(key);
+        self.show_marked(key);
+    }
+
+    /// A pick that sends, of a call of one single-choice question: `picks` are kept and sent, if
+    /// the gate admits the key and the question was read; else nothing is picked.
+    fn pick_and_send(&mut self, key: SessionKey, buffer: BufferId, picks: Picks) {
+        if !self.questions_read(key) {
+            return;
+        }
+        if self.question_admits(key, buffer, Gives::Send).is_none() {
+            return;
+        }
+        let Some(answers) = picks.answered() else {
+            return;
+        };
+        self.answer_card(key, Answer::Answers(answers));
+    }
+
+    /// `C-c C-c`, or `RET` on `Send`: every answer goes in the call's one reply, once each question
+    /// has one and was read, if the gate admits the key.
+    fn send_questions(&mut self, key: SessionKey, buffer: BufferId) {
+        let Some(picks) = self.picks(key) else {
+            return;
+        };
+        if let Some(question) = picks.unanswered() {
+            let name = picks.asked().get(question).map(named).unwrap_or_default();
+            if let Some(picks) = self.picks_mut(key) {
+                picks.go_to(question);
+            }
+            self.draw_questions(key);
+            return self
+                .editor
+                .message(format!("Not sent: \"{name}\" has no answer yet"));
+        }
+        if !self.questions_read(key) {
+            return;
+        }
+        if self.question_admits(key, buffer, Gives::Send).is_none() {
+            return;
+        }
+        let Some(answers) = self.picks(key).and_then(Picks::answered) else {
+            return;
+        };
+        self.answer_card(key, Answer::Answers(answers));
+    }
+
+    /// Whether each of session `key`'s questions was read in the float; else it shows the first
+    /// that was not, and the echo area says so.
+    fn questions_read(&mut self, key: SessionKey) -> bool {
+        let count = self.picks(key).map_or(0, |picks| picks.asked().len());
+        let waiting = self.hosting.natives.permissions.requests.of(key);
+        let unread = waiting
+            .and_then(|w| w.floated.as_ref())
+            .map(|f| f.unread(count));
+        let Some(Some(question)) = unread else {
+            return unread.is_some();
+        };
+        if let Some(picks) = self.picks_mut(key) {
+            picks.go_to(question);
+        }
+        self.draw_questions(key);
+        self.editor
+            .message("Not sent: scroll to read every question first");
+        false
+    }
+
+    /// `RET` on `Other` of session `key`'s `question`: a prompt reads the person's own words for
+    /// it, holding those given before.
+    fn ask_own(&mut self, key: SessionKey, question: usize) {
+        let Some(picks) = self.picks(key) else {
+            return;
+        };
+        let Some(asked) = picks.asked().get(question) else {
+            return;
+        };
+        let label = format!("Your answer to \"{}\": ", named(asked));
+        let own = picks.own(question).map(str::to_owned);
+        let shown = self.hosting.natives.permissions.asks.shown(key);
+        let Some(of) = shown.map(|ask| ask.call.tool_use_id.clone()) else {
+            return;
+        };
+        let kind = Kind::Text {
+            history: Some(OWN_HISTORY),
+        };
+        let opened = (self.dispatcher).read_for_host(&mut self.editor, OWN_TEXT, |editor| {
+            editor.open_prompt(label, kind)
+        });
+        let Some(prompt) = opened else {
+            return self.editor.message("Cannot ask for your answer now");
+        };
+        if let Some(own) = own {
+            self.editor.fill_prompt(prompt, own);
+        }
+        self.hosting.natives.permissions.writing = Some((Writing::Own(key, question), of));
+        self.request_redraw();
+    }
+
+    /// The person's own words, `text`, for session `key`'s `question`: they stand in for its picks,
+    /// and blank ones take its own answer away.
+    pub(in crate::app::sessions::hosting::native::permissions) fn own_written(
+        &mut self,
+        key: SessionKey,
+        question: usize,
+        text: &str,
+    ) {
+        if !fits(text) {
+            return self.editor.message(LONG);
+        }
+        let Some(picks) = self.picks_mut(key) else {
+            return;
+        };
+        if !picks.set_own(question, text) {
+            return;
+        }
+        let one = picks.sends_on_pick();
+        self.picks_changed(key);
+        if one {
+            self.editor.message("C-c C-c sends your answer");
+        }
+    }
+}

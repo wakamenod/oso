@@ -147,10 +147,22 @@ impl Picks {
             None if by < 0 => last.saturating_add_signed(by + 1),
             None => return false,
         };
-        let first = match self.asked.get(to) {
-            Some(asked) if asked.options.is_empty() => Spot::Other(to),
+        self.go_to(to)
+    }
+
+    /// Puts the mark on `spot`, if it is one of the float's, as a press on its row does. Whether it
+    /// moved.
+    pub fn mark(&mut self, spot: Spot) -> bool {
+        let found = self.spots().contains(&spot);
+        found && self.go(Some(spot))
+    }
+
+    /// Moves the mark to the first spot of `question`. Whether it moved.
+    pub fn go_to(&mut self, question: usize) -> bool {
+        let first = match self.asked.get(question) {
+            Some(asked) if asked.options.is_empty() => Spot::Other(question),
             Some(_) => Spot::Option {
-                question: to,
+                question,
                 option: 0,
             },
             None => return false,

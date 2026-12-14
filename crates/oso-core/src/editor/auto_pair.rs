@@ -129,6 +129,7 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::NativeSession
         | Mode::Card
         | Mode::Request
+        | Mode::Questions
         | Mode::Todo
         | Mode::Enghi
         | Mode::Jejeje

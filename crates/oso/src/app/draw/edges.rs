@@ -10,7 +10,7 @@
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
-use oso_core::frame::{CellRect, FloatFamily, FloatRegions};
+use oso_core::frame::{CellRect, FloatRegions};
 use oso_core::minibuffer::{Kind, PromptId, cells_of};
 use oso_render::{
     Bands, Edge, EdgeChip, Face, Layer, Pane, PaneContent, PaneId, PaneRows, Rules, Span,
@@ -64,6 +64,12 @@ const AGENT_QUESTION: &[Says] = &[
 ];
 /// A float that shows a buffer (ADR 0193).
 const VIEW: &[Says] = &[("q", "buffer-float-close", "close")];
+/// A call's questions' float (ADR 0310).
+const QUESTIONS: &[Says] = &[
+    ("RET", "native-request-take", "take"),
+    ("C-c C-c", "native-request-answer", "send"),
+    ("q", "native-request-leave", "hide"),
+];
 /// The floating terminal (ADR 0202).
 const TERMINAL: &[Says] = &[
     ("C-`", "terminal-float-toggle", "hide"),
@@ -115,6 +121,7 @@ fn owner(editor: &Editor) -> (Owner, &'static [Says]) {
         Some(id) if editor.buffer(id).is_some_and(|buffer| buffer.is_terminal()) => {
             (Owner::Float(id), TERMINAL)
         }
+        Some(id) if questions(editor, id) => (Owner::Float(id), QUESTIONS),
         Some(id) => (Owner::Float(id), VIEW),
         None => (Owner::None, &[]),
     }
@@ -150,6 +157,16 @@ pub(super) struct EdgeLines<'a> {
 
 /// What goes before a request's source on its chip.
 const SOURCE_MARK: &str = "◆ ";
+
+/// A call's questions' source, on their float's top edge (ADR 0310).
+const QUESTIONS_SOURCE: &str = "Claude asks";
+
+/// Whether buffer `id` is a call's questions' float's.
+fn questions(editor: &Editor, id: BufferId) -> bool {
+    editor
+        .buffer(id)
+        .is_some_and(|buffer| buffer.mode() == oso_core::buffer::Mode::Questions)
+}
 
 /// The columns words keep from the float's corners.
 const CORNER: usize = 2;
@@ -187,17 +204,7 @@ impl<'a> Edges<'a> {
             let layout = editor.prompt_layout()?;
             let regions = layout.regions;
             if let Some(source) = editor.prompt_source(prompt.id()) {
-                edges.edge = Face::SessionAlert;
-                edges.source = [
-                    Span {
-                        text: SOURCE_MARK,
-                        face: Face::SessionAlertLit,
-                    },
-                    Span {
-                        text: source,
-                        face: Face::SessionAlertLit,
-                    },
-                ];
+                edges.request(source);
             }
             (regions, layout.anchor, Owner::Prompt(prompt.id()))
         } else {
@@ -208,11 +215,12 @@ impl<'a> Edges<'a> {
                 text: editor.buffer(id)?.name(),
                 face: Face::Modeline,
             }];
-            (
-                regions,
-                editor.float_anchor(FloatFamily::View),
-                Owner::Float(id),
-            )
+            // A call's questions are a request (ADR 0310).
+            if questions(editor, id) {
+                edges.request(QUESTIONS_SOURCE);
+            }
+            let anchor = editor.float_anchor(editor.buffer_float_family());
+            (regions, anchor, Owner::Float(id))
         };
         if keys.owner == owner {
             for (key, verb) in &keys.keys {
@@ -238,6 +246,15 @@ impl<'a> Edges<'a> {
         }
         edges.place(&regions, anchor);
         Some(edges)
+    }
+
+    /// A request's: its `source` on its top edge, and its edge, in the request accent.
+    fn request(&mut self, source: &'a str) {
+        self.edge = Face::SessionAlert;
+        self.source = [SOURCE_MARK, source].map(|text| Span {
+            text,
+            face: Face::SessionAlertLit,
+        });
     }
 
     /// Places the chips along `regions`' rows of padding, where the words fit and `anchor`, which
@@ -307,7 +324,7 @@ impl<'a> Edges<'a> {
         if self.prompt {
             editor.selected_origin()
         } else {
-            editor.float_origin(FloatFamily::View)
+            editor.float_origin(editor.buffer_float_family())
         }
     }
 
@@ -441,6 +458,39 @@ mod tests {
         );
         assert_eq!(chips[1].0, "? details  C-g leave");
         assert_eq!(chips[1].1, Edge::Bottom);
+    }
+
+    /// A call's questions' float is a request: its source on its top edge and its edge in the
+    /// request accent, and its keys on its bottom edge (ADR 0310, ADR 0315).
+    #[test]
+    fn a_questions_float_says_its_source_and_its_keys_in_the_request_accent() {
+        let mut editor = editor();
+        let id = editor.add_internal_buffer("*questions: s*", Mode::Questions);
+        editor.set_internal_text(id, " Which?\n› ○ 1 A\n");
+        let bound = |max| Bound {
+            max,
+            share: Percent::new(100),
+            least: 1,
+        };
+        let place = FloatPlace::Centred {
+            columns: bound(78),
+            rows: bound(2),
+        };
+        editor.open_request_float(id, place).unwrap();
+        let outer = editor.buffer_float_layout().unwrap().outer;
+        let (chips, edge) = said(&editor);
+        assert_eq!(edge, Face::SessionAlert);
+        let words: Vec<(&str, Edge)> = chips.iter().map(|c| (c.0.as_str(), c.1)).collect();
+        assert_eq!(
+            words,
+            [
+                ("*questions: s*", Edge::Top),
+                ("◆ Claude asks", Edge::Top),
+                ("RET take  C-c C-c send  q hide", Edge::Bottom),
+            ]
+        );
+        assert_eq!(chips[1].2, Some(Face::SessionAlertLit));
+        assert_eq!(chips[2].3, outer.row + outer.rows - 1);
     }
 
     #[test]

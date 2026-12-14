@@ -21,6 +21,11 @@ pub enum FloatFamily {
     List,
     /// What the person's own command shows: a buffer float, a floating terminal.
     View,
+    /// What someone else asks, once the person went to it: a native session's questions float
+    /// (ADR 0310, ADR 0315). It is placed on the window it is about, the one beneath it, while
+    /// that has room for a prompt's 44 columns and 2 a side, and 5 rows; on the editing area
+    /// otherwise.
+    Request,
     /// What oso says: a message's toast (ADR 0301). It is placed on the float that holds the
     /// keys, or else on the selected window while that has room for its 30 columns and 2 a side.
     Tell,

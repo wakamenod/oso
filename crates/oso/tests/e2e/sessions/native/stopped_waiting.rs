@@ -2,8 +2,8 @@
 //! "Gone otherwise"; ADR 0195): with a fake `claude -p` that asks on its own stream about an
 //! `AskUserQuestion` its stream shows, then withdraws the request, or gives the call a result in
 //! the stream, as Claude Code does when it gives up on a tool, before the person answers. Its block,
-//! its line and its answer input go, the draft of an own answer is kept in the session's history,
-//! and the call's row says why, so that no answer is lost unseen.
+//! its line and its float go; an own answer begun stays in its prompt, which says on `RET` that
+//! nothing waits for it, and the call's row says why, so that no answer is lost unseen.
 //!
 //! Must not depend on: the app's internals; the queue and the wire have their own tests.
 
@@ -46,7 +46,7 @@ fn flow(test: &str) -> Flow {
     flow
 }
 
-/// The app, once the question is shown and point is in its answer input, an own answer begun.
+/// The app, once the questions' float is shown and an own answer begun in its `Other` row's prompt.
 fn card_shown(flow: &Flow) -> App {
     let mut app = sent(flow);
     app.wait_for("the calls", |state| {
@@ -56,32 +56,49 @@ fn card_shown(flow: &Flow) -> App {
     super::request::keyboard(&mut app, super::request::Keyboard::Japanese);
     flow.scratch.write("ask", b"");
     app.wait_for("the question's line", |state| {
-        (state["request"]["line"].as_str()).is_some_and(|line| line.contains("Claude asks 1/2"))
+        (state["request"]["line"].as_str())
+            .is_some_and(|line| line.contains("Claude asks 2 questions"))
     });
     app.send_keys("C-c C-j");
-    app.wait_for("the answer input", |state| {
-        state["buffer"]["name"] == "*answer: proj*"
+    app.wait_for("the float", |state| {
+        state["buffer"]["name"] == "*questions: proj*" && state["request"]["float"] == true
     });
-    // Typed once the question is there long enough.
-    std::thread::sleep(std::time::Duration::from_millis(700));
+    // The first question's `Other` row, after its two options.
+    app.send_keys("C-n C-n");
+    app.wait_for("the mark on Other", |state| {
+        state["request"]["spot"] == json!([0, "other"])
+    });
+    app.send_keys("RET");
+    app.wait_for("the own answer's prompt", |state| {
+        state["prompts"][0]["prompt"] == "Your answer to \"Size\": "
+    });
     app.send_keys(&super::super::super::worktrees::keys("half"));
-    app.wait_for("the own answer begun", |state| text(state) == "half");
+    app.wait_for("the own answer begun", |state| {
+        state["prompts"][0]["text"] == "half"
+    });
     app
 }
 
-/// Waits until the question is gone and point is in the composer, then reads the transcript: the
-/// questions' call's row says [`STOPPED`]; what was begun is in the history of own answers.
+/// Waits until the questions are gone, the own answer's prompt still holding what was begun; then
+/// `RET` there says nothing waits for it, and point is in the composer. Then reads the transcript:
+/// the questions' call's row says [`STOPPED`].
 fn closed_with_its_row(app: &mut App) {
-    let state = app.wait_for("the question closed", |state| {
-        in_composer(state)
-            && state["request"].is_null()
+    let state = app.wait_for("the questions closed", |state| {
+        state["request"].is_null()
             && !(state["windows"].as_array())
                 .is_some_and(|windows| windows.iter().any(|w| w["docked"]["slot"] == "card"))
     });
-    assert!(
-        (state["echo"].as_str()).is_some_and(|echo| echo.contains("no longer waits for you")),
-        "{}",
-        state["echo"]
+    assert_eq!(
+        state["prompts"][0]["text"], "half",
+        "what was begun stays: {state}"
+    );
+    app.send_keys("RET");
+    let state = app.wait_for("the prompt closed", |state| {
+        in_composer(state) && state["prompts"].as_array().is_none_or(Vec::is_empty)
+    });
+    assert_eq!(
+        state["echo"], "What this was written for no longer waits",
+        "{state}"
     );
     assert_eq!(
         text(&state),
@@ -94,6 +111,16 @@ fn closed_with_its_row(app: &mut App) {
         state["buffer"]["name"] == "*claude: proj*"
             && joined(state).contains(&format!("AskUserQuestion · Which size? · {STOPPED}"))
     });
+    // Said as the questions went, while the prompt was open.
+    let keys = super::super::super::worktrees::keys("*Messages*");
+    app.send_keys(&format!("C-x b {keys} RET"));
+    let state = app.wait_for("the messages", |state| {
+        state["buffer"]["name"] == "*Messages*"
+    });
+    assert!(
+        joined(&state).contains("no longer waits for you"),
+        "{state}"
+    );
 }
 
 /// What oso answered the fake, half a second after the question closed: nothing, as the CLI

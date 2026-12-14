@@ -232,12 +232,12 @@ fn a_line_fits_any_width_and_leaves_no_key_out() {
     }
 }
 
-/// A question's line goes to its choices: where point is too, as they stand in its place then.
+/// Questions' line says how to go to their float, wherever point is (ADR 0310).
 #[test]
-fn a_questions_line_says_how_to_go_to_its_choices() {
+fn a_questions_line_says_how_to_go_to_their_float() {
     use crate::sessions::native::request::questions::tests::asked;
     let two = [asked("Which?", &["a"], false), asked("And?", &["b"], false)];
-    let block = Block::question(&two[1], (2, 2)).unwrap();
+    let block = Block::questions(&two).unwrap();
     let reading = Reading::new(&block);
     for here in [false, true] {
         let says = Says {
@@ -246,10 +246,13 @@ fn a_questions_line_says_how_to_go_to_its_choices() {
         };
         let line = line(&block, &reading, says, 62);
         assert_eq!(line.keys, Keys::Go);
-        assert_eq!(line.shown.text, " Claude asks 2/2   C-c C-j  answers it");
+        assert_eq!(
+            line.shown.text,
+            " Claude asks 2 questions   C-c C-j  answers them"
+        );
         assert!(!line.shown.text.contains("Which") && !line.shown.text.contains("And?"));
     }
-    let one = Block::question(&two[0], (1, 1)).unwrap();
+    let one = Block::questions(&two[..1]).unwrap();
     let line = line(&one, &Reading::new(&one), HERE, 20);
     assert_eq!(line.shown.text, " Claude asks\n  C-c C-j  answers…");
     let narrow = super::line(&one, &Reading::new(&one), HERE, 19);

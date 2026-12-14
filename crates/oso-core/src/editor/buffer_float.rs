@@ -80,6 +80,8 @@ pub(super) struct BufferFloat {
     /// The tiled window it came from, which closing it selects again.
     beneath: WindowId,
     place: FloatPlace,
+    /// The family whose anchor it is placed in: a view's, or a request's (ADR 0310).
+    family: FloatFamily,
     /// The buffer's revision when it was last fitted, and whether its cursor was at the end.
     revision: u64,
     at_end: bool,
@@ -149,7 +151,28 @@ impl Editor {
         if let Some(shown) = self.buffer_mut(buffer) {
             shown.withhold_from_agents();
         }
-        self.open_float(buffer, place, Shows::Internal);
+        self.open_float(buffer, place, Shows::Internal, FloatFamily::View);
+        Ok(())
+    }
+
+    /// Shows the internal buffer `buffer` in a float at `place` over the window it is about, as
+    /// [`Editor::open_buffer_float`] shows one, but placed in a request's anchor
+    /// ([`FloatFamily::Request`]): a native session's questions float (ADR 0310). The window
+    /// selected as it opens is the one beneath it, which it is about.
+    ///
+    /// # Errors
+    ///
+    /// As [`Editor::open_buffer_float`]'s.
+    pub fn open_request_float(
+        &mut self,
+        buffer: BufferId,
+        place: FloatPlace,
+    ) -> Result<(), FloatRefused> {
+        self.open_buffer_float(buffer, place)?;
+        if let Some(float) = self.buffer_float.as_mut() {
+            float.family = FloatFamily::Request;
+        }
+        self.relayout_buffer_float();
         Ok(())
     }
 
@@ -175,7 +198,7 @@ impl Editor {
         if !shown.is_terminal() {
             return Err(FloatRefused::NotTerminal);
         }
-        self.open_float(buffer, place, Shows::Terminal);
+        self.open_float(buffer, place, Shows::Terminal, FloatFamily::View);
         Ok(())
     }
 
@@ -201,12 +224,18 @@ impl Editor {
         if !shown.is_page() {
             return Err(FloatRefused::NotPage);
         }
-        self.open_float(buffer, place, Shows::Page);
+        self.open_float(buffer, place, Shows::Page, FloatFamily::View);
         Ok(())
     }
 
     /// Opens the float on `buffer`, which the caller checked, in place of any open.
-    fn open_float(&mut self, buffer: BufferId, place: FloatPlace, shows: Shows) {
+    fn open_float(
+        &mut self,
+        buffer: BufferId,
+        place: FloatPlace,
+        shows: Shows,
+        family: FloatFamily,
+    ) {
         let Some(shown) = self.buffer(buffer) else {
             return;
         };
@@ -222,7 +251,7 @@ impl Editor {
         let mut window = self.new_window(buffer);
         let id = window.id();
         window.set_size(Self::float_view(&buffer_float_regions(
-            self.float_anchor(FloatFamily::View),
+            self.float_anchor(family),
             place,
         )));
         let at = self.tiled_count();
@@ -235,6 +264,7 @@ impl Editor {
             buffer,
             beneath,
             place,
+            family,
             revision,
             at_end: len == 0,
             shows,
@@ -280,6 +310,14 @@ impl Editor {
         self.buffer_float.map(|float| float.buffer)
     }
 
+    /// The family the buffer float is placed as, whose anchor and grid it is on (ADR 0315): a
+    /// request's for a call's questions (ADR 0310), a view's for any other float and while none
+    /// is open.
+    pub fn buffer_float_family(&self) -> FloatFamily {
+        self.buffer_float
+            .map_or(FloatFamily::View, |float| float.family)
+    }
+
     /// Scrolls the buffer float by `rows` view rows, toward the end for more than 0, as the
     /// wheel scrolls a tiled window ([`Editor::scroll_view`]); its cursor stays in view. Says whether it moved: never while it is
     /// hidden or none is open.
@@ -297,7 +335,7 @@ impl Editor {
         let float = self.buffer_float.as_ref()?;
         // A search beneath it keeps the window beneath selected; one in it keeps it shown.
         let shown = self.prompts.is_empty() && self.windows[self.selected].id() == float.window;
-        shown.then(|| buffer_float_regions(self.float_anchor(FloatFamily::View), float.place))
+        shown.then(|| buffer_float_regions(self.float_anchor(float.family), float.place))
     }
 
     /// The buffer float's window `id`, the buffer it shows and its regions, its text area
@@ -446,7 +484,7 @@ impl Editor {
             return;
         };
         let size = Self::float_view(&buffer_float_regions(
-            self.float_anchor(FloatFamily::View),
+            self.float_anchor(float.family),
             float.place,
         ));
         self.windows[index].set_size(size);

@@ -431,6 +431,15 @@ pub(super) fn float_closes_unbound(editor: &Editor) -> bool {
     editor.buffer_float_layout().is_some() && !copy_in_float(editor)
 }
 
+/// Whether the buffer float that shows keeps keys and text nothing binds, and says so: a call's
+/// questions' float, which a stray key does not take away (ADR 0310, ADR 0315).
+pub(super) fn float_keeps_unbound(editor: &Editor) -> bool {
+    editor.buffer_float_layout().is_some()
+        && (editor.buffer_float())
+            .and_then(|id| editor.buffer(id))
+            .is_some_and(|buffer| buffer.mode() == oso_core::buffer::Mode::Questions)
+}
+
 /// Whether the `lsp` layer is on in `buffer`: a server follows it, open with it, as the
 /// modeline's `lsp` says, and has not stopped for the session; one that waits to start again
 /// after a crash keeps it (ADR 0138).

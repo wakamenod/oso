@@ -93,10 +93,9 @@ fn apply(editor: &mut Editor, native: &mut Native, block: &mut Option<Block>, ch
             put_tail(editor, native, Part::Queue, rows, its);
         }
         Change::Question(input) => {
-            let Ok((_, mut blocks)) = questions::read(Some(&input)) else {
+            let Ok((_, new)) = questions::read(Some(&input)) else {
                 return;
             };
-            let new = blocks.swap_remove(0);
             put_title(editor, native, &new, ((1, 2), 60));
             let body = new.body();
             put_tail(editor, native, Part::Body, body.text.clone(), runs(body));

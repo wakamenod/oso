@@ -1,14 +1,14 @@
-//! A native session's questions in its conversation (ADR 0182, "Questions"), with the cards' fake
-//! asking about two `AskUserQuestion`s its stream shows. A draft is in the composer: the line stands
-//! above it, `C-c C-j` puts the choices in the line's place and the answer input in the composer's;
-//! a digit takes the option it numbers as `RET` would, once the question and that option were read
-//! (ADR 0315), the mark moves with `C-n`, `TAB` marks, a digit marks too, and `RET` gives those
-//! marked, one question at a time; the second request, which waited behind the first, has point in
-//! its answer input at once and is answered in the person's own words, a digit among them, by
-//! `C-c C-c`; the draft comes back with its text; the answers go back in the
-//! calls' inputs and the first one's row says them.
+//! A native session's questions in their float (ADR 0310, ADR 0315), with the cards' fake asking
+//! about two `AskUserQuestion`s its stream shows. A draft is in the composer: the line stands above
+//! it, and `C-c C-j` opens all of the first call's questions in one float over the transcript. Once
+//! every question was read, a digit picks the option it numbers in the question at the mark, `M-n`
+//! goes to the next question, `SPC` and a digit toggle a multi-choice question's options, and
+//! `C-c C-c` sends every answer at once. The second request, which waited already, keeps point on
+//! its line: its float opens on `C-c C-j`, and it is answered in the person's own words, a digit
+//! among them, from its `Other` row's prompt, then sent by `C-c C-c`. The draft comes back with its
+//! text, the answers go back in the calls' inputs, and the first one's row says them.
 //!
-//! Must not depend on: the app's internals; what counts as read, the gate and the choices' text have
+//! Must not depend on: the app's internals. What counts as read, the gate and the float's text have
 //! their own tests.
 
 use std::fs;
@@ -22,6 +22,13 @@ use super::super::super::worktrees::keys;
 use super::cards::{CARDS_FAKE, ask, questions};
 use super::request::{Keyboard, asks, until};
 use super::{Flow, MESSAGE, in_composer, sent, text};
+
+/// What the echo area says of a key the gate refused for now: it is pressed again.
+const REFUSED_FOR_NOW: [&str; 3] = [
+    "Wait a moment, then answer the request",
+    "Not sent: the picks just changed. Send again in half a second",
+    "The questions just showed: read them, then pick",
+];
 
 /// The second request's question.
 pub(super) fn name() -> Value {
@@ -46,99 +53,112 @@ fn stream() -> String {
     format!("{}\n", lines.join("\n"))
 }
 
-/// Whether point is in the session's answer input.
-pub(super) fn in_answer(state: &Value) -> bool {
-    state["buffer"]["name"] == "*answer: proj*"
+/// Whether point is in the session's questions' float, and it shows.
+pub(super) fn in_float(state: &Value) -> bool {
+    state["buffer"]["name"] == "*questions: proj*" && question(state)["float"] == true
 }
 
-/// The question's dev state.
+/// The questions' dev state.
 pub(super) fn question(state: &Value) -> &Value {
     &state["request"]
 }
 
-/// Waits until the question shown is at `place` and all of it was read, its `options` options.
-pub(super) fn read_whole(app: &mut App, place: [u64; 2], options: usize) {
-    until(app, "the question read", |state| {
-        let request = question(state);
-        request["place"] == json!(place)
-            && request["question_read"] == true
-            && request["options_read"].as_array().map(Vec::len) == Some(options)
+/// Whether the float's text holds `row`.
+pub(super) fn shows(state: &Value, row: &str) -> bool {
+    question(state)["text"]
+        .as_str()
+        .is_some_and(|text| text.contains(row))
+}
+
+/// Waits until every one of the call's `count` questions was read in its float.
+pub(super) fn read_all(app: &mut App, count: usize) {
+    until(app, "the questions read", |state| {
+        question(state)["read"] == json!(vec![true; count])
     });
 }
 
-/// Sends `key`, which takes or marks, once the question takes it, again while it says to wait.
-pub(super) fn take(app: &mut App, key: &str) {
+/// Sends `key`, once `ready` says the float takes it, again while the echo area says to wait.
+fn pressed(app: &mut App, key: &str, ready: impl Fn(&Value) -> bool) {
     for _ in 0..3 {
-        until(app, "the question to take an answer", |state| {
-            question(state)["takes"] == true
-        });
+        until(app, "the questions to take a key", &ready);
         app.send_keys(key);
         let echo = app.state()["echo"].clone();
-        if echo != "Wait a moment, then answer the request" {
+        if !REFUSED_FOR_NOW.iter().any(|refused| echo == *refused) {
             return;
         }
     }
-    panic!("the question took no {key}: {}", app.state());
+    panic!("the questions took no {key}: {}", app.state());
 }
 
-/// `C-c C-c` once the answer input gives the person's own words.
-fn give(app: &mut App) {
-    for _ in 0..3 {
-        until(app, "the own answer to be taken", |state| {
-            question(state)["gives_own"] == true
-        });
-        app.send_keys("C-c C-c");
-        let echo = app.state()["echo"].clone();
-        if echo != "Wait a moment, then answer the request" {
-            return;
-        }
-    }
-    panic!("the question took no C-c C-c: {}", app.state());
+/// A digit, `RET` or `SPC` that picks and sends nothing, once a pick is taken.
+pub(super) fn pick(app: &mut App, key: &str) {
+    pressed(app, key, |state| question(state)["takes_pick"] == true);
 }
 
-/// The first request's two questions: one option taken once it and the question were read, then two
-/// marked and given.
-fn answer_the_first(app: &mut App) {
-    // The first, its second option taken by its digit once it and the question were read.
-    read_whole(app, [1, 2], 2);
-    take(app, "2");
-
-    // The second, which takes several: two marked, by `TAB` and by a digit, then given.
-    read_whole(app, [2, 2], 3);
-    take(app, "TAB");
-    app.send_keys("C-n");
-    app.wait_for("the mark on Green", |state| question(state)["mark"] == 1);
-    take(app, "3");
-    app.wait_for("two marked", |state| {
-        question(state)["marked"] == json!([0, 2])
-            && (question(state)["choices"].as_str())
-                .is_some_and(|choices| choices.contains("[x] Red") && choices.contains("[x] Blue"))
+/// A key that sends or declines, once every question was read and nothing holds a send back.
+pub(super) fn send(app: &mut App, key: &str) {
+    pressed(app, key, |state| {
+        in_float(state)
+            && question(state)["refusal"].is_null()
+            && (question(state)["read"].as_array())
+                .is_some_and(|read| read.iter().all(|read| *read == true))
     });
-    take(app, "RET");
 }
 
-/// The next request, which waited already: point is in its answer input as it was in the first's,
-/// and it is answered in the person's own words, a digit among them.
+/// The first request's two questions, in one float: the first's second option picked by its digit,
+/// then the second's first and third toggled, by `SPC` and by a digit, and all of them sent.
+fn answer_the_first(app: &mut App) {
+    read_all(app, 2);
+    pick(app, "2");
+    app.wait_for("Large picked", |state| {
+        question(state)["picked"] == json!([[1], []])
+    });
+    app.send_keys("M-n");
+    app.wait_for("the mark on Red", |state| {
+        question(state)["spot"] == json!([1, 0])
+    });
+    pick(app, "SPC");
+    pick(app, "3");
+    let state = app.wait_for("two toggled", |state| {
+        question(state)["picked"] == json!([[1], [0, 2]])
+    });
+    assert!(shows(&state, "☑ 1 Red"), "{state}");
+    assert!(shows(&state, "☑ 3 Blue"), "{state}");
+    assert!(shows(&state, "↵ Send"), "{state}");
+    send(app, "C-c C-c");
+}
+
+/// The next request, which waited already: point goes to its line, not to its float, which opens on
+/// `C-c C-j`; it is answered in the person's own words, a digit among them, and sent.
 fn answer_the_second(app: &mut App) {
     let state = app.wait_for("the second request", |state| {
         (question(state)["line"].as_str()).is_some_and(|line| line.contains("Claude asks"))
-            && question(state)["place"] == json!([1, 1])
+            && question(state)["picked"] == json!([[]])
     });
-    assert!(
-        in_answer(&state),
-        "point stays for the next request: {state}"
-    );
-    read_whole(app, [1, 1], 2);
+    assert_eq!(state["buffer"]["name"], "*request: proj*", "{state}");
+    assert_eq!(question(&state)["float"], false, "{state}");
+    app.send_keys("C-c C-j");
+    app.wait_for("the second float", in_float);
+    read_all(app, 1);
+    // `Other` is the row after the two options; `RET` there asks for the person's words.
+    app.send_keys("C-n C-n");
+    app.wait_for("the mark on Other", |state| {
+        question(state)["spot"] == json!([0, "other"])
+    });
+    app.send_keys("RET");
+    app.wait_for("the own answer's prompt", |state| {
+        state["prompts"][0]["prompt"] == "Your answer to \"Name\": "
+    });
     app.send_keys(&keys("Carol 2"));
-    let state = app.wait_for("the own answer", |state| {
-        question(state)["mark"] == "input" && text(state) == "Carol 2"
+    app.wait_for("the own answer typed", |state| {
+        state["prompts"][0]["text"] == "Carol 2"
     });
-    let choices = question(&state)["choices"]
-        .as_str()
-        .unwrap_or("")
-        .to_owned();
-    assert!(choices.contains("C-c C-c  answers"), "{choices}");
-    give(app);
+    app.send_keys("RET");
+    let state = app.wait_for("the own answer kept", |state| {
+        in_float(state) && question(state)["own"] == json!([true])
+    });
+    assert_eq!(state["echo"], "C-c C-c sends your answer", "{state}");
+    send(app, "C-c C-c");
 }
 
 /// The answers went back in the calls' inputs.
@@ -166,7 +186,7 @@ fn check_answers(flow: &Flow) {
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn questions_are_answered_from_their_choices_and_in_own_words_over_a_draft() {
+fn questions_are_answered_in_their_float_and_in_own_words_over_a_draft() {
     let flow = Flow::with("native-questions", CARDS_FAKE, &stream());
     let asked = [
         ask(2, "AskUserQuestion", "q1", &questions()),
@@ -187,27 +207,31 @@ fn questions_are_answered_from_their_choices_and_in_own_words_over_a_draft() {
     asks(&flow, &mut app, "ask", Keyboard::Plain);
     flow.scratch.write("ask2", b"");
     // The line stands above the draft, which keeps point: nothing goes by itself over a draft.
-    app.wait_for("the question's line", |state| {
-        (question(state)["line"].as_str())
-            .is_some_and(|line| line.contains("Claude asks 1/2") && line.contains("C-c C-j"))
+    app.wait_for("the questions' line", |state| {
+        (question(state)["line"].as_str()).is_some_and(|line| {
+            line.contains("Claude asks 2 questions") && line.contains("C-c C-j")
+        })
     });
     thread::sleep(Duration::from_millis(800));
     let state = app.state();
     assert!(in_composer(&state), "point stays in the draft: {state}");
     assert_eq!(text(&state), "half a thought");
+    assert_eq!(question(&state)["float"], false, "{state}");
 
-    // To the choices and the answer input, over the draft.
+    // All of the call's questions in one float, over the draft.
     app.send_keys("C-c C-j");
-    let state = app.wait_for("the answer input", |state| {
-        in_answer(state) && question(state)["answering"] == true
-    });
-    let choices = question(&state)["choices"]
-        .as_str()
-        .unwrap_or("")
-        .to_owned();
-    assert!(choices.contains("RET  takes"), "{choices}");
-    assert!(choices.contains("›1 Small"), "{choices}");
-    assert!(choices.contains(" 2 Large"), "{choices}");
+    let state = app.wait_for("the float", in_float);
+    assert_eq!(question(&state)["spot"], json!([0, 0]), "{state}");
+    for row in [
+        "Size",
+        "Which size?",
+        "○ 1 Small",
+        "○ 2 Large",
+        "Hue",
+        "☐ 3 Blue",
+    ] {
+        assert!(shows(&state, row), "{row}: {state}");
+    }
 
     answer_the_first(&mut app);
     answer_the_second(&mut app);

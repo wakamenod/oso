@@ -293,21 +293,21 @@ fn a_call_is_shown_by_the_block_made_of_it_and_denied_with_none() {
     assert!(card.request().is_none() && card.question().is_some());
 }
 
-/// An `AskUserQuestion` is asked in the conversation by the blocks made of it, never on a card, and
+/// An `AskUserQuestion` is asked in the conversation by the block made of it, never on a card, and
 /// one whose questions were not to be asked is denied with why.
 #[test]
-fn questions_are_asked_by_their_blocks_and_unasked_ones_are_denied_saying_why() {
+fn questions_are_asked_by_their_block_and_unasked_ones_are_denied_saying_why() {
     let now = Instant::now();
     let mut asks = Asks::default();
     let input = json!({"questions": [
         {"question": "Which?", "header": "Scope", "options": [{"label": "A"}, {"label": "B"}]},
         {"question": "And?", "options": [{"label": "C"}]},
     ]});
-    let (asked, blocks) = questions::read(Some(&input)).unwrap();
-    let first = blocks[0].clone();
+    let (picks, block) = questions::read(Some(&input)).unwrap();
+    let whole = block.clone();
     let mut question = ask(1, 7, "t1", now);
     question.call.tool_name = "AskUserQuestion".into();
-    question.made = Made::Questions(Box::new(questions::Asking::new(asked, blocks).unwrap()));
+    question.made = Made::Questions(Box::new(questions::Asking::new(picks, block)));
     asks.push(question);
     let mut unasked = ask(2, 8, "t2", now);
     unasked.call.tool_name = "AskUserQuestion".into();
@@ -325,10 +325,10 @@ fn questions_are_asked_by_their_blocks_and_unasked_ones_are_denied_saying_why() 
     assert!(shown.question().is_none(), "no card");
     assert_eq!(
         shown.request().unwrap().block,
-        first,
-        "the first question's block"
+        whole,
+        "the block of every question"
     );
-    assert_eq!(shown.asking().unwrap().questions().place(), (1, 2));
+    assert_eq!(shown.asking().unwrap().picks().asked().len(), 2);
 }
 
 #[test]

@@ -99,8 +99,6 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         (ICONS[7], &cells.transcript.icons[7][..]),
         // A card's title, a request's line, and the keys of both (ADR 0180, ADR 0182).
         (Face::CardTitle, &cells.card.title[..]),
-        // The option a question's mark is on, as a completion's (ADR 0182).
-        (Face::CompletionSelected, &cells.card.marked[..]),
         (Face::MenuKey, &cells.card.keys[..]),
         (Face::DiffAdded, &cells.review.added[..]),
         (Face::DiffRemoved, &cells.review.removed[..]),
@@ -124,4 +122,4 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 61;
+const FILLS: usize = 60;

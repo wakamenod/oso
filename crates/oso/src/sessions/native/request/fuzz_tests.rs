@@ -182,7 +182,7 @@ pub(crate) fn only_oso_stands_first(body: &Rendered) -> Result<(), String> {
 
 /// As [`only_oso_stands_first`], of a call's block or a question's.
 pub(crate) fn only_oso_stands_in(block: &Block) -> Result<(), String> {
-    match block.asked() {
+    match block.questions_asked() {
         Some(_) => stands_first(block.body(), &QUESTION_LEADS),
         None => stands_first(block.body(), &CALL_LEADS),
     }

@@ -141,6 +141,7 @@ pub oso_core::buffer::Mode::Pdf
 pub oso_core::buffer::Mode::PdfOccur
 pub oso_core::buffer::Mode::PdfOutline
 pub oso_core::buffer::Mode::Plan
+pub oso_core::buffer::Mode::Questions
 pub oso_core::buffer::Mode::RenamePreview
 pub oso_core::buffer::Mode::Request
 pub oso_core::buffer::Mode::Review
@@ -169,12 +170,13 @@ pub oso_core::buffer::Mode::Worktrees
 pub oso_core::buffer::Mode::Yaml
 impl oso_core::buffer::Mode
 pub fn oso_core::buffer::Mode::default_indent(self) -> oso_core::indent::Settings
-pub fn oso_core::buffer::Mode::for_path(&std::path::Path) -> Self
 pub fn oso_core::buffer::Mode::indent_rules(self) -> core::option::Option<fn(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>>
-pub fn oso_core::buffer::Mode::name(self) -> &'static str
-pub fn oso_core::buffer::Mode::shows_copies(self) -> bool
 impl oso_core::buffer::Mode
 pub fn oso_core::buffer::Mode::for_interpreter(&[u8]) -> core::option::Option<oso_core::buffer::Mode>
+impl oso_core::buffer::Mode
+pub fn oso_core::buffer::Mode::for_path(&std::path::Path) -> Self
+pub fn oso_core::buffer::Mode::name(self) -> &'static str
+pub fn oso_core::buffer::Mode::shows_copies(self) -> bool
 impl core::clone::Clone for oso_core::buffer::Mode
 pub fn oso_core::buffer::Mode::clone(&self) -> oso_core::buffer::Mode
 impl core::cmp::Eq for oso_core::buffer::Mode
@@ -2727,6 +2729,7 @@ pub oso_core::editor::NativeAction::PastPrompt
 pub oso_core::editor::NativeAction::Pick(usize)
 pub oso_core::editor::NativeAction::Pictures
 pub oso_core::editor::NativeAction::Prompt(isize)
+pub oso_core::editor::NativeAction::Question(isize)
 pub oso_core::editor::NativeAction::Queue
 pub oso_core::editor::NativeAction::ReadOn(isize)
 pub oso_core::editor::NativeAction::RemoteAddress
@@ -4468,11 +4471,13 @@ pub fn oso_core::editor::Editor::ask_with_third(&mut self, impl core::convert::I
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::append_internal_text(&mut self, oso_core::buffer::BufferId, &str, &[(usize, core::option::Option<oso_core::syntax::Highlight>)])
 pub fn oso_core::editor::Editor::buffer_float(&self) -> core::option::Option<oso_core::buffer::BufferId>
+pub fn oso_core::editor::Editor::buffer_float_family(&self) -> oso_core::frame::FloatFamily
 pub fn oso_core::editor::Editor::buffer_float_layout(&self) -> core::option::Option<oso_core::frame::FloatRegions>
 pub fn oso_core::editor::Editor::buffer_float_screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::close_buffer_float(&mut self)
 pub fn oso_core::editor::Editor::open_buffer_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
 pub fn oso_core::editor::Editor::open_page_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
+pub fn oso_core::editor::Editor::open_request_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
 pub fn oso_core::editor::Editor::open_terminal_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
 pub fn oso_core::editor::Editor::scroll_buffer_float(&mut self, isize) -> bool
 impl oso_core::editor::Editor
@@ -6222,6 +6227,7 @@ pub enum oso_core::frame::FloatFamily
 pub oso_core::frame::FloatFamily::Ask
 pub oso_core::frame::FloatFamily::Card
 pub oso_core::frame::FloatFamily::List
+pub oso_core::frame::FloatFamily::Request
 pub oso_core::frame::FloatFamily::Tell
 pub oso_core::frame::FloatFamily::View
 impl core::clone::Clone for oso_core::frame::FloatFamily

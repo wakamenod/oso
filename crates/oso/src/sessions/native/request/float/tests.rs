@@ -269,3 +269,16 @@ fn a_float_narrower_than_its_marks_still_shows_every_spot() {
     }
     assert_eq!(text(&shown).lines().count(), shown.rows.len());
 }
+
+/// The prompt for a question's own words names it by its header, else its text's first line,
+/// escaped and cut: Claude's text never breaks or turns oso's line.
+#[test]
+fn a_question_is_named_by_its_header_escaped_and_cut() {
+    use crate::sessions::native::request::questions::tests::asked;
+    let mut one = asked("\n  Which platforms?\nAnd more", &["a"], false);
+    assert_eq!(super::named(&one), "Which platforms?");
+    one.header = "Plat\u{202e}forms\t".to_owned();
+    assert_eq!(super::named(&one), "Plat\\u{202e}forms");
+    one.header = "x".repeat(80);
+    assert!(oso_core::minibuffer::cells_of(&super::named(&one)) <= 32);
+}
