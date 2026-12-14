@@ -7,6 +7,9 @@
 //!
 //! - The name and the address are a site's text, cut to [`NAME_UNITS`] and [`ADDRESS_UNITS`]
 //!   before oso takes them.
+//! - While a download runs, the callback CEF gave with its last update is kept, in place of the
+//!   one before, so that oso may cancel it ([`crate::Cef::cancel_download`], ADR 0313, section
+//!   11); it is given back once the download ends, or past [`MOST_RUNNING`].
 
 use std::ffi::c_int;
 use std::path::PathBuf;
@@ -16,7 +19,7 @@ use super::{Event, Hooks, data, give_back, id_of, leak};
 use crate::capi::{
     _cef_before_download_callback_t, _cef_browser_t, _cef_download_handler_t,
     _cef_download_item_callback_t, _cef_download_item_t, cef_before_download_callback_t,
-    cef_download_handler_t, cef_string_t,
+    cef_download_handler_t, cef_download_item_callback_t, cef_string_t,
 };
 use crate::strings::{take_cut, units};
 
@@ -34,8 +37,8 @@ pub enum DownloadState {
     /// a site's text. oso answers with [`crate::Cef::download_to`] or
     /// [`crate::Cef::refuse_download`].
     Asked { suggested: String, address: String },
-    /// How far it has got, from 0 to 100.
-    Progress { percent: u8 },
+    /// How far it has got: the bytes received, of `total` when its size is known.
+    Progress { received: u64, total: Option<u64> },
     /// It is done, at `path`, `bytes` long.
     Done { path: PathBuf, bytes: u64 },
     /// It was cancelled or interrupted.
@@ -52,6 +55,20 @@ pub(crate) struct Waiting {
 // SAFETY: as for `Browser`: used on the main thread only, in a `Mutex` only because `Hooks` is
 // shared with CEF's other threads, which never touch the pages.
 unsafe impl Send for Waiting {}
+
+/// A running download's callback from its last update, kept so that oso may cancel it.
+pub(crate) struct Running {
+    pub(crate) id: u32,
+    pub(crate) callback: NonNull<cef_download_item_callback_t>,
+}
+
+// SAFETY: as for `Waiting`: CEF calls the download handler on its UI thread, which is oso's
+// main thread, and oso cancels there; it is in a `Mutex` only because `Hooks` is shared.
+unsafe impl Send for Running {}
+
+/// The most running downloads whose callbacks are kept: past it, the oldest is given back, and
+/// that download can no longer be cancelled.
+pub(crate) const MOST_RUNNING: usize = 64;
 
 /// Makes the download handler, for good.
 pub(super) fn make(hooks: &'static Hooks) -> *mut cef_download_handler_t {
@@ -178,11 +195,16 @@ unsafe extern "C" fn on_download_updated(
             DownloadState::Failed("interrupted")
         } else {
             // SAFETY: as above.
-            let percent = methods
-                .get_percent_complete
+            let received = methods
+                .get_received_bytes
+                .map_or(0, |get| unsafe { get(item) });
+            // SAFETY: as above; CEF's total is 0 or less when the size is unknown.
+            let total = methods
+                .get_total_bytes
                 .map_or(0, |get| unsafe { get(item) });
             DownloadState::Progress {
-                percent: u8::try_from(percent.clamp(0, 100)).unwrap_or(0),
+                received: u64::try_from(received).unwrap_or(0),
+                total: u64::try_from(total).ok().filter(|total| *total > 0),
             }
         };
         Some((id, state))
@@ -199,13 +221,55 @@ unsafe extern "C" fn on_download_updated(
     }
     // SAFETY: CEF hands a valid browser or null, with a reference given back below.
     let page = unsafe { id_of(browser) };
+    let running = matches!(state, Some((_, DownloadState::Progress { .. }))) && !refused;
+    let id = state.as_ref().map(|(id, _)| *id);
+    if !keep_callback(hooks, id, running, NonNull::new(callback)) {
+        // SAFETY: it came with a reference, which nothing else uses.
+        unsafe { give_back(callback) };
+    }
     // SAFETY: each came with a reference, which nothing else uses.
-    unsafe { give_back(callback) };
-    // SAFETY: as above.
     unsafe { give_back(item) };
     // SAFETY: as above.
     unsafe { give_back(browser) };
     if let (Some(page), Some((id, state)), false) = (page, state, refused) {
         (hooks.events)(Event::Download { page, id, state });
     }
+}
+
+/// Keeps `callback` as download `id`'s while it is `running`, in place of the one kept before,
+/// which is given back, as is the oldest past [`MOST_RUNNING`]: `true` if it was kept. Once the
+/// download ends, none is kept.
+fn keep_callback(
+    hooks: &Hooks,
+    id: Option<u32>,
+    running: bool,
+    callback: Option<NonNull<cef_download_item_callback_t>>,
+) -> bool {
+    let Some(id) = id else {
+        return false;
+    };
+    let (kept, given_up) = {
+        let mut pages = hooks.pages();
+        let before = (pages.running_downloads.iter())
+            .position(|kept| kept.id == id)
+            .map(|at| pages.running_downloads.remove(at).callback);
+        let mut oldest = None;
+        let kept = match callback {
+            Some(callback) if running => {
+                if pages.running_downloads.len() >= MOST_RUNNING {
+                    oldest = Some(pages.running_downloads.remove(0).callback);
+                }
+                pages.running_downloads.push(Running { id, callback });
+                true
+            }
+            _ => false,
+        };
+        (kept, [before, oldest])
+    };
+    // Given back outside the lock: a release may end the object.
+    for callback in given_up.into_iter().flatten() {
+        // SAFETY: a kept callback's reference, which nothing uses any more.
+        unsafe { give_back(callback.as_ptr()) };
+    }
+    kept
 }

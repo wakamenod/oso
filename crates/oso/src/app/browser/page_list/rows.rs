@@ -370,7 +370,7 @@ impl Out {
 
 /// The first row to show so that `chosen` is in view among `shown` rows, keeping `top` if it
 /// is.
-pub(super) fn scrolled(top: usize, chosen: usize, shown: usize) -> usize {
+pub(in crate::app::browser) fn scrolled(top: usize, chosen: usize, shown: usize) -> usize {
     if chosen < top {
         chosen
     } else if chosen >= top + shown {

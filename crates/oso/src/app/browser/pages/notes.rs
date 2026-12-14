@@ -6,17 +6,19 @@
 //!
 //! Must not depend on: how a frame is drawn, or CEF's own types.
 
-use oso_core::buffer::{BufferId, PageKeys, PageLine, PageMark, PageSecurity};
+use oso_core::buffer::{BufferId, PageDownloads, PageKeys, PageLine, PageMark, PageSecurity};
 
 use super::super::super::App;
+use super::super::downloads::badge;
 use super::super::names::{ShownPage, page_line};
 
 impl App {
     /// Tells each page buffer's modeline whose it is, whether its address is secure, its site
     /// and path, its title, how far it has loaded and, for the selected window's, where the keys
-    /// go, where that changed (B2c, ADR 0313).
+    /// go and the frame's downloads under way, where that changed (B2c, ADR 0313).
     pub(super) fn write_page_notes(&mut self) {
         let (selected, keys) = self.selected_page_keys();
+        let going = badge(&self.browser.downloads);
         let lines: Vec<(BufferId, PageLine)> = {
             let mut engine = self.browser.engine.borrow_mut();
             (engine.pages.iter_mut())
@@ -29,14 +31,15 @@ impl App {
                         (None, None) if self.read_unlent(page) => PageMark::Read,
                         (None, None) => PageMark::Own,
                     };
-                    let keys = if Some(page.buffer) == selected {
-                        keys
+                    let (keys, downloads) = if Some(page.buffer) == selected {
+                        (keys, going)
                     } else {
-                        PageKeys::Unsaid
+                        (PageKeys::Unsaid, None)
                     };
                     let noted = Noted {
                         changes: page.changes,
                         keys,
+                        downloads,
                         mark,
                         loading: page.loading,
                         refused: page.certificate_refused.is_some(),
@@ -63,6 +66,7 @@ impl App {
                     });
                     line.keys = keys;
                     line.zoom = noted.zoom;
+                    line.downloads = downloads;
                     Some((page.buffer, line))
                 })
                 .collect()
@@ -100,6 +104,7 @@ impl App {
 pub(super) struct Noted {
     changes: u64,
     keys: PageKeys,
+    downloads: Option<PageDownloads>,
     mark: PageMark,
     loading: Option<u8>,
     refused: bool,

@@ -181,7 +181,9 @@ pub(super) struct Browser {
     /// A page's field being left, as `ESC` or `C-g` asked (ADR 0313).
     leaving: Option<world::Calls<leave::Step>>,
     /// Downloads on their way, and what was refused each page since its last load (B4d).
-    downloads: Vec<downloads::Going>,
+    downloads: Vec<downloads::Download>,
+    /// `*Downloads*` while its float is open (ADR 0313).
+    download_list: Option<downloads::list::DownloadList>,
     refused: Vec<refusals::Refused>,
     /// What pages asked the person (B4e).
     questions: questions::PageQuestions,
@@ -231,6 +233,7 @@ impl Browser {
             text_generation: 0,
             leaving: None,
             downloads: Vec::new(),
+            download_list: None,
             refused: Vec::new(),
             questions: questions::PageQuestions::default(),
             brave_sent: None,
@@ -422,6 +425,8 @@ impl App {
                 BrowserRequest::Bookmark(buffer) => self.bookmark_page(buffer),
                 BrowserRequest::ListBookmarks => self.list_bookmarks(),
                 BrowserRequest::BookmarkDeleteConfirmed => self.bookmark_delete_confirmed(),
+                BrowserRequest::ListDownloads => self.list_downloads(),
+                BrowserRequest::CancelDownload => self.cancel_download_asked(),
                 BrowserRequest::Calendar => self.toggle_calendar(),
                 BrowserRequest::Version { insert } => self.version_request(insert),
                 BrowserRequest::PageList(act) => self.page_list_act(act),
@@ -441,6 +446,7 @@ impl App {
         self.settle_page_list();
         self.sync_saved_pages();
         self.settle_bookmark_list();
+        self.settle_download_list();
     }
 
     /// Loads CEF if a page waits for it and nothing holds it back. Says nothing: each page's

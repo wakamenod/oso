@@ -263,6 +263,8 @@ impl App {
                 | BrowserRequest::Bookmark(_)
                 | BrowserRequest::ListBookmarks
                 | BrowserRequest::BookmarkDeleteConfirmed
+                | BrowserRequest::ListDownloads
+                | BrowserRequest::CancelDownload
                 | BrowserRequest::Calendar
                 | BrowserRequest::Version { .. }
                 | BrowserRequest::QuoteNext

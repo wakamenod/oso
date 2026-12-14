@@ -146,6 +146,8 @@ const TABLES: &[&[Command]] = &[
     browser::bookmarks::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::calendar::COMMANDS,
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    browser::downloads::COMMANDS,
     calendar::COMMANDS,
     case::COMMANDS,
     comment::COMMANDS,
@@ -1162,11 +1164,14 @@ mod tests {
 
     /// The bookmarks are the person's addresses, and the calendar their schedule (ADR 0253).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    const BROWSER_BOOKMARKS: [&str; 4] = [
+    const BROWSER_BOOKMARKS: [&str; 6] = [
         "browser-bookmark-page",
         "browser-list-bookmarks",
         "browser-bookmark-delete-confirmed",
         "browser-calendar",
+        // The list of downloads names their files (ADR 0313).
+        "browser-downloads",
+        "browser-download-cancel",
     ];
 
     /// A page's zoom (ADR 0313, "Zoom").

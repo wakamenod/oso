@@ -602,3 +602,28 @@ Section 10 as planned, with what the check in a scratch instance found:
     (B6b) is only for an agent's page, which is never zoomed.
 - **Public API:** in oso-core, `editor::PageZoom` and `BrowserRequest::Zoom`; in
   oso-browser, `Cef::zoom_level` and `Cef::set_zoom`.
+
+### Downloads (2026-12-15, the author's answers through the orchestrator)
+
+Section 11, as built (F6):
+
+- **Sizes, not percents.** CEF's percent is −1 while a size is unknown, which oso had read as
+  0. So `DownloadState::Progress` carries the bytes received and the total, `None` while it is
+  unknown, read with `GetReceivedBytes` and `GetTotalBytes`. The badge's `P` is the running
+  downloads' bytes received over their totals, so a big file weighs more than a small one. It is
+  left out while any running download's size is unknown, and it never passes 100.
+- **Where the badge shows.** It is the last segment of the page line of the page the selected
+  window shows, so its modeline or its status chip says it, as Q11 asks. A selected window that
+  is not a page shows no badge until ADR 0300's header is built.
+- **`*Downloads*`** keeps this run's downloads, at most 100. Past that the oldest that ended goes;
+  a running one never goes. The rows are the newest first. It shares `*Pages*`' mode and keys, as
+  `*Bookmarks*` does, and is withheld from agents. The amount says `1.0 MiB of 4.0 MiB  25%`
+  while the size is known, the bytes so far while it is not, and the size once done. A failed
+  download's row says `failed`, for CEF's interrupted.
+- **Keys.** `C-c w d` is the web menu's `d`. The key card's head and the page's key is `J`, a
+  page key that was free; the author chose it. `browser-download-cancel` cancels the row chosen
+  in `*Downloads*` while it shows, else the newest running download.
+- **Public API:** in oso-browser, `Cef::cancel_download`, and `DownloadState::Progress`'s
+  `received` and `total` in place of `percent`; in oso-core, `BrowserRequest::ListDownloads` and
+  `BrowserRequest::CancelDownload`. The `unsafe` is the approved `f6-gated.patch` and two more
+  calls on a valid download item, of the same kind.

@@ -137,6 +137,12 @@ pub enum BrowserRequest {
     ListBookmarks,
     /// The person said yes to the host's question whether to delete the bookmark it named.
     BookmarkDeleteConfirmed,
+    /// Show this run's downloads, `*Downloads*`, in a buffer float (`browser-downloads`, ADR
+    /// 0313), with the list of pages' keys.
+    ListDownloads,
+    /// Cancel the download chosen in that list while it shows, else the newest under way
+    /// (`browser-download-cancel`, ADR 0313).
+    CancelDownload,
     /// Show the calendar's page in the buffer float, or hide it while it shows there
     /// (`browser-calendar`, ADR 0253).
     Calendar,
