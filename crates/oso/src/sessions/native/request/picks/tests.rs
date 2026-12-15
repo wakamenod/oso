@@ -1,5 +1,6 @@
 //! A call's questions answered together (ADR 0310): the spots and the mark's moves, taking,
-//! toggling and digits, own words in place of picks, and the answers once each question has one.
+//! toggling and digits, own words in place of a pick or after the picks, and the answers once each
+//! question has one.
 //!
 //! Must not depend on: the app; the tests give the questions.
 
@@ -140,21 +141,46 @@ fn a_digit_picks_in_the_question_at_the_mark_and_moves_the_mark() {
 }
 
 #[test]
-fn own_words_replace_the_picks_and_a_pick_replaces_the_words() {
+fn in_a_single_question_own_words_replace_the_pick_and_a_pick_replaces_the_words() {
     let mut picks = two();
+    picks.jump(1);
     picks.pick(1);
-    assert!(picks.set_own(0, "  only BSD  "));
-    assert_eq!(picks.answer(0).as_deref(), Some("only BSD"));
-    assert!(!picks.picked(0, 0));
-    assert!(!picks.set_own(0, "only BSD"));
+    assert!(picks.set_own(1, "  nightly  "));
+    assert_eq!(picks.answer(1).as_deref(), Some("nightly"));
+    assert!(!picks.picked(1, 0));
+    assert!(!picks.set_own(1, "nightly"));
     picks.pick(2);
-    assert_eq!(picks.own(0), None);
-    assert_eq!(picks.answer(0).as_deref(), Some("macOS"));
+    assert_eq!(picks.own(1), None);
+    assert_eq!(picks.answer(1).as_deref(), Some("beta"));
     // Blank words take an own answer away, and keep the picks.
     picks.set_own(1, "nightly");
     assert!(picks.set_own(1, "   "));
     assert_eq!(picks.answer(1), None);
     assert!(!picks.set_own(1, ""));
+}
+
+#[test]
+fn in_a_multi_question_own_words_come_after_the_picks_and_neither_drops_the_other() {
+    let mut picks = two();
+    picks.pick(3);
+    assert!(picks.set_own(0, "  only BSD  "));
+    assert!(picks.picked(0, 2));
+    assert_eq!(picks.answer(0).as_deref(), Some("Windows, only BSD"));
+    // A toggle keeps the words, which stay last whatever the options' order.
+    picks.pick(1);
+    assert_eq!(picks.own(0), Some("only BSD"));
+    assert_eq!(picks.answer(0).as_deref(), Some("Linux, Windows, only BSD"));
+    picks.pick(1);
+    picks.pick(3);
+    assert_eq!(picks.answer(0).as_deref(), Some("only BSD"));
+    // Own words alone answer it; blank ones take them away and keep the picks.
+    assert_eq!(picks.unanswered(), Some(1));
+    picks.pick(2);
+    assert!(picks.set_own(0, " "));
+    assert_eq!(picks.own(0), None);
+    assert_eq!(picks.answer(0).as_deref(), Some("macOS"));
+    picks.pick(2);
+    assert_eq!(picks.answer(0), None);
 }
 
 #[test]

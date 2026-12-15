@@ -2214,8 +2214,9 @@ a switch made with its command stands until that setting changes in the file
   the arrows move the mark across every option and `Other` row, `M-n` and `M-p` between
   questions, and the transcript shows the marked option's rows. `RET` or `SPC` takes an option,
   or toggles it where several may be taken; on `Other…` it reads `Your answer to "Platforms": `
-  in a prompt, `M-p` walking the answers given before, and the words stand in for that question's
-  picks; on `Send` it sends. A digit 1 to 9 takes the option it numbers of the question at the
+  in a prompt, `M-p` walking the answers given before, and the words stand in for a single-choice
+  question's pick, or follow a multi one's picks, which stay; on `Send` it sends. A digit 1 to 9
+  takes the option it numbers of the question at the
   mark, as `RET` on it would, but not in the float's first half second. `C-c C-c` sends every
   answer in the call's one reply once each question has one and was read, its rows all in the
   float's view while oso's window was in front, under the quiet wait since the float showed and

@@ -202,7 +202,8 @@ fn own_words_stand_on_their_other_row_and_the_mark_follows_the_spot() {
     assert_eq!(picks.spot(), Spot::Other(0));
     let shown = float(&picks, Says::default(), 80);
     let lines: Vec<&str> = text(&shown).lines().collect();
-    assert_eq!(lines[1], "  ☐ 1 Linux    The cheapest runner; every push.");
+    // Several may be taken, so the words stand beside the pick.
+    assert_eq!(lines[1], "  ☑ 1 Linux    The cheapest runner; every push.");
     assert_eq!(lines[4], "› ✎   Linux and");
     assert_eq!(lines[5], "      FreeBSD");
     assert_eq!(shown.rows[5], Row::Spot(Spot::Other(0)));

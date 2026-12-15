@@ -7,9 +7,10 @@
 //!
 //! - The spots are, in order, each question's options and its `Other` row, then `Send`, which a
 //!   call of one single-choice question has none of: there a pick sends.
-//! - Taking an option of a single-choice question replaces its pick; of a multi one, toggles it.
-//!   Either drops the question's own words, and own words drop its picks.
-//! - A question is answered by its own words, or by its picks in the options' order, joined by
+//! - Taking an option of a single-choice question replaces its pick and drops its own words, and
+//!   own words drop its pick. Taking an option of a multi one toggles it, and own words are added
+//!   to its picks: neither drops the other.
+//! - A question is answered by its picks in the options' order, then its own words, joined by
 //!   `", "` as the CLI reads them.
 
 #[cfg(test)]
@@ -64,7 +65,8 @@ pub struct Picks {
     asked: Vec<Asked>,
     /// Each question's options picked, by their index, in the options' order.
     picked: Vec<Vec<usize>>,
-    /// Each question's own words, which stand in for its picks.
+    /// Each question's own words: in place of a single-choice question's pick, after a multi one's
+    /// picks.
     own: Vec<Option<String>>,
     spot: Spot,
 }
@@ -215,7 +217,6 @@ impl Picks {
         if option >= asked.options.len() {
             return Step::Nothing;
         }
-        self.own[question] = None;
         if asked.multi {
             match picked.iter().position(|&at| at == option) {
                 Some(at) => {
@@ -229,14 +230,16 @@ impl Picks {
             return Step::Toggled;
         }
         *picked = vec![option];
+        self.own[question] = None;
         match self.sends_on_pick() {
             true => Step::Sends,
             false => Step::Taken,
         }
     }
 
-    /// The person's own words for `question`, from its `Other` prompt: they replace its picks.
-    /// Blank words take the own answer away and keep the picks. Whether anything changed.
+    /// The person's own words for `question`, from its `Other` prompt: they replace a single-choice
+    /// question's pick, and are added to a multi one's picks. Blank words take the own answer away
+    /// and keep the picks. Whether anything changed.
     pub fn set_own(&mut self, question: usize, text: &str) -> bool {
         let Some(own) = self.own.get_mut(question) else {
             return false;
@@ -249,18 +252,19 @@ impl Picks {
             return false;
         }
         *own = Some(text.to_owned());
-        self.picked[question].clear();
+        if !self.asked[question].multi {
+            self.picked[question].clear();
+        }
         true
     }
 
-    /// The answer to `question` as the CLI is told it, once it has one.
+    /// The answer to `question` as the CLI is told it, once it has one: its picks, then its own
+    /// words.
     pub fn answer(&self, question: usize) -> Option<String> {
-        if let Some(own) = self.own(question) {
-            return Some(own.to_owned());
-        }
         let asked = self.asked.get(question)?;
         let labels: Vec<&str> = (self.picked.get(question)?.iter())
             .filter_map(|&at| asked.options.get(at).map(|(label, _)| label.as_str()))
+            .chain(self.own(question))
             .collect();
         (!labels.is_empty()).then(|| labels.join(", "))
     }

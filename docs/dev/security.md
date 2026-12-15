@@ -1389,11 +1389,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     dictated text settled, never while a dictation or its fix is under way, nor since the key
     before. In a call of one single-choice question, which has no Send, a pick sends, and is
     gated so: one refused picks nothing. An own answer is read in a prompt from `Other…`, and
-    stands in for that question's picks until the send. Only a request that waited behind one the
-    person answered keeps point at its line, whatever the source; from one that went otherwise, or
-    that a space's orchestrator answered, point goes to the composer. `y` and `C-u y` answer no
-    question, however much of it was read. An own answer that a yank made secret, or one over
-    64 KiB, is refused; its prompt's history is the minibuffer's, never written to disk.
+    stands in for a single-choice question's pick, or follows a multi one's picks, until the
+    send. Only a request that waited behind one the person answered keeps point at its line,
+    whatever the source; from one that went otherwise, or that a space's orchestrator answered,
+    point goes to the composer. `y` and `C-u y` answer no question, however much of it was read.
+    An own answer that a yank made secret, or one over 64 KiB, is refused; its prompt's history is
+    the minibuffer's, never written to disk.
     Questions stay the person's whatever form they show in: a space's orchestrator is judged by the
     tool, never by the form, and answers them neither way (ADR 0186).
   - **Plans** are asked on the session's card (step 2e-2), withheld from agents: oso's title
