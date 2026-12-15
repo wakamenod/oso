@@ -1,11 +1,12 @@
 //! Tests of a window's header (ADR 0300, ADR 0314): its pill, its right group and its hairline,
-//! what a narrow row drops and in which order, what a window not selected keeps, and its panes.
+//! a region's size, what a narrow row drops and in which order, what a window not selected keeps, and its panes.
 //!
 //! Must not depend on: the window or the renderer; a status's layout and a frame's panes are read.
 
 use oso_core::buffer::{Buffer, Replacement};
 use oso_core::editor::{Editor, Status};
 use oso_core::frame::{FrameSize, Way, WindowLine};
+use oso_core::selection::{MarkActive, Selection, SelectionSet};
 use oso_render::{Face, Layer, PaneContent};
 
 use super::{AT_DONE, AT_MARK, AT_WAITING, Header, header};
@@ -131,6 +132,32 @@ fn a_narrow_row_drops_the_mode_then_the_position_and_keeps_the_name() {
         "then it is cut in its middle, its extension kept"
     );
     assert_eq!(shown(2), ["…xt"], "to three cells at least");
+}
+
+/// A region's size follows the position, and a narrow row drops it after the mode and before
+/// the position (ADR 0300, Q5).
+#[test]
+fn a_region_s_size_follows_the_position_and_drops_before_it() {
+    let mut editor = editor(Buffer::from_text("main.txt", "text\nmore\n"), 80);
+    let region = Selection {
+        mark: Some(0),
+        ..Selection::at(7)
+    };
+    let selections = &mut editor.current_mut().0.selections;
+    *selections = SelectionSet::from_parts(vec![region], 0).unwrap();
+    selections.set_mark_active(MarkActive::Active);
+    let status = status_of(&editor);
+    let shown = |columns| {
+        let text = text(&header(&status, columns));
+        assert!(text.chars().count() <= columns, "{columns}: {text:?}");
+        text.split_whitespace()
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(shown(35), ["main.txt", "Fundamental", "2:2", "2L", "7c"]);
+    assert_eq!(shown(34), ["main.txt", "2:2", "2L", "7c"], "the mode first");
+    assert_eq!(shown(21), ["main.txt", "2:2"], "then the region's size");
+    assert_eq!(shown(14), ["main.txt"], "then the position");
 }
 
 /// A note is cut at its end before the mode drops (ADR 0314).

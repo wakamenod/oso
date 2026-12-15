@@ -87,6 +87,9 @@ pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
         before,
         usage,
         after,
+        // The region's size while one shows, after the state, so that a narrow row cuts it
+        // before the position (ADR 0300, Q5).
+        span(&status.region[..], face),
         words,
         site,
         path,
@@ -96,7 +99,7 @@ pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
 }
 
 /// How many spans a modeline is drawn in.
-pub(super) const MODELINE_SPANS: usize = 22;
+pub(super) const MODELINE_SPANS: usize = 23;
 
 /// The spans of [`modeline_spans`] that begin with a sessions' mark, `⚠` or `●`, or a blank
 /// while the marks blink off: each its row and its index.
