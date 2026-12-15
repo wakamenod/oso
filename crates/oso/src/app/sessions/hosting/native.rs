@@ -478,12 +478,16 @@ impl App {
             Out::Asked(requested) => self.native_asked(key, *requested),
             Out::Paused { rest, kept } => self.native_paused(key, rest, *kept),
             Out::Ended { status, stderr } => {
+                let crashed = self.native_host_crashed(key);
                 let status = self.carried_end(key, status);
                 if self.hosting.natives.remotes.ending.remove(&key) {
                     self.sessions_touched();
                 }
                 self.compacting_ended(key);
                 self.native_ended(key, status, &stderr);
+                if crashed {
+                    self.note_host_crashed(key);
+                }
                 // The restart goes on once each session it ends has (part 4c).
                 self.native_ended_for_restart(key);
                 self.request_redraw();

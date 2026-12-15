@@ -23,9 +23,10 @@ perf_remote_target := "target/perf-remote"
 # never unify into oso (ADR 0231): oso looks for it next to its own executable. `just dev`'s
 # rebuilds are oso's alone, so a change to the helper needs `just dev` started again.
 view_helper_build := "cargo build --locked --quiet -p oso-view-helper --features oso-view-helper/helper"
-# A native session's host, built beside a dev oso for `OSO_DEV_SESSION_HOST` in a cargo
-# invocation of its own, as the view helper is (ADR 0312, step 3b). `just dev`'s rebuilds are
-# oso's alone, so a change to the host needs `just dev` started again.
+# A native session's host, built beside a dev oso in a cargo invocation of its own, as the view
+# helper is (ADR 0312, step 3b): for `[sessions] host`, `OSO_DEV_SESSION_HOST` and the hosted
+# e2e flows (step 7a). `just dev`'s rebuilds are oso's alone, so a change to the host needs
+# `just dev` started again.
 session_host_build := "cargo build --locked --quiet -p oso-session-host"
 # `e2e-remote` builds here, apart from target/debug, which the hook's `just ci` rebuilds
 # without the dev feature, so builds may go on during a run.
@@ -800,8 +801,9 @@ release-safety:
     # The dev hooks that have an instance, or only the ones a restart starts, say no
     # `native_pipes`, and the one that ends a carried `claude -p` in the gap (ADR 0281).
     markers="$markers OSO_DEV_NO_NATIVE_PIPES OSO_DEV_NEXT_NO_NATIVE_PIPES OSO_DEV_CARRIED_ENDED"
-    # The dev hook that starts native sessions through a host until hosts are on (ADR 0312).
-    markers="$markers OSO_DEV_SESSION_HOST"
+    # The dev hook that starts native sessions through a host until hosts are on, and the hosted
+    # flows' hooks: a shorter orphan timeout, and versions the hosts do not share (ADR 0312).
+    markers="$markers OSO_DEV_SESSION_HOST OSO_DEV_HOST_ORPHAN_MS OSO_DEV_HOST_VERSIONS"
     # The dev socket's keys and clicks posted to oso's own event queue, through a web page's keys
     # and into its view (ADR 0206).
     markers="$markers post-native-keys post-native-click"
@@ -952,8 +954,10 @@ e2e runs="1":
     set -euo pipefail
     [[ "{{runs}}" =~ ^[0-9]+$ ]] || { echo "error: not a number of runs: {{runs}}"; exit 1; }
     export RUST_LOG=oso=debug,wgpu=warn
-    # The flows that open pictures need the view helper beside the oso they run.
+    # The flows that open pictures need the view helper beside the oso they run, and the hosted
+    # flows the session host (ADR 0312, step 7a).
     {{view_helper_build}}
+    {{session_host_build}}
     for run in $(seq 1 {{runs}}); do
         cargo test --locked -p oso --features dev --test e2e -- --ignored --test-threads=1 \
             || { echo "e2e: run $run of {{runs}} failed"; exit 1; }
@@ -1009,6 +1013,10 @@ e2e-remote tests ref="":
     # The view helper beside oso (ADR 0231), where the ref has its `helper` feature.
     if grep -q '^helper = ' "$(dirname "$manifest")/crates/oso-view-helper/Cargo.toml" 2>/dev/null; then
         {{view_helper_build}} --manifest-path "$manifest" --target-dir "$PWD/$target"
+    fi
+    # The session host beside oso, for the hosted flows (ADR 0312, step 7a), where the ref has it.
+    if [ -f "$(dirname "$manifest")/crates/oso-session-host/Cargo.toml" ]; then
+        {{session_host_build}} --manifest-path "$manifest" --target-dir "$PWD/$target"
     fi
     echo "e2e-remote: ${filters[*]} from $what; host: $host; run: $run" | tee "$out/what.txt"
     # Runs there as the ssh user, never as the CI runner's, in a directory of its own (ADR 0166).
@@ -1082,8 +1090,9 @@ e2e-remote tests ref="":
     rsync -q "$exe" "$host:oso-e2e/$run/bin/e2e"
     bins=("$target/debug/oso" "$target/debug/fake-lsp-server" "$target/debug/fake-typewhisper")
     # A ref from before ADR 0191's E1 has no fake-enghi, and one before J2 no fake-je.
-    # Nor has one before ADR 0231's step 3 the view helper.
-    for fake in fake-enghi fake-je oso-view-helper; do
+    # Nor has one before ADR 0231's step 3 the view helper, nor one before ADR 0312's step 2 the
+    # session host.
+    for fake in fake-enghi fake-je oso-view-helper oso-session-host; do
         if [ -f "$target/debug/$fake" ]; then bins+=("$target/debug/$fake"); fi
     done
     rsync -q "${bins[@]}" "$host:oso-e2e/$run/bin/"

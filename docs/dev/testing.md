@@ -410,6 +410,14 @@ is polled through `get-state`. Failure messages name what was expected and never
 quote buffer text, so use `assert_visible_row`, and do not `assert_eq!` on a state
 that holds text.
 
+**Hosted flows** (`sessions/native/hosted_*`, macOS only, ADR 0312 step 7a) run native
+sessions through their hosts, with `[sessions] host = true`. Each has a runtime directory of its
+own (`session_hosts::Runtime`), a short scratch `XDG_RUNTIME_DIR`, so that its instances' and
+hosts' sockets are never the person's. `App::crash` kills only the harness's own child, with
+`SIGKILL`; at the end, the runtime directory sends `SIGTERM` only to the hosts in it that a look
+proves run the host built beside the oso under test, checked by their start time, and leaves
+any other. `just e2e` builds the host beside oso.
+
 **What is still manual,** through the `verify-in-app` skill or by hand: resizing
 the window, a real mouse wheel and trackpad (the `wheel` method stands in for them),
 real mouse buttons and the click that brings the window to the front (the `mouse` method

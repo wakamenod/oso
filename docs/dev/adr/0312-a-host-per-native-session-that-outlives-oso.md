@@ -5,7 +5,7 @@
   (2026-12-14); 3b built (2026-12-14); step 4 planned, 4a and 4b built (2026-12-14); step 5 built (2026-12-14);
   "Reading a connection, as amended" (2026-12-15); "The bridge's cut, as amended" (2026-12-15);
   step 6 planned and 6a built, with "The orphan timeout, as amended" (2026-12-15); 6b built
-  (2026-12-15)
+  (2026-12-15); step 7 planned and 7a-1 built (2026-12-15)
 - Date: 2026-12-13
 
 ## Context
@@ -874,6 +874,75 @@ Built on 2026-12-15, in oso. What the person sees of the hosts:
   or leave; what a stopped session's row names, and the echo; `oso hosts`' words, a stop with no
   terminal, one under its host, one of a host not proven, and a `n`, none of which signals. No
   end-to-end flow yet (step 7).
+
+## Step 7, as planned
+
+The author's choices on 2026-12-15, through oso-2's orchestrator:
+
+- **`[sessions] host` decides only what a new session starts through** (Q1 (a)). While it is
+  true, a new native session on macOS starts through a host, if the host is beside oso's
+  executable; it is off by default until 7b. It does not decide attaching: on macOS every
+  build attaches, at its start and through `oso-restart`, the orphaned hosts of its own state
+  directory whose sessions it has stopped, and `a` attaches one by hand. A restart's new
+  instance says whether it attaches before its configuration is read, and a host that runs
+  loses nothing by being attached; with the key off, no host starts, so there is none to attach
+  but one the person started before. This replaces step 4's "Only a dev build with
+  `OSO_DEV_SESSION_HOST` set attaches", and is a change to the trust model, approved in this
+  form: what is attached is unchanged, an orphaned host of this state directory that proves
+  itself, and only the build that may attach is wider.
+- **`OSO_DEV_SESSION_HOST` stays until 7b** (Q4 (a)), as `[sessions] host = true` in a dev build.
+- **Section 9's host crash is built in 7a:** a hosted stream whose connection ends with no end
+  of `claude`'s, while oso neither let the host go nor ended it, and whose host is gone within
+  1 s, says "claude's host ended unexpectedly." in the session's rows; the session stays stopped
+  and is not resumed by itself. `claude` is then checked by its ID and the start its host said;
+  one still running 5 s later is sent `SIGTERM`, its group while it leads one, by `Carried`'s
+  rules, on a thread of its own. This is a process-signalling gate, approved in this form.
+- **`a` in `*Session Hosts*`** (`session-host-attach`, `Person`) attaches the host at point when
+  its row says it is an orphaned host of this state directory whose session is stopped here; it
+  is looked at again and attached as one found at start, on a thread of its own, and another
+  oso's is not waited for. Any other row says why not.
+- **Two dev hooks**, in a dev build only, and named in `just release-safety`'s markers:
+  `OSO_DEV_HOST_ORPHAN_MS` makes oso send each host it starts or attaches `Orphan` with that
+  many milliseconds; `OSO_DEV_HOST_VERSIONS` (`A-B`) makes the versions an attach and a look
+  say, so that every host looks newer. A start says the build's versions always.
+- **7a in two PRs** (Q2 (a)). 7a-1: the above, and the flows `hosted_crash_mid_turn`,
+  `hosted_host_killed`, `hosted_orphan_timeout`, `hosted_skew` and `hosted_two_osos`. 7a-2:
+  `hosted_crash_with_ask`, `hosted_crash_sent`, `hosted_bridge` and `hosted_restart`. Then P2's
+  certificate half on the Mac mini, then 7b.
+- **Each hosted flow has a runtime directory of its own** (Q3 (a)), a short scratch
+  `XDG_RUNTIME_DIR`, so that its instances, its hosts and its sockets are never the person's.
+  The harness kills only its own oso child, by the handle it spawned, with `SIGKILL`; at the end
+  it sends `SIGTERM` only to the hosts whose sockets are in that directory, each proven a host
+  of the build under test by a look and checked by its start time, and leaves any other. A flow
+  that kills a host kills only one so proven.
+
+## Step 7a-1, as built
+
+Built on 2026-12-15, as "Step 7, as planned" has it, but for these:
+
+- **A host's crash leaves its session failed,** not marked stopped: its end comes with no
+  status, as that of any `claude` that dies does. It is not resumed by itself, and the rows say
+  "claude's host ended unexpectedly.".
+- **`g` in `*Session Hosts*` runs `session-hosts-refresh`** (`Look`), which looks again only
+  there. `M-x` leaves out a command bound only in a keymap not active, so step 6b's
+  `session-hosts`, bound to `g` there alone, was missing from `M-x` everywhere else, though the
+  echo names it. It is bound nowhere now.
+- **The harness proves a flow's hosts through `oso hosts`,** run with the flow's runtime
+  directory: a host lets only oso's own code look, so a test process cannot. It reads each
+  host's start time before and after, and keeps a host only where both agree; a row unreachable
+  or unverified is no host proven. What it signals is as planned. `attach::look_in` stays
+  private to the host's crate: oso-session-host's public API is unchanged.
+- **The flows,** macOS only: `hosted_crash_mid_turn`, `hosted_host_killed`,
+  `hosted_orphan_timeout`, `hosted_skew` and `hosted_two_osos`. Their stand-in `claude` writes
+  the uuids its transcript has on its lines, as the CLI does, by which a replay is matched. In
+  `hosted_two_osos` the last two osos start one after the other, as the harness's starts each
+  wait until the instance listens: one attaches the host, the other counts it.
+- **Moved for the size limit:** `claude`'s input through its host to `host/input.rs`, and the
+  configuration's `[sessions]` accessors to `configuration/sessions.rs`.
+- **Checks.** Unit: the key; what `a` says of a host it did not attach; a host gone with no
+  end said is a crash, and neither an end said nor a connection gone while the host runs is;
+  `M-x` listing `session-hosts`, and `g` in the list. End to end, on a MacBook one at a time: the five flows, and the
+  restart and carried flows, which every macOS build's attaching now reaches.
 
 ## The orphan timeout, as amended
 

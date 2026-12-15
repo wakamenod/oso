@@ -144,6 +144,7 @@ fn order(gate: ByGate, space: Option<crate::sessions::start::SpaceStart>) -> sup
             effort: None,
             past: None,
             tui_to_end: None,
+            host: false,
         }),
         brief: None,
         steer_worktrees: false,

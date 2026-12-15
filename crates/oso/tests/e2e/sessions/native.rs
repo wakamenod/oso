@@ -586,7 +586,20 @@ mod carried_streaming;
 mod compose;
 mod composed;
 mod follow;
+// Hosts run on macOS only for now (ADR 0312, step 8).
 mod front;
+#[cfg(target_os = "macos")]
+mod hosted;
+#[cfg(target_os = "macos")]
+mod hosted_crash_mid_turn;
+#[cfg(target_os = "macos")]
+mod hosted_host_killed;
+#[cfg(target_os = "macos")]
+mod hosted_orphan_timeout;
+#[cfg(target_os = "macos")]
+mod hosted_skew;
+#[cfg(target_os = "macos")]
+mod hosted_two_osos;
 mod image;
 mod interrupt;
 mod jump;

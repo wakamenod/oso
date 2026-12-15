@@ -37,7 +37,7 @@
 //!   and the reader reads what it replays (`replay`) before its live lines.
 
 use std::ffi::OsString;
-use std::io::{self, Write};
+use std::io;
 use std::os::fd::AsFd as _;
 use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::MetadataExt as _;
@@ -46,16 +46,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use oso_platform::control::ControlStream;
 use oso_platform::process::{self, Child, Executable, PassedFd, Signal, Sink, Source, Spawn};
-use oso_session_host::limits::{LOOK_AGAIN, MAX_LINE, QUIET_PEER};
+use oso_session_host::limits::{LOOK_AGAIN, QUIET_PEER};
 use oso_session_host::wire::{
     Claude, FromHost, Kind, Rereading, Signal as HostSignal, Spec, StateDir, ToHost, VERSIONS,
     read_frame, write_frame,
 };
 
+use input::Input;
 use replay::{Replay, Settled};
 
 use super::batch::{self, Acks};
@@ -98,6 +99,13 @@ pub struct Connected {
     host: Host,
     connection: ControlStream,
     claude: u32,
+    /// When `claude` started, as its host read it.
+    claude_started: SystemTime,
+}
+
+/// The time `ns` nanoseconds after the epoch, as a host says when `claude` started.
+fn since_epoch(ns: u64) -> SystemTime {
+    std::time::UNIX_EPOCH + Duration::from_nanos(ns)
 }
 
 /// A session's host: oso's child, or one an earlier oso started that this one attached.
@@ -165,10 +173,11 @@ pub fn connect(host: &Executable, claude: &ClaudeStart<'_>) -> io::Result<Connec
             Ok(pid)
         });
     match hello {
-        Ok(claude) => Ok(Connected {
+        Ok((claude, claude_started)) => Ok(Connected {
             host: Host::Child(host),
             connection: ours,
             claude,
+            claude_started,
         }),
         Err(e) => {
             let _ = lock(&host).terminate();
@@ -201,12 +210,12 @@ fn spec(claude: &ClaudeStart<'_>) -> io::Result<Spec> {
     })
 }
 
-/// The host's hello: its `claude`'s id, if it runs.
-fn hello(from: &mut ControlStream) -> io::Result<u32> {
+/// The host's hello: its `claude`'s id and when it started, if it runs.
+fn hello(from: &mut ControlStream) -> io::Result<(u32, SystemTime)> {
     let body = read_frame(from)?.ok_or(io::ErrorKind::UnexpectedEof)?;
     match FromHost::from_body(&body)? {
         FromHost::Hello(hello) => match hello.claude {
-            Claude::Running { pid, .. } => Ok(pid),
+            Claude::Running { pid, started_ns } => Ok((pid, since_epoch(started_ns))),
             Claude::Ended(_) => Err(io::Error::other("the host's claude has ended")),
         },
         FromHost::Refused(why) => Err(io::Error::other(format!("the host refused: {why:?}"))),
@@ -239,7 +248,12 @@ fn lock(child: &Mutex<Child>) -> std::sync::MutexGuard<'_, Child> {
 pub(super) struct Hosted {
     host: Host,
     claude: u32,
+    claude_started: SystemTime,
     frames: Sender<Vec<u8>>,
+    /// This oso let the host go, or sent it `SIGTERM`: its connection's end is no crash.
+    let_go: AtomicBool,
+    /// The host ended with no end of `claude`'s said (ADR 0312, section 9).
+    crashed: AtomicBool,
     /// `claude` ended, or the connection did.
     ended: AtomicBool,
     /// Its exit code, if it exited and the host said.
@@ -271,12 +285,19 @@ impl Hosted {
 
     /// Sends the host `SIGTERM`: it ends `claude` as a stop does, then itself.
     pub(super) fn kill(&self) {
+        self.let_go.store(true, Ordering::Release);
         self.host.terminate();
+    }
+
+    /// Whether the host ended with no end of `claude`'s said: it crashed, or was killed.
+    pub(super) fn crashed(&self) -> bool {
+        self.crashed.load(Ordering::Acquire)
     }
 
     /// Lets the host go: it keeps `claude`, its input open, for the next oso (ADR 0312, step
     /// 5). If this oso has gone before it is written, the connection's close does the same.
     pub(super) fn detach(&self) {
+        self.let_go.store(true, Ordering::Release);
         let _ = self.frames.send(ToHost::Detach.to_bytes());
     }
 
@@ -328,12 +349,16 @@ impl Stream {
             host,
             connection,
             claude,
+            claude_started,
         } = connected;
         let (frames, to_write) = mpsc::channel();
         let hosted = Arc::new(Process::Hosted(Hosted {
             host,
             claude,
+            claude_started,
             frames: frames.clone(),
+            let_go: AtomicBool::new(false),
+            crashed: AtomicBool::new(false),
             ended: AtomicBool::new(false),
             status: Mutex::new(None),
         }));
@@ -365,6 +390,10 @@ impl Stream {
             let _ = acks.send(ToHost::Ack(seq).to_bytes());
         });
         let pins = frames.clone();
+        // A dev build's shorter orphan timeout, for an end-to-end flow (step 7a).
+        if let Some(ms) = switch::orphan_ms() {
+            let _ = frames.send(ToHost::Orphan(ms).to_bytes());
+        }
         let started = named("oso-native-host-write", move || {
             write_frames(connection, &to_write);
         })
@@ -429,6 +458,7 @@ fn read(
         pinned: Vec::new(),
         stderr: Vec::new(),
         status: None,
+        end_read: false,
         // No turn runs before the first message, nor after a result.
         between_turns: true,
     };
@@ -450,6 +480,9 @@ fn read(
         };
         ended = !reader.line(line, None, None, queue, pins);
     }
+    if !reader.end_read {
+        crashed::look(hosted);
+    }
     hosted.end(reader.status);
     let stderr = String::from_utf8_lossy(&reader.stderr).into_owned();
     let _ = queue.send(Item::Ended {
@@ -466,6 +499,8 @@ struct Reader {
     stderr: Vec<u8>,
     /// `claude`'s exit code, once its end came with one.
     status: Option<i32>,
+    /// Whether the host said `claude`'s end.
+    end_read: bool,
     between_turns: bool,
 }
 
@@ -512,6 +547,7 @@ impl Reader {
                 Some(Item::Event(Event::Unreadable { bytes }))
             }
             Kind::End(end) => {
+                self.end_read = true;
                 self.status = match end {
                     oso_session_host::wire::End::Code(code) => Some(code),
                     _ => None,
@@ -548,52 +584,12 @@ fn pin(kept: &Kept, pinned: &mut Vec<u64>, frames: &Sender<Vec<u8>>) {
     }
 }
 
-/// `claude`'s input through the host: each whole line written goes as one input frame, and
-/// its end closes `claude`'s input.
-struct Input {
-    frames: Sender<Vec<u8>>,
-    /// What was written of the line under way.
-    line: Vec<u8>,
-}
-
-impl Write for Input {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        for piece in bytes.split_inclusive(|byte| *byte == b'\n') {
-            let (text, whole) = match piece.strip_suffix(b"\n") {
-                Some(text) => (text, true),
-                None => (piece, false),
-            };
-            if self.line.len() + text.len() > MAX_LINE {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidInput,
-                    "a line over the host's limit",
-                ));
-            }
-            self.line.extend_from_slice(text);
-            if whole {
-                let line = std::mem::take(&mut self.line);
-                (self.frames.send(ToHost::Input(line).to_bytes()))
-                    .map_err(|_| io::Error::from(io::ErrorKind::BrokenPipe))?;
-            }
-        }
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-impl Drop for Input {
-    fn drop(&mut self) {
-        let _ = self.frames.send(ToHost::CloseInput.to_bytes());
-    }
-}
-
+mod crashed;
 pub mod found;
+mod input;
 mod switch;
 
-pub use switch::{beside, may_attach, wanted};
+pub use switch::{beside, may_attach, present, versions, wanted};
 mod replay;
 #[cfg(test)]
 mod tests;

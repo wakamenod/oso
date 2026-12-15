@@ -396,6 +396,12 @@ impl Stream {
         self.process.host_id()
     }
 
+    /// Whether the process's host ended with no end of its said: it crashed, or was killed
+    /// (ADR 0312, section 9). Said before the stream's end is handed on.
+    pub fn host_crashed(&self) -> bool {
+        self.process.host_crashed()
+    }
+
     /// Keeps `blob` in the process's host for the next oso (`carry::host_blob`), in place of
     /// what it held; nothing without a host (ADR 0312, step 4a).
     pub fn keep_in_host(&self, blob: Vec<u8>) {

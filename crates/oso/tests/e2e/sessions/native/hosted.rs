@@ -1,0 +1,234 @@
+//! What the hosted flows share (ADR 0312, step 7a): a native session through its host, with
+//! `[sessions] host = true`, in a runtime directory of the flow's own, and a fake `claude -p`
+//! whose first turn prints its first half and waits for the flow's word before the rest.
+//!
+//! Must not depend on: the app's internals; this drives real instances over their sockets.
+//! Only the harness's own instances are killed, and only hosts proven in the flow's own
+//! runtime directory are signalled (`session_hosts`).
+
+use std::ffi::OsStr;
+use std::fs;
+use std::io::Write as _;
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+use super::super::super::harness::App;
+use super::super::super::session_hosts::{Host, Runtime};
+use super::super::super::spaces::trust_restricted;
+use super::super::super::worktrees::keys;
+use super::modes::send;
+use super::restart::session_id;
+use super::{Flow, in_composer, text};
+
+/// The fake: its arguments in `run.N`, its process ID in `pid.N`, what it read in `in.N`. Its
+/// lines carry the uuids its transcript has, as the CLI's do, by which a replay is matched. Its
+/// first turn prints its first half, waits for `go`, then prints the rest and ends; a later
+/// turn answers at once. `initialize` is refused, so that no request of oso's waits.
+const FAKE: &str = r#"#!/bin/sh
+dir='DIR'
+n=$(ls "$dir" | grep -c '^run\.')
+n=$((n+1))
+for a in "$@"; do printf 'arg %s\n' "$a"; done > "$dir/tmp.$n"
+mv "$dir/tmp.$n" "$dir/run.$n"
+echo $$ > "$dir/pid.$n"
+turns=0
+while IFS= read -r line; do
+  printf '%s\n' "$line" >> "$dir/in.$n"
+  case "$line" in
+    *'"control_request"'*)
+      id=$(printf '%s\n' "$line" | sed 's/.*"request_id":"\([^"]*\)".*/\1/')
+      printf '{"type":"control_response","response":{"subtype":"error","request_id":"%s","error":"unsupported"}}\n' "$id" ;;
+    *'"type":"user"'*)
+      turns=$((turns+1))
+      if [ "$turns" = 1 ]; then
+        printf '%s\n' '{"type":"system","subtype":"init","cwd":"/w","session_id":"s","permissionMode":"default","capabilities":[]}'
+        printf '%s\n' '{"type":"assistant","uuid":"a1","message":{"id":"m1","content":[{"type":"text","text":"First half."}]}}'
+        while [ ! -f "$dir/go" ]; do sleep 0.1; done
+        printf '%s\n' '{"type":"assistant","uuid":"a2","message":{"id":"m2","content":[{"type":"text","text":"Second half."}]}}'
+        printf '%s\n' '{"type":"result","subtype":"success","duration_ms":900}'
+      else
+        printf '{"type":"assistant","uuid":"a%s","message":{"id":"m%s","content":[{"type":"text","text":"Answered turn %s."}]}}\n' "$((turns+1))" "$((turns+1))" "$turns"
+        printf '%s\n' '{"type":"result","subtype":"success","duration_ms":100}'
+      fi ;;
+  esac
+done
+"#;
+
+/// The session's buffer.
+pub(super) const SESSION: &str = "*claude: proj*";
+
+/// A hosted flow: the native flow's scratch, project and fake, sessions through their hosts,
+/// and a runtime directory of its own, which goes last.
+pub(super) struct Hosted {
+    pub(super) flow: Flow,
+    pub(super) runtime: Runtime,
+}
+
+impl Hosted {
+    pub(super) fn new(test: &str) -> Self {
+        let runtime = Runtime::new();
+        let flow = Flow::with(test, FAKE, "");
+        let mut config = fs::OpenOptions::new()
+            .append(true)
+            .open(&flow.config)
+            .unwrap();
+        config.write_all(b"host = true\n").unwrap();
+        fs::create_dir_all(flow.scratch.path().join("home")).unwrap();
+        Self { flow, runtime }
+    }
+
+    /// An instance on the flow's state directory, with `more` set, once ready.
+    pub(super) fn start(&self, more: &[(&str, &OsStr)]) -> App {
+        let home = self.flow.scratch.path().join("home");
+        let mut set = vec![("HOME", home.as_os_str()), self.runtime.variable()];
+        set.extend_from_slice(more);
+        let mut app = App::start_with_config_and_env(&self.flow.project, &self.flow.config, &set);
+        app.wait_until_ready();
+        app
+    }
+
+    /// Starts a session in `app` and its first turn, which prints its first half and waits:
+    /// its process ID, once its host has it.
+    pub(super) fn start_turn(&self, app: &mut App) -> u32 {
+        app.open_file(&self.flow.project.join("notes.md"));
+        trust_restricted(app, "proj");
+        app.wait_for("the project trusted", |state| {
+            !state["modeline"]
+                .as_str()
+                .unwrap_or("")
+                .contains("restricted")
+        });
+        app.run_command("claude", None).unwrap();
+        app.wait_for("the composer", in_composer);
+        send(app, "one");
+        let pid: u32 = self.flow.wait_for_file("pid.1").trim().parse().unwrap();
+        shows(app, "First half.");
+        let id = session_id(&self.flow);
+        self.transcript(&id);
+        self.runtime.wait_for_hosts(
+            "the session's host, owned",
+            |hosts| matches!(hosts, [host] if host.owner == Some(app.pid()) && host.about.ends_with("claude running")),
+        );
+        pid
+    }
+
+    /// The flow's one host, proven.
+    pub(super) fn host(&self) -> Host {
+        let hosts = self
+            .runtime
+            .wait_for_hosts("one host", |hosts| hosts.len() == 1);
+        hosts[0].clone()
+    }
+
+    /// Lets the fake's first turn go on.
+    pub(super) fn go(&self) {
+        self.flow.scratch.write("go", b"");
+    }
+
+    /// Writes session `id`'s transcript as the CLI writes it, under the flow's home: the
+    /// person's message, then the first half, which the fake printed.
+    fn transcript(&self, id: &str) {
+        let project = fs::canonicalize(&self.flow.project).unwrap();
+        let slug: String = (project.to_string_lossy().chars())
+            .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
+            .collect();
+        let dir = (self.flow.scratch.path())
+            .join("home/.claude/projects")
+            .join(slug);
+        fs::create_dir_all(&dir).unwrap();
+        // In the CLI's order of keys: its reader takes no line of `json!`'s, whose keys are sorted.
+        let cwd = serde_json::to_string(&project).unwrap();
+        let user = format!(
+            r#"{{"parentUuid":null,"isSidechain":false,"promptSource":"sdk","cwd":{cwd},"sessionId":"{id}","type":"user","message":{{"role":"user","content":"one"}},"uuid":"u1"}}"#
+        );
+        let half = format!(
+            r#"{{"parentUuid":"u1","isSidechain":false,"cwd":{cwd},"sessionId":"{id}","type":"assistant","message":{{"id":"m1","role":"assistant","content":[{{"type":"text","text":"First half."}}]}},"uuid":"a1"}}"#
+        );
+        fs::write(dir.join(format!("{id}.jsonl")), format!("{user}\n{half}\n")).unwrap();
+    }
+
+    /// Whether the fake was started more than once.
+    pub(super) fn started_again(&self) -> bool {
+        self.flow.scratch.path().join("run.2").exists()
+    }
+}
+
+/// Shows the session's transcript in `app`'s selected window.
+pub(super) fn show_session(app: &mut App) {
+    app.send_keys("C-x b");
+    app.send_keys(&keys(SESSION));
+    app.send_keys("RET");
+    app.wait_for("the session's buffer", |state| {
+        state["buffer"]["name"] == SESSION
+    });
+}
+
+/// Waits until `app`'s transcript, selected, says `row`; else fails with what it said.
+pub(super) fn shows(app: &mut App, row: &str) -> String {
+    if in_composer(&app.state()) {
+        app.send_keys("C-c C-o");
+    }
+    let since = Instant::now();
+    loop {
+        let state = app.state();
+        let text = text(&state);
+        if state["buffer"]["name"] == SESSION && text.contains(row) {
+            return text;
+        }
+        assert!(
+            since.elapsed() < Duration::from_secs(30),
+            "no {row:?} in {}:\n{text}",
+            state["buffer"]["name"]
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Waits until the echo area says something with `what`.
+pub(super) fn echo_says(app: &mut App, what: &str) {
+    app.wait_for(&format!("the echo saying {what:?}"), |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.contains(what))
+    });
+}
+
+/// Shows `*Session Hosts*` in `app`, filled, and puts point on the row of host `pid`: its text.
+pub(super) fn host_row(app: &mut App, pid: u32) -> String {
+    app.send_keys(&format!("M-x {} RET", keys("session-hosts")));
+    let pid = format!("{pid:>7}  ");
+    let state = app.wait_for("the host's row", |state| {
+        state["buffer"]["name"] == "*Session Hosts*"
+            && rows(state).iter().any(|row| row.starts_with(&pid))
+    });
+    let rows = rows(&state);
+    let at = rows.iter().position(|row| row.starts_with(&pid)).unwrap();
+    app.send_keys("M-<");
+    for _ in 0..at {
+        app.send_keys("n");
+    }
+    app.wait_for("point on the host's row", |state| {
+        state["cursor"]["row"] == at
+    });
+    rows[at].clone()
+}
+
+fn rows(state: &Value) -> Vec<String> {
+    (state["text"]["rows"].as_array().into_iter().flatten())
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Whether process `pid` has gone within `within`.
+pub(super) fn gone_within(pid: u32, within: Duration) -> bool {
+    let since = Instant::now();
+    while since.elapsed() < within {
+        if matches!(oso_platform::process::start_time(pid), Ok(None)) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    false
+}

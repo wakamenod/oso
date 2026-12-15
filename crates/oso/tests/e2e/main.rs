@@ -84,6 +84,9 @@ mod row_scroll;
 mod scaled_lines;
 #[cfg(target_os = "macos")]
 mod secure;
+// Hosts run on macOS only for now (ADR 0312, step 8).
+#[cfg(target_os = "macos")]
+mod session_hosts;
 mod session_tools;
 mod sessions;
 mod sessions_tree;

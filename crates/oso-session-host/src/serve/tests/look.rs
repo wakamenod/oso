@@ -115,7 +115,9 @@ mod proven {
     /// orphan timeout again: looked at all the time, it still ends on time.
     #[test]
     fn a_look_never_holds_an_orphaned_host_past_its_timeout() {
-        let mut started = start_with("/bin/cat", &[], &[(ORPHAN_MS, "1500")]);
+        // Long enough for the first look: on macOS its proof can take over a second while
+        // the crate's tests run in parallel.
+        let mut started = start_with("/bin/cat", &[], &[(ORPHAN_MS, "4000")]);
         hello(&mut started.owner);
         detach(&mut started.owner);
         let detached = Instant::now();
@@ -137,7 +139,7 @@ mod proven {
             std::thread::sleep(Duration::from_millis(100));
         }
         assert!(
-            detached.elapsed() >= Duration::from_millis(1500),
+            detached.elapsed() >= Duration::from_millis(4000),
             "ended before its timeout"
         );
     }

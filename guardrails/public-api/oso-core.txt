@@ -3540,6 +3540,7 @@ pub oso_core::editor::SessionRequest::ForkConversation::session: alloc::string::
 pub oso_core::editor::SessionRequest::GoToConversation
 pub oso_core::editor::SessionRequest::GoToConversation::message: usize
 pub oso_core::editor::SessionRequest::GoToConversation::session: alloc::string::String
+pub oso_core::editor::SessionRequest::HostAttach
 pub oso_core::editor::SessionRequest::HostStop
 pub oso_core::editor::SessionRequest::Hosts
 pub oso_core::editor::SessionRequest::Native

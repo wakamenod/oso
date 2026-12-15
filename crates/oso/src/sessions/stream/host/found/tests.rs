@@ -159,3 +159,18 @@ fn a_stopped_sessions_row_names_only_what_is_its_hosts() {
     assert_eq!(Why::NotStopped.says(), None);
     assert_eq!(Why::Unseen(Unseen::Older).says(), None);
 }
+
+/// What the person's `a` says of a host it did not attach (step 7a).
+#[test]
+fn a_host_not_attached_by_a_says_why() {
+    assert_eq!(Why::Owned(Some(7)).not_attached(), "another oso has it");
+    assert_eq!(
+        Why::NotStopped.not_attached(),
+        "its session is not one stopped here"
+    );
+    assert_eq!(
+        Why::Unseen(Unseen::Unspoken).not_attached(),
+        "from a newer oso"
+    );
+    assert_eq!(Why::NotAttached.not_attached(), "it could not be attached");
+}

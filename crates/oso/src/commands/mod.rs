@@ -768,8 +768,10 @@ mod tests {
         "session-fix-error",
         "session-stop",
         "sessions-resume",
-        // A stop of a native session's host ends a process (ADR 0312, step 6b).
+        // A stop of a native session's host ends a process (ADR 0312, step 6b), and an attach
+        // takes a session over from a host no oso has (step 7a).
         "session-host-stop",
+        "session-host-attach",
         // What puts a session's terminal or `*Spaces*` in front of the person's keys, and
         // what changes which sessions ask for them (ADR 0121, step 3).
         "sessions",

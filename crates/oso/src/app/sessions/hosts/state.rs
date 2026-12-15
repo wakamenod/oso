@@ -23,6 +23,8 @@ pub(in crate::app) struct Hosts {
     pub(super) token: u64,
     /// Its rows, a host a line after the first.
     pub(super) rows: Vec<crate::sessions::hosts::Seen>,
+    /// This oso's state directory, as the look that filled the rows read it.
+    pub(super) state_dir: Option<oso_session_host::wire::StateDir>,
     /// The stop a question asks, until it closes.
     stop: Option<(PromptId, Stop)>,
     /// The hosts found at start and not attached, by the stopped session each runs.
@@ -49,11 +51,12 @@ pub(super) struct Left {
 }
 
 impl App {
-    /// `session-hosts` and `session-host-stop`.
+    /// `session-hosts`, `session-host-stop` and `session-host-attach`.
     pub(in crate::app) fn hosts_request(&mut self, request: SessionRequest) {
         match request {
             SessionRequest::Hosts => self.list_hosts(),
             SessionRequest::HostStop => self.stop_host(),
+            SessionRequest::HostAttach => self.attach_host(),
             _ => {}
         }
     }

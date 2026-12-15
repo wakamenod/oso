@@ -200,6 +200,8 @@ impl App {
             #[cfg(unix)]
             UserEvent::HostsFound(found, restarted) => self.hosts_found(*found, restarted),
             #[cfg(unix)]
+            UserEvent::HostAttached(pid, found) => self.host_attached(pid, *found),
+            #[cfg(unix)]
             UserEvent::HostsListed(token, listed) => self.hosts_listed(token, *listed),
             UserEvent::StoppedPast(key, past) => self.native_stopped_past(key, *past),
             UserEvent::RemoteLooked(looked) => self.remote_looked(looked),

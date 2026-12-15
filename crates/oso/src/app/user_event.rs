@@ -220,6 +220,9 @@ pub enum UserEvent {
     /// (ADR 0312, step 4b); after a restart, if it says so (step 5).
     #[cfg(unix)]
     HostsFound(Box<crate::sessions::stream::host::found::Hosts>, bool),
+    /// The host the person's `a` asked for, by its ID, attached or not (ADR 0312, step 7a).
+    #[cfg(unix)]
+    HostAttached(u32, Box<crate::sessions::stream::host::found::Hosts>),
     /// `session-hosts`' look, by its token, ended (ADR 0312, step 6b).
     #[cfg(unix)]
     HostsListed(u64, Box<sessions::HostsListed>),

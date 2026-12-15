@@ -14,8 +14,6 @@
 
 use std::io::{self, BufRead, IsTerminal as _, Write};
 
-use oso_session_host::wire::VERSIONS;
-
 use super::{Known, Seen, about, look_all, row, state_dir, stop, under};
 
 /// The word that runs this instead of the editor.
@@ -49,7 +47,7 @@ pub(crate) fn main_if_requested() -> Option<i32> {
         let _ = writeln!(errors, "oso hosts: oso's own executable could not be found");
         return Some(1);
     };
-    let seen = match look_all(VERSIONS, &program) {
+    let seen = match look_all(crate::sessions::stream::host::versions(), &program) {
         Ok(seen) => seen,
         // No private directory: no host has run.
         Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),

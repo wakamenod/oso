@@ -43,6 +43,7 @@ pub(super) fn native_with(remote: connect::Leave) -> Runs {
         effort: None,
         past: None,
         tui_to_end: None,
+        host: false,
     })
 }
 

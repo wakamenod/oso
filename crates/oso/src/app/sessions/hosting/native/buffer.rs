@@ -155,6 +155,7 @@ impl App {
             effort,
             past: None,
             tui_to_end: None,
+            host: self.configuration.session_host(),
         }
     }
 

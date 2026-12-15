@@ -12,7 +12,12 @@
 //!   process is still the one that started when it was looked at, and only one proven a host.
 //! - `session-stop` on a stopped session whose host another oso has asks the same, and stops
 //!   that host so.
+//! - `a` attaches an orphaned host of this state directory whose session is stopped here, as
+//!   one found at start is attached (step 7a): the host another oso of this state directory
+//!   left when it crashed, which no oso takes by itself.
 
+#[cfg(unix)]
+mod attaching;
 #[cfg(unix)]
 mod listing;
 #[cfg(unix)]
@@ -21,6 +26,12 @@ mod state;
 pub(crate) use listing::Listed;
 #[cfg(unix)]
 pub(in crate::app) use state::Hosts;
+
+/// Whether `request` is one of the session hosts' (ADR 0312, steps 6b and 7a).
+pub(in crate::app) fn is_hosts(request: &oso_core::editor::SessionRequest) -> bool {
+    use oso_core::editor::SessionRequest::{HostAttach, HostStop, Hosts};
+    matches!(request, Hosts | HostStop | HostAttach)
+}
 
 // Hosts run on Unix only.
 #[cfg(not(unix))]
