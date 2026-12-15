@@ -172,6 +172,13 @@ before stays in `oso.app.new`, and `browser-rollback` asks whether to roll back 
 `~/Applications/oso.app.new`: the oso before, opened so while the new one is on trial, rolls
 it back itself.
 
+A session started with `[sessions] host` runs in a host from the oso that started it, and the
+next oso attaches it only while that oso's files are on disk. So when an install or a rollback
+would remove an oso that a host still runs from, oso moves it into `browser/kept/` in its
+state directory instead. It removes it at a later start or daily check, once no host runs from
+it. Each start says in `*Messages*` what stays there, about 400 MB for each oso kept.
+`dist-install.sh` likewise refuses to replace a dist while a session's host runs from it.
+
 ### The self-built CEF for oso built from source
 
 When the CDN has no CEF as new as the one oso's maintainers built, the dists carry theirs

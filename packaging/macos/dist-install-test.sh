@@ -87,10 +87,18 @@ cat > "$bin/xcrun" <<'EOF'
 echo "xcrun $*" >> "$FAKE/calls"
 exit "$(cat "$FAKE/stapler.rc")"
 EOF
+# pgrep: what `$FAKE/running` names runs, a program of the bundle a line: `oso`, or
+# `oso-session-host`, matched against the pattern asked for.
 cat > "$bin/pgrep" <<'EOF'
 #!/bin/bash
-[ -e "$FAKE/running" ] && echo 4242
-[ -e "$FAKE/running" ]
+[ -e "$FAKE/running" ] || exit 1
+while IFS= read -r name; do
+    if [[ "$*" == *"/MacOS/$name("* ]]; then
+        echo 4242
+        exit 0
+    fi
+done < "$FAKE/running"
+exit 1
 EOF
 chmod +x "$bin"/*
 
@@ -266,10 +274,16 @@ app "$tmp/home/Applications" 3
 expect "the same dist there already" "" "is dist-3 already, not older than the newest, dist-3"
 fresh
 app "$tmp/home/Applications" 2
-touch "$fake/running"
+echo oso > "$fake/running"
 expect "an older dist, running" "" "oso dist-2 is running: quit it"
 check "running: said before the token is asked" "! grep -q 'Token' '$tmp/out' && ! grep -q '^curl' '$fake/calls' 2>/dev/null"
 check "running: the old app stays" "[ \"\$(plutil -extract CFBundleVersion raw '$target/Contents/Info.plist')\" = 2 ]"
+fresh
+app "$tmp/home/Applications" 2
+echo oso-session-host > "$fake/running"
+expect "an older dist, a session's host from it running" "" "a session's host of oso dist-2 still runs"
+check "host running: said before the token is asked" "! grep -q 'Token' '$tmp/out' && ! grep -q '^curl' '$fake/calls' 2>/dev/null"
+check "host running: the old app stays" "[ \"\$(plutil -extract CFBundleVersion raw '$target/Contents/Info.plist')\" = 2 ]"
 fresh
 app "$tmp/home/Applications" 2
 expect "an older dist, not running: replaced" "installed dist-3" ""

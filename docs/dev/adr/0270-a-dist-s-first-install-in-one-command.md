@@ -1,7 +1,9 @@
 # 0270. A dist's first install in one command
 
 - Status: Accepted (the author, 2026-12-11, through the orchestrator), amended by
-  [ADR 0271](0271-dev-installs-fetch-the-self-built-cef.md) (`dist-install.sh token`); built
+  [ADR 0271](0271-dev-installs-fetch-the-self-built-cef.md) (`dist-install.sh token`) and
+  [ADR 0320](0320-the-updater-keeps-a-bundle-a-host-runs-from.md) (no host of the older
+  dist running); built
 - Date: 2026-12-11
 
 ## Context
@@ -45,7 +47,8 @@ install. It is a new channel: a script from the public repository, run by the pe
 - **Where:** `~/Applications/oso.app`, where a dist updates itself. One there already must be
   an older dist and not running (`pgrep` on its executable): it is asked to quit (`C-x C-c`),
   then replaced. Anything else (a dev install, the same or a newer dist) is left as it is and
-  the script stops, before it asks for the token when it can tell.
+  the script stops, before it asks for the token when it can tell. (Since ADR 0320, no
+  session's host may run from it either, `pgrep` on `oso-session-host`.)
 - **The keychain item:** ADR 0212's, made as ADR 0212 says: `add-generic-password -U -s
   io.github.wakamenod.oso.dists -a OWNER/DISTS -T ~/Applications/oso.app -w TOKEN`, fed to
   `security -i`; then read back with `find-generic-password` (attributes only). ADR 0212's

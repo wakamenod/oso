@@ -386,6 +386,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   and spctl, and kept waiting in `browser/dist/<N>/`. B7b's question then offers it
   (`app/browser_update/install/offer.rs`), `update::stage_app` moves it to `oso.app.new`, and
   B7b's swap, trial and rollback install it, the note naming it `dist-N`.
+  Where an install or the start after a rollback would remove a bundle that a process still
+  runs from, a session's host of the build before, `update`'s `aside` keeps it in
+  `browser/kept/` until none does (`oso_platform::process::running_from`, ADR 0320).
 - **CEF itself** (`app/browser.rs`, `app/browser/`, ADR 0206, steps B1d and B2), with the same
   feature: the first page asked for starts `oso-browser-load`, which checks and loads the
   framework of `oso.app` while `oso-browser-extensions` verifies and unpacks the extensions

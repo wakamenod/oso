@@ -24,6 +24,7 @@ use std::time::SystemTime;
 use oso_platform::file_meta;
 use oso_platform::signature::{self, Signer};
 
+use super::aside::{self, Done};
 use super::list::{self, LIST_LIMIT, Version};
 use super::note::{self, Note, State, identity, new_of};
 use super::self_list::{self, SelfLine};
@@ -342,8 +343,20 @@ pub(super) fn stage_with(
 }
 
 /// Removes `oso.app.new` if the note in `browser` names it as oso's own copy, a rollback
-/// kept or a staged build replaced; refuses one oso did not make.
+/// kept or a staged build replaced, or moves it into `browser/kept/` while a process runs from
+/// it, a session's host of the build before (ADR 0320); refuses one oso did not make. The
+/// caller holds the note's lock.
 pub(super) fn clear_new(browser: &Path, app: &Path, new: &Path) -> Result<(), String> {
+    clear_new_with(browser, app, new, &oso_platform::process::running_from)
+}
+
+/// [`clear_new`], asking `in_use` whether a process runs from the copy.
+pub(super) fn clear_new_with(
+    browser: &Path,
+    app: &Path,
+    new: &Path,
+    in_use: aside::InUse<'_>,
+) -> Result<(), String> {
     if fs::symlink_metadata(new).is_err() {
         return Ok(());
     }
@@ -357,7 +370,19 @@ pub(super) fn clear_new(browser: &Path, app: &Path, new: &Path) -> Result<(), St
             new.display()
         ));
     }
-    remove_tree(new).map_err(|e| format!("cannot remove the copy kept for a rollback: {e}"))?;
+    let built = aside::built(new);
+    match aside::remove_or_keep(browser, new, &built, in_use) {
+        Ok(Done::Removed) => {}
+        Ok(Done::Kept(at)) => log::info!(
+            "the updater kept {built} aside in {}, as a process runs from it",
+            at.display()
+        ),
+        Err(e) => {
+            return Err(format!(
+                "cannot remove the copy kept for a rollback, nor keep it aside while a process runs from it: {e}"
+            ));
+        }
+    }
     note::remove(browser).map_err(|e| e.to_string())
 }
 

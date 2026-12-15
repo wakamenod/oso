@@ -23,7 +23,8 @@
 #          Gatekeeper's "Notarized Developer ID"; the dist mark; the line's build number,
 #          version and CEF.
 #       4. Into ~/Applications/oso.app. One there already must be an older dist, and not
-#          running.
+#          running, nor any session's host from it, which would be left without its code and
+#          could not be attached again (ADR 0320).
 #       5. The token as the keychain item oso reads (service io.github.wakamenod.oso.dists,
 #          account OWNER/DISTS), which oso alone may read without asking, fed to `security`
 #          on its standard input. Then the command to run if macOS asks before oso reads it.
@@ -125,11 +126,13 @@ team_of() {
     codesign -dv "$1" 2>&1 | sed -n 's/^TeamIdentifier=\([A-Z0-9]\{10\}\)$/\1/p'
 }
 
-# Stops if the dist `have` at `target` is running.
+# Stops if the dist `have` at `target` is running, or a session's host from it (ADR 0320).
 running_check() {
     local have=$1 target=$2
     ! pgrep -f "^$target/Contents/MacOS/oso( |\$)" >/dev/null \
         || die "oso dist-$have is running: quit it (C-x C-c, or oso → Quit oso), then run this again"
+    ! pgrep -f "^$target/Contents/MacOS/oso-session-host( |\$)" >/dev/null \
+        || die "a session's host of oso dist-$have still runs, which this would leave without its code: open oso and end its session, or wait until the host ends by itself, then run this again"
 }
 
 install_dist() {

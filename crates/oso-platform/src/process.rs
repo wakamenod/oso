@@ -24,6 +24,9 @@
 //!   only while that process still has the start it had (ADR 0281).
 //! - [`terminate_parent`] asks this process's own parent to end, only while it is its parent
 //!   (ADR 0151, step 2).
+//! - [`running_from`], on macOS, says whether any process runs a program from a directory, as
+//!   the system names it now: the updater keeps a bundle in use (ADR 0320). It reads the
+//!   process table and signals nothing.
 //! - The system's opener starts on an `https` address ([`open_link`], ADR 0127), one kept out
 //!   of the log ([`open_link_unlogged`], ADR 0191, 0198), a loopback page ([`open_loopback_link`]),
 //!   Brave on macOS ([`open_in_brave`], ADR 0206) or a PDF's file ([`open_file_in_viewer`], 0249).
@@ -48,6 +51,8 @@ mod opener;
 #[cfg(unix)]
 mod parent;
 pub mod pty;
+#[cfg(target_os = "macos")]
+mod running;
 #[cfg(unix)]
 mod signal;
 mod started;
@@ -74,6 +79,8 @@ pub use child::Child;
 pub use opener::{
     open_file_in_viewer, open_in_brave, open_link, open_link_unlogged, open_loopback_link,
 };
+#[cfg(target_os = "macos")]
+pub use running::running_from;
 #[cfg(windows)]
 pub use sandboxed::{Sandboxed, SandboxedSpawn, spawn_sandboxed};
 #[cfg(unix)]
