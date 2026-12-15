@@ -6,7 +6,7 @@
   below. "The draft is not carried" amended by ADR 0165's "Drafts across `oso-restart`, as
   amended" (2026-12-15), below. Q9's rows amended by "A row between the end and the float, as
   amended" (2026-12-15), below. "A mark of the rows below the view, as amended" (2026-12-15),
-  below.
+  below. "Point stays above the float, as amended" (2026-12-15), below.
 - Date: 2026-12-13
 
 ## Context
@@ -419,3 +419,30 @@ What holds now:
 
 `draw/tiled/composer/below.rs` carries it out, checked by its unit tests: when it shows, its
 place, its narrowing, its face as rows come, its layers and the click. No e2e flow changes.
+
+## Point stays above the float, as amended
+
+Amended on 2026-12-15, the author's choice, through the orchestrator. As first decided (Q9),
+"once the person scrolls up, the float covers the rows under it, as any float does". The view
+still counted those rows as its own, so the author saw the transcript's cursor on a row under
+the float after the wheel: a cursor the wheel, `C-v`, `M-v` or a line scroll leaves goes to the
+nearest row in view, and that was the last row, under the float. `C-v` also paged by the whole
+height, so the rows under the float were never shown while paging, and `M-r`'s bottom row was
+under it.
+
+What holds now, in the window the composer floats over:
+
+- **The rows it sees** are those above the float. The wheel, `C-v`, `M-v`, a scroll by lines and
+  the following of the cursor after a command keep the cursor on them, as they keep it inside a
+  window's bottom edge.
+- **A screen** for `C-v` and `M-v` is those rows, less the 2 of context, so paging shows every
+  row in turn.
+- **`M-r`** counts those rows for its middle and its bottom.
+- While the window follows the end, the rows kept under the last row are unchanged. The float
+  still covers rows under it, which the wheel shows by moving the view, and a click on it still
+  selects the composer.
+
+`editor/sessions/docks.rs` (`float_rows`, `above_float`) and `editor/view/scroll.rs` carry it
+out, and `Editor::rows_seen` gives `M-r` the rows: a public-API line approved with this
+amendment. The follow unit tests check the wheel, `M-v`, `C-v` and a moved cursor. No e2e flow
+changes.

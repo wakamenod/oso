@@ -538,6 +538,80 @@ fn following_keeps_the_last_row_above_the_composers_float() {
     assert_eq!(last + 2, float, "back at the end");
 }
 
+/// The frame row of the primary cursor of the window `id`.
+fn cursor_frame_row(editor: &Editor, id: WindowId) -> usize {
+    let window = editor.window_by_id(id).unwrap();
+    let display = editor.buffer(window.buffer()).unwrap().display();
+    let text = editor.regions(id).unwrap().text;
+    text.row + window.cursor_row(&display) - top(editor, id)
+}
+
+/// The wheel up from the end and a screen up leave the cursor on a row above the composer's
+/// float, never under it (ADR 0308, as amended).
+#[test]
+fn the_wheel_and_a_screen_up_keep_the_cursor_above_the_composers_float() {
+    let (mut editor, id) = following(60);
+    let window = editor.window().id();
+    let composer = floating(&mut editor, id, "");
+    let float = editor.frame().floated(composer).unwrap().row;
+    assert!(editor.scroll_view(window, -10));
+    assert!(!at_end(&editor, window));
+    assert_eq!(
+        cursor_frame_row(&editor, window),
+        float - 1,
+        "after the wheel"
+    );
+    assert!(editor.scroll_view(window, 100));
+    assert!(at_end(&editor, window));
+    assert!(editor.scroll_screen(false).unwrap());
+    assert_eq!(cursor_frame_row(&editor, window), float - 1, "after M-v");
+}
+
+/// A screen down shows next the rows the float covered: the two rows of context are the last
+/// the person saw above it, and `rows_seen` counts only those rows (ADR 0308, as amended).
+#[test]
+fn a_screen_down_skips_no_row_under_the_composers_float() {
+    let (mut editor, id) = following(60);
+    let window = editor.window().id();
+    let composer = floating(&mut editor, id, "");
+    let float = editor.frame().floated(composer).unwrap().row;
+    let seen = float - editor.regions(window).unwrap().text.row;
+    assert_eq!(editor.rows_seen(), seen);
+    editor.scroll_view(window, -100);
+    assert_eq!(top(&editor, window), 0);
+    assert!(editor.scroll_screen(true).unwrap());
+    assert_eq!(top(&editor, window), seen - 2);
+}
+
+/// A cursor moved onto a row under the float scrolls the view, as one moved past its bottom
+/// does (ADR 0308, as amended).
+#[test]
+fn a_cursor_moved_under_the_composers_float_scrolls_it_into_sight() {
+    let (mut editor, id) = following(60);
+    let window = editor.window().id();
+    let composer = floating(&mut editor, id, "");
+    let float = editor.frame().floated(composer).unwrap().row;
+    editor.scroll_view(window, -100);
+    let seen = float - editor.regions(window).unwrap().text.row;
+    let under = format!("row {}\n", seen + 1);
+    let at = editor
+        .buffer(id)
+        .unwrap()
+        .text()
+        .to_string()
+        .find(&under)
+        .unwrap();
+    editor
+        .window_mut_of(window)
+        .unwrap()
+        .0
+        .selections
+        .move_primary(at);
+    editor.follow_cursor();
+    assert!(top(&editor, window) > 0);
+    assert_eq!(cursor_frame_row(&editor, window), float - 1);
+}
+
 /// A short transcript shows from its top, where the float covers nothing of it.
 #[test]
 fn a_short_transcript_is_not_moved_by_the_float() {

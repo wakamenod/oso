@@ -33,10 +33,29 @@ impl Editor {
     pub(in crate::editor) fn wheel_at(&mut self, index: usize, rows: isize) -> bool {
         let id = self.windows[index].id();
         let cursors_stay = self.cursors_stay(index);
-        let heights = self.row_heights();
         // The wheel's budget, all of it for the window it scrolls (ADR 0112).
         self.refill_wraps();
         self.pass_wrap_budget(index);
+        // Cursors it leaves go to the rows above the composer's float (ADR 0308, as amended).
+        let moved = self.above_float(index, |editor| editor.wheel_view(index, rows, cursors_stay));
+        // The other window of its pair scrolls with it (ADR 0122).
+        if moved {
+            self.wheel_pair(id, false);
+        }
+        if moved && rows > 0 && !cursors_stay {
+            self.reach_native_end(index);
+            // At the end under the composer's float, its last row shows above it (ADR 0308).
+            if self.end_room(index) > 0 {
+                self.follow_window(index);
+            }
+        }
+        moved
+    }
+
+    /// Scrolls the view of the window at `index` by `rows`, as the wheel does, its cursors
+    /// staying where they are if `cursors_stay`. Returns whether it moved.
+    fn wheel_view(&mut self, index: usize, rows: isize, cursors_stay: bool) -> bool {
+        let heights = self.row_heights();
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
         let before = (window.scroll(), window.vscroll());
@@ -61,19 +80,7 @@ impl Editor {
             }
         }
         window.realize_view(&display);
-        let moved = (window.scroll(), window.vscroll()) != before;
-        // The other window of its pair scrolls with it (ADR 0122).
-        if moved {
-            self.wheel_pair(id, false);
-        }
-        if moved && rows > 0 && !cursors_stay {
-            self.reach_native_end(index);
-            // At the end under the composer's float, its last row shows above it (ADR 0308).
-            if self.end_room(index) > 0 {
-                self.follow_window(index);
-            }
-        }
-        moved
+        (window.scroll(), window.vscroll()) != before
     }
 
     /// Whether the wheel leaves the cursors of the tiled window at `index` where they are, out
@@ -111,13 +118,16 @@ impl Editor {
     }
 
     fn scroll_screen_at(&mut self, index: usize, forward: bool) -> Result<bool, Edge> {
-        let rows = self.windows[index].size().rows;
+        // A screen is the rows the person sees, above the composer's float (ADR 0308, as
+        // amended).
+        let size = self.above_float(index, |editor| editor.windows[index].size());
+        let rows = size.rows;
         if self.has_tall_rows(index) {
             let lines = isize::try_from(rows).unwrap_or(isize::MAX);
             let lines = if forward { lines } else { -lines };
             return self.scroll_px_at(index, lines, |px, at| px.screen(at, forward));
         }
-        let lines = window::screen_lines(self.windows[index].size());
+        let lines = window::screen_lines(size);
         let lines = isize::try_from(lines).unwrap_or(isize::MAX);
         self.scroll_lines_at(index, if forward { lines } else { -lines })
     }
@@ -157,18 +167,22 @@ impl Editor {
         if self.has_tall_rows(index) {
             return self.scroll_px_at(index, lines, |px, at| px.lines(at, lines));
         }
-        let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
-        realize_lines(window, &display, lines);
-        let (top, row_count) = (window.top_row(&display), window.row_count(&display));
-        let count = lines.unsigned_abs();
-        let next = if lines >= 0 {
-            window::scroll_up(top, row_count, count)
-        } else {
-            window::scroll_down(top, count)
-        }?;
-        let moved = window.set_top(next, &display);
-        window.realize_view(&display);
+        // Cursors it leaves go to the rows above the composer's float (ADR 0308, as amended).
+        let moved = self.above_float(index, |editor| {
+            let (window, buffer) = editor.window_mut(index);
+            let display = buffer.display();
+            realize_lines(window, &display, lines);
+            let (top, row_count) = (window.top_row(&display), window.row_count(&display));
+            let count = lines.unsigned_abs();
+            let next = if lines >= 0 {
+                window::scroll_up(top, row_count, count)
+            } else {
+                window::scroll_down(top, count)
+            }?;
+            let moved = window.set_top(next, &display);
+            window.realize_view(&display);
+            Ok::<bool, Edge>(moved)
+        })?;
         if moved && lines > 0 {
             self.reach_native_end(index);
         }
@@ -185,13 +199,17 @@ impl Editor {
         step: impl FnOnce(&PxRows<'_>, TopPx) -> Result<TopPx, Edge>,
     ) -> Result<bool, Edge> {
         let heights = self.row_heights();
-        let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
-        realize_lines(window, &display, lines);
-        let at = window.top_px(&display, heights);
-        let next = step(&window.px_rows(&display, heights), at)?;
-        let moved = window.set_top_px(next, &display, heights);
-        window.realize_view(&display);
+        // Cursors it leaves go to the rows above the composer's float (ADR 0308, as amended).
+        let moved = self.above_float(index, |editor| {
+            let (window, buffer) = editor.window_mut(index);
+            let display = buffer.display();
+            realize_lines(window, &display, lines);
+            let at = window.top_px(&display, heights);
+            let next = step(&window.px_rows(&display, heights), at)?;
+            let moved = window.set_top_px(next, &display, heights);
+            window.realize_view(&display);
+            Ok::<bool, Edge>(moved)
+        })?;
         if moved && lines > 0 {
             self.reach_native_end(index);
         }

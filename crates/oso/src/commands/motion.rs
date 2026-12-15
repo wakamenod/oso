@@ -392,7 +392,8 @@ fn window_line(args: Args, repeats: usize, rows: usize) -> usize {
 }
 
 fn move_to_window_line_top_bottom(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    let rows = ctx.editor.window().size().rows;
+    // The rows the person sees, above a composer's float (ADR 0308, as amended).
+    let rows = ctx.editor.rows_seen();
     let line = window_line(args, ctx.repeats(), rows);
     // The rows the window shows, wrapped ones too: a seek to the top and one conversion a row.
     let mut screen = Screen::default();
