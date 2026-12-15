@@ -77,8 +77,8 @@ pub(super) struct Shot {
     /// The page changed under the float, as a find marks and scrolls it: the snapshot is taken
     /// again while the view is hidden.
     again: bool,
-    /// When oso last saw the page change: a load ended, the person's input reached it, or its
-    /// view took another size.
+    /// When oso last saw the page change: a load ended, the person's input reached it, its
+    /// view took another size, or a find marked or scrolled it.
     touched: Option<Instant>,
     /// The view's size, as the last frame had it.
     size: Option<[u32; 2]>,
@@ -152,10 +152,12 @@ impl Shot {
         true
     }
 
-    /// oso changed the page under a float covering it ("Find in a page"): the snapshot is
-    /// taken again at the next frame, once none is awaited.
-    pub(super) fn retake(&mut self) {
-        self.again = true;
+    /// oso changed the page ("Find in a page"): under a float covering it, the snapshot is
+    /// taken again at the next frame, once none is awaited; and a warm snapshot is old, also
+    /// while the page shows live, its find on the echo row (ADR 0315, Q7).
+    pub(super) fn changed(&mut self) {
+        self.touch();
+        self.again |= self.covered;
     }
 }
 
@@ -559,6 +561,21 @@ mod tests {
         shot.covered = false;
         shot.asked = Some((1, now));
         assert_eq!(shot.warms_at(Some(wheeled)), None);
+    }
+
+    /// A find that marks or scrolls the page makes a warm snapshot old, and takes the snapshot
+    /// again only under a float, not while its prompt is on the echo row (ADR 0315, Q7).
+    #[test]
+    fn a_find_s_change_is_a_change_and_takes_the_snapshot_again_only_under_a_float() {
+        let now = Instant::now();
+        let mut shot = taken_at(now);
+        shot.touched = now.checked_sub(Duration::from_secs(2));
+        shot.changed();
+        assert!(!shot.is_warm(SIZE, None));
+        assert!(!shot.again, "the page shows live");
+        shot.covered = true;
+        shot.changed();
+        assert!(shot.again);
     }
 
     #[test]

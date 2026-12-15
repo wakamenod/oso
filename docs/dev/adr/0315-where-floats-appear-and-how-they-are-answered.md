@@ -5,7 +5,8 @@
   (step 3): the window's gutter and text, a 5-row minimum, and the tiled area past a too
   narrow editing area; (step 6) defaults filled, taken or said; (step 8) two pull requests,
   and a tell's and a card's anchor. Amended 2026-12-15 (step 11, the orchestrator on the
-  author's delegation): each float on its anchor's grid under cards
+  author's delegation): each float on its anchor's grid under cards; (step 9, the author's
+  answers through the orchestrator) one-row asks over a selected page on the echo row
 - Date: 2026-12-13
 
 ## Context
@@ -392,7 +393,23 @@ Each step is one pull request and changes what the person sees in one way.
    30 columns. A card's anchor is a tell's, so the key list sits under the toast's place, at the
    bottom of the same window, and a toast goes over it.
 9. **A selected page's one-row asks and messages** on the echo row (Q7), with the browser's
-   layout work.
+   layout work. As built (the author's answers through the orchestrator, 2026-12-15): while
+   the selected window shows a page and no buffer float is open, an ask of the person's own
+   that reads one row reads on the echo row, in no panel. That is a text, a number, a
+   passphrase or a question, with no list, and a label that leaves the answer its room on the
+   row. The row shows the label, the answer, its message (`[2/9]`) and, where the row has
+   room, the keys at its end, as an edge names them (`C-s next  RET stop  C-g leave` for a
+   page's find). This holds also when the page is too narrow for the float, which would then
+   go beside it. Nothing covers the page, so it stays live: a find's marks and scroll show as
+   the page draws them, with no snapshot taken for them, and they make a warm snapshot
+   (ADR 0313, L4) old. A message, or anything else the echo row says, takes the row until the
+   next key, as it takes isearch's line. A request (an agent's question, a page's dialog, any
+   prompt with a source chip), a list, a date and a draft stay floats, and so does the key list
+   after a prefix, which covers the page while it shows. The agent channel's screen and the dev
+   state give the prompt's cells as before, now the echo row's. Messages and the hint letters
+   were already on the echo row over a page (step 8a). Floats over a live page wait for ADR
+   0313's section 3 B, its L6 spike and then an ADR of its own; then these asks take the card
+   and tell places, and 0301's step B2 can go ahead. Public API: `Editor::prompt_on_echo_row`.
 10. **0308 and 0310** are built on this scheme when their turn comes; they need no change to
     their decisions but their anchor's name.
 11. **Each float on its anchor's grid** (the open question found in step 8b; chosen by the

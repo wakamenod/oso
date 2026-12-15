@@ -55,6 +55,7 @@ mod definitions;
 mod diagnostics;
 mod dictation;
 mod directories;
+mod echo_row;
 mod enghi;
 mod excerpt;
 mod file_preview;

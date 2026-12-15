@@ -189,10 +189,12 @@ pub(super) fn with_frame<R>(
     tiled::copy_float::fill(editor, hosted, &mut cells.beneath.copy_float);
     editor.prompt_screen(&mut cells.answer);
     fill_float_screens(editor, cells);
-    let edges = edges::Edges::of(editor, &cells.edge_keys, menu_shown);
-    let edge_lines = edges.as_ref().map(edges::Edges::lines);
     let empty = Status::default();
     let status = tiled::tiled_status(editor, statuses).unwrap_or(&empty);
+    // A message takes a prompt's echo row until the next key (ADR 0315, Q7).
+    let hidden = echo::prompt_hidden(editor, status);
+    let edges = edges::Edges::of(editor, &cells.edge_keys, menu_shown).filter(|_| !hidden);
+    let edge_lines = edges.as_ref().map(edges::Edges::lines);
     // A message shows as a toast, not on the echo row, under `[ui] messages` (ADR 0301).
     let toast = toast::Toast::of(editor, status, cells).map(|toast| toast.spans(&status.echo));
     let echo = echo::spans(status, toast.is_some());
@@ -230,7 +232,7 @@ pub(super) fn with_frame<R>(
         looks: cells.looks,
     };
     // A prompt's float goes over the tiled panes.
-    let float = float::Parts::of(editor, &cells.answer);
+    let float = float::Parts::of(editor, &cells.answer).filter(|_| !hidden);
     let float_spans = (float.as_ref()).map(|parts| parts.spans(cells.looks.marks_as_text));
     let lines = float_spans.as_ref().map(|spans| spans.lines());
     let mut list: Vec<Pane<'_>> = reuse(std::mem::take(&mut cells.panes));
@@ -1855,6 +1857,43 @@ mod tests {
                 assert!(matches!(rows.rows, PaneRows::Shifted(0)));
             },
         );
+    }
+
+    /// Over a selected page, an ask of one row reads on the echo row in no panel, and the echo
+    /// row's own pane gives way to it; a message takes the row until the next key, as it takes
+    /// isearch's line (ADR 0315, Q7).
+    #[test]
+    fn over_a_selected_page_an_ask_of_one_row_reads_on_the_echo_row_until_a_message() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", "fn main() {}\n"));
+        editor.set_frame_size(FrameSize {
+            rows: 30,
+            columns: 120,
+        });
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        editor
+            .open_prompt("Find in page: ", Kind::Text { history: None })
+            .unwrap();
+        let echo = editor.frame().echo;
+        let drawn = |editor: &Editor| {
+            with_panes(editor, &statuses(editor), &mut Cells::default(), |panes| {
+                let floats: Vec<_> = (panes.iter())
+                    .filter(|pane| pane.layer >= Layer::FLOAT)
+                    .map(|pane| (pane.region, pane.panel.is_some()))
+                    .collect();
+                (floats, panes.iter().any(|pane| pane.id == ECHO))
+            })
+        };
+        let (floats, echo_pane) = drawn(&editor);
+        assert!(!echo_pane, "the prompt has the row");
+        assert!(!floats.is_empty());
+        for (region, panel) in floats {
+            assert!(!panel, "no panel");
+            assert_eq!((region.row, region.rows), (echo.row, 1), "{region:?}");
+        }
+        editor.message("Zoom 125%");
+        let (floats, echo_pane) = drawn(&editor);
+        assert!(echo_pane && floats.is_empty(), "the message has it");
     }
 
     /// Under cards, a prompt on the editing area, as the selected window is too narrow, is on

@@ -139,6 +139,12 @@ impl Dispatcher {
         (!found.starts_with("M-x ")).then_some(found)
     }
 
+    /// The prompt a page's find reads its string in, if one is open, whose keys an edge names
+    /// in place of a prompt's (ADR 0206, "Find in a page").
+    pub(crate) fn page_find(&self) -> Option<oso_core::minibuffer::PromptId> {
+        self.keymaps.finding
+    }
+
     /// [`Dispatcher::where_is`] in the layers every buffer has, the user's keys over the global
     /// ones, for a hint that holds wherever the person is, as the pane's modeline is (ADR 0143).
     pub fn where_is_anywhere(&self, name: &str) -> String {

@@ -3041,6 +3041,8 @@ in a closed shadow root, Chrome's find's yellow and its orange for the current o
   so may tell what was looked for.
 - **The prompt:** a text prompt, `Find in page: ` (or `Find backward in page: `), with the
   history `browser-find`, so the input method, `DEL`, `C-y` and `M-p` work in it as in any.
+  It reads on the echo row, not in a float, and ends the row with its keys, `C-s next  RET
+  stop  C-g leave` (ADR 0315, Q7, step 9).
   While it is open, its keymap is the minibuffer's with `C-s` (`browser-find-next`) and `C-r`
   (`browser-find-previous`), the next match and the one before, round the ends; with nothing
   typed, either takes the last string found, as isearch does. `RET` (`browser-find-done`) ends
@@ -3096,11 +3098,14 @@ in a closed shadow root, Chrome's find's yellow and its orange for the current o
   read the ranges marked, which is what the person typed; and its `::highlight()` rule would
   have had to go in the document's style sheets, which the page reads too, and in each shadow
   root's to reach the text there.
-- **Under the prompt:** the prompt is a float over the top of the page, so the page shows as
-  its snapshot (B3c) while the find goes on. After an answer of the script's that says the
-  view changed (other boxes, or the same ones elsewhere), the snapshot is taken again
-  (`Shot::retake`), so the marks and the scroll show under the prompt, some 30 ms later; at
-  most one is taken at a time.
+- **Under the prompt:** the prompt reads on the echo row (ADR 0315, step 9), so nothing
+  covers the page, which stays live: the marks and the scroll show as the page draws them.
+  After an answer of the script's that says the view changed (other boxes, or the same ones
+  elsewhere), a warm snapshot (ADR 0313, L4) is old (`Shot::changed`). Where a float covers
+  the page all the same, as a prompt nested in the find's, the snapshot is taken again, so the
+  marks and the scroll show under it, some 30 ms later; at most one is taken at a time. Before
+  step 9 the prompt was a float over the top of the page, which showed as its snapshot (B3c)
+  while the find went on.
 - **What the page sees:** an element of oso's at the end of the document while the find is up
   (not what it holds), the page and its scrolling elements scrolled as each key moves the
   current match, and after `RET` the current match as the document's selection, which

@@ -35,6 +35,7 @@ mod candidates;
 mod completion;
 mod cut;
 mod draft;
+pub(crate) mod echo_row;
 mod history;
 mod read;
 mod redacted;

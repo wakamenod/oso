@@ -449,6 +449,10 @@ impl Editor {
         let cut = self.files_cut();
         self.prompt_layout = self.prompts.last().map(|prompt| {
             let message = prompt.message.as_deref();
+            // Over a selected page, an ask of one row reads on the echo row (ADR 0315, Q7).
+            if let Some(layout) = self.echo_row_layout(prompt, message) {
+                return layout;
+            }
             let anchor = self.float_anchor(super::screen::family_of(prompt));
             match prompt.candidates() {
                 // A prompt that completes floats at the center (ADR 0076).

@@ -2118,6 +2118,7 @@ letter is the page's.
 | `r` | Load the page again |
 | `f` / `F` | Link hints: type a label to follow a link, or open it in a new page |
 | `o` / `O` | Open an address or a search in this page / in a new page |
+| `/` | Find text in the page as you type, as `C-s` |
 | `t` | The page's text in a buffer of its own |
 | `w` | Copy the page's address |
 | `&` | Open the page in Brave |
@@ -2129,6 +2130,7 @@ letter is the page's.
 | `C-q` | Send the next key to the page as it is |
 | `M-c` `M-v` `C-w` `M-a` `M-z` `M-Z` | Copy, paste, cut, select all, undo, redo, in a field or not |
 | `C-+` (or `C-=`) / `C--` / `C-0` | Zoom in / out a step / back to 100%, in a field or not |
+| `C-s` / `C-r` | Find text in the page as you type / backward, in a field or not |
 
 The keys scroll what is under the middle of the page, as your mouse wheel would there: a column
 that scrolls on its own, or the whole page. A site's own keys on these letters, such as
@@ -2139,6 +2141,13 @@ The selected page's modeline ends with where your keys go: `field` while you typ
 the page, `page` while the keys above work, `oso` while a prompt, link hints, a menu or a key
 sequence of oso's takes them, and `C-q` after `C-q`. To leave a field, press `ESC`; if the page
 uses `ESC` itself there, as to close its own menu, press `C-g`.
+
+A find marks every match and scrolls to the current one as you type. `C-s` and `C-r` go to the
+next match and the one before, `RET` stops there with the match selected, and `C-g` scrolls back
+to where you were. Its prompt reads on the echo row at the bottom of the frame, so the page
+stays live above it. So does any other prompt of one row you open while a page is selected,
+such as `M-g g`; a prompt with a list floats over the page, which stays still until it closes.
+A message takes the echo row until your next key.
 
 A zoom goes along Chromium's steps, from 25% to 500%, and the echo area says it: `Zoom 125%`.
 It is kept for the page's site, its exact host (`docs.example.com` apart from `example.com`):

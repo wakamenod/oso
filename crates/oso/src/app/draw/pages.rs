@@ -429,11 +429,12 @@ mod tests {
         assert_eq!(covers(&editor), [], "a wide floating terminal");
     }
 
-    /// A prompt asked on a page in the browser area wide enough for it goes on that page, as
-    /// on any window, and covers it until floats can be drawn over a live page (ADR 0315,
-    /// rule 3); asked on the window beside it, it does not.
+    /// A list asked on a page in the browser area wide enough for it goes on that page, as on
+    /// any window, and covers it until floats can be drawn over a live page (ADR 0315, rule 3);
+    /// an ask of one row reads on the echo row and covers nothing (Q7); asked on the window
+    /// beside it, neither does.
     #[test]
-    fn a_prompt_on_a_selected_page_covers_it_and_one_beside_it_does_not() {
+    fn a_list_on_a_selected_page_covers_it_and_an_ask_of_one_row_or_one_beside_it_does_not() {
         use oso_core::buffer::Buffer;
         use oso_core::minibuffer::Kind;
         let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", "fn main() {}\n"));
@@ -458,10 +459,15 @@ mod tests {
             found
         };
         editor.select_window(window);
+        let list = Kind::Complete { history: "x" };
+        editor.open_prompt("Open: ", list).unwrap();
+        assert_eq!(covers(&editor), [window], "a list on the page");
+        editor.quit();
         editor
             .open_prompt("Ask: ", Kind::Text { history: None })
             .unwrap();
-        assert_eq!(covers(&editor), [window], "on the page");
+        assert!(editor.prompt_on_echo_row());
+        assert_eq!(covers(&editor), [], "an ask on the echo row");
         editor.quit();
         editor.select_window(tree);
         editor

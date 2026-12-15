@@ -294,10 +294,10 @@ impl App {
                     .and_then(found);
                 let empty = (self.browser.finding.as_ref())
                     .is_some_and(|finding| finding.told.as_deref() == Some(""));
-                // The marks and the scroll show under the prompt in a snapshot taken again,
-                // when they changed.
+                // The marks and the scroll changed: a snapshot under a float is taken again,
+                // and a warm one is old.
                 if said.is_some_and(|found| found.changed) {
-                    self.retake_page_shot(page);
+                    self.page_shot_changed(page);
                 }
                 match said {
                     // Nothing typed says nothing.
@@ -425,11 +425,12 @@ impl App {
         Some(page.loading.is_some())
     }
 
-    /// Takes `page`'s snapshot again, which a float over it shows in place of its view.
-    fn retake_page_shot(&mut self, page: PageId) {
+    /// `page` changed: its snapshot, which a float over it shows in place of its view, is
+    /// taken again, and a warm one is old.
+    fn page_shot_changed(&mut self, page: PageId) {
         let mut engine = self.browser.engine.borrow_mut();
         if let Some(shown) = (engine.pages.iter_mut()).find(|shown| shown.id == Some(page)) {
-            shown.shot.retake();
+            shown.shot.changed();
         }
         drop(engine);
         self.request_redraw();
