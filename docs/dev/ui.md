@@ -1221,11 +1221,37 @@ plan.txt        2 days ago  exit      420 B  not open         /home/me/notes/pla
 - `d` says what it does, and `d` again deletes that copy for good. Held down, a letter here answers once.
 - A copy of a file not open needs `oso PATH` or `C-x C-f`, which starts at the row's path.
 
-## Modeline
+## Header and modeline
 
-- Each window has its own modeline. The active window's modeline is visually
-  distinct, and segments about the frame, such as `Agent`, show only there
+- Each window has its own status row: its header, its first row, by default, or its modeline,
+  its last row, under `[ui] window_line = "modeline"`
+  ([ADR 0300](adr/0300-a-pane-header-in-place-of-the-modeline.md)). Both say what `Status`
+  holds; only the tip crate's drawing differs (`app/draw/tiled/header.rs`,
+  `app/draw/tiled/modeline.rs`). The selected window's row is drawn active, and segments
+  about the frame, such as `Agent`, show only there
   ([ADR 0112](adr/0112-window-splits.md)).
+- The header ([ADR 0300](adr/0300-a-pane-header-in-place-of-the-modeline.md),
+  [ADR 0314](adr/0314-what-the-pane-header-shows-beyond-0300.md)):
+  - At the left, the warnings, then a rounded pill: the modified mark (`●`, or `%` while
+    read-only, drawn as a lock where marks are images), the name and the mode, dimmed. The
+    selected window's pill is in `Face::Modeline` on `BgMode`; another's in `Face::Float` on
+    `BgFloat`.
+  - At the right, the frame's marks, the position, the region's size, the server's state and
+    its counts, a terminal's or a session's note, what waits, the project and `restricted`,
+    the space, the encoding unless it is `UTF-8 LF`, and `Def`. A hairline, the cards' edge
+    face or the divider's, runs between the groups.
+  - A narrow row drops the encoding, what waits, the space, the project, the note (cut at its
+    end first), the mode, the server's state, the region's size and the position, in that
+    order, then cuts the name in its middle, keeping its extension (`minibuffer::cut_middle`).
+  - A window not selected keeps its warnings, its pill and its error and warning counts.
+  - A window that shows a page has no header (ADR 0314). Until ADR 0313's L3, a selected
+    page's state and the frame's marks show nowhere; see "Windows" above.
+- The region's size, `2L 7c`, while the selected window's region shows: the primary region's
+  lines touched and characters, from the rope in logarithmic time (`Status::region`). It
+  follows the position in the header and the state in the modeline, so a narrow row loses it
+  before the position. get-state's `modeline` says it; the agent channel's does not
+  ([ADR 0294](adr/0294-the-screen-as-text-for-agents.md)). Where the state says no position, it says
+  nothing.
 - M2 contents:
   - a warning when the file contains bidirectional control characters
   - a warning when the file changed on disk while the buffer has unsaved

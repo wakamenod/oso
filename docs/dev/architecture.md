@@ -189,7 +189,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   [ADR 0040](adr/0040-buffers-loading-motion-and-scrolling.md). A pure function,
   `oso_core::frame::layout`, divides the frame into whole cells: each
   window's text area, with a gutter for a language server's signs and line numbers at its
-  left, above its modeline row, a
+  left, under its header row (above its modeline row under `[ui] window_line = "modeline"`,
+  [ADR 0300](adr/0300-a-pane-header-in-place-of-the-modeline.md)), a
   divider column between side by side windows, and the echo area ([ADR 0057](adr/0057-frame-layout.md), [ADR 0097](adr/0097-visual-aids.md), [ADR 0112](adr/0112-window-splits.md)).
   The browser area's windows are stacked at the frame's right, outside the tree as the side
   window is at its left, a share of the frame's columns wide, and show page buffers only

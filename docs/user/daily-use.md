@@ -411,7 +411,7 @@ installs its own gems there with Bundler, which can reach rubygems.org. bash-lan
 runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
 installed. clangd reads the project's `compile_commands.json` (CMake writes one with
 `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`), at the root or in `build/`, or its `compile_flags.txt`;
-without one it guesses the flags, which oso says once a project. The modeline says `lsp` after
+without one it guesses the flags, which oso says once a project. The header says `lsp` after
 the project's name: dim while it starts,
 `lsp 34%` while it indexes, `lsp!` if it stopped after crashing three times. `*LSP*` says what
 the servers did. `M-x lsp-restart` starts the buffer's server again, `M-x lsp-shutdown` stops it
@@ -541,7 +541,7 @@ can still answer first: a request you answered, or whose `C-u y` question or not
 open, is refused to the orchestrator. It may deny a request it may not allow, but never answers
 questions or plans.
 
-Inside a session's own buffer, the modeline says `Session`, and the most used heads are `C-c` and
+Inside a session's own buffer, the header says `Session`, and the most used heads are `C-c` and
 the head's letter with Control, `C-c C-n` for `n`:
 
 | Key | What it does |
@@ -616,7 +616,7 @@ sessions by state instead. A session that needs you takes a second line with the
 asks, and a stopped one that could not resume one with the reason. Marks are coloured by what they ask of you:
 red needs you, amber works (its mark turns while it is in view), green is done, grey is idle.
 The marks, at a row's start and at its right edge, the same marks in the session switches'
-rows and the modeline's counts, and a fold's `▼` in any buffer, are drawn as small pictures; the text is still the character, for copying and search. `[ui] marks = "text"` in `config.toml`
+rows and the header's counts, and a fold's `▼` in any buffer, are drawn as small pictures; the text is still the character, for copying and search. `[ui] marks = "text"` in `config.toml`
 draws the characters instead.
 Sessions run outside oso are listed too, all in grey: under their worktree, or in a folded
 `Other projects` group. The worktree you are in has its name in an accent colour and a faint
@@ -627,12 +627,12 @@ repository and worktree open so that its row is in sight.
 `C-c a s` (or `C-c C-p` in a session's terminal) moves you into the pane; pressing it again, or
 `q`, takes you back to the window you came from, and `C-u C-c a s` hides the pane. While the
 pane has your keys, the row at point has an accent band and an accent bar at its left edge, and the
-pane's modeline says `q back · TAB fold · ? keys`; otherwise it says `C-c a s to enter`, or the
+pane's header says `q back · TAB fold · ? keys`; otherwise it says `C-c a s to enter`, or the
 key you bound `sessions` to. A
 click on the pane moves you into it at that row; a second click, or `RET`, acts on the row. A
 click on a `▾` or `▸` folds.
 The
-modeline shows `⚠ N` while sessions need input and `● N` while sessions are done or ready for
+header shows `⚠ N` while sessions need input and `● N` while sessions are done or ready for
 review. When a session needs you and you are looking elsewhere, oso says so in the echo area
 and asks the desktop for your attention. In the pane, a session waiting for your answer (a
 permission, a question, a plan) blinks: its mark and name, and the `⚠` of its worktree and its
@@ -701,7 +701,7 @@ session of another space switches to that space. A worktree made in a space stay
 session started in a repository joins the space in front when that space has the repository,
 else the space you were in last that has it, else a new space of that repository. Each
 repository you used before spaces came becomes a space of its own. The selected window's
-modeline names the space in front.
+header names the space in front.
 
 `C-c a O` makes a space: describe what it is for, then give the issue it is for, or `RET` for
 none, and the space is made with the selected buffer's repository (with none, it asks for one),
@@ -718,7 +718,7 @@ one there, reopening it if it is closed. `*Spaces*` marks each space that shares
 another with a quiet `⧉ NAME` after its name, and a worktree whose branch starts with another open space's slug
 and `/`, as an orchestrator names its workers' branches, with a quiet `space NAME?` after its
 name, before its branch; `M` on it moves it there. A space has two names: a display name, which
-`*Spaces*`, the modeline and `C-c a j` show and you can change at any time to any text, wide
+`*Spaces*`, the header and `C-c a j` show and you can change at any time to any text, wide
 characters and emoji too; and a slug, lower-case ASCII, which never changes. The slug names the
 space's directory, `~/spaces/<slug>` (set `[spaces] root` in `config.toml` to put them
 elsewhere), its orchestrator, which other sessions message by that name, and the space as agents
@@ -1020,7 +1020,7 @@ In a review buffer:
 `A` and `x` work in a review of your work tree or index, not of a commit, branch or range, and
 on a modified file's hunks, not a new, deleted, renamed, binary or linked file's. `x` asks first
 when the file's buffer holds unsaved edits, as it saves the whole buffer. A hunk's header says
-what you decided, the file's header how many of its hunks you decided, and the modeline how far
+what you decided, the file's header how many of its hunks you decided, and the header how far
 you are; a file says when decisions dropped because the agent changed their hunks.
 
 A review shown reads its files again by itself when they change: when the agent saves, ends a
@@ -1114,7 +1114,7 @@ The gutter shows the files' line numbers: the old side's and the new side's in t
 each pane its own side's. A changed line, one oso pairs with a line of the other side that shares
 most of its words, is on a band of its own colour, beside its pair in the panes, its changed words
 red on the old side and green on the new; a line that pairs with nothing is on a red or green
-band. The hunk you are on is the current one, the first as the review opens: the modeline says
+band. The hunk you are on is the current one, the first as the review opens: the header says
 `diff 3 of 8`, and `n` and `p` show the hunk they go to a quarter of the window down.
 
 ## Source control
@@ -1206,7 +1206,7 @@ Claude Code run in a plain `M-x terminal`, or outside oso, is not a session. If 
 `oso mcp` as an MCP server yourself, it reaches oso only after `M-x agent-channel-start`, and
 each connection asks you first.
 
-A question an agent asks you never opens by itself: the modeline starts with
+A question an agent asks you never opens by itself: the header starts with
 `⚠ Agent asks · C-c C-j`, and the echo area says which session asks. `C-c C-j` opens it, wherever
 you are (in a session's conversation, that session's own request comes first; in a terminal, it
 opens the question in semi-char mode, and in char mode goes to the program). `C-g` puts it off,
@@ -1233,7 +1233,7 @@ meanwhile, oso resumes nothing; use `session-adopt` once it has stopped.
 
 `C-c C-t` in a terminal freezes its screen and scrollback into a read-only copy, shown in its
 place, as ghostel's copy mode does; the program keeps running meanwhile. The copy looks as the
-terminal did, in its colors and at its width, and its modeline says `Copy`.
+terminal did, in its colors and at its width, and its header says `Copy`.
 
 - Every text command works there: `C-s`, `M-s l`, `M-j`, the mark and `M-w`, which copies the
   region and goes back. `q`, `C-g`, `C-c C-t` or `C-c C-j` goes back; a typed key or `RET` goes
@@ -1341,10 +1341,10 @@ output in the order written.
 
 `M-x terminal` opens a terminal with your shell.
 
-While a program in a terminal asks for a password (`sudo`, `ssh`), the modeline says `secret`:
+While a program in a terminal asks for a password (`sudo`, `ssh`), the header says `secret`:
 the agent channel waits while that terminal is shown, and on macOS secure input is on while it
 is selected. An agent reads a terminal only after you run `M-x terminal-allow-agent-read` in it
-(the modeline says `agent reads`), and never while it asks for a password;
+(the header says `agent reads`), and never while it asks for a password;
 `M-x terminal-deny-agent-read` takes that back.
 
 ## Session settings
@@ -1405,7 +1405,7 @@ once every worker with `all` has ended; `quiet`, none, but each is listed in the
 nothing. `wakes = false` turns it off, and drops a note that waits. For one worker, `M-x
 session-wake` on its row of `*Spaces*` or in its buffer gives it its own rule, one of the five;
 for one orchestrator, `M-x session-wakes-toggle` turns its wakes off, dropping a note that waits,
-or back on, and its modeline says `wakes off` meanwhile. Both are kept across restarts, and so
+or back on, and its header says `wakes off` meanwhile. Both are kept across restarts, and so
 is a note that waits. A terminal orchestrator gets the note as one line oso types into its input
 box, as it types `/add-dir`: once its turn ended, its box is empty and you paused typing for a
 second, then Enter only while the box holds that line alone; else the line stays there, not sent,
@@ -1424,7 +1424,7 @@ the project's trust, with no start limit, and the echo area says each one. With
 `agents_start_limit = "none"` no limit makes it ask: a session may start as many sessions as it
 asks for, within its 30 calls a minute of the tools that ask or change. A session started this way asks for its own. A session an
 agent starts, whether it asked or not, stays in the background: it appears in the pane and the
-modeline marks, and the window you are in keeps its buffer. Each start is said in the echo area
+header's marks, and the window you are in keeps its buffer. Each start is said in the echo area
 and `*Messages*`, its row in `*Spaces*` says `unasked`, and `C-c a e` on it shows who started it
 and its brief, until oso
 restarts. `M-x agent-starts-ask` brings the question back until oso restarts, and
@@ -1500,8 +1500,8 @@ available all the same.
 `M-x native-remote-control`, in a native session's buffer or composer while it is idle, connects it
 to claude.ai, once you answered the question; the buffer beside it says what is sent. You then
 follow it, send it messages and stop it from a browser or your phone; Claude's questions are
-answered in oso alone. A mode set there can let calls run that oso would ask about: the modeline
-shows it, and no later start takes it. `⇄` marks the session in the modeline and in `*Spaces*`.
+answered in oso alone. A mode set there can let calls run that oso would ask about: the header
+shows it, and no later start takes it. `⇄` marks the session in the header and in `*Spaces*`.
 The command again turns it off: claude ends and resumes, after a turn under way or 60 s at the
 latest, and at once at a second press. claude.ai keeps what it has. `M-x
 native-remote-control-address` copies the session's address there. `oso-restart` connects it again;
@@ -1510,7 +1510,7 @@ git remote's address holds a password or a user name (but `git@`).
 
 You write the next messages in the composer under the conversation, which agents cannot read; a thin line is above and below it.
 The row under it says the permission mode, with the key that changes it, and the model. It changes
-once `claude` says that it did. In a window too short for the row, the modeline says both.
+once `claude` says that it did. In a window too short for the row, the header says both.
 While the composer is empty it says in grey what it is and its keys. `i` goes there and `C-c C-o` back, `C-c C-c` sends, and `M-p` and `M-n` bring back what you
 sent, from any native session, also before a restart; past the newest, what you were writing comes
 back. `C-c C-r` lists it all (`Past prompt:`), with the whole message beside, and `RET` puts the one
@@ -1637,15 +1637,15 @@ oso dictates through [TypeWhisper](https://github.com/TypeWhisper/typewhisper-ma
 records and recognises your speech on your Mac. Turn on its API server in TypeWhisper's settings.
 
 - `s-d` (Option-D) starts a dictation where you are: a buffer, the minibuffer or a session's
-  composer. The modeline says `● REC` while it records. `s-d` again stops it; the modeline says
+  composer. The header says `● REC` while it records. `s-d` again stops it; the header says
   `…` until the text comes, and the text goes in where you started, at each cursor, in one
   undo step.
 - Then Claude fixes what TypeWhisper misheard, such as a technical term written in kana. The
-  text shows on a tinted band and the modeline says `fix` until the fix lands, as one more
+  text shows on a tinted band and the header says `fix` until the fix lands, as one more
   undo step: `C-z` once brings back what TypeWhisper heard. Fixes Claude is less sure of are
   only shown in the echo area. If you edit the dictated text meanwhile, the fix is skipped.
   `C-u s-d` types the text plain, with no fix. In a session's composer, `C-c C-c` while the
-  modeline says `fix` waits for the fix and then sends the fixed text; `C-c C-k` drops the
+  header says `fix` waits for the fix and then sends the fixed text; `C-c C-k` drops the
   wait, and so does editing the message meanwhile.
 - The fix runs your own `claude` (`[sessions] claude`), which sends the dictated text, a few
   lines around it and TypeWhisper's dictionary to Anthropic. It never runs for the minibuffer
@@ -1840,11 +1840,11 @@ unfocused_translucency = 0.4  # the default
 
 The same setting dims the text: each letter's colour goes part of the way toward the background
 behind it, 0.3 of the way at the default and 0.45 at 0.9, so text stays readable. All of oso's
-text dims, in windows, terminals, the modeline, the echo area, the selection and floats. The text
+text dims, in windows, terminals, the headers, the echo area, the selection and floats. The text
 stays opaque: what is behind never shows through a letter.
 
 Only the background turns translucent: text, pictures, PDF pages and web pages stay opaque, and so do the
-modeline, the selection and anything that floats over the frame, such as completion, menus,
+headers, the selection and anything that floats over the frame, such as completion, menus,
 popups and prompts. The dividers between windows fade with it. A terminal fades where its cells
 have the default background. Cells a program colours, inverse cells and selected cells stay
 opaque, and so does a terminal in a float. A change to the setting applies at once, even while
@@ -1853,7 +1853,7 @@ the window is unfocused. Linux and Windows builds ignore it: the window stays op
 ## Windows as cards
 
 Each window is drawn as a card: a thin rounded edge goes around its text, line numbers and
-modeline, a little way out from them. With two windows or more, the window you type in has a
+header, a little way out from them. With two windows or more, the window you type in has a
 blue edge, and the others a faint one. With a prompt or a float open, the window it came from
 keeps the blue edge, and while oso's window is not the one you are using, every edge is faint.
 Windows are parted by a gap, side by side and stacked, and the same gap goes around the frame.
@@ -1878,9 +1878,28 @@ have it at the bottom, as a modeline:
 window_line = "modeline"  # "header", at the top, by default
 ```
 
-The row says the same in both places. A window that shows a web page has no header: the page
-fills it. Floats and the minibuffer's completion stay clear of the headers on the top row. A
-change applies at once.
+```
+ ● main.rs  Rust ──────────────  ⚠ 1  12:5  2L 7c  lsp E2 W5  oso  dev
+```
+
+- **At the left,** after any warnings, a pill: `●` once the buffer is modified, a lock while it
+  is read-only (`%` under `[ui] marks = "text"`), then its name and, dimmed, its mode.
+- **At the right,** for the window you are in: oso's own marks (`Agent`, `● REC`, the sessions
+  that need you), the line and column, the size of the region while one shows (`2L 7c`, the
+  lines it touches and its characters), the language server and its counts, what a terminal
+  or a session says of itself, what waits for you, the project and `restricted`, the space,
+  the encoding when it is not `UTF-8 LF`, and `Def` while a keyboard macro records.
+- **A line** runs between the two.
+- **A narrow window** drops, in this order, the encoding, what waits, the space, the project,
+  a terminal's or a session's words (cut at their end first), the mode, the server's state,
+  the region's size and the position. A long name is then cut in its middle, keeping its
+  extension: `very-lo….rs`. The warnings, the name, the counts and oso's own marks stay.
+- **A window you are not in** keeps its pill, its warnings and its error and warning counts.
+
+The modeline says the same in one row at the bottom, in its own order, cut at its end when the
+window is narrow. A window that shows a web page has no
+header: the page fills it. Floats and the minibuffer's completion stay clear of the headers on
+the top row. A change applies at once.
 
 For now, while the window you are in shows a web page, what its header would say shows
 nowhere: the page's state (whether it is secure, where your keys go, how far it has loaded, its
@@ -1928,7 +1947,7 @@ enabled = true     # false never shows it
 ## Windows not in use
 
 With two windows or more, every window but the one you type in dims a little: its text, line
-numbers, pictures and modeline go part of the way toward their background, so the window in use
+numbers, pictures and header go part of the way toward their background, so the window in use
 stands out. With a prompt or a float open, the window it came from stays bright. A composer and
 the session it is docked in count as one window. Set how far in `config.toml`:
 
@@ -2160,7 +2179,9 @@ that scrolls on its own, or the whole page. A site's own keys on these letters, 
 GitHub's `j` and `k`, reach it after `C-q`. `C-x`, `M-x`, `C-c`, `C-g`, `C-u` and `C-h` are
 always oso's.
 
-The selected page's modeline ends with where your keys go: `field` while you type in a field of
+A page has no header, so for now its state shows only with `[ui] window_line = "modeline"`,
+on its modeline (see [The header at the top](#the-header-at-the-top)). The selected page's
+state ends with where your keys go: `field` while you type in a field of
 the page, `page` while the keys above work, `oso` while a prompt, link hints, a menu or a key
 sequence of oso's takes them, and `C-q` after `C-q`. To leave a field, press `ESC`; if the page
 uses `ESC` itself there, as to close its own menu, press `C-g`.
@@ -2175,12 +2196,12 @@ A message takes the echo row until your next key.
 A zoom goes along Chromium's steps, from 25% to 500%, and the echo area says it: `Zoom 125%`.
 It is kept for the page's site, its exact host (`docs.example.com` apart from `example.com`):
 every open page of that site follows, and the site shows at that zoom when you come back, also
-after a quit. `C-0` forgets it. While a page is not at 100%, its modeline says how far, as
+after a quit. `C-0` forgets it. While a page is not at 100%, its state says how far, as
 `125%`. A page with no site, such as a `data:` page, zooms alone until it loads another address.
 An agent's page is always at 100%; a page you lend keeps your zoom.
 
 A download goes to `~/Downloads`, under the name the site suggests, with a number if that name
-is taken; oso opens nothing it downloads. While some run, the selected page's modeline ends with
+is taken; oso opens nothing it downloads. While some run, the selected page's state ends with
 how many and how far they have come together, `↓2 45%`, or only `↓2` while a size is unknown.
 `C-c w d` or `J` lists this run's downloads, the newest first, with each one's state, size and
 host: `k` cancels a running one, and Chromium deletes its partial file; `RET` on a finished one
@@ -2193,7 +2214,7 @@ and `n` or `C-g` stays. It asks only while its window is selected. An agent's pa
 
 A page that cannot show says why in its place. If it could not load, the echo area names the
 host and the error, and the page says `Could not open ADDRESS: connection refused
-(ERR_CONNECTION_REFUSED). r tries again.` with `failed` in its modeline. If its renderer ended,
+(ERR_CONNECTION_REFUSED). r tries again.` with `failed` in its state. If its renderer ended,
 it says `The page's renderer ended. r opens it again.` with `ended`. `r` loads it again, and the
 page shows once that load commits.
 
@@ -2290,7 +2311,7 @@ or `http` on your own machine when you name its host. `["*"]` is every `https` s
 own machine. Agents may then read those pages' text and take their pictures, signed in as you,
 but never click, type, open anything in them or close them. A field's value is left out of
 what they read, but a picture shows what you typed. Pages opened from text agents may not read,
-file pages (`W`) and the calendar are never read. The modeline and the page list show `read`
+file pages (`W`) and the calendar are never read. The page's state and the page list show `read`
 on such a page, and `*Browser log*` names the agent at each read.
 
 The setting applies only from oso's start, and only after you say `y`: when it lists more than
