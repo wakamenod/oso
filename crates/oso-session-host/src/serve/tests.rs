@@ -278,6 +278,13 @@ fn spawn_unstarted(scratch: &std::path::Path) -> (Child, ControlStream) {
     (host, owner)
 }
 
+/// The test binary, signed ad hoc as every local build is, reads its own signature: a host
+/// built here starts (ADR 0312, P2's certificate half).
+#[test]
+fn a_local_build_reads_its_own_signature() {
+    assert!(super::reads_own_signature());
+}
+
 #[test]
 fn a_start_that_is_not_one_is_refused() {
     let scratch = scratch();
