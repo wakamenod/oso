@@ -227,6 +227,7 @@ mod tests {
             },
             back: "C-c C-o".to_owned(),
             compose: None,
+            end: None,
         };
         let mut kept = None;
         refresh(&mut kept, (Outcome::Sends, false), &placeholder);

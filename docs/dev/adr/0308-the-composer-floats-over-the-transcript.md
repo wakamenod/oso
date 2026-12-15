@@ -5,7 +5,8 @@
   signature is approved when the implementing PR reaches it. PRs 1 to 3 as built (2026-12-15),
   below. "The draft is not carried" amended by ADR 0165's "Drafts across `oso-restart`, as
   amended" (2026-12-15), below. Q9's rows amended by "A row between the end and the float, as
-  amended" (2026-12-15), below.
+  amended" (2026-12-15), below. "A mark of the rows below the view, as amended" (2026-12-15),
+  below.
 - Date: 2026-12-13
 
 ## Context
@@ -380,3 +381,41 @@ as before.
 
 `editor/sessions/docks.rs` carries it out (`ABOVE_END`), checked by the follow unit tests. No e2e
 flow asserts the row between, so none changes.
+
+## A mark of the rows below the view, as amended
+
+Amended on 2026-12-15, the author's choice, through the orchestrator. Once the person scrolled a
+transcript away from its end, nothing said that more lay below, and the composer's float covered
+the rows that would have shown it.
+
+What holds now:
+
+- **When:** a window on a native transcript shows a mark while rows below its view, or under
+  its composer's float, are not all blank: never while it follows the end.
+- **Where:** a float one cell row high at the right of the transcript's text, on the row above
+  the composer's float where the float is over that window, else on the window's last text row;
+  to the left of a hidden draft's pill on the same row. As the pill is, it is in ADR 0299's frame
+  with the `BgFloat` fill, its edge and shadow drawn in pixels around that one row, so it takes
+  no edge rows as the composer's float does (sketched below as the pill is in Q6).
+
+  ```
+   … the transcript's rows …
+   reply 2 line 31.                                         ╭ ↓ 37 rows · M-> ╮
+   ╭─────────────────────────────────────────────────────────────────────────╮
+   │ › Write to Claude · C-c C-c sends                                        │
+   ╰──────────────────────────────────────────────────────── C-c C-c sends ─╯
+  ```
+
+- **What it says:** `↓ N rows`, then the key to the end as it is bound in a transcript
+  (`end-of-buffer`, `M->` by default). Narrow, the key drops first, then the word, then the
+  count. Its words are in the done sessions' face (ADR 0131) once the transcript grew since the
+  window left its end, and in the float's face before that.
+- **A click on it** scrolls that window to its end as the wheel does, so it follows the end
+  again; it does not select the window or set the mark. `M->` does the same from the keyboard,
+  as before. It takes no other input.
+- It is a float, so the agent's picture paints it over as it paints every float. In dev builds,
+  `get-state`'s `composer` reports it as `below`, its text and cells, beside the pill; the agent
+  channel does not.
+
+`draw/tiled/composer/below.rs` carries it out, checked by its unit tests: when it shows, its
+place, its narrowing, its face as rows come, its layers and the click. No e2e flow changes.
