@@ -802,8 +802,10 @@ release-safety:
     # `native_pipes`, and the one that ends a carried `claude -p` in the gap (ADR 0281).
     markers="$markers OSO_DEV_NO_NATIVE_PIPES OSO_DEV_NEXT_NO_NATIVE_PIPES OSO_DEV_CARRIED_ENDED"
     # The dev hook that starts native sessions through a host until hosts are on, and the hosted
-    # flows' hooks: a shorter orphan timeout, and versions the hosts do not share (ADR 0312).
+    # flows' hooks: a shorter orphan timeout, versions the hosts do not share, and a late look
+    # for the hosts to attach (ADR 0312).
     markers="$markers OSO_DEV_SESSION_HOST OSO_DEV_HOST_ORPHAN_MS OSO_DEV_HOST_VERSIONS"
+    markers="$markers OSO_DEV_HOST_ATTACH_DELAY_MS"
     # The dev socket's keys and clicks posted to oso's own event queue, through a web page's keys
     # and into its view (ADR 0206).
     markers="$markers post-native-keys post-native-click"

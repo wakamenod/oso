@@ -65,6 +65,20 @@ pub fn orphan_ms() -> Option<u64> {
     None
 }
 
+/// In a dev build, how long the look for the hosts to attach waits first, as
+/// `OSO_DEV_HOST_ATTACH_DELAY_MS` says: a flow sends while a session is being attached ("A send
+/// while a session is being attached, as amended"). A release build waits for nothing.
+pub fn attach_delay() -> Option<std::time::Duration> {
+    #[cfg(feature = "dev")]
+    return (std::env::var("OSO_DEV_HOST_ATTACH_DELAY_MS")
+        .ok()?
+        .parse()
+        .ok())
+    .map(std::time::Duration::from_millis);
+    #[cfg(not(feature = "dev"))]
+    None
+}
+
 /// Whether this oso attaches, at its start and through `oso-restart`, the hosts its state
 /// directory's osos left (step 4b, step 5): on macOS, in every build. Nothing is read from disk
 /// to say so: the thread that attaches finds whether the host is beside oso ([`present`]).

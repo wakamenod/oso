@@ -26,11 +26,13 @@ pub(in crate::app) struct Says {
     pub(in crate::app) usual: [String; 3],
 }
 
-/// Where native session `native`'s process is.
-pub(super) fn run_of(native: &Native) -> Run {
+/// Where native session `native`'s process is, `awaited` while its host is looked for or it
+/// is being taken over from it: starting, as what is sent then goes once it runs.
+pub(super) fn run_of(native: &Native, awaited: bool) -> Run {
     match (&native.stream, native.state) {
         (Some(_), _) => Run::Running,
         (None, NativeState::Starting) => Run::Starting,
+        (None, _) if awaited => Run::Starting,
         (None, _) => Run::Ended,
     }
 }
@@ -62,7 +64,8 @@ impl App {
         let Some(placeholder) = self.hosting.natives.placeholder.as_ref() else {
             return;
         };
-        for native in self.hosting.natives.map.values_mut() {
+        let attaching = &self.hosting.natives.resuming.attaching;
+        for (key, native) in self.hosting.natives.map.iter_mut() {
             let Some(composer) = native.composing.buffer else {
                 continue;
             };
@@ -70,7 +73,7 @@ impl App {
             // Whether a restart is under way changes no send's outcome: it holds only the queue.
             let turn = Turn {
                 busy: native.composing.busy,
-                run: run_of(native),
+                run: run_of(native, attaching.awaits(*key)),
                 leaving: false,
             };
             let outcome = outcome(&native.composing.queue, turn);
@@ -152,7 +155,64 @@ impl NativeSessions {
 
 #[cfg(test)]
 mod tests {
-    use super::{Outcome, Placeholder, Says, SendKeys, refresh, text_of, usual};
+    use super::super::super::markdown::tests::native;
+    use super::super::super::note::NativeState;
+    use super::{Outcome, Placeholder, Run, Says, SendKeys, Turn, outcome, refresh, run_of};
+    use super::{text_of, usual};
+    use crate::sessions::native::queue::{Queue, Sent};
+    use oso_core::buffer::Buffer;
+    use oso_core::editor::Editor;
+
+    /// A session with no process whose host is awaited is starting, whatever its modeline says:
+    /// one stopped, and one taken over whose stream is not through yet ("A send while a
+    /// session is being attached, as amended"). Not awaited, it has ended.
+    #[test]
+    fn a_session_whose_host_is_awaited_is_starting() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("*scratch*", ""));
+        let mut native = native(editor.add_native_session_buffer("*claude: a*"));
+        for state in [
+            NativeState::Stopped,
+            NativeState::Running,
+            NativeState::Failed,
+        ] {
+            native.state = state;
+            assert_eq!(run_of(&native, true), Run::Starting, "{state:?}");
+            assert_eq!(run_of(&native, false), Run::Ended, "{state:?}");
+        }
+        native.state = NativeState::Starting;
+        assert_eq!(run_of(&native, false), Run::Starting);
+    }
+
+    /// A send while its host is awaited is queued, not held for the person, and goes once the
+    /// session runs and is idle, with no second send.
+    #[test]
+    fn a_send_while_its_host_is_awaited_goes_once_it_runs() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("*scratch*", ""));
+        let mut native = native(editor.add_native_session_buffer("*claude: a*"));
+        native.state = NativeState::Stopped;
+        let awaited = Turn {
+            busy: false,
+            run: run_of(&native, true),
+            leaving: false,
+        };
+        let mut queue = Queue::default();
+        assert_eq!(outcome(&queue, awaited), Outcome::QueuesUntilStarts);
+        assert_eq!(queue.send("Xdraft".to_owned(), awaited), Sent::Queued(1));
+        assert_eq!(queue.paused(), None);
+        let runs = Turn {
+            run: Run::Running,
+            ..awaited
+        };
+        assert_eq!(queue.idle(runs).as_deref(), Some("Xdraft"));
+        // Not awaited, the same send waits for the person, as for a session that ended.
+        let ended = Turn {
+            run: run_of(&native, false),
+            ..awaited
+        };
+        let mut queue = Queue::default();
+        assert_eq!(queue.send("Xdraft".to_owned(), ended), Sent::Queued(1));
+        assert_eq!(queue.idle(runs), None);
+    }
 
     /// What a composer says is made again as the outcome or its secrecy changes, and only then.
     #[test]

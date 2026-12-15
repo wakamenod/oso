@@ -33,6 +33,8 @@ use std::time::Duration;
 
 use crate::app::App;
 use crate::sessions::native::wire::Event;
+#[cfg(unix)]
+use crate::sessions::stream::host::may_attach;
 use crate::sessions::worker::SessionKey;
 
 /// The native sessions taken over from their hosts.
@@ -40,16 +42,55 @@ use crate::sessions::worker::SessionKey;
 pub(in crate::app) struct Attaching {
     /// Those taken over, until they end: their host says how.
     attached: HashSet<SessionKey>,
+    /// Those whose hosts are looked for, from the record's read until each is taken over or
+    /// the look ends without it: a send to one is queued as to a process starting, not held
+    /// for the person ("A send while a session is being attached, as amended").
+    looking: HashSet<SessionKey>,
+    /// The record was read, which says whose hosts are looked for: until then, as a restart's
+    /// carried composer may be sent to first, each session with no process may be.
+    read: bool,
     /// Those whose replay may say again what their transcript drew.
     replaying: HashMap<SessionKey, Replaying>,
 }
 
 impl Attaching {
+    /// Whether session `key`'s host is looked for, or it is being taken over from it, or may
+    /// be, as the record is not read yet. Not where no host may be attached.
+    pub(in crate::app) fn awaits(&self, key: SessionKey) -> bool {
+        self.looking.contains(&key) || (!self.read && may_attach())
+    }
+
+    /// The record was read: the sessions `looked` are those whose hosts are looked for.
+    #[cfg(unix)]
+    pub(super) fn looks_for(&mut self, looked: impl IntoIterator<Item = SessionKey>) {
+        self.read = true;
+        self.looking.extend(looked);
+    }
+
+    /// The look for hosts ended: only those taken over are awaited still, until their streams
+    /// are let through.
+    #[cfg(unix)]
+    pub(super) fn looked(&mut self) {
+        let attached = &self.attached;
+        self.looking.retain(|key| attached.contains(key));
+    }
+
+    /// Session `key` is taken over, or will not be: whether its host was awaited.
+    pub(super) fn awaited(&mut self, key: SessionKey) -> bool {
+        self.looking.remove(&key)
+    }
+
     /// Session `key` ended, or was not taken over: whether it had been, from its host.
     pub(super) fn ended(&mut self, key: SessionKey) -> bool {
         self.replaying.remove(&key);
         self.attached.remove(&key)
     }
+}
+
+/// Where hosts run (ADR 0312, step 8): none is attached on Windows.
+#[cfg(not(unix))]
+fn may_attach() -> bool {
+    false
 }
 
 /// What a session's replay holds back while it may say again what the transcript drew.

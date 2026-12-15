@@ -605,6 +605,8 @@ mod hosted_orphan_timeout;
 #[cfg(target_os = "macos")]
 mod hosted_restart;
 #[cfg(target_os = "macos")]
+mod hosted_send_while_attaching;
+#[cfg(target_os = "macos")]
 mod hosted_skew;
 #[cfg(target_os = "macos")]
 mod hosted_two_osos;

@@ -1,4 +1,5 @@
-//! What a session taken over from its host drops of its replay, and its note.
+//! What a session taken over from its host drops of its replay, and its note; which sessions
+//! are awaited while their hosts are looked for.
 //!
 //! Must not depend on: a host or the app; the filter alone.
 
@@ -132,4 +133,21 @@ fn the_note_says_the_minutes_rounded_up() {
     assert_eq!(note(0), "Kept running while oso was not (1 min).");
     assert_eq!(note(61), "Kept running while oso was not (2 min).");
     assert_eq!(note(600), "Kept running while oso was not (10 min).");
+}
+
+/// Before the record is read, a session with no process may be awaited, where hosts may be
+/// attached; after, only those looked for, and once the look ended, only those taken over.
+#[test]
+#[cfg(unix)]
+fn a_session_is_awaited_until_its_look_ends_without_it() {
+    let mut attaching = super::Attaching::default();
+    let may = cfg!(target_os = "macos");
+    assert_eq!(attaching.awaits(1), may);
+    attaching.looks_for([1, 2]);
+    assert!(attaching.awaits(1) && attaching.awaits(2) && !attaching.awaits(3));
+    attaching.attached.insert(2);
+    attaching.looked();
+    assert!(!attaching.awaits(1) && attaching.awaits(2));
+    assert!(attaching.awaited(2));
+    assert!(!attaching.awaits(2) && !attaching.awaited(2));
 }

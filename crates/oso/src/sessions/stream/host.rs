@@ -589,7 +589,7 @@ pub mod found;
 mod input;
 mod switch;
 
-pub use switch::{beside, may_attach, present, versions, wanted};
+pub use switch::{attach_delay, beside, may_attach, present, versions, wanted};
 mod replay;
 #[cfg(test)]
 mod tests;
