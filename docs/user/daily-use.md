@@ -1366,7 +1366,7 @@ archive_closes_buffers = false       # keep an archived session's buffers open (
 pane_width = 52                      # the *Spaces* pane's columns, 24 to 80 (44 by default)
 mode = "tui"                         # new sessions host Claude Code's TUI in a terminal ("native" by default, in trusted projects)
 wakes = false                        # a worker's turn end wakes its space's orchestrator no more (on by default)
-wake = "failure"                     # which ends wake it: "end", "failure", "all", "quiet" or "none" ("end" by default)
+wake = "end"                         # which ends wake it: "end", "failure", "all", "quiet" or "none" ("failure" by default)
 host = true                          # on macOS, start each new native session through a host that outlives a crash (off by default)
 
 [sessions.notify]                    # which states ask for your attention
@@ -1401,9 +1401,9 @@ note waits until the orchestrator's turn ended, your queued messages went, no re
 you, the queue is not paused, and you have not typed into its composer for 20 seconds while it
 holds text; and it goes at most once a minute and 20 times an hour. It shows in the transcript as
 `▸ Woken by oso`, never as your message; while it waits it stands under the queue, and `d` on it
-drops it. `wake` chooses which ends wake it: `end`, each one; `failure`, only a failed one; `all`,
-once every worker with `all` has ended; `quiet`, none, but each is listed in the next note; `none`,
-nothing. `wakes = false` turns it off, and drops a note that waits. For one worker, `M-x
+drops it. `wake` chooses which ends wake it: `end`, each one; `failure`, only a failed one, the
+default, with the others listed in the next note; `all`, once every worker with `all` has ended;
+`quiet`, none, but each is listed in the next note; `none`, nothing. `wakes = false` turns it off, and drops a note that waits. For one worker, `M-x
 session-wake` on its row of `*Spaces*` or in its buffer gives it its own rule, one of the five;
 for one orchestrator, `M-x session-wakes-toggle` turns its wakes off, dropping a note that waits,
 or back on, and its header says `wakes off` meanwhile. Both are kept across restarts, and so

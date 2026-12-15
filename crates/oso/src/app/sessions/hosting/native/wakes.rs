@@ -195,8 +195,9 @@ impl App {
     }
 
     /// Whether a worker `starter` starts now, natively if `native`, with the rule `rule` if
-    /// given, wakes it at its turn's end, for the brief's report-back line (ADR 0302, section 7):
-    /// wakes are on, for it too, it is its space's current orchestrator, and both run natively.
+    /// given, wakes it at its turn's end, for the brief's report-back line (ADR 0302, section 7,
+    /// as amended): its rule wakes on a turn that ended well, wakes are on, for it too, it is
+    /// its space's current orchestrator, and both run natively.
     pub(in crate::app) fn wakes_starter(
         &self,
         starter: &Hosted,
@@ -206,7 +207,7 @@ impl App {
         let rule = rule.unwrap_or_else(|| self.configuration.default_wake_rule());
         native
             && starter.native
-            && rule != Rule::None
+            && rule.wakes_on_a_good_end()
             && self.wakes_off_for(starter).is_none()
             && self.watch.spaces().orchestrated_by(&starter.id).is_some()
     }

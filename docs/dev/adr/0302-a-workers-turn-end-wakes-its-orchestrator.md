@@ -5,7 +5,7 @@
   waiting wake shows in the workers strip). Step 1 built (2026-12-13); step 2 split in two, 2a
   built (2026-12-13), 2b built (2026-12-13). Step 3 built (2026-12-13). Step 4 built
   (2026-12-13), with the author's answers of that day that a clean exit and a failed start wake
-  no one (sections 1 and 2).
+  no one (sections 1 and 2). "The default rule is `failure`, as amended" (2026-12-15).
 - Date: 2026-12-13
 
 ## Context
@@ -137,15 +137,16 @@ Only oso's own words and facts, never a word the worker wrote:
 
 | Rule | A turn's end … |
 |---|---|
-| `end` (default) | wakes on each end, failed or not |
-| `failure` | wakes only on a failed end; others are kept as `quiet` |
+| `end` (the default until 2026-12-15) | wakes on each end, failed or not |
+| `failure` (the default since, as amended) | wakes only on a failed end; others are kept as `quiet` |
 | `all` | wakes once every live worker of the orchestrator with rule `all` has ended its turn; one wake lists them all |
 | `quiet` | wakes no one; it is kept and listed in the next wake that goes for another reason, and shown to the person |
 | `none` | nothing: no wake, no listing |
 
 - **Set by the orchestrator at the start:** `start_worktree_session` and `session_start` take an
   optional `wake` with one of the five, for the session they start; without it, the person's
-  default, `[sessions] wake` in `config.toml` (`end` if unset). `space_new`'s orchestrator has none.
+  default, `[sessions] wake` in `config.toml` (`end` if unset; `failure` since 2026-12-15, as
+  amended). `space_new`'s orchestrator has none.
 - **Changed later** by the orchestrator with a new tool, `session_wake {session, wake}`, for a
   worker of its own space only (Q5), and by the person with `session-wake` (`Person`) on a session's
   row or in its buffer, which completes the five.
@@ -515,3 +516,31 @@ For the author; the recommended answer first.
   messaging tokens, which ADR 0121 forbids.
 - **`run_wait`** (ADR 0128): a tool call that blocks while the orchestrator's turn stays open, which
   holds a restart and the prompt cache's clock.
+
+## The default rule is `failure`, as amended
+
+Amended on 2026-12-15, by the author's choice, through the orchestrator: "Just always wake only
+when it failed. Not as a setting." As first decided (Q1 (a)), a worker given no rule, with no
+`[sessions] wake`, had `end`, so each of its turn ends woke the orchestrator. Most such turns end
+with the worker's own `SendMessage`, and the wake that followed was an orchestrator turn with
+nothing new in it.
+
+What holds now:
+
+- **The built-in default is `failure`** (`Rule::DEFAULT`): a failed end wakes the orchestrator,
+  and an end that went well is kept as `quiet`, listed in the next wake that goes and shown to the
+  person. The five rules, `[sessions] wake`, `session_wake`, a start's `wake` and `session-wake`
+  stay as they were, so the person or an orchestrator can still choose `end`.
+- **The brief's report-back line** (section 7) counts on a wake only from a worker whose rule
+  wakes on an end that went well, `end` or `all`; with `failure` or `quiet`, as with `none`, it
+  keeps the retry sentence ("If SendMessage finds no NAME, oso may be restarting it: send again
+  in a minute."), as such an end would wait for another wake. So a worker started with no rule
+  gets that sentence again.
+- **No migration:** a rule kept in the sessions record, or set in `config.toml`, holds. A worker
+  that has none follows the new default from its next end; a carried waiting end keeps whether it
+  wakes.
+
+`Rule::DEFAULT` and `Rule::wakes_on_a_good_end` carry it out, checked by the unit tests of the
+rules and the configuration. The e2e flows `sessions/native/wakes.rs` and
+`space_wake_tui.rs` start their worker with `"wake": "end"`, as they check a wake on an end that
+went well.

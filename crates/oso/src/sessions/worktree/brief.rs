@@ -69,8 +69,9 @@ pub struct Handoff<'a> {
     pub uncommitted: &'a [String],
     /// The files it touched recently.
     pub touched: &'a [PathBuf],
-    /// oso wakes it at the new session's turn's end (ADR 0302, section 7): the report-back
-    /// line says to end the turn anyway when `SendMessage` fails.
+    /// oso wakes it at the new session's turn's end, one that ended well too (ADR 0302,
+    /// section 7, as amended): the report-back line says to end the turn anyway when
+    /// `SendMessage` fails.
     pub wakes: bool,
 }
 
