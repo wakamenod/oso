@@ -119,6 +119,8 @@ top rows take clicks as any other row does
   they go on the editing area, the tiled area less the browser area, as buffer floats always
   do, so they reach a page only when that page is the window they are about, or when the
   editing area is too narrow for them as well and they take the whole tiled area (ADR 0315).
+  A call's questions' float, a buffer float, is placed as a prompt is, on the session's window
+  beneath it (ADR 0310).
 - The wheel scrolls the window under the pointer without selecting it, its gutter and
   modeline included. Over a divider, the echo area or the margins it scrolls the selected
   window, over a prompt's float the window under it, and over a float that shows a buffer,
@@ -248,15 +250,16 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
     they are bound where the person types: `RET answer · C-g leave` for a prompt,
     `RET choose · TAB insert · C-g leave` for a list, `C-c C-c keep · C-g leave` for a draft,
     `C-g leave` for a question, whose answers keep their chips, and `? details · C-g leave`
-    for an agent's, which `C-g` puts back to wait (step 7). A buffer float says `q close`, and the floating terminal `` C-` hide ``
+    for an agent's, which `C-g` puts back to wait (step 7). A buffer float says `q close`, a call's
+    questions' float `RET take · C-c C-c send · q hide` (ADR 0310), and the floating terminal `` C-` hide ``
     and `C-M-p move`. A key the person rebound shows as rebound, and a command no key runs is
     left out. They sit in a tab of the float's own fill, which its edge goes around.
   - **A view's title:** a buffer float's and the floating terminal's buffer name is on its top
     edge, at the left, in the selected header's pill (ADR 0300).
   - **A request's source:** an agent's question and a page's question name their asker on a
     chip at the right of the top edge, `◆ Agent fix-ci` (the hosted session, when the
-    connection is one's) or `◆ Page example.com`, in the accent of `⚠ waits on you`, and the
-    whole edge takes that accent. The label drawn leaves out the `Agent:` or `Page … says:`
+    connection is one's) or `◆ Page example.com`, and a call's questions' float `◆ Claude asks`
+    (ADR 0310), in the accent of `⚠ waits on you`, and the whole edge takes that accent. The label drawn leaves out the `Agent:` or `Page … says:`
     it starts with; `get-state`, `screen` and the agent channel keep it whole.
   - **Where they go:** only on an edge with a row of padding along it and room past it in the
     float's anchor. A small frame gives that padding up first, and the words with it. Menus
@@ -2159,29 +2162,34 @@ a switch made with its command stands until that setting changes in the file
   `C-c C-k` deny, `N` with a note, `RET` shows the input as JSON in `*result: NAME*`; `SPC`, `DEL`,
   `C-v`, `M-v` and the wheel scroll the transcript, `M-<` and `M->` go to the block's ends, `i` to
   the composer, `C-c C-o` and `C-g` to the transcript. A key answers only after a quiet moment.
-  An `AskUserQuestion` is asked in the conversation too, a question at a time (ADR 0182, R2b): its
-  block, `⚠ Claude asks` or `⚠ Claude asks 2/3` on the band, `1 of 2` at the right, the header in the
-  quiet face, the whole question, and each option's number in column 0 and its whole label and
-  description from column 2. The line says `Claude asks   C-c C-j  answers it` above the composer;
-  point goes there by `C-c C-j`, `C-x o` or a click, never by itself (ADR 0315). A call's next
-  question, and a next request that waited behind the one answered, keep point in the answer input.
-  There a digit 1 to 9, while nothing is typed, takes the option it numbers as `RET` would, or marks
-  it as `TAB` does where several are taken; after text it is text. There the
-  choices are written in the line's buffer: a title on the band that says the keys by what they do
-  now (`RET  takes, or type your own answer`, `TAB  marks   RET  gives those marked`,
-  `C-c C-c  answers in your words`, `C-c C-k  declines` at the right), then a row an option over
-  the float's face, `›` and the completion's colour on the marked one, as many as the window leaves
-  the block 4 rows, scrolled around the mark (`↑3 ↓3`). The answer input, `*answer: NAME*`
-  (`Mode::Answer`, withheld, no highlighting, wraps), takes the composer's place in its own window,
-  over a draft too, whose cursor, view and undo come back as it goes. `C-n`, `C-p` and the arrows
-  move the mark, and the transcript shows that option's rows if they are not in view (in a text of
-  several lines, a line, and to the options from its first); `RET` takes the marked option once the
-  question and its rows were read, `TAB` marks and `RET` gives those marked; typing puts the mark on
-  the input and dims the options, `RET` there is a line break and `C-c C-c` gives the text once the
-  question was read; `C-g` clears it into the history of own answers (`M-p`, `M-n`, 32 in memory,
-  none secret), then leaves; `C-c C-o` leaves, the question waiting; `C-v` and `M-v` scroll the
-  transcript. A point on the choices goes to the input, a click moving the mark only. Text typed
-  before a question's block is 500 ms old is refused.
+  An `AskUserQuestion` is asked in the conversation too, all its questions in one block (ADR 0182,
+  R2b; ADR 0310): `⚠ Claude asks 2 questions` (`⚠ Claude asks` for one) on the band, `1 of 2` at
+  the right, then each question's header in the quiet face, its whole text, and each option's
+  number in column 0 and its whole label and description from column 2. The line says
+  `Claude asks 2 questions   C-c C-j  answers them` above the composer, and on it `y`, `n`, `N` and
+  `C-c C-k` answer nothing. `C-c C-j`, from the transcript, the composer or the line, opens the
+  questions' float, `*questions: NAME*`, never by itself (ADR 0315): a request float
+  (`FloatFamily::Request`) centred on the session's window, at most 80 columns wide and as tall as
+  its rows where the window has room, scrolling past that; read-only, withheld from agents. Its top
+  edge says its name and, in the request accent, `◆ Claude asks`; its bottom edge
+  `RET take · C-c C-c send · q hide`. Inside, each question's header, dim, and its whole text,
+  `(several may be taken)` at the right where several may; then a row an option, `☑`/`☐` where
+  several may be taken and `●`/`○` where one, its number, Claude's label and its whole
+  description, dim, beside the question's lined-up labels or under its label; then `✎ Other…`; and
+  last `↵ Send 2 answers` (`Send · 1 of 2 answered`, `Send · scroll to read all`), which a call of
+  one single-choice question has none of. `›` in column 0 is on the mark's row. `C-n`, `C-p` and
+  the arrows move the mark across every option and `Other` row, `M-n` and `M-p` between
+  questions, and the transcript shows the marked option's rows. `RET` or `SPC` takes an option,
+  or toggles it where several may be taken; on `Other…` it reads `Your answer to "Platforms": `
+  in a prompt, `M-p` walking the answers given before, and the words stand in for that question's
+  picks; on `Send` it sends. A digit 1 to 9 takes the option it numbers of the question at the
+  mark, as `RET` on it would, but not in the float's first half second. `C-c C-c` sends every
+  answer in the call's one reply once each question has one and was read, its rows all in the
+  float's view while oso's window was in front, under the quiet wait since the float showed and
+  since the picks last changed; otherwise it says why and moves the mark to the question that
+  lacks. In a call of one single-choice question a pick sends at once, under the same gate.
+  `C-c C-k` declines, `C-v` and `M-v` scroll the float, and `q`, `C-g` and `C-c C-o` hide it, the
+  picks kept, until `C-c C-j`.
   Plans are asked on the session's card (step 2e-2), `*card: NAME*`, docked between the
   transcript and the composer and withheld from agents, on an amber background of its own
   (ADR 0180): oso's title on a band, the frame's top, and its keys, on chips, the bottom, around

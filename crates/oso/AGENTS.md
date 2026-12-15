@@ -127,10 +127,10 @@ often, so it must rebuild within 2 s.
   never the worker's. A native session's stream (ADR 0165) is read, folded into rows and
   rendered by pure functions (`native`); only `native/wire.rs` and its modules touch its JSON,
   a request's parts among them (`wire/request.rs`, shown by `native/request.rs`: its block, its
-  line and what of it was read, ADR 0182, its changes compared by `review::diff`; a question's
-  input read whole by `wire/questions.rs`, its blocks made and its answers kept by
-  `request/questions.rs` (`Asking`, one question at a time), over `Block::question`, and its
-  choices' text by `request/choices.rs`),
+  line and what of it was read, ADR 0182, its changes compared by `review::diff`; a call's
+  questions' input read whole by `wire/questions.rs`, the block of all of them made by
+  `request/questions.rs` (`Asking`), over `Block::questions`, their picks kept by
+  `request/picks.rs` and their float's text written by `request/float.rs`, ADR 0310),
   the control layer's requests and answers included (`wire/control.rs`), the slash
   commands listed (`wire/slash.rs`) and what the status line reads of the answers
   (`wire/status_line.rs`, part 3a), what the stream says of Remote Control (`wire/remote.rs`,
@@ -312,12 +312,12 @@ often, so it must rebuild within 2 s.
   session's conversation (`permissions/request.rs`, over `sessions::native::request`, whose block is
   made on the stream's reader thread; what of it was read in `request/read.rs`, whether a key answers in
   `request/gate.rs`, its keys in `request/keys.rs` and the question before one not read in
-  `request/ask.rs`; when point goes to its line, or a question's answer input, in `request/point.rs`,
+  `request/ask.rs`; when point goes to its line, or a call's questions' float, in `request/point.rs`,
   with the input source in
   `app/ime/source.rs`, the composer's place in `request/place.rs`, a tall block's head in
-  `request/head.rs`, ADR 0182), questions there too (their choices in the line's buffer and the
-  answer input, `Mode::Answer`, in the composer's window, in `request/answer.rs`, their keys and
-  history in `request/choose.rs`, ADR 0182, R2b), and a plan on the
+  `request/head.rs`, ADR 0182), a call's questions in a float over its window (`*questions: NAME*`,
+  `Mode::Questions`, opened, written and read in `request/float.rs`, its keys and own answers in
+  `request/picking.rs`, its send's gate in `request/gate.rs`, ADR 0310), and a plan on the
   session's card (`permissions/card.rs`, over `sessions::native::card`, step 2e-2; when point goes
   to it in `card/focus.rs`, its keys typed in the session's empty composer in `card/composer.rs` and
   `dispatch/card.rs`, its pages in `card/pages.rs`, its size in `card/size.rs`, and what is drawn behind both in
