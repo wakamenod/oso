@@ -31,9 +31,13 @@ impl App {
             return Claim::No;
         };
         self.refresh_running_children();
-        self.hosting
-            .table
-            .answer_claim(connection, peer, Some(&id), starts, answer)
+        let claim = (self.hosting.table).answer_claim(connection, peer, Some(&id), starts, answer);
+        // A native session's host keeps the binding at once, for an oso that attaches it after
+        // this one crashed (ADR 0312, section 7).
+        if let Claim::Holds(key) = claim {
+            self.keep_in_host(key);
+        }
+        claim
     }
 
     /// Each running session's `claude` as its terminal, or a native session's stream, has it

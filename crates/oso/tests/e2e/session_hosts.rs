@@ -18,14 +18,14 @@ use std::ffi::OsStr;
 use std::fs;
 use std::io::Read as _;
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use oso_platform::control::{ControlDir, Socket};
 use oso_platform::process::{Carried, Executable, Signal, Sink, Source, Spawn, spawn, start_time};
 
-use super::harness::{bin, process_exists};
+use super::harness::{bin, process_exists, sockets_in};
 
 /// How long a flow waits for what it waits for of a host.
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -72,6 +72,16 @@ impl Runtime {
     /// The variable an instance is started with to have it.
     pub fn variable(&self) -> (&'static str, &OsStr) {
         ("XDG_RUNTIME_DIR", self.path.as_os_str())
+    }
+
+    /// The directory itself, which a restart's new instance inherits.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// The instances listening in it now, by their IDs.
+    pub fn instances(&self) -> Vec<u32> {
+        self.control().map_or_else(Vec::new, |dir| sockets_in(&dir))
     }
 
     /// The control directory in it, once an instance has made it.

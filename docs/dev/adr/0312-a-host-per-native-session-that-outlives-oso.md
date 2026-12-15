@@ -5,7 +5,7 @@
   (2026-12-14); 3b built (2026-12-14); step 4 planned, 4a and 4b built (2026-12-14); step 5 built (2026-12-14);
   "Reading a connection, as amended" (2026-12-15); "The bridge's cut, as amended" (2026-12-15);
   step 6 planned and 6a built, with "The orphan timeout, as amended" (2026-12-15); 6b built
-  (2026-12-15); step 7 planned and 7a-1 built (2026-12-15)
+  (2026-12-15); step 7 planned, 7a-1 and 7a-2 built (2026-12-15)
 - Date: 2026-12-13
 
 ## Context
@@ -943,6 +943,43 @@ Built on 2026-12-15, as "Step 7, as planned" has it, but for these:
   end said is a crash, and neither an end said nor a connection gone while the host runs is;
   `M-x` listing `session-hosts`, and `g` in the list. End to end, on a MacBook one at a time: the five flows, and the
   restart and carried flows, which every macOS build's attaching now reaches.
+
+## Step 7a-2, as built
+
+Built on 2026-12-15, as "Step 7, as planned" has it, but for these:
+
+- **A call the replay says again runs again.** A session taken over has its earlier turns read
+  as a stopped one's first, which leaves the last turn's calls unfinished, and the replayed
+  message that makes one is dropped, as the transcript drew it. A request for a call that
+  waited for the person at the crash so found no call waiting, and was denied after 2 s. Now a
+  call that a dropped message makes, and that the rows hold as unfinished with no result, runs
+  again in the turn under way, and the request for it asks the person, as before the crash. A
+  session that came over `oso-restart` drops its stream's repeats the same way (ADR 0281), and
+  its calls run again too. No other request changes between asked and denied.
+- **The blob says the bridge's binding as the bridge is let in,** as well as at the session's
+  start and at each turn's start and end. A bridge that bound after its turn ended left the
+  blob without it, and the oso that attached the host after a crash then asked the person about
+  the session's own bridge, as about another agent's: a native session's channel slot is tied
+  to its permission slot, which the bridge does not take again. What the attaching oso admits
+  is unchanged. **Left open:** a crash after the bridge is let in and before the blob's frame
+  reaches the host leaves it without the binding, and the person is asked, as before.
+- **The harness ends an instance a restart started by its start time.**
+  `App::started_by_a_restart_in` finds it in the flow's runtime directory and keeps its start
+  time once it says its ID; at the flow's end it is sent `SIGKILL` through `Carried`, only while
+  that start time still matches.
+- **The stand-in `claude` says again each message it takes,** with the transcript's uuid, as
+  the CLI does with `--replay-user-messages`; without it, a message sent before the crash was
+  said not taken.
+- **The flows,** macOS only: `hosted_crash_with_ask`, `hosted_crash_sent`, `hosted_bridge` and
+  `hosted_restart`. In `hosted_crash_sent` the turn that ended before the attach folds to one
+  line, so the flow counts the message, not the reply. In `hosted_bridge` a call the bridge
+  makes while no oso runs is answered "the connection to oso broke: …", an error and not
+  "outcome unknown": the bridge holds a call through its gap only while a restart is likely.
+- **Left untested:** a call under way as oso crashes, whose outcome the bridge says is unknown.
+- **Checks.** Unit: a call said again runs again, but not one with its result, one running
+  already or one the rows do not hold; the calls of a dropped replay or repeat are kept, and
+  a message with none adds none. End to end, on a MacBook one at a time: the four flows, the
+  five of 7a-1, and the restart and carried flows.
 
 ## The orphan timeout, as amended
 

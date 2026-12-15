@@ -1,6 +1,7 @@
 //! What the hosted flows share (ADR 0312, step 7a): a native session through its host, with
 //! `[sessions] host = true`, in a runtime directory of the flow's own, and a fake `claude -p`
-//! whose first turn prints its first half and waits for the flow's word before the rest.
+//! whose first turn prints its first half and waits for the flow's word before the rest; a
+//! flow may give a fake of its own.
 //!
 //! Must not depend on: the app's internals; this drives real instances over their sockets.
 //! Only the harness's own instances are killed, and only hosts proven in the flow's own
@@ -22,10 +23,11 @@ use super::restart::session_id;
 use super::{Flow, in_composer, text};
 
 /// The fake: its arguments in `run.N`, its process ID in `pid.N`, what it read in `in.N`. Its
-/// lines carry the uuids its transcript has, as the CLI's do, by which a replay is matched. Its
-/// first turn prints its first half, waits for `go`, then prints the rest and ends; a later
-/// turn answers at once. `initialize` is refused, so that no request of oso's waits.
-const FAKE: &str = r#"#!/bin/sh
+/// lines carry the uuids its transcript has, as the CLI's do, by which a replay is matched, and
+/// it echoes each message it takes, as `--replay-user-messages` has the CLI do. Its first turn
+/// prints its first half, waits for `go`, then prints the rest and ends; a later turn answers at
+/// once. `initialize` is refused, so that no request of oso's waits.
+pub(super) const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 n=$(ls "$dir" | grep -c '^run\.')
 n=$((n+1))
@@ -43,11 +45,13 @@ while IFS= read -r line; do
       turns=$((turns+1))
       if [ "$turns" = 1 ]; then
         printf '%s\n' '{"type":"system","subtype":"init","cwd":"/w","session_id":"s","permissionMode":"default","capabilities":[]}'
+        printf '%s\n' "$line" | sed "s/^{/{\"uuid\":\"u$turns\",\"isReplay\":true,/"
         printf '%s\n' '{"type":"assistant","uuid":"a1","message":{"id":"m1","content":[{"type":"text","text":"First half."}]}}'
         while [ ! -f "$dir/go" ]; do sleep 0.1; done
         printf '%s\n' '{"type":"assistant","uuid":"a2","message":{"id":"m2","content":[{"type":"text","text":"Second half."}]}}'
         printf '%s\n' '{"type":"result","subtype":"success","duration_ms":900}'
       else
+        printf '%s\n' "$line" | sed "s/^{/{\"uuid\":\"u$turns\",\"isReplay\":true,/"
         printf '{"type":"assistant","uuid":"a%s","message":{"id":"m%s","content":[{"type":"text","text":"Answered turn %s."}]}}\n' "$((turns+1))" "$((turns+1))" "$turns"
         printf '%s\n' '{"type":"result","subtype":"success","duration_ms":100}'
       fi ;;
@@ -65,10 +69,18 @@ pub(super) struct Hosted {
     pub(super) runtime: Runtime,
 }
 
+/// What the fake's first turn prints first, as its transcript has it.
+pub(super) const HALF: &str = r#"[{"type":"text","text":"First half."}]"#;
+
 impl Hosted {
     pub(super) fn new(test: &str) -> Self {
+        Self::with(test, FAKE)
+    }
+
+    /// As [`Hosted::new`], with the fake `fake`.
+    pub(super) fn with(test: &str, fake: &str) -> Self {
         let runtime = Runtime::new();
-        let flow = Flow::with(test, FAKE, "");
+        let flow = Flow::with(test, fake, "");
         let mut config = fs::OpenOptions::new()
             .append(true)
             .open(&flow.config)
@@ -91,6 +103,21 @@ impl Hosted {
     /// Starts a session in `app` and its first turn, which prints its first half and waits:
     /// its process ID, once its host has it.
     pub(super) fn start_turn(&self, app: &mut App) -> u32 {
+        let pid = self.start_session(app);
+        shows(app, "First half.");
+        let id = session_id(&self.flow);
+        self.transcript(&id, Some(HALF));
+        self.owned_by(app);
+        pid
+    }
+
+    /// Starts a session in `app` and sends `one`: the fake's process ID.
+    pub(super) fn start_session(&self, app: &mut App) -> u32 {
+        self.start_session_with(app, "one")
+    }
+
+    /// Starts a session in `app` and sends `message`: the fake's process ID.
+    pub(super) fn start_session_with(&self, app: &mut App, message: &str) -> u32 {
         app.open_file(&self.flow.project.join("notes.md"));
         trust_restricted(app, "proj");
         app.wait_for("the project trusted", |state| {
@@ -101,16 +128,16 @@ impl Hosted {
         });
         app.run_command("claude", None).unwrap();
         app.wait_for("the composer", in_composer);
-        send(app, "one");
-        let pid: u32 = self.flow.wait_for_file("pid.1").trim().parse().unwrap();
-        shows(app, "First half.");
-        let id = session_id(&self.flow);
-        self.transcript(&id);
+        send(app, message);
+        self.flow.wait_for_file("pid.1").trim().parse().unwrap()
+    }
+
+    /// Waits until the flow's one host is `app`'s, its `claude` running.
+    pub(super) fn owned_by(&self, app: &App) {
         self.runtime.wait_for_hosts(
             "the session's host, owned",
             |hosts| matches!(hosts, [host] if host.owner == Some(app.pid()) && host.about.ends_with("claude running")),
         );
-        pid
     }
 
     /// The flow's one host, proven.
@@ -127,8 +154,14 @@ impl Hosted {
     }
 
     /// Writes session `id`'s transcript as the CLI writes it, under the flow's home: the
-    /// person's message, then the first half, which the fake printed.
-    fn transcript(&self, id: &str) {
+    /// person's message, then the reply the fake printed, `m1` with `content`, if it printed
+    /// one yet.
+    pub(super) fn transcript(&self, id: &str, content: Option<&str>) {
+        self.transcript_of(id, "one", content);
+    }
+
+    /// As [`Hosted::transcript`], the person's message `message`.
+    pub(super) fn transcript_of(&self, id: &str, message: &str, content: Option<&str>) {
         let project = fs::canonicalize(&self.flow.project).unwrap();
         let slug: String = (project.to_string_lossy().chars())
             .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
@@ -139,13 +172,32 @@ impl Hosted {
         fs::create_dir_all(&dir).unwrap();
         // In the CLI's order of keys: its reader takes no line of `json!`'s, whose keys are sorted.
         let cwd = serde_json::to_string(&project).unwrap();
+        let message = serde_json::to_string(message).unwrap();
         let user = format!(
-            r#"{{"parentUuid":null,"isSidechain":false,"promptSource":"sdk","cwd":{cwd},"sessionId":"{id}","type":"user","message":{{"role":"user","content":"one"}},"uuid":"u1"}}"#
+            r#"{{"parentUuid":null,"isSidechain":false,"promptSource":"sdk","cwd":{cwd},"sessionId":"{id}","type":"user","message":{{"role":"user","content":{message}}},"uuid":"u1"}}"#
         );
-        let half = format!(
-            r#"{{"parentUuid":"u1","isSidechain":false,"cwd":{cwd},"sessionId":"{id}","type":"assistant","message":{{"id":"m1","role":"assistant","content":[{{"type":"text","text":"First half."}}]}},"uuid":"a1"}}"#
-        );
-        fs::write(dir.join(format!("{id}.jsonl")), format!("{user}\n{half}\n")).unwrap();
+        let mut lines = format!("{user}\n");
+        if let Some(content) = content {
+            lines.push_str(&format!(
+                r#"{{"parentUuid":"u1","isSidechain":false,"cwd":{cwd},"sessionId":"{id}","type":"assistant","message":{{"id":"m1","role":"assistant","content":{content}}},"uuid":"a1"}}"#
+            ));
+            lines.push('\n');
+        }
+        fs::write(dir.join(format!("{id}.jsonl")), lines).unwrap();
+    }
+
+    /// Waits until the fake's first run has read a line with `what`, and returns it.
+    pub(super) fn read_with(&self, what: &str) -> String {
+        let since = Instant::now();
+        loop {
+            let read =
+                (fs::read_to_string(self.flow.scratch.path().join("in.1"))).unwrap_or_default();
+            if let Some(line) = read.lines().find(|line| line.contains(what)) {
+                return line.to_owned();
+            }
+            assert!(since.elapsed() < Duration::from_secs(20), "no {what} read");
+            std::thread::sleep(Duration::from_millis(100));
+        }
     }
 
     /// Whether the fake was started more than once.

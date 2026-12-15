@@ -473,3 +473,35 @@ fn the_last_earlier_turn_goes_on_while_a_carried_process_runs_it() {
     rows.past_at(Vec::new(), &[], false);
     assert!(!rows.goes_on);
 }
+
+/// Earlier turns read as a stopped session's leave the last one's call unfinished; a stream
+/// taken over that says the call again runs it again, so that its ask finds it, and its result
+/// ends it (ADR 0312, step 7a-2). A call that has its result, or none of the rows', stays as it
+/// was.
+#[test]
+fn a_call_said_again_by_a_stream_taken_over_runs_again() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    let mut line = call("a", "Bash");
+    line["message"]["role"] = json!("assistant");
+    let call = super::super::super::wire::transcript::said(
+        line.to_string().as_bytes(),
+        super::super::super::wire::transcript::Shows::Message,
+    );
+    let prompt = Said::Prompt {
+        images: Default::default(),
+        text: "One".into(),
+        uuid: None,
+    };
+    rows.past_at(vec![prompt, call.unwrap().unwrap()], &[], true);
+    assert!(rows.waiting_call("a").is_none(), "read as stopped");
+    assert!(rows.run_again(&["b".to_owned()]).is_empty());
+    assert_eq!(rows.run_again(&["a".to_owned()]).len(), 1);
+    assert_eq!(
+        rows.waiting_call("a").map(|tool| tool.name.as_str()),
+        Some("Bash")
+    );
+    assert!(rows.run_again(&["a".to_owned()]).is_empty(), "runs already");
+    read(&mut rows, &answer("a"));
+    assert!(rows.waiting_call("a").is_none(), "its result came");
+    assert!(rows.run_again(&["a".to_owned()]).is_empty());
+}
