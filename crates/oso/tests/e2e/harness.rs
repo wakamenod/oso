@@ -421,6 +421,12 @@ impl App {
         self.process.pid
     }
 
+    /// The instance's control directory, which holds its sockets: in the runtime directory its
+    /// flow gave it, or this process's.
+    pub fn control_dir(&self) -> std::io::Result<ControlDir> {
+        self.process.control_dir()
+    }
+
     /// Asks this instance, and only it, to quit as another app or the Dock does: `terminate`, a
     /// quit Apple event with no reason, which oso's own layer takes as a person's (ADR 0084).
     /// Returns what osascript said when it could not send it.
