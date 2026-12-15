@@ -318,6 +318,7 @@ impl App {
     /// `before`, which `sockets_in` listed there before the restart. Its start time, read once
     /// it answered there, tells it from a later process with its ID: the end kills it only
     /// while it is still that process.
+    #[cfg(target_os = "macos")]
     pub fn started_by_a_restart_in(runtime: &Path, before: &[u32]) -> Self {
         Self::restarted(Some(runtime), before)
     }
@@ -882,6 +883,7 @@ impl App {
     /// Kills the instance with `SIGKILL`, as a crash ends it, and waits for it (ADR 0312, step
     /// 7a): only the harness's own child, by the handle it spawned. What it leaves in its
     /// control directory is removed as the instance goes.
+    #[cfg(target_os = "macos")]
     pub fn crash(mut self) {
         let child =
             (self.process.child.as_mut()).expect("only an instance the harness started is crashed");
