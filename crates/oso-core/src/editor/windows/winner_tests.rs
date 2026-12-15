@@ -7,7 +7,7 @@ use super::{DEPTH, NoLayout};
 use crate::buffer::{Buffer, BufferId};
 use crate::editor::Editor;
 use crate::editor::pairs::tests::{lines, pair};
-use crate::frame::{FrameSize, Way};
+use crate::frame::{CellRect, FrameSize, Way, WindowLine};
 use crate::minibuffer::Kind;
 use crate::selection::SelectionSet;
 use crate::window::{RowMap, Window, WindowId};
@@ -288,4 +288,41 @@ fn the_oldest_layouts_go_past_the_depth_with_the_windows_only_they_named() {
     );
     assert!(editor.layouts.kept.len() <= DEPTH);
     assert_eq!(tree(&editor), [first]);
+}
+
+/// Each window's rects when a layout comes back without a window whose buffer was killed,
+/// under `line`.
+fn restored_without_one(line: WindowLine) -> Vec<CellRect> {
+    let (mut editor, [_, b, _]) = editor();
+    editor.set_window_line(line);
+    let first = selected(&editor);
+    let second = run(&mut editor, |e| e.split_window(Way::Down, false).unwrap());
+    let third = run(&mut editor, |e| {
+        e.select_window(second);
+        e.split_window(Way::Down, false).unwrap()
+    });
+    run(&mut editor, |e| {
+        e.select_window(third);
+        e.show(b);
+    });
+    run(&mut editor, |e| {
+        e.select_window(first);
+        e.delete_other_windows()
+    });
+    run(&mut editor, |e| e.kill_buffer(b));
+    assert!(undo(&mut editor).is_ok());
+    assert_eq!(tree(&editor), [first, second]);
+    tree(&editor)
+        .into_iter()
+        .map(|id| editor.frame().regions(id).unwrap().outer())
+        .collect()
+}
+
+/// The weights a layout comes back with are its windows' cells, which a status row at their
+/// top or bottom does not change (ADR 0300).
+#[test]
+fn a_layout_comes_back_the_same_with_headers_or_modelines() {
+    let header = restored_without_one(WindowLine::Header);
+    assert_eq!(header, restored_without_one(WindowLine::Modeline));
+    assert_eq!(header.iter().map(|rect| rect.rows).sum::<usize>(), 23);
 }

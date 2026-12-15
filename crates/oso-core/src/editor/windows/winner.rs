@@ -348,7 +348,9 @@ impl Editor {
             .map(|&(id, _)| id)
             .collect();
         let mut splits = entry.splits.clone();
-        // In cells of the frame as it is now, for the weights the changes below set.
+        // In cells of the frame as it is now, for the weights the changes below set. They read
+        // each window's outer cells and divider, which do not move with its status row, so the
+        // default window line serves under either (ADR 0300).
         let laid = frame::layout(self.frame.size(), &splits, entry.selected, |_| 0);
         for pair in splits.pairs() {
             if self.pair_of(pair[0]) != Some(pair[1]) {
