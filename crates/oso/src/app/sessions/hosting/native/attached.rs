@@ -21,7 +21,9 @@
 //! - **Repeats.** Until the first message its transcript did not draw, what the replay says
 //!   again is dropped: messages by their ids, the parts of a streamed one, and the person's
 //!   messages the oso before wrote, by their text, once their replay is dropped. Those left
-//!   show as sent, just before that first message.
+//!   show as sent, just before that first message. A call a dropped message makes, which the
+//!   rows hold as unfinished, runs again (step 7a-2): its process still waits on it, so the
+//!   request for it the replay brings finds it.
 //! - **Said.** `*Messages*` names each session taken over, and the echo area says how many,
 //!   but after a restart, which carries them as it carries the others. A host whose `claude`
 //!   ended says how in its session, which stays stopped.
@@ -104,17 +106,49 @@ impl App {
         // The past is drawn before the first events come: the gate holds them until then.
         let seen =
             (replaying.seen).get_or_insert_with(|| native.rows.kept_ids().into_iter().collect());
-        if drop_replayed(seen, &mut replaying.wrote, events) {
+        let mut again = Vec::new();
+        if drop_replayed(seen, &mut replaying.wrote, events, &mut again) {
             natives.resuming.attaching.replaying.remove(&key);
+        }
+        self.run_again(key, &again);
+    }
+
+    /// Native session `key`'s calls `ids`, which a stream taken over said again: those its
+    /// rows hold as unfinished run again, as its process still runs them (step 7a-2).
+    pub(super) fn run_again(&mut self, key: SessionKey, ids: &[String]) {
+        if ids.is_empty() {
+            return;
+        }
+        let Some(native) = self.hosting.natives.map.get_mut(&key) else {
+            return;
+        };
+        let changes = native.rows.run_again(ids);
+        super::draw(&mut self.editor, native, changes);
+    }
+}
+
+/// Adds to `into` the ids of the calls `event` makes, if it is an assistant's message.
+pub(super) fn calls_of(event: &Event, into: &mut Vec<String>) {
+    if let Event::Assistant(message) = event {
+        for block in &message.blocks {
+            if let crate::sessions::native::wire::Block::ToolUse { id, .. } = block {
+                into.push(id.clone());
+            }
         }
     }
 }
 
 /// Drops from `events` those `seen` holds, and the parts of streamed messages, until the
 /// first message it does not hold; holds back in `wrote` the person's messages written, and
-/// drops each whose replay is dropped. Whether that first message came: those left in `wrote`
-/// go just before it, and nothing more is dropped.
-fn drop_replayed(seen: &HashSet<String>, wrote: &mut Vec<String>, events: &mut Vec<Event>) -> bool {
+/// drops each whose replay is dropped; adds to `again` the calls the dropped make. Whether
+/// that first message came: those left in `wrote` go just before it, and nothing more is
+/// dropped.
+fn drop_replayed(
+    seen: &HashSet<String>,
+    wrote: &mut Vec<String>,
+    events: &mut Vec<Event>,
+    again: &mut Vec<String>,
+) -> bool {
     let mut kept = Vec::with_capacity(events.len());
     let mut over = false;
     for event in events.drain(..) {
@@ -127,6 +161,7 @@ fn drop_replayed(seen: &HashSet<String>, wrote: &mut Vec<String>, events: &mut V
             // Its message is drawn whole once it comes.
             (_, Event::Partial(_)) => {}
             (Some(id), _) if seen.contains(id) => {
+                calls_of(&event, again);
                 if let Event::User(message) = &event
                     && message.replay
                     && let Some(at) = (message.text.as_ref())

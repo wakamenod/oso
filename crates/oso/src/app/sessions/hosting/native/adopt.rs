@@ -498,20 +498,25 @@ impl App {
         };
         // The past is drawn before the first events come: they share the stream's order.
         let seen = seen.get_or_insert_with(|| native.rows.kept_ids().into_iter().collect());
-        let over = drop_repeats(seen, events);
-        if over {
+        let mut again = Vec::new();
+        if drop_repeats(seen, events, &mut again) {
             natives.resuming.adopting.repeats.remove(&key);
         }
+        self.run_again(key, &again);
     }
 }
 
-/// Drops from `events` those whose message `seen` holds, until the first that it does not:
-/// whether that one came, and nothing more is to be dropped.
-fn drop_repeats(seen: &HashSet<String>, events: &mut Vec<Event>) -> bool {
+/// Drops from `events` those whose message `seen` holds, until the first that it does not,
+/// adding to `again` the calls the dropped make: whether that one came, and nothing more is to
+/// be dropped.
+fn drop_repeats(seen: &HashSet<String>, events: &mut Vec<Event>, again: &mut Vec<String>) -> bool {
     let mut over = false;
     events.retain(|event| match uuid(event) {
         _ if over => true,
-        Some(id) if seen.contains(id) => false,
+        Some(id) if seen.contains(id) => {
+            super::attached::calls_of(event, again);
+            false
+        }
         Some(_) => {
             over = true;
             true

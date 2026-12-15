@@ -267,6 +267,33 @@ impl Rows {
         changes
     }
 
+    /// The calls `ids` that the rows hold as unfinished, with no result, said again by a stream
+    /// taken over, whose process still runs them (ADR 0312, step 7a-2): they run again, in the
+    /// turn under way, so that a request for one finds it and its result ends it. Those drawn
+    /// before it was taken over were left unfinished, as a stopped session's.
+    pub fn run_again(&mut self, ids: &[String]) -> Vec<RowChange> {
+        let mut changes = Vec::new();
+        for id in ids {
+            let Some(&(row, slot)) = self.calls.get(id) else {
+                continue;
+            };
+            let Some(Kind::Tools(tools)) = self.rows.get_mut(row).map(|row| &mut row.kind) else {
+                continue;
+            };
+            let unfinished =
+                |tool: &&mut Tool| tool.state == ToolState::Unfinished && tool.result.is_none();
+            let Some(tool) = tools.get_mut(slot).filter(unfinished) else {
+                continue;
+            };
+            tool.state = ToolState::Running;
+            if !self.turn.contains(id) {
+                self.turn.push(id.clone());
+            }
+            changes.push(RowChange::Changed(row));
+        }
+        changes
+    }
+
     /// The call `id` of a whole message, which runs and has no result yet: what the person is
     /// asked about when the CLI asks permission for it (ADR 0165, step 2). `None` while its
     /// message streams, once it has a result, or if there is none.

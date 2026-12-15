@@ -591,11 +591,19 @@ mod front;
 #[cfg(target_os = "macos")]
 mod hosted;
 #[cfg(target_os = "macos")]
+mod hosted_bridge;
+#[cfg(target_os = "macos")]
 mod hosted_crash_mid_turn;
+#[cfg(target_os = "macos")]
+mod hosted_crash_sent;
+#[cfg(target_os = "macos")]
+mod hosted_crash_with_ask;
 #[cfg(target_os = "macos")]
 mod hosted_host_killed;
 #[cfg(target_os = "macos")]
 mod hosted_orphan_timeout;
+#[cfg(target_os = "macos")]
+mod hosted_restart;
 #[cfg(target_os = "macos")]
 mod hosted_skew;
 #[cfg(target_os = "macos")]

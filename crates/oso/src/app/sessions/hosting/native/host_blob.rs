@@ -4,9 +4,11 @@
 //!
 //! Must not depend on: the stream's threads; it reads the app's own state and sends one frame.
 //!
-//! - It is said as the session starts and as each turn starts and ends: the bridge binds at its
-//!   first call, within a turn, and the turn's end says it. A crash before that leaves the blob
-//!   without it, and the first claim after an attach binds it, as at a session's start.
+//! - It is said as the session starts, as each turn starts and ends, and as the session's
+//!   bridge is let in (step 7a-2): the oso that attaches the host after a crash restores the
+//!   binding the bridge took here, as a restart does. With none restored, its bridge is asked
+//!   about as another agent: a native session's channel slot is tied to its permission slot,
+//!   which the bridge took as it started, from this oso.
 //! - The mode is the one the process has now, as a carried session's is (ADR 0281, section 2).
 
 use std::time::SystemTime;
@@ -27,7 +29,7 @@ impl App {
     }
 
     /// Keeps native session `key`'s blob in its host, if a host runs it.
-    pub(super) fn keep_in_host(&self, key: SessionKey) {
+    pub(in crate::app) fn keep_in_host(&self, key: SessionKey) {
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return;
         };

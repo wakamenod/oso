@@ -416,7 +416,10 @@ own (`session_hosts::Runtime`), a short scratch `XDG_RUNTIME_DIR`, so that its i
 hosts' sockets are never the person's. `App::crash` kills only the harness's own child, with
 `SIGKILL`; at the end, the runtime directory sends `SIGTERM` only to the hosts in it that a look
 proves run the host built beside the oso under test, checked by their start time, and leaves
-any other. `just e2e` builds the host beside oso.
+any other. A flow whose oso restarts finds the new instance in that directory
+(`App::started_by_a_restart_in`) and ends it by its start time, only while that still matches.
+Their stand-in `claude` says again each message it takes, with the transcript's uuid, as the CLI
+does. `just e2e` builds the host beside oso.
 
 **What is still manual,** through the `verify-in-app` skill or by hand: resizing
 the window, a real mouse wheel and trackpad (the `wheel` method stands in for them),

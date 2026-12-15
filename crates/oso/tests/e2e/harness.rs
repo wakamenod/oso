@@ -18,11 +18,13 @@ use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use oso_platform::control::{ControlDir, ControlStream, Socket};
 use oso_platform::privacy::STATE_DIR_VARIABLE;
-use oso_platform::process::{Child, Executable, Sink, Source, Spawn, spawn};
+use oso_platform::process::{
+    Carried, Child, Executable, Signal, Sink, Source, Spawn, spawn, start_time,
+};
 use serde_json::{Value, json};
 
 use crate::png::Png;
@@ -307,14 +309,38 @@ impl App {
     /// appears in the control directory beside those in `before`, which `sockets` listed
     /// before the restart. It is not the harness's child, so its exit status is not known.
     pub fn started_by_a_restart(before: &[u32]) -> Self {
+        Self::restarted(None, before)
+    }
+
+    /// As [`App::started_by_a_restart`], for an instance of a hosted flow, which inherited the
+    /// runtime directory `runtime` the flow gave the instance before it (ADR 0312, step 7a):
+    /// the one whose socket appears in that directory's control directory beside those in
+    /// `before`, which `sockets_in` listed there before the restart. Its start time, read once
+    /// it answered there, tells it from a later process with its ID: the end kills it only
+    /// while it is still that process.
+    pub fn started_by_a_restart_in(runtime: &Path, before: &[u32]) -> Self {
+        Self::restarted(Some(runtime), before)
+    }
+
+    /// The instance a restart started, in `runtime`'s control directory or this process's.
+    fn restarted(runtime: Option<&Path>, before: &[u32]) -> Self {
         let started = Instant::now();
         let (dir, pid, stream) = loop {
             assert!(
                 started.elapsed() < TIMEOUT,
                 "no new instance listened within {TIMEOUT:?}"
             );
-            if let Ok(dir) = ControlDir::open_existing() {
-                let new = sockets().into_iter().find(|pid| !before.contains(pid));
+            let dir = match runtime {
+                Some(runtime) if runtime.join("oso").is_dir() => {
+                    ControlDir::at(runtime.join("oso"))
+                }
+                Some(_) => Err(std::io::ErrorKind::NotFound.into()),
+                None => ControlDir::open_existing(),
+            };
+            if let Ok(dir) = dir {
+                let new = sockets_in(&dir)
+                    .into_iter()
+                    .find(|pid| !before.contains(pid));
                 if let Some(pid) = new
                     && let Ok((_, stream)) = dir.connect(Socket::Dev, Some(pid))
                 {
@@ -342,7 +368,8 @@ impl App {
             process: Process {
                 child: None,
                 pid,
-                runtime: None,
+                runtime: runtime.map(Path::to_path_buf),
+                known_since: None,
                 log: Arc::new(Mutex::new(Vec::new())),
                 log_reader: None,
                 #[cfg(target_os = "macos")]
@@ -352,6 +379,11 @@ impl App {
             },
         };
         assert_eq!(app.call("version", None)["pid"], pid);
+        // In a hosted flow, read once it said it is `pid` on its socket in the flow's own
+        // directory: what the end may kill.
+        if runtime.is_some() {
+            app.process.known_since = start_time(pid).ok().flatten();
+        }
         app
     }
 
@@ -970,6 +1002,9 @@ struct Process {
     /// The runtime directory a hosted flow gave it, which holds its control directory; else
     /// the one this process has (ADR 0312, step 7a).
     runtime: Option<PathBuf>,
+    /// When the process started, for one the harness did not start and found in a hosted
+    /// flow's runtime directory: the end kills only that process.
+    known_since: Option<SystemTime>,
     log: Arc<Mutex<Vec<u8>>>,
     log_reader: Option<JoinHandle<()>>,
     /// When the harness started it or first reached it.
@@ -1022,6 +1057,7 @@ impl Process {
             pid: child.id(),
             child: Some(child),
             runtime,
+            known_since: None,
             log,
             log_reader: Some(log_reader),
             #[cfg(target_os = "macos")]
@@ -1132,7 +1168,11 @@ impl Drop for Process {
         if let Some(child) = &mut self.child {
             let _ = child.kill();
             let _ = child.wait();
-        } else if process_exists(self.pid) {
+        } else if let Some(started) = self.known_since {
+            // Only the process found in the flow's own runtime directory, while it is still
+            // that one.
+            let _ = Carried::new(self.pid, started).signal(Signal::Kill);
+        } else if self.runtime.is_none() && process_exists(self.pid) {
             kill(self.pid);
         }
         let pid = self.pid;
@@ -1295,9 +1335,11 @@ fn run_osascript(script: &str) -> Result<(), String> {
 
 /// The instances whose dev sockets are in the control directory, by process ID.
 pub fn sockets() -> Vec<u32> {
-    let Ok(dir) = ControlDir::open_existing() else {
-        return Vec::new();
-    };
+    ControlDir::open_existing().map_or_else(|_| Vec::new(), |dir| sockets_in(&dir))
+}
+
+/// The instances whose sockets are in the control directory `dir`, by their IDs.
+pub fn sockets_in(dir: &ControlDir) -> Vec<u32> {
     let Ok(entries) = fs::read_dir(dir.path()) else {
         return Vec::new();
     };

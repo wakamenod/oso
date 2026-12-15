@@ -40,12 +40,24 @@ fn repeats_are_dropped_until_the_first_new_message() {
     let seen: HashSet<String> = ["a", "b"].map(str::to_owned).into();
     let mut events = vec![assistant("a"), status(), assistant("b"), assistant("c")];
     events.push(assistant("a"));
-    assert!(drop_repeats(&seen, &mut events));
+    let mut again = Vec::new();
+    assert!(drop_repeats(&seen, &mut events, &mut again));
     assert_eq!(ids(&events), [None, Some("c"), Some("a")]);
+    assert!(again.is_empty(), "no call: {again:?}");
     // A batch of repeats only: all go, and more may follow.
     let mut events = vec![assistant("a"), assistant("b")];
-    assert!(!drop_repeats(&seen, &mut events));
+    assert!(!drop_repeats(&seen, &mut events, &mut again));
     assert!(events.is_empty());
+    // A repeat's calls are said again, as its process still runs them (ADR 0312, step 7a-2).
+    let mut events = vec![event(&json!({
+        "type": "assistant",
+        "uuid": "a",
+        "message": { "id": "a", "content": [
+            { "type": "tool_use", "id": "t1", "name": "Bash", "input": { "command": "make" } },
+        ] },
+    }))];
+    assert!(!drop_repeats(&seen, &mut events, &mut again));
+    assert_eq!(again, ["t1"]);
 }
 
 /// `n` pipes' read ends, and whether each write end is closed.

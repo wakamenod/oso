@@ -63,8 +63,10 @@ fn a_replay_drops_what_the_transcript_drew() {
         partial(),
         reply("a1"),
     ];
-    let over = drop_replayed(&seen, &mut wrote, &mut events);
+    let mut again = Vec::new();
+    let over = drop_replayed(&seen, &mut wrote, &mut events, &mut again);
     assert!(over);
+    assert!(again.is_empty(), "no call: {again:?}");
     assert_eq!(
         uuids(&events),
         ["wrote second", "wrote third", "u2", "-", "a1"]
@@ -78,12 +80,49 @@ fn what_was_written_waits_for_the_first_new_message() {
     let seen: HashSet<String> = ["a1"].map(str::to_owned).into();
     let mut wrote = Vec::new();
     let mut events = vec![Event::Wrote("later".into()), reply("a1")];
-    assert!(!drop_replayed(&seen, &mut wrote, &mut events));
+    assert!(!drop_replayed(
+        &seen,
+        &mut wrote,
+        &mut events,
+        &mut Vec::new()
+    ));
     assert!(events.is_empty());
     assert_eq!(wrote, ["later"]);
     let mut events = vec![message("u9", "later")];
-    assert!(drop_replayed(&seen, &mut wrote, &mut events));
+    assert!(drop_replayed(
+        &seen,
+        &mut wrote,
+        &mut events,
+        &mut Vec::new()
+    ));
     assert_eq!(uuids(&events), ["wrote later", "u9"]);
+}
+
+/// A dropped message's calls are said again, as its process still runs them (step 7a-2); a
+/// message kept says its own.
+#[test]
+fn the_calls_of_a_dropped_message_are_said_again() {
+    let call = |uuid: &str, id: &str| {
+        let line = serde_json::json!({
+            "type": "assistant",
+            "uuid": uuid,
+            "message": { "id": uuid, "role": "assistant", "content": [
+                { "type": "tool_use", "id": id, "name": "Bash", "input": { "command": "make" } },
+            ] },
+        });
+        wire::parse(line.to_string().as_bytes())
+    };
+    let seen: HashSet<String> = ["a1"].map(str::to_owned).into();
+    let mut events = vec![call("a1", "t1"), call("a2", "t2")];
+    let mut again = Vec::new();
+    assert!(drop_replayed(
+        &seen,
+        &mut Vec::new(),
+        &mut events,
+        &mut again
+    ));
+    assert_eq!(again, ["t1"]);
+    assert_eq!(uuids(&events), ["a2"]);
 }
 
 /// The note says the minutes no oso was attached, rounded up, at least one.
