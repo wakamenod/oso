@@ -15,13 +15,13 @@ use oso_core::selection::SelectionSet;
 use oso_core::minibuffer;
 use oso_core::window::Screen;
 
-use super::{aids_off, check_editor, spans_row};
+use super::{as_the_app, check_editor, spans_row};
 
 /// An editor on `text` in a frame of `rows` by `columns`, which a server follows, its cursor at
 /// `at`, with the popup open over `labels`, each a function.
 fn popped(text: &str, (rows, columns): (usize, usize), at: usize, labels: &[&str]) -> Editor {
     let mut editor = Editor::with_buffer(Buffer::from_text("t.rs", text));
-    aids_off(&mut editor);
+    as_the_app(&mut editor);
     editor.set_frame_size(FrameSize { rows, columns });
     let id = editor.window().buffer();
     let buffer = editor.buffer_mut(id).unwrap();

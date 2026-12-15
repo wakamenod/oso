@@ -3,50 +3,50 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: "
 ---
 keys: none
+=-- test  1:0  Fundam=
 │                    │
 :^                   :
 │                    │
-=-- test  1:0  Fundam=
 "                    "
 
 keys: C-u x
+=** test  1:4  Fundam=
 │xxxx                │
 :    ^               :
 │                    │
-=** test  1:4  Fundam=
 "                    "
 
 keys: C-u 3 y
+=** test  1:7  Fundam=
 │xxxxyyy             │
 :       ^            :
 │                    │
-=** test  1:7  Fundam=
 "                    "
 
 keys: C-u 2 C-u 5
+=** test  1:9  Fundam=
 │xxxxyyy55           │
 :         ^          :
 │                    │
-=** test  1:9  Fundam=
 "                    "
 
 keys: M-- C-d
+=** test  1:8  Fundam=
 │xxxxyyy5            │
 :        ^           :
 │                    │
-=** test  1:8  Fundam=
 "                    "
 
 keys: C-u C-b
+=** test  1:4  Fundam=
 │xxxxyyy5            │
 :    ^               :
 │                    │
-=** test  1:4  Fundam=
 "                    "
 
 keys: M-2 DEL
+=** test  1:2  Fundam=
 │xxyyy5              │
 :  ^                 :
 │                    │
-=** test  1:2  Fundam=
 "                    "

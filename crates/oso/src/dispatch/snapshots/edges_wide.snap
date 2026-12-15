@@ -3,13 +3,13 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: aああああああああああああああああああああ"
 ---
 keys: none
+=-- test  1=
 │aああああ▌│
 :^<><><><> :
-=-- test  1=
 "          "
 
 keys: C-e
+=-- test  1=
 │▐ああああ │
 : <><><><>^:
-=-- test  1=
 "          "

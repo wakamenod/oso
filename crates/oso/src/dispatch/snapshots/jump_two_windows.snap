@@ -4,6 +4,7 @@ description: "text: one two\\ntwo one\\n"
 ---
 keys: C-x 3
 WindowId(0) at row 0, column 0: 7 x 21
+--- test  1:0  Fundam-┃
 │one two             │┃
 :o                   :
 │two one             │┃
@@ -11,8 +12,8 @@ WindowId(0) at row 0, column 0: 7 x 21
 │                    │┃
 │                    │┃
 │                    │┃
---- test  1:0  Fundam-┃
 WindowId(1) at row 0, column 21: 7 x 20, selected
+=-- test  1:0  Fundam=
 │one two             │
 :^                   :
 │two one             │
@@ -20,11 +21,11 @@ WindowId(1) at row 0, column 21: 7 x 20, selected
 │                    │
 │                    │
 │                    │
-=-- test  1:0  Fundam=
 "                                         "
 
 keys: M-j o RET
 WindowId(0) at row 0, column 0: 7 x 21
+--- test  1:0  Fundam-┃
 │one two             │┃
 :o                   :
 +J     J             +
@@ -36,8 +37,8 @@ WindowId(0) at row 0, column 0: 7 x 21
 │                    │┃
 │                    │┃
 │                    │┃
---- test  1:0  Fundam-┃
 WindowId(1) at row 0, column 21: 7 x 20, selected
+=-- test  1:0  Fundam=
 │one two             │
 :^                   :
 +J     J             +
@@ -49,11 +50,11 @@ WindowId(1) at row 0, column 21: 7 x 20, selected
 │                    │
 │                    │
 │                    │
-=-- test  1:0  Fundam=
 "Jump: o                                  "
 
 keys: h
 WindowId(0) at row 0, column 0: 7 x 21, selected
+=-- test  1:6  Fundam=┃
 │one two             │┃
 :      ^             :
 │two one             │┃
@@ -61,8 +62,8 @@ WindowId(0) at row 0, column 0: 7 x 21, selected
 │                    │┃
 │                    │┃
 │                    │┃
-=-- test  1:6  Fundam=┃
 WindowId(1) at row 0, column 21: 7 x 20
+--- test  1:0  Fundam-
 │one two             │
 :o                   :
 │two one             │
@@ -70,5 +71,4 @@ WindowId(1) at row 0, column 21: 7 x 20
 │                    │
 │                    │
 │                    │
---- test  1:0  Fundam-
 "                                         "

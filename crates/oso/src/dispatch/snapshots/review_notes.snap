@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: "
 ---
 keys: none
+=%% *review: uncommitted oso*  1:0  Review                   =
 │        ┆Review · uncommitted · oso                          │
 :         ^                                                   :
 │        ┆git failed: fatal: bad thing                        │
@@ -35,5 +36,4 @@ keys: none
 │        ┆                                                    │
 │        ┆                                                    │
 │        ┆                                                    │
-=%% *review: uncommitted oso*  1:0  Review                   =
 "                                                            "

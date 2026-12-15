@@ -10,7 +10,7 @@ use oso_core::diagnostic::{Diagnostics, New, Severity, Tags};
 use oso_core::editor::Editor;
 use oso_core::frame::FrameSize;
 
-use super::{aids_off, check_editor};
+use super::{as_the_app, check_editor};
 
 /// What a server reports: a range, a severity and the tags.
 type Reported = (std::ops::Range<usize>, Severity, Tags);
@@ -19,7 +19,7 @@ type Reported = (std::ops::Range<usize>, Severity, Tags);
 /// reported `entries` for.
 fn followed(text: &str, (rows, columns): (usize, usize), entries: &[Reported]) -> Editor {
     let mut editor = Editor::with_buffer(Buffer::from_text("t.rs", text));
-    aids_off(&mut editor);
+    as_the_app(&mut editor);
     editor.set_frame_size(FrameSize { rows, columns });
     let id = editor.window().buffer();
     let buffer = editor.buffer_mut(id).unwrap();

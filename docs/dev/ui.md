@@ -103,12 +103,19 @@ top rows take clicks as any other row does
   nothing, and under winit as the shell looks them up on each move. Follow-ups: a drag on the
   tree's edges with the side window and the browser area; and, without cards, a drag on the
   modeline between stacked windows. Tests without a surface keep the one grid.
-- With `[ui] window_line = "header"` (ADR 0300, PR 1; the default is still `"modeline"`),
-  each window's status row is its first row, `WindowRegions::header`, above its gutter and
-  text, and docked windows lie under the host's text. Stacked windows are parted by the lower
-  one's header. A window that shows a page has none, its text taking the row (ADR 0314).
-  `FrameLayout::tiled`, where floats go, then leaves the top row's headers out instead of
-  the bottom row's modelines.
+- With `[ui] window_line = "header"`, the default since ADR 0300's PR 3, each window's status
+  row is its first row, `WindowRegions::header`, above its gutter and text, and docked windows
+  lie under the host's text. Stacked windows are parted by the lower one's header. A window
+  that shows a page has none, its text taking the row (ADR 0314). `FrameLayout::tiled`, where
+  floats go, then leaves the top row's headers out instead of the bottom row's modelines.
+  `"modeline"` keeps the row at the bottom. The config's default is the header; oso-core's
+  `WindowLine::default()` stays the modeline, so a test lays windows out as before unless it
+  asks for headers, as the text-grid snapshots do. Follow-up, until ADR 0313's L3 draws its
+  pill and status chip over a page: while the selected window shows a page, which has no
+  header, the page's state (its security, where the keys go, loading, zoom, downloads) and the
+  frame's marks (`Agent`, `● REC`, the sessions' `⚠`/`●`, the space, `⚠ Agent asks · C-c
+  C-j`) show nowhere; only the warnings move to the echo row. `window_line = "modeline"`
+  brings them back.
 - With two windows or more, each window not in use has its text, gutter, sign column,
   placeholder, footer, pictures and modeline dimmed `[ui] inactive_dim` of the way toward their
   paper, 0.12 by default (ADR 0298). In use are the selected window, or the one beneath a

@@ -3,13 +3,13 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: \\u{202e}\\u{202e}"
 ---
 keys: none
+=[bidi co=
 │U+202EU+│
 :^^^^^^##:
-=[bidi co=
 "        "
 
 keys: C-e
+=[bidi co=
 │EU+202E │
 :]#####]^:
-=[bidi co=
 "        "

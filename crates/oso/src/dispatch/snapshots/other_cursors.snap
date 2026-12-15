@@ -3,16 +3,17 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: ab日本c\\n\\nline three\\n"
 ---
 keys: none
+=-- test  1:7=
 │ab日本c     │
 : ...<> ^    :
 │            │
 │line three  │
 :.           :
 │            │
-=-- test  1:7=
 "            "
 
 keys: C-f
+=-- test  2:0=
 │ab日本c     │
 :  ....      :
 │            │
@@ -20,5 +21,4 @@ keys: C-f
 │line three  │
 : .          :
 │            │
-=-- test  2:0=
 "            "

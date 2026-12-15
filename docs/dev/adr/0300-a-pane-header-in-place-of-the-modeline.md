@@ -171,6 +171,26 @@ anyone who prefers it. A change applies at once, and the layout is redone as on 
 4. **Extras:** the region's size, and the floating terminal's pill (Q5, Q6).
 5. **Docs:** `docs/user/ui.md`'s modeline section and `docs/dev/display-model.md`.
 
+## As built
+
+- **PR 1** (#1172): the regions, as above.
+- **PR 2** (#1184), as approved, differs from the text in four ways. The hairline is the
+  existing rule, one point thick through the row's middle, not one device pixel. An inactive
+  pill's name is in `Face::Float` on `BgFloat`. There is no layer of the header's own: its
+  text, pill and hairline go one layer above the tiled windows'. Each tiled window takes 14
+  pane ids. The lock is Lucide's `lock` where marks draw as images (#1189), and `%` as text.
+- **PR 3:** `[ui] window_line`'s default, the config's, is `"header"`. oso-core's
+  `WindowLine::default()` stays `Modeline`, so that unit tests lay windows out as before
+  unless they ask for headers. The text-grid snapshots ask for them, and draw each window's
+  status row first. Two scenarios, `status_modeline_and_echo` and `windows_right`, keep the
+  modeline layout.
+- **A gap until ADR 0313's L3**, accepted by the author (2026-12-15, through the
+  orchestrator). While the selected window shows a page, which has no header row (ADR 0314),
+  nothing shows what its header would say. That is the page's state (its security, where the
+  keys go, loading, zoom and downloads) and the frame's marks (`Agent`, `● REC`, the
+  sessions' `⚠` and `●`, the space, and `⚠ Agent asks · C-c C-j`). Only the warnings move to
+  the echo row. `window_line = "modeline"` brings them all back.
+
 ## Verification without window runs on the MacBook
 
 - **Unit tests:** the drop order as a pure function of the row's width, the middle cut, and the

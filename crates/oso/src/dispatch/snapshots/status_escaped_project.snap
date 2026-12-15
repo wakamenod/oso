@@ -2,8 +2,8 @@
 source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: /w/a\\nb\\u{202e}\\u{1b}c\\tいe\\u{301}"
 ---
-│                                                                      │
-:^                                                                     :
 =-- x.rs  a^JbU+202E^[c^Iいé  restricted  1:0  Rust  UTF-8 LF          =
 :          ~~ ######~~ ~~<>                                            :
+│                                                                      │
+:^                                                                     :
 "                                                                      "

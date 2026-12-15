@@ -3,64 +3,64 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: short\\n\\nmuch longer\\n"
 ---
 keys: none
+=-- test  1:0  Fu=
 │short           │
 :^               :
 │                │
 │much longer     │
 │                │
-=-- test  1:0  Fu=
 "                "
 
 keys: C-e
+=-- test  1:5  Fu=
 │short           │
 :     ^          :
 │                │
 │much longer     │
 │                │
-=-- test  1:5  Fu=
 "                "
 
 keys: C-n
+=-- test  2:0  Fu=
 │short           │
 │                │
 :^               :
 │much longer     │
 │                │
-=-- test  2:0  Fu=
 "                "
 
 keys: C-n
+=-- test  3:11  F=
 │short           │
 │                │
 │much longer     │
 :           ^    :
 │                │
-=-- test  3:11  F=
 "                "
 
 keys: C-n
+=-- test  4:0  Fu=
 │short           │
 │                │
 │much longer     │
 │                │
 :^               :
-=-- test  4:0  Fu=
 "                "
 
 keys: C-p
+=-- test  3:11  F=
 │short           │
 │                │
 │much longer     │
 :           ^    :
 │                │
-=-- test  3:11  F=
 "                "
 
 keys: C-a
+=-- test  3:0  Fu=
 │short           │
 │                │
 │much longer     │
 :^               :
 │                │
-=-- test  3:0  Fu=
 "                "

@@ -3,37 +3,37 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: "
 ---
 keys: none
+=-- test =
 │        │
 :^       :
-=-- test =
 "        "
 
 keys: か
+=** test =
 │か      │
 :<>^     :
-=** test =
 "        "
 
 keys: ゙
+=** test =
 │が      │
 :<>^     :
-=** test =
 "        "
 
 keys: x
+=** test =
 │がx     │
 :<> ^    :
-=** test =
 "        "
 
 keys: DEL
+=** test =
 │が      │
 :<>^     :
-=** test =
 "        "
 
 keys: DEL
+=** test =
 │        │
 :^       :
-=** test =
 "        "

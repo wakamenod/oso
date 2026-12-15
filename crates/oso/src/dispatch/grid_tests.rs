@@ -11,9 +11,12 @@
 //! the cells on screen change. Pixels are not covered (ADR 0037, layer 4).
 //!
 //! A frame is its regions from the top (ADR 0057). Each row of the text area is
-//! one line between `│`, the modeline's between `=` and the echo area's between
-//! `"`. Below a row that needs it, a line between `:` marks its cells. See
-//! `docs/dev/testing.md`. The modeline and the echo area are the spans the app draws,
+//! one line between `│`, the window's status row's between `=` and the echo area's between
+//! `"`. The status row comes first in each window, as the header the app has by default
+//! (ADR 0300); a scenario that asks for the modeline has it last. Below a row that needs it,
+//! a line between `:` marks its cells. See `docs/dev/testing.md`. The status row holds the
+//! modeline's spans in their order, not the header's pill and right group, which the app's
+//! scene tests check. It and the echo area are the spans the app draws,
 //! laid out by `text_clusters`, as the renderer does. A preedit is read into its row
 //! through `row_clusters` and placed by `motion::cursor_box`, as the renderer does,
 //! and a line between `_` below its row marks its underline with `-` and the segment
@@ -37,9 +40,9 @@
 //! from `Editor::diagnostic_cells` and `Gutter::signs` (ADR 0138).
 //!
 //! With several tiled windows, each comes in the tree's order after a line that says where it
-//! is and whether it is selected; a divider at a window's right ends its rows and modeline with
-//! `┃`, and the modeline of a window that is not selected, as every window beneath a prompt,
-//! is between `-`. Only the selected window, or the one a prompt came from, has a region, a
+//! starts and whether it is selected; a divider at a window's right ends its rows and status row
+//! with `┃`, and the status row of a window that is not selected, as every window beneath a
+//! prompt, is between `-`. Only the selected window, or the one a prompt came from, has a region, a
 //! band, a flash and isearch's matches, and the others' cursors are `o` (ADR 0112). A jump's
 //! matches and labels show in every window.
 //!
@@ -96,8 +99,9 @@ fn text_grid(editor: &Editor) -> String {
 /// As [`text_grid`], with the cursor flash at full strength if `flashing` (ADR 0097).
 ///
 /// With several tiled windows, each comes in the tree's order after a line that says where it
-/// is, its rows and modeline ended by `┃` while it has a divider at its right, and the modeline
-/// of a window that is not selected between `-` (ADR 0112).
+/// starts, its rows and status row ended by `┃` while it has a divider at its right, and the
+/// status row of a window that is not selected between `-` (ADR 0112). The status row comes
+/// first under headers, last under the modeline (ADR 0300).
 fn flashing_grid(editor: &Editor, flashing: bool) -> String {
     let regions = editor.frame();
     let tiled = editor.tiled().0.id();
@@ -112,13 +116,16 @@ fn flashing_grid(editor: &Editor, flashing: bool) -> String {
             .or_else(|| editor.drawn_window(*id).map(|(_, _, regions)| regions));
         let window = drawn.as_ref().unwrap_or(window);
         let (text, divider) = (window.text, window.divider.map_or(0, |d| d.columns));
-        let rows = text.rows + window.header.rows;
+        let (rows, header) = (text.rows + window.header.rows, window.header);
         let columns = window.gutter.columns + text.columns + divider;
+        // A header is the window's first row, a modeline its last (ADR 0300).
+        let first = header.rows > 0 && header.row < text.row;
         if several {
             let selected = if *id == tiled { ", selected" } else { "" };
+            let top = if first { header.row } else { text.row };
             lines.push(format!(
-                "{id:?} at row {}, column {}: {rows} x {columns}{selected}",
-                text.row, window.gutter.column
+                "{id:?} at row {top}, column {}: {rows} x {columns}{selected}",
+                window.gutter.column
             ));
         }
         if rows == 0 || columns == 0 {
@@ -127,7 +134,13 @@ fn flashing_grid(editor: &Editor, flashing: bool) -> String {
         editor.drawn_status_into(*id, &mut status);
         editor.drawn_screen_of(*id, &mut screen);
         let flash = editor.flash_cells(*id, &screen).filter(|_| flashing);
+        let start = lines.len();
         draw_text_area(editor, (*id, window), &screen, flash, &mut lines);
+        let body: Vec<String> = if first {
+            lines.drain(start..).collect()
+        } else {
+            Vec::new()
+        };
         let modeline = [
             &status.warnings[..],
             &status.name[..],
@@ -141,12 +154,13 @@ fn flashing_grid(editor: &Editor, flashing: bool) -> String {
         ];
         let edge = if status.selected { '=' } else { '-' };
         let start = lines.len();
-        draw_spans(&modeline, window.header, edge, &mut lines);
+        draw_spans(&modeline, header, edge, &mut lines);
         if window.divider.is_some()
             && let Some(line) = lines.get_mut(start)
         {
             line.push('┃');
         }
+        lines.extend(body);
     }
     editor.status_into(tiled, &mut status);
     let echo = [status.echo_warnings(), &status.echo[..]];
@@ -496,9 +510,10 @@ fn describe(bytes: &[u8]) -> String {
     out
 }
 
-/// Turns the visual aids off, so that a scenario shows only the aids it turns on
-/// (ADR 0097).
-fn aids_off(editor: &mut Editor) {
+/// Lays each window out with its header first, as the app does by default (ADR 0300), and
+/// turns the visual aids off, so that a scenario shows only the aids it turns on (ADR 0097).
+fn as_the_app(editor: &mut Editor) {
+    editor.set_window_line(frame::WindowLine::Header);
     editor.set_visual_aids(oso_core::editor::VisualAids {
         whitespace: false,
         current_line: false,
@@ -510,7 +525,7 @@ fn aids_off(editor: &mut Editor) {
 /// An editor showing `bytes` in a window of `rows` by `columns`, with the visual aids off.
 fn open(bytes: &[u8], (rows, columns): (usize, usize)) -> Editor {
     let mut editor = Editor::with_buffer(Buffer::from_bytes("test", bytes));
-    aids_off(&mut editor);
+    as_the_app(&mut editor);
     editor.set_view_size(ViewSize::new(rows, columns));
     editor
 }
@@ -539,7 +554,7 @@ fn check_bytes(name: &str, bytes: &[u8], size: (usize, usize), steps: &[&str]) {
 /// it reserves come out of them.
 fn check_frame(name: &str, text: &str, (rows, columns): (usize, usize), steps: &[&str]) {
     let mut editor = Editor::with_buffer(Buffer::from_bytes("test", text.as_bytes()));
-    aids_off(&mut editor);
+    as_the_app(&mut editor);
     editor.set_frame_size(FrameSize { rows, columns });
     check_editor(name, text.as_bytes(), editor, steps);
 }
@@ -633,7 +648,7 @@ mod scenarios {
     /// `extended`'s tests.
     fn check_m_x(name: &str, text: &str, (rows, columns): (usize, usize), steps: &[&str]) {
         let mut editor = Editor::with_buffer(Buffer::from_bytes("test", text.as_bytes()));
-        aids_off(&mut editor);
+        as_the_app(&mut editor);
         editor.set_frame_size(FrameSize { rows, columns });
         let mut dispatcher = Dispatcher::new();
         dispatcher.list_only_in_m_x(&M_X_COMMANDS);
@@ -854,7 +869,7 @@ mod scenarios {
     #[test]
     fn c_x_b_previews_the_selected_buffer_but_never_one_that_may_hold_secrets() {
         let mut editor = Editor::with_buffer(Buffer::from_text("plan.md", "budget\nhiring\n"));
-        aids_off(&mut editor);
+        as_the_app(&mut editor);
         editor.set_frame_size(FrameSize {
             rows: 24,
             columns: 100,
@@ -879,7 +894,7 @@ mod scenarios {
     /// their rows read the same on every OS (ADR 0148).
     fn with_recent_files() -> Editor {
         let mut editor = Editor::with_buffer(Buffer::from_text("plan.md", "budget\nhiring\n"));
-        aids_off(&mut editor);
+        as_the_app(&mut editor);
         editor.set_frame_size(FrameSize {
             rows: 24,
             columns: 100,
@@ -942,7 +957,7 @@ mod scenarios {
             })
             .collect();
         let mut editor = Editor::with_buffer(Buffer::from_bytes("test", text.as_bytes()));
-        aids_off(&mut editor);
+        as_the_app(&mut editor);
         editor.set_frame_size(FrameSize {
             rows: 24,
             columns: 100,
@@ -976,7 +991,7 @@ mod scenarios {
         // other text says so and shows the window's own place, and C-g leaves the window.
         let text: String = (1..=40).map(|line| format!("line {line}\n")).collect();
         let mut editor = Editor::with_buffer(Buffer::from_bytes("test", text.as_bytes()));
-        aids_off(&mut editor);
+        as_the_app(&mut editor);
         editor.set_frame_size(FrameSize {
             rows: 12,
             columns: 60,
@@ -1252,7 +1267,7 @@ mod scenarios {
 
     #[test]
     fn the_modeline_says_where_the_cursor_is_and_the_echo_area_what_failed() {
-        check_frame(
+        windows::check_modeline_frame(
             "status_modeline_and_echo",
             "ab\ncd\n",
             (5, 40),
@@ -1265,7 +1280,7 @@ mod scenarios {
         let text = "a\u{202e}b\n";
         let mut frames = Vec::new();
         let mut editor = Editor::with_buffer(Buffer::from_bytes("test", text.as_bytes()));
-        aids_off(&mut editor);
+        as_the_app(&mut editor);
         editor.message("Wrote test");
         for rows in [4, 3, 2, 1, 0] {
             editor.set_frame_size(FrameSize { rows, columns: 40 });
@@ -1278,7 +1293,7 @@ mod scenarios {
     fn a_long_name_cannot_push_a_warning_off_the_row() {
         let name = format!("{}.md", "very-long-name-".repeat(10));
         let mut editor = Editor::with_buffer(Buffer::from_text(name, "\u{2066}\n"));
-        aids_off(&mut editor);
+        as_the_app(&mut editor);
         editor.set_frame_size(FrameSize {
             rows: 4,
             columns: 50,
@@ -1291,7 +1306,7 @@ mod scenarios {
     fn a_name_from_disk_is_escaped_on_the_modeline() {
         let name = "a\nb\u{202e}\u{1b}c\tいe\u{301}.txt";
         let mut editor = Editor::with_buffer(Buffer::from_text(name, ""));
-        aids_off(&mut editor);
+        as_the_app(&mut editor);
         editor.message(format!("Wrote {name}"));
         editor.set_frame_size(FrameSize {
             rows: 3,
@@ -1316,7 +1331,7 @@ mod scenarios {
             file: None,
         });
         let mut editor = Editor::with_buffer(buffer);
-        aids_off(&mut editor);
+        as_the_app(&mut editor);
         let id = editor.tiled().0.buffer();
         editor.request_project(id);
         let request = editor.take_project_requests().pop().unwrap();
@@ -1352,7 +1367,7 @@ mod scenarios {
             file: None,
         });
         let mut editor = Editor::with_buffer(buffer);
-        aids_off(&mut editor);
+        as_the_app(&mut editor);
         editor.set_frame_size(FrameSize {
             rows: 14,
             columns: 100,
@@ -1545,7 +1560,7 @@ mod scenarios {
         buffer.apply_load(oso_core::load::decode_all(text, Default::default()));
         buffer.judge_secret(Some(&[path]));
         let mut editor = Editor::with_buffer(buffer);
-        aids_off(&mut editor);
+        as_the_app(&mut editor);
         editor.set_frame_size(FrameSize {
             rows: 4,
             columns: 40,
@@ -1562,7 +1577,7 @@ mod scenarios {
         buffer.judge_secret(Some(&[path]));
         buffer.set_copy_waits(true);
         let mut editor = Editor::with_buffer(buffer);
-        aids_off(&mut editor);
+        as_the_app(&mut editor);
         editor.set_frame_size(FrameSize {
             rows: 4,
             columns: 60,
@@ -1583,7 +1598,7 @@ mod scenarios {
             "a\\nb\\u{202e}.txt     2 days ago  ?          88 B  not open         /home/me/a\\nb\\u{202e}.txt\n",
         );
         let mut editor = Editor::default();
-        aids_off(&mut editor);
+        as_the_app(&mut editor);
         editor.set_frame_size(FrameSize {
             rows: 6,
             columns: 110,

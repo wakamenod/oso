@@ -1535,8 +1535,10 @@ fn the_mouse_scrolls_the_popup_inserts_a_clicked_row_and_a_press_outside_its_pre
     );
     app.send_keys("C-n");
     app.wait_for("the preview", |state| state["popup"]["preview"] == "fo01");
-    // On the first row's text, past the gutter, where a press moves point (ADR 0183).
-    let corner = json!({ "row": 0, "column": 6 });
+    // On the first row's text, under the window's header and past the gutter, where a press
+    // moves point (ADR 0183, ADR 0300).
+    let first = state["windows"][0]["area"]["row"].clone();
+    let corner = json!({ "row": first, "column": 6 });
     app.call("mouse", Some(json!({ "press": "left", "at": corner })));
     app.call("mouse", Some(json!({ "release": "left", "at": corner })));
     let state = app.wait_for("the preview in", |state| state["popup"].is_null());

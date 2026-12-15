@@ -641,7 +641,7 @@ fn the_provisional_face_is_drawn_only_while_the_fix_runs() {
         "no change"
     );
     if let Some(provisional) = provisional {
-        // The text's rows, above the modeline and the echo area, which say what changed.
+        // The text's rows, above the echo area, which says what changed.
         let rows = 0..provisional.height / 2;
         let plain = app.screenshot();
         assert!(

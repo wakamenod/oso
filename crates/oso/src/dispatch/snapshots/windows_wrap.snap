@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: The quick brown fox jumps over the lazy dog and keeps on running.\\nnext\\n"
 ---
 keys: C-x x t
+=-- test  1:0  Fundamental  UTF-8 LF            =
 │The quick brown fox jumps over the lazy dog   ↩│
 :^                                             m:
 │and keeps on running.                          │
@@ -10,11 +11,11 @@ keys: C-x x t
 │                                               │
 │                                               │
 │                                               │
-=-- test  1:0  Fundamental  UTF-8 LF            =
 "Truncate long lines disabled                   "
 
 keys: C-x 3
 WindowId(0) at row 0, column 0: 7 x 24
+--- test  1:0  Fundament-┃
 │The quick brown fox   ↩│┃
 :o                     m:
 │jumps over the lazy   ↩│┃
@@ -24,8 +25,8 @@ WindowId(0) at row 0, column 0: 7 x 24
 │running.               │┃
 │next                   │┃
 │                       │┃
---- test  1:0  Fundament-┃
 WindowId(1) at row 0, column 24: 7 x 23, selected
+=-- test  1:0  Fundament=
 │The quick brown fox   ↩│
 :^                     m:
 │jumps over the lazy   ↩│
@@ -35,11 +36,11 @@ WindowId(1) at row 0, column 24: 7 x 23, selected
 │running.               │
 │next                   │
 │                       │
-=-- test  1:0  Fundament=
 "                                               "
 
 keys: C-u 6 C-x }
 WindowId(0) at row 0, column 0: 7 x 18
+--- test  1:0  Fun-┃
 │The quick brown ↩│┃
 :o               m:
 │fox jumps over  ↩│┃
@@ -50,8 +51,8 @@ WindowId(0) at row 0, column 0: 7 x 18
 :                m:
 │running.         │┃
 │next             │┃
---- test  1:0  Fun-┃
 WindowId(1) at row 0, column 18: 7 x 29, selected
+=-- test  1:0  Fundamental  UT=
 │The quick brown fox jumps   ↩│
 :^                           m:
 │over the lazy dog and keeps ↩│
@@ -60,5 +61,4 @@ WindowId(1) at row 0, column 18: 7 x 29, selected
 │next                         │
 │                             │
 │                             │
-=-- test  1:0  Fundamental  UT=
 "                                               "

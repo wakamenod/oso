@@ -3,17 +3,17 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: abcdef\\n"
 ---
 a region after the preedit
+=-- test  1:1  =
 │aかなbcdef    │
 : <><>^        :
 +     *****    +
 _ ----         _
-=-- test  1:1  =
 "              "
 
 a region before the preedit
+=-- test  1:6  =
 │abcdefかな    │
 :      <><>^   :
 + *****        +
 _      ----    _
-=-- test  1:6  =
 "              "

@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: "
 ---
 step: C-x p f, nothing walked yet
+--- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
 │                                                                                                    │
 :o                                                                                                   :
 │                                                                                                    │
@@ -16,9 +17,8 @@ step: C-x p f, nothing walked yet
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
 "                                                                                                    "
-float at row 0, column 18: 12 x 64
+float at row 1, column 18: 12 x 64
 │ …/… Find file in oso:                                          │
 :                       ^                                        :
 │                                                                │
@@ -34,6 +34,7 @@ float at row 0, column 18: 12 x 64
 │                                                                │
 
 step: a batch
+--- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
 │                                                                                                    │
 :o                                                                                                   :
 │                                                                                                    │
@@ -47,9 +48,8 @@ step: a batch
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
 "                                                                                                    "
-float at row 0, column 18: 12 x 64
+float at row 1, column 18: 12 x 64
 │ …/… Find file in oso:                                          │
 :                       ^                                        :
 │>Cargo.toml                                                     │
@@ -65,6 +65,7 @@ float at row 0, column 18: 12 x 64
 │                                                                │
 
 step: C-n, then a batch: the row moved to stays
+--- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
 │                                                                                                    │
 :o                                                                                                   :
 │                                                                                                    │
@@ -78,9 +79,8 @@ step: C-n, then a batch: the row moved to stays
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
 "                                                                                                    "
-float at row 0, column 18: 12 x 64
+float at row 1, column 18: 12 x 64
 │ …/… Find file in oso:                                          │
 :                       ^                                        :
 │ a.rs                                                           │
@@ -96,6 +96,7 @@ float at row 0, column 18: 12 x 64
 │                                                                │
 
 step: the last batch, and the walk ends
+--- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
 │                                                                                                    │
 :o                                                                                                   :
 │                                                                                                    │
@@ -109,9 +110,8 @@ step: the last batch, and the walk ends
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
 "                                                                                                    "
-float at row 0, column 18: 12 x 64
+float at row 1, column 18: 12 x 64
 │ 4/7 Find file in oso:                                          │
 :                       ^                                        :
 │ a.rs                                                           │
@@ -127,6 +127,7 @@ float at row 0, column 18: 12 x 64
 │                                                                │
 
 step: r s
+--- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
 │                                                                                                    │
 :o                                                                                                   :
 │                                                                                                    │
@@ -140,9 +141,8 @@ step: r s
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
 "                                                                                                    "
-float at row 0, column 18: 12 x 64
+float at row 1, column 18: 12 x 64
 │ 1/4 Find file in oso: rs                                       │
 :                         ^                                      :
 │>a.rs                                                           │

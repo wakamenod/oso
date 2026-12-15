@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: notes\\n"
 ---
 keys: x M-g g 4 C-x C-c
+-** test  1:1  Fundamental  UTF-8 LF                             -
 │xnotes                                                          │
 : o                                                              :
 │                                                                │
@@ -10,9 +11,8 @@ keys: x M-g g 4 C-x C-c
 │                                                                │
 │                                                                │
 │                                                                │
--** test  1:1  Fundamental  UTF-8 LF                             -
 "                                                                "
-float at row 0, column 10: 5 x 44
+float at row 1, column 10: 5 x 44
 │  [2] 1 modified buffer; exit without       │
 │  saving?                                   │
 │                                            │
@@ -20,6 +20,7 @@ float at row 0, column 10: 5 x 44
 └────────────────────────────────────────────┘
 
 keys: C-g
+-** test  1:1  Fundamental  UTF-8 LF                             -
 │xnotes                                                          │
 : o                                                              :
 │                                                                │
@@ -27,9 +28,8 @@ keys: C-g
 │                                                                │
 │                                                                │
 │                                                                │
--** test  1:1  Fundamental  UTF-8 LF                             -
 "                                                                "
-float at row 0, column 10: 4 x 44
+float at row 1, column 10: 4 x 44
 │  Go to line:                               │
 │                                            │
 │ [4                                 [Quit]] │

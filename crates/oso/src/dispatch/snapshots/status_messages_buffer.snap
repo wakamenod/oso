@@ -3,25 +3,25 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: ab\\n"
 ---
 keys: C-b
+=-- test  1:0  Fundamental  UTF-8 LF     =
 │ab                                      │
 :^                                       :
 │                                        │
 │                                        │
-=-- test  1:0  Fundamental  UTF-8 LF     =
 "Beginning of buffer                     "
 
 keys: C-h e
+=%% *Messages*  2:0  Fundamental  UTF-8 L=
 │Beginning of buffer                     │
 │                                        │
 :^                                       :
 │                                        │
-=%% *Messages*  2:0  Fundamental  UTF-8 L=
 "                                        "
 
 keys: C-h e
+=-- test  1:0  Fundamental  UTF-8 LF     =
 │ab                                      │
 :^                                       :
 │                                        │
 │                                        │
-=-- test  1:0  Fundamental  UTF-8 LF     =
 "                                        "

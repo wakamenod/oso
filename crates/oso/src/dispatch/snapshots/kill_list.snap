@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: first\\nsecond line\\nthird\\n"
 ---
 keys: C-k C-f M-d
+=** test  1:1  Fundamental  UTF-8 LF                                                                 =
 │s line                                                                                              │
 : ^                                                                                                  :
 │third                                                                                               │
@@ -26,10 +27,10 @@ keys: C-k C-f M-d
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
-=** test  1:1  Fundamental  UTF-8 LF                                                                 =
 "                                                                                                    "
 
 keys: M-y
+-** test  1:1  Fundamental  UTF-8 LF                                                                 -
 │second line                                                                                         │
 :      o                                                                                             :
 + *****                                                                                              +
@@ -54,9 +55,8 @@ keys: M-y
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
--** test  1:1  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 1, column 18: 20 x 64
+float at row 2, column 18: 20 x 64
 │ 1/2 Yank from kill ring:                                       │
 :                          ^                                     :
 │>econd                                                          │
@@ -80,6 +80,7 @@ float at row 1, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: C-n
+-** test  1:1  Fundamental  UTF-8 LF                                                                 -
 │sfirst                                                                                              │
 + ***************************************************************************************************+
 │ line                                                                                               │
@@ -104,9 +105,8 @@ keys: C-n
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
--** test  1:1  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 1, column 18: 20 x 64
+float at row 2, column 18: 20 x 64
 │ 2/2 Yank from kill ring:                                       │
 :                          ^                                     :
 │ econd                                                          │
@@ -130,6 +130,7 @@ float at row 1, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: C-g
+=** test  1:1  Fundamental  UTF-8 LF                                                                 =
 │s line                                                                                              │
 : ^                                                                                                  :
 │third                                                                                               │
@@ -153,5 +154,4 @@ keys: C-g
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
-=** test  1:1  Fundamental  UTF-8 LF                                                                 =
 "Quit                                                                                                "

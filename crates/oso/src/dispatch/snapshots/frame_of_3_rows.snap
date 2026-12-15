@@ -3,19 +3,19 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: one\\ntwo\\nthree\\n"
 ---
 keys: none
+=-- test =
 │one     │
 :^       :
-=-- test =
 "        "
 
 keys: C-n
+=-- test =
 │two     │
 :^       :
-=-- test =
 "        "
 
 keys: M->
+=-- test =
 │        │
 :^       :
-=-- test =
 "Mark set"

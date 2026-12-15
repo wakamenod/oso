@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: notes\\n"
 ---
 keys: M-x
+--- test  1:0  Fundamental  UTF-8 LF                                             -
 │notes                                                                           │
 :o                                                                               :
 │                                                                                │
@@ -11,9 +12,8 @@ keys: M-x
 │                                                                                │
 │                                                                                │
 │                                                                                │
---- test  1:0  Fundamental  UTF-8 LF                                             -
 "                                                                                "
-float at row 0, column 8: 7 x 64
+float at row 1, column 8: 7 x 64
 │ 1/28  M-x                                                      │
 :           ^                                                    :
 │>undo (C-z)           Undo the last N changes to the buffer (r… │
@@ -24,6 +24,7 @@ float at row 0, column 8: 7 x 64
 │ goto-line (M-g g)    Move point to the start of line N, count… │
 
 keys: C-v
+--- test  1:0  Fundamental  UTF-8 LF                                             -
 │notes                                                                           │
 :o                                                                               :
 │                                                                                │
@@ -32,9 +33,8 @@ keys: C-v
 │                                                                                │
 │                                                                                │
 │                                                                                │
---- test  1:0  Fundamental  UTF-8 LF                                             -
 "                                                                                "
-float at row 0, column 8: 7 x 64
+float at row 1, column 8: 7 x 64
 │ 7/28  M-x                                                      │
 :           ^                                                    :
 │ yank (C-y)           Insert the newest kill at every cursor, … │

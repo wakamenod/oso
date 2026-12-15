@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: a\\tb\\n\\tc\\n日本\\td\\n1234567\\te\\n12345678\\tf"
 ---
 keys: none
+=-- test  1:0  Fundamenta=
 │a       b               │
 :^                       :
 │        c               │
@@ -10,10 +11,10 @@ keys: none
 :<><>                    :
 │1234567 e               │
 │12345678        f       │
-=-- test  1:0  Fundamenta=
 "                        "
 
 keys: C-n C-f C-f
+=-- test  2:9  Fundamenta=
 │a       b               │
 │        c               │
 :         ^              :
@@ -21,5 +22,4 @@ keys: C-n C-f C-f
 :<><>                    :
 │1234567 e               │
 │12345678        f       │
-=-- test  2:9  Fundamenta=
 "                        "

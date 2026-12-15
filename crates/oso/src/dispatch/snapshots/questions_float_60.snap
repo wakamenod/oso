@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: Claude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\nClaude: I will set up CI.\\n"
 ---
 keys: none
+=-- *claude: s*  1:0  Fundamental  UTF-8 LF                      =
 │Claude: I will set up CI.                                       │
 :o                                                               :
 │Claude: I will set up CI.                                       │
@@ -32,9 +33,8 @@ keys: none
 │Claude: I will set up CI.                                       │
 │Claude: I will set up CI.                                       │
 │Claude: I will set up CI.                                       │
-=-- *claude: s*  1:0  Fundamental  UTF-8 LF                      =
 "                                                                "
-*questions: s* at row 7, column 2: 13 x 60, text at row 8, column 3: 11 x 58
+*questions: s* at row 8, column 2: 13 x 60, text at row 9, column 3: 11 x 58
 ║ Platforms  Which platforms should CI run on?             ║
 ║ (several may be taken)                                   ║
 ║  ☑ 1 Linux    The cheapest runner; every push.           ║

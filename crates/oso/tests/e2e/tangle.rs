@@ -59,10 +59,11 @@ fn asked(app: &mut App, keys: &str, label: &str, key: &str) -> Value {
     // The list's buffer is withheld from agents, so the state names no buffer for it.
     let (list, shown) = during.remove(at + 1);
     assert_eq!(shown, "", "{state}");
+    // The list's text starts under its own header, the row after the window above (ADR 0300).
     let above = &during[at].0;
     assert_eq!(
         list["row"],
-        above["row"].as_u64().unwrap() + above["rows"].as_u64().unwrap()
+        above["row"].as_u64().unwrap() + above["rows"].as_u64().unwrap() + 1
     );
     let others = |all: &[(Value, String)]| {
         let mut all = all.to_vec();

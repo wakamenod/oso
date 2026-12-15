@@ -3,43 +3,43 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: \\t  code  \\n"
 ---
 keys: none
+=-- test  1:0  Fundam=
 │          code      │
 :^                   :
 │                    │
-=-- test  1:0  Fundam=
 "                    "
 
 keys: C-a
+=-- test  1:10  Funda=
 │          code      │
 :          ^         :
 │                    │
-=-- test  1:10  Funda=
 "                    "
 
 keys: C-a
+=-- test  1:0  Fundam=
 │          code      │
 :^                   :
 │                    │
-=-- test  1:0  Fundam=
 "                    "
 
 keys: C-e
+=-- test  1:14  Funda=
 │          code      │
 :              ^     :
 │                    │
-=-- test  1:14  Funda=
 "                    "
 
 keys: C-e
+=-- test  1:16  Funda=
 │          code      │
 :                ^   :
 │                    │
-=-- test  1:16  Funda=
 "                    "
 
 keys: C-a
+=-- test  1:10  Funda=
 │          code      │
 :          ^         :
 │                    │
-=-- test  1:10  Funda=
 "                    "

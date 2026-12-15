@@ -1851,19 +1851,25 @@ pane_cards = false  # true by default
 
 A change applies at once.
 
-## The modeline at the top
+## The header at the top
 
-Each window's modeline can go at its top instead, as a header, where it also parts stacked
-windows:
+Each window's status row is its header, at its top, where it also parts stacked windows. To
+have it at the bottom, as a modeline:
 
 ```toml
 [ui]
-window_line = "header"  # "modeline", at the bottom, by default for now
+window_line = "modeline"  # "header", at the top, by default
 ```
 
-The row says what it said at the bottom. A window that shows a web page has no header: the page
+The row says the same in both places. A window that shows a web page has no header: the page
 fills it. Floats and the minibuffer's completion stay clear of the headers on the top row. A
 change applies at once.
+
+For now, while the window you are in shows a web page, what its header would say shows
+nowhere: the page's state (whether it is secure, where your keys go, how far it has loaded, its
+zoom and its downloads) and oso's own marks (`Agent`, `● REC`, the sessions that need you, the
+space, `⚠ Agent asks · C-c C-j`). Select another window to see oso's marks, or set
+`window_line = "modeline"`, which brings both back. A later change draws them over the page.
 
 ## Messages as toasts
 

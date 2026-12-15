@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: fn main() {\\n    run();\\n}\\n"
 ---
 keys: none
+=-- t.rs  lsp  1:0  Fundamental  UTF-8 LF          =
 │fn main() {                                       │
 :^                                                 :
 │    run();                                        │
@@ -18,9 +19,8 @@ keys: none
 │                                                  │
 │                                                  │
 │                                                  │
-=-- t.rs  lsp  1:0  Fundamental  UTF-8 LF          =
 "                                                  "
-description at row 1, column 0: 13 x 50
+description at row 2, column 0: 13 x 50
 ┊fake                                            ┊
 ┊```rust                                         ┊
 ┊fn main()                                       ┊
@@ -36,6 +36,7 @@ description at row 1, column 0: 13 x 50
 ┊Line 5.                                         ┊
 
 keys: C-v
+=-- t.rs  lsp  1:0  Fundamental  UTF-8 LF          =
 │ ┆fn main() {                                      │
 :  ^                                                :
 │ ┆    run();                                       │
@@ -51,9 +52,8 @@ keys: C-v
 │ ┆                                                 │
 │ ┆                                                 │
 │ ┆                                                 │
-=-- t.rs  lsp  1:0  Fundamental  UTF-8 LF          =
 "                                                  "
-description at row 1, column 1: 13 x 49
+description at row 2, column 1: 13 x 49
 ┊Line 1.                                        ┊
 ┊Line 2.                                        ┊
 ┊Line 3.                                        ┊
@@ -69,6 +69,7 @@ description at row 1, column 1: 13 x 49
 ┊                                               ┊
 
 keys: C-f
+=-- t.rs  lsp  1:1  Fundamental  UTF-8 LF          =
 │ ┆fn main() {                                      │
 :   ^                                               :
 │ ┆    run();                                       │
@@ -84,5 +85,4 @@ keys: C-f
 │ ┆                                                 │
 │ ┆                                                 │
 │ ┆                                                 │
-=-- t.rs  lsp  1:1  Fundamental  UTF-8 LF          =
 "                                                  "

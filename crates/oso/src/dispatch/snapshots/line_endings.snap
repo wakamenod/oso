@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: crlf\\r\\nlone\\rcr\\nlf\\r\\n\\r\\nend\\r"
 ---
 keys: none
+=-- test  1:0=
 │crlf        │
 :^           :
 │lone^Mcr    │
@@ -12,10 +13,10 @@ keys: none
 │end^M       │
 :   ~~       :
 │            │
-=-- test  1:0=
 "            "
 
 keys: C-n C-f C-f C-f C-f
+=-- test  2:4=
 │crlf        │
 │lone^Mcr    │
 :    ^^      :
@@ -24,5 +25,4 @@ keys: C-n C-f C-f C-f C-f
 │end^M       │
 :   ~~       :
 │            │
-=-- test  2:4=
 "            "

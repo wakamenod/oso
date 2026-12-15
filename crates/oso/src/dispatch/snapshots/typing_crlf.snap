@@ -3,25 +3,25 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: ab\\r\\ncd\\r\\n"
 ---
 keys: none
+=-- test =
 │ab      │
 :^       :
 │cd      │
 │        │
-=-- test =
 "        "
 
 keys: C-f RET
+=** test =
 │a       │
 │b       │
 :^       :
 │cd      │
-=** test =
 "        "
 
 keys: DEL
+=** test =
 │ab      │
 : ^      :
 │cd      │
 │        │
-=** test =
 "        "

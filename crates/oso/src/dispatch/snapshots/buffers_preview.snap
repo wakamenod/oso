@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: notes\\n"
 ---
 keys: C-x b
+--- test  1:0  Fundamental  UTF-8 LF                                                                 -
 │notes                                                                                               │
 :o                                                                                                   :
 │                                                                                                    │
@@ -26,9 +27,8 @@ keys: C-x b
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 1, column 18: 20 x 64
+float at row 2, column 18: 20 x 64
 │ 1/4 Switch to buffer:                                          │
 :                       ^                                        :
 │>.env        may hold secrets                                   │
@@ -52,6 +52,7 @@ float at row 1, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: C-n
+--- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 │budget                                                                                              │
 :o                                                                                                   :
 │hiring                                                                                              │
@@ -75,9 +76,8 @@ keys: C-n
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 "                                                                                                    "
-float at row 1, column 18: 20 x 64
+float at row 2, column 18: 20 x 64
 │ 2/4 Switch to buffer:                                          │
 :                       ^                                        :
 │ .env                0  Fundamental  /tmp/.env                  │
@@ -101,6 +101,7 @@ float at row 1, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: C-g
+=-- test  1:0  Fundamental  UTF-8 LF                                                                 =
 │notes                                                                                               │
 :^                                                                                                   :
 │                                                                                                    │
@@ -124,5 +125,4 @@ keys: C-g
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
-=-- test  1:0  Fundamental  UTF-8 LF                                                                 =
 "Quit                                                                                                "
