@@ -176,6 +176,12 @@ impl Editor {
     /// tiled window's own otherwise. A float at point, the completion popup or a description,
     /// is drawn on it, so that it lines up with its cursor.
     pub fn selected_origin(&self) -> [u32; 2] {
+        // A prompt on the echo row is on its grid (ADR 0315, Q7).
+        if self.prompt_on_echo_row() {
+            return self
+                .frame
+                .origin_at(self.frame.echo.row, self.frame.echo.column);
+        }
         match (self.prompt_family(), self.buffer_float_layout()) {
             (Some(family), _) => self.float_origin(family),
             (None, Some(_)) => self.float_origin(self.buffer_float_family()),

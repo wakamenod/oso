@@ -124,7 +124,7 @@ impl App {
             changed
         };
         if changed {
-            self.retake_page_shot(page);
+            self.page_shot_changed(page);
         }
     }
 

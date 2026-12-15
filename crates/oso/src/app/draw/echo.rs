@@ -65,14 +65,23 @@ pub(super) fn lines<'a>(spans: &'a [Span<'a>; 4]) -> [&'a [Span<'a>]; 2] {
     [before, after]
 }
 
-/// The echo area's panes. They have no background of their own, so that nothing marks the
-/// pixels left over below it (ADR 0057).
+/// Whether the innermost prompt reads on the echo row and what the row says takes it until the
+/// next key, as a message takes isearch's line (ADR 0315, Q7).
+pub(super) fn prompt_hidden(editor: &Editor, status: &Status) -> bool {
+    editor.prompt_on_echo_row() && !status.echo.is_empty()
+}
+
+/// The echo area's panes, none while a prompt reads there. They have no background of their
+/// own, so that nothing marks the pixels left over below it (ADR 0057).
 pub(super) fn panes<'a>(
     editor: &'a Editor,
     status: &Status,
     lines: &'a [&'a [Span<'a>]; 2],
     list: &mut Vec<Pane<'a>>,
 ) {
+    if editor.prompt_on_echo_row() && !prompt_hidden(editor, status) {
+        return;
+    }
     let echo = editor.frame().echo;
     let pane = |id, region, content| Pane {
         id,

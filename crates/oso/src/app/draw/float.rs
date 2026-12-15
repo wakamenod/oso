@@ -379,8 +379,9 @@ pub(super) fn panes<'a>(
         &[]
     };
     // The panel's pane is its anchor, which its shadow stays in, so it never reaches a page
-    // in the browser area (ADR 0315).
-    list.push(Pane {
+    // in the browser area (ADR 0315). A prompt on the echo row has none (ADR 0315, Q7).
+    let panel = !editor.prompt_on_echo_row();
+    list.extend(panel.then_some(Pane {
         id: PaneId(3),
         region: layout.anchor,
         layer: Layer::FLOAT,
@@ -402,7 +403,7 @@ pub(super) fn panes<'a>(
         rows: PaneRows::Grid,
         content: PaneContent::Lines(&[]),
         dim: 0.0,
-    });
+    }));
     if layout.label_cells.rows > 0 && layout.label_cells.columns > 0 {
         list.push(content(
             4,

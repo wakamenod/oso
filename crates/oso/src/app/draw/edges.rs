@@ -3,7 +3,8 @@
 //! over a chip there. A view's title is its buffer's name in the selected header's pill
 //! (ADR 0300); a request's source is the request accent's pill, and its whole edge is in that
 //! accent; the keys sit in a tab of the float's own fill, which its edge goes around. Words go
-//! only where the float has a row of padding along the edge, which they half cover.
+//! only where the float has a row of padding along the edge, which they half cover. A prompt on
+//! the echo row says its keys at the row's end (ADR 0315, Q7).
 //!
 //! Must not depend on: key presses or commands. The keys' words are worked out before a frame,
 //! when the float that takes the keys changes; a frame only reads them.
@@ -11,7 +12,7 @@
 use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatRegions};
-use oso_core::minibuffer::{Kind, PromptId, cells_of};
+use oso_core::minibuffer::{Kind, PromptId, PromptLayout, cells_of};
 use oso_render::{
     Bands, Edge, EdgeChip, Face, Layer, Pane, PaneContent, PaneId, PaneRows, Rules, Span,
 };
@@ -62,6 +63,12 @@ const AGENT_QUESTION: &[Says] = &[
     ("?", "agent-question-details", "details"),
     ("C-g", "keyboard-quit", "leave"),
 ];
+/// A page's find, which steps with its own keys (ADR 0206, "Find in a page").
+const FIND: &[Says] = &[
+    ("C-s", "browser-find-next", "next"),
+    ("RET", "exit-minibuffer", "stop"),
+    ("C-g", "keyboard-quit", "leave"),
+];
 /// A float that shows a buffer (ADR 0193).
 const VIEW: &[Says] = &[("q", "buffer-float-close", "close")];
 /// A call's questions' float (ADR 0310).
@@ -90,9 +97,12 @@ impl EdgeKeys {
     /// Works the keys out again when the float that takes the keys changed, as `dispatcher`
     /// binds them where the person types now.
     pub(super) fn update(&mut self, editor: &Editor, dispatcher: &Dispatcher) {
-        let (owner, says) = owner(editor);
+        let (owner, mut says) = owner(editor);
         if owner == self.owner {
             return;
+        }
+        if matches!(owner, Owner::Prompt(id) if dispatcher.page_find() == Some(id)) {
+            says = FIND;
         }
         self.owner = owner;
         self.keys.clear();
@@ -148,12 +158,18 @@ pub(super) struct Edges<'a> {
     source: [Span<'a>; 2],
     keys: [Span<'a>; 4 * MAX_KEYS],
     key_spans: usize,
+    /// Where the keys go on the echo row a prompt reads on, if they do (ADR 0315, Q7).
+    on_row: Option<CellRect>,
 }
 
-/// Its edges' words as rows of spans, one a chip.
+/// Its edges' words as rows of spans, one a chip, and the keys on the echo row.
 pub(super) struct EdgeLines<'a> {
     rows: [[&'a [Span<'a>]; 1]; 3],
+    on_row: [&'a [Span<'a>]; 1],
 }
+
+/// The cells the keys on the echo row keep from what is before them.
+const ROW_GAP: usize = 2;
 
 /// What goes before a request's source on its chip.
 const SOURCE_MARK: &str = "◆ ";
@@ -199,9 +215,12 @@ impl<'a> Edges<'a> {
             source: [blank(), blank()],
             keys: std::array::from_fn(|_| blank()),
             key_spans: 0,
+            on_row: None,
         };
+        let mut on_row = None;
         let (regions, anchor, owner) = if let Some(prompt) = editor.prompt() {
             let layout = editor.prompt_layout()?;
+            on_row = editor.prompt_on_echo_row().then_some(layout);
             let regions = layout.regions;
             if let Some(source) = editor.prompt_source(prompt.id()) {
                 edges.request(source);
@@ -244,8 +263,32 @@ impl<'a> Edges<'a> {
                 edges.key_spans += 4;
             }
         }
-        edges.place(&regions, anchor);
+        match on_row {
+            Some(layout) => edges.place_on_row(layout),
+            None => edges.place(&regions, anchor),
+        }
         Some(edges)
+    }
+
+    /// Places the keys at the end of the echo row `layout` reads on, past all it shows, as many
+    /// of them as fit there after a gap (ADR 0315, Q7).
+    fn place_on_row(&mut self, layout: &PromptLayout) {
+        let row = layout.regions.outer;
+        let end = row.column + row.columns;
+        let parts = [layout.label_cells, layout.input, layout.message];
+        let from = (parts.iter().chain(&layout.keys).chain(&layout.verbs))
+            .filter(|cells| cells.columns > 0)
+            .map(|cells| cells.column + cells.columns)
+            .max()
+            .unwrap_or(row.column);
+        let room = end.saturating_sub(from + ROW_GAP);
+        while self.key_spans > 0 && cells(&self.keys[..self.key_spans - 1]) > room {
+            self.key_spans -= 4;
+        }
+        if self.key_spans > 0 {
+            let width = cells(&self.keys[..self.key_spans - 1]);
+            self.on_row = Some(row_of(row, row.row, end - width, width));
+        }
     }
 
     /// A request's: its `source` on its top edge, and its edge, in the request accent.
@@ -315,7 +358,10 @@ impl<'a> Edges<'a> {
                 Words::Keys => [keys],
             }
         });
-        EdgeLines { rows }
+        EdgeLines {
+            rows,
+            on_row: [keys],
+        }
     }
 
     /// Where the frame's cell `(0, 0)` is on the grid its words are on under cards: their
@@ -342,6 +388,21 @@ impl<'a> Edges<'a> {
                 rules: Rules::NONE,
                 rows: PaneRows::OnEdge(chip.edge),
                 content: PaneContent::Lines(&lines.rows[index]),
+                dim: 0.0,
+            });
+        }
+        if let Some(cells) = self.on_row {
+            list.push(Pane {
+                id: PaneId(EDGE_PANES + 3),
+                region: cells,
+                layer: Layer::FLOAT_CONTENT,
+                origin: None,
+                background: None,
+                panel: None,
+                bands: Bands::NONE,
+                rules: Rules::NONE,
+                rows: PaneRows::Grid,
+                content: PaneContent::Lines(&lines.on_row),
                 dim: 0.0,
             });
         }
@@ -527,6 +588,53 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    /// A prompt on the echo row over a selected page has no edges: its keys end the row, as
+    /// many as fit past what it shows (ADR 0315, Q7).
+    #[test]
+    fn a_prompt_on_the_echo_row_says_its_keys_at_the_row_s_end() {
+        use oso_core::minibuffer::Kind;
+        let mut editor = editor();
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        editor
+            .open_prompt("Find in page: ", Kind::Text { history: None })
+            .unwrap();
+        let mut keys = EdgeKeys::default();
+        keys.update(&editor, &Dispatcher::new());
+        let edges = Edges::of(&editor, &keys, false).unwrap();
+        assert_eq!(edges.count, 0, "no chips");
+        let lines = edges.lines();
+        let text: String = lines.on_row[0].iter().map(|span| span.text).collect();
+        assert_eq!(text, "RET answer  C-g leave");
+        let row = editor.frame().echo;
+        let cells = edges.on_row.unwrap();
+        assert_eq!(cells.row, row.row);
+        assert_eq!(cells.column + cells.columns, row.column + row.columns);
+        let layout = editor.prompt_layout().unwrap();
+        assert!(cells.column >= layout.message.column + layout.message.columns + 2);
+    }
+
+    /// A page's find names its own keys (ADR 0206, "Find in a page").
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    #[test]
+    fn a_page_s_find_names_its_steps() {
+        use oso_core::minibuffer::Kind;
+        let mut editor = editor();
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        let prompt = editor
+            .open_prompt("Find in page: ", Kind::Text { history: None })
+            .unwrap();
+        let mut dispatcher = Dispatcher::new();
+        dispatcher.set_page_find(Some(prompt));
+        let mut keys = EdgeKeys::default();
+        keys.update(&editor, &dispatcher);
+        let edges = Edges::of(&editor, &keys, false).unwrap();
+        let lines = edges.lines();
+        let text: String = lines.on_row[0].iter().map(|span| span.text).collect();
+        assert_eq!(text, "C-s next  RET stop  C-g leave");
     }
 
     #[test]
