@@ -3,7 +3,7 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): Q1 (a), Q2 (a), Q3 (b),
   Q4 (a) as the author worded it, Q5 (a); and the trust-model change to ADR 0182's gate; the
   float's title and keys on its edges (ADR 0315), chosen by the orchestrator on the author's
-  delegation, 2026-12-15.
+  delegation, 2026-12-15. PRs 1 and 2 as built (2026-12-15), with #1238's fixes, below.
 - Date: 2026-12-13
 
 ## Context
@@ -222,16 +222,96 @@ then no Send row, for `RET` and a digit alike (`lisp/agents/romacs-agent-ask.el:
 
 ## As built
 
-1. **The float's text** (2026-12-15): `request/picks.rs` keeps the picks and `request/float.rs`
-   writes the text. A request's title and keys are on its float's edges (ADR 0315, "Content",
-   step 5), so the top edge holds `Claude asks 2 questions` and the source chip `◆ Claude NAME`,
-   and the bottom edge the keys. The text holds the questions, their options, their `Other…`
-   rows and the `↵ Send` row, which `RET` takes, with no title or keys row. This was chosen by
-   the orchestrator on the author's delegation, 2026-12-15: the sketch above had them as rows
-   inside. The `Send` row says `Send 2 answers`, `Send · 1 of 2 answered` or
-   `Send · scroll to read all`. A description stands beside its label, the question's labels
-   lined up, where each label is one row of at most 24 cells and the description has 20 cells;
-   under the label otherwise.
+The plan's four pull requests were built as three: PR 2 took the plan's steps 2 and 3, and PR 3
+wrote these docs. The plan named `docs/user/sessions.md`; the person's guide is
+`docs/user/daily-use.md`.
+
+### PR 1: the float's text (2026-12-15)
+
+`request/picks.rs` keeps the picks and `request/float.rs` writes the text. A request's title and
+keys are on its float's edges (ADR 0315, "Content", step 5), not rows inside it: the text holds
+the questions, their options, their `Other…` rows and the `↵ Send` row, which `RET` takes. This
+was chosen by the orchestrator on the author's delegation, 2026-12-15: the sketch above had them
+as rows inside. PR 2 drew the edges (below). The `Send` row says `Send 2 answers`,
+`Send · 1 of 2 answered` or `Send · scroll to read all`. A description stands beside its label,
+the question's labels lined up, where each label is one row of at most 24 cells and the
+description has 20 cells; under the label otherwise.
+
+### PR 2: the float, its keys and its gate (2026-12-15)
+
+What differs from the decision above, or says more:
+
+- **The float** is a buffer float of a family of its own, `FloatFamily::Request`, opened by
+  `Editor::open_request_float`. Its anchor is an ask's, the window it is about, the one beneath
+  it, while that has room for a prompt's 44 columns and 2 a side and 5 rows, and the editing
+  area otherwise (ADR 0315). It is centred there, 80 columns wide at most, its text 78, and as
+  tall as its rows while the anchor has room; past that it scrolls. Its buffer,
+  `*questions: NAME*`, is internal, `Mode::Questions`, read-only, withheld from agents and does
+  not wrap: it is written at the float's width, which is fixed as it opens.
+- **Its edges:** the buffer's name at the left of the top edge, as any buffer float's, and the
+  source chip `◆ Claude asks` at its right; the whole edge takes the request accent, as a page's
+  or an agent's question. The bottom edge says `RET take · C-c C-c send · q hide`.
+- **The block and the line:** the transcript's block holds every question, its title
+  `⚠ Claude asks 2 questions` (`⚠ Claude asks` for one). The line says
+  ` Claude asks 2 questions   C-c C-j  answers them`, wherever point is: ADR 0309's words wait
+  for that ADR's own work. On the line, `y`, `n`, `N` and `C-c C-k` answer nothing and say
+  `Questions are answered in their float: C-c C-j opens it`. The answered row is as before.
+- **More keys:** `C-v` and `M-v` scroll the float, and `C-c C-o` hides it as `q` and `C-g` do.
+  Moving past either end says so (`At the last row`). A digit with the mark on `Send` says
+  `Go to a question first: C-n moves`. A click moves the mark to the row clicked, where it can
+  go.
+- **`Other…`** opens `Your answer to "Platforms": `, holding the words given before, with its
+  own history on `M-p` (`native-question-answer`, the minibuffer's, in memory). Blank words take
+  the own answer away. Words over 64 KiB, as text or as JSON, are refused, and so is a yank
+  that turned them secret. In a call of one single-choice question there is no Send row, so
+  own words are sent by `C-c C-c`, and the echo area says so.
+- **"Read"** is each question's rows all having been in the float's view while oso's window was
+  in front; a row half in view is not. Until then, a send, or a pick that sends, says
+  `Not sent: scroll to read every question first` and moves the mark to the first question not
+  read. A send with a question unanswered says `Not sent: "Platforms" has no answer yet` and
+  moves the mark there.
+- **The gate as built:** the send, a pick that sends, and `C-c C-k`'s decline wait 500 ms since
+  point came to the float, since the float showed, since the block came, since oso's window came
+  in front, since the picks last changed, since a composition was committed and since a
+  dictated text settled, and since the key before, longer after a prompt an agent opened; never
+  while a dictation is under way, and never with the float not wholly shown. A send in the
+  500 ms after a change of picks says
+  `Not sent: the picks just changed. Send again in half a second`. A digit picks nothing in the
+  float's first 500 ms and says `The questions just showed: read them, then pick`.
+- **Only a key pressed now:** `RET`, `SPC`, the digits, `C-c C-c` and `C-c C-k` are answering
+  commands (`dispatch/answers.rs`), so none runs from a macro, from input held while something
+  else went on, or from a held key's repeat. The own words' command is refused only from a
+  macro.
+- **The dock's one-at-a-time path is gone:** the choices in the line's buffer, the answer input
+  `*answer: NAME*` (`Mode::Answer`) and their files (`request/choices.rs`,
+  `permissions/request/answer.rs`, `request/choose.rs`). The float is drawn and run by
+  `permissions/request/float.rs`, its keys by `picking.rs` and its gate by `gate.rs`.
+- **Agents:** while the float is selected, an agent runs no command, a look included, as a
+  mark or a scroll moved there would steer what the person sends.
+- **Public API (oso-core):** `Mode::Questions`, `NativeAction::Question`,
+  `FloatFamily::Request`, `Editor::open_request_float` and `Editor::buffer_float_family`, which
+  gives the family a buffer float is placed as, so that what is drawn inside it is on its
+  anchor's grid.
+- **The dev socket:** `get-state`'s `request`, while a call asks questions, says whether the
+  float shows, the mark's spot, the picks, the own answers, what was read, `takes_send`,
+  `takes_pick`, the refusals and the float's text; `card.takes_send` repeats `takes_send`, and
+  `card.question_takes_answer` stays the y-or-n questions' (a plan's, `C-u y`'s, Remote
+  Control's).
+- **Tests:** unit tests of the gate's reading and of the float's keys and edges, text-grid
+  snapshots at 80 and 60 columns and in a short window that scrolls, and the native-session e2e
+  flows answering from the float.
+
+### After PR 2: the line's key and a withdrawn float (#1238, 2026-12-15)
+
+- **`C-c C-j` on the line** said `Nothing waits for you`, as the line's keymap left it to the
+  global command. The request keymap binds it to `native-session-request` now, so it opens the
+  float from the line, as from the transcript and the composer.
+- **A withdrawn float under an own answer's prompt:** when the CLI withdrew the questions while
+  that prompt was open over their float, point went back to the transcript as the prompt
+  closed. `close_request` asked whether the float showed, which a prompt over it hides; it asks
+  whether the buffer float is the questions' now, so the prompt closes onto the composer.
+- **The e2e flows** read `get-state`'s float, not its buffer, which is the tiled window beneath
+  a buffer float. The seven question flows pass on the remote Mac.
 
 ## Consequences
 

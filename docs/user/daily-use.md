@@ -1575,23 +1575,25 @@ question that says how much that is. `n` denies it, `N` denies it with a note Cl
 shows its input, and `C-c C-o` leaves it waiting. The line takes keys once you have typed none for half a
 second, so that what you were typing never answers it; its keys are dim until then.
 
-When Claude asks you questions, they come at the end of the conversation too, one at a time: an amber
-title (`⚠ Claude asks`, or `Claude asks 2/3`), the header, the whole question and its options,
-numbered. The line under the conversation says `Claude asks   C-c C-j  answers it`, above the
-composer. As with a call, you stay where you are: `C-c C-j` (or
-`C-x o` or a click on the line) puts the choices in the line's place and an answer input,
-`*answer: NAME*`, in the composer's, over a draft too, which waits there as you left it. Once you
-answer, the next question, and the next request that was already waiting, keep you there. `C-n` and `C-p` (or the arrows) move the mark, and the
-conversation shows that option's rows; `RET` takes it, once the question and that option were on
-screen for half a second. A digit takes the option it numbers in the same way. Where several may be
-taken, `TAB` or the option's digit marks one (`[x]`) and `RET` gives those marked. To answer in your
-own words, type: the options dim, `RET` breaks the line, and `C-c C-c` gives what you wrote, once
-the question was read; once you typed, a digit is text too. `C-p` goes back to the
-options and keeps what you wrote, `C-g` clears it, and again goes back to the conversation; `M-p`
-and `M-n` bring back what you wrote before, kept in memory only. `C-c C-k` declines, and `C-c C-o`
-leaves the question waiting. Your draft comes back as the question is answered or as you leave.
-What you type in the first half second after a question shows is refused, so that you answer what
-you saw.
+When Claude asks you questions, they come at the end of the conversation too, all of a call's
+questions together: an amber title (`⚠ Claude asks`, or `⚠ Claude asks 2 questions`), then each
+header, the whole question and its options, numbered. The line under the conversation says
+`Claude asks 2 questions   C-c C-j  answers them`, above the composer. As with a call, you stay
+where you are: `C-c C-j`, from the conversation, the composer or that line, opens a float over the
+conversation with every question in it, and nothing opens it by itself. Each option has `○`, or
+`☐` where several may be taken, its number, its label and its whole description; under each
+question's options is `✎ Other…`, and at the bottom `↵ Send`. `C-n` and `C-p` (or the arrows) move
+the mark (`›`) across every row, `M-n` and `M-p` from question to question, and the conversation
+shows the marked option. `RET` or `SPC` takes an option (`●`), or ticks it (`☑`) where several may
+be taken, and sends nothing; a digit does the same for the option it numbers in the question at
+the mark, but not in the float's first half second. `RET` on `Other…` asks for your own words,
+which replace that question's picks (`M-p` brings back what you wrote before). `C-c C-c`, or `RET`
+on `Send`, sends all your answers at once: only once every question has an answer, has been on
+screen whole (`C-v` scrolls a tall float; `Send` says `scroll to read all` until then), and half
+a second after you last changed a pick; otherwise the echo area says why and the mark goes to the
+question that lacks. A call with a single question of one choice has no `Send`: a pick sends it at
+once, but never in the first half second. `C-c C-k` declines, and `q` or `C-g` hides the float,
+keeping your picks, until `C-c C-j` brings it back.
 
 A plan opens a framed card between the conversation and the composer, under the to-do
 line if there is one, and you stay where you are: `C-c C-j` goes to it (`C-x o` from the

@@ -337,10 +337,9 @@ one layer:
   footer, a row under its docks that holds no text. A
   request's line is a row a line too, gives up none, and stands in an empty composer's place while point
   is there
-  ([ADR 0182](adr/0182-a-native-sessions-requests-in-its-conversation.md)). A question's choices are
-  written in the line's buffer, as many option rows as the host leaves the transcript 4, and its
-  answer input, a draft that wraps, shows in the composer's own window, which keeps where it was in
-  the composer's draft for when it comes back (R2b).
+  ([ADR 0182](adr/0182-a-native-sessions-requests-in-its-conversation.md)). A call's questions are
+  answered in no dock: `C-c C-j` opens a buffer float for them, placed on the host's window as a
+  prompt is ([ADR 0310](adr/0310-all-of-a-calls-questions-in-one-float.md)).
 - Each window has its own selection set, so the same buffer in two windows can
   be edited at different places.
 - Two windows can be a pair that scrolls together, as a review's two sides do: one run of two
@@ -356,8 +355,9 @@ one layer:
   placement is decided per feature, a float at point's by `frame::at_point`.
 - `oso_core::frame` lays out a frame in whole cells: each window's text area and
   modeline, and the echo area. `frame::float_regions` places a float in its anchor, outside the
-  layout: `Editor::float_anchor` gives an ask the selected window's gutter and text where it
-  has room, and otherwise, as a view always, the editing area, the tiled area less the browser
+  layout: `Editor::float_anchor` gives an ask, and a request such as a call's questions' float
+  ([ADR 0310](adr/0310-all-of-a-calls-questions-in-one-float.md)), the selected window's gutter
+  and text where it has room, and otherwise, as a view always, the editing area, the tiled area less the browser
   area, or for an ask the tiled area when the editing area has no room either ([ADR 0315](adr/0315-where-floats-appear-and-how-they-are-answered.md)). A prompt's
   float is centred across it with its top on the completion float's top row, and its window
   goes after the tiled ones and is the selected one while it is open

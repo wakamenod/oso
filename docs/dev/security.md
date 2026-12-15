@@ -1370,25 +1370,30 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     log.
   - **Only a key pressed now answers** a call, a question or a plan: no macro's, none held back while
     something else went on, no repeat of a held key, and no text an input method commits.
-  - **Questions** are asked in the conversation, one at a time, each by its block (ADR 0182, R2b):
-    read whole and made on the socket's thread, and denied unasked, never cut, over 64 KiB of input,
-    2000 lines of a block, 4 questions, 9 options or 8 KiB of a question, or where two questions or
-    two of a question's options are alike, or a label of one that takes several holds `, `; the row
-    and the echo area say why in oso's words. The choices are oso's rows in the line's buffer, Claude's
-    label and description escaped there and cut to the row, and the answer input, `*answer: NAME*`,
-    is the person's draft, withheld from agents, who run no command while it is selected, a look
-    included. An option is taken or marked only once the question and that option's own rows were
-    read, under the whole quiet wait; an own answer only by `C-c C-c` with the mark on the input,
-    once the question was read, 500 ms since the input was selected, since that question's block
-    came, since a composition was committed and since a dictated text settled, never while a
-    dictation or its fix is under way, nor since the key before. Text typed before a block is 500 ms
-    old is refused. Point goes to the answer input only as the person goes there, as to the line
-    (ADR 0315). A digit 1 to 9 in the empty answer input takes the option it numbers through the same
-    gate as `RET`, or marks it as `TAB` does; with text there it is text. Only a request that waited behind one the person answered keeps
-    point at its line or answer input, whatever the source; from one that went otherwise, or that a
-    space's orchestrator answered, point goes to the composer. `y` and `C-u y` answer no question, however much of it was read. An answer that a
-    yank made secret, or one over 64 KiB, is refused; the history of own answers is in memory only,
-    32 of 8 KiB at most, never one that holds a secret, and a restart carries no answer input.
+  - **Questions** are asked in the conversation, a call's all in one block (ADR 0182, R2b; ADR
+    0310): read whole and made on the socket's thread, and denied unasked, never cut, over 64 KiB
+    of input, 2000 lines of a block, 4 questions, 9 options or 8 KiB of a question, or where two
+    questions or two of a question's options are alike, or a label of one that takes several
+    holds `, `; the row and the echo area say why in oso's words. They are answered in one float,
+    `*questions: NAME*`, which only `C-c C-j` opens, never by itself (ADR 0315): its buffer is
+    internal, read-only and withheld from agents, who run no command while it is selected, a look
+    included, as a mark or a scroll moved there would steer what is sent; oso's marks stand before
+    Claude's label and
+    description, which are escaped there, a line's start that would read as oso's mark on `◌`.
+    Picks are free: `RET`, `SPC` and a digit take or toggle an option and send nothing, though a
+    digit picks nothing in the float's first 500 ms. The send is the one gated act, and so is
+    declining: `C-c C-c`, or `RET` on `Send`, sends every answer in the call's one reply only once
+    each question has one and was read, all its rows in the float's view while oso's window was
+    in front, 500 ms since point came to the float, since it showed, since the block came, since
+    oso came in front, since the picks last changed, since a composition was committed and since a
+    dictated text settled, never while a dictation or its fix is under way, nor since the key
+    before. In a call of one single-choice question, which has no Send, a pick sends, and is
+    gated so: one refused picks nothing. An own answer is read in a prompt from `Other…`, and
+    stands in for that question's picks until the send. Only a request that waited behind one the
+    person answered keeps point at its line, whatever the source; from one that went otherwise, or
+    that a space's orchestrator answered, point goes to the composer. `y` and `C-u y` answer no
+    question, however much of it was read. An own answer that a yank made secret, or one over
+    64 KiB, is refused; its prompt's history is the minibuffer's, never written to disk.
     Questions stay the person's whatever form they show in: a space's orchestrator is judged by the
     tool, never by the form, and answers them neither way (ADR 0186).
   - **Plans** are asked on the session's card (step 2e-2), withheld from agents: oso's title
