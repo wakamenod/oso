@@ -19,6 +19,7 @@ use oso_render::{Bands, FloatFill, Layer, Pane, PaneContent, PaneRows, Panel, Ru
 
 use super::{Drawn, Part, pane_id};
 
+pub(in crate::app::draw) mod pill;
 pub(in crate::app::draw) mod said;
 
 /// The composer's panel: over its host's panes and its card's edge, under every other float.
@@ -102,6 +103,37 @@ pub(super) fn panel_pane<'a>(
         dim: 0.0,
     });
     said::pane(drawn.said, id, list);
+}
+
+/// The composer of the session the selected tiled window shows, for the dev socket: whether the
+/// person hid it, its send's mark, its float's cells, its pill and its bottom edge's words.
+#[cfg(feature = "dev")]
+pub(in crate::app::draw) fn dev_state(
+    editor: &Editor,
+    natives: &crate::app::sessions::NativeSessions,
+) -> serde_json::Value {
+    use serde_json::json;
+    let selected = editor.tiled().0;
+    let host = selected
+        .docked()
+        .map_or(selected.buffer(), |(host, _)| host);
+    let Some(composer) = editor.dock_window(host, DockSlot::Composer) else {
+        return serde_json::Value::Null;
+    };
+    let rect = |c: CellRect| json!({ "row": c.row, "column": c.column, "rows": c.rows, "columns": c.columns });
+    let rows = said::rows(editor, Some(natives));
+    let bottom = (rows.iter().find(|(id, _, _)| *id == composer))
+        .map(|(_, _, spans)| spans.iter().map(|span| span.text).collect::<String>());
+    let pill = (pill::pills(editor, Some(natives)).into_iter())
+        .find(|pill| pill.host == host)
+        .map(|pill| json!({ "text": pill.text, "rect": rect(pill.cells) }));
+    json!({
+        "hidden": editor.dock_hidden(host, DockSlot::Composer),
+        "mark": natives.says(host).map(|says| says.outcome.mark()),
+        "rect": editor.frame().floated(composer).map(rect),
+        "pill": pill,
+        "edges": { "bottom": bottom },
+    })
 }
 
 #[cfg(test)]

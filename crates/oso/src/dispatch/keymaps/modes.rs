@@ -394,6 +394,11 @@ impl Modes {
         &self.composer
     }
 
+    /// A native session's transcript's keys, whatever buffer is current (ADR 0308).
+    pub(super) fn transcript(&self) -> &Keymap {
+        &self.native
+    }
+
     /// The keymap of a terminal's buffer: session mode's over the terminal's in one that hosts
     /// a session (ADR 0132), else the terminal's.
     pub(super) fn terminal_keys(&self, buffer: &Buffer) -> &Keymap {

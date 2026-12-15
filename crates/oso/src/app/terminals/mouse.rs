@@ -158,6 +158,11 @@ impl App {
             self.terminals.pointer.begin(button, drag);
             return;
         }
+        // A hidden composer's pill brings it back (ADR 0308, Q6).
+        if button == MouseButton::Left && !self.oso_holds_input() && self.pill_pressed(at) {
+            self.terminals.pointer.begin(button, Drag::Nothing);
+            return;
+        }
         let Some((window, in_text)) = self.window_under(at) else {
             return;
         };

@@ -213,3 +213,86 @@ fn a_send_beside_a_reader_moves_the_carrier_alone_and_point_keeps_its_queued_mes
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }
+
+/// The composer floats over its transcript and says what its send key does: that it sends while
+/// the session is idle and queues while a turn runs, in its mark and on its bottom edge.
+/// `C-u C-c C-o` hides it with its draft, which leaves a pill over the transcript; a click on the
+/// pill brings it back, as `i` does, its draft kept (ADR 0305, ADR 0308).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_composer_says_what_its_send_key_does_and_hides_leaving_a_pill() {
+    let (flow, mut app) = started("native-composer-float");
+    let composer = |state: &Value| state["composer"].clone();
+    let state = app.wait_for("the words of an idle session", |state| {
+        composer(state)["mark"] == "›" && composer(state)["edges"]["bottom"] == "C-c C-c sends"
+    });
+    // One text row between its two edges, a cell in from its host's sides.
+    let rect = composer(&state)["rect"].clone();
+    assert_eq!(rect["rows"], 3, "{state}");
+    let host = &transcript(&state)["area"];
+    assert_eq!(
+        rect["column"].as_u64(),
+        host["column"].as_u64().map(|c| c + 1)
+    );
+
+    // While a turn runs, a send queues.
+    say(&flow, &mut app, 1, "one");
+    app.wait_for("the words of a turn under way", |state| {
+        composer(state)["mark"] == "⏸"
+            && (composer(state)["edges"]["bottom"].as_str())
+                .is_some_and(|said| said.starts_with("C-c C-c queues for the turn's end"))
+    });
+    super::end_turn(&flow, &mut app, "release.1");
+    app.wait_for("idle again", |state| composer(state)["mark"] == "›");
+
+    // Hidden with a draft: the transcript is selected, and the pill says the draft is there. The
+    // draft is short, so its words fit a pill of half a narrow window's width.
+    app.send_keys(&keys("zqv"));
+    app.send_keys("C-u C-c C-o");
+    let state = app.wait_for("the pill", |state| {
+        composer(state)["hidden"] == true && !composer(state)["pill"].is_null()
+    });
+    assert_eq!(state["buffer"]["name"], "*claude: proj*");
+    assert!(composer(&state)["rect"].is_null(), "{state}");
+    // At most half the transcript's width: as the window narrows, its words drop, then its
+    // length (ADR 0308, Q6). The window's width is the display's, so any of the three may show.
+    let pill = composer(&state)["pill"].clone();
+    let said = pill["text"].as_str().unwrap_or_default();
+    let narrowed = [
+        "✎ draft · \"zqv\" · 3 chars · i",
+        "✎ draft · 3 chars · i",
+        "✎ draft · i",
+    ];
+    assert!(narrowed.contains(&said), "{said}");
+    let host = (state["windows"].as_array().into_iter().flatten())
+        .find(|window| window["selected"] == true)
+        .and_then(|window| window["area"]["columns"].as_u64())
+        .unwrap_or(0);
+    assert!(
+        pill["rect"]["columns"].as_u64().unwrap_or(u64::MAX) * 2 <= host,
+        "{state}"
+    );
+
+    // `i` brings it back with its draft, and hides it again; then a click on the pill does.
+    app.send_keys("i");
+    let state = app.wait_for("the composer back", |state| {
+        in_composer(state) && composer(state)["hidden"] == false
+    });
+    assert!(composer(&state)["pill"].is_null());
+    assert!(text(&state).contains("zqv"), "{state}");
+    app.send_keys("C-u C-c C-o");
+    let state = app.wait_for("the pill again", |state| !composer(state)["pill"].is_null());
+    let rect = &composer(&state)["pill"]["rect"];
+    let at = json!({
+        "row": rect["row"],
+        "column": rect["column"].as_u64().unwrap_or(0) + 2,
+    });
+    app.call("mouse", Some(json!({ "press": "left", "at": at })));
+    app.call("mouse", Some(json!({ "release": "left", "at": at })));
+    let state = app.wait_for("the composer back by a click", |state| {
+        in_composer(state) && composer(state)["hidden"] == false
+    });
+    assert!(text(&state).contains("zqv"), "{state}");
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}

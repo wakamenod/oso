@@ -49,7 +49,7 @@ mod tiled;
 mod toast;
 mod transcript;
 #[cfg(feature = "dev")]
-pub(super) use dev::footer_said;
+pub(super) use dev::{composer_said, footer_said};
 
 pub(super) use capture::NotCaptured;
 pub(super) use images::{ImageDrawn, ImageShows};
@@ -59,6 +59,7 @@ pub(super) use pages::PageShows;
 #[cfg(any(unix, windows))]
 pub(super) use thumbs::THUMB_IDS;
 pub(super) use thumbs::{Room, ThumbDrawn, block_key, room_of};
+pub(super) use tiled::composer::pill::pill_at;
 pub(super) use tiled::statuses_into;
 
 /// What a frame draws besides the editor's state, kept from frame to frame so that it is not
@@ -206,6 +207,9 @@ pub(super) fn with_frame<R>(
     tiled::composer::said::mark(editor, natives, &cells.windows, &mut spans.1);
     let said = tiled::composer::said::rows(editor, natives);
     let said_lines = tiled::composer::said::lines(&said);
+    let pills = tiled::composer::pill::pills(editor, natives);
+    let pill_spans = tiled::composer::pill::spans(&pills);
+    let pill_lines = tiled::composer::pill::lines(&pills, &pill_spans);
     let rows = tiled::rows_of(&spans.0, &spans.1, &mut room);
     let mut grid_rows: Vec<GridRow<'_>> = reuse(std::mem::take(&mut cells.grid_rows));
     let mut grids = std::mem::take(&mut cells.grids);
@@ -239,6 +243,7 @@ pub(super) fn with_frame<R>(
     let into = (&mut pictures, &mut placed);
     thumbs::row_pictures(editor, &cells.windows, &cells.thumbs, into, thumbs_seen);
     thumbs::show(&pictures, &placed, &mut list);
+    tiled::composer::pill::panes(&pills, &pill_lines, &mut list);
     // After the windows, so that no amount of text can take its place (ADR 0061).
     echo::panes(editor, status, &echo, &mut list);
     let preview_fills = [

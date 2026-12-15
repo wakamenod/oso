@@ -299,6 +299,9 @@ pub enum NativeAction {
     /// From the composer: back to the transcript. From the questions float (ADR 0310): hide it,
     /// its picks kept, back to the transcript.
     Transcript,
+    /// From the composer: back to the transcript, the composer's float hidden, its text kept
+    /// (ADR 0308, Q5).
+    Hide,
     /// From the transcript: to the composer.
     Compose,
     /// To the first queued message's row.

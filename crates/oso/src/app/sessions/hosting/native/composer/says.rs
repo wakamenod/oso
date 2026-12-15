@@ -43,6 +43,11 @@ impl NativeSessions {
         native.composing.says.as_ref()
     }
 
+    /// The transcripts of the native sessions.
+    pub(in crate::app) fn transcripts(&self) -> impl Iterator<Item = BufferId> + '_ {
+        self.map.values().map(|native| native.buffer)
+    }
+
     /// What the composer `composer` says.
     pub(in crate::app) fn says_of(&self, composer: BufferId) -> Option<&Says> {
         let native = self.map.get(&self.composer_session(composer)?)?;
@@ -161,6 +166,7 @@ mod tests {
                 ..SendKeys::default()
             },
             back: "C-c C-o".to_owned(),
+            compose: None,
         };
         let mut kept = None;
         refresh(&mut kept, (Outcome::Sends, false), &placeholder);

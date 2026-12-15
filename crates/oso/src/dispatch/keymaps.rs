@@ -410,6 +410,11 @@ impl Keymaps {
     pub(super) fn composer(&self) -> &Keymap {
         self.modes.composer()
     }
+
+    /// A native session's transcript's keymap, whatever buffer is current.
+    pub(super) fn transcript(&self) -> &Keymap {
+        self.modes.transcript()
+    }
 }
 
 /// Whether the buffer float shows, and shows the floating terminal's copy (ADR 0268).

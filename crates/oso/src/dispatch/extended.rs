@@ -160,6 +160,17 @@ impl Dispatcher {
         self.where_is_in(&layers, name, self.hidden_now())
     }
 
+    /// [`Dispatcher::where_is`] in the layers a native session's transcript has, for the pill
+    /// of its hidden composer, whichever window is selected (ADR 0308).
+    pub fn where_is_in_transcript(&self, name: &str) -> String {
+        let layers = Layers {
+            major: Some(self.keymaps.transcript()),
+            user: self.keymaps.user(),
+            ..Layers::global(&self.keymaps.global)
+        };
+        self.where_is_in(&layers, name, self.hidden_now())
+    }
+
     /// The shortest keys of the command named `name` in `layers`, through the menus they open
     /// but the `hidden` ones, else `M-x` and the name; that alone for a `hidden` command.
     fn where_is_in(&self, layers: &Layers<'_>, name: &str, hidden: &[&str]) -> String {

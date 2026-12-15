@@ -126,6 +126,12 @@ impl Editor {
         self.lay_out(self.frame.size());
     }
 
+    /// The window that carries `host`'s docks, if one shows it: where its composer's float or,
+    /// hidden, its draft's pill goes (ADR 0308).
+    pub fn dock_carrier(&self, host: BufferId) -> Option<WindowId> {
+        self.carrier(host)
+    }
+
     /// Whether the person hid the window docked under `host` in `slot` (ADR 0308).
     pub fn dock_hidden(&self, host: BufferId, slot: DockSlot) -> bool {
         (self.dock_window(host, slot)).is_some_and(|id| self.sessions.docks.hidden.contains(&id))

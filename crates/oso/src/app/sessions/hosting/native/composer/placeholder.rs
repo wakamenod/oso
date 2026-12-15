@@ -27,6 +27,8 @@ pub(in crate::app) struct Placeholder {
     pub(super) keys: SendKeys,
     /// The key back to the transcript.
     pub(super) back: String,
+    /// The transcript's key to its composer, which its hidden draft's pill names (ADR 0308).
+    pub(in crate::app) compose: Option<String>,
 }
 
 impl NativeSessions {
@@ -76,6 +78,8 @@ fn texts(dispatcher: &Dispatcher) -> Placeholder {
         cycles: format!(" ({cycle} to cycle)"),
         keys: send_keys(|name| dispatcher.where_is_in_composer(name)),
         back,
+        compose: Some(dispatcher.where_is_in_transcript("native-session-compose"))
+            .filter(|key| !key.starts_with("M-x ")),
     }
 }
 
@@ -95,6 +99,7 @@ impl NativeSessions {
                 cycles: " (S-TAB to cycle)".to_owned(),
                 keys: SendKeys::default(),
                 back: String::new(),
+                compose: Some("i".to_owned()),
             }),
             ..Self::default()
         };
