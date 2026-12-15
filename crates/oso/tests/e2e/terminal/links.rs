@@ -90,7 +90,7 @@ fn c_c_ret_shows_a_link_opens_a_file_and_copies_what_it_does_not_open() {
     // In the copy: it opens in the next window.
     app.send_keys("C-c RET");
     let state = app.wait_for("the linked file", |state| {
-        state["buffer"]["name"] == "doc.txt" && state["loading"].is_null()
+        state["buffer"]["name"] == "doc.txt" && state["buffer"]["loading"].is_null()
     });
     assert!(echo(&state).starts_with("Opened "), "{}", echo(&state));
 
