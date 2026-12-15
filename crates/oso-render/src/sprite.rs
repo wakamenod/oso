@@ -1,7 +1,7 @@
 //! Marks drawn as images (ADR 0231, step 2): the SVGs oso draws some one-cell marks with in
 //! place of their characters, such as `*Spaces*`' state marks and spinner, a fold's
-//! placeholder and a read-only buffer's lock, which characters a view draws so, and their
-//! coverage at a size.
+//! placeholder, a read-only buffer's lock and the boxes of an agent's questions (ADR 0310, as
+//! amended), which characters a view draws so, and their coverage at a size.
 //!
 //! Must not depend on: anything else in this crate; it knows SVGs, characters and pixels.
 //!
@@ -49,6 +49,15 @@ pub enum Sprite {
     Placeholder,
     /// `%`: a read-only buffer, in a header's pill (ADR 0300).
     Lock,
+    /// `○`: an option not taken, where one is taken, in an agent's questions (ADR 0310, as
+    /// amended).
+    Unpicked,
+    /// `●`: the option taken, where one is taken.
+    Picked,
+    /// `☐`: an option not taken, where several may be.
+    Unchecked,
+    /// `☑`: an option taken, where several may be.
+    Checked,
 }
 
 /// The spinner's frames as characters, in order (ADR 0131, Q12): each draws as
@@ -56,7 +65,7 @@ pub enum Sprite {
 pub(crate) const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
 /// Each mark's SVG, by [`Sprite::source`]: Lucide's icon of the name.
-const SOURCES: [&[u8]; 11] = [
+const SOURCES: [&[u8]; 15] = [
     include_bytes!("sprite/lucide/chevron-down.svg"),
     include_bytes!("sprite/lucide/chevron-right.svg"),
     include_bytes!("sprite/lucide/triangle-alert.svg"),
@@ -68,6 +77,10 @@ const SOURCES: [&[u8]; 11] = [
     include_bytes!("sprite/lucide/circle-stop.svg"),
     include_bytes!("sprite/lucide/loader-circle.svg"),
     include_bytes!("sprite/lucide/lock.svg"),
+    include_bytes!("sprite/lucide/circle.svg"),
+    include_bytes!("sprite/lucide/disc.svg"),
+    include_bytes!("sprite/lucide/square.svg"),
+    include_bytes!("sprite/lucide/square-check.svg"),
 ];
 
 impl Sprite {
@@ -92,6 +105,18 @@ impl Sprite {
         })
     }
 
+    /// The box `c` draws as where a view draws an option's box as an image ([`Sprites::boxes`]),
+    /// if it is one: `○` and `●` are a box here, where elsewhere they are a session's state.
+    pub(crate) fn of_box(c: char) -> Option<Self> {
+        Some(match c {
+            '○' => Self::Unpicked,
+            '●' => Self::Picked,
+            '☐' => Self::Unchecked,
+            '☑' => Self::Checked,
+            _ => return None,
+        })
+    }
+
     /// The mark `c` draws as in a fold's placeholder, if it has one.
     pub(crate) fn of_placeholder(c: char) -> Option<Self> {
         (c == '▼').then_some(Self::Placeholder)
@@ -111,11 +136,15 @@ impl Sprite {
             Self::Stopped => 8,
             Self::Spinner(_) => 9,
             Self::Lock => 10,
+            Self::Unpicked => 11,
+            Self::Picked => 12,
+            Self::Unchecked => 13,
+            Self::Checked => 14,
         }
     }
 
-    /// Whether it may spill into a plain space after it, larger (ADR 0231): a state mark or the
-    /// spinner may; a fold's chevron and placeholder, and the lock, which a name follows in its
+    /// Whether it may spill into a plain space after it, larger (ADR 0231): a state mark, the
+    /// spinner or an option's box may; a fold's chevron and placeholder, and the lock, which a name follows in its
     /// pill, keep their cell.
     pub(crate) fn spills(self) -> bool {
         !matches!(
@@ -143,6 +172,10 @@ pub struct Sprites<'a> {
     /// character. The same character anywhere else, as in a name, stays text, so a mark that
     /// is drawn is one the producer placed.
     pub marks: &'a [usize],
+    /// The bytes where an option's box its producer placed starts, in order, as in an agent's
+    /// questions (ADR 0310, as amended): each is drawn as an image if [`Sprite::of_box`] has one
+    /// for its character.
+    pub boxes: &'a [usize],
 }
 
 /// What a placed glyph draws: a font's glyph, or a mark as wide as `cells` cells, each at the
@@ -367,6 +400,10 @@ mod tests {
             Sprite::Stopped,
             Sprite::Placeholder,
             Sprite::Lock,
+            Sprite::Unpicked,
+            Sprite::Picked,
+            Sprite::Unchecked,
+            Sprite::Checked,
         ];
         all.extend((0..SPINNER.len() as u8).map(Sprite::Spinner));
         all
@@ -473,5 +510,13 @@ mod tests {
         assert_eq!(Sprite::of('▼'), None);
         assert_eq!(Sprite::of_placeholder('▼'), Some(Sprite::Placeholder));
         assert_eq!(Sprite::of_placeholder('…'), None);
+        // An option's boxes are their own marks, `●` and `○` too, and spill as state marks do.
+        assert_eq!(Sprite::of_box('●'), Some(Sprite::Picked));
+        assert_eq!(Sprite::of_box('○'), Some(Sprite::Unpicked));
+        assert_eq!(Sprite::of_box('☐'), Some(Sprite::Unchecked));
+        assert_eq!(Sprite::of_box('☑'), Some(Sprite::Checked));
+        assert_eq!(Sprite::of_box('◆'), None);
+        assert_eq!(Sprite::of('●'), Some(Sprite::Done));
+        assert!(Sprite::Checked.spills());
     }
 }

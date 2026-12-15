@@ -32,7 +32,7 @@ mod preview;
 mod row;
 
 use answer::{DEFAULT_AROUND, answer_row_panes, shown_default};
-pub(super) use buffer::{CopyDrawn, buffer_float_panes};
+pub(super) use buffer::{CopyDrawn, buffer_float_panes, question_boxes};
 pub(super) use hover::hover_panes;
 
 use calendar::Calendar;

@@ -4,7 +4,8 @@
   Q4 (a) as the author worded it, Q5 (a); and the trust-model change to ADR 0182's gate; the
   float's title and keys on its edges (ADR 0315), chosen by the orchestrator on the author's
   delegation, 2026-12-15. PRs 1 and 2 as built (2026-12-15), with #1238's fixes, below; "Own
-  words beside a multi question's picks, as amended" (2026-12-15).
+  words beside a multi question's picks, as amended" (2026-12-15); "The boxes drawn as images,
+  as amended" (2026-12-15).
 - Date: 2026-12-13
 
 ## Context
@@ -348,3 +349,32 @@ What holds now:
 
 `request/picks.rs` carries it out, checked by its unit tests and the float's text test. No e2e
 flow asserted that own words drop picks, so none changes.
+
+## The boxes drawn as images, as amended
+
+Amended on 2026-12-15, by the author's choice, through the orchestrator. As first decided, an
+option's box, `☑`/`☐` where several may be taken and `●`/`○` where one, was text in oso's face.
+These characters come from a fallback font, and the author found them too small to see.
+
+What holds now:
+
+- **The float draws each option's box as an image**, through the marks drawn as images
+  (ADR 0231, step 2): Lucide's `square-check`, `square`, `disc` and `circle`, as released,
+  listed in `crates/oso-render/third-party.md`. `disc`'s dot is wider than `circle-dot`'s, which
+  read too quiet beside an empty ring. Like a session's state mark, a box is drawn the full
+  height of its row and spills, larger, into the blank cell after it. It is tinted by oso's
+  face, as the character was.
+- **Two blanks after the box.** The image takes the first, and the second keeps it apart from
+  its number: an option's row starts `☑  1 Linux`, and `Other…`'s lines up with it. The lead
+  of each option row grows by one cell, and its label, description and own words move with it.
+- **The text keeps its characters.** Copying, search and agents see the box characters, not
+  images. `[ui] marks = "text"` draws them as characters again.
+- **Only the boxes oso placed** are drawn so. The float's text names the byte where each box
+  starts. The same character in Claude's words stays text, and `●` and `○` stay a session's state
+  marks elsewhere.
+
+`sessions/native/request/float.rs` names the boxes, the buffer float's pane draws them, and
+`oso-render` gives them their own marks (`Sprite::Picked`, `Unpicked`, `Checked`, `Unchecked`,
+and `Sprites::boxes`): public-API lines approved with this amendment. Unit tests check that the
+float names only its boxes, and that a named box draws as its image while a named state mark
+keeps its own. The questions e2e flow's rows take the second blank.

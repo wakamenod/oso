@@ -124,8 +124,8 @@ fn answer_the_first(app: &mut App) {
     let state = app.wait_for("two toggled", |state| {
         question(state)["picked"] == json!([[1], [0, 2]])
     });
-    assert!(shows(&state, "☑ 1 Red"), "{state}");
-    assert!(shows(&state, "☑ 3 Blue"), "{state}");
+    assert!(shows(&state, "☑  1 Red"), "{state}");
+    assert!(shows(&state, "☑  3 Blue"), "{state}");
     assert!(shows(&state, "↵ Send"), "{state}");
     send(app, "C-c C-c");
 }
@@ -227,10 +227,10 @@ fn questions_are_answered_in_their_float_and_in_own_words_over_a_draft() {
     for row in [
         "Size",
         "Which size?",
-        "○ 1 Small",
-        "○ 2 Large",
+        "○  1 Small",
+        "○  2 Large",
         "Hue",
-        "☐ 3 Blue",
+        "☐  3 Blue",
     ] {
         assert!(shows(&state, row), "{row}: {state}");
     }

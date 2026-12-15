@@ -139,6 +139,9 @@ struct Beneath {
     /// The pictures of its lines, from its first, which the host gives: the open web pages'
     /// icons (ADR 0206). Empty for a float with none.
     icons: Vec<Option<PaneImage>>,
+    /// The bytes of the option boxes it draws as images, while it shows an agent's questions
+    /// (ADR 0310, as amended).
+    boxes: Vec<usize>,
 }
 
 /// `room`'s allocation, emptied, for elements that differ from its own only in their
@@ -193,6 +196,8 @@ pub(super) fn with_frame<R>(
     tiled::copy_float::fill(editor, hosted, &mut cells.beneath.copy_float);
     editor.prompt_screen(&mut cells.answer);
     fill_float_screens(editor, cells);
+    let as_text = cells.looks.marks_as_text;
+    float::question_boxes(editor, natives, as_text, &mut cells.beneath.boxes);
     let empty = Status::default();
     let status = tiled::tiled_status(editor, statuses).unwrap_or(&empty);
     // A message takes a prompt's echo row until the next key (ADR 0315, Q7).
@@ -357,7 +362,8 @@ fn floats_beneath_prompt<'a>(
         list,
         editor.float_origin(editor.buffer_float_family()),
         |list| {
-            float::buffer_float_panes(editor, shown, (&beneath.icons, copy_float), list);
+            let drawn = (&beneath.icons[..], &beneath.boxes[..], copy_float);
+            float::buffer_float_panes(editor, shown, drawn, list);
         },
     );
 }

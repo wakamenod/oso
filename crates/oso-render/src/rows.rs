@@ -68,7 +68,7 @@ mod store;
 
 use looks::RowLooks;
 use pieces::{KEPT_PIECE_BYTES, Pieces, shape_pieces};
-use sprites::place_sprites;
+use sprites::{SpriteRule, place_sprites};
 use store::Input;
 pub(crate) use store::Store;
 
@@ -202,21 +202,6 @@ pub(crate) struct Rows {
     sprites_at: Vec<(usize, Sprite)>,
 }
 
-/// [`Sprites`], kept: whether a fold's placeholder draws as a mark, and the bytes of the marks
-/// drawn as images.
-#[derive(Debug, Default, PartialEq, Eq)]
-struct SpriteRule {
-    placeholders: bool,
-    marks: Vec<usize>,
-}
-
-impl SpriteRule {
-    /// Whether it is `sprites`.
-    fn is(&self, sprites: &Sprites<'_>) -> bool {
-        self.placeholders == sprites.placeholders && self.marks[..] == *sprites.marks
-    }
-}
-
 impl Rows {
     /// Forgets every row's shaping, for when the font changes.
     pub(crate) fn invalidate(&mut self) {
@@ -260,10 +245,7 @@ impl Rows {
     /// Draws the marks `sprites` names as images. A change shapes every row again, as the
     /// revision says nothing of it.
     pub(crate) fn set_sprites(&mut self, sprites: &Sprites<'_>) {
-        if !self.sprites.is(sprites) {
-            self.sprites.placeholders = sprites.placeholders;
-            self.sprites.marks.clear();
-            self.sprites.marks.extend_from_slice(sprites.marks);
+        if self.sprites.set(sprites) {
             self.rows.clear();
             self.pieces.clear();
         }
@@ -789,6 +771,7 @@ pub(crate) mod tests {
         Sprites {
             placeholders: true,
             marks,
+            boxes: &[],
         }
     }
 
@@ -837,6 +820,53 @@ pub(crate) mod tests {
             shaped.glyphs[0].key,
             GlyphRef::Sprite(Sprite::FoldClosed, 1)
         );
+    }
+
+    /// An option's box the view names draws as its box, `●` and `○` too, larger into the space
+    /// after it; a box character it does not name stays text, and a mark it names keeps its
+    /// own sprite (ADR 0310, as amended).
+    #[test]
+    fn a_named_box_draws_as_its_box_and_a_named_mark_as_its_mark() {
+        let text = "› ● 1 a\n  ○ 2 b\n  ☑ 1 c\n  ☐ 2 ●\n● x\n";
+        let buffer = Buffer::from_text("t", text);
+        let boxes: Vec<usize> = (text.split_inclusive('\n'))
+            .scan(0, |at, line| {
+                let start = *at;
+                *at += line.len();
+                Some(start + line.char_indices().nth(2).unwrap().0)
+            })
+            .take(4)
+            .collect();
+        let done = text.rfind("● x").unwrap();
+        let sprites = Sprites {
+            placeholders: false,
+            marks: &[done],
+            boxes: &boxes,
+        };
+        let mut rows = Rows::default();
+        let mut system = Recorder::default();
+        rows.set_sprites(&sprites);
+        let display = buffer.display();
+        let mut first = |line| -> Vec<(usize, Option<Sprite>)> {
+            let shaped = rows.row(&display, line, 0..128, None, &mut system);
+            sprites_of(shaped)
+                .into_iter()
+                .filter(|(_, s)| s.is_some())
+                .collect()
+        };
+        assert_eq!(first(0), [(2, Some(Sprite::Picked))]);
+        assert_eq!(first(1), [(2, Some(Sprite::Unpicked))]);
+        assert_eq!(first(2), [(2, Some(Sprite::Checked))]);
+        // The label's `●` is not a box.
+        assert_eq!(first(3), [(2, Some(Sprite::Unchecked))]);
+        assert_eq!(first(4), [(0, Some(Sprite::Done))]);
+        let shaped = rows.row(&display, 0, 0..128, None, &mut system);
+        let picked = shaped
+            .glyphs
+            .iter()
+            .find(|g| g.key.sprite().is_some())
+            .unwrap();
+        assert_eq!(picked.key, GlyphRef::Sprite(Sprite::Picked, 2));
     }
 
     #[test]

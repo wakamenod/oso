@@ -38,3 +38,7 @@ Tarball `lucide-static-1.88.0.tgz`, npm integrity
 | `circle-stop` | ISC | `■` stopped |
 | `loader-circle` | ISC | `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏` the spinner's frames |
 | `lock` | MIT (Feather) | `%` a read-only buffer, in a header's pill |
+| `circle` | MIT (Feather) | `○` an option not taken where one is taken, in an agent's questions float |
+| `disc` | ISC | `●` the option taken where one is taken, in an agent's questions float |
+| `square` | MIT (Feather) | `☐` an option not taken where several may be, in an agent's questions float |
+| `square-check` | ISC | `☑` an option taken where several may be, in an agent's questions float |

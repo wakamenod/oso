@@ -419,16 +419,20 @@ impl core::fmt::Display for oso_render::RenderError
 pub fn oso_render::RenderError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum oso_render::Sprite
 pub oso_render::Sprite::Alert
+pub oso_render::Sprite::Checked
 pub oso_render::Sprite::Done
 pub oso_render::Sprite::Failed
 pub oso_render::Sprite::FoldClosed
 pub oso_render::Sprite::FoldOpen
 pub oso_render::Sprite::Idle
 pub oso_render::Sprite::Lock
+pub oso_render::Sprite::Picked
 pub oso_render::Sprite::Placeholder
 pub oso_render::Sprite::Review
 pub oso_render::Sprite::Spinner(u8)
 pub oso_render::Sprite::Stopped
+pub oso_render::Sprite::Unchecked
+pub oso_render::Sprite::Unpicked
 pub oso_render::Sprite::Working
 impl oso_render::Sprite
 pub fn oso_render::Sprite::of(char) -> core::option::Option<Self>
@@ -766,6 +770,7 @@ pub struct oso_render::Span<'a>
 pub oso_render::Span::face: oso_render::Face
 pub oso_render::Span::text: &'a str
 pub struct oso_render::Sprites<'a>
+pub oso_render::Sprites::boxes: &'a [usize]
 pub oso_render::Sprites::marks: &'a [usize]
 pub oso_render::Sprites::placeholders: bool
 impl<'a> core::clone::Clone for oso_render::Sprites<'a>
