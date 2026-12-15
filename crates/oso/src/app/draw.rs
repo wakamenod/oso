@@ -59,6 +59,7 @@ pub(super) use pages::PageShows;
 #[cfg(any(unix, windows))]
 pub(super) use thumbs::THUMB_IDS;
 pub(super) use thumbs::{Room, ThumbDrawn, block_key, room_of};
+pub(super) use tiled::composer::below::below_at;
 pub(super) use tiled::composer::pill::pill_at;
 pub(super) use tiled::statuses_into;
 
@@ -106,6 +107,9 @@ pub(super) struct Cells {
     edge_keys: edges::EdgeKeys,
     /// The key list after a prefix key, which the host gives (ADR 0117, step 6).
     pub(super) key_list: Option<std::sync::Arc<crate::dispatch::KeyListShown>>,
+    /// What the frames keep of the marks of rows below a transcript's view (ADR 0308, as
+    /// amended).
+    below: tiled::composer::below::Seen,
 }
 
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -212,6 +216,10 @@ pub(super) fn with_frame<R>(
     let pills = tiled::composer::pill::pills(editor, natives);
     let pill_spans = tiled::composer::pill::spans(&pills);
     let pill_lines = tiled::composer::pill::lines(&pills, &pill_spans);
+    let below = &mut cells.below;
+    let belows = tiled::composer::below::marks(editor, natives, &pills, below);
+    let below_spans = tiled::composer::below::spans(&belows);
+    let below_lines = tiled::composer::below::lines(&belows, &below_spans);
     let rows = tiled::rows_of(&spans.0, &spans.1, &mut room);
     let mut grid_rows: Vec<GridRow<'_>> = reuse(std::mem::take(&mut cells.grid_rows));
     let mut grids = std::mem::take(&mut cells.grids);
@@ -246,6 +254,7 @@ pub(super) fn with_frame<R>(
     thumbs::row_pictures(editor, &cells.windows, &cells.thumbs, into, thumbs_seen);
     thumbs::show(&pictures, &placed, &mut list);
     tiled::composer::pill::panes(&pills, &pill_lines, &mut list);
+    tiled::composer::below::panes(&belows, &below_lines, &mut list);
     // After the windows, so that no amount of text can take its place (ADR 0061).
     echo::panes(editor, status, &echo, &mut list);
     let preview_fills = [

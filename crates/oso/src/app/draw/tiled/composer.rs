@@ -19,6 +19,7 @@ use oso_render::{Bands, FloatFill, Layer, Pane, PaneContent, PaneRows, Panel, Ru
 
 use super::{Drawn, Part, pane_id};
 
+pub(in crate::app::draw) mod below;
 pub(in crate::app::draw) mod pill;
 pub(in crate::app::draw) mod said;
 
@@ -106,7 +107,8 @@ pub(super) fn panel_pane<'a>(
 }
 
 /// The composer of the session the selected tiled window shows, for the dev socket: whether the
-/// person hid it, its send's mark, its float's cells, its pill and its bottom edge's words.
+/// person hid it, its send's mark, its float's cells, its pill, its bottom edge's words, and the
+/// mark of rows below its transcript's view in the window that carries it.
 #[cfg(feature = "dev")]
 pub(in crate::app::draw) fn dev_state(
     editor: &Editor,
@@ -127,11 +129,17 @@ pub(in crate::app::draw) fn dev_state(
     let pill = (pill::pills(editor, Some(natives)).into_iter())
         .find(|pill| pill.host == host)
         .map(|pill| json!({ "text": pill.text, "rect": rect(pill.cells) }));
+    let pills = pill::pills(editor, Some(natives));
+    let carrier = editor.dock_carrier(host);
+    let below = (below::marks(editor, Some(natives), &pills, &mut below::Seen::new()).into_iter())
+        .find(|mark| Some(mark.window) == carrier)
+        .map(|mark| json!({ "text": mark.text, "rect": rect(mark.cells) }));
     json!({
         "hidden": editor.dock_hidden(host, DockSlot::Composer),
         "mark": natives.says(host).map(|says| says.outcome.mark()),
         "rect": editor.frame().floated(composer).map(rect),
         "pill": pill,
+        "below": below,
         "edges": { "bottom": bottom },
     })
 }

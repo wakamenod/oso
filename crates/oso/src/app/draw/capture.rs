@@ -83,6 +83,11 @@ impl App {
         cells.key_list = self.dispatcher.key_list();
         // The keys the float's edge names, as the window's frame has them (ADR 0315).
         cells.edge_keys.update(&self.editor, &self.dispatcher);
+        // What the window's frames keep of the marks of rows below a transcript's view, so a
+        // mark is drawn as the window's frame draws it (ADR 0308, as amended).
+        if let Some(view) = &self.view {
+            cells.below.clone_from(&view.cells.below);
+        }
         // What a web page's window shows, as the window's frame has it (ADR 0206, B3c).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         {

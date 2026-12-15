@@ -1,13 +1,16 @@
 //! A composer the person hid (ADR 0308, Q5, Q6): `C-u C-c C-o` hides its float and keeps its
-//! text, and a click on its draft's pill brings it back, as `i` in its transcript does.
+//! text, and a click on its draft's pill brings it back, as `i` in its transcript does. And the
+//! mark of rows below a transcript's view, over the composer's float: a click on it scrolls the
+//! window to its end (ADR 0308, as amended).
 //!
-//! Must not depend on: how a frame is drawn: the pill's place is the drawing's to say.
+//! Must not depend on: how a frame is drawn: the pill's and the mark's places are the drawing's
+//! to say.
 
 use oso_core::window::DockSlot;
 use oso_platform::window::Position;
 
 use crate::app::App;
-use crate::app::draw::pill_at;
+use crate::app::draw::{below_at, pill_at};
 use crate::sessions::worker::SessionKey;
 
 impl App {
@@ -41,6 +44,33 @@ impl App {
             self.editor.note_persons_command();
             self.request_redraw();
         }
+        true
+    }
+
+    /// A press at `at`: on the mark of rows below a transcript's view, scrolls that window to
+    /// its end, as the wheel does, so that it follows the end again; it is not selected. Whether
+    /// it was on one.
+    pub(in crate::app) fn below_pressed(&mut self, at: Position) -> bool {
+        let Some(view) = self.view.as_ref() else {
+            return false;
+        };
+        let grid = view.render_state.pixel_grid();
+        let Some((row, column)) = self.editor.frame().cell_at(grid, at.x, at.y) else {
+            return false;
+        };
+        let natives = Some(&self.hosting.natives);
+        let Some((window, rows)) = below_at(&self.editor, natives, row, column) else {
+            return false;
+        };
+        // Past the rows below, with a screen more for rows a wrap has yet to lay out.
+        let screen = self
+            .editor
+            .regions(window)
+            .map_or(0, |regions| regions.text.rows);
+        let rows = isize::try_from(rows + screen).unwrap_or(isize::MAX);
+        self.editor.scroll_view(window, rows);
+        self.editor.note_persons_command();
+        self.request_redraw();
         true
     }
 }

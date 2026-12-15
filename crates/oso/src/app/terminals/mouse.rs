@@ -163,6 +163,12 @@ impl App {
             self.terminals.pointer.begin(button, Drag::Nothing);
             return;
         }
+        // The mark of rows below a transcript's view scrolls it to its end (ADR 0308, as
+        // amended).
+        if button == MouseButton::Left && !self.oso_holds_input() && self.below_pressed(at) {
+            self.terminals.pointer.begin(button, Drag::Nothing);
+            return;
+        }
         let Some((window, in_text)) = self.window_under(at) else {
             return;
         };
