@@ -463,10 +463,11 @@ impl Editor {
     /// Its wrap is brought in step first: on or off as its buffer is, at its width.
     /// It takes what is left of the command's wrap budget (ADR 0112).
     /// While it follows a transcript's end under the composer's float, it shows its last row
-    /// above the float (ADR 0308).
+    /// above the float (ADR 0308), and otherwise its cursor on a row above the float (ADR 0308,
+    /// as amended).
     pub(super) fn follow_window(&mut self, index: usize) -> bool {
         self.sync_wrap(index);
-        let room = self.end_room(index);
+        let room = self.end_room(index).max(self.float_rows(index));
         // The window is borrowed from the whole editor, so the preedit steps out.
         let (preedit, preview) = self.preedit_out(index);
         let heights = self.row_heights();

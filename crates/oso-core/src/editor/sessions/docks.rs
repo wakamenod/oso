@@ -28,7 +28,7 @@ use super::super::Editor;
 use crate::buffer::{BufferId, Mode};
 use crate::display_map::wrap_map;
 use crate::frame::docks::DockAsk;
-use crate::window::{DockSlot, Window, WindowId};
+use crate::window::{DockSlot, ViewSize, Window, WindowId};
 
 /// The most rows the composer takes; past them it scrolls: as many as a review's draft takes
 /// (ADR 0122).
@@ -284,6 +284,55 @@ impl Editor {
         let room =
             (self.sessions.docks.room.iter()).find_map(|&(of, rows)| (of == id).then_some(rows));
         room.filter(|_| self.at_native_end(index)).unwrap_or(0)
+    }
+
+    /// The rows at the bottom of the text of the window at `index` that its composer's float
+    /// covers, while one floats over it (ADR 0308, as amended): none otherwise.
+    pub(in crate::editor) fn float_rows(&self, index: usize) -> usize {
+        let window = &self.windows[index];
+        let host = window.buffer();
+        if self.carrier(host) != Some(window.id()) {
+            return 0;
+        }
+        let composer = self.dock_index(host, DockSlot::Composer);
+        let floated = composer.and_then(|at| self.frame.floated(self.windows[at].id()));
+        floated.map_or(0, |cells| cells.rows)
+    }
+
+    /// Runs `act` with the window at `index` as high as the rows above its composer's float,
+    /// while one floats over it, so that what scrolls it and keeps its cursors in view counts
+    /// only the rows the person sees (ADR 0308, as amended); then gives its height back.
+    pub(in crate::editor) fn above_float<R>(
+        &mut self,
+        index: usize,
+        act: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        let covered = self.float_rows(index);
+        if covered == 0 {
+            return act(self);
+        }
+        let size = self.windows[index].size();
+        let seen = ViewSize::new(size.rows.saturating_sub(covered).max(1), size.columns);
+        self.windows[index].set_size(seen);
+        let result = act(self);
+        // A layout during `act` gave it a height of its own, which stays.
+        if self
+            .windows
+            .get(index)
+            .is_some_and(|window| window.size() == seen)
+        {
+            self.windows[index].set_size(size);
+        }
+        result
+    }
+
+    /// The rows of the selected window the person sees: its rows less those its composer's
+    /// float covers (ADR 0308, as amended), as `move-to-window-line-top-bottom` counts them.
+    pub fn rows_seen(&self) -> usize {
+        let rows = self.windows[self.selected].size().rows;
+        rows.saturating_sub(self.float_rows(self.selected))
+            .max(1)
+            .min(rows)
     }
 
     /// The window that carries `host`'s docks: the tree's window showing it that was selected
