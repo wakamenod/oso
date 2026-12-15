@@ -324,6 +324,7 @@ pub(super) fn with_frame<R>(
     on_grid(&mut list, editor.float_origin(FloatFamily::Tell), |list| {
         toast::panes((toast.as_ref(), toast_lines.as_ref()), list);
     });
+    tiled::composer::give_way(&mut list);
     let result = pages::then_draw(editor, (&cells.pages, &mut cells.covered), &list, draw);
     cells.panes = reuse(list);
     cells.copy_labels = reuse(copy_labels);
