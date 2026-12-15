@@ -1454,6 +1454,25 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     2026-11-24 the faces were not drawn, and the place alone told it.) Its list comes only from the main thread's
     to-do calls' results, matched with their calls, at most 100 items of 256 bytes; oso
     never reads the CLI's task files.
+- A native session's host ([ADR 0312](adr/0312-a-host-per-native-session-that-outlives-oso.md),
+  step 6b) is looked at, and stopped, only as the person asks:
+  - `session-hosts` (`Look`) and `oso hosts`, in every build, look at each host in oso's private
+    directory through `attach::look`, which proves it first (the listener is the process its
+    socket names, and runs the host's code), and is told no blob, pin or line. A look takes no
+    owner's place and does not restart the orphan timeout. The rows are escaped before they show.
+  - A stop is `SIGTERM` to the host only, which ends its `claude` as a stop does, then itself; it
+    is sent only after the person's `y` (in oso, `session-host-stop`, `Person`; from a shell, `y`
+    on the terminal, and none with no terminal), through `process::Carried`, only while the
+    process with that ID started when the look found it (read before and after the look, and
+    kept only where both agree). A host its look did not prove, unreachable or unverified, is
+    never signalled, as its ID may be another program's. A host attached here is stopped
+    through its session, as `session-stop` stops one, with no signal.
+  - `oso hosts stop` refuses the host it runs under, and so its `claude`, as the ADR's section 4
+    has it:
+    the far end of a socket pair it makes is itself, whose ancestry the system tells.
+  - At start, a host is attached only if its look says it is orphaned, of this state
+    directory, and runs a session the record has stopped; a host of wire version 1, which
+    refuses a look, is attached as before, and kept only so.
 - Its MCP tools reach oso only through the `oso mcp` stdio bridge and the agent channel, a Unix
   socket with a peer user check (and a native session's permission questions through the
   sessions' socket, above); no TCP port is opened. There is no code-execution tool, and

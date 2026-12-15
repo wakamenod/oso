@@ -228,6 +228,7 @@ const TABLES: &[&[Command]] = &[
     agent_sessions::PULL_COMMANDS,
     agent_sessions::FINISH_COMMANDS,
     agent_sessions::DELETE_COMMANDS,
+    agent_sessions::HOST_COMMANDS,
     agent_sessions::COMPOSER_COMMANDS,
     agent_sessions::CARD_COMMANDS,
     agent_sessions::REQUEST_COMMANDS,
@@ -767,6 +768,8 @@ mod tests {
         "session-fix-error",
         "session-stop",
         "sessions-resume",
+        // A stop of a native session's host ends a process (ADR 0312, step 6b).
+        "session-host-stop",
         // What puts a session's terminal or `*Spaces*` in front of the person's keys, and
         // what changes which sessions ask for them (ADR 0121, step 3).
         "sessions",

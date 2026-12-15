@@ -42,6 +42,8 @@ pub(super) struct Modes {
     space_finish: Keymap,
     /// `*delete: spaces*`'s own keys, above the global ones in it (ADR 0275).
     space_delete: Keymap,
+    /// `*Session Hosts*`' own keys, above the global ones in it (ADR 0312, step 6b).
+    session_hosts: Keymap,
     /// A review buffer's own keys, above the global ones (ADR 0122).
     review: Keymap,
     /// A directory listing's own keys, above the global ones (ADR 0134), and those while its
@@ -119,6 +121,8 @@ impl Modes {
         let space_finish = Keymap::from_table(registry, finish).unwrap_or_default();
         let delete = crate::commands::agent_sessions::DELETE_KEYS;
         let space_delete = Keymap::from_table(registry, delete).unwrap_or_default();
+        let hosts = crate::commands::agent_sessions::HOST_KEYS;
+        let session_hosts = Keymap::from_table(registry, hosts).unwrap_or_default();
         Self {
             copy: [list, copy],
             markdown: bindings::markdown_keymaps(registry),
@@ -133,6 +137,7 @@ impl Modes {
             space_pulls,
             space_finish,
             space_delete,
+            session_hosts,
             review: bindings::review_keymap(registry),
             dired: bindings::dired_keymaps(registry),
             rename_preview: bindings::rename_preview_keymap(registry),
@@ -178,7 +183,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 53] {
+    pub(super) fn all(&self) -> [&Keymap; 54] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
@@ -190,6 +195,7 @@ impl Modes {
             space_pulls,
             space_finish,
             space_delete,
+            session_hosts,
             review,
             dired: [dired, wdired],
             rename_preview,
@@ -243,6 +249,7 @@ impl Modes {
             space_pulls,
             space_finish,
             space_delete,
+            session_hosts,
             review,
             dired,
             wdired,
@@ -358,6 +365,7 @@ impl Modes {
             Mode::SpacePulls => Some(&self.space_pulls),
             Mode::SpaceFinish => Some(&self.space_finish),
             Mode::SpaceDelete => Some(&self.space_delete),
+            Mode::SessionHosts => Some(&self.session_hosts),
             Mode::CopyList => Some(&self.copy[0]),
             Mode::CopyView => Some(&self.copy[1]),
             Mode::Page => Some(&self.page),

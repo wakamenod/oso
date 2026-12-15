@@ -17,7 +17,8 @@
 //!   `settings`: what its `--settings` holds.
 //! - `registry`: Claude Code's registry of running sessions, and whether each is live.
 //! - `record`: the sessions oso remembers, in its state directory.
-//! - `hosted`: the table of the sessions oso hosts.
+//! - `hosted`: the table of the sessions oso hosts; `hosts`: the native sessions' hosts in
+//!   oso's private directory, looked at and stopped (ADR 0312, step 6b).
 //! - `bridge`: whether a connection is a hosted session's bridge.
 //! - `start`: getting a session ready and starting its terminal, on a thread of its own.
 //! - `worktree`: worktree sessions, their briefs, the list and safe removal.
@@ -60,6 +61,8 @@ pub mod engine;
 pub mod explain;
 pub mod history;
 pub mod hosted;
+#[cfg(unix)]
+pub mod hosts;
 pub mod identity;
 pub mod images;
 pub mod launch;

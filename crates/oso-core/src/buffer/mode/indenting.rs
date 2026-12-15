@@ -46,6 +46,7 @@ impl Mode {
             | Self::SpacePulls
             | Self::SpaceFinish
             | Self::SpaceDelete
+            | Self::SessionHosts
             | Self::PdfOutline
             | Self::PdfOccur
             | Self::Help
@@ -144,6 +145,7 @@ impl Mode {
             | Self::SpacePulls
             | Self::SpaceFinish
             | Self::SpaceDelete
+            | Self::SessionHosts
             | Self::PdfOutline
             | Self::PdfOccur
             | Self::Help

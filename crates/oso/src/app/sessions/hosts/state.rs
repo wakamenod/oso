@@ -1,0 +1,146 @@
+//! What the app keeps of the hosts on Unix, where they run (ADR 0312, step 6b): the list's
+//! buffer and rows, the stop asked, and the hosts left at start; and the stop itself.
+//!
+//! Must not depend on: key presses or how a frame is drawn; nothing here looks at a host.
+
+use std::collections::HashMap;
+use std::time::SystemTime;
+
+use oso_core::buffer::BufferId;
+use oso_core::editor::SessionRequest;
+use oso_core::minibuffer::PromptId;
+
+use crate::app::App;
+use crate::sessions::hosted::Run;
+use crate::sessions::worker::SessionKey;
+
+/// The hosts' list, the stop asked, and the hosts left at start.
+#[derive(Debug, Default)]
+pub(in crate::app) struct Hosts {
+    /// `*Session Hosts*`, once shown. Kept by its id, never found by its name.
+    pub(super) buffer: Option<BufferId>,
+    /// The look that fills it now: an earlier one's answer is dropped.
+    pub(super) token: u64,
+    /// Its rows, a host a line after the first.
+    pub(super) rows: Vec<crate::sessions::hosts::Seen>,
+    /// The stop a question asks, until it closes.
+    stop: Option<(PromptId, Stop)>,
+    /// The hosts found at start and not attached, by the stopped session each runs.
+    pub(super) left: HashMap<SessionKey, Left>,
+}
+
+/// What a stop's `y` stops.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Stop {
+    /// A host this oso has not attached, by its ID and when it started.
+    Host { pid: u32, started: SystemTime },
+    /// The session of a host attached here, stopped as `session-stop` stops it.
+    Session(SessionKey),
+}
+
+/// A host found at start and not attached, of a session stopped here.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Left {
+    pub(super) pid: u32,
+    /// When it started, if it may be stopped.
+    pub(super) started: Option<SystemTime>,
+    /// What the session's row says of it.
+    pub(super) says: &'static str,
+}
+
+impl App {
+    /// `session-hosts` and `session-host-stop`.
+    pub(in crate::app) fn hosts_request(&mut self, request: SessionRequest) {
+        match request {
+            SessionRequest::Hosts => self.list_hosts(),
+            SessionRequest::HostStop => self.stop_host(),
+            _ => {}
+        }
+    }
+
+    /// Why stopped session `key`'s host was not attached at start, for its row of `*Spaces*`.
+    pub(in crate::app) fn host_left_why(&self, key: SessionKey) -> Option<&'static str> {
+        self.left_host(key).map(|left| left.says)
+    }
+
+    /// The host found at start and not attached of session `key`, while it is stopped.
+    fn left_host(&self, key: SessionKey) -> Option<Left> {
+        let stopped =
+            (self.hosting.table.get(key)).is_some_and(|session| session.run == Run::Stopped);
+        self.hosting
+            .hosts
+            .left
+            .get(&key)
+            .copied()
+            .filter(|_| stopped)
+    }
+
+    /// Drops a stop whose question closed without a yes, so that a later `k` asks again.
+    pub(in crate::app) fn drop_unasked_host_stop(&mut self) {
+        if let Some((prompt, _)) = self.hosting.hosts.stop
+            && !self.editor.prompts().iter().any(|p| p.id() == prompt)
+        {
+            self.hosting.hosts.stop = None;
+        }
+    }
+
+    /// `session-stop` on stopped session `key` whose host another oso has: asks to stop that
+    /// host, if it may be stopped. Whether it asked.
+    pub(in crate::app) fn ask_stop_left_host(&mut self, key: SessionKey) -> bool {
+        let Some(left) = self.left_host(key) else {
+            return false;
+        };
+        let Some(started) = left.started else {
+            return false;
+        };
+        let name = (self.hosting.table.get(key)).map_or("", |session| session.name.as_str());
+        let question = format!(
+            "Stop session host {} of {name}, {}? It ends its claude.",
+            left.pid, left.says
+        );
+        self.ask_host_stop(
+            question,
+            Stop::Host {
+                pid: left.pid,
+                started,
+            },
+        );
+        true
+    }
+
+    pub(super) fn ask_host_stop(&mut self, question: String, stop: Stop) {
+        match self.editor.ask(question, "session-host-stop") {
+            Ok(prompt) => self.hosting.hosts.stop = Some((prompt, stop)),
+            Err(e) => self.editor.message(e.to_string()),
+        }
+    }
+
+    /// The stop a question asked, once its prompt has closed: its `y` runs the command again.
+    pub(super) fn take_asked_stop(&mut self) -> Option<Stop> {
+        let (prompt, stop) = self.hosting.hosts.stop?;
+        if self.editor.prompts().iter().any(|p| p.id() == prompt) {
+            return None;
+        }
+        self.hosting.hosts.stop = None;
+        Some(stop)
+    }
+
+    /// Stops what the person said `y` to.
+    pub(super) fn stop_asked(&mut self, stop: Stop) {
+        match stop {
+            Stop::Session(key) => self.hang_up_session(key),
+            Stop::Host { pid, started } => match crate::sessions::hosts::stop(pid, started) {
+                Ok(()) => {
+                    self.hosting.hosts.left.retain(|_, left| left.pid != pid);
+                    self.request_redraw();
+                    (self.editor).message(format!(
+                        "Stopping session host {pid}: it ends its claude, then itself"
+                    ));
+                }
+                Err(e) => {
+                    (self.editor).message(format!("Session host {pid} was not stopped: {e}"));
+                }
+            },
+        }
+    }
+}

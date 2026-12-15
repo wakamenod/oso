@@ -4,7 +4,8 @@
   built (2026-12-13); step 2 as built (2026-12-14); step 3 planned and 3a part 1 built
   (2026-12-14); 3b built (2026-12-14); step 4 planned, 4a and 4b built (2026-12-14); step 5 built (2026-12-14);
   "Reading a connection, as amended" (2026-12-15); "The bridge's cut, as amended" (2026-12-15);
-  step 6 planned and 6a built, with "The orphan timeout, as amended" (2026-12-15)
+  step 6 planned and 6a built, with "The orphan timeout, as amended" (2026-12-15); 6b built
+  (2026-12-15)
 - Date: 2026-12-13
 
 ## Context
@@ -830,6 +831,49 @@ Built on 2026-12-15, in `oso-session-host`. Nothing in oso looks yet (6b):
   before); while orphaned (how long, and looked at every 100 ms it still ends on time); refused
   in versions without looks; oso's `look`. A played host: what a look reads, a refusal, a host of
   version 1, a hello in reply, a host not proven. `Orphan` shortens, and never lengthens.
+
+## Step 6b, as built
+
+Built on 2026-12-15, in oso. What the person sees of the hosts:
+
+- **`M-x session-hosts`** (`Look`, as section 8 has it) shows `*Session Hosts*`: each host in the
+  private directory, of any state directory, looked at on `oso-session-hosts`, four at once. A
+  row says the host's process ID, its session (the record's name, else its id), "this state
+  directory" or "another state directory", "attached here", "another oso's (PID)" or "orphaned
+  N min", and its `claude` (running, or how it ended); or why it was not looked at: unreachable,
+  unverified, from an older oso (a host of version 1, which refuses a look), from a newer oso
+  (no shared version), refused, or did not answer. The other oso's executable is not shown. An
+  agent's `session-hosts` waits while a native session's request is in sight, as it changes the
+  window. `g` looks again; `n`, `p`, `q`.
+- **`k`, `session-host-stop`** (`Person`) asks first, naming the host and its session; the `y`
+  runs the command again, which finds the stop asked. A host attached here: its session is
+  stopped as `session-stop` stops it, with no signal (Q4). Any other: `SIGTERM` through
+  `process::Carried::signal`, which checks the start time first. The start time is read
+  before and after the look, and kept only where both agree. A host the look did not prove,
+  unreachable or unverified, is never signalled: its process ID may be another program's by
+  then. A host of a newer oso is proven only if it runs the same code; one installed over it is
+  unverified until P2's certificate half is settled (step 7).
+- **`oso hosts`**, in every build on Unix, prints the same rows; `oso hosts stop PID...` and
+  `oso hosts stop --all` ask `y` on the terminal for each host, stop none with no terminal, and
+  refuse the host they run under (Q2 (b)): a socket pair's far end is the process itself, and
+  `Peer::descends_from` says whether it descends from that host, and so from its `claude`. No
+  new `oso-platform` function.
+- **At start, a look first.** `found::find` looks at each host before it attaches one, and
+  attaches only an orphaned host of this state directory whose session the record has stopped.
+  Another state directory's host is left alone and not counted. One another oso has is asked
+  again within the time the caller gives, after a restart only, as before. A host of version 1 is
+  attached as step 4b did, and kept only so. Every other host is left, with why.
+- **The echo**, but after a restart: "N session hosts not attached: M-x session-hosts", counting
+  this state directory's hosts left and those not looked at (Q3).
+- **`*Spaces*`.** A stopped session's row says why its host was not attached, when the look said
+  its session: "its host runs it for another oso", or "its host could not be attached". A host
+  that could not be looked at names no session, so no row names it, unlike section 8's
+  "unreachable"; the echo and the list do. `session-stop` on such a row asks to stop that host,
+  as `k` does.
+- **Checks.** Unit: the rows' text and why a look found none; which hosts a look says to attach
+  or leave; what a stopped session's row names, and the echo; `oso hosts`' words, a stop with no
+  terminal, one under its host, one of a host not proven, and a `n`, none of which signals. No
+  end-to-end flow yet (step 7).
 
 ## The orphan timeout, as amended
 

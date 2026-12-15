@@ -6,7 +6,8 @@
 //!
 //! - The switch is read on every platform, before the platform is asked, so that a dev build
 //!   anywhere names it, as `just release-safety` checks; a release build has none.
-//! - The host is the executable beside oso's own, `oso-session-host`.
+//! - The host is the executable beside oso's own, `oso-session-host`; `session-hosts` and `oso
+//!   hosts` prove every host by it, in every build.
 
 use oso_platform::process::Executable;
 
@@ -32,12 +33,18 @@ pub fn may_attach() -> bool {
 pub fn wanted() -> Option<Executable> {
     #[cfg(target_os = "macos")]
     if switched_on() {
-        let oso = std::env::current_exe().ok()?.canonicalize().ok()?;
-        let host = oso.with_file_name("oso-session-host");
+        let host = beside()?;
         std::fs::metadata(&host)
             .ok()
             .filter(std::fs::Metadata::is_file)?;
         return Executable::absolute(host).ok();
     }
     None
+}
+
+/// Where the host's executable is, beside oso's own, whether or not it is there: the program
+/// a host must run to be proven, in every build (step 6b).
+pub fn beside() -> Option<std::path::PathBuf> {
+    let oso = std::env::current_exe().ok()?.canonicalize().ok()?;
+    Some(oso.with_file_name("oso-session-host"))
 }

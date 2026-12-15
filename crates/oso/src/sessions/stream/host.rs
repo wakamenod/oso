@@ -108,6 +108,13 @@ enum Host {
 }
 
 impl Host {
+    fn id(&self) -> u32 {
+        match self {
+            Self::Child(child) => lock(child).id(),
+            Self::Attached(host) => host.id(),
+        }
+    }
+
     /// Sends it `SIGTERM`, if it is still the one started then: it ends `claude` as a stop
     /// does, then itself.
     fn terminate(&self) {
@@ -242,6 +249,10 @@ pub(super) struct Hosted {
 impl Hosted {
     pub(super) fn id(&self) -> u32 {
         self.claude
+    }
+
+    pub(super) fn host_id(&self) -> u32 {
+        self.host.id()
     }
 
     /// Asks the host to send `claude`, or its group, `signal`.
@@ -582,7 +593,7 @@ impl Drop for Input {
 pub mod found;
 mod switch;
 
-pub use switch::{may_attach, wanted};
+pub use switch::{beside, may_attach, wanted};
 mod replay;
 #[cfg(test)]
 mod tests;

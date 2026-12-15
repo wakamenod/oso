@@ -19,6 +19,7 @@ mod card;
 mod composer;
 mod delete;
 mod finish;
+mod hosts;
 mod list;
 mod mode;
 mod native;
@@ -35,6 +36,7 @@ pub use composer::{
 };
 pub use delete::{COMMANDS as DELETE_COMMANDS, KEYS as DELETE_KEYS};
 pub use finish::{COMMANDS as FINISH_COMMANDS, KEYS as FINISH_KEYS};
+pub use hosts::{COMMANDS as HOST_COMMANDS, KEYS as HOST_KEYS};
 pub use list::COMMANDS as LIST_COMMANDS;
 /// What `?` says in `*Spaces*`, for the test that holds it to the pane's keymap.
 #[cfg(test)]

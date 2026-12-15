@@ -59,6 +59,16 @@ struct Replaying {
     wrote: Vec<String>,
 }
 
+#[cfg(unix)]
+impl super::NativeSessions {
+    /// The hosts of the native sessions that run here, by process ID: each one's session.
+    pub(in crate::app) fn hosts_here(&self) -> HashMap<u32, SessionKey> {
+        (self.map.iter())
+            .filter_map(|(key, native)| Some((native.stream.as_ref()?.host_pid()?, *key)))
+            .collect()
+    }
+}
+
 impl App {
     /// Drops from `events` of native session `key`, taken over from its host, what its
     /// transcript drew already, until the first message it did not draw.
