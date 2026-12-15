@@ -510,8 +510,8 @@ fn last_and_float(editor: &Editor, id: WindowId, composer: WindowId) -> (usize, 
     )
 }
 
-/// While a window follows its transcript's end, its last row shows just above the composer's
-/// float, which grows and shrinks; once it is scrolled up, the float covers what is under it,
+/// While a window follows its transcript's end, its last row shows above the composer's float,
+/// with a blank row between, as the float grows and shrinks; once it is scrolled up, the float covers what is under it,
 /// and scrolling down to the end follows again (ADR 0308, Q9).
 #[test]
 fn following_keeps_the_last_row_above_the_composers_float() {
@@ -519,23 +519,23 @@ fn following_keeps_the_last_row_above_the_composers_float() {
     let window = editor.window().id();
     let composer = floating(&mut editor, id, "");
     let (last, float) = last_and_float(&editor, window, composer);
-    assert_eq!(last + 1, float, "just above it");
+    assert_eq!(last + 2, float, "a row above it");
     add(&mut editor, id, "row 60\n");
     assert!(at_end(&editor, window));
     let (last, float) = last_and_float(&editor, window, composer);
-    assert_eq!(last + 1, float, "as rows come");
+    assert_eq!(last + 2, float, "as rows come");
     // A draft of three rows: the float is two rows higher, and so is the end.
     let input = editor.window_by_id(composer).unwrap().buffer();
     editor.set_internal_text(input, "one\ntwo\nthree");
     let (last, float) = last_and_float(&editor, window, composer);
-    assert_eq!(last + 1, float, "as it grows");
+    assert_eq!(last + 2, float, "as it grows");
     // Up, the float covers rows; down to the end by the wheel, it follows again.
     editor.scroll_view(window, -10);
     assert!(!at_end(&editor, window));
     assert!(editor.scroll_view(window, 20));
     assert!(at_end(&editor, window));
     let (last, float) = last_and_float(&editor, window, composer);
-    assert_eq!(last + 1, float, "back at the end");
+    assert_eq!(last + 2, float, "back at the end");
 }
 
 /// A short transcript shows from its top, where the float covers nothing of it.
@@ -548,8 +548,9 @@ fn a_short_transcript_is_not_moved_by_the_float() {
     assert!(at_end(&editor, window));
 }
 
-/// Hidden by the person with a draft, the composer leaves one blank row under the last, for its
-/// pill; hidden with none, it leaves none; shown again, its float's.
+/// Hidden by the person with a draft, the composer leaves two blank rows under the last, its
+/// pill's and the one above it; hidden with none, it leaves none; shown again, its float's and
+/// the one above it.
 #[test]
 fn a_hidden_composer_leaves_a_row_for_its_pill_only_with_a_draft() {
     let (mut editor, id) = following(60);
@@ -561,15 +562,15 @@ fn a_hidden_composer_leaves_a_row_for_its_pill_only_with_a_draft() {
         let display = editor.buffer(window.buffer()).unwrap().display();
         top(editor, window.id()) + size - window.row_count(&display)
     };
-    assert_eq!(blank(&editor), 3);
+    assert_eq!(blank(&editor), 4);
     editor.set_dock_hidden(id, DockSlot::Composer, true);
     assert!(editor.dock_hidden(id, DockSlot::Composer));
     assert_eq!(editor.frame().floated(composer), None);
-    assert_eq!(blank(&editor), 1, "the pill's row");
+    assert_eq!(blank(&editor), 2, "the pill's row and the one above it");
     let input = editor.window_by_id(composer).unwrap().buffer();
     editor.set_internal_text(input, "");
     add(&mut editor, id, "row 60\n");
     assert_eq!(blank(&editor), 0, "no draft, no pill");
     editor.set_dock_hidden(id, DockSlot::Composer, false);
-    assert_eq!(blank(&editor), 3);
+    assert_eq!(blank(&editor), 4);
 }

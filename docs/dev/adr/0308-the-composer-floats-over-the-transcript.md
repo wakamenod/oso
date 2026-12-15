@@ -4,6 +4,7 @@
   0170's choice of a dock over a float; Q2 to Q5 (a); Q6 (b); Q7 to Q10 (a). The public-API
   signature is approved when the implementing PR reaches it. PRs 1 to 3 as built (2026-12-15),
   below. "The draft is not carried" amended by ADR 0165's "Drafts across `oso-restart`, as
+  amended" (2026-12-15), below. Q9's rows amended by "A row between the end and the float, as
   amended" (2026-12-15), below.
 - Date: 2026-12-13
 
@@ -364,3 +365,18 @@ restart carry a composer's draft to the new instance, which puts it back into th
 composer, with point where it was. A composer the person had hidden comes back hidden, so its pill
 shows the draft again, drawn as above; a secret one still refuses the restart. Where the session
 does not come back, the draft goes to a buffer of its own, `*draft: NAME*`, which shows no pill.
+
+## A row between the end and the float, as amended
+
+Amended on 2026-12-15, the author's choice, through the orchestrator. As first decided (Q9, and
+the pill's row in Q6), a window that follows its transcript's end kept as many blank rows under
+the last row as the float is high, or one for the pill. The last row then stood on the float's
+top edge, and the author read it as touching the composer.
+
+What holds now: while the window follows the end, the view keeps one more blank row, between the
+transcript's last row and the float or the pill. The float's height, its place and the 4 rows a
+host keeps above it do not change; once the person scrolls up, the float covers the rows under it
+as before.
+
+`editor/sessions/docks.rs` carries it out (`ABOVE_END`), checked by the follow unit tests. No e2e
+flow asserts the row between, so none changes.
