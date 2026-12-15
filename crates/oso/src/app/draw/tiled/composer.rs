@@ -10,6 +10,8 @@
 //! - Its layers are under every other float's and over its host's panes and its card's edge: it is
 //!   part of its host's window, on its host's grid (ADR 0298), and a prompt, a view or a toast goes
 //!   over it.
+//! - A hidden draft's pill and the mark of rows below are floats of their own, on the floats'
+//!   layers; another float over them, such as a call's questions, hides them whole.
 
 use oso_core::buffer::Mode;
 use oso_core::editor::Editor;
@@ -31,6 +33,39 @@ pub(super) const TEXT: Layer = Layer(PANEL.0 + 1);
 
 /// What goes over the composer's text: its placeholder.
 pub(super) const OVER_TEXT: Layer = Layer(TEXT.0 + 1);
+
+/// Takes out of `list` each hidden draft's pill and mark of rows below, both its panes, that
+/// another pane of its layer overlaps, such as a float that shows a buffer: that float would
+/// cover it, and the renderer draws no two panes of one layer over each other.
+pub(in crate::app::draw) fn give_way(list: &mut Vec<Pane<'_>>) {
+    // A pill's or a mark's two panes, by the id of its first, if `pane` is one of them.
+    let pair = |pane: &Pane<'_>| {
+        let id = pane.id.0;
+        (pill::PILL_PANES..below::BELOW_PANES + (1 << 28))
+            .contains(&id)
+            .then_some(id - id % 2)
+    };
+    let overlap = |a: CellRect, b: CellRect| {
+        a.row < b.row + b.rows
+            && b.row < a.row + a.rows
+            && a.column < b.column + b.columns
+            && b.column < a.column + a.columns
+    };
+    let mut covered = Vec::new();
+    for ours in list.iter().filter(|pane| pair(pane).is_some()) {
+        let other = |pane: &&Pane<'_>| pair(pane).is_none() && pane.layer == ours.layer;
+        if list
+            .iter()
+            .filter(other)
+            .any(|pane| overlap(pane.region, ours.region))
+        {
+            covered.extend(pair(ours));
+        }
+    }
+    if !covered.is_empty() {
+        list.retain(|pane| pair(pane).is_none_or(|first| !covered.contains(&first)));
+    }
+}
 
 /// Whether window `id` is a composer's. A question's answer, once one is written in the composer's
 /// place (ADR 0182, R2), is carved from its host, which the editor's docks decide by the same test,

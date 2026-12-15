@@ -4,13 +4,14 @@
 //!
 //! Must not depend on: the window or the renderer; a frame's panes are read.
 
-use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::buffer::{Buffer, BufferId, Mode, Replacement};
 use oso_core::editor::Editor;
-use oso_core::frame::{CellRect, FrameSize};
+use oso_core::frame::{CellRect, FloatPlace, FrameSize};
 use oso_core::window::{DockSlot, WindowId};
 use oso_render::{Face, Layer, PaneId};
 
 use super::{BELOW_PANES, Seen, below_at, marks};
+use crate::app::draw::tiled::composer::pill::PILL_PANES;
 use crate::app::draw::tiled::statuses_into;
 use crate::app::draw::{Cells, with_frame};
 use crate::app::sessions::NativeSessions;
@@ -168,4 +169,51 @@ fn the_mark_is_a_float_and_a_click_finds_it() {
         below_at(&editor, Some(&natives), cells.row, cells.column - 1),
         None
     );
+}
+
+/// The mark and a hidden composer's pill, on one row, never overlap each other; a buffer float,
+/// such as a call's questions, that opens over their transcript hides both whole. No two panes
+/// in one layer overlap, as the renderer asks.
+#[test]
+fn the_mark_beside_the_pill_and_under_a_buffer_float_overlaps_no_pane() {
+    let (mut editor, window, host, natives) = transcript((30, 100));
+    let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
+    let draft = editor.window_by_id(composer).unwrap().buffer();
+    let typed = Replacement {
+        range: 0..0,
+        text: "half a thought",
+    };
+    editor.apply_edits(draft, &[typed]).unwrap();
+    editor.set_dock_hidden(host, DockSlot::Composer, true);
+    editor.scroll_view(window, -10);
+    let shows = |editor: &Editor| {
+        let (terminals, bands) = (Terminals::default(), SpaceBands::default());
+        let mut statuses = Vec::new();
+        statuses_into(editor, &mut statuses);
+        let shown_in = (editor, &terminals, &bands, Some(&natives));
+        with_frame(shown_in, None, &statuses, &mut Cells::default(), |panes| {
+            for (i, a) in panes.iter().enumerate() {
+                for b in &panes[..i] {
+                    let apart = a.layer != b.layer || !overlap(a.region, b.region);
+                    assert!(apart, "{:?} and {:?} overlap in {:?}", a.id, b.id, a.layer);
+                }
+            }
+            let has = |id: u32| panes.iter().any(|pane| pane.id == PaneId(id));
+            [BELOW_PANES, BELOW_PANES + 1, PILL_PANES, PILL_PANES + 1].map(has)
+        })
+    };
+    assert_eq!(shows(&editor), [true; 4], "the mark beside the pill");
+    let float = editor.add_internal_buffer("*questions: s*", Mode::Questions);
+    editor.set_internal_text(float, &"a question\n".repeat(40));
+    let place = FloatPlace::CompletionPlace { rows: 28 };
+    editor.open_buffer_float(float, place).unwrap();
+    assert_eq!(shows(&editor), [false; 4], "under the questions");
+}
+
+/// Whether `a` and `b` share a cell.
+fn overlap(a: CellRect, b: CellRect) -> bool {
+    a.row < b.row + b.rows
+        && b.row < a.row + a.rows
+        && a.column < b.column + b.columns
+        && b.column < a.column + a.columns
 }

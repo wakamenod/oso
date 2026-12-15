@@ -135,10 +135,11 @@ fn mark(
         Some(top) => top.checked_sub(1).filter(|&row| row >= area.row)?,
         None => area.row + area.rows - 1,
     };
-    // Left of a pill on its row, with a cell between.
+    // Left of a pill on its row, with two cells between: each one's shadow reaches a cell past
+    // it, and panes in one layer must not overlap.
     let right = (pills.iter())
         .find(|pill| pill.host == host && pill.cells.row == row)
-        .map_or(area.column + area.columns - 1, |pill| pill.cells.column - 1);
+        .map_or(area.column + area.columns - 1, |pill| pill.cells.column - 2);
     let count = rows.to_string();
     let counted = format!("↓ {count} {}", if rows == 1 { "row" } else { "rows" });
     let short = format!("↓ {count}");
