@@ -64,7 +64,7 @@ fn text(hunks: Vec<Hunk>) -> Content {
 /// `columns`.
 fn review(told: Vec<Tell>, (rows, columns): (usize, usize)) -> Editor {
     let (mut editor, project) = in_project(true);
-    super::aids_off(&mut editor);
+    super::as_the_app(&mut editor);
     editor.set_view_size(oso_core::window::ViewSize::new(rows, columns));
     let (id, buffer) = editor.add_review(project, "*review: uncommitted oso*".into());
     let window = editor.tiled().0.id();

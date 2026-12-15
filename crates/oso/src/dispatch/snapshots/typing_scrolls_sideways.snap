@@ -3,25 +3,25 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: 012"
 ---
 keys: none
+=-- test =
 │012     │
 :^       :
-=-- test =
 "        "
 
 keys: a b c d e f
+=** test =
 │abcdef01│
 :      ^ :
-=** test =
 "        "
 
 keys: 語
+=** test =
 │bcdef語0│
 :     <>^:
-=** test =
 "        "
 
 keys: DEL DEL DEL DEL DEL
+=** test =
 │b012    │
 : ^      :
-=** test =
 "        "

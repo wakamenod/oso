@@ -3,41 +3,41 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: 日本語の文章で書いている長い行です\\nabc\\n"
 ---
 wheel: none
+=-- test  1:0=
 │日本語の文章│
 :^^<><><><><>:
 │abc         │
 │            │
-=-- test  1:0=
 "            "
 
 sideways: 5
+=-- test  1:0=
 │▐の文章で書▌│
 : <><><><><> :
 │            │
 │            │
-=-- test  1:0=
 "            "
 
 sideways: 100
+=-- test  1:0=
 │▐長い行です │
 : <><><><><> :
 │            │
 │            │
-=-- test  1:0=
 "            "
 
 sideways: -3
+=-- test  1:0=
 │いる長い行で│
 :<><><><><><>:
 │            │
 │            │
-=-- test  1:0=
 "            "
 
 keys: C-f
+=-- test  1:2=
 │本語の文章で│
 :^^<><><><><>:
 │c           │
 │            │
-=-- test  1:2=
 "            "

@@ -3,15 +3,15 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: notes\\n"
 ---
 keys: M-x
+--- test  1:0  Fundamental  UTF-8 LF                                             -
 │notes                                                                           │
 :o                                                                               :
 │                                                                                │
 │                                                                                │
 │                                                                                │
 │                                                                                │
---- test  1:0  Fundamental  UTF-8 LF                                             -
 "                                                                                "
-float at row 0, column 8: 5 x 64
+float at row 1, column 8: 5 x 64
 │ 1/28  M-x                                                      │
 :           ^                                                    :
 │>undo (C-z)     Undo the last N changes to the buffer (redo th… │

@@ -14,7 +14,7 @@ use oso_core::syntax::Highlight;
 use oso_core::window::ViewSize;
 use oso_syntax::{Document, Highlighted, Language, Queries};
 
-use super::{aids_off, assert_frames, text_grid};
+use super::{as_the_app, assert_frames, text_grid};
 
 /// A synthetic Org file with each class Org's engine gives.
 const NOTES: &str = "#+title: Notes\n\
@@ -72,7 +72,7 @@ fn highlighted(text: &str) -> oso_core::syntax::Highlights {
 #[test]
 fn an_org_files_rows_are_as_typed_and_its_classes_as_org_reads_them() {
     let mut editor = Editor::with_buffer(Buffer::from_bytes("notes.org", NOTES.as_bytes()));
-    aids_off(&mut editor);
+    as_the_app(&mut editor);
     editor.set_view_size(ViewSize::new(17, 40));
     let id = editor.window().buffer();
     let buffer = editor.buffer_mut(id).unwrap();

@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: 日本語の文章を折り返して表示します。句読点は行頭に来ません、そして括弧（かっこ）も考えます。\\n次の行\\n"
 ---
 keys: none
+=-- test  1:0  Fundame=
 │日本語の文章を折り返▌│
 :^^<><><><><><><><><> :
 │次の行               │
@@ -11,10 +12,10 @@ keys: none
 │                     │
 │                     │
 │                     │
-=-- test  1:0  Fundame=
 "                     "
 
 keys: C-x x t
+=-- test  1:0  Fundame=
 │日本語の文章を折り返↩│
 :^^<><><><><><><><><>m:
 │して表示します。句読↩│
@@ -27,10 +28,10 @@ keys: C-x x t
 :<><><><><><>         :
 │次の行               │
 :<><><>               :
-=-- test  1:0  Fundame=
 "Truncate long lines d"
 
 keys: C-e
+=-- test  1:92  Fundam=
 │日本語の文章を折り返↩│
 :<><><><><><><><><><>m:
 │して表示します。句読↩│
@@ -43,10 +44,10 @@ keys: C-e
 :<><><><><><>^        :
 │次の行               │
 :<><><>               :
-=-- test  1:92  Fundam=
 "                     "
 
 keys: C-n
+=-- test  2:6  Fundame=
 │日本語の文章を折り返↩│
 :<><><><><><><><><><>m:
 │して表示します。句読↩│
@@ -59,5 +60,4 @@ keys: C-n
 :<><><><><><>         :
 │次の行               │
 :<><><>^              :
-=-- test  2:6  Fundame=
 "                     "

@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: fn main() {\\n    let x = fo\\n}\\n"
 ---
 keys: none
+=-- t.rs  lsp  2:14  Fundamental  UTF-8 LF         =
 │ ┆fn main() {                                      │
 │ ┆    let x = fo                                   │
 :                ^                                  :
@@ -14,9 +15,8 @@ keys: none
 │ ┆                                                 │
 │ ┆                                                 │
 │ ┆                                                 │
-=-- t.rs  lsp  2:14  Fundamental  UTF-8 LF         =
 "                                                  "
-popup at row 2, column 12: 3 x 25
+popup at row 3, column 12: 3 x 25
 │>foo       function fn() │
 : **                      :
 │ format    function fn() │
@@ -25,6 +25,7 @@ popup at row 2, column 12: 3 x 25
 : **                      :
 
 keys: C-p
+=-- t.rs  lsp  2:14  Fundamental  UTF-8 LF         =
 │ ┆fn main() {                                      │
 │ ┆    let x = for_each                             │
 :                      ^                            :
@@ -36,9 +37,8 @@ keys: C-p
 │ ┆                                                 │
 │ ┆                                                 │
 │ ┆                                                 │
-=-- t.rs  lsp  2:14  Fundamental  UTF-8 LF         =
 "                                                  "
-popup at row 2, column 12: 3 x 25
+popup at row 3, column 12: 3 x 25
 │ foo       function fn() │
 : **                      :
 │ format    function fn() │
@@ -47,6 +47,7 @@ popup at row 2, column 12: 3 x 25
 : **                      :
 
 keys: C-n
+=-- t.rs  lsp  2:14  Fundamental  UTF-8 LF         =
 │ ┆fn main() {                                      │
 │ ┆    let x = fo                                   │
 :                ^                                  :
@@ -58,9 +59,8 @@ keys: C-n
 │ ┆                                                 │
 │ ┆                                                 │
 │ ┆                                                 │
-=-- t.rs  lsp  2:14  Fundamental  UTF-8 LF         =
 "                                                  "
-popup at row 2, column 12: 3 x 25
+popup at row 3, column 12: 3 x 25
 │>foo       function fn() │
 : **                      :
 │ format    function fn() │
@@ -69,6 +69,7 @@ popup at row 2, column 12: 3 x 25
 : **                      :
 
 keys: r
+=** t.rs  lsp  2:15  Fundamental  UTF-8 LF         =
 │ ┆fn main() {                                      │
 │ ┆    let x = for                                  │
 :                 ^                                 :
@@ -80,15 +81,15 @@ keys: r
 │ ┆                                                 │
 │ ┆                                                 │
 │ ┆                                                 │
-=** t.rs  lsp  2:15  Fundamental  UTF-8 LF         =
 "                                                  "
-popup at row 2, column 12: 2 x 25
+popup at row 3, column 12: 2 x 25
 │>format    function fn() │
 : ***                     :
 │ for_each  function fn() │
 : ***                     :
 
 keys: TAB
+=** t.rs  lsp  2:18  Fundamental  UTF-8 LF         =
 │ ┆fn main() {                                      │
 │ ┆    let x = format                               │
 :                    ^                              :
@@ -100,5 +101,4 @@ keys: TAB
 │ ┆                                                 │
 │ ┆                                                 │
 │ ┆                                                 │
-=** t.rs  lsp  2:18  Fundamental  UTF-8 LF         =
 "                                                  "

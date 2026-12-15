@@ -3,33 +3,33 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: line 0\\nline 1\\nline 2\\nline 3\\nline 4\\nline 5\\nline 6\\nline 7\\n"
 ---
 keys: none
+=-- test =
 │line 0  │
 :^       :
 │line 1  │
 │line 2  │
-=-- test =
 "        "
 
 keys: C-n C-n
+=-- test =
 │line 0  │
 │line 1  │
 │line 2  │
 :^       :
-=-- test =
 "        "
 
 keys: C-n
+=-- test =
 │line 1  │
 │line 2  │
 │line 3  │
 :^       :
-=-- test =
 "        "
 
 keys: C-p C-p C-p
+=-- test =
 │line 0  │
 :^       :
 │line 1  │
 │line 2  │
-=-- test =
 "        "

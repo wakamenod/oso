@@ -3,49 +3,49 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: か\\u{3099}き語の文章で😀 end"
 ---
 keys: none
+=-- test  1:0  Fundamenta=
 │がき語の文章で😀 end    │
 :^^<><><><><><><>        :
-=-- test  1:0  Fundamenta=
 "                        "
 
 keys: M-f
+=-- test  1:4  Fundamenta=
 │がき語の文章で😀 end    │
 :<><>^^<><><><><>        :
-=-- test  1:4  Fundamenta=
 "                        "
 
 keys: M-f
+=-- test  1:8  Fundamenta=
 │がき語の文章で😀 end    │
 :<><><><>^^<><><>        :
-=-- test  1:8  Fundamenta=
 "                        "
 
 keys: M-f
+=-- test  1:14  Fundament=
 │がき語の文章で😀 end    │
 :<><><><><><><>^^        :
-=-- test  1:14  Fundament=
 "                        "
 
 keys: M-b
+=-- test  1:8  Fundamenta=
 │がき語の文章で😀 end    │
 :<><><><>^^<><><>        :
-=-- test  1:8  Fundamenta=
 "                        "
 
 keys: M-d
+=** test  1:8  Fundamenta=
 │がき語の😀 end          │
 :<><><><>^^              :
-=** test  1:8  Fundamenta=
 "                        "
 
 keys: C-z
+=-- test  1:8  Fundamenta=
 │がき語の文章で😀 end    │
 :<><><><>^^<><><>        :
-=-- test  1:8  Fundamenta=
 "                        "
 
 keys: M-DEL
+=** test  1:4  Fundamenta=
 │がき文章で😀 end        │
 :<><>^^<><><>            :
-=** test  1:4  Fundamenta=
 "                        "

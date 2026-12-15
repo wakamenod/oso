@@ -3,25 +3,25 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: word word word word\\nnext\\n"
 ---
 keys: C-x x t
+=-- test=
 │word wo│
 :^      :
 │next   │
 │       │
-=-- test=
 "Truncat"
 
 keys: C-e
+=-- test=
 │d word │
 :      ^:
 │       │
 │       │
-=-- test=
 "       "
 
 keys: C-a
+=-- test=
 │word wo│
 :^      :
 │next   │
 │       │
-=-- test=
 "       "

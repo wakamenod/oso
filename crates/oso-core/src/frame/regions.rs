@@ -11,7 +11,8 @@ pub enum WindowLine {
     /// Its first row, above its gutter and text: the pane header.
     Header,
     /// Its last row, below its text and its docks: the modeline, as oso had it first. The
-    /// default until the header is drawn as one (ADR 0300, PR 3).
+    /// core's default, so that a test lays windows out as before unless it asks for headers;
+    /// the app's default, `[ui] window_line`'s, is [`Self::Header`] (ADR 0300, PR 3).
     #[default]
     Modeline,
 }

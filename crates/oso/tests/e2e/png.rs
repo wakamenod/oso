@@ -171,9 +171,10 @@ impl Png {
     }
 
     /// What differs from the background in the topmost rows that hold any, down to
-    /// the first row that holds none. So the modeline's bar and text, below a gap of
-    /// empty rows, do not count. The background is taken to be the bottom right
-    /// corner: nothing is drawn there unless the window is full to its last cell.
+    /// the first row that holds none. So what lies below a gap of empty rows, such as the
+    /// echo area under a window's card, does not count; a card's edge joins its window's
+    /// rows, its header's among them (ADR 0298, ADR 0300). The background is taken to be the
+    /// bottom right corner: nothing is drawn there unless the window is full to its last cell.
     pub fn foreground(&self) -> Option<Foreground> {
         self.foreground_in(0..self.width, 0..self.height)
     }

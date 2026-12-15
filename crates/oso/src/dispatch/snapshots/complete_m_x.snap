@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: # Notes\\n\\nAgenda\\n- budget\\n"
 ---
 keys: M-x
+--- test  1:0  Fundamental  UTF-8 LF                                                                 -
 │# Notes                                                                                             │
 :o                                                                                                   :
 │                                                                                                    │
@@ -32,9 +33,8 @@ keys: M-x
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 18: 20 x 64
+float at row 5, column 18: 20 x 64
 │ 1/28  M-x                                                      │
 :           ^                                                    :
 │>undo (C-z)             Undo the last N changes to the buffer … │
@@ -58,6 +58,7 @@ float at row 4, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: f o r w
+--- test  1:0  Fundamental  UTF-8 LF                                                                 -
 │# Notes                                                                                             │
 :o                                                                                                   :
 │                                                                                                    │
@@ -87,9 +88,8 @@ keys: f o r w
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 18: 20 x 64
+float at row 5, column 18: 20 x 64
 │ 1/3   M-x forw                                                 │
 :               ^                                                :
 │>forward-char (C-f)     Move point N characters forward (backw… │
@@ -116,6 +116,7 @@ float at row 4, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: C-n
+--- test  1:0  Fundamental  UTF-8 LF                                                                 -
 │# Notes                                                                                             │
 :o                                                                                                   :
 │                                                                                                    │
@@ -145,9 +146,8 @@ keys: C-n
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 18: 20 x 64
+float at row 5, column 18: 20 x 64
 │ 2/3   M-x forw                                                 │
 :               ^                                                :
 │ forward-char (C-f)     Move point N characters forward (backw… │
@@ -174,6 +174,7 @@ float at row 4, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: SPC , w
+--- test  1:0  Fundamental  UTF-8 LF                                                                 -
 │# Notes                                                                                             │
 :o                                                                                                   :
 │                                                                                                    │
@@ -203,9 +204,8 @@ keys: SPC , w
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 18: 20 x 64
+float at row 5, column 18: 20 x 64
 │ 1/1   M-x forw ,w                                              │
 :                  ^                                             :
 │>forward-word (M-f)  Move point to the end of the next word, N… │
@@ -230,6 +230,7 @@ float at row 4, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: C-a C-SPC C-e
+--- test  1:0  Fundamental  UTF-8 LF                                                                 -
 │# Notes                                                                                             │
 :o                                                                                                   :
 │                                                                                                    │
@@ -259,9 +260,8 @@ keys: C-a C-SPC C-e
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 4, column 18: 20 x 64
+float at row 5, column 18: 20 x 64
 │ 1/1   M-x forw ,w                                              │
 :                  ^                                             :
 +           *******                                              +
@@ -287,6 +287,7 @@ float at row 4, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: C-g C-g
+=-- test  1:0  Fundamental  UTF-8 LF                                                                 =
 │# Notes                                                                                             │
 :^                                                                                                   :
 │                                                                                                    │
@@ -316,5 +317,4 @@ keys: C-g C-g
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
-=-- test  1:0  Fundamental  UTF-8 LF                                                                 =
 "Quit                                                                                                "

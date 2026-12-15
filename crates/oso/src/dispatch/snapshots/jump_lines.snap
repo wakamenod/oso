@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: one\\n\\n  three\\n"
 ---
 keys: M-g f
+=-- test  1=
 │one       │
 :^         :
 +J         +
@@ -16,19 +17,19 @@ keys: M-g f
 │          │
 +J         +
 @f         @
-=-- test  1=
 "Jump to a "
 
 keys: C-g
+=-- test  1=
 │one       │
 :^         :
 │          │
 │  three   │
 │          │
-=-- test  1=
 "Quit      "
 
 keys: run:avy-goto-end-of-line
+=-- test  1=
 │one       │
 :^         :
 +   J      +
@@ -42,5 +43,4 @@ keys: run:avy-goto-end-of-line
 │          │
 +J         +
 @f         @
-=-- test  1=
 "Jump to a "

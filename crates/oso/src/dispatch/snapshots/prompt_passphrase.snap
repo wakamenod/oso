@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: notes\\n"
 ---
 keys: <f34> s e c r e t
+--- test  1:0  Fundamental  UTF-8 LF                             -
 │notes                                                           │
 :o                                                               :
 │                                                                │
@@ -10,9 +11,8 @@ keys: <f34> s e c r e t
 │                                                                │
 │                                                                │
 │                                                                │
---- test  1:0  Fundamental  UTF-8 LF                             -
 "                                                                "
-float at row 0, column 10: 4 x 44
+float at row 1, column 10: 4 x 44
 │  Passphrase (dev):                         │
 │                                            │
 │ [******                                  ] │

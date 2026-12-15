@@ -8,7 +8,7 @@
 
 use serde_json::Value;
 
-use super::harness::{App, Scratch};
+use super::harness::{App, Scratch, window_px};
 
 const CODE: &str =
     "// A comment.\nfn main() {\n    let name = \"oso\";\n    println!(\"{name}\");\n}\n";
@@ -30,8 +30,9 @@ fn a_rust_file_is_drawn_in_colour_while_font_lock_is_on() {
     app.run_command("global-font-lock-mode", None).unwrap();
     let state = app.state();
     assert!(!highlighted(&state), "turned off, the highlights go");
-    // The text's rows, above the modeline and the echo area, which says what changed.
-    let text = 0..coloured.height / 2;
+    // The text's rows, under the header and above the echo area, which says what changed
+    // (ADR 0300).
+    let text = window_px(&state).1.start..coloured.height / 2;
     let plain = app.screenshot();
     // Only macOS draws text so far (ADR 0036). Elsewhere the colour cannot show, and the check
     // is pinned to that one failure: when another system draws text, this fails, and the

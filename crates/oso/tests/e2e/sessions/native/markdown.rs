@@ -120,7 +120,7 @@ fn a_reply_is_drawn_without_its_marks_and_highlighted_once_whole() {
     });
     if let Some(shot) = &shot {
         let plain = app.screenshot();
-        // The transcript's rows, above the composer, the modeline and the echo area.
+        // The transcript's rows, above the composer and the echo area.
         let rows = 0..shot.height / 3;
         assert!(
             shot.differs_in(&plain, rows) > 0,

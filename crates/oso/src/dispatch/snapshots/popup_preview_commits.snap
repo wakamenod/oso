@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: fn main() {\\n    let x = fo\\n}\\n"
 ---
 keys: C-n
+=-- t.rs  lsp  2:14  Fundamental  UTF-8 LF         =
 │ ┆fn main() {                                      │
 │ ┆    let x = format                               │
 :                    ^                              :
@@ -10,15 +11,15 @@ keys: C-n
 │ ┆                                                 │
 │ ┆                                                 │
 │ ┆                                                 │
-=-- t.rs  lsp  2:14  Fundamental  UTF-8 LF         =
 "                                                  "
-popup at row 2, column 12: 2 x 23
+popup at row 3, column 12: 2 x 23
 │ foo     function fn() │
 : **                    :
 │>format  function fn() │
 : **                    :
 
 keys: x
+=** t.rs  lsp  2:19  Fundamental  UTF-8 LF         =
 │ ┆fn main() {                                      │
 │ ┆    let x = formatx                              │
 :                     ^                             :
@@ -26,10 +27,10 @@ keys: x
 │ ┆                                                 │
 │ ┆                                                 │
 │ ┆                                                 │
-=** t.rs  lsp  2:19  Fundamental  UTF-8 LF         =
 "                                                  "
 
 keys: C-z
+=** t.rs  lsp  2:18  Fundamental  UTF-8 LF         =
 │ ┆fn main() {                                      │
 │ ┆    let x = format                               │
 :                    ^                              :
@@ -37,10 +38,10 @@ keys: C-z
 │ ┆                                                 │
 │ ┆                                                 │
 │ ┆                                                 │
-=** t.rs  lsp  2:18  Fundamental  UTF-8 LF         =
 "                                                  "
 
 keys: C-z
+=-- t.rs  lsp  2:14  Fundamental  UTF-8 LF         =
 │ ┆fn main() {                                      │
 │ ┆    let x = fo                                   │
 :                ^                                  :
@@ -48,5 +49,4 @@ keys: C-z
 │ ┆                                                 │
 │ ┆                                                 │
 │ ┆                                                 │
-=-- t.rs  lsp  2:14  Fundamental  UTF-8 LF         =
 "                                                  "

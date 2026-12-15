@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: notes\\n"
 ---
 keys: C-x b
+-%% *Messages*  1:0  Fundamental  UTF-8 LF                                                           -
 │                                                                                                    │
 :o                                                                                                   :
 │                                                                                                    │
@@ -26,9 +27,8 @@ keys: C-x b
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
--%% *Messages*  1:0  Fundamental  UTF-8 LF                                                           -
 "                                                                                                    "
-float at row 1, column 18: 20 x 64
+float at row 2, column 18: 20 x 64
 │ 1/2 Switch to buffer:                                          │
 :                       ^                                        :
 │>*Messages*          0  Fundamental                             │
@@ -52,6 +52,7 @@ float at row 1, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: t e
+--- test  1:0  Fundamental  UTF-8 LF                                                                 -
 │notes                                                                                               │
 :o                                                                                                   :
 │                                                                                                    │
@@ -75,9 +76,8 @@ keys: t e
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 1, column 18: 20 x 64
+float at row 2, column 18: 20 x 64
 │ 1/1 Switch to buffer: te                                       │
 :                         ^                                      :
 │>test          6  Fundamental                                   │
@@ -102,6 +102,7 @@ float at row 1, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: C-p
+--- test  1:0  Fundamental  UTF-8 LF                                                                 -
 │notes                                                                                               │
 :o                                                                                                   :
 │                                                                                                    │
@@ -125,9 +126,8 @@ keys: C-p
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- test  1:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
-float at row 1, column 18: 20 x 64
+float at row 2, column 18: 20 x 64
 │ 0/1 Switch to buffer: te                                       │
 :                         ^                                      :
 │ test          6  Fundamental                                   │
@@ -152,6 +152,7 @@ float at row 1, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: C-g
+=-- test  1:0  Fundamental  UTF-8 LF                                                                 =
 │notes                                                                                               │
 :^                                                                                                   :
 │                                                                                                    │
@@ -175,5 +176,4 @@ keys: C-g
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
-=-- test  1:0  Fundamental  UTF-8 LF                                                                 =
 "Quit                                                                                                "

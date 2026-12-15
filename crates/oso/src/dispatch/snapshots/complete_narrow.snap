@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: notes\\n"
 ---
 keys: M-x b u f
+--- test  1:0  Fundamental  UTF-8 LF         -
 │notes                                       │
 :o                                           :
 │                                            │
@@ -14,9 +15,8 @@ keys: M-x b u f
 │                                            │
 │                                            │
 │                                            │
---- test  1:0  Fundamental  UTF-8 LF         -
 "                                            "
-float at row 0, column 2: 10 x 40
+float at row 1, column 2: 10 x 40
 │ 1/10  M-x buf                          │
 :              ^                         :
 │>kill-buffer (C-x k)  Kill a buffer, r… │

@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: かな カナ ｶﾅ kana\\nかんじ が\\n"
 ---
 keys: C-s k a n
+=-- test  1:4  Fundamental  UTF-8 LF     =
 │かな カナ ｶﾅ kana                       │
 :<><>^<><>                               :
 +#### ~~~~ ~~ ~~~                        +
@@ -11,10 +12,10 @@ keys: C-s k a n
 +~~~~                                    +
 │                                        │
 │                                        │
-=-- test  1:4  Fundamental  UTF-8 LF     =
 "[migemo] I-search: kan [1/5]            "
 
 keys: C-s
+=-- test  1:9  Fundamental  UTF-8 LF     =
 │かな カナ ｶﾅ kana                       │
 :<><> <><>^                              :
 +~~~~ #### ~~ ~~~                        +
@@ -23,10 +24,10 @@ keys: C-s
 +~~~~                                    +
 │                                        │
 │                                        │
-=-- test  1:9  Fundamental  UTF-8 LF     =
 "[migemo] I-search: kan [2/5]            "
 
 keys: M-m
+=-- test  1:16  Fundamental  UTF-8 LF    =
 │かな カナ ｶﾅ kana                       │
 :<><> <><>       ^                       :
 +             ###                        +
@@ -34,5 +35,4 @@ keys: M-m
 :<><><> <>                               :
 │                                        │
 │                                        │
-=-- test  1:16  Fundamental  UTF-8 LF    =
 "I-search: kan [1/1]                     "

@@ -25,7 +25,7 @@ fn columns(window: &Value) -> u64 {
 }
 
 /// The pixels drawn at the top of the frame's right part, where only a right window's first
-/// rows of text are: clear of the cards' edges in the middle and of the modelines at the bottom.
+/// rows of text are: clear of the cards' edges in the middle, and under the headers (ADR 0300).
 ///
 /// From the selected window's first row of cells down and to the end of its last column, as
 /// the window draws them in `state`, so the top and right of its card's edge (ADR 0298) are
@@ -250,7 +250,7 @@ fn the_wheel_scrolls_the_window_under_the_pointer_without_selecting_it() {
     let split = windows(&state);
     assert_eq!(split[1]["selected"], true, "the lower window is selected");
     let upper_rows = split[0]["rows"].as_u64().expect("a window's rows");
-    // Below the upper window's text and its modeline.
+    // Past the upper window's header and text, and the lower one's header (ADR 0300).
     let lower_row = upper_rows + 2;
 
     // A notch down over the upper window scrolls it and leaves the selection alone.

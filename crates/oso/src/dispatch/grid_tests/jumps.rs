@@ -9,12 +9,12 @@ use oso_core::editor::Editor;
 use oso_core::frame::FrameSize;
 use oso_core::jump::Keys;
 
-use super::{aids_off, check, check_editor, check_frame};
+use super::{as_the_app, check, check_editor, check_frame};
 
 /// An editor on `text` in a frame of `rows` by `columns`, whose labels take `keys`.
 fn with_keys(text: &str, (rows, columns): (usize, usize), keys: &str) -> Editor {
     let mut editor = Editor::with_buffer(Buffer::from_text("test", text));
-    aids_off(&mut editor);
+    as_the_app(&mut editor);
     editor.set_frame_size(FrameSize { rows, columns });
     editor.set_jump_keys(Keys::new(keys).unwrap());
     editor

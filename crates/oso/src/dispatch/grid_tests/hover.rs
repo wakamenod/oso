@@ -11,7 +11,7 @@ use oso_core::frame::FrameSize;
 use oso_core::window::Screen;
 
 use super::rows::{Style, blank_row, draw_row, screen_row};
-use super::{aids_off, check_editor};
+use super::{as_the_app, check_editor};
 
 /// The description's float, if one shows: where it is, then its rows between `┊` edges, with
 /// no cursor.
@@ -47,7 +47,7 @@ pub(super) fn draw_hover(editor: &Editor, lines: &mut Vec<String>) {
 fn a_description_shows_below_the_cursor_scrolls_and_goes() {
     let text = "fn main() {\n    run();\n}\n";
     let mut editor = Editor::with_buffer(Buffer::from_text("t.rs", text));
-    aids_off(&mut editor);
+    as_the_app(&mut editor);
     editor.set_frame_size(FrameSize {
         rows: 16,
         columns: 50,

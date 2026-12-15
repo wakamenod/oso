@@ -3,42 +3,42 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: e\\u{301}\\u{301}\\u{301}\\u{301}\\u{301}\\u{301}\\u{301}\\u{301}x\\no\\u{301}\\u{301}\\u{301}\\u{301}\\u{301}\\u{301}\\u{301}\\u{301}\\u{301}\\u{301}x\\n"
 ---
 keys: none
+=-- test  1:0  Fundamenta=
 │é́́́́́́́x                      │
 :^                       :
 │ó́́́́́́́U+0301U+0301x          │
 : #####]#####]           :
 │                        │
-=-- test  1:0  Fundamenta=
 "                        "
 
 keys: C-n C-f
+=-- test  2:1  Fundamenta=
 │é́́́́́́́x                      │
 │ó́́́́́́́U+0301U+0301x          │
 : ^^^^^^#####]           :
 │                        │
-=-- test  2:1  Fundamenta=
 "                        "
 
 keys: C-f
+=-- test  2:7  Fundamenta=
 │é́́́́́́́x                      │
 │ó́́́́́́́U+0301U+0301x          │
 : #####]^^^^^^           :
 │                        │
-=-- test  2:7  Fundamenta=
 "                        "
 
 keys: C-f
+=-- test  2:13  Fundament=
 │é́́́́́́́x                      │
 │ó́́́́́́́U+0301U+0301x          │
 : #####]#####]^          :
 │                        │
-=-- test  2:13  Fundament=
 "                        "
 
 keys: C-f
+=-- test  2:14  Fundament=
 │é́́́́́́́x                      │
 │ó́́́́́́́U+0301U+0301x          │
 : #####]#####] ^         :
 │                        │
-=-- test  2:14  Fundament=
 "                        "

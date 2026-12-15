@@ -226,7 +226,9 @@ impl InForce {
             pane_cards: true,
             // `[ui] pane_gap`'s default, in points (ADR 0298).
             pane_gap: 6,
-            window_line: WindowLine::default(),
+            // `[ui] window_line`'s default, the header (ADR 0300, PR 3); the core's own
+            // default, which tests start from, stays the modeline.
+            window_line: WindowLine::Header,
             toasts: false,
             agent_channel_start: false,
             trim_whitespace: TrimOnSave::Off,
@@ -550,7 +552,7 @@ mod tests {
                 inactive_dim: 12,
                 pane_cards: true,
                 pane_gap: 6,
-                window_line: WindowLine::Modeline,
+                window_line: WindowLine::Header,
                 toasts: false,
                 agent_channel_start: false,
                 trim_whitespace: TrimOnSave::Off,
@@ -629,7 +631,7 @@ mod tests {
                 inactive_dim: Some(20),
                 pane_cards: Some(false),
                 pane_gap: Some(10),
-                window_line: Some(WindowLine::Header),
+                window_line: Some(WindowLine::Modeline),
                 toasts: Some(true),
             },
             agent_channel_start: Some(true),
@@ -669,7 +671,7 @@ mod tests {
                 inactive_dim: 20,
                 pane_cards: false,
                 pane_gap: 10,
-                window_line: WindowLine::Header,
+                window_line: WindowLine::Modeline,
                 toasts: true,
                 agent_channel_start: true,
                 trim_whitespace: TrimOnSave::All,

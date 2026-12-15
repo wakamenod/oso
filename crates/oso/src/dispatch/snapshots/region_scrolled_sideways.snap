@@ -3,17 +3,17 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx|end\\nnext\\n"
 ---
 keys: C-SPC C-e
+=-- test  1=
 │xxxxx|end │
 :         ^:
 +********* +
 │          │
-=-- test  1=
 "          "
 
 keys: C-n
+=-- test  2=
 │xxxxxxxxxx│
 +**********+
 │          │
 :^         :
-=-- test  2=
 "          "

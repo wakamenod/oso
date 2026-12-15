@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: ok\\u{202e}evil\\nz\\u{200b}w\\u{200d}j\\n\\u{2066}iso\\u{2069}\\nE\\u{e0041}tag\\na\\u{feff}b"
 ---
 keys: none
+=[bidi controls] -- test =
 │okU+202Eevil            │
 :^ #####]                :
 │zU+200BwU+200Dj         │
@@ -13,5 +14,4 @@ keys: none
 : ######]                :
 │aU+FEFFb                │
 : #####]                 :
-=[bidi controls] -- test =
 "                        "

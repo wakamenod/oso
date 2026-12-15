@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: notes\\n"
 ---
 keys: x C-x C-c
+-** test  1:1  Fundamental  UTF-
 │xnotes                        │
 : o                            :
 │                              │
@@ -10,9 +11,8 @@ keys: x C-x C-c
 │                              │
 │                              │
 │                              │
--** test  1:1  Fundamental  UTF-
 "                              "
-float at row 0, column 2: 5 x 26
+float at row 1, column 2: 5 x 26
 │  1 modified buffer;      │
 │  exit without saving?    │
 │                          │

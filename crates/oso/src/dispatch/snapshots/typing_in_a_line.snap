@@ -3,64 +3,64 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: ab\\ncd\\n"
 ---
 keys: none
+=-- test =
 │ab      │
 :^       :
 │cd      │
 │        │
 │        │
-=-- test =
 "        "
 
 keys: C-f x
+=** test =
 │axb     │
 :  ^     :
 │cd      │
 │        │
 │        │
-=** test =
 "        "
 
 keys: RET
+=** test =
 │ax      │
 │b       │
 :^       :
 │cd      │
 │        │
-=** test =
 "        "
 
 keys: C-d
+=** test =
 │ax      │
 │        │
 :^       :
 │cd      │
 │        │
-=** test =
 "        "
 
 keys: C-z
+=** test =
 │ax      │
 │b       │
 :^       :
 │cd      │
 │        │
-=** test =
 "        "
 
 keys: C-z
+=** test =
 │axb     │
 :  ^     :
 │cd      │
 │        │
 │        │
-=** test =
 "        "
 
 keys: C-z
+=-- test =
 │ab      │
 : ^      :
 │cd      │
 │        │
 │        │
-=-- test =
 "        "

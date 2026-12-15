@@ -4,6 +4,7 @@ description: "text: line 1\\nline 2\\nline 3\\nline 4\\nline 5\\nline 6\\n"
 ---
 keys: C-x 3
 WindowId(0) at row 0, column 0: 9 x 24
+--- test  1:0  Fundament-┃
 │  1 ┆line 1             │┃
 :     o                  :
 │  2 ┆line 2             │┃
@@ -13,8 +14,8 @@ WindowId(0) at row 0, column 0: 9 x 24
 │  6 ┆line 6             │┃
 │  7 ┆                   │┃
 │    ┆                   │┃
---- test  1:0  Fundament-┃
 WindowId(1) at row 0, column 24: 9 x 23, selected
+=-- test  1:0  Fundament=
 │  1 ┆line 1             │
 :     ^                  :
 +     lllllllllllllllllll+
@@ -25,11 +26,11 @@ WindowId(1) at row 0, column 24: 9 x 23, selected
 │  6 ┆line 6             │
 │  7 ┆                   │
 │    ┆                   │
-=-- test  1:0  Fundament=
 "                                               "
 
 keys: C-SPC C-n C-f
 WindowId(0) at row 0, column 0: 9 x 24
+--- test  1:0  Fundament-┃
 │  1 ┆line 1             │┃
 :     o                  :
 │  2 ┆line 2             │┃
@@ -39,8 +40,8 @@ WindowId(0) at row 0, column 0: 9 x 24
 │  6 ┆line 6             │┃
 │  7 ┆                   │┃
 │    ┆                   │┃
---- test  1:0  Fundament-┃
 WindowId(1) at row 0, column 24: 9 x 23, selected
+=-- test  2:1  Fundament=
 │  1 ┆line 1             │
 +     *******************+
 │  2 ┆line 2             │
@@ -52,11 +53,11 @@ WindowId(1) at row 0, column 24: 9 x 23, selected
 │  6 ┆line 6             │
 │  7 ┆                   │
 │    ┆                   │
-=-- test  2:1  Fundament=
 "                                               "
 
 keys: C-x o
 WindowId(0) at row 0, column 0: 9 x 24, selected
+=-- test  1:0  Fundament=┃
 │  1 ┆line 1             │┃
 :     ^                  :
 +     lllllllllllllllllll+
@@ -67,8 +68,8 @@ WindowId(0) at row 0, column 0: 9 x 24, selected
 │  6 ┆line 6             │┃
 │  7 ┆                   │┃
 │    ┆                   │┃
-=-- test  1:0  Fundament=┃
 WindowId(1) at row 0, column 24: 9 x 23
+--- test  2:1  Fundament-
 │  1 ┆line 1             │
 │  2 ┆line 2             │
 :      o                 :
@@ -78,11 +79,11 @@ WindowId(1) at row 0, column 24: 9 x 23
 │  6 ┆line 6             │
 │  7 ┆                   │
 │    ┆                   │
---- test  2:1  Fundament-
 "                                               "
 
 keys: C-s l i n e
 WindowId(0) at row 0, column 0: 9 x 24, selected
+=-- test  1:4  Fundament=┃
 │  1 ┆line 1             │┃
 :         ^              :
 +     ####lllllllllllllll+
@@ -98,8 +99,8 @@ WindowId(0) at row 0, column 0: 9 x 24, selected
 +     ~~~~               +
 │  7 ┆                   │┃
 │    ┆                   │┃
-=-- test  1:4  Fundament=┃
 WindowId(1) at row 0, column 24: 9 x 23
+--- test  2:1  Fundament-
 │  1 ┆line 1             │
 │  2 ┆line 2             │
 :      o                 :
@@ -109,11 +110,11 @@ WindowId(1) at row 0, column 24: 9 x 23
 │  6 ┆line 6             │
 │  7 ┆                   │
 │    ┆                   │
---- test  2:1  Fundament-
 "[migemo] I-search: line [1/6]                  "
 
 keys: RET C-SPC C-n
 WindowId(0) at row 0, column 0: 9 x 24, selected
+=-- test  2:4  Fundament=┃
 │  1 ┆line 1             │┃
 +         ***************+
 │  2 ┆line 2             │┃
@@ -125,8 +126,8 @@ WindowId(0) at row 0, column 0: 9 x 24, selected
 │  6 ┆line 6             │┃
 │  7 ┆                   │┃
 │    ┆                   │┃
-=-- test  2:4  Fundament=┃
 WindowId(1) at row 0, column 24: 9 x 23
+--- test  2:1  Fundament-
 │  1 ┆line 1             │
 │  2 ┆line 2             │
 :      o                 :
@@ -136,11 +137,11 @@ WindowId(1) at row 0, column 24: 9 x 23
 │  6 ┆line 6             │
 │  7 ┆                   │
 │    ┆                   │
---- test  2:1  Fundament-
 "                                               "
 
 keys: M-g g
 WindowId(0) at row 0, column 0: 9 x 24, selected
+--- test  2:4  Fundament-┃
 │  1 ┆line 1             │┃
 +         ***************+
 │  2 ┆line 2             │┃
@@ -152,8 +153,8 @@ WindowId(0) at row 0, column 0: 9 x 24, selected
 │  6 ┆line 6             │┃
 │  7 ┆                   │┃
 │    ┆                   │┃
---- test  2:4  Fundament-┃
 WindowId(1) at row 0, column 24: 9 x 23
+--- test  2:1  Fundament-
 │  1 ┆line 1             │
 │  2 ┆line 2             │
 :      o                 :
@@ -163,9 +164,8 @@ WindowId(1) at row 0, column 24: 9 x 23
 │  6 ┆line 6             │
 │  7 ┆                   │
 │    ┆                   │
---- test  2:1  Fundament-
 "                                               "
-float at row 0, column 2: 4 x 43
+float at row 1, column 2: 4 x 43
 │  Go to line:                              │
 │                                           │
 │ [                                       ] │

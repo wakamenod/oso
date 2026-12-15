@@ -3,13 +3,13 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: abc\\tdef"
 ---
 keys: none
+=-- te=
 │abc  │
 :^    :
-=-- te=
 "     "
 
 keys: C-e
+=-- te=
 │ def │
 :    ^:
-=-- te=
 "     "

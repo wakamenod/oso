@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: line 1\\nline 2\\nline 3\\nline 4\\nline 5\\nline 6\\nline 7\\nline 8\\nline 9\\nline 10\\nline 11\\nline 12\\nline 13\\nline 14\\nline 15\\nline 16\\nline 17\\nline 18\\nline 19\\nline 20\\nline 21\\nline 22\\nline 23\\nline 24\\nline 25\\nline 26\\nline 27\\nline 28\\nline 29\\nline 30\\nline 31\\nline 32\\nline 33\\nline 34\\nline 35\\nline 36\\nline 37\\nline 38\\nline 39\\nline 40\\n"
 ---
 keys: M-g M-g
+--- test  1:0  Fundamental  UTF-8 LF                         -
 │  1 ┆line 1                                                  │
 :     o                                                       :
 │  2 ┆line 2                                                  │
@@ -14,9 +15,8 @@ keys: M-g M-g
 │  8 ┆line 8                                                  │
 │  9 ┆line 9                                                  │
 │ 10 ┆line 10                                                 │
---- test  1:0  Fundamental  UTF-8 LF                         -
 "                                                            "
-float at row 0, column 8: 4 x 44
+float at row 1, column 8: 4 x 44
 │  Go to line:                               │
 │                                            │
 │ [                                        ] │
@@ -24,6 +24,7 @@ float at row 0, column 8: 4 x 44
 └────────────────────────────────────────────┘
 
 keys: 3
+--- test  3:0  Fundamental  UTF-8 LF                         -
 │  1 ┆line 1                                                  │
 │  2 ┆line 2                                                  │
 │  3 ┆line 3                                                  │
@@ -35,9 +36,8 @@ keys: 3
 │  8 ┆line 8                                                  │
 │  9 ┆line 9                                                  │
 │ 10 ┆line 10                                                 │
---- test  3:0  Fundamental  UTF-8 LF                         -
 "                                                            "
-float at row 0, column 8: 4 x 44
+float at row 1, column 8: 4 x 44
 │  Go to line:                               │
 │                                            │
 │ [3                                       ] │
@@ -45,6 +45,7 @@ float at row 0, column 8: 4 x 44
 └────────────────────────────────────────────┘
 
 keys: 0
+--- test  30:0  Fundamental  UTF-8 LF                        -
 │ 25 ┆line 25                                                 │
 │ 26 ┆line 26                                                 │
 │ 27 ┆line 27                                                 │
@@ -56,9 +57,8 @@ keys: 0
 │ 32 ┆line 32                                                 │
 │ 33 ┆line 33                                                 │
 │ 34 ┆line 34                                                 │
---- test  30:0  Fundamental  UTF-8 LF                        -
 "                                                            "
-float at row 0, column 8: 4 x 44
+float at row 1, column 8: 4 x 44
 │  Go to line:                               │
 │                                            │
 │ [30                                      ] │
@@ -66,6 +66,7 @@ float at row 0, column 8: 4 x 44
 └────────────────────────────────────────────┘
 
 keys: : 4
+--- test  30:4  Fundamental  UTF-8 LF                        -
 │ 25 ┆line 25                                                 │
 │ 26 ┆line 26                                                 │
 │ 27 ┆line 27                                                 │
@@ -77,9 +78,8 @@ keys: : 4
 │ 32 ┆line 32                                                 │
 │ 33 ┆line 33                                                 │
 │ 34 ┆line 34                                                 │
---- test  30:4  Fundamental  UTF-8 LF                        -
 "                                                            "
-float at row 0, column 8: 4 x 44
+float at row 1, column 8: 4 x 44
 │  Go to line:                               │
 │                                            │
 │ [30:4                                    ] │
@@ -87,6 +87,7 @@ float at row 0, column 8: 4 x 44
 └────────────────────────────────────────────┘
 
 keys: x
+--- test  1:0  Fundamental  UTF-8 LF                         -
 │  1 ┆line 1                                                  │
 :     o                                                       :
 │  2 ┆line 2                                                  │
@@ -98,9 +99,8 @@ keys: x
 │  8 ┆line 8                                                  │
 │  9 ┆line 9                                                  │
 │ 10 ┆line 10                                                 │
---- test  1:0  Fundamental  UTF-8 LF                         -
 "                                                            "
-float at row 0, column 8: 4 x 44
+float at row 1, column 8: 4 x 44
 │  Go to line:                               │
 │                                            │
 │ [30:4x                  [Enter a number.]] │
@@ -108,6 +108,7 @@ float at row 0, column 8: 4 x 44
 └────────────────────────────────────────────┘
 
 keys: C-g
+=-- test  1:0  Fundamental  UTF-8 LF                         =
 │line 1                                                      │
 :^                                                           :
 │line 2                                                      │
@@ -119,5 +120,4 @@ keys: C-g
 │line 8                                                      │
 │line 9                                                      │
 │line 10                                                     │
-=-- test  1:0  Fundamental  UTF-8 LF                         =
 "Quit                                                        "

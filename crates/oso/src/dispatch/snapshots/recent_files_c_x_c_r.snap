@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: budget\\nhiring\\n"
 ---
 keys: C-x C-r
+--- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 │budget                                                                                              │
 :o                                                                                                   :
 │hiring                                                                                              │
@@ -26,9 +27,8 @@ keys: C-x C-r
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 "                                                                                                    "
-float at row 1, column 18: 20 x 64
+float at row 2, column 18: 20 x 64
 │ 1/2 Open recent file:                                          │
 :                       ^                                        :
 │>~/notes/todo.md                                                │
@@ -52,6 +52,7 @@ float at row 1, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: m a i n
+--- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 │budget                                                                                              │
 :o                                                                                                   :
 │hiring                                                                                              │
@@ -75,9 +76,8 @@ keys: m a i n
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
 "                                                                                                    "
-float at row 1, column 18: 20 x 64
+float at row 2, column 18: 20 x 64
 │ 1/1 Open recent file: main                                     │
 :                           ^                                    :
 │>~/src/main.rs                                                  │
@@ -102,6 +102,7 @@ float at row 1, column 18: 20 x 64
 └────────────────────────────────────────────────────────────────┘
 
 keys: C-g
+=-- plan.md  1:0  Fundamental  UTF-8 LF                                                              =
 │budget                                                                                              │
 :^                                                                                                   :
 │hiring                                                                                              │
@@ -125,5 +126,4 @@ keys: C-g
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
-=-- plan.md  1:0  Fundamental  UTF-8 LF                                                              =
 "Quit                                                                                                "

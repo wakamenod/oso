@@ -3,91 +3,91 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: line 00\\nline 01\\nline 02\\nline 03\\nline 04\\nline 05\\nline 06\\nline 07\\nline 08\\nline 09\\nline 10\\nline 11\\n"
 ---
 keys: none
+=-- test  1:0=
 │line 00     │
 :^           :
 │line 01     │
 │line 02     │
 │line 03     │
 │line 04     │
-=-- test  1:0=
 "            "
 
 keys: C-v
+=-- test  4:0=
 │line 03     │
 :^           :
 │line 04     │
 │line 05     │
 │line 06     │
 │line 07     │
-=-- test  4:0=
 "            "
 
 keys: C-v
+=-- test  7:0=
 │line 06     │
 :^           :
 │line 07     │
 │line 08     │
 │line 09     │
 │line 10     │
-=-- test  7:0=
 "            "
 
 keys: C-v
+=-- test  10:=
 │line 09     │
 :^           :
 │line 10     │
 │line 11     │
 │            │
 │            │
-=-- test  10:=
 "            "
 
 keys: M-v
+=-- test  10:=
 │line 06     │
 │line 07     │
 │line 08     │
 │line 09     │
 :^           :
 │line 10     │
-=-- test  10:=
 "            "
 
 keys: M-v
+=-- test  8:0=
 │line 03     │
 │line 04     │
 │line 05     │
 │line 06     │
 │line 07     │
 :^           :
-=-- test  8:0=
 "            "
 
 keys: M-v
+=-- test  5:0=
 │line 00     │
 │line 01     │
 │line 02     │
 │line 03     │
 │line 04     │
 :^           :
-=-- test  5:0=
 "            "
 
 keys: M->
+=-- test  13:=
 │line 08     │
 │line 09     │
 │line 10     │
 │line 11     │
 │            │
 :^           :
-=-- test  13:=
 "Mark set    "
 
 keys: M-<
+=-- test  1:0=
 │line 00     │
 :^           :
 │line 01     │
 │line 02     │
 │line 03     │
 │line 04     │
-=-- test  1:0=
 "Mark set    "

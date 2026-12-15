@@ -3,33 +3,34 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: xab ab\\nab abc\\n"
 ---
 keys: M-j a
+=-- test  1:0=
 │xab ab      │
 :^           :
 + ~  ~       +
 │ab abc      │
 +~  ~        +
-=-- test  1:0=
 "Jump: a     "
 
 keys: b
+=-- test  1:0=
 │xab ab      │
 :^           :
 + ~~ ~~      +
 │ab abc      │
 +~~ ~~       +
-=-- test  1:0=
 "Jump: ab    "
 
 keys: DEL
+=-- test  1:0=
 │xab ab      │
 :^           :
 + ~  ~       +
 │ab abc      │
 +~  ~        +
-=-- test  1:0=
 "Jump: a     "
 
 keys: b RET
+=-- test  1:0=
 │xab ab      │
 :^           :
 + J  J       +
@@ -37,19 +38,18 @@ keys: b RET
 │ab abc      │
 +J  J        +
 @d  f        @
-=-- test  1:0=
 "Jump: ab    "
 
 keys: s
+=-- test  1:4=
 │xab ab      │
 :    ^       :
 │ab abc      │
-=-- test  1:4=
 "            "
 
 keys: M-j a b RET C-g
+=-- test  1:4=
 │xab ab      │
 :    ^       :
 │ab abc      │
-=-- test  1:4=
 "Quit        "

@@ -84,16 +84,19 @@ selected one after `>`, what matched marked `*` below
 
 ```
 keys: C-f
+=                    =
 │日本語 a\xFF        │
 :<>^^<>  ~~~~        :
 │                    │
-=                    =
 "                    "
 ```
 
 A frame is its regions from the top ([ADR 0057](adr/0057-frame-layout.md)). Each
-row of the text area is a line between `│`, the modeline's is between `=` and the
-echo area's between `"`. Those two draw the spans the app draws.
+row of the text area is a line between `│`, the window's status row's is between `=` and the
+echo area's between `"`. Those two draw the spans the app draws. The status row comes first,
+as the header the app has by default ([ADR 0300](adr/0300-a-pane-header-in-place-of-the-modeline.md));
+it holds the modeline's spans in their order, not the header's pill and right group, which the
+app's scene tests check. A scenario that asks for `window_line = "modeline"` has the row last.
 Below a row that needs it, a line between `:` marks its cells:
 
 | Mark | Meaning |
@@ -144,10 +147,11 @@ A server's description at point comes after the echo area, below a line such as
 as `Editor::hover_screen` gives them, wrapped to its width, with no cursor (ADR 0138, step 10).
 
 With several tiled windows ([ADR 0112](adr/0112-window-splits.md)), each comes in the
-tree's order after a line such as `WindowId(1) at row 6, column 0: 5 x 24, selected`, with
-its rows and its modeline. A window with a divider at its right ends each of those lines
-with `┃`. The modeline of a window that is not selected is between `-`, its cursor is `o`,
-and it has no region, band, flash or isearch match. Beneath a prompt every modeline is between
+tree's order after a line such as `WindowId(1) at row 6, column 0: 5 x 24, selected`, which
+gives its first row, with its rows and its status row. A window with a divider at its right
+ends each of those lines with `┃`. The status row of a window that is not selected is between
+`-`, its cursor is `o`, and it has no region, band, flash or isearch match. Beneath a prompt
+every status row is between
 `-`, but the window the prompt came from keeps its region and band. A frame of one window has
 no such line, so it reads as before.
 

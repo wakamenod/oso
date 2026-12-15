@@ -9,7 +9,7 @@
 
 use serde_json::{Value, json};
 
-use super::harness::{App, Scratch};
+use super::harness::{App, Scratch, window_px};
 use super::row_heights::cell_px;
 use super::{cursor, scroll_top};
 
@@ -78,11 +78,11 @@ fn a_blocks_row_shows_blank_and_motion_and_scrolling_go_past_it() {
         state["buffer"]["name"] == "spaced.txt" && state["buffer"]["loading"].is_null()
     });
     let blank = app.screenshot();
-    // The text area's top half: the modeline, which names the buffer, is at the bottom.
-    let half = blocked.height / 2;
+    // The text area's top half, from under the header, which names the buffer (ADR 0300).
+    let (top, half) = (window_px(&app.state()).1.start, blocked.height / 2);
     assert!(
-        blocked.drawn_in(0..blocked.width, 0..half) > 0,
+        blocked.drawn_in(0..blocked.width, top..half) > 0,
         "the lines are drawn"
     );
-    assert_eq!(blocked.differs_in(&blank, 0..half), 0);
+    assert_eq!(blocked.differs_in(&blank, top..half), 0);
 }

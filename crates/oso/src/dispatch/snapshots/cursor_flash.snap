@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: line 1\\nline 2\\nline 3\\nline 4\\nline 5\\nline 6\\nline 7\\nline 8\\nline 9\\nline 10\\nline 11\\nline 12\\nline 13\\nline 14\\nline 15\\nline 16\\nline 17\\nline 18\\nline 19\\nline 20\\nline 21\\nline 22\\nline 23\\nline 24\\nline 25\\nline 26\\nline 27\\nline 28\\nline 29\\nline 30\\n"
 ---
 keys: M-x b e a c o n - m o d e RET
+=-- test  1:0  Fu=
 │line 1          │
 :^               :
 │line 2          │
@@ -12,10 +13,10 @@ keys: M-x b e a c o n - m o d e RET
 │line 6          │
 │line 7          │
 │line 8          │
-=-- test  1:0  Fu=
 "Beacon mode enab"
 
 keys: C-n
+=-- test  2:0  Fu=
 │line 1          │
 │line 2          │
 :^               :
@@ -25,10 +26,10 @@ keys: C-n
 │line 6          │
 │line 7          │
 │line 8          │
-=-- test  2:0  Fu=
 "                "
 
 keys: C-v
+=-- test  7:0  Fu=
 │line 7          │
 :^               :
 +ffffffffffffffff+
@@ -39,10 +40,10 @@ keys: C-v
 │line 12         │
 │line 13         │
 │line 14         │
-=-- test  7:0  Fu=
 "                "
 
 keys: C-p
+=-- test  6:0  Fu=
 │line 6          │
 :^               :
 │line 7          │
@@ -52,10 +53,10 @@ keys: C-p
 │line 11         │
 │line 12         │
 │line 13         │
-=-- test  6:0  Fu=
 "                "
 
 keys: M-v
+=-- test  6:0  Fu=
 │line 1          │
 │line 2          │
 │line 3          │
@@ -66,10 +67,10 @@ keys: M-v
 +ffffffffffffffff+
 │line 7          │
 │line 8          │
-=-- test  6:0  Fu=
 "                "
 
 keys: M->
+=-- test  31:0  F=
 │line 24         │
 │line 25         │
 │line 26         │
@@ -80,10 +81,10 @@ keys: M->
 │                │
 :^               :
 +ffffffffffffffff+
-=-- test  31:0  F=
 "Mark set        "
 
 keys: C-x b RET
+=%% *Messages*  1=
 │Beacon mode enab│
 :^               :
 +ffffffffffffffff+
@@ -94,5 +95,4 @@ keys: C-x b RET
 │                │
 │                │
 │                │
-=%% *Messages*  1=
 "                "

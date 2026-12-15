@@ -120,7 +120,7 @@ fn a_native_transcripts_rows_go_on_indented_with_the_cursor_a_region_and_matches
     // 25 columns: 24 of text and the mark's. A reply's item and its quote, a nested tool row.
     let text = "› long message of a person\n  - one two three four five six seven eight nine ten\n  │ 日本語の引用を折り返して続けます。\n  ▸ Bash cargo test --all-features\n";
     let mut editor = oso_core::editor::Editor::default();
-    super::aids_off(&mut editor);
+    super::as_the_app(&mut editor);
     editor.set_view_size(oso_core::window::ViewSize::new(10, 25));
     let id = editor.add_native_session_buffer("*claude: s*");
     editor.set_wraps(id, true);
@@ -148,7 +148,7 @@ fn a_native_transcripts_table_is_as_wide_as_its_rules_whatever_its_cells_hold() 
     rows.apply(parse(line.to_string().as_bytes()));
     let drawn = render(&rows.rows()[0], rows.directory(), 39);
     let mut editor = oso_core::editor::Editor::default();
-    super::aids_off(&mut editor);
+    super::as_the_app(&mut editor);
     editor.set_view_size(oso_core::window::ViewSize::new(16, 40));
     let id = editor.add_native_session_buffer("*claude: s*");
     editor.set_wraps(id, true);

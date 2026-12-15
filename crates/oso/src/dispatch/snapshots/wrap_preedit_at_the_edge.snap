@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: aaaa bbbbb\\nnext\\n"
 ---
 a word that fits
+=-- test  1:=
 │aaaa      ↩│
 :          m:
 │bbbbbx     │
@@ -10,10 +11,10 @@ a word that fits
 _     -     _
 │next       │
 │           │
-=-- test  1:=
 "           "
 
 a word past the edge
+=-- test  1:=
 │aaaa      ↩│
 :          m:
 │bbbbbxyz   │
@@ -21,10 +22,10 @@ a word past the edge
 _     ---   _
 │next       │
 │           │
-=-- test  1:=
 "           "
 
 longer than a row
+=-- test  1:=
 │aaaa bbbbb↩│
 :          m:
 │にほんご  ↩│
@@ -36,14 +37,13 @@ _---------- _
 │く         │
 :<>^        :
 _--         _
-=-- test  1:=
 "           "
 
 cleared
+=-- test  1:=
 │aaaa bbbbb │
 :          ^:
 │next       │
 │           │
 │           │
-=-- test  1:=
 "           "

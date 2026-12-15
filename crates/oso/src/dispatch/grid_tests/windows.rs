@@ -9,9 +9,24 @@ use std::path::PathBuf;
 
 use oso_core::buffer::Buffer;
 use oso_core::editor::{Editor, VisualAids};
-use oso_core::frame::FrameSize;
+use oso_core::frame::{FrameSize, WindowLine};
 
-use super::{aids_off, check_editor, check_frame};
+use super::{as_the_app, check_editor, check_frame};
+
+/// As [`check_frame`], with each window's status row last, as `[ui] window_line = "modeline"`
+/// lays it out, so that that layout keeps snapshots of its own (ADR 0300).
+pub(super) fn check_modeline_frame(
+    name: &str,
+    text: &str,
+    (rows, columns): (usize, usize),
+    steps: &[&str],
+) {
+    let mut editor = Editor::with_buffer(Buffer::from_bytes("test", text.as_bytes()));
+    as_the_app(&mut editor);
+    editor.set_window_line(WindowLine::Modeline);
+    editor.set_frame_size(FrameSize { rows, columns });
+    check_editor(name, text.as_bytes(), editor, steps);
+}
 
 fn lines(n: usize) -> String {
     (1..=n).map(|i| format!("line {i}\n")).collect()
@@ -23,6 +38,7 @@ fn split_below_then_move_select_and_delete() {
     check_frame("windows_below", &lines(20), (12, 24), &steps);
 }
 
+/// Under `window_line = "modeline"`, so that that layout keeps a split of its own (ADR 0300).
 #[test]
 fn split_right_puts_a_divider_between_them() {
     let steps = [
@@ -33,14 +49,14 @@ fn split_right_puts_a_divider_between_them() {
         "run:windmove-left",
         "C-x 1",
     ];
-    check_frame("windows_right", &lines(6), (8, 47), &steps);
+    check_modeline_frame("windows_right", &lines(6), (8, 47), &steps);
 }
 
 #[test]
 fn only_the_selected_window_has_the_band_and_the_region_also_beneath_a_prompt() {
     let text = lines(6);
     let mut editor = Editor::with_buffer(Buffer::from_text("test", &text));
-    aids_off(&mut editor);
+    as_the_app(&mut editor);
     editor.set_visual_aids(VisualAids {
         current_line: true,
         line_numbers: true,
@@ -80,7 +96,7 @@ fn each_window_wraps_at_its_own_width() {
 fn killing_a_buffer_shown_in_both_windows_moves_both_back() {
     let text = lines(3);
     let mut editor = Editor::with_buffer(Buffer::from_text("test", &text));
-    aids_off(&mut editor);
+    as_the_app(&mut editor);
     editor.set_frame_size(FrameSize {
         rows: 10,
         columns: 30,
@@ -95,7 +111,7 @@ fn killing_a_buffer_shown_in_both_windows_moves_both_back() {
 fn a_buffer_that_may_hold_secrets_in_the_window_not_selected_shows_no_position() {
     let text = lines(3);
     let mut editor = Editor::with_buffer(Buffer::from_text("test", &text));
-    aids_off(&mut editor);
+    as_the_app(&mut editor);
     editor.set_frame_size(FrameSize {
         rows: 10,
         columns: 40,

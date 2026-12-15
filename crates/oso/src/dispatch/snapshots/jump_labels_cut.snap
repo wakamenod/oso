@@ -3,6 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: aaa a\\nxxxxxxxxxa\\naa\\n"
 ---
 keys: M-j a RET
+=-- test  1=
 │aaa a     │
 :^         :
 +JJJjJj    +
@@ -13,15 +14,14 @@ keys: M-j a RET
 │aa        │
 +JJj       +
 @eee       @
-=-- test  1=
 "Jump: a   "
 
 keys: w
+=-- test  1=
 │aaa a     │
 :^         :
 + JJ J     +
 @ qw e     @
 │xxxxxxxxxa│
 │aa        │
-=-- test  1=
 "Jump: a   "

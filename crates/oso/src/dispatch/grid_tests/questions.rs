@@ -12,7 +12,7 @@ use oso_core::frame::{Bound, FloatPlace, FrameSize, Percent};
 use oso_core::window::Screen;
 
 use super::rows::{Style, blank_row, draw_row, screen_row};
-use super::{aids_off, check_editor};
+use super::{as_the_app, check_editor};
 use crate::sessions::native::request::float::{Says, float};
 use crate::sessions::native::request::picks::Picks;
 use crate::sessions::native::request::questions::tests::asked;
@@ -105,7 +105,7 @@ fn picks() -> Picks {
 fn opened((rows, columns): (usize, usize), unread: bool) -> (Editor, String) {
     let transcript = "Claude: I will set up CI.\n".repeat(rows);
     let mut editor = Editor::with_buffer(Buffer::from_text("*claude: s*", &transcript));
-    aids_off(&mut editor);
+    as_the_app(&mut editor);
     editor.set_frame_size(FrameSize { rows, columns });
     let id = editor.add_internal_buffer("*questions: s*", Mode::Questions);
     editor.set_wraps(id, false);
