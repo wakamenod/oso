@@ -20,6 +20,7 @@
 
 mod composed;
 mod held;
+mod hidden;
 mod past;
 mod placeholder;
 mod queue_log;
@@ -190,6 +191,7 @@ impl App {
             NativeAction::History(count) => self.composer_history(key, count),
             NativeAction::PastPrompt => self.put_past_prompt(key),
             NativeAction::Transcript => self.composer_go(key, false),
+            NativeAction::Hide => self.composer_hide(key),
             NativeAction::Compose => self.composer_go(key, true),
             NativeAction::Request => self.go_to_request(key),
             NativeAction::Queue => self.queue_go(key, 0),
@@ -508,6 +510,10 @@ impl App {
         else {
             return;
         };
+        // Hidden by the person, it shows again (ADR 0308, Q5).
+        if to_composer {
+            (self.editor).set_dock_hidden(transcript, DockSlot::Composer, false);
+        }
         // It takes its place back from a request's line (ADR 0182).
         if to_composer && !self.composer_back_for_point(key) {
             return self.editor.message(HIDDEN);

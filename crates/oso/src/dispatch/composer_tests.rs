@@ -50,6 +50,25 @@ fn the_composer_takes_typing_and_its_own_keys() {
     );
 }
 
+/// `C-u C-c C-o` hides the composer, `C-u C-c C-c` sends now (ADR 0308, Q5).
+#[test]
+fn a_prefix_hides_the_composer_as_it_goes_back_and_sends_now() {
+    let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
+    let composer = editor.add_buffer(Buffer::from_text("*compose: s*", ""));
+    assert!(
+        editor
+            .buffer_mut(composer)
+            .unwrap()
+            .set_mode(Mode::Composer)
+    );
+    editor.show(composer);
+    send(&mut d, &mut editor, "C-u C-c C-o C-u C-c C-c");
+    assert_eq!(
+        actions(&mut editor),
+        [NativeAction::Hide, NativeAction::SendNow]
+    );
+}
+
 #[test]
 fn the_transcripts_letters_go_to_the_composer_and_act_on_a_queued_message() {
     let (mut d, mut editor) = (Dispatcher::new(), Editor::default());

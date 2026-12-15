@@ -151,8 +151,8 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-composer-transcript",
-        doc: "Go from a native session's composer back to its transcript.",
-        args: ArgSpec::None,
+        doc: "Go from a native session's composer back to its transcript.\n\nWith a prefix argument, hide the composer too: its text is kept, a pill over the transcript says it holds a draft, and `native-session-compose` brings it back.",
+        args: ArgSpec::Count,
         reach: Reach::Person,
         run: transcript,
         state: None,
@@ -257,8 +257,13 @@ fn clear_history(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
-fn transcript(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    ask(ctx, NativeAction::Transcript)
+fn transcript(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let action = if args.raw().is_some() {
+        NativeAction::Hide
+    } else {
+        NativeAction::Transcript
+    };
+    ask(ctx, action)
 }
 
 fn compose(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

@@ -64,11 +64,7 @@ impl App {
                 .or_else(|| self.unread_question_takes_answer())
                 .or_else(|| self.remote_question_takes_answer()),
         });
-        // The footer shown, withheld as the modelines are (ADR 0170).
-        if state["modeline"].is_string() {
-            let natives = &self.hosting.natives;
-            state["footer"] = json!(crate::app::draw::footer_said(&self.editor, natives));
-        }
+        self.add_said(&mut state);
         // A call that waits (ADR 0182), and whether a call's questions' float sends (ADR 0310).
         state["request"] = json!(self.request_state());
         state["card"]["takes_send"] = state["request"]["takes_send"].clone();
@@ -127,5 +123,17 @@ impl App {
     fn agent_question_state(&self) -> serde_json::Value {
         let waits = self.editor.waiting_prompts().len();
         json!({ "takes_answer": self.agent_question_takes_answer(), "waits": waits })
+    }
+
+    /// Adds the footer shown and the composer of the selected window's session to `state`,
+    /// withheld as the modelines are (ADR 0170, ADR 0308).
+    fn add_said(&self, state: &mut serde_json::Value) {
+        // The footer shown, withheld as the modelines are (ADR 0170).
+        if state["modeline"].is_string() {
+            let natives = &self.hosting.natives;
+            state["footer"] = json!(crate::app::draw::footer_said(&self.editor, natives));
+            // The composer of the selected window's session (ADR 0305, ADR 0308).
+            state["composer"] = crate::app::draw::composer_said(&self.editor, natives);
+        }
     }
 }
