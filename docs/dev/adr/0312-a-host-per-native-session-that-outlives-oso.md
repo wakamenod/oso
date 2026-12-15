@@ -5,7 +5,8 @@
   (2026-12-14); 3b built (2026-12-14); step 4 planned, 4a and 4b built (2026-12-14); step 5 built (2026-12-14);
   "Reading a connection, as amended" (2026-12-15); "The bridge's cut, as amended" (2026-12-15);
   step 6 planned and 6a built, with "The orphan timeout, as amended" (2026-12-15); 6b built
-  (2026-12-15); step 7 planned, 7a-1 and 7a-2 built (2026-12-15)
+  (2026-12-15); step 7 planned, 7a-1 and 7a-2 built (2026-12-15); P2's certificate half
+  measured (2026-12-15)
 - Date: 2026-12-13
 
 ## Context
@@ -980,6 +981,40 @@ Built on 2026-12-15, as "Step 7, as planned" has it, but for these:
   already or one the rows do not hold; the calls of a dropped replay or repeat are kept, and
   a message with none adds none. End to end, on a MacBook one at a time: the four flows, the
   five of 7a-1, and the restart and carried flows.
+
+## P2's certificate half, as measured
+
+Measured on 2026-12-15 with two real dists, one after the other from main, both signed with the
+same Developer ID and notarized. Their `oso` and `oso-session-host` executables differed
+(another CDHash each): between them, a host that cannot read its own signature came to exit
+with status 8 before it spawns `claude`, as no later oso could attach it (#1257). Each oso ran
+from its executable in a scratch environment of its own (state, configuration, home and runtime
+directory), with `[sessions] host = true`, a stand-in `claude`, the updater off and no page
+opened; no keychain item was read and no prompt appeared. The person started one session in the
+older dist, whose host then ran its turn. The older oso was ended with `SIGKILL`, and the newer
+bundle put in its place as the updater does: unpacked beside it, then renamed over it.
+
+- **Round A: the older bundle removed,** as the updater discards it. The running host then has
+  no code the system can name: `codesign --verify` by its process says "host has no guest with
+  the requested attributes", where the newer oso, whose file is there, is "dynamically valid".
+  The newer oso's look says "unverified: not this oso's host", and at its start "1 session host
+  not attached". Its proof of the host stops at the lookup by the audit token
+  (`SecCodeCopyGuestWithAttributes`), before any certificate is compared; the host's own proof
+  of the newer oso was not reached. The session would wait unattached until the orphan timeout.
+- **Round B: the older bundle kept,** renamed aside. The running host is "dynamically valid",
+  its code found at the bundle's new path. The newer oso's look proves it, and each side the
+  other; at its start the newer oso attaches it ("Reattached 1 session that kept running while
+  oso was not."), and the host is then its own, `claude` running.
+- **So** section 4's check holds across dists signed with the same certificate: what fails is
+  the lookup of a running process whose executable is gone. `oso hosts` says so: a host whose
+  bundle was replaced and kept is proven; one whose executable was removed is unverified.
+- **Not measured:** an update by the updater itself, which needs the person's token in the
+  keychain; the swap was made by hand to the same end. Round A could not tell the host's proof
+  of the newer oso apart, as oso's failed first.
+- **The updater keeps the older bundle (the author's choice, through oso-2's orchestrator):**
+  while a host started from the bundle an update replaces still runs, the updater moves that
+  bundle aside and keeps it, and discards it once none does. Hosts carrying a copy of their own
+  was not chosen. This is the direction for the updater; it is not built yet.
 
 ## The orphan timeout, as amended
 
