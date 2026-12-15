@@ -69,6 +69,17 @@ pub(super) struct Hosted {
     pub(super) runtime: Runtime,
 }
 
+/// The hosted fake, whose first turn, once it printed its second half, waits for `end` before
+/// its result: until then the turn is under way and not folded, so all it drew shows.
+pub(super) fn held_to_its_end() -> String {
+    let result =
+        r#"        printf '%s\n' '{"type":"result","subtype":"success","duration_ms":900}'"#;
+    let held = format!("        while [ ! -f \"$dir/end\" ]; do sleep 0.1; done\n{result}");
+    let fake = FAKE.replacen(result, &held, 1);
+    assert_ne!(fake, FAKE, "the first turn's end waits");
+    fake
+}
+
 /// What the fake's first turn prints first, as its transcript has it.
 pub(super) const HALF: &str = r#"[{"type":"text","text":"First half."}]"#;
 
@@ -151,6 +162,11 @@ impl Hosted {
     /// Lets the fake's first turn go on.
     pub(super) fn go(&self) {
         self.flow.scratch.write("go", b"");
+    }
+
+    /// Lets the turn of a fake from [`held_to_its_end`] end.
+    pub(super) fn end(&self) {
+        self.flow.scratch.write("end", b"");
     }
 
     /// Writes session `id`'s transcript as the CLI writes it, under the flow's home: the

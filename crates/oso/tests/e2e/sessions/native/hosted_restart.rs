@@ -8,12 +8,12 @@
 use std::time::Duration;
 
 use super::super::super::harness::App;
-use super::hosted::{Hosted, gone_within, show_session, shows};
+use super::hosted::{self, Hosted, gone_within, show_session, shows};
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_turn_under_way_goes_on_through_its_host_in_the_new_instance() {
-    let hosted = Hosted::new("hosted-restart");
+    let hosted = Hosted::with("hosted-restart", &hosted::held_to_its_end());
     let mut old = hosted.start(&[]);
     let pid = hosted.start_turn(&mut old);
 
@@ -29,7 +29,11 @@ fn a_turn_under_way_goes_on_through_its_host_in_the_new_instance() {
     shows(&mut new, "Carried over oso-restart.");
     hosted.go();
     let shown = shows(&mut new, "Second half.");
+    // Counted while the turn is under way: its end may fold what it drew (ADR 0200). Its
+    // result's row says the time it took, folded or not.
     assert_eq!(shown.matches("First half.").count(), 1, "{shown}");
+    hosted.end();
+    shows(&mut new, "900 ms");
     assert!(!gone_within(pid, Duration::ZERO), "its claude {pid} ended");
     assert!(!hosted.started_again(), "a second process");
     let host = hosted.host();

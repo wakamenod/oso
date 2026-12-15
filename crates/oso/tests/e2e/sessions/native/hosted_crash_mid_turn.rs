@@ -7,12 +7,12 @@
 
 use std::time::Duration;
 
-use super::hosted::{Hosted, gone_within, show_session, shows};
+use super::hosted::{self, Hosted, gone_within, show_session, shows};
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_turn_under_way_goes_on_in_the_next_oso_with_its_own_process() {
-    let hosted = Hosted::new("hosted-crash-mid-turn");
+    let hosted = Hosted::with("hosted-crash-mid-turn", &hosted::held_to_its_end());
     let mut first = hosted.start(&[]);
     let pid = hosted.start_turn(&mut first);
     first.crash();
@@ -23,7 +23,11 @@ fn a_turn_under_way_goes_on_in_the_next_oso_with_its_own_process() {
     shows(&mut next, "Kept running while oso was not (1 min).");
     hosted.go();
     let shown = shows(&mut next, "Second half.");
+    // Counted while the turn is under way: its end may fold what it drew (ADR 0200). Its
+    // result's row says the time it took, folded or not.
     assert_eq!(shown.matches("First half.").count(), 1, "{shown}");
+    hosted.end();
+    shows(&mut next, "900 ms");
     assert!(!gone_within(pid, Duration::ZERO), "its claude {pid} ended");
     assert!(!hosted.started_again(), "a second process");
     let host = hosted.host();
