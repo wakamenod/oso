@@ -122,3 +122,31 @@ fn a_carried_process_has_the_mode_it_said() {
     assert_eq!(state.carried(), Some(Plan));
     assert_eq!(ModeState::adopted(None).carried(), None);
 }
+
+/// A session being taken over, its pipes or its host, is so until its stream is here or will
+/// not be: a send to it meanwhile is queued as to a process that starts ("A send while a
+/// session is being attached, as amended").
+#[test]
+fn a_session_is_taken_over_until_its_stream_is_here() {
+    use super::UnderWay;
+    use crate::carry::natives::NativeResume;
+    let resume = NativeResume {
+        id: "a".to_owned(),
+        mode: None,
+        model: None,
+        effort: None,
+        remote: None,
+    };
+    let process = oso_platform::process::Carried::new(4300, std::time::SystemTime::UNIX_EPOCH);
+    let mut adopting = super::Adopting::default();
+    assert!(!adopting.takes(2));
+    let under_way = UnderWay {
+        resume,
+        process,
+        asks: Vec::new(),
+    };
+    adopting.under_way.insert(2, under_way);
+    assert!(adopting.takes(2) && !adopting.takes(3));
+    adopting.under_way.remove(&2);
+    assert!(!adopting.takes(2));
+}

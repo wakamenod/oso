@@ -11,7 +11,6 @@ use std::time::{Duration, SystemTime};
 use oso_session_host::wire::End;
 
 use super::super::adopt::CARRIED;
-use super::super::note::NativeState;
 use super::{Replaying, kept_running};
 use crate::app::App;
 use crate::carry::host_blob;
@@ -103,28 +102,6 @@ impl App {
     fn looked_for_hosts(&mut self) {
         self.hosting.natives.resuming.attaching.looked();
         self.hold_unawaited();
-    }
-
-    /// What was sent to each session with no process that is no longer awaited, its queue not
-    /// paused yet, waits for the person, as for a session that ended (ADR 0165, step 2). Not
-    /// one starting, as the person resumed it, nor one a restart resumes.
-    fn hold_unawaited(&mut self) {
-        let natives = &self.hosting.natives;
-        let held: Vec<SessionKey> = (natives.map.iter())
-            .filter(|(key, native)| {
-                native.stream.is_none()
-                    && native.state != NativeState::Starting
-                    && native.composing.queued() > 0
-                    && native.composing.queue().paused().is_none()
-                    && !natives.resuming.attaching.awaits(**key)
-                    && !(self.hosting.table.get(**key))
-                        .is_some_and(|session| natives.resuming.restarts(session.id.as_str()))
-            })
-            .map(|(key, _)| *key)
-            .collect();
-        for key in held {
-            self.composer_ended(key);
-        }
     }
 
     /// The hosts attached, after a restart if `restarted`: each session taken over, or told
