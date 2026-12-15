@@ -108,6 +108,9 @@ pub(in crate::app) struct Hosting {
     pub(in crate::app) naming: naming::Naming,
     /// The native sessions (ADR 0165).
     pub(in crate::app) natives: NativeSessions,
+    /// `*Session Hosts*`, its stop asked, and the hosts left at start (ADR 0312, step 6b).
+    #[cfg(unix)]
+    pub(in crate::app) hosts: super::hosts::Hosts,
     /// The archived sessions whose buffers close once nothing keeps them (ADR 0275).
     closing: archived::Closing,
     /// What `sessions-tidy` listed and asked about (ADR 0275).
@@ -172,6 +175,8 @@ impl Hosting {
             moves: Moves::default(),
             naming: naming::Naming::default(),
             natives: NativeSessions::default(),
+            #[cfg(unix)]
+            hosts: super::hosts::Hosts::default(),
         }
     }
 }

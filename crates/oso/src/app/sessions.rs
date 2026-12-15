@@ -14,6 +14,7 @@ use oso_core::editor::{Editor, SessionRequest};
 mod conversations;
 mod feed;
 mod hosting;
+mod hosts;
 mod spaces;
 mod tools;
 mod watch;
@@ -23,6 +24,8 @@ pub(super) use hosting::{
     CarriedNative, Hosting, NativeSessions, Placeholder, RequestWaits, Says, with_transcripts_shown,
 };
 pub(crate) use hosting::{Probed, PromptHistoryEvent, RemoteLooked, VisitDone};
+#[cfg(unix)]
+pub(crate) use hosts::Listed as HostsListed;
 pub(super) use spaces::Orchestrator;
 pub(super) use watch::Watch;
 pub(in crate::app) use watch::sending::{Outgoing, Shown};
@@ -120,6 +123,7 @@ impl App {
         // After the requests, so that a `session-stop` that a question's yes ran finds its
         // stop still asked.
         self.drop_unasked_stop();
+        self.drop_unasked_host_stop();
         self.drop_unanswered_rename();
         self.drop_unanswered_plan_question();
         self.forget_unanswered_space();

@@ -117,6 +117,12 @@ pub enum SessionRequest {
     SendBrief(BufferId),
     /// Drop this `*Brief*` buffer unsent (`brief-cancel`, `C-c C-k`).
     CancelBrief(BufferId),
+    /// List the native sessions' hosts in oso's private directory in `*Session Hosts*`, or list
+    /// them again there (`session-hosts`, ADR 0312, step 6b).
+    Hosts,
+    /// Stop the host at point in `*Session Hosts*` after the person's `y`, which runs it again
+    /// (`session-host-stop`).
+    HostStop,
     /// List the selected project's linked worktrees in `*Worktrees*` (`worktree-list`).
     WorktreeList,
     /// Remove a linked worktree once every check holds: this directory, else the row at point

@@ -130,6 +130,7 @@ impl Offer {
             | Mode::SpacePulls
             | Mode::SpaceFinish
             | Mode::SpaceDelete
+            | Mode::SessionHosts
             | Mode::PdfOutline
             | Mode::PdfOccur
             | Mode::Help
@@ -173,10 +174,7 @@ impl Offer {
             | Mode::Plan
             | Mode::GitDiscarded
             | Mode::Sessions => None,
-            Mode::CopyList => {
-                let index = line.checked_sub(HEADER_ROWS)?;
-                (index < self.rows.len()).then_some(index)
-            }
+            Mode::CopyList => (line.checked_sub(HEADER_ROWS)).filter(|&at| at < self.rows.len()),
             Mode::CopyView => {
                 let key = self.shown_key(editor)?;
                 self.rows.iter().position(|row| row.text == *key)

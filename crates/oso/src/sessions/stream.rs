@@ -389,6 +389,13 @@ impl Stream {
         self.process.hosted()
     }
 
+    /// The process ID of the process's host, if a host runs it: one this oso started or
+    /// attached (ADR 0312, step 6b).
+    #[cfg(unix)]
+    pub fn host_pid(&self) -> Option<u32> {
+        self.process.host_id()
+    }
+
     /// Keeps `blob` in the process's host for the next oso (`carry::host_blob`), in place of
     /// what it held; nothing without a host (ADR 0312, step 4a).
     pub fn keep_in_host(&self, blob: Vec<u8>) {

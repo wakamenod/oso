@@ -102,6 +102,7 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::SpacePulls
         | Mode::SpaceFinish
         | Mode::SpaceDelete
+        | Mode::SessionHosts
         | Mode::PdfOutline
         | Mode::PdfOccur
         | Mode::Help

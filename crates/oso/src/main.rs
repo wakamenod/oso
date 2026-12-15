@@ -43,21 +43,29 @@ use emergency::Emergency;
 
 const USAGE: &str = "usage: oso [--no-config] [FILE]
        oso shell-integration bash|zsh|fish   print the script that marks a shell's prompts in
-                                             an oso terminal, for its startup file";
+                                             an oso terminal, for its startup file
+       oso hosts [stop PID...|stop --all]    list the native sessions' hosts, or stop them";
 
 /// Runs `oso mcp`, the agent channel's bridge (ADR 0085), `oso hook`, the hook a hosted
-/// session runs to steer Claude away from its own worktree tools (ADR 0121, Q15), or `oso
-/// shell-integration`, which prints a shell's integration script (ADR 0203, step 2b), when oso
-/// was started as one: its exit status. None opens a window.
+/// session runs to steer Claude away from its own worktree tools (ADR 0121, Q15), `oso
+/// shell-integration`, which prints a shell's integration script (ADR 0203, step 2b), or `oso
+/// hosts`, which lists and stops the native sessions' hosts (ADR 0312, step 6b), when oso was
+/// started as one: its exit status. None opens a window.
 fn helper_if_requested(core_dumps_failed: Option<String>) -> Option<i32> {
+    // Hosts run on Unix only.
+    #[cfg(unix)]
+    let hosts = sessions::hosts::cli::main_if_requested;
+    #[cfg(not(unix))]
+    let hosts = || None;
     channel::mcp::main_if_requested(core_dumps_failed)
         .or_else(sessions::worktree::steer::main_if_requested)
         .or_else(terminal::integration::main_if_requested)
+        .or_else(hosts)
 }
 
 /// Runs what oso was started as instead of the editor, if anything, and exits with its
-/// status: `oso mcp`, `oso hook` and `oso shell-integration`, and `oso ctl` and `oso dev`, which
-/// only a dev build has.
+/// status: `oso mcp`, `oso hook`, `oso shell-integration` and `oso hosts`, and `oso ctl` and
+/// `oso dev`, which only a dev build has.
 fn exit_unless_the_editor(core_dumps_failed: Option<String>) {
     // The agent channel's bridge, in every build; it opens no window (ADR 0085).
     if let Some(status) = helper_if_requested(core_dumps_failed) {

@@ -16,7 +16,7 @@ const WAITS: &str =
 
 /// The commands besides [`WINDOW_COMMANDS`] after which a window other than the one the agent's
 /// command runs in may be another size, or show or draw something else.
-const CHANGES_WINDOWS: [&str; 20] = [
+const CHANGES_WINDOWS: [&str; 21] = [
     "apropos-command",
     "beginning-of-buffer-other-window",
     "describe-bindings",
@@ -34,6 +34,7 @@ const CHANGES_WINDOWS: [&str; 20] = [
     "scroll-other-window",
     "scroll-other-window-down",
     "session-explain",
+    "session-hosts",
     "sessions-narrower",
     "sessions-wider",
     "view-echo-area-messages",

@@ -1,0 +1,44 @@
+//! The native sessions' hosts in the app (ADR 0312, step 6b): `*Session Hosts*`, filled once
+//! every host is looked at on a thread of its own, its `k`, and the hosts found at start but
+//! not attached, which a stopped session's row of `*Spaces*` names.
+//!
+//! Must not depend on: key presses or how a frame is drawn; the hosts are looked at on
+//! `oso-session-hosts`, never on the UI thread.
+//!
+//! - `k` asks first, naming the host and its session; its `y` runs `session-host-stop` again,
+//!   which finds the stop asked, whatever buffer is selected by then.
+//! - A host attached here is stopped as `session-stop` stops its session: through it, with no
+//!   signal (the author's choice, 2026-12-14). Any other is sent `SIGTERM`, only while its
+//!   process is still the one that started when it was looked at, and only one proven a host.
+//! - `session-stop` on a stopped session whose host another oso has asks the same, and stops
+//!   that host so.
+
+#[cfg(unix)]
+mod listing;
+#[cfg(unix)]
+mod state;
+#[cfg(unix)]
+pub(crate) use listing::Listed;
+#[cfg(unix)]
+pub(in crate::app) use state::Hosts;
+
+// Hosts run on Unix only.
+#[cfg(not(unix))]
+impl crate::app::App {
+    pub(in crate::app) fn hosts_request(&mut self, _: oso_core::editor::SessionRequest) {
+        self.editor.message("Session hosts run on Unix only");
+    }
+
+    pub(in crate::app) fn host_left_why(&self, _: u64) -> Option<&'static str> {
+        None
+    }
+
+    pub(in crate::app) fn drop_unasked_host_stop(&mut self) {}
+
+    pub(in crate::app) fn ask_stop_left_host(&mut self, _: u64) -> bool {
+        false
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests;

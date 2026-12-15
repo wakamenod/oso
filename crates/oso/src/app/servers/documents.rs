@@ -31,6 +31,10 @@ pub(super) struct Open {
 /// The language a buffer of `mode` visiting `path` holds, as the protocol names it: JSX is
 /// JavaScript's mode, and JSON with comments JSON's, each named by its file. A match with no
 /// wildcard, so that a new mode says.
+#[expect(
+    clippy::too_many_lines,
+    reason = "an arm for each mode, with no wildcard, so that a new mode says"
+)]
 fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
     let is = |known: &str| {
         path.extension()
@@ -69,6 +73,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         | Mode::SpacePulls
         | Mode::SpaceFinish
         | Mode::SpaceDelete
+        | Mode::SessionHosts
         | Mode::PdfOutline
         | Mode::PdfOccur
         | Mode::Help

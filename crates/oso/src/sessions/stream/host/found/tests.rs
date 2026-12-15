@@ -1,15 +1,17 @@
-//! The gate that holds what an attached host's stream read until the app opens it, and the
-//! asking again of a host another oso has.
+//! The gate that holds what an attached host's stream read until the app opens it, the
+//! asking again of a host another oso has, and which hosts a look says to attach.
 //!
-//! Must not depend on: a host; the gate and the asking again alone.
+//! Must not depend on: a host; the gate, the asking again and the choice alone.
 
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use oso_session_host::attach::NotAttached;
-use oso_session_host::wire::Refusal;
+use oso_session_host::wire::{Claude, Looked, Refusal, StateDir};
 
-use super::{Gate, attach_within};
+use super::{Choice, Gate, Why, attach_within, choose};
+use crate::sessions::hosts::{Seen, Unseen};
 use crate::sessions::stream::Out;
 
 fn ended(status: i32) -> Out {
@@ -69,4 +71,91 @@ fn a_busy_host_is_asked_again_only_within_the_time_given() {
     });
     assert!(matches!(attached, Err(NotAttached::Unproven)));
     assert_eq!(asked, 1);
+}
+
+const OURS: StateDir = StateDir {
+    device: 1,
+    inode: 2,
+};
+
+fn seen(state_dir: StateDir, session: &str, owner: Option<u32>) -> Seen {
+    Seen {
+        pid: 40,
+        started: None,
+        what: Ok(Looked {
+            versions: (1, 2),
+            session: session.to_owned(),
+            state_dir,
+            oso: Vec::new(),
+            claude: Claude::Running {
+                pid: 41,
+                started_ns: 1,
+            },
+            owner,
+            orphaned_ms: 0,
+        }),
+    }
+}
+
+#[test]
+fn only_an_orphaned_host_of_this_state_directory_and_a_session_stopped_here_is_attached() {
+    let stopped = HashSet::from(["a".to_owned()]);
+    let theirs = StateDir {
+        device: 1,
+        inode: 3,
+    };
+    let none = Duration::ZERO;
+    let chosen = |seen: &Seen, busy| choose(seen, OURS, &stopped, busy);
+    assert_eq!(
+        chosen(&seen(OURS, "a", None), none),
+        Choice::Attach(Some("a".to_owned()))
+    );
+    assert_eq!(chosen(&seen(theirs, "a", None), none), Choice::Skip);
+    assert_eq!(
+        chosen(&seen(OURS, "b", None), none),
+        Choice::Leave(Some("b".to_owned()), Why::NotStopped)
+    );
+    assert_eq!(
+        chosen(&seen(OURS, "a", Some(7)), none),
+        Choice::Leave(Some("a".to_owned()), Why::Owned(Some(7)))
+    );
+    // After a restart, the instance before's connection is on its way to close.
+    assert_eq!(
+        chosen(&seen(OURS, "a", Some(7)), Duration::from_secs(2)),
+        Choice::Attach(Some("a".to_owned()))
+    );
+}
+
+#[test]
+fn a_host_of_version_1_is_attached_as_before_and_one_not_looked_at_is_left() {
+    let stopped = HashSet::from(["a".to_owned()]);
+    let unseen = |why| Seen {
+        pid: 40,
+        started: None,
+        what: Err(why),
+    };
+    assert_eq!(
+        choose(&unseen(Unseen::Older), OURS, &stopped, Duration::ZERO),
+        Choice::Attach(None)
+    );
+    for why in [Unseen::Unreachable, Unseen::Unverified, Unseen::Unspoken] {
+        assert_eq!(
+            choose(&unseen(why), OURS, &stopped, Duration::ZERO),
+            Choice::Leave(None, Why::Unseen(why))
+        );
+    }
+}
+
+#[test]
+fn a_stopped_sessions_row_names_only_what_is_its_hosts() {
+    assert_eq!(
+        Why::Owned(None).says(),
+        Some("its host runs it for another oso")
+    );
+    assert_eq!(
+        Why::NotAttached.says(),
+        Some("its host could not be attached")
+    );
+    assert_eq!(Why::NotStopped.says(), None);
+    assert_eq!(Why::Unseen(Unseen::Older).says(), None);
 }

@@ -54,6 +54,15 @@ impl Process {
         return false;
     }
 
+    /// Its host's process ID, if a host runs it (ADR 0312, step 6b).
+    #[cfg(unix)]
+    pub(super) fn host_id(&self) -> Option<u32> {
+        match self {
+            Self::Hosted(hosted) => Some(hosted.host_id()),
+            Self::Child(_) | Self::Carried(_) => None,
+        }
+    }
+
     /// Keeps `blob` in its host for the next oso, if a host runs it (ADR 0312, step 4a).
     pub(super) fn keep_in_host(&self, blob: Vec<u8>) {
         #[cfg(unix)]

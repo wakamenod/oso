@@ -68,8 +68,11 @@ impl App {
                 } else {
                     Duration::ZERO
                 };
-                let looked = found::find(&stopped, busy);
-                waker.send(crate::app::UserEvent::HostsFound(looked, restarted));
+                let found = found::find(&stopped, busy);
+                waker.send(crate::app::UserEvent::HostsFound(
+                    Box::new(found),
+                    restarted,
+                ));
             });
         if let Err(e) = started {
             log::warn!("session hosts: cannot start the thread that attaches them: {e}");
@@ -77,10 +80,10 @@ impl App {
     }
 
     /// The hosts attached, after a restart if `restarted`: each session taken over, or told
-    /// how its `claude` ended.
-    pub(in crate::app) fn hosts_found(&mut self, looked: Vec<found::Looked>, restarted: bool) {
+    /// how its `claude` ended; and those left (step 6b).
+    pub(in crate::app) fn hosts_found(&mut self, found: found::Hosts, restarted: bool) {
         let mut names = Vec::new();
-        for looked in looked {
+        for looked in found.looked {
             match looked {
                 found::Looked::Found(found) => {
                     names.extend(self.take_over_host(*found, restarted));
@@ -88,6 +91,7 @@ impl App {
                 found::Looked::Ended { session, end } => self.host_ended(&session, end),
             }
         }
+        self.hosts_left(found.left, restarted);
         if restarted {
             // Carried as the others are, which are not said either.
             log::info!(

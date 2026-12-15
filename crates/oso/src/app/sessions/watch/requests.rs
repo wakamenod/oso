@@ -63,6 +63,7 @@ impl App {
             SessionRequest::AgentStarts(allow) => self.hold_agent_starts(!allow),
             SessionRequest::AgentRestarts(allow) => self.hold_agent_restarts(!allow),
             SessionRequest::ShowList => self.toggle_sessions_list(),
+            hosts @ (SessionRequest::Hosts | SessionRequest::HostStop) => self.hosts_request(hosts),
             // `session-search`'s rows and views (ADR 0145).
             SessionRequest::GoToConversation { session, .. } => self.go_to_conversation(&session),
             SessionRequest::ReadConversation { session, message } => {
@@ -493,6 +494,11 @@ impl App {
         {
             // The yes to the question: the session asked about, whatever row point is on now.
             return self.hang_up_session(asked);
+        }
+        // A stopped session whose host another oso has: that host, asked about (ADR 0312,
+        // step 6b).
+        if self.ask_stop_left_host(key) {
+            return;
         }
         let Some(session) = self.hosting.table().get(key) else {
             return;
