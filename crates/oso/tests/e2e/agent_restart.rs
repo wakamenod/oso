@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::harness::{App, sockets};
+use super::harness::App;
 use super::session_tools::{Bridge, FAKE, answer, run_in};
 use super::worktrees::{DEADLINE, Flow, keys, terminal};
 
@@ -67,7 +67,7 @@ fn a_session_restarts_oso_on_the_persons_y_and_its_bridge_follows() {
         "Agents' restarts of oso ask you first, until agent-restarts-allow",
     );
 
-    let before = sockets();
+    let before = old.instances_beside();
     let id = bridge.call_when_free(&mut old, "restart", &json!({}));
     let asked = answer(&mut old, &bridge, "y");
     assert!(
@@ -80,7 +80,7 @@ fn a_session_restarts_oso_on_the_persons_y_and_its_bridge_follows() {
     assert_eq!(said["asked"], true, "{said}");
     assert_eq!(said["new_binary"], false, "{said}");
 
-    let mut new = App::started_by_a_restart(&before);
+    let mut new = App::started_by_a_restart_of(&old, &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
     new.wait_for("the carried session", |state| {
@@ -126,7 +126,7 @@ fn a_restart_is_refused_while_a_secret_shows_and_after_the_persons_n() {
     app.wait_for("the session shown", |state| {
         state["buffer"]["name"] == "*claude: repo*"
     });
-    let before = sockets();
+    let before = app.instances_beside();
     let id = bridge.call_when_free(&mut app, "restart", &json!({}));
     // No new build: it asks, as the configuration allows.
     let asked = answer(&mut app, &bridge, "n");
@@ -146,7 +146,7 @@ fn a_restart_is_refused_while_a_secret_shows_and_after_the_persons_n() {
     );
     let state = app.state();
     assert_eq!(state["prompts"], json!([]));
-    assert_eq!(sockets(), before, "another instance started");
+    assert_eq!(app.instances_beside(), before, "another instance started");
     assert!(!app.exited(), "the instance went");
     flow.exit_with(0);
 }

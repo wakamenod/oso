@@ -1,14 +1,11 @@
-//! Whether a native session goes through a host, and which (ADR 0312, step 3b; step 7a): on
-//! macOS, a new session starts through one while `[sessions] host` is true, or in a dev build
-//! while `OSO_DEV_SESSION_HOST` is `1`; every build attaches the hosts its state directory's
-//! osos left, whatever the key says (the author's Q1 (a), 2026-12-15).
+//! Whether a native session goes through a host, and which (ADR 0312, step 3b; steps 7a and
+//! 7b): on macOS, a new session starts through one unless `[sessions] host` is false; every
+//! build attaches the hosts its state directory's osos left, whatever the key says (the
+//! author's Q1 (a), 2026-12-15).
 //!
 //! Must not depend on: the stream or its threads; this reads the switch and finds the host's
 //! executable, and starts nothing.
 //!
-//! - The switch is read on every platform, before the platform is asked, so that a dev build
-//!   anywhere names it, as `just release-safety` checks; a release build has none. Until step
-//!   7b, it stands for `[sessions] host = true` in a dev build.
 //! - The key decides only what a new session starts through: a restart's new instance says
 //!   whether it attaches before its configuration is read, and a host that runs loses nothing
 //!   by being attached. With the key off, no host starts, so there is none to attach but one
@@ -21,17 +18,6 @@
 
 use oso_platform::process::Executable;
 use oso_session_host::wire::VERSIONS;
-
-/// Whether the dev switch that starts sessions through a host is on: `OSO_DEV_SESSION_HOST` is
-/// `1`, in a dev build. It is read on every platform, before the platform is asked, so that a
-/// dev build anywhere names the switch, as `just release-safety` checks; a release build has
-/// none.
-fn switched_on() -> bool {
-    #[cfg(feature = "dev")]
-    return std::env::var_os("OSO_DEV_SESSION_HOST").is_some_and(|on| on == "1");
-    #[cfg(not(feature = "dev"))]
-    false
-}
 
 /// The protocol's versions this oso says in an attach and a look: [`VERSIONS`], or in a dev
 /// build those `OSO_DEV_HOST_VERSIONS` says as `A-B`, from 1, for a flow's skew (step 7a). A
@@ -87,9 +73,9 @@ pub fn may_attach() -> bool {
 }
 
 /// The host to start a new session through, if any: the one [`present`] finds, while `on`,
-/// `[sessions] host`, says so, or the dev switch is on.
+/// `[sessions] host`, says so.
 pub fn wanted(on: bool) -> Option<Executable> {
-    if on || switched_on() { present() } else { None }
+    if on { present() } else { None }
 }
 
 /// The host beside oso's executable, on macOS, if it is there: what a new session starts

@@ -1475,7 +1475,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     directory, and runs a session the record has stopped; a host of wire version 1, which
     refuses a look, is attached as before, and kept only so. Since step 7a, every macOS build
     attaches so, at its start and through `oso-restart`, whatever `[sessions] host` says: the key
-    decides only whether a new session starts through a host (off by default until step 7b).
+    decides only whether a new session starts through a host (on unless `false` since step
+    7b, in every build).
     What is attached is unchanged; only the builds that may attach are wider.
   - `a` in `*Session Hosts*` (`session-host-attach`, `Person`) attaches the host at point only
     if its row says it is orphaned, of this state directory, and its session is stopped here; it

@@ -29,6 +29,7 @@ use oso_platform::process::{Child, Executable, Sink, Source, Spawn, spawn};
 use serde_json::{Value, json};
 
 use super::harness::{App, Scratch};
+use super::session_hosts::Runtime;
 use super::spaces::trust_restricted;
 use super::worktrees::keys;
 
@@ -191,13 +192,19 @@ fn set_mode(path: &Path, mode: u32) {
 /// The app visiting `file` with `config`, its state and home in the scratch directory
 /// (ADR 0146).
 fn start(scratch: &Scratch, config: &Path, file: &Path) -> App {
+    start_with(scratch, config, file, &[])
+}
+
+/// [`start`], with `more` set too.
+fn start_with(scratch: &Scratch, config: &Path, file: &Path, more: &[(&str, &OsStr)]) -> App {
     let state = scratch.path().join("state");
     let home = scratch.path().join("home");
     fs::create_dir_all(&home).unwrap();
-    let env: [(&str, &OsStr); 2] = [
+    let mut env: Vec<(&str, &OsStr)> = vec![
         ("OSO_STATE_DIR", state.as_os_str()),
         ("HOME", home.as_os_str()),
     ];
+    env.extend_from_slice(more);
     let mut app = App::start_with_file_config_and_env(file, scratch.path(), config, &env);
     app.wait_until_ready();
     app
@@ -339,6 +346,9 @@ const CLAUDE: &str = "#!/bin/sh\nwhile IFS= read -r line; do :; done\n";
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_dictation_types_into_a_native_sessions_composer() {
+    // Its session's host's socket is there, never in the person's control directory (ADR
+    // 0312, step 7b); it goes after the instance.
+    let runtime = Runtime::new();
     let scratch = Scratch::new("dictation-composer");
     let fake = Fake::start(&scratch, &script(0));
     let claude = scratch.write("fake-claude", CLAUDE.as_bytes());
@@ -349,7 +359,7 @@ fn a_dictation_types_into_a_native_sessions_composer() {
     git_init(&project);
     let file = project.join("notes.md");
     fs::write(&file, "notes\n").unwrap();
-    let mut app = start(&scratch, &config, &file);
+    let mut app = start_with(&scratch, &config, &file, &[runtime.variable()]);
     trust_restricted(&mut app, "proj");
     app.wait_for("the project trusted", |state| {
         state["modeline"]

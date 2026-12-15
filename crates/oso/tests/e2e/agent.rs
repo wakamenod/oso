@@ -40,7 +40,9 @@ impl Agent {
     fn connect(app: &App) -> Self {
         let started = Instant::now();
         loop {
-            let connected = ControlDir::open_existing()
+            // In the runtime directory the flow gave the instance, if it gave one.
+            let connected = app
+                .control_dir()
                 .and_then(|dir| dir.connect(Socket::Agent, Some(app.pid())));
             match connected {
                 Ok((_, stream)) => {

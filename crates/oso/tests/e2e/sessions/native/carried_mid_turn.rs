@@ -104,7 +104,7 @@ fn read_with(flow: &Flow, what: &str) -> String {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_turn_whose_call_waits_goes_on_in_the_new_instance_with_its_own_process() {
-    let flow = Flow::with("native-carried-mid-turn", FAKE, "");
+    let flow = Flow::with("native-carried-mid-turn", FAKE, "").without_hosts();
     let home = flow.scratch.path().join("home");
     fs::create_dir_all(&home).unwrap();
     let mut old =

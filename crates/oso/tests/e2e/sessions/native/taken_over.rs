@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 use super::super::super::harness::App;
 use super::modes::{footer_says, send};
 use super::request::{self, Keyboard};
-use super::restart::{idle_in_accept_edits, session_id, show_transcript, transcript_says};
+use super::restart::{idle_with_no_host, session_id, show_transcript, transcript_says};
 use super::{Flow, can_use_tool, in_composer, joined};
 
 /// The session's process the state carries. `DIR` is the flow's scratch directory.
@@ -166,13 +166,14 @@ fn hand_over(old: &mut App, new: &mut App, id: &str, child: &Child, fds: Option<
 /// A flow whose session idles in `acceptEdits` in an instance, a new instance beside it, and the
 /// carried fake.
 fn two_instances(test: &str) -> (Flow, App, App, String, Child, Vec<OwnedFd>) {
-    let (flow, old) = idle_in_accept_edits(test, None);
+    // With no host: what ADR 0281 carries is a session's own process (ADR 0312, section 6).
+    let (flow, old) = idle_with_no_host(test, None);
     let id = session_id(&flow);
     transcript(&flow, &id);
     let (child, fds) = carried_process(&flow);
     let home = flow.scratch.path().join("home");
-    let mut new =
-        App::start_with_config_and_env(&flow.project, &flow.config, &[("HOME", home.as_os_str())]);
+    let set = [("HOME", home.as_os_str()), flow.runtime.variable()];
+    let mut new = App::start_with_config_and_env(&flow.project, &flow.config, &set);
     new.wait_until_ready();
     (flow, old, new, id, child, fds)
 }

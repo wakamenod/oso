@@ -20,6 +20,7 @@ use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 use serde_json::{Value, json};
 
 use super::super::harness::{App, Scratch};
+use super::super::session_hosts::Runtime;
 use super::super::spaces::trust_restricted;
 use super::super::worktrees::keys;
 
@@ -71,10 +72,17 @@ fn said(line: &str) -> Value {
     answer["response"]["response"].clone()
 }
 
+/// A native flow: its scratch, project, configuration and fake, and a runtime directory of its
+/// own, which goes last. Its sessions start through their hosts on macOS, as `[sessions] host`
+/// is on unless set (ADR 0312, step 7b), and the hosts' sockets are in that directory, never in
+/// the person's control directory.
 struct Flow {
     scratch: Scratch,
     project: PathBuf,
     config: PathBuf,
+    runtime: Runtime,
+    /// Whether its sessions start through their hosts: unless [`Flow::without_hosts`].
+    hosted: bool,
 }
 
 impl Flow {
@@ -84,6 +92,7 @@ impl Flow {
 
     /// A flow whose fake is `fake` and prints `stream` first.
     fn with(test: &str, fake: &str, stream: &str) -> Flow {
+        let runtime = Runtime::new();
         let scratch = Scratch::new(test);
         let project = scratch.path().join("proj");
         fs::create_dir(&project).unwrap();
@@ -107,21 +116,45 @@ impl Flow {
             scratch,
             project,
             config,
+            runtime,
+            hosted: true,
+        }
+    }
+
+    /// The flow with `[sessions] host = false`: its sessions start with no host, for a flow of
+    /// what a restart carries of such a session (ADR 0281, ADR 0312 section 6).
+    fn without_hosts(self) -> Flow {
+        let config = fs::read_to_string(&self.config).unwrap();
+        assert!(
+            (config.rsplit_once("\n[")).is_some_and(|(_, last)| last.starts_with("sessions]\n")),
+            "[sessions] is the configuration's last table: {config}"
+        );
+        fs::write(&self.config, format!("{config}host = false\n")).unwrap();
+        Flow {
+            hosted: false,
+            ..self
+        }
+    }
+
+    /// What its instances are started with but their home and runtime directory: for sessions
+    /// with no host, no pipes (`OSO_DEV_NO_NATIVE_PIPES`), so that a restart ends them first and
+    /// resumes them (ADR 0165, part 4c), and a turn or a card holds it (part 4b). A hosted
+    /// session takes a release's way over a restart, detached and attached (ADR 0312, section
+    /// 6), which the pipes' hook would turn into that end.
+    fn restart_env(&self) -> Vec<(&'static str, &'static OsStr)> {
+        if self.hosted {
+            Vec::new()
+        } else {
+            vec![("OSO_DEV_NO_NATIVE_PIPES", OsStr::new("1"))]
         }
     }
 
     fn start(&self) -> App {
         let home = self.scratch.path().join("home");
         fs::create_dir_all(&home).unwrap();
-        let mut app = App::start_with_config_and_env(
-            &self.project,
-            &self.config,
-            // A restart ends the sessions first and resumes them (ADR 0281, section 6).
-            &[
-                ("HOME", home.as_os_str()),
-                ("OSO_DEV_NO_NATIVE_PIPES", "1".as_ref()),
-            ],
-        );
+        let mut set = vec![("HOME", home.as_os_str()), self.runtime.variable()];
+        set.extend(self.restart_env());
+        let mut app = App::start_with_config_and_env(&self.project, &self.config, &set);
         app.wait_until_ready();
         app
     }

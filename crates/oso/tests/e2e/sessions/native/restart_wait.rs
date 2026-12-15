@@ -7,11 +7,16 @@
 //!
 //! Must not depend on: the app's internals; what holds the restart, the echo and the cancel
 //! have their own tests.
+//!
+//! Its session has no host (`[sessions] host = false`), and no pipes: a turn holds a restart
+//! that ends the session first. One a restart carries, through its host or its pipes, holds it
+//! only while what it does cannot be carried part way (ADR 0281, section 3; ADR 0312, section
+//! 6).
 
 use std::fs;
 use std::time::Duration;
 
-use super::super::super::harness::{App, sockets};
+use super::super::super::harness::App;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::compose::COMPOSE_FAKE;
@@ -23,7 +28,7 @@ const WATCHED: Duration = Duration::from_secs(3);
 /// A flow whose native session has its first turn under way, the fake holding it until
 /// `release.1`, with the transcript selected.
 fn turn_under_way(test: &str) -> (Flow, App) {
-    let flow = Flow::new(test);
+    let flow = Flow::new(test).without_hosts();
     let fake = flow.scratch.path().join("fake-claude");
     let script = COMPOSE_FAKE.replace("DIR", &flow.scratch.path().display().to_string());
     fs::write(&fake, script).unwrap();
@@ -51,9 +56,10 @@ fn turn_under_way(test: &str) -> (Flow, App) {
     (flow, app)
 }
 
-/// Runs `oso-restart`, which waits for the session, and returns the sockets there were before.
+/// Runs `oso-restart`, which waits for the session, and returns the instances there were
+/// before.
 fn restart_waits(app: &mut App) -> Vec<u32> {
-    let before = sockets();
+    let before = app.instances_beside();
     app.run_command("oso-restart", None)
         .expect("oso-restart runs");
     app.wait_for("the restart to wait", |state| {
@@ -64,10 +70,10 @@ fn restart_waits(app: &mut App) -> Vec<u32> {
     before
 }
 
-/// Asserts that no instance starts for [`WATCHED`].
-fn no_instance_starts(before: &[u32]) {
+/// Asserts that no instance starts beside `app` for [`WATCHED`].
+fn no_instance_starts(app: &App, before: &[u32]) {
     std::thread::sleep(WATCHED);
-    let new: Vec<u32> = (sockets().into_iter())
+    let new: Vec<u32> = (app.instances_beside().into_iter())
         .filter(|pid| !before.contains(pid))
         .collect();
     assert!(new.is_empty(), "an instance started: {new:?}");
@@ -78,10 +84,10 @@ fn no_instance_starts(before: &[u32]) {
 fn oso_restart_waits_for_a_native_turn_then_restarts() {
     let (flow, mut old) = turn_under_way("native-restart-wait");
     let before = restart_waits(&mut old);
-    no_instance_starts(&before);
+    no_instance_starts(&old, &before);
     // The turn ends: once the session has been idle for the hold, the restart begins.
     flow.scratch.write("release.1", b"");
-    let mut new = App::started_by_a_restart(&before);
+    let mut new = App::started_by_a_restart_of(&old, &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
 }
@@ -107,9 +113,9 @@ fn a_message_queued_while_a_restart_waits_goes_and_the_restart_follows() {
     let echo = old.state()["echo"].as_str().unwrap_or_default().to_owned();
     assert!(!echo.contains("queued message"), "{echo}");
     // That turn holds the restart in turn; once it ends, the restart begins.
-    no_instance_starts(&before);
+    no_instance_starts(&old, &before);
     flow.scratch.write("release.2", b"");
-    let mut new = App::started_by_a_restart(&before);
+    let mut new = App::started_by_a_restart_of(&old, &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
 }
@@ -163,6 +169,6 @@ fn c_g_cancels_a_restart_that_waits_for_a_native_turn() {
         let tracked = tracked(state);
         !tracked.is_empty() && tracked != "working"
     });
-    no_instance_starts(&before);
+    no_instance_starts(&app, &before);
     assert!(!app.exited(), "the instance stays");
 }

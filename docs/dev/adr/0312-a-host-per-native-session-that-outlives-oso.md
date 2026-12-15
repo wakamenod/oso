@@ -7,7 +7,8 @@
   step 6 planned and 6a built, with "The orphan timeout, as amended" (2026-12-15); 6b built
   (2026-12-15); step 7 planned, 7a-1 and 7a-2 built (2026-12-15); P2's certificate half
   measured (2026-12-15); the updater keeps a bundle a host runs from, ADR 0320 (2026-12-15);
-  "A send while a session is being attached, as amended" (2026-12-15)
+  "A send while a session is being attached, as amended" (2026-12-15); step 7b built: hosts on
+  unless set (2026-12-15)
 - Date: 2026-12-13
 
 ## Context
@@ -982,6 +983,59 @@ Built on 2026-12-15, as "Step 7, as planned" has it, but for these:
   already or one the rows do not hold; the calls of a dropped replay or repeat are kept, and
   a message with none adds none. End to end, on a MacBook one at a time: the four flows, the
   five of 7a-1, and the restart and carried flows.
+
+## Step 7b, as built
+
+Built on 2026-12-15, as "Step 7, as planned" has it (Q1 (a), Q4 (a)), with the author's choices
+on its plan, through oso-2's orchestrator:
+
+- **`[sessions] host` is on unless set, in every build,** a dev build as a release, so that
+  a dev oso and the flows run what ships. `host = false` starts new sessions with no host;
+  attaching is unchanged (Q1 (a)). Hosts run on macOS only; elsewhere the key changes nothing
+  until step 8. An oso with no host beside its executable starts its sessions as before, saying
+  nothing. This is the switch Q1 (a) approved in the trust model: a release now starts a host
+  process for each new native session.
+- **`OSO_DEV_SESSION_HOST` is gone,** and its marker in `just release-safety` with it.
+  `OSO_DEV_HOST_ORPHAN_MS` and `OSO_DEV_HOST_VERSIONS` stay, for the hosted flows.
+- **Every flow type that may start a native session has a runtime directory of its own**
+  (as Q3 (a) has it for the hosted flows): the native flows', the worktree flows' and the
+  dictation flow's that types into a composer. A flow that restarts finds the new instance in it
+  (`App::started_by_a_restart_of`). As a net, before an instance whose flow gave it no runtime
+  directory is told to exit, the harness lists its children named `oso-session-host`; once it
+  exits, each is sent `SIGTERM`, checked by its start time, and the flow fails.
+- **Flows with `host = false`,** each saying why: those of what a restart does to a
+  session with no host. The eight `carried*` flows (ADR 0281's carry); `restart` (ADR 0165,
+  part 4c: ended, then resumed); `restart_wait` (a turn holds a restart that ends its session;
+  one a host or the pipes carry it holds only what cannot be carried part way); `taken_over`
+  (ADR 0281, step 5a); `past`'s session resumed after a restart; `remote`'s four flows across
+  `oso-restart`, of the reconnection a resume asks for; and `request`'s flow whose card holds a
+  restart (one a host or the pipes carry holds nothing of it). Every other native flow runs
+  through its host, the `hosted_*` flows with no `host = true` of their own.
+- **Only the native flows with no host start with `OSO_DEV_NO_NATIVE_PIPES`.** With it, the
+  instance going ends a hosted session too, and the new one resumes it through a new host; so
+  the hosted flows that restart take a release's way, detached and attached. Among them is the
+  flow of a composer's draft across `oso-restart` (ADR 0165, as amended): its draft, point
+  where it was, goes with the next message to the same `claude`, with no second run, sent as
+  soon as the new instance shows it ("A send while a session is being attached, as amended").
+- **Checks.** Unit: the key on unless set, and `false`. End to end, on a MacBook one at a time:
+  the flows changed.
+- **An update by the updater, as measured with ADR 0320.** Two dists built from main after ADR
+  0320, the newer waiting as the updater keeps a verified one; each oso ran from its executable
+  in a scratch environment of its own (state, configuration, home and runtime directory), with
+  `[sessions] host = true`, a stand-in `claude` and no keychain item read. In the newer dist the
+  person started a session through its host and sent it a message, then rolled back. The older
+  oso said that the newer bundle stays in `browser/kept/` while a session's host of that build
+  runs from it, and attached the session from that host. Once the host was stopped from
+  `*Session Hosts*`, the next `oso-restart` removed the kept bundle, saying so, and `kept/` was
+  empty. A stopped host's socket file stays in the runtime directory: minor, left.
+- **Left open,** found on the way and not changed here:
+  - A dist install whose `oso-restart` cannot hand over (a prompt open in the instance going)
+    leaves the swap made and the older oso running; the next browser start takes the newer
+    dist's trial as failed, and marks it bad though it never ran (ADR 0212).
+  - `browser-rollback` is refused while a dist is on trial, until its browser has started,
+    though the trial's message offers it (ADR 0212).
+  - `oso-restart` ends a hosted session that never spoke, and its host with it: only a session
+    that spoke is carried (ADR 0165, part 4c).
 
 ## P2's certificate half, as measured
 

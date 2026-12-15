@@ -46,7 +46,7 @@ fn another_osos_host_is_left_then_attached_by_a_once_orphaned() {
     // Two that start together: one owner, and the other counts the host.
     let mut third = hosted.start(&[]);
     let mut fourth = hosted.start(&[]);
-    let hosts = hosted.runtime.wait_for_hosts(
+    let hosts = hosted.flow.runtime.wait_for_hosts(
         "an owner",
         |hosts| matches!(hosts, [host] if host.owner.is_some()),
     );

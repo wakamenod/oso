@@ -117,9 +117,10 @@ pub struct Sessions {
     /// `wake`: the rule a worker given none wakes its orchestrator by; `end` unless set (ADR
     /// 0302, section 3).
     pub wake: Option<crate::sessions::wake::Rule>,
-    /// `host = true`: a new native session on macOS starts through a host of its own, which
-    /// keeps it running while oso is gone (ADR 0312). Off unless set; each start reads it.
-    pub host: bool,
+    /// `host = false`: a new native session starts with no host. Unless set, one on macOS
+    /// starts through a host of its own, which keeps it running while oso is gone (ADR 0312,
+    /// step 7b); each start reads it.
+    pub no_host: bool,
 }
 
 impl Sessions {
@@ -381,7 +382,7 @@ pub(super) fn sessions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Sessi
             "wake" => sessions.wake = super::session_wake::rule(value, found),
             "host" => {
                 if let Some(on) = switch(value, "[sessions]", "host", found) {
-                    sessions.host = on;
+                    sessions.no_host = !on;
                 }
             }
             other => unknown(found, name.span().start, other, "[sessions]"),

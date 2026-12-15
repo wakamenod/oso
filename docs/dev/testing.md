@@ -410,14 +410,23 @@ is polled through `get-state`. Failure messages name what was expected and never
 quote buffer text, so use `assert_visible_row`, and do not `assert_eq!` on a state
 that holds text.
 
-**Hosted flows** (`sessions/native/hosted_*`, macOS only, ADR 0312 step 7a) run native
-sessions through their hosts, with `[sessions] host = true`. Each has a runtime directory of its
-own (`session_hosts::Runtime`), a short scratch `XDG_RUNTIME_DIR`, so that its instances' and
-hosts' sockets are never the person's. `App::crash` kills only the harness's own child, with
-`SIGKILL`; at the end, the runtime directory sends `SIGTERM` only to the hosts in it that a look
-proves run the host built beside the oso under test, checked by their start time, and leaves
-any other. A flow whose oso restarts finds the new instance in that directory
-(`App::started_by_a_restart_in`) and ends it by its start time, only while that still matches.
+**Flows with native sessions** run them through their hosts on macOS, as `[sessions] host` is
+on unless set (ADR 0312, step 7b). The flow types that may start one (`sessions/native`'s and
+`worktrees`' `Flow`, and the dictation flow's composer) each have a runtime directory of their
+own (`session_hosts::Runtime`), a short scratch `XDG_RUNTIME_DIR`, so that their instances' and
+hosts' sockets are never the person's. An instance whose flow gave it no runtime directory and
+that has a host as its child when it ends fails its flow, and the host is sent `SIGTERM`,
+checked by its start time. The flows of what a restart does to a session with no host (ADR
+0165 part 4c, ADR 0281's carry, the restart's wait for a turn, and the reconnection and the
+turns shown after a resume, and a card that holds a restart) set `host = false`, saying why; only
+they start with `OSO_DEV_NO_NATIVE_PIPES`, as a hosted session's restart would end it too.
+
+**Hosted flows** (`sessions/native/hosted_*`, macOS only, step 7a) are those of the hosts
+themselves. `App::crash` kills only the harness's own child, with `SIGKILL`; at the end, the
+runtime directory sends `SIGTERM` only to the hosts in it that a look proves run the host built
+beside the oso under test, checked by their start time, and leaves any other. A flow whose oso
+restarts finds the new instance in that directory (`App::started_by_a_restart_of` or
+`App::started_by_a_restart_in`) and ends it by its start time, only while that still matches.
 Their stand-in `claude` says again each message it takes, with the transcript's uuid, as the CLI
 does. `just e2e` builds the host beside oso.
 

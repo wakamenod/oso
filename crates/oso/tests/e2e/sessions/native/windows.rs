@@ -10,7 +10,7 @@ use std::fs;
 
 use serde_json::Value;
 
-use super::super::super::harness::{App, sockets};
+use super::super::super::harness::App;
 use super::super::super::spaces::{switch_space, trust_restricted};
 use super::super::super::worktrees::keys;
 use super::modes::{modeline, send};
@@ -48,10 +48,10 @@ fn on_transcript(state: &Value) -> Vec<bool> {
 
 /// Restarts `old` into a new instance. `old` outlives it: its log's reader ends with both.
 pub(super) fn restarted(old: &mut App) -> App {
-    let before = sockets();
+    let before = old.instances_beside();
     old.run_command("oso-restart", None)
         .expect("oso-restart runs");
-    let mut new = App::started_by_a_restart(&before);
+    let mut new = App::started_by_a_restart_of(old, &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
     new
@@ -114,14 +114,14 @@ fn windows_on_a_transcript_come_back_with_the_composer_and_the_space_in_front() 
     new.wait_for("the space in front", |state| {
         state["sessions"]["space"] == "other"
     });
-    // At its end, and it follows what comes.
-    // Both sessions resume at once, and their fakes may take one number.
-    flow.wait_for_file("run.3");
+    // At its end, and it follows what comes: carried by its host, with no run of its own
+    // (ADR 0312, section 6).
     new.send_keys("C-c C-o");
-    new.wait_for("the row of its resume", |state| {
+    new.wait_for("the row of its carry", |state| {
         state["buffer"]["name"] == "*claude: other*"
-            && bare(state).contains("Resumedafteroso-restart.")
+            && bare(state).contains("Carriedoveroso-restart.")
     });
+    assert!(!flow.scratch.path().join("run.3").exists(), "a run resumed");
     new.send_keys("i");
     new.wait_for("the composer", in_composer);
     send(&mut new, "second");

@@ -4,8 +4,8 @@
 //! Must not depend on: `app` or the UI thread; the start thread connects, and the threads read
 //! and write the connection.
 //!
-//! - A dev build starts a session through its host while `OSO_DEV_SESSION_HOST` is `1`, on
-//!   macOS, and only if the host is beside oso's executable ([`wanted`]). Otherwise, or if the
+//! - A session starts through its host unless `[sessions] host` is false (step 7b), on macOS,
+//!   and only if the host is beside oso's executable ([`wanted`]). Otherwise, or if the
 //!   host refuses its start, says nothing within [`QUIET_PEER`] or goes, the session starts as
 //!   before, `claude` oso's own child.
 //! - The host is oso's child, in a session of its own, with one end of a pair as its

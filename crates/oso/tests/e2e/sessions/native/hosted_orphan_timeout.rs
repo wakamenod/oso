@@ -31,7 +31,7 @@ fn an_orphaned_host_past_its_timeout_ends_its_claude_and_itself() {
     let echo = next.state()["echo"].as_str().unwrap_or_default().to_owned();
     assert!(!echo.contains("Reattached"), "{echo}");
     assert!(!echo.contains("not attached"), "{echo}");
-    assert!(hosted.runtime.hosts().is_empty());
+    assert!(hosted.flow.runtime.hosts().is_empty());
     assert!(!hosted.started_again(), "resumed by itself");
     let _ = next.exchange("exit", None);
 }

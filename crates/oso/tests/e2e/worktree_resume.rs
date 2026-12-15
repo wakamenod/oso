@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::harness::{App, sockets};
+use super::harness::App;
 use super::session_tools::{Bridge, Run, answer, run_in, runs};
 use super::spaces::{PrivateRoot, in_project, trust_restricted};
 use super::worktrees::{DEADLINE, Flow, asks, keys, text_until};
@@ -176,10 +176,10 @@ fn settled(state: &Value, name: &str) -> bool {
 /// `old`'s `oso-restart`: the instance it starts, which writes its log where `old` did, so `old`
 /// is kept as long.
 fn restarted(old: &mut App) -> App {
-    let before = sockets();
+    let before = old.instances_beside();
     old.run_command("oso-restart", None)
         .expect("oso-restart runs");
-    let mut new = App::started_by_a_restart(&before);
+    let mut new = App::started_by_a_restart_of(old, &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
     new

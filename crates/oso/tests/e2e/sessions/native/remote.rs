@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::super::super::harness::{App, sockets};
+use super::super::super::harness::App;
 use super::super::super::spaces::trust_restricted;
 use super::modes::{footer, modeline, send};
 use super::restart::{show_transcript, transcript_shown_again};
@@ -86,9 +86,19 @@ while IFS= read -r line; do
 done
 "#;
 
-/// A flow whose session ended one turn, idle, with the composer selected.
+/// A flow whose session ended one turn, idle, with the composer selected, through its host.
 fn idle(test: &str) -> (Flow, App) {
-    let flow = Flow::with(test, REMOTE_FAKE, "");
+    idle_of(Flow::with(test, REMOTE_FAKE, ""))
+}
+
+/// As [`idle`], the session with no host: a restart ends it and resumes it, which is what
+/// asks for the reconnection (ADR 0181); a hosted session's process goes on over a restart
+/// (ADR 0312, section 6).
+fn idle_with_no_host(test: &str) -> (Flow, App) {
+    idle_of(Flow::with(test, REMOTE_FAKE, "").without_hosts())
+}
+
+fn idle_of(flow: Flow) -> (Flow, App) {
     flow.scratch.write("there", b"cse_a1");
     let mut app = flow.start();
     app.open_file(&flow.project.join("notes.md"));
@@ -352,13 +362,13 @@ fn a_stopped_session_a_turn_and_a_remotes_password_refuse() {
 /// Restarts the connected session's oso; `there` is the session the fake answers then.
 /// The instance going is the caller's to drop last, as the new one has its log.
 fn restarted(test: &str, there: &str) -> (Flow, App, App) {
-    let (flow, mut old) = idle(test);
+    let (flow, mut old) = idle_with_no_host(test);
     connected(&flow, &mut old);
     flow.scratch.write("there", there.as_bytes());
-    let before = sockets();
+    let before = old.instances_beside();
     old.run_command("oso-restart", None)
         .expect("oso-restart runs");
-    let mut new = App::started_by_a_restart(&before);
+    let mut new = App::started_by_a_restart_of(&old, &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
     (flow, old, new)
@@ -394,16 +404,16 @@ fn another_session_answered_after_oso_restart_turns_it_off() {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_directory_made_again_before_oso_restart_connects_nothing() {
-    let (flow, mut old) = idle("native-remote-restart-moved");
+    let (flow, mut old) = idle_with_no_host("native-remote-restart-moved");
     connected(&flow, &mut old);
     // The repository is another at the same path.
     let git = flow.project.join(".git");
     fs::rename(&git, flow.scratch.path().join("git-before")).unwrap();
     git_init(&flow.project);
-    let before = sockets();
+    let before = old.instances_beside();
     old.run_command("oso-restart", None)
         .expect("oso-restart runs");
-    let mut new = App::started_by_a_restart(&before);
+    let mut new = App::started_by_a_restart_of(&old, &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
     assert!(remote_control_off(&args(&flow, "run.3")));
@@ -416,14 +426,14 @@ fn a_directory_made_again_before_oso_restart_connects_nothing() {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn off_pressed_while_oso_restart_waits_is_not_connected_again() {
-    let (flow, mut old) = idle("native-remote-restart-off");
+    let (flow, mut old) = idle_with_no_host("native-remote-restart-off");
     connected(&flow, &mut old);
     flow.scratch.write("slow", b"x");
-    let before = sockets();
+    let before = old.instances_beside();
     old.run_command("oso-restart", None)
         .expect("oso-restart runs");
     old.run_command("native-remote-control", None).unwrap();
-    let mut new = App::started_by_a_restart(&before);
+    let mut new = App::started_by_a_restart_of(&old, &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
     assert!(remote_control_off(&args(&flow, "run.3")));

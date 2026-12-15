@@ -10,10 +10,10 @@ impl super::Configuration {
         self.in_force.sessions.claude.as_deref()
     }
 
-    /// `[sessions] host` in force: whether a new native session starts through a host
-    /// (ADR 0312).
+    /// `[sessions] host` in force: whether a new native session starts through a host, true
+    /// unless the file says `false` (ADR 0312, step 7b).
     pub(in crate::app) fn session_host(&self) -> bool {
-        self.in_force.sessions.host
+        !self.in_force.sessions.no_host
     }
 
     /// `[sessions] steer_worktrees` in force: whether a session oso starts gets the hook that

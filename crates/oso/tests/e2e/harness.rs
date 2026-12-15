@@ -312,15 +312,29 @@ impl App {
         Self::restarted(None, before)
     }
 
-    /// As [`App::started_by_a_restart`], for an instance of a hosted flow, which inherited the
-    /// runtime directory `runtime` the flow gave the instance before it (ADR 0312, step 7a):
-    /// the one whose socket appears in that directory's control directory beside those in
-    /// `before`, which `sockets_in` listed there before the restart. Its start time, read once
-    /// it answered there, tells it from a later process with its ID: the end kills it only
-    /// while it is still that process.
-    #[cfg(target_os = "macos")]
+    /// As [`App::started_by_a_restart`], for an instance of a flow with a runtime directory of
+    /// its own, which inherited the directory `runtime` the flow gave the instance before it
+    /// (ADR 0312, steps 7a and 7b): the one whose socket appears in that directory's control
+    /// directory beside those in `before`, which `sockets_in` listed there before the restart.
+    /// Its start time, read once it answered there, tells it from a later process with its ID:
+    /// the end kills it only while it is still that process.
     pub fn started_by_a_restart_in(runtime: &Path, before: &[u32]) -> Self {
         Self::restarted(Some(runtime), before)
+    }
+
+    /// The instance that `old` started with `oso-restart`, in the control directory `old` has:
+    /// [`App::started_by_a_restart_in`] the runtime directory its flow gave it, if any, else
+    /// [`App::started_by_a_restart`]. `before` is what [`App::instances_beside`] said of `old`
+    /// before the restart.
+    pub fn started_by_a_restart_of(old: &App, before: &[u32]) -> Self {
+        Self::restarted(old.process.runtime.as_deref(), before)
+    }
+
+    /// The instances listening in this one's control directory now, by their IDs: in the
+    /// runtime directory its flow gave it, or this process's. What a restart's new instance is
+    /// told from ([`App::started_by_a_restart_of`]).
+    pub fn instances_beside(&self) -> Vec<u32> {
+        (self.process.control_dir()).map_or_else(|_| Vec::new(), |dir| sockets_in(&dir))
     }
 
     /// The instance a restart started, in `runtime`'s control directory or this process's.
@@ -405,6 +419,12 @@ impl App {
     /// The instance's process ID.
     pub fn pid(&self) -> u32 {
         self.process.pid
+    }
+
+    /// The instance's control directory, which holds its sockets: in the runtime directory its
+    /// flow gave it, or this process's.
+    pub fn control_dir(&self) -> std::io::Result<ControlDir> {
+        self.process.control_dir()
     }
 
     /// Asks this instance, and only it, to quit as another app or the Dock does: `terminate`, a
@@ -915,12 +935,46 @@ impl Drop for App {
         if thread::panicking() {
             keep_screenshots(&self.shots);
         }
+        // Before it exits: a host is its child only while it runs.
+        #[cfg(target_os = "macos")]
+        let stray = self.process.hosts_with_no_runtime();
         self.process.let_the_autofill_helper_start();
         let _ = writeln!(self.writer, r#"{{"method":"exit"}}"#);
         let started = Instant::now();
         while started.elapsed() < EXIT_TIMEOUT && !self.process.exited() {
             thread::sleep(POLL);
         }
+        #[cfg(target_os = "macos")]
+        end_stray_hosts(self.process.pid, &stray);
+    }
+}
+
+/// Ends the session hosts `stray` that the instance `pid` started with no runtime directory of
+/// its flow's ([`Process::hosts_with_no_runtime`]), each with `SIGTERM` while it is still the
+/// process that started then, and fails the flow: every flow that may start a native session
+/// gives its instances a runtime directory of its own (`session_hosts::Runtime`), or sets
+/// `[sessions] host = false` (ADR 0312, step 7b).
+#[cfg(target_os = "macos")]
+#[expect(
+    clippy::disallowed_macros,
+    reason = "a test's output, which `cargo test` captures"
+)]
+fn end_stray_hosts(pid: u32, stray: &[(u32, SystemTime)]) {
+    if stray.is_empty() {
+        return;
+    }
+    for &(host, started) in stray {
+        let _ = Carried::new(host, started).signal(Signal::Terminate);
+    }
+    let said = format!(
+        "the instance {pid} started the session hosts {stray:?} with no runtime directory of its \
+         flow's: give the flow a `session_hosts::Runtime`, or `[sessions] host = false`"
+    );
+    // A second panic while one unwinds would abort the whole run.
+    if thread::panicking() {
+        eprintln!("{said}");
+    } else {
+        panic!("{said}");
     }
 }
 
@@ -1001,8 +1055,8 @@ pub fn ignore_state(repo: &Path) {
 struct Process {
     child: Option<Child>,
     pid: u32,
-    /// The runtime directory a hosted flow gave it, which holds its control directory; else
-    /// the one this process has (ADR 0312, step 7a).
+    /// The runtime directory its flow gave it, which holds its control directory; else the
+    /// one this process has (ADR 0312, steps 7a and 7b).
     runtime: Option<PathBuf>,
     /// When the process started, for one the harness did not start and found in a hosted
     /// flow's runtime directory: the end kills only that process.
@@ -1136,6 +1190,28 @@ impl Process {
             }
             thread::sleep(POLL);
         }
+    }
+
+    /// The session hosts it has as its children now, each with its start time, if its flow
+    /// gave it no runtime directory of its own: their sockets are in this process's control
+    /// directory, which may be the person's. A host's name is its executable's, and only
+    /// `oso-session-host` is looked for.
+    #[cfg(target_os = "macos")]
+    fn hosts_with_no_runtime(&self) -> Vec<(u32, SystemTime)> {
+        if self.runtime.is_some() {
+            return Vec::new();
+        }
+        let pid = self.pid.to_string();
+        // `pgrep` fails when none matches.
+        let Ok(listed) = output_of("pgrep", &["-P", &pid, "-x", "oso-session-host"]) else {
+            return Vec::new();
+        };
+        (listed.lines())
+            .filter_map(|line| {
+                let host = line.trim().parse().ok()?;
+                Some((host, start_time(host).ok()??))
+            })
+            .collect()
     }
 
     /// Its control directory, once there: in the runtime directory a hosted flow gave it, or
