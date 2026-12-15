@@ -29,7 +29,7 @@ use oso_core::minibuffer::PromptId;
 use super::feed::Feed;
 use crate::app::App;
 use crate::commands::agent_sessions::SPACES_LIST;
-use crate::sessions::attention::Attention;
+use crate::sessions::attention::{AsksBlink, Attention};
 use crate::sessions::hosted::{Hosted, Run};
 use crate::sessions::identity::SessionId;
 use crate::sessions::list::{Entry, Key, List};
@@ -57,6 +57,8 @@ pub(in crate::app) struct Watch {
     /// Other programs' sessions, read from Claude Code's registry: listed, never shown.
     externals: Vec<Entry>,
     attention: Attention,
+    /// The blink of `⚠ Agent asks` (ADR 0315, as amended).
+    asks: AsksBlink,
     list: List,
     spaces: Spaces,
     /// The spaces' pull requests (ADR 0243).
@@ -116,11 +118,12 @@ impl Watch {
 
 impl App {
     /// When a session's moment comes next: a screen change that waited for the feed's pace,
-    /// a notice or a blink of the marks, or the person's look at a session.
+    /// a notice or a blink of the marks or of `⚠ Agent asks`, or the person's look at a session.
     pub(in crate::app) fn sessions_deadline(&self) -> Option<Instant> {
         [
             self.watch.feed.due(),
             self.watch.attention.due(),
+            self.watch.asks.due(),
             self.watch.seen.due(),
             self.sessions_clock_due(),
             self.natives_deadline(),
@@ -142,6 +145,7 @@ impl App {
         if self.watch.seen.due().is_some_and(|due| now >= due) {
             self.session_seen();
         }
+        self.blink_asks(now);
         self.tick_sessions(now);
         self.natives_due(now);
         self.refresh_sessions();

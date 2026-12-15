@@ -59,7 +59,7 @@ pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
         Face::Prompt
     };
     [
-        span(status.agent, agent),
+        span(status.agent_drawn(), agent),
         span(status.dictation, dictation),
         span(waiting, Face::SessionAlert),
         span(done, Face::SessionDone),

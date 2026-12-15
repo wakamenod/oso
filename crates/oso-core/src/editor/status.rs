@@ -91,6 +91,8 @@ pub struct Status {
     pub agent: &'static str,
     /// An agent is connected, so the host draws [`Self::agent`] bright.
     pub agent_connected: bool,
+    /// [`Self::agent`] is a waiting question's, which blinks off now (ADR 0315, as amended).
+    agent_dark: bool,
     /// `● REC` while a dictation records, then `…` while it waits for its text, and `fix`
     /// while Claude fixes one, with a gap after it, after [`Self::agent`], or nothing (ADR 0175).
     pub dictation: &'static str,
@@ -167,6 +169,16 @@ pub struct Status {
 }
 
 impl Status {
+    /// What the host draws for [`Self::agent`]: blanks as wide while a waiting question's mark
+    /// blinks off, so nothing after it moves (ADR 0315, as amended). The text stays whole.
+    pub fn agent_drawn(&self) -> &'static str {
+        if self.agent_dark {
+            super::agent::AGENT_ASKS_DARK
+        } else {
+            self.agent
+        }
+    }
+
     /// The modeline as one string.
     pub fn modeline(&self) -> String {
         format!(
@@ -437,7 +449,7 @@ impl Editor {
         let agent = self.agent_channel();
         status.selected = id == tiled && self.prompts.is_empty();
         let frame_segments = self.shows_frame_segments(id, tiled);
-        status.agent = self.agent_mark(frame_segments, agent);
+        (status.agent, status.agent_dark) = self.agent_mark(frame_segments, agent);
         status.agent_connected = frame_segments && agent == super::AgentChannel::Connected;
         status.dictation = match self.dictation_mark() {
             _ if !frame_segments => "",
@@ -572,7 +584,7 @@ mod tests {
     use crate::buffer::Replacement;
     use crate::display_map::text_clusters;
     use crate::editor::AgentChannel;
-    use crate::editor::agent::AGENT_ASKS;
+    use crate::editor::agent::{AGENT_ASKS, AGENT_ASKS_DARK};
     use crate::editor::messages::CUT;
     use crate::frame::FrameSize;
     use crate::load::Builder;
@@ -1257,8 +1269,13 @@ mod tests {
         );
         editor.quit();
         assert_eq!(status(&editor).agent, AGENT_ASKS, "C-g put it back to wait");
+        // It blinks off as the host says: drawn as blanks as wide, its text whole; nothing
+        // waiting, it says `Agent`, drawn as it is.
+        editor.set_agent_asks_dark(true);
+        assert_eq!(status(&editor).agent, AGENT_ASKS);
+        assert_eq!(status(&editor).agent_drawn(), AGENT_ASKS_DARK);
         assert!(editor.withdraw_agent_question(id));
-        assert_eq!(status(&editor).agent, "Agent  ");
+        assert_eq!(status(&editor).agent_drawn(), "Agent  ");
     }
 
     #[test]

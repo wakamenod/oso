@@ -427,7 +427,7 @@ fn frame_marks(status: &Status) -> [Span<'_>; 4] {
     let (waiting, done) = sessions.split_at(sessions.find('●').unwrap_or(sessions.len()));
     [
         Span {
-            text: status.agent,
+            text: status.agent_drawn(),
             face: agent,
         },
         Span {

@@ -6,7 +6,9 @@
   narrow editing area; (step 6) defaults filled, taken or said; (step 8) two pull requests,
   and a tell's and a card's anchor. Amended 2026-12-15 (step 11, the orchestrator on the
   author's delegation): each float on its anchor's grid under cards; (step 9, the author's
-  answers through the orchestrator) one-row asks over a selected page on the echo row
+  answers through the orchestrator) one-row asks over a selected page on the echo row; (the
+  author's choice, through the orchestrator) `⚠ Agent asks` blinks, in "The waiting question's
+  mark blinks, as amended", below
 - Date: 2026-12-13
 
 ## Context
@@ -476,6 +478,30 @@ Each holds as the author answered.
 - Requests never take a key the person meant for something else.
 - With windows split side by side, asks move with the selected window instead of sitting in the
   frame's middle; the eye follows the cursor's window.
+
+## The waiting question's mark blinks, as amended
+
+Amended on 2026-12-15, the author's choice, through the orchestrator. As first decided (step 7),
+the modeline starts with `⚠ Agent asks · C-c C-j` while an agent's question waits, and it stood
+still. The author did not notice it.
+
+What holds now:
+
+- **It blinks** in the rhythm of the sessions' `⚠ N` (ADR 0121): three times dark then lit, each
+  phase 300 ms. Dark, it is drawn as blanks as wide, so nothing after it moves, in the modeline
+  and in the header's pill.
+- **When:** as a question comes to wait, as one is put back to wait (`C-g`), and as oso's window
+  is focused while one waits; then again every 5 s while one waits.
+- **Not while oso is not focused:** nothing is due then, so no timer runs. Nor while nothing
+  waits, as when the person went to the question with `C-c C-j`.
+- **Only the drawing blinks.** The status keeps the mark's text, so the agent channel's and
+  `get-state`'s modeline read `⚠ Agent asks` whole in a dark phase too: a flow or an agent that
+  reads it as the question comes is not met by blanks. The sessions' `⚠ N` is unchanged.
+
+`sessions/attention.rs` carries it out (`AsksBlink`, sharing the sessions' blink). The host tells
+the editor with `Editor::set_agent_asks_dark`, and draws `Status::agent_drawn`: two public-API
+lines approved with this amendment. Unit tests check the phases, the 5 s, the stop, the focus and
+what is drawn. No e2e flow changes.
 
 ## Open questions
 

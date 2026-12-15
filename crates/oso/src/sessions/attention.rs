@@ -2,6 +2,8 @@
 //! that enters needs input, failed, ready for review or done while it is not shown in a focused
 //! oso window is told about if it is still so 1 s later; several due within 2 s are told as
 //! one; and a session not shown that enters needs input or failed blinks the modeline's mark.
+//! An agent's question that waits for the person blinks `⚠ Agent asks` in the same rhythm, again
+//! every [`ASKS_AGAIN`] while it waits, and not while oso is not focused (ADR 0315, as amended).
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; this is pure, driven by the
 //! instants its caller gives, as the tracker is, so its tests need no clock.
@@ -29,6 +31,9 @@ pub const BLINK_PHASE: Duration = Duration::from_millis(300);
 
 /// How many times a mark blinks: dark then lit, each [`BLINK_PHASE`].
 pub const BLINKS: u32 = 3;
+
+/// How long after a blink of `⚠ Agent asks` starts the next one does, while a question waits.
+pub const ASKS_AGAIN: Duration = Duration::from_secs(5);
 
 /// `[sessions.notify]`: which kinds are told about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,6 +114,89 @@ struct Blink {
     next: u32,
 }
 
+impl Blink {
+    fn new(start: Instant) -> Self {
+        Self { start, next: 1 }
+    }
+
+    /// When its next phase starts.
+    fn due(self) -> Instant {
+        self.start + BLINK_PHASE * self.next
+    }
+
+    /// Whether the mark is dark at `now`, in a dark phase.
+    fn dark(self, now: Instant) -> bool {
+        let phase =
+            now.saturating_duration_since(self.start).as_millis() / BLINK_PHASE.as_millis().max(1);
+        phase < u128::from(2 * BLINKS) && phase.is_multiple_of(2)
+    }
+
+    /// Goes past the phases that started by `now`. Returns whether it still runs.
+    fn advance(&mut self, now: Instant) -> bool {
+        while self.next <= 2 * BLINKS && self.due() <= now {
+            self.next += 1;
+        }
+        self.next <= 2 * BLINKS
+    }
+}
+
+/// The blink of `⚠ Agent asks` (ADR 0315, as amended): a blink as a question comes, or as oso is
+/// focused while one waits, then one every [`ASKS_AGAIN`] while it waits. None while oso is not
+/// focused, so nothing is due then.
+#[derive(Debug, Default)]
+pub struct AsksBlink {
+    /// The questions that waited, and whether oso was focused, as last noted.
+    waiting: usize,
+    focused: bool,
+    blink: Option<Blink>,
+    /// When the next blink starts.
+    next: Option<Instant>,
+}
+
+impl AsksBlink {
+    /// At `now`, `waiting` questions wait for the person, and oso is `focused` or not.
+    pub fn note(&mut self, waiting: usize, focused: bool, now: Instant) {
+        let came = waiting > self.waiting || (focused && !self.focused);
+        self.waiting = waiting;
+        self.focused = focused;
+        if waiting == 0 || !focused {
+            self.blink = None;
+            self.next = None;
+        } else if came {
+            self.start(now);
+        }
+    }
+
+    fn start(&mut self, now: Instant) {
+        self.blink = Some(Blink::new(now));
+        self.next = Some(now + ASKS_AGAIN);
+    }
+
+    /// The next instant a phase starts or a blink does. `None` while nothing waits or oso is not
+    /// focused.
+    pub fn due(&self) -> Option<Instant> {
+        let phase = self.blink.map(Blink::due);
+        [phase, self.next].into_iter().flatten().min()
+    }
+
+    /// Goes past what started by `now`, a blink's phases or a new blink.
+    pub fn tick(&mut self, now: Instant) {
+        if let Some(blink) = &mut self.blink
+            && !blink.advance(now)
+        {
+            self.blink = None;
+        }
+        if self.next.is_some_and(|next| next <= now) {
+            self.start(now);
+        }
+    }
+
+    /// Whether the mark is dark at `now`.
+    pub fn dark(&self, now: Instant) -> bool {
+        self.blink.is_some_and(|blink| blink.dark(now))
+    }
+}
+
 impl Attention {
     #[cfg(test)]
     pub fn new(toggles: Toggles) -> Self {
@@ -136,10 +224,7 @@ impl Attention {
         self.pending.retain(|pending| pending.key != key);
         self.held.retain(|pending| pending.key != key);
         if !shown && matches!(state, State::NeedsInput(_) | State::Failed) {
-            self.blink = Some(Blink {
-                start: now,
-                next: 1,
-            });
+            self.blink = Some(Blink::new(now));
         }
         let Some(kind) = self.toggles.kind(state) else {
             return;
@@ -170,19 +255,13 @@ impl Attention {
             .told
             .filter(|_| !self.held.is_empty())
             .map(|told| told + MERGE);
-        let blink = self
-            .blink
-            .map(|blink| blink.start + BLINK_PHASE * blink.next);
+        let blink = self.blink.map(Blink::due);
         [pending, merged, blink].into_iter().flatten().min()
     }
 
     /// Whether the mark is dark at `now`, in a blink's dark phase.
     pub fn dark(&self, now: Instant) -> bool {
-        self.blink.is_some_and(|blink| {
-            let phase = now.saturating_duration_since(blink.start).as_millis()
-                / BLINK_PHASE.as_millis().max(1);
-            phase < u128::from(2 * BLINKS) && phase.is_multiple_of(2)
-        })
+        self.blink.is_some_and(|blink| blink.dark(now))
     }
 
     /// What is due at `now`: states that held for their delay, with `seen` saying where each
@@ -192,13 +271,10 @@ impl Attention {
         now: Instant,
         seen: impl Fn(SessionKey) -> Option<Seen>,
     ) -> Option<Notice> {
-        if let Some(blink) = &mut self.blink {
-            while blink.next <= 2 * BLINKS && blink.start + BLINK_PHASE * blink.next <= now {
-                blink.next += 1;
-            }
-            if blink.next > 2 * BLINKS {
-                self.blink = None;
-            }
+        if let Some(blink) = &mut self.blink
+            && !blink.advance(now)
+        {
+            self.blink = None;
         }
         let (due, waiting): (Vec<Pending>, Vec<Pending>) = self
             .pending
