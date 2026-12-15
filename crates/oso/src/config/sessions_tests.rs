@@ -349,3 +349,19 @@ fn wakes_are_on_and_end_unless_set() {
             .any(|said| said.contains("[sessions] wakes takes true or false"))
     );
 }
+
+#[test]
+fn sessions_start_through_a_host_only_once_host_is_true() {
+    let f = Fixture::new();
+    assert!(!f.parse("").settings.sessions.host);
+    let loaded = f.parse("[sessions]\nhost = true\n");
+    assert_eq!(messages(&loaded), Vec::<String>::new());
+    assert!(loaded.settings.sessions.host);
+    let loaded = f.parse("[sessions]\nhost = \"yes\"\n");
+    assert!(!loaded.settings.sessions.host);
+    assert!(
+        messages(&loaded)
+            .iter()
+            .any(|said| said.ends_with("[sessions] host takes true or false, not a string"))
+    );
+}

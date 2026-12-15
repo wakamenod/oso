@@ -30,9 +30,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use oso_platform::process;
 use oso_session_host::attach::{Attached, NotAttached, attach, hosts};
-use oso_session_host::wire::{
-    Attach, Claude, End, Refusal, StateDir, ToHost, VERSIONS, write_frame,
-};
+use oso_session_host::wire::{Attach, Claude, End, Refusal, StateDir, ToHost, write_frame};
 
 use super::{Connected, HOST_WRITE, Host, replay};
 use crate::sessions::hosts::{Seen, Unseen, look_one};
@@ -97,6 +95,17 @@ pub enum Why {
 }
 
 impl Why {
+    /// Why the person's `a` did not attach the host.
+    #[must_use]
+    pub fn not_attached(self) -> &'static str {
+        match self {
+            Self::Owned(_) => "another oso has it",
+            Self::NotStopped => "its session is not one stopped here",
+            Self::Unseen(unseen) => unseen.says(),
+            Self::NotAttached => "it could not be attached",
+        }
+    }
+
     /// What a stopped session's row says of its host, if it is this session's.
     #[must_use]
     pub fn says(self) -> Option<&'static str> {
@@ -120,7 +129,7 @@ pub struct Hosts {
 /// names, asking again within `busy` one another oso has.
 pub fn find(sessions: &HashSet<String>, busy: Duration) -> Hosts {
     let mut found = Hosts::default();
-    let Some(program) = super::wanted() else {
+    let Some(program) = super::present() else {
         return found;
     };
     let pids = match hosts() {
@@ -150,6 +159,36 @@ pub fn find(sessions: &HashSet<String>, busy: Duration) -> Hosts {
     found
 }
 
+/// Host `pid` alone, for the person's `a` in `*Session Hosts*` (step 7a): looked at, then
+/// attached as [`find`] attaches one, only if it is an orphaned host of this state directory
+/// whose session is `session`, one this oso has stopped. Another oso's is not waited for. Both
+/// lists are empty when it is gone or another state directory's.
+pub fn attach_one(pid: u32, session: String) -> Hosts {
+    let mut found = Hosts::default();
+    let Some(program) = super::present() else {
+        return found;
+    };
+    let hello = match attach_hello() {
+        Ok(hello) => hello,
+        Err(e) => {
+            log::warn!(
+                "session host {pid}: not attached, as the state directory was not read: {e}"
+            );
+            return found;
+        }
+    };
+    let sessions = HashSet::from([session]);
+    match one(pid, hello, (program.path(), Duration::ZERO), &sessions) {
+        Some(Ok(looked)) => found.looked.push(looked),
+        Some(Err(left)) => {
+            log::info!("session host {pid}: not attached: {:?}", left.why);
+            found.left.push(left);
+        }
+        None => {}
+    }
+    found
+}
+
 /// Host `pid`, looked at, then attached if it is an orphaned one of this state directory and
 /// one of `sessions`'; `None` for one gone, or of another state directory.
 fn one(
@@ -158,7 +197,7 @@ fn one(
     (program, busy): (&Path, Duration),
     sessions: &HashSet<String>,
 ) -> Option<Result<Looked, Left>> {
-    let seen = look_one(pid, VERSIONS, program)?;
+    let seen = look_one(pid, super::versions(), program)?;
     let left = |session: Option<String>, why| {
         Err(Left {
             pid,
@@ -243,7 +282,7 @@ fn attach_hello() -> std::io::Result<Attach> {
     let dir = oso_platform::privacy::state_dir().ok_or(std::io::ErrorKind::NotFound)?;
     let meta = std::fs::metadata(dir)?;
     Ok(Attach {
-        versions: VERSIONS,
+        versions: super::versions(),
         state_dir: StateDir {
             device: meta.dev(),
             inode: meta.ino(),
@@ -300,10 +339,12 @@ fn look(
     (connection.set_write_timeout(Some(HOST_WRITE))).map_err(|_| not(&hello.session))?;
     let gate = Gate::default();
     let asked = replay.asked;
+    let claude_started = UNIX_EPOCH + Duration::from_nanos(started_ns);
     let connected = Connected {
         host: Host::Attached(process::Carried::new(pid, started)),
         connection,
         claude,
+        claude_started,
     };
     let stream = Stream::start_through(connected, Some(replay), gate.deliver())
         .inspect_err(|e| log::warn!("session host {pid}: its stream did not start: {e}"))
@@ -311,7 +352,7 @@ fn look(
     Ok(Looked::Found(Box::new(Found {
         session: hello.session,
         claude,
-        claude_started: UNIX_EPOCH + Duration::from_nanos(started_ns),
+        claude_started,
         blob: hello.blob,
         orphaned: Duration::from_millis(hello.orphaned_ms),
         asked,

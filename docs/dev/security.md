@@ -1472,7 +1472,21 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     the far end of a socket pair it makes is itself, whose ancestry the system tells.
   - At start, a host is attached only if its look says it is orphaned, of this state
     directory, and runs a session the record has stopped; a host of wire version 1, which
-    refuses a look, is attached as before, and kept only so.
+    refuses a look, is attached as before, and kept only so. Since step 7a, every macOS build
+    attaches so, at its start and through `oso-restart`, whatever `[sessions] host` says: the key
+    decides only whether a new session starts through a host (off by default until step 7b).
+    What is attached is unchanged; only the builds that may attach are wider.
+  - `a` in `*Session Hosts*` (`session-host-attach`, `Person`) attaches the host at point only
+    if its row says it is orphaned, of this state directory, and its session is stopped here; it
+    is looked at again and attached as at start, and another oso's is not waited for.
+  - A host that crashes (its connection ends with no end of `claude`'s, while oso neither let it
+    go nor ended it, and its process is gone within 1 s) leaves its `claude` unread: one still
+    running 5 s later is sent `SIGTERM`, its group while it leads one, through
+    `process::Carried`, by its ID and the start its host said, so that a reused ID is never
+    signalled.
+  - Two dev hooks, in no release build (`just release-safety`): `OSO_DEV_HOST_ORPHAN_MS` asks
+    each host for a shorter orphan timeout, which a host takes only from its owner and only to
+    shorten; `OSO_DEV_HOST_VERSIONS` makes the versions an attach and a look say.
 - Its MCP tools reach oso only through the `oso mcp` stdio bridge and the agent channel, a Unix
   socket with a peer user check (and a native session's permission questions through the
   sessions' socket, above); no TCP port is opened. There is no code-execution tool, and

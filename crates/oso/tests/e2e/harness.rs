@@ -125,6 +125,9 @@ fn compositor_is_there() {
 /// cargo built them at are not. Only the binaries' own names are read from it.
 const BIN_DIR_VARIABLE: &str = "OSO_E2E_BIN_DIR";
 
+/// The variable that names the runtime directory, which holds the control directory.
+const RUNTIME_VARIABLE: &str = "XDG_RUNTIME_DIR";
+
 /// Where to run the binary cargo built at `built`, given as `env!("CARGO_BIN_EXE_<name>")`:
 /// there, or under the same name in the absolute directory [`BIN_DIR_VARIABLE`] names. Panics
 /// if that is not an absolute directory, or has no such file.
@@ -339,6 +342,7 @@ impl App {
             process: Process {
                 child: None,
                 pid,
+                runtime: None,
                 log: Arc::new(Mutex::new(Vec::new())),
                 log_reader: None,
                 #[cfg(target_os = "macos")]
@@ -756,18 +760,19 @@ impl App {
             .chain(args)
             .map(OsString::from)
             .collect();
+        let (inherit, set) = self.process.client_env();
         let mut child = spawn(&Spawn {
             executable: &oso(),
             args: &args,
             cwd: None,
             project: None,
-            inherit: &["XDG_RUNTIME_DIR"],
+            inherit,
             stdin: Source::Closed,
             stdout: Sink::Piped,
             stderr: Sink::Null,
             own_process_group: false,
             own_session: false,
-            set: &[],
+            set: &set,
             terminal: None,
             pass_fd: None,
             args_logged: true,
@@ -792,10 +797,8 @@ impl App {
     /// [`App::mcp`], with `OSO_SESSION` set to `session`, as a hosted session's bridge has it
     /// (ADR 0121).
     pub fn mcp_claiming(&self, requests: &Path, session: Option<&str>) -> Child {
-        let set: Vec<(&str, &std::ffi::OsStr)> = session
-            .map(|id| ("OSO_SESSION", std::ffi::OsStr::new(id)))
-            .into_iter()
-            .collect();
+        let (inherit, mut set) = self.process.client_env();
+        set.extend(session.map(|id| ("OSO_SESSION", std::ffi::OsStr::new(id))));
         let pid = self.pid().to_string();
         let args: Vec<OsString> = vec![
             "mcp".into(),
@@ -809,7 +812,7 @@ impl App {
             args: &args,
             cwd: None,
             project: None,
-            inherit: &["XDG_RUNTIME_DIR"],
+            inherit,
             stdin: Source::Closed,
             stdout: Sink::Piped,
             stderr: Sink::Null,
@@ -842,6 +845,16 @@ impl App {
         let _ = self.reader.read_line(&mut first_line);
         let _ = reader.read_line(&mut second_line);
         (first_line, second_line)
+    }
+
+    /// Kills the instance with `SIGKILL`, as a crash ends it, and waits for it (ADR 0312, step
+    /// 7a): only the harness's own child, by the handle it spawned. What it leaves in its
+    /// control directory is removed as the instance goes.
+    pub fn crash(mut self) {
+        let child =
+            (self.process.child.as_mut()).expect("only an instance the harness started is crashed");
+        child.kill().expect("cannot kill the instance");
+        let _ = child.wait();
     }
 
     /// Stops the instance and returns the end of its log, whole and raw. For
@@ -954,6 +967,9 @@ pub fn ignore_state(repo: &Path) {
 struct Process {
     child: Option<Child>,
     pid: u32,
+    /// The runtime directory a hosted flow gave it, which holds its control directory; else
+    /// the one this process has (ADR 0312, step 7a).
+    runtime: Option<PathBuf>,
     log: Arc<Mutex<Vec<u8>>>,
     log_reader: Option<JoinHandle<()>>,
     /// When the harness started it or first reached it.
@@ -976,6 +992,9 @@ impl Process {
             set.push((STATE_DIR_VARIABLE, state.as_os_str()));
         }
         let set = set.as_slice();
+        let runtime = (set.iter())
+            .find(|(name, _)| *name == RUNTIME_VARIABLE)
+            .map(|(_, path)| PathBuf::from(path));
         let mut child = spawn(&Spawn {
             executable: &oso(),
             args,
@@ -1002,6 +1021,7 @@ impl Process {
         Self {
             pid: child.id(),
             child: Some(child),
+            runtime,
             log,
             log_reader: Some(log_reader),
             #[cfg(target_os = "macos")]
@@ -1071,12 +1091,35 @@ impl Process {
                 "the instance did not listen within {TIMEOUT:?}"
             );
             // The directory may not exist yet, on a first run.
-            if let Ok(dir) = ControlDir::open_existing()
+            if let Ok(dir) = self.control_dir()
                 && let Ok((_, stream)) = dir.connect(Socket::Dev, Some(pid))
             {
                 return (dir, stream);
             }
             thread::sleep(POLL);
+        }
+    }
+
+    /// Its control directory, once there: in the runtime directory a hosted flow gave it, or
+    /// this process's.
+    fn control_dir(&self) -> std::io::Result<ControlDir> {
+        match &self.runtime {
+            Some(runtime) if runtime.join("oso").is_dir() => ControlDir::at(runtime.join("oso")),
+            Some(_) => Err(std::io::ErrorKind::NotFound.into()),
+            None => ControlDir::open_existing(),
+        }
+    }
+
+    /// What a client of its sockets inherits and is set, to find them.
+    fn client_env(
+        &self,
+    ) -> (
+        &'static [&'static str],
+        Vec<(&'static str, &std::ffi::OsStr)>,
+    ) {
+        match &self.runtime {
+            Some(runtime) => (&[], vec![(RUNTIME_VARIABLE, runtime.as_os_str())]),
+            None => (&[RUNTIME_VARIABLE], Vec::new()),
         }
     }
 }
@@ -1093,7 +1136,7 @@ impl Drop for Process {
             kill(self.pid);
         }
         let pid = self.pid;
-        if let Ok(dir) = ControlDir::open_existing() {
+        if let Ok(dir) = self.control_dir() {
             remove_files_of(pid, dir.path());
         }
         // After the instance is gone, so that the whole log shows.

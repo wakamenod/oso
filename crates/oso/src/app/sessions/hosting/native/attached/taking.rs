@@ -117,7 +117,7 @@ impl App {
     }
 
     /// The stopped native session named `id`, with its buffer.
-    fn stopped_native(&self, id: &str) -> Option<SessionKey> {
+    pub(in crate::app) fn stopped_native(&self, id: &str) -> Option<SessionKey> {
         (self.hosting.table.iter())
             .find(|session| session.id.as_str() == id)
             .filter(|session| session.native && session.run == Run::Stopped)
@@ -127,7 +127,11 @@ impl App {
 
     /// Takes over the session of `found`, a host attached, after a restart if `restarted`: its
     /// name, or `None` if it is no longer stopped, and the host is ended.
-    fn take_over_host(&mut self, found: found::Found, restarted: bool) -> Option<String> {
+    pub(in crate::app) fn take_over_host(
+        &mut self,
+        found: found::Found,
+        restarted: bool,
+    ) -> Option<String> {
         let blob = host_blob::read(&found.blob);
         let key = self.stopped_native(&found.session);
         let resume = key.and_then(|key| {
@@ -227,7 +231,7 @@ impl App {
     }
 
     /// Session `id`'s `claude` ended while no oso was attached, as `end` says.
-    fn host_ended(&mut self, id: &str, end: End) {
+    pub(in crate::app) fn host_ended(&mut self, id: &str, end: End) {
         let Some(key) = self.stopped_native(id) else {
             return;
         };

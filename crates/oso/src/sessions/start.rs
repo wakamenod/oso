@@ -215,6 +215,9 @@ pub struct NativeOrder {
     /// The session's TUI `claude`, which may still run: the start waits for it to be gone
     /// first (part 4d-2).
     pub tui_to_end: Option<super::hosted::TuiProcess>,
+    /// `[sessions] host`: whether it starts through a host of its own (ADR 0312).
+    #[cfg_attr(not(unix), expect(dead_code, reason = "hosts run on Unix only"))]
+    pub host: bool,
 }
 
 /// The terminal a session runs in, as the app gives it.

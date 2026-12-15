@@ -7,20 +7,20 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use oso_core::buffer::{Buffer, Mode};
-use oso_session_host::wire::{StateDir, VERSIONS};
+use oso_session_host::wire::StateDir;
 
 use super::state::{Left, Stop};
 use crate::app::{App, UserEvent};
 use crate::sessions::hosted::Run;
 use crate::sessions::hosts::{Known, Seen, about, look_all, row, state_dir};
-use crate::sessions::stream::host::{beside, found};
+use crate::sessions::stream::host::{beside, found, versions};
 use crate::sessions::worker::SessionKey;
 
 /// The list's buffer's name.
 const LIST: &str = "*Session Hosts*";
 
 /// The list's first line, above the rows.
-const HEADER: &str = "Session hosts: k stops the one at point, g looks again\n";
+const HEADER: &str = "Session hosts: a attaches the one at point, k stops it, g looks again\n";
 
 /// What the look found: every host, or why none was looked at; and this oso's state directory.
 #[derive(Debug)]
@@ -52,7 +52,7 @@ impl App {
             .name("oso-session-hosts".into())
             .spawn(move || {
                 let listed = Listed {
-                    seen: look_all(VERSIONS, &program).or_else(|e| match e.kind() {
+                    seen: look_all(versions(), &program).or_else(|e| match e.kind() {
                         // No private directory: no host has run.
                         std::io::ErrorKind::NotFound => Ok(Vec::new()),
                         _ => Err(e.to_string()),
@@ -90,6 +90,7 @@ impl App {
             ),
         };
         self.hosting.hosts.rows = rows;
+        self.hosting.hosts.state_dir = listed.state_dir;
         self.editor.set_internal_text(buffer, &text);
         self.request_redraw();
     }
@@ -112,20 +113,11 @@ impl App {
         if let Some(stop) = self.take_asked_stop() {
             return self.stop_asked(stop);
         }
-        let current = self.editor.window().buffer();
-        if self.hosting.hosts.buffer != Some(current) {
-            return self.editor.message("Not in *Session Hosts*");
-        }
-        let cursor = self.editor.window().selections.primary().cursor;
-        let line = (self.editor.current().1.text()).offset_to_point(cursor).row;
-        let Some(seen) = line
-            .checked_sub(1)
-            .and_then(|at| self.hosting.hosts.rows.get(at))
-        else {
-            return self.editor.message("No session host on this line");
+        let Some(seen) = self.host_at_point() else {
+            return;
         };
         let (pid, here) = (seen.pid, self.hosting.natives.hosts_here());
-        let about = about(seen, &self.known(None));
+        let about = about(&seen, &self.known(None));
         if let Some(&key) = here.get(&pid) {
             let name = (self.hosting.table.get(key)).map_or("", |session| session.name.as_str());
             let question = format!("Stop session {name}? Its host {pid} ends with it.");
@@ -138,6 +130,26 @@ impl App {
         };
         let question = format!("Stop session host {pid} ({about})? It ends its claude.");
         self.ask_host_stop(question, Stop::Host { pid, started });
+    }
+
+    /// The host on the line at point in `*Session Hosts*`; `None`, said, when point is
+    /// elsewhere.
+    pub(super) fn host_at_point(&mut self) -> Option<Seen> {
+        let current = self.editor.window().buffer();
+        if self.hosting.hosts.buffer != Some(current) {
+            self.editor.message("Not in *Session Hosts*");
+            return None;
+        }
+        let cursor = self.editor.window().selections.primary().cursor;
+        let line = (self.editor.current().1.text()).offset_to_point(cursor).row;
+        let seen = line
+            .checked_sub(1)
+            .and_then(|at| self.hosting.hosts.rows.get(at))
+            .cloned();
+        if seen.is_none() {
+            self.editor.message("No session host on this line");
+        }
+        seen
     }
 
     /// The hosts `found::find` left, after a restart if `restarted`: each of a session stopped

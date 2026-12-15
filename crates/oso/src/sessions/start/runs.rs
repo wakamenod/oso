@@ -75,7 +75,13 @@ fn start_native(
     let blob = start_blob(&set, &given);
     let mut out = given.out;
     #[cfg(unix)]
-    let mut out = match through_host(launch, directory, project, (&inherit, &set), &blob) {
+    let mut out = match through_host(
+        launch,
+        (directory, project),
+        (&inherit, &set),
+        &blob,
+        given.host,
+    ) {
         Some(connected) => {
             if let Some(ask) = &given.past {
                 out(Out::Past(Box::new(past::read(ask, directory))));
@@ -133,19 +139,20 @@ fn start_blob(set: &[(&str, &std::ffi::OsStr)], given: &NativeOrder) -> Vec<u8> 
     .unwrap_or_default()
 }
 
-/// The host that started `claude`, in a dev build that starts sessions through their hosts
-/// (ADR 0312, step 3b); `None` if none did, and oso starts it.
+/// The host that started `claude`, while `on`, `[sessions] host`, or the dev switch says to
+/// start sessions through their hosts (ADR 0312, step 3b, step 7a); `None` if none did, and oso
+/// starts it.
 #[cfg(unix)]
 fn through_host(
     launch: &Launch,
-    directory: &Path,
-    project: Option<&Path>,
+    (directory, project): (&Path, Option<&Path>),
     (inherit, set): (&[&str], &[(&str, &std::ffi::OsStr)]),
     blob: &[u8],
+    on: bool,
 ) -> Option<super::super::stream::host::Connected> {
     use super::super::command::SESSION_VARIABLE;
     use super::super::stream::host;
-    let host = host::wanted()?;
+    let host = host::wanted(on)?;
     let state_dir = oso_platform::privacy::state_dir()?;
     let session = (set.iter()).find(|(name, _)| *name == SESSION_VARIABLE);
     let claude = host::ClaudeStart {

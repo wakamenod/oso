@@ -1367,6 +1367,7 @@ pane_width = 52                      # the *Spaces* pane's columns, 24 to 80 (44
 mode = "tui"                         # new sessions host Claude Code's TUI in a terminal ("native" by default, in trusted projects)
 wakes = false                        # a worker's turn end wakes its space's orchestrator no more (on by default)
 wake = "failure"                     # which ends wake it: "end", "failure", "all", "quiet" or "none" ("end" by default)
+host = true                          # on macOS, start each new native session through a host that outlives a crash (off by default)
 
 [sessions.notify]                    # which states ask for your attention
 needs_input = true
@@ -1565,13 +1566,19 @@ resume says why, and the fork runs in a terminal. One that `M-x oso-restart` cou
 says why in its conversation and under its row in `*Spaces*`.
 
 A session host keeps a native session's `claude` running when oso crashes, for at most 30
-minutes, and the next oso attaches it; so far only a dev build with `OSO_DEV_SESSION_HOST=1`
-starts sessions through hosts. `M-x session-hosts` lists every host in oso's private directory in
+minutes, and the next oso attaches it. On macOS, `host = true` under `[sessions]` starts each new
+native session through a host (off by default for now). It decides only what new sessions start
+through: whatever it says, oso attaches at its start the hosts of its own state directory's
+stopped sessions, so turning it off loses no session that runs. A session whose host crashes
+says `claude's host ended unexpectedly.` and stays stopped; its `claude` is ended if it still
+runs 5 s later. `M-x session-hosts` lists every host in oso's private directory in
 `*Session Hosts*`: its process ID, its session, whether it is this oso's state directory's or
 another's, whether it is attached here, to another oso, or orphaned and for how long, and whether
 its `claude` runs; or why it could not be looked at (unreachable, unverified, from an older or a
-newer oso). Looking changes nothing. `g` looks again, and `k` stops the host at point after a
-question: one attached here stops as `session-stop` stops its session, and any other is sent
+newer oso). Looking changes nothing. `g` looks again, and `a` attaches the host at point: an
+orphaned one of this oso's state directory whose session is stopped here, as one another oso of
+the same state directory left when it crashed, which no oso takes by itself while this one runs.
+`k` stops the host at point after a question: one attached here stops as `session-stop` stops its session, and any other is sent
 `SIGTERM`, which ends its `claude`, then the host. One unreachable or unverified is listed but
 never stopped, as its process ID may be another program's by then. When oso starts and leaves
 hosts of its own state directory unattached, or hosts it could not look at, the echo area says

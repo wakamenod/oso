@@ -352,3 +352,18 @@ fn while_spaces_are_off_their_commands_say_so_before_any_prompt_opens() {
         "on again, space-switch reads a space"
     );
 }
+
+/// `M-x` lists `session-hosts` from any buffer, as the echo tells the person to run it, and `g`
+/// in `*Session Hosts*` looks again: `g` runs a command of its own, as `M-x` leaves out one
+/// bound only in a keymap not active (ADR 0312, step 7a).
+#[test]
+fn m_x_lists_session_hosts_anywhere_and_g_looks_again_in_the_list() {
+    let (mut d, mut editor) = (Dispatcher::new(), editor());
+    let listed = d.command_candidates(&editor);
+    assert!(listed.iter().any(|item| item.text() == "session-hosts"));
+    let list = editor.add_internal_buffer("*Session Hosts*", Mode::SessionHosts);
+    editor.set_internal_text(list, "Session hosts\n");
+    editor.show(list);
+    send(&mut d, &mut editor, "g");
+    assert_eq!(editor.take_session_requests(), [SessionRequest::Hosts]);
+}

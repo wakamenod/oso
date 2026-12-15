@@ -69,7 +69,28 @@ impl super::NativeSessions {
     }
 }
 
+/// What a session's rows say when its host crashed (ADR 0312, section 9).
+const HOST_CRASHED: &str = "claude's host ended unexpectedly.";
+
 impl App {
+    /// Whether native session `key`'s host ended with no end of its `claude`'s said.
+    pub(super) fn native_host_crashed(&self, key: SessionKey) -> bool {
+        let native = self.hosting.natives.map.get(&key);
+        native
+            .and_then(|native| native.stream.as_ref())
+            .is_some_and(crate::sessions::stream::Stream::host_crashed)
+    }
+
+    /// Says in native session `key`'s rows that its host crashed: the session is stopped,
+    /// and is not resumed by itself.
+    pub(super) fn note_host_crashed(&mut self, key: SessionKey) {
+        let Some(native) = self.hosting.natives.map.get_mut(&key) else {
+            return;
+        };
+        let change = native.rows.note(HOST_CRASHED);
+        super::draw(&mut self.editor, native, [change]);
+    }
+
     /// Drops from `events` of native session `key`, taken over from its host, what its
     /// transcript drew already, until the first message it did not draw.
     pub(super) fn drop_attached_repeats(&mut self, key: SessionKey, events: &mut Vec<Event>) {

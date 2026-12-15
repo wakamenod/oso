@@ -72,6 +72,8 @@ fn played(first: Option<&str>) -> Played {
         host: super::Host::Child(Arc::clone(&process)),
         connection: ours,
         claude: CLAUDE,
+        // No process started then: a signal by `Carried`'s rules reaches none.
+        claude_started: std::time::UNIX_EPOCH,
     };
     let stream = Stream::through(
         connected,
@@ -248,6 +250,8 @@ fn attached(lines: &[(u64, Kind, &str)], floor: u64) -> Played {
         host: super::Host::Child(Arc::clone(&process)),
         connection: ours,
         claude: CLAUDE,
+        // No process started then: a signal by `Carried`'s rules reaches none.
+        claude_started: std::time::UNIX_EPOCH,
     };
     let deliver = Box::new(move |out| into.lock().unwrap().push(out));
     let stream = Stream::start_through(connected, Some(replay), deliver).unwrap();
@@ -347,6 +351,7 @@ fn signals_go_as_frames_and_the_end_comes_with_its_code() {
         })
     ));
     assert_eq!(played.stream.pid(), None, "the host reaped it");
+    assert!(!played.stream.host_crashed(), "an end said is no crash");
 }
 
 /// A connection that ends with no end says one with no status. The host's end is shut down
@@ -362,6 +367,25 @@ fn a_connection_gone_ends_the_stream() {
         played.outs.lock().unwrap().last(),
         Some(Out::Ended { status: None, .. })
     ));
+    // The host still runs: it let this oso go, and is no crash.
+    assert!(!played.stream.host_crashed());
+}
+
+/// A host whose process ended with no end of `claude`'s said crashed (ADR 0312, section 9): the
+/// stream says so before its end is handed on. Its `claude` here is no process that started
+/// when the host said, so the check 5 s later signals nothing.
+#[test]
+fn a_host_gone_with_no_end_said_crashed() {
+    let played = played(None);
+    {
+        let mut process = super::lock(&played.process);
+        process.kill().unwrap();
+        let _ = process.wait();
+    }
+    played.host.shutdown();
+    let ended = || matches!(played.outs.lock().unwrap().last(), Some(Out::Ended { .. }));
+    assert!(eventually(ended), "no end");
+    assert!(played.stream.host_crashed());
 }
 
 /// As oso exits, the host is sent `SIGTERM`, which it ends `claude` at (question 3).

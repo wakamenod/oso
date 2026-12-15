@@ -21,6 +21,7 @@ mod agents;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 mod browser;
 mod own_extensions;
+mod sessions;
 
 /// The configuration's thread, what has been said of the file, and the settings in force.
 pub(super) struct Configuration {
@@ -137,12 +138,6 @@ impl Configuration {
         &self.in_force.theme
     }
 
-    /// `[sessions] claude` in force: the executable a hosted session runs, by absolute path, if
-    /// the file names one (ADR 0121).
-    pub(super) fn session_claude(&self) -> Option<&std::path::Path> {
-        self.in_force.sessions.claude.as_deref()
-    }
-
     /// `[dictation]` in force, for the next dictation (ADR 0175).
     pub(super) fn dictation(&self) -> &crate::config::Dictation {
         &self.in_force.dictation
@@ -185,12 +180,6 @@ impl Configuration {
         self.in_force.sessions.wake_rule()
     }
 
-    /// `[sessions] steer_worktrees` in force: whether a session oso starts gets the hook that
-    /// steers Claude away from its own worktree tools (ADR 0121, Q15).
-    pub(super) fn steer_worktrees(&self) -> bool {
-        self.in_force.sessions.steer_worktrees
-    }
-
     /// `[sessions] archive_closes_buffers` in force (ADR 0275, Q6).
     pub(super) fn archive_closes_buffers(&self) -> bool {
         !self.in_force.sessions.keep_archived_buffers
@@ -229,11 +218,6 @@ impl Configuration {
                 self.name
             )
         })
-    }
-
-    /// `[sessions] env` in force: the variables a hosted session takes from oso's environment.
-    pub(super) fn session_env(&self) -> &[String] {
-        &self.in_force.sessions.env
     }
 
     /// Takes `name`, remembered with the theme shown last, as the default theme in force,

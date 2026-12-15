@@ -63,6 +63,15 @@ impl Process {
         }
     }
 
+    /// Whether its host ended with no end of its `claude`'s said (ADR 0312, section 9).
+    pub(super) fn host_crashed(&self) -> bool {
+        #[cfg(unix)]
+        if let Self::Hosted(hosted) = self {
+            return hosted.crashed();
+        }
+        false
+    }
+
     /// Keeps `blob` in its host for the next oso, if a host runs it (ADR 0312, step 4a).
     pub(super) fn keep_in_host(&self, blob: Vec<u8>) {
         #[cfg(unix)]
