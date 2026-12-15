@@ -148,6 +148,33 @@ pub(super) fn push_state(
     None
 }
 
+/// Writes the size of `window`'s primary region into `out`, `3L 70c`, with a gap before it: the
+/// lines it touches and its characters. Nothing while its regions do not show, nor where the
+/// state says no position: a terminal, a page, a picture or a PDF, `*Spaces*`, or a buffer that
+/// may hold secrets or is not judged yet (ADR 0300, Q5). Its rope gives both counts in
+/// logarithmic time, so a whole large buffer's region costs as little as a word's.
+pub(super) fn push_region(out: &mut String, window: &Window, buffer: &Buffer) {
+    out.clear();
+    let no_position = buffer.is_terminal()
+        || buffer.is_page()
+        || buffer.is_viewed()
+        || (buffer.mode() == Mode::Sessions && !buffer.mode_note().is_empty())
+        || !matches!(buffer.verdict(), Verdict::Ordinary);
+    if no_position || !window.selections.mark_active().is_active() {
+        return;
+    }
+    let range = window.selections.primary().range();
+    let text = buffer.text();
+    let (start, end) = (
+        text.offset_to_point(range.start),
+        text.offset_to_point(range.end),
+    );
+    // An end at a line's start leaves that line out, unless the region is on one line.
+    let lines = end.row - start.row + usize::from(end.column > 0 || end.row == start.row);
+    let chars = text.offset_to_char(range.end) - text.offset_to_char(range.start);
+    let _ = write!(out, "{GAP}{lines}L {chars}c");
+}
+
 /// Whether a buffer of `mode` says what follows its mode in place of an encoding.
 fn notes_in_place_of_encoding(mode: Mode) -> bool {
     matches!(

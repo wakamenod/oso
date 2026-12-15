@@ -5970,6 +5970,7 @@ pub oso_core::editor::Status::lsp_face: oso_core::editor::ServerFace
 pub oso_core::editor::Status::name: alloc::string::String
 pub oso_core::editor::Status::page: alloc::string::String
 pub oso_core::editor::Status::project: alloc::string::String
+pub oso_core::editor::Status::region: alloc::string::String
 pub oso_core::editor::Status::restricted: &'static str
 pub oso_core::editor::Status::selected: bool
 pub oso_core::editor::Status::sessions: alloc::string::String

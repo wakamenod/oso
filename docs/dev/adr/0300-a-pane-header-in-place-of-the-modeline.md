@@ -184,6 +184,19 @@ anyone who prefers it. A change applies at once, and the layout is redone as on 
   unless they ask for headers. The text-grid snapshots ask for them, and draw each window's
   status row first. Two scenarios, `status_modeline_and_echo` and `windows_right`, keep the
   modeline layout.
+- **PR 4, Q5:** while the selected window's region shows, `Status::region` says its size, the
+  primary region's alone: `3L 70c`, the lines it touches and its characters, counted by the
+  rope in logarithmic time.
+  - It comes after the position in the header's right group. A narrow row drops it after the
+    server's state and before the position.
+  - Under the modeline layout, and in get-state's `modeline`, it comes after the state, so a
+    narrow modeline cuts it before the position. The author approved this change to
+    get-state's string (2026-12-15, through the orchestrator).
+  - ADR 0294's agent allowlist leaves it out.
+  - It says nothing where the state says no position: a terminal, a page, a picture or a PDF,
+    `*Spaces*`, or a buffer that may hold secrets or is not judged yet.
+- **Q6** was built by ADR 0315's step 5 (#1194): the floating terminal, as every buffer float,
+  has its buffer's name on its top edge in the selected header's pill.
 - **A gap until ADR 0313's L3**, accepted by the author (2026-12-15, through the
   orchestrator). While the selected window shows a page, which has no header row (ADR 0314),
   nothing shows what its header would say. That is the page's state (its security, where the

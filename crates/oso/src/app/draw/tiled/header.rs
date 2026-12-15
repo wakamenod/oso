@@ -5,13 +5,14 @@
 //!
 //! - **Left:** the warnings, then the pill: the modified mark (`●`, or `%` while read-only,
 //!   drawn as a lock where marks are images), the name and the mode, dimmed.
-//! - **Right:** the frame's marks, the position, the language server and its counts, a note
+//! - **Right:** the frame's marks, the position, the region's size while one shows, the
+//!   language server and its counts, a note
 //!   (a terminal's title, a session's usage), what waits for the person, the project, the
 //!   space, the encoding unless it is `UTF-8 LF`, and `Def`, two blanks between them.
 //! - **Between:** a hairline, over the blanks the two groups leave.
 //! - **A narrow row** drops the encoding, what waits, the space, the project, the note (cut at
-//!   its end first), the mode, the server's state and the position, in that order. The
-//!   warnings, the pill's name and mark, the counts and the frame's marks stay.
+//!   its end first), the mode, the server's state, the region's size and the position, in that
+//!   order. The warnings, the pill's name and mark, the counts and the frame's marks stay.
 //! - **A window not selected** keeps its warnings, its pill and its error and warning counts.
 
 use oso_core::display_map::text_clusters;
@@ -169,9 +170,11 @@ const PER_SEGMENT: usize = SEGMENT_SPANS + 1;
 const SEGMENT_SPANS: usize = 4;
 
 /// The right group's segments.
-const SEGMENTS: usize = 10;
+const SEGMENTS: usize = 11;
 /// Where the note is among them.
-const NOTE_AT: usize = 3;
+const NOTE_AT: usize = 4;
+/// Where the error and warning counts are among them, which a window not selected keeps.
+const COUNTS_AT: usize = 3;
 
 /// The ranks of the segments in the order a narrow row drops them, from the first (ADR 0300);
 /// 0 never drops.
@@ -182,7 +185,8 @@ const PROJECT: u8 = 4;
 const NOTE: u8 = 5;
 const MODE: u8 = 6;
 const SERVER: u8 = 7;
-const POSITION: u8 = 8;
+const REGION: u8 = 8;
+const POSITION: u8 = 9;
 
 /// `span` again: a [`Span`] is not `Copy`.
 fn again<'a>(span: &Span<'a>) -> Span<'a> {
@@ -466,7 +470,7 @@ fn right_group<'a>(status: &'a Status, plain: Face) -> [Segment<'a>; SEGMENTS] {
     });
     if !status.selected {
         return std::array::from_fn(|at| match at {
-            2 => trimmed([again(&errors), again(&warnings), none(), none()], 0),
+            COUNTS_AT => trimmed([again(&errors), again(&warnings), none(), none()], 0),
             _ => Segment {
                 spans: blank(plain),
                 rank: 0,
@@ -491,6 +495,7 @@ fn right_group<'a>(status: &'a Status, plain: Face) -> [Segment<'a>; SEGMENTS] {
     };
     [
         one(split.before, plain, POSITION),
+        one(&status.region, plain, REGION),
         one(&status.lsp, server, SERVER),
         trimmed([errors, warnings, information, none()], 0),
         trimmed([a, toned, c, none()], NOTE),

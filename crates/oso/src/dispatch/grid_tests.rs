@@ -151,6 +151,7 @@ fn flashing_grid(editor: &Editor, flashing: bool) -> String {
             &status.lsp_counts[..],
             &status.waits[..],
             &status.state[..],
+            &status.region[..],
         ];
         let edge = if status.selected { '=' } else { '-' };
         let start = lines.len();
@@ -1550,6 +1551,18 @@ mod scenarios {
         keys(&mut dispatcher, &mut editor, "C-g");
         frame(&editor, "C-g: the window as it was");
         assert_frames("project_search_behind", b"", &frames);
+    }
+
+    /// While a region shows, the status row says the lines it touches and its characters after
+    /// the state, and `C-g` takes them away with it (ADR 0300, Q5).
+    #[test]
+    fn a_regions_size_follows_the_state_while_it_shows() {
+        check_frame(
+            "status_region_size",
+            "日本語\nab\n",
+            (4, 50),
+            &["C-SPC C-f C-f", "C-n", "C-g"],
+        );
     }
 
     #[test]

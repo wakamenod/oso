@@ -134,6 +134,10 @@ pub struct Status {
     state_tone: Option<(Range<usize>, Severity)>,
     /// Where the mode and the encoding are in [`Self::state`] (ADR 0300).
     state_at: StateAt,
+    /// The size of the selected window's region while it shows, `3L 70c`, with a gap before
+    /// it, after [`Self::state`], or nothing (ADR 0300, Q5). get-state's modeline says it; the
+    /// agent channel's does not (ADR 0294).
+    pub region: String,
     /// A web page's buffer's words after `Page`, its site, its path, its title and how far it
     /// has loaded, fitted to the row (ADR 0206, B2c), or nothing. The host draws them as
     /// [`Status::page_parts`] splits them.
@@ -166,7 +170,7 @@ impl Status {
     /// The modeline as one string.
     pub fn modeline(&self) -> String {
         format!(
-            "{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             self.agent,
             self.dictation,
             self.sessions,
@@ -179,6 +183,7 @@ impl Status {
             self.lsp_counts,
             self.waits,
             self.state,
+            self.region,
             self.page
         )
     }
@@ -471,6 +476,10 @@ impl Editor {
 
         push_server(status, buffer);
         push_waits(&mut status.waits, buffer);
+        status.region.clear();
+        if id == tiled {
+            state::push_region(&mut status.region, window, buffer);
+        }
         let marker = marker(buffer);
         // These parts are ASCII, so their bytes are their cells.
         let others = status.agent.len()
@@ -486,6 +495,7 @@ impl Editor {
             + status.lsp.len()
             + status.lsp_counts.len()
             + status.waits.len()
+            + status.region.len()
             + text_cells(&status.state);
         let columns = regions.header.columns;
         let cells = name_cells(status, named, note, others, columns);
@@ -1277,6 +1287,72 @@ mod tests {
             status(&editor).state,
             "1:1 (3 cursors)  Fundamental  UTF-8 LF"
         );
+    }
+
+    /// `editor`'s primary selection from `mark` to `cursor`, its region shown.
+    fn select(editor: &mut Editor, mark: usize, cursor: usize) {
+        let selection = Selection {
+            mark: Some(mark),
+            ..Selection::at(cursor)
+        };
+        let selections = &mut editor.current_mut().0.selections;
+        *selections = SelectionSet::from_parts(vec![selection], 0).unwrap();
+        selections.set_mark_active(crate::selection::MarkActive::Active);
+    }
+
+    #[test]
+    fn a_region_says_the_lines_it_touches_and_its_characters_after_the_state() {
+        let mut editor = editor("ab\ncd\nef");
+        select(&mut editor, 1, 4);
+        let shown = status(&editor);
+        assert_eq!(shown.region, "  2L 3c");
+        assert_eq!(
+            shown.modeline(),
+            "-- notes.md  2:1  Fundamental  UTF-8 LF  2L 3c"
+        );
+        // Backwards, the same; an end at a line's start leaves that line out.
+        select(&mut editor, 6, 0);
+        assert_eq!(status(&editor).region, "  2L 6c");
+        // Shown with nothing in it, one line and no characters.
+        select(&mut editor, 4, 4);
+        assert_eq!(status(&editor).region, "  1L 0c");
+    }
+
+    #[test]
+    fn a_region_counts_characters_not_bytes() {
+        let mut editor = editor("日本語\n");
+        select(&mut editor, 0, "日本".len());
+        assert_eq!(status(&editor).region, "  1L 2c");
+    }
+
+    #[test]
+    fn a_hidden_region_or_one_in_a_window_not_selected_says_nothing() {
+        let mut editor = editor("ab\ncd");
+        select(&mut editor, 0, 4);
+        let selections = &mut editor.current_mut().0.selections;
+        selections.set_mark_active(crate::selection::MarkActive::Inactive);
+        assert_eq!(status(&editor).region, "");
+        select(&mut editor, 0, 4);
+        let shown = editor.tiled().0.id();
+        editor.split_window(crate::frame::Way::Down, true).unwrap();
+        let mut other = Status::default();
+        // The split's new window is selected; the one with the region is not.
+        editor.status_into(shown, &mut other);
+        assert!(!other.selected);
+        assert_eq!(other.region, "");
+    }
+
+    #[test]
+    fn a_buffer_that_may_hold_secrets_says_no_region() {
+        let mut editor = Editor::with_buffer(super::super::test_buffers::secret_buffer());
+        editor.set_view_size(ViewSize::new(10, 80));
+        let id = editor.window().buffer();
+        let mut builder = Builder::new(None, crate::display_map::TabWidth::default());
+        builder.push(b"KEY=value\n");
+        builder.finish();
+        (editor.buffer_mut(id).unwrap()).apply_load(builder.snapshot());
+        select(&mut editor, 0, 4);
+        assert_eq!(status(&editor).region, "");
     }
 
     #[test]

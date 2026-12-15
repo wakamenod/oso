@@ -94,6 +94,7 @@ fn the_modeline_gives_only_the_segments_named() {
     status.lsp_counts = " E1  ".into();
     status.waits = "waits: server  ".into();
     status.state = "3:4  Rust  utf-8 LF".into();
+    status.region = "  2L 7c".into();
     status.page = "Page  site  title".into();
     status.echo = "typed".into();
     let file = Buffer::from_text("a.rs", "");
@@ -102,7 +103,8 @@ fn the_modeline_gives_only_the_segments_named() {
         shown,
         "[changed on disk] a.rs  oso  restricted  lsp E1  waits: server  3:4  Rust  utf-8 LF"
     );
-    for left_out in ["Agent", "REC", "⚠", "work", "Page", "typed"] {
+    // The region's size is get-state's, not the agent's (ADR 0300, Q5).
+    for left_out in ["Agent", "REC", "⚠", "work", "2L 7c", "Page", "typed"] {
         assert!(!shown.contains(left_out), "{left_out}");
     }
 }

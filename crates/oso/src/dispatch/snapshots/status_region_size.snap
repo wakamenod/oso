@@ -1,0 +1,29 @@
+---
+source: crates/oso/src/dispatch/grid_tests.rs
+description: "text: 日本語\\nab\\n"
+---
+keys: C-SPC C-f C-f
+=-- test  1:4  Fundamental  UTF-8 LF  1L 2c        =
+│日本語                                            │
+:<><>^^                                            :
++****                                              +
+│ab                                                │
+"                                                  "
+
+keys: C-n
+=-- test  2:2  Fundamental  UTF-8 LF  2L 6c        =
+│日本語                                            │
+:<><><>                                            :
++**************************************************+
+│ab                                                │
+:  ^                                               :
++**                                                +
+"                                                  "
+
+keys: C-g
+=-- test  2:2  Fundamental  UTF-8 LF               =
+│日本語                                            │
+:<><><>                                            :
+│ab                                                │
+:  ^                                               :
+"Quit                                              "
