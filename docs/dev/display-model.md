@@ -192,7 +192,7 @@ The rules in detail ([ADR 0035](adr/0035-sumtree-rope-and-cell-grid.md)):
   non-ASCII spaces a `·`, as labels in the whitespace face that only drawing sees. Whether
   a row carries them is an argument to `row_clusters`, never set for `text_clusters`
   ([ADR 0097](adr/0097-visual-aids.md)).
-- Text that is no buffer's, such as a modeline's, is one row: there a tab and a line
+- Text that is no buffer's, such as a header's, is one row: there a tab and a line
   break are escapes as well (`display_map::text_clusters`).
 - Cells stay in the logical order of the text, left to right, in every script, and no
   character is shown as its mirrored form. oso has no right-to-left display
@@ -210,8 +210,10 @@ descender end. Anything further out is cut, including the sides of a fallback
 font's letter wider than its cells
 ([ADR 0052](adr/0052-glyphs-stay-in-their-cells.md)). These bands stop at a pane's
 edges, but for the band above the frame's top row
-([ADR 0061](adr/0061-panes-clipping-and-layers.md)) and above the modeline and the echo
-row ([ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md)). A pane with a line along an
+([ADR 0061](adr/0061-panes-clipping-and-layers.md)) and above each window's status row, its
+header or its modeline, and the echo row
+([ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md),
+[ADR 0300](adr/0300-a-pane-header-in-place-of-the-modeline.md)). A pane with a line along an
 edge, as a composer's is, keeps none past it, and its text is cut to inside it
 ([ADR 0170](adr/0170-docked-windows-under-a-sessions-transcript.md)).
 
@@ -325,8 +327,10 @@ one layer:
   with a weight that the layout turns into whole cells
   ([ADR 0112](adr/0112-window-splits.md)). Tabs (tab-bar style) hold separate window trees.
 - A docked window is a window the tree does not hold: it is laid out inside the tiled window
-  that shows its host buffer, from rows that window gives up at its bottom, above its
-  modeline, as a native session's composer is under its transcript
+  that shows its host buffer, from rows that window gives up at its bottom, under its text,
+  with the host's header above it all (or above the host's modeline under
+  `[ui] window_line = "modeline"`, ADR 0300), as a native session's composer is under its
+  transcript
   ([ADR 0170](adr/0170-docked-windows-under-a-sessions-transcript.md)). It takes as many rows as its
   text wraps to, but a permission card a row a line: its host breaks its rows at its width, and it
   never wraps ([ADR 0180](adr/0180-a-permission-card-that-stands-out-and-is-read-as-it-is.md)). A
@@ -353,8 +357,9 @@ one layer:
   minibuffer. A server's description at point is a float with no window, showing a buffer
   of its own; menus and the completion popup at point are floats with no window. Their
   placement is decided per feature, a float at point's by `frame::at_point`.
-- `oso_core::frame` lays out a frame in whole cells: each window's text area and
-  modeline, and the echo area. `frame::float_regions` places a float in its anchor, outside the
+- `oso_core::frame` lays out a frame in whole cells: each window's status row
+  (`WindowRegions::header`, its first row by default, its last under the modeline layout, ADR
+  0300) and text area, and the echo area. `frame::float_regions` places a float in its anchor, outside the
   layout: `Editor::float_anchor` gives an ask, and a request such as a call's questions' float
   ([ADR 0310](adr/0310-all-of-a-calls-questions-in-one-float.md)), the selected window's gutter
   and text where it has room, and otherwise, as a view always, the editing area, the tiled area less the browser
@@ -369,11 +374,11 @@ one layer:
   chips are rounded boxes the renderer draws in pixels around those cells. `Editor` holds the layout,
   and a window's `ViewSize` is its text area, so scrolling and the cursor stop above
   the reserved rows ([ADR 0057](adr/0057-frame-layout.md)).
-- `Editor::status_into` says what the modeline and the echo area read, and the app draws
-  those as spans ([ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md)).
+- `Editor::status_into` says what a window's status row and the echo area read, and the app
+  draws those as spans, as a header or a modeline ([ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md)).
 - `frame::PixelGrid` maps cells to physical pixels. The renderer draws a list of
-  panes, each in its region, apart from the band above the frame's top row and above the
-  modeline and the echo row ([ADR 0061](adr/0061-panes-clipping-and-layers.md),
+  panes, each in its region, apart from the band above the frame's top row and above each
+  status row and the echo row ([ADR 0061](adr/0061-panes-clipping-and-layers.md),
   [ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md)), and `Editor::cursor_area` gives
   the input method the cursor's rectangle.
 - An input method's preedit is no buffer's and needs no InlayMap: `Editor` holds it, and
