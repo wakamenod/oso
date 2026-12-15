@@ -30,6 +30,7 @@
 
 use std::time::Instant;
 
+use super::note::NativeState;
 use super::resumed::ResumeFor;
 use crate::app::App;
 use crate::app::sessions::hosting::resume::How;
@@ -64,13 +65,49 @@ pub(in crate::app) struct Resuming {
 impl Resuming {
     /// Whether session `id` is to resume or be taken over for a restart: no host of it is
     /// attached (ADR 0312, step 4b).
-    #[cfg_attr(not(unix), expect(dead_code, reason = "hosts run on Unix only"))]
     pub(super) fn restarts(&self, id: &str) -> bool {
         self.adopting.holds(id) || self.resumes.iter().any(|resume| resume.id == id)
+    }
+
+    /// Whether session `key`, whose id is `id`, is awaited: its host is looked for, or this
+    /// restart carries it running or resumes it, until it is taken over or resumed.
+    fn awaits(&self, key: SessionKey, id: Option<&str>) -> bool {
+        self.attaching.awaits(key)
+            || self.adopting.takes(key)
+            || id.is_some_and(|id| self.restarts(id))
     }
 }
 
 impl App {
+    /// Whether native session `key`, with no process here yet, is awaited: its host is looked
+    /// for, or a restart carries it running or resumes it, until it is taken over or resumed.
+    /// A send to it is queued as to a process that starts ("A send while a session is being
+    /// attached, as amended").
+    pub(super) fn native_awaited(&self, key: SessionKey) -> bool {
+        let id = (self.hosting.table.get(key)).map(|session| session.id.as_str());
+        self.hosting.natives.resuming.awaits(key, id)
+    }
+
+    /// What was sent to each session with no process that is no longer awaited, its queue not
+    /// paused yet, waits for the person, as for a session that ended (ADR 0165, step 2). Not
+    /// one starting, as the person or a restart resumed it.
+    pub(super) fn hold_unawaited(&mut self) {
+        let natives = &self.hosting.natives;
+        let held: Vec<SessionKey> = (natives.map.iter())
+            .filter(|(key, native)| {
+                native.stream.is_none()
+                    && native.state != NativeState::Starting
+                    && native.composing.queued() > 0
+                    && native.composing.queue().paused().is_none()
+                    && !self.native_awaited(**key)
+            })
+            .map(|(key, _)| *key)
+            .collect();
+        for key in held {
+            self.composer_ended(key);
+        }
+    }
+
     /// The native sessions whose `claude -p` runs and that were given a message: those a
     /// restart ends and resumes. Not one oso is stopping already, or that the person is asked
     /// whether to stop, or an orchestrator being replaced: their stop wins; nor one being
@@ -254,6 +291,7 @@ impl App {
             // The instance going keeps the drafts not put back yet ("Drafts across `oso-restart`").
             resuming.drafts = super::drafts::Coming::default();
             self.natives_carried_running_dropped();
+            self.hold_unawaited();
             return;
         }
         resuming.gone = true;
@@ -282,6 +320,8 @@ impl App {
         }
         // Then those the instance before left to their hosts (ADR 0312, step 5).
         self.attach_hosts_left();
+        // What was sent to one that neither resumes nor is taken over waits for the person.
+        self.hold_unawaited();
     }
 
     /// Resumes native session `key` as `resume` says; its transcript says so once it runs. The mode,
@@ -307,3 +347,6 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

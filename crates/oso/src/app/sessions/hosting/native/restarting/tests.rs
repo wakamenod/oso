@@ -1,0 +1,47 @@
+//! Which native sessions with no process here the new instance awaits: a send to one is queued
+//! as to a process that starts ("A send while a session is being attached, as amended").
+//!
+//! Must not depend on: the app or a process; what the restart holds alone.
+
+use super::Resuming;
+use crate::carry::natives::NativeResume;
+
+fn resume(id: &str) -> NativeResume {
+    NativeResume {
+        id: id.to_owned(),
+        mode: None,
+        model: None,
+        effort: None,
+        remote: None,
+    }
+}
+
+/// What the new instance holds once the record is read: no host is looked for.
+fn read(resuming: Resuming) -> Resuming {
+    #[cfg(unix)]
+    let resuming = {
+        let mut resuming = resuming;
+        resuming.attaching.looks_for([]);
+        resuming
+    };
+    resuming
+}
+
+/// A session the restart resumes is awaited until it is resumed; another is not. One being
+/// taken over is too (`adopt`'s tests).
+#[test]
+fn a_session_the_restart_resumes_is_awaited() {
+    let resuming = read(Resuming {
+        resumes: vec![resume("a")],
+        ..Resuming::default()
+    });
+    assert!(resuming.awaits(1, Some("a")));
+    assert!(!resuming.awaits(3, Some("c")));
+    assert!(!resuming.awaits(3, None));
+    // Resumed: no longer the restart's.
+    let resuming = Resuming {
+        resumes: Vec::new(),
+        ..resuming
+    };
+    assert!(!resuming.awaits(1, Some("a")));
+}

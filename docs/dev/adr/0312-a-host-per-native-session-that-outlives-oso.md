@@ -8,7 +8,8 @@
   (2026-12-15); step 7 planned, 7a-1 and 7a-2 built (2026-12-15); P2's certificate half
   measured (2026-12-15); the updater keeps a bundle a host runs from, ADR 0320 (2026-12-15);
   "A send while a session is being attached, as amended" (2026-12-15); step 7b built: hosts on
-  unless set (2026-12-15)
+  unless set (2026-12-15); "A send while a session is being attached" extended to a session a
+  restart carries with its pipes or resumes (2026-12-15)
 - Date: 2026-12-13
 
 ## Context
@@ -1101,10 +1102,23 @@ Amended on 2026-12-15, the author's choice, after step 7b's flows found it.
   longer being attached, and what was sent waits for the person, the queue paused, as for a
   session that ended. A session the person resumed meanwhile, or that a restart resumes, is
   left as its resume has it.
+- **A session with no host, as amended.** Amended on 2026-12-15, the author's choice, after
+  the composer's draft flow failed on Linux, where no host runs. The new instance holds a
+  session that the restart carries with its pipes (ADR 0281) until the instance before has
+  gone and the record is read, then takes it over; one the restart ended it resumes then. Each
+  read as stopped meanwhile, and a send in that gap stayed paused as above, though the session
+  ran on or resumed. Now it is awaited as one being attached is: from the new instance's start
+  until it is taken over or resumed. A send to it is queued unpaused and goes to the process
+  carried, or to the one resumed. When its take-over fails, it resumes as before (ADR 0165,
+  part 4c), and what was sent waits for the person, the queue paused, as when an attach fails.
+  So does what was sent to one not resumed: the record has no such stopped session, the resume
+  is refused, or the instance before stays.
 - **Code.** `Attaching::looking` holds the sessions being attached
-  (`app/sessions/hosting/native/attached.rs`); `says::run_of` reads it. Only a dev build waits
-  before the look, under `OSO_DEV_HOST_ATTACH_DELAY_MS`, for the flow
-  `hosted_send_while_attaching`; `just release-safety` checks that no release build has it.
+  (`app/sessions/hosting/native/attached.rs`); `Resuming::awaits` adds those the restart takes
+  over or resumes (`restarting.rs`); `says::run_of` reads it, and `App::hold_unawaited` holds
+  what was sent to one no longer awaited. Only a dev build waits before the look, under
+  `OSO_DEV_HOST_ATTACH_DELAY_MS`, for the flow `hosted_send_while_attaching`; `just
+  release-safety` checks that no release build has it.
 
 ## Changes to accepted ADRs
 
@@ -1117,9 +1131,9 @@ Amended on 2026-12-15, the author's choice, after step 7b's flows found it.
   ends every session's reader" holds only for those.
 - **ADR 0165, Code and part 4c:** a native session's `claude` is the host's child, not oso's.
   Ending and resuming stays the fallback.
-- **ADR 0165, step 2's "Pausing":** a send while a session's host is being attached waits
-  unpaused, as one while the process starts ("A send while a session is being attached, as
-  amended").
+- **ADR 0165, step 2's "Pausing":** a send while a session's host is being attached, or while
+  a restart takes it over with its pipes or resumes it, waits unpaused, as one while the
+  process starts ("A send while a session is being attached, as amended").
 - **ADR 0121, "The bridge and the channel" and "A bridge slot is kept for its first process,
   as amended":** a bridge's parent may be a session's `claude` that its verified host holds
   unreaped, known by id and start time, as well as one oso holds as its child.
