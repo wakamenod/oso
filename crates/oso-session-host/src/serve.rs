@@ -7,6 +7,8 @@
 //!   later one is judged by `proof` before the decider sees it, and is refused while there is
 //!   an owner.
 //! - A new owner gets the host's hello, then every line the log keeps, then the live lines.
+//! - A peer that only looks (step 6a) is told what the host is; it is never an owner, and the
+//!   host stays orphaned or owned as it was, its orphan timeout running on.
 //! - The host ends once its owner acks `claude`'s end; after the orphan timeout with no owner;
 //!   or at `SIGTERM`. Before the last two it ends `claude` as a stop does: its input closed,
 //!   `SIGTERM` to its group, `SIGKILL` after the grace.
@@ -26,7 +28,8 @@ use crate::log::Log;
 use crate::proof::Expected;
 use crate::start::{Started, read_start, start};
 use crate::wire::{
-    Claude, End, FromHost, Hello, Kind, Line, Refusal, Signal, Spec, ToHost, VERSIONS, write_frame,
+    Claude, End, FromHost, Hello, Kind, Line, Looked, Refusal, Signal, Spec, StateDir, ToHost,
+    VERSIONS, write_frame,
 };
 
 #[cfg(test)]
@@ -163,6 +166,8 @@ fn orphan_timeout() -> Duration {
 struct Owner {
     id: u64,
     stream: ControlStream,
+    /// Its process ID, if the system said it.
+    pid: Option<u32>,
 }
 
 /// Why the host ends once `claude` has: its end acked by an owner, or not waited for.
@@ -177,6 +182,9 @@ enum Ending {
 struct Host {
     log: Log,
     session: String,
+    /// The state directory and executable of the oso that started it, which a look is told.
+    state_dir: StateDir,
+    oso: Vec<u8>,
     blob: Vec<u8>,
     child: Child,
     started_ns: u64,
@@ -190,6 +198,8 @@ struct Host {
     next_id: u64,
     /// Since when the host has had no owner.
     orphaned: Option<Instant>,
+    /// How long it waits with no owner: [`orphan_timeout`], or less if an owner asked.
+    orphan_after: Duration,
     /// When the stop's `SIGTERM` went, and whether `SIGKILL` has.
     stopping: Option<(Instant, bool)>,
     ending: Ending,
@@ -207,6 +217,8 @@ impl Host {
         Self {
             log: Log::new(),
             session: spec.session.clone(),
+            state_dir: spec.state_dir,
+            oso: spec.oso.clone(),
             blob: spec.blob.clone(),
             child,
             started_ns,
@@ -219,6 +231,7 @@ impl Host {
             owner: None,
             next_id: 1,
             orphaned: None,
+            orphan_after: orphan_timeout(),
             stopping: None,
             ending: Ending::Acked,
         }
@@ -264,7 +277,7 @@ impl Host {
             sooner(at + STOP_GRACE);
         }
         if let Some(since) = self.orphaned {
-            sooner(since + orphan_timeout());
+            sooner(since + self.orphan_after);
         }
         wait
     }
@@ -288,6 +301,9 @@ impl Host {
                 } else {
                     self.attach(stream);
                 }
+            }
+            Event::Look { reply } => {
+                let _ = reply.try_send(self.looked());
             }
             Event::Frame { id, frame } => {
                 if self.owner.as_ref().is_some_and(|owner| owner.id == id) {
@@ -326,7 +342,7 @@ impl Host {
             self.stopping = Some((at, true));
         }
         if let Some(since) = self.orphaned
-            && now >= since + orphan_timeout()
+            && now >= since + self.orphan_after
         {
             self.ending = Ending::Now;
             self.stop();
@@ -367,8 +383,12 @@ impl Host {
             ToHost::CloseInput => self.input = None,
             ToHost::Stop => self.stop(),
             ToHost::Detach => self.orphan(),
+            // Shorter only: no owner keeps a host longer than the ADR's timeout.
+            ToHost::Orphan(ms) => {
+                self.orphan_after = self.orphan_after.min(Duration::from_millis(ms));
+            }
             // Only the first frame of a connection, and the owner's was taken.
-            ToHost::Start(_) | ToHost::Hello(_) => {}
+            ToHost::Start(_) | ToHost::Hello(_) | ToHost::Look { .. } => {}
         }
     }
 
@@ -396,11 +416,40 @@ impl Host {
         }
     }
 
+    /// How long the host has had no owner, in milliseconds; 0 while it has one.
+    fn orphaned_ms(&self) -> u64 {
+        self.orphaned.map_or(0, |since| {
+            u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
+        })
+    }
+
+    /// `claude` as a hello or a look says it: running, by its ID and start, or how it ended.
+    fn claude(&self) -> Claude {
+        match self.end {
+            Some(end) => Claude::Ended(end),
+            None => Claude::Running {
+                pid: self.child.id(),
+                started_ns: self.started_ns,
+            },
+        }
+    }
+
+    /// What a look is told: what the host is, and nothing of what it keeps.
+    fn looked(&self) -> Looked {
+        Looked {
+            versions: VERSIONS,
+            session: self.session.clone(),
+            state_dir: self.state_dir,
+            oso: self.oso.clone(),
+            claude: self.claude(),
+            owner: self.owner.as_ref().and_then(|owner| owner.pid),
+            orphaned_ms: self.orphaned_ms(),
+        }
+    }
+
     /// Makes `stream` the owner: the hello, every line kept, then its frames are read.
     fn attach(&mut self, mut stream: ControlStream) {
-        let orphaned_ms = self.orphaned.map_or(0, |since| {
-            u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
-        });
+        let orphaned_ms = self.orphaned_ms();
         let Ok(reading) = stream.try_clone() else {
             return;
         };
@@ -410,13 +459,7 @@ impl Host {
         let hello = FromHost::Hello(Hello {
             versions: VERSIONS,
             session: self.session.clone(),
-            claude: match self.end {
-                Some(end) => Claude::Ended(end),
-                None => Claude::Running {
-                    pid: self.child.id(),
-                    started_ns: self.started_ns,
-                },
-            },
+            claude: self.claude(),
             blob: self.blob.clone(),
             floor: self.log.floor(),
             pins: self.log.pins(),
@@ -433,7 +476,8 @@ impl Host {
         let id = self.next_id;
         self.next_id += 1;
         threads::read_owner(id, reading, self.events.clone());
-        self.owner = Some(Owner { id, stream });
+        let pid = stream.peer().process.map(|process| process.pid());
+        self.owner = Some(Owner { id, stream, pid });
         self.orphaned = None;
     }
 

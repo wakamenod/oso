@@ -4,6 +4,9 @@
 //!
 //! Must not depend on: `serve`; it judges one connection, and changes nothing.
 //!
+//! - A peer that only looks (step 6a) is judged so too, but for the state directory: an oso of
+//!   any state directory may see what a host is, as `session-hosts` lists them all. It must
+//!   speak a version with looks.
 //! - On macOS the peer's code is judged on the running process by its audit token: signed by
 //!   the certificate that signed the host. A host signed ad hoc has none: the peer must then run
 //!   the oso executable the host was told at its start, and that file must be changeable by the
@@ -15,7 +18,7 @@ use std::path::{Path, PathBuf};
 
 use oso_platform::control::ControlStream;
 
-use crate::wire::{Attach, Refusal, StateDir, common_version};
+use crate::wire::{Attach, LOOKS_FROM, Refusal, StateDir, common_version};
 
 /// What a peer must match: the host's start, as its first owner gave it.
 #[derive(Debug, Clone)]
@@ -38,6 +41,23 @@ pub(crate) fn judge(
     if attach.state_dir != expected.state_dir {
         return Err(Refusal::StateDir);
     }
+    if stream.peer().descends_from(expected.claude) {
+        return Err(Refusal::Unverified);
+    }
+    runs(stream, &expected.oso)?;
+    Ok(version)
+}
+
+/// The version the host and the peer of `stream`, which looks speaking `versions`, share, or why
+/// it is refused: as [`judge`], but for the state directory, and in a version with looks.
+pub(crate) fn judge_look(
+    stream: &ControlStream,
+    versions: (u32, u32),
+    expected: &Expected,
+) -> Result<u32, Refusal> {
+    let version = common_version(versions)
+        .filter(|version| *version >= LOOKS_FROM)
+        .ok_or(Refusal::Version)?;
     if stream.peer().descends_from(expected.claude) {
         return Err(Refusal::Unverified);
     }

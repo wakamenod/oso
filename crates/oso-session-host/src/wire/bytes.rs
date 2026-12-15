@@ -6,7 +6,7 @@
 
 use std::io;
 
-use super::{End, StateDir};
+use super::{Claude, End, StateDir};
 
 /// What a frame is not, as an error.
 pub(super) fn malformed(what: &str) -> io::Error {
@@ -66,6 +66,20 @@ impl Writer {
             End::Unknown => {
                 self.u8(2);
                 self.u32(0);
+            }
+        }
+    }
+
+    pub(super) fn claude(&mut self, claude: Claude) {
+        match claude {
+            Claude::Running { pid, started_ns } => {
+                self.u8(0);
+                self.u32(pid);
+                self.u64(started_ns);
+            }
+            Claude::Ended(end) => {
+                self.u8(1);
+                self.end(end);
             }
         }
     }
@@ -166,6 +180,17 @@ impl<'a> Reader<'a> {
             1 => Ok(End::Signal(value)),
             2 => Ok(End::Unknown),
             _ => Err(malformed("an unknown end")),
+        }
+    }
+
+    pub(super) fn claude(&mut self) -> io::Result<Claude> {
+        match self.u8()? {
+            0 => Ok(Claude::Running {
+                pid: self.u32()?,
+                started_ns: self.u64()?,
+            }),
+            1 => Ok(Claude::Ended(self.end()?)),
+            _ => Err(malformed("an unknown state of claude")),
         }
     }
 
