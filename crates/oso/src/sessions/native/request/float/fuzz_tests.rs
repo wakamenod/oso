@@ -90,7 +90,7 @@ proptest! {
                 (false, true) => '●',
                 (false, false) => '○',
             };
-            let lead = format!(" {boxed} {} ", option + 1);
+            let lead = format!(" {boxed}  {} ", option + 1);
             let rest = row.strip_prefix(MARK).or_else(|| row.strip_prefix(' '));
             let rest = rest.and_then(|rest| rest.strip_prefix(&lead[..]));
             prop_assert!(rest.is_some(), "{:?} lacks {:?}", row, lead);

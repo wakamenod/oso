@@ -43,6 +43,7 @@ fn a_mark_drawn_as_an_image_takes_its_characters_colour() {
     let sprites = Sprites {
         placeholders: true,
         marks: &[1],
+        boxes: &[],
     };
     let mut scene = Scene::new(LIMITS, theme());
     let mut atlas = FakeAtlas::default();
@@ -100,6 +101,7 @@ fn spill(
     let sprites = Sprites {
         placeholders: true,
         marks,
+        boxes: &[],
     };
     let mut scene = Scene::new(LIMITS, theme());
     let mut atlas = FakeAtlas::default();

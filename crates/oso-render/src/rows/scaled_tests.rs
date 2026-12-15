@@ -150,6 +150,7 @@ fn a_mark_on_a_scaled_row_is_keyed_at_its_scale_and_keeps_it_when_cut() {
     rows.set_sprites(&Sprites {
         placeholders: true,
         marks: &[0],
+        boxes: &[],
     });
     let shaped = row(
         &mut rows,

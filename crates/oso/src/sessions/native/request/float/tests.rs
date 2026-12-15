@@ -62,14 +62,14 @@ fn the_sketch_at_80_columns() {
         text(&shown),
         concat!(
             " Platforms  Which platforms should CI run on?             (several may be taken)\n",
-            "  ☑ 1 Linux    The cheapest runner; every push.\n",
-            "  ☑ 2 macOS    Needed for the GUI tests.\n",
-            "  ☐ 3 Windows  Slow to start; nightly only.\n",
-            "  ✎   Other…\n",
+            "  ☑  1 Linux    The cheapest runner; every push.\n",
+            "  ☑  2 macOS    Needed for the GUI tests.\n",
+            "  ☐  3 Windows  Slow to start; nightly only.\n",
+            "  ✎    Other…\n",
             " Toolchain  Which Rust toolchain?\n",
-            "  ○ 1 stable  What oso builds with.\n",
-            "› ● 2 beta    Catches breakage early.\n",
-            "  ✎   Other…\n",
+            "  ○  1 stable  What oso builds with.\n",
+            "› ●  2 beta    Catches breakage early.\n",
+            "  ✎    Other…\n",
             "  ↵ Send 2 answers",
         )
     );
@@ -112,10 +112,11 @@ fn at_60_columns_long_descriptions_wrap_in_line_with_their_column() {
         concat!(
             " Scope  Which crates should I test before I open the pull\n",
             " request for this change?             (several may be taken)\n",
-            "› ☐ 1 oso-core    The editor's core: buffers, windows and\n",
-            "                  commands, all of which the change touches.\n",
-            "  ☐ 2 oso-render  Only if the frame's drawing changed.\n",
-            "  ✎   Other…\n",
+            "› ☐  1 oso-core    The editor's core: buffers, windows and\n",
+            "                   commands, all of which the change\n",
+            "                   touches.\n",
+            "  ☐  2 oso-render  Only if the frame's drawing changed.\n",
+            "  ✎    Other…\n",
             "  ↵ Send · 0 of 1 answered",
         )
     );
@@ -152,12 +153,12 @@ fn long_labels_put_their_descriptions_under_them() {
         text(&shown),
         concat!(
             " How?\n",
-            "› ○ 1 Rewrite the whole module from\n",
-            "      scratch\n",
-            "      Slow.\n",
-            "  ○ 2 Patch\n",
-            "      Fast.\n",
-            "  ✎   Other…",
+            "› ○  1 Rewrite the whole module from\n",
+            "       scratch\n",
+            "       Slow.\n",
+            "  ○  2 Patch\n",
+            "       Fast.\n",
+            "  ✎    Other…",
         )
     );
 }
@@ -166,7 +167,7 @@ fn long_labels_put_their_descriptions_under_them() {
 fn one_single_choice_question_has_no_send_row() {
     let picks = Picks::new(vec![asked("", "Which?", &[("A", ""), ("B", "")], false)]);
     let shown = float(&picks, Says::default(), 40);
-    assert_eq!(text(&shown), " Which?\n› ○ 1 A\n  ○ 2 B\n  ✎   Other…");
+    assert_eq!(text(&shown), " Which?\n› ○  1 A\n  ○  2 B\n  ✎    Other…");
     assert_eq!(shown.row_of(Spot::Send), None);
 }
 
@@ -203,9 +204,9 @@ fn own_words_stand_on_their_other_row_and_the_mark_follows_the_spot() {
     let shown = float(&picks, Says::default(), 80);
     let lines: Vec<&str> = text(&shown).lines().collect();
     // Several may be taken, so the words stand beside the pick.
-    assert_eq!(lines[1], "  ☑ 1 Linux    The cheapest runner; every push.");
-    assert_eq!(lines[4], "› ✎   Linux and");
-    assert_eq!(lines[5], "      FreeBSD");
+    assert_eq!(lines[1], "  ☑  1 Linux    The cheapest runner; every push.");
+    assert_eq!(lines[4], "› ✎    Linux and");
+    assert_eq!(lines[5], "       FreeBSD");
     assert_eq!(shown.rows[5], Row::Spot(Spot::Other(0)));
     assert_eq!(text(&shown).matches('›').count(), 1);
 }
@@ -228,9 +229,9 @@ fn claudes_text_that_would_read_as_osos_is_on_the_base() {
         lines[1],
         " ◌✎ Other                                                 (several may be taken)"
     );
-    assert!(lines[2].starts_with("› ☐ 1 ◌● 2 yes"), "{}", lines[2]);
+    assert!(lines[2].starts_with("› ☐  1 ◌● 2 yes"), "{}", lines[2]);
     assert!(lines[3].ends_with("◌[x] marked"), "{}", lines[3]);
-    assert_eq!(lines[4], "  ☐ 2 ◌\u{301}tail\\tx\\u{202e}");
+    assert_eq!(lines[4], "  ☐  2 ◌\u{301}tail\\tx\\u{202e}");
     // Only oso's marks stand in the first columns.
     for line in &lines {
         let lead: String = line.chars().take(2).collect();
@@ -239,6 +240,32 @@ fn claudes_text_that_would_read_as_osos_is_on_the_base() {
             "{line:?}"
         );
     }
+}
+
+/// The float names each option's box, and nothing of Claude's text that looks like one, for a
+/// view to draw the boxes as images (ADR 0310, as amended).
+#[test]
+fn the_float_names_each_options_box_and_no_lookalike_in_claudes_text() {
+    let picks = Picks::new(vec![
+        asked("", "Which?", &[("● 2 yes", "☐ no"), ("b", "")], true),
+        asked("", "One?", &[("x", ""), ("○ y", "")], false),
+    ]);
+    let shown = float(&picks, Says::default(), 80);
+    let text = text(&shown);
+    let named: Vec<char> = (shown.boxes.iter())
+        .map(|&at| text[at..].chars().next().unwrap())
+        .collect();
+    assert_eq!(named, ['☐', '☐', '○', '○']);
+    for &at in &shown.boxes {
+        let line = text[..at].rfind('\n').map_or(0, |end| end + 1);
+        assert_eq!(
+            cells_of(&text[line..at]),
+            2,
+            "a box stands in the third column"
+        );
+    }
+    let lookalikes = text.matches(['●', '☐', '○']).count();
+    assert!(lookalikes > named.len(), "Claude's text has lookalikes too");
 }
 
 #[test]
@@ -253,7 +280,7 @@ fn faces_keep_osos_marks_apart_from_claudes_text() {
     };
     assert_eq!(face_of("Platforms"), Some(Face::Dim));
     assert_eq!(face_of("Which platforms"), None);
-    assert_eq!(face_of("☐ 1"), Some(Face::Prompt));
+    assert_eq!(face_of("☐  1"), Some(Face::Prompt));
     assert_eq!(face_of("Linux"), None);
     assert_eq!(face_of("The cheapest"), Some(Face::Dim));
     assert_eq!(face_of("(several"), Some(Face::Prompt));

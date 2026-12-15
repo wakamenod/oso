@@ -22,6 +22,7 @@ use oso_core::window::DockSlot;
 
 use super::runs;
 use crate::app::App;
+use crate::app::sessions::hosting::native::NativeSessions;
 use crate::app::sessions::hosting::native::carrier::carrier;
 use crate::sessions::native::request::float::{Float, Says, float};
 use crate::sessions::worker::SessionKey;
@@ -123,6 +124,19 @@ fn place(rows: usize) -> FloatPlace {
 /// The byte where row `row` of `text` starts, its end past its last.
 fn row_start(text: &str, row: usize) -> usize {
     (text.split_inclusive('\n').take(row)).map(str::len).sum()
+}
+
+impl NativeSessions {
+    /// The bytes where the boxes of the questions' float that shows `buffer` start, as it was
+    /// written last, for a frame to draw them as images (ADR 0310, as amended): none for another
+    /// buffer.
+    pub(in crate::app) fn question_boxes(&self, buffer: BufferId) -> &[usize] {
+        let key = (self.map.iter())
+            .find_map(|(key, native)| (native.questions == Some(buffer)).then_some(*key));
+        let float =
+            key.and_then(|key| self.permissions.requests.of(key)?.floated.as_ref()?.drawn());
+        float.map_or(&[], |float| &float.boxes[..])
+    }
 }
 
 impl App {

@@ -99,7 +99,8 @@ impl Rows {
     }
 
     /// The mark `cluster` draws as, if the view draws it as an image (ADR 0231): a fold's
-    /// placeholder's `▼`, or a mark at a byte the view names. Either is one character.
+    /// placeholder's `▼`, or a mark or an option's box at a byte the view names. Each is one
+    /// character.
     fn sprite_of(&self, cluster: &DisplayCluster<'_>) -> Option<Sprite> {
         match cluster.kind {
             CellKind::Placeholder if self.sprites.placeholders => {
@@ -107,6 +108,9 @@ impl Rows {
             }
             CellKind::Text if self.sprites.marks.binary_search(&cluster.offset).is_ok() => {
                 Self::mark_of(cluster)
+            }
+            CellKind::Text if self.sprites.boxes.binary_search(&cluster.offset).is_ok() => {
+                Sprite::of_box(one_char(cluster)?)
             }
             _ => None,
         }

@@ -57,6 +57,7 @@ pub(super) fn sprites(as_text: bool, marks: &[usize]) -> Sprites<'_> {
     Sprites {
         placeholders: true,
         marks,
+        boxes: &[],
     }
 }
 

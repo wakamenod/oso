@@ -7,7 +7,8 @@
 //!
 //! - Column 0 holds `›` on the row the mark is on, and nothing else. Oso's marks come next: a
 //!   question's rows start with a blank, an option's with its box (`☑`/`☐` where several may be
-//!   taken, `●`/`○` where one) and its number, `Other`'s with `✎` and `Send`'s with `↵`.
+//!   taken, `●`/`○` where one), two blanks and its number, `Other`'s with `✎` and `Send`'s with
+//!   `↵`. A view draws the boxes as images, into the first blank (ADR 0310, as amended).
 //! - Claude's text is only after them, wrapped in line with its first column, whole: what would
 //!   break or turn a row escaped, and a line's start that would join oso's mark or read as one on
 //!   `◌`. A header and a description are dim.
@@ -69,6 +70,9 @@ pub enum Row {
 pub struct Float {
     pub shown: Rendered,
     pub rows: Vec<Row>,
+    /// The byte where each option's box starts, in order: a view draws these as images
+    /// (ADR 0310, as amended).
+    pub boxes: Vec<usize>,
 }
 
 impl Float {
@@ -226,6 +230,7 @@ fn cells(row: &[Piece]) -> usize {
 struct Writer {
     shown: Rendered,
     rows: Vec<Row>,
+    boxes: Vec<usize>,
     width: usize,
     mark: Spot,
 }
@@ -288,8 +293,9 @@ impl Writer {
 
     fn options(&mut self, picks: &Picks, question: usize) {
         let asked = &picks.asked()[question];
-        // Oso's lead: the mark's column, the box and the number.
-        let lead = 1 + cells_of(" ☑ 1 ");
+        // Oso's lead: the mark's column, the box and the number, two blanks between them, as the
+        // box drawn as an image takes the first (ADR 0310, as amended).
+        let lead = 1 + cells_of(" ☑  1 ");
         let labels: Vec<usize> = (asked.options.iter())
             .map(|(label, _)| one_row(label).unwrap_or(usize::MAX))
             .collect();
@@ -309,8 +315,9 @@ impl Writer {
                 (false, true) => '●',
                 (false, false) => '○',
             };
+            self.boxes.push(self.shown.text.len() + ' '.len_utf8());
             self.shown
-                .put(&format!(" {mark} {} ", option + 1), Some(Face::Prompt));
+                .put(&format!(" {mark}  {} ", option + 1), Some(Face::Prompt));
             let rows = wrap(&[Run::theirs(label, None)], lead, lead, self.width);
             self.rows(&rows, lead, of);
             if description.is_empty() {
@@ -335,13 +342,21 @@ impl Writer {
         }
         let of = Row::Spot(Spot::Other(question));
         self.row(of);
-        self.shown.put(" ✎   ", Some(Face::Prompt));
+        self.shown.put(" ✎    ", Some(Face::Prompt));
         match picks.own(question) {
             Some(own) => {
                 let rows = wrap(&[Run::theirs(own, None)], lead, lead, self.width);
                 self.rows(&rows, lead, of);
             }
-            None => self.shown.put(OTHER, Some(Face::Dim)),
+            None => {
+                let rows = wrap(
+                    &[Run::theirs(OTHER, Some(Face::Dim))],
+                    lead,
+                    lead,
+                    self.width,
+                );
+                self.rows(&rows, lead, of);
+            }
         }
     }
 
@@ -389,6 +404,7 @@ pub fn float(picks: &Picks, says: Says, width: usize) -> Float {
     let mut writer = Writer {
         shown: Rendered::default(),
         rows: Vec::new(),
+        boxes: Vec::new(),
         width,
         mark: picks.spot(),
     };
@@ -402,6 +418,7 @@ pub fn float(picks: &Picks, says: Says, width: usize) -> Float {
     Float {
         shown: writer.shown,
         rows: writer.rows,
+        boxes: writer.boxes,
     }
 }
 

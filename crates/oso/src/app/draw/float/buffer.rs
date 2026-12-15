@@ -16,11 +16,12 @@ use oso_core::frame::{CellRect, FloatFamily};
 use oso_core::window::Screen;
 use oso_render::{
     Bands, CursorStyle, FloatFill, GridCell, Layer, Pane, PaneContent, PaneId, PaneImage, PaneRows,
-    Panel, Rules, Span, TextMarks, TextView,
+    Panel, Rules, Span, Sprites, TextMarks, TextView,
 };
 
 use crate::app::draw::LIST_ICON_CELLS;
 use crate::app::draw::tiled::{Behind, Grids, grid};
+use crate::app::sessions::NativeSessions;
 
 /// What the floating terminal's copy draws behind its glyphs, its jump's labels and its looks,
 /// while the float shows it (ADR 0268); a drag's region in another buffer of text (ADR 0269);
@@ -36,11 +37,12 @@ const BUFFER_FLOAT_PANES: u32 = 1 << 25;
 
 /// Adds the buffer float's panes to `list`, if it shows and `menu_shown` is false: its panel
 /// over the tiled panes, and its window's rows as `screen` holds them, or a terminal's grid
-/// from `grids`; a terminal's copy with what `copy` draws behind and over it.
+/// from `grids`; a terminal's copy with what `copy` draws behind and over it; an agent's
+/// questions with `boxes` as images (ADR 0310, as amended).
 pub(in crate::app::draw) fn buffer_float_panes<'a>(
     editor: &'a Editor,
     (screen, grids, (menu_shown, frame)): (&'a Screen, &Grids<'a>, (bool, EdgeFrame<'a>)),
-    (icons, copy): (&'a [Option<PaneImage>], CopyDrawn<'a>),
+    (icons, boxes, copy): (&'a [Option<PaneImage>], &'a [usize], CopyDrawn<'a>),
     list: &mut Vec<Pane<'a>>,
 ) {
     // A menu hides it, as a prompt does (ADR 0193).
@@ -98,7 +100,10 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         highlights: buffer.highlights(),
         styled: false,
         marks: TextMarks::NONE,
-        sprites: Default::default(),
+        sprites: Sprites {
+            boxes,
+            ..Sprites::default()
+        },
         pictures: &[],
         secret: buffer.is_secret(),
         looks,
@@ -122,6 +127,23 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
             icons.get(screen.top()..).unwrap_or_default(),
             list,
         );
+    }
+}
+
+/// The boxes of an agent's questions the buffer float draws as images, into `boxes`, while it
+/// shows them and marks are not drawn `as_text` (ADR 0310, as amended).
+pub(in crate::app::draw) fn question_boxes(
+    editor: &Editor,
+    natives: Option<&NativeSessions>,
+    as_text: bool,
+    boxes: &mut Vec<usize>,
+) {
+    boxes.clear();
+    let Some(natives) = natives.filter(|_| !as_text) else {
+        return;
+    };
+    if editor.buffer_float_layout().is_some() {
+        boxes.extend_from_slice(natives.question_boxes(editor.window().buffer()));
     }
 }
 

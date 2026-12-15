@@ -3,7 +3,33 @@
 //! Must not depend on: the GPU or `text`.
 
 use crate::grid::{Grapheme, PlacedGlyph};
-use crate::sprite::{GlyphRef, Sprite};
+use crate::sprite::{GlyphRef, Sprite, Sprites};
+
+/// [`Sprites`], kept: whether a fold's placeholder draws as a mark, and the bytes of the marks
+/// and of the boxes drawn as images.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct SpriteRule {
+    pub(super) placeholders: bool,
+    pub(super) marks: Vec<usize>,
+    pub(super) boxes: Vec<usize>,
+}
+
+impl SpriteRule {
+    /// Becomes `sprites`. Whether it changed.
+    pub(super) fn set(&mut self, sprites: &Sprites<'_>) -> bool {
+        let same = self.placeholders == sprites.placeholders
+            && self.marks[..] == *sprites.marks
+            && self.boxes[..] == *sprites.boxes;
+        if !same {
+            self.placeholders = sprites.placeholders;
+            self.marks.clear();
+            self.marks.extend_from_slice(sprites.marks);
+            self.boxes.clear();
+            self.boxes.extend_from_slice(sprites.boxes);
+        }
+        !same
+    }
+}
 
 /// Puts each mark of `sprites`, a grapheme's index and its mark, in place of the glyphs of its
 /// grapheme in `glyphs`: one glyph over the grapheme's cells. A mark's grapheme is a piece of
