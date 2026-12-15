@@ -396,13 +396,14 @@ fn start_outside(
         ("MOVE_CWD", cwd.as_os_str()),
         ("OSO", oso.as_os_str()),
         ("OSO_PID", OsStr::new(&pid)),
+        flow.runtime.variable(),
     ];
     spawn(&Spawn {
         executable: &sh,
         args: &args,
         cwd: Some(cwd),
         project: None,
-        inherit: &["XDG_RUNTIME_DIR"],
+        inherit: &[],
         stdin: Source::Closed,
         stdout: Sink::Null,
         stderr: Sink::Null,

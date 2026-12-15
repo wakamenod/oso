@@ -355,14 +355,16 @@ fn wakes_are_on_and_failure_unless_set() {
 }
 
 #[test]
-fn sessions_start_through_a_host_only_once_host_is_true() {
+fn sessions_start_through_a_host_unless_host_is_false() {
     let f = Fixture::new();
-    assert!(!f.parse("").settings.sessions.host);
-    let loaded = f.parse("[sessions]\nhost = true\n");
+    assert!(!f.parse("").settings.sessions.no_host);
+    let loaded = f.parse("[sessions]\nhost = false\n");
     assert_eq!(messages(&loaded), Vec::<String>::new());
-    assert!(loaded.settings.sessions.host);
+    assert!(loaded.settings.sessions.no_host);
+    let loaded = f.parse("[sessions]\nhost = true\n");
+    assert!(!loaded.settings.sessions.no_host);
     let loaded = f.parse("[sessions]\nhost = \"yes\"\n");
-    assert!(!loaded.settings.sessions.host);
+    assert!(!loaded.settings.sessions.no_host);
     assert!(
         messages(&loaded)
             .iter()

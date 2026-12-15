@@ -172,8 +172,8 @@ before stays in `oso.app.new`, and `browser-rollback` asks whether to roll back 
 `~/Applications/oso.app.new`: the oso before, opened so while the new one is on trial, rolls
 it back itself.
 
-A session started with `[sessions] host` runs in a host from the oso that started it, and the
-next oso attaches it only while that oso's files are on disk. So when an install or a rollback
+On macOS, a native session runs in a host from the oso that started it, unless `[sessions] host
+= false`, and the next oso attaches it only while that oso's files are on disk. So when an install or a rollback
 would remove an oso that a host still runs from, oso moves it into `browser/kept/` in its
 state directory instead. It removes it at a later start or daily check, once no host runs from
 it. Each start says in `*Messages*` what stays there, about 400 MB for each oso kept.
@@ -1374,7 +1374,7 @@ pane_width = 52                      # the *Spaces* pane's columns, 24 to 80 (44
 mode = "tui"                         # new sessions host Claude Code's TUI in a terminal ("native" by default, in trusted projects)
 wakes = false                        # a worker's turn end wakes its space's orchestrator no more (on by default)
 wake = "end"                         # which ends wake it: "end", "failure", "all", "quiet" or "none" ("failure" by default)
-host = true                          # on macOS, start each new native session through a host that outlives a crash (off by default)
+host = false                         # start new native sessions with no host (on macOS each starts through a host that outlives a crash, unless false)
 
 [sessions.notify]                    # which states ask for your attention
 needs_input = true
@@ -1573,8 +1573,8 @@ resume says why, and the fork runs in a terminal. One that `M-x oso-restart` cou
 says why in its conversation and under its row in `*Spaces*`.
 
 A session host keeps a native session's `claude` running when oso crashes, for at most 30
-minutes, and the next oso attaches it. On macOS, `host = true` under `[sessions]` starts each new
-native session through a host (off by default for now). It decides only what new sessions start
+minutes, and the next oso attaches it. On macOS, each new native session starts through a host,
+unless `host = false` under `[sessions]`. It decides only what new sessions start
 through: whatever it says, oso attaches at its start the hosts of its own state directory's
 stopped sessions, so turning it off loses no session that runs. A message sent to a session
 while oso is still attaching its host, just after a start or an `oso-restart`, is queued and

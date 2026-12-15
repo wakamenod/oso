@@ -66,7 +66,7 @@ pub(super) fn under_way_with(
     fake: &str,
     set: &[(&str, &OsStr)],
 ) -> (Flow, App, u32, String) {
-    let flow = Flow::with(test, fake, "");
+    let flow = Flow::with(test, fake, "").without_hosts();
     let home = flow.scratch.path().join("home");
     fs::create_dir_all(&home).unwrap();
     let mut env = vec![("HOME", home.as_os_str())];

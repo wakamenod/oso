@@ -1,5 +1,6 @@
-//! What the hosted flows share (ADR 0312, step 7a): a native session through its host, with
-//! `[sessions] host = true`, in a runtime directory of the flow's own, and a fake `claude -p`
+//! What the hosted flows share (ADR 0312, steps 7a and 7b): a native session through its host,
+//! as `[sessions] host` is on unless set, in the native flow's runtime directory, and a fake
+//! `claude -p`
 //! whose first turn prints its first half and waits for the flow's word before the rest; a
 //! flow may give a fake of its own.
 //!
@@ -9,13 +10,12 @@
 
 use std::ffi::OsStr;
 use std::fs;
-use std::io::Write as _;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
 use super::super::super::harness::App;
-use super::super::super::session_hosts::{Host, Runtime};
+use super::super::super::session_hosts::Host;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::modes::send;
@@ -62,11 +62,10 @@ done
 /// The session's buffer.
 pub(super) const SESSION: &str = "*claude: proj*";
 
-/// A hosted flow: the native flow's scratch, project and fake, sessions through their hosts,
-/// and a runtime directory of its own, which goes last.
+/// A hosted flow: the native flow's scratch, project, fake and runtime directory, its sessions
+/// through their hosts.
 pub(super) struct Hosted {
     pub(super) flow: Flow,
-    pub(super) runtime: Runtime,
 }
 
 /// The hosted fake, whose first turn, once it printed its second half, waits for `end` before
@@ -90,21 +89,15 @@ impl Hosted {
 
     /// As [`Hosted::new`], with the fake `fake`.
     pub(super) fn with(test: &str, fake: &str) -> Self {
-        let runtime = Runtime::new();
         let flow = Flow::with(test, fake, "");
-        let mut config = fs::OpenOptions::new()
-            .append(true)
-            .open(&flow.config)
-            .unwrap();
-        config.write_all(b"host = true\n").unwrap();
         fs::create_dir_all(flow.scratch.path().join("home")).unwrap();
-        Self { flow, runtime }
+        Self { flow }
     }
 
     /// An instance on the flow's state directory, with `more` set, once ready.
     pub(super) fn start(&self, more: &[(&str, &OsStr)]) -> App {
         let home = self.flow.scratch.path().join("home");
-        let mut set = vec![("HOME", home.as_os_str()), self.runtime.variable()];
+        let mut set = vec![("HOME", home.as_os_str()), self.flow.runtime.variable()];
         set.extend_from_slice(more);
         let mut app = App::start_with_config_and_env(&self.flow.project, &self.flow.config, &set);
         app.wait_until_ready();
@@ -145,7 +138,7 @@ impl Hosted {
 
     /// Waits until the flow's one host is `app`'s, its `claude` running.
     pub(super) fn owned_by(&self, app: &App) {
-        self.runtime.wait_for_hosts(
+        self.flow.runtime.wait_for_hosts(
             "the session's host, owned",
             |hosts| matches!(hosts, [host] if host.owner == Some(app.pid()) && host.about.ends_with("claude running")),
         );
@@ -153,9 +146,7 @@ impl Hosted {
 
     /// The flow's one host, proven.
     pub(super) fn host(&self) -> Host {
-        let hosts = self
-            .runtime
-            .wait_for_hosts("one host", |hosts| hosts.len() == 1);
+        let hosts = (self.flow.runtime).wait_for_hosts("one host", |hosts| hosts.len() == 1);
         hosts[0].clone()
     }
 

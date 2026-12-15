@@ -10,30 +10,42 @@
 //!
 //! Must not depend on: the app's internals; the state's field, the order's signals and the
 //! mode carried have their own tests.
+//!
+//! The flows of the end and the resume have no host (`[sessions] host = false`): a hosted
+//! session is not ended over a restart but detached and attached (ADR 0312, section 6), as
+//! `hosted_restart` has it. The draft's flow runs through its host, as a release's sessions do,
+//! and so do the flows that only restart one of this file's idle sessions.
 
 use std::ffi::OsStr;
 use std::fs;
 use std::time::{Duration, Instant};
 
-use super::super::super::harness::{App, sockets};
+use super::super::super::harness::App;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::modes::{MODES_FAKE, footer_says, modeline, send};
 use super::{Flow, composer_docked, in_composer, text};
 
 /// A flow on tier 2 whose session switched to `acceptEdits` and ended a turn, idle, with the
-/// composer selected. Its instance's restart stops short at `fail`, if any.
+/// composer selected, through its host. Its instance's restart stops short at `fail`, if any.
 pub(super) fn idle_in_accept_edits(test: &str, fail: Option<&str>) -> (Flow, App) {
-    let flow = Flow::with(test, MODES_FAKE, "");
+    idle_in_accept_edits_of(Flow::with(test, MODES_FAKE, ""), fail)
+}
+
+/// As [`idle_in_accept_edits`], the session with no host: what ADR 0165's part 4c and ADR
+/// 0281's carry are of.
+pub(super) fn idle_with_no_host(test: &str, fail: Option<&str>) -> (Flow, App) {
+    idle_in_accept_edits_of(Flow::with(test, MODES_FAKE, "").without_hosts(), fail)
+}
+
+fn idle_in_accept_edits_of(flow: Flow, fail: Option<&str>) -> (Flow, App) {
     flow.scratch.write("tier", b"2");
     // The fake says the new mode at once.
     flow.scratch.write("say.acceptEdits", b"x");
     let home = flow.scratch.path().join("home");
     fs::create_dir_all(&home).unwrap();
-    let mut set = vec![
-        ("HOME", home.as_os_str()),
-        ("OSO_DEV_NO_NATIVE_PIPES", "1".as_ref()),
-    ];
+    let mut set = vec![("HOME", home.as_os_str()), flow.runtime.variable()];
+    set.extend(flow.restart_env());
     if let Some(fail) = fail {
         set.push(("OSO_DEV_RESTART_FAIL", OsStr::new(fail)));
     }
@@ -101,12 +113,12 @@ pub(super) fn transcript_says(app: &mut App, row: &str) {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_native_session_resumes_in_the_instance_oso_restart_starts_in_its_mode() {
-    let (flow, mut old) = idle_in_accept_edits("native-restart-resume", None);
+    let (flow, mut old) = idle_with_no_host("native-restart-resume", None);
     let id = session_id(&flow);
-    let before = sockets();
+    let before = old.instances_beside();
     old.run_command("oso-restart", None)
         .expect("oso-restart runs");
-    let mut new = App::started_by_a_restart(&before);
+    let mut new = App::started_by_a_restart_of(&old, &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
     // Run 1 ended with its input, and only then, the old instance gone, did run 2 start.
@@ -126,21 +138,23 @@ fn a_native_session_resumes_in_the_instance_oso_restart_starts_in_its_mode() {
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_draft_in_the_composer_goes_back_into_it_in_the_instance_oso_restart_starts() {
     let (flow, mut old) = idle_in_accept_edits("native-restart-draft", None);
-    let id = session_id(&flow);
     // A draft not sent, point at its start.
     old.send_keys(&keys("draft words"));
     old.send_keys("C-a");
-    let before = sockets();
+    let before = old.instances_beside();
     old.run_command("oso-restart", None)
         .expect("oso-restart runs, the draft no longer refusing it");
-    let mut new = App::started_by_a_restart(&before);
+    let mut new = App::started_by_a_restart_of(&old, &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
-    resumed_in_accept_edits(&flow, &id);
     shown_again(&mut new);
-    // What is typed goes in at point, before the draft, and the two go as one message.
+    // What is typed goes in at point, before the draft, and the two go as one message, to
+    // the run its host kept over the restart (ADR 0312, section 6): no second run. Sent while
+    // the host may not be attached yet, it goes once it is ("A send while a session is being
+    // attached, as amended").
     send(&mut new, "X");
-    assert_eq!(flow.wait_for_file("sent.2.1").trim(), "Xdraft words");
+    assert_eq!(flow.wait_for_file("sent.1.2").trim(), "Xdraft words");
+    assert!(!flow.scratch.path().join("run.2").exists(), "a run resumed");
     let _ = new.exchange("exit", None);
 }
 
@@ -158,7 +172,7 @@ fn stayed_and_resumed(flow: &Flow, app: &mut App, id: &str) {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_restart_that_stays_resumes_the_native_session_in_the_instance_going() {
-    let (flow, mut app) = idle_in_accept_edits("native-restart-stays", Some("hello"));
+    let (flow, mut app) = idle_with_no_host("native-restart-stays", Some("hello"));
     let id = session_id(&flow);
     app.run_command("oso-restart", None)
         .expect("oso-restart runs");
@@ -170,12 +184,12 @@ fn a_restart_that_stays_resumes_the_native_session_in_the_instance_going() {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_new_instance_told_to_stay_out_resumes_nothing() {
-    let (flow, mut old) = idle_in_accept_edits("native-restart-stay-out", Some("exit"));
+    let (flow, mut old) = idle_with_no_host("native-restart-stay-out", Some("exit"));
     let id = session_id(&flow);
-    let before = sockets();
+    let before = old.instances_beside();
     old.run_command("oso-restart", None)
         .expect("oso-restart runs");
-    let mut new = App::started_by_a_restart(&before);
+    let mut new = App::started_by_a_restart_of(&old, &before);
     stayed_and_resumed(&flow, &mut old, &id);
     // The new instance closes, as nothing changed in it, and starts no run of its own.
     let since = Instant::now();

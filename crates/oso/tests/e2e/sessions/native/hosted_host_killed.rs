@@ -16,7 +16,7 @@ fn a_killed_host_stops_its_session_and_its_claude_is_ended() {
     let mut app = hosted.start(&[]);
     let pid = hosted.start_turn(&mut app);
     let host = hosted.host();
-    hosted.runtime.kill_host(&host);
+    hosted.flow.runtime.kill_host(&host);
 
     shows(&mut app, "claude's host ended unexpectedly.");
     // Ended with no status, as a `claude` that dies is: failed, and not running.

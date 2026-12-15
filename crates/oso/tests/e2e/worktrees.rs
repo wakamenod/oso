@@ -24,6 +24,7 @@ use serde_json::{Value, json};
 
 use super::config::set_mode;
 use super::harness::{App, Scratch};
+use super::session_hosts::Runtime;
 
 /// The fake: where it runs and what it was given, then the exit the flow writes to `go`. It
 /// also ends once the flow's directory is gone. `DIR` is the flow's scratch directory. Every
@@ -84,6 +85,10 @@ pub(super) struct Flow {
     pub(super) repo: PathBuf,
     pub(super) home: PathBuf,
     config: PathBuf,
+    /// Its instances' runtime directory, which goes last: a native session they start runs
+    /// through its host on macOS (ADR 0312, step 7b), whose socket is there, never in the
+    /// person's control directory.
+    pub(super) runtime: Runtime,
 }
 
 impl Flow {
@@ -96,6 +101,7 @@ impl Flow {
     /// As [`Flow::new`], with `fake` as the fake `claude`, in which `DIR` is the scratch
     /// directory.
     pub(super) fn with_fake(test: &str, sessions: &str, fake: &str) -> Flow {
+        let runtime = Runtime::new();
         let scratch = Scratch::new(test);
         let repo = scratch.path().join("repo");
         let home = scratch.path().join("home");
@@ -124,6 +130,7 @@ impl Flow {
             repo,
             home,
             config,
+            runtime,
         };
         let origin = flow.scratch.path().join("origin.git");
         let origin = origin.to_str().expect("scratch paths are UTF-8");
@@ -144,7 +151,7 @@ impl Flow {
 
     /// [`Flow::start`], with `env` set too, such as a stand-in `gh`.
     pub(super) fn start_with(&self, env: &[(&str, &std::ffi::OsStr)]) -> (App, Value) {
-        let mut all = vec![("HOME", self.home.as_os_str())];
+        let mut all = vec![("HOME", self.home.as_os_str()), self.runtime.variable()];
         all.extend_from_slice(env);
         let mut app = App::start_with_config_and_env(&self.repo, &self.config, &all);
         app.wait_until_ready();
@@ -171,7 +178,7 @@ impl Flow {
         let mut app = App::start_with_config_and_env(
             &self.repo,
             &self.config,
-            &[("HOME", self.home.as_os_str())],
+            &[("HOME", self.home.as_os_str()), self.runtime.variable()],
         );
         app.wait_until_ready();
         app.open_file(&self.repo.join("README.md"));
@@ -185,7 +192,7 @@ impl Flow {
         let mut app = App::start_with_config_and_env(
             &self.repo,
             &self.config,
-            &[("HOME", self.home.as_os_str())],
+            &[("HOME", self.home.as_os_str()), self.runtime.variable()],
         );
         app.wait_until_ready();
         app

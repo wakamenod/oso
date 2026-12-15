@@ -9,7 +9,7 @@ use std::fs;
 
 use serde_json::{Value, json};
 
-use super::super::super::harness::{App, sockets};
+use super::super::super::harness::App;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::switch::{IDLE, switch_back, tui_idle};
@@ -60,7 +60,7 @@ fn stream() -> String {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_tui_carried_over_a_restart_and_switched_to_native_asks_the_person() {
-    let flow = Flow::with("native-carried-asks", CARRIED_FAKE, &stream());
+    let flow = Flow::with("native-carried-asks", CARRIED_FAKE, &stream()).without_hosts();
     flow.scratch.write("idle.txt", IDLE.as_bytes());
     // A TUI session, as one started before native sessions were the default.
     let config = fs::read_to_string(&flow.config).unwrap();
@@ -79,10 +79,10 @@ fn a_tui_carried_over_a_restart_and_switched_to_native_asks_the_person() {
     tui_idle(&mut old);
 
     // Its `claude` is carried over the restart, as the new instance's child no longer.
-    let before = sockets();
+    let before = old.instances_beside();
     old.run_command("oso-restart", None)
         .expect("oso-restart runs");
-    let mut app = App::started_by_a_restart(&before);
+    let mut app = App::started_by_a_restart_of(&old, &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     app.wait_until_ready();
     app.send_keys("C-x b");

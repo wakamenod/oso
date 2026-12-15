@@ -177,7 +177,11 @@ fn stream() -> String {
 
 /// A flow whose fake asks about the edit once the flow writes `ask`, and about the command once the flow writes `ask2`.
 pub(super) fn asking(name: &str) -> (Flow, App) {
-    let flow = Flow::with(name, CARDS_FAKE, &stream());
+    asking_in(Flow::with(name, CARDS_FAKE, &stream()))
+}
+
+/// As [`asking`], in `flow`.
+fn asking_in(flow: Flow) -> (Flow, App) {
     let asks = [
         ask(2, "Edit", "e1", &edit()),
         ask(3, "Bash", "b1", &command()),
@@ -217,7 +221,10 @@ fn held_while_it_waits(app: &mut App) {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_call_is_read_in_the_conversation_and_allowed_from_its_line() {
-    let (flow, mut app) = asking("native-request");
+    // With no host: a card holds a restart only that ends the session; one a host or the pipes
+    // carry goes on in the new instance (ADR 0281, section 3; ADR 0312, section 6).
+    let (flow, mut app) =
+        asking_in(Flow::with("native-request", CARDS_FAKE, &stream()).without_hosts());
     asks(&flow, &mut app, "ask", Keyboard::Plain);
     // Point stays at the transcript's end, goes to its line with `C-c C-j`, and back with `C-g`;
     // the block is the transcript's last text.

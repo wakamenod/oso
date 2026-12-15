@@ -28,10 +28,10 @@ fn a_send_while_its_host_is_attached_goes_once_the_attach_is_done() {
     shows(&mut old, "Second half.");
     shows(&mut old, "900 ms");
 
-    let before = hosted.runtime.instances();
+    let before = hosted.flow.runtime.instances();
     old.run_command("oso-restart", None)
         .expect("oso-restart runs");
-    let mut new = App::started_by_a_restart_in(hosted.runtime.path(), &before);
+    let mut new = App::started_by_a_restart_in(hosted.flow.runtime.path(), &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
 

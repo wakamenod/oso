@@ -69,7 +69,7 @@ fn transcript_shows(app: &mut App, rows: &[&str]) {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn an_idle_session_goes_on_in_the_new_instance_with_its_own_process() {
-    let flow = Flow::with("native-carried-idle", &fake(), "");
+    let flow = Flow::with("native-carried-idle", &fake(), "").without_hosts();
     flow.scratch.write("tier", b"2");
     let home = flow.scratch.path().join("home");
     fs::create_dir_all(&home).unwrap();

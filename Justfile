@@ -24,8 +24,8 @@ perf_remote_target := "target/perf-remote"
 # rebuilds are oso's alone, so a change to the helper needs `just dev` started again.
 view_helper_build := "cargo build --locked --quiet -p oso-view-helper --features oso-view-helper/helper"
 # A native session's host, built beside a dev oso in a cargo invocation of its own, as the view
-# helper is (ADR 0312, step 3b): for `[sessions] host`, `OSO_DEV_SESSION_HOST` and the hosted
-# e2e flows (step 7a). `just dev`'s rebuilds are oso's alone, so a change to the host needs
+# helper is (ADR 0312, step 3b): for `[sessions] host`, on unless false (step 7b), and the e2e
+# flows that start native sessions. `just dev`'s rebuilds are oso's alone, so a change to the host needs
 # `just dev` started again.
 session_host_build := "cargo build --locked --quiet -p oso-session-host"
 # `e2e-remote` builds here, apart from target/debug, which the hook's `just ci` rebuilds
@@ -801,11 +801,9 @@ release-safety:
     # The dev hooks that have an instance, or only the ones a restart starts, say no
     # `native_pipes`, and the one that ends a carried `claude -p` in the gap (ADR 0281).
     markers="$markers OSO_DEV_NO_NATIVE_PIPES OSO_DEV_NEXT_NO_NATIVE_PIPES OSO_DEV_CARRIED_ENDED"
-    # The dev hook that starts native sessions through a host until hosts are on, and the hosted
-    # flows' hooks: a shorter orphan timeout, versions the hosts do not share, and a late look
-    # for the hosts to attach (ADR 0312).
-    markers="$markers OSO_DEV_SESSION_HOST OSO_DEV_HOST_ORPHAN_MS OSO_DEV_HOST_VERSIONS"
-    markers="$markers OSO_DEV_HOST_ATTACH_DELAY_MS"
+    # The hosted flows' hooks: a shorter orphan timeout, versions the hosts do not share, and a
+    # late look for the hosts to attach (ADR 0312).
+    markers="$markers OSO_DEV_HOST_ORPHAN_MS OSO_DEV_HOST_VERSIONS OSO_DEV_HOST_ATTACH_DELAY_MS"
     # The dev socket's keys and clicks posted to oso's own event queue, through a web page's keys
     # and into its view (ADR 0206).
     markers="$markers post-native-keys post-native-click"

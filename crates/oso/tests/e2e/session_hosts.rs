@@ -1,11 +1,13 @@
-//! A hosted flow's own runtime directory, and the session hosts in it (ADR 0312, step 7a).
+//! A flow's own runtime directory, and the session hosts in it (ADR 0312, steps 7a and 7b).
 //!
 //! Must not depend on: the app's internals; this looks at hosts as oso does, through the
 //! host's crate, and signals only those it proved.
 //!
-//! - Each hosted flow has a runtime directory of its own, a short scratch `XDG_RUNTIME_DIR`
-//!   that its instances and the hosts they start have: their sockets are never in the person's
-//!   control directory, and no host of the person's is ever looked at.
+//! - Each flow that may start a native session has a runtime directory of its own, a short
+//!   scratch `XDG_RUNTIME_DIR` that its instances and the hosts they start have: a session
+//!   starts through its host on macOS unless `[sessions] host = false`, and the hosts' sockets
+//!   are never in the person's control directory, nor is any host of the person's looked at.
+//!   The harness fails a flow whose instance has a host with no such directory, and ends it.
 //! - A host is proven by oso itself: `oso hosts`, run with the flow's runtime directory, proves
 //!   each host before it says anything of it (the process listening on its socket is the one
 //!   its name says, and runs the host built beside that oso). A host lets only oso's own code

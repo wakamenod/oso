@@ -18,10 +18,10 @@ fn a_turn_under_way_goes_on_through_its_host_in_the_new_instance() {
     let pid = hosted.start_turn(&mut old);
 
     // The new instance inherits the flow's runtime directory, and listens there.
-    let before = hosted.runtime.instances();
+    let before = hosted.flow.runtime.instances();
     old.run_command("oso-restart", None)
         .expect("oso-restart runs");
-    let mut new = App::started_by_a_restart_in(hosted.runtime.path(), &before);
+    let mut new = App::started_by_a_restart_in(hosted.flow.runtime.path(), &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
 

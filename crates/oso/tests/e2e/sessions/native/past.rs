@@ -16,8 +16,8 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::super::super::harness::{App, sockets};
-use super::restart::{idle_in_accept_edits, session_id, shown_again, transcript_says};
+use super::super::super::harness::App;
+use super::restart::{idle_with_no_host, session_id, shown_again, transcript_says};
 use super::resume::spoken_and_stopped;
 use super::switch::{in_the_tui, switch_back, taken_back};
 use super::{Flow, in_composer, text};
@@ -104,13 +104,14 @@ fn a_native_fork_shows_the_turns_it_copies() {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_session_resumed_after_a_restart_shows_its_turns_first() {
-    let (flow, mut old) = idle_in_accept_edits("native-past-restart", None);
+    // With no host: a hosted session is not resumed over a restart (ADR 0312, section 6).
+    let (flow, mut old) = idle_with_no_host("native-past-restart", None);
     let id = session_id(&flow);
     write_transcript(&flow, &id);
-    let before = sockets();
+    let before = old.instances_beside();
     old.run_command("oso-restart", None)
         .expect("oso-restart runs");
-    let mut new = App::started_by_a_restart(&before);
+    let mut new = App::started_by_a_restart_of(&old, &before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
     flow.wait_for_file("run.2");
