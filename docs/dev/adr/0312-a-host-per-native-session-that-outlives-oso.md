@@ -6,7 +6,8 @@
   "Reading a connection, as amended" (2026-12-15); "The bridge's cut, as amended" (2026-12-15);
   step 6 planned and 6a built, with "The orphan timeout, as amended" (2026-12-15); 6b built
   (2026-12-15); step 7 planned, 7a-1 and 7a-2 built (2026-12-15); P2's certificate half
-  measured (2026-12-15); the updater keeps a bundle a host runs from, ADR 0320 (2026-12-15)
+  measured (2026-12-15); the updater keeps a bundle a host runs from, ADR 0320 (2026-12-15);
+  "A send while a session is being attached, as amended" (2026-12-15)
 - Date: 2026-12-13
 
 ## Context
@@ -1026,6 +1027,31 @@ Amended on 2026-12-15, the author's choice (step 6, as planned).
 - Only a dev oso sends it, under `OSO_DEV_HOST_ORPHAN_MS`, for step 7's `hosted_orphan_timeout`;
   no release build does. The host itself has no dev code (section 13).
 
+## A send while a session is being attached, as amended
+
+Amended on 2026-12-15, the author's choice, after step 7b's flows found it.
+
+- **What was found.** In the instance an `oso-restart` starts, or the next one after a crash, a
+  hosted session has no process of oso's until its host is attached: it reads stopped. A send
+  in that gap was queued as to a session that ended, and the queue paused. It stayed paused
+  after the attach, until the person sent again.
+- **Now.** A session whose host is looked for is being attached until the look ends. Before
+  the record is read, which says whose hosts are looked for, each session with no process may
+  be: a restart's carried composer takes sends from the instance's start. A send to a session
+  being attached is queued unpaused, as one to a process that starts (ADR 0165, "Pausing"), and
+  the composer says that it goes once the session runs. Once the attach is done, it goes as at
+  any time, to the same `claude`, with no second send. Where no host may be attached, nothing
+  changes.
+- **When the attach fails.** The host is not found, cannot be proven, has ended, or its stream
+  is not taken over; or, at the record's read, its host is not looked for: the session is no
+  longer being attached, and what was sent waits for the person, the queue paused, as for a
+  session that ended. A session the person resumed meanwhile, or that a restart resumes, is
+  left as its resume has it.
+- **Code.** `Attaching::looking` holds the sessions being attached
+  (`app/sessions/hosting/native/attached.rs`); `says::run_of` reads it. Only a dev build waits
+  before the look, under `OSO_DEV_HOST_ATTACH_DELAY_MS`, for the flow
+  `hosted_send_while_attaching`; `just release-safety` checks that no release build has it.
+
 ## Changes to accepted ADRs
 
 - **ADR 0133, "Alternatives considered", option B "Rejected for now":** lifted for native
@@ -1037,6 +1063,9 @@ Amended on 2026-12-15, the author's choice (step 6, as planned).
   ends every session's reader" holds only for those.
 - **ADR 0165, Code and part 4c:** a native session's `claude` is the host's child, not oso's.
   Ending and resuming stays the fallback.
+- **ADR 0165, step 2's "Pausing":** a send while a session's host is being attached waits
+  unpaused, as one while the process starts ("A send while a session is being attached, as
+  amended").
 - **ADR 0121, "The bridge and the channel" and "A bridge slot is kept for its first process,
   as amended":** a bridge's parent may be a session's `claude` that its verified host holds
   unreaped, known by id and start time, as well as one oso holds as its child.

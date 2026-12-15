@@ -1576,7 +1576,10 @@ A session host keeps a native session's `claude` running when oso crashes, for a
 minutes, and the next oso attaches it. On macOS, `host = true` under `[sessions]` starts each new
 native session through a host (off by default for now). It decides only what new sessions start
 through: whatever it says, oso attaches at its start the hosts of its own state directory's
-stopped sessions, so turning it off loses no session that runs. A session whose host crashes
+stopped sessions, so turning it off loses no session that runs. A message sent to a session
+while oso is still attaching its host, just after a start or an `oso-restart`, is queued and
+goes once the session runs; if its host cannot be attached, it waits for you to send again, as
+for a session that stopped. A session whose host crashes
 says `claude's host ended unexpectedly.` and stays stopped; its `claude` is ended if it still
 runs 5 s later. `M-x session-hosts` lists every host in oso's private directory in
 `*Session Hosts*`: its process ID, its session, whether it is this oso's state directory's or

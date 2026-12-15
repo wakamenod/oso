@@ -11,6 +11,7 @@ use std::time::{Duration, SystemTime};
 use oso_session_host::wire::End;
 
 use super::super::adopt::CARRIED;
+use super::super::note::NativeState;
 use super::{Replaying, kept_running};
 use crate::app::App;
 use crate::carry::host_blob;
@@ -30,6 +31,12 @@ impl App {
     /// sessions stopped are looked for and attached on `oso-native-attach`; in an instance
     /// `oso-restart` started, only once the instance before has gone (`attach_hosts_left`).
     pub(in crate::app) fn attach_hosts(&mut self) {
+        // From now until the look ends, after a restart too, whose look waits for the instance
+        // before to go: a send to a session whose host is looked for is queued, not held. What
+        // was sent before to one whose host is not looked for waits for the person.
+        let looked = self.to_attach();
+        (self.hosting.natives.resuming.attaching).looks_for(looked.into_iter().map(|(key, _)| key));
+        self.hold_unawaited();
         if !self.restarted_into() {
             self.look_for_hosts(false);
         }
@@ -44,25 +51,35 @@ impl App {
         }
     }
 
-    /// Looks for the hosts of the native sessions stopped, after a restart if `restarted`.
-    fn look_for_hosts(&mut self, restarted: bool) {
+    /// The native sessions stopped whose hosts a look looks for, with their ids: none where
+    /// no host may be attached.
+    fn to_attach(&self) -> Vec<(SessionKey, String)> {
         if !host::may_attach() {
-            return;
+            return Vec::new();
         }
         let resuming = &self.hosting.natives.resuming;
-        let stopped: HashSet<String> = (self.hosting.table.iter())
+        (self.hosting.table.iter())
             .filter(|session| session.native && session.run == Run::Stopped)
             .filter(|session| self.hosting.natives.has(session.key))
-            .map(|session| session.id.as_str().to_owned())
-            .filter(|id| !resuming.restarts(id))
-            .collect();
+            .filter(|session| !resuming.restarts(session.id.as_str()))
+            .map(|session| (session.key, session.id.as_str().to_owned()))
+            .collect()
+    }
+
+    /// Looks for the hosts of the native sessions stopped, after a restart if `restarted`.
+    fn look_for_hosts(&mut self, restarted: bool) {
+        let stopped: HashSet<String> = (self.to_attach().into_iter()).map(|(_, id)| id).collect();
         if stopped.is_empty() {
+            self.looked_for_hosts();
             return;
         }
         let waker = self.waker.clone();
         let started = std::thread::Builder::new()
             .name("oso-native-attach".into())
             .spawn(move || {
+                if let Some(delay) = host::attach_delay() {
+                    std::thread::sleep(delay);
+                }
                 let busy = if restarted {
                     RESTART_BUSY
                 } else {
@@ -76,6 +93,37 @@ impl App {
             });
         if let Err(e) = started {
             log::warn!("session hosts: cannot start the thread that attaches them: {e}");
+            self.looked_for_hosts();
+        }
+    }
+
+    /// The look for hosts ended: each session it did not take over is no longer awaited, and
+    /// what was sent to it waits for the person. One taken over is awaited until its stream is
+    /// let through (`native_adopted`).
+    fn looked_for_hosts(&mut self) {
+        self.hosting.natives.resuming.attaching.looked();
+        self.hold_unawaited();
+    }
+
+    /// What was sent to each session with no process that is no longer awaited, its queue not
+    /// paused yet, waits for the person, as for a session that ended (ADR 0165, step 2). Not
+    /// one starting, as the person resumed it, nor one a restart resumes.
+    fn hold_unawaited(&mut self) {
+        let natives = &self.hosting.natives;
+        let held: Vec<SessionKey> = (natives.map.iter())
+            .filter(|(key, native)| {
+                native.stream.is_none()
+                    && native.state != NativeState::Starting
+                    && native.composing.queued() > 0
+                    && native.composing.queue().paused().is_none()
+                    && !natives.resuming.attaching.awaits(**key)
+                    && !(self.hosting.table.get(**key))
+                        .is_some_and(|session| natives.resuming.restarts(session.id.as_str()))
+            })
+            .map(|(key, _)| *key)
+            .collect();
+        for key in held {
+            self.composer_ended(key);
         }
     }
 
@@ -92,6 +140,7 @@ impl App {
             }
         }
         self.hosts_left(found.left, restarted);
+        self.looked_for_hosts();
         if restarted {
             // Carried as the others are, which are not said either.
             log::info!(

@@ -421,6 +421,8 @@ impl App {
         key: SessionKey,
         stream: Result<Stream, String>,
     ) {
+        // Taken over from its host or not, it is awaited no longer.
+        let awaited = self.hosting.natives.resuming.attaching.awaited(key);
         let Some(under_way) = (self.hosting.natives.resuming.adopting.under_way).remove(&key)
         else {
             if let Ok(stream) = stream {
@@ -462,6 +464,11 @@ impl App {
                 self.set_native_state(key, NativeState::Stopped);
                 let why = format!("it could not be taken over: {why}");
                 self.not_taken_over(key, &under_way.resume, &under_way.process, &why);
+                // What was sent while its host was awaited waits for the person, as for a
+                // session that ended.
+                if awaited {
+                    self.composer_ended(key);
+                }
             }
         }
     }
