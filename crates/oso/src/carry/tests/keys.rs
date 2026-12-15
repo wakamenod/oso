@@ -35,6 +35,7 @@ use super::super::format::PageEntry;
 use super::super::format::icons::{self, IconEntry};
 use super::super::format::page::add as add_pages;
 use super::super::native_carried::{self, CarriedAsk, NativeCarried, Turn};
+use super::super::native_drafts::{self, Draft};
 use super::super::native_windows::{self, Shown};
 use super::super::natives::{self, NativeResume, RemoteResume};
 use super::super::reviews::{self, ReviewEntry};
@@ -65,12 +66,13 @@ pub(super) fn every_key() -> Value {
         height: 600,
     };
     let carried = Some((&[terminal][..], 0));
-    let (mut state, _) = export(&editor, &[], Some(frame), &[], 1, carried, &[]).unwrap();
+    let (mut state, _) = export(&editor, &[], Some(frame), &[], 1, carried, &[], None).unwrap();
     // What the app adds, in its order (`App::export_texts`, `export_done`, `export_state`).
     add_browser(&mut state, &pages);
     add_terminal(&mut state);
     add_natives(&mut state, &editor, scratch);
     add_native_carried(&mut state);
+    add_native_draft(&mut state);
     add_float_at(&mut state, "bottom");
     add_float_last(
         &mut state,
@@ -343,6 +345,32 @@ fn add_native_carried(state: &mut Value) {
         rest: Some(first + 5),
     };
     native_carried::add(state, vec![native_carried::entry(&carried).unwrap()]);
+}
+
+/// Adds the draft of a native session's hidden composer (ADR 0165, "Drafts across
+/// `oso-restart`"), its item after the others, as `native_drafts` writes it.
+fn add_native_draft(state: &mut Value) {
+    let mut editor = Editor::default();
+    let transcript = editor.add_native_session_buffer("*claude: s*");
+    let mut composer = Buffer::from_text("*compose: s*", "draft");
+    composer.set_mode(oso_core::buffer::Mode::Composer);
+    let composer = editor.add_buffer(composer);
+    editor.set_dock(
+        transcript,
+        oso_core::window::DockSlot::Composer,
+        Some(composer),
+    );
+    editor.set_dock_hidden(transcript, oso_core::window::DockSlot::Composer, true);
+    let draft = Draft {
+        id: SESSION.to_owned(),
+        name: "s".to_owned(),
+        composer,
+    };
+    let (mut entries, texts) = native_drafts::entries(&editor, Some(&[draft])).unwrap();
+    let items = state["items"].as_array_mut().unwrap();
+    entries[0]["item"] = Value::from(items.len());
+    items.push(Value::from(texts[0].len()));
+    native_drafts::add(state, entries);
 }
 
 /// Adds a review of each scope, with its slot and the window below it.

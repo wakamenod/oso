@@ -45,7 +45,8 @@ pub const MAX_ITEMS: usize = MAX_BUFFERS
     + kill::MAX_ENTRIES
     + MAX_HISTORIES
     + super::terminals::MAX_TERMINALS
-    + super::native_carried::MAX_NATIVE_ITEMS;
+    + super::native_carried::MAX_NATIVE_ITEMS
+    + super::native_drafts::MAX_DRAFTS;
 
 /// The largest window side, in pixels: the largest texture wgpu's default
 /// limits allow, since the surface follows the window.
@@ -113,6 +114,8 @@ pub struct State {
     pub native_remote_off: Result<Vec<String>, ()>,
     /// The native sessions its windows showed (ADR 0165, part 4c-2).
     pub native_windows: Vec<super::native_windows::NativeWindows>,
+    /// The drafts of native sessions' composers (ADR 0165, "Drafts across `oso-restart`").
+    pub native_drafts: Vec<super::native_drafts::NativeDraft>,
     /// Where the floating terminal showed, by its name, if the state said (ADR 0202). One this
     /// build does not know is the app's to leave.
     pub float_at: Option<String>,
@@ -250,6 +253,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
     let reviews = super::reviews::parse(state, windows.windows.len());
     let (agent_restarts_ask, restarted_by) = agent_restarts::parse(state);
     let (native_resumes, native_carried) = super::native_carried::parse_both(state, &mut items)?;
+    let native_drafts = super::native_drafts::parse(state, &mut items)?;
     Ok(State {
         export,
         native_windows: super::native_windows::parse(state, windows.windows.len()),
@@ -275,6 +279,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
         icons: icons::parse(state),
         native_resumes,
         native_carried,
+        native_drafts,
         native_remote_off: super::natives::parse_turned_off(state),
         float_at: super::look::parse_float_at(state),
         float_last: super::look::parse_float_last(state),

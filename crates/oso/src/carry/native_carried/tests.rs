@@ -60,7 +60,7 @@ fn carried(id: &str, first: usize) -> NativeCarried {
 /// A state with `entries`, and `items` of `len` bytes each, after an empty editor's.
 fn state(entries: Vec<Value>, items: usize, len: usize) -> Value {
     let editor = oso_core::editor::Editor::default();
-    let (mut state, _) = super::super::export(&editor, &[], None, &[], 1, None, &[]).unwrap();
+    let (mut state, _) = super::super::export(&editor, &[], None, &[], 1, None, &[], None).unwrap();
     let list = state["items"].as_array_mut().unwrap();
     assert!(list.is_empty(), "an empty editor carries no item");
     list.extend((0..items).map(|_| json!(len)));

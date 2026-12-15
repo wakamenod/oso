@@ -6,7 +6,8 @@
 //!
 //! - It speaks first, once its window is up: [`HELLO`], naming the state versions it reads, its
 //!   terminal library, and on Unix that it takes running native sessions over (`native_pipes`)
-//!   and attaches the hosts of those a host runs (`session_hosts`, ADR 0312, step 5).
+//!   and attaches the hosts of those a host runs (`session_hosts`, ADR 0312, step 5), and that
+//!   it takes the drafts of native sessions' composers (`native_drafts`, ADR 0165).
 //! - Each ask of the instance going is answered. The masters that come with
 //!   [`TAKE_MASTERS`], and the pipes of the native sessions carried running that come with
 //!   [`TAKE_PIPES`] (ADR 0281), are held, not read: the terminals and the sessions take them
@@ -77,6 +78,7 @@ pub(in crate::carry) fn hello(hosts: bool) -> Value {
         "terminal_library": oso_term::Terminal::library(),
         "native_pipes": super::native_carried::native_pipes(),
         "session_hosts": hosts.then_some(1),
+        "native_drafts": super::native_drafts::native_drafts(),
     })
 }
 

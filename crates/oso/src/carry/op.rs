@@ -25,11 +25,14 @@ pub enum Op {
     /// instance said it takes running native sessions over with their pipes, and only then may
     /// the state carry them (ADR 0281). With `session_hosts`, it said it attaches the hosts of
     /// those a host runs, and only then does the exit let those hosts go (ADR 0312, step 5);
-    /// `oso dev`'s order never says so.
+    /// `oso dev`'s order never says so. With `native_drafts`, it said it takes the drafts of
+    /// native sessions' composers, and only then may the state carry them (ADR 0165, "Drafts
+    /// across `oso-restart`").
     ExportState {
         library: Option<String>,
         native_pipes: bool,
         session_hosts: bool,
+        native_drafts: bool,
     },
     /// Give the masters of the terminals the latest export carries, if the generation is still
     /// this one; the exit that follows lets them go.

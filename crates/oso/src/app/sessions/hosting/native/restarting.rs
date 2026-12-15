@@ -57,6 +57,8 @@ pub(in crate::app) struct Resuming {
     pub(super) adopting: super::adopt::Adopting,
     /// The sessions taken over from their hosts (ADR 0312, step 4b).
     pub(super) attaching: super::attached::Attaching,
+    /// The drafts of their composers, until they are put back ("Drafts across `oso-restart`").
+    pub(super) drafts: super::drafts::Coming,
 }
 
 impl Resuming {
@@ -249,6 +251,8 @@ impl App {
         let resuming = &mut self.hosting.natives.resuming;
         if !gone {
             resuming.resumes.clear();
+            // The instance going keeps the drafts not put back yet ("Drafts across `oso-restart`").
+            resuming.drafts = super::drafts::Coming::default();
             self.natives_carried_running_dropped();
             return;
         }

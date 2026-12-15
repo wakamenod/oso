@@ -35,7 +35,7 @@
 use oso_core::buffer::{Buffer, BufferId, Verdict};
 use oso_core::editor::Editor;
 
-use self::handed::{Handed, comes_back, handed};
+use self::handed::{Handed, carried_bytes, comes_back, handed};
 use oso_core::frame::Tiling;
 use oso_core::key::KeyPress;
 use oso_core::keymap::display_keys;
@@ -68,6 +68,7 @@ pub mod pieces;
 use internal::{behind_internal, handed_over};
 mod look;
 pub mod native_carried;
+pub mod native_drafts;
 pub mod native_windows;
 pub mod natives;
 pub mod notice;
@@ -141,7 +142,12 @@ fn holds_no_text(buffer: &oso_core::buffer::Buffer) -> bool {
 /// tiled window goes, in the tree's order, with the layout and which is selected (ADR 0112).
 /// `terminals` are the running terminals the state carries, in its terminals' order, and the
 /// bytes their states take, which kills may not use; the caller adds them (ADR 0120, step 11).
-/// Without them a running terminal holds the export.
+/// Without them a running terminal holds the export. `drafts` are the native sessions' composers
+/// whose drafts go, if the new instance takes them (ADR 0165, "Drafts across `oso-restart`").
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the export's inputs, each the app's own"
+)]
 pub fn export(
     editor: &Editor,
     pending: &[KeyPress],
@@ -150,6 +156,7 @@ pub fn export(
     number: u64,
     terminals: Option<(&[BufferId], usize)>,
     reviews: &[reviews::Shown],
+    drafts: Option<&[native_drafts::Draft]>,
 ) -> Result<(Value, Exported), String> {
     let (terminals, reserved) = match terminals {
         Some((carried, reserved)) => (Some(carried), reserved),
@@ -159,8 +166,9 @@ pub fn export(
         return Err(SECRET_SHOWN.into());
     }
     held(editor, terminals.is_some())?;
-    carried_bytes(editor)?;
-    let mut items = Vec::new();
+    carried_bytes(editor, |id| native_drafts::carries(drafts, id))?;
+    // The drafts' texts first: their entries go in `native_drafts`.
+    let (native_drafts, mut items) = native_drafts::entries(editor, drafts)?;
     let mut buffers = Vec::new();
     // A file the agent channel is still opening goes with its open: the next instance would
     // hold it as an ordinary buffer, unchecked (ADR 0094).
@@ -169,7 +177,7 @@ pub fn export(
         .buffers()
         .filter(|(_, buffer)| !buffer.agent_pending() && !holds_no_text(buffer))
     {
-        buffers.push(buffer_state(id, buffer, &mut items)?);
+        buffers.push(buffer_state(id, buffer, drafts, &mut items)?);
     }
     buffers.extend(internal::listing_states(editor));
     // Internal buffers are not handed over (ADR 0051). A window on one with nothing to go
@@ -243,6 +251,7 @@ pub fn export(
         state["area"] = area;
     }
     add_reviews(editor, &mut state, reviews);
+    native_drafts::add(&mut state, native_drafts);
     fits(&state)?;
     Ok((state, Exported::new(number, items)))
 }
@@ -340,9 +349,15 @@ fn windows_state(editor: &Editor, restores: &[Restore]) -> (Vec<Value>, usize) {
     (windows, selected)
 }
 
-fn buffer_state(id: BufferId, buffer: &Buffer, items: &mut Vec<Item>) -> Result<Value, String> {
-    let (path, text) = match handed(buffer)? {
-        Handed::Nothing => (None, Value::Null),
+fn buffer_state(
+    id: BufferId,
+    buffer: &Buffer,
+    drafts: Option<&[native_drafts::Draft]>,
+    items: &mut Vec<Item>,
+) -> Result<Value, String> {
+    let (path, text) = match handed(buffer, native_drafts::carries(drafts, id))? {
+        // A draft's text goes in `native_drafts`.
+        Handed::Nothing | Handed::Draft => (None, Value::Null),
         Handed::Path(path) => (Some(path), Value::Null),
         Handed::Carried(path) => {
             items.push(Item(vec![buffer.text().clone()]));
@@ -363,33 +378,6 @@ fn buffer_state(id: BufferId, buffer: &Buffer, items: &mut Vec<Item>) -> Result<
         entry["wraps"] = Value::Bool(true);
     }
     Ok(entry)
-}
-
-/// The bytes of text a handover carries apart from kills, or an error naming the largest
-/// buffer if it is more than a restart carries, or naming a buffer that cannot be handed
-/// over.
-fn carried_bytes(editor: &Editor) -> Result<usize, String> {
-    let mut total: usize = editor
-        .histories()
-        .flat_map(|(_, answers)| answers.map(str::len))
-        .sum();
-    let mut largest: Option<&Buffer> = None;
-    for (_, buffer) in editor.buffers() {
-        if let Handed::Carried(_) = handed(buffer)? {
-            total += buffer.text().len();
-            if largest.is_none_or(|largest| largest.text().len() < buffer.text().len()) {
-                largest = Some(buffer);
-            }
-        }
-    }
-    match largest {
-        Some(largest) if total > MAX_CARRIED => Err(format!(
-            "cannot hand over: the unsaved text takes {total} bytes, more than the \
-             {MAX_CARRIED} a restart carries; save {}",
-            largest.name()
-        )),
-        _ => Ok(total),
-    }
 }
 
 /// The histories, each as one item of its answers, the newest first. Only as many as a state
@@ -468,10 +456,10 @@ pub fn check(editor: &Editor, terminals: bool) -> Reply {
     if shows_judged_secret(editor) {
         return Err(SECRET_SHOWN.into());
     }
-    carried_bytes(editor)?;
-    let unsaved = editor
-        .buffers()
-        .any(|(_, buffer)| matches!(handed(buffer), Ok(Handed::Carried(_))));
+    // A draft counts as carried here: the export refuses it if the new instance does not take it.
+    carried_bytes(editor, |_| true)?;
+    let unsaved = (editor.buffers())
+        .any(|(_, buffer)| matches!(handed(buffer, true), Ok(Handed::Carried(_) | Handed::Draft)));
     if editor.preedit().is_some() {
         return Err(COMPOSING.into());
     }
@@ -581,7 +569,7 @@ fn export_value(
     restore: Option<&Restore>,
 ) -> Reply {
     let restores = restore.map(std::slice::from_ref).unwrap_or_default();
-    export(editor, pending, frame, restores, 1, None, &[]).map(|(state, _)| state)
+    export(editor, pending, frame, restores, 1, None, &[], None).map(|(state, _)| state)
 }
 
 #[cfg(test)]

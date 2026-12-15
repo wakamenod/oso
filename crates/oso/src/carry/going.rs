@@ -70,6 +70,9 @@ pub struct Hello {
     /// them go: it said `session_hosts: 1` (ADR 0312, step 5). Anything else, or nothing, is
     /// no.
     pub session_hosts: bool,
+    /// It takes the drafts of native sessions' composers: it said `native_drafts: 1` (ADR 0165,
+    /// "Drafts across `oso-restart`"). Anything else, or nothing, is no.
+    pub native_drafts: bool,
 }
 
 /// This instance's own UI thread, as the restart asks it.
@@ -147,6 +150,7 @@ fn order(here: &mut impl Here, there: &mut impl There) -> Ended {
         library: Some(hello.library.unwrap_or_default()),
         native_pipes: hello.native_pipes,
         session_hosts: hello.session_hosts,
+        native_drafts: hello.native_drafts,
     }) {
         Ok(exported) => exported,
         Err(why) => return Ended::Stopped(format!("cannot restart: {why}")),

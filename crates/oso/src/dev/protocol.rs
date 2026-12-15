@@ -350,6 +350,7 @@ fn parse_carry(method: &str, params: &Map<String, Value>) -> Result<UiOp, String
             native_pipes: params.get("native_pipes").and_then(Value::as_bool) == Some(true),
             // `oso dev`'s order ends and resumes the sessions a host runs (ADR 0312, step 5).
             session_hosts: false,
+            native_drafts: params.get("native_drafts").and_then(Value::as_bool) == Some(true),
         }));
     }
     let (first, count) = carry::native_carried::batch(params)?;
@@ -1176,7 +1177,17 @@ mod tests {
             restart(Op::ExportState {
                 library: None,
                 native_pipes: true,
-                session_hosts: false
+                session_hosts: false,
+                native_drafts: false,
+            })
+        );
+        assert_eq!(
+            parsed(r#"{"method": "export-state", "params": {"native_drafts": true}}"#).method,
+            restart(Op::ExportState {
+                library: None,
+                native_pipes: false,
+                session_hosts: false,
+                native_drafts: true,
             })
         );
         assert_eq!(
@@ -1216,6 +1227,7 @@ mod tests {
                 library: library.map(str::to_owned),
                 native_pipes: false,
                 session_hosts: false,
+                native_drafts: false,
             })
         };
         assert_eq!(parsed(r#"{"method": "export-state"}"#).method, export(None));

@@ -4,7 +4,9 @@
 //! the mode the person chose; a restart that stays (a dev build's `OSO_DEV_RESTART_FAIL`),
 //! before the new instance took the state or after, resumes it in the instance going instead,
 //! and the new instance resumes nothing. The new instance shows the session again in the window
-//! that showed it, its composer selected (part 4c-2; `windows` has the splits and the spaces).
+//! that showed it, its composer selected (part 4c-2; `windows` has the splits and the spaces), and
+//! puts the draft its composer held back into it, point where it was ("Drafts across
+//! `oso-restart`").
 //!
 //! Must not depend on: the app's internals; the state's field, the order's signals and the
 //! mode carried have their own tests.
@@ -117,6 +119,28 @@ fn a_native_session_resumes_in_the_instance_oso_restart_starts_in_its_mode() {
     new.wait_for("the composer", in_composer);
     send(&mut new, "two");
     assert_eq!(flow.wait_for_file("sent.2.1").trim(), "two");
+    let _ = new.exchange("exit", None);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_draft_in_the_composer_goes_back_into_it_in_the_instance_oso_restart_starts() {
+    let (flow, mut old) = idle_in_accept_edits("native-restart-draft", None);
+    let id = session_id(&flow);
+    // A draft not sent, point at its start.
+    old.send_keys(&keys("draft words"));
+    old.send_keys("C-a");
+    let before = sockets();
+    old.run_command("oso-restart", None)
+        .expect("oso-restart runs, the draft no longer refusing it");
+    let mut new = App::started_by_a_restart(&before);
+    assert!(old.wait_for_exit().success(), "the instance going exits");
+    new.wait_until_ready();
+    resumed_in_accept_edits(&flow, &id);
+    shown_again(&mut new);
+    // What is typed goes in at point, before the draft, and the two go as one message.
+    send(&mut new, "X");
+    assert_eq!(flow.wait_for_file("sent.2.1").trim(), "Xdraft words");
     let _ = new.exchange("exit", None);
 }
 
