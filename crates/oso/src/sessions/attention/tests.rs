@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use oso_platform::notify::Kind;
 
-use super::{Attention, BLINK_PHASE, BLINKS, DELAY, MERGE, Seen, Toggles};
+use super::{ASKS_AGAIN, AsksBlink, Attention, BLINK_PHASE, BLINKS, DELAY, MERGE, Seen, Toggles};
 use crate::sessions::state::{Reason, State};
 
 const ASK: State = State::NeedsInput(Reason::Permission);
@@ -153,4 +153,67 @@ fn an_unshown_session_that_needs_input_or_failed_blinks_three_times() {
         .collect();
     assert_eq!(phases, expected, "dark, lit, three times, then nothing");
     assert!(!a.dark(t + ms(1)), "it stays lit");
+}
+
+/// The phases of `blink` from `from`, dark or lit, each [`BLINK_PHASE`] long, ticked as the
+/// loop does at each instant it is due.
+fn phases(blink: &mut AsksBlink, from: Instant, count: u32) -> Vec<bool> {
+    (0..count)
+        .map(|phase| {
+            let at = from + BLINK_PHASE * phase;
+            blink.tick(at);
+            blink.dark(at)
+        })
+        .collect()
+}
+
+#[test]
+fn a_question_that_comes_blinks_the_mark_then_again_while_it_waits() {
+    let t = Instant::now();
+    let mut b = AsksBlink::default();
+    b.note(0, true, t);
+    assert_eq!(b.due(), None, "nothing waits: no timer");
+    b.note(1, true, t);
+    let blinked = [true, false].repeat(BLINKS as usize);
+    assert_eq!(phases(&mut b, t, 2 * BLINKS), blinked);
+    let lit = t + BLINK_PHASE * (2 * BLINKS);
+    b.tick(lit);
+    assert!(!b.dark(lit));
+    assert_eq!(
+        b.due(),
+        Some(t + ASKS_AGAIN),
+        "the next blink, and nothing before it"
+    );
+    b.note(1, true, t + ms(4000));
+    assert!(!b.dark(t + ms(4000)), "the same question: no new blink");
+    assert_eq!(phases(&mut b, t + ASKS_AGAIN, 2 * BLINKS), blinked, "again");
+}
+
+#[test]
+fn the_mark_stops_blinking_once_nothing_waits() {
+    let t = Instant::now();
+    let mut b = AsksBlink::default();
+    b.note(1, true, t);
+    assert!(b.dark(t));
+    b.note(0, true, t + ms(100));
+    assert!(!b.dark(t + ms(100)));
+    assert_eq!(b.due(), None);
+    b.note(1, true, t + ms(200));
+    assert!(b.dark(t + ms(200)), "one put back to wait blinks again");
+}
+
+#[test]
+fn the_mark_is_held_while_oso_is_not_focused_and_blinks_as_it_is() {
+    let t = Instant::now();
+    let mut b = AsksBlink::default();
+    b.note(1, false, t);
+    assert!(!b.dark(t));
+    assert_eq!(b.due(), None, "no timer while not focused");
+    b.note(2, false, t + ms(100));
+    assert_eq!(b.due(), None, "one more question changes nothing");
+    b.note(2, true, t + ms(7000));
+    assert!(b.dark(t + ms(7000)), "focus brings a blink at once");
+    b.note(2, false, t + ms(7100));
+    assert!(!b.dark(t + ms(7100)), "and losing it stops it");
+    assert_eq!(b.due(), None);
 }
