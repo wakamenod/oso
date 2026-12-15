@@ -20,10 +20,16 @@ fn a_prefix_lists_its_keys_and_the_next_key_closes_the_list() {
     let mut app = App::start(Some(&file), scratch.path());
     app.visual_aids_off();
     let state = app.wait_until_ready();
-    // The window's lower half, where the list goes: away from the cursor, on the first row,
-    // and from the echo row, which shows the keys typed.
-    let (_, rows) = window_px(&state);
-    let lower = rows.start + (rows.end - rows.start) / 2..rows.end;
+    // The lower half of the window's text, where the list goes: away from the cursor, on the
+    // first row, from the echo row, which shows the keys typed, and from the status row, which
+    // says the region's size while one shows (ADR 0300).
+    let (_, area) = window_px(&state);
+    let cell = state["grid"]["cell"][1].as_f64().expect("a cell's height");
+    let text = state["windows"][0]["rows"]
+        .as_f64()
+        .expect("the window's text rows");
+    let end = area.start + (text * cell) as u32;
+    let lower = area.start + (end - area.start) / 2..end;
     let before = app.screenshot();
 
     // `C-h` goes past `send_keys`, whose guard takes a prefix still pending for a key from
