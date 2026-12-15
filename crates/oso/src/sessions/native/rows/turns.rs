@@ -1,6 +1,6 @@
 //! A native session's finished turns, each folded to one line (ADR 0200): once a turn ends,
-//! what it did between the person's message and its last reply, its tool calls, thinking and
-//! the text in between, shows as `▸ Worked 2 min 14 s · 7 tools (Bash 3, …)`, which `TAB` opens.
+//! what it did after the person's message, its tool calls and thinking, shows as
+//! `▸ Worked 2 min 14 s · 7 tools (Bash 3, …)`, which `TAB` opens, and its replies under it.
 //!
 //! Must not depend on: threads, files or the UI; methods of [`Rows`] over its own state.
 //!
@@ -10,9 +10,10 @@
 //! - No row is added or moved: the rows folded show nothing, and the line is drawn at the end
 //!   of the row before them, the turn's message or what started it, or the last turn's result.
 //!   A reply is never that row, so a reply's lines are where its Markdown's runs say.
-//! - The person's messages and the turn's last reply of its own never fold, but what came after
-//!   that reply does, as calls an interrupt left unfinished; a turn with nothing else does not
-//!   fold, nor one where a call waits for the person.
+//! - The person's messages and the turn's replies of its own never fold, each where it came
+//!   (ADR 0200, "Every reply stays"); what came after the last does, as calls an interrupt left
+//!   unfinished. A turn with nothing else does not fold, nor one where a call waits for the
+//!   person.
 //! - A message from another session starts a turn as the person's does, also one that came
 //!   while a turn ran: the turn is split there, each part folding to its own line with the
 //!   turn's result. The result says how long the whole took, so a line says it only where one
@@ -39,10 +40,10 @@ pub const TURN_SHOWN: usize = 6;
 /// A finished turn folded to one line, or opened again.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Worked {
-    /// Its rows after the row it ends, which it folds but `reply`.
+    /// Its rows after the row it ends, which it folds but `replies`.
     pub rows: Range<usize>,
-    /// Its last reply of the session's own, which always shows.
-    pub reply: Option<usize>,
+    /// Its replies of the session's own, in their order, which always show.
+    pub replies: Vec<usize>,
     /// The person opened it: its rows show as they are.
     pub open: bool,
     /// How long the turn took.
@@ -114,6 +115,11 @@ impl Worked {
     /// Whether its rows show nothing.
     pub fn folded(&self) -> bool {
         !self.open
+    }
+
+    /// Whether row `row` is one of its replies, which show folded or not. O(log its replies).
+    pub fn keeps(&self, row: usize) -> bool {
+        self.replies.binary_search(&row).is_ok()
     }
 }
 
@@ -188,8 +194,10 @@ impl Rows {
         {
             start += 1;
         }
-        let reply = (start..to).rev().find(|at| is_last_reply(&self.rows[*at]));
-        let folds = to - start - usize::from(reply.is_some());
+        let replies: Vec<usize> = (start..to)
+            .filter(|at| is_kept_reply(&self.rows[*at]))
+            .collect();
+        let folds = to - start - replies.len();
         let Some(anchor) = start.checked_sub(1).filter(|_| folds > 0) else {
             return Vec::new();
         };
@@ -199,7 +207,7 @@ impl Rows {
         let (calls, tools) = count(&self.rows[start..to]);
         let worked = Worked {
             rows: start..to,
-            reply,
+            replies,
             open: true,
             millis,
             calls,
@@ -246,7 +254,7 @@ impl Rows {
         let before = self.anchors.partition_point(|anchor| *anchor < row);
         let anchor = *self.anchors.get(before.checked_sub(1)?)?;
         let worked = self.rows.get(anchor)?.worked.as_ref()?;
-        (worked.rows.contains(&row) && worked.reply != Some(row)).then_some(anchor)
+        (worked.rows.contains(&row) && !worked.keeps(row)).then_some(anchor)
     }
 
     /// Opens the turn that row `anchor` ends, or folds it again; none if it ends none.
@@ -296,9 +304,10 @@ impl Rows {
             return Vec::new();
         };
         worked.open = open;
-        let (rows, reply) = (worked.rows.clone(), worked.reply);
-        let folded = rows.filter(|row| Some(*row) != reply);
-        for row in folded.clone() {
+        let folded: Vec<usize> = (worked.rows.clone())
+            .filter(|row| !worked.keeps(*row))
+            .collect();
+        for &row in &folded {
             self.rows[row].hidden = !open;
         }
         std::iter::once(anchor)
@@ -308,8 +317,8 @@ impl Rows {
     }
 }
 
-/// Whether `row` may be a turn's last reply: the session's own, with something said.
-fn is_last_reply(row: &Row) -> bool {
+/// Whether `row` is a reply a folded turn keeps in sight: the session's own, with something said.
+fn is_kept_reply(row: &Row) -> bool {
     row.depth == 0
         && !row.hidden
         && matches!(&row.kind, Kind::Reply { text, .. } if !text.trim().is_empty())

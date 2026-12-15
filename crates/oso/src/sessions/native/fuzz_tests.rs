@@ -155,7 +155,7 @@ fn only_oso_stands_first(row: &Row, rendered: &Rendered) -> bool {
             | Kind::Wake { .. } => &[][..],
             Kind::Prompt(_) => &["〉 ", "〉"],
             Kind::Brief { .. } => &["@ "],
-            Kind::Thinking { .. } => &["… ", "▸ ", "▾ "],
+            Kind::Thinking { .. } => &["… ", "· ", "▸ ", "▾ "],
             Kind::Tools(_) => &["… ", "✗ ", "· ", "▸ ", "▾ ", GUIDE],
             Kind::Compacted { .. } => &["──"],
             Kind::Unreadable(_) => &["⚠ "],

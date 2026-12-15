@@ -1,6 +1,6 @@
 # 0200. A native session's finished turns fold to one line
 
-- Status: Accepted (the author, 2026-11-29), amended by 0302, 0303, 0309 and 0318; "A message from another session, as amended" (2026-11-30); "A folded turn's pictures, as amended" (2026-12-13)
+- Status: Accepted (the author, 2026-11-29), amended by 0302, 0303, 0309 and 0318; "A message from another session, as amended" (2026-11-30); "A folded turn's pictures, as amended" (2026-12-13); "Every reply stays, as amended" (2026-12-16)
 - Date: 2026-11-29
 
 ## Context
@@ -179,6 +179,41 @@ a mockup with text.
 - **ADR 0231, "What shows", "How many", "Unfolding" and step 8b's "Fit":** a call's six and its
   `… N more images` hold while its turn runs or is open; folded, the turn shows six of all its
   calls'. The 400 logical px cap is replaced by the size above.
+
+## Every reply stays, as amended
+
+Amended on 2026-12-16, the author's choice through the space's orchestrator. A reply that came
+before a later call folded with the calls: in a turn of the author's, the answer to their
+message, with its numbered plan, was hidden, and only the one line after a build's call showed.
+Opened, the hidden reply stood two columns in under `▸ Thinking · 773 ms`, as every reply does,
+so it read as the folded thinking's lines ("the conversation gets caught up in Thinking").
+It happened only in a turn with a reply before a later call, and looked so only when thinking
+came just before that reply.
+
+- **What folds:** a folded turn keeps every reply of the session's own in sight, each where it
+  came, in their order; what it folds into its line is the rest: thinking, tool calls, a subagent's
+  rows, notes, and calls an interrupt left after the last reply. A reply with no text but spaces,
+  and a subagent's, fold as before. A turn of nothing but replies does not fold.
+- **Where:** as before, no row is added or moved, and the line ends the row before the turn's rows:
+  a reply the turn starts with stands under the line, the rest after it. `TAB` on the line opens
+  the folded rows between the replies, `]`/`[` skip them, and `RET` on a reply opens what it
+  writes, folded or not.
+- **Thinking with no text:** the CLI sends a signature and no text by default, so such a row has
+  nothing to open. It is `· Thinking · 773 ms`, `·` as a call's with nothing to open, not `▸`,
+  and `TAB` on it says the row does not fold. Thinking with text is `▸`/`▾` as before.
+- **Cost:** a turn keeps the rows of its replies, sorted, and its fold and its opening walk its
+  rows as before. No work per frame. A reply between folded rows ends their run, so each run is a
+  change of the buffer of its own ("Drawing"). Measured (release, this Mac): `C-u TAB` over 500
+  turns of 9 replies between 10 calls each, 10,500 rows, 57 ms to open and 62 ms to fold; the same
+  turns with no reply but the last, 6,000 rows, 13 and 10 ms; so about 0.1 ms for one such turn.
+- **Public items:** none. The e2e flow `sessions/native.rs` finds the reply before the call in sight
+  once the turn folds.
+
+### Changes to accepted ADRs
+
+- **This ADR's "What folds", "A turn's start" and Consequences:** every reply of the turn stays,
+  not the last only; a finished turn is its message, its line, its replies and its result.
+- **ADR 0165, "The rows' look, as built":** thinking with no text is `· Thinking · 4.2 s`.
 
 ## Consequences
 

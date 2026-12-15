@@ -154,6 +154,8 @@ impl Rows {
                 let tool = tools.get_mut(slot)?;
                 tool.folded = !tool.folded;
             }
+            // Thinking with no text has nothing to open.
+            (Kind::Thinking { text, .. }, _) if text.is_empty() => return None,
             (Kind::Tools(_) | Kind::Thinking { .. } | Kind::Peer { .. } | Kind::Wake { .. }, _) => {
                 row.folded = !row.folded;
             }

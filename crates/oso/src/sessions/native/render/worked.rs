@@ -83,7 +83,7 @@ mod tests {
     fn worked(tools: &[(&str, usize)], millis: Option<u64>) -> Worked {
         Worked {
             rows: 0..1,
-            reply: None,
+            replies: Vec::new(),
             open: false,
             millis,
             calls: tools.iter().map(|(_, count)| count).sum(),

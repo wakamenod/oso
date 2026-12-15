@@ -196,7 +196,7 @@ fn a_blank_line_sets_each_block_apart() {
         .collect();
     assert_eq!(
         text,
-        "〉 Go\n\n   now\n\n▾ Worked 41.2 s · 2 tools\n\n▸ Thinking\n\n  One\n  ▸ $ Bash · two\n\n· $ Bash · unfinished\n· ✎ Edit · unfinished\n              41.2 s · $0.2134\n\n〉 Next\n"
+        "〉 Go\n\n   now\n\n▾ Worked 41.2 s · 2 tools\n\n· Thinking\n\n  One\n  ▸ $ Bash · two\n\n· $ Bash · unfinished\n· ✎ Edit · unfinished\n              41.2 s · $0.2134\n\n〉 Next\n"
     );
     // A width it does not fit leaves two columns before it.
     let narrow = render(&rows.rows()[5], Path::new("/w"), 4).text;
