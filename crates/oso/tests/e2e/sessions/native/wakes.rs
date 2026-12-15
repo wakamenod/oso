@@ -149,10 +149,12 @@ fn orchestrated(flow: &Flow, spaces: &PrivateRoot) -> (crate::harness::App, Brid
     (app, bridge)
 }
 
-/// Starts the worker, on the person's `y`.
+/// Starts the worker, on the person's `y`, with the rule `end`, as a turn that ended well
+/// wakes no one by the default `failure` (ADR 0302, as amended).
 fn start_worker(flow: &Flow, app: &mut crate::harness::App, bridge: &mut Bridge) {
     let call = json!({
         "branch": "fix/login", "brief": "Fix the login error.", "repo": "repo", "name": WORKER,
+        "wake": "end",
     });
     let id = bridge.call("start_worktree_session", call);
     agent_answer(app, bridge, "y");

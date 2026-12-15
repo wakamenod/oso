@@ -51,7 +51,22 @@ fn rules_parse_by_their_names_only() {
     assert_eq!(Rule::parse("End"), None);
     assert_eq!(Rule::parse(" end"), None);
     assert_eq!(Rule::parse(""), None);
-    assert_eq!(Rule::DEFAULT, Rule::End);
+    assert_eq!(Rule::DEFAULT, Rule::Failure);
+}
+
+#[test]
+fn only_end_and_all_wake_on_a_good_end() {
+    let waking: Vec<_> = (Rule::EVERY.into_iter())
+        .filter(|rule| rule.wakes_on_a_good_end())
+        .collect();
+    assert_eq!(waking, [Rule::End, Rule::All]);
+    // As the rules keep it: the default keeps a good end quiet.
+    let mut wakes = Wakes::default();
+    assert_eq!(
+        wakes.ended(ended(1, "a"), Rule::DEFAULT, false),
+        Kept::Listed
+    );
+    assert!(!wakes.due());
 }
 
 #[test]

@@ -230,10 +230,12 @@ fn orchestrated(flow: &Flow, spaces: &PrivateRoot) -> (App, Run, Bridge) {
 }
 
 /// The orchestrator starts its worker, run as `mode`, on the person's `y`: the worker's run.
+/// Its rule is `end`, as a turn that ended well wakes no one by the default `failure` (ADR
+/// 0302, as amended).
 fn start_worker(flow: &Flow, app: &mut App, bridge: &mut Bridge, mode: &str) -> Run {
     let call = json!({
         "branch": "fix/login", "brief": "Fix the login error.", "repo": "repo", "name": WORKER,
-        "mode": mode,
+        "mode": mode, "wake": "end",
     });
     let id = bridge.call("start_worktree_session", call);
     agent_answer(app, bridge, "y");

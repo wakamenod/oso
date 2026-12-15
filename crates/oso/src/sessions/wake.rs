@@ -7,7 +7,7 @@
 //! - Each worker has a [`Rule`]. `end` wakes on each end; `failure` only on a failed one, its
 //!   others kept as `quiet`; `all` once no worker of the orchestrator with that rule is
 //!   still working; `quiet` wakes no one but is listed in the next wake that goes; `none` is not
-//!   kept at all.
+//!   kept at all. A worker given none follows `[sessions] wake`, else `failure`.
 //! - Ends join one waiting wake per orchestrator: one entry a worker, its latest end, at most
 //!   [`MAX_WORKERS`] workers, the rest counted.
 //! - A wake goes only when nothing holds it ([`Holds`]): never while the orchestrator's turn
@@ -64,11 +64,18 @@ pub enum Rule {
 }
 
 impl Rule {
-    /// The rule of a worker that was given none: the person's default, else this.
-    pub const DEFAULT: Self = Self::End;
+    /// The rule of a worker that was given none: the person's default, else this, so a turn
+    /// that ended well wakes no one and is listed in the next wake (ADR 0302, as amended).
+    pub const DEFAULT: Self = Self::Failure;
 
     /// Every rule, in the order completion offers them.
     pub const EVERY: [Self; 5] = [Self::End, Self::Failure, Self::All, Self::Quiet, Self::None];
+
+    /// Whether a turn that ended well wakes by it, at once or with the rest of `all`: what the
+    /// brief's report-back line counts on (ADR 0302, section 7, as amended).
+    pub fn wakes_on_a_good_end(self) -> bool {
+        matches!(self, Self::End | Self::All)
+    }
 
     /// Its name, as the record, the configuration and the tools spell it.
     pub fn name(self) -> &'static str {
