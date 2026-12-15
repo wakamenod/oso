@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): Q1 (b), reversing ADR
   0170's choice of a dock over a float; Q2 to Q5 (a); Q6 (b); Q7 to Q10 (a). The public-API
-  signature is approved when the implementing PR reaches it. PR 1 as built (2026-12-15), below.
+  signature is approved when the implementing PR reaches it. PRs 1 to 3 as built (2026-12-15),
+  below.
 - Date: 2026-12-13
 
 ## Context
@@ -293,7 +294,7 @@ width below. What differs from the decision above, or says more:
   at each draw.
 - **Following:** while a window is at its transcript's end, it follows with as many blank rows
   under the last as the float is high, or one for the pill of a composer hidden with a draft
-  (PR 4 draws it). The end is put in place again as the float grows, shrinks, comes or goes.
+  (PR 3 draws it). The end is put in place again as the float grows, shrinks, comes or goes.
   The wheel that reaches the end follows again at once.
 - **What a request's reading counts** (ADR 0182, "Reading"): only the rows above the float, as
   it covers the rest. This is stricter than before.
@@ -307,3 +308,49 @@ width below. What differs from the decision above, or says more:
   edges among them), `Editor::set_dock_hidden(host, slot, hidden)` and
   `Editor::dock_hidden(host, slot) -> bool`. `FrameLayout::padding` goes, as no docked window
   has padding now. A layout field, not a new `DockSlot`.
+
+### PR 2: the send mark, the words and the edge's colour (2026-12-15)
+
+- **One function:** `sessions/native/sends.rs` works out what `C-c C-c` would do from the
+  queue's rules (`sessions/native/queue.rs`) and the turn: it sends, queues (for the turn's end,
+  behind N messages, until the session starts, until it runs again), puts an edited message
+  back, or takes nothing as the queue is full. The mark and ADR 0305's words both come from it,
+  and a test checks it against the queue's own send in every state.
+- **Marks as built:** `›` sends, `⏸` queues (a full queue too), `✎` puts back. `↳` waits for
+  ADR 0303's steering, and `?` for a request's answer in the composer, as neither is a send's
+  outcome yet.
+- **Faces:** `›` is drawn in the float's own face, `⏸` in the prompt's and `✎` in
+  `DiagnosticInfo`'s. A theme test checks each reads on the composer's fill in every built-in
+  theme: the warning at 4.5:1 or more, the marks at 3:1 or more. The gutter's line-number face
+  read at 2.7:1 there in a dark theme, so the send mark does not use it.
+- **The words** stand on the float's bottom edge, at its right, a cell in from its corner. Only
+  their first part shows there; the rest stay in the placeholder. A secret composer keeps the
+  mark it would have, and only its words say that a send takes nothing, `secret` in the warning
+  face.
+- **The edge's colour** follows the footer's tone: the float's edge face while quiet, then the
+  faces of edits, plan mode, auto mode and an alarm, as ADR 0305 gives the footer.
+
+### PR 3: hiding the composer, and the draft pill (2026-12-15)
+
+- **`C-u C-c C-o`** sends `NativeAction::Hide`: the transcript is selected and the float hides,
+  its text and view kept, as `Editor::set_dock_hidden` does. `i` and `C-c C-o` in the
+  transcript show it again first.
+- **The pill** is drawn at `Layer::FLOAT` and `FLOAT_CONTENT`, so the agent's picture paints it
+  over as it does every float; a test proves it. Under cards it is on the grid of the window
+  that carries its transcript, whether or not that window is selected: no float family's
+  anchor is that window (ADR 0315). Its panes have ids of their own, one pair per pill, as a
+  window's ids are fixed in number. It names the transcript's key for
+  `native-session-compose` as bound. Its words are cut at 20 cells, and its width, padding
+  among it, is at most half the text width of the window that carries the composer.
+- **A click on the pill** brings the composer back, as `i` does, before a press reaches the
+  window under it, while oso holds no input of its own. `native-composer-transcript`, which
+  hides it under `C-u`, stays `Person`.
+- **Public API:** `NativeAction::Hide`, and `Editor::dock_carrier(host) -> Option<WindowId>`,
+  read only: a hidden composer has no cells to find its window by, and the pill stands on it.
+- **The dev socket:** `get-state`'s `composer` is `{hidden, mark, rect, pill: {text, rect},
+  edges: {bottom}}`, for the selected window's session, while its modeline is not withheld. It
+  gives no more of a draft than the pill draws, and none of a secret one.
+- **The e2e flow** (`sessions/native/follow.rs`) checks the words idle and while a turn runs,
+  the hide, the pill and both ways back. Its window's width is the display's: in one run its
+  text area was 46 to 59 columns wide, too narrow for even a short draft's words, so the flow
+  takes any of the pill's three widths and checks it is at most half its window.

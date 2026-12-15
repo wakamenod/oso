@@ -2062,10 +2062,13 @@ a switch made with its command stands until that setting changes in the file
   Markdown Claude wrote, `n`/`p` move between the person's
   messages and `]`/`[` between tool rows; session mode's `C-c` keys work there too, but
   `C-c +` and `C-c -`, as it has no screen for an agent to read. Its next messages are
-  written in its composer (step 2, ADR 0170), `*compose: NAME*`, docked under the transcript
-  and withheld from agents, between two thin lines, each along the middle of a row of its own (in
-  the composer's rows where the window is too short for them; ADR 0170, as amended): `i` goes
-  there and `C-c C-o` back, `C-c C-c` sends (at most
+  written in its composer (step 2, ADR 0170), `*compose: NAME*`, withheld from agents, which
+  floats over the transcript's last rows in a frame of its own (ADR 0308): its first row's mark
+  says what `C-c C-c` would do (`›` sends, `⏸` queues, `✎` puts back) and its bottom edge says it
+  in words (ADR 0305), and the edge takes the footer's colour. `i` goes there and `C-c C-o` back;
+  `C-u C-c C-o` goes back and hides it, and a draft hidden leaves a pill over the transcript's
+  last row, `✎ draft · "its first words" · N chars · i`, that a click brings it back by. A
+  window too short for it hides it too. `C-c C-c` sends (at most
   64 KiB), and `M-p`/`M-n` walk the messages
   sent from any native session, kept over restarts, and give the draft back past the newest;
   `C-c C-r` (`Past prompt:`) completes over them, the whole text beside, and puts the one chosen at
