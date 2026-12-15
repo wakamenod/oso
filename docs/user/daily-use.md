@@ -1611,7 +1611,8 @@ the mark (`›`) across every row, `M-n` and `M-p` from question to question, an
 shows the marked option. `RET` or `SPC` takes an option (`●`), or ticks it (`☑`) where several may
 be taken, and sends nothing; a digit does the same for the option it numbers in the question at
 the mark, but not in the float's first half second. `RET` on `Other…` asks for your own words,
-which replace that question's picks (`M-p` brings back what you wrote before). `C-c C-c`, or `RET`
+which replace the pick of a question of one choice, and are sent after the ticks of one where
+several may be taken (`M-p` brings back what you wrote before). `C-c C-c`, or `RET`
 on `Send`, sends all your answers at once: only once every question has an answer, has been on
 screen whole (`C-v` scrolls a tall float; `Send` says `scroll to read all` until then), and half
 a second after you last changed a pick; otherwise the echo area says why and the mark goes to the

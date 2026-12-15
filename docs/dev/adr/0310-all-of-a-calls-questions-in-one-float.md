@@ -3,7 +3,8 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): Q1 (a), Q2 (a), Q3 (b),
   Q4 (a) as the author worded it, Q5 (a); and the trust-model change to ADR 0182's gate; the
   float's title and keys on its edges (ADR 0315), chosen by the orchestrator on the author's
-  delegation, 2026-12-15. PRs 1 and 2 as built (2026-12-15), with #1238's fixes, below.
+  delegation, 2026-12-15. PRs 1 and 2 as built (2026-12-15), with #1238's fixes, below; "Own
+  words beside a multi question's picks, as amended" (2026-12-15).
 - Date: 2026-12-13
 
 ## Context
@@ -326,3 +327,24 @@ What differs from the decision above, or says more:
 - **An editable buffer with the answers as text,** as the plan buffer is: free text to parse back
   into picks.
 - **romacs' digits:** see Q3.
+
+## Own words beside a multi question's picks, as amended
+
+Amended on 2026-12-15, by the author's choice, through the orchestrator. As first decided, the
+own words written in `Other…` replaced the question's picks, and a pick dropped them, in every
+question ("Keys", `RET` on `Other…`; the unit tests' `Other` replacing picks). The author ticked
+options of a question where several may be taken, then wrote in its `Other…`, and the ticks went.
+
+What holds now:
+
+- **A question where several may be taken** keeps its picks when own words are written, and a
+  toggle keeps its own words. Its answer is its picks in the options' order, then its own words,
+  joined by `", "` as the picks are: `Linux, Windows, only BSD`. Own words alone answer it, as
+  picks alone do.
+- **A single-choice question** is as before: own words replace its pick, and a pick drops them.
+- **Blank own words** take the own answer away and keep the picks, in either.
+- **The float** shows both, the ticks on their options and the words on the `Other…` row, and a
+  send counts the question answered while it has either.
+
+`request/picks.rs` carries it out, checked by its unit tests and the float's text test. No e2e
+flow asserted that own words drop picks, so none changes.

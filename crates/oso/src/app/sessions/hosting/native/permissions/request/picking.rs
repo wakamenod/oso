@@ -310,8 +310,9 @@ impl App {
         self.request_redraw();
     }
 
-    /// The person's own words, `text`, for session `key`'s `question`: they stand in for its picks,
-    /// and blank ones take its own answer away.
+    /// The person's own words, `text`, for session `key`'s `question`: they stand in for a
+    /// single-choice question's pick and follow a multi one's picks, and blank ones take its own
+    /// answer away.
     pub(in crate::app::sessions::hosting::native::permissions) fn own_written(
         &mut self,
         key: SessionKey,
