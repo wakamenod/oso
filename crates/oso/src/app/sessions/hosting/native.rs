@@ -56,6 +56,7 @@ mod carrier;
 mod compacting;
 mod composer;
 mod control;
+mod drafts;
 mod drawing;
 mod end;
 mod going;

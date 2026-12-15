@@ -1,7 +1,9 @@
 # 0133. Keeping terminals and sessions over an update of the installed oso
 
 - Status: Accepted, amended by 0137, 0165, 0206, 0230, 0281, 0296 and 0312; a carried session's bridge binding, by ADR
-  0121's "A bridge slot is kept for its first process, as amended" (2026-11-29)
+  0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); "Versions":
+  `native_drafts` at version 6, by ADR 0165's "Drafts across `oso-restart`, as amended"
+  (2026-12-15)
 - Date: 2026-11-15
 
 ## Context
@@ -441,3 +443,9 @@ to its program), and the busy state kept as a session's turn and a terminal's jo
   are in `carry/tests/fixtures/`, each read with what that version meant.
 - Every key of the state is written by a writer in `carry`; the app hands them its values and
   sets no key itself, so that the pinned keys see every one.
+- **`native_drafts` (2026-12-15), as amended.** Added at version 6, with no bump: the drafts of
+  native sessions' composers (ADR 0165, "Drafts across `oso-restart`, as amended"). It guards no
+  security property, as a draft is withheld from agents on both sides. So that no older build
+  drops a draft, only a new instance that said `native_drafts: 1` in its hello, or in `oso dev`'s
+  `version`, is sent the field; to any other, a composer that holds text refuses the restart, as
+  before, the old instance keeping it.

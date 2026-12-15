@@ -246,6 +246,7 @@ pub(super) fn read_hello(fields: &serde_json::Map<String, Value>) -> Result<Hell
         // Only the number 1: any other is no, so that a later meaning is never misread.
         native_pipes: fields.get("native_pipes").and_then(Value::as_u64) == Some(1),
         session_hosts: fields.get("session_hosts").and_then(Value::as_u64) == Some(1),
+        native_drafts: fields.get("native_drafts").and_then(Value::as_u64) == Some(1),
     })
 }
 

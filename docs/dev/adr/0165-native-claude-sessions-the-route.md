@@ -1,6 +1,6 @@
 # 0165. Native Claude sessions: the route
 
-- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182, 0186, 0239, 0281, 0302, 0303, 0304, 0307, 0308 and 0309; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29); step 1's "States": a start with no message is idle (2026-11-29); part 1b-2b's `RET` and "nothing opens a link here" by 0198 (2026-11-29); "The rows' look, as built" and part 1b-2b's `TAB` and `]`/`[`: a finished turn folds to one line, by 0200 (2026-11-29); a message from another session's row, live and read, and step 5's attachments of one, by 0200's "A message from another session, as amended" (2026-11-30); part 4d-2's `C-c C-t` in a TUI session's terminal is copy mode's, by 0203 (2026-11-30); part F's link look for the paths and addresses a reply writes, by 0207 (2026-11-30); the port table's usage float and part 3a's `get_usage`, asked at `claude-usage` too, by 0208 (2026-12-01); part 5a's earlier turns drawn in slices, not in one change, and what "The look: Markdown" and "The look: tables" say of them, by 0207's "Resumed turns drawn in slices, as amended" (2026-12-05); the port table's `/btw` row and step 5's `/btw`: tier 2's `side_question` only, with no tier 1 fork, by 0239 (2026-12-06); part 3e's to-do item in progress in a working session's green, not amber, by 0131's "Each state its own colour, as amended" (2026-12-07); part 3a's window: its share in `*usage*`'s looks and its reset said, by "The window's looks and reset, as amended" (2026-12-12); "Across an oso restart or update (Q8)" and Q8 (a): a running native session is carried over `oso-restart` with its pipes, not ended; part 4b: a turn and a card no longer hold a restart that carries the sessions; part 4c: ending and resuming is the fallback only, by 0281 (2026-12-13)
+- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182, 0186, 0239, 0281, 0302, 0303, 0304, 0307, 0308 and 0309; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29); step 1's "States": a start with no message is idle (2026-11-29); part 1b-2b's `RET` and "nothing opens a link here" by 0198 (2026-11-29); "The rows' look, as built" and part 1b-2b's `TAB` and `]`/`[`: a finished turn folds to one line, by 0200 (2026-11-29); a message from another session's row, live and read, and step 5's attachments of one, by 0200's "A message from another session, as amended" (2026-11-30); part 4d-2's `C-c C-t` in a TUI session's terminal is copy mode's, by 0203 (2026-11-30); part F's link look for the paths and addresses a reply writes, by 0207 (2026-11-30); the port table's usage float and part 3a's `get_usage`, asked at `claude-usage` too, by 0208 (2026-12-01); part 5a's earlier turns drawn in slices, not in one change, and what "The look: Markdown" and "The look: tables" say of them, by 0207's "Resumed turns drawn in slices, as amended" (2026-12-05); the port table's `/btw` row and step 5's `/btw`: tier 2's `side_question` only, with no tier 1 fork, by 0239 (2026-12-06); part 3e's to-do item in progress in a working session's green, not amber, by 0131's "Each state its own colour, as amended" (2026-12-07); part 3a's window: its share in `*usage*`'s looks and its reset said, by "The window's looks and reset, as amended" (2026-12-12); "Across an oso restart or update (Q8)" and Q8 (a): a running native session is carried over `oso-restart` with its pipes, not ended; part 4b: a turn and a card no longer hold a restart that carries the sessions; part 4c: ending and resuming is the fallback only, by 0281 (2026-12-13); part 2a's "A restart" and part 4c's Q4-4 for a composer's draft: the draft is carried, by "Drafts across `oso-restart`, as amended" (2026-12-15)
 - Date: 2026-11-21
 
 ## Context
@@ -3168,6 +3168,64 @@ streams, with a count of its characters (CLI 2.1.346); the count is not shown, a
 confirmed in a recording. A TUI session needs none of this: the TUI draws its own spinner line,
 which the screen rules read as working.
 
+## Drafts across `oso-restart`, as amended
+
+Amended on 2026-12-15, the author's choice: a restart was refused while a composer held text ("it
+holds a message not sent; send or clear it"), and sending or clearing a draft to restart was
+tedious. The draft goes with the restart and back into the same session's composer. This replaces
+part 2a's "A restart" bullet for a composer's text, and part 4c's Q4-4 (a) for a draft; a queued
+message still holds the restart until it goes (part 4b, ADR 0281 section 3), and a plan's edit
+still refuses it (part 3d).
+
+- **The instance going** names each native session's composer, by the session's id and name, a
+  session set aside while it runs in the TUI (part 4d) among them. A composer that holds text goes
+  in the state's `native_drafts` field: its text as an item, as a buffer's carried text goes (ADR
+  0090), where point was in its docked window, and whether the person had hidden it (ADR 0308).
+  Its own buffer entry carries no text. The text counts towards the 64 MiB a restart carries.
+- **Only to a reader that takes it** (the author's choice (a) of three): the new instance says
+  `native_drafts: 1` in `oso-restart`'s hello and in `oso dev`'s `version`, and the export is asked
+  with it. To one that does not, a build from before, a composer that holds text refuses the
+  restart as before, since that reader would ignore the field and lose the text. Not chosen: (b) a
+  new `STATE_VERSION`, which would refuse every restart into an older build, draft or none; (c)
+  no guard, which would lose a draft into an older build.
+- **No version bump:** the field guards no security property. The draft is withheld from agents
+  on both sides, and a reader that ignores it shows the text to no one (ADR 0133, "Versions").
+- **A secret draft is not carried:** a composer a secret yank reached refuses the restart, as any
+  unsaved text that may hold secrets does. Docked, it is a buffer that may hold secrets shown,
+  which holds any restart; out of its dock, it says "it holds secret text not sent; C-x k drops
+  it".
+- **Nothing reaches the disk:** the state goes through the socket pair or `oso dev`'s socket in
+  memory only (ADR 0023), and no buffer here visits a file.
+- **The new instance** reads the field whatever process imports it, as it reads a buffer's text. An
+  entry that does not read refuses the state, so the instance going keeps the draft; leaving it out,
+  as a window's entry is (part 4c-2), would lose the text. Once the record of sessions is read, or
+  at once if the sessions worker did not start, each draft goes back into the composer of the
+  session of that id that the record has as a native one, while that composer is empty and not
+  secret: its point where it was, hidden again if it was, and modified, as a composer that holds
+  text is. That holds whether the session is carried running (ADR 0281), resumed (part 4c) or left
+  stopped by a refused resume, as each comes back in the same buffer with its composer.
+- **A session that does not come back** (archived or forgotten since, a record that did not read,
+  a session now in the TUI) or a composer that holds text already: the draft goes to a buffer of
+  its own, `*draft: NAME*` (`<2>` and on if the name is taken), withheld from agents, visiting no
+  file and modified, and the echo area names it. An exit asks about it, and a later restart refuses
+  it ("it has no file to read again") until the person saves or kills it. It is never dropped
+  silently.
+- **A restart that stays here** keeps the composer as it is, and the new instance drops the
+  drafts it has not put back yet. One typed in after the export
+  changes the generation, and the instance going stays, as for any buffer (ADR 0090).
+- **Tests:** `carry::native_drafts` (a draft goes by its session with its text as an item and its
+  point, and the state's line quotes none of it; hidden goes back hidden; a reader that takes no
+  drafts, or a composer not named, refuses as before; an empty composer writes no field; a secret
+  yank refuses; `check-handover` counts a draft as unsaved; an entry that does not read refuses
+  the state); the pinned keys (`carry/tests/keys.txt`); the hello and `oso dev`'s
+  `export-state` parameter (`carry::going`, `dev::protocol`). End to end
+  (`sessions::native::restart`): a draft with point at its start is in the composer of the
+  session the new instance resumed, and what is typed goes in before it.
+- **Not tested:** the app's placing alone (a session that does not come back, a composer that holds
+  text, the record read before or after the import), as the app has no harness of its own beside
+  the end-to-end flows.
+- **New public items:** none.
+
 ## Changes to accepted ADRs
 
 Each passage stays in its ADR as written; what holds now follows it.
@@ -3291,6 +3349,9 @@ Each passage stays in its ADR as written; what holds now follows it.
 - ADR 0100, "`oso dev` carries each buffer's setting to the instance that replaces it": not that
   of a buffer whose entry stands for `*scratch*`, as a composer's. ADR 0103's "a buffer that wraps
   says `"wraps": true`" is the same.
+- ADR 0170, "Docks are not carried over a restart: a composer's text written but not sent is
+  lost when oso restarts", and ADR 0308, "**The draft is not carried** over a restart": a
+  composer's draft is carried, and goes back into it ("Drafts across `oso-restart`, as amended").
 - ADR 0170, "**The tree's commands act on the host**": so do the `C-c a` commands on the session in
   front, from a native session's composer, card, request line or strip, as in its transcript (ADR
   0170, "Session commands from a docked window, as amended").

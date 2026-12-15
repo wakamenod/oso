@@ -37,6 +37,9 @@ pub(super) struct Handover {
     /// The instances this one took over from, the newest last, at most 16: what a session's
     /// bridge pinned to one of them looks for (ADR 0121).
     pub(super) follows: Vec<u32>,
+    /// The new instance the export under way is for takes native sessions' drafts (ADR 0165,
+    /// "Drafts across `oso-restart`").
+    takes_drafts: bool,
 }
 
 /// An import's reply, held until every carried buffer has a verdict.
@@ -100,6 +103,7 @@ impl App {
         // What a native session's queue holds is lost by a restart: it is refused instead.
         self.refuse_unsent_queues()?;
         let reviews = self.reviews_to_hand_over();
+        let drafts = self.handover.takes_drafts.then(|| self.drafts_to_carry());
         let (mut state, exported) = carry::export(
             &self.editor,
             self.dispatcher.pending_to_carry(),
@@ -108,6 +112,7 @@ impl App {
             self.handover.exports + 1,
             terminals,
             &reviews,
+            drafts.as_deref(),
         )?;
         // The page buffers, as their addresses and titles (ADR 0206, B2c).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -146,6 +151,9 @@ impl App {
         reply: mpsc::Sender<Reply>,
         passed: Passed,
     ) -> Option<(mpsc::Sender<Reply>, Reply)> {
+        if let Op::ExportState { native_drafts, .. } = &op {
+            self.handover.takes_drafts = *native_drafts;
+        }
         let result = match op {
             Op::ExportState { library: None, .. } => self.export_state(),
             // Both orders ask for terminals of a build that takes native sessions over.
@@ -153,6 +161,7 @@ impl App {
                 library: Some(library),
                 native_pipes,
                 session_hosts,
+                ..
             } => {
                 let asked = (library.as_str(), native_pipes, session_hosts);
                 return self.export_with_terminals(asked, passed.parent, reply);

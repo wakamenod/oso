@@ -116,6 +116,7 @@ fn hello() -> Option<Hello> {
         library: Some("lib".into()),
         native_pipes: false,
         session_hosts: false,
+        native_drafts: false,
     })
 }
 
@@ -204,6 +205,7 @@ fn a_new_instance_that_says_nothing_or_reads_older_states_is_stopped() {
             library: None,
             native_pipes: false,
             session_hosts: false,
+            native_drafts: false,
         }),
     ] {
         let mut here = FakeHere {

@@ -106,6 +106,9 @@ impl App {
         let native_carried = (std::mem::take(&mut state.native_carried).into_iter())
             .map(|entry| carried_native(entry, &mut take))
             .collect::<Result<Vec<_>, String>>()?;
+        let native_drafts = (std::mem::take(&mut state.native_drafts).into_iter())
+            .map(|draft| take(draft.item).map(|text| (draft, text.text().clone())))
+            .collect::<Result<Vec<_>, _>>()?;
         // Where the floating terminal shows, kept as the instance before kept it (ADR 0202).
         if let Some(at) = (state.float_at.as_deref()).and_then(FloatAt::from_name) {
             self.terminals.float_at = at;
@@ -241,6 +244,8 @@ impl App {
             .filter_map(|&at| named.get(at).copied())
             .collect();
         self.take_view(&named, state);
+        // Into their composers, once the windows are in (ADR 0165, "Drafts across `oso-restart`").
+        self.native_drafts_carried(native_drafts);
         // After spaces are on or off as they were: the floating terminals of no space's side
         // are known now, a space's once the spaces are read (ADR 0297).
         self.resolve_carried_floats();

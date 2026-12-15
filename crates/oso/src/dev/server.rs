@@ -276,6 +276,8 @@ fn version() -> Value {
         "terminal_library": oso_term::Terminal::library(),
         // Whether it takes running native sessions over (ADR 0281).
         "native_pipes": crate::carry::native_carried::native_pipes(),
+        // Whether it takes the drafts of native sessions' composers (ADR 0165).
+        "native_drafts": crate::carry::native_drafts::native_drafts(),
     })
 }
 

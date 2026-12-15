@@ -1,6 +1,6 @@
 # 0170. Docked windows under a session's transcript
 
-- Status: Accepted, amended by 0180, 0182, 0300, 0304, 0305, 0307 and 0308 (the composer floats over the transcript, reversing this ADR's choice of a dock over a float, by the author, 2026-12-13); "An empty composer's placeholder, as amended" (2026-11-24); "The composer's rules, as amended" (2026-11-24); "The composer's padding and the footer, as amended" (2026-11-24)
+- Status: Accepted, amended by 0180, 0182, 0300, 0304, 0305, 0307 and 0308 (the composer floats over the transcript, reversing this ADR's choice of a dock over a float, by the author, 2026-12-13); "An empty composer's placeholder, as amended" (2026-11-24); "The composer's rules, as amended" (2026-11-24); "The composer's padding and the footer, as amended" (2026-11-24); a composer's draft is carried over a restart, by ADR 0165's "Drafts across `oso-restart`, as amended" (2026-12-15)
 - Date: 2026-11-22
 
 ## Context
@@ -369,3 +369,11 @@ buffer hosts none. They act on the composer's session, as if pressed in its tran
   resumes it.
 - **New public items:** none.
 
+## A composer's draft across a restart, as amended
+
+Amended on 2026-12-15, the author's choice (ADR 0165, "Drafts across `oso-restart`, as amended"):
+"Docks are not carried over a restart: a composer's text written but not sent is lost when oso
+restarts, as a prompt's is" no longer holds for the composer's text. Docks are still not carried:
+a session's composer is docked again with its session, and the restart's state carries its draft
+apart, by the session's id, which the new instance puts into that composer with point where it
+was. A prompt's text is still lost.

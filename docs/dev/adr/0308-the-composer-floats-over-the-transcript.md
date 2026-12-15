@@ -3,7 +3,8 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): Q1 (b), reversing ADR
   0170's choice of a dock over a float; Q2 to Q5 (a); Q6 (b); Q7 to Q10 (a). The public-API
   signature is approved when the implementing PR reaches it. PRs 1 to 3 as built (2026-12-15),
-  below.
+  below. "The draft is not carried" amended by ADR 0165's "Drafts across `oso-restart`, as
+  amended" (2026-12-15), below.
 - Date: 2026-12-13
 
 ## Context
@@ -354,3 +355,12 @@ width below. What differs from the decision above, or says more:
   the hide, the pill and both ways back. Its window's width is the display's: in one run its
   text area was 46 to 59 columns wide, too narrow for even a short draft's words, so the flow
   takes any of the pill's three widths and checks it is at most half its window.
+
+## The draft across a restart, as amended
+
+Amended on 2026-12-15, the author's choice (ADR 0165, "Drafts across `oso-restart`, as amended"):
+"**The draft is not carried** over a restart" no longer holds. `oso-restart` and `oso dev`'s
+restart carry a composer's draft to the new instance, which puts it back into the same session's
+composer, with point where it was. A composer the person had hidden comes back hidden, so its pill
+shows the draft again, drawn as above; a secret one still refuses the restart. Where the session
+does not come back, the draft goes to a buffer of its own, `*draft: NAME*`, which shows no pill.

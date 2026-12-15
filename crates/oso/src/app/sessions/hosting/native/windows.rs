@@ -205,11 +205,13 @@ impl App {
     }
 
     /// Once the record of sessions is read: the windows a restart's state names show their
-    /// transcripts, and none is shown later.
+    /// transcripts, and none is shown later. The drafts it carries go back into their composers
+    /// then too (ADR 0165, "Drafts across `oso-restart`").
     pub(in crate::app) fn show_native_windows_carried(&mut self) {
         if !self.hosting.adopting.recalled {
             return;
         }
+        self.put_native_drafts_back();
         let carried = std::mem::take(&mut self.hosting.natives.resuming.windows);
         if carried.windows.is_empty() {
             return;
