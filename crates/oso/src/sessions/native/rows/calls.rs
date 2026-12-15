@@ -17,6 +17,7 @@ use oso_core::buffer::Buffer;
 use super::{Kind, MAX_GROUP, Open, Row, RowChange, Rows, Task, Tool, ToolInput, ToolState};
 use crate::sessions::native::capped;
 use crate::sessions::native::wire::card::{MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS};
+use crate::sessions::native::wire::images::Images;
 use crate::sessions::native::wire::tools::MAX_INPUT;
 
 /// The tools whose calls one after another share a row: they read or search, and change
@@ -172,6 +173,25 @@ impl Rows {
             tool.all_images = true;
             RowChange::Changed(index)
         })
+    }
+
+    /// The files `SendUserFile` call `id` sent, read (ADR 0318): its result shows them, its row
+    /// opens on them as on any call's pictures, and its turn keeps them while folded. Nothing
+    /// for a call no row holds, or one with no result.
+    pub fn files_sent(&mut self, id: &str, files: Images) -> Vec<RowChange> {
+        let mut changes = Vec::new();
+        let any = !files.is_empty();
+        changes.extend(self.update_call(id, |tool| {
+            if let Some(result) = &mut tool.result {
+                result.images = files;
+                tool.folded &= !any;
+            }
+        }));
+        if let Some(&(row, _)) = self.calls.get(id).filter(|_| any) {
+            self.rows[row].folded = false;
+            changes.extend(self.turn_pictures_of(row));
+        }
+        changes
     }
 
     /// Changes the call `id`, if there is one, and says its row changed.

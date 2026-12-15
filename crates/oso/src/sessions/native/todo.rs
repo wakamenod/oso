@@ -176,7 +176,7 @@ impl Todo {
             Event::Assistant(assistant) if assistant.parent.is_none() => {
                 for block in &assistant.blocks {
                     if let Block::ToolUse { id, name, input } = block {
-                        self.called(id, name, input.task.clone());
+                        self.called(id, name, input.task.as_deref().cloned());
                     }
                 }
                 false

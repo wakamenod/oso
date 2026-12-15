@@ -22,7 +22,7 @@
 //! - The pictures its own calls brought show under its line while it is folded, at most
 //!   [`TURN_SHOWN`], as the person would see what the agent showed them (ADR 0200, as amended);
 //!   a subagent's stay in its call's. They are labels, never bytes, and kept again when a late
-//!   result brings more.
+//!   result brings more. The files its `SendUserFile` calls sent come first (ADR 0318).
 
 use std::ops::Range;
 
@@ -56,7 +56,7 @@ pub struct Worked {
 }
 
 /// The pictures a folded turn's own calls brought, in the order they came (ADR 0200, as
-/// amended).
+/// amended), the files its `SendUserFile` calls sent first (ADR 0318).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TurnPictures {
     /// The first [`TURN_SHOWN`], without their bytes, each with the path a `Read` named when
@@ -67,14 +67,21 @@ pub struct TurnPictures {
 }
 
 impl TurnPictures {
-    /// The pictures of the calls of `rows` of the session's own.
+    /// The pictures of the calls of `rows` of the session's own: the files its `SendUserFile`
+    /// calls sent first, then the others' (ADR 0318).
     fn of(rows: &[Row]) -> Self {
         let mut pictures = Self::default();
-        for row in rows.iter().filter(|row| row.depth == 0) {
-            if let Kind::Tools(tools) = &row.kind {
-                tools.iter().for_each(|tool| pictures.add(tool));
-            }
-        }
+        let calls = || {
+            (rows.iter().filter(|row| row.depth == 0)).flat_map(|row| match &row.kind {
+                Kind::Tools(tools) => tools.as_slice(),
+                _ => &[],
+            })
+        };
+        let sent = |tool: &&Tool| tool.input.sent.is_some();
+        calls().filter(sent).for_each(|tool| pictures.add(tool));
+        calls()
+            .filter(|tool| !sent(tool))
+            .for_each(|tool| pictures.add(tool));
         pictures
     }
 
@@ -92,6 +99,7 @@ impl TurnPictures {
                     source: image.source.clone(),
                     name: image.name.clone(),
                     bytes: None,
+                    sent: image.sent.clone(),
                 };
                 self.shown.push((label, read.clone()));
             } else {

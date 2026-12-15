@@ -77,6 +77,7 @@ mod restarting;
 mod resume;
 mod resumed;
 mod sending;
+mod sent_files;
 mod side;
 mod slash;
 mod status;
@@ -168,6 +169,8 @@ pub(in crate::app) struct NativeSessions {
     going: going::Going,
     /// The workers' ends that wait to wake their spaces' orchestrators (ADR 0302).
     waking: wakes::Waking,
+    /// The thread that reads the files `SendUserFile` calls send (ADR 0318).
+    sent_files: crate::sessions::sent_files::Reader,
 }
 
 /// A native session's buffer, rows and process.
@@ -460,6 +463,7 @@ impl App {
                 self.drop_adopted_repeats(key, &mut events);
                 self.drop_attached_repeats(key, &mut events);
                 self.keep_native_pictures(key, pictures::of_events(&mut events));
+                let sent = sent_files::of_events(&events);
                 self.native_background(key, &events);
                 self.native_pull_created(key, &events);
                 // The CLI's requests oso answers unasked, and its cancels, before the rows they
@@ -467,6 +471,7 @@ impl App {
                 let (events, requests) = permissions::split(events);
                 self.native_requests(key, requests);
                 self.native_events(key, events);
+                self.read_sent_files(key, sent, true);
             }
             Out::Past(past) => self.native_past(key, *past),
             // A call's request, with what it shows made on the reader's thread (ADR 0195).

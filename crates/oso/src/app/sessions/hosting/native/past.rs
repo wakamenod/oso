@@ -121,6 +121,7 @@ impl App {
     /// Nothing if it waits for none.
     pub(super) fn native_past(&mut self, key: SessionKey, mut past: Past) {
         self.keep_native_pictures(key, super::pictures::of_past(&mut past.said));
+        let sent = super::sent_files::of_past(&past.said);
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
@@ -156,6 +157,8 @@ impl App {
         if (self.editor.windows()).any(|window| window.buffer() == buffer) {
             self.request_redraw();
         }
+        // Their sent files' kept copies, as the rows hold the calls now (ADR 0318).
+        self.read_sent_files(key, sent, false);
     }
 
     /// After each event: a slice of the earlier turns that wait to be drawn, of the sessions a

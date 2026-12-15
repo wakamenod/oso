@@ -14,6 +14,9 @@
 //! - A picture is kept as `<id>-<n>.<ext>`, `id` the tool call's or the message's: an id of
 //!   anything but ASCII letters, digits, `_` and `-`, or longer than [`MAX_ID`], names no file,
 //!   and such a picture is not kept. Nothing is made of a name that is refused.
+//! - A file a `SendUserFile` call named (ADR 0318) is a picture or a card, read by
+//!   `sessions::sent_files`: [`SentFrom`] says which file, [`Source::File`] a card, and a
+//!   picture of it is kept as `<id>-sent-<n>.<ext>`.
 
 use std::sync::Arc;
 
@@ -30,7 +33,7 @@ pub const MAX_IMAGES: usize = 64;
 /// The longest id a kept picture's name is made of.
 pub const MAX_ID: usize = 64;
 /// The types kept, as the session's directory's files are named.
-const KEPT: [ImageKind; 4] = [
+pub const KEPT: [ImageKind; 4] = [
     ImageKind::Png,
     ImageKind::Jpeg,
     ImageKind::Gif,
@@ -67,6 +70,55 @@ pub struct Image {
     pub name: Option<String>,
     /// Its bytes, until they are handed to be kept: never past the UI thread's first look.
     pub bytes: Option<Arc<[u8]>>,
+    /// The file a `SendUserFile` call named, if one did (ADR 0318).
+    pub sent: Option<Box<SentFrom>>,
+}
+
+/// The file a `SendUserFile` call named, that a picture or a card shows (ADR 0318).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SentFrom {
+    /// The path as the call wrote it.
+    pub path: String,
+    /// The call's caption, on its first file only.
+    pub caption: Option<String>,
+}
+
+/// Why a file a `SendUserFile` call named shows as a card, not a picture (ADR 0318).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// On another computer or a device: never looked at.
+    Elsewhere,
+    /// Its name, or that of where it leads, may hold secrets: never opened.
+    Secret,
+    NotFound,
+    /// A directory, a device, a pipe, a socket or a link at its last name.
+    NotRegular,
+    NotTheirs,
+    /// A picture of more than [`MAX_IMAGE`] bytes.
+    TooLarge,
+    /// The call's pictures before it took all it may read.
+    TooManyBytes,
+    /// A turn read from the transcript, whose kept copy is gone.
+    NoLongerKept,
+    /// The disk would not give it.
+    NotRead,
+}
+
+impl Why {
+    /// What its card says.
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::Elsewhere => "on another computer",
+            Self::Secret => "secret",
+            Self::NotFound => "not found",
+            Self::NotRegular => "not a regular file",
+            Self::NotTheirs => "not this user's",
+            Self::TooLarge => "too large to show",
+            Self::TooManyBytes => "not kept, too many bytes",
+            Self::NoLongerKept => "no longer kept",
+            Self::NotRead => "not read",
+        }
+    }
 }
 
 /// What a picture is, as its label says it.
@@ -80,6 +132,9 @@ pub enum Source {
     TooLarge { len: usize },
     /// Of a type not kept, or not base64.
     Unreadable,
+    /// A file a `SendUserFile` call named that shows as a card (ADR 0318): its size, if it was
+    /// looked at, and why it is no picture, if a check said.
+    File { len: Option<u64>, why: Option<Why> },
 }
 
 /// The `n`th picture of a message or a result whose id is `id`, read from `block`, an
@@ -92,6 +147,7 @@ pub(super) fn image(block: &Map<String, Value>, id: &str, n: usize) -> Option<Im
         source,
         name: None,
         bytes: None,
+        sent: None,
     };
     let Some(source) = block.get("source").and_then(Value::as_object) else {
         return Some(unread(Source::Unreadable));
@@ -124,6 +180,7 @@ pub(super) fn image(block: &Map<String, Value>, id: &str, n: usize) -> Option<Im
                 // A picture with no name to keep it under is not held.
                 bytes: name.is_some().then(|| Arc::from(bytes)),
                 name,
+                sent: None,
             })
         }
         _ => Some(unread(Source::Unreadable)),
@@ -164,6 +221,12 @@ fn kind_of(media_type: &str) -> Option<ImageKind> {
 /// is empty, longer than [`MAX_ID`], or of anything but ASCII letters, digits, `_` and `-`.
 pub fn file_name(id: &str, n: usize, kind: ImageKind) -> Option<String> {
     plain_id(id).then(|| format!("{id}-{n}.{}", kind.extension()))
+}
+
+/// The name the `n`th file of `SendUserFile` call `id` is kept under, a picture of `kind`,
+/// `<id>-sent-<n>.<ext>` (ADR 0318); `None` as for [`file_name`].
+pub fn sent_name(id: &str, n: usize, kind: ImageKind) -> Option<String> {
+    file_name(&format!("{id}-sent"), n, kind)
 }
 
 /// Whether `id` may name a kept picture's file.

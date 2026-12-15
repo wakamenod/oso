@@ -609,6 +609,7 @@ mod restart;
 mod restart_wait;
 mod resume;
 mod sending;
+mod sent_files;
 mod side;
 mod slash;
 mod space;

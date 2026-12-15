@@ -15,6 +15,7 @@
 //!   a directory, opens; when several match, a prompt offers them (`choose`), and the one
 //!   picked is remembered for the session, at most [`MAX_PICKED`] of them. One outside the
 //!   session's directory opens too, and the echo area says so.
+//! - **A sent file's card** (ADR 0318) opens its path as a path in a reply does.
 //! - **Windows:** the file opens in the next window that is not docked (ADR 0170) nor the side
 //!   window, or in a new one below when there is none, so the transcript and its composer stay in
 //!   sight; once the look ends, only if the window `RET` was pressed in is still the one selected
@@ -39,6 +40,7 @@ use crate::app::{App, UserEvent};
 use crate::git::printable;
 use crate::sessions::native::links::{self, Found};
 use crate::sessions::native::rows::{Kind, Row};
+use crate::sessions::native::wire::images::Why;
 use crate::sessions::worker::SessionKey;
 
 /// The most looks for a path that run at once.
@@ -166,6 +168,41 @@ impl App {
             }
         }
         true
+    }
+
+    /// `RET` on the card of a file a `SendUserFile` call of session `key` sent, at `written`, in
+    /// `transcript` (ADR 0318): it opens as a path written in a reply does, unless a check found
+    /// it on another computer, which is never looked at.
+    pub(super) fn native_visit_sent(
+        &mut self,
+        key: SessionKey,
+        written: String,
+        why: Option<Why>,
+        transcript: BufferId,
+    ) {
+        if why == Some(Why::Elsewhere) {
+            return self
+                .editor
+                .echo_withheld_text("On another computer: not opened");
+        }
+        let Some(native) = self.hosting.natives.map.get(&key) else {
+            return;
+        };
+        let directory = native.rows.directory().to_path_buf();
+        let generation = Arc::clone(&self.hosting.natives.visits.generation);
+        let live = generation.fetch_add(1, Ordering::Relaxed) + 1;
+        let look = Look {
+            live: (generation, live),
+            written,
+            line: None,
+            column: None,
+            called: Vec::new(),
+            visited: Vec::new(),
+            picked: None,
+            directory,
+            home: self.editor.home().map(Path::to_path_buf),
+        };
+        self.look_for(key, look, transcript);
     }
 
     /// Opens `address`, written in a reply or, if `hidden`, a link's hidden target, as

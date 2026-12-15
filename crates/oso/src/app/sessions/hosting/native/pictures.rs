@@ -12,6 +12,8 @@
 //! - `RET` opens the file the picture was kept as, in the session's private directory, never a
 //!   path a message names: a `Read`'s name is only shown. It looks once whether the file is
 //!   there, the one touch of the disk here, and says "Picture not kept" if not.
+//! - `RET` on a card of a file a `SendUserFile` call sent opens the path the call named, as
+//!   `visit` opens a reply's path (ADR 0318); one on another computer opens nothing.
 //! - Their thumbnails' blocks are `thumbs`'.
 
 use std::collections::HashMap;
@@ -24,7 +26,7 @@ use crate::sessions::images;
 use crate::sessions::native::point;
 use crate::sessions::native::render::{PictureLine, picture_at};
 use crate::sessions::native::rows::Kind;
-use crate::sessions::native::wire::images::{Image, take_bytes};
+use crate::sessions::native::wire::images::{Image, Source, Why, take_bytes};
 use crate::sessions::native::wire::transcript::Said;
 use crate::sessions::native::wire::{Event, User};
 use crate::sessions::worker::SessionKey;
@@ -63,6 +65,14 @@ fn image_at(native: &super::Native, at: usize, within: usize, line: PictureLine)
                 .read
                 .get(n)
         }
+        _ => None,
+    }
+}
+
+/// The path and the reason of `image`, if it is a card of a file a `SendUserFile` call sent.
+fn card(image: &Image) -> Option<(String, Option<Why>)> {
+    match (&image.source, &image.sent) {
+        (Source::File { why, .. }, Some(sent)) => Some((sent.path.clone(), *why)),
         _ => None,
     }
 }
@@ -138,7 +148,13 @@ impl App {
                 return true;
             }
             PictureLine::Shown(_) | PictureLine::Turn(_) => {
-                image_at(native, row, within, line).and_then(|image| image.name.clone())
+                let image = image_at(native, row, within, line);
+                if let Some((path, why)) = image.and_then(card) {
+                    let buffer = native.buffer;
+                    self.native_visit_sent(key, path, why, buffer);
+                    return true;
+                }
+                image.and_then(|image| image.name.clone())
             }
         };
         let Some(name) = name else {
