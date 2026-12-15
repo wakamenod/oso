@@ -34,7 +34,8 @@ fn text_top(state: &Value) -> f64 {
     y0 + row * height
 }
 
-/// The fake server's script: two items for every completion asked.
+/// The fake server's script: a message once oso has its `initialize` answer, and two items for
+/// every completion asked.
 fn script() -> Value {
     json!({
         "rules": [
@@ -43,6 +44,9 @@ fn script() -> Value {
                 "textDocumentSync": {"openClose": true, "change": 2, "save": true},
                 "completionProvider": {},
             }}}]},
+            {"method": "initialized", "do": [
+                {"notify": {"method": "window/showMessage", "params": {"type": 3, "message": "hello"}}}
+            ]},
             {"method": "textDocument/completion", "do": [{"reply": {"isIncomplete": false, "items": [
                 {"label": "foo", "kind": 6},
                 {"label": "format", "kind": 3},
@@ -72,11 +76,10 @@ fn started(scratch: &Scratch, text: &str) -> App {
     let mut app = App::start_with_file_config_and_env(&main, scratch.path(), &config, &[]);
     app.visual_aids_off();
     app.wait_until_ready();
-    // `C-M-i` before the server is ready asks no one.
+    // `C-M-i` before the server is ready asks no one. The modeline says `lsp` while it starts
+    // too; its message comes after oso has its `initialize` answer, when it is ready.
     app.wait_for("the server is ready", |state| {
-        state["modeline"]
-            .as_str()
-            .is_some_and(|modeline| modeline.contains("proj-rows  lsp  "))
+        state["echo"].as_str() == Some("rust-analyzer: hello")
     });
     app
 }
