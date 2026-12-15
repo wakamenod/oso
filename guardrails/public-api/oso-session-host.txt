@@ -15,6 +15,7 @@ impl core::fmt::Debug for oso_session_host::attach::Attached
 pub fn oso_session_host::attach::Attached::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn oso_session_host::attach::attach(u32, oso_session_host::wire::Attach, &std::path::Path) -> core::result::Result<oso_session_host::attach::Attached, oso_session_host::attach::NotAttached>
 pub fn oso_session_host::attach::hosts() -> std::io::error::Result<alloc::vec::Vec<u32>>
+pub fn oso_session_host::attach::look(u32, (u32, u32), &std::path::Path) -> core::result::Result<oso_session_host::wire::Looked, oso_session_host::attach::NotAttached>
 pub mod oso_session_host::limits
 pub const oso_session_host::limits::KEPT_STDERR: usize
 pub const oso_session_host::limits::LOG_BOUND: usize
@@ -62,6 +63,7 @@ impl core::marker::StructuralPartialEq for oso_session_host::wire::End
 pub enum oso_session_host::wire::FromHost
 pub oso_session_host::wire::FromHost::Hello(oso_session_host::wire::Hello)
 pub oso_session_host::wire::FromHost::Line(oso_session_host::wire::Line)
+pub oso_session_host::wire::FromHost::Looked(oso_session_host::wire::Looked)
 pub oso_session_host::wire::FromHost::Refused(oso_session_host::wire::Refusal)
 impl oso_session_host::wire::FromHost
 pub fn oso_session_host::wire::FromHost::from_body(&[u8]) -> std::io::error::Result<Self>
@@ -129,6 +131,9 @@ pub oso_session_host::wire::ToHost::Detach
 pub oso_session_host::wire::ToHost::Floor(u64)
 pub oso_session_host::wire::ToHost::Hello(oso_session_host::wire::Attach)
 pub oso_session_host::wire::ToHost::Input(alloc::vec::Vec<u8>)
+pub oso_session_host::wire::ToHost::Look
+pub oso_session_host::wire::ToHost::Look::versions: (u32, u32)
+pub oso_session_host::wire::ToHost::Orphan(u64)
 pub oso_session_host::wire::ToHost::Pin(u64)
 pub oso_session_host::wire::ToHost::Signal
 pub oso_session_host::wire::ToHost::Signal::group: bool
@@ -187,6 +192,22 @@ pub fn oso_session_host::wire::Line::eq(&self, &oso_session_host::wire::Line) ->
 impl core::fmt::Debug for oso_session_host::wire::Line
 pub fn oso_session_host::wire::Line::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_session_host::wire::Line
+pub struct oso_session_host::wire::Looked
+pub oso_session_host::wire::Looked::claude: oso_session_host::wire::Claude
+pub oso_session_host::wire::Looked::orphaned_ms: u64
+pub oso_session_host::wire::Looked::oso: alloc::vec::Vec<u8>
+pub oso_session_host::wire::Looked::owner: core::option::Option<u32>
+pub oso_session_host::wire::Looked::session: alloc::string::String
+pub oso_session_host::wire::Looked::state_dir: oso_session_host::wire::StateDir
+pub oso_session_host::wire::Looked::versions: (u32, u32)
+impl core::clone::Clone for oso_session_host::wire::Looked
+pub fn oso_session_host::wire::Looked::clone(&self) -> oso_session_host::wire::Looked
+impl core::cmp::Eq for oso_session_host::wire::Looked
+impl core::cmp::PartialEq for oso_session_host::wire::Looked
+pub fn oso_session_host::wire::Looked::eq(&self, &oso_session_host::wire::Looked) -> bool
+impl core::fmt::Debug for oso_session_host::wire::Looked
+pub fn oso_session_host::wire::Looked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_session_host::wire::Looked
 pub struct oso_session_host::wire::Rereading<R>(pub R)
 impl<R: core::fmt::Debug> core::fmt::Debug for oso_session_host::wire::Rereading<R>
 pub fn oso_session_host::wire::Rereading<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -222,6 +243,7 @@ impl core::fmt::Debug for oso_session_host::wire::StateDir
 pub fn oso_session_host::wire::StateDir::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_session_host::wire::StateDir
 impl core::marker::StructuralPartialEq for oso_session_host::wire::StateDir
+pub const oso_session_host::wire::LOOKS_FROM: u32
 pub const oso_session_host::wire::VERSIONS: (u32, u32)
 pub fn oso_session_host::wire::common_version((u32, u32)) -> core::option::Option<u32>
 pub fn oso_session_host::wire::read_frame(&mut impl std::io::Read) -> std::io::error::Result<core::option::Option<alloc::vec::Vec<u8>>>

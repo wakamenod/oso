@@ -203,7 +203,7 @@ fn hello(from: &mut ControlStream) -> io::Result<u32> {
             Claude::Ended(_) => Err(io::Error::other("the host's claude has ended")),
         },
         FromHost::Refused(why) => Err(io::Error::other(format!("the host refused: {why:?}"))),
-        FromHost::Line(_) => Err(io::ErrorKind::InvalidData.into()),
+        FromHost::Line(_) | FromHost::Looked(_) => Err(io::ErrorKind::InvalidData.into()),
     }
 }
 

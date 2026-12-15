@@ -1,14 +1,15 @@
 //! The host's threads, each blocked on one thing and telling the deciding thread what came:
 //! `claude`'s output, by lines, which waits while the log is full; its standard error, in
 //! pieces; its input, written a whole line at a time; the socket's connections, judged before
-//! the decider sees them; the owner's frames; and `SIGTERM`.
+//! the decider sees them; the owner's frames; and `SIGTERM`. A look is answered on the thread
+//! that judged it, with what the decider says, so a looker that does not read holds up no one.
 //!
 //! Must not depend on: the log; the decider keeps it, and these only carry.
 
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::process::{ChildStderr, ChildStdin, ChildStdout};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, SyncSender};
+use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
@@ -16,8 +17,8 @@ use oso_platform::control::{ControlListener, ControlStream};
 use oso_platform::process::Termination;
 
 use crate::limits::{LOOK_AGAIN, MAX_LINE, PENDING, QUIET_PEER, STDERR_PIECE};
-use crate::proof::{Expected, judge};
-use crate::wire::{FromHost, Refusal, Rereading, ToHost, read_frame, write_frame};
+use crate::proof::{Expected, judge, judge_look};
+use crate::wire::{FromHost, Looked, Refusal, Rereading, ToHost, read_frame, write_frame};
 
 /// What a thread tells the decider.
 pub(super) enum Event {
@@ -38,6 +39,10 @@ pub(super) enum Event {
     /// one so far, so which is not kept.
     Candidate {
         stream: ControlStream,
+    },
+    /// A peer proved itself and looks: what the host is goes to `reply`.
+    Look {
+        reply: SyncSender<Looked>,
     },
     /// A frame from the connection `id`.
     Frame {
@@ -232,36 +237,53 @@ pub(super) fn accept(listener: ControlListener, expected: Expected, events: Sync
             }
             let (judging, expected, events) = (judging.clone(), expected.clone(), events.clone());
             start("oso-host-judge", move || {
-                if let Some(candidate) = hear(stream, &expected) {
-                    let _ = events.send(candidate);
-                }
+                hear(stream, &expected, &events);
                 judging.fetch_sub(1, Ordering::AcqRel);
             });
         }
     });
 }
 
-/// A peer's hello, judged: a candidate, or `None` once refused.
-fn hear(mut stream: ControlStream, expected: &Expected) -> Option<Event> {
-    stream.set_read_timeout(Some(QUIET_PEER)).ok()?;
-    stream.set_write_timeout(Some(QUIET_PEER)).ok()?;
-    let hello = read_frame(&mut stream)
+/// A peer's first frame, judged: a hello's peer goes to the decider as a candidate, a look is
+/// answered here, and any other is refused.
+fn hear(mut stream: ControlStream, expected: &Expected, events: &SyncSender<Event>) {
+    if (stream.set_read_timeout(Some(QUIET_PEER)))
+        .and_then(|()| stream.set_write_timeout(Some(QUIET_PEER)))
+        .is_err()
+    {
+        return;
+    }
+    let first = read_frame(&mut stream)
         .ok()
         .flatten()
         .and_then(|body| ToHost::from_body(&body).ok());
-    let verdict = match hello {
-        Some(ToHost::Hello(attach)) => judge(&stream, &attach, expected),
+    let verdict = match first {
+        Some(ToHost::Hello(attach)) => judge(&stream, &attach, expected).map(|_| false),
+        Some(ToHost::Look { versions }) => judge_look(&stream, versions, expected).map(|_| true),
         _ => Err(Refusal::Malformed),
     };
     match verdict {
-        Ok(_version) => {
-            stream.set_read_timeout(None).ok()?;
-            Some(Event::Candidate { stream })
+        Ok(false) => {
+            if stream.set_read_timeout(None).is_ok() {
+                let _ = events.send(Event::Candidate { stream });
+            }
         }
+        Ok(true) => answer_look(stream, events),
         Err(why) => {
             let _ = write_frame(&mut stream, &FromHost::Refused(why).to_bytes());
-            None
         }
+    }
+}
+
+/// Asks the decider what the host is, and tells the peer of `stream`, which then closes. The
+/// decider answers at once; a peer that does not read is dropped after [`QUIET_PEER`].
+fn answer_look(mut stream: ControlStream, events: &SyncSender<Event>) {
+    let (reply, looked) = mpsc::sync_channel(1);
+    if events.send(Event::Look { reply }).is_err() {
+        return;
+    }
+    if let Ok(looked) = looked.recv_timeout(QUIET_PEER) {
+        let _ = write_frame(&mut stream, &FromHost::Looked(looked).to_bytes());
     }
 }
 

@@ -12,6 +12,8 @@
 //!   they and [`ToHost::Stop`] keep their bytes in every version.
 //! - A start's first fields after its tag are the versions oso speaks, in every version too, so
 //!   that a host reads them, and refuses one it does not share, before it reads the rest.
+//! - From version 2, a later connection may begin with [`ToHost::Look`] instead: the host
+//!   answers with [`FromHost::Looked`], what it is, and closes. A look takes no owner's place.
 
 use std::io::{self, Read, Write};
 
@@ -24,8 +26,12 @@ mod tests;
 use bytes::{Reader, Writer};
 
 /// The versions of this protocol this build speaks. Versions are additive: a later one only
-/// adds frames, and oso speaks every one from 1.
-pub const VERSIONS: (u32, u32) = (1, 1);
+/// adds frames, and oso speaks every one from 1. Version 2 adds [`ToHost::Look`],
+/// [`FromHost::Looked`] and [`ToHost::Orphan`].
+pub const VERSIONS: (u32, u32) = (1, 2);
+
+/// The first version with [`ToHost::Look`]: a host answers a look only in it or later.
+pub const LOOKS_FROM: u32 = 2;
 
 /// What oso sends a host.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,6 +61,12 @@ pub enum ToHost {
     Stop,
     /// The owner leaves on purpose, for a restart: the host is orphaned.
     Detach,
+    /// The first frame on a later connection that only looks (version 2): who looks, by the
+    /// versions it speaks. The host answers with [`FromHost::Looked`] and closes.
+    Look { versions: (u32, u32) },
+    /// The orphan timeout, in milliseconds, from now on (version 2): taken only if shorter than
+    /// the host's, which is at most [`ORPHAN_TIMEOUT`](crate::limits::ORPHAN_TIMEOUT).
+    Orphan(u64),
 }
 
 /// What a host sends oso.
@@ -66,6 +78,8 @@ pub enum FromHost {
     Line(Line),
     /// The connection is refused, and closes.
     Refused(Refusal),
+    /// The answer to a look: what the host is. The connection then closes.
+    Looked(Looked),
 }
 
 /// What a host starts, as oso resolved it. Paths, arguments and values are the system's bytes.
@@ -116,6 +130,23 @@ pub struct Hello {
     pub floor: u64,
     pub pins: Vec<u64>,
     /// How long it had no owner, in milliseconds; 0 for its first.
+    pub orphaned_ms: u64,
+}
+
+/// What a host says of itself to a look (version 2): never its blob, pins or lines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Looked {
+    /// The oldest and newest versions it speaks.
+    pub versions: (u32, u32),
+    pub session: String,
+    /// The state directory of the oso that started it.
+    pub state_dir: StateDir,
+    /// The executable of the oso that started it.
+    pub oso: Vec<u8>,
+    pub claude: Claude,
+    /// Its owner's process ID, if it has an owner and the system said it.
+    pub owner: Option<u32>,
+    /// How long it has had no owner, in milliseconds; 0 while it has one.
     pub orphaned_ms: u64,
 }
 
@@ -200,9 +231,12 @@ const SIGNAL: u8 = 9;
 const CLOSE_INPUT: u8 = 10;
 const STOP: u8 = 11;
 const DETACH: u8 = 12;
+const LOOK: u8 = 13;
+const ORPHAN: u8 = 14;
 const HELLO_FROM: u8 = 64;
 const LINE: u8 = 65;
 const REFUSED: u8 = 66;
+const LOOKED: u8 = 67;
 
 impl ToHost {
     /// The frame's bytes, its length first.
@@ -260,6 +294,12 @@ impl ToHost {
             Self::CloseInput => w.u8(CLOSE_INPUT),
             Self::Stop => w.u8(STOP),
             Self::Detach => w.u8(DETACH),
+            Self::Look { versions } => {
+                w.u8(LOOK);
+                w.u32(versions.0);
+                w.u32(versions.1);
+            }
+            Self::Orphan(ms) => w.tagged_u64(ORPHAN, *ms),
         }
         w.finish()
     }
@@ -314,6 +354,10 @@ impl ToHost {
             CLOSE_INPUT => Self::CloseInput,
             STOP => Self::Stop,
             DETACH => Self::Detach,
+            LOOK => Self::Look {
+                versions: (r.u32()?, r.u32()?),
+            },
+            ORPHAN => Self::Orphan(r.u64()?),
             _ => return Err(bytes::malformed("an unknown frame")),
         };
         r.end_of_body()?;
@@ -332,17 +376,7 @@ impl FromHost {
                 w.u32(hello.versions.0);
                 w.u32(hello.versions.1);
                 w.bytes(hello.session.as_bytes());
-                match hello.claude {
-                    Claude::Running { pid, started_ns } => {
-                        w.u8(0);
-                        w.u32(pid);
-                        w.u64(started_ns);
-                    }
-                    Claude::Ended(end) => {
-                        w.u8(1);
-                        w.end(end);
-                    }
-                }
+                w.claude(hello.claude);
                 w.bytes(&hello.blob);
                 w.u64(hello.floor);
                 w.count(hello.pins.len());
@@ -384,6 +418,23 @@ impl FromHost {
                     Refusal::Malformed => 4,
                 });
             }
+            Self::Looked(looked) => {
+                w.u8(LOOKED);
+                w.u32(looked.versions.0);
+                w.u32(looked.versions.1);
+                w.bytes(looked.session.as_bytes());
+                w.state_dir(looked.state_dir);
+                w.bytes(&looked.oso);
+                w.claude(looked.claude);
+                match looked.owner {
+                    Some(pid) => {
+                        w.u8(1);
+                        w.u32(pid);
+                    }
+                    None => w.u8(0),
+                }
+                w.u64(looked.orphaned_ms);
+            }
         }
         w.finish()
     }
@@ -399,14 +450,7 @@ impl FromHost {
             HELLO_FROM => Self::Hello(Hello {
                 versions: (r.u32()?, r.u32()?),
                 session: r.text(MAX_SESSION)?,
-                claude: match r.u8()? {
-                    0 => Claude::Running {
-                        pid: r.u32()?,
-                        started_ns: r.u64()?,
-                    },
-                    1 => Claude::Ended(r.end()?),
-                    _ => return Err(bytes::malformed("an unknown state of claude")),
-                },
+                claude: r.claude()?,
                 blob: r.bytes(MAX_BLOB)?,
                 floor: r.u64()?,
                 pins: r.list(MAX_PINS, Reader::u64)?,
@@ -439,6 +483,15 @@ impl FromHost {
                 3 => Refusal::Unverified,
                 4 => Refusal::Malformed,
                 _ => return Err(bytes::malformed("an unknown refusal")),
+            }),
+            LOOKED => Self::Looked(Looked {
+                versions: (r.u32()?, r.u32()?),
+                session: r.text(MAX_SESSION)?,
+                state_dir: r.state_dir()?,
+                oso: r.bytes(MAX_LINE)?,
+                claude: r.claude()?,
+                owner: r.flag()?.then(|| r.u32()).transpose()?,
+                orphaned_ms: r.u64()?,
             }),
             _ => return Err(bytes::malformed("an unknown frame")),
         };

@@ -1,6 +1,6 @@
 //! oso's side of an attach (ADR 0312, section 4): the hosts in oso's private directory, and
 //! attaching one. oso proves the host before it says anything, then says its hello and reads
-//! the host's.
+//! the host's. Or it only looks (step 6a): the host says what it is, and closes.
 //!
 //! Must not depend on: `serve`: this is the client, in oso's process, and no host runs there.
 //!
@@ -19,7 +19,7 @@ use oso_platform::control::{ControlDir, ControlStream, Socket};
 
 use crate::limits::QUIET_PEER;
 use crate::proof::runs;
-use crate::wire::{Attach, FromHost, Hello, Refusal, ToHost, read_frame, write_frame};
+use crate::wire::{Attach, FromHost, Hello, Looked, Refusal, ToHost, read_frame, write_frame};
 
 #[cfg(test)]
 mod tests;
@@ -72,21 +72,8 @@ pub(crate) fn attach_in(
     attach: Attach,
     program: &Path,
 ) -> Result<Attached, NotAttached> {
-    let (_, mut connection) = dir
-        .connect(Socket::Host, Some(pid))
-        .map_err(NotAttached::Unreachable)?;
-    let listening = connection.peer().process.map(|process| process.pid());
-    if listening != Some(pid) || runs(&connection, program).is_err() {
-        return Err(NotAttached::Unproven);
-    }
-    connection
-        .set_read_timeout(Some(QUIET_PEER))
-        .and_then(|()| connection.set_write_timeout(Some(QUIET_PEER)))
-        .map_err(|_| NotAttached::Malformed)?;
-    write_frame(&mut connection, &ToHost::Hello(attach).to_bytes())
-        .map_err(|_| NotAttached::Malformed)?;
-    let body = (read_frame(&mut connection).ok().flatten()).ok_or(NotAttached::Malformed)?;
-    match FromHost::from_body(&body) {
+    let mut connection = proven(dir, pid, program)?;
+    match say_first(&mut connection, &ToHost::Hello(attach))? {
         Ok(FromHost::Hello(hello)) => {
             connection
                 .set_read_timeout(None)
@@ -100,4 +87,58 @@ pub(crate) fn attach_in(
         Ok(FromHost::Refused(why)) => Err(NotAttached::Refused(why)),
         _ => Err(NotAttached::Malformed),
     }
+}
+
+/// Looks at the host with process ID `pid`, which must run `program`, the host's executable
+/// beside oso's, speaking `versions`: what it is. It stays as it was: owned or orphaned, its
+/// orphan timeout running on.
+///
+/// # Errors
+///
+/// Why it did not say. A host of version 1 refuses a look as
+/// [`Refusal::Malformed`], as it does a frame it does not know.
+pub fn look(pid: u32, versions: (u32, u32), program: &Path) -> Result<Looked, NotAttached> {
+    let dir = ControlDir::open_existing().map_err(NotAttached::Unreachable)?;
+    look_in(&dir, pid, versions, program)
+}
+
+/// [`look`], in `dir`.
+pub(crate) fn look_in(
+    dir: &ControlDir,
+    pid: u32,
+    versions: (u32, u32),
+    program: &Path,
+) -> Result<Looked, NotAttached> {
+    let mut connection = proven(dir, pid, program)?;
+    match say_first(&mut connection, &ToHost::Look { versions })? {
+        Ok(FromHost::Looked(looked)) => Ok(looked),
+        Ok(FromHost::Refused(why)) => Err(NotAttached::Refused(why)),
+        _ => Err(NotAttached::Malformed),
+    }
+}
+
+/// A connection to host `pid` in `dir`, proven to be its, and to run `program`.
+fn proven(dir: &ControlDir, pid: u32, program: &Path) -> Result<ControlStream, NotAttached> {
+    let (_, connection) = dir
+        .connect(Socket::Host, Some(pid))
+        .map_err(NotAttached::Unreachable)?;
+    let listening = connection.peer().process.map(|process| process.pid());
+    if listening != Some(pid) || runs(&connection, program).is_err() {
+        return Err(NotAttached::Unproven);
+    }
+    Ok(connection)
+}
+
+/// Says `first` on `connection` and reads the host's answer, each within [`QUIET_PEER`].
+fn say_first(
+    connection: &mut ControlStream,
+    first: &ToHost,
+) -> Result<io::Result<FromHost>, NotAttached> {
+    connection
+        .set_read_timeout(Some(QUIET_PEER))
+        .and_then(|()| connection.set_write_timeout(Some(QUIET_PEER)))
+        .map_err(|_| NotAttached::Malformed)?;
+    write_frame(connection, &first.to_bytes()).map_err(|_| NotAttached::Malformed)?;
+    let body = (read_frame(connection).ok().flatten()).ok_or(NotAttached::Malformed)?;
+    Ok(FromHost::from_body(&body))
 }

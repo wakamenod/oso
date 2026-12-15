@@ -3,7 +3,8 @@
 - Status: Accepted; P0 measured (2026-12-13), its P2 certificate half left to step 4; step 1 as
   built (2026-12-13); step 2 as built (2026-12-14); step 3 planned and 3a part 1 built
   (2026-12-14); 3b built (2026-12-14); step 4 planned, 4a and 4b built (2026-12-14); step 5 built (2026-12-14);
-  "Reading a connection, as amended" (2026-12-15); "The bridge's cut, as amended" (2026-12-15)
+  "Reading a connection, as amended" (2026-12-15); "The bridge's cut, as amended" (2026-12-15);
+  step 6 planned and 6a built, with "The orphan timeout, as amended" (2026-12-15)
 - Date: 2026-12-13
 
 ## Context
@@ -766,6 +767,78 @@ Amended on 2026-12-15, the author's choice.
   closes, or at the read's next look.
 - The agent channel's reader and this ADR's two readers still shut down their own end; each
   also ends once the other end closes. They stay as they are for now.
+
+## Step 6, as planned
+
+The author's choices on 2026-12-14 and 2026-12-15, through oso-2's orchestrator:
+
+- **Two parts.** 6a is the protocol and the host; 6b, in oso, what the person sees.
+- **A look, in wire version 2.** oso learns what a host is from a frame of its own, not by
+  attaching and detaching: an attach would start the orphan timeout again and replay the log,
+  and would learn nothing of a host another oso owns, or another state directory's.
+- **A stop is `SIGTERM` to the host,** sent only after the person's `y`, and only once the
+  host's start time is checked, so that a reused process ID is never signalled. This is the
+  process-signalling gate, approved in this form.
+- **`oso hosts` is in every build.** It refuses to stop a host from under that host's own
+  `claude`, as section 4 has it, and asks `y` on the terminal for each stop.
+- **The echo** names the hosts of this state directory not attached, and those that could not
+  be looked at; another state directory's hosts (a dev build's, the end-to-end flows') are only
+  listed.
+- **`k` on a host attached to this oso** stops its session as `session-stop` does, through its
+  owner: oso sends it no signal.
+- **`a`,** attaching a host by hand (section 9), comes with step 7.
+- **Step 7's dev hooks keep the host free of dev code** (section 13): the owner may shorten the
+  orphan timeout with a frame ("The orphan timeout, as amended"), and a newer protocol is played
+  by an oso that says versions the host does not share. The frames are in 6a; oso's dev hooks
+  come with the flows that use them, in 7a.
+- **Step 7 in two.** 7a: the end-to-end flows, `a`, and `[sessions] host`, still off by default
+  in a release. Then P2's certificate half, which no step has measured yet, on the Mac mini with
+  two real dists, one installed over the other. 7b turns hosts on by default; every native flow
+  then runs through a host, but for ADR 0281's carried flows, which set `host = false`.
+- **Step 8 waits:** these plans go up to 7b.
+
+## Step 6a, as built
+
+Built on 2026-12-15, in `oso-session-host`. Nothing in oso looks yet (6b):
+
+- **Wire version 2.** `VERSIONS` is `(1, 2)`; `LOOKS_FROM` is 2. A later connection may begin
+  with `Look`, its versions, in place of a hello. The host answers with `Looked`, then closes:
+  the host's versions, its session, the state directory and executable of the oso that started
+  it, its `claude` (running, by ID and start, or how it ended), its owner's process ID, and how
+  long it has had no owner. A look is told nothing the host keeps: no blob, pin or line. A
+  hello, a start and `stop` keep their bytes. A host of version 1 refuses a look as malformed,
+  as it does any frame it does not know.
+- **Who may look:** a peer proven as one that attaches is (the same user, not descended from
+  `claude`, running oso's code), sharing a version of 2 or later, and of any state directory, as
+  `session-hosts` lists them all. On Linux, where no peer is proven yet, a look is refused as
+  unverified until step 8.
+- **A look changes nothing.** It is judged and answered on the thread that judged it, among the
+  four of `PENDING`, with what the deciding thread hands over at once; a looker that does not
+  read is dropped after `QUIET_PEER`, and holds up no one. It neither takes nor drops the owner,
+  and never starts the orphan timeout again.
+- **The owner's process ID** is the one the system gives for its connection as it attaches; for
+  the first owner, the pair's other end.
+- **`Orphan`**, from the owner, makes the orphan timeout shorter, never longer; the host keeps
+  the shorter one for its life, across owners.
+- **oso's side:** `attach::look(pid, versions, program)`, proven as `attach` is, each step within
+  `QUIET_PEER`. The versions are the caller's, so that 7a's dev hook can say others.
+- **Moved to 7a:** oso's dev hooks, `OSO_DEV_HOST_ORPHAN_MS` (sends `Orphan`) and
+  `OSO_DEV_HOST_VERSIONS` (the versions of an attach and a look), with their names in
+  `release-safety`'s list, come with the flows that use them, so 6a changes no `Justfile`.
+- **Checks.** The new frames' round trips and the proptests over them; the hello's bytes and a
+  look's. A real host: a look while owned (what it is, its owner, and the owner's stream as
+  before); while orphaned (how long, and looked at every 100 ms it still ends on time); refused
+  in versions without looks; oso's `look`. A played host: what a look reads, a refusal, a host of
+  version 1, a hello in reply, a host not proven. `Orphan` shortens, and never lengthens.
+
+## The orphan timeout, as amended
+
+Amended on 2026-12-15, the author's choice (step 6, as planned).
+
+- Section 5's orphan timeout is at most 30 min. From wire version 2 its owner may make it
+  shorter with `Orphan`, never longer, and the host keeps the shorter one for its life.
+- Only a dev oso sends it, under `OSO_DEV_HOST_ORPHAN_MS`, for step 7's `hosted_orphan_timeout`;
+  no release build does. The host itself has no dev code (section 13).
 
 ## Changes to accepted ADRs
 

@@ -20,6 +20,8 @@ use crate::wire::{
     write_frame,
 };
 
+mod look;
+
 /// Set in the host this test starts, to its role.
 const ROLE: &str = "OSO_SESSION_HOST_TEST_ROLE";
 /// Set in a host to make its orphan timeout so many milliseconds.

@@ -6,8 +6,8 @@
 use proptest::prelude::*;
 
 use super::{
-    Attach, Claude, End, FromHost, Hello, Kind, Line, Refusal, Rereading, Signal, Spec, StateDir,
-    ToHost, VERSIONS, common_version, read_frame, start_versions, write_frame,
+    Attach, Claude, End, FromHost, Hello, Kind, Line, Looked, Refusal, Rereading, Signal, Spec,
+    StateDir, ToHost, VERSIONS, common_version, read_frame, start_versions, write_frame,
 };
 use crate::limits::{MAX_BLOB, MAX_FRAME};
 
@@ -80,19 +80,24 @@ fn to_host() -> impl Strategy<Value = ToHost> {
         Just(ToHost::CloseInput),
         Just(ToHost::Stop),
         Just(ToHost::Detach),
+        any::<(u32, u32)>().prop_map(|versions| ToHost::Look { versions }),
+        any::<u64>().prop_map(ToHost::Orphan),
+    ]
+}
+
+fn claude() -> impl Strategy<Value = Claude> {
+    prop_oneof![
+        (any::<u32>(), any::<u64>())
+            .prop_map(|(pid, started_ns)| Claude::Running { pid, started_ns }),
+        end().prop_map(Claude::Ended),
     ]
 }
 
 fn from_host() -> impl Strategy<Value = FromHost> {
-    let claude = prop_oneof![
-        (any::<u32>(), any::<u64>())
-            .prop_map(|(pid, started_ns)| Claude::Running { pid, started_ns }),
-        end().prop_map(Claude::Ended),
-    ];
     let hello = (
         any::<(u32, u32)>(),
         "[a-z0-9-]{0,36}",
-        claude,
+        claude(),
         small_bytes(),
         any::<u64>(),
         proptest::collection::vec(any::<u64>(), 0..8),
@@ -129,7 +134,29 @@ fn from_host() -> impl Strategy<Value = FromHost> {
         Just(Refusal::Malformed),
     ]
     .prop_map(FromHost::Refused);
-    prop_oneof![hello, line, refused]
+    let looked = (
+        any::<(u32, u32)>(),
+        "[a-z0-9-]{0,36}",
+        state_dir(),
+        small_bytes(),
+        claude(),
+        proptest::option::of(any::<u32>()),
+        any::<u64>(),
+    )
+        .prop_map(
+            |(versions, session, state_dir, oso, claude, owner, orphaned_ms)| {
+                FromHost::Looked(Looked {
+                    versions,
+                    session,
+                    state_dir,
+                    oso,
+                    claude,
+                    owner,
+                    orphaned_ms,
+                })
+            },
+        );
+    prop_oneof![hello, line, refused, looked]
 }
 
 /// The body of a frame's bytes, its length checked and taken off.
@@ -251,6 +278,51 @@ fn a_hello_and_a_stop_keep_their_bytes() {
         .concat()
     );
     assert_eq!(ToHost::Stop.to_bytes(), [1, 0, 0, 0, 11]);
+}
+
+#[test]
+fn a_look_and_the_hello_before_it_keep_their_bytes() {
+    // The hello a host of version 1 answered is unchanged, and a look leads with its versions,
+    // as a hello does.
+    let hello = FromHost::Hello(Hello {
+        versions: (1, 2),
+        session: "s".to_owned(),
+        claude: Claude::Running {
+            pid: 9,
+            started_ns: 3,
+        },
+        blob: Vec::new(),
+        floor: 0,
+        pins: Vec::new(),
+        orphaned_ms: 0,
+    });
+    assert_eq!(
+        hello.to_bytes(),
+        [
+            [51, 0, 0, 0, 64].as_slice(),
+            &1_u32.to_le_bytes(),
+            &2_u32.to_le_bytes(),
+            &1_u32.to_le_bytes(),
+            b"s",
+            &[0],
+            &9_u32.to_le_bytes(),
+            &3_u64.to_le_bytes(),
+            &0_u32.to_le_bytes(),
+            &0_u64.to_le_bytes(),
+            &0_u32.to_le_bytes(),
+            &0_u64.to_le_bytes(),
+        ]
+        .concat()
+    );
+    assert_eq!(
+        ToHost::Look { versions: (2, 3) }.to_bytes(),
+        [
+            [9, 0, 0, 0, 13].as_slice(),
+            &2_u32.to_le_bytes(),
+            &3_u32.to_le_bytes()
+        ]
+        .concat()
+    );
 }
 
 #[test]

@@ -1,5 +1,5 @@
-//! oso's side of an attach against a host played in this test: this process listens as a host
-//! in a scratch private directory and answers as the test says. On macOS the host is this test
+//! oso's side of an attach, and of a look, against a host played in this test: this process
+//! listens as a host in a scratch private directory and answers as the test says. On macOS the host is this test
 //! binary, proven as an ad hoc build's.
 //!
 //! Must not depend on: the person's own private directory: every path is a scratch one,
@@ -10,12 +10,12 @@ use std::path::{Path, PathBuf};
 
 use oso_platform::control::{ControlDir, Socket};
 
-use super::{NotAttached, attach_in};
+use super::{NotAttached, attach_in, look_in};
 use crate::wire::{Attach, StateDir, VERSIONS};
 // What only a host this test proves needs: a played host answers on macOS alone, where a peer
 // is proven.
 #[cfg(target_os = "macos")]
-use crate::wire::{Claude, FromHost, Hello, Refusal, ToHost, read_frame, write_frame};
+use crate::wire::{Claude, FromHost, Hello, Looked, Refusal, ToHost, read_frame, write_frame};
 
 /// A scratch directory of its own, short enough for a socket path under it, removed at the end.
 struct Scratch(PathBuf);
@@ -75,13 +75,73 @@ fn this() -> PathBuf {
 /// Plays a host in `dir` that takes one connection, checks oso's hello, and answers `answer`.
 #[cfg(target_os = "macos")]
 fn host(dir: &ControlDir, answer: Vec<u8>) -> std::thread::JoinHandle<()> {
+    host_hearing(dir, ToHost::Hello(attach()), answer)
+}
+
+/// Plays a host in `dir` that takes one connection, checks that its first frame is `first`,
+/// and answers `answer`.
+#[cfg(target_os = "macos")]
+fn host_hearing(dir: &ControlDir, first: ToHost, answer: Vec<u8>) -> std::thread::JoinHandle<()> {
     let listener = dir.listen(Socket::Host).unwrap();
     std::thread::spawn(move || {
         let mut stream = listener.accept().unwrap();
         let body = read_frame(&mut stream).unwrap().unwrap();
-        assert_eq!(ToHost::from_body(&body).unwrap(), ToHost::Hello(attach()));
+        assert_eq!(ToHost::from_body(&body).unwrap(), first);
         write_frame(&mut stream, &answer).unwrap();
     })
+}
+
+#[cfg(target_os = "macos")]
+fn looked() -> Looked {
+    Looked {
+        versions: VERSIONS,
+        session: "session-1".to_owned(),
+        state_dir: STATE_DIR,
+        oso: b"/o".to_vec(),
+        claude: Claude::Running {
+            pid: 4300,
+            started_ns: 7,
+        },
+        owner: Some(4200),
+        orphaned_ms: 0,
+    }
+}
+
+/// A look says the versions it is given, and reads what the host is, a refusal, or a host of
+/// version 1's answer, which refuses it as malformed.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_look_reads_what_the_host_is_or_why_not() {
+    let look = |versions| ToHost::Look { versions };
+    let scratch = Scratch::new();
+    let dir = scratch.dir();
+    let host = host_hearing(&dir, look(VERSIONS), FromHost::Looked(looked()).to_bytes());
+    let seen = look_in(&dir, std::process::id(), VERSIONS, &this()).unwrap();
+    assert_eq!(seen, looked());
+    host.join().unwrap();
+
+    for (versions, answer, said) in [
+        ((0, 0), Refusal::Version, "a refusal"),
+        (VERSIONS, Refusal::Malformed, "a host of version 1"),
+    ] {
+        let scratch = Scratch::new();
+        let dir = scratch.dir();
+        let host = host_hearing(&dir, look(versions), FromHost::Refused(answer).to_bytes());
+        let refused = look_in(&dir, std::process::id(), versions, &this());
+        assert!(
+            matches!(refused, Err(NotAttached::Refused(why)) if why == answer),
+            "{said}"
+        );
+        host.join().unwrap();
+    }
+
+    // A hello is no answer to a look.
+    let scratch = Scratch::new();
+    let dir = scratch.dir();
+    let host = host_hearing(&dir, look(VERSIONS), FromHost::Hello(hello()).to_bytes());
+    let not = look_in(&dir, std::process::id(), VERSIONS, &this());
+    assert!(matches!(not, Err(NotAttached::Malformed)));
+    host.join().unwrap();
 }
 
 #[cfg(target_os = "macos")]
@@ -129,6 +189,9 @@ fn a_host_not_proven_is_told_nothing() {
     std::os::unix::fs::symlink(ours, dir.path().join("1-host.sock")).unwrap();
     let squatted = attach_in(&dir, 1, attach(), &this());
     assert!(matches!(squatted, Err(NotAttached::Unproven)));
+    // A look is proven the same way.
+    let looked = look_in(&dir, 1, VERSIONS, &this());
+    assert!(matches!(looked, Err(NotAttached::Unproven)));
 }
 
 #[test]
