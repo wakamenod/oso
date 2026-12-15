@@ -12,7 +12,7 @@ use serde_json::Value;
 use super::super::super::App;
 use super::super::world::Calls;
 use super::frames::{self, Frame, Move, Setup, Via};
-use super::{Step, order};
+use super::{Step, order, targets};
 
 impl App {
     /// Whether the find under way goes over child frames.
@@ -59,18 +59,17 @@ impl App {
 
     /// The main frame's tree came, or failed with `None`: each child frame's world is made.
     pub(super) fn frames_listed(&mut self, page: PageId, bytes: Option<&[u8]>) {
-        let listed = bytes
-            .and_then(|bytes| serde_json::from_slice::<Value>(bytes).ok())
-            .map(|tree| frames::child_frames(&tree))
-            .unwrap_or_default();
+        let tree = bytes.and_then(|bytes| serde_json::from_slice::<Value>(bytes).ok());
+        let listed = tree.as_ref().map(frames::child_frames).unwrap_or_default();
         let engine = self.browser.engine.borrow();
         let Some(finding) = &mut self.browser.finding else {
             return;
         };
         finding.frames.read = true;
+        finding.frames.main = tree.as_ref().and_then(targets::main_of);
         for (id, parent) in listed {
             let mut calls = Calls::new(page, None, frames::most);
-            let ready = if calls.make_world_in(engine.cef.as_ref(), &id) {
+            let ready = if calls.make_world_in(engine.cef.as_ref(), &id, None) {
                 Setup::Making
             } else {
                 Setup::Failed
@@ -83,6 +82,8 @@ impl App {
                 setup: ready,
             });
         }
+        // Then the frames of other processes, which the tree does not list.
+        targets::ask(&mut finding.frames, engine.cef.as_ref(), page);
     }
 
     /// Resolves the child frames' elements whose parents' worlds are made.
@@ -256,11 +257,19 @@ impl App {
             return;
         };
         for (at, context) in frames.contexts() {
-            let page = frames.frames[at - 1].calls.page();
+            let frame = &frames.frames[at - 1];
             let call = Call::FindEnd { keep };
+            let request = Request::Evaluate { context, call };
+            let request = match frame.via.session() {
+                Some(session) => {
+                    let request = &request;
+                    Request::InSession { session, request }
+                }
+                None => request,
+            };
             cef.devtools(
-                page,
-                Request::Evaluate { context, call },
+                frame.calls.page(),
+                request,
                 super::super::world::MOST_UNAWAITED,
             );
         }

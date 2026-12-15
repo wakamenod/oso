@@ -82,6 +82,11 @@ impl<S: Copy> Calls<S> {
         self.context
     }
 
+    /// The id of the answer awaited, and what it is to.
+    pub(super) fn awaited(&self) -> Option<(u32, Step<S>)> {
+        self.awaited.map(|(id, step, _)| (id, step))
+    }
+
     /// Whether an answer is awaited.
     pub(super) fn awaiting(&self) -> bool {
         self.awaited.is_some()
@@ -98,17 +103,51 @@ impl<S: Copy> Calls<S> {
         self.ask(cef, Request::FrameTree, Step::Frame)
     }
 
-    /// Makes the world anew in the frame `frame`, a child frame of the page's own process, with
-    /// no need of the main frame (ADR 0313, "Find in frames"); `false` if it could not be sent.
-    pub(super) fn make_world_in(&mut self, cef: Option<&Cef>, frame: &str) -> bool {
+    /// Makes the world anew in the frame `frame`, a child frame, with no need of the main frame
+    /// (ADR 0313, "Find in frames"): through `session`, the frame's own, for a frame of another
+    /// process, else through the page; `false` if it could not be sent.
+    pub(super) fn make_world_in(
+        &mut self,
+        cef: Option<&Cef>,
+        frame: &str,
+        session: Option<&str>,
+    ) -> bool {
         self.context = None;
-        self.ask(cef, Request::CreateWorld { frame }, Step::World)
+        self.ask_via(cef, session, Request::CreateWorld { frame }, Step::World)
     }
 
     /// Sends the feature's `request`, awaiting its answer as `step`; `false` if it could not
     /// be sent.
     pub(super) fn call(&mut self, cef: Option<&Cef>, request: Request<'_>, step: S) -> bool {
         self.ask(cef, request, Step::Own(step))
+    }
+
+    /// Sends the feature's `request` through the frame session `session` if there is one, else
+    /// as [`Calls::call`] does.
+    pub(super) fn call_via(
+        &mut self,
+        cef: Option<&Cef>,
+        session: Option<&str>,
+        request: Request<'_>,
+        step: S,
+    ) -> bool {
+        self.ask_via(cef, session, request, Step::Own(step))
+    }
+
+    fn ask_via(
+        &mut self,
+        cef: Option<&Cef>,
+        session: Option<&str>,
+        request: Request<'_>,
+        step: Step<S>,
+    ) -> bool {
+        match session {
+            Some(session) => {
+                let request = &request;
+                self.ask(cef, Request::InSession { session, request }, step)
+            }
+            None => self.ask(cef, request, step),
+        }
     }
 
     fn ask(&mut self, cef: Option<&Cef>, request: Request<'_>, step: Step<S>) -> bool {

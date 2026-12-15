@@ -171,6 +171,9 @@ pub(super) struct Browser {
     hinting: Option<hints::Hinting>,
     /// A find in a page under way ("Find in a page").
     finding: Option<find::Finding>,
+    /// The sessions a find asked for in frames of other processes whose answers had not come
+    /// when its frames went: each is ended once it comes (ADR 0313).
+    late_attaches: Vec<(PageId, u32)>,
     /// jejeje's submit under way, and each extension's language picked last (ADR 0227).
     submits: submit::Submits,
     /// A page's text on its way, the pages' text buffers with their links, and how many
@@ -227,6 +230,7 @@ impl Browser {
             reading_for: None,
             hinting: None,
             finding: None,
+            late_attaches: Vec::new(),
             submits: submit::Submits::default(),
             text_reading: None,
             texts: Vec::new(),

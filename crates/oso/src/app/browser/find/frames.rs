@@ -9,9 +9,10 @@
 //!
 //! - At most [`MOST_FRAMES`] frames, the main one counted, and [`MOST_DEPTH`] deep; a frame
 //!   that fails or does not answer is left out of the find, not retried.
-//! - A frame in a process of its own (a site's other than the page's) is not in the tree, and
-//!   is not searched yet: it is reached later through a session of its own, which [`Via`]
-//!   leaves room for.
+//! - A frame in a process of its own (a site's other than the page's) is not in the tree: it is
+//!   found among the browser's frame targets by its parent's id, and reached through a session
+//!   of its own ([`super::targets`]). Its world and the find's calls go through that session;
+//!   its element is found, resolved and tagged through its parent's way.
 //! - An answer is untrusted, as the main frame's: bounded, of the expected shape, and carrying
 //!   the find's word.
 
@@ -36,15 +37,28 @@ const MOST_OBJECT: usize = 256;
 pub(super) const MOST_TREE: usize = 64 << 10;
 
 /// How a frame's calls reach it: through the page's own target, as every frame of its
-/// process. A frame of another process will be reached through a session of its own.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// process, or through a session of its own, for a frame of another process.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Via {
     Page,
+    Session(String),
+}
+
+impl Via {
+    /// The frame's session, if it has one.
+    pub(super) fn session(&self) -> Option<&str> {
+        match self {
+            Via::Page => None,
+            Via::Session(session) => Some(session),
+        }
+    }
 }
 
 /// Where a child frame is in being made ready for the find.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Setup {
+    /// A frame of another process: a session in it is asked for.
+    Attaching,
     /// Its world is being made.
     Making,
     /// Its world is made; its element is asked for.
@@ -86,8 +100,15 @@ pub(super) enum Move {
 pub(super) struct Frames {
     /// The main frame's tree was asked for.
     pub(super) asked: bool,
-    /// The main frame's tree was read: the frames below are all there are.
+    /// The main frame's tree was read.
     pub(super) read: bool,
+    /// The main frame's id, once its tree was read.
+    pub(super) main: Option<String>,
+    /// The calls that list the frames of other processes, once the tree was read.
+    pub(super) targets: Option<Calls<Step>>,
+    /// Those frames were listed, or could not be: with the tree, the frames below are all
+    /// there are.
+    pub(super) listed: bool,
     pub(super) frames: Vec<Frame>,
     /// What each frame's script last said, the main frame's first, and whether each may have
     /// more matches than it counted.
@@ -112,9 +133,11 @@ impl Frames {
             .any(|frame| frame.setup == Setup::Searched)
     }
 
-    /// Whether every child frame is ready or left out, once the tree was read.
+    /// Whether every child frame is ready or left out, once the tree was read and the frames of
+    /// other processes listed.
     pub(super) fn settled(&self) -> bool {
         self.read
+            && self.listed
             && self
                 .frames
                 .iter()
@@ -123,7 +146,15 @@ impl Frames {
 
     /// Whether a child frame's answer is awaited.
     pub(super) fn awaiting(&self) -> bool {
-        self.frames.iter().any(|frame| frame.calls.awaiting())
+        self.targets.as_ref().is_some_and(Calls::awaiting)
+            || self.frames.iter().any(|frame| frame.calls.awaiting())
+    }
+
+    /// The session of the frame whose index in the find's frames is `frame`, if it has one:
+    /// the way to its world, and to its child frames' elements.
+    pub(super) fn session_of(&self, frame: usize) -> Option<String> {
+        let child = frame.checked_sub(1).and_then(|at| self.frames.get(at))?;
+        child.via.session().map(str::to_owned)
     }
 
     /// The child frames' contexts, each with its index in the find's frames.
@@ -174,9 +205,8 @@ impl Frames {
             return false;
         };
         let request = Request::Evaluate { context, call };
-        let sent = match child.via {
-            Via::Page => child.calls.call(cef, request, Step::Found),
-        };
+        let session = child.via.session();
+        let sent = child.calls.call_via(cef, session, request, Step::Found);
         if !sent {
             child.setup = Setup::Failed;
         }
@@ -348,9 +378,16 @@ pub(super) fn frame_answered(
     answer: Result<Vec<u8>, String>,
     nonce: &str,
 ) -> FrameAnswer {
+    if (frames.targets.as_ref()).is_some_and(|calls| calls.awaits(page, id)) {
+        super::targets::listed(frames, cef, (page, id), answer);
+        return Ok(None);
+    }
     let Some(at) = (frames.frames.iter()).position(|frame| frame.calls.awaits(page, id)) else {
         return Err(answer);
     };
+    // The frame's element is in its parent's document, reached the parent's way.
+    let parent = frames.session_of(frames.frames[at].parent);
+    let parent = parent.as_deref();
     let frame = &mut frames.frames[at];
     let answered = frame.calls.answered(cef, (page, id), answer);
     let own = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).ok();
@@ -359,10 +396,8 @@ pub(super) fn frame_answered(
         Answered::Making => {}
         Answered::Made(_) => {
             let id = frame.id.clone();
-            frame.setup = if frame
-                .calls
-                .call(cef, Request::FrameOwner { frame: &id }, Step::Owner)
-            {
+            let request = Request::FrameOwner { frame: &id };
+            frame.setup = if frame.calls.call_via(cef, parent, request, Step::Owner) {
                 Setup::Owner
             } else {
                 Setup::Failed
@@ -383,7 +418,7 @@ pub(super) fn frame_answered(
                     object: &object,
                     call,
                 };
-                frame.calls.call(cef, request, Step::Tag)
+                frame.calls.call_via(cef, parent, request, Step::Tag)
             });
             frame.setup = if sent { Setup::Tagging } else { Setup::Failed };
         }
@@ -399,8 +434,23 @@ pub(super) fn frame_answered(
                 Setup::Failed
             };
         }
+        Answered::Own(Step::Attach, bytes) => {
+            let session = own(&bytes).as_ref().and_then(super::targets::session_of);
+            let id = frame.id.clone();
+            frame.setup = match session {
+                Some(session) => {
+                    let made = frame.calls.make_world_in(cef, &id, Some(&session));
+                    // Kept even if its world cannot be asked for, so that it is ended.
+                    frame.via = Via::Session(session);
+                    if made { Setup::Making } else { Setup::Failed }
+                }
+                None => Setup::Failed,
+            };
+        }
         Answered::Own(Step::Found, bytes) => return Ok(Some((at + 1, bytes))),
-        Answered::Own(Step::Tree, _) | Answered::Failed => frame.setup = Setup::Failed,
+        Answered::Own(Step::Tree | Step::Targets, _) | Answered::Failed => {
+            frame.setup = Setup::Failed;
+        }
     }
     Ok(None)
 }
@@ -415,20 +465,22 @@ pub(super) fn resolve_waiting(frames: &mut Frames, cef: Option<&Cef>, main: Opti
                 .map(|frame| (frame.setup != Setup::Failed).then(|| frame.calls.context())),
         )
         .collect();
+    // Each frame's session, the way to its child frames' elements.
+    let sessions: Vec<Option<String>> = (0..=frames.frames.len())
+        .map(|at| frames.session_of(at))
+        .collect();
     for frame in &mut frames.frames {
         let Setup::Node(node) = frame.setup else {
             continue;
         };
+        let parent = sessions.get(frame.parent).cloned().flatten();
         match worlds.get(frame.parent).copied().flatten() {
             None => frame.setup = Setup::Failed,
             Some(None) => {}
             Some(Some(context)) => {
                 let request = Request::ResolveNode { node, context };
-                frame.setup = if frame.calls.call(cef, request, Step::Resolve) {
-                    Setup::Tagging
-                } else {
-                    Setup::Failed
-                };
+                let sent = (frame.calls).call_via(cef, parent.as_deref(), request, Step::Resolve);
+                frame.setup = if sent { Setup::Tagging } else { Setup::Failed };
             }
         }
     }
@@ -438,7 +490,8 @@ pub(super) fn resolve_waiting(frames: &mut Frames, cef: Option<&Cef>, main: Opti
 pub(super) fn most(step: Step) -> usize {
     match step {
         Step::Tree => MOST_TREE,
-        Step::Found | Step::Owner | Step::Resolve | Step::Tag => MOST_ANSWER,
+        Step::Targets => super::targets::MOST_TARGETS,
+        Step::Found | Step::Owner | Step::Resolve | Step::Tag | Step::Attach => MOST_ANSWER,
     }
 }
 

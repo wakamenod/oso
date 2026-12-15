@@ -20,11 +20,12 @@
 //!   page closes or leaves the window beneath the prompt, and on an agent's page it never
 //!   begins.
 //! - A page that does not answer is not asked again until the prompt's text changes.
-//! - The page's child frames in its own process are searched too, each by the same script in a
-//!   world of its own, their matches in document order ([`frames`], [`order`], ADR 0313, "Find
-//!   in frames"); a page with none is searched as it always was.
+//! - The page's child frames are searched too, each by the same script in a world of its own,
+//!   their matches in document order ([`frames`], [`order`], ADR 0313, "Find in frames"): those
+//!   of its own process from its frame tree, and those of other sites each through a session of
+//!   its own ([`targets`]); a page with none is searched as it always was.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use oso_browser::PageId;
 use oso_browser::devtools::Request;
@@ -39,8 +40,10 @@ use super::world::{self, Answered, Calls, carries, nonce, value};
 use crate::commands::browser::find::{FIND_ANSWER, FIND_HISTORY};
 
 mod across;
+mod due;
 mod frames;
 mod order;
+mod targets;
 
 /// The longest an answer is waited for.
 const WAIT: Duration = Duration::from_secs(3);
@@ -88,6 +91,10 @@ pub(super) struct Finding {
 enum Step {
     Found,
     Tree,
+    /// The browser's frames of other processes listed.
+    Targets,
+    /// A session in a frame of another process.
+    Attach,
     Owner,
     Resolve,
     Tag,
@@ -239,6 +246,11 @@ impl App {
         id: u32,
         answer: Result<Vec<u8>, String>,
     ) -> Result<(), Result<Vec<u8>, String>> {
+        // A session in a frame whose find's frames went is ended.
+        let answer = match self.late_attach_answered(page, id, answer) {
+            Ok(()) => return Ok(()),
+            Err(answer) => answer,
+        };
         let Some(finding) = &mut self.browser.finding else {
             return Err(answer);
         };
@@ -485,6 +497,7 @@ impl App {
         };
         self.dispatcher.set_page_find(None);
         self.end_frames(&finding.frames, keep);
+        self.let_frames_go(&finding.frames);
         if let Some(context) = finding.calls.context() {
             let engine = self.browser.engine.borrow();
             if let Some(cef) = &engine.cef {
@@ -513,56 +526,12 @@ impl App {
         finding.calls.forget();
         finding.steps.clear();
         // The frames go with the document; before the find reached it, they are read again.
-        finding.frames = frames::Frames::default();
+        let dropped = std::mem::take(&mut finding.frames);
         if reached {
             finding.left = true;
             self.say_in_find("The page loaded again: the find stopped");
         }
-    }
-
-    /// Gives up on an answer that has not come in [`WAIT`]. Nothing is asked again until the
-    /// prompt's text changes.
-    pub(super) fn find_due(&mut self) {
-        let revision =
-            (self.browser.finding.as_ref()).and_then(|finding| self.find_revision(finding.prompt));
-        let Some(finding) = &mut self.browser.finding else {
-            return;
-        };
-        let now = Instant::now();
-        // A child frame that does not answer is left out of the find.
-        let mut late = false;
-        for frame in &mut finding.frames.frames {
-            if frame.calls.give_up(now, WAIT).is_some() {
-                frame.setup = frames::Setup::Failed;
-                late = true;
-            }
-        }
-        if late {
-            finding.frames.moves.clear();
-        }
-        let Some(step) = finding.calls.give_up(now, WAIT) else {
-            if late {
-                self.sync_find();
-            }
-            return;
-        };
-        if step != world::Step::Own(Step::Found) {
-            finding.world_wanted = true;
-            finding.frames = frames::Frames::default();
-        }
-        // The string is sent again once the text changes, even back to this.
-        finding.told = None;
-        finding.read_at = revision;
-        finding.stalled = Some(revision);
-        self.say_in_find("The page did not answer");
-    }
-
-    /// When [`App::find_due`] has something to do.
-    pub(super) fn find_deadline(&self) -> Option<Instant> {
-        let finding = self.browser.finding.as_ref()?;
-        let frames = finding.frames.frames.iter();
-        let deadlines = frames.filter_map(|frame| frame.calls.deadline(WAIT));
-        deadlines.chain(finding.calls.deadline(WAIT)).min()
+        self.let_frames_go(&dropped);
     }
 }
 

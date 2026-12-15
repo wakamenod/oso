@@ -18,7 +18,7 @@ pub(super) fn make(hooks: &'static Hooks) -> *mut cef_dev_tools_message_observer
     leak(
         cef_dev_tools_message_observer_t {
             base: super::base::<cef_dev_tools_message_observer_t>(),
-            on_dev_tools_message: None,
+            on_dev_tools_message: Some(on_dev_tools_message),
             on_dev_tools_method_result: Some(on_dev_tools_method_result),
             on_dev_tools_event: None,
             on_dev_tools_agent_attached: None,
@@ -26,6 +26,62 @@ pub(super) fn make(hooks: &'static Hooks) -> *mut cef_dev_tools_message_observer
         },
         hooks,
     )
+}
+
+/// A message of the page's DevTools, before CEF reads it. CEF tells oso the answers to its own
+/// messages, but not those sent into a frame's session, a frame in a process of its own (ADR
+/// 0313, "Find in frames"): such an answer, to a message oso awaits, is told here as
+/// `Event::Answered`, bounded as the others are. Anything else is left to CEF, as before: only
+/// the last bytes of a message are looked at unless it names a session.
+unsafe extern "C" fn on_dev_tools_message(
+    this: *mut _cef_dev_tools_message_observer_t,
+    browser: *mut _cef_browser_t,
+    message: *const c_void,
+    size: usize,
+) -> c_int {
+    // SAFETY: CEF calls it on the observer `make` made, with the hooks.
+    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    // SAFETY: CEF hands a valid browser or null, with a reference given back below.
+    let page = unsafe { id_of(browser) };
+    // SAFETY: it came with a reference, which nothing else uses.
+    unsafe { give_back(browser) };
+    let Some(page) = page else {
+        return 0;
+    };
+    if message.is_null() || size > crate::devtools::MAX_ANSWER {
+        return 0;
+    }
+    // SAFETY: CEF gives `size` bytes at `message`, valid during this call, not null, and at
+    // most `MAX_ANSWER`; nothing keeps the slice past it.
+    let bytes = unsafe { std::slice::from_raw_parts(message.cast::<u8>(), size) };
+    // Safe from here: what the bytes say, read only if they end naming a session.
+    let Some((id, said)) = crate::devtools::session_answer(bytes) else {
+        return 0;
+    };
+    let most = {
+        let mut pages = hooks.pages();
+        let at = (pages.asked.iter()).position(|&(asked, of, _)| (asked, of) == (page, id));
+        at.map(|at| pages.asked.remove(at).2)
+    };
+    let Some(most) = most else {
+        return 0;
+    };
+    let answer = said.and_then(|result| {
+        if result.len() > most {
+            Err(format!(
+                "the page's answer of {} bytes is past the bound",
+                result.len()
+            ))
+        } else {
+            Ok(result)
+        }
+    });
+    (hooks.events)(Event::Answered {
+        page,
+        id: id.unsigned_abs(),
+        answer,
+    });
+    1
 }
 
 /// The answer to a message: oso's are told, with their bytes, or why there are none.
