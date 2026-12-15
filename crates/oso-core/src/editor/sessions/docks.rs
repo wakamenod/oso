@@ -18,7 +18,7 @@
 //! - The composer floats over its host's text, above the other docks (ADR 0308): it takes none
 //!   of the host's rows. While the host's window follows its transcript's end, the view keeps as
 //!   many blank rows under the last as the float is high, or one for the pill a hidden composer
-//!   with a draft leaves, so the newest row shows above it.
+//!   with a draft leaves, and one more, so the newest row shows above it with a row between.
 //! - The person may hide the composer ([`Editor::set_dock_hidden`]): it keeps its buffer,
 //!   selections and view, and is laid out nowhere until it is shown again.
 //! - A host whose buffer has a footer ([`Editor::set_footer`]) has a row under its carved docks.
@@ -38,6 +38,9 @@ pub(in crate::editor) const MAX_COMPOSER: usize = crate::minibuffer::MAX_DRAFT_R
 pub(in crate::editor) const MAX_CARD: usize = 60;
 /// The most rows the strip takes.
 pub(in crate::editor) const MAX_STRIP: usize = 6;
+/// The blank rows between a following transcript's last row and the float or pill over its
+/// bottom, so the newest row stands clear of the float's edge (ADR 0308, as amended).
+pub(in crate::editor) const ABOVE_END: usize = 1;
 
 /// What the editor keeps of the docks between layouts.
 #[derive(Debug, Default)]
@@ -259,18 +262,19 @@ impl Editor {
 
     /// The blank rows the window that carries `host`'s docks, laid out from `asks`, keeps under
     /// its transcript's last row while it follows the end (ADR 0308): the float's height, or one
-    /// for the pill of a composer hidden with a draft, by the person or by a short host.
+    /// for the pill of a composer hidden with a draft, by the person or by a short host, and
+    /// [`ABOVE_END`] more between the last row and either.
     fn float_room(&self, host: BufferId, asks: &[DockAsk]) -> usize {
         let floated = asks.iter().find(|ask| ask.floats);
         if let Some(cells) = floated.and_then(|ask| self.frame.floated(ask.window)) {
-            return cells.rows;
+            return cells.rows + ABOVE_END;
         }
         let composer = self.dock_index(host, DockSlot::Composer);
         let draft = composer.filter(|&at| {
             let window = &self.windows[at];
             self.shown(window).mode() == Mode::Composer && !self.shown(window).text().is_empty()
         });
-        usize::from(draft.is_some())
+        if draft.is_some() { 1 + ABOVE_END } else { 0 }
     }
 
     /// The blank rows the window at `index` keeps under its transcript's last row while it
