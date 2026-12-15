@@ -20,6 +20,47 @@
 /// The most bytes of an answer oso takes: a full pane's snapshot, as base64, is a few MiB.
 pub const MAX_ANSWER: usize = 32 << 20;
 
+/// How many bytes at the end of a message are looked at for the name of a frame's session,
+/// which Chromium puts last.
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+const SESSION_TAIL: usize = 128;
+
+/// The most bytes of a session's error message kept.
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+const MOST_ERROR: usize = 256;
+
+/// The id and the result of an answer from a frame's session (`"sessionId"` among its last
+/// [`SESSION_TAIL`] bytes, as Chromium appends it), or `None` for any other message: the
+/// result's JSON, or the error's message, cut to [`MOST_ERROR`] bytes.
+///
+/// It looks at the tail first, so a long answer of the page's own target (a snapshot) is not
+/// parsed here; only a message whose tail names a session is parsed.
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+pub(crate) fn session_answer(bytes: &[u8]) -> Option<(i32, Result<Vec<u8>, String>)> {
+    const SESSION: &[u8] = b"\"sessionId\"";
+    let tail = &bytes[bytes.len().saturating_sub(SESSION_TAIL)..];
+    if !tail.windows(SESSION.len()).any(|at| at == SESSION) {
+        return None;
+    }
+    let message: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    message.get("sessionId")?.as_str()?;
+    let id = i32::try_from(message.get("id")?.as_i64()?).ok()?;
+    if let Some(result) = message.get("result") {
+        return Some((
+            id,
+            serde_json::to_vec(result).map_err(|why| why.to_string()),
+        ));
+    }
+    let error = message.get("error")?;
+    let said = (error.get("message").and_then(serde_json::Value::as_str))
+        .unwrap_or("the page gave no answer");
+    let mut cut = MOST_ERROR.min(said.len());
+    while !said.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    Some((id, Err(said[..cut].to_owned())))
+}
+
 /// How a snapshot is encoded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CaptureFormat {
@@ -84,7 +125,27 @@ pub enum Request<'a> {
     /// out (`Input.dispatchMouseEvent`): Chromium scrolls what is under that place as it does
     /// for the person's wheel, an element of the page or the page itself.
     Wheel { x: f64, y: f64, delta_y: f64 },
+    /// The browser's frames of other processes, each a target of its own, with its parent
+    /// frame's id (`Target.getTargets` of type `iframe`), for a find in a page's frames of other
+    /// sites (ADR 0313, "Find in frames"). It lists every page's: the caller keeps only its
+    /// page's.
+    FrameTargets,
+    /// A session in the frame target `target`, flat, so that its messages go through the page's
+    /// own (`Target.attachToTarget`); its answer gives the session's id.
+    Attach { target: &'a str },
+    /// The session `session` ended (`Target.detachFromTarget`).
+    Detach { session: &'a str },
+    /// `request` asked in the frame session `session`: only a find's, its frame's tree, an
+    /// isolated world, a frame's owner, and oso's scripts in its isolated world; anything else,
+    /// a session's id of no use, or a session in a session writes no message.
+    InSession {
+        session: &'a str,
+        request: &'a Request<'a>,
+    },
 }
+
+/// The most bytes of a session's id oso sends.
+const MOST_SESSION: usize = 128;
 
 /// The furthest a click goes from the page's top left, in CSS pixels.
 const MOST_CLICK: f64 = 100_000.0;
@@ -102,7 +163,19 @@ const MOST_WHEEL: f64 = 100_000_000.0;
     )),
     expect(dead_code, reason = "only CEF's runtime sends them")
 )]
-pub(crate) fn messages(request: &Request<'_>, mut next: impl FnMut() -> i32) -> Vec<(i32, String)> {
+pub(crate) fn messages(request: &Request<'_>, next: impl FnMut() -> i32) -> Vec<(i32, String)> {
+    match *request {
+        Request::InSession { session, request } if in_session(session, request) => {
+            named(session, plain(request, next))
+        }
+        Request::InSession { .. } => Vec::new(),
+        _ => plain(request, next),
+    }
+}
+
+/// The messages of a request asked of the page itself, as [`messages`] writes them; none for
+/// a request in a session.
+fn plain(request: &Request<'_>, mut next: impl FnMut() -> i32) -> Vec<(i32, String)> {
     let mut one = |method: &str, params: String| {
         let id = next();
         (
@@ -116,6 +189,10 @@ pub(crate) fn messages(request: &Request<'_>, mut next: impl FnMut() -> i32) -> 
             vec![(id, capture_request(id, format))]
         }
         Request::FrameTree => vec![one("Page.getFrameTree", "{}".into())],
+        Request::FrameTargets | Request::Attach { .. } | Request::Detach { .. } => {
+            target_message(request, &mut next).into_iter().collect()
+        }
+        Request::InSession { .. } => Vec::new(),
         Request::AxTree => vec![one("Accessibility.getFullAXTree", "{}".into())],
         Request::FrameOwner { frame } => vec![one(
             "DOM.getFrameOwner",
@@ -179,6 +256,63 @@ pub(crate) fn messages(request: &Request<'_>, mut next: impl FnMut() -> i32) -> 
             .into_iter()
             .collect(),
     }
+}
+
+/// The message of a request about the browser's frame targets, with the id `next` gives.
+fn target_message(request: &Request<'_>, next: &mut dyn FnMut() -> i32) -> Option<(i32, String)> {
+    let (method, params) = match *request {
+        Request::FrameTargets => (
+            "Target.getTargets",
+            r#"{"filter":[{"type":"iframe"}]}"#.to_owned(),
+        ),
+        Request::Attach { target } => (
+            "Target.attachToTarget",
+            format!(
+                r#"{{"targetId":{},"flatten":true}}"#,
+                crate::scripts::json_string(target)
+            ),
+        ),
+        Request::Detach { session } => (
+            "Target.detachFromTarget",
+            format!(
+                r#"{{"sessionId":{}}}"#,
+                crate::scripts::json_string(session)
+            ),
+        ),
+        _ => return None,
+    };
+    let id = next();
+    Some((
+        id,
+        format!(r#"{{"id":{id},"method":"{method}","params":{params}}}"#),
+    ))
+}
+
+/// Whether `request` may be asked in the frame session `session`: only the requests a find
+/// in a frame of another process makes, and not for a session's id that is empty or longer
+/// than [`MOST_SESSION`] bytes.
+fn in_session(session: &str, request: &Request<'_>) -> bool {
+    let allowed = matches!(
+        request,
+        Request::FrameTree
+            | Request::CreateWorld { .. }
+            | Request::FrameOwner { .. }
+            | Request::Evaluate { .. }
+            | Request::ResolveNode { .. }
+            | Request::CallOn { .. }
+    );
+    allowed && !session.is_empty() && session.len() <= MOST_SESSION
+}
+
+/// `messages`, each named with the session `session` last, as Chromium's flat sessions are.
+fn named(session: &str, messages: Vec<(i32, String)>) -> Vec<(i32, String)> {
+    let named = format!(r#","sessionId":{}}}"#, crate::scripts::json_string(session));
+    (messages.into_iter())
+        .filter_map(|(id, message)| {
+            let open = message.strip_suffix('}')?;
+            Some((id, format!("{open}{named}")))
+        })
+        .collect()
 }
 
 /// The parameters of a left click's press and release at `x`, `y`; none unless both are finite.
@@ -591,6 +725,118 @@ mod tests {
             let bytes: Vec<u8> = (0..length).map(|_| next()).collect();
             assert_eq!(base64(encode(&bytes).as_bytes()), Some(bytes.clone()));
             let _ = screenshot_image(&bytes);
+        }
+    }
+
+    /// A frame session's answer is read; anything else, or a message whose session's name is
+    /// not at its end, is left to CEF.
+    #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+    #[test]
+    fn only_an_answer_ending_with_a_session_is_read() {
+        use super::session_answer;
+        let read = |text: &str| session_answer(text.as_bytes());
+        assert_eq!(
+            read(r#"{"id":7,"result":{"a":[1,2]},"sessionId":"S1"}"#),
+            Some((7, Ok(br#"{"a":[1,2]}"#.to_vec())))
+        );
+        assert_eq!(
+            read(r#"{"id":-3,"error":{"code":-32000,"message":"No frame"},"sessionId":"S"}"#),
+            Some((-3, Err("No frame".to_owned())))
+        );
+        let long = "é".repeat(300);
+        let error = format!(r#"{{"id":1,"error":{{"message":"{long}"}},"sessionId":"S"}}"#);
+        let cut = read(&error).and_then(|(_, said)| said.err()).unwrap();
+        assert!(cut.len() <= 256 && long.starts_with(&cut), "{cut}");
+        // The page's own answers and events, and a session's events, are not read.
+        assert_eq!(read(r#"{"id":7,"result":{}}"#), None);
+        assert_eq!(
+            read(r#"{"method":"Page.loadEventFired","params":{},"sessionId":"S"}"#),
+            None
+        );
+        // A session named only early in a long message, as a site's text in a result.
+        let early = format!(
+            r#"{{"sessionId":"S","id":1,"result":{{"t":"{}"}}}}"#,
+            "x".repeat(200)
+        );
+        assert_eq!(read(&early), None);
+        assert_eq!(read(r#"{"id":1,"result":{},"sessionId":7}"#), None);
+        assert_eq!(
+            read(r#"{"id":99999999999,"result":{},"sessionId":"S"}"#),
+            None
+        );
+        assert_eq!(read(r#"not json "sessionId""#), None);
+        assert_eq!(read(""), None);
+    }
+
+    /// A frame of another process is reached through a flat session: its targets listed, a
+    /// session attached and detached, and only a find's requests sent in it, named with it.
+    #[test]
+    fn a_session_carries_only_a_find_s_requests_named_with_it() {
+        let one = |request: Request<'_>| {
+            let mut id = 0;
+            messages(&request, || {
+                id += 1;
+                id
+            })
+        };
+        assert_eq!(
+            one(Request::FrameTargets),
+            [(
+                1,
+                r#"{"id":1,"method":"Target.getTargets","params":{"filter":[{"type":"iframe"}]}}"#
+                    .to_owned()
+            )]
+        );
+        assert_eq!(
+            one(Request::Attach { target: "T\"1" })[0].1,
+            r#"{"id":1,"method":"Target.attachToTarget","params":{"targetId":"T\"1","flatten":true}}"#
+        );
+        assert_eq!(
+            one(Request::Detach { session: "S" })[0].1,
+            r#"{"id":1,"method":"Target.detachFromTarget","params":{"sessionId":"S"}}"#
+        );
+        let world = Request::CreateWorld { frame: "F" };
+        let sent = one(Request::InSession {
+            session: "S\"x",
+            request: &world,
+        });
+        assert_eq!(sent.len(), 1);
+        assert!(sent[0].1.contains(r#""method":"Page.createIsolatedWorld""#));
+        assert!(sent[0].1.ends_with(r#","sessionId":"S\"x"}"#));
+        // The page's own world, input, snapshots and a session in a session are refused, and so
+        // is a session's id of no use.
+        let refused = [
+            Request::MainDocument,
+            Request::Click { x: 1.0, y: 1.0 },
+            Request::Wheel {
+                x: 1.0,
+                y: 1.0,
+                delta_y: 1.0,
+            },
+            Request::Capture(CaptureFormat::Png),
+            Request::AxTree,
+            Request::FrameTargets,
+            Request::Attach { target: "T" },
+            Request::InSession {
+                session: "S",
+                request: &world,
+            },
+        ];
+        for request in &refused {
+            let sent = one(Request::InSession {
+                session: "S",
+                request,
+            });
+            assert!(sent.is_empty(), "{request:?}");
+        }
+        for session in ["", &"s".repeat(129)] {
+            assert!(
+                one(Request::InSession {
+                    session,
+                    request: &world
+                })
+                .is_empty()
+            );
         }
     }
 }

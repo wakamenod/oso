@@ -13,6 +13,8 @@ pub fn oso_browser::devtools::CaptureFormat::fmt(&self, &mut core::fmt::Formatte
 impl core::marker::Copy for oso_browser::devtools::CaptureFormat
 impl core::marker::StructuralPartialEq for oso_browser::devtools::CaptureFormat
 pub enum oso_browser::devtools::Request<'a>
+pub oso_browser::devtools::Request::Attach
+pub oso_browser::devtools::Request::Attach::target: &'a str
 pub oso_browser::devtools::Request::AxTree
 pub oso_browser::devtools::Request::CallOn
 pub oso_browser::devtools::Request::CallOn::call: oso_browser::scripts::Call<'a>
@@ -27,6 +29,8 @@ pub oso_browser::devtools::Request::Click::x: f64
 pub oso_browser::devtools::Request::Click::y: f64
 pub oso_browser::devtools::Request::CreateWorld
 pub oso_browser::devtools::Request::CreateWorld::frame: &'a str
+pub oso_browser::devtools::Request::Detach
+pub oso_browser::devtools::Request::Detach::session: &'a str
 pub oso_browser::devtools::Request::Evaluate
 pub oso_browser::devtools::Request::Evaluate::call: oso_browser::scripts::Call<'a>
 pub oso_browser::devtools::Request::Evaluate::context: i64
@@ -35,7 +39,11 @@ pub oso_browser::devtools::Request::FillOn::document: &'a str
 pub oso_browser::devtools::Request::FillOn::fill: oso_browser::scripts::JudgeFill<'a>
 pub oso_browser::devtools::Request::FrameOwner
 pub oso_browser::devtools::Request::FrameOwner::frame: &'a str
+pub oso_browser::devtools::Request::FrameTargets
 pub oso_browser::devtools::Request::FrameTree
+pub oso_browser::devtools::Request::InSession
+pub oso_browser::devtools::Request::InSession::request: &'a oso_browser::devtools::Request<'a>
+pub oso_browser::devtools::Request::InSession::session: &'a str
 pub oso_browser::devtools::Request::MainDocument
 pub oso_browser::devtools::Request::ResolveNode
 pub oso_browser::devtools::Request::ResolveNode::context: i64

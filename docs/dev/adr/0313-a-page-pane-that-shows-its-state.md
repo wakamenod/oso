@@ -627,3 +627,29 @@ Section 11, as built (F6):
   `received` and `total` in place of `percent`; in oso-core, `BrowserRequest::ListDownloads` and
   `BrowserRequest::CancelDownload`. The `unsafe` is the approved `f6-gated.patch` and two more
   calls on a valid download item, of the same kind.
+
+### Find in frames of other sites (2026-12-15, the author's answers through the orchestrator)
+
+The second step of "Find in frames" above: a frame of another site, which Chromium runs in a
+process of its own, is searched too.
+
+- **Listed by its parent.** Once the main frame's tree is read, the browser's frame targets
+  are listed (`Target.getTargets` of type `iframe`). The list holds every page's, so a frame
+  joins the find only when its parent frame (`parentFrameId`) is the main frame or one of the
+  find's frames; nothing else of the list is kept. An agent's page is never searched, as before.
+  The same bounds hold: 16 frames in all, 3 deep.
+- **A session of its own.** oso attaches a flat session to each (`Target.attachToTarget`).
+  Its world is made, and the find's calls go, in that session. Its element is found, resolved
+  and tagged the way its parent is reached: through the page for a frame of the page's process,
+  through the parent's session for a frame inside another site's frame. Its matches join the
+  same order.
+- **Answers.** CEF does not pass a session's answers to `OnDevToolsMethodResult`. The
+  observer's `OnDevToolsMessage`, the new `unsafe` the author approved, reads only a message
+  whose last 128 bytes name a session and whose id oso awaits, within the same bounds; every
+  other message is left to CEF.
+- **Sessions end with the find.** Each is detached (`Target.detachFromTarget`) when the find
+  ends or drops its frames, `C-g`, `RET`, a load or an answer that does not come included. One
+  whose answer comes after that is detached as it comes.
+- **Public API:** in oso-browser, `devtools::Request`'s `FrameTargets`, `Attach`, `Detach` and
+  `InSession`. `InSession` carries only a find's requests: the frame tree, an isolated world, a
+  frame's owner, and oso's scripts in its isolated world.
