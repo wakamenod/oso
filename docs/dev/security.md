@@ -2253,6 +2253,15 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   once more, for this process's team and notarization, as the rollback checks
   the build before. A dist rolled back from goes to `dist/bad` and is never
   fetched or installed again.
+- **A bundle a session's host runs from (ADR 0320).** Where the updater
+  would remove the build before or a build rolled back from, and a process
+  runs from it, it renames the bundle into `browser/kept/<label>-<random>/`
+  (each `0700`) instead, as a host whose executable is gone can never be
+  proven again. Whether one runs is read from the process table only, with
+  `proc_listallpids` and `proc_pidpath`; nothing is signalled or connected
+  to, and an error counts as in use. Nothing in `browser/kept/` is run,
+  opened, signed or trusted. Each start and each daily check remove, under
+  the note's lock, the entries no process runs from, links not followed.
 
 ### Web content (T11)
 

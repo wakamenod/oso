@@ -1,6 +1,6 @@
 # 0212. A dist updates itself
 
-- Status: Accepted (the author, 2026-12-02), amended by 0270 and 0271; steps 1, 2 and 3 built
+- Status: Accepted (the author, 2026-12-02), amended by 0270, 0271 and 0320; steps 1, 2 and 3 built
 - Date: 2026-12-02
 
 ## Context
@@ -131,7 +131,9 @@ In a new private directory of the state directory's `dist/`, all off the UI thre
   before is swapped back, and the note says `discard`.
 - **A dist that cannot start at all** cannot roll itself back. The build before is
   `oso.app.new` beside it until the next install, and opening it rolls back, as its own start
-  finds `trying`. The docs say so.
+  finds `trying`. The docs say so. (Since ADR 0320, the next install, or the start after a
+  rollback, moves it into `browser/kept/` while a process runs from it, a session's host of
+  that build, rather than removing it.)
 - **By hand:** `browser-rollback` (`Person`, `y`/`n`) rolls back from whatever oso installed
   last, a CEF build or a dist, naming it in its question (oso-2's choice, 2026-12-02, in place
   of a `dist-rollback` of its own): it marks N bad, and the next `oso-restart` swaps the build

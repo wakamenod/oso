@@ -6,7 +6,7 @@
   "Reading a connection, as amended" (2026-12-15); "The bridge's cut, as amended" (2026-12-15);
   step 6 planned and 6a built, with "The orphan timeout, as amended" (2026-12-15); 6b built
   (2026-12-15); step 7 planned, 7a-1 and 7a-2 built (2026-12-15); P2's certificate half
-  measured (2026-12-15)
+  measured (2026-12-15); the updater keeps a bundle a host runs from, ADR 0320 (2026-12-15)
 - Date: 2026-12-13
 
 ## Context
@@ -1014,7 +1014,8 @@ bundle put in its place as the updater does: unpacked beside it, then renamed ov
 - **The updater keeps the older bundle (the author's choice, through oso-2's orchestrator):**
   while a host started from the bundle an update replaces still runs, the updater moves that
   bundle aside and keeps it, and discards it once none does. Hosts carrying a copy of their own
-  was not chosen. This is the direction for the updater; it is not built yet.
+  was not chosen. This is the direction for the updater; it is not built yet. (Built as
+  [ADR 0320](0320-the-updater-keeps-a-bundle-a-host-runs-from.md).)
 
 ## The orphan timeout, as amended
 

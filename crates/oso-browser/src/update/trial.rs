@@ -16,10 +16,10 @@ use std::path::{Path, PathBuf};
 use oso_platform::file_meta;
 use oso_platform::signature;
 
+use super::aside::{self, Done, InUse};
 use super::note::{self, Note, State, new_of};
 use super::store::Store;
 use super::whole;
-use crate::fetching::remove_tree;
 
 /// A swap made for a restart, to undo if the new instance does not take over.
 #[derive(Debug)]
@@ -113,24 +113,63 @@ pub struct Startup {
 
 /// At start, before anything of CEF's, for the bundle `app` this instance came from: rolls
 /// back a build whose first `CefInitialize` never returned, removes a build rolled back from,
-/// and says what waits. Both the loader's thread and the updater's may call it; the note's lock
-/// orders them, and the second finds the work done but says the same. `own` is this process's
-/// executable as [`super::own_identity`] read it at start, before any swap.
+/// or keeps it aside while a process runs from it (ADR 0320), removes the bundles kept aside
+/// that none runs from any more, and says what waits. Both the loader's thread and the
+/// updater's may call it; the note's lock orders them, and the second finds the work done but
+/// says the same. `own` is this process's executable as [`super::own_identity`] read it at
+/// start, before any swap.
 #[must_use]
 pub fn startup(browser: &Path, app: &Path, own: Option<note::Identity>) -> Startup {
+    startup_with(browser, app, own, &oso_platform::process::running_from)
+}
+
+/// [`startup`], asking `in_use` whether a process runs from a bundle.
+fn startup_with(
+    browser: &Path,
+    app: &Path,
+    own: Option<note::Identity>,
+    in_use: InUse<'_>,
+) -> Startup {
     let mut found = Startup::default();
     let Ok(_lock) = note::lock(browser) else {
         return found;
     };
+    look(browser, app, own, in_use, &mut found);
+    let swept = aside::sweep(browser, in_use);
+    for name in &swept.removed {
+        found.said.push(format!(
+            "oso: removed {}, kept aside in {} while a process ran from it",
+            aside::label(name),
+            browser.join("kept").join(name).display()
+        ));
+    }
+    for name in &swept.kept {
+        found.said.push(format!(
+            "oso: {} stays in {} while a process runs from it, a session's host of that build",
+            aside::label(name),
+            browser.join("kept").join(name).display()
+        ));
+    }
+    found
+}
+
+/// [`startup_with`]'s work on the note, with its lock held.
+fn look(
+    browser: &Path,
+    app: &Path,
+    own: Option<note::Identity>,
+    in_use: InUse<'_>,
+    found: &mut Startup,
+) {
     let Ok(Some(note)) = note::read(browser) else {
-        return found;
+        return;
     };
     if !note.holds(app) {
         // Another bundle's, or `just install` replaced one since.
         if note.app == app {
             let _ = note::remove(browser);
         }
-        return found;
+        return;
     }
     let named = named(&note.version);
     match note.state {
@@ -164,9 +203,24 @@ pub fn startup(browser: &Path, app: &Path, own: Option<note::Identity>) -> Start
                 "{named} was rolled back from; oso-restart runs the build before"
             ));
         }
+        // Kept aside while a session's host of it runs, as one could not be proven again
+        // once its file is gone; the note stays when neither works, to try at the next start.
+        // Gone already, as removed by hand: nothing is left to do.
+        State::Discard if std::fs::symlink_metadata(new_of(app)).is_err() => {
+            let _ = note::remove(browser);
+        }
         State::Discard => {
-            if remove_tree(&new_of(app)).is_ok() {
-                let _ = note::remove(browser);
+            let new = new_of(app);
+            let built = aside::built(&new);
+            match aside::remove_or_keep(browser, &new, &built, in_use) {
+                Ok(Done::Removed | Done::Kept(_)) => {
+                    let _ = note::remove(browser);
+                }
+                Err(e) => found.said.push(format!(
+                    "{}: {} could be neither removed nor kept aside: {e}",
+                    prefix(&note.version),
+                    new.display()
+                )),
             }
         }
         State::Staged => found.said.push(format!(
@@ -183,7 +237,6 @@ pub fn startup(browser: &Path, app: &Path, own: Option<note::Identity>) -> Start
         )),
         State::Kept => {}
     }
-    found
 }
 
 /// Rolls back from the build `note` names, which failed: marks it bad, swaps `oso.app.new`

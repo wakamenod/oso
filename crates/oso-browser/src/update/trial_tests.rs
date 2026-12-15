@@ -7,8 +7,9 @@ use std::fs;
 use std::path::Path;
 
 use super::{Startup, Trial, roll_back, startup, swap_in};
-use crate::update::install::installed_version;
+use crate::update::aside::tests::{end, running_in};
 use crate::update::install::tests::{VERSION, ready, staged};
+use crate::update::install::{clear_new, clear_new_with, installed_version};
 use crate::update::note::{self, State, new_of};
 use crate::update::tests::Scratch;
 
@@ -165,4 +166,116 @@ fn cef_ends_only_for_a_swap_that_happens_and_a_refusal_swaps_nothing() {
     .unwrap();
     assert!(ended);
     assert_eq!(state(&browser), Some(State::Swapped));
+}
+
+/// The entries of `browser/kept/`, by name.
+fn kept_aside(browser: &Path) -> Vec<String> {
+    fs::read_dir(browser.join("kept"))
+        .map(|list| {
+            list.flatten()
+                .map(|i| i.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// A build rolled back from, that a process still runs from at the next start, a session's
+/// host of it (ADR 0320): kept aside, and removed by the start after that process ended.
+#[test]
+fn a_build_rolled_back_from_that_a_process_runs_from_is_kept_aside_until_it_ends() {
+    let scratch = Scratch::new("discard-used");
+    let (app, browser, served) = ready(&scratch);
+    staged(&served, &browser, &app, &mut Vec::new()).unwrap();
+    swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
+    Trial::begin(&browser, &app).unwrap().done();
+    roll_back(&browser, &app).unwrap();
+    swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
+    assert_eq!(state(&browser), Some(State::Discard));
+    let host = running_in(&new_of(&app));
+    let found = startup(&browser, &app, None);
+    assert!(!new_of(&app).exists(), "the slot is free");
+    assert_eq!(state(&browser), None);
+    let names = kept_aside(&browser);
+    assert_eq!(names.len(), 1, "{names:?}");
+    assert!(
+        names[0].starts_with(&format!("cef-{VERSION}-")),
+        "{names:?}"
+    );
+    assert!(
+        found.said.iter().any(|s| s.contains("stays in")),
+        "{found:?}"
+    );
+    end(host);
+    let found = startup(&browser, &app, None);
+    assert!(kept_aside(&browser).is_empty());
+    assert!(
+        found
+            .said
+            .iter()
+            .any(|s| s.starts_with("oso: removed cef-")),
+        "{found:?}"
+    );
+}
+
+/// The build before, that a process still runs from at the next install: kept aside, so that
+/// the install goes on, and a stranger's copy is still refused.
+#[test]
+fn the_build_before_that_a_process_runs_from_is_kept_aside_at_the_next_install() {
+    let scratch = Scratch::new("clear-used");
+    let (app, browser, served) = ready(&scratch);
+    staged(&served, &browser, &app, &mut Vec::new()).unwrap();
+    swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
+    Trial::begin(&browser, &app).unwrap().done();
+    assert_eq!(state(&browser), Some(State::Kept));
+    let new = new_of(&app);
+    let host = running_in(&new);
+    {
+        let _lock = note::lock(&browser).unwrap();
+        clear_new(&browser, &app, &new).unwrap();
+    }
+    assert!(!new.exists());
+    assert_eq!(state(&browser), None);
+    let names = kept_aside(&browser);
+    assert_eq!(names.len(), 1, "{names:?}");
+    assert!(
+        browser
+            .join("kept")
+            .join(&names[0])
+            .join("oso.app/Contents/MacOS/sleeping")
+            .is_file()
+    );
+    end(host);
+}
+
+/// A copy that can be neither removed nor kept aside stops the install, and stays with its
+/// note, as it was.
+#[test]
+fn a_build_before_that_cannot_be_kept_aside_stops_the_install() {
+    let scratch = Scratch::new("clear-stuck");
+    let (app, browser, served) = ready(&scratch);
+    staged(&served, &browser, &app, &mut Vec::new()).unwrap();
+    swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
+    Trial::begin(&browser, &app).unwrap().done();
+    fs::write(browser.join("kept"), "").unwrap();
+    let new = new_of(&app);
+    let error = clear_new_with(&browser, &app, &new, &|_| Ok(true)).unwrap_err();
+    assert!(error.contains("nor keep it aside"), "{error}");
+    assert!(new.exists());
+    assert_eq!(state(&browser), Some(State::Kept));
+}
+
+/// A build rolled back from that is gone already, as removed by hand: its note goes, and
+/// nothing is said.
+#[test]
+fn a_build_rolled_back_from_that_is_gone_drops_its_note_quietly() {
+    let scratch = Scratch::new("discard-gone");
+    let (app, browser, served) = ready(&scratch);
+    staged(&served, &browser, &app, &mut Vec::new()).unwrap();
+    swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
+    Trial::begin(&browser, &app).unwrap().done();
+    roll_back(&browser, &app).unwrap();
+    swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
+    fs::remove_dir_all(new_of(&app)).unwrap();
+    assert_eq!(startup(&browser, &app, None), Startup::default());
+    assert_eq!(state(&browser), None);
 }

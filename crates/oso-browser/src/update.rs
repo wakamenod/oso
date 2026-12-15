@@ -15,6 +15,7 @@
 //!
 //! Must not depend on: `crate`, the root, which only wires.
 
+mod aside;
 mod install;
 mod list;
 mod note;
@@ -145,17 +146,32 @@ impl fmt::Display for UpdateError {
 
 impl std::error::Error for UpdateError {}
 
+/// Removes the bundles kept aside in `browser` that no process runs from any more, under the
+/// note's lock, and logs which (ADR 0320).
+fn sweep_kept(browser: &Path) {
+    let Ok(_lock) = note::lock(browser) else {
+        return;
+    };
+    let swept = aside::sweep(browser, &oso_platform::process::running_from);
+    for name in &swept.removed {
+        log::info!("the updater removed {name}, kept aside, as no process runs from it any more");
+    }
+}
+
 /// Checks for a new CEF build and fetches and verifies it into `browser`, the `browser/`
 /// directory under oso's state directory, created private if missing. `now` dates the report;
 /// `asked` says the person asked for the check, which may then read the token for the
-/// self-built build from the keychain whatever signed this oso (ADR 0271, decision 7). It takes
-/// minutes at most, so only on a worker thread.
+/// self-built build from the keychain whatever signed this oso (ADR 0271, decision 7). First it
+/// removes the bundles kept aside that no process runs from any more (ADR 0320), so that an
+/// oso that runs for days does not keep them until its next start. It takes minutes at most,
+/// so only on a worker thread.
 ///
 /// # Errors
 ///
 /// Why the check failed before the list was read, as an [`UpdateError`]. A failure with the
 /// chosen build is in [`Report::failed`] instead. What was half fetched is removed.
 pub fn check(browser: &Path, now: SystemTime, asked: bool) -> Result<Report, UpdateError> {
+    sweep_kept(browser);
     let lines = self_list::compiled();
     let item = || repository::token_item().map_err(|e| e.to_string());
     let private = Private {
