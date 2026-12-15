@@ -230,20 +230,23 @@ mod tests {
         }
         let (whole, drawn) = both(&editor, &native);
         assert_eq!(drawn, whole);
+        // Its replies stay in sight between its folded calls (ADR 0200, "Every reply stays").
         assert!(
-            drawn.contains("▸ Worked 3.0 s · 3 tools (Bash 3)\n\n  Done."),
+            drawn.contains(
+                "▸ Worked 3.0 s · 3 tools (Bash 3)\n\n  On a.\n\n  On b.\n\n  On c.\n\n  Done."
+            ),
             "{drawn}"
         );
-        assert!(!drawn.contains("On a."), "{drawn}");
+        assert!(!drawn.contains("$ Bash"), "{drawn}");
         let changes = native.rows.toggle_turn(0);
         draw(&mut editor, &mut native, changes);
         let (whole, drawn) = both(&editor, &native);
         assert_eq!(drawn, whole);
-        assert!(drawn.contains("On a."), "{drawn}");
+        assert!(drawn.contains("On a.\n\n▸ $ Bash"), "{drawn}");
         let changes = native.rows.toggle_turns();
         draw(&mut editor, &mut native, changes);
         let (whole, drawn) = both(&editor, &native);
         assert_eq!(drawn, whole);
-        assert!(!drawn.contains("On a."), "{drawn}");
+        assert!(!drawn.contains("$ Bash"), "{drawn}");
     }
 }

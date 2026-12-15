@@ -76,7 +76,7 @@ fn worked(rows: &mut Rows) {
 }
 
 #[test]
-fn a_turn_folds_to_one_line_once_it_ends_and_its_reply_stays() {
+fn a_turn_folds_to_one_line_once_it_ends_and_its_replies_stay() {
     let mut rows = Rows::new(PathBuf::from("/w"));
     worked(&mut rows);
     // While it runs, each row shows.
@@ -85,14 +85,14 @@ fn a_turn_folds_to_one_line_once_it_ends_and_its_reply_stays() {
     assert_eq!(
         shown(&rows),
         format!(
-            "〉 Go\n\n▸ Worked 2 min 14 s · 3 tools (Bash 2, worktree_remove 1)\n\n  Done.\n{}2 min 14 s\n\n",
+            "〉 Go\n\n▸ Worked 2 min 14 s · 3 tools (Bash 2, worktree_remove 1)\n\n  Looking first.\n\n  Done.\n{}2 min 14 s\n\n",
             " ".repeat(90)
         ),
     );
-    // The message's row ends with the line, each folded row is drawn as nothing, and the result
-    // is added.
+    // The message's row ends with the line, each folded row, the thinking and the calls, is drawn
+    // as nothing, and the result is added.
     let folded = rows.rows().iter().filter(|row| row.hidden).count();
-    assert_eq!(folded, 5);
+    assert_eq!(folded, 4);
     assert_eq!(changes.first(), Some(&RowChange::Changed(0)));
     assert_eq!(
         changes.last(),
@@ -108,7 +108,7 @@ fn tab_opens_a_turn_and_c_u_tab_opens_or_folds_them_all() {
     read(&mut rows, &result(4_200));
     let folded = shown(&rows);
     let changes = rows.toggle_turn(0);
-    assert_eq!(changes.len(), 6);
+    assert_eq!(changes.len(), 5);
     let open = shown(&rows);
     assert!(open.contains("▾ Worked 4.2 s · 3 tools"), "{open}");
     assert!(open.contains("Looking first."), "{open}");
@@ -504,4 +504,44 @@ fn a_call_said_again_by_a_stream_taken_over_runs_again() {
     read(&mut rows, &answer("a"));
     assert!(rows.waiting_call("a").is_none(), "its result came");
     assert!(rows.run_again(&["a".to_owned()]).is_empty());
+}
+
+/// The author's turn: thinking with no text, a reply, a call, then the last reply.
+#[test]
+fn a_reply_before_a_call_stays_in_sight_and_empty_thinking_opens_nothing() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    said(&mut rows, "Go");
+    read(
+        &mut rows,
+        &json!({"type": "assistant", "thinking_duration_ms": 773, "message": {"id": "m0", "content": [
+            {"type": "thinking", "thinking": "", "signature": "s"},
+        ]}}),
+    );
+    read(&mut rows, &text("m0", "Agreed.\n\n1. One\n2. Two"));
+    read(&mut rows, &call("a", "Bash"));
+    read(&mut rows, &answer("a"));
+    read(&mut rows, &text("m1", "Plan noted."));
+    read(&mut rows, &result(7_300));
+    let tail = format!("  Plan noted.\n{}7.3 s\n\n", " ".repeat(95));
+    assert_eq!(
+        shown(&rows),
+        format!(
+            "〉 Go\n\n▸ Worked 7.3 s · 1 tool (Bash 1)\n\n  Agreed.\n\n  1. One\n  2. Two\n\n{tail}"
+        ),
+    );
+    rows.toggle_turn(0);
+    assert_eq!(
+        shown(&rows),
+        format!(
+            "〉 Go\n\n▾ Worked 7.3 s · 1 tool (Bash 1)\n\n· Thinking · 773 ms\n\n  Agreed.\n\n  1. One\n  2. Two\n\n▸ $ Bash · ls\n\n{tail}"
+        ),
+    );
+    // A row of thinking with no text opens nothing.
+    assert_eq!(rows.toggle(1, None), None);
+    // Folded again, the replies stay and only the thinking and the call fold.
+    rows.toggle_turn(0);
+    let hidden: Vec<bool> = rows.rows().iter().map(|row| row.hidden).collect();
+    assert_eq!(hidden, [false, true, false, true, false, false]);
+    assert_eq!(rows.turn_of(2), None, "a reply is in no fold");
+    assert_eq!(rows.turn_of(3), Some(0));
 }

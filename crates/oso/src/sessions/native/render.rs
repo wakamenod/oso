@@ -235,10 +235,13 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
             millis,
             streaming,
         } => {
-            let (mark, face) = match (streaming, row.folded || text.is_empty()) {
-                (true, _) => ("…", Face::Running),
-                (false, true) => ("▸", Face::Dim),
-                (false, false) => ("▾", Face::Dim),
+            // With no text, nothing opens: `·`, as a call with nothing to show, so that the
+            // reply after it does not read as its folded lines.
+            let (mark, face) = match (streaming, text.is_empty(), row.folded) {
+                (true, ..) => ("…", Face::Running),
+                (false, true, _) => ("·", Face::Dim),
+                (false, false, true) => ("▸", Face::Dim),
+                (false, false, false) => ("▾", Face::Dim),
             };
             let took = millis.filter(|_| !streaming);
             let took = took.map_or(String::new(), |millis| format!(" · {}", seconds(millis)));

@@ -304,8 +304,8 @@ fn a_native_session_starts_with_its_first_message_and_shows_its_stream() {
     assert_eq!(first["type"], "user");
     assert_eq!(first["message"]["content"], MESSAGE);
 
-    // The stream's rows, in the session's buffer: the turn ended, so what it did is one line
-    // (ADR 0200).
+    // The stream's rows, in the session's buffer: the turn ended, so its call is one line and its
+    // replies stay (ADR 0200, as amended).
     let state = app.wait_for("the session's rows", |state| {
         state["buffer"]["name"] == "*claude: proj*"
             && text(state).contains("▸ Worked 1.5 s · 1 tool (Bash 1)")
@@ -313,7 +313,8 @@ fn a_native_session_starts_with_its_first_message_and_shows_its_stream() {
     let shown = text(&state);
     assert!(shown.contains(&format!("〉 {MESSAGE}")), "{shown}");
     assert!(shown.contains("There is one file."), "{shown}");
-    assert!(!shown.contains("Reading it."), "{shown}");
+    assert!(shown.contains("Reading it."), "{shown}");
+    assert!(!shown.contains("$ Bash"), "{shown}");
     assert!(shown.contains("1.5 s · $0.0100"), "{shown}");
 
     walk_the_keys(&mut app);

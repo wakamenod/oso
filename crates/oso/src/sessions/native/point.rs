@@ -290,7 +290,7 @@ mod tests {
         }
         rows[0].worked = Some(Box::new(Worked {
             rows: 1..3,
-            reply: None,
+            replies: Vec::new(),
             open: false,
             millis: None,
             calls: 1,
