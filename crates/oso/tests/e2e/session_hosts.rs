@@ -47,8 +47,16 @@ pub struct Host {
     pub pid: u32,
     pub started: SystemTime,
     /// The oso that has it, if another has; `None` for one orphaned, or not looked at.
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(dead_code, reason = "only the hosted flows read it, on macOS")
+    )]
     pub owner: Option<u32>,
     /// Its row, after its process ID.
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(dead_code, reason = "only the hosted flows read it, on macOS")
+    )]
     pub about: String,
 }
 
@@ -77,11 +85,19 @@ impl Runtime {
     }
 
     /// The directory itself, which a restart's new instance inherits.
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(dead_code, reason = "only the hosted flows use it, on macOS")
+    )]
     pub fn path(&self) -> &Path {
         &self.path
     }
 
     /// The instances listening in it now, by their IDs.
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(dead_code, reason = "only the hosted flows use it, on macOS")
+    )]
     pub fn instances(&self) -> Vec<u32> {
         self.control().map_or_else(Vec::new, |dir| sockets_in(&dir))
     }
@@ -156,6 +172,10 @@ impl Runtime {
     }
 
     /// The hosts proven once `done` says so of them; fails after [`TIMEOUT`].
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(dead_code, reason = "only the hosted flows use it, on macOS")
+    )]
     pub fn wait_for_hosts(&self, what: &str, done: impl Fn(&[Host]) -> bool) -> Vec<Host> {
         let since = Instant::now();
         loop {
@@ -170,6 +190,10 @@ impl Runtime {
 
     /// Kills `host`, proven in this directory, with `SIGKILL`, while it is the process that
     /// started when it was proven: as a crash of the host would end it.
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(dead_code, reason = "only the hosted flows use it, on macOS")
+    )]
     pub fn kill_host(&self, host: &Host) {
         Carried::new(host.pid, host.started)
             .signal(Signal::Kill)

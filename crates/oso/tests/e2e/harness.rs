@@ -318,6 +318,10 @@ impl App {
     /// directory beside those in `before`, which `sockets_in` listed there before the restart.
     /// Its start time, read once it answered there, tells it from a later process with its ID:
     /// the end kills it only while it is still that process.
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(dead_code, reason = "only the hosted flows use it, on macOS")
+    )]
     pub fn started_by_a_restart_in(runtime: &Path, before: &[u32]) -> Self {
         Self::restarted(Some(runtime), before)
     }
