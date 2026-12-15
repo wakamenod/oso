@@ -24,6 +24,7 @@ mod background;
 mod look;
 mod pictures;
 mod sending;
+mod sent;
 
 const TOOLS_2_1_330: &str = include_str!("fixtures/2.1.330/tools.jsonl");
 /// What the recording's turns sent, as oso would have.

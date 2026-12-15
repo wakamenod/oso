@@ -22,6 +22,8 @@ pub const MAX_FIELD: usize = 16 << 10;
 pub const MAX_PATH: usize = 4096;
 /// The most of an unknown tool's input kept, as JSON, in bytes.
 pub const MAX_DETAIL: usize = 2048;
+/// The most files of one `SendUserFile` call read (ADR 0318); past them, only how many.
+pub const MAX_SENT: usize = 64;
 
 /// What a tool call works on.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -38,11 +40,26 @@ pub struct ToolInput {
     /// How many to-do items it writes.
     pub items: Option<usize>,
     /// A `TaskUpdate`'s task and new subject (part 3e).
-    pub task: Option<super::todo::Update>,
+    pub task: Option<Box<super::todo::Update>>,
+    /// What a `SendUserFile` call sends the person (ADR 0318).
+    pub sent: Option<Box<Sent>>,
     /// An unknown tool's input as JSON, cut to [`MAX_DETAIL`].
     pub detail: Option<String>,
     /// The input was longer than [`MAX_INPUT`] as JSON.
     pub cut: bool,
+}
+
+/// What a `SendUserFile` call sends the person (ADR 0318).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Sent {
+    /// The first [`MAX_SENT`] paths, as the call wrote them, each cut to [`MAX_PATH`].
+    pub files: Vec<String>,
+    /// How many came past them.
+    pub more: usize,
+    /// Its caption, cut to [`MAX_FIELD`].
+    pub caption: Option<String>,
+    /// Its `display` is `attach`: no file is read, each is a card.
+    pub attach: bool,
 }
 
 /// What the input `value` of a call of `name` works on.
@@ -91,6 +108,12 @@ pub fn decode(name: &str, value: Option<&Value>) -> ToolInput {
         "TodoWrite" => {
             input.items = value.get("todos").and_then(Value::as_array).map(Vec::len);
         }
+        // Its caption, or else its first file, on its line (ADR 0318).
+        "SendUserFile" => {
+            let sent = sent(value);
+            input.text = (sent.caption.clone()).or_else(|| sent.files.first().cloned());
+            input.sent = Some(Box::new(sent));
+        }
         _ => {
             input.text = value
                 .as_object()
@@ -105,9 +128,31 @@ pub fn decode(name: &str, value: Option<&Value>) -> ToolInput {
     }
     // Shown as any tool's, and read for the to-do strip too (part 3e).
     if name == "TaskUpdate" {
-        input.task = super::todo::update(Some(value));
+        input.task = super::todo::update(Some(value)).map(Box::new);
     }
     input
+}
+
+/// What the input `value` of a `SendUserFile` call sends: its paths, its caption and whether
+/// it attaches them. An entry of `files` that is not a string is no file.
+fn sent(value: &Value) -> Sent {
+    let paths = (value.get("files").and_then(Value::as_array))
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str);
+    let mut sent = Sent::default();
+    for path in paths {
+        if sent.files.len() == MAX_SENT {
+            sent.more += 1;
+        } else {
+            sent.files.push(capped(path, MAX_PATH).0.to_owned());
+        }
+    }
+    sent.caption = (value.get("caption").and_then(Value::as_str))
+        .filter(|caption| !caption.trim().is_empty())
+        .map(|caption| capped(caption, MAX_FIELD).0.to_owned());
+    sent.attach = value.get("display").and_then(Value::as_str) == Some("attach");
+    sent
 }
 
 /// A writer that keeps nothing and fails once more than its bytes were written.

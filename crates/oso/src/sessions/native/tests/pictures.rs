@@ -17,12 +17,12 @@ use crate::sessions::native::wire::images::{Image, Images, Source};
 use crate::sessions::native::wire::transcript::Said;
 use crate::sessions::native::wire::{Event, parse};
 
-fn png(bytes: &[u8]) -> Value {
+pub(super) fn png(bytes: &[u8]) -> Value {
     json!({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64(bytes)}})
 }
 
 /// A user line of one result of call `id`, whose content is `parts`.
-fn result(id: &str, parts: &[Value]) -> String {
+pub(super) fn result(id: &str, parts: &[Value]) -> String {
     json!({"type": "user", "message": {"content": [
         {"type": "tool_result", "tool_use_id": id, "content": parts}
     ]}})
@@ -88,6 +88,7 @@ fn the_persons_pictures_show_under_their_message() {
         source: Source::Unreadable,
         name: None,
         bytes: None,
+        sent: None,
     });
     let Event::Assistant(called) =
         parse(call("m", "t", "Bash", &json!({"command": "ls"})).as_bytes())
@@ -119,18 +120,18 @@ fn the_persons_pictures_show_under_their_message() {
 }
 
 /// The person's message `text`, as the CLI replays it.
-fn said(rows: &mut Rows, text: &str) {
+pub(super) fn said(rows: &mut Rows, text: &str) {
     let _ = rows.sent(text);
     let replay = json!({"type": "user", "isReplay": true, "message": {"content": text}});
     read(rows, &replay.to_string());
 }
 
-fn reply(id: &str, text: &str) -> String {
+pub(super) fn reply(id: &str, text: &str) -> String {
     json!({"type": "assistant", "message": {"id": id, "content": [{"type": "text", "text": text}]}})
         .to_string()
 }
 
-fn ended() -> String {
+pub(super) fn ended() -> String {
     json!({"type": "result", "subtype": "success", "duration_ms": 2000}).to_string()
 }
 

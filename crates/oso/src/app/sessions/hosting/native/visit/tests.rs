@@ -6,8 +6,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::find::{clean, device_name, elsewhere, far_start};
+use super::find::clean;
 use super::{Entry, How, Look, Looked, Place, called, find};
+use crate::sessions::paths::{device_name, elsewhere, far_start};
 
 mod opened;
 

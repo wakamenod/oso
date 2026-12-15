@@ -1215,6 +1215,16 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   the `RET`, so nothing typed meanwhile picks one. What the echo area says of it is withheld
   from the log, `*Messages*` and the channel. The marks are drawn by shape alone: an address in
   a link's colour with no line under it (ADR 0165), and only where `RET` opens.
+- The files a native session's `SendUserFile` call sends the person (ADR 0318) are the one
+  place oso reads a file an agent named without a key: only for a call whose result is not an
+  error, as it comes live, on a thread of its own. A path on another computer, an automounter's
+  or a device's, also through a link, is never looked at; a name that may hold secrets, or one
+  a link leads to, is never opened; only a regular file of this user's, with no link at its
+  last name and opened without waiting, is read, and only a PNG, JPEG, GIF or WebP by its
+  leading bytes, at most 20 MiB each and 64 MiB a call. oso decodes nothing: the copy is kept
+  `0600` in the session's private directory and read by the sandboxed view helper, and the
+  transcript that shows it stays withheld from agents. A turn read from the transcript reads no
+  path, only its kept copy. `RET` on a card opens its path as one in a reply does.
 - A native session's control layer (ADR 0165, step 2c) writes only `initialize`,
   `interrupt`, `get_usage` (part 3a) and `set_permission_mode` (part 3b), and reads of an
   answer only its id, its success, its error, cut to 256 bytes and logged escaped,

@@ -11,6 +11,10 @@
 //!   is dim, as on a call's line.
 //! - A folded turn shows its own calls' pictures under its line, at most six, as the rows keep
 //!   them, then `… N more images`, where `RET` opens the turn (ADR 0200, as amended).
+//! - A file a `SendUserFile` call sent (ADR 0318) is a picture named by its path's file name, or a
+//!   card, `file · PATH · SIZE` and why it is no picture if a check said. The call's caption is a
+//!   line `sent · CAPTION` before its first file, which counts toward no six; past six of a
+//!   call's files, the line counts `files`.
 
 use std::ops::Range;
 use std::path::Path;
@@ -50,7 +54,9 @@ pub(super) fn labels(
 ) {
     let shown = if all { images.read.len() } else { SHOWN };
     let named = read.filter(|_| images.read.len() == 1);
+    let noun = noun(images.read.iter());
     for (n, image) in images.read.iter().enumerate().take(shown) {
+        caption(out, image, body);
         let start = out.text.len();
         out.put(body, Some(Face::Dim));
         label(out, image, named);
@@ -66,7 +72,7 @@ pub(super) fn labels(
             &format!(
                 "… {} more {}",
                 more + images.unread,
-                plural(more + images.unread)
+                noun(more + images.unread)
             ),
             None,
         );
@@ -77,7 +83,7 @@ pub(super) fn labels(
         out.put(body, Some(Face::Dim));
         let unread = images.unread;
         out.put(
-            &format!("… {unread} more {}, not read\n", plural(unread)),
+            &format!("… {unread} more {}, not read\n", noun(unread)),
             None,
         );
     }
@@ -88,6 +94,7 @@ pub(super) fn labels(
 pub(super) fn turn_labels(out: &mut Rendered, pictures: &TurnPictures) {
     let body = " ".repeat(TURN_COLUMN);
     for (n, (image, read)) in pictures.shown.iter().enumerate() {
+        caption(out, image, &body);
         let start = out.text.len();
         out.put(&body, Some(Face::Dim));
         label(out, image, read.as_deref().and_then(read_name));
@@ -99,16 +106,45 @@ pub(super) fn turn_labels(out: &mut Rendered, pictures: &TurnPictures) {
         let start = out.text.len();
         out.put(&body, Some(Face::Dim));
         let more = pictures.more;
-        out.put(&format!("… {more} more {}", plural(more)), None);
+        let noun = noun(pictures.shown.iter().map(|(image, _)| image));
+        out.put(&format!("… {more} more {}", noun(more)), None);
         out.pictures
             .push((start..out.text.len(), PictureLine::TurnMore));
         out.put("\n", None);
     }
 }
 
-/// One picture's label, without its line's end.
+/// The line `sent · CAPTION` before the first file a `SendUserFile` call sent, if it has a
+/// caption (ADR 0318).
+fn caption(out: &mut Rendered, image: &Image, body: &str) {
+    let Some(caption) = (image.sent.as_ref()).and_then(|sent| sent.caption.as_deref()) else {
+        return;
+    };
+    out.put(body, Some(Face::Dim));
+    out.put("sent · ", None);
+    out.put(&one_line(capped(caption, MAX_NAME).0), Some(Face::Dim));
+    out.put("\n", None);
+}
+
+/// One picture's label, or a sent file's card, without its line's end.
 fn label(out: &mut Rendered, image: &Image, read: Option<&str>) {
+    let sent = image.sent.as_ref().map(|sent| sent.path.as_str());
+    if let (Source::File { len, why }, Some(path)) = (&image.source, sent) {
+        out.put("file · ", None);
+        out.put(&one_line(capped(path, MAX_NAME).0), Some(Face::Dim));
+        if let Some(len) = len {
+            out.put(
+                &format!(" · {}", size(usize::try_from(*len).unwrap_or(usize::MAX))),
+                None,
+            );
+        }
+        if let Some(why) = why {
+            out.put(&format!(" · {}", why.words()), None);
+        }
+        return;
+    }
     out.put("image · ", None);
+    let read = read.or_else(|| sent.and_then(read_name));
     match &image.source {
         Source::Data { len, .. } => match read.or(image.name.as_deref()) {
             Some(name) => {
@@ -124,7 +160,7 @@ fn label(out: &mut Rendered, image: &Image, read: Option<&str>) {
         Source::TooLarge { len } => {
             out.put(&format!("about {}, too large to show", size(*len)), None);
         }
-        Source::Unreadable => out.put("unreadable", None),
+        Source::Unreadable | Source::File { .. } => out.put("unreadable", None),
     }
 }
 
@@ -144,9 +180,24 @@ fn size(len: usize) -> String {
     }
 }
 
+/// How the line after `shown` counts more: as files if any of them is a file a `SendUserFile`
+/// call sent (ADR 0318), else as images.
+fn noun<'a>(mut shown: impl Iterator<Item = &'a Image>) -> fn(usize) -> &'static str {
+    if shown.any(|image| image.sent.is_some()) {
+        files
+    } else {
+        plural
+    }
+}
+
 /// `image` or `images`.
 fn plural(n: usize) -> &'static str {
     if n == 1 { "image" } else { "images" }
+}
+
+/// `file` or `files`.
+fn files(n: usize) -> &'static str {
+    if n == 1 { "file" } else { "files" }
 }
 
 /// The label line of `pictures` that `at`, a byte of a row's text, is on.

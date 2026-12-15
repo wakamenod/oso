@@ -203,6 +203,7 @@ impl App {
             UserEvent::RemoteLooked(looked) => self.remote_looked(looked),
             UserEvent::ImageKept(key, kept) => self.image_kept(key, *kept),
             UserEvent::PicturesKept(key, kept) => self.pictures_kept(key, kept),
+            UserEvent::SentFiles(key, id, files) => self.sent_files_read(key, &id, *files),
             UserEvent::Adoptable(found) => self.adoptable_found(*found),
             UserEvent::MoveLooked(token, found) => self.move_looked(token, *found),
             UserEvent::ArchiveLooked(token, found) => self.archive_looked(token, *found),

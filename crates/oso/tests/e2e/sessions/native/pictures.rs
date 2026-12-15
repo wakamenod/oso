@@ -26,7 +26,7 @@ use super::image::kept;
 use super::{FAKE, Flow, MESSAGE, in_composer, text};
 
 /// What the fake waits for after the stream, then prints `after.jsonl`, the turn's end.
-const FOLD: &str = "fold";
+pub(super) const FOLD: &str = "fold";
 
 /// The picture's size and colour: not a whole number of rows of text tall, so that a block of
 /// whole rows would leave a band below it.
@@ -38,7 +38,7 @@ const CALL: &str = "toolu_e2e1";
 
 /// A PNG of `width` by `height` pixels of `colour`: 8-bit RGB, its pixels in stored deflate
 /// blocks, so that no encoder is needed.
-fn png((width, height): (u32, u32), colour: [u8; 3]) -> Vec<u8> {
+pub(super) fn png((width, height): (u32, u32), colour: [u8; 3]) -> Vec<u8> {
     // Each row: filter type 0, then its pixels.
     let row: Vec<u8> = std::iter::once(0)
         .chain(colour.into_iter().cycle().take(width as usize * 3))
@@ -131,7 +131,7 @@ fn stream(picture: &[u8]) -> String {
 }
 
 /// [`FAKE`], which once the flow writes [`FOLD`] prints `after.jsonl`, then waits for `go`.
-fn folding_fake() -> String {
+pub(super) fn folding_fake() -> String {
     let wait = r#"while [ ! -f "$dir/go" ]"#;
     assert!(FAKE.contains(wait));
     let fold = format!(
@@ -141,7 +141,7 @@ fn folding_fake() -> String {
 }
 
 /// What the fake prints once the flow writes [`FOLD`]: the reply and the turn's result.
-fn after() -> String {
+pub(super) fn after() -> String {
     let lines = [
         json!({"type": "assistant", "message": {"id": "m2", "content": [
             {"type": "text", "text": "Here it is."},
@@ -154,7 +154,7 @@ fn after() -> String {
 
 /// The flow's session started in its trusted project, its first message sent, the transcript
 /// selected.
-fn started(flow: &Flow) -> App {
+pub(super) fn started(flow: &Flow) -> App {
     let mut app = flow.start();
     app.open_file(&flow.project.join("notes.md"));
     trust_restricted(&mut app, "proj");
@@ -204,7 +204,7 @@ fn count(shot: &Png, colour: [u8; 3]) -> usize {
 }
 
 /// The heights of the blocks the screen shows, in physical pixels.
-fn blocks(state: &Value) -> Vec<u64> {
+pub(super) fn blocks(state: &Value) -> Vec<u64> {
     (state["text"]["rows"].as_array().into_iter().flatten())
         .filter_map(|row| row["block"].as_u64())
         .collect()
@@ -229,7 +229,7 @@ fn colour_drawn(app: &mut App, enough: impl Fn(usize) -> bool) -> usize {
     clippy::cast_sign_loss,
     reason = "a side of the picture times the scale is small and positive"
 )]
-fn side_shown(side: u32, scale: f64) -> u64 {
+pub(super) fn side_shown(side: u32, scale: f64) -> u64 {
     (f64::from(side) * scale).floor() as u64
 }
 

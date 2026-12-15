@@ -37,6 +37,7 @@ fn a_pictures_bytes_are_decoded_and_named_by_its_id_and_place() {
             },
             name: Some("toolu_01Ab-c-2.png".to_owned()),
             bytes: Some(Arc::from(&b"\x89PNG one"[..])),
+            sent: None,
         }
     );
     let kinds = [

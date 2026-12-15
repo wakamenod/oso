@@ -17,6 +17,7 @@ fn kept(n: usize, len: usize) -> Image {
         },
         name: Some(format!("toolu_1-{n}.png")),
         bytes: None,
+        sent: None,
     }
 }
 
@@ -91,16 +92,19 @@ fn an_address_one_too_large_one_unreadable_and_one_not_kept_say_so() {
                 source: Source::Url("https://example.com/a\nb.png".into()),
                 name: None,
                 bytes: None,
+                sent: None,
             },
             Image {
                 source: Source::TooLarge { len: 30 << 20 },
                 name: None,
                 bytes: None,
+                sent: None,
             },
             Image {
                 source: Source::Unreadable,
                 name: None,
                 bytes: None,
+                sent: None,
             },
             Image {
                 source: Source::Data {
@@ -109,6 +113,7 @@ fn an_address_one_too_large_one_unreadable_and_one_not_kept_say_so() {
                 },
                 name: None,
                 bytes: None,
+                sent: None,
             },
         ],
         unread: 0,
