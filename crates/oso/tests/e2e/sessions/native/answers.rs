@@ -21,7 +21,6 @@ use super::super::super::session_tools::{Bridge, answer as agent_answer, run_in}
 use super::super::super::spaces::{PrivateRoot, answer as reply_with, space};
 use super::super::super::worktrees::{DEADLINE, Flow, keys};
 use super::request::{Keyboard, answer, go, keyboard, until};
-use super::text;
 
 /// The fake. Asked to name a space, it does as every fake does (`worktrees::NAMING`). It logs
 /// where it runs and its arguments to `run.PID`, as `session_tools::FAKE` does, and one argument
@@ -167,6 +166,28 @@ fn worktree(repo: &Path) -> PathBuf {
         .expect("the worker's worktree")
 }
 
+/// Waits until the current buffer has the call's row that says fix-login allowed it. The whole
+/// buffer is read, not the window's rows: the transcript follows its end, and where the brief's
+/// paths are long, as under macOS's temporary directory, they wrap onto enough rows that the
+/// call's row is above the rows the window shows over the composer.
+fn allowed_row(app: &mut crate::harness::App) {
+    let deadline = Instant::now() + DEADLINE;
+    loop {
+        let read = app.call("get-text", Some(json!({ "start_row": 0, "rows": 500 })));
+        let rows = read["rows"].as_array().map_or(&[][..], Vec::as_slice);
+        let found =
+            (rows.iter().filter_map(Value::as_str)).any(|row| row.contains("allowed by fix-login"));
+        if found {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "no row allowed by fix-login: {read}"
+        );
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
 /// The worker's next call, listed after `first`, which the person answers first with `n` on its
 /// line: the orchestrator's answer to it is refused, saying so.
 fn the_person_answers_first(
@@ -279,9 +300,7 @@ fn an_orchestrator_allows_its_workers_edit_and_the_person_answers_first() {
 
     // The call's row says who allowed it.
     select(&mut app, &format!("*claude: {WORKER}*"));
-    app.wait_for("the row", |state| {
-        text(state).contains("allowed by fix-login")
-    });
+    allowed_row(&mut app);
 
     the_person_answers_first(&flow, &mut app, &mut bridge, &first);
 
