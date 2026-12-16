@@ -59,9 +59,11 @@ impl Dispatcher {
     }
 
     /// Runs the command `name` as its keys would, opening its prompt first when it reads
-    /// something. Nothing runs while a prompt is selected.
+    /// something. Nothing runs while a prompt is selected, nor while keys are in progress: a
+    /// prefix key, or a prefix argument the next command would take, which a prompt opened
+    /// now would read as one (digits typed in a listing while a list was on its way).
     pub fn run_from_host(&mut self, editor: &mut Editor, name: &str) -> Effects {
-        if editor.prompt().is_some() {
+        if editor.prompt().is_some() || self.keys_in_progress() {
             return Effects::default();
         }
         let Some(id) = self.registry.lookup(name) else {
@@ -79,7 +81,8 @@ impl Dispatcher {
     }
 
     /// Opens a prompt with `open`, whose answer runs the command `name` as a prompt the command
-    /// opened would, unless a prompt is open: the prompt, if one opened. The host labels it and
+    /// opened would, unless a prompt is open or keys are in progress, as for
+    /// [`Dispatcher::run_from_host`]: the prompt, if one opened. The host labels it and
     /// gives what it offers, as no command's spec can: enghi's questions (ADR 0191, E4), the
     /// files a path written in a native session's reply may name (ADR 0207), and the browser's
     /// address prompt, which completes over its history (ADR 0206, B4a).
@@ -93,7 +96,7 @@ impl Dispatcher {
             log::error!("the host read for no command's name: {name}");
             return None;
         };
-        if editor.prompt().is_some() {
+        if editor.prompt().is_some() || self.keys_in_progress() {
             return None;
         }
         match open(editor) {

@@ -5,7 +5,7 @@
 //! buffer and the configuration, and opens prompts.
 //!
 //! - The contest prompt opens as its keys would, but only while the buffer asked over is still
-//!   the selected window's and no prompt is open; its answer counts only for that buffer, and
+//!   the selected window's, no prompt is open and no keys are in progress; its answer counts only for that buffer, and
 //!   one closed without it is forgotten, as a branch's prompt is (ADR 0127).
 //! - A newer fetch drops an older one's answer. One `je prepare` runs at a time.
 //! - What `je prepare` wrote shows in `*jejeje*`'s float only when it fails, and not while a
@@ -69,10 +69,13 @@ impl App {
         Ok((project, directory))
     }
 
-    /// Whether the person is still where a prepare over `buffer` was asked: its window selected
-    /// and no prompt open.
+    /// Whether the person is still where a prepare over `buffer` was asked: its window selected,
+    /// no prompt open and no keys in progress, such as digits a listing read as a prefix
+    /// argument while the contests were on their way.
     fn still_asking_at(&self, buffer: BufferId) -> bool {
-        self.editor.current().0.buffer() == buffer && self.editor.prompt().is_none()
+        self.editor.current().0.buffer() == buffer
+            && self.editor.prompt().is_none()
+            && !self.dispatcher.keys_in_progress()
     }
 
     /// Gives `jejeje-prepare`'s prompt its four judges: at each look for `je`, the first at start.

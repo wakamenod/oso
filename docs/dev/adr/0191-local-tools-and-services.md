@@ -363,6 +363,13 @@ Approved on 2026-11-29 by the author, through the orchestrator, with the public 
 - **`fake-je`** also answers `contests` (made-up contests; `aoj` fails as a fetch that reaches
   no judge) and `prepare` (a contest's directory with `.je-meta.json` and one sample; `broken`
   fails).
+- **Keys typed while the contests are on their way** (2026-12-17, a bug the author found):
+  digits typed in a directory listing were a prefix argument, as the listing's digits are, and
+  the contest prompt that opened over it read more digits into the prefix and gave the next key
+  its count. A prompt the host opens late, this one and every other (`run_from_host`,
+  `read_for_host`), now opens nothing while keys are in progress: a prefix key, or a prefix
+  argument the next command would take. jejeje then says the contests are read and to ask
+  again, as when the person moved on.
 
 ## enghi's base (step 4, E1), as built
 

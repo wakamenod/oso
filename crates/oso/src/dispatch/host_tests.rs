@@ -82,3 +82,23 @@ fn a_hosts_prompt_closed_with_c_g_runs_nothing() {
     assert!(none.is_none());
     assert!(editor.prompt().is_none());
 }
+
+#[test]
+fn a_hosts_prompt_opens_nothing_while_keys_are_in_progress() {
+    let (mut d, mut editor) = on();
+    for keys in ["C-x", "C-u", "M-4"] {
+        send(&mut d, &mut editor, keys);
+        let opened = d.read_for_host(&mut editor, "enghi-list-answer", |editor| {
+            editor.open_prompt("Title: ", Kind::Text { history: None })
+        });
+        assert!(opened.is_none(), "{keys}");
+        let _ = d.run_from_host(&mut editor, "find-file");
+        assert!(editor.prompt().is_none(), "{keys}");
+        send(&mut d, &mut editor, "C-g");
+        assert!(!d.keys_in_progress(), "{keys}");
+    }
+    let opened = d.read_for_host(&mut editor, "enghi-list-answer", |editor| {
+        editor.open_prompt("Title: ", Kind::Text { history: None })
+    });
+    assert!(opened.is_some());
+}
