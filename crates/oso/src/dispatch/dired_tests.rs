@@ -232,3 +232,31 @@ fn c_x_c_q_edits_names_and_letters_type_into_them_only() {
         ]
     );
 }
+
+/// Digits typed in a listing while a list is on its way are a prefix argument: the prompt the
+/// host would open then opens nothing, so it never reads them as one, and the prefix stays the
+/// person's. Once it is done with, the prompt opens and digits go in as text (ADR 0191).
+#[test]
+fn a_late_prompt_opens_nothing_over_digits_a_listing_read_as_a_prefix() {
+    use crate::commands::jejeje::{CONTEST_COMMAND, CONTESTS_LIST};
+    use oso_core::complete::Candidate;
+    let (mut d, mut editor, _) = listed();
+    let rows = [Candidate::new("ABC 430  [abc430]", "", "")];
+    editor.set_listed(CONTESTS_LIST, rows.into_iter().collect());
+    // Typed after `atcoder RET`, before `je contests` answered.
+    send(&mut d, &mut editor, "4 3");
+    assert!(d.keys_in_progress());
+    let _ = d.run_from_host(&mut editor, CONTEST_COMMAND);
+    assert!(
+        editor.prompt().is_none(),
+        "no prompt over a prefix argument"
+    );
+    assert!(d.keys_in_progress(), "the prefix stays the person's");
+    send(&mut d, &mut editor, "C-g");
+    let _ = d.run_from_host(&mut editor, CONTEST_COMMAND);
+    assert!(editor.prompt().is_some());
+    send(&mut d, &mut editor, "4 3 0 a");
+    let prompt = editor.prompt().expect("still open").buffer();
+    let typed = editor.buffer(prompt).unwrap().text().to_string();
+    assert_eq!(typed, "430a");
+}
