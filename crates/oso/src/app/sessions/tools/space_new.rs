@@ -24,7 +24,6 @@ use crate::sessions::identity::{Origin, SessionId};
 use crate::sessions::spaces::duplicates;
 use crate::sessions::spaces::edit::Naming;
 use crate::sessions::spaces::issue::{self, Issue};
-use crate::sessions::spaces::stored::slug as stored_slug;
 use crate::sessions::spaces::stored::{
     MAX_MADE_BY, MadeBy, clean_description, clean_display, cut_bytes, fallback_names, is_plain,
     now_ms,
@@ -224,16 +223,13 @@ impl App {
         }
         let target = shown(&member.root);
         let trusted = self.trusts(&member);
-        let (slug, display) = fallback_names(
-            call.name.as_deref().unwrap_or(&call.description),
-            &member.name(),
-        );
+        let words = call.name.as_deref().unwrap_or(&call.description);
+        let (_, display) = fallback_names(words, &member.name());
         let called = call.name.clone().unwrap_or(display);
         let number = Issue::parse(&call.issue).number();
         let called = issue::display_with(&called, number);
         // A duplicate is refused, or with `duplicate` always asked (ADR 0275, Q7-6).
-        let base = issue::slug_with(&stored_slug(&slug), number);
-        let twin = self.watch.spaces().duplicate_of(&call.issue, &base, None);
+        let twin = (self.watch.spaces()).duplicate_of_new(words, &call.issue, &member.name());
         if let Some(twin) = &twin
             && !call.duplicate
         {

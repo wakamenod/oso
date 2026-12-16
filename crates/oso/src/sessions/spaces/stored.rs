@@ -454,11 +454,7 @@ fn cut_cells(text: &str, cells: usize) -> String {
 /// from the description's first ASCII words, else from the repository's name; the display
 /// name the description cut to a few cells. The caller makes both unique.
 pub fn fallback_names(description: &str, repository: &str) -> (String, String) {
-    let words: Vec<&str> = description
-        .split(|c: char| !c.is_ascii_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .take(FALLBACK_WORDS)
-        .collect();
+    let words = slug_words(description);
     let base = if words.is_empty() {
         slug(repository)
     } else {
@@ -466,6 +462,21 @@ pub fn fallback_names(description: &str, repository: &str) -> (String, String) {
     };
     let display = cut_cells(&clean_display(description), FALLBACK_DISPLAY_CELLS);
     (base, clean_display(&display))
+}
+
+/// Whether `description`'s own words give the slug [`fallback_names`] makes, not the
+/// repository's name: a slug taken from the repository is no space's duplicate (ADR 0275).
+pub fn slug_from_words(description: &str) -> bool {
+    !slug_words(description).is_empty()
+}
+
+/// The first ASCII words of `description` a fallback slug is made of.
+fn slug_words(description: &str) -> Vec<&str> {
+    description
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .take(FALLBACK_WORDS)
+        .collect()
 }
 
 /// `base`, a display name, or `base 2`, `base 3` and on, the first that `taken` does not hold,

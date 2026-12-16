@@ -674,6 +674,20 @@ Steps 2, 3 and 7 are independent of 1 and can go in parallel.
   and the tag are each cut on their own, so a narrow pane never cuts the mark out of a row's
   middle; with less than 6 cells left after the name, the tag is left out.
 
+### A slug from the repository's name is no duplicate (2026-12-16)
+
+The author's choice, after a `space-new` with a description only in Japanese was asked about
+the open space `oso`, a name the author never gave.
+
+- **The slug rule:** the slug is compared only when the description's own ASCII words make it
+  (for an agent's `space_new`, its `name`, else its description). With none, ADR 0159's
+  fallback takes the repository's name, which says nothing of the work, so only the issue is
+  compared (`Spaces::duplicate_of_new`, `stored::slug_from_words`).
+- **The words:** the person's question for a slug is now `Space "X" (open) differs from the
+  new one's name only by a -N: y makes another, n enters it`, and an agent's refusal `an open
+  space "X" differs from the new one's name only by a -N: use it, or ask the person with
+  duplicate: true`. The issue's question and refusal are as before.
+
 ### Step 9, `M`: moving a worktree to another space (2026-12-12)
 
 The author's answers: Q-M1 (a), Q-M2 (a), Q-M3 (a), below.
