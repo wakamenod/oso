@@ -370,6 +370,18 @@ Approved on 2026-11-29 by the author, through the orchestrator, with the public 
   `read_for_host`), now opens nothing while keys are in progress: a prefix key, or a prefix
   argument the next command would take. jejeje then says the contests are read and to ask
   again, as when the person moved on.
+- **The contest prompt opens at once** (2026-12-17, the author's choice), in place of "the host
+  opens one of them once the contests are read": `Contest:` opens as soon as the judge is read,
+  its rows on their way. It says "Fetching JUDGE's contests…", its count shows `…`, and what is
+  typed meanwhile goes in it. The rows fill it once `je contests` answers, matched against what
+  is typed, on the completion worker past 5000 (ADR 0096). `RET` and `TAB` wait for them, held
+  as for a worker's match, and `C-g` drops the held key first; the control socket's are not
+  held. When the fetch fails or lists none, the same prompt says why and takes any text, which
+  goes to `je prepare` as the text prompt's does. Closed before the rows come, it stops the
+  fetch. Only when it cannot open at once does a prompt open once the contests are read, as
+  before, the text prompt among them. The public items: `Editor::await_rows`,
+  `Editor::give_rows` and `Editor::rows_awaited`, which `files_pending` counts, so the control
+  socket's state says the prompt is pending.
 
 ## enghi's base (step 4, E1), as built
 

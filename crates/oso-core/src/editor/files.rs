@@ -170,12 +170,14 @@ impl Editor {
 
     /// Whether the innermost prompt that reads a path waits for a listing: of a directory, of
     /// a project whose walk has not ended or whose rows are not all in its list, for a search
-    /// that runs (ADR 0114), for projects (ADR 0197), or for a server's list (ADR 0138).
+    /// that runs (ADR 0114), for projects (ADR 0197), for a server's list (ADR 0138), or for
+    /// the rows the host gives late (ADR 0191).
     pub fn files_pending(&self) -> bool {
         (self.reads_path() && !self.file_list.asked.is_empty())
             || self.projects_pending()
             || self.search_pending()
             || self.server_list_pending()
+            || self.rows_awaited()
     }
 
     /// The directory the innermost prompt's path reaches, for the control socket, if it reads

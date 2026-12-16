@@ -4556,6 +4556,18 @@ pub fn oso_core::editor::Editor::xref_forward(&mut self) -> core::result::Result
 pub fn oso_core::editor::Editor::xref_to_place(&mut self, oso_core::buffer::BufferId, usize)
 pub fn oso_core::editor::Editor::xref_visit(&mut self, std::path::PathBuf, u64, usize, oso_core::editor::VisitColumn)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::await_rows(&mut self, oso_core::minibuffer::PromptId)
+pub fn oso_core::editor::Editor::give_rows(&mut self, oso_core::minibuffer::PromptId, alloc::sync::Arc<[oso_core::complete::Candidate]>, bool)
+pub fn oso_core::editor::Editor::listed_candidates(&self, &str) -> alloc::sync::Arc<[oso_core::complete::Candidate]>
+pub fn oso_core::editor::Editor::request_session(&mut self, oso_core::editor::SessionRequest)
+pub fn oso_core::editor::Editor::rows_awaited(&self) -> bool
+pub fn oso_core::editor::Editor::set_front_space(&mut self, &str)
+pub fn oso_core::editor::Editor::set_listed(&mut self, &'static str, alloc::sync::Arc<[oso_core::complete::Candidate]>)
+pub fn oso_core::editor::Editor::set_session_marks(&mut self, oso_core::editor::SessionMarks)
+pub fn oso_core::editor::Editor::set_spaces_on(&mut self, bool)
+pub fn oso_core::editor::Editor::spaces_on(&self) -> bool
+pub fn oso_core::editor::Editor::take_session_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::SessionRequest>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::back_to_indentation(&mut self) -> bool
 pub fn oso_core::editor::Editor::delete_indentation(&mut self, bool) -> core::result::Result<(), oso_core::editor::IndentError>
 impl oso_core::editor::Editor
@@ -5062,15 +5074,6 @@ pub fn oso_core::editor::Editor::replace_begin(&mut self, &str, &str, bool) -> c
 pub fn oso_core::editor::Editor::replace_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::MatchCells)
 pub fn oso_core::editor::Editor::replace_exit(&mut self) -> bool
 pub fn oso_core::editor::Editor::replace_may_begin(&self) -> core::result::Result<(), oso_core::editor::ReplaceError>
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::listed_candidates(&self, &str) -> alloc::sync::Arc<[oso_core::complete::Candidate]>
-pub fn oso_core::editor::Editor::request_session(&mut self, oso_core::editor::SessionRequest)
-pub fn oso_core::editor::Editor::set_front_space(&mut self, &str)
-pub fn oso_core::editor::Editor::set_listed(&mut self, &'static str, alloc::sync::Arc<[oso_core::complete::Candidate]>)
-pub fn oso_core::editor::Editor::set_session_marks(&mut self, oso_core::editor::SessionMarks)
-pub fn oso_core::editor::Editor::set_spaces_on(&mut self, bool)
-pub fn oso_core::editor::Editor::spaces_on(&self) -> bool
-pub fn oso_core::editor::Editor::take_session_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::SessionRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::listed_view(&self) -> core::option::Option<oso_core::editor::ListedView<'_>>
 impl oso_core::editor::Editor

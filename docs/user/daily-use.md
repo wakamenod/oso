@@ -1726,9 +1726,10 @@ are not in `M-x` and `C-c j` is unbound. oso never downloads or updates `je`.
 
 - `C-c j` opens the jejeje menu: `p` prepare, `t` the test, `i` the contest's info, `w` the
   problem's page, `s` submit, `T` the template, `V` the version.
-- `p` (`jejeje-prepare`) asks for the judge (AtCoder, Codeforces, yukicoder or AOJ), lists its
-  contests with `je contests`, and completes over them: type a word of the id or the name. When
-  the list cannot be fetched, it asks for an address, an id such as `abc300` or a query
+- `p` (`jejeje-prepare`) asks for the judge (AtCoder, Codeforces, yukicoder or AOJ), then at
+  once for the contest, and completes over the contests `je contests` lists: type a word of the
+  id or the name. What you type before they come stays, and `RET` waits for them. When the
+  list cannot be fetched, the same prompt takes an address, an id such as `abc300` or a query
   instead. `je prepare` then runs in the current buffer's directory, where it makes the
   contest's directory with a directory and samples for each task. The echo area says when it
   is done; only a failure shows what `je` wrote, in the float below. It is not run from a

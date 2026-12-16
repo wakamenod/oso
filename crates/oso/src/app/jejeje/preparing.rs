@@ -4,9 +4,14 @@
 //! Must not depend on: processes or the file system; the thread runs, this only reads the
 //! buffer and the configuration, and opens prompts.
 //!
-//! - The contest prompt opens as its keys would, but only while the buffer asked over is still
-//!   the selected window's, no prompt is open and no keys are in progress; its answer counts only for that buffer, and
-//!   one closed without it is forgotten, as a branch's prompt is (ADR 0127).
+//! - The contest prompt opens as its keys would as soon as the judge is read, its rows on their
+//!   way, so that what is typed meanwhile goes in it; `RET` waits for them. They fill it once
+//!   `je contests` answers; when it fails, the prompt takes any text as what to prepare. Closed
+//!   before, it stops the fetch.
+//! - A prompt opens late, when the contests are read, only if it could not open at once: only
+//!   while the buffer asked over is still the selected window's, no prompt is open and no keys
+//!   are in progress. Its answer counts only for that buffer, and one closed without it is
+//!   forgotten, as a branch's prompt is (ADR 0127).
 //! - A newer fetch drops an older one's answer. One `je prepare` runs at a time.
 //! - What `je prepare` wrote shows in `*jejeje*`'s float only when it fails, and not while a
 //!   test or `je info` holds the float: the echo area says why then.
@@ -44,6 +49,8 @@ struct Prompted {
     buffer: BufferId,
     prompt: PromptId,
     contests: Option<Listed>,
+    /// The fetch whose rows it waits for, while it does.
+    fetch: Option<u64>,
 }
 
 impl App {
@@ -114,8 +121,32 @@ impl App {
             limit: CONTESTS_LIMIT,
             stop,
         };
+        let number = preparing.fetches;
         self.editor.message(format!("Fetching {judge}'s contests…"));
         self.send_jejeje(Job::Contests(job));
+        self.open_contests_at_once(buffer, judge, number);
+    }
+
+    /// Opens the contest prompt over `buffer` before the fetch `number` of `judge`'s contests
+    /// has listed them, so that what is typed meanwhile goes in it.
+    fn open_contests_at_once(&mut self, buffer: BufferId, judge: &str, number: u64) {
+        if !self.still_asking_at(buffer) {
+            return;
+        }
+        // An older fetch's contests, perhaps another judge's, are not offered.
+        self.editor.set_listed(CONTESTS_LIST, Arc::from([]));
+        let Some(prompt) = self.open_host_prompt(CONTEST_COMMAND) else {
+            return;
+        };
+        self.editor.await_rows(prompt);
+        self.editor
+            .prompt_says(format!("Fetching {judge}'s contests…"));
+        self.jejeje.preparing.prompt = Some(Prompted {
+            buffer,
+            prompt,
+            contests: None,
+            fetch: Some(number),
+        });
     }
 
     /// The thread listed the contests of the fetch `number`, or said why none: their prompt,
@@ -125,6 +156,9 @@ impl App {
             return;
         }
         let Some((buffer, _)) = self.jejeje.preparing.fetching.take() else {
+            return;
+        };
+        let Err(listed) = self.fill_contest_prompt(number, listed) else {
             return;
         };
         let still_at = self.still_asking_at(buffer) && self.prepare_place(buffer).is_ok();
@@ -151,8 +185,48 @@ impl App {
                 buffer,
                 prompt,
                 contests,
+                fetch: None,
             });
         }
+    }
+
+    /// Gives the prompt that opened at once for the fetch `number` the contests it listed, or,
+    /// when none came, any text as an answer; `listed` back if that prompt is no longer open.
+    fn fill_contest_prompt(
+        &mut self,
+        number: u64,
+        listed: Result<Listed, String>,
+    ) -> Result<(), Result<Listed, String>> {
+        let editor = &self.editor;
+        let open = |id: PromptId| editor.prompts().iter().any(|prompt| prompt.id() == id);
+        let Some(waiting) = (self.jejeje.preparing.prompt.as_mut())
+            .filter(|wait| wait.fetch == Some(number) && open(wait.prompt))
+        else {
+            return Err(listed);
+        };
+        waiting.fetch = None;
+        let prompt = waiting.prompt;
+        let innermost = self.editor.prompt().map(oso_core::minibuffer::Prompt::id);
+        match listed {
+            Ok(contests) => {
+                let rows = Arc::clone(&contests.rows);
+                waiting.contests = Some(contests);
+                self.editor.set_listed(CONTESTS_LIST, Arc::clone(&rows));
+                self.editor.give_rows(prompt, rows, false);
+            }
+            Err(why) => {
+                self.editor.give_rows(prompt, Arc::from([]), true);
+                // Not in `*Messages*` or the log: what `je` wrote stays out of them.
+                let said = format!("{why}: type what to prepare");
+                if innermost == Some(prompt) {
+                    self.editor.prompt_says(said);
+                } else {
+                    self.editor.echo(said);
+                }
+            }
+        }
+        self.request_redraw();
+        Ok(())
     }
 
     /// Runs `je prepare` in `buffer`'s directory with the contest `answer` names, if its prompt
@@ -218,11 +292,18 @@ impl App {
         self.editor.echo(said);
     }
 
-    /// After the requests: forgets the contest prompt if it closed without its answer.
+    /// After the requests: forgets the contest prompt if it closed without its answer, and
+    /// stops the fetch it waited for.
     pub(super) fn forget_closed_contest_prompt(&mut self) {
         let editor = &self.editor;
         let open = |id: PromptId| editor.prompts().iter().any(|prompt| prompt.id() == id);
-        (self.jejeje.preparing.prompt).take_if(|wait| !open(wait.prompt));
+        let preparing = &mut self.jejeje.preparing;
+        let closed = (preparing.prompt).take_if(|wait| !open(wait.prompt));
+        if closed.is_some_and(|wait| wait.fetch == Some(preparing.fetches))
+            && let Some((_, stop)) = preparing.fetching.take()
+        {
+            stop.ask();
+        }
     }
 
     /// Ends the fetch and the `je prepare` under way, with their groups, at oso's exit.

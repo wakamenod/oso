@@ -12,7 +12,9 @@ use std::sync::Arc;
 use super::Editor;
 use crate::buffer::BufferId;
 use crate::complete::Candidate;
+use crate::complete::Candidates;
 use crate::diagnostic::Severity;
+use crate::minibuffer::PromptId;
 
 mod docks;
 mod native;
@@ -42,6 +44,8 @@ pub(super) struct Sessions {
     /// What the host gave for each list an [`ArgSpec::Listed`](crate::command::ArgSpec)
     /// completes over.
     listed: Vec<(&'static str, Arc<[Candidate]>)>,
+    /// The prompt that opened before the host had its rows, until it gives them.
+    awaiting_rows: Option<PromptId>,
 }
 
 /// What the selected window's modeline says of the sessions that need the person (ADR 0121).
@@ -486,6 +490,63 @@ impl Editor {
             Some((_, kept)) => *kept = items,
             None => self.sessions.listed.push((list, items)),
         }
+    }
+
+    /// Says that `prompt`, one that completes, opened before the host had its rows, which it
+    /// gives with [`Editor::give_rows`]: its count shows `…`, and `RET` and `TAB` wait for
+    /// them, as for a worker's match (ADR 0096).
+    pub fn await_rows(&mut self, prompt: PromptId) {
+        let completes = |p: &crate::minibuffer::Prompt| p.id == prompt && p.completion.is_some();
+        let Some(open) = self.prompts.iter_mut().find(|p| completes(p)) else {
+            return;
+        };
+        if let Some((candidates, _)) = open.completion.as_mut() {
+            candidates.set_pending(true);
+        }
+        self.sessions.awaiting_rows = Some(prompt);
+        self.relayout_prompt();
+    }
+
+    /// Gives `prompt` the rows it waited for, matched against what is typed in it now, in the
+    /// order and with the settings it opened with; with `takes_input`, any text is an answer
+    /// too, as when no rows could be had. Nothing happens once it has closed.
+    pub fn give_rows(&mut self, prompt: PromptId, items: Arc<[Candidate]>, takes_input: bool) {
+        if self.sessions.awaiting_rows == Some(prompt) {
+            self.sessions.awaiting_rows = None;
+        }
+        let Some(open) = self.prompts.iter().find(|p| p.id == prompt) else {
+            return;
+        };
+        let Some((before, _)) = open.completion.as_ref() else {
+            return;
+        };
+        let records = !open.around_secret;
+        let history = open.history_name().unwrap_or("");
+        let mut next = if before.in_order_given() {
+            Candidates::in_given_order(items)
+        } else if records {
+            Candidates::new(items, self.histories.entries(history))
+        } else {
+            Candidates::new(items, [])
+        };
+        if takes_input || before.takes_input() {
+            next.take_input();
+        }
+        if before.previews() {
+            next.show_preview();
+        }
+        if let Some(open) = self.prompts.iter_mut().find(|p| p.id == prompt) {
+            // Matched anew against what is typed, now or once it is the innermost again.
+            open.completion = Some((next, u64::MAX));
+        }
+        self.match_completion();
+    }
+
+    /// Whether the innermost prompt waits for the rows the host gives with
+    /// [`Editor::give_rows`].
+    pub fn rows_awaited(&self) -> bool {
+        let innermost = self.prompts.last().map(|prompt| prompt.id);
+        innermost.is_some_and(|id| self.sessions.awaiting_rows == Some(id))
     }
 
     /// The candidates the host last gave for `list`, or none.
