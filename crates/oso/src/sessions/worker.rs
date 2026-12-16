@@ -163,6 +163,12 @@ pub enum SpaceJob {
         /// there (`C-u space-orchestrator-start`).
         exact: bool,
     },
+    /// Which of `roots` are repositories' main checkouts, in their order, for the candidates
+    /// of `space-new`'s repository prompt: a worktree is never one of them.
+    MainCheckouts {
+        check: super::spaces::probe::RepoCheck,
+        roots: Vec<PathBuf>,
+    },
     /// Whether `path` is a repository's main checkout (`space-add-repo`, `space-new`).
     CheckRepository {
         check: super::spaces::probe::RepoCheck,
@@ -248,6 +254,11 @@ pub enum Out {
         id: super::spaces::SpaceId,
         made: Result<super::spaces::probe::Made, String>,
         identities: Vec<crate::sessions::spaces::Member>,
+    },
+    /// The main checkouts of the roots the look `check` was given, in their order.
+    MainCheckouts {
+        check: super::spaces::probe::RepoCheck,
+        roots: Vec<PathBuf>,
     },
     /// What `path` was found to be, for the check `check`.
     RepositoryChecked {
@@ -402,9 +413,14 @@ fn probe_apart(probe: SpaceJob, out: &Arc<dyn Fn(Out) + Send + Sync>) {
         SpaceJob::Summarize { id, .. } => Some(id.clone()),
         _ => None,
     };
-    // So does a repository's check, so that the call waiting for it is answered (ADR 0161).
+    // So does a repository's check, so that the call waiting for it is answered (ADR 0161),
+    // and a look for `space-new`'s candidates, so that its prompt opens with none.
     let check = match &probe {
         SpaceJob::CheckRepository { check, path, .. } => Some((*check, path.clone())),
+        _ => None,
+    };
+    let listing = match &probe {
+        SpaceJob::MainCheckouts { check, .. } => Some(*check),
         _ => None,
     };
     let name = if naming.is_some() {
@@ -424,6 +440,12 @@ fn probe_apart(probe: SpaceJob, out: &Arc<dyn Fn(Out) + Send + Sync>) {
             out(Out::SpaceSummarized {
                 id,
                 named: Err("its thread did not start".to_owned()),
+            });
+        }
+        if let Some(check) = listing {
+            out(Out::MainCheckouts {
+                check,
+                roots: Vec::new(),
             });
         }
         if let Some((check, path)) = check {

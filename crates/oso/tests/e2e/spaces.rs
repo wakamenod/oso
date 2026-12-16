@@ -418,7 +418,8 @@ pub(super) fn rename_space(app: &mut crate::harness::App, from: &str, to: &str) 
 }
 
 /// Answers the prompt starting with `label` with `text`. `space-new`'s description is followed
-/// by its issue question, which `RET` skips (ADR 0275).
+/// by its issue question, which `RET` skips (ADR 0275), and its repository's prompt, whose
+/// `RET` keeps the one it offers first, the selected buffer's (ADR 0136, as amended).
 pub(super) fn answer(app: &mut crate::harness::App, label: &str, text: &str) {
     app.wait_for(label, |state| {
         super::worktrees::asks(state).is_some_and(|prompt| prompt.starts_with(label))
@@ -426,7 +427,27 @@ pub(super) fn answer(app: &mut crate::harness::App, label: &str, text: &str) {
     app.send_keys(&format!("{} RET", keys(text)));
     if label == "Describe the space:" {
         answer_issue(app, "");
+        keep_repository(app);
     }
+}
+
+/// Keeps the repository `space-new`'s prompt offers first, the selected buffer's, with `RET`.
+pub(super) fn keep_repository(app: &mut crate::harness::App) {
+    app.wait_for("the repository's prompt", |state| {
+        super::worktrees::asks(state).is_some_and(|prompt| prompt.starts_with(REPOSITORY))
+    });
+    app.send_keys("RET");
+}
+
+/// What `space-new`'s repository prompt says.
+const REPOSITORY: &str = "Repository for the space:";
+
+/// Answers `y` to `space-new`'s question about a repository oso does not trust.
+pub(super) fn trust_new_space_repository(app: &mut crate::harness::App) {
+    app.wait_for("the trust question", |state| {
+        super::worktrees::asks(state).is_some_and(|prompt| prompt.starts_with("Trust "))
+    });
+    app.send_keys("y");
 }
 
 /// Answers `space-new`'s or `space-set-issue`'s issue question with `issue`, empty for none.
@@ -633,7 +654,7 @@ fn the_space_commands_make_change_close_and_reopen_a_space() {
     // orchestrator starts; `o` starts it once the root is fixed.
     fs::set_permissions(&root.0, fs::Permissions::from_mode(0o770)).unwrap();
     // The new space's window shows its orchestrator, in no repository: a file of one is
-    // selected, as `space-new` takes the selected buffer's repository.
+    // selected, as `space-new` offers the selected buffer's repository first.
     show_readme(&mut app);
     app.send_keys("C-c a O");
     answer(&mut app, "Describe the space:", "Second");
@@ -715,7 +736,7 @@ fn a_space_closed_just_before_quitting_is_kept() {
 
 /// Shows the buffer of the flow's `README.md` again in the selected window, by its id: a space
 /// `space-new` made shows its orchestrator's terminal, which takes keys such as `C-x`, and is in
-/// no repository, while `space-new` and `claude` take the selected buffer's.
+/// no repository, while `space-new` offers the selected buffer's first and `claude` takes it.
 pub(super) fn show_readme(app: &mut crate::harness::App) {
     let state = app.state();
     let id = (state["buffers"].as_array().into_iter().flatten())

@@ -8,7 +8,9 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use super::{instructions_file, main_checkout, main_checkout_as_named, make_directory};
+use super::{
+    instructions_file, main_checkout, main_checkout_as_named, main_checkouts, make_directory,
+};
 
 struct Scratch(PathBuf);
 
@@ -75,6 +77,28 @@ fn only_a_main_checkout_is_a_repository() {
     fs::create_dir(&plain).unwrap();
     assert!(main_checkout(&plain).unwrap_err().contains("no repository"));
     assert!(main_checkout(&scratch.0.join("missing")).is_err());
+}
+
+#[test]
+fn only_main_checkouts_are_candidates_in_their_order() {
+    let scratch = Scratch::new("candidates");
+    let (web, api) = (scratch.0.join("web"), scratch.0.join("api"));
+    fs::create_dir_all(web.join(".git")).unwrap();
+    fs::create_dir_all(api.join(".git")).unwrap();
+    let worktree = scratch.0.join("web-wt");
+    fs::create_dir(&worktree).unwrap();
+    fs::write(worktree.join(".git"), "gitdir: /x/.git/worktrees/wt\n").unwrap();
+    let plain = scratch.0.join("plain");
+    fs::create_dir(&plain).unwrap();
+    let roots = vec![
+        web.clone(),
+        worktree,
+        plain,
+        scratch.0.join("missing"),
+        api.clone(),
+        PathBuf::from("/"),
+    ];
+    assert_eq!(main_checkouts(roots), [web, api]);
 }
 
 #[test]

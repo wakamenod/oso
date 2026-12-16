@@ -19,6 +19,21 @@ use super::SPACES_LIST;
 /// The list `space-add-repo` completes over: the repositories oso knows, by path.
 pub const REPOSITORIES_LIST: &str = "space-repositories";
 
+/// The list `space-new`'s repository prompt completes over: the main checkouts oso knows, the
+/// selected buffer's first, then [`ANOTHER_DIRECTORY`].
+pub const NEW_REPOSITORIES_LIST: &str = "space-new-repositories";
+
+/// The last row of `space-new`'s repository prompt, which opens a directory's prompt instead.
+pub const ANOTHER_DIRECTORY: &str = "Another directory\u{2026}";
+
+/// The command whose prompt reads a new space's repository, which the host opens for
+/// `space-new` (ADR 0136, as amended 2026-12-16).
+pub const SPACE_NEW_REPOSITORY: &str = "space-new-repository";
+
+/// The command whose prompt reads a new space's repository as a directory's path, with
+/// completion, which the host opens for [`ANOTHER_DIRECTORY`].
+pub const SPACE_NEW_DIRECTORY: &str = "space-new-directory";
+
 /// The list `space-remove-repo` completes over: the repositories of the space in front.
 pub const MEMBERS_LIST: &str = "space-members";
 
@@ -42,7 +57,7 @@ pub const CLOSE_LIST: &str = "spaces-open";
 /// Whether the prompt of a command over `list` takes any text as its answer, not only a
 /// candidate's: a repository's path need not be one oso knows yet.
 pub fn listed_takes_input(list: &str) -> bool {
-    list == REPOSITORIES_LIST
+    list == REPOSITORIES_LIST || list == NEW_REPOSITORIES_LIST
 }
 
 /// What a command that needs spaces says while they are off (ADR 0194).
@@ -57,6 +72,8 @@ const NEED_SPACES: &[&str] = &[
     "space-session-switch",
     "space-new",
     "space-add-repo",
+    SPACE_NEW_REPOSITORY,
+    SPACE_NEW_DIRECTORY,
     "space-remove-repo",
     "space-use-repo",
     "space-close",
@@ -96,7 +113,7 @@ Off, `*Spaces*` is hidden and the frame shows the plain side's windows, `*scratc
         name: "space-new",
         doc: "Make a space for what you describe, enter it, and start its orchestrator.
 
-A space is the workplace of one piece of work: its repositories, their worktrees and sessions, and its own windows and directory. Its first repository is the selected buffer's; with none, its path is read. The space gets a display name you can change with `space-rename`, and a slug that never changes: its directory and its orchestrator's name. Its orchestrator is told the description; with no trusted repository it starts with none, and `space-orchestrator-start` starts it again if its start fails. `space-add-repo` adds more repositories.",
+A space is the workplace of one piece of work: its repositories, their worktrees and sessions, and its own windows and directory. After the description and the issue, its first repository is read, with completion over the main checkouts oso knows, the selected buffer's first, so that `RET` takes it; any repository's path may be typed, and `Another directory…` reads one with completion as `C-x C-f` does. One oso does not trust is asked about first: `y` trusts it, and `n` makes no space. The space gets a display name you can change with `space-rename`, and a slug that never changes: its directory and its orchestrator's name. Its orchestrator is told the description; with no trusted repository it starts with none, and `space-orchestrator-start` starts it again if its start fails. `space-add-repo` adds more repositories.",
         args: ArgSpec::Text {
             prompt: "Describe the space:",
             history: "space-description",
@@ -113,6 +130,29 @@ It must be a repository's main checkout, not a worktree. A repository oso does n
         args: ArgSpec::Listed {
             list: REPOSITORIES_LIST,
             prompt: "Add repository:",
+            history: "space-repository",
+        },
+        reach: Reach::Person,
+        run: space_add_repo,
+        state: None,
+    },
+    Command {
+        name: SPACE_NEW_REPOSITORY,
+        doc: "Give the space `space-new` is making the repository read in its prompt, with completion over the main checkouts oso knows, or as a path; `Another directory…` reads a directory's path instead.",
+        args: ArgSpec::Listed {
+            list: NEW_REPOSITORIES_LIST,
+            prompt: "Repository for the space:",
+            history: "space-repository",
+        },
+        reach: Reach::Person,
+        run: space_add_repo,
+        state: None,
+    },
+    Command {
+        name: SPACE_NEW_DIRECTORY,
+        doc: "Give the space `space-new` is making the repository at the directory read in its prompt, with completion as `C-x C-f` reads a path.",
+        args: ArgSpec::Directory {
+            prompt: "Repository directory:",
             history: "space-repository",
         },
         reach: Reach::Person,

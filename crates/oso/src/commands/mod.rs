@@ -801,6 +801,8 @@ mod tests {
         "space-confirm",
         "space-instructions",
         "space-new",
+        "space-new-repository",
+        "space-new-directory",
         "space-directory",
         "space-orchestrator-start",
         "space-orchestrator-replace",

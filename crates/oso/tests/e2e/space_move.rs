@@ -153,7 +153,7 @@ fn moving(test: &str) -> Moving {
     let root = PrivateRoot::new(&format!("{test}-root"));
     let config = format!("\n[spaces]\nroot = \"{}\"\n", root.0.display());
     let flow = Flow::with_fake(test, &config, FAKE);
-    // The space's repository, which oso need not trust, and the outside session's, trusted.
+    // The space's repository, trusted when `space-new` asks, and the outside session's.
     let other = flow.scratch.path().join("other");
     fs::create_dir(&other).unwrap();
     flow.git(&other, &["init", "-q", "-b", "main"]);
@@ -163,6 +163,8 @@ fn moving(test: &str) -> Moving {
     wait_for_other_project(&mut app);
     app.send_keys("C-c a O");
     answer(&mut app, "Describe the space:", "Fix login error");
+    // Its repository, offered first as the selected buffer's, is not trusted: `y` trusts it.
+    super::spaces::trust_new_space_repository(&mut app);
     let other_root = fs::canonicalize(&other).unwrap().display().to_string();
     app.wait_for("the space", |state| {
         space(state, "fix-login-error").is_some_and(|s| s["members"] == json!([other_root]))
@@ -360,8 +362,8 @@ fn resumes(flow: &Flow) -> usize {
         .count()
 }
 
-/// Waits until the project of the buffer just opened is found, so that `space-new` takes it.
-/// It stays restricted: a space's repository need not be trusted.
+/// Waits until the project of the buffer just opened is found, so that `space-new` offers it.
+/// It is restricted until `space-new` asks to trust it.
 fn wait_for_other_project(app: &mut crate::harness::App) {
     app.wait_until_ready();
     app.wait_for("the other project", |state| {

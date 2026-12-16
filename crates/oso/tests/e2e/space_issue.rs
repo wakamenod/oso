@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use super::sessions_tree::point_at;
 use super::spaces::{
-    PrivateRoot, answer_issue, echo, line_starting, show_readme, space, space_menu,
+    PrivateRoot, answer_issue, echo, keep_repository, line_starting, show_readme, space, space_menu,
 };
 use super::worktrees::{Flow, asks, keys};
 
@@ -46,6 +46,7 @@ fn new_space(app: &mut crate::harness::App, description: &str, issue: &str) {
     });
     app.send_keys(&format!("{} RET", keys(description)));
     answer_issue(app, issue);
+    keep_repository(app);
 }
 
 #[test]
@@ -62,6 +63,7 @@ fn a_space_s_issue_names_it_and_its_row_gives_its_address() {
     });
     app.send_keys(&format!("{} RET", keys("Fix login")));
     answer_issue(&mut app, "https://github.com/acme/web/issues/12");
+    keep_repository(&mut app);
     let state = app.wait_for("the space, named after its issue", |state| {
         space(state, "12-fix-login").is_some()
     });

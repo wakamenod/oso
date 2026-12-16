@@ -1,6 +1,6 @@
 # 0265. Agents make spaces
 
-- Status: Accepted, amended by 0275
+- Status: Accepted, amended by 0275; its context's `space-new` by 0136 ("A new space's repository, as amended", 2026-12-16)
 - Date: 2026-12-11
 
 ## Context
@@ -18,8 +18,11 @@ So this changes the trust model and the agent channel, a `REVIEW.md` gate.
 - **It reads one text, a description** (at most 1 KiB, cleaned; refused from a buffer that may
   hold secrets, as its orchestrator is given it and agents read it; ADR 0159).
 - **Its first repository** is the selected buffer's; with none, `space-add-repo`'s prompt reads
-  a path. The worker checks it on a thread of its own as `space-add-repo` does: a main checkout
-  whose `.git` the person or root owns, not a worktree, not the home directory or one above it.
+  a path. (Since 2026-12-16 a prompt always reads it, offering the selected buffer's first, and
+  one oso does not trust is asked about before the space is made: ADR 0136, "A new space's
+  repository, as amended". `space_new` is unchanged.) The worker checks it on a thread of its
+  own as `space-add-repo` does: a main checkout whose `.git` the person or root owns, not a
+  worktree, not the home directory or one above it.
   A repository oso does not trust joins restricted: no worktrees, workers or `--add-dir` until
   `trust-project`.
 - **Names (ADR 0159, 0173):** a display name and a slug from the description, or from the

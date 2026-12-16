@@ -367,3 +367,51 @@ fn m_x_lists_session_hosts_anywhere_and_g_looks_again_in_the_list() {
     send(&mut d, &mut editor, "g");
     assert_eq!(editor.take_session_requests(), [SessionRequest::Hosts]);
 }
+
+#[test]
+fn space_new_s_repository_prompt_offers_the_first_and_takes_a_typed_path() {
+    use crate::commands::agent_sessions::{
+        ANOTHER_DIRECTORY, NEW_REPOSITORIES_LIST, SPACE_NEW_REPOSITORY,
+    };
+    use oso_core::editor::SpaceRequest;
+    let (mut d, mut editor) = (Dispatcher::new(), editor());
+    // As the host gives them: the selected buffer's first, `Another directory…` last.
+    let repositories: Arc<[Candidate]> = Arc::from([
+        Candidate::new("/src/zed", "", "zed"),
+        Candidate::new("/src/api", "", "api"),
+        Candidate::new(ANOTHER_DIRECTORY, "", ""),
+    ]);
+    editor.set_listed(NEW_REPOSITORIES_LIST, repositories);
+    let answered = |editor: &mut Editor, text: &str| {
+        assert_eq!(
+            editor.take_session_requests(),
+            [SessionRequest::Spaces(SpaceRequest::AddRepo(
+                text.to_owned()
+            ))]
+        );
+    };
+    let mut ask = |editor: &mut Editor, keys: &str| {
+        let _ = d.run_from_host(editor, SPACE_NEW_REPOSITORY);
+        let prompt = editor.prompt().expect("the repository's prompt");
+        assert!(
+            prompt.label().starts_with("Repository for the space:"),
+            "{}",
+            prompt.label()
+        );
+        send(&mut d, editor, keys);
+    };
+    ask(&mut editor, "RET");
+    answered(&mut editor, "/src/zed");
+    ask(&mut editor, "a p i RET");
+    answered(&mut editor, "/src/api");
+    ask(&mut editor, "/ s r c / n e w RET");
+    answered(&mut editor, "/src/new");
+    ask(&mut editor, "A n o t h e r RET");
+    answered(&mut editor, ANOTHER_DIRECTORY);
+    ask(&mut editor, "C-g");
+    assert!(editor.prompt().is_none());
+    assert!(
+        editor.take_session_requests().is_empty(),
+        "C-g asks nothing"
+    );
+}
