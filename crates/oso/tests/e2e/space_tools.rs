@@ -258,7 +258,7 @@ fn an_orchestrators_open_goes_to_its_own_space_while_another_is_in_front() {
     let notes = fs::canonicalize(&flow.repo).unwrap().join("notes.md");
     fs::write(&notes, "one\ntwo\nthree\n").unwrap();
 
-    // Another space in front: `space-new` takes the selected buffer's repository.
+    // Another space in front: `space-new` offers the selected buffer's repository first.
     show_readme(&mut app);
     app.send_keys("C-c a O");
     reply_with(&mut app, "Describe the space:", "Second");

@@ -1,6 +1,6 @@
 # 0136. Issue spaces
 
-- Status: Accepted, amended by 0140, 0143, 0151, 0153, 0155, 0159, 0161, 0162 (also 2026-11-27), 0163, 0173, 0176, 0177, 0185, 0194, 0204, 0219, 0221, 0222, 0223, 0243, 0254, 0265, 0275 and 0285, and by 0231 (the rows' marks drawn as icons); "A chosen space is closed, as amended" (2026-11-24); "A first entry, as amended" (2026-11-30); "Session switches, as amended" (2026-11-30); "Session rows in `space_status`, as amended" (2026-12-09)
+- Status: Accepted, amended by 0140, 0143, 0151, 0153, 0155, 0159, 0161, 0162 (also 2026-11-27), 0163, 0173, 0176, 0177, 0185, 0194, 0204, 0219, 0221, 0222, 0223, 0243, 0254, 0265, 0275 and 0285, and by 0231 (the rows' marks drawn as icons); "A chosen space is closed, as amended" (2026-11-24); "A first entry, as amended" (2026-11-30); "Session switches, as amended" (2026-11-30); "Session rows in `space_status`, as amended" (2026-12-09); "A new space's repository, as amended" (2026-12-16)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
 - Date: 2026-11-15
@@ -994,6 +994,37 @@ about 27k tokens, more than an agent reads.
   counting each row's bytes without writing it out (`json_len`).
 - **Rejected:** a `space` argument on `session_list` so that a worker could go on too, one more
   argument for a space a worker rarely fills past one page.
+
+## A new space's repository, as amended
+
+Amended on 2026-12-16, with the author's choices through the coordinator. `space-new` took the
+selected buffer's repository without asking (step 1b, P1 (a)), and read a path only with none,
+so a space was sometimes made over a repository the author did not mean, such as oso's own.
+
+- **`space-new` always reads its repository,** after the description and the issue, in a prompt
+  of its own (`space-new-repository`, `Repository for the space:`), and only then looks for a
+  duplicate (ADR 0275). One repository, as before; `space-add-repo` adds more.
+- **Its candidates are the main checkouts oso knows** (`known_roots`: the open spaces', the
+  remembered sessions' and the open projects'), the selected buffer's repository first and
+  selected, so that `RET` keeps it; a worktree's buffer offers its main checkout. The sessions
+  worker keeps only main checkouts among them before the prompt opens (`.git` a directory, the
+  person's or root's, holding no home directory), so no worktree is listed.
+- **Any directory:** a path typed in the prompt is taken, `~/` read as the home directory; its
+  last row, `Another directory…`, opens a directory's prompt (`space-new-directory`) that
+  completes with `TAB` as `C-x C-f` does. The path is checked as `space-add-repo`'s is: a main
+  checkout, not a worktree, not the home directory or one above it.
+- **Trust before the space:** a repository oso does not trust is asked about once checked, in
+  `trust-project`'s words: `Trust ~/src/web? Its code may run through language servers,
+  formatters and git hooks (y or n)`. Only that `y` trusts it (ADR 0072), and the space is then
+  made; `n` or `C-g` makes no space, and the echo area says `No space made: the repository is
+  not trusted`. A space no longer starts over a restricted repository, though `space-add-repo`
+  still adds one.
+- **Unchanged:** an agent's `space_new` (ADR 0265), which names its repository or takes its own.
+- **Built:** `app/sessions/spaces/new_repository.rs`; the worker's `SpaceJob::MainCheckouts`;
+  both prompts answer through `SpaceRequest::AddRepo`, which the host gives the waiting
+  `space-new` while its prompt was the one answered. The root is trusted as a project the
+  worker's look found (`Editor::add_project`, then `trust_project`), as `trust-project` would
+  trust the selected buffer's.
 
 ## Consequences
 

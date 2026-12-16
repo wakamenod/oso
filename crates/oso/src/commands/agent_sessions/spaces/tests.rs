@@ -129,3 +129,20 @@ fn the_move_s_prompt_gives_the_space_read() {
     assert_eq!(refused, Err("No space".to_owned()));
     assert!(spaces_asked(&mut editor).is_empty());
 }
+
+#[test]
+fn space_new_s_repository_and_directory_answers_ask_for_the_repository() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", "a\n"));
+    for name in [super::SPACE_NEW_REPOSITORY, super::SPACE_NEW_DIRECTORY] {
+        assert_eq!(
+            run_answered(&mut editor, name, Some("/src/web"), false),
+            Ok(())
+        );
+        assert_eq!(
+            spaces_asked(&mut editor),
+            [SpaceRequest::AddRepo("/src/web".to_owned())]
+        );
+        assert!(super::needs_spaces(name), "{name} needs spaces");
+    }
+    assert!(super::listed_takes_input(super::NEW_REPOSITORIES_LIST));
+}

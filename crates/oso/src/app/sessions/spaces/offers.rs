@@ -124,7 +124,8 @@ impl App {
     /// (ADR 0163), a replacement's, or a permanent space's close (ADR 0275), while kept; with
     /// nothing kept, it does nothing.
     pub(in crate::app) fn space_confirmed(&mut self) {
-        if self.review_ask_confirmed()
+        if self.new_trust_confirmed()
+            || self.review_ask_confirmed()
             || self.tidy_confirmed()
             || self.finish_confirmed()
             || self.duplicate_confirmed()

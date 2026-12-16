@@ -1,6 +1,6 @@
 # 0159. `space-new` starts the orchestrator, and a space's display name
 
-- Status: Accepted, amended by 0173 and 0275
+- Status: Accepted, amended by 0173 and 0275, and by 0136 ("A new space's repository, as amended", 2026-12-16)
 - Date: 2026-11-19
 
 ## Context
@@ -37,11 +37,12 @@ the slug's fallback as written, and the split into two steps.
 - **`space-new` reads one text: a description** of what the space is for, free prose. ADR 0136's
   title is renamed the description everywhere a person or an agent reads it: it is what the
   space is for, not a name.
-- The space is made with the selected buffer's repository (ADR 0136, step 1b, P1), entered, and
-  its orchestrator started once its directory is made: the person's `C-c a O` is the key that
-  starts it, and the start goes the way `o` goes, with ADR 0136's checks before a start, trust by
-  path and identity for each `--add-dir`, and [ADR 0135](0135-agents-start-sessions-without-asking.md)
-  as for `space-orchestrator-start`.
+- The space is made with the selected buffer's repository (ADR 0136, step 1b, P1; since
+  2026-12-16 read in a prompt that offers it first, ADR 0136, "A new space's repository, as
+  amended"), entered, and its orchestrator started once its directory is made: the person's
+  `C-c a O` is the key that starts it, and the start goes the way `o` goes, with ADR 0136's
+  checks before a start, trust by path and identity for each `--add-dir`, and
+  [ADR 0135](0135-agents-start-sessions-without-asking.md) as for `space-orchestrator-start`.
 - **The new space shows `*scratch*` alone (Q1)** until its orchestrator's buffer replaces it. The
   buffer shown before is in no window of the new space, and the space does not remember it;
   with no space in front, the frame's tree, which is no space's, is replaced by `*scratch*`

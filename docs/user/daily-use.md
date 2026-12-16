@@ -508,7 +508,7 @@ it oso's own tools through `oso mcp`.
 | `j` | `space-switch` | Switch to another space. |
 | `z` | `space-zoom` | Show the selected window alone, and back. |
 | `p` | `space-pulls` | List the pull requests the space in front's worktrees opened, removed worktrees' too; `C-u` lists every open space's. |
-| `O` | `space-new` | Make a space for what you describe, of the selected buffer's repository, and start its orchestrator. |
+| `O` | `space-new` | Make a space for what you describe and start its orchestrator. Its repository is read with completion over the repositories oso knows, the selected buffer's first, so `RET` keeps it; type any repository's path, or pick `Another directory…` to complete one with `TAB`. One oso does not trust is asked about first: `y` trusts it, `n` makes no space. |
 | `S` | the space menu | Add or remove a repository, instructions, directory, rename, close, reopen. |
 | `K` | `session-stop` | Stop this session. It asks first while the session works or needs input. |
 | `P` | `session-pin` | Pin or unpin this session; dim outside a session's buffer. |

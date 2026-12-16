@@ -19,6 +19,7 @@ mod members;
 mod move_worktree;
 mod naming;
 mod native;
+mod new_repository;
 mod new_space;
 mod offers;
 mod orchestrator;
@@ -63,9 +64,8 @@ pub(in crate::app) struct SpaceWork {
     pending: HashMap<RepoCheck, Pending>,
     /// The checks asked for so far.
     checks: u64,
-    /// A description `space-new` read with no repository to start from, and its issue: the
-    /// next `space-add-repo` answer makes its space.
-    description: Option<(String, String)>,
+    /// A `space-new` reading its repository, or asking to trust it (ADR 0136, as amended).
+    new_repository: new_repository::NewRepository,
     /// `space-issue-to`'s prompt, and the reads of a remote for an issue (ADR 0275).
     pub(in crate::app) issue: issue::IssueWork,
     /// The prompt `space-rename` opened, and the space it renames (ADR 0159): dropped once
@@ -176,48 +176,21 @@ impl App {
         self.request_redraw();
     }
 
-    /// `space-new`: the selected buffer's repository is looked at, then the space is made and
-    /// its orchestrator started; with none, `space-add-repo`'s prompt reads one (P1).
-    fn new_space(&mut self, description: String, issue: String) {
-        if self.watch.spaces().full() {
-            return self.editor.message("No more spaces can be kept".to_owned());
-        }
-        match self.selected_repository() {
-            Some(repo) => {
-                let token = self.hosting.spaces.check();
-                self.hosting
-                    .spaces
-                    .pending
-                    .insert(token, Pending::New { description, issue });
-                self.check_repository(token, repo, None);
-            }
-            None => {
-                self.hosting.spaces.description = Some((description, issue));
-                let effects = self
-                    .dispatcher
-                    .run_from_host(&mut self.editor, "space-add-repo");
-                if effects.redraw {
-                    self.request_redraw();
-                }
-            }
-        }
-    }
-
-    /// `space-add-repo`: the path is looked at, then added to the space in front, or makes the
-    /// space a `space-new` with no repository waits for.
+    /// `space-add-repo`: the path is looked at, then added to the space in front; or the
+    /// answer of `space-new`'s repository prompt, for the space it makes.
     fn add_repository(&mut self, text: &str) {
+        if self.new_repository_answered(text) {
+            return;
+        }
         let path = PathBuf::from(text);
         if !path.is_absolute() {
             return self
                 .editor
                 .message("A repository's path must be absolute".to_owned());
         }
-        let pending = match self.hosting.spaces.description.take() {
-            Some((description, issue)) => Pending::New { description, issue },
-            None => match self.front_space() {
-                Some(space) => Pending::Add { space },
-                None => return self.editor.message("No space in front".to_owned()),
-            },
+        let pending = match self.front_space() {
+            Some(space) => Pending::Add { space },
+            None => return self.editor.message("No space in front".to_owned()),
         };
         let token = self.hosting.spaces.check();
         self.hosting.spaces.pending.insert(token, pending);
@@ -266,7 +239,7 @@ impl App {
         let now = now_ms();
         match pending {
             Pending::New { description, issue } => {
-                self.make_new_space_checked(description, issue, member, now);
+                self.new_space_repository_checked(description, issue, member, now);
             }
             Pending::Agent(_) => {}
             Pending::Add { space } => {
@@ -563,13 +536,10 @@ impl App {
             .map_or_else(String::new, |space| space.label().to_owned())
     }
 
-    /// After the space requests of an event: a description `space-new` waited with is dropped
-    /// once no prompt is open, as `space-add-repo`'s was closed without an answer, and so is a
-    /// rename whose prompt closed.
+    /// After the space requests of an event: a `space-new` whose repository prompt or trust
+    /// question closed without an answer is dropped, and so is a rename whose prompt closed.
     pub(in crate::app) fn forget_unanswered_space(&mut self) {
-        if self.hosting.spaces.description.is_some() && self.editor.prompt().is_none() {
-            self.hosting.spaces.description = None;
-        }
+        self.forget_unanswered_repository();
         // A rename whose prompt closed with no answer: a later answer names no space.
         if let Some((prompt, _)) = self.hosting.spaces.renaming
             && !self.editor.prompts().iter().any(|p| p.id() == prompt)

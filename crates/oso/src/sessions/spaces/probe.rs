@@ -24,6 +24,15 @@ pub fn holds_repository(dir: &Path) -> bool {
         .is_ok_and(|meta| meta.is_dir() && crate::project::ours(&meta))
 }
 
+/// Those of `roots` that are repositories' main checkouts, as [`holds_repository`] tells, and
+/// hold no home directory, in their order: what `space-new`'s repository prompt lists, so that
+/// no worktree, whose `.git` is a file, is offered.
+pub fn main_checkouts(roots: Vec<PathBuf>) -> Vec<PathBuf> {
+    (roots.into_iter())
+        .filter(|root| holds_repository(root) && !holds_home(root))
+        .collect()
+}
+
 /// The directory under `root` in which spaces' instructions are kept, in oso's state
 /// directory, never in a space's own.
 const INSTRUCTIONS: &str = "space-instructions";

@@ -188,6 +188,7 @@ impl App {
                 made,
                 identities,
             } => self.space_directory_made(&id, made, identities),
+            Out::MainCheckouts { check, roots } => self.main_checkouts_listed(check, roots),
             Out::RepositoryChecked {
                 check,
                 path,
@@ -209,21 +210,7 @@ impl App {
                     self.sessions_touched();
                 }
             }
-            Out::Recalled(recalled) => {
-                self.sessions_recalled(recalled);
-                self.sessions_touched();
-                // Images past their week go once, as oso starts (ADR 0142).
-                self.sweep_images();
-                // Once oso knows its own, the others it may adopt.
-                self.hosting.adopting.recalled = true;
-                self.list_adoptable();
-                // Those a restart's windows showed, before a space is in front (part 4c-2).
-                self.show_native_windows_carried();
-                // Those a restart resumes, if the instance before has gone (ADR 0165, part 4c).
-                self.resume_natives_carried();
-                // Those that ran on in their hosts while no oso ran (ADR 0312, step 4b).
-                self.attach_hosts();
-            }
+            Out::Recalled(recalled) => self.recalled_at_start(recalled),
             Out::Changed(key, change) => {
                 log::debug!("session {key}: {}", change.state);
                 // A review of what it works in is stale (ADR 0122, step 4).
@@ -248,6 +235,23 @@ impl App {
             Out::Message(key, from) => self.message_from(key, from),
             Out::Judged(key, held) => self.session_judged(key, held),
         }
+    }
+
+    /// The worker recalled the sessions and spaces kept, as oso starts.
+    fn recalled_at_start(&mut self, recalled: crate::sessions::worker::Recalled) {
+        self.sessions_recalled(recalled);
+        self.sessions_touched();
+        // Images past their week go once, as oso starts (ADR 0142).
+        self.sweep_images();
+        // Once oso knows its own, the others it may adopt.
+        self.hosting.adopting.recalled = true;
+        self.list_adoptable();
+        // Those a restart's windows showed, before a space is in front (part 4c-2).
+        self.show_native_windows_carried();
+        // Those a restart resumes, if the instance before has gone (ADR 0165, part 4c).
+        self.resume_natives_carried();
+        // Those that ran on in their hosts while no oso ran (ADR 0312, step 4b).
+        self.attach_hosts();
     }
 
     /// Shows `text` in `*Session explain*`, which the agent channel cannot read: it holds a

@@ -4,7 +4,7 @@
 //! Must not depend on: `app` or `dispatch`.
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -72,6 +72,7 @@ pub(super) fn runs_apart(job: &SpaceJob) -> bool {
     matches!(
         job,
         SpaceJob::MakeDirectory { .. }
+            | SpaceJob::MainCheckouts { .. }
             | SpaceJob::CheckRepository { .. }
             | SpaceJob::Instructions { .. }
             | SpaceJob::Summarize { .. }
@@ -82,6 +83,29 @@ pub(super) fn runs_apart(job: &SpaceJob) -> bool {
 }
 
 /// What the spaces asked of the worker (ADR 0136).
+/// Whether `path` is a repository's main checkout, for the check `check`: an agent's path
+/// `as_named` (ADR 0161), and whether it is one of the `known` repositories.
+fn check_repository(
+    check: spaces::probe::RepoCheck,
+    path: PathBuf,
+    as_named: bool,
+    known: &[PathBuf],
+) -> Out {
+    use spaces::probe;
+    let member = if as_named {
+        probe::main_checkout_as_named(&path)
+    } else {
+        probe::main_checkout(&path)
+    };
+    let known = (member.as_ref()).is_ok_and(|member| probe::known(member, known));
+    Out::RepositoryChecked {
+        check,
+        path,
+        member,
+        known,
+    }
+}
+
 pub(super) fn space_job(job: SpaceJob) -> Vec<Out> {
     use spaces::probe;
     let Some(job) = super::keep_records(job) else {
@@ -107,25 +131,16 @@ pub(super) fn space_job(job: SpaceJob) -> Vec<Out> {
                 identities,
             }
         }
+        SpaceJob::MainCheckouts { check, roots } => Out::MainCheckouts {
+            check,
+            roots: probe::main_checkouts(roots),
+        },
         SpaceJob::CheckRepository {
             check,
             path,
             as_named,
             known,
-        } => {
-            let member = if as_named {
-                probe::main_checkout_as_named(&path)
-            } else {
-                probe::main_checkout(&path)
-            };
-            let known = (member.as_ref()).is_ok_and(|member| probe::known(member, &known));
-            Out::RepositoryChecked {
-                check,
-                path,
-                member,
-                known,
-            }
-        }
+        } => check_repository(check, path, as_named, &known),
         SpaceJob::Instructions { id, state } => {
             let file = probe::instructions_file(&state, id.as_str());
             Out::InstructionsReady { id, file }
