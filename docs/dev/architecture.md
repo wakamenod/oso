@@ -336,7 +336,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   their output in whole lines and ends each run with its process group (`stream.rs`), and
   cleans, paints and sums up the lines (`results.rs`). `jejeje-prepare` (J3) lists a judge's
   contests and runs `je prepare` on the thread (`prepare.rs`); the host opens the contest's
-  prompt over them, or a text one, with `set_listed` and `open_host_prompt` (`preparing.rs`).
+  prompt as the judge is read, with `open_host_prompt` and `await_rows`, and fills it with
+  `give_rows` once they are listed, or lets it take any text (`preparing.rs`).
   `jejeje-submit` ([ADR 0227](adr/0227-filling-a-judges-submit-page.md)) takes the buffer's
   text (`submitting.rs`), finds the AtCoder task's submit page on the thread (`submit.rs`), and
   hands both to the browser (`app/browser/submit.rs`), which reads the page's languages in a

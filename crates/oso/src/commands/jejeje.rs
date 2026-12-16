@@ -30,9 +30,9 @@ pub const JUDGES: [&str; 4] = ["atcoder", "codeforces", "yukicoder", "aoj"];
 pub const JUDGES_LIST: &str = "jejeje-judges";
 /// The list `jejeje-prepare-contest` completes over: the contests `je contests` listed.
 pub const CONTESTS_LIST: &str = "jejeje-contests";
-/// The prompt the host opens once the contests are listed.
+/// The prompt the host opens as the judge is read, filled once the contests are listed.
 pub const CONTEST_COMMAND: &str = "jejeje-prepare-contest";
-/// The prompt the host opens when no contest could be listed.
+/// The prompt the host opens when no contest could be listed and that one could not open.
 pub const QUERY_COMMAND: &str = "jejeje-prepare-query";
 
 /// The list `jejeje-submit-language` completes over: the languages the submit page offers.
@@ -52,7 +52,7 @@ pub fn listed_in_given_order(list: &str) -> bool {
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "jejeje-prepare",
-        doc: "Fetch a contest's samples with je prepare, picking the judge and then the contest.\n\nThe judge is read first: AtCoder, Codeforces, yukicoder or AOJ. Then `je contests` lists its contests, and a prompt completes over them, by id or by a word of the name. When none can be listed, what to prepare is read as text instead: a contest's or a problem's address, an id or a query.\n\n`je prepare` runs in this buffer's directory, where it makes the contest's directory with a directory and samples for each task. The echo area says when it is done; only a failure shows what je wrote, in a float.",
+        doc: "Fetch a contest's samples with je prepare, picking the judge and then the contest.\n\nThe judge is read first: AtCoder, Codeforces, yukicoder or AOJ. Then a prompt opens at once and completes over its contests, by id or by a word of the name, once `je contests` has listed them: what is typed meanwhile stays, and `RET` waits for them. When none can be listed, the same prompt takes what is typed as text: a contest's or a problem's address, an id or a query.\n\n`je prepare` runs in this buffer's directory, where it makes the contest's directory with a directory and samples for each task. The echo area says when it is done; only a failure shows what je wrote, in a float.",
         args: ArgSpec::Listed {
             list: JUDGES_LIST,
             prompt: "Judge: ",
@@ -76,7 +76,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "jejeje-prepare-query",
-        doc: "Run je prepare in this buffer's directory on what is read in a prompt: a contest's or a problem's address, an id such as abc300, or a query.\n\nWhat jejeje-prepare asks when no contest can be listed. The text goes to je as one argument, never read as an option.",
+        doc: "Run je prepare in this buffer's directory on what is read in a prompt: a contest's or a problem's address, an id such as abc300, or a query.\n\nWhat jejeje-prepare asks when no contest can be listed and its contest prompt could not open at once. The text goes to je as one argument, never read as an option.",
         args: ArgSpec::Text {
             prompt: "je prepare (address, id or query): ",
             history: "jejeje-query",

@@ -222,6 +222,12 @@ fn prompt_label(state: &Value) -> Option<&str> {
     state["prompts"][0]["prompt"].as_str()
 }
 
+/// Whether the contest's prompt is open with the rows `je contests` gave, or none.
+fn contests_listed(state: &Value) -> bool {
+    prompt_label(state).is_some_and(|label| label.starts_with("Contest:"))
+        && state["prompts"][0]["completion"]["pending"] == json!(false)
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn prepare_reads_the_judge_then_a_listed_contest_else_text() {
@@ -246,11 +252,10 @@ fn prepare_reads_the_judge_then_a_listed_contest_else_text() {
         json!(["atcoder", "codeforces", "yukicoder", "aoj"])
     );
 
-    // The contests `je contests` listed, in its order, with no key after the judge.
+    // The contest's prompt opens at once, its rows on their way, and then holds the contests
+    // `je contests` listed, in its order, with no key after the judge.
     app.send_keys("RET");
-    let state = app.wait_for("the contest's prompt", |state| {
-        prompt_label(state).is_some_and(|label| label.starts_with("Contest:"))
-    });
+    let state = app.wait_for("the contests listed", contests_listed);
     assert_eq!(
         state["prompts"][0]["completion"]["rows"],
         json!([
@@ -282,16 +287,22 @@ fn prepare_reads_the_judge_then_a_listed_contest_else_text() {
             .is_file()
     );
 
-    // A judge whose contests cannot be listed: what to prepare is read as text, and a failure
-    // shows what je wrote in the float.
+    // A judge whose contests cannot be listed: what to prepare is typed in the same prompt,
+    // and a failure shows what je wrote in the float.
     app.send_keys("C-c j p");
     app.wait_for("the judge's prompt again", |state| {
         prompt_label(state).is_some_and(|label| label.starts_with("Judge:"))
     });
     app.send_keys(&format!("{} RET", typed("aoj")));
-    app.wait_for("the text prompt", |state| {
-        prompt_label(state).is_some_and(|label| label.starts_with("je prepare"))
-    });
+    let state = app.wait_for("the contest's prompt with no rows", contests_listed);
+    assert_eq!(state["prompts"][0]["completion"]["rows"], json!([]));
+    assert!(
+        state["prompts"][0]["message"]
+            .as_str()
+            .is_some_and(|said| said.ends_with(": type what to prepare")),
+        "{}",
+        state["prompts"][0]["message"]
+    );
     app.send_keys(&format!("{} RET", typed("broken")));
     let state = app.wait_for("the failure", |state| {
         state["echo"]
