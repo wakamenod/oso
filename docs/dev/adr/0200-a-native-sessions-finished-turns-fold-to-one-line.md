@@ -1,6 +1,6 @@
 # 0200. A native session's finished turns fold to one line
 
-- Status: Accepted (the author, 2026-11-29), amended by 0302, 0303, 0309 and 0318; "A message from another session, as amended" (2026-11-30); "A folded turn's pictures, as amended" (2026-12-13); "Every reply stays, as amended" (2026-12-16)
+- Status: Accepted (the author, 2026-11-29), amended by 0302, 0303, 0309 and 0318; "A message from another session, as amended" (2026-11-30); "A folded turn's pictures, as amended" (2026-12-13); "Every reply stays, as amended" (2026-12-16); "A tall picture, as amended" (2026-12-16)
 - Date: 2026-11-29
 
 ## Context
@@ -214,6 +214,42 @@ came just before that reply.
 - **This ADR's "What folds", "A turn's start" and Consequences:** every reply of the turn stays,
   not the last only; a finished turn is its message, its line, its replies and its result.
 - **ADR 0165, "The rows' look, as built":** thinking with no text is `· Thinking · 4.2 s`.
+
+## A tall picture, as amended
+
+Amended on 2026-12-16, the author's choice through the space's orchestrator. A tall picture of
+high resolution, such as a 600×3000 page, filled the whole transcript but two lines, as "A folded
+turn's pictures" lets every picture be as tall as its window's text but two lines: a narrow strip
+that pushed the conversation out of sight, and that no one reads at that size anyway.
+
+- **Size (amends "A folded turn's pictures", Size):** a picture `w` by `h` pixels may be as tall
+  as `min(R−2L, max(0.4·R, (R−2L)·w/h))`, where `R` is the height of the widest window's text that
+  shows the transcript and `L` a line's. A picture as wide as it is tall or wider keeps `R−2L`, so
+  screenshots and mockups show as before. One taller than it is wide is held lower by its width
+  over its height, but may always be two fifths of the window's text tall; there is no step at the
+  square. Everything else holds: to scale, a picture's pixel to a logical pixel at most, as wide as
+  the window's text past the label's column at most, and fitted again before the next frame when
+  that window's width or height, the cell or the scale changes.
+- **Examples:** in a 2x screen's text 1400 by 1700 device pixels, a line 40 (`R−2L` 1620): a
+  600×3000 page shows at 136×680 (was 324×1620), an 800×1600 phone's screen at 405×810 (was
+  810×1620), a 1000×1200 picture at 1125×1350 (was 1320×1584); a 3000×600 strip and a 2880×1800
+  screenshot as before.
+- **Full size:** as before, `RET` on its label opens the kept file in image-mode beside the
+  session; a click on its block puts point on the label (ADR 0246), so a click and `RET` open it.
+  No keys are new.
+- **Cost:** one multiplication more in each fit; nothing per frame. A tall picture's pixels are
+  fewer than before.
+- **Public items:** none. The e2e flow `native/pictures.rs` shows a 64×37 picture, which is as
+  before.
+- **Not chosen:** one cap for every picture, half the window's text, which is simpler but shrinks
+  a landscape screenshot in a tall window that spans the screen, against the size chosen on
+  2026-12-13; and half the window for any picture taller than wide, a step at the square, where a
+  picture one pixel taller than wide shows at half the height.
+
+### Changes to accepted ADRs
+
+- **This ADR's "A folded turn's pictures, as amended", Size, and ADR 0231's step 8b "Fit":** a
+  picture taller than it is wide is held to the height above.
 
 ## Consequences
 

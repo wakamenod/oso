@@ -3,6 +3,8 @@
 //! 0246) in the widest tiled window that shows the transcript, at a size a person reads: a
 //! picture's pixel to a logical pixel, as a browser shows it, but at most as wide as that
 //! window's text past the label's column (Q1) and as tall as its text but two lines, to scale.
+//! A picture taller than it is wide is held lower, by its width over its height, down to
+//! [`TALL_FLOOR`] of the window's text (ADR 0200, "A tall picture, as amended").
 //!
 //! Must not depend on: the view helper or how a frame is drawn. The host gives each picture's
 //! size; this sets blocks, and their keys say which picture each one holds.
@@ -30,6 +32,10 @@ use crate::sessions::worker::SessionKey;
 
 /// The lines of its window a picture leaves: its label's and one more.
 const LINES_LEFT: f32 = 2.0;
+
+/// The share of its window's text a picture taller than it is wide may always be as tall as,
+/// however tall it is.
+const TALL_FLOOR: f32 = 0.4;
 
 /// What a transcript's thumbnails were fitted to, and the blocks that came of it.
 #[derive(Debug, Default)]
@@ -113,6 +119,8 @@ pub(in super::super) fn set_row_blocks(editor: &mut Editor, native: &Native, at:
 /// The size a picture of `size` shows at from `column` in `room`, as shown, and the height in
 /// physical pixels of its block: a picture's pixel to a logical pixel, within the window's text
 /// past `column` and its height but [`LINES_LEFT`] lines, to scale; none where no pixel fits.
+/// A picture taller than it is wide is held to that height times its width over its height, but
+/// may always be [`TALL_FLOOR`] of the window's text tall: `min(R−2L, max(0.4·R, (R−2L)·w/h))`.
 /// Its pixels are decoded at most at their own size, and enlarged as they are drawn.
 #[expect(
     clippy::cast_precision_loss,
@@ -123,10 +131,12 @@ pub(in super::super) fn set_row_blocks(editor: &mut Editor, native: &Native, at:
 )]
 fn fit((width, height): (u32, u32), column: usize, room: Room) -> Option<((u32, u32), u32)> {
     let room_width = room.width - (column + 1) as f32 * room.cell;
-    let room_height = room.height - LINES_LEFT * room.line;
-    if width == 0 || height == 0 || room_width < 1.0 || room_height < 1.0 {
+    let text_height = room.height - LINES_LEFT * room.line;
+    if width == 0 || height == 0 || room_width < 1.0 || text_height < 1.0 {
         return None;
     }
+    let tall = (TALL_FLOOR * room.height).max(text_height * width as f32 / height as f32);
+    let room_height = text_height.min(tall);
     let (width, height) = (width as f32 * room.scale, height as f32 * room.scale);
     let scale = (room_width / width).min(room_height / height).min(1.0);
     let shown = (
@@ -250,8 +260,16 @@ mod tests {
         assert_eq!(fit((1500, 300), 4, ROOM), Some(((750, 150), 150)));
         // A screenshot of a 2x screen: as wide as the text, its words as large as they were.
         assert_eq!(fit((1500, 900), 4, ROOM), Some(((750, 450), 450)));
-        // Tall: as tall as the window's text but two lines, 960 of 1000 device pixels.
-        assert_eq!(fit((400, 2000), 4, ROOM), Some(((192, 960), 960)));
+        // As tall as wide: as tall as the window's text but two lines, 960 of 1000 device
+        // pixels, where it is not as wide as the text first.
+        assert_eq!(fit((600, 600), 4, ROOM), Some(((750, 750), 750)));
+        let wide = Room {
+            width: 2000.0,
+            ..ROOM
+        };
+        assert_eq!(fit((2000, 2000), 0, wide), Some(((960, 960), 960)));
+        // Five times as tall as wide: two fifths of the window's text, 400 of 1000.
+        assert_eq!(fit((400, 2000), 4, ROOM), Some(((80, 400), 400)));
         // A 1x mockup: twice its pixels, within the window.
         assert_eq!(fit((300, 200), 4, ROOM), Some(((600, 400), 400)));
         // None for no room or no pixels.
@@ -262,5 +280,44 @@ mod tests {
             ..ROOM
         };
         assert_eq!(fit((10, 10), 4, low), None);
+    }
+
+    #[test]
+    fn a_tall_picture_is_held_lower_by_its_width_over_its_height_but_never_below_two_fifths() {
+        // The room the proposal's examples were worked in: a 2x screen, text 1400 by 1700
+        // device pixels, a line 40 tall, so the window's text but two lines is 1620.
+        let room = Room {
+            width: 1400.0,
+            height: 1700.0,
+            cell: 16.0,
+            line: 40.0,
+            scale: 2.0,
+        };
+        // 1:5 holds to two fifths of the text, 680; before, the text but two lines, 324×1620.
+        assert_eq!(fit((600, 3000), 4, room), Some(((136, 680), 680)));
+        // 1:2, as a phone's screen: 1620 times a half, 810; before, 810×1620.
+        assert_eq!(fit((800, 1600), 4, room), Some(((405, 810), 810)));
+        // 5:6: 1620 times five sixths, 1350; before, as wide as the text, 1320×1584.
+        assert_eq!(fit((1000, 1200), 4, room), Some(((1125, 1350), 1350)));
+        // Wide or square, as before: as wide as the text past its column.
+        assert_eq!(fit((3000, 600), 4, room), Some(((1320, 264), 264)));
+        assert_eq!(fit((2880, 1800), 4, room), Some(((1320, 825), 825)));
+        // Small and tall: never enlarged past a pixel to a logical pixel.
+        assert_eq!(fit((30, 150), 4, room), Some(((60, 300), 300)));
+        // A short window: never taller than its text but two lines, though two fifths of it
+        // would be more.
+        let short = Room {
+            height: 120.0,
+            ..room
+        };
+        assert_eq!(fit((100, 1000), 4, short), Some(((4, 40), 40)));
+        // No step at the square: one a pixel taller than wide is two pixels lower, not cut to
+        // two fifths.
+        let wide = Room {
+            width: 4000.0,
+            ..room
+        };
+        assert_eq!(fit((1000, 1000), 4, wide), Some(((1620, 1620), 1620)));
+        assert_eq!(fit((1000, 1001), 4, wide), Some(((1616, 1618), 1618)));
     }
 }
