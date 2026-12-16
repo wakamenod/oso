@@ -9,6 +9,7 @@ use std::path::Path;
 
 use super::{
     MAX_DISPLAY, Member, SpaceId, Stored, clean_description, clean_display, fallback_names, slug,
+    slug_from_words,
 };
 
 #[test]
@@ -72,6 +73,9 @@ fn the_fallback_names_from_ascii_words_else_the_repository() {
     );
     let (slug, _) = fallback_names("API の v2 対応", "oso");
     assert_eq!(slug, "api-v2");
+    assert!(slug_from_words("API の v2 対応"));
+    assert!(!slug_from_words("ログイン画面を直す"));
+    assert!(!slug_from_words(" — ！"));
 }
 
 proptest::proptest! {

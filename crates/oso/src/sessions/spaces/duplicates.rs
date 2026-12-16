@@ -1,12 +1,12 @@
 //! A space's duplicates (ADR 0275, section 8, step 7b): another space oso keeps, open or
 //! closed, with the same issue as the space keeps it, or an open one whose slug differs from
-//! this one's only by a `-N` suffix. Plain data: the question, the refusal and the marks are
+//! this one's only by a `-N` suffix, when this one's slug comes from its own words. Plain data: the question, the refusal and the marks are
 //! the app's.
 //!
 //! Must not depend on: the app, threads or processes.
 
-use super::issue::Issue;
-use super::{SpaceId, Spaces};
+use super::issue::{self, Issue};
+use super::{SpaceId, Spaces, stored};
 
 /// Why a space is another's duplicate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,7 +43,7 @@ pub fn refusal(twin: &Duplicate) -> String {
             twin.state()
         ),
         Why::Slug => format!(
-            "an open space {name} already has this name: use it, or ask the person with duplicate: true"
+            "an open space {name} differs from the new one's name only by a -N: use it, or ask the person with duplicate: true"
         ),
     }
 }
@@ -64,20 +64,38 @@ pub fn question(twin: &Duplicate) -> String {
             twin.state()
         ),
         Why::Slug => format!(
-            "Space {name} ({}) has this name but for its number: y makes another, n enters it",
+            "Space {name} ({}) differs from the new one's name only by a -N: y makes another, n enters it",
             twin.state()
         ),
     }
 }
 
 impl Spaces {
+    /// The space a new one would duplicate, for `words` (its name, else its description),
+    /// issue `issue` and first repository `repository`, by the slug oso's fallback names give
+    /// it, the issue's number first. A slug from the repository's name, as `words` has no
+    /// ASCII word, is no duplicate: only the issue is compared.
+    pub fn duplicate_of_new(
+        &self,
+        words: &str,
+        issue: &str,
+        repository: &str,
+    ) -> Option<Duplicate> {
+        let slug = stored::slug_from_words(words).then(|| {
+            let (base, _) = stored::fallback_names(words, repository);
+            issue::slug_with(&stored::slug(&base), Issue::parse(issue).number())
+        });
+        self.duplicate_of(issue, slug.as_deref(), None)
+    }
+
     /// The space a new one with issue `issue`, as [`Issue::stored`] gives it, and slug base
     /// `slug` would duplicate, but for the space at `except`: one with the same issue first,
-    /// the open before the closed, else an open one whose slug differs only by a `-N`.
+    /// the open before the closed, else an open one whose slug differs only by a `-N`. With no
+    /// `slug`, as one from the repository's name says nothing of the work, only the issue.
     pub fn duplicate_of(
         &self,
         issue: &str,
-        slug: &str,
+        slug: Option<&str>,
         except: Option<usize>,
     ) -> Option<Duplicate> {
         let others = || {
@@ -100,7 +118,7 @@ impl Spaces {
                 return Some(found(space, Why::Issue));
             }
         }
-        let base = unsuffixed(slug);
+        let base = unsuffixed(slug?);
         (others())
             .filter(|space| space.is_open())
             .find(|space| unsuffixed(&space.stored.name) == base)

@@ -1,5 +1,6 @@
 //! A `space-new` that duplicates another space (ADR 0275, section 8, step 7b): one with the
-//! same issue, open or closed, or an open one whose slug differs only by a `-N`. The person is
+//! same issue, open or closed, or an open one whose slug differs only by a `-N`, the slug from
+//! the description's words (not the repository's name, which says nothing). The person is
 //! asked once the repository is known, with the slug oso would make: `y` makes another, `n`
 //! enters the one there, reopening it if it is closed (Q7-4), and `C-g` does nothing (the
 //! author's (1a)).
@@ -10,9 +11,7 @@ use oso_core::editor::SpaceRequest;
 use oso_core::minibuffer::PromptId;
 
 use crate::app::App;
-use crate::sessions::spaces::duplicates::{self, Duplicate};
-use crate::sessions::spaces::issue::{self, Issue};
-use crate::sessions::spaces::stored::{fallback_names, slug};
+use crate::sessions::spaces::duplicates;
 use crate::sessions::spaces::{Member, SpaceId};
 
 /// The command `n` runs: enters the space the question named.
@@ -39,7 +38,8 @@ impl App {
         member: Member,
         now: u64,
     ) {
-        let Some(twin) = self.duplicate_for(&description, &issue, &member) else {
+        let spaces = self.watch.spaces();
+        let Some(twin) = spaces.duplicate_of_new(&description, &issue, &member.name()) else {
             return self.make_new_space(&description, &issue, member, now);
         };
         self.hosting.spaces.duplicate = None;
@@ -58,14 +58,6 @@ impl App {
             }
             Err(e) => self.editor.message(e.to_string()),
         }
-    }
-
-    /// The space a new one for `description` and `issue` over `member` would duplicate, by
-    /// the slug oso's fallback names give it.
-    fn duplicate_for(&self, description: &str, issue: &str, member: &Member) -> Option<Duplicate> {
-        let (base, _) = fallback_names(description, &member.name());
-        let base = issue::slug_with(&slug(&base), Issue::parse(issue).number());
-        self.watch.spaces().duplicate_of(issue, &base, None)
     }
 
     /// `y` to the duplicate question: the space is made. Whether one was asked.
