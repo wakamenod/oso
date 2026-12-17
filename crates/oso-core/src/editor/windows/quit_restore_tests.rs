@@ -295,3 +295,40 @@ fn q_with_no_record_shows_the_buffer_before_as_before() {
     assert_eq!((windows(&editor), shows(&editor, other)), (2, a));
     assert_eq!(selected(&editor), other);
 }
+
+/// Whether the window `window` keeps a place in `buffer`.
+fn keeps_place(editor: &Editor, window: WindowId, buffer: BufferId) -> bool {
+    let window = editor.window_by_id(window).unwrap();
+    window.places().any(|(id, _)| id == buffer)
+}
+
+#[test]
+fn a_second_q_goes_past_the_buffer_the_first_left() {
+    // a, then b shown over it, as a status over a file, then c over b, as the status's log.
+    let (mut editor, [a, b, c, _]) = editor();
+    let window = selected(&editor);
+    editor.show(b);
+    editor.show(c);
+    assert_eq!(editor.quit_window(), Some(c));
+    assert_eq!(shows(&editor, window), b);
+    assert!(
+        !keeps_place(&editor, window, c),
+        "forgotten, as Emacs unrecords it"
+    );
+    // The second `q` leaves b for a, not for c again.
+    assert_eq!(editor.quit_window(), Some(b));
+    assert_eq!(shows(&editor, window), a);
+    assert!(!keeps_place(&editor, window, b));
+}
+
+#[test]
+fn a_reused_window_forgets_the_buffer_it_showed_for_the_display() {
+    let (mut editor, [_, b, c, _]) = editor();
+    let other = editor.split_window(Way::Down, false).unwrap();
+    editor.show_in(other, c);
+    let reused = display(&mut editor, b);
+    assert_eq!(reused, other);
+    editor.quit_window();
+    assert_eq!(shows(&editor, other), c);
+    assert!(!keeps_place(&editor, other, b));
+}

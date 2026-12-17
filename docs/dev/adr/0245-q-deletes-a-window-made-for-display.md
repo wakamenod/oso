@@ -1,6 +1,7 @@
 # 0245. `q` deletes a window made to show a buffer
 
-- Status: Accepted, amended by 0280
+- Status: Accepted, amended by 0280; amended 2026-12-17 (`q` forgets the buffer it leaves, see
+  "Amendment (2026-12-17)")
 - Date: 2026-12-07
 
 ## Context
@@ -406,3 +407,21 @@ another buffer (ADR 0171) and now also forgets the record.
 - **Put the record into `other_or_split_below`'s callers with an explicit buffer.** The pick
   and the show are apart in dired and the review's jump (the show goes through a file
   visit), so the core settles the record at the show instead.
+
+## Amendment (2026-12-17): `q` forgets the buffer it leaves
+
+The author reported that `q` in a git status did not leave it. `q` in a buffer opened from the
+status, such as its graph, log or pull request, showed the status again, and the window kept
+its place in the buffer it left as its most recent. `q` in the status then took that place
+first, as case 4 above does, and showed that buffer again, so the two `q`s went back and forth.
+Emacs's `quit-restore-window` calls `unrecord-window-buffer`, and `switch-to-prev-buffer` with
+`bury` takes the buffer out of the window's `prev-buffers`, so a second `q` goes past it. The
+author chose, on 2026-12-17, to do as Emacs does, rather than keep the place at the end of the
+window's places.
+
+- **When `q` shows another buffer in a window that stays (cases 1, 3 and 4), the window forgets
+  its place in the buffer it leaves.** A second `q` there goes past that buffer, to the one
+  before. The buffer is still buried in the editor's order, as before.
+- **Coming back to that buffer in that window starts where another window was in it, or at its
+  start** (ADR 0112), not where this window left it. Other windows keep their places in it.
+- **Case 2 and `C-u q` change no further:** the window or the buffer is gone.
