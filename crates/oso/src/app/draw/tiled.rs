@@ -45,7 +45,7 @@ mod ids;
 pub(super) mod in_use;
 mod labels;
 mod looks;
-mod modeline;
+pub(super) mod modeline;
 mod numbers;
 pub(super) mod placeholder;
 mod preview;

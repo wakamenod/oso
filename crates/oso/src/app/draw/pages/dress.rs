@@ -1,0 +1,154 @@
+//! What is drawn over a web page's view (ADR 0313, sections 1 and 2, as amended): the dim of a
+//! page in a window not in use, and its chip, read from the frame's statuses, as the window's
+//! header would be. The host turns them into the window layer's overlay.
+//!
+//! Must not depend on: the browser, CEF or the window layer; a frame only reads the editor's
+//! state.
+//!
+//! - A page's window has no header row (ADR 0314), so under the header layout its chip says
+//!   what its header would. The selected window's chip, at its top right, says the whole page
+//!   line, as the modeline did: oso's words, the site, the path and the title dim, then how far
+//!   it has loaded, where the keys go, the zoom and the frame's downloads; and before it the
+//!   frame's marks, `Agent` or `⚠ Agent asks · C-c C-j`, `● REC` and the sessions' `⚠` and `●`,
+//!   and after it the space (the author, 2026-12-17). A window not selected has a name pill at
+//!   its top left, `*web: HOST*`, and oso's words where the page is not plain `https`.
+//! - A page that is not secure, whose certificate was refused, whose load failed or whose
+//!   renderer ended has oso's words in the warning face.
+//! - Under the modeline layout a page keeps its modeline, and has no chip.
+//! - A page in a window not in use is dimmed by `[ui] inactive_dim`, as the other windows'
+//!   panes are (ADR 0298), under either layout.
+
+use oso_core::buffer::PageSecurity;
+use oso_core::editor::{Editor, Status};
+use oso_core::window::WindowId;
+use oso_render::Face;
+
+use super::super::tiled::in_use::is_in_use;
+use super::super::tiled::modeline::agent_face;
+
+/// Where a chip goes over its page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) enum Corner {
+    /// The name pill of a window not selected.
+    TopLeft,
+    /// The selected window's chip.
+    TopRight,
+}
+
+/// What is drawn over the page a tiled window shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::app) struct PageDress {
+    pub(in crate::app) window: WindowId,
+    /// Dimmed as a window not in use (ADR 0298).
+    pub(in crate::app) dimmed: bool,
+    /// Its chip, if it has one: where, and its text in its faces, with no blank at either end.
+    pub(in crate::app) chip: Option<(Corner, Vec<(String, Face)>)>,
+}
+
+/// What is drawn over each tiled window's page, of `statuses`, the frame's, into `out`; a page
+/// in a window not in use is dimmed while `dim` is over 0.
+pub(in crate::app) fn page_dresses(
+    editor: &Editor,
+    statuses: &[(WindowId, Status)],
+    dim: f32,
+    out: &mut Vec<PageDress>,
+) {
+    out.clear();
+    let windows = editor.frame().windows();
+    let undocked = (windows.iter())
+        .filter(|(id, _)| (editor.window_by_id(*id)).is_some_and(|w| w.docked().is_none()))
+        .count();
+    let in_use = editor.tiled().0;
+    for (id, status) in statuses {
+        let Some(window) = editor.window_by_id(*id) else {
+            continue;
+        };
+        let Some(buffer) = editor
+            .buffer(window.buffer())
+            .filter(|buffer| buffer.is_page())
+        else {
+            continue;
+        };
+        // A window with a status row of its own, under the modeline layout, keeps it.
+        let headless =
+            (editor.frame().regions(*id)).is_some_and(|regions| regions.header.rows == 0);
+        let insecure = buffer.page_line().is_some_and(|line| {
+            matches!(
+                line.security,
+                PageSecurity::NotSecure
+                    | PageSecurity::CertificateRefused
+                    | PageSecurity::Failed
+                    | PageSecurity::Ended
+            )
+        });
+        let chip = if !headless {
+            None
+        } else if status.selected {
+            Some((Corner::TopRight, selected_chip(status, insecure)))
+        } else {
+            Some((Corner::TopLeft, name_pill(buffer.name(), status, insecure)))
+        };
+        out.push(PageDress {
+            window: *id,
+            dimmed: dim > 0.0 && undocked >= 2 && !is_in_use(editor, in_use, *id),
+            chip: chip.filter(|(_, spans)| !spans.is_empty()),
+        });
+    }
+}
+
+/// The selected window's chip: the frame's marks, the page line and the space.
+fn selected_chip(status: &Status, insecure: bool) -> Vec<(String, Face)> {
+    let dictation = if status.dictation.starts_with('●') {
+        Face::Dictation
+    } else {
+        Face::Prompt
+    };
+    let (waiting, done) =
+        (status.sessions).split_at(status.sessions.find('●').unwrap_or(status.sessions.len()));
+    let [words, site, path, title, tail] = status.page_parts();
+    let words_face = if insecure { Face::Warning } else { Face::Float };
+    let spans = [
+        (status.agent_drawn(), agent_face(status)),
+        (status.dictation, dictation),
+        (waiting, Face::SessionAlert),
+        (done, Face::SessionDone),
+        (words.0, words_face),
+        (site.0, Face::Float),
+        (path.0, Face::Prompt),
+        (title.0, Face::Prompt),
+        (tail.0, Face::Float),
+        (&status.space[..], Face::Prompt),
+    ];
+    trimmed(&spans)
+}
+
+/// A window not selected's pill: its buffer's name, and oso's words where the page is not plain
+/// `https`.
+fn name_pill(name: &str, status: &Status, insecure: bool) -> Vec<(String, Face)> {
+    let [words, ..] = status.page_parts();
+    let words = if insecure { words.0 } else { "" };
+    trimmed(&[(name, Face::Float), (words, Face::Warning)])
+}
+
+/// `spans` as owned text, the empty ones left out, with no blank before the first nor after the
+/// last, and a span's leading blanks left out after one that ends in its own, so that two
+/// parts are two blanks apart, as in the modeline.
+fn trimmed(spans: &[(&str, Face)]) -> Vec<(String, Face)> {
+    let mut out: Vec<(String, Face)> = Vec::new();
+    for (text, face) in spans.iter().filter(|(text, _)| !text.trim().is_empty()) {
+        let blank_before = out.last().is_none_or(|(last, _)| last.ends_with(' '));
+        let text = if blank_before {
+            text.trim_start()
+        } else {
+            text
+        };
+        out.push((text.to_owned(), *face));
+    }
+    if let Some((last, _)) = out.last_mut() {
+        *last = last.trim_end().to_owned();
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests;

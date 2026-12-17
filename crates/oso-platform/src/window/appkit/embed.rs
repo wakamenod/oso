@@ -51,6 +51,7 @@ use objc2_app_kit::{NSApplication, NSEvent, NSEventType, NSView, NSWindow};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use super::handles::{Control, Window};
+use super::overlay::{Overlay, OverlayChip};
 use super::pump::{Loop, Pump};
 use super::{Delivery, State, key_text, keys, secure};
 use crate::window::{ChildInput, MouseAction, MouseButton};
@@ -162,6 +163,7 @@ impl Window {
         ChildView {
             state: self.state,
             view: ManuallyDrop::new(view),
+            overlay: RefCell::new(None),
         }
     }
 
@@ -197,6 +199,8 @@ pub struct ChildView {
     state: &'static State,
     /// Released in `drop`, inside an autorelease pool of its own.
     view: ManuallyDrop<Retained<NSView>>,
+    /// What the app draws over it, once it asked for any (ADR 0313).
+    overlay: RefCell<Option<Overlay>>,
 }
 
 impl ChildView {
@@ -209,6 +213,9 @@ impl ChildView {
     pub fn set_frame(&self, x: u32, y: u32, width: u32, height: u32) {
         let frame = points([x, y, width, height], self.state.scale_factor());
         self.view.setFrame(frame);
+        if let Some(overlay) = &*self.overlay.borrow() {
+            overlay.set_frame(frame);
+        }
         let bounds = self.view.bounds();
         let inner = self.view.subviews();
         for index in 0..inner.count() {
@@ -218,6 +225,34 @@ impl ChildView {
 
     pub fn set_hidden(&self, hidden: bool) {
         self.view.setHidden(hidden);
+        if let Some(overlay) = &*self.overlay.borrow() {
+            overlay.set_hidden(hidden);
+        }
+    }
+
+    /// Dims the view toward `rgb`, an sRGB colour, by `opacity`, from 0, none, to 1 (ADR 0313).
+    pub fn set_dim(&self, rgb: [u8; 3], opacity: f32) {
+        self.with_overlay(|overlay| overlay.set_dim(rgb, opacity));
+    }
+
+    /// Shows `chips` over the view, in place of those before (ADR 0313).
+    pub fn set_chips(&self, chips: &[OverlayChip<'_>]) {
+        let scale = self.state.scale_factor();
+        let mtm = self.state.mtm;
+        self.with_overlay(|overlay| overlay.set_chips(mtm, chips, scale));
+    }
+
+    /// Runs `change` on the overlay, made just above the view first if there is none.
+    fn with_overlay(&self, change: impl FnOnce(&mut Overlay)) {
+        let mut overlay = self.overlay.borrow_mut();
+        if overlay.is_none()
+            && let Some((_, oso, _)) = self.state.window.get()
+        {
+            *overlay = Some(Overlay::new(self.state.mtm, oso, &self.view));
+        }
+        if let Some(overlay) = overlay.as_mut() {
+            autoreleasepool(|_| change(overlay));
+        }
     }
 
     /// Gives the keyboard to the first view inside, or to this one if it holds none.
@@ -263,6 +298,9 @@ impl Drop for ChildView {
                 window.makeFirstResponder(Some(oso));
             }
             self.view.removeFromSuperview();
+            if let Some(overlay) = self.overlay.borrow_mut().take() {
+                overlay.remove();
+            }
             // SAFETY: `drop` runs once, and nothing uses the view after this.
             unsafe { ManuallyDrop::drop(&mut self.view) };
         });

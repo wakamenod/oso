@@ -203,6 +203,10 @@ anyone who prefers it. A change applies at once, and the layout is redone as on 
   keys go, loading, zoom and downloads) and the frame's marks (`Agent`, `● REC`, the
   sessions' `⚠` and `●`, the space, and `⚠ Agent asks · C-c C-j`). Only the warnings move to
   the echo row. `window_line = "modeline"` brings them all back.
+- **The gap closed by ADR 0313's L3** (2026-12-17, the author's choice through the
+  orchestrator). The selected page's status chip, drawn over the page's top right, says the
+  whole page line and the frame's marks, and the space after them, as the header would (ADR
+  0313, "The selected page's chip, as amended"). The warnings stay on the echo row.
 
 ## Verification without window runs on the MacBook
 

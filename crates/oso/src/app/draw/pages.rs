@@ -16,6 +16,14 @@ use oso_render::{
 
 use super::tiled::{self, Part, pane_id};
 
+#[cfg(any(
+    test,
+    all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+))]
+mod dress;
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub(in crate::app) use dress::{Corner, PageDress, page_dresses};
+
 /// A window whose text a page's view covers.
 pub(in crate::app) struct PageDrawn {
     pub(in crate::app) window: WindowId,
@@ -109,8 +117,11 @@ pub(super) fn show_shots<'a>(editor: &Editor, pages: &'a [PageDrawn], list: &mut
         };
         let region = pane.region;
         pane.content = content;
-        // A page is never dimmed as a window not in use (ADR 0298).
-        pane.dim = 0.0;
+        // The snapshot under a float of a page in a window not in use is dimmed as the page
+        // itself is (ADR 0313, section 2); one shown in another window is dimmed already.
+        if line {
+            pane.dim = 0.0;
+        }
         if line && region.rows > 0 {
             // In front of the picture's top row.
             list.push(Pane {
@@ -274,7 +285,8 @@ mod tests {
             shows: PageShows::Shot(Some(image)),
         }];
         let text_id = pane_id(window, Part::Text);
-        // As a window not in use's text would be (ADR 0298): its page's snapshot is not dimmed.
+        // As a window not in use's text would be (ADR 0298): its page's snapshot is dimmed as its
+        // page is (ADR 0313, section 2).
         let dimmed = Pane {
             dim: 0.12,
             ..pane(text_id, text, Layer::TILED)
@@ -282,7 +294,7 @@ mod tests {
         let mut list = vec![dimmed];
         show_shots(&editor, &pages, &mut list);
         assert!(matches!(list[0].content, PaneContent::Image(_)));
-        assert_eq!(list[0].dim, 0.0);
+        assert!((list[0].dim - 0.12).abs() < f32::EPSILON);
         let mut found = Vec::new();
         covered(&editor, &pages, &list, &mut found);
         assert!(found.is_empty(), "no float");

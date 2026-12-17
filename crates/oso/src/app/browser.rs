@@ -282,6 +282,7 @@ struct Engine {
     pump: Option<Pump>,
     /// The page buffers' pages, those CEF has a browser for and those it has not yet.
     pages: Vec<Page>,
+    dress: pages::Dress,
     /// How long each `cef_do_message_loop_work` took (E4).
     times: times::PumpTimes,
     /// How long the pump may wait for its next call while a page is open (B2).

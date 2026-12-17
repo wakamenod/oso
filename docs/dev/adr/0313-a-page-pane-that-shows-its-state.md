@@ -1,6 +1,7 @@
 # 0313. A page pane that shows its state
 
-- Status: Accepted (the author, 2026-12-13, through the orchestrator)
+- Status: Accepted (the author, 2026-12-13, through the orchestrator); "The selected page's
+  chip, as amended" (2026-12-17)
 - Date: 2026-12-13
 
 ## Context
@@ -534,7 +535,72 @@ section 1 fixes.
 - **A tab strip:** pages are buffers (ADR 0206), and `*Pages*` and the address prompt's Open
   pages group cover switching.
 
+## The selected page's chip, as amended
+
+Amended on 2026-12-17, by the author's choice through the orchestrator. FQ1 (a) left the
+selected page's address off the screen: on a plain `https` page in page keys the chip showed
+nothing, and the person could not see which page they were on. ADR 0300's header layout, the
+default since its PR 3, had also left the frame's marks nowhere while a page was selected
+(ADR 0300, As built, "A gap until ADR 0313's L3"). What holds now:
+
+- **The selected page's status chip, at its top right, says the whole page line, always,** as
+  its modeline did: oso's words (`agent`, `lent` or `read`, and the security), the site bright,
+  the path and the title dim, then `loading 40%`, where the keys go, the zoom when not 100% and
+  the frame's downloads. It gives way in section 1's order, fitted to the window's columns, as
+  the modeline is.
+- **It carries the frame's marks too,** before the page line, as a header's right group starts
+  with them: `Agent`, or `⚠ Agent asks · C-c C-j`, `● REC` and the sessions' `⚠` and `●`; and the
+  space after it. The warnings stay on the echo row.
+- **Not plain `https`:** `not secure`, `certificate refused`, `failed` or `ended` are in the
+  warning face, in the chip and in the name pill.
+- **Unchanged:** the name pill of a page not selected, the dim, and no chip under
+  `window_line = "modeline"`, where the page keeps its modeline.
+
+So section 1's "exceptions only" list, its sketch's chip, FQ1 (a) and the Consequences' "its
+site and path are not on screen unless they changed recently or something is wrong" no longer
+hold. The 3 s chip after a move to another site is not needed: the site is always shown.
+
 ## As built
+
+### L3, the overlay (2026-12-17, the author's answers through the orchestrator)
+
+- **The spike** (section 2), on the MacBook's 2x panel at 120 Hz, a debug oso and the CDN's
+  CEF 158, with a page on 127.0.0.1 that scrolled itself 6 px a frame and timed its own
+  frames over 20 s. With the most L3 draws (the dim at 0.35 over the whole page and two chips),
+  against none, in alternate instances, three runs each, at 312 and at 680 CSS pixels wide:
+  2400 frames in each run, a mean of 8.333 ms, p99 9.3 to 10.3 ms with the overlay and without,
+  and no frame 1.5 times the median. The CPU time of oso, of CEF's helpers and of the
+  WindowServer over each run did not differ beyond noise. A hit test at a chip's middle gave the
+  page's own view (`WebContentsViewCocoa`). Clicks, the wheel, hover and the input method were
+  not tried with real input, which oso's checks do not send; AppKit routes the first three by
+  the same hit test, and the overlay never takes the keyboard.
+- **The overlay** is a view of its own, `OsoOverlayView`, in oso's view just above the page's
+  child view: it answers `hitTest:` with nil and counts places from the top left. `ChildView`
+  keeps it, and places, hides and removes it with itself, so a page hidden for a float, or
+  that cannot show, hides it too. The dim is a plain view whose layer holds a 1 x 1 picture of
+  the paper at opacity `D`. Each chip is a plain view whose layer holds the app's picture, its
+  corners rounded by its layer. Views' own layers change with no animation.
+- **The chips' text** is shaped and drawn by a text system of oso's own font (Core Text), loaded
+  for the window's scale, into RGBA on the float's background, each part in its face's colour.
+  A chip is a row tall, with a cell of fill at each end and its corners rounded by half its
+  height. It goes a cell from the page's side and a quarter of a row from its top, and is no
+  wider than the page but those cells.
+- **When they change:** after each frame, from that frame's statuses, so a chip says what the
+  modeline would have, and blinks with the marks. The window layer is asked again only for a
+  page whose dim or chip changed.
+- **Made in front only.** A page's overlay is made only while oso's window has the focus, and
+  kept from then on. In dev checks, a page opened while the window had just lost the focus
+  sometimes never showed a frame once its overlay was made: in 3 runs of 11, against none of 9
+  without the overlay. Why is not known. Made in front only, the page showed in 19 runs of 19
+  of the same check. A page opened while oso is in the background gets its dim and chip at the
+  first frame after oso comes to the front.
+- **A snapshot under a float** of a page in a window not in use is dimmed by `D`, as the page
+  is (section 2). The chips are not drawn over a snapshot: the float is over the page then.
+- **Public API:** in oso-platform, `window::OverlayChip`, `ChildView::set_dim` and
+  `ChildView::set_chips`; in oso-render, `Theme::face_srgb`, a face's colours in sRGB bytes.
+  The `unsafe` is the overlay view's class, its `initWithFrame:`, CoreGraphics' `CGImageCreate`
+  and the sRGB space's constant, and a layer's `contents` set to a CGImage; each has a
+  `// SAFETY:` comment. No dependency, feature, process or file writing.
 
 ### Find in frames (2026-12-15, through the orchestrator)
 
