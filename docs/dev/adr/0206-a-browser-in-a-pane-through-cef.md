@@ -16,7 +16,8 @@
   records"); a page's address in its modeline, which narrows V5 to the buffer's name (the
   author, 2026-12-07, "A page's address in its modeline"); FedCM blocked for the whole profile
   (the author, 2026-12-07, "FedCM"); Chromium's copy of the app at each start turned off (the
-  author, 2026-12-13, "Chromium's copy of `oso.app`")
+  author, 2026-12-13, "Chromium's copy of `oso.app`"); a stand-in for the system's malloc zones
+  before `dlopen` (the author, 2026-12-17, "Loading")
 - Date: 2026-11-30
 
 ## Context
@@ -188,7 +189,16 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
   then runs on the main thread, 40 to 70 ms once, at the first page (E9), while a page buffer
   shows "Starting the browser…". B1 measures whether that one long frame needs more. *Amended
   ("Starting ahead"):* for a person who uses the browser, both run ahead of the first page,
-  once oso has had no input for 5 s.
+  once oso has had no input for 5 s. *Amended (the author, 2026-12-17, "A stand-in zone"):*
+  `dlopen` runs a Chromium initializer that makes Chromium's allocator the default malloc zone:
+  it unregisters the system's default and purgeable zones and registers them again. In between,
+  a block those two gave out belongs to no registered zone, and its `free` on any other thread
+  ends oso inside Chromium's allocator: an extension being unpacked beside the load, or the main
+  thread. So before its first `dlopen`, `oso_platform::library` registers, once a process, a
+  stand-in for each of the two. Never the default, it answers for a block by asking its system
+  zone and frees it there, so such a block always has a registered owner. It mirrors
+  `malloc_zone_t` up to version 6, and a zone of an older version gets none. The helpers load
+  the framework through the same call.
 - **Settings oso fixes:** `external_message_pump`, the sandbox on, `root_cache_path` and
   `cache_path` in `profile/`, `browser_subprocess_path` to the base helper, no remote
   debugging port, and a fixed list of command-line switches. `OnBeforeCommandLineProcessing`
