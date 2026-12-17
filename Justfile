@@ -804,9 +804,6 @@ release-safety:
     # The hosted flows' hooks: a shorter orphan timeout, versions the hosts do not share, and a
     # late look for the hosts to attach (ADR 0312).
     markers="$markers OSO_DEV_HOST_ORPHAN_MS OSO_DEV_HOST_VERSIONS OSO_DEV_HOST_ATTACH_DELAY_MS"
-    # A dev instance that shows its window without taking the keyboard from the app in front,
-    # for checks that run beside the person's own apps.
-    markers="$markers OSO_DEV_NO_ACTIVATE"
     # The dev socket's keys and clicks posted to oso's own event queue, through a web page's keys
     # and into its view (ADR 0206).
     markers="$markers post-native-keys post-native-click"
@@ -819,8 +816,12 @@ release-safety:
     # in a build with the browser only (ADR 0206).
     browser_markers="$browser_markers OSO_DEV_SHOW_KEEP_HOST"
     # On macOS, the window layer's dev-only Carbon import, for the dev socket's secure input
-    # check (ADR 0070, ADR 0073).
-    if [ "$(uname -s)" = Darwin ]; then markers="$markers IsSecureEventInputEnabled"; fi
+    # check (ADR 0070, ADR 0073); and, also in macOS's window layer, a dev instance that shows its
+    # window without taking the keyboard from the app in front, for checks that run beside the
+    # person's own apps.
+    if [ "$(uname -s)" = Darwin ]; then
+        markers="$markers IsSecureEventInputEnabled OSO_DEV_NO_ACTIVATE"
+    fi
     tree() {
         cargo tree --locked --workspace --target all -e normal,build --prefix none \
             --format '{p} [{f}]' "$@" | sort -u
