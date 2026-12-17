@@ -652,6 +652,8 @@ mod fold_tests;
 #[cfg(test)]
 mod format_tests;
 #[cfg(test)]
+mod git_status_tests;
+#[cfg(test)]
 mod global_mark_tests;
 #[cfg(test)]
 mod grid_tests;

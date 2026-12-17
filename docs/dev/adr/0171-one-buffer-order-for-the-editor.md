@@ -1,6 +1,7 @@
 # 0171. One buffer order for the editor
 
-- Status: Accepted, amended by 0170 and 0245
+- Status: Accepted, amended by 0170 and 0245; amended 2026-12-17 (the window forgets the buffer
+  `q` leaves, see "Amendment (2026-12-17)")
 - Date: 2026-11-22
 
 ## Context
@@ -180,3 +181,9 @@ Each passage below stays in its ADR as written; what holds now follows it. The s
   in microseconds, so the list stays.
 - **Sorting by visibility in `oso-core`:** `dispatch` already reads which buffers the windows
   show, and only `C-x b` sorts so, so the core gives the plain order.
+
+## Amendment (2026-12-17): the window forgets the buffer `q` leaves
+
+`q` still buries the buffer it leaves. The window that stays now also forgets its place in that
+buffer, as Emacs's `switch-to-prev-buffer` with `bury` takes it out of the window's
+`prev-buffers`, so that a second `q` goes past it. See ADR 0245, "Amendment (2026-12-17)".

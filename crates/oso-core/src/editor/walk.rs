@@ -69,8 +69,10 @@ impl Editor {
     ///   to, as Emacs's `q` buries the buffer it leaves.
     ///
     /// After one of the first three, the window selected when the display came is selected
-    /// again, where it still can be. The buffer left goes to the end of the order. Returns it,
-    /// for `C-u q` to kill; `None` when nothing changed, with no other buffer to show.
+    /// again, where it still can be. The buffer left goes to the end of the order, and a window
+    /// that stays forgets where it was in it, as Emacs's `unrecord-window-buffer`, so that a
+    /// second `q` does not go back to it. Returns it, for `C-u q` to kill; `None` when nothing
+    /// changed, with no other buffer to show.
     pub fn quit_window(&mut self) -> Option<BufferId> {
         let index = self.tree_index();
         let here = self.windows[index].buffer();
@@ -117,17 +119,20 @@ impl Editor {
         self.window_moves_on();
         self.leave_side();
         self.window_shows_unrecorded(index, back);
+        self.windows[index].places_mut().forget(here);
         self.bury_buffer(here);
         Some(here)
     }
 
-    /// Shows `back` again in the window at `index`, as a display's record says, buries the
-    /// buffer it leaves, and selects `selected` again where it can (ADR 0245).
+    /// Shows `back` again in the window at `index`, as a display's record says, forgets where
+    /// the window was in the buffer it leaves, buries that buffer, and selects `selected` again
+    /// where it can (ADR 0245).
     fn quit_to(&mut self, index: usize, back: BufferId, selected: WindowId) {
         let here = self.windows[index].buffer();
         self.window_moves_on();
         self.leave_side();
         self.window_shows_unrecorded(index, back);
+        self.windows[index].places_mut().forget(here);
         self.bury_buffer(here);
         if let Some(selected) = self.quit_selects(selected) {
             self.select_window(selected);
