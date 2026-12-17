@@ -1,6 +1,8 @@
 //! Loading a shared library by its path, and finding its symbols, for CEF's framework, which
 //! oso loads only when the first page opens (ADR 0206). A library once loaded stays loaded for
-//! the life of the process: CEF cannot be unloaded, so there is no `dlclose`.
+//! the life of the process: CEF cannot be unloaded, so there is no `dlclose`. Before the first
+//! load, `stand_in` registers stand-ins for the system's malloc zones, as CEF's framework
+//! swaps the default zone while other threads free (ADR 0206, "Loading").
 //!
 //! Must not depend on: `clipboard`, `control`, `file_meta`, `privacy`, `process`, `text` or
 //! `window`.
@@ -10,6 +12,8 @@ use std::io;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::Path;
 use std::ptr::NonNull;
+
+mod stand_in;
 
 /// A shared library loaded into this process for good.
 #[derive(Debug)]
@@ -27,7 +31,7 @@ impl Library {
     /// Loads the library at `path`, binding all its symbols now (`RTLD_NOW`) and keeping them
     /// out of the process's global namespace (`RTLD_LOCAL`). Loading runs the library's
     /// initializers and may take seconds the first time the system sees its code, so never on
-    /// the UI thread.
+    /// the UI thread. The first call registers stand-ins for the system's malloc zones first.
     ///
     /// # Errors
     ///
@@ -43,6 +47,7 @@ impl Library {
         }
         let path = CString::new(path.as_os_str().as_bytes())
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "a NUL byte in the path"))?;
+        stand_in::register();
         // SAFETY: `path` is a NUL-terminated string that outlives the call. Loading runs the
         // library's initializers, which is what the caller asks for.
         let handle = unsafe { libc::dlopen(path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
