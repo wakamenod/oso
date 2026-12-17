@@ -14,7 +14,7 @@ use objc2_foundation::{
     NSString,
 };
 
-use super::{Delivery, State, input_source, quit};
+use super::{Delivery, State, input_source, quit, takes_focus};
 use crate::window::Event;
 
 pub(super) struct Ivars {
@@ -42,11 +42,13 @@ define_class!(
             // Only once launched, as winit does: set before, the window comes up later.
             app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
             // Launched from a terminal, an unbundled app is not in front unless it asks.
-            #[expect(
-                deprecated,
-                reason = "`activate` does not bring an unbundled app forward"
-            )]
-            app.activateIgnoringOtherApps(true);
+            if takes_focus() {
+                #[expect(
+                    deprecated,
+                    reason = "`activate` does not bring an unbundled app forward"
+                )]
+                app.activateIgnoringOtherApps(true);
+            }
             self.ivars().state.deliver(Delivery::Resume);
             // The person's choice of input source, from any app, as the system posts it.
             let name = NSString::from_str(input_source::CHANGED);

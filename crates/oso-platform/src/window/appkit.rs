@@ -446,6 +446,8 @@ impl State {
             return;
         };
         match request {
+            // A dev instance asked not to take the keyboard shows its window without making it key.
+            Request::Visible(true) if !takes_focus() => window.orderFront(None),
             Request::Visible(true) => window.makeKeyAndOrderFront(None),
             Request::Attention => {
                 // The request's number cancels it, which nothing does: it ends by itself once
@@ -577,4 +579,15 @@ impl State {
             .min();
         hooks.wake_at(wake);
     }
+}
+
+/// Whether oso takes the keyboard as it starts and shows its window: always, but in a dev build
+/// started with `OSO_DEV_NO_ACTIVATE` set, which neither activates nor makes its window key, and
+/// so leaves the keyboard to the app in front, for checks that run beside the person's own apps.
+fn takes_focus() -> bool {
+    #[cfg(feature = "dev")]
+    if std::env::var_os("OSO_DEV_NO_ACTIVATE").is_some() {
+        return false;
+    }
+    true
 }

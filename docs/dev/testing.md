@@ -335,6 +335,10 @@ the keyboard and mouse alone while it runs: real input reaches its windows too, 
 what you type goes into their buffers, which can fail a flow. End an instance you started by
 hand through its own exit (`oso ctl exit`), with no prompt or search open: one killed while one is
 cannot give the person's input source back ([ADR 0158](adr/0158-japanese-in-prompts-and-review-drafts.md)).
+A dev instance started by hand with `OSO_DEV_NO_ACTIVATE` set shows its window without taking
+the keyboard from the app in front: it does not activate, and its window is ordered front
+without becoming key. Its window shows as unfocused until the dev socket's `focus` gives it the focus
+in-process. No release build reads or holds the name (`just release-safety`).
 
 `just e2e-remote "TESTS" REF` runs chosen flows on the Mac in `OSO_PERF_HOST` instead, as
 `just perf-remote` does, so that their windows and input source switches stay off the Mac
