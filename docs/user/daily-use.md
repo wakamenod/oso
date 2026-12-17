@@ -1920,11 +1920,12 @@ window is narrow. A window that shows a web page has no
 header: the page fills it. Floats and the minibuffer's completion stay clear of the headers on
 the top row. A change applies at once.
 
-For now, while the window you are in shows a web page, what its header would say shows
-nowhere: the page's state (whether it is secure, where your keys go, how far it has loaded, its
-zoom and its downloads) and oso's own marks (`Agent`, `● REC`, the sessions that need you, the
-space, `⚠ Agent asks · C-c C-j`). Select another window to see oso's marks, or set
-`window_line = "modeline"`, which brings both back. A later change draws them over the page.
+What a web page's header would say is drawn over the page, in a chip. While you are in its
+window, the chip at its top right says oso's own marks (`Agent`, `● REC`, the sessions that need
+you, `⚠ Agent asks · C-c C-j`), then the page's state: whether it is secure, its site, its path
+and its title, how far it has loaded, where your keys go, its zoom and its downloads, then the
+space. A page in a window you are not in shows its name at its top left, and is dimmed as other
+windows are. Clicks, the wheel and typing go through the chips to the page.
 
 ## Messages as toasts
 
@@ -2198,9 +2199,9 @@ that scrolls on its own, or the whole page. A site's own keys on these letters, 
 GitHub's `j` and `k`, reach it after `C-q`. `C-x`, `M-x`, `C-c`, `C-g`, `C-u` and `C-h` are
 always oso's.
 
-A page has no header, so for now its state shows only with `[ui] window_line = "modeline"`,
-on its modeline (see [The header at the top](#the-header-at-the-top)). The selected page's
-state ends with where your keys go: `field` while you type in a field of
+A page has no header: its state shows in the chip at its top right, or on its modeline with
+`[ui] window_line = "modeline"` (see [The header at the top](#the-header-at-the-top)). The
+selected page's state ends with where your keys go: `field` while you type in a field of
 the page, `page` while the keys above work, `oso` while a prompt, link hints, a menu or a key
 sequence of oso's takes them, and `C-q` after `C-q`. To leave a field, press `ESC`; if the page
 uses `ESC` itself there, as to close its own menu, press `C-g`.

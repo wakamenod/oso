@@ -110,12 +110,16 @@ top rows take clicks as any other row does
   floats go, then leaves the top row's headers out instead of the bottom row's modelines.
   `"modeline"` keeps the row at the bottom. The config's default is the header; oso-core's
   `WindowLine::default()` stays the modeline, so a test lays windows out as before unless it
-  asks for headers, as the text-grid snapshots do. Follow-up, until ADR 0313's L3 draws its
-  pill and status chip over a page: while the selected window shows a page, which has no
-  header, the page's state (its security, where the keys go, loading, zoom, downloads) and the
-  frame's marks (`Agent`, `● REC`, the sessions' `⚠`/`●`, the space, `⚠ Agent asks · C-c
-  C-j`) show nowhere; only the warnings move to the echo row. `window_line = "modeline"`
-  brings them back.
+  asks for headers, as the text-grid snapshots do. What a page's header would say is drawn
+  over the page instead (ADR 0313, L3, as amended): the selected page's status chip, at its top
+  right, says the frame's marks (`Agent` or `⚠ Agent asks · C-c C-j`, `● REC`, the sessions'
+  `⚠`/`●`), the whole page line and the space; a page not selected has its name pill at its top
+  left, and is dimmed by `[ui] inactive_dim`. The warnings stay on the echo row. After each
+  frame, `app/draw/pages/dress.rs` reads them from the frame's statuses, and
+  `app/browser/pages/dress.rs` draws the chips in oso's font (`dress/chips.rs`) and gives
+  them, and the dim, to the page's `ChildView`, whose overlay view, just above the page's view,
+  takes no event (`oso-platform`'s `window/appkit/overlay.rs`). Under `"modeline"` a page keeps
+  its modeline and has no chip.
 - With two windows or more, each window not in use has its text, gutter, sign column,
   placeholder, footer, pictures and modeline dimmed `[ui] inactive_dim` of the way toward their
   paper, 0.12 by default (ADR 0298). In use are the selected window, or the one beneath a
@@ -1244,8 +1248,8 @@ plan.txt        2 days ago  exit      420 B  not open         /home/me/notes/pla
     end first), the mode, the server's state, the region's size and the position, in that
     order, then cuts the name in its middle, keeping its extension (`minibuffer::cut_middle`).
   - A window not selected keeps its warnings, its pill and its error and warning counts.
-  - A window that shows a page has no header (ADR 0314). Until ADR 0313's L3, a selected
-    page's state and the frame's marks show nowhere; see "Windows" above.
+  - A window that shows a page has no header (ADR 0314): its chip over the page says what the
+    header would; see "Windows" above.
 - The region's size, `2L 7c`, while the selected window's region shows: the primary region's
   lines touched and characters, from the rope in logarithmic time (`Status::region`). It
   follows the position in the header and the state in the modeline, so a narrow row loses it

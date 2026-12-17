@@ -1,6 +1,7 @@
 # 0314. What the pane header shows beyond ADR 0300
 
-- Status: Accepted (the author, 2026-12-13, through the orchestrator)
+- Status: Accepted (the author, 2026-12-13, through the orchestrator); "A selected page's
+  chip, as amended" (2026-12-17)
 - Date: 2026-12-13
 
 ## Context
@@ -201,6 +202,17 @@ Folded into 0300's:
   ADR 0313's L3, an unselected page has no name on it.
 - A message over a selected page keeps the echo row until floats can be drawn over a live
   page (ADR 0315).
+
+## A selected page's chip, as amended
+
+Amended on 2026-12-17, by the author's choice through the orchestrator: with §2's "Selected,
+the page has only its card's focused edge", the person could not see which page they were on,
+nor the frame's marks. What holds now: a window that shows a page still has no header row,
+selected or not, and nothing reflows. The selected page has a status chip at its top right,
+over the page, that says the whole page line and the frame's marks, as its header would; the
+one not selected has its name pill and is dimmed. Both are ADR 0313's overlay (ADR 0313, "The
+selected page's chip, as amended"). §2's "Until L3 lands" and the Consequences' "until ADR
+0313's L3, an unselected page has no name on it" no longer hold: L3 is built.
 
 ## Alternatives considered
 

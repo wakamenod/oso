@@ -55,7 +55,7 @@ pub(super) use capture::NotCaptured;
 pub(super) use images::{ImageDrawn, ImageShows};
 pub(super) use pages::PageDrawn;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-pub(super) use pages::PageShows;
+pub(super) use pages::{Corner, PageDress, PageShows, page_dresses};
 #[cfg(any(unix, windows))]
 pub(super) use thumbs::THUMB_IDS;
 pub(super) use thumbs::{Room, ThumbDrawn, block_key, room_of};
@@ -588,7 +588,7 @@ impl App {
         }
         self.frame_of_requests_drawn(whole);
         self.take_thumbs_seen();
-        // A float over a page's view hides it for the page's snapshot (ADR 0206, B3c).
+        // Pages' views: hidden under a float (ADR 0206, B3c), and their dress (ADR 0313).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.take_covered_pages();
     }

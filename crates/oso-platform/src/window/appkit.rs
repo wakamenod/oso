@@ -23,6 +23,8 @@ mod input_client;
 mod input_source;
 mod key_text;
 mod keys;
+#[cfg(feature = "browser")]
+mod overlay;
 mod pointer;
 mod pointer_shape;
 #[cfg(feature = "dev")]
@@ -57,6 +59,8 @@ use delegates::{AppDelegate, WindowDelegate};
 #[cfg(feature = "browser")]
 pub use embed::{ChildView, hide_foreign_window};
 pub use handles::{Control, RenderTarget, Waker, Window};
+#[cfg(feature = "browser")]
+pub use overlay::OverlayChip;
 #[cfg(feature = "browser")]
 pub use pump::Pump;
 use runloop::Hooks;

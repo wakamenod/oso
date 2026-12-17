@@ -1,6 +1,6 @@
 //! What a frame takes in around it: before it is built, the loads, the terminals' snapshots and
 //! the sessions, and what the windows of web pages and pictures show; after it, the page views
-//! a float covered, and the first frame's time (ADR 0258: taken in after the drawable came).
+//! a float covered and what is drawn over the pages' views, and the first frame's time (ADR 0258: taken in after the drawable came).
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
@@ -48,7 +48,8 @@ impl App {
         }
     }
 
-    /// After a frame: the page windows a float covered in it hide their pages' views.
+    /// After a frame: the page windows a float covered in it hide their pages' views, and each
+    /// page's dim and chip are what the frame's statuses say (ADR 0313).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     pub(super) fn take_covered_pages(&mut self) {
         let Some(view) = self.view.as_mut() else {
@@ -59,6 +60,7 @@ impl App {
         if let Some(view) = self.view.as_mut() {
             view.cells.covered = covered;
         }
+        self.dress_pages();
     }
 
     /// Before a frame is built: takes in what the loads, the terminals and the sessions have

@@ -12,7 +12,7 @@ use oso_render::{Face, MarkedLines, PaneContent, Span};
 /// The face of the frame's agent mark: an agent's question that waits for the person, `⚠ Agent
 /// asks`, in the face of a session that needs them (ADR 0315); else `Agent` bright while one is
 /// connected.
-pub(super) fn agent_face(status: &Status) -> Face {
+pub(in crate::app::draw) fn agent_face(status: &Status) -> Face {
     match () {
         () if status.agent.starts_with('⚠') => Face::SessionAlert,
         () if status.agent_connected => Face::Warning,

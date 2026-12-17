@@ -190,6 +190,21 @@ impl Theme {
         self.float_background
     }
 
+    /// `face`'s foreground and background in sRGB bytes: for what oso draws outside its
+    /// renderer, as the chips over a web page (ADR 0313).
+    pub fn face_srgb(&self, face: Face) -> ([u8; 3], [u8; 3]) {
+        let bytes = |[r, g, b, _]: [f32; 4]| {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "a value from 0 to 1, scaled, is from 0 to 255"
+            )]
+            let byte = |value: f32| (encode(value.clamp(0.0, 1.0)) * 255.0).round() as u8;
+            [byte(r), byte(g), byte(b)]
+        };
+        (bytes(self.foreground(face)), bytes(self.background(face)))
+    }
+
     /// The colour of `face`'s coverage glyphs.
     pub(crate) fn foreground(&self, face: Face) -> [f32; 4] {
         self.foreground[index(face)]
@@ -1508,6 +1523,22 @@ pub(crate) mod tests {
 
     /// A float's background, as the host measures the lists' icons against it (ADR 0253), is
     /// the palette's, in sRGB bytes.
+    #[test]
+    fn a_face_s_colours_are_given_in_the_srgb_bytes_its_theme_names() {
+        for source in &SOURCES {
+            let theme = Theme::resolve(source);
+            for face in [Face::Text, Face::Float, Face::Warning, Face::Modeline] {
+                let (fg, bg) = (source.faces)(face);
+                assert_eq!(
+                    theme.face_srgb(face),
+                    ((source.palette)(fg).bytes(), (source.palette)(bg).bytes()),
+                    "{} {face:?}",
+                    source.name
+                );
+            }
+        }
+    }
+
     #[test]
     fn a_float_s_background_is_given_in_srgb_bytes() {
         let backgrounds: Vec<_> = themes().iter().map(Theme::float_background).collect();

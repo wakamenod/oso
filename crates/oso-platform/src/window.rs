@@ -20,7 +20,7 @@ mod pace;
 #[cfg(target_os = "macos")]
 mod utf16;
 #[cfg(all(target_os = "macos", feature = "browser"))]
-pub use appkit::{ChildView, Pump, hide_foreign_window};
+pub use appkit::{ChildView, OverlayChip, Pump, hide_foreign_window};
 #[cfg(target_os = "macos")]
 pub use appkit::{Control, RenderTarget, Waker, Window, run};
 pub use pace::{DEFAULT_REFRESH, FrameGate, Refreshes, refresh_interval};

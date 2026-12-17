@@ -28,7 +28,10 @@ use super::background::{Hidden, hidden_past};
 use super::names::{page_name, scheme_of, shown_text, without_userinfo};
 use super::{Phase, points, whole_pixels};
 
+mod dress;
 mod notes;
+
+pub(super) use dress::Dress;
 
 /// The window a page's view covers the text of, and that text's place in pixels: x, y, width
 /// and height.
@@ -98,6 +101,8 @@ pub(super) struct Page {
     pub(super) unseen: bool,
     /// The zoom oso set it to, and for which host (ADR 0313, "Zoom").
     pub(super) zoom: super::zoom::Zoomed,
+    /// What its view's overlay was last asked to show (ADR 0313).
+    pub(super) dressed: Option<dress::Dressed>,
 }
 
 impl Page {
@@ -132,6 +137,7 @@ impl Page {
             calendar: false,
             unseen: false,
             zoom: super::zoom::Zoomed::default(),
+            dressed: None,
         }
     }
 
@@ -397,6 +403,8 @@ impl App {
         child.set_frame(x, y, width, height);
         page.id = Some(id);
         page.view = Some(child);
+        // A new view has no overlay yet.
+        page.dressed = None;
         page.place = Some((window, frame));
         page.hidden_since = None;
         page.discarded = false;
@@ -659,6 +667,7 @@ mod tests {
             calendar: false,
             unseen: false,
             zoom: super::super::zoom::Zoomed::default(),
+            dressed: None,
         }
     }
 

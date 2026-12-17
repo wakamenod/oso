@@ -53,7 +53,7 @@ pub(in crate::app::draw) fn dim_not_in_use(editor: &Editor, dim: f32, panes: &mu
 
 /// Whether the window `id` is `in_use`, the window keys go to or the one beneath the prompts,
 /// or one of the windows of its card: a dock and its host (ADR 0170).
-pub(super) fn is_in_use(editor: &Editor, in_use: &Window, id: WindowId) -> bool {
+pub(in crate::app::draw) fn is_in_use(editor: &Editor, in_use: &Window, id: WindowId) -> bool {
     if id == in_use.id() {
         return true;
     }
