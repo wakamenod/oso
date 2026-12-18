@@ -1,12 +1,12 @@
-//! Starting a review in a space whose orchestrator is recorded (ADR 0163), with `git_agent`'s
-//! fake `claude` as the orchestrator: `C-u C-c a v` takes the space's one repository and opens
-//! `review-start`'s menu, whose `.` opens the review menu for this checkout, and whose `p`
-//! finds the worktree a pull request's head is checked out in, against a stand-in `gh`, and
-//! opens its review there.
+//! Starting a review in a space whose orchestrator is recorded (ADR 0163, ADR 0322), with
+//! `git_agent`'s fake `claude` as the orchestrator: `C-u C-c a v` opens `review-start`'s menu,
+//! whose `.` opens the review menu for this checkout, and whose `p` lists the space's pull
+//! requests, or takes a number typed, and finds the worktree its head is checked out in,
+//! against a stand-in `gh`, and opens its review there.
 //!
 //! Must not depend on: the app's internals, a real `gh` or the network: the pull request's
-//! commits are this clone's own. The default repository, the worktrees listed and the head's
-//! worktree have their own tests.
+//! commits are this clone's own. The rows listed, the default repository, the worktrees listed
+//! and the head's worktree have their own tests.
 
 use std::fs;
 use std::path::Path;
@@ -14,7 +14,7 @@ use std::path::Path;
 use super::git_agent::FAKE;
 use super::harness::App;
 use super::review_pr::{stand_in_gh, tip};
-use super::spaces::{PrivateRoot, answer, space};
+use super::spaces::{PrivateRoot, answer, answer_listed, space};
 use super::worktrees::{Flow, terminal};
 
 /// A flow whose space root is private, with git's identity set in its repository.
@@ -103,15 +103,13 @@ fn in_a_space_p_opens_a_pull_request_on_the_worktree_its_head_is_checked_out_in(
     orchestrated(&mut app);
     show(&mut app, &repo.join("README.md"), "repo");
 
+    // The space has no pull request recorded: a number typed.
     app.send_keys("C-u C-c a v");
     app.wait_for("review-start's menu", |state| {
         state["menu"] == "review-start"
     });
     app.send_keys("p");
-    app.wait_for("the number's prompt", |state| {
-        super::worktrees::asks(state).is_some_and(|p| p.starts_with("Review pull request #"))
-    });
-    app.send_keys("7 RET");
+    answer(&mut app, "Review pull request (a row, or #N):", "7");
     let name = "*review: pull request #7 feature-tree*";
     app.wait_for("the review on the head's worktree", |state| {
         state["buffer"]["name"] == name
@@ -126,5 +124,26 @@ fn in_a_space_p_opens_a_pull_request_on_the_worktree_its_head_is_checked_out_in(
         "{}",
         echo(&state)
     );
+
+    // Added to the space by hand, it is a row, labelled with its repository: picked, the same
+    // review shows again.
+    app.send_keys("C-c a p");
+    app.wait_for("*pulls* of the space", |state| {
+        (state["buffer"]["name"].as_str()).is_some_and(|name| name.starts_with("*pulls: "))
+    });
+    app.send_keys("+");
+    answer(&mut app, "Add pull request (NUMBER or REPO#NUMBER):", "7");
+    app.wait_for("the add", |state| {
+        state["echo"] == "Added PR #7: the space waits on it too"
+    });
+    app.send_keys("C-u C-c a v");
+    app.wait_for("review-start's menu again", |state| {
+        state["menu"] == "review-start"
+    });
+    app.send_keys("p");
+    answer_listed(&mut app, "Review pull request (a row, or #N):", "repo #7");
+    app.wait_for("the same review", |state| state["buffer"]["name"] == name);
+    let names = app.state()["buffers"].to_string();
+    assert!(!names.contains("feature-tree*<2>"), "{names}");
     flow.exit_with(0);
 }

@@ -118,8 +118,11 @@ impl App {
     /// modeline may name one.
     pub(super) fn projects_found(&mut self) {
         let (answers, roots) = self.projects.take();
-        // A start in a space's repository or worktree (ADR 0163).
+        // A pull request's head's worktree (ADR 0321), or a start in a space's repository or
+        // worktree (ADR 0163).
         if !roots.is_empty() {
+            let mut roots = roots;
+            self.head_roots_found(&mut roots);
             self.review_roots_found(roots);
             self.request_redraw();
         }

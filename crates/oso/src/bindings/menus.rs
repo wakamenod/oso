@@ -269,16 +269,16 @@ const REVIEW: BuiltInMenu = BuiltInMenu {
     describe: Some(crate::commands::review::review_menu),
 };
 
-/// What of a space's repository to review (ADR 0163): `review-layout` opens it in a space whose
-/// orchestrator is recorded, once the repository is chosen; `w` and `.` open the review menu
-/// for the worktree.
+/// What of a space's repositories to review (ADR 0163, ADR 0322): `review-layout` opens it in a
+/// space whose orchestrator is recorded; `p` lists the space's pull requests, and `w` and `.`
+/// open the review menu for a worktree.
 const REVIEW_START: BuiltInMenu = BuiltInMenu {
     name: crate::commands::review::REVIEW_START_MENU,
     title: "Review",
     groups: &[(
         "Review",
         &[
-            exit("p", "review-pull-request", "a pull request\u{2026}"),
+            exit("p", "review-space-pull-request", "a pull request\u{2026}"),
             exit("w", "review-worktree", "a worktree\u{2026}"),
             exit(".", "review-checkout", "this checkout"),
         ],

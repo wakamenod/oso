@@ -960,22 +960,22 @@ removed; once git may be deleting, it asks first, as the worktree is then left h
 | `b` | The branch against its base |
 | `c` | One commit |
 | `r` | A range of commits, `FROM..TO` |
-| `p` | A pull request, by its number, through `gh` |
+| `p` | A pull request, by its number, through `gh`: it opens on the worktree its head is checked out in, else here, and says why |
 | `B` | Take a new baseline now |
 
 Each is a command too, such as `M-x review-uncommitted`. Reviews run git, so the project must
 be trusted. `C-c a c` takes a baseline when it starts a session at the root of a trusted
 project, so `D` shows what that session changed.
 
-In a space with an orchestrator, `C-c a v` (with no review left or saved, or `C-u C-c a v`) first asks
-which of the space's trusted repositories to review, only when it has two or more, with the
-selected file's repository offered by `M-n`. Then a small menu asks what of it:
+In a space with an orchestrator, `C-c a v` (with no review left or saved, or `C-u C-c a v`) opens
+a small menu of what to review in the space's trusted repositories. Each row names its
+repository, so picking it picks the repository:
 
 | Key | Reviews |
 |---|---|
-| `p` | A pull request, by its number: it opens on the worktree its head is checked out in, so `RET` goes into that worktree's files |
-| `w` | A worktree, by completion, then the review menu above for it |
-| `.` | This checkout: the selected file's worktree of the repository, else its main checkout, then the review menu |
+| `p` | A pull request of the space, as `C-c a p` lists them, open ones first: pick a row, or type a number (of the current file's repository) or `NAME #N`. It opens on the worktree its head is checked out in, so `RET` goes into that worktree's files; else on the repository's main checkout, and says why |
+| `w` | A worktree of any of the space's repositories, by completion, then the review menu above for it |
+| `.` | This checkout: the selected file's worktree, then the review menu; from elsewhere, the one repository's main checkout, or with several, `w`'s list |
 
 So the menu works from the orchestrator's terminal too, which is in no repository.
 

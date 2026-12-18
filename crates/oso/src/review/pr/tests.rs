@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 use oso_platform::process::Executable;
 
 use super::{
-    Asking, Meanwhile, PrFound, PullFrom, Waits, fetch_failure, fetch_words, head_worktree_with,
-    plain_branch, read_sides, resolve_with,
+    Asking, HeadPlace, Meanwhile, PrFound, PullFrom, Waits, fetch_failure, fetch_words,
+    head_worktree_with, plain_branch, read_sides, resolve_with,
 };
 use crate::git::{Gh, GhRepo, Git, Id, PullTarget};
 use crate::review::scope::{New, ScopeError, Sides};
@@ -148,8 +148,8 @@ impl Bench {
         (resolved, idle, fetched)
     }
 
-    /// Where `number`'s head is checked out, as a start in a space finds it before opening.
-    fn head_worktree(&self, number: u64) -> Option<PathBuf> {
+    /// Where `number`'s head is checked out, as a review of it finds it before opening.
+    fn head_worktree(&self, number: u64) -> HeadPlace {
         let (gh, target) = (self.gh(), self.target("origin"));
         let from = PullFrom {
             gh: &gh,
@@ -161,8 +161,10 @@ impl Bench {
             stop: &|| false,
             tell: &mut tell,
         };
-        let found = head_worktree_with(&self.git(), &from, number, &mut waits).unwrap();
-        found.map(|path| fs::canonicalize(path).unwrap())
+        match head_worktree_with(&self.git(), &from, number, &mut waits).unwrap() {
+            HeadPlace::At(path) => HeadPlace::At(fs::canonicalize(path).unwrap()),
+            other => other,
+        }
     }
 
     fn resolve(&self, number: u64, remote: &str) -> Result<(Sides, PrFound), ScopeError> {
@@ -546,26 +548,33 @@ fn a_run_of_gh_a_stop_left_waiting_is_taken_up_not_started_again() {
 fn a_start_in_a_space_finds_the_worktree_holding_the_head_before_opening() {
     let (bench, (_, base, head)) = Bench::branched("pr-head-worktree");
     bench.answer(7, &base, &head, "feature", false);
-    assert_eq!(bench.head_worktree(7), None, "no worktree has feature");
+    assert_eq!(
+        bench.head_worktree(7),
+        HeadPlace::Nowhere,
+        "no worktree has feature"
+    );
     let tree = bench.repo.dir.join("feature-tree");
     let path = tree.to_str().unwrap();
     bench.repo.git(&["worktree", "add", "-q", path, "feature"]);
     assert_eq!(
         bench.head_worktree(7),
-        Some(fs::canonicalize(&tree).unwrap())
+        HeadPlace::At(fs::canonicalize(&tree).unwrap())
     );
     // A fork's head of that name is another branch.
     bench.answer(7, &base, &head, "feature", true);
-    assert_eq!(bench.head_worktree(7), None);
-    // A branch of that name that does not hold the head is another branch too.
+    assert_eq!(bench.head_worktree(7), HeadPlace::Fork);
+    // The worktree of that branch does not hold a head past it.
     bench.answer(7, &base, &base, "feature", false);
-    assert_eq!(bench.head_worktree(7), None);
+    assert_eq!(bench.head_worktree(7), HeadPlace::NotHeld);
+    // A head this clone lacks is checked out nowhere.
+    bench.answer(7, &base, &"f".repeat(40), "feature", false);
+    assert_eq!(bench.head_worktree(7), HeadPlace::Nowhere);
     // Checked out here, holding the head: the root itself.
     bench.repo.git(&["worktree", "remove", "-f", path]);
     bench.repo.git(&["checkout", "-q", "feature"]);
     bench.answer(7, &base, &head, "feature", false);
     assert_eq!(
         bench.head_worktree(7),
-        Some(fs::canonicalize(&bench.repo.root).unwrap())
+        HeadPlace::At(fs::canonicalize(&bench.repo.root).unwrap())
     );
 }

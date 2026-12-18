@@ -84,15 +84,16 @@ pub(super) fn scope_of(
     })
 }
 
-/// What the echo area says of a review's pull request: the fixed words first, then the branch
-/// and the title, escaped, so that neither reads as the words oso says of it.
-pub(super) fn found_said(found: &PrFound) -> String {
+/// What the echo area says of a review's pull request: the fixed words first, with `why` its
+/// head is not checked out where the review opened (ADR 0321, A), then the branch and the
+/// title, escaped, so that neither reads as the words oso says of it.
+pub(super) fn found_said(found: &PrFound, why: Option<&str>) -> String {
     let title = one_line(&row_text(&found.title), MAX_NAME);
     let branch = one_line(&row_text(&found.head_branch), MAX_NAME);
-    let shown = if found.head_checked_out {
-        "checked out here, so the work tree shows"
-    } else {
-        "its head commit shows"
+    let shown = match why {
+        _ if found.head_checked_out => "checked out here, so the work tree shows".to_owned(),
+        Some(why) => format!("its head commit shows, as its {why}"),
+        None => "its head commit shows".to_owned(),
     };
     format!(
         "Reviewing #{}, {shown} \u{b7} {branch} \u{b7} {title}",

@@ -200,8 +200,10 @@ pub(in crate::app) struct Reviews {
     /// A question's Enter that waits, and one held for an orchestrator being resumed
     /// (ADR 0163).
     pub(super) asking: super::ask::Asking,
-    /// A start in a space between its steps (ADR 0163).
+    /// A start in a space between its steps (ADR 0163, ADR 0322).
     pub(super) starting: super::start::Starting,
+    /// The looks for pull requests' heads before their reviews open (ADR 0321, A).
+    pub(super) looking: super::head::Looking,
     /// The saved reviews' store and list (step 6).
     pub(super) keep: super::keep::Keep,
     /// The reviews a restart carried, waiting for their projects (step 6).

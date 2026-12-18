@@ -88,7 +88,7 @@ pub const COMMANDS: &[Command] = &[
     ),
     command!(
         "git-pr-review",
-        "In a pull request's buffer, or at a pull request in a list, review its changes (`r`), as `review-pull-request` does.",
+        "In a pull request's buffer, or at a pull request in a list, review its changes (`r`), as `review-pull-request` does: on the worktree its head is checked out in, else on this project, and the echo area says why.",
         review
     ),
     command!(

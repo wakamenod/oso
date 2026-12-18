@@ -250,30 +250,45 @@ fn start_notes(editor: &Editor) -> Notes {
 
 #[cfg(unix)]
 #[test]
-fn review_start_names_the_repository_and_needs_two_worktrees_for_w() {
+fn review_start_names_the_space_and_its_one_repository_and_needs_two_worktrees_for_w() {
     use oso_core::complete::Candidate;
 
     use crate::commands::review::REVIEW_WORKTREES_LIST;
 
-    let (mut editor, project) = in_project(true);
-    // Heads: p w .
+    let (mut editor, _) = in_project(true);
+    let list = |editor: &mut Editor, rows: &[(&str, &str)]| {
+        let rows: Arc<[Candidate]> = (rows.iter())
+            .map(|(path, name)| Candidate::new(*path, "", *name))
+            .collect();
+        editor.set_listed(REVIEW_WORKTREES_LIST, rows);
+    };
+    // Heads: p w . ; nothing listed, as once a start ended.
     let shown = start_notes(&editor);
-    assert_eq!(shown.line, None);
+    assert_eq!(shown.line.as_deref(), Some("Review"));
     assert!((0..3).all(|head| note(&shown, head).1.is_some()));
-    editor.set_review_target(Some(project));
+    // One repository with one worktree: it is named, and `.` reviews it.
+    editor.set_front_space("oso-2");
+    list(&mut editor, &[("/home/me/src/oso", "oso")]);
     let shown = start_notes(&editor);
     assert_eq!(
         shown.line.as_deref(),
-        Some("Review \u{b7} oso \u{b7} ~/src/oso")
+        Some("Review \u{b7} oso-2 \u{b7} oso \u{b7} ~/src/oso")
     );
-    assert!(shown.get(0).is_none());
+    assert!(shown.get(0).is_none() && shown.get(2).is_none());
     assert_eq!(note(&shown, 1).1, Some("one worktree: . reviews it"));
-    let two: Arc<[Candidate]> = ["/home/me/src/oso", "/home/me/src/oso-wt"]
-        .iter()
-        .map(|path| Candidate::new(*path, "", ""))
-        .collect();
-    editor.set_listed(REVIEW_WORKTREES_LIST, two);
+    list(
+        &mut editor,
+        &[("/home/me/src/oso", "oso"), ("/home/me/src/oso-wt", "oso")],
+    );
     assert!(start_notes(&editor).get(1).is_none());
+    // Two repositories: the space alone, each row naming its own.
+    list(
+        &mut editor,
+        &[("/home/me/src/oso", "oso"), ("/home/me/src/web", "web")],
+    );
+    let shown = start_notes(&editor);
+    assert_eq!(shown.line.as_deref(), Some("Review \u{b7} oso-2"));
+    assert!((0..3).all(|head| shown.get(head).is_none()));
 }
 
 #[test]

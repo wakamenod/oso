@@ -253,15 +253,15 @@ fn what_is_said_of_a_pull_request_puts_its_escaped_title_last() {
         head: crate::git::Id::parse(&[b'a'; 40]).unwrap(),
     };
     assert_eq!(
-        found_said(&found("Add b", "feature", false)),
+        found_said(&found("Add b", "feature", false), None),
         "Reviewing #7, its head commit shows \u{b7} feature \u{b7} Add b"
     );
     assert_eq!(
-        found_said(&found("Add b", "feature", true)),
+        found_said(&found("Add b", "feature", true), None),
         "Reviewing #7, checked out here, so the work tree shows \u{b7} feature \u{b7} Add b"
     );
     // A title or branch holding a line break, an escape or a reordering mark says none.
-    let said = found_said(&found("x\n\u{1b}[2J\u{202e}y", "f\u{202e}\n", false));
+    let said = found_said(&found("x\n\u{1b}[2J\u{202e}y", "f\u{202e}\n", false), None);
     assert!(!said.contains(['\n', '\u{1b}', '\u{202e}']), "{said:?}");
     assert!(
         said.starts_with("Reviewing #7, its head commit shows \u{b7} "),
@@ -269,10 +269,21 @@ fn what_is_said_of_a_pull_request_puts_its_escaped_title_last() {
     );
     // A branch that spells oso's words comes after them.
     let spelled = "a,\u{3000}checked\u{3000}out\u{3000}here";
-    let said = found_said(&found("t", spelled, false));
+    let said = found_said(&found("t", spelled, false), None);
     assert!(
         said.starts_with("Reviewing #7, its head commit shows \u{b7} "),
         "{said:?}"
+    );
+    // Why its head is not checked out where it opened, in oso's words, before the branch; not
+    // once it is checked out there.
+    let why = Some(super::head::NOWHERE);
+    assert_eq!(
+        found_said(&found("Add b", "feature", false), why),
+        "Reviewing #7, its head commit shows, as its head is checked out in no worktree here \u{b7} feature \u{b7} Add b"
+    );
+    assert!(
+        found_said(&found("Add b", "feature", true), why)
+            .starts_with("Reviewing #7, checked out here, so the work tree shows \u{b7} ")
     );
     let said = fetching_said(7, "up\u{1b}[31mstream");
     assert!(!said.contains('\u{1b}'), "{said:?}");
