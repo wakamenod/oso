@@ -17,7 +17,7 @@ use super::super::laid::{SlotKinds, lay_out_kept, layout_state, put_at, slot_sho
 use super::super::loaded::{Source, source_fits};
 use super::super::windows::fit_slot_to;
 use super::super::{enter, restore};
-use super::{columns, editor, windows};
+use super::{anywhere, columns, editor, windows};
 use crate::review::saved::{SavedLayout, SlotShows};
 use crate::sessions::spaces::kept::Kept;
 
@@ -68,7 +68,7 @@ fn again(
     layout: &SavedLayout,
     find: Option<BufferId>,
 ) {
-    assert!(enter(editor, kept, review));
+    assert!(enter(editor, kept, review, anywhere()));
     assert!(lay_out_kept(editor, kept, review, layout, None, |_, _| {
         find
     }));
@@ -79,7 +79,7 @@ fn a_layout_left_comes_back_with_its_slot_s_line_rows_above_width_and_selection(
     let (mut editor, review, _, _) = editor();
     let source = file(&mut editor, SOURCE, 200);
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let [(left, ..), (slot, ..)] = windows(&editor)[..] else {
         panic!("two windows");
     };
@@ -136,7 +136,7 @@ fn a_layout_left_comes_back_with_its_slot_s_line_rows_above_width_and_selection(
 fn nothing_that_may_hold_secrets_is_kept_or_shown_again() {
     let (mut editor, review, _, _) = editor();
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let slot = windows(&editor)[1].0;
     let none = HashSet::new();
     // A buffer that may hold secrets is kept as nothing.
@@ -283,7 +283,7 @@ fn a_layout_continued_from_memory_gives_the_slot_back_its_own_cursor_mark_and_go
     let (mut editor, review, _, _) = editor();
     let source = file(&mut editor, SOURCE, 200);
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let slot = windows(&editor)[1].0;
     editor.show_in(slot, source);
     // As a jump and `C-n` leave it: the place jumped from on the mark, a goal column.
@@ -302,7 +302,7 @@ fn a_layout_continued_from_memory_gives_the_slot_back_its_own_cursor_mark_and_go
     let left_as = state(&editor, &kept, review).unwrap();
     let seen = super::super::laid::slot_seen(&editor, &kept, review);
     restore(&mut editor, &mut kept).unwrap();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     assert!(lay_out_kept(
         &mut editor,
         &mut kept,
@@ -323,7 +323,7 @@ fn a_layout_continued_from_memory_gives_the_slot_back_its_own_cursor_mark_and_go
         text: "fn more() {}\n",
     };
     editor.apply_edits(source, &[edit]).unwrap();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     assert!(lay_out_kept(
         &mut editor,
         &mut kept,

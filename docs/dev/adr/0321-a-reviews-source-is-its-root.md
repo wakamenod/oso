@@ -1,0 +1,191 @@
+# 0321. A review's source is its root
+
+- Status: Accepted (the author, 2026-12-18, through the space's orchestrator)
+- Date: 2026-12-18
+
+## Context
+
+The author reviews a worker's change in a space: the orchestrator has an implementer change a
+worktree, and the author opens a review of it. While reviewing, the source oso shows is
+sometimes not the source under review: a file of the main checkout, on another branch, beside a
+diff of the worktree. The author asked for this to be solved by how oso works, not by words to
+agents.
+
+A review reads its two sides from one root, the project it was opened on
+([ADR 0122](0122-agent-review.md)): the old side's blobs, and the new side's blobs at a commit, the
+index, or the root's work tree. The stream, the two panes and their whole files
+([ADR 0201](0201-a-reviews-two-panes-show-whole-files.md)) all show that reading, so they always
+agree with each other. What showed another version, from the code:
+
+- **`RET` opens the root's file, whatever version the review shows.** In a review whose new side is
+  a commit (a commit, a range, what changed since, and a pull request whose head is not checked
+  out at the root), `RET` goes to "the checkout's file" (ADR 0122, step 3, Q4; ADR 0167, "The
+  source": "Nothing asks git whether the checkout holds the commit"). The slot then shows an
+  editable buffer of another version, and only the echo area says so.
+- **A pull request's review opens on the project it was asked from.** Only review-start's `p`
+  looks for the worktree the head is checked out in ([ADR 0163](0163-reviews-in-a-space.md)). The
+  review menu's `p`, and `r` in a pull request's buffer or `*pull requests*`, open on the
+  selected buffer's project, most often the main checkout. The review's thread then finds the
+  head's worktree anyway, and `Q` and `C-c C-c` name it, while `RET` opens the main checkout's
+  file.
+- **Review-start's `p` falls back to the main checkout without a word** when no worktree is
+  found: the head branch is checked out under another name, the worktree's `HEAD` does not hold
+  the pushed head (an amend or a rebase not pushed yet), `gh` failed, or the worktree is not
+  trusted.
+- **The slot first shows what the selected window showed** ([ADR 0160](0160-the-review-layout.md),
+  Q7), such as the main checkout's `src/foo.rs` beside a review of the worktree's. A slot put
+  back from memory may show any file ([ADR 0184](0184-continue-a-review-where-it-was-left.md)).
+  With one of the two open, the buffer is named `foo.rs` alone.
+
+The author chose, on 2026-12-18 through the space's orchestrator, to make the source the review
+shows the source under review by construction: B and C first, then A, below.
+
+## Decision
+
+A review's source is its root. A file oso opens for the review is a file of that root, and is
+shown as the review's source only when it is the version under review; otherwise the version
+under review shows, read-only.
+
+### B: `RET` shows the version under review
+
+- **Where the review's new side is the root's work tree** (session changes, uncommitted,
+  unstaged, branch against base, and a pull request whose head is checked out at the root),
+  `RET` is as before: the root's file is the new side, and the line is carried to its text now.
+- **Elsewhere** (a commit, a range, what changed since, a pull request whose head is not checked
+  out at the root, and the staged scope, whose new side is the index), `RET` compares the
+  review's new side of the file with the root's file as the jump's carry already reads it (its
+  open buffer's text, else the file read as a reading reads it, on the review's thread):
+  - **The same text:** the root's file opens at the line, as before.
+  - **Not the same, or no such file:** the new side shows read-only, as `M-RET` shows it
+    (`*new: <path> · <scope>*`), at the line. The echo area says "Not this checkout's version:
+    the one under review, read-only · o opens the checkout's file".
+  - **Too large to compare** (past the carry's 8 MiB or 200,000 lines a side): the new side shows,
+    as when not the same.
+- **`o` (`review-visit-checkout`, `Person`)** opens the root's file at the line carried, as `RET`
+  did before this ADR, whatever its version. The echo area says "The file as checked out now,
+  not the version under review" when the review's new side is not the work tree. In a review of
+  the work tree it is `RET`.
+- **A file the review shows no text of** (too large or binary) in such a review opens nothing
+  from `RET`: "No text of the version under review to show · o opens the checkout's file".
+- `M-RET` and `C-u RET` are unchanged. Every check of `RET` stands for `o`: trust, secrets, a
+  link or a second name, the latest jump only.
+
+### C: the slot shows only the review's root
+
+- **The slot's first buffer** (ADR 0160, Q7: what the selected window showed, else the buffer it
+  showed last that is no review's) is never a file outside the review's root, and, in a review
+  whose new side is not the root's work tree, never a file at all, as no file there is known to
+  be the version under review. A buffer of no file (a session's terminal, `*Messages*`) is taken
+  as before. With none, `*Messages*`.
+- **Put back from memory** (ADR 0184): a file the slot showed outside the review's root is not
+  put back, as from a saved file. The echo area says "The file the slot showed is outside the
+  review's root, so it is not shown again", as it does for a saved file.
+- What a jump, `o` or the person puts in the slot later is theirs: C chooses only what the slot
+  shows unasked.
+
+### A: a pull request's review opens on its head's worktree
+
+- **Every person's open of a pull request's review** looks first for the worktree its head is
+  checked out in, as review-start's `p` does (ADR 0163, `oso-review-head`): the review menu's `p`,
+  `r` in a pull request's buffer and in `*pull requests*`, and review-start's `p` as before. Found
+  and trusted, the review opens on that worktree's project, so its new side is that work tree and
+  `RET` goes into it.
+- **None found:** the review opens on the project it was asked from, as now, showing the head's
+  commit, and the echo area says why, as far as the look knows: "#N's head is checked out in no
+  worktree here", "the worktree of BRANCH does not hold #N's head", "#N is a fork's", "#N's
+  worktree is not trusted", or "#N's worktree was not looked for: gh failed". B then holds: `RET`
+  shows #N's version read-only wherever the checkout's file is another.
+- **A look still running** is dropped by a newer open of a review, as a start's is. A look asked
+  from review-start keeps its space checks; one asked elsewhere has none.
+- **Reopening keeps the root:** `review-resume`, a continue (`C-c a v`) and a restart open a
+  saved review on the root it was saved with, as now, so its comments not sent stay with it. B
+  and C hold there. A review of the same pull request open on another root stays open beside the
+  new one, as reviews are one per scope and project.
+
+### Public items
+
+- **`oso_core::editor::VisitTo::Checkout`**: the request `o` makes, the root's file whatever its
+  version, beside `Source`, `Side` and `OldSide`. For approval.
+
+The rest is in the tip crate: the comparison in the jump's carry (`review/jump.rs`, the review's
+thread), the jump's choice (`app/reviews/visit.rs`), the slot's first buffer and its put-back
+(`app/reviews/slot.rs`, `app/reviews/slot/laid.rs`), and the look before an open
+(`app/reviews/start.rs`, its reasons from `review::pr::head_worktree`).
+
+### Steps
+
+1. **PR 1:** B and C.
+2. **PR 2:** A.
+
+## Changes to accepted ADRs
+
+- **[ADR 0122](0122-agent-review.md):**
+  - Step 3, "Read-only sides (Q4)": "`RET` in a review whose new side is a commit (…) goes to the
+    checkout's file, and shows the new side only when the checkout has no such file". Now: it
+    goes to the checkout's file only when that file's text is the new side; else it shows the new
+    side read-only, and `o` opens the checkout's file (B). The staged scope compares too.
+  - Step 3, "Other files": "in a review of commits the checkout's file" opens at its first line.
+    Now: `RET` opens nothing there, and `o` opens it.
+  - "Keys": `o` is `review-visit-checkout`.
+  - Step 12b, "Opening": the review menu's `p` and `r` look for the head's worktree first and open
+    on it, else say why (A).
+- **[ADR 0160](0160-the-review-layout.md),** "The slot shows one thing at a time (Q7)", its first
+  buffer: never a file outside the review's root, and no file in a review whose new side is not
+  the root's work tree (C).
+- **[ADR 0163](0163-reviews-in-a-space.md):**
+  - "As built", "Only `review-start`'s `p` finds the head's worktree; the review menu's `p` opens
+    as before": every person's open of a pull request finds it (A).
+  - "Starting a review in a space", step 3, "else on the main checkout's, showing the head's
+    tree": and the echo area says why (A).
+- **[ADR 0167](0167-reviewing-a-pull-request-a-commit-at-a-time.md),** "A commit's review", "The
+  source: `RET` goes to the file as checked out, as ADR 0122 says. Nothing asks git whether the
+  checkout holds the commit.": `RET` shows the commit's version read-only unless the checkout's
+  file is that version, which the jump compares by text, not by asking git; `o` goes to the file
+  as checked out (B).
+- **[ADR 0184](0184-continue-a-review-where-it-was-left.md),** "Only under the review's root, from
+  a saved file": "A layout kept in memory, made by the person in this run, puts back any file it
+  showed, after the same secret checks." Now: a layout kept in memory puts back only a file under
+  the review's root, after the same secret checks (C).
+
+## Consequences
+
+- The slot never shows another checkout's file as a review's source unasked. Reviewing a commit
+  or a pull request not checked out here, `RET` mostly shows a read-only side, whose name says
+  `new:` and the scope; editing there needs `o`.
+- A file whose work tree text differs from its blob by git's conversions (line endings, a clean
+  or smudge filter) never compares the same, so its `RET` shows the read-only side in a review of
+  a commit. `o` opens it.
+- The comparison costs nothing new: the carry already reads both texts and diffs them on the
+  review's thread, within its limits.
+- A pull request opened from the main checkout runs `gh` twice, once for the look and once in the
+  review, as review-start's `p` already does.
+- A review of a pull request saved on the main checkout stays there when reopened; moving it,
+  with its comments, to the head's worktree is left for later (open-questions).
+- **Tests:** the comparison (same, changed, no file, too large, the staged scope); `o`; the slot's
+  first buffer by root and scope; the put-back from memory outside the root; the look before the
+  review menu's `p` and `r`, and the reasons said.
+- **End-to-end flows** (protected, `crates/oso/tests/e2e/`):
+  - PR 1: `review_commits.rs`'s `ret_in_a_commit_opens_the_file_now_else_its_side_and_m_ret_the_side`,
+    whose `RET` on a commit's line with a changed `b.txt` in the checkout then shows the side and
+    `o` opens the file; a new flow, or a step in it, for `o` and for the slot's first buffer in a
+    review of a commit.
+  - PR 2: `review_pr.rs`'s flow, whose `r` and menu `p` then look for the head's worktree first
+    (one more `gh` run, and the echo area's reason), and `review_start.rs` for the fallback's
+    words; a flow where the review menu's `p` opens on the head's worktree.
+
+## Alternatives considered
+
+- **Pin a review to a commit id, reading blobs only** (a snapshot of uncommitted work as a tree):
+  the author dropped the head moving and edits during a review from this decision; the root rule
+  covers what showed the wrong source.
+- **Ask git whether the checkout holds the commit** (`merge-base --is-ancestor`): a checkout past
+  the commit holds it but may have changed the file; comparing the file's text answers the
+  question the person has.
+- **Keep `RET` on the checkout's file and mark the slot "≠ review"**: the wrong version would
+  still show first, and the mark is easy to miss.
+- **Name the checkout in the slot's modeline:** a new status item in `oso-core`; with C, the slot
+  shows no file of another root, so the name would say nothing new.
+- **Move a review to its head's worktree once its thread finds one** (a root that changes while
+  open): it would also fix reviews saved on the main checkout, but changes a review's identity
+  (its saved file is named by root and scope) and its thread mid-life. Left for later.
+- **`.` in a space start offering the worktrees when none is selected:** not chosen.

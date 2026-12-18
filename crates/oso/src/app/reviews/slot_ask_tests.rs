@@ -13,14 +13,14 @@ use oso_core::window::WindowId;
 use super::super::{
     ask_takes_size, back, carried, enter, in_slot, restore, show_asked, show_in_slot,
 };
-use super::{columns, editor, jump_window, rows, terminal, windows};
+use super::{anywhere, columns, editor, jump_window, rows, terminal, windows};
 use crate::sessions::spaces::kept;
 
 #[test]
 fn a_question_goes_below_the_source_and_a_jump_then_changes_only_the_top() {
     let (mut editor, review, file, other) = editor();
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let [(left, ..), (slot, ..)] = windows(&editor)[..] else {
         panic!("two windows");
     };
@@ -74,7 +74,7 @@ fn a_question_goes_below_the_source_and_a_jump_then_changes_only_the_top() {
 fn a_question_takes_the_whole_slot_over_messages_or_itself_and_a_jump_then_splits_it() {
     let (mut editor, review, _, other) = editor();
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let [(left, ..), (slot, ..)] = windows(&editor)[..] else {
         panic!("two windows");
     };
@@ -105,7 +105,7 @@ fn a_question_takes_the_whole_slot_over_messages_or_itself_and_a_jump_then_split
 fn a_window_of_the_split_slot_deleted_by_hand_is_made_again_below_or_above() {
     let (mut editor, review, file, other) = editor();
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let left = editor.window().id();
     let session = terminal(&mut editor, "*claude: repo*");
     assert!(show_asked(&mut editor, &mut kept, session));
@@ -142,7 +142,7 @@ fn a_slot_too_short_to_split_shows_the_question_in_place() {
         columns: 120,
     });
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let session = terminal(&mut editor, "*claude: repo*");
     assert!(show_asked(&mut editor, &mut kept, session));
     let shown = windows(&editor);
@@ -172,8 +172,8 @@ fn a_restart_carries_the_window_below_the_slot_which_the_next_question_reuses() 
         review,
         left,
         slot,
-        Some(below),
-        Some(session),
+        (Some(below), Some(session)),
+        None,
     );
     let laid = kept::review(&kept).unwrap();
     assert_eq!((laid.ask, laid.asked), (Some(below), Some(session)));
@@ -183,7 +183,15 @@ fn a_restart_carries_the_window_below_the_slot_which_the_next_question_reuses() 
     assert_eq!((shown.len(), shown[2].0, shown[2].1), (3, below, again));
     // A window below that is the slot, or gone, is not carried.
     let mut held = Vec::new();
-    carried(&editor, &mut held, review, left, slot, Some(slot), None);
+    carried(
+        &editor,
+        &mut held,
+        review,
+        left,
+        slot,
+        (Some(slot), None),
+        None,
+    );
     let laid = kept::review(&held).unwrap();
     assert_eq!((laid.ask, laid.asked), (None, None));
 }
@@ -192,7 +200,7 @@ fn a_restart_carries_the_window_below_the_slot_which_the_next_question_reuses() 
 fn the_window_below_takes_the_terminal_s_size_while_no_window_showing_it_owns_it() {
     let (mut editor, review, file, _) = editor();
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let left = editor.window().id();
     let session = terminal(&mut editor, "*claude: repo*");
     let none = |_| None;
@@ -255,7 +263,15 @@ fn a_session_filling_a_carried_slot_goes_below_on_the_next_jump() {
     let session = terminal(&mut editor, "*claude: repo*");
     editor.show_in(slot, session);
     let mut kept = Vec::new();
-    carried(&editor, &mut kept, review, left, slot, None, Some(session));
+    carried(
+        &editor,
+        &mut kept,
+        review,
+        left,
+        slot,
+        (None, Some(session)),
+        None,
+    );
     jump_window(&mut editor, &mut kept, review).unwrap();
     editor.show(other);
     let shown = windows(&editor);

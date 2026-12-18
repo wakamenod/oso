@@ -173,7 +173,36 @@ fn m_ret_asks_for_the_row_s_own_side_whatever_the_prefix() {
 }
 
 #[test]
-fn ret_is_bound_in_the_review_s_keys() {
+fn o_asks_for_the_checkout_s_file_at_the_row_s_new_line() {
+    let (mut editor, project) = in_project(true);
+    let (review, _) = with_comments(&mut editor, project);
+    let cases = [
+        (lines::NEW_2, (Side::New, 2)),
+        (lines::HUNK, (Side::New, 1)),
+        (lines::FILE, (Side::New, 1)),
+    ];
+    for (line, at) in cases {
+        put_at(&mut editor, &[line]);
+        assert_eq!(
+            run(&mut editor, "review-visit-checkout", Args::NONE).0,
+            Ok(())
+        );
+        assert_eq!(
+            editor.take_review_requests(),
+            asked(review, b"a", at, VisitTo::Checkout),
+            "line {line}"
+        );
+    }
+    put_at(&mut editor, &[lines::TITLE]);
+    assert_eq!(
+        run(&mut editor, "review-visit-checkout", Args::NONE).0,
+        Err("Nothing to visit here".to_owned())
+    );
+}
+
+#[test]
+fn ret_o_and_m_ret_are_bound_in_the_review_s_keys() {
     assert!(super::super::KEYS.contains(&("RET", "review-visit")));
+    assert!(super::super::KEYS.contains(&("o", "review-visit-checkout")));
     assert!(super::super::KEYS.contains(&("M-RET", "review-visit-side")));
 }

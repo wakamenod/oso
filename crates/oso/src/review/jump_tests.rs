@@ -29,7 +29,7 @@ fn lines(n: usize) -> Vec<u8> {
 #[test]
 fn a_text_as_it_was_read_keeps_every_line() {
     let new = lines(5);
-    assert_eq!(carry(&new, &new, 3, later()), (3, Carried::Kept));
+    assert_eq!(carry(&new, &new, 3, later()), (3, Carried::Same));
 }
 
 #[test]
@@ -98,6 +98,7 @@ fn carry_jump(path: &[u8], new: &[u8], line: u32, now: Option<Rope>) -> Jump {
             line,
             now,
             or_side: false,
+            only_same: false,
         },
     }
 }
@@ -177,6 +178,51 @@ fn a_file_gone_gives_the_side_when_asked_to_and_one_refused_still_is() {
 }
 
 #[test]
+fn where_only_the_same_text_will_do_a_file_of_another_version_gives_the_side() {
+    let dir = scratch_dir("jump-only-same");
+    let root = dir.as_path();
+    std::fs::write(root.join("same.rs"), lines(3)).unwrap();
+    std::fs::write(root.join("other.rs"), b"line 1\nline 2 changed\nline 3\n").unwrap();
+    let top = Directory::open(root).unwrap();
+    let only_same = |path: &[u8], now: Option<Rope>| {
+        let mut jump = carry_jump(path, &lines(3), 2, now);
+        if let Ask::Carry { only_same, .. } = &mut jump.ask {
+            *only_same = true;
+        }
+        answer(jump, Some(&top)).landed
+    };
+    let at_line = |landed: Result<Landed, String>| match landed {
+        Ok(Landed::Line { line, carried }) => Some((line, carried)),
+        _ => None,
+    };
+    // The file is the version under review: the file, at the line as read.
+    assert_eq!(
+        at_line(only_same(b"same.rs", None)),
+        Some((2, Carried::Same))
+    );
+    // Another version, no such file, or an open buffer of another text: the side.
+    assert!(matches!(only_same(b"other.rs", None), Ok(Landed::Side(_))));
+    assert!(matches!(only_same(b"gone.rs", None), Ok(Landed::Side(_))));
+    let edited = Some(Rope::from("line 1\nline 2\nline 3\nmore\n"));
+    assert!(matches!(only_same(b"same.rs", edited), Ok(Landed::Side(_))));
+    // An open buffer of the same text is the file, whatever is on disk.
+    let read = Some(Rope::from("line 1\nline 2\nline 3\n"));
+    assert_eq!(
+        at_line(only_same(b"other.rs", read)),
+        Some((2, Carried::Same))
+    );
+    #[cfg(unix)]
+    {
+        // A file it may not read is no version it can tell is the same.
+        std::fs::hard_link(root.join("same.rs"), root.join("twice.rs")).unwrap();
+        assert!(matches!(only_same(b"twice.rs", None), Ok(Landed::Side(_))));
+        std::os::unix::fs::symlink(root.join("same.rs"), root.join("link.rs")).unwrap();
+        assert!(matches!(only_same(b"link.rs", None), Ok(Landed::Side(_))));
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn a_side_is_built_whole_with_its_invalid_bytes_kept() {
     let jump = Jump {
         ticket: 1,
@@ -204,7 +250,7 @@ proptest! {
         let now_lines = crate::review::diff::lines(&now);
         prop_assert!(landed >= 1);
         prop_assert!(landed as usize <= now_lines.len().max(1));
-        if carried == Carried::Kept && !now_lines.is_empty() {
+        if matches!(carried, Carried::Kept | Carried::Same) && !now_lines.is_empty() {
             // A line kept is the same text in the text now.
             let new_lines = crate::review::diff::lines(&new);
             prop_assert_eq!(new_lines[line as usize - 1], now_lines[landed as usize - 1]);

@@ -551,6 +551,9 @@ item notes when it must be settled.
   derived from the file system's UUID (ext4, btrfs) and `statx`'s birth time (ext4 reuses
   inodes) could serve; Windows keeps the path alone, where its volume serial number and 128-bit
   file ID (`FileIdInfo`) would need `windows-sys`.
+- A pull request's review saved on the main checkout reopens there, its head's commit shown
+  read-only ([ADR 0321](adr/0321-a-reviews-source-is-its-root.md), A). Decide whether a review
+  moves, with its comments and its saved file, to its head's worktree once one holds the head.
 - The review layout's toggle: another ratio, or the slot below the review so that two panes
   side by side get the frame's width; and carrying the trees kept behind a frame's (a space's
   other trees, a zoom, the review layout's tree from before, and the side of the spaces switch

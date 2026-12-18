@@ -7,6 +7,8 @@
 //! Must not depend on: key presses or how a frame is drawn; this reads and changes the editor's
 //! windows alone.
 
+use std::path::PathBuf;
+
 use oso_core::buffer::BufferId;
 use oso_core::editor::{Editor, ReviewId};
 use oso_core::frame::{Way, WindowRegions};
@@ -203,8 +205,10 @@ pub(super) fn slot(editor: &mut Editor, kept: &mut [Kept], from: WindowId) -> Op
     };
     let selected = editor.window().id();
     editor.select_window(base);
-    // What it shows until a jump's file comes: no copy of the review.
-    let first = first_slot_buffer(editor);
+    // What it shows until a jump's file comes: no copy of the review, nor a file that is not
+    // the review's source (ADR 0321).
+    let files = kept::review(kept).and_then(|laid| laid.files.clone());
+    let first = first_slot_buffer(editor, files.as_deref());
     let made = editor.split_window(Way::Across, false).ok();
     if let Some(slot) = made {
         editor.show_in(slot, first);
@@ -222,15 +226,16 @@ pub(super) fn slot(editor: &mut Editor, kept: &mut [Kept], from: WindowId) -> Op
 
 /// A restart carried the layout of the review `review` shown in `window`, with its slot in
 /// `slot` and the window below it in `ask`, `asked` being the session one of them shows: the
-/// frame is the layout again, with nothing to restore.
+/// frame is the layout again, with nothing to restore. The slot shows unasked only files under
+/// `files` (ADR 0321).
 pub(super) fn carried(
     editor: &Editor,
     kept: &mut Vec<Kept>,
     review: ReviewId,
     window: WindowId,
     slot: WindowId,
-    ask: Option<WindowId>,
-    asked: Option<BufferId>,
+    (ask, asked): (Option<WindowId>, Option<BufferId>),
+    files: Option<PathBuf>,
 ) {
     if kept::review(kept).is_some() || !in_tree(editor, slot) || !in_tree(editor, window) {
         return;
@@ -246,6 +251,7 @@ pub(super) fn carried(
             from: None,
             ask,
             asked,
+            files,
         },
     );
     debug_assert!(pushed, "one layout a tree");

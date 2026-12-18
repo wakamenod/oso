@@ -3876,6 +3876,7 @@ pub fn oso_core::editor::VisitColumn::fmt(&self, &mut core::fmt::Formatter<'_>) 
 impl core::marker::Copy for oso_core::editor::VisitColumn
 impl core::marker::StructuralPartialEq for oso_core::editor::VisitColumn
 pub enum oso_core::editor::VisitTo
+pub oso_core::editor::VisitTo::Checkout
 pub oso_core::editor::VisitTo::OldSide
 pub oso_core::editor::VisitTo::Side
 pub oso_core::editor::VisitTo::Source

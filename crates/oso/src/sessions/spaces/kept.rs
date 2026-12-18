@@ -7,6 +7,8 @@
 //! Must not depend on: `app`, `dispatch` or `config`; this holds trees, window names and the
 //! name of the buffer `review-ask` showed only.
 
+use std::path::PathBuf;
+
 use oso_core::buffer::BufferId;
 use oso_core::editor::{Editor, ReviewId, WindowTree};
 use oso_core::window::WindowId;
@@ -44,6 +46,10 @@ pub struct ReviewKept {
     /// The session's buffer `review-ask` showed last, its terminal or native buffer, so that a
     /// jump while it fills the slot keeps it below.
     pub asked: Option<BufferId>,
+    /// The root under which the slot may show a file unasked: the review's, while its new side
+    /// is that root's work tree; none, so that it shows no file unasked, while the review's
+    /// new side is a commit or the index (ADR 0321).
+    pub files: Option<PathBuf>,
 }
 
 /// The review layout's entry of `kept`, if it holds one.

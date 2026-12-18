@@ -9,25 +9,27 @@ use oso_core::frame::Way;
 use oso_core::review::Side;
 
 use super::{
-    SideBuffer, now_said, secret_buffer, select_source_window, side_mode, side_name, side_shown,
+    CHECKOUT, SideBuffer, UNDER_REVIEW, secret_buffer, select_source_window, side_mode, side_name,
+    side_shown,
 };
 use crate::git::Id;
 use crate::review::Scope;
 
 #[test]
-fn only_a_review_of_the_work_tree_or_the_index_opens_the_file() {
+fn only_a_review_of_the_work_tree_has_the_work_tree_as_its_new_side() {
     let id = Id::parse(b"0123456789abcdef0123456789abcdef01234567").unwrap();
     for scope in [
         Scope::Session { baseline: id },
         Scope::Uncommitted,
-        Scope::Staged,
         Scope::Unstaged,
         Scope::Branch {
             base: "main".into(),
         },
     ] {
-        assert!(scope.new_side_on_disk(false), "{scope:?}");
+        assert!(scope.new_side_is_work_tree(false), "{scope:?}");
     }
+    // The staged changes' new side is the index, which the work tree may have moved past.
+    assert!(!Scope::Staged.new_side_is_work_tree(true));
     let commit = Scope::Commit {
         revision: "HEAD".into(),
     };
@@ -35,11 +37,11 @@ fn only_a_review_of_the_work_tree_or_the_index_opens_the_file() {
         from: "a".into(),
         to: "b".into(),
     };
-    assert!(!commit.new_side_on_disk(true));
-    assert!(!range.new_side_on_disk(true));
+    assert!(!commit.new_side_is_work_tree(true));
+    assert!(!range.new_side_is_work_tree(true));
     let pr = Scope::PullRequest { number: 7 };
-    assert!(pr.new_side_on_disk(true), "checked out here");
-    assert!(!pr.new_side_on_disk(false), "its head commit");
+    assert!(pr.new_side_is_work_tree(true), "checked out here");
+    assert!(!pr.new_side_is_work_tree(false), "its head commit");
 }
 
 #[test]
@@ -114,14 +116,14 @@ fn a_side_takes_its_own_path_s_mode() {
 }
 
 #[test]
-fn what_ret_says_of_the_file_now() {
+fn what_ret_and_o_say_of_the_version_under_review() {
     assert_eq!(
-        now_said(None),
-        "The file as checked out now \u{b7} M-RET shows it as the review read it"
+        UNDER_REVIEW,
+        "Not this checkout's version: the one under review, read-only \u{b7} o opens the checkout's file"
     );
     assert_eq!(
-        now_said(Some(12)),
-        "#12's head is not checked out here: this checkout's file \u{b7} M-RET shows #12's"
+        CHECKOUT,
+        "The file as checked out now, not the version under review"
     );
 }
 
