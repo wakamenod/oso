@@ -155,6 +155,11 @@ pub struct Status {
     /// composing, after the search string, or empty while it composes nothing (ADR 0158).
     /// `None` while the line is not isearch's.
     pub composed: Option<Range<usize>>,
+    /// The search card's line while it shows (ADR 0301, B2): isearch's or query-replace's,
+    /// whatever [`Self::echo`] says, or nothing.
+    pub search: String,
+    /// Where in [`Self::search`] text is composed, as [`Self::composed`] is in the echo line.
+    pub search_composed: Option<Range<usize>>,
     /// Its modeline is drawn active (ADR 0112): the window is the selected one, or the host of
     /// the docked one that is (ADR 0170), and no prompt is open.
     pub selected: bool,

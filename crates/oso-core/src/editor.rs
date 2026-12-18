@@ -101,6 +101,7 @@ mod replace;
 mod reviews;
 mod save;
 mod screen;
+mod search_card;
 mod servers;
 mod sessions;
 mod shell_command;
@@ -292,6 +293,8 @@ pub struct Editor {
     /// What an input method is composing, shown at the selected window's primary
     /// cursor and in no buffer (ADR 0069).
     preedit: Option<Preedit>,
+    /// `[ui] messages = "toast"`: isearch's line reads in the search card (ADR 0301, B2).
+    toasts: bool,
     /// The open prompts, the outermost first. Their windows come after the tiled ones,
     /// and the innermost's is selected (ADR 0072).
     prompts: Vec<Prompt>,
@@ -472,6 +475,7 @@ impl Editor {
             quit_when_idle: false,
             restart_when_idle: false,
             preedit: None,
+            toasts: false,
             prompts: Vec::new(),
             waiting: prompts::Waiting::default(),
             buffer_float: None,

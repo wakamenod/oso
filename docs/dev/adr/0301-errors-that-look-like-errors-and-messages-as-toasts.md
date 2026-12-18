@@ -4,7 +4,7 @@
   selected page, messages go to the echo row; step B2 waits for live-page floats), 0313 (the
   same for a page, until floats draw over it) and 0314 (the same, as a page's window has no
   header row). B1 built (2026-12-14, ADR 0315 step 8a); A2 built (2026-12-18); B2a built
-  (2026-12-18)
+  (2026-12-18); B2b built (2026-12-19)
 - Date: 2026-12-13
 
 ## Context
@@ -231,6 +231,35 @@ The first step of B2, with the echo row still there. Under `"toast"`:
 - **The echo row** keeps only a small frame's warnings while the tell shows its line.
 - **Public API:** `Status::echo_is_tell`. `get-state`'s `echo` and the agent channel are
   unchanged.
+
+### B2b: the search card (2026-12-19)
+
+The author chose the recommended answer to each of the plan's three questions (2026-12-19,
+through the orchestrator).
+
+- **What it shows:** isearch's and query-replace's line, the same text the echo row showed, in
+  a one-row card (ADR 0315's ⑥) while either is under way, under `[ui] messages = "toast"` only.
+  The echo row then keeps only a small frame's warnings.
+- **Where:** on the card anchor's last row, its panel a column in from each side and its line
+  a column in from that, as the key list's. While the primary cursor's row is that last row,
+  the card goes to the anchor's top row, below the frame's top edge where the anchor starts at
+  it, so that it covers no match (the author's Q1). A selected page with no buffer float keeps
+  the echo row, as for a message (ADR 0315, Q7).
+- **A message during a search** shows as a toast, and the card keeps the search (Q2):
+  `Status::search` holds the card's line whatever `Status::echo` says. Toasts are placed beside
+  the card: the keys tell on a card at the bottom, a message's toast below a card at the top.
+- **What an input method composes** in a search is drawn in the card, underlined as it was on
+  the row, and the cell it gives the input method for its candidates is the card's (ADR 0158's
+  change above). `Status::search_composed` says where in the line it is.
+- **The card's look** is the row's line as it was (Q3): a title chip, the count at the right
+  and key hints on its edge could come later.
+- **The editor knows the setting:** `Editor::set_toasts`, from the settings on every look;
+  `Editor::search_card` places the card, for drawing and the input method alike. B2e lays the
+  frame out without the echo row with it.
+- **Public API:** `Editor::set_toasts`, `Editor::search_card`, `Status::search` and
+  `Status::search_composed`. `get-state`'s `echo` and the agent channel are unchanged.
+- **e2e:** `isearch.rs` gains a flow under toasts: a Japanese composition's cell is on the
+  window's last text row, `echo` is as it was, and a commit searches.
 
 ## Verification without window runs on the MacBook
 

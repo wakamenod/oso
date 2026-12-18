@@ -1,7 +1,8 @@
 //! isearch in the running app (ADR 0082): typing a search, the count its worker sends, the
 //! highlights on screen, the input method off while it reads keys, a restart held while it
 //! is on, migemo's kana for a romaji string and `M-m` (ADR 0116), and a search in a buffer
-//! that may hold secrets withheld from the socket and the log.
+//! that may hold secrets withheld from the socket and the log, and under toasts the search card
+//! (ADR 0301, B2b).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Where a search
 //! goes, its count and its steps back have their own tests.
@@ -185,6 +186,52 @@ fn choosing_japanese_composes_into_the_search() {
     assert_eq!(app.state()["ime"]["allowed"], false);
     app.send_keys("C-g");
     assert_eq!(app.state()["ime"]["allowed"], true);
+    end(&mut app);
+}
+
+/// Under `[ui] messages = "toast"`, a search reads in the search card on the window's last text
+/// row, and an input method composes there and gets that cell for its candidates, while
+/// get-state's echo says what it said before (ADR 0301, B2b).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn under_toasts_japanese_composes_in_the_search_card() {
+    let text = b"[ui]\nmessages = \"toast\"\n";
+    let (scratch, config) = super::config::with_config("isearch-card", text);
+    let file = scratch.write("notes.txt", "a 日本 日本語\n".as_bytes());
+    let mut app = App::start_with_config(Some(&file), scratch.path(), &config);
+    app.visual_aids_off();
+    let ready = app.wait_until_ready();
+    let rows = ready["windows"][0]["area"]["rows"]
+        .as_f64()
+        .expect("the text's rows");
+    let area = |state: &Value, key: &str| state["ime"]["area"][key].as_f64();
+    // The first text row's cell, the cursor's at the buffer's start.
+    let state = app.wait_for("a cursor area", |state| area(state, "y").is_some());
+    let (first, height) = (area(&state, "y").unwrap(), area(&state, "height").unwrap());
+    let last = first + (rows - 1.0) * height;
+    app.send_keys("C-s");
+    assert!(choose(&mut app, true));
+    let state = app.wait_for("the card's cell", |state| {
+        state["ime"]["excerpt"].is_null() && area(state, "y").is_some_and(|y| y > first)
+    });
+    let y = area(&state, "y").unwrap();
+    assert!(
+        (y - last).abs() < 1.0,
+        "on the last text row, {last}, not {y}"
+    );
+    let before = app.screenshot();
+    ime(&mut app, json!({ "preedit": "にほん", "range": [0, 9] })).unwrap();
+    let state = app.state();
+    assert_eq!(state["echo"], "I-search: にほん", "as under echo");
+    assert_ne!(
+        app.screenshot().rgba,
+        before.rgba,
+        "the composition is drawn"
+    );
+    ime(&mut app, json!({ "commit": "日本" })).unwrap();
+    let state = app.wait_for("the count", |state| !state["isearch"]["count"].is_null());
+    assert_eq!(state["echo"], "I-search: 日本 [1/2]");
+    assert_eq!(cursor(&state), (0, 6));
     end(&mut app);
 }
 

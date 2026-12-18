@@ -7,7 +7,7 @@ use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FrameSize};
 use oso_render::{Face, MarkedLines, PaneContent, PaneId};
 
-use super::{Place, TOAST_PANES, Toast};
+use super::{Place, TOAST_PANES, Toast, beside_card};
 use crate::app::draw::echo::ECHO;
 use crate::app::draw::{Cells, statuses_into, with_panes};
 
@@ -323,4 +323,22 @@ fn an_errors_mark_is_an_image_unless_marks_are_text() {
     editor.message("Saved a.txt");
     assert_eq!(image_marks(&editor, (true, false), toast), Some(vec![]));
     assert_eq!(image_marks(&editor, (false, false), ECHO), Some(vec![]));
+}
+
+#[test]
+fn toasts_stay_off_the_search_cards_row() {
+    let card = |row| CellRect {
+        row,
+        column: ANCHOR.column + 2,
+        rows: 1,
+        columns: ANCHOR.columns - 4,
+    };
+    let last = ANCHOR.row + ANCHOR.rows - 1;
+    assert_eq!(beside_card(ANCHOR, None), ANCHOR);
+    // A card at the bottom: the keys tell sits on it.
+    let above = beside_card(ANCHOR, Some(card(last)));
+    assert_eq!((above.row, above.rows), (ANCHOR.row, ANCHOR.rows - 1));
+    // A card at the top: a message's toast goes below it.
+    let below = beside_card(ANCHOR, Some(card(ANCHOR.row)));
+    assert_eq!((below.row, below.rows), (ANCHOR.row + 1, ANCHOR.rows - 1));
 }

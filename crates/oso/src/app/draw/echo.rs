@@ -1,21 +1,34 @@
 //! The echo area: its line, and in isearch what an input method is composing after the search
-//! string, underlined as in a buffer, with what the line says after it (ADR 0158).
+//! string, underlined as in a buffer, with what the line says after it (ADR 0158). Under
+//! `[ui] messages = "toast"`, isearch's and query-replace's line goes in the search card, at
+//! the window's bottom, composition and all (ADR 0301, B2b), and the row keeps its warnings.
 //!
 //! Must not depend on: key presses or commands; it reads what `Status` says.
 
-use oso_core::display_map::text_clusters;
+use oso_core::display_map::{Preedit, text_clusters};
 use oso_core::editor::{Editor, Status};
-use oso_core::frame::CellRect;
+use oso_core::frame::{CellRect, FloatFamily};
 use oso_render::{
-    Bands, Face, GridCursor, GridCursorShape, GridView, Layer, MarkedLines, Pane, PaneContent,
-    PaneId, PaneRows, Rules, Span,
+    Bands, Face, FloatFill, GridCursor, GridCursorShape, GridView, Layer, MarkedLines, Pane,
+    PaneContent, PaneId, PaneRows, Panel, Rules, Span,
 };
+
+use super::key_list::PANEL;
 
 /// The echo area's pane, apart from every window's and float's.
 pub(super) const ECHO: PaneId = PaneId(2);
 /// A composition's on it, and that of what the line says after one.
 const COMPOSED: PaneId = PaneId(1 << 24);
 const AFTER: PaneId = PaneId((1 << 24) + 1);
+/// The search card's: its panel, its line, a composition in it and what comes after that.
+const CARD_PANES: u32 = 1 << 30;
+const CARD: [PaneId; 3] = [
+    PaneId(CARD_PANES + 1),
+    PaneId(CARD_PANES + 2),
+    PaneId(CARD_PANES + 3),
+];
+/// The card's line, over its panel, as the key list's rows are.
+const CARD_TEXT: Layer = Layer(PANEL.0 + 1);
 /// The grid the composition is drawn as, which no buffer's id is.
 const GRID: u64 = u64::MAX;
 
@@ -51,24 +64,30 @@ fn first_part<'a>(lines: &'a [&'a [Span<'a>]], marks_as_text: bool) -> PaneConte
 }
 
 /// What the echo area says, its warnings first, then an error's mark, and what comes after a
-/// composition last. An error is in [`Face::EchoError`], its mark too, as [`error_mark`] of
-/// `marks_as_text` (ADR 0301). While a toast shows the message, `toasted`, the row keeps only
-/// its warnings.
-pub(super) fn spans(status: &Status, toasted: bool, marks_as_text: bool) -> [Span<'_>; 4] {
-    if toasted {
-        let none = || Span {
-            text: "",
-            face: Face::Text,
-        };
-        let warnings = Span {
-            text: status.echo_warnings(),
-            face: Face::Warning,
-        };
-        return [warnings, none(), none(), none()];
+/// composition; then the search card's line, before a composition and after it. An error is in
+/// [`Face::EchoError`], its mark too, as [`error_mark`] of `marks_as_text` (ADR 0301). While a
+/// toast shows the message, `toasted`, or the search card shows, the row keeps only its
+/// warnings.
+pub(super) fn spans(status: &Status, toasted: bool, marks_as_text: bool) -> [Span<'_>; 6] {
+    let span = |text, face| Span { text, face };
+    let search = &status.search;
+    let (before, after) = (status.search_composed.clone())
+        .filter(|range| !range.is_empty())
+        .map_or((search.len(), search.len()), |range| {
+            (range.start, range.end)
+        });
+    let card = [
+        span(search.get(..before).unwrap_or(search), Face::Text),
+        span(search.get(after..).unwrap_or_default(), Face::Text),
+    ];
+    let [card_before, card_after] = card;
+    if toasted || !search.is_empty() {
+        let warnings = span(status.echo_warnings(), Face::Warning);
+        let none = || span("", Face::Text);
+        return [warnings, none(), none(), none(), card_before, card_after];
     }
     let end = status.echo.len();
     let (before, after) = composed(status).map_or((end, end), |range| (range.start, range.end));
-    let span = |text, face| Span { text, face };
     let (mark, face) = if status.echo_error {
         (error_mark(marks_as_text), Face::EchoError)
     } else {
@@ -79,13 +98,16 @@ pub(super) fn spans(status: &Status, toasted: bool, marks_as_text: bool) -> [Spa
         span(mark, face),
         span(status.echo.get(..before).unwrap_or(&status.echo), face),
         span(status.echo.get(after..).unwrap_or_default(), face),
+        card_before,
+        card_after,
     ]
 }
 
-/// Their lines: what is before a composition, then what is after it.
-pub(super) fn lines<'a>(spans: &'a [Span<'a>; 4]) -> [&'a [Span<'a>]; 2] {
-    let (before, after) = spans.split_at(3);
-    [before, after]
+/// Their lines: the row's before a composition and after it, then the search card's.
+pub(super) fn lines<'a>(spans: &'a [Span<'a>; 6]) -> [&'a [Span<'a>]; 4] {
+    let (row, card) = spans.split_at(4);
+    let (before, after) = row.split_at(3);
+    [before, after, &card[..1], &card[1..]]
 }
 
 /// Whether the innermost prompt reads on the echo row and what the row says takes it until the
@@ -94,24 +116,57 @@ pub(super) fn prompt_hidden(editor: &Editor, status: &Status) -> bool {
     editor.prompt_on_echo_row() && !status.echo.is_empty()
 }
 
-/// The echo area's panes, none while a prompt reads there. They have no background of their
-/// own, so that nothing marks the pixels left over below it (ADR 0057). An error's mark is an
-/// image unless `marks_as_text`.
+/// The echo area's panes, none while a prompt reads there, and the search card's while it
+/// shows. They have no background of their own, so that nothing marks the pixels left over below
+/// it (ADR 0057). An error's mark is an image unless `marks_as_text`.
 pub(super) fn panes<'a>(
     (editor, status): (&'a Editor, &Status),
-    lines: &'a [&'a [Span<'a>]; 2],
+    lines: &'a [&'a [Span<'a>]; 4],
     marks_as_text: bool,
     list: &mut Vec<Pane<'a>>,
 ) {
+    let (row, card_lines) = lines.split_at(2);
+    let card = editor.search_card();
+    if let Some(card) = card {
+        let composing = status
+            .search_composed
+            .as_ref()
+            .is_some_and(|range| !range.is_empty());
+        let preedit = editor.preedit().filter(|_| composing);
+        let origin = Some(editor.float_origin(FloatFamily::Card));
+        card_panel(card, origin, list);
+        let place = (card, CARD_TEXT, origin, CARD);
+        line_panes(place, (card_lines, preedit), marks_as_text, list);
+    }
     if editor.prompt_on_echo_row() && !prompt_hidden(editor, status) {
         return;
     }
-    let echo = editor.frame().echo;
+    let preedit = (editor.preedit()).filter(|_| card.is_none() && composed(status).is_some());
+    let place = (
+        editor.frame().echo,
+        Layer::TILED,
+        None,
+        [ECHO, COMPOSED, AFTER],
+    );
+    line_panes(place, (row, preedit), marks_as_text, list);
+}
+
+/// Where a line is drawn: its cells, its layer, the origin of its grid and its panes' ids.
+type LinePlace = (CellRect, Layer, Option<[u32; 2]>, [PaneId; 3]);
+
+/// The panes of a line, `lines` before a composition and after it, in `at`: one, or with
+/// `preedit` its three parts side by side, each cut to the line's cells.
+fn line_panes<'a>(
+    (at, layer, origin, [first, composed, after]): LinePlace,
+    (lines, preedit): (&'a [&'a [Span<'a>]], Option<&'a Preedit>),
+    marks_as_text: bool,
+    list: &mut Vec<Pane<'a>>,
+) {
     let pane = |id, region, content| Pane {
         id,
         region,
-        layer: Layer::TILED,
-        origin: None,
+        layer,
+        origin,
         background: None,
         panel: None,
         bands: Bands::NONE,
@@ -120,23 +175,21 @@ pub(super) fn panes<'a>(
         content,
         dim: 0.0,
     };
-    let preedit = editor.preedit().filter(|_| composed(status).is_some());
     let Some(preedit) = preedit else {
-        list.push(pane(ECHO, echo, first_part(&lines[..1], marks_as_text)));
+        list.push(pane(first, at, first_part(&lines[..1], marks_as_text)));
         return;
     };
     let before: usize = lines[0].iter().map(|span| cells(span.text)).sum();
-    // Its three parts side by side, in their cells, each cut to the row.
     let [start, end] =
-        [before, before.saturating_add(preedit.cells())].map(|column| column.min(echo.columns));
+        [before, before.saturating_add(preedit.cells())].map(|column| column.min(at.columns));
     let part = |start: usize, end: usize| CellRect {
-        column: echo.column + start,
+        column: at.column + start,
         columns: end - start,
-        ..echo
+        ..at
     };
     if start > 0 {
         list.push(pane(
-            ECHO,
+            first,
             part(0, start),
             first_part(&lines[..1], marks_as_text),
         ));
@@ -156,15 +209,48 @@ pub(super) fn panes<'a>(
             preedit: Some(preedit),
             preedit_at: (0, 0),
         };
-        list.push(pane(COMPOSED, part(start, end), PaneContent::Grid(view)));
+        list.push(pane(composed, part(start, end), PaneContent::Grid(view)));
     }
-    if end < echo.columns {
+    if end < at.columns {
         list.push(pane(
-            AFTER,
-            part(end, echo.columns),
-            PaneContent::Lines(&lines[1..]),
+            after,
+            part(end, at.columns),
+            PaneContent::Lines(&lines[1..2]),
         ));
     }
+}
+
+/// The search card's panel around its line's cells `line`, a column wider at each side, as the
+/// key list's is, on the grid at `origin`.
+fn card_panel(line: CellRect, origin: Option<[u32; 2]>, list: &mut Vec<Pane<'_>>) {
+    let outer = CellRect {
+        column: line.column - 1,
+        columns: line.columns + 2,
+        ..line
+    };
+    list.push(Pane {
+        id: PaneId(CARD_PANES),
+        region: outer,
+        layer: PANEL,
+        origin,
+        background: None,
+        panel: Some(Panel {
+            cells: outer,
+            field: None,
+            field_room: outer,
+            keys: &[],
+            selected: None,
+            marked: None,
+            fill: FloatFill::Surface,
+            edge: Face::FloatEdge,
+            chips: &[],
+        }),
+        bands: Bands::NONE,
+        rules: Rules::NONE,
+        rows: PaneRows::Grid,
+        content: PaneContent::Lines(&[]),
+        dim: 0.0,
+    });
 }
 
 /// The cells `text` takes.
@@ -184,17 +270,23 @@ mod tests {
 
     /// What the echo row shows, pane by pane: its columns and its text.
     fn row(editor: &Editor) -> Vec<(usize, usize, String)> {
+        shown(editor, &[ECHO, COMPOSED, AFTER])
+    }
+
+    /// What the panes of `ids` show, pane by pane: their columns and their text.
+    fn shown(editor: &Editor, ids: &[PaneId]) -> Vec<(usize, usize, String)> {
         let mut statuses = Vec::new();
         statuses_into(editor, &mut statuses);
         with_panes(editor, &statuses, &mut Cells::default(), |panes| {
             panes
                 .iter()
-                .filter(|pane| [ECHO, COMPOSED, AFTER].contains(&pane.id))
+                .filter(|pane| ids.contains(&pane.id))
                 .map(|pane| {
                     let shown = match &pane.content {
                         PaneContent::Lines(lines)
                         | PaneContent::MarkedLines(MarkedLines { lines, .. }) => {
-                            lines[0].iter().map(|span| span.text).collect()
+                            let first = lines.first().copied().unwrap_or_default();
+                            first.iter().map(|span| span.text).collect()
                         }
                         PaneContent::Grid(view) => view.preedit.unwrap().text().to_owned(),
                         _ => panic!("lines or a composition"),
@@ -247,5 +339,38 @@ mod tests {
         // In a buffer, no search on, it is not the echo area's.
         editor.isearch_exit();
         assert_eq!(row(&editor).len(), 1);
+    }
+
+    #[test]
+    fn under_toasts_a_search_and_its_composition_are_in_the_card_and_not_on_the_row() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "日\n"));
+        editor.set_frame_size(FrameSize {
+            rows: 12,
+            columns: 60,
+        });
+        editor.set_toasts(true);
+        editor.isearch_begin(false, false);
+        editor.isearch_add("日");
+        let card = editor.search_card().expect("a card");
+        let words = |parts: Vec<(usize, usize, String)>| -> String {
+            parts.into_iter().map(|part| part.2).collect()
+        };
+        assert_eq!(words(row(&editor)), "", "the row keeps its warnings only");
+        let line = shown(&editor, &CARD);
+        let searching = "I-search: 日 [?/…]".to_owned();
+        assert_eq!(line, [(card.column, card.columns, searching.clone())]);
+        let panel = shown(&editor, &[PaneId(CARD_PANES)]);
+        assert_eq!(panel, [(card.column - 1, card.columns + 2, String::new())]);
+        editor.set_preedit(Some(Preedit::new("ほん".into(), None)));
+        assert_eq!(words(row(&editor)), "", "nor its composition");
+        let parts = shown(&editor, &CARD);
+        assert_eq!(parts[0], (card.column, 12, "I-search: 日".to_owned()));
+        assert_eq!(parts[1], (card.column + 12, 4, "ほん".to_owned()));
+        // A message toasts, and the card keeps the search.
+        editor.set_preedit(None);
+        editor.echo("Saved");
+        assert_eq!(words(shown(&editor, &CARD)), searching);
+        editor.set_toasts(false);
+        assert!(shown(&editor, &CARD).is_empty(), "no card under echo");
     }
 }

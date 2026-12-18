@@ -14,11 +14,11 @@ impl Editor {
     /// pixels, for the OS's input method to place its candidate window: its cells across, its
     /// row's pixels down, as the window's screen places the row (ADR 0246), cut to the text area
     /// where its top or bottom cuts the row. `None` if it is out of view. In isearch, where its
-    /// string goes on, on the echo row (ADR 0158).
+    /// string goes on, in the search card under toasts or on the echo row (ADR 0158, ADR 0301).
     pub fn cursor_area(&self, grid: PixelGrid) -> Option<PixelRect> {
         if self.isearch().is_some() {
-            let cell = self.search_cell()?;
-            return Some(self.frame.grid_of(grid, cell).rect(cell));
+            let (cell, grid, _) = self.search_cell(grid)?;
+            return Some(grid.rect(cell));
         }
         let (window, buffer) = self.current();
         let display = buffer.display();
@@ -56,11 +56,9 @@ impl Editor {
         out.clear();
         let preedit = self.preedit.as_ref()?;
         if self.isearch().is_some() {
-            let cell = self.search_cell()?;
-            let grid = self.frame.grid_of(grid, cell);
+            let (cell, grid, line) = self.search_cell(grid)?;
             let first = grid.rect(cell);
-            let echo = self.frame.echo;
-            let [right, _] = grid.cell(0, (echo.column + echo.columns) as i64);
+            let [right, _] = grid.cell(0, (line.column + line.columns) as i64);
             preedit.char_positions(grid.cell_width(), out);
             for position in out.iter_mut() {
                 *position = position.min(right - first.x);

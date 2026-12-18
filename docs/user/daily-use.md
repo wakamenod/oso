@@ -1947,8 +1947,10 @@ the error colour, as an error on the echo row has. The next key clears it, as it
 row. Keys you are typing, such as `C-x-`, and an undo's progress show in a small toast at the
 bottom left of the window, just above the list of keys after a prefix while it shows, or at its
 top left while the cursor is on that row. A jump's prompt shows where a message does. isearch
-stays on the echo row. While the window you type in shows a web page, messages stay on the echo
-row, so the page keeps working. A change applies at once.
+and query-replace read in a one-row card at the bottom of the window, or at its top while the
+cursor is on its last row, and what an input method composes shows there too. While the window
+you type in shows a web page, messages stay on the echo row, so the page keeps working. A change
+applies at once.
 
 ## The keys after a prefix
 
