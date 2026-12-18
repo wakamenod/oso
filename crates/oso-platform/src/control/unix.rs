@@ -433,8 +433,10 @@ impl ControlStream {
         self.0.try_clone().map(Self)
     }
 
-    /// Ends the connection both ways, for every handle to it: a read waiting on another
-    /// handle returns at once.
+    /// Ends the connection both ways, for every handle to it. On macOS a read already waiting
+    /// on another handle may miss it, with its timeout cleared, if the other end writes at that
+    /// moment: a reader on this end is ended by a [`Cut`](super::Cut) instead (ADR 0312,
+    /// "Reading a connection").
     pub fn shutdown(&self) {
         let _ = self.0.shutdown(std::net::Shutdown::Both);
     }

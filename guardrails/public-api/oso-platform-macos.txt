@@ -189,6 +189,8 @@ pub fn oso_platform::control::ControlStream::set_write_timeout(&self, core::opti
 pub fn oso_platform::control::ControlStream::shutdown(&self)
 pub fn oso_platform::control::ControlStream::shutdown_write(&self)
 pub fn oso_platform::control::ControlStream::try_clone(&self) -> std::io::error::Result<Self>
+impl oso_platform::control::ControlStream
+pub fn oso_platform::control::ControlStream::rereading(&self, core::time::Duration) -> std::io::error::Result<(oso_platform::control::Rereading, oso_platform::control::Cut)>
 impl core::fmt::Debug for oso_platform::control::ControlStream
 pub fn oso_platform::control::ControlStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl std::io::Read for oso_platform::control::ControlStream
@@ -198,6 +200,13 @@ pub fn oso_platform::control::ControlStream::flush(&mut self) -> std::io::error:
 pub fn oso_platform::control::ControlStream::write(&mut self, &[u8]) -> std::io::error::Result<usize>
 impl std::os::fd::owned::AsFd for oso_platform::control::ControlStream
 pub fn oso_platform::control::ControlStream::as_fd(&self) -> std::os::fd::owned::BorrowedFd<'_>
+pub struct oso_platform::control::Cut
+impl oso_platform::control::Cut
+pub fn oso_platform::control::Cut::cut(&self)
+impl core::clone::Clone for oso_platform::control::Cut
+pub fn oso_platform::control::Cut::clone(&self) -> oso_platform::control::Cut
+impl core::fmt::Debug for oso_platform::control::Cut
+pub fn oso_platform::control::Cut::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_platform::control::Peer
 pub oso_platform::control::Peer::parent: core::option::Option<oso_platform::control::PeerProcess>
 pub oso_platform::control::Peer::process: core::option::Option<oso_platform::control::PeerProcess>
@@ -227,6 +236,11 @@ pub fn oso_platform::control::PeerProcess::eq(&self, &oso_platform::control::Pee
 impl core::fmt::Debug for oso_platform::control::PeerProcess
 pub fn oso_platform::control::PeerProcess::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_platform::control::PeerProcess
+pub struct oso_platform::control::Rereading
+impl core::fmt::Debug for oso_platform::control::Rereading
+pub fn oso_platform::control::Rereading::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl std::io::Read for oso_platform::control::Rereading
+pub fn oso_platform::control::Rereading::read(&mut self, &mut [u8]) -> std::io::error::Result<usize>
 pub const oso_platform::control::INHERITED_FD: std::os::fd::raw::RawFd
 pub mod oso_platform::file_meta
 pub enum oso_platform::file_meta::EntryKind

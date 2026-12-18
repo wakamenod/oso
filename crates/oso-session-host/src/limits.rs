@@ -34,8 +34,9 @@ pub const STOP_GRACE: Duration = Duration::from_secs(5);
 pub const QUIET_PEER: Duration = Duration::from_secs(2);
 
 /// How long a long-lived reader of a connection waits before it reads again, through
-/// [`Rereading`](crate::wire::Rereading). macOS may not wake a read already waiting when the
-/// other end is shut down while a write races it; a read begun after sees the end.
+/// [`Rereading`](oso_platform::control::Rereading): macOS may not wake a read already waiting
+/// when the connection is shut down while a write races it, and a read begun after sees the
+/// end, or its cut.
 pub const LOOK_AGAIN: Duration = Duration::from_millis(500);
 
 /// The peers judged at once: a connection past them is closed unheard, so peers that never

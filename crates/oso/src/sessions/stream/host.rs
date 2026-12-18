@@ -48,12 +48,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
-use oso_platform::control::ControlStream;
+use oso_platform::control::{ControlStream, Cut, Rereading};
 use oso_platform::process::{self, Child, Executable, PassedFd, Signal, Sink, Source, Spawn};
 use oso_session_host::limits::{LOOK_AGAIN, QUIET_PEER};
 use oso_session_host::wire::{
-    Claude, FromHost, Kind, Rereading, Signal as HostSignal, Spec, StateDir, ToHost, VERSIONS,
-    read_frame, write_frame,
+    Claude, FromHost, Kind, Signal as HostSignal, Spec, StateDir, ToHost, VERSIONS, read_frame,
+    write_frame,
 };
 
 use input::Input;
@@ -363,13 +363,9 @@ impl Stream {
             status: Mutex::new(None),
         }));
         // Read again every `LOOK_AGAIN`: macOS may not wake the read when the connection is
-        // shut down, by either end, while a frame is written.
-        let reading = connection.try_clone().and_then(|reading| {
-            reading.set_read_timeout(Some(LOOK_AGAIN))?;
-            Ok(Rereading(reading))
-        });
-        let reading = match reading {
-            Ok(reading) => reading,
+        // shut down while a frame is written. The writer ends it with its cut.
+        let (reading, cut) = match connection.rereading(LOOK_AGAIN) {
+            Ok(both) => both,
             Err(e) => {
                 hosted.kill();
                 return Err(e);
@@ -395,7 +391,7 @@ impl Stream {
             let _ = frames.send(ToHost::Orphan(ms).to_bytes());
         }
         let started = named("oso-native-host-write", move || {
-            write_frames(connection, &to_write);
+            write_frames(connection, &cut, &to_write);
         })
         .and_then(|()| {
             named("oso-native-batch", move || {
@@ -429,21 +425,21 @@ impl Stream {
 }
 
 /// Writes each frame `to_write` gives to `connection`, until every sender has gone or a write
-/// fails; then closes the connection, which ends the reader.
-fn write_frames(mut connection: ControlStream, to_write: &Receiver<Vec<u8>>) {
+/// fails; then cuts the reader, and the host reads the end.
+fn write_frames(mut connection: ControlStream, cut: &Cut, to_write: &Receiver<Vec<u8>>) {
     while let Ok(frame) = to_write.recv() {
         if write_frame(&mut connection, &frame).is_err() {
             break;
         }
     }
-    connection.shutdown();
+    cut.cut();
 }
 
 /// Reads the host's lines, `replay`'s first, then from `connection`, until `claude` ends or the
 /// connection does, handing on its output's events, each line's number after them, and its
 /// end with the end of its standard error; pinning in the log each line it keeps.
 fn read(
-    connection: &mut Rereading<ControlStream>,
+    connection: &mut Rereading,
     replay: Option<Replay>,
     queue: &Sender<Item>,
     process: &Process,

@@ -6,8 +6,8 @@
 use proptest::prelude::*;
 
 use super::{
-    Attach, Claude, End, FromHost, Hello, Kind, Line, Looked, Refusal, Rereading, Signal, Spec,
-    StateDir, ToHost, VERSIONS, common_version, read_frame, start_versions, write_frame,
+    Attach, Claude, End, FromHost, Hello, Kind, Line, Looked, Refusal, Signal, Spec, StateDir,
+    ToHost, VERSIONS, common_version, read_frame, start_versions, write_frame,
 };
 use crate::limits::{MAX_BLOB, MAX_FRAME};
 
@@ -362,49 +362,27 @@ fn versions_are_shared_where_the_ranges_meet() {
     assert_eq!(common_version((3, 2)), None);
 }
 
-/// A reader that gives, read by read, what its script says: bytes, as many as the read takes
-/// and the rest at the next; a timeout; or an error of another kind; then its end.
-struct Scripted(std::collections::VecDeque<Result<Vec<u8>, std::io::ErrorKind>>);
-
-impl std::io::Read for Scripted {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        match self.0.pop_front() {
-            None => Ok(0),
-            Some(Err(kind)) => Err(kind.into()),
-            Some(Ok(mut bytes)) => {
-                let taken = bytes.len().min(buf.len());
-                buf[..taken].copy_from_slice(&bytes[..taken]);
-                if taken < bytes.len() {
-                    self.0.push_front(Ok(bytes.split_off(taken)));
-                }
-                Ok(taken)
-            }
-        }
-    }
-}
-
-/// Timeouts, before a frame, within it and after it, reach no caller: the frame reads whole,
-/// then the end; another error is said as it came.
+/// Timeouts, before a frame, within it and after it, reach no caller of a connection's
+/// [`Rereading`](oso_platform::control::Rereading): the frame reads whole, then the end.
+#[cfg(unix)]
 #[test]
-fn a_reader_that_reads_again_passes_timeouts_over() {
-    use std::io::ErrorKind::{BrokenPipe, TimedOut, WouldBlock};
+fn a_frame_reads_whole_across_timeouts() {
+    use oso_platform::control::ControlStream;
+    use std::io::Write as _;
+    use std::time::Duration;
+    const EVERY: Duration = Duration::from_millis(20);
+    let (ours, mut theirs) = ControlStream::pair().unwrap();
+    let (mut reading, _cut) = ours.rereading(EVERY).unwrap();
     let frame = ToHost::Ack(7).to_bytes();
-    let (head, rest) = frame.split_at(3);
-    let script = [
-        Err(WouldBlock),
-        Ok(head.to_vec()),
-        Err(TimedOut),
-        Ok(rest.to_vec()),
-        Err(WouldBlock),
-    ];
-    let mut reading = Rereading(Scripted(script.into_iter().collect()));
+    let writer = std::thread::spawn(move || {
+        let (head, rest) = frame.split_at(3);
+        for piece in [head, rest] {
+            std::thread::sleep(EVERY * 3);
+            theirs.write_all(piece).unwrap();
+        }
+    });
     let body = read_frame(&mut reading).unwrap().unwrap();
     assert_eq!(ToHost::from_body(&body).unwrap(), ToHost::Ack(7));
+    writer.join().unwrap();
     assert_eq!(read_frame(&mut reading).unwrap(), None);
-
-    let mut broken = Rereading(Scripted(
-        [Err(TimedOut), Err(BrokenPipe)].into_iter().collect(),
-    ));
-    let failed = read_frame(&mut broken).unwrap_err();
-    assert_eq!(failed.kind(), BrokenPipe);
 }

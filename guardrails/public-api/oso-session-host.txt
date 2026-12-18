@@ -208,11 +208,6 @@ pub fn oso_session_host::wire::Looked::eq(&self, &oso_session_host::wire::Looked
 impl core::fmt::Debug for oso_session_host::wire::Looked
 pub fn oso_session_host::wire::Looked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_session_host::wire::Looked
-pub struct oso_session_host::wire::Rereading<R>(pub R)
-impl<R: core::fmt::Debug> core::fmt::Debug for oso_session_host::wire::Rereading<R>
-pub fn oso_session_host::wire::Rereading<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<R: std::io::Read> std::io::Read for oso_session_host::wire::Rereading<R>
-pub fn oso_session_host::wire::Rereading<R>::read(&mut self, &mut [u8]) -> std::io::error::Result<usize>
 pub struct oso_session_host::wire::Spec
 pub oso_session_host::wire::Spec::args: alloc::vec::Vec<alloc::vec::Vec<u8>>
 pub oso_session_host::wire::Spec::blob: alloc::vec::Vec<u8>
