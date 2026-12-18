@@ -7,7 +7,7 @@ use super::{DEPTH, NoLayout};
 use crate::buffer::{Buffer, BufferId};
 use crate::editor::Editor;
 use crate::editor::pairs::tests::{lines, pair};
-use crate::frame::{CellRect, FrameSize, Way, WindowLine};
+use crate::frame::{Cards, CellRect, FrameSize, PixelGrid, Way, WindowLine};
 use crate::minibuffer::Kind;
 use crate::selection::SelectionSet;
 use crate::window::{RowMap, Window, WindowId};
@@ -325,4 +325,119 @@ fn a_layout_comes_back_the_same_with_headers_or_modelines() {
     let header = restored_without_one(WindowLine::Header);
     assert_eq!(header, restored_without_one(WindowLine::Modeline));
     assert_eq!(header.iter().map(|rect| rect.rows).sum::<usize>(), 23);
+}
+
+/// Each window's cells along `way` once the fourth of four windows split `way`, each resized
+/// by `grows`, is left out, in a frame of `size` that `around` changes: by `C-x 0` when
+/// `deleted`, or else by a layout undo past its killed buffer.
+fn left_out(
+    deleted: bool,
+    (way, size, grows): (Way, FrameSize, [isize; 3]),
+    around: impl Fn(&mut Editor),
+) -> Vec<usize> {
+    let (mut editor, [_, b, _]) = editor();
+    editor.set_frame_size(size);
+    around(&mut editor);
+    let first = selected(&editor);
+    let mut last = first;
+    for grow in grows {
+        last = run(&mut editor, |e| {
+            e.select_window(last);
+            let new = e.split_window(way, false).unwrap();
+            e.select_window(new);
+            let _ = e.resize_window(way, grow);
+            new
+        });
+    }
+    run(&mut editor, |e| e.show(b));
+    if deleted {
+        run(&mut editor, |e| e.delete_window().unwrap());
+    } else {
+        run(&mut editor, |e| {
+            e.select_window(first);
+            e.delete_other_windows();
+        });
+        run(&mut editor, |e| e.kill_buffer(b));
+        assert!(undo(&mut editor).is_ok());
+    }
+    tree(&editor)
+        .into_iter()
+        .map(|id| {
+            let outer = editor.frame().regions(id).unwrap().outer();
+            if way == Way::Across {
+                outer.columns
+            } else {
+                outer.rows
+            }
+        })
+        .collect()
+}
+
+/// A window whose buffer was killed is left out as `C-x 0` leaves it out (ADR 0280), in the
+/// cells the frame shows: beside the side window (ADR 0121) and the browser area (ADR 0234) too.
+#[test]
+fn a_layout_comes_back_without_a_window_as_c_x_0_leaves_it_beside_the_side_window_or_area() {
+    let side = |e: &mut Editor| {
+        let side = e.add_buffer(Buffer::from_text("s", "s\n"));
+        e.show_side_window(side, 40);
+    };
+    let area = |e: &mut Editor| {
+        let page = e.add_buffer(Buffer::page("*web: a*"));
+        assert!(e.place_page(page).is_some());
+    };
+    let size = |columns| FrameSize { rows: 24, columns };
+    let side_case = (Way::Across, size(173), [0, 3, -3]);
+    assert_eq!(
+        left_out(false, side_case, side),
+        left_out(true, side_case, side)
+    );
+    // No case found where the area alone went wrong: a guard, beside the side window too.
+    let area_case = (Way::Across, size(200), [5, 0, 6]);
+    assert_eq!(
+        left_out(false, area_case, area),
+        left_out(true, area_case, area)
+    );
+    let both = |e: &mut Editor| {
+        side(e);
+        area(e);
+    };
+    let both_case = (Way::Across, size(260), [0, 3, -3]);
+    assert_eq!(
+        left_out(false, both_case, both),
+        left_out(true, both_case, both)
+    );
+}
+
+/// The same under cards (ADR 0298), across and down.
+#[test]
+fn a_layout_comes_back_without_a_window_as_c_x_0_leaves_it_under_cards() {
+    let cards = |e: &mut Editor| {
+        e.set_pixel_grid(PixelGrid::new(10.0, 20.0));
+        e.set_cards(Some(Cards {
+            gap: 12,
+            padding: 8,
+        }));
+        e.set_surface(1500, 500);
+    };
+    for case in [
+        (
+            Way::Across,
+            FrameSize {
+                rows: 24,
+                columns: 150,
+            },
+            [-6, -4, -3],
+        ),
+        (
+            Way::Down,
+            FrameSize {
+                rows: 37,
+                columns: 150,
+            },
+            [0, 3, -3],
+        ),
+    ] {
+        let deleted = left_out(true, case, cards);
+        assert_eq!(left_out(false, case, cards), deleted, "{case:?}");
+    }
 }

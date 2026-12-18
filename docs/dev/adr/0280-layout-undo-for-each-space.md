@@ -285,8 +285,14 @@ Built 2026-12-12, uncommitted at the time of writing.
   panicking. A pair in an entry whose two windows are no longer paired comes back as two
   windows of their own (`Splits::break_pair`). A pair the restored layout no longer holds is
   forgotten.
-- **Removing windows on killed buffers** works in cells of the current frame size
-  (`frame::layout` of the entry's tree), as `Splits::remove` expects.
+- **Removing windows on killed buffers** works in the cells the frame shows now, as
+  `Splits::remove` expects: the entry's tree laid out on a copy of the frame
+  (`frame::layout_into`), beside its side window and browser area and as cards while they are
+  on, so the window goes as `C-x 0` takes it out. *Amended (the author, 2026-12-18, restored
+  weights):* the tree was laid out over the whole frame, without the side window, the browser
+  area or cards, and a window that came back beside them could be a cell off from where `C-x 0`
+  leaves it. Docked windows are not laid out on the copy, and need not be: they take their
+  rows inside their host's outer cells (ADR 0170), which are what the weights read.
 - `WindowTree` keeps its `Layouts` boxed, so that `swap_window_tree`'s `Result` stays small
   (clippy's `result_large_err`). Tree swaps settle the outgoing tree's layouts first.
   `settle_buffer` and `settle_view` are now `pub(in crate::editor)`, for the restore.

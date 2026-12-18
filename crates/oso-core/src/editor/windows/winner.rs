@@ -348,10 +348,13 @@ impl Editor {
             .map(|&(id, _)| id)
             .collect();
         let mut splits = entry.splits.clone();
-        // In cells of the frame as it is now, for the weights the changes below set. They read
-        // each window's outer cells and divider, which do not move with its status row, so the
-        // default window line serves under either (ADR 0300).
-        let laid = frame::layout(self.frame.size(), &splits, entry.selected, |_| 0);
+        // In the cells the frame shows now, beside its side window and browser area and as
+        // cards while they are on, for the weights the changes below set, so a window goes as
+        // `C-x 0` takes it out (ADR 0280). They read each window's outer cells and divider,
+        // which neither its gutter nor its status row moves (ADR 0300).
+        let mut laid = self.frame.clone();
+        let tree = (&splits, self.side_columns(), self.area.columns());
+        frame::layout_into(&mut laid, self.frame.size(), tree, entry.selected, |_| 0);
         for pair in splits.pairs() {
             if self.pair_of(pair[0]) != Some(pair[1]) {
                 splits.break_pair(pair[0], &laid);
