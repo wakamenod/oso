@@ -1942,8 +1942,8 @@ messages = "toast"  # "echo", on the echo row, by default
 ```
 
 A toast takes up to half the window's width and two rows; a longer message is cut with `…`,
-and `C-h e` shows it whole in `*Messages*`. An error's toast has its edge and a `✕` in the
-error colour. The next key clears it, as it clears the echo row. Keys you are typing, such as
+and `C-h e` shows it whole in `*Messages*`. An error's toast has its edge and a crossed
+circle in the error colour, as an error on the echo row has. The next key clears it, as it clears the echo row. Keys you are typing, such as
 `C-x-`, and isearch stay on the echo row. While the window you type in shows a web page,
 messages stay on the echo row, so the page keeps working. A change applies at once.
 

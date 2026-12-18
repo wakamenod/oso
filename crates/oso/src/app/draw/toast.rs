@@ -13,11 +13,12 @@ use oso_core::frame::{CellRect, FloatFamily, cursor_rect};
 use oso_core::motion::cursor_cells;
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
+    Bands, Face, FloatFill, Layer, MarkedLines, Pane, PaneContent, PaneId, PaneRows, Panel, Rules,
+    Span,
 };
 
 use super::Cells;
-use super::echo::ERROR_MARK;
+use super::echo::error_mark;
 
 /// The base of the toast's panes, a range of its own past the floats' edges'.
 const TOAST_PANES: u32 = 1 << 27;
@@ -39,6 +40,9 @@ const ROWS: usize = 2;
 /// What marks a toast's text as cut.
 const CUT: &str = "…";
 
+/// The span of [`ToastSpans`] that holds an error's mark: its row and its index.
+const ERROR_MARK_AT: &[(usize, usize)] = &[(0, 0)];
+
 /// A toast to draw: where it goes and its rows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Toast {
@@ -56,6 +60,8 @@ pub(super) struct Toast {
     cut: bool,
     /// Whether the message says something failed (ADR 0301, part A).
     error: bool,
+    /// The mark before its text, an error's or none.
+    mark: &'static str,
 }
 
 /// The toast's spans, row by row.
@@ -77,9 +83,14 @@ impl Toast {
         let anchor = editor.float_anchor(FloatFamily::Tell);
         let tiled = super::tiled::selected_screen(editor, &cells.windows);
         let cursor = cursor_cell(editor, (tiled, &cells.beneath.buffer_float));
-        let mark = if status.echo_error { ERROR_MARK } else { "" };
+        let mark = if status.echo_error {
+            error_mark(cells.looks.marks_as_text)
+        } else {
+            ""
+        };
         Self::placed(anchor, (&status.echo, cells_of(mark)), cursor).map(|toast| Self {
             error: status.echo_error,
+            mark,
             ..toast
         })
     }
@@ -133,13 +144,14 @@ impl Toast {
             count,
             cut,
             error: false,
+            mark: "",
         })
     }
 
     /// Its spans for `text`, the message it was made of: the mark, the row's text, and on the
     /// last row of a message cut short, `…`.
     pub(super) fn spans(self, text: &str) -> ToastSpans<'_> {
-        let mark = if self.error { ERROR_MARK } else { "" };
+        let mark = self.mark;
         let row = |index: usize| text.get(self.rows[index].clone()).unwrap_or_default();
         let tail = |index: usize| {
             if self.cut && index + 1 == self.count {
@@ -175,12 +187,14 @@ impl<'a> ToastSpans<'a> {
 }
 
 /// The toast's panes into `list`, if one shows: its panel, cut to its anchor, and `lines`, its
-/// rows, over every other float (ADR 0301).
+/// rows, over every other float (ADR 0301). An error's mark is drawn as an image unless
+/// `marks_as_text` (ADR 0231).
 pub(super) fn panes<'a>(
     (spans, lines): (
         Option<&'a ToastSpans<'a>>,
         Option<&'a [&'a [Span<'a>]; ROWS]>,
     ),
+    marks_as_text: bool,
     list: &mut Vec<Pane<'a>>,
 ) {
     let (Some(spans), Some(lines)) = (spans, lines) else {
@@ -224,7 +238,14 @@ pub(super) fn panes<'a>(
         bands: Bands::NONE,
         rules: Rules::NONE,
         rows: PaneRows::Grid,
-        content: PaneContent::Lines(&lines[..toast.count]),
+        content: PaneContent::MarkedLines(MarkedLines {
+            lines: &lines[..toast.count],
+            marks: if toast.error && !marks_as_text {
+                ERROR_MARK_AT
+            } else {
+                &[]
+            },
+        }),
         dim: 0.0,
     });
 }
