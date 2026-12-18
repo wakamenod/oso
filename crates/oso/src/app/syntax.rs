@@ -5,7 +5,8 @@
 //!
 //! - A buffer gets a job only while `Buffer::can_highlight` holds: a language mode, not
 //!   internal but for a server's description at point while it shows (ADR 0138), at most
-//!   2 MiB, and not one that may hold secrets, which includes one not judged yet. Once it no
+//!   12 MiB, or 2 MiB in Markdown (ADR 0111, as amended 2026-12-18), and not one that may hold
+//!   secrets, which includes one not judged yet. Once it no
 //!   longer does, or it is killed, the worker drops it at once.
 //! - A job carries the splices since the last one, or none to start from nothing, an O(1)
 //!   snapshot of the text, and the ranges windows show. While a file loads, only its first

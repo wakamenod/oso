@@ -42,7 +42,7 @@ use std::sync::Arc;
 use oso_core::buffer::Verdict;
 use oso_core::review::Side;
 use oso_core::rope::Rope;
-use oso_syntax::{Failure, Language, MAX_BYTES, Outcome, Refused, Report};
+use oso_syntax::{Failure, Language, MAX_UNOWNED_BYTES, Outcome, Refused, Report};
 
 pub(crate) use budget::MAX_RUNS;
 pub(crate) use buffers::BufferSide;
@@ -443,7 +443,7 @@ impl Highlighting {
             state.refused = true;
             return true;
         };
-        if bytes.len() > MAX_BYTES || verdict.is_withheld() {
+        if bytes.len() > MAX_UNOWNED_BYTES || verdict.is_withheld() {
             state.refused = true;
             return true;
         }

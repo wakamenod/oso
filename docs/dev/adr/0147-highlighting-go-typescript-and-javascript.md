@@ -1,6 +1,7 @@
 # 0147. Highlighting Go, TypeScript and JavaScript
 
-- Status: Accepted, amended by 0157 and 0192
+- Status: Accepted, amended by 0157 and 0192; amended 2026-12-18 (a size limit of 12 MiB, see
+  "Amendment (2026-12-18)")
 - Date: 2026-11-17
 
 ## Context
@@ -342,3 +343,18 @@ gains `amended by 0147`.
   random and crafted texts (`${` and a backtick, a tag, an arrow function added to the atoms).
   The crafted texts take their grammars from `Language::ALL`, and the secret check in
   `oso-core` covers all four new modes. oso-syntax's tests take about 2–4 s now, from about 1 s.
+
+## Amendment (2026-12-18): a size limit of 12 MiB
+
+ADR 0111's size limit is 12 MiB now, and 2 MiB for Markdown and for a review's or a git status's
+text (ADR 0111, "Amendment (2026-12-18)"), so that a generated Go file of about 200,000 lines is
+highlighted. What holds now, of this ADR's passages:
+
+- The Context's "ADR 0111's limits (2 MiB, ...)": 12 MiB, or 2 MiB in Markdown; the time limits
+  are as they were.
+- "Its 'at 2 MiB, about 130 MB at most' holds for source": at 12 MiB, generated Go holds about
+  290 MB, and code up to about 520 MB (Ruby). The 16 KiB rule on long lines does not change, so
+  minified text stays plain at any size.
+- At 10 MiB, Go took 383–408 ms to parse and 380–398 ms to highlight, and 14 ms to parse after
+  one key; TypeScript 409 ms, 527 ms and 9 ms; JavaScript 425 ms, 542 ms and 36 ms (ADR 0111's
+  amendment has the tables).

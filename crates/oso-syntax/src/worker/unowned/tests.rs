@@ -9,7 +9,7 @@ use oso_core::buffer::Verdict;
 use oso_core::rope::Rope;
 
 use super::super::{Checkout, Job, Outcome, Report, Scheduler};
-use super::{MAX_DOCUMENTS, MAX_STARTED, Refused};
+use super::{MAX_DOCUMENTS, MAX_STARTED, MAX_UNOWNED_BYTES, Refused};
 use crate::document::{Document, Highlighted, MAX_BYTES, wall};
 use crate::language::Language;
 use crate::queries::Queries;
@@ -87,11 +87,14 @@ fn a_text_that_may_hold_secrets_is_never_opened() {
 #[test]
 fn a_text_past_the_size_limit_is_never_opened() {
     let mut scheduler = Scheduler::new();
-    let text = Rope::from("a".repeat(MAX_BYTES + 1).as_str());
+    // A review's side or a status's hunk stays at 2 MiB, though a buffer may be larger (ADR
+    // 0111, as amended 2026-12-18).
+    const { assert!(MAX_UNOWNED_BYTES < MAX_BYTES) };
+    let text = Rope::from("a".repeat(MAX_UNOWNED_BYTES + 1).as_str());
     let opened = scheduler.open(1, Language::Rust, Verdict::Ordinary, text, Vec::new());
     assert_eq!(opened, Err(Refused::TooLarge));
     assert!(!scheduler.has(1));
-    let text = Rope::from("a".repeat(MAX_BYTES).as_str());
+    let text = Rope::from("a".repeat(MAX_UNOWNED_BYTES).as_str());
     assert!(
         scheduler
             .open(1, Language::Rust, Verdict::Ordinary, text, Vec::new())
@@ -434,7 +437,7 @@ fn a_refused_open_closes_what_was_open_under_the_key() {
     assert_eq!(scheduler.take_doomed().len(), 1, "its tree");
     assert!(scheduler.take_next().is_none(), "it ran again");
     open(&mut scheduler, 2, false);
-    let too_large = Rope::from("a".repeat(MAX_BYTES + 1).as_str());
+    let too_large = Rope::from("a".repeat(MAX_UNOWNED_BYTES + 1).as_str());
     let refused = scheduler.open(2, Language::Rust, Verdict::Ordinary, too_large, Vec::new());
     assert_eq!(refused, Err(Refused::TooLarge));
     assert!(!scheduler.has(2));

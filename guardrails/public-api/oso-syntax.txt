@@ -155,3 +155,4 @@ pub fn oso_syntax::Scheduler<Key>::take_next(&mut self) -> core::option::Option<
 impl<Key> core::default::Default for oso_syntax::Scheduler<Key>
 pub fn oso_syntax::Scheduler<Key>::default() -> Self
 pub const oso_syntax::MAX_BYTES: usize
+pub const oso_syntax::MAX_UNOWNED_BYTES: usize

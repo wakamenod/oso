@@ -14,8 +14,13 @@ pub(crate) use highlights::RunsBefore;
 pub use highlights::{Highlights, Runs};
 
 /// The largest text highlighted: a larger buffer stays plain, and keeps no log of its edits. A
-/// tree costs 35 to 60 times its text (ADR 0111, as built).
-pub const MAX_BYTES: usize = 2 << 20;
+/// tree and its highlights cost 15 to 45 times the text in code, and about 55 in Markdown (ADR
+/// 0111, as amended 2026-12-18).
+pub const MAX_BYTES: usize = 12 << 20;
+
+/// The largest Markdown highlighted, in a buffer or a document: highlighting Markdown costs far
+/// more than code, and 10 MiB of it passes the time limits (ADR 0111, as amended 2026-12-18).
+pub const MAX_MARKDOWN_BYTES: usize = 2 << 20;
 
 /// One replacement in a batch of edits: `old_len` bytes at `start` became `new_len` bytes.
 ///

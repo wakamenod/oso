@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use oso_core::rope::Rope;
-use oso_core::syntax::Splice;
+use oso_core::syntax::{MAX_MARKDOWN_BYTES, Splice};
 use tree_sitter::Tree;
 
 use super::{Document, Failure, MAX_BYTES, Parsed, wall};
@@ -206,7 +206,7 @@ fn splices_that_do_not_fit_parse_again_from_nothing() {
 #[test]
 fn a_text_past_the_size_limit_is_not_parsed() {
     let text = "x".repeat(MAX_BYTES + 1);
-    let mut document = Document::with_long_lines(Language::Markdown, Rope::from(text.as_str()));
+    let mut document = Document::with_long_lines(Language::Go, Rope::from(text.as_str()));
     assert_eq!(
         document.parse(LONG, wall),
         Parsed::Failed(Failure::TooLarge)
@@ -215,6 +215,29 @@ fn a_text_past_the_size_limit_is_not_parsed() {
     document.edit(&[], &Rope::from("small"));
     assert_eq!(
         document.parse(LONG, wall),
+        Parsed::Failed(Failure::TooLarge)
+    );
+}
+
+/// Markdown stops at 2 MiB, as its highlighting costs far more than code's; code, as a
+/// generated Go file of 200,000 lines, goes on to 12 MiB (ADR 0111, as amended 2026-12-18).
+#[test]
+fn markdown_stops_at_a_smaller_size_than_code() {
+    let past = "x\n".repeat(MAX_MARKDOWN_BYTES / 2 + 1);
+    let mut markdown = Document::new(Language::Markdown, Rope::from(past.as_str()));
+    assert_eq!(
+        markdown.parse(LONG, wall),
+        Parsed::Failed(Failure::TooLarge)
+    );
+    let mut go = Document::new(Language::Go, Rope::from(past.as_str()));
+    assert_ne!(
+        go.parse(Duration::ZERO, wall),
+        Parsed::Failed(Failure::TooLarge)
+    );
+    let at = "x\n".repeat(MAX_MARKDOWN_BYTES / 2);
+    let mut markdown = Document::new(Language::Markdown, Rope::from(at.as_str()));
+    assert_ne!(
+        markdown.parse(Duration::ZERO, wall),
         Parsed::Failed(Failure::TooLarge)
     );
 }

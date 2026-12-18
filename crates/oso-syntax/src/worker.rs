@@ -34,8 +34,8 @@ use oso_core::rope::Rope;
 use oso_core::syntax::{Defuns, Highlights, Splice, compose};
 
 pub use doomed::Doomed;
-pub use unowned::Refused;
 use unowned::{Kind, Stale};
+pub use unowned::{MAX_UNOWNED_BYTES, Refused};
 
 use crate::document::{Clock, Document, Failure, Highlighted, MAX_WAITING};
 use crate::language::Language;

@@ -17,7 +17,7 @@
 use oso_core::review::Side;
 use oso_core::rope::Rope;
 use oso_core::syntax::Highlights;
-use oso_syntax::{Language, MAX_BYTES};
+use oso_syntax::{Language, MAX_UNOWNED_BYTES};
 
 use super::sides::{self, index, lines_of, on_screen};
 use super::{Highlighting, project};
@@ -41,7 +41,7 @@ impl Highlighting {
     /// Keeps an open buffer's text and highlights, for the new side of the file at its path,
     /// to try with the next batch.
     pub(in crate::review::view) fn offer_buffer(&mut self, buffer: BufferSide) {
-        if !self.is_on() || buffer.text.len() > MAX_BYTES {
+        if !self.is_on() || buffer.text.len() > MAX_UNOWNED_BYTES {
             return;
         }
         let path = buffer.path.clone();
@@ -87,7 +87,7 @@ impl Highlighting {
         let state = &mut file.sides[index(Side::New)];
         if state.complete
             || state.stuck
-            || new.len() > MAX_BYTES
+            || new.len() > MAX_UNOWNED_BYTES
             || buffer.language.is_none()
             || buffer.language != sides::language(reading, Side::New)
         {

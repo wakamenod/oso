@@ -31,7 +31,7 @@ use oso_core::buffer::{Mode, Verdict};
 use oso_core::review::Side;
 use oso_core::rope::Rope;
 use oso_core::syntax::Highlights;
-use oso_syntax::{Language, MAX_BYTES, Refused, Report};
+use oso_syntax::{Language, MAX_UNOWNED_BYTES, Refused, Report};
 
 use super::layout::lines::{Sides, trim_break};
 use super::layout::{Built, File, HunkColours, Section};
@@ -388,7 +388,7 @@ impl Colours {
             state_side.ended = true;
             return true;
         };
-        if withheld || text.len() > MAX_BYTES {
+        if withheld || text.len() > MAX_UNOWNED_BYTES {
             state_side.ended = true;
             return true;
         }

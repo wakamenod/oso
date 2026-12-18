@@ -10,8 +10,8 @@
 //!   where it stopped. Edits that come meanwhile wait, and do not cancel it: cancelling on every
 //!   key would never finish a large file while someone types.
 //! - A first parse may take [`FIRST_LIMIT`] of the worker's time, and a later one
-//!   [`LATER_LIMIT`]. Past that, or past [`MAX_BYTES`] (the inline cap for Markdown's inline
-//!   grammar), the document stops for good.
+//!   [`LATER_LIMIT`]. Past that, or past [`MAX_BYTES`] (a smaller cap for Markdown, and the
+//!   inline cap for Markdown's inline grammar), the document stops for good.
 //! - The worker's time is the thread's CPU time, from the clock its caller passes (ADR 0172),
 //!   and never more than the wall clock's: a thread the system holds back on a loaded machine
 //!   is not judged too slow. A slice still ends on the wall clock.
@@ -26,7 +26,7 @@ use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
 use oso_core::rope::Rope;
-use oso_core::syntax::{Defuns, Highlights, Splice, compose};
+use oso_core::syntax::{Defuns, Highlights, MAX_MARKDOWN_BYTES, Splice, compose};
 use tree_sitter::{ParseOptions, ParseState, Parser, Tree};
 
 pub(crate) use self::clock::Clock;
@@ -37,8 +37,10 @@ use crate::edit::input_edits;
 use crate::language::Language;
 use crate::pending::Pending;
 
-/// The largest text parsed: a larger buffer stays plain. A tree costs 35 to 60 times its text
-/// (ADR 0111, as built). The buffer keeps no log of edits past it either.
+/// The largest text parsed: a larger buffer stays plain. A tree and its highlights cost 15 to 45
+/// times the text in code, and about 55 in Markdown, which stops sooner
+/// ([`oso_core::syntax::MAX_MARKDOWN_BYTES`]; ADR 0111, as amended 2026-12-18). The buffer keeps
+/// no log of edits past it either.
 pub const MAX_BYTES: usize = oso_core::syntax::MAX_BYTES;
 
 /// How much of the worker's time a parse from nothing may take.
@@ -65,7 +67,7 @@ pub enum Parsed {
 /// Why a document stopped for good.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Failure {
-    /// The text grew past [`MAX_BYTES`], or past the inline cap in a document of Markdown's
+    /// The text grew past [`MAX_BYTES`], or past the smaller cap of Markdown or of Markdown's
     /// inline grammar.
     TooLarge,
     /// A parse, or highlighting, passed its time limits (ADR 0111).
@@ -382,13 +384,15 @@ impl Document {
         self.pending.add(changed.ranges().iter().cloned());
     }
 
-    /// The largest text it parses: [`MAX_BYTES`], or for a document of Markdown's inline grammar
-    /// the inline cap, as that grammar overflows a stack on deeply nested inline links.
+    /// The largest text it parses: [`MAX_BYTES`]; for Markdown, whose highlighting costs far
+    /// more, [`MAX_MARKDOWN_BYTES`] (ADR 0111, as amended 2026-12-18); and for a document of
+    /// Markdown's inline grammar the inline cap, as that grammar overflows a stack on deeply
+    /// nested inline links.
     fn most_bytes(&self) -> usize {
         match self.language {
             Language::MarkdownInline => inline::MAX_INLINE_BYTES,
+            Language::Markdown => MAX_MARKDOWN_BYTES,
             Language::Rust
-            | Language::Markdown
             | Language::Toml
             | Language::Go
             | Language::JavaScript
