@@ -42,7 +42,7 @@ impl App {
         match asked {
             Ok(prompt) => Some(prompt),
             Err(e) => {
-                self.editor.message(format!("Cannot ask: {e}"));
+                self.editor.error(format!("Cannot ask: {e}"));
                 None
             }
         }

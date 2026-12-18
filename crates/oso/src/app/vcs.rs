@@ -282,7 +282,7 @@ impl App {
             Ok(worker) => open.worker = Some(worker),
             Err(e) => self
                 .editor
-                .message(format!("Cannot start the status's thread: {e}")),
+                .error(format!("Cannot start the status's thread: {e}")),
         }
     }
 
@@ -372,7 +372,7 @@ impl App {
             Report::Refused { why } => self.editor.message(one_line(&why, MAX_MESSAGE)),
             Report::Failed { why } => {
                 let why = one_line(&why, MAX_MESSAGE);
-                self.editor.message(format!("git: {why}"));
+                self.editor.error(format!("git: {why}"));
             }
             Report::Locked { noted, said } => self.status_locked(index, noted, &said),
             Report::Paint {

@@ -359,7 +359,7 @@ impl App {
             Ok(Some(tidied)) => tidied,
             Ok(None) => return self.editor.message("The capture needed no tidy"),
             Err(why) => {
-                return self.editor.message(format!(
+                return self.editor.error(format!(
                     "The capture stays as typed: its tidy failed: {why}"
                 ));
             }

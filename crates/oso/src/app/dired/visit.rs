@@ -140,7 +140,7 @@ impl App {
             .editor
             .other_or_split_below(|_, window| window.docked().is_none(), true)
         {
-            self.editor.message(error.to_string());
+            self.editor.error(error.to_string());
         }
     }
 }

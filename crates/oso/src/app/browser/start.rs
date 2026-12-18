@@ -412,7 +412,7 @@ impl App {
                     log::warn!("the browser, started ahead, did not load: {why}");
                 } else {
                     self.editor
-                        .message(format!("The browser did not load: {why}"));
+                        .error(format!("The browser did not load: {why}"));
                 }
                 self.sync_pages();
                 self.request_redraw();
@@ -570,7 +570,7 @@ impl App {
                     log::warn!("the browser, started ahead, did not start: {why}");
                 } else {
                     self.editor
-                        .message(format!("The browser did not start: {why}"));
+                        .error(format!("The browser did not start: {why}"));
                 }
             }
         }

@@ -216,7 +216,7 @@ impl App {
             }
             Err(error) => self
                 .editor
-                .message(format!("{}: could not start: {error}", entry.name)),
+                .error(format!("{}: could not start: {error}", entry.name)),
         }
         self.mark_servers();
     }

@@ -185,7 +185,7 @@ impl App {
                     }
                     Err(why) => {
                         let at = step.map_or_else(String::new, |s| format!(" while {s}"));
-                        self.editor.message(format!(
+                        self.editor.error(format!(
                             "{prefix}: installing {named} failed{at}: {why}; oso.app is unchanged"
                         ));
                     }
@@ -200,7 +200,7 @@ impl App {
             }
             Event::RolledBack(Err(why)) => {
                 self.editor
-                    .message(format!("Browser: nothing was rolled back: {why}"));
+                    .error(format!("Browser: nothing was rolled back: {why}"));
             }
         }
         self.request_redraw();
@@ -530,7 +530,7 @@ impl App {
             }
             Err(e) => self
                 .editor
-                .message(format!("Browser: the install did not start: {e}")),
+                .error(format!("Browser: the install did not start: {e}")),
         }
     }
 }

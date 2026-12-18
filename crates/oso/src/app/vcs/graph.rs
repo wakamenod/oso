@@ -281,7 +281,7 @@ impl App {
             Ok(worker) => self.gits.graphs.open[index].worker = Some(worker),
             Err(e) => self
                 .editor
-                .message(format!("Cannot start the graph's thread: {e}")),
+                .error(format!("Cannot start the graph's thread: {e}")),
         }
     }
 
@@ -317,7 +317,7 @@ impl App {
                 graph.loading = false;
                 graph.stopped = true;
                 let why = crate::commands::review::one_line(&why, super::MAX_MESSAGE);
-                self.editor.message(format!("git: {why}"));
+                self.editor.error(format!("git: {why}"));
             }
             // An older request's: a newer one is under way.
             report => self.freer.free(report),

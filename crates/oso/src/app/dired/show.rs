@@ -60,7 +60,7 @@ impl App {
             Ok(built) => built,
             Err(why) => {
                 self.editor
-                    .message(format!("Cannot list the directory: {why}"));
+                    .error(format!("Cannot list the directory: {why}"));
                 return false;
             }
         };

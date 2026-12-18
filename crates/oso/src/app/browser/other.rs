@@ -81,7 +81,7 @@ impl App {
         match picked {
             Ok(other) => Some(other),
             Err(error) => {
-                self.editor.message(error.to_string());
+                self.editor.error(error.to_string());
                 None
             }
         }

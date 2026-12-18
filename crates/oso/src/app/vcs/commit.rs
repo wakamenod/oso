@@ -326,7 +326,7 @@ impl App {
             text: &put,
         };
         if let Err(e) = self.editor.apply_edits(buffer, &[edit]) {
-            return self.editor.message(format!("Cannot put it in: {e}"));
+            return self.editor.error(format!("Cannot put it in: {e}"));
         }
         let count = self.gits.commits.ring.len();
         self.gits.commits.drafts[at].ring_at = Some(next);

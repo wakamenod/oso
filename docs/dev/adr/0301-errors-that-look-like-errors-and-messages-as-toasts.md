@@ -187,6 +187,19 @@ Built as ADR 0315's step 8a, on its tell anchor. What differs from the decision 
   second space, which keeps a gap before the text; as text it keeps one.
 - **Public API:** `oso_render::Sprite::Error`.
 
+### A2: more call sites as errors (2026-12-18)
+
+- **The rule** (the author's choice): a message becomes `Editor::error` only where it carries
+  an underlying error, what an operation gave back as its `Err`: I/O, a process or a thread
+  that did not start, git or `gh`, a regex that does not compile, an edit, a prompt or a split
+  refused. Its text is unchanged.
+- **What stays a message:** a reason oso's own checks give, such as "Nothing here to stage" or
+  "Last page", and an `Err` that holds either kind. `Editor::note` and the unlogged messages
+  are left as they are.
+- **First, the app's own code** (`crates/oso/src/app`, but sessions, dictation and terminals):
+  55 calls, in the browser and its updater, git, dired, reviews, images, loads and reloads,
+  servers, the agent channel's start and the completion history.
+
 ## Verification without window runs on the MacBook
 
 - **Scenario tests:** an undefined key, a failing command, an unknown id and a panic set

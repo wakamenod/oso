@@ -429,7 +429,7 @@ impl App {
             text: &kept,
         };
         if let Err(e) = self.editor.apply_edits(buffer, &[edit]) {
-            return self.editor.message(format!("Cannot put it in: {e}"));
+            return self.editor.error(format!("Cannot put it in: {e}"));
         }
         let count = self.gits.prs.create.ring.len();
         self.gits.prs.create.messages[at].ring_at = Some(next);

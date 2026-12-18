@@ -216,7 +216,7 @@ impl App {
         match spawned {
             Ok(handle) => self.loads.push(Load::new(handle, started)),
             Err(e) => {
-                self.editor.message(format!("Cannot read the copy: {e}"));
+                self.editor.error(format!("Cannot read the copy: {e}"));
                 self.free_copy_buffer(buffer);
             }
         }
@@ -352,7 +352,7 @@ impl App {
             Some(directory)
         } else {
             let name = self.editor.buffer(id).map_or("", Buffer::name);
-            self.editor.message(format!("Cannot open: {e}: {name:?}"));
+            self.editor.error(format!("Cannot open: {e}: {name:?}"));
             None
         };
         self.editor.kill_buffer(id);

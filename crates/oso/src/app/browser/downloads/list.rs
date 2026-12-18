@@ -106,7 +106,7 @@ impl App {
         let place = FloatPlace::CompletionPlace { rows: ROWS };
         if let Err(why) = self.editor.open_buffer_float(buffer, place) {
             let _ = self.editor.remove_internal_buffer(buffer);
-            return self.editor.message(format!("Cannot show {NAME}: {why}"));
+            return self.editor.error(format!("Cannot show {NAME}: {why}"));
         }
         self.browser.download_list = Some(DownloadList {
             buffer,

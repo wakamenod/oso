@@ -253,7 +253,7 @@ impl App {
                 });
                 self.request_redraw();
             }
-            Err(error) => self.editor.message(error.to_string()),
+            Err(error) => self.editor.error(error.to_string()),
         }
     }
 
@@ -306,7 +306,7 @@ impl App {
         ops.next_id += 1;
         let id = ops.next_id;
         if let Err(error) = worker.run(id, plan.clone()) {
-            return self.editor.message(error);
+            return self.editor.error(error);
         }
         ops.running = Some(Running {
             id,

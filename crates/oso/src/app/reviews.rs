@@ -223,7 +223,7 @@ impl App {
             Err(e) => {
                 let why = format!("cannot start the review's thread: {e}");
                 running.view.tell(Tell::Said(vec![why.clone()]));
-                self.editor.message(why);
+                self.editor.error(why);
             }
         }
     }
@@ -417,7 +417,7 @@ impl App {
                     self.reviews.open[index].pr = None;
                 }
                 let why = one_line(&why, MAX_MESSAGE);
-                self.editor.message(format!("The review failed: {why}"));
+                self.editor.error(format!("The review failed: {why}"));
                 Tell::Said(vec![why])
             }
             Report::BaselineGone => {

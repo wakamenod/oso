@@ -534,7 +534,7 @@ impl App {
                 Ok(runner) => (repo.runner, repo.serial) = (Some(runner), serial),
                 Err(e) => {
                     self.editor
-                        .message(format!("Cannot start the repository's git thread: {e}"));
+                        .error(format!("Cannot start the repository's git thread: {e}"));
                     return false;
                 }
             }

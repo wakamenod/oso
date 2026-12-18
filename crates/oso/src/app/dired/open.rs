@@ -133,7 +133,7 @@ impl App {
             });
         match spawned {
             Ok(_) => self.dired.opening.busy = true,
-            Err(error) => self.editor.message(format!(
+            Err(error) => self.editor.error(format!(
                 "Cannot open files now: cannot start a thread: {error}"
             )),
         }
@@ -160,7 +160,7 @@ impl App {
                 });
                 self.request_redraw();
             }
-            Err(error) => self.editor.message(error.to_string()),
+            Err(error) => self.editor.error(error.to_string()),
         }
     }
 }

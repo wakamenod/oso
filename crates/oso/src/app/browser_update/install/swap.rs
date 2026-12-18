@@ -34,7 +34,7 @@ impl App {
             ROLLBACK_CONFIRMED,
         );
         if let Err(e) = asked {
-            self.editor.message(format!("Nothing was rolled back: {e}"));
+            self.editor.error(format!("Nothing was rolled back: {e}"));
         }
     }
 
@@ -54,7 +54,7 @@ impl App {
             });
         if let Err(e) = started {
             self.editor
-                .message(format!("Browser: the rollback did not start: {e}"));
+                .error(format!("Browser: the rollback did not start: {e}"));
         }
     }
 
