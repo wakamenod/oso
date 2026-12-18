@@ -199,6 +199,10 @@ Built as ADR 0315's step 8a, on its tell anchor. What differs from the decision 
 - **First, the app's own code** (`crates/oso/src/app`, but sessions, dictation and terminals):
   55 calls, in the browser and its updater, git, dired, reviews, images, loads and reloads,
   servers, the agent channel's start and the completion history.
+- **Then the rest:** 53 calls, in sessions, spaces, worktrees and session hosts, native
+  sessions' prompts, floats, permissions and prompt history, terminals, dictation's fix,
+  emergency copies, the dispatcher's branch list and held commands, and `oso-core`'s completion
+  popup. Commands that return their error already showed it as one (part A).
 
 ## Verification without window runs on the MacBook
 

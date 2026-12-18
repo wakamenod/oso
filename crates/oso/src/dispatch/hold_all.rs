@@ -204,7 +204,7 @@ impl Dispatcher {
         if let Some(result) = &ended {
             if let Err(error) = result {
                 if !panicked {
-                    editor.message(error.to_string());
+                    editor.error(error.to_string());
                 }
                 editor.macro_stop(None);
             }

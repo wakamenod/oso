@@ -62,7 +62,7 @@ impl App {
                 waker.send(UserEvent::HostsListed(token, Box::new(listed)));
             });
         if let Err(e) = started {
-            (self.editor).message(format!("The session hosts could not be looked at: {e}"));
+            (self.editor).error(format!("The session hosts could not be looked at: {e}"));
         }
     }
 

@@ -226,7 +226,7 @@ impl App {
         };
         match self.editor.ask(question, "session-fork") {
             Ok(asked) => self.hosting.fork_offered.push((asked, from)),
-            Err(e) => self.editor.message(e.to_string()),
+            Err(e) => self.editor.error(e.to_string()),
         }
     }
 

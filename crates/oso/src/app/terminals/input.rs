@@ -78,7 +78,7 @@ impl App {
                         hosted.pending_paste = Some((asked, text));
                     }
                 }
-                Err(error) => self.editor.message(error.to_string()),
+                Err(error) => self.editor.error(error.to_string()),
             }
             self.request_redraw();
             return false;

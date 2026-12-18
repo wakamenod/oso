@@ -131,7 +131,7 @@ impl Dispatcher {
                 .map(|branch| Candidate::new(branch, "", ""))
                 .collect(),
             Err(why) => {
-                editor.message(why);
+                editor.error(why);
                 return redraw();
             }
         };

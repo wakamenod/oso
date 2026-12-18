@@ -204,14 +204,14 @@ impl App {
             PromptHistoryEvent::Cleared(_) => self.prompts_cleared(),
             PromptHistoryEvent::NotRead(why) => self
                 .editor
-                .message(format!("The prompt history is not read: {why}")),
-            PromptHistoryEvent::NotCleared(why) => self.editor.message(format!(
+                .error(format!("The prompt history is not read: {why}")),
+            PromptHistoryEvent::NotCleared(why) => self.editor.error(format!(
                 "The prompt history's file is not cleared yet: {why}"
             )),
             PromptHistoryEvent::NotWritten(why) => {
                 if !std::mem::replace(&mut self.hosting.natives.prompts.said, true) {
                     self.editor
-                        .message(format!("The prompt history is not kept: {why}"));
+                        .error(format!("The prompt history is not kept: {why}"));
                 }
             }
         }

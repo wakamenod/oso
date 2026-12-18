@@ -43,7 +43,7 @@ impl App {
                         let path = target.path().to_owned();
                         self.hosting.worktrees.stopping = Some((target.id, path));
                     }
-                    Err(e) => self.editor.message(e.to_string()),
+                    Err(e) => self.editor.error(e.to_string()),
                 }
             }
             stop => self.say_stop(stop, &shown),

@@ -211,7 +211,7 @@ impl App {
         if let Err(why) = self.editor.open_buffer_float(id, PLACE) {
             return self
                 .editor
-                .message(format!("Cannot show the side questions: {why}"));
+                .error(format!("Cannot show the side questions: {why}"));
         }
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.side.seen();

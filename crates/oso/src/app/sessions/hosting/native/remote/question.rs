@@ -168,7 +168,7 @@ impl App {
             Ok(prompt) => prompt,
             Err(e) => {
                 self.leave_report(key, report, composer);
-                return self.editor.message(format!("Cannot ask: {e}"));
+                return self.editor.error(format!("Cannot ask: {e}"));
             }
         };
         let natives = &mut self.hosting.natives;
@@ -218,7 +218,7 @@ impl App {
         match looked.sent {
             Err(why) => {
                 self.close_remote_question();
-                self.editor.message(format!(
+                self.editor.error(format!(
                     "Session {name} is not connected to claude.ai: {why}"
                 ));
             }

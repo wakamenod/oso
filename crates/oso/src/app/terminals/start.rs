@@ -210,7 +210,7 @@ impl App {
         }
         self.editor.set_running(buffer, false);
         self.editor
-            .message(format!("The terminal could not start: {why}"));
+            .error(format!("The terminal could not start: {why}"));
     }
 }
 

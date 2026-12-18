@@ -112,7 +112,7 @@ impl App {
         }
         if let Err(e) = self.editor.ask(question, "worktree-remove-confirmed") {
             self.hosting.worktrees.removing = None;
-            self.editor.message(e.to_string());
+            self.editor.error(e.to_string());
         }
     }
 
@@ -247,7 +247,7 @@ impl App {
                         archived_note(archived)
                     ));
                 }
-                Err(why) => self.editor.message(format!("Worktree {shown} kept: {why}")),
+                Err(why) => self.editor.error(format!("Worktree {shown} kept: {why}")),
             }
             return self.relist_if_shown();
         }
@@ -260,7 +260,7 @@ impl App {
                     archived_note(archived)
                 ));
             }
-            Err(why) => self.editor.message(format!("Worktree {shown} kept: {why}")),
+            Err(why) => self.editor.error(format!("Worktree {shown} kept: {why}")),
         }
         self.relist_if_shown();
     }

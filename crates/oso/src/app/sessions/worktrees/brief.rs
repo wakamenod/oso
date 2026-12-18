@@ -185,7 +185,7 @@ impl App {
         let (created, trusted) = match result {
             Ok(made) => made,
             // The brief stays, to send again.
-            Err(why) => return self.editor.message(why),
+            Err(why) => return self.editor.error(why),
         };
         if !self.trust_holds(&trusted) {
             // The brief stays here too, for its text.

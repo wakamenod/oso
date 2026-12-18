@@ -46,7 +46,7 @@ impl App {
             let question = format!("Space {} is permanent: close it anyway?", printable(&name));
             match self.ask_confirm(question) {
                 Ok(_) => self.hosting.spaces.close_asked = Some(id),
-                Err(e) => self.editor.message(e.to_string()),
+                Err(e) => self.editor.error(e.to_string()),
             }
             return;
         }

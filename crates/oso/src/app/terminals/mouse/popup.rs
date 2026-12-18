@@ -30,7 +30,7 @@ impl App {
                 && (text.column..text.column + text.columns).contains(&column);
             if button == MouseButton::Left && on_row {
                 if let Err(Some(error)) = self.editor.completion_popup_click(row - text.row) {
-                    self.editor.message(error.to_string());
+                    self.editor.error(error.to_string());
                 }
                 self.editor.note_persons_command();
                 self.request_redraw();

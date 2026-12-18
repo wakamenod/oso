@@ -32,7 +32,7 @@ impl App {
             });
         match started {
             Ok(_) => (self.editor).message(format!("Attaching session host {pid}…")),
-            Err(e) => (self.editor).message(format!("Session host {pid} is not attached: {e}")),
+            Err(e) => (self.editor).error(format!("Session host {pid} is not attached: {e}")),
         }
     }
 

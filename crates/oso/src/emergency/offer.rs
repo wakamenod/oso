@@ -183,7 +183,7 @@ impl Offer {
                 match problem {
                     None => editor.message(format!("Deleted the emergency copy of {name}")),
                     Some(problem) => {
-                        editor.message(format!("Cannot delete the copy of {name}: {problem}"));
+                        editor.error(format!("Cannot delete the copy of {name}: {problem}"));
                     }
                 }
                 self.ask_for_scan(editor)
@@ -225,7 +225,7 @@ impl Offer {
             && !self.told_problem
         {
             self.told_problem = true;
-            editor.message(format!("Emergency copies are not offered: {problem}"));
+            editor.error(format!("Emergency copies are not offered: {problem}"));
         }
         // The window beneath a prompt shows the list, also while a prompt is open (ADR 0072).
         let shows_list = editor.tiled().1.mode() == Mode::CopyList;
