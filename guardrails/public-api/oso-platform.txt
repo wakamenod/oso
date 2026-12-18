@@ -569,6 +569,19 @@ pub fn oso_platform::process::Executable::eq(&self, &oso_platform::process::Exec
 impl core::fmt::Debug for oso_platform::process::Executable
 pub fn oso_platform::process::Executable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_platform::process::Executable
+pub struct oso_platform::process::External
+impl oso_platform::process::External
+pub fn oso_platform::process::External::is_directory(&self) -> bool
+pub fn oso_platform::process::External::listed(&self) -> bool
+pub fn oso_platform::process::External::name(&self) -> &str
+impl core::clone::Clone for oso_platform::process::External
+pub fn oso_platform::process::External::clone(&self) -> oso_platform::process::External
+impl core::cmp::Eq for oso_platform::process::External
+impl core::cmp::PartialEq for oso_platform::process::External
+pub fn oso_platform::process::External::eq(&self, &oso_platform::process::External) -> bool
+impl core::fmt::Debug for oso_platform::process::External
+pub fn oso_platform::process::External::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_platform::process::External
 pub struct oso_platform::process::PassedFd<'a>
 impl<'a> oso_platform::process::PassedFd<'a>
 pub fn oso_platform::process::PassedFd<'a>::new(std::os::fd::owned::BorrowedFd<'a>) -> Self
@@ -603,8 +616,10 @@ pub fn oso_platform::process::Termination::wait(&self) -> std::io::error::Result
 impl core::fmt::Debug for oso_platform::process::Termination
 pub fn oso_platform::process::Termination::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn oso_platform::process::account_shell() -> core::option::Option<std::path::PathBuf>
+pub fn oso_platform::process::judge_external(&std::path::Path) -> std::io::error::Result<oso_platform::process::External>
 pub fn oso_platform::process::may_pass(&str) -> bool
-pub fn oso_platform::process::open_file_in_viewer(&std::path::Path) -> std::io::error::Result<oso_platform::process::Child>
+pub fn oso_platform::process::open_external(&oso_platform::process::External, core::option::Option<&std::path::Path>) -> std::io::error::Result<oso_platform::process::Child>
+pub fn oso_platform::process::open_file_in_viewer(&std::path::Path, core::option::Option<&std::path::Path>) -> std::io::error::Result<oso_platform::process::Child>
 pub fn oso_platform::process::open_in_brave(&str) -> std::io::error::Result<oso_platform::process::Child>
 pub fn oso_platform::process::open_link(&str, core::option::Option<&std::path::Path>) -> std::io::error::Result<oso_platform::process::Child>
 pub fn oso_platform::process::open_link_unlogged(&str, core::option::Option<&std::path::Path>) -> std::io::error::Result<oso_platform::process::Child>

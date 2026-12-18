@@ -147,6 +147,28 @@ fn w_asks_to_show_the_row_in_the_browser() {
 }
 
 #[test]
+fn e_asks_to_open_the_row_in_the_system_s_app_and_a_count_takes_more() {
+    let (mut d, mut editor, id) = listed();
+    send(&mut d, &mut editor, "E");
+    assert_eq!(
+        editor.take_listing_requests(),
+        [ListingRequest::OpenExternally {
+            buffer: id,
+            lines: vec![3]
+        }]
+    );
+    send(&mut d, &mut editor, "2");
+    send(&mut d, &mut editor, "E");
+    assert_eq!(
+        editor.take_listing_requests(),
+        [ListingRequest::OpenExternally {
+            buffer: id,
+            lines: vec![3, 4]
+        }]
+    );
+}
+
+#[test]
 fn c_o_asks_to_show_the_row_in_another_window() {
     let (mut d, mut editor, id) = listed();
     send(&mut d, &mut editor, "C-o");

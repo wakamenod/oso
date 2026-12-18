@@ -2634,6 +2634,11 @@ pub oso_core::editor::ListingRequest::NameOverwrite::yes: bool
 pub oso_core::editor::ListingRequest::Open
 pub oso_core::editor::ListingRequest::Open::directory: std::path::PathBuf
 pub oso_core::editor::ListingRequest::Open::point: core::option::Option<std::ffi::os_str::OsString>
+pub oso_core::editor::ListingRequest::OpenExternally
+pub oso_core::editor::ListingRequest::OpenExternally::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::OpenExternally::lines: alloc::vec::Vec<usize>
+pub oso_core::editor::ListingRequest::OpenExternallyConfirmed
+pub oso_core::editor::ListingRequest::OpenExternallyConfirmed::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::OverwriteConfirmed
 pub oso_core::editor::ListingRequest::Rename
 pub oso_core::editor::ListingRequest::Rename::buffer: oso_core::buffer::BufferId

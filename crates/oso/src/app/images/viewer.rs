@@ -8,6 +8,7 @@
 //!
 //! - What the echo area says names the file, not its directory, and stays out of the log, as
 //!   the opener's spawn line does.
+//! - `xdg-open` is found on a `PATH` without the PDF's project root (ADR 0319, Q8).
 //! - This is the one caller of `open_file_in_viewer`, which the openers guard checks.
 
 use oso_core::buffer::BufferId;
@@ -29,6 +30,7 @@ impl App {
             return;
         };
         let path = path.to_path_buf();
+        let project = super::super::opener::project_root(&self.editor, buffer);
         let name = path.file_name().map_or_else(
             || "the PDF".into(),
             |name| name.to_string_lossy().into_owned(),
@@ -38,7 +40,7 @@ impl App {
         let spawned = std::thread::Builder::new()
             .name("oso-pdf-viewer".into())
             .spawn(move || {
-                let child = oso_platform::process::open_file_in_viewer(&path);
+                let child = oso_platform::process::open_file_in_viewer(&path, project.as_deref());
                 let said = super::super::opener::opened(child, &shown);
                 let _ = waker.send(UserEvent::PdfOpened(said));
             });

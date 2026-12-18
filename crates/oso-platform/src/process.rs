@@ -29,7 +29,8 @@
 //!   process table and signals nothing.
 //! - The system's opener starts on an `https` address ([`open_link`], ADR 0127), one kept out
 //!   of the log ([`open_link_unlogged`], ADR 0191, 0198), a loopback page ([`open_loopback_link`]),
-//!   Brave on macOS ([`open_in_brave`], ADR 0206) or a PDF's file ([`open_file_in_viewer`], 0249).
+//!   Brave on macOS ([`open_in_brave`], ADR 0206), a PDF's file ([`open_file_in_viewer`], 0249)
+//!   or a listed file or directory once judged ([`judge_external`], [`open_external`], 0319).
 //! - A caller can pass one descriptor, which the child finds as its descriptor 3
 //!   ([`PassedFd`]): `oso-restart`'s end of the pair for the instance it starts (ADR 0133), or
 //!   oso's for its view helper (ADR 0231).
@@ -77,7 +78,8 @@ use unix as imp;
 pub use carried::Carried;
 pub use child::Child;
 pub use opener::{
-    open_file_in_viewer, open_in_brave, open_link, open_link_unlogged, open_loopback_link,
+    External, judge_external, open_external, open_file_in_viewer, open_in_brave, open_link,
+    open_link_unlogged, open_loopback_link,
 };
 #[cfg(target_os = "macos")]
 pub use running::running_from;

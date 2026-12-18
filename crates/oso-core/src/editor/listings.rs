@@ -157,6 +157,12 @@ pub enum ListingRequest {
     /// Show the HTML file the row at `line` of the listing `buffer` names in oso's browser, as
     /// a file page (`W`, ADR 0206, "A listed file in a page: `W`").
     Browse { buffer: BufferId, line: usize },
+    /// Open the marked rows of the listing `buffer`, or with none the rows at `lines`, in the
+    /// system's apps (`E`, ADR 0319): listed types at once, others after a question.
+    OpenExternally { buffer: BufferId, lines: Vec<usize> },
+    /// The question before opening files of types oso does not list was answered yes: judge
+    /// them again, then open them (ADR 0319).
+    OpenExternallyConfirmed { buffer: BufferId },
     /// List the directory above in place of the listing, with point on the one left.
     Up { buffer: BufferId },
     /// Move the selected window's point to the name of the row that names `path`, an entry of
