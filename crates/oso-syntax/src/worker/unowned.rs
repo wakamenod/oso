@@ -28,13 +28,19 @@ use oso_core::buffer::Verdict;
 use oso_core::rope::Rope;
 
 use super::{Scheduler, Slot, Waiting};
-use crate::document::MAX_BYTES;
 use crate::language::Language;
+
+/// The largest text a document no buffer owns may have, such as a review's side or a git
+/// status's hunk: [`MAX_STARTED`] of them hold a tree at once, so they stay at what a buffer had
+/// before its limit was raised (ADR 0111, as amended 2026-12-18). Their owners check it before
+/// they copy a text.
+pub const MAX_UNOWNED_BYTES: usize = 2 << 20;
 
 /// The most documents no buffer owns open at once.
 pub(super) const MAX_DOCUMENTS: usize = 1024;
 
-/// The most of them that hold a tree at once: a tree costs 35 to 60 times its text (ADR 0111).
+/// The most of them that hold a tree at once: a tree and its highlights cost 15 to 45 times the
+/// text in code, and about 55 in Markdown (ADR 0111, as amended 2026-12-18).
 pub(super) const MAX_STARTED: usize = 4;
 
 /// Why [`Scheduler::open`] kept nothing.
@@ -42,7 +48,7 @@ pub(super) const MAX_STARTED: usize = 4;
 pub enum Refused {
     /// The verdict was not [`Verdict::Ordinary`]: the text is never parsed.
     MayHoldSecrets,
-    /// The text is larger than [`MAX_BYTES`].
+    /// The text is larger than [`MAX_UNOWNED_BYTES`].
     TooLarge,
     /// As many documents as the schedule keeps are open: one may open once another closed.
     Full,
@@ -138,10 +144,10 @@ impl Slot {
 impl<Key: Copy + Eq + Hash> Scheduler<Key> {
     /// Opens a document no buffer owns (ADR 0122): `text` in `language`, parsed and highlighted
     /// whole, `shown` first. Refuses when `verdict` is not [`Verdict::Ordinary`], when `text`
-    /// is larger than [`MAX_BYTES`], or when as many documents as the schedule keeps are open;
-    /// a refusal keeps nothing, and closes a document open under `key`. A key that has a slot
-    /// is replaced, as a job in a new language replaces one. O(1): nothing is parsed or freed
-    /// here.
+    /// is larger than [`MAX_UNOWNED_BYTES`], or when as many documents as the schedule keeps
+    /// are open; a refusal keeps nothing, and closes a document open under `key`. A key that has
+    /// a slot is replaced, as a job in a new language replaces one. O(1): nothing is parsed or
+    /// freed here.
     ///
     /// Its reports carry epoch 0 and revision 0, as its text never changes, so a report of an
     /// earlier text under the same key looks the same: open each text under a key not used
@@ -156,7 +162,7 @@ impl<Key: Copy + Eq + Hash> Scheduler<Key> {
     ) -> Result<(), Refused> {
         let refused = if verdict.is_withheld() {
             Some(Refused::MayHoldSecrets)
-        } else if text.len() > MAX_BYTES {
+        } else if text.len() > MAX_UNOWNED_BYTES {
             Some(Refused::TooLarge)
         } else {
             let replaces = self.slots.get(&key).is_some_and(Slot::is_unowned);

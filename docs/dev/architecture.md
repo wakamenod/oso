@@ -1153,12 +1153,13 @@ The UI thread never blocks on I/O or parsing:
   [ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
   [ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md),
   [ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)). Buffers that may
-  hold secrets, files over 2 MiB ([ADR 0111](adr/0111-tree-sitter-highlighting.md)) and text
-  with a line longer than 16 KiB (ADR 0147) are not parsed. The same schedule takes documents no
-  buffer owns, texts that never change such as a review's sides, opened with the verdict of
-  where they came from (a text that may hold secrets is refused). They run only where buffers
-  no window shows do, at most 4 hold a tree at once, and a finished one gives its tree to a
-  thread to free ([ADR 0122](adr/0122-agent-review.md), step 8). A native session's whole
+  hold secrets, files over 12 MiB, or over 2 MiB in Markdown
+  ([ADR 0111](adr/0111-tree-sitter-highlighting.md), as amended 2026-12-18), and text with a
+  line longer than 16 KiB (ADR 0147) are not parsed. The same schedule takes documents no
+  buffer owns, texts of at most 2 MiB that never change such as a review's sides, opened with
+  the verdict of where they came from (a text that may hold secrets is refused). They run only
+  where buffers no window shows do, at most 4 hold a tree at once, and a finished one gives its
+  tree to a thread to free ([ADR 0122](adr/0122-agent-review.md), step 8). A native session's whole
   replies are such documents too, their runs put on each reply's row, over its code and
   what is drawn as written ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), part 2g).
 - `.org` files open in `Mode::Org`, and `oso_core::org` reads Org with no tree-sitter grammar

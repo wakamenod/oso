@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 
 use super::{Buffer, Mode};
 use crate::selection::OffsetEdit;
-use crate::syntax::{Defuns, Highlights, MAX_BYTES, Splice, compose};
+use crate::syntax::{Defuns, Highlights, MAX_BYTES, MAX_MARKDOWN_BYTES, Splice, compose};
 
 /// How many revisions' batches a buffer keeps. A report or a job older than that starts over.
 const LOG_REVISIONS: usize = 64;
@@ -246,10 +246,19 @@ impl Buffer {
     }
 
     /// Whether the buffer can be highlighted with a text of `len` bytes: a language mode, not an
-    /// internal buffer, no larger than [`MAX_BYTES`], and not one that may hold secrets, which is
-    /// never parsed (ADR 0111). Any other keeps no highlights and no log.
+    /// internal buffer, no larger than [`Self::most_highlighted`], and not one that may hold
+    /// secrets, which is never parsed (ADR 0111). Any other keeps no highlights and no log.
     fn highlightable(&self, len: usize) -> bool {
-        self.may_highlight() && len <= MAX_BYTES
+        self.may_highlight() && len <= self.most_highlighted()
+    }
+
+    /// The largest text highlighted in the buffer's mode: [`MAX_MARKDOWN_BYTES`] in Markdown's
+    /// modes, [`MAX_BYTES`] in the others (ADR 0111, as amended 2026-12-18).
+    fn most_highlighted(&self) -> usize {
+        match self.mode {
+            Mode::Markdown | Mode::Plan => MAX_MARKDOWN_BYTES,
+            _ => MAX_BYTES,
+        }
     }
 
     /// Whether the buffer can be highlighted at some length: a language mode, not an internal

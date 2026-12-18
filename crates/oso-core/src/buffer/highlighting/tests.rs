@@ -9,7 +9,7 @@ use crate::display_map::TabWidth;
 use crate::load::Builder;
 use crate::rope::Rope;
 use crate::secret::Verdict;
-use crate::syntax::{Highlight, Highlights, MAX_BYTES, Splice};
+use crate::syntax::{Highlight, Highlights, MAX_BYTES, MAX_MARKDOWN_BYTES, Splice};
 use crate::undo::{Direction, Opening};
 
 const S: Option<Highlight> = Some(Highlight::String);
@@ -182,6 +182,32 @@ fn buffers_that_cannot_be_highlighted_keep_no_log() {
     assert_eq!(large.splices_since(start), Some(Vec::new()));
     edit(&mut large, 0..0, "y");
     assert_eq!(large.splices_since(start), None, "past the size limit");
+}
+
+/// Code is highlighted up to 12 MiB, as a generated Go file of 200,000 lines is; Markdown,
+/// whose highlighting costs far more, up to 2 MiB (ADR 0111, as amended 2026-12-18).
+#[test]
+fn markdown_has_a_lower_size_limit_than_code() {
+    let past_markdown = "x".repeat(MAX_MARKDOWN_BYTES + 1);
+    for (mode, can) in [
+        (Mode::Go, true),
+        (Mode::Rust, true),
+        (Mode::Markdown, false),
+        (Mode::Plan, false),
+    ] {
+        let mut buffer = Buffer::from_text("t", &past_markdown);
+        assert!(buffer.set_mode(mode), "{mode:?}");
+        assert_eq!(buffer.can_highlight(), can, "{mode:?}");
+    }
+    let mut markdown = Buffer::from_text("t.md", &past_markdown[1..]);
+    markdown.set_mode(Mode::Markdown);
+    assert!(markdown.can_highlight(), "Markdown at its limit");
+
+    let mut go = Buffer::from_text("t.go", &"x".repeat(MAX_BYTES));
+    go.set_mode(Mode::Go);
+    assert!(go.can_highlight(), "code at its limit");
+    edit(&mut go, 0..0, "y");
+    assert!(!go.can_highlight(), "code past it");
 }
 
 #[test]

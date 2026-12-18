@@ -13,7 +13,7 @@ use oso_core::buffer::Verdict;
 use oso_core::review::Review;
 use oso_core::rope::Rope;
 use oso_core::syntax::{Highlight, Highlights};
-use oso_syntax::{Failure, Language, MAX_BYTES, Outcome, Refused, Report};
+use oso_syntax::{Failure, Language, MAX_UNOWNED_BYTES, Outcome, Refused, Report};
 
 use super::highlight::{Highlighter, MAX_OPEN};
 use super::section::tests::{entry, hunk};
@@ -290,7 +290,7 @@ fn a_side_partly_done_colours_its_lines_on_screen_only_and_keeps_its_diff_face_e
 #[test]
 fn a_file_that_may_hold_secrets_too_large_or_in_no_language_is_never_opened() {
     let recorder = Recorder::default();
-    let big = vec![b'a'; MAX_BYTES + 1];
+    let big = vec![b'a'; MAX_UNOWNED_BYTES + 1];
     let renamed = reading(b"src/b.rs", b"x\n", b"y\n", (3, 4));
     let mut entry = renamed.entry.clone();
     entry.old_path = Some(b".env.local".to_vec().into());

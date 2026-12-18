@@ -1,6 +1,7 @@
 # 0111. Tree-sitter highlighting
 
-- Status: Accepted, amended by 0115, 0122, 0147, 0157, 0165, 0172, 0192 and 0278
+- Status: Accepted, amended by 0115, 0122, 0147, 0157, 0165, 0172, 0192 and 0278; amended
+  2026-12-18 (a size limit of 12 MiB, see "Amendment (2026-12-18)")
 - Date: 2026-11-12
 
 ## Context
@@ -963,3 +964,102 @@ Step 6's follow-ups, done in this step:
 - **Pure-Rust parsers per language** (`pulldown-cmark`, `syn`): not incremental, and `syn` has no
   error recovery, so a half-typed line loses the file's colour.
 - **Wasm grammars and syntect:** rejected in ADR 0012.
+
+## Amendment (2026-12-18): a size limit of 12 MiB
+
+The author reported that a generated Go file, an API client of about 200,000 lines, shows no
+colour: it is larger than the 2 MiB limit, so it stays plain. The author chose, on 2026-12-18,
+to raise the default limit, rather than add a setting or highlight only what windows show. The
+measurements below came first.
+
+- **A buffer larger than 12 MiB is not parsed** (`oso_core::syntax::MAX_BYTES`), in place of
+  2 MiB. 200,000 generated lines are 6 to 10 MiB at 30 to 50 bytes a line, and 12 MiB leaves
+  room above that.
+- **Markdown keeps 2 MiB** (`oso_core::syntax::MAX_MARKDOWN_BYTES`, new), in Markdown and Plan
+  buffers, and a Markdown document no larger. Its highlighting is the costly part: 10 MiB of
+  Markdown passed the 2 s highlighting limit and stopped as too slow, after its tree took about
+  500 MB, and 6 MiB took 1.7 s. A larger Markdown buffer stays plain, with no message, as
+  before.
+- **A review's sides and a git status's hunks keep 2 MiB** (`oso_syntax::MAX_UNOWNED_BYTES`,
+  new), which `Scheduler::open` refuses past and their owners check before they copy a text.
+  Up to four of these documents hold a tree at once, so at 12 MiB they could take about 2 GB,
+  and a review's budget of 2,000,000 runs and lines holds about one such side, not two.
+- **The time limits do not change:** 5 s for a first parse, 1 s for a later one, 2 s of
+  highlighting until it is done, and 20 ms slices. The tightest is highlighting's: 12 MiB of
+  Rust took 0.84 s and of Ruby 0.71 s, so a machine about 2.4 times slower than the author's
+  would stop such a file as too slow and leave it plain, as one past the size limit is.
+- **The edit log and the waiting edits do not change:** 64 revisions and 4096 splices, and 4096
+  splices waiting for a parse, bound how many splices are kept, not how large the text is. A
+  buffer between 2 and 12 MiB now keeps a log too, about 100 KB at most.
+- **A tree and its highlights cost 15 to 45 times the text in code, and about 55 times in
+  Markdown,** not 35 to 60: Go 24, TypeScript 29, Rust 39, Ruby 44. A 12 MiB Go buffer holds
+  about 290 MB while it is open, Rust about 460 MB and Ruby about 520 MB, and each such buffer
+  open adds as much: a buffer no window shows keeps its tree.
+
+Measured with a scratch program over `Document` (not kept), in a release build, on the author's
+Mac, while other builds ran, timed on the wall clock (the limits count the worker's CPU time,
+never more). The Go was generated in the shape of an API client: constants, structs with tags,
+request builders, response parsers and a base64 blob, then formatted by Go's own formatter;
+the TypeScript in the same shape; the JavaScript was a package manager's own, not minified,
+repeated; the other grammars took sources installed on that machine, repeated. One key is a
+character typed at the start of the middle line. Memory is what the process's resident set grew
+by once the document was highlighted, the text apart; the peak is the whole process's.
+
+| Go | First parse | Highlighting, whole | Parse after one key | Held | Peak |
+|---|---|---|---|---|---|
+| 2.0 MiB | 80 ms | 74 ms | 2.4 ms | 51 MB | 60 MB |
+| 4.0 MiB | 159 ms | 149 ms | 5.1 ms | 99 MB | 116 MB |
+| 6.2 MiB (200,000 lines) | 248 ms | 233 ms | 7.7 ms | 152 MB | 176 MB |
+| 8.1 MiB | 325 ms | 300 ms | 10 ms | 196 MB | 227 MB |
+| 10.1 MiB | 383–408 ms | 380–398 ms | 14 ms | 244 MB | 283 MB |
+| 12.1 MiB | 452–457 ms | 438–466 ms | 17 ms | 292 MB | 338 MB |
+
+| 10 MiB of | First parse | Highlighting, whole | Parse after one key | Held |
+|---|---|---|---|---|
+| TypeScript | 409 ms | 527 ms | 9 ms | 290 MB |
+| JavaScript | 425 ms | 542 ms | 36 ms | 276 MB |
+| Rust | 492 ms | 694 ms | 28 ms | 387 MB |
+| Ruby | 581 ms | 593 ms | 9 ms | 441 MB |
+| C | 522 ms | 607 ms | 37 ms | 277 MB |
+| C++ | 602 ms | 591 ms | 71 ms | 264 MB |
+| TOML | 282 ms | 188 ms | 26 ms | 246 MB |
+| JSON | 207 ms | 169 ms | 10 ms | 160 MB |
+| Bash | 389 ms | 362 ms | 39 ms | 254 MB |
+| Lua | 355 ms | 423 ms | 76 ms | 209 MB |
+| Emacs Lisp | 208 ms | 560 ms | 102 ms | 136 MB |
+| CSS | 426 ms | 245 ms | 52 ms | 232 MB |
+| HTML | 379 ms | 329 ms | 0.6 ms | 210 MB |
+| Org | 9 ms | 66 ms | 6 ms | 22 MB |
+| Markdown | 1.0 s | stopped at 2 s | | 523 MB |
+
+12 MiB of Rust: 603 ms, 835 ms and 34 ms, 462 MB held; of Ruby: 683 ms, 711 ms and 11 ms,
+522 MB. Markdown at 2, 4 and 6 MiB took 563 ms, 1.15 s and 1.71 s to highlight, and 129, 85 and
+128 ms to parse after one key.
+
+- **Typing does not wait for a parse,** at any size measured. On the UI thread, a key maps the
+  buffer's highlights in about 0.2 µs (the worst of 2,000 keys 18 µs), the same at 2 and at
+  12 MiB, as before. On the worker, a key that comes during a first parse costs `Document::edit`
+  3–4 µs on average (the worst of 400 keys, one a slice, 61 µs), and the parse still ends. No
+  slice passed 25 ms. A parse after a key that opens a comment or a template string, at the
+  middle line, took at most 157 ms (6 MiB of JavaScript), within the 1 s limit.
+- **At 10 to 12 MiB of JavaScript, a parse after a key took 36–45 ms, two slices:** keys every
+  20 ms, as a held key sends, keep the next parse waiting, so the shown lines keep the guessed
+  colours until the keys stop, as 2 MiB of Markdown already did.
+- **The first screen** (ADR 0278) had colour 11–58 ms after a file opened, in most grammars.
+  Where its small parse gives up (10 MiB of JavaScript, HTML, C and JSON, by where the middle
+  fell), the screen waits for the whole first parse, 0.2–0.55 s.
+- **Freeing a 10 MiB tree** takes 30–56 ms, on a worker thread, with nothing locked, as step 4a
+  made it. Freeing a 10 MiB buffer's map of highlights takes 2–7 ms, on the UI thread when the
+  buffer holds the last copy, once, when it is killed or its mode changes.
+
+What holds now, of this ADR's passages:
+
+- "A buffer larger than 8 MiB is not parsed" and its erratum's 2 MiB: 12 MiB; Markdown and a
+  review's or a status's text, 2 MiB.
+- Step 1's "At 8 MiB one buffer could take about 0.5 GB; at 2 MiB, about 130 MB at most": at
+  12 MiB, about 290 MB for Go and up to about 520 MB for code (Ruby); Markdown stays at about
+  130 MB.
+- "A tree costs 35 to 60 times its text" (`oso_core::syntax::MAX_BYTES` and the documents no
+  buffer owns): 15 to 45 times in code, with its highlights, and about 55 in Markdown.
+- Steps 2 and 4a's "at most 2 MiB", of a buffer that can be highlighted: at most 12 MiB, or
+  2 MiB in Markdown.

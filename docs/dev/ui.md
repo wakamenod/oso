@@ -1473,8 +1473,8 @@ As Emacs's motion by balanced expressions
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
 - Strings and comments are as the highlighting says; with none (Swift, LaTeX, Fundamental, a
-  buffer that may hold secrets, past 2 MiB, or before the first report), each line is read on
-  its own.
+  buffer that may hold secrets, past 12 MiB (2 MiB in Markdown), or before the first report),
+  each line is read on its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
   parentheses", "Don't have two things to transpose", and "Count too large" for a scan that would
   read more than a key may. Then the cursor stays.
@@ -1677,9 +1677,9 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (Swift, LaTeX, Fundamental, a buffer past 2 MiB or before the first
-  report), a head inside a string or a block comment that spans lines is taken as one. A
-  defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
+- With no highlights (Swift, LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
+  before the first report), a head inside a string or a block comment that spans lines is taken
+  as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
 - In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby, Bash, Emacs Lisp and Lua the highlighter's definitions
   query finds the defuns once a buffer is highlighted whole (step 7): a class's methods with no
@@ -1902,8 +1902,9 @@ characters constants, and a definition's name a function's or a variable's; an u
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
 and Swift have no highlighting yet: they are there for their language servers
 (ADR 0138). Setting a mode again, the same one too, gives a
-buffer whose highlighting stopped another try. A file over 2 MiB, or with a line longer than
-16 KiB (minified or generated code), stays plain (ADR 0147). The modeline names
+buffer whose highlighting stopped another try. A file over 12 MiB, a Markdown file over 2 MiB
+(ADR 0111, as amended 2026-12-18), or a file with a line longer than 16 KiB (minified code),
+stays plain (ADR 0147). The modeline names
 the mode.
 
 Off by default: **line numbers** (`global-display-line-numbers-mode`). They are absolute, the
