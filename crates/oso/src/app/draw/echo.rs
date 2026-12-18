@@ -7,8 +7,8 @@ use oso_core::display_map::text_clusters;
 use oso_core::editor::{Editor, Status};
 use oso_core::frame::CellRect;
 use oso_render::{
-    Bands, Face, GridCursor, GridCursorShape, GridView, Layer, Pane, PaneContent, PaneId, PaneRows,
-    Rules, Span,
+    Bands, Face, GridCursor, GridCursorShape, GridView, Layer, MarkedLines, Pane, PaneContent,
+    PaneId, PaneRows, Rules, Span,
 };
 
 /// The echo area's pane, apart from every window's and float's.
@@ -25,13 +25,36 @@ fn composed(status: &Status) -> Option<std::ops::Range<usize>> {
 }
 
 /// The mark before a line that says something failed, so that colour alone does not say it
-/// (ADR 0301).
-pub(super) const ERROR_MARK: &str = "✕ ";
+/// (ADR 0301): drawn as Lucide's `circle-x`, it spills into the space after it, as a state
+/// mark does, so it has a second one, which keeps a gap before the text; with `[ui] marks =
+/// "text"`, `marks_as_text`, it is the character and one space (ADR 0231).
+pub(super) fn error_mark(marks_as_text: bool) -> &'static str {
+    if marks_as_text { "✕ " } else { "✕  " }
+}
+
+/// The span of [`spans`] that holds the error's mark: its row and its index.
+const ERROR_MARK_AT: &[(usize, usize)] = &[(0, 1)];
+
+/// What the row's first part shows: `lines`, with an error's mark drawn as an image, unless
+/// `marks_as_text` (ADR 0301, ADR 0231).
+fn first_part<'a>(lines: &'a [&'a [Span<'a>]], marks_as_text: bool) -> PaneContent<'a> {
+    let marked = lines
+        .first()
+        .and_then(|row| row.get(1))
+        .is_some_and(|mark| !mark.text.is_empty());
+    let marks = if marked && !marks_as_text {
+        ERROR_MARK_AT
+    } else {
+        &[]
+    };
+    PaneContent::MarkedLines(MarkedLines { lines, marks })
+}
 
 /// What the echo area says, its warnings first, then an error's mark, and what comes after a
-/// composition last. An error is in [`Face::EchoError`], its mark too (ADR 0301). While a toast
-/// shows the message, `toasted`, the row keeps only its warnings.
-pub(super) fn spans(status: &Status, toasted: bool) -> [Span<'_>; 4] {
+/// composition last. An error is in [`Face::EchoError`], its mark too, as [`error_mark`] of
+/// `marks_as_text` (ADR 0301). While a toast shows the message, `toasted`, the row keeps only
+/// its warnings.
+pub(super) fn spans(status: &Status, toasted: bool, marks_as_text: bool) -> [Span<'_>; 4] {
     if toasted {
         let none = || Span {
             text: "",
@@ -47,7 +70,7 @@ pub(super) fn spans(status: &Status, toasted: bool) -> [Span<'_>; 4] {
     let (before, after) = composed(status).map_or((end, end), |range| (range.start, range.end));
     let span = |text, face| Span { text, face };
     let (mark, face) = if status.echo_error {
-        (ERROR_MARK, Face::EchoError)
+        (error_mark(marks_as_text), Face::EchoError)
     } else {
         ("", Face::Text)
     };
@@ -72,11 +95,12 @@ pub(super) fn prompt_hidden(editor: &Editor, status: &Status) -> bool {
 }
 
 /// The echo area's panes, none while a prompt reads there. They have no background of their
-/// own, so that nothing marks the pixels left over below it (ADR 0057).
+/// own, so that nothing marks the pixels left over below it (ADR 0057). An error's mark is an
+/// image unless `marks_as_text`.
 pub(super) fn panes<'a>(
-    editor: &'a Editor,
-    status: &Status,
+    (editor, status): (&'a Editor, &Status),
     lines: &'a [&'a [Span<'a>]; 2],
+    marks_as_text: bool,
     list: &mut Vec<Pane<'a>>,
 ) {
     if editor.prompt_on_echo_row() && !prompt_hidden(editor, status) {
@@ -98,7 +122,7 @@ pub(super) fn panes<'a>(
     };
     let preedit = editor.preedit().filter(|_| composed(status).is_some());
     let Some(preedit) = preedit else {
-        list.push(pane(ECHO, echo, PaneContent::Lines(&lines[..1])));
+        list.push(pane(ECHO, echo, first_part(&lines[..1], marks_as_text)));
         return;
     };
     let before: usize = lines[0].iter().map(|span| cells(span.text)).sum();
@@ -111,7 +135,11 @@ pub(super) fn panes<'a>(
         ..echo
     };
     if start > 0 {
-        list.push(pane(ECHO, part(0, start), PaneContent::Lines(&lines[..1])));
+        list.push(pane(
+            ECHO,
+            part(0, start),
+            first_part(&lines[..1], marks_as_text),
+        ));
     }
     if start < end {
         // The caret, only where it is before the end: the buffer keeps the cursor.
@@ -164,7 +192,8 @@ mod tests {
                 .filter(|pane| [ECHO, COMPOSED, AFTER].contains(&pane.id))
                 .map(|pane| {
                     let shown = match &pane.content {
-                        PaneContent::Lines(lines) => {
+                        PaneContent::Lines(lines)
+                        | PaneContent::MarkedLines(MarkedLines { lines, .. }) => {
                             lines[0].iter().map(|span| span.text).collect()
                         }
                         PaneContent::Grid(view) => view.preedit.unwrap().text().to_owned(),
@@ -178,8 +207,9 @@ mod tests {
 
     #[test]
     fn an_error_is_drawn_in_the_error_face_after_its_mark() {
-        let faces =
-            |status: &Status| spans(status, false).map(|span| (span.text.to_owned(), span.face));
+        let faces = |status: &Status| {
+            spans(status, false, true).map(|span| (span.text.to_owned(), span.face))
+        };
         let mut status = Status::default();
         status.echo = "C-x C-z is undefined".into();
         status.echo_error = true;

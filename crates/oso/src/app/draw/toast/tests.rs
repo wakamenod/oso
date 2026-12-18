@@ -5,7 +5,7 @@
 use oso_core::buffer::Buffer;
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FrameSize};
-use oso_render::{Face, PaneContent};
+use oso_render::{Face, MarkedLines, PaneContent, PaneId};
 
 use super::{TOAST_PANES, Toast};
 use crate::app::draw::echo::ECHO;
@@ -140,7 +140,9 @@ fn drawn(editor: &Editor, toasts: bool) -> (Option<(String, Face)>, String) {
     with_panes(editor, &statuses, &mut cells, |panes| {
         let text = |id| {
             let pane = panes.iter().find(|pane| pane.id == id)?;
-            let PaneContent::Lines(lines) = &pane.content else {
+            let (PaneContent::Lines(lines) | PaneContent::MarkedLines(MarkedLines { lines, .. })) =
+                &pane.content
+            else {
                 panic!("lines");
             };
             Some(
@@ -156,6 +158,27 @@ fn drawn(editor: &Editor, toasts: bool) -> (Option<(String, Face)>, String) {
             .map(|panel| panel.edge);
         let toast = text(oso_render::PaneId(TOAST_PANES + 1)).zip(edge);
         (toast, text(ECHO).unwrap_or_default())
+    })
+}
+
+/// The marks the pane `id` draws as images, each its row and span, under toasts if `toasts`
+/// and with `[ui] marks = "text"` if `as_text`; `None` where the pane is not drawn.
+fn image_marks(
+    editor: &Editor,
+    (toasts, as_text): (bool, bool),
+    id: PaneId,
+) -> Option<Vec<(usize, usize)>> {
+    let mut statuses = Vec::new();
+    statuses_into(editor, &mut statuses);
+    let mut cells = Cells::default();
+    cells.looks.toasts = toasts;
+    cells.looks.marks_as_text = as_text;
+    with_panes(editor, &statuses, &mut cells, |panes| {
+        let pane = panes.iter().find(|pane| pane.id == id)?;
+        Some(match &pane.content {
+            PaneContent::MarkedLines(marked) => marked.marks.to_vec(),
+            _ => Vec::new(),
+        })
     })
 }
 
@@ -188,7 +211,7 @@ fn an_errors_toast_has_its_mark_and_the_error_edge() {
     editor.echo_error("C-x C-z is undefined");
     assert_eq!(
         drawn(&editor, true).0,
-        Some(("✕ C-x C-z is undefined".to_owned(), Face::EchoError))
+        Some(("✕  C-x C-z is undefined".to_owned(), Face::EchoError))
     );
 }
 
@@ -198,4 +221,27 @@ fn keys_in_progress_stay_on_the_echo_row() {
     editor.message("Saved a.txt");
     editor.set_keys_in_progress("C-x-");
     assert_eq!(drawn(&editor, true), (None, "C-x-".to_owned()));
+}
+
+/// An error's mark is drawn as Lucide's `circle-x`, in a toast and on the echo row, but with
+/// `[ui] marks = "text"`; a plain message has none (ADR 0301, A2).
+#[test]
+fn an_errors_mark_is_an_image_unless_marks_are_text() {
+    let toast = PaneId(TOAST_PANES + 1);
+    let mut editor = editor();
+    editor.echo_error("C-x C-z is undefined");
+    assert_eq!(
+        image_marks(&editor, (true, false), toast),
+        Some(vec![(0, 0)])
+    );
+    assert_eq!(image_marks(&editor, (true, true), toast), Some(vec![]));
+    assert_eq!(image_marks(&editor, (true, false), ECHO), Some(vec![]));
+    assert_eq!(
+        image_marks(&editor, (false, false), ECHO),
+        Some(vec![(0, 1)])
+    );
+    assert_eq!(image_marks(&editor, (false, true), ECHO), Some(vec![]));
+    editor.message("Saved a.txt");
+    assert_eq!(image_marks(&editor, (true, false), toast), Some(vec![]));
+    assert_eq!(image_marks(&editor, (false, false), ECHO), Some(vec![]));
 }

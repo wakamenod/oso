@@ -1,7 +1,8 @@
 //! Marks drawn as images (ADR 0231, step 2): the SVGs oso draws some one-cell marks with in
 //! place of their characters, such as `*Spaces*`' state marks and spinner, a fold's
-//! placeholder, a read-only buffer's lock and the boxes of an agent's questions (ADR 0310, as
-//! amended), which characters a view draws so, and their coverage at a size.
+//! placeholder, a read-only buffer's lock, the boxes of an agent's questions (ADR 0310, as
+//! amended) and a failure's mark (ADR 0301), which characters a view draws so, and their
+//! coverage at a size.
 //!
 //! Must not depend on: anything else in this crate; it knows SVGs, characters and pixels.
 //!
@@ -58,6 +59,8 @@ pub enum Sprite {
     Unchecked,
     /// `☑`: an option taken, where several may be.
     Checked,
+    /// `✕`: a message that says something failed, on the echo row or in a toast (ADR 0301).
+    Error,
 }
 
 /// The spinner's frames as characters, in order (ADR 0131, Q12): each draws as
@@ -65,7 +68,7 @@ pub enum Sprite {
 pub(crate) const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
 /// Each mark's SVG, by [`Sprite::source`]: Lucide's icon of the name.
-const SOURCES: [&[u8]; 15] = [
+const SOURCES: [&[u8]; 16] = [
     include_bytes!("sprite/lucide/chevron-down.svg"),
     include_bytes!("sprite/lucide/chevron-right.svg"),
     include_bytes!("sprite/lucide/triangle-alert.svg"),
@@ -81,6 +84,7 @@ const SOURCES: [&[u8]; 15] = [
     include_bytes!("sprite/lucide/disc.svg"),
     include_bytes!("sprite/lucide/square.svg"),
     include_bytes!("sprite/lucide/square-check.svg"),
+    include_bytes!("sprite/lucide/circle-x.svg"),
 ];
 
 impl Sprite {
@@ -98,6 +102,7 @@ impl Sprite {
             '○' => Self::Idle,
             '■' => Self::Stopped,
             '%' => Self::Lock,
+            '✕' => Self::Error,
             _ => {
                 let frame = SPINNER.iter().position(|&frame| frame == c)?;
                 Self::Spinner(u8::try_from(frame).ok()?)
@@ -140,6 +145,7 @@ impl Sprite {
             Self::Picked => 12,
             Self::Unchecked => 13,
             Self::Checked => 14,
+            Self::Error => 15,
         }
     }
 
@@ -404,6 +410,7 @@ mod tests {
             Sprite::Picked,
             Sprite::Unchecked,
             Sprite::Checked,
+            Sprite::Error,
         ];
         all.extend((0..SPINNER.len() as u8).map(Sprite::Spinner));
         all
@@ -518,5 +525,8 @@ mod tests {
         assert_eq!(Sprite::of_box('◆'), None);
         assert_eq!(Sprite::of('●'), Some(Sprite::Done));
         assert!(Sprite::Checked.spills());
+        // A failure's mark is its own, not a failed session's `✗` (ADR 0301).
+        assert_eq!(Sprite::of('✕'), Some(Sprite::Error));
+        assert_eq!(Sprite::of('✗'), Some(Sprite::Failed));
     }
 }

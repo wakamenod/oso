@@ -3,7 +3,7 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0315 (over a
   selected page, messages go to the echo row; step B2 waits for live-page floats), 0313 (the
   same for a page, until floats draw over it) and 0314 (the same, as a page's window has no
-  header row). B1 built (2026-12-14, ADR 0315 step 8a)
+  header row). B1 built (2026-12-14, ADR 0315 step 8a); A2's sprite built (2026-12-18)
 - Date: 2026-12-13
 
 ## Context
@@ -173,6 +173,19 @@ Built as ADR 0315's step 8a, on its tell anchor. What differs from the decision 
   space where the next word would not fit; a word longer than the row breaks inside it. The
   error's mark is the text `✕` until part A2's sprite.
 - A theme test checks the text at 4.5:1 and the error's mark at 3:1 on the toast's fill.
+
+### A2: the error's mark as a sprite (2026-12-18)
+
+- **The mark is Lucide's `circle-x`,** from `lucide-static` 1.88.0 like the other icons
+  (`crates/oso-render/third-party.md`). It is Feather's `x-circle`, so it is MIT, under the
+  same licence file. It is `Sprite::Error`, the character `✕`, which no other mark uses: a
+  failed session's `✗` stays `x`.
+- **Where it is drawn:** on the echo row and in a toast, where the producer placed it, as the
+  modeline's sessions' marks are. `Status.echo` holds no mark, so `get-state` and the agent
+  channel see no change, and `[ui] marks = "text"` draws the character as before.
+- **Size:** as other state marks, it spills into the space after it. So the drawn mark has a
+  second space, which keeps a gap before the text; as text it keeps one.
+- **Public API:** `oso_render::Sprite::Error`.
 
 ## Verification without window runs on the MacBook
 

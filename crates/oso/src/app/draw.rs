@@ -206,7 +206,7 @@ pub(super) fn with_frame<R>(
     let edge_lines = edges.as_ref().map(edges::Edges::lines);
     // A message shows as a toast, not on the echo row, under `[ui] messages` (ADR 0301).
     let toast = toast::Toast::of(editor, status, cells).map(|toast| toast.spans(&status.echo));
-    let echo = echo::spans(status, toast.is_some());
+    let echo = echo::spans(status, toast.is_some(), as_text);
     let echo = echo::lines(&echo);
     let mut room = std::mem::take(&mut cells.room);
     let hints = tiled::placeholder::rows(editor, &cells.windows, natives, &mut room.hints);
@@ -261,7 +261,7 @@ pub(super) fn with_frame<R>(
     tiled::composer::pill::panes(&pills, &pill_lines, &mut list);
     tiled::composer::below::panes(&belows, &below_lines, &mut list);
     // After the windows, so that no amount of text can take its place (ADR 0061).
-    echo::panes(editor, status, &echo, &mut list);
+    echo::panes((editor, status), &echo, as_text, &mut list);
     let preview_fills = [
         (Face::SearchCurrent, &cells.preview_matches.current[..]),
         (Face::SearchMatch, &cells.preview_matches.others[..]),
@@ -322,7 +322,7 @@ pub(super) fn with_frame<R>(
     });
     let toast_lines = toast.as_ref().map(toast::ToastSpans::lines);
     on_grid(&mut list, editor.float_origin(FloatFamily::Tell), |list| {
-        toast::panes((toast.as_ref(), toast_lines.as_ref()), list);
+        toast::panes((toast.as_ref(), toast_lines.as_ref()), as_text, list);
     });
     tiled::composer::give_way(&mut list);
     let result = pages::then_draw(editor, (&cells.pages, &mut cells.covered), &list, draw);

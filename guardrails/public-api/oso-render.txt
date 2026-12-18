@@ -422,6 +422,7 @@ pub enum oso_render::Sprite
 pub oso_render::Sprite::Alert
 pub oso_render::Sprite::Checked
 pub oso_render::Sprite::Done
+pub oso_render::Sprite::Error
 pub oso_render::Sprite::Failed
 pub oso_render::Sprite::FoldClosed
 pub oso_render::Sprite::FoldOpen
