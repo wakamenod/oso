@@ -104,7 +104,7 @@ impl Toast {
         if !cells.looks.toasts || !(message || status.echo_is_tell()) || on_echo_row(editor) {
             return None;
         }
-        let anchor = editor.float_anchor(FloatFamily::Tell);
+        let anchor = beside_card(editor.float_anchor(FloatFamily::Tell), editor.search_card());
         let tiled = super::tiled::selected_screen(editor, &cells.windows);
         let cursor = cursor_cell(editor, (tiled, &cells.beneath.buffer_float));
         if !message {
@@ -327,6 +327,28 @@ fn cursor_cell(editor: &Editor, (tiled, float): (Option<&Screen>, &Screen)) -> O
     let display = buffer.display();
     let point = window.cursor_point(&display);
     cursor_rect(text, screen, point, cursor_cells(&display, point))
+}
+
+/// The part of `anchor` a toast is placed in while the search card shows on `card`'s row:
+/// above a card at the bottom, so the keys tell sits on it, and below one at the top, so that a
+/// message's toast covers none of it (ADR 0301, B2b).
+fn beside_card(anchor: CellRect, card: Option<CellRect>) -> CellRect {
+    let Some(card) = card.filter(|card| (anchor.row..anchor.row + anchor.rows).contains(&card.row))
+    else {
+        return anchor;
+    };
+    if card.row + 1 == anchor.row + anchor.rows {
+        CellRect {
+            rows: card.row - anchor.row,
+            ..anchor
+        }
+    } else {
+        CellRect {
+            row: card.row + 1,
+            rows: anchor.row + anchor.rows - card.row - 1,
+            ..anchor
+        }
+    }
 }
 
 /// Whether two rectangles share a cell.

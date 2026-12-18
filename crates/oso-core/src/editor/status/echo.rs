@@ -1,7 +1,7 @@
 //! The echo row's line in the status (ADR 0063): a message, keys in progress, an undo's
 //! progress, a jump's line or isearch's, with what it says of an error (ADR 0301), whether a
-//! toast may show it, a message's or the keys tell, and the cell where isearch composes
-//! (ADR 0158).
+//! toast may show it, a message's or the keys tell, the search card's line (ADR 0301, B2), and
+//! the cell where isearch composes (ADR 0158).
 //!
 //! Must not depend on: the host's window, threads or I/O; it reads the editor's state.
 
@@ -10,7 +10,7 @@ use std::ops::Range;
 use super::Status;
 use super::cut::text_cells;
 use crate::editor::Editor;
-use crate::frame::CellRect;
+use crate::frame::{CellRect, PixelGrid};
 
 /// Which kind of line the echo row's is, for where a toast shows it (ADR 0301, B2).
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -35,6 +35,13 @@ impl Editor {
         // window's left (ADR 0301, B2a, as the author chose).
         status.echo_message = self.echo_line_is_message(&status.echo) || kind == Kind::Jump;
         status.echo_tell = kind == Kind::Tell;
+        // The search card keeps its line whatever the echo line says (ADR 0301, B2b).
+        status.search.clear();
+        status.search_composed = None;
+        if let Some(card) = self.search_card() {
+            status.search_composed = self.write_isearch_line(card.columns, &mut status.search);
+            self.write_replace_line(&mut status.search);
+        }
     }
 
     /// What the echo area says: a message, or a jump's line or isearch's until a message
@@ -65,19 +72,36 @@ impl Editor {
         (composed, Kind::Other)
     }
 
-    /// The echo row's cell where text is composed in isearch: after the search string, or the
-    /// row's last one past it. `None` while the echo line is not isearch's.
-    pub(in crate::editor) fn search_cell(&self) -> Option<CellRect> {
+    /// The cell where text is composed in isearch, after the search string, or the line's last
+    /// one past it: in the search card while it shows (ADR 0301, B2b), and otherwise on the echo
+    /// row. With it, `grid` on the grid it is drawn on, and the cells its line takes. `None`
+    /// while the line is not isearch's.
+    pub(in crate::editor) fn search_cell(
+        &self,
+        grid: PixelGrid,
+    ) -> Option<(CellRect, PixelGrid, CellRect)> {
         let mut status = Status::default();
         self.status_into(self.tiled_id(), &mut status);
-        let before = status.echo.get(..status.composed.as_ref()?.start)?;
-        let echo = self.frame.echo;
-        let column = text_cells(status.echo_warnings()) + text_cells(before);
-        (echo.rows > 0 && echo.columns > 0).then(|| CellRect {
-            column: echo.column + column.min(echo.columns - 1),
+        let (line, grid, column) = match self.search_card() {
+            Some(card) => {
+                let before = status
+                    .search
+                    .get(..status.search_composed.as_ref()?.start)?;
+                (card, self.search_card_grid(grid), text_cells(before))
+            }
+            None => {
+                let before = status.echo.get(..status.composed.as_ref()?.start)?;
+                let echo = self.frame.echo;
+                let column = text_cells(status.echo_warnings()) + text_cells(before);
+                (echo, self.frame.grid_of(grid, echo), column)
+            }
+        };
+        let cell = CellRect {
+            column: line.column + column.min(line.columns.checked_sub(1)?),
             rows: 1,
             columns: 1,
-            ..echo
-        })
+            ..line
+        };
+        (line.rows > 0).then_some((cell, grid, line))
     }
 }

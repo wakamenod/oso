@@ -10,6 +10,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use oso_core::editor::Editor;
 use oso_core::keymap::Keymap;
 use oso_core::menu::Menus;
 
@@ -454,9 +455,7 @@ impl App {
         configuration.in_force = now;
         configuration.applied = true;
         let stand_in_refused = configuration.take_stand_in(look.group_writes);
-        (self.editor).set_trim_whitespace(configuration.in_force.trim_whitespace);
-        (self.editor).set_indent_on_save(configuration.in_force.indent_on_save);
-        self.editor.set_migemo(configuration.in_force.migemo);
+        plain_settings(&mut self.editor, &configuration.in_force);
         // For the Org buffers opened from now on, as `org-startup-indented` (ADR 0237).
         (self.editor).set_org_startup_indented(configuration.in_force.org_startup_indented);
         // And with their stars and bullets as glyphs, as `global-org-modern-mode` (ADR 0240).
@@ -581,4 +580,15 @@ pub(super) fn theme_names() -> Vec<(&'static str, &'static str)> {
             (theme.name(), kind)
         })
         .collect()
+}
+
+/// What `editor` takes of the settings `in_force` as they are, from the next edit, save or
+/// search: whitespace trimmed and indentation on save, whether a search starts with migemo
+/// (ADR 0116), and whether its line reads in the search card under `[ui] messages = "toast"`
+/// (ADR 0301, B2b).
+fn plain_settings(editor: &mut Editor, in_force: &InForce) {
+    editor.set_trim_whitespace(in_force.trim_whitespace);
+    editor.set_indent_on_save(in_force.indent_on_save);
+    editor.set_migemo(in_force.migemo);
+    editor.set_toasts(in_force.toasts);
 }
