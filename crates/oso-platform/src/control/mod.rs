@@ -38,6 +38,9 @@ mod unsupported;
 #[cfg(not(unix))]
 pub use unsupported::{CleanupGuard, ControlDir, ControlListener, ControlStream};
 
+mod rereading;
+pub use rereading::{Cut, Rereading};
+
 /// Which of an instance's sockets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Socket {

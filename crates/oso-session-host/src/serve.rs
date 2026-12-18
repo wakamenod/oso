@@ -20,10 +20,10 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
 use std::time::{Duration, Instant};
 
-use oso_platform::control::ControlStream;
+use oso_platform::control::{ControlStream, Cut};
 use oso_platform::process::{Child, Signal as ProcessSignal, take_termination};
 
-use crate::limits::{ORPHAN_TIMEOUT, QUIET_PEER, STOP_GRACE};
+use crate::limits::{LOOK_AGAIN, ORPHAN_TIMEOUT, QUIET_PEER, STOP_GRACE};
 use crate::log::Log;
 use crate::proof::Expected;
 use crate::start::{Started, read_start, start};
@@ -184,6 +184,9 @@ fn orphan_timeout() -> Duration {
 struct Owner {
     id: u64,
     stream: ControlStream,
+    /// Ends its reader, which reads on this end of the connection (ADR 0312, "Reading a
+    /// connection", as amended).
+    cut: Cut,
     /// Its process ID, if the system said it.
     pid: Option<u32>,
 }
@@ -468,7 +471,7 @@ impl Host {
     /// Makes `stream` the owner: the hello, every line kept, then its frames are read.
     fn attach(&mut self, mut stream: ControlStream) {
         let orphaned_ms = self.orphaned_ms();
-        let Ok(reading) = stream.try_clone() else {
+        let Ok((reading, cut)) = stream.rereading(LOOK_AGAIN) else {
             return;
         };
         if stream.set_write_timeout(Some(QUIET_PEER)).is_err() {
@@ -495,14 +498,19 @@ impl Host {
         self.next_id += 1;
         threads::read_owner(id, reading, self.events.clone());
         let pid = stream.peer().process.map(|process| process.pid());
-        self.owner = Some(Owner { id, stream, pid });
+        self.owner = Some(Owner {
+            id,
+            stream,
+            cut,
+            pid,
+        });
         self.orphaned = None;
     }
 
     /// The owner is gone, on purpose or not: the host is orphaned.
     fn orphan(&mut self) {
         if let Some(owner) = self.owner.take() {
-            owner.stream.shutdown();
+            owner.cut.cut();
         }
         self.orphaned.get_or_insert_with(Instant::now);
     }

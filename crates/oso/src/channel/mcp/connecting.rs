@@ -3,71 +3,40 @@
 //!
 //! Must not depend on: the bridge's JSON-RPC; this only connects and carries calls.
 
-use std::io::{self, BufReader, Read, Write};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::io::{self, BufReader, Write};
 use std::time::{Duration, Instant};
 
-use oso_platform::control::{ControlDir, ControlStream, Socket};
+use oso_platform::control::{ControlDir, ControlStream, Cut, Rereading, Socket};
 use serde_json::{Value, json};
 
 use super::super::wire::{parse_response, read_bounded_line};
 use super::{Failed, Link, PROBE_EVERY, follower, permission, say};
 
-/// How long a call's read waits before it looks whether the call was cut, and reads again.
-/// A cut shuts down only the bridge's writing: on macOS a shutdown of both halves may not wake
-/// the read while oso writes, and clears its timeout (ADR 0312, "Reading a connection").
+/// How long a call's read waits before it looks whether the call was cut, and reads again
+/// (ADR 0312, "Reading a connection").
 const LOOK_AGAIN: Duration = Duration::from_millis(500);
 
 /// The channel of a running oso, over its socket.
 pub(super) struct SocketLink {
     writer: ControlStream,
-    reader: BufReader<Cuttable>,
-    /// Set by the closer: the call waiting ends at its read's next look.
-    cut: Arc<AtomicBool>,
+    /// Reads until oso answers or closes, or the call is cut.
+    reader: BufReader<Rereading>,
+    /// The closer's: the call waiting ends at its read's next look, and oso reads the end of
+    /// the bridge's lines at once.
+    cut: Cut,
     next_id: u64,
 }
 
 impl SocketLink {
     /// A link over `stream`, a connection to oso already checked.
     fn over(stream: ControlStream) -> io::Result<Self> {
-        let reading = stream.try_clone()?;
-        reading.set_read_timeout(Some(LOOK_AGAIN))?;
-        let cut = Arc::new(AtomicBool::new(false));
+        let (reading, cut) = stream.rereading(LOOK_AGAIN)?;
         Ok(Self {
             writer: stream,
-            reader: BufReader::new(Cuttable {
-                stream: reading,
-                cut: Arc::clone(&cut),
-            }),
+            reader: BufReader::new(reading),
             cut,
             next_id: 1,
         })
-    }
-}
-
-/// A link's reading half: it reads again after each [`LOOK_AGAIN`] until oso answers or
-/// closes, or the call is cut.
-struct Cuttable {
-    stream: ControlStream,
-    cut: Arc<AtomicBool>,
-}
-
-impl Read for Cuttable {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        use io::ErrorKind::{TimedOut, WouldBlock};
-        loop {
-            if self.cut.load(Ordering::Acquire) {
-                return Err(io::Error::new(
-                    io::ErrorKind::ConnectionAborted,
-                    "the call was cut",
-                ));
-            }
-            match self.stream.read(buf) {
-                Err(e) if matches!(e.kind(), WouldBlock | TimedOut) => {}
-                read => return read,
-            }
-        }
     }
 }
 
@@ -100,13 +69,8 @@ impl Link for SocketLink {
     }
 
     fn closer(&self) -> Option<Box<dyn Fn() + Send>> {
-        let stream = self.writer.try_clone().ok()?;
-        let cut = Arc::clone(&self.cut);
-        // oso reads the end of the bridge's lines at once, and the read here keeps its timeout.
-        Some(Box::new(move || {
-            cut.store(true, Ordering::Release);
-            stream.shutdown_write();
-        }))
+        let cut = self.cut.clone();
+        Some(Box::new(move || cut.cut()))
     }
 }
 

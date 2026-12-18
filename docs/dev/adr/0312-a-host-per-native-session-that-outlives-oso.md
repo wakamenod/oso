@@ -9,7 +9,8 @@
   measured (2026-12-15); the updater keeps a bundle a host runs from, ADR 0320 (2026-12-15);
   "A send while a session is being attached, as amended" (2026-12-15); step 7b built: hosts on
   unless set (2026-12-15); "A send while a session is being attached" extended to a session a
-  restart carries with its pipes or resumes (2026-12-15)
+  restart carries with its pipes or resumes (2026-12-15); "A reader on its own end, as amended"
+  (2026-12-18)
 - Date: 2026-12-13
 
 ## Context
@@ -750,8 +751,9 @@ of the stream that failed about once in 200 runs under load, and the same risk i
   the process holding the end. A read begun after the shutdown sees the end.
 - So the two readers that run for a connection's life, oso's reader of its host (step 3b)
   and the host's reader of its owner, read with a timeout of `LOOK_AGAIN` (500 ms, in
-  `limits`) and read again after each (`wire::Rereading`). No timeout reaches either, and a
-  frame begun is read whole. An end said by a shutdown is seen within `LOOK_AGAIN` at worst;
+  `limits`) and read again after each (`wire::Rereading`; `control::Rereading` since "A reader
+  on its own end, as amended"). No timeout reaches either, and a frame begun is read whole. An
+  end said by a shutdown is seen within `LOOK_AGAIN` at worst;
   the exit of a host, or of oso, still ends the read at once.
 - The hello and the replay keep `QUIET_PEER` and the replay's settling time: there a timeout
   drops a quiet peer, or ends the replay.
@@ -772,6 +774,31 @@ Amended on 2026-12-15, the author's choice.
   closes, or at the read's next look.
 - The agent channel's reader and this ADR's two readers still shut down their own end; each
   also ends once the other end closes. They stay as they are for now.
+
+## A reader on its own end, as amended
+
+Amended on 2026-12-18, the author's choice.
+
+- The host's `orphan` and oso's writer of a host's frames shut down both halves of the very end
+  their reader reads on, and the agent channel's end of a connection does the same. A read
+  missed there waits until the other end closes, which every peer traced does, though a peer
+  that hangs keeps a thread and a descriptor. Probed under load, 8 processes, with a read
+  waiting on the end shut down while the other end wrote: a shutdown of both halves left 32 of
+  20,000 reads waiting past 2 s in a plain probe, and 42 of 20,000 through the type below; its
+  cut left none of 20,000 in either.
+- So one reader serves the long-lived readers of a connection:
+  `oso_platform::control::Rereading`, made by `ControlStream::rereading` on a handle of its own
+  with its read timeout, together with its `Cut`. It reads again after each timeout, and a frame
+  or line begun is read whole. The cut marks it cut, which it looks at before each read, and
+  shuts down only this end's writing, which keeps the timeout: the other end reads the end at
+  once, and the read here ends at its next timeout at the latest, whatever the other end does.
+  It replaces the host's `wire::Rereading` and the bridge's own reader.
+- The host's `orphan` and oso's writer of a host's frames end their reader with its cut, and so
+  does the bridge's cut of a call, as before. The agent channel's end follows in a second
+  change. The restart's pair keeps its shutdown: no reader waits on the end it shuts down.
+- With only its writing shut down, an end still takes what the other end writes until its last
+  handle closes, where a shutdown of both halves dropped it: at most for a timeout, as the
+  reader then ends and its handle closes.
 
 ## Step 6, as planned
 
