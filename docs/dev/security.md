@@ -467,7 +467,21 @@ features beyond the browser (T11).
   target, and only a regular file whose name ends in `.pdf`, as the opener picks the app by
   the name; UTF-8 with no control character, and on Windows no `"` or `,`. The path is checked
   and the opener started off the UI thread, and the path stays out of the spawn line and the
-  log. Only `app/images/viewer.rs` calls it, once, as the openers guard checks.
+  log. Only `app/images/viewer.rs` calls it, once, as the openers guard checks. `xdg-open` is
+  found on a `PATH` without the PDF's project root, and on Windows `explorer.exe`'s exit
+  status is not taken as failure ([ADR 0319](adr/0319-e-opens-listed-files-in-the-systems-apps.md), Q8).
+- A listing's `E` hands files and folders to the system's apps only from the person's key
+  ([ADR 0319](adr/0319-e-opens-listed-files-in-the-systems-apps.md)); `dired-do-open` and the
+  question's `dired-do-open-confirmed` are `Person`. `oso_platform::process::judge_external`
+  takes the canonical path, by ADR 0249's character rules and on Linux none of
+  `` $ ` \ " ' ``, and refuses a program's or a launcher's name on any system, an executable
+  file (on Linux any, on macOS one whose name is not a listed type's), a folder that may be an
+  app, and a pipe, socket or device. A document, picture, sound or video, or a folder, opens
+  at once; any other file only after a question that names it and says its app may run code.
+  `open_external` judges it again just before the spawn and opens only what is unchanged; on
+  Linux `BROWSER` is not passed on and `xdg-open` is found without the listing's project. At
+  most 10 rows at once; the path stays out of the spawn line and the log. Only
+  `app/dired/open.rs` calls `open_external`, once, as the openers guard checks.
 - The browser's history (ADR 0206, B4a), `browser/history` in oso's state directory, is private
   (`0600`) and holds the `http:` and `https:` addresses the person's pages loaded, their titles
   and times, for 90 days: never an address with a user or a password, nor its fragment. A

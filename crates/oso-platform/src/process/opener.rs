@@ -11,14 +11,22 @@
 //! - A web page opens in Brave only on macOS, through `open -b` with Brave's bundle ID, and only
 //!   an `http` or `https` address of a URL's own characters but a quote, its address kept out
 //!   of the spawn line (ADR 0206, B4f).
-//! - A file opens only as a PDF document (ADR 0249): its canonical path, of plain characters,
+//! - A file opens as a PDF document (ADR 0249): its canonical path, of plain characters,
 //!   must name a regular file whose name ends in `.pdf`, as the opener picks the app by the
-//!   name. Its path stays out of the spawn line.
+//!   name. Its path stays out of the spawn line, and `xdg-open` is found without the PDF's
+//!   project on `PATH`.
+//! - A listing's `E` (ADR 0319) has a file or a directory judged ([`judge_external`]) and
+//!   opened ([`open_external`]) by the same path rules, and on Linux none of `` $ ` \ " ' ``,
+//!   which `xdg-open`, a shell script, could take apart. A program's or a launcher's name, an
+//!   executable file and a directory that may be an app are refused; a document, picture,
+//!   sound or video, and a directory, are listed; any other file is judged unlisted, which its
+//!   one caller opens only after the person's yes. `BROWSER` is not passed on.
 //! - The opener is spawned as every child is, with the variables a desktop's opener needs on
 //!   top of the base set, its input closed and its output dropped. The caller waits for it off
 //!   the UI thread.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -38,6 +46,19 @@ const DESKTOP: [&str; 8] = [
     "XDG_DATA_DIRS",
     "XDG_CONFIG_DIRS",
     "BROWSER",
+];
+
+/// What `xdg-open` needs to find the person's desktop for a listed file: [`DESKTOP`] but
+/// `BROWSER`, which it puts a file's path into on a desktop it does not know (ADR 0319).
+#[cfg(any(all(unix, not(target_os = "macos")), test))]
+const FILE_DESKTOP: [&str; 7] = [
+    "DISPLAY",
+    "WAYLAND_DISPLAY",
+    "XDG_RUNTIME_DIR",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "XDG_CURRENT_DESKTOP",
+    "XDG_DATA_DIRS",
+    "XDG_CONFIG_DIRS",
 ];
 
 /// Starts the system's opener on `url`, an `https` address, leaving `project` and what is
@@ -96,17 +117,240 @@ pub fn open_loopback_link(port: u16, path: &str, project: Option<&Path>) -> io::
 
 /// Starts the system's opener on the PDF's file at `path`, followed through links to the file
 /// it names, which must be a regular file whose name ends in `.pdf` in any case, its path of
-/// plain characters (ADR 0249). Its path stays out of the spawn line. Reading the path is I/O:
-/// the caller calls this off the UI thread, then waits for the opener and reaps it.
+/// plain characters (ADR 0249), leaving `project` and what is under it out of the `PATH` it is
+/// found on (ADR 0319, Q8). Its path stays out of the spawn line. Reading the path is I/O: the
+/// caller calls this off the UI thread, then waits for the opener and reaps it.
 ///
 /// # Errors
 ///
 /// If the file is not one that may open, or the opener cannot be found or started.
-pub fn open_file_in_viewer(path: &Path) -> io::Result<Child> {
+pub fn open_file_in_viewer(path: &Path, project: Option<&Path>) -> io::Result<Child> {
     let file = viewable(path)?;
-    let (executable, inherit) = opener(None)?;
+    let (executable, inherit) = opener(project)?;
     let args = [file.into_os_string()];
-    spawn(&request(&executable, inherit, &args, None, FILE_LOGGED))
+    spawn(&request(&executable, inherit, &args, project, FILE_LOGGED))
+}
+
+/// The endings of the names a listing's `E` opens without a question (ADR 0319), ASCII case
+/// aside: documents (the first [`DOCUMENTS`], which a directory may end in too, as a document
+/// package does on macOS), pictures, and sound and video.
+const LISTED: [&str; 41] = [
+    "pdf", "txt", "md", "csv", "rtf", "epub", "odt", "ods", "odp", "doc", "docx", "xls", "xlsx",
+    "ppt", "pptx", "pages", "numbers", "key", //
+    "png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "tif", "tiff", "bmp", //
+    "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "mp4", "m4v", "mov", "mkv", "webm", "avi",
+];
+
+/// How many of [`LISTED`] are documents'.
+const DOCUMENTS: usize = 18;
+
+/// The endings of programs' and launchers' names on any system, ASCII case aside, which `E`
+/// never opens, even after a yes (ADR 0319).
+const PROGRAMS: [&str; 54] = [
+    "app",
+    "command",
+    "tool",
+    "terminal",
+    "workflow",
+    "action",
+    "fileloc",
+    "webloc",
+    "inetloc",
+    "pkg",
+    "mpkg",
+    "scpt",
+    "scptd",
+    "applescript",
+    "prefpane",
+    "kext",
+    "desktop",
+    "appimage",
+    "run",
+    "deb",
+    "rpm",
+    "jar",
+    "exe",
+    "com",
+    "bat",
+    "cmd",
+    "scr",
+    "pif",
+    "lnk",
+    "url",
+    "hta",
+    "js",
+    "jse",
+    "vbs",
+    "vbe",
+    "wsf",
+    "wsh",
+    "ps1",
+    "msi",
+    "msp",
+    "msc",
+    "msix",
+    "appx",
+    "cpl",
+    "reg",
+    "inf",
+    "scf",
+    "chm",
+    "application",
+    "appref-ms",
+    "settingcontent-ms",
+    "library-ms",
+    "search-ms",
+    "diagcab",
+];
+
+/// Why [`judge_external`] refuses a name of [`PROGRAMS`].
+const PROGRAM: &str = "does not open a program or launcher";
+/// Why it refuses an executable file.
+const EXECUTABLE: &str = "does not open an executable file";
+/// Why it refuses a directory that may be an app.
+const APP: &str = "does not open what may be an app";
+/// Why it refuses a pipe, a socket or a device.
+const NOT_FILE: &str = "opens only files and directories";
+/// Why it refuses a path the opener cannot be given safely.
+const UNSAFE_PATH: &str = "cannot hand this path to the system's opener";
+/// Why [`open_external`] refuses what is no longer as it was judged.
+const CHANGED: &str = "opens nothing that changed since it was judged";
+
+/// A file or a directory judged for the system's opener by a listing's `E` (ADR 0319): its
+/// canonical path, whether it is a directory, and whether its type opens without a question.
+/// Only [`judge_external`] makes one, and [`open_external`] judges it again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct External {
+    path: PathBuf,
+    directory: bool,
+    listed: bool,
+}
+
+impl External {
+    /// Whether it is a directory, which opens in the system's file manager.
+    pub fn is_directory(&self) -> bool {
+        self.directory
+    }
+
+    /// Whether it opens without a question: a document, a picture, sound or video, or a
+    /// directory.
+    pub fn listed(&self) -> bool {
+        self.listed
+    }
+
+    /// The name of what it is, where its links led, of plain characters; the whole path for a
+    /// root.
+    pub fn name(&self) -> &str {
+        let whole = self.path.to_str().unwrap_or_default();
+        self.path
+            .file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or(whole)
+    }
+}
+
+/// Judges `path`, followed through links to where it leads, for a listing's `E` (ADR 0319):
+/// refused, listed or unlisted. It reads the path's canonical form and metadata only, and
+/// starts nothing: the caller calls it off the UI thread.
+///
+/// # Errors
+///
+/// [`io::ErrorKind::InvalidInput`] with why, for what is refused: a program's or a launcher's
+/// name, an executable file, a directory that may be an app, a pipe, a socket or a device, or a
+/// path the opener cannot be given safely; any other error reading the path.
+pub fn judge_external(path: &Path) -> io::Result<External> {
+    let refused = |why: &str| io::Error::new(io::ErrorKind::InvalidInput, why.to_owned());
+    let file = plain_path(fs::canonicalize(path)?)
+        .filter(|file| file.is_absolute() && shell_safe(file))
+        .ok_or_else(|| refused(UNSAFE_PATH))?;
+    let meta = fs::metadata(&file)?;
+    let ending = (file.extension())
+        .and_then(OsStr::to_str)
+        .map(str::to_ascii_lowercase);
+    let among = |list: &[&str]| (ending.as_deref()).is_some_and(|ending| list.contains(&ending));
+    if among(&PROGRAMS) {
+        return Err(refused(if meta.is_dir() { APP } else { PROGRAM }));
+    }
+    if meta.is_dir() {
+        let plain_name = ending.is_none() || among(&LISTED[..DOCUMENTS]);
+        if may_be_app(&file, plain_name) {
+            return Err(refused(APP));
+        }
+        return Ok(External {
+            path: file,
+            directory: true,
+            listed: true,
+        });
+    }
+    if !meta.is_file() {
+        return Err(refused(NOT_FILE));
+    }
+    let listed = among(&LISTED);
+    if refused_executable(&meta, listed) {
+        return Err(refused(EXECUTABLE));
+    }
+    Ok(External {
+        path: file,
+        directory: false,
+        listed,
+    })
+}
+
+/// Starts the system's opener on what `external` judged, once it is judged again the same,
+/// leaving `project` and what is under it out of the `PATH` it is found on (ADR 0319). Its path
+/// stays out of the spawn line. An unlisted file reaches it only after the person said yes to
+/// a question that named it: its one caller keeps that. The caller calls it off the UI thread,
+/// then waits for the opener and reaps it.
+///
+/// # Errors
+///
+/// What [`judge_external`] gives now, [`io::ErrorKind::InvalidInput`] if it is no longer what
+/// was judged, or if the opener cannot be found or started.
+pub fn open_external(external: &External, project: Option<&Path>) -> io::Result<Child> {
+    unchanged(external, judge_external(&external.path))?;
+    let (executable, inherit) = file_opener(project)?;
+    let args = [external.path.clone().into_os_string()];
+    spawn(&request(&executable, inherit, &args, project, FILE_LOGGED))
+}
+
+/// Whether `now`, the judgement made again, is `external`'s.
+fn unchanged(external: &External, now: io::Result<External>) -> io::Result<()> {
+    if now? == *external {
+        Ok(())
+    } else {
+        Err(io::Error::new(io::ErrorKind::InvalidInput, CHANGED))
+    }
+}
+
+/// Whether the directory `directory` may be an app: on macOS, one whose name is not plain (it
+/// has an ending that is not a document's) or that holds a `Contents` entry, as the system
+/// may take either for a package it launches. A look that fails but for its absence says yes.
+fn may_be_app(directory: &Path, plain_name: bool) -> bool {
+    cfg!(target_os = "macos")
+        && (!plain_name
+            || (fs::symlink_metadata(directory.join("Contents")))
+                .map_or_else(|error| error.kind() != io::ErrorKind::NotFound, |_| true))
+}
+
+/// Whether a file with `meta` is refused as executable: on macOS one with an execute bit whose
+/// name is not `listed`, which the system opens in a terminal; on the other Unix systems any
+/// with one, as `xdg-open` may go by the content.
+fn refused_executable(meta: &fs::Metadata, listed: bool) -> bool {
+    #[cfg(unix)]
+    let executable = std::os::unix::fs::PermissionsExt::mode(&meta.permissions()) & 0o111 != 0;
+    #[cfg(not(unix))]
+    let executable = {
+        let _ = meta;
+        false
+    };
+    executable && !(listed && cfg!(target_os = "macos"))
+}
+
+/// Whether `path` holds nothing `xdg-open`, a shell script, could take apart: none of
+/// `` $ ` \ " ' `` on the Unix systems but macOS.
+fn shell_safe(path: &Path) -> bool {
+    !cfg!(all(unix, not(target_os = "macos")))
+        || (path.to_str()).is_some_and(|text| !text.contains(['$', '`', '\\', '"', '\'']))
 }
 
 /// The path the opener is given for `path`: canonical, as the opener should open the file its
@@ -328,6 +572,18 @@ fn opener(project: Option<&Path>) -> io::Result<(Executable, &'static [&'static 
     Ok((Executable::from_path("xdg-open", project)?, &DESKTOP))
 }
 
+/// The opener for a listed file or directory: [`opener`]'s, without `BROWSER` on the Unix
+/// systems but macOS.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn file_opener(project: Option<&Path>) -> io::Result<(Executable, &'static [&'static str])> {
+    Ok((Executable::from_path("xdg-open", project)?, &FILE_DESKTOP))
+}
+
+#[cfg(not(all(unix, not(target_os = "macos"))))]
+fn file_opener(project: Option<&Path>) -> io::Result<(Executable, &'static [&'static str])> {
+    opener(project)
+}
+
 /// `explorer.exe` in the system's directory, never one found on `PATH`.
 #[cfg(not(unix))]
 fn opener(_: Option<&Path>) -> io::Result<(Executable, &'static [&'static str])> {
@@ -343,10 +599,192 @@ mod tests {
 
     use super::super::{Executable, LoggedArgs};
     use super::{
-        BRAVE_LOGGED, FILE_LOGGED, LINK_LOGGED, LOOPBACK_LOGGED, UNLOGGED_LINK_LOGGED,
-        loopback_address, may_open, may_open_page, open_file_in_viewer, open_in_brave,
-        open_link_unlogged, request, viewable,
+        BRAVE_LOGGED, DOCUMENTS, External, FILE_DESKTOP, FILE_LOGGED, LINK_LOGGED, LISTED,
+        LOOPBACK_LOGGED, PROGRAMS, UNLOGGED_LINK_LOGGED, judge_external, loopback_address,
+        may_open, may_open_page, open_file_in_viewer, open_in_brave, open_link_unlogged, request,
+        unchanged, viewable,
     };
+
+    /// A new directory of its own under the canonical temporary directory, without the `\\?\`
+    /// that making it canonical puts before a drive's path on Windows.
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let canonical = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+        let canonical = canonical
+            .to_str()
+            .and_then(|text| text.strip_prefix(r"\\?\"))
+            .map_or_else(|| canonical.clone(), std::path::PathBuf::from);
+        let root = canonical.join(format!("{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    /// What `judge_external` makes of `path`: listed, unlisted, or why it refuses.
+    fn judged(path: &std::path::Path) -> String {
+        match judge_external(path) {
+            Ok(external) if external.listed() => "listed".into(),
+            Ok(_) => "unlisted".into(),
+            Err(error) => error.to_string(),
+        }
+    }
+
+    #[test]
+    fn e_lists_documents_pictures_sound_and_video_and_asks_about_other_files() {
+        // These tests judge only: none of them starts an opener.
+        let root = scratch("osoext-files");
+        for ending in LISTED {
+            for name in [
+                format!("a.{ending}"),
+                format!("B.{}", ending.to_uppercase()),
+            ] {
+                std::fs::write(root.join(&name), b"x").unwrap();
+                let external = judge_external(&root.join(&name)).unwrap();
+                assert!(external.listed() && !external.is_directory(), "{name}");
+                assert_eq!(external.name(), name);
+            }
+        }
+        for name in [
+            "a.zip", "a.html", "a.svg", "a.docm", "a.psd", "notes", ".pdf", "a.",
+        ] {
+            std::fs::write(root.join(name), b"x").unwrap();
+            assert_eq!(judged(&root.join(name)), "unlisted", "{name}");
+        }
+        assert_eq!(
+            judge_external(&root.join("none.pdf")).unwrap_err().kind(),
+            std::io::ErrorKind::NotFound
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn e_never_opens_a_program_or_a_launcher_by_its_name_or_where_a_link_leads() {
+        let root = scratch("osoext-programs");
+        for ending in PROGRAMS {
+            for name in [
+                format!("a.{ending}"),
+                format!("report.pdf.{}", ending.to_uppercase()),
+            ] {
+                std::fs::write(root.join(&name), b"x").unwrap();
+                assert_eq!(
+                    judged(&root.join(&name)),
+                    "does not open a program or launcher",
+                    "{name}"
+                );
+            }
+        }
+        #[cfg(unix)]
+        {
+            // A link is judged by where it leads: one named as a document to a program is
+            // refused, and one named as a program to a document opens the document.
+            std::fs::write(root.join("t.txt"), b"x").unwrap();
+            std::os::unix::fs::symlink(root.join("a.command"), root.join("l.pdf")).unwrap();
+            std::os::unix::fs::symlink(root.join("t.txt"), root.join("l.command")).unwrap();
+            assert_eq!(
+                judged(&root.join("l.pdf")),
+                "does not open a program or launcher"
+            );
+            let external = judge_external(&root.join("l.command")).unwrap();
+            assert_eq!((external.listed(), external.name()), (true, "t.txt"));
+        }
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn e_opens_a_plain_directory_and_refuses_one_that_may_be_an_app() {
+        let root = scratch("osoext-dirs");
+        for name in ["plain", "deck.key", "doc.PAGES"] {
+            std::fs::create_dir(root.join(name)).unwrap();
+            let external = judge_external(&root.join(name)).unwrap();
+            assert!(external.listed() && external.is_directory(), "{name}");
+        }
+        for name in ["Tool.app", "x.prefPane", "node.js"] {
+            std::fs::create_dir(root.join(name)).unwrap();
+            assert_eq!(
+                judged(&root.join(name)),
+                "does not open what may be an app",
+                "{name}"
+            );
+        }
+        std::fs::create_dir_all(root.join("bundle/Contents")).unwrap();
+        std::fs::create_dir(root.join("lib.d")).unwrap();
+        // On macOS another ending, or a `Contents` entry, may make a package the system
+        // launches; elsewhere a directory has no such thing.
+        let (bundle, ending) = (judged(&root.join("bundle")), judged(&root.join("lib.d")));
+        if cfg!(target_os = "macos") {
+            assert_eq!(bundle, "does not open what may be an app");
+            assert_eq!(ending, "does not open what may be an app");
+        } else {
+            assert_eq!((bundle.as_str(), ending.as_str()), ("listed", "listed"));
+        }
+        let top = std::path::Path::new(if cfg!(windows) { r"C:\" } else { "/" });
+        if !cfg!(target_os = "macos") || std::fs::symlink_metadata(top.join("Contents")).is_err() {
+            let external = judge_external(top);
+            assert!(external.is_ok_and(|external| !external.name().is_empty()));
+        }
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn e_refuses_an_executable_file_and_on_linux_a_path_a_shell_takes_apart() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let root = scratch("osoext-exec");
+        for name in ["run-me", "tool.xyz", "slides.pdf"] {
+            std::fs::write(root.join(name), b"#!/bin/sh\n").unwrap();
+            let executable = std::fs::Permissions::from_mode(0o755);
+            std::fs::set_permissions(root.join(name), executable).unwrap();
+        }
+        assert_eq!(
+            judged(&root.join("run-me")),
+            "does not open an executable file"
+        );
+        assert_eq!(
+            judged(&root.join("tool.xyz")),
+            "does not open an executable file"
+        );
+        // On macOS the system goes by a listed name; elsewhere `xdg-open` may go by content.
+        let listed = judged(&root.join("slides.pdf"));
+        if cfg!(target_os = "macos") {
+            assert_eq!(listed, "listed");
+        } else {
+            assert_eq!(listed, "does not open an executable file");
+        }
+        for name in ["a$b.pdf", "a`b.pdf", "a\\b.pdf", "a\"b.pdf", "a'b.pdf"] {
+            std::fs::write(root.join(name), b"x").unwrap();
+            let shell = judged(&root.join(name));
+            if cfg!(target_os = "macos") {
+                assert_eq!(shell, "listed", "{name}");
+            } else {
+                assert_eq!(
+                    shell, "cannot hand this path to the system's opener",
+                    "{name}"
+                );
+            }
+        }
+        std::fs::write(root.join("g\nh.pdf"), b"x").unwrap();
+        assert_eq!(
+            judged(&root.join("g\nh.pdf")),
+            "cannot hand this path to the system's opener"
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn what_changed_since_it_was_judged_is_not_opened_and_browser_stays_behind() {
+        let root = scratch("osoext-changed");
+        std::fs::write(root.join("a.txt"), b"x").unwrap();
+        let judged: External = judge_external(&root.join("a.txt")).unwrap();
+        assert!(unchanged(&judged, judge_external(&root.join("a.txt"))).is_ok());
+        std::fs::remove_file(root.join("a.txt")).unwrap();
+        std::fs::create_dir(root.join("a.txt")).unwrap();
+        let swapped = unchanged(&judged, judge_external(&root.join("a.txt"))).unwrap_err();
+        assert_eq!(swapped.kind(), std::io::ErrorKind::InvalidInput);
+        std::fs::remove_dir_all(&root).unwrap();
+        let gone = unchanged(&judged, judge_external(&root.join("a.txt"))).unwrap_err();
+        assert_eq!(gone.kind(), std::io::ErrorKind::NotFound);
+        assert!(!FILE_DESKTOP.contains(&"BROWSER"));
+        assert_eq!(&LISTED[DOCUMENTS - 1..=DOCUMENTS], ["key", "png"]);
+    }
 
     #[test]
     fn only_a_regular_file_named_pdf_opens_through_its_links_its_path_unlogged() {
@@ -394,7 +832,7 @@ mod tests {
                 std::io::ErrorKind::InvalidInput
             );
         }
-        let refused = open_file_in_viewer(&root.join("c.txt"))
+        let refused = open_file_in_viewer(&root.join("c.txt"), None)
             .map(|_| ())
             .unwrap_err();
         assert_eq!(refused.kind(), std::io::ErrorKind::InvalidInput);

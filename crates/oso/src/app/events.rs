@@ -168,6 +168,7 @@ impl App {
             UserEvent::CompletionFailed => self.completion_failed(),
             UserEvent::Listed => self.listed(),
             UserEvent::FileOps => self.file_ops_reported(),
+            UserEvent::OpenedExternally(done) => self.opened_externally(*done),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
             UserEvent::FilePageChecked(checked) => self.file_page_checked(checked),
             UserEvent::Projects => self.projects_found(),

@@ -93,6 +93,9 @@ pub enum UserEvent {
     /// (ADR 0206, "A listed file in a page: `W`").
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     FilePageChecked(super::dired::Checked),
+    /// `E`'s thread judged or opened a listing's rows: what the echo area says, or the question
+    /// to ask first (ADR 0319).
+    OpenedExternally(Box<super::dired::OpenDone>),
     /// The thread that finds projects answered (ADR 0114).
     Projects,
     /// A thread read the EditorConfig of a file `C-x C-w` named (ADR 0115).

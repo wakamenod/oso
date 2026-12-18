@@ -1,6 +1,6 @@
 # 0249. Open a PDF in the system's viewer where oso does not show it
 
-- Status: Accepted
+- Status: Accepted, amended by 0319
 - Date: 2026-12-07
 
 ## Context

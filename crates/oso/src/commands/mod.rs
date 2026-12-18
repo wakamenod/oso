@@ -638,6 +638,9 @@ mod tests {
         "wdired-exit",
         "wdired-finish-edit",
         "browse-url-of-dired-file",
+        // They hand files to the system's apps, which a person asks for (ADR 0319).
+        "dired-do-open",
+        "dired-do-open-confirmed",
         "wdired-rename-over-confirmed",
         "wdired-rename-over-refused",
         "dired-do-overwrite-confirmed",

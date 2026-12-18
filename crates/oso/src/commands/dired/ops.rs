@@ -1,5 +1,6 @@
 //! A listing's file operations (ADR 0134, step 1b-2): `C` copies, `R` renames or moves, `D`
-//! deletes and `+` makes a directory, and the commands the questions before them run on `y`.
+//! deletes and `+` makes a directory; `E` opens files in the system's apps (ADR 0319); and the
+//! commands the questions before them run on `y`.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command says which lines it means and
 //! where they go, and the host runs the operation on its thread. Each changes files the agent
@@ -74,6 +75,28 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "dired-do-open",
+        doc: "In a listing, open the marked rows, or the row at point or the next rows with a count, each in the app the system picks for it: a folder in the system's file manager.\n\n\
+              At most 10 at once. A document, a picture, sound or video, or a folder, opens at \
+              once; any other file only after a question that names it, as its app may run code \
+              from it. A program's or a launcher's name, an executable file and a folder that \
+              may be an app never open. With no mark, `.` and `..` open as folders.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: open_externally,
+        state: None,
+    },
+    Command {
+        name: "dired-do-open-confirmed",
+        doc: "Open what `dired-do-open` asked about, with the rest it chose, as its question's `y` does.\n\n\
+              Each row is judged again first: one that now needs asking about is asked about \
+              again, and one now refused is not opened. Only the question runs it.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: open_externally_confirmed,
+        state: None,
+    },
+    Command {
         name: "dired-do-overwrite-confirmed",
         doc: "Copy or move what a question asked about, writing over what is there, as its `y` does.\n\nIt writes over only the targets the question named: a different set found then asks again. Only the question runs it.",
         args: ArgSpec::None,
@@ -90,6 +113,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("D", "dired-do-delete"),
     ("+", "dired-create-directory"),
     ("x", "dired-do-flagged-delete"),
+    ("E", "dired-do-open"),
 ];
 
 /// The path the prompt read.
@@ -145,6 +169,23 @@ fn create_directory(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let path = answer(ctx);
     ctx.editor
         .request_listing(ListingRequest::Mkdir { buffer, path });
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn open_externally(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let buffer = listing(ctx)?;
+    let (lines, _) = marked_lines(ctx, args.count());
+    ctx.editor
+        .request_listing(ListingRequest::OpenExternally { buffer, lines });
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn open_externally_confirmed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let buffer = listing(ctx)?;
+    ctx.editor
+        .request_listing(ListingRequest::OpenExternallyConfirmed { buffer });
     ctx.request_redraw();
     Ok(())
 }

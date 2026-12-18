@@ -1041,6 +1041,13 @@ The UI thread never blocks on I/O or parsing:
   from the listed directory's descriptor, after the questions the UI asked. It reports how far
   it got and how it ended (`UserEvent::FileOps`), and `C-g` stops it between two entries
   ([ADR 0134](adr/0134-a-directory-editor.md)).
+- A listing's `E` judges and opens its rows on a thread of its own, `oso-open-external`
+  (`app/dired/open.rs`): the directory checked again by its identity, each row judged where
+  its links lead (`oso_platform::process::judge_external`), then a question back on the UI if
+  a type is not listed, or each opened in the system's app (`open_external`) and waited for
+  within 2 s, the rest reaped on `oso-opener-reap`. It hands back what the echo area says or
+  the question (`UserEvent::OpenedExternally`)
+  ([ADR 0319](adr/0319-e-opens-listed-files-in-the-systems-apps.md)).
 - A git status is read on a thread of its own per status buffer, `oso-vcs`
   (`crates/oso/src/vcs.rs`, glue in `app/vcs.rs`), only for a trusted project's root, through
   the shared git runner (`crate::git`): `git status --porcelain=v2 -z`, `git diff --numstat -z`

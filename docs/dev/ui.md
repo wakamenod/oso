@@ -856,6 +856,21 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   secrets, or anything else says why not. A web link of it opens, as an ordinary page, only with
   `F` or from its text (`t`). A restart does not carry the page. A build without the browser
   says `W needs the browser`.
+- `E` (`dired-do-open`) opens the marked rows, or the row at point or the next rows with a
+  count, each in the app the system picks for it, at most 10 at once; with no mark, `.` and
+  `..` open as folders in the system's file manager. A link is followed to where it leads. A
+  document, picture, sound or video (`pdf`, `docx`, `png`, `mp4` and the other endings ADR
+  0319 lists), or a folder, opens at once. Any other file waits for a question that names it,
+  `Open setup.xyz in the system's app? oso does not know .xyz as a document, picture, sound
+  or video, and its app may run code from it.`, or for several `Open 3 files of types oso does
+  not know (a.zip, b.html, notes)?`; `y` opens them with the rest, `n` or `C-g` opens nothing.
+  Never opened, even after `y`: a program's or a launcher's name (`.app`, `.command`,
+  `.desktop`, `.exe`, `.lnk` and the rest of ADR 0319's list), an executable file (on macOS
+  unless its name is a listed type's), a folder that may be an app (on macOS one with another
+  ending or a `Contents` entry), a pipe, socket or device, and a path the system's opener
+  cannot be given safely. The echo area says `Opened report.pdf`, `Opened 3 files`, or `Opened
+  2 of 3;` and why the first did not. It is the person's only: agents never run it
+  ([ADR 0319](adr/0319-e-opens-listed-files-in-the-systems-apps.md)).
 - `m` marks the row at point and moves down, `u` unmarks and moves down, `DEL` moves up and
   unmarks, each with a count, or over the rows a shown region covers; `U` unmarks every row and
   `t` toggles every mark. A mark is a `*` before the row, in the warning's colour with the row's

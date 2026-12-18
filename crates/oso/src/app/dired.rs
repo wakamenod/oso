@@ -23,6 +23,7 @@ use crate::dired::ops::Kind;
 use crate::dired::{self, Answer, Options, Row};
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 pub(super) use browse::Checked;
+pub(super) use open::Done as OpenDone;
 use ops::Chosen;
 
 /// The listings the app keeps, by buffer.
@@ -38,6 +39,8 @@ pub(super) struct Listings {
     /// `W` looks at a file on its thread (ADR 0206, "A listed file in a page: `W`").
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browsing: bool,
+    /// `E` judges and opens files on its thread, or asks first (ADR 0319).
+    opening: open::Opening,
     next_generation: u64,
 }
 
@@ -133,15 +136,7 @@ impl App {
     pub(super) fn serve_listings(&mut self) {
         self.forget_killed_listings();
         let requests = self.editor.take_listing_requests();
-        let confirming = requests.iter().any(|request| {
-            matches!(
-                request,
-                ListingRequest::DeleteConfirmed
-                    | ListingRequest::OverwriteConfirmed
-                    | ListingRequest::NameOverwrite { .. }
-            )
-        });
-        self.forget_refused_question(confirming);
+        self.forget_refused_questions(&requests);
         for request in requests {
             let Some(request) = self.serve_mark_request(request) else {
                 continue;
@@ -157,6 +152,10 @@ impl App {
                 } => self.visit_listed_row(buffer, line, other_window),
                 ListingRequest::Display { buffer, line } => self.display_listed_row(buffer, line),
                 ListingRequest::Browse { buffer, line } => self.browse_listed_row(buffer, line),
+                ListingRequest::OpenExternally { buffer, lines } => {
+                    self.open_listed_rows(buffer, &lines);
+                }
+                ListingRequest::OpenExternallyConfirmed { buffer } => self.open_confirmed(buffer),
                 ListingRequest::Up { buffer } => self.list_dir_above(buffer),
                 ListingRequest::Goto { buffer, path } => self.goto_listed_file(buffer, &path),
                 ListingRequest::Revert { buffer } => self.list_again(buffer),
@@ -212,6 +211,21 @@ impl App {
             }
         }
         self.show_waiting_listings();
+    }
+
+    /// Forgets the questions that closed with anything but `y`, unless `requests` answer one.
+    fn forget_refused_questions(&mut self, requests: &[ListingRequest]) {
+        let confirming = requests.iter().any(|request| {
+            matches!(
+                request,
+                ListingRequest::DeleteConfirmed
+                    | ListingRequest::OverwriteConfirmed
+                    | ListingRequest::NameOverwrite { .. }
+                    | ListingRequest::OpenExternallyConfirmed { .. }
+            )
+        });
+        self.forget_refused_question(confirming);
+        self.forget_refused_open(confirming);
     }
 
     /// Shows a listing of `directory`, the one open if there is one, with point on `point`.
@@ -500,6 +514,7 @@ pub(in crate::app) fn lexically_clean(directory: &Path, start: &Path) -> PathBuf
 mod browse;
 mod marks;
 mod names;
+mod open;
 mod ops;
 mod show;
 #[cfg(test)]
