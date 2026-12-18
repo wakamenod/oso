@@ -118,8 +118,9 @@ pub use saved::COMMANDS as SAVED_COMMANDS;
 pub(crate) use saved::{SAVED_LIST, lost};
 pub use send::{COMMANDS as SEND_COMMANDS, MESSAGE_KEYS};
 pub use start::{
-    COMMANDS as START_COMMANDS, REVIEW_REPOSITORIES_LIST, REVIEW_START_MENU, REVIEW_WORKTREES_LIST,
+    COMMANDS as START_COMMANDS, REVIEW_SPACE_PULLS_LIST, REVIEW_START_MENU, REVIEW_WORKTREES_LIST,
 };
+pub(crate) use start::{listed_in_given_order, listed_takes_input};
 pub use visit::COMMANDS as VISIT_COMMANDS;
 
 /// The commands of reviews.
@@ -179,7 +180,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "review-pull-request",
-        doc: "Review a pull request of the current buffer's project's GitHub repository, its number read in a prompt.\n\n`gh` says its base and head, and their commits are fetched from the remote when this clone lacks them, as objects alone: no ref moves, and `FETCH_HEAD` stays as it was. The old side is where the head left the base (`git merge-base`), as GitHub's \"Files changed\" shows it; the new side is its head, or the work tree when its head branch is the one checked out and holds its head. `g` asks `gh` again. Comments go to the session whose worktree has its head branch checked out. From `review-start`'s menu in a space, it first finds the worktree its head is checked out in, holding its head commit, and opens the review there. git and `gh` run only in a trusted project, on a worker.",
+        doc: "Review a pull request of the current buffer's project's GitHub repository, its number read in a prompt.\n\n`gh` says its base and head, and their commits are fetched from the remote when this clone lacks them, as objects alone: no ref moves, and `FETCH_HEAD` stays as it was. The old side is where the head left the base (`git merge-base`), as GitHub's \"Files changed\" shows it; the new side is its head, or the work tree when its head branch is the one checked out and holds its head. `g` asks `gh` again. Comments go to the session whose worktree has its head branch checked out. It first finds the worktree its head is checked out in, holding its head commit, and opens the review there; else on the current project, and the echo area says why. git and `gh` run only in a trusted project, on a worker.",
         args: ArgSpec::Text {
             prompt: "Review pull request #",
             history: "review-pull-request",

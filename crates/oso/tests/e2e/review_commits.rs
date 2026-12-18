@@ -25,8 +25,10 @@ fn commit_review(id: &str) -> String {
     format!("*review: commit {} proj-git*", &id[..12])
 }
 
-/// An instance on a project whose pull request #7, `feature` in a worktree of its own, adds
-/// b.txt and then c.txt, a commit each; with the two commits' ids.
+/// An instance on a project whose pull request #7, `feature` made in a worktree of its own, adds
+/// b.txt and then c.txt, a commit each; with the two commits' ids. The worktree is removed then,
+/// so that the head is checked out nowhere and its reviews open on the main checkout (ADR 0321,
+/// A); the branch stays.
 pub(super) fn pull_request_of_two(scratch: &Scratch) -> (App, String, String) {
     let file = project(scratch);
     let root = scratch.path().join("proj-git");
@@ -50,6 +52,7 @@ pub(super) fn pull_request_of_two(scratch: &Scratch) -> (App, String, String) {
     git(&tree, &["add", "c.txt"]);
     git(&tree, &["commit", "-q", "-m", "Add c"]);
     let second = tip(&root, "feature");
+    git(&root, &["worktree", "remove", tree_text]);
     let bin = stand_in_gh(scratch, &tip(&root, "main"), &second);
     (status_with_gh(scratch, &file, &bin), first, second)
 }
@@ -68,7 +71,11 @@ fn m_n_steps_to_each_commit_and_c_c_c_c_sends_them_grouped() {
     app.wait_for("the review menu", |state| state["menu"] == "review");
     app.send_keys("p 7 RET");
     app.wait_for("the review", |state| state["buffer"]["name"] == WHOLE);
-    wait_echo(&mut app, "what gh said", "Reviewing #7");
+    wait_echo(
+        &mut app,
+        "what gh said, and why it opened here",
+        "Reviewing #7, its head commit shows, as its head is checked out in no worktree here",
+    );
     wait_text(&mut app, "the pull request's lines", "+sea");
     app.wait_for("its commits", |state| {
         state["modeline"]

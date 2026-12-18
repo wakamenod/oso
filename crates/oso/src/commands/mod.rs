@@ -566,9 +566,9 @@ mod tests {
         "review-previous-commit",
         "review-pull-request-whole",
         // A start in a space finds its repositories' projects and opens the review menu for
-        // one (ADR 0163).
+        // one, or a pull request's review on its head's worktree (ADR 0163, ADR 0322).
         "review-checkout",
-        "review-repository",
+        "review-space-pull-request",
         "review-worktree",
         "review-refresh",
         "review-session",

@@ -20,7 +20,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::{Editor, GitRequest, GitShown, PrAct, ScopeKind};
+use oso_core::editor::{Editor, GitRequest, GitShown, PrAct};
 use oso_core::project::ProjectId;
 
 use super::super::{App, UserEvent};
@@ -523,10 +523,8 @@ impl App {
                     _ => None,
                 };
                 match listed.or_else(|| built.pull.clone()) {
-                    Some((number, _)) => {
-                        let number = Some(number.to_string());
-                        self.open_review(project, ScopeKind::PullRequest, number);
-                    }
+                    // Its head's worktree first (ADR 0321, A).
+                    Some((number, _)) => self.open_pull_request(project, number, None),
                     None => self.editor.message("No pull request here"),
                 }
             }

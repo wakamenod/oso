@@ -18,7 +18,7 @@ use oso_core::editor::{ReviewId, ReviewRequest, ScopeKind};
 use oso_core::project::ProjectId;
 
 use super::{App, UserEvent};
-use crate::commands::review::{RESTRICTED, one_line};
+use crate::commands::review::{RESTRICTED, one_line, pull_number};
 use crate::git::TrustedRoot;
 use crate::review::count::Counted;
 use crate::review::pr::PrFound;
@@ -53,7 +53,7 @@ pub(crate) enum ReviewEvent {
     /// The saved reviews' store found or did something (step 6).
     Stored(store::Stored),
     /// Where a pull request's head is checked out, for a start in a space (ADR 0163).
-    Head(start::HeadFound),
+    Head(head::HeadFound),
 }
 
 impl fmt::Debug for ReviewEvent {
@@ -135,10 +135,13 @@ impl App {
                 scope,
                 revision,
             } => {
-                let started = scope == ScopeKind::PullRequest
-                    && self.open_started_pull_request(project, revision.as_deref());
-                if !started {
-                    self.open_review(project, scope, revision);
+                // A person's: its head's worktree is looked for first (ADR 0321, A).
+                let number = (scope == ScopeKind::PullRequest)
+                    .then(|| revision.as_deref().and_then(pull_number))
+                    .flatten();
+                match number {
+                    Some(number) => self.open_pull_request(project, number, None),
+                    None => self.open_review(project, scope, revision),
                 }
             }
             ReviewRequest::Start(step) => self.review_start(step),
@@ -442,14 +445,19 @@ impl App {
     /// Keeps what `gh` said of a review's pull request, saying it once what is said of it
     /// changed.
     fn review_pr_found(&mut self, index: usize, found: PrFound) {
+        // Why it opened where its head is not checked out, said once (ADR 0321, A).
+        let project = self.reviews.open[index].project;
+        let why = self.take_head_why(project, found.number);
+        let why = why.filter(|_| !found.head_checked_out);
         let running = &mut self.reviews.open[index];
-        let said = found_said(&found);
+        let said = found_said(&found, None);
         let new = running
             .pr
             .as_ref()
-            .is_none_or(|was| found_said(was) != said);
+            .is_none_or(|was| found_said(was, None) != said);
+        let said = found_said(&found, why);
         running.pr = Some(found);
-        if new {
+        if new || why.is_some() {
             self.editor.message(said);
             self.request_redraw();
         }
@@ -549,8 +557,8 @@ impl App {
         let editor = &self.editor;
         self.reviews
             .revoke_untrusted(|project| editor.project_trusted(project));
-        // And a start's look for a pull request's head (ADR 0163).
-        self.revoke_untrusted_start();
+        // And a look for a pull request's head (ADR 0163, ADR 0321).
+        self.revoke_untrusted_head_look();
         self.revoke_untrusted_session_baselines();
         // And the looks for a session's changes (ADR 0121, step 3).
         self.revoke_untrusted_looks();
@@ -563,6 +571,7 @@ mod comments;
 mod decide;
 mod files;
 mod handed;
+mod head;
 mod highlight;
 mod judge;
 mod keep;

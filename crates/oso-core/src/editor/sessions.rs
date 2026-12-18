@@ -461,8 +461,9 @@ impl Editor {
         }
     }
 
-    /// What the selected window's modeline calls the space in front.
-    pub(crate) fn front_space_label(&self) -> &str {
+    /// What the selected window's modeline calls the space in front, as the host set it; empty
+    /// for none.
+    pub fn front_space_label(&self) -> &str {
         &self.sessions.space
     }
 

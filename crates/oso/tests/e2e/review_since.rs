@@ -46,6 +46,11 @@ fn a_checkpoint_shows_what_changed_since_and_m_n_steps_to_the_new_commit() {
     // A commit pushed after it, which gh now names as the head.
     let root = scratch.path().join("proj-git");
     let tree = scratch.path().join("feature-tree");
+    // The helper removed its worktree, so that the review opened here: one again, to commit in.
+    git(
+        &root,
+        &["worktree", "add", "-q", tree.to_str().unwrap(), "feature"],
+    );
     fs::write(tree.join("d.txt"), "dee\n").unwrap();
     git(&tree, &["add", "d.txt"]);
     git(&tree, &["commit", "-q", "-m", "Add d"]);

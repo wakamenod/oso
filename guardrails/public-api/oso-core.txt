@@ -3349,7 +3349,7 @@ pub fn oso_core::editor::ReviewRequest::fmt(&self, &mut core::fmt::Formatter<'_>
 impl core::marker::StructuralPartialEq for oso_core::editor::ReviewRequest
 pub enum oso_core::editor::ReviewStart
 pub oso_core::editor::ReviewStart::Checkout
-pub oso_core::editor::ReviewStart::Repository(alloc::string::String)
+pub oso_core::editor::ReviewStart::PullRequest(alloc::string::String)
 pub oso_core::editor::ReviewStart::Worktree(alloc::string::String)
 impl core::clone::Clone for oso_core::editor::ReviewStart
 pub fn oso_core::editor::ReviewStart::clone(&self) -> oso_core::editor::ReviewStart
@@ -4558,6 +4558,7 @@ pub fn oso_core::editor::Editor::xref_to_place(&mut self, oso_core::buffer::Buff
 pub fn oso_core::editor::Editor::xref_visit(&mut self, std::path::PathBuf, u64, usize, oso_core::editor::VisitColumn)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::await_rows(&mut self, oso_core::minibuffer::PromptId)
+pub fn oso_core::editor::Editor::front_space_label(&self) -> &str
 pub fn oso_core::editor::Editor::give_rows(&mut self, oso_core::minibuffer::PromptId, alloc::sync::Arc<[oso_core::complete::Candidate]>, bool)
 pub fn oso_core::editor::Editor::listed_candidates(&self, &str) -> alloc::sync::Arc<[oso_core::complete::Candidate]>
 pub fn oso_core::editor::Editor::request_session(&mut self, oso_core::editor::SessionRequest)

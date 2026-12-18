@@ -11,6 +11,7 @@
 //!   [`HEADS`] in step with it. A head of the person's added in `config.toml` gets no note.
 //! - A project's name and the branch's base are cut to [`MAX_NAME`] characters on one line.
 
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use oso_core::editor::{Count, Editor, ScopeKind};
@@ -164,30 +165,38 @@ pub fn review_menu(editor: &Editor, open: &Open) -> Notes {
     notes
 }
 
-/// Why `review-start`'s `w` is unavailable while the repository has one worktree.
+/// Why `review-start`'s `w` is unavailable while the space's one repository has one worktree.
 const ONE_WORKTREE: &str = "one worktree: . reviews it";
-/// Why `review-start`'s heads are unavailable with no repository chosen.
-const NOT_CHOSEN: &str = "no repository was chosen: C-u C-c a v asks";
+/// Why `review-start`'s heads are unavailable once its start has ended.
+const NOT_STARTED: &str = "nothing listed: C-u C-c a v asks again";
 
-/// `review-start`'s notes (ADR 0163): the chosen repository on the line under the title, and
-/// `w` unavailable while it has one worktree, which `.` reviews.
+/// `review-start`'s notes (ADR 0163, ADR 0322): the space on the line under the title, and its
+/// repository while it has one, as the worktrees listed name it; `w` unavailable while that one
+/// has one worktree, which `.` reviews.
 pub fn review_start_menu(editor: &Editor, open: &Open) -> Notes {
     let mut notes = Notes::default();
-    let target = editor.review_target();
-    if let Some(found) = target.and_then(|id| editor.project(id)) {
-        let root = super::super::shown_place(found.root(), editor.home(), 40);
-        let name = one_line(found.name(), MAX_NAME);
-        notes.line = Some(format!("Review \u{b7} {name} \u{b7} {root}"));
+    let worktrees = editor.listed_candidates(super::REVIEW_WORKTREES_LIST);
+    let mut line = "Review".to_owned();
+    let space = one_line(editor.front_space_label(), MAX_NAME);
+    if !space.is_empty() {
+        line.push_str(&format!(" \u{b7} {space}"));
     }
-    let worktrees = editor.listed_candidates(super::REVIEW_WORKTREES_LIST).len();
+    if let Some(first) = worktrees.first()
+        && worktrees
+            .iter()
+            .all(|row| row.annotation() == first.annotation())
+    {
+        let name = one_line(first.annotation(), MAX_NAME);
+        let root = super::super::shown_place(Path::new(first.text()), editor.home(), 40);
+        line.push_str(&format!(" \u{b7} {name} \u{b7} {root}"));
+    }
+    notes.line = Some(line);
     let worktree: KeySequence = "w".parse().unwrap_or_default();
     for (index, head) in open.definition().heads().iter().enumerate() {
-        let unavailable = if target.is_none() {
-            Some(NOT_CHOSEN)
-        } else if head.keys == worktree && worktrees <= 1 {
-            Some(ONE_WORKTREE)
-        } else {
-            None
+        let unavailable = match worktrees.len() {
+            0 => Some(NOT_STARTED),
+            1 if head.keys == worktree => Some(ONE_WORKTREE),
+            _ => None,
         };
         if let Some(why) = unavailable {
             let note = Note {

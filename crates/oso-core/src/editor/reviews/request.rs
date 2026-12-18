@@ -143,14 +143,16 @@ pub enum Step {
     Range(usize, usize),
 }
 
-/// A step of starting a review in a space (ADR 0163), as `review-repository`,
-/// `review-worktree` and `review-checkout` ask it.
+/// A step of starting a review in a space (ADR 0163, ADR 0322), as
+/// `review-space-pull-request`, `review-worktree` and `review-checkout` ask it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReviewStart {
-    /// The space in front's repository of this name, as its prompt lists it.
-    Repository(String),
-    /// The chosen repository's worktree at this path, as its prompt lists it.
+    /// A pull request of the space: a row its prompt lists, or the text typed there, which the
+    /// host checks against its list.
+    PullRequest(String),
+    /// The worktree at this path, of one of the space's repositories, as its prompt lists it.
     Worktree(String),
-    /// The selected buffer's worktree of the chosen repository, else its main checkout.
+    /// The selected buffer's worktree of one of the space's repositories, else the one
+    /// repository's main checkout, else the list of worktrees.
     Checkout,
 }

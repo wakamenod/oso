@@ -177,17 +177,30 @@ impl Asker {
     }
 }
 
-/// Where pull request `number`'s head is checked out, holding its head commit, for a start in
-/// a space to open its review on (ADR 0163): the top of `git` itself, another worktree git lists
-/// on the head branch, or none, as for a fork's. Asked of `gh` as [`resolve`] asks it, from an
-/// empty private directory under `state`, on the caller's thread. Nothing is fetched: a clone
-/// that lacks the head commit has no worktree holding it.
+/// Where a pull request's head is checked out, as [`head_worktree`] finds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum HeadPlace {
+    /// This worktree, which holds the head commit: the top of `git` itself or another.
+    At(PathBuf),
+    /// Its head branch is a fork's.
+    Fork,
+    /// No worktree has its head branch checked out, or this clone lacks the head commit.
+    Nowhere,
+    /// A worktree has its head branch checked out, but none of them holds the head commit.
+    NotHeld,
+}
+
+/// Where pull request `number`'s head is checked out, holding its head commit, for a review of
+/// it to open on (ADR 0163, ADR 0321): the top of `git` itself, another worktree git lists on
+/// the head branch, or why none is. Asked of `gh` as [`resolve`] asks it, from an empty private
+/// directory under `state`, on the caller's thread. Nothing is fetched: a clone that lacks the
+/// head commit has no worktree holding it.
 pub(crate) fn head_worktree(
     git: &Git,
     state: &Path,
     number: u64,
     stop: &dyn Fn() -> bool,
-) -> Result<Option<PathBuf>, ScopeError> {
+) -> Result<HeadPlace, ScopeError> {
     let asker = Asker::of(git, state)?;
     let mut tell = |_: Meanwhile<'_>| true;
     let mut waits = Waits {
@@ -203,16 +216,24 @@ pub(super) fn head_worktree_with(
     from: &PullFrom<'_>,
     number: u64,
     waits: &mut Waits<'_>,
-) -> Result<Option<PathBuf>, ScopeError> {
+) -> Result<HeadPlace, ScopeError> {
     let sides = ask_gh(from, number, &mut None, waits)?;
-    if sides.fork || !has(git, &sides.head)? {
-        return Ok(None);
+    if sides.fork {
+        return Ok(HeadPlace::Fork);
+    }
+    if !has(git, &sides.head)? {
+        return Ok(HeadPlace::Nowhere);
     }
     waits.go_on()?;
     if checked_out_here(git, from, &sides)? {
-        return Ok(Some(git.top().to_path_buf()));
+        return Ok(HeadPlace::At(git.top().to_path_buf()));
     }
-    worktree_of(git, &sides, waits)
+    let here = from.target.branch.as_deref() == Some(sides.head_branch.as_str());
+    match worktree_of(git, &sides, waits)? {
+        (Some(path), _) => Ok(HeadPlace::At(path)),
+        (None, there) if here || there => Ok(HeadPlace::NotHeld),
+        (None, _) => Ok(HeadPlace::Nowhere),
+    }
 }
 
 /// Whether the pull request's head branch, not a fork's, is the one checked out at the top of
@@ -279,7 +300,7 @@ pub(super) fn resolve_with(
         Some(git.top().to_path_buf())
     } else {
         // The root's own branch was looked at for `here` already.
-        worktree_of(git, &sides, waits)?
+        worktree_of(git, &sides, waits)?.0
     };
     let found = PrFound {
         number,
@@ -467,32 +488,35 @@ fn fetch_failure(said: &[u8]) -> String {
 
 /// The worktree `sides`' head branch is checked out in, if git lists one that is still there
 /// and holds the pull request's head commit, at most [`MAX_CANDIDATES`] of them looked at, and
-/// none once the review stops. The root is not one: whether it holds the head was asked.
+/// none once the review stops; and whether any listed has that branch. The root is not one:
+/// whether it holds the head was asked.
 fn worktree_of(
     git: &Git,
     sides: &PrSides,
     waits: &mut Waits<'_>,
-) -> Result<Option<PathBuf>, ScopeError> {
+) -> Result<(Option<PathBuf>, bool), ScopeError> {
     let listed = match list_worktrees(git) {
         Ok(listed) => listed,
         Err(e) => {
             log::debug!("a review cannot list the worktrees: {e}");
-            return Ok(None);
+            return Ok((None, false));
         }
     };
     let top = git.top();
-    let candidates = (listed.into_iter())
+    let candidates: Vec<_> = (listed.into_iter())
         .filter(|listed| !listed.bare && !listed.prunable && listed.path != top)
         .filter(|listed| listed.branch.as_deref() == Some(sides.head_branch.as_str()))
-        .take(MAX_CANDIDATES);
+        .take(MAX_CANDIDATES)
+        .collect();
+    let on_branch = !candidates.is_empty();
     for listed in candidates {
         waits.go_on()?;
         let tip = (listed.head.as_deref()).and_then(|head| Id::parse(head.as_bytes()));
         if tip.is_some_and(|tip| holds(git, &tip, &sides.head).unwrap_or(false)) {
-            return Ok(Some(listed.path));
+            return Ok((Some(listed.path), true));
         }
     }
-    Ok(None)
+    Ok((None, on_branch))
 }
 
 #[cfg(test)]

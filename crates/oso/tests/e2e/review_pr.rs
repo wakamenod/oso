@@ -25,13 +25,14 @@ pub(super) fn tip(root: &Path, branch: &str) -> String {
 }
 
 /// A `gh` in `bin` that logs where it ran and what it was asked, and answers `pr view` with
-/// the pull request #7 from `base` to `head` and `pr list` with it.
+/// the pull request #7 from `base` to `head`, open, and `pr list` with it.
 pub(super) fn stand_in_gh(scratch: &Scratch, base: &str, head: &str) -> PathBuf {
     let bin = scratch.path().join("bin");
     fs::create_dir_all(&bin).unwrap();
     let sides = format!(
         r#"{{"number":7,"title":"Add b","baseRefName":"main","baseRefOid":"{base}",
-        "headRefName":"feature","headRefOid":"{head}","isCrossRepository":false}}"#
+        "headRefName":"feature","headRefOid":"{head}","isCrossRepository":false,
+        "state":"OPEN","isDraft":false}}"#
     );
     let list = r#"[{"number":7,"title":"Add b","headRefName":"feature","author":{"login":"ann"},
 "isDraft":false,"reviewDecision":"","statusCheckRollup":[],"url":"https://github.com/o/r/pull/7"}]"#;
@@ -76,19 +77,20 @@ fn r_on_a_listed_pull_request_reviews_its_changes_and_the_menu_s_p_shows_it_agai
     let bin = stand_in_gh(&scratch, &tip(&root, "main"), &head);
     let mut app = status_with_gh(&scratch, &file, &bin);
 
-    // `N l`, then `r` on the listed one.
+    // `N l`, then `r` on the listed one: it opens on the worktree its head is checked out in
+    // (ADR 0321, A), whose work tree is its new side.
     app.send_keys("N l");
     app.wait_for("the list", |state| {
         state["buffer"]["name"] == "*pull requests: proj-git*"
     });
     wait_text(&mut app, "the listed one", "#7");
     app.send_keys("M-< C-n r");
-    let name = "*review: pull request #7 proj-git*";
+    let name = "*review: pull request #7 feature-tree*";
     app.wait_for("the review", |state| state["buffer"]["name"] == name);
     wait_echo(
         &mut app,
         "what gh said",
-        "Reviewing #7, its head commit shows \u{b7} feature \u{b7} Add b",
+        "Reviewing #7, checked out here, so the work tree shows \u{b7} feature \u{b7} Add b",
     );
     let shown = wait_text(&mut app, "the pull request's line", "from the pull request");
     assert!(shown.contains("added  b.txt"), "{shown}");
@@ -98,14 +100,19 @@ fn r_on_a_listed_pull_request_reviews_its_changes_and_the_menu_s_p_shows_it_agai
         "{shown}"
     );
 
-    // The review menu's `p` reads the number and shows the same review again: with a review
-    // open, `C-u C-c a v` opens the menu (ADR 0160).
+    // The review menu's `p` reads the number and, from the main checkout's file, shows the same
+    // review again, on the head's worktree: with a review open, `C-u C-c a v` opens the menu
+    // (ADR 0160).
     app.send_keys(&format!("C-x b {} RET", typing("a.txt")));
     app.wait_for("the file", |state| state["buffer"]["name"] == "a.txt");
     app.send_keys("C-u C-c a v p 7 RET");
     app.wait_for("the same review", |state| state["buffer"]["name"] == name);
     let names = app.state()["buffers"].to_string();
-    assert!(!names.contains("pull request #7 proj-git*<2>"), "{names}");
+    assert!(
+        !names.contains("pull request #7 feature-tree*<2>")
+            && !names.contains("pull request #7 proj-git*"),
+        "{names}"
+    );
 
     // Reading it again asked gh again, about the remote's repository, outside the project.
     let views = |asked: &str| {
