@@ -123,7 +123,7 @@ impl App {
         };
         if let Err(why) = self.resume_hosted_with(key, true, how) {
             self.hosting.natives.switches.over(key);
-            self.editor.message(format!("The TUI did not start: {why}"));
+            self.editor.error(format!("The TUI did not start: {why}"));
         }
     }
 

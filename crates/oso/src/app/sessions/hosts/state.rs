@@ -114,7 +114,7 @@ impl App {
     pub(super) fn ask_host_stop(&mut self, question: String, stop: Stop) {
         match self.editor.ask(question, "session-host-stop") {
             Ok(prompt) => self.hosting.hosts.stop = Some((prompt, stop)),
-            Err(e) => self.editor.message(e.to_string()),
+            Err(e) => self.editor.error(e.to_string()),
         }
     }
 
@@ -141,7 +141,7 @@ impl App {
                     ));
                 }
                 Err(e) => {
-                    (self.editor).message(format!("Session host {pid} was not stopped: {e}"));
+                    (self.editor).error(format!("Session host {pid} was not stopped: {e}"));
                 }
             },
         }

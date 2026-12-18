@@ -121,7 +121,7 @@ impl App {
             }
         };
         if let Err(why) = self.editor.open_buffer_float(id, PLACE) {
-            return self.editor.message(format!("Cannot show {NAME}: {why}"));
+            return self.editor.error(format!("Cannot show {NAME}: {why}"));
         }
         self.ask_usage_report();
     }

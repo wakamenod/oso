@@ -383,7 +383,7 @@ impl App {
                 if let Some(made) = self.hosting.spaces.agent_made.remove(id) {
                     made.fail(&printable(&why));
                 }
-                self.editor.message(printable(&why));
+                self.editor.error(printable(&why));
             }
         }
         self.sessions_touched();
@@ -460,7 +460,7 @@ impl App {
                 self.editor.request_visit(file, oso_core::load::UNASKED);
                 self.serve_files();
             }
-            Err(why) => self.editor.message(printable(&why)),
+            Err(why) => self.editor.error(printable(&why)),
         }
         self.request_redraw();
     }

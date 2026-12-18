@@ -201,7 +201,7 @@ impl App {
         if let Err(why) = self.resume_hosted(key, true) {
             self.hosting.natives.switches.over(key);
             self.editor
-                .message(format!("Session {name} did not resume natively: {why}"));
+                .error(format!("Session {name} did not resume natively: {why}"));
         }
     }
 }

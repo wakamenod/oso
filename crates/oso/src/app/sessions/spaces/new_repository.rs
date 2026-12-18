@@ -207,7 +207,7 @@ impl App {
                 );
             }
             Err(TrustRefused::NotRecordable(why)) => {
-                return self.editor.message(format!(
+                return self.editor.error(format!(
                     "No space made: this repository cannot be trusted: {why}"
                 ));
             }
@@ -226,7 +226,7 @@ impl App {
                     now,
                 });
             }
-            Err(e) => self.editor.message(e.to_string()),
+            Err(e) => self.editor.error(e.to_string()),
         }
         self.request_redraw();
     }

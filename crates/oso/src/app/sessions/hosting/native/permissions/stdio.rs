@@ -146,7 +146,7 @@ impl App {
                     return;
                 }
                 let name = self.session_name(key);
-                self.editor.message(format!(
+                self.editor.error(format!(
                     "A request of session {name} was denied: oso could not read it: {why}"
                 ));
                 let said = format!("Denied: oso could not read this request: {why}.");

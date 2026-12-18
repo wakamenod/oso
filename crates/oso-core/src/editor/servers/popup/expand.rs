@@ -55,7 +55,7 @@ impl Editor {
         let id = window.buffer();
         match self.apply_edits(id, &edits) {
             Ok(()) => self.follow_completion_popup(),
-            Err(error) => self.message(error.to_string()),
+            Err(error) => self.error(error.to_string()),
         }
     }
 
@@ -63,7 +63,7 @@ impl Editor {
     /// for yet, asked for once it went in; an error goes to the echo area.
     pub(super) fn insert_resolving_after(&mut self) {
         if let Err(Some(error)) = self.insert_then_resolve() {
-            self.message(error.to_string());
+            self.error(error.to_string());
         }
     }
 

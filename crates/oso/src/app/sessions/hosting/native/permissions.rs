@@ -149,7 +149,7 @@ impl App {
             Ok(socket) => self.hosting.natives.permissions.socket = Some(socket),
             Err(e) => {
                 log::warn!("native sessions: the sessions' socket did not start: {e}");
-                self.editor.message(format!(
+                self.editor.error(format!(
                     "Native sessions cannot ask you about their calls, which are denied: {e}"
                 ));
             }

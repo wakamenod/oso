@@ -475,7 +475,7 @@ impl App {
             }
             Err(why) => {
                 self.agent_log("worktree_remove: kept");
-                self.editor.message(format!("Worktree {place} kept: {why}"));
+                self.editor.error(format!("Worktree {place} kept: {why}"));
                 // A stop's words for the person are not the agent's to act on.
                 answer(Err(format!("kept: {}", jobs::for_agent(&why))));
             }

@@ -49,7 +49,7 @@ impl App {
         let counted = super::super::worktrees::sessions_counted(listed.len());
         match self.ask_confirm(format!("Archive {counted} and close their buffers?")) {
             Ok(_) => self.hosting.tidy.asked = Some(listed.into_iter().map(|(k, _)| k).collect()),
-            Err(e) => self.editor.message(e.to_string()),
+            Err(e) => self.editor.error(e.to_string()),
         }
     }
 

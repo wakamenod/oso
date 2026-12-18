@@ -116,7 +116,7 @@ impl App {
         );
         match self.ask_confirm(question) {
             Ok(prompt) => self.hosting.spaces.moves.adding = Some((prompt, moving, target)),
-            Err(e) => self.editor.message(e.to_string()),
+            Err(e) => self.editor.error(e.to_string()),
         }
     }
 

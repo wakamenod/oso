@@ -187,7 +187,7 @@ impl App {
                     deleting.asked = Some(prompt);
                 }
             }
-            Err(e) => self.editor.message(e.to_string()),
+            Err(e) => self.editor.error(e.to_string()),
         }
     }
 

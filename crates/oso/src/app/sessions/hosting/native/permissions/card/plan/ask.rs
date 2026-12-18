@@ -167,7 +167,7 @@ impl App {
                     revision: edit.map(|edit| edit.revision),
                 });
             }
-            Err(e) => self.editor.message(format!("Cannot ask: {e}")),
+            Err(e) => self.editor.error(format!("Cannot ask: {e}")),
         }
         self.request_redraw();
     }

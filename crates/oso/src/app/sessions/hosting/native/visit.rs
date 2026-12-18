@@ -249,7 +249,7 @@ impl App {
             });
         if let Err(e) = spawned {
             looks.fetch_sub(1, Ordering::AcqRel);
-            self.editor.message(format!(
+            self.editor.error(format!(
                 "Cannot look for the file: cannot start a thread: {e}"
             ));
         }
@@ -346,7 +346,7 @@ impl App {
 fn select_beside(editor: &mut Editor) {
     let undocked = |_: &_, window: &oso_core::window::Window| window.docked().is_none();
     if let Err(error) = editor.other_or_split_below(undocked, true) {
-        editor.message(error.to_string());
+        editor.error(error.to_string());
     }
 }
 

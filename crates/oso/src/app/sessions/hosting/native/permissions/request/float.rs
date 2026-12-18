@@ -201,12 +201,12 @@ impl App {
         };
         // Its width is known once it is open; then it is as tall as its rows, as there is room.
         if let Err(why) = self.editor.open_request_float(buffer, place(1)) {
-            self.editor.message(why.to_string());
+            self.editor.error(why.to_string());
             return false;
         }
         let rows = self.write_questions(key, true).unwrap_or(1);
         if let Err(why) = self.editor.open_request_float(buffer, place(rows)) {
-            self.editor.message(why.to_string());
+            self.editor.error(why.to_string());
             return false;
         }
         if let Some(floated) = self.hosting.natives.permissions.requests.floated(key) {

@@ -333,7 +333,7 @@ impl App {
             });
         match spawned {
             Ok(_) => self.editor.message(format!("Opening {address}")),
-            Err(e) => self.editor.message(format!("Cannot open {address}: {e}")),
+            Err(e) => self.editor.error(format!("Cannot open {address}: {e}")),
         }
     }
 }

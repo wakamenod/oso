@@ -406,7 +406,7 @@ impl Offer {
         let replaced = editor.replace_text_from(target, view);
         editor.end_undo_group();
         if let Err(e) = replaced {
-            editor.message(format!("Cannot recover {}: {e}", row.name));
+            editor.error(format!("Cannot recover {}: {e}", row.name));
             return Vec::new();
         }
         let private = set_format(editor, target, &row);

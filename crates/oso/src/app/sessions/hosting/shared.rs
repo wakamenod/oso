@@ -113,7 +113,7 @@ impl App {
         );
         match self.editor.ask(&question, "session-start-shared") {
             Ok(prompt) => self.hosting.shared.asked(prompt, begin),
-            Err(e) => self.editor.message(e.to_string()),
+            Err(e) => self.editor.error(e.to_string()),
         }
     }
 

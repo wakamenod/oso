@@ -201,7 +201,7 @@ impl App {
                 self.settle_and_watch(fixing.span, &fixing.sent, false);
                 return self
                     .editor
-                    .message(format!("Dictation kept as typed: the fix failed: {why}"));
+                    .error(format!("Dictation kept as typed: the fix failed: {why}"));
             }
         };
         let edits: Vec<(std::ops::Range<usize>, &str)> = applied
