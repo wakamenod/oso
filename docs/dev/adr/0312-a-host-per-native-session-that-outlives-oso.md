@@ -794,8 +794,12 @@ Amended on 2026-12-18, the author's choice.
   once, and the read here ends at its next timeout at the latest, whatever the other end does.
   It replaces the host's `wire::Rereading` and the bridge's own reader.
 - The host's `orphan` and oso's writer of a host's frames end their reader with its cut, and so
-  does the bridge's cut of a call, as before. The agent channel's end follows in a second
-  change. The restart's pair keeps its shutdown: no reader waits on the end it shuts down.
+  does the bridge's cut of a call, as before. The restart's pair keeps its shutdown: no reader
+  waits on the end it shuts down.
+- The agent channel's end of a connection, which oso closes however its serving ends, sets a
+  flag of its own that its reading thread looks at every `POLL` and shuts down only its writing.
+  It keeps its own reader, not a `Rereading`: each of its reads waits only what is left of the
+  line's time, which needs the timeout a `Rereading` hides.
 - With only its writing shut down, an end still takes what the other end writes until its last
   handle closes, where a shutdown of both halves dropped it: at most for a timeout, as the
   reader then ends and its handle closes.

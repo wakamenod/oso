@@ -295,8 +295,12 @@ enum Line {
 }
 
 /// Reads lines on a thread of its own, so that a connection waiting for the person still
-/// notices its client going.
-fn spawn_reader(stream: ControlStream, shared: Arc<Shared>) -> io::Result<mpsc::Receiver<Line>> {
+/// notices its client going. It ends, at its next look, once `cut` is set.
+fn spawn_reader(
+    stream: ControlStream,
+    shared: Arc<Shared>,
+    cut: Arc<AtomicBool>,
+) -> io::Result<mpsc::Receiver<Line>> {
     // One line ahead, and no more: a client that sends faster waits, and holds no memory.
     let (lines, received) = mpsc::sync_channel(1);
     let mut reader = BufReader::new(stream);
@@ -305,7 +309,7 @@ fn spawn_reader(stream: ControlStream, shared: Arc<Shared>) -> io::Result<mpsc::
         .spawn(move || {
             let mut line = Vec::new();
             loop {
-                if shared.stop.load(Ordering::Acquire) {
+                if shared.stop.load(Ordering::Acquire) || cut.load(Ordering::Acquire) {
                     let _ = lines.send(Line::End);
                     return;
                 }
@@ -362,13 +366,15 @@ where
     S: Fn(Request) -> bool,
 {
     stream.set_write_timeout(Some(WRITE_TIMEOUT))?;
-    let mut closing = Closing {
+    let cut = Arc::new(AtomicBool::new(false));
+    let mut closing = closing::Closing {
         stream: stream.try_clone()?,
+        cut: Arc::clone(&cut),
         connection,
         admitted: false,
         send,
     };
-    let lines = spawn_reader(stream.try_clone()?, Arc::clone(shared))?;
+    let lines = spawn_reader(stream.try_clone()?, Arc::clone(shared), cut)?;
     let mut writer = stream;
     let first = lines.recv_timeout(FIRST_REQUEST);
     let Ok(Line::Text(first)) = first else {
@@ -477,28 +483,6 @@ where
     }
 }
 
-/// Ends a connection however `serve` returns: the socket closes for every handle, so its
-/// reading thread ends too, and the UI hears that an admitted connection went.
-struct Closing<'a, S: Fn(Request) -> bool> {
-    stream: ControlStream,
-    connection: Connection,
-    admitted: bool,
-    send: &'a S,
-}
-
-impl<S: Fn(Request) -> bool> Drop for Closing<'_, S> {
-    fn drop(&mut self) {
-        self.stream.shutdown();
-        if self.admitted {
-            (self.send)(Request {
-                connection: self.connection,
-                event: Event::Gone,
-                reply: None,
-            });
-        }
-    }
-}
-
 /// Tells the UI that a connection was closed for saying nothing, unless it was told less
 /// than [`SILENT_NOTED_EVERY`] ago. A probe that connects and hangs up says nothing either,
 /// but it closes before the deadline, and is not noted.
@@ -588,6 +572,7 @@ fn version() -> Value {
 }
 
 mod admitting;
+mod closing;
 mod held;
 mod limits;
 mod opening;

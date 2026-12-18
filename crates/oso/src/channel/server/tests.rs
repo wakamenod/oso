@@ -17,6 +17,7 @@ use super::{Connection, Event, REFUSED_BY_THE_PERSON, Request, Shared, spawn};
 use crate::channel::protocol::{Op, PROTOCOL_VERSION};
 use crate::channel::wire::{request, response_result};
 
+mod closing;
 mod early;
 mod restarting;
 
