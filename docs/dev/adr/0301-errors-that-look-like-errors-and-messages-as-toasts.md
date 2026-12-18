@@ -3,7 +3,8 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0315 (over a
   selected page, messages go to the echo row; step B2 waits for live-page floats), 0313 (the
   same for a page, until floats draw over it) and 0314 (the same, as a page's window has no
-  header row). B1 built (2026-12-14, ADR 0315 step 8a); A2's sprite built (2026-12-18)
+  header row). B1 built (2026-12-14, ADR 0315 step 8a); A2 built (2026-12-18); B2a built
+  (2026-12-18)
 - Date: 2026-12-13
 
 ## Context
@@ -203,6 +204,33 @@ Built as ADR 0315's step 8a, on its tell anchor. What differs from the decision 
   sessions' prompts, floats, permissions and prompt history, terminals, dictation's fix,
   emergency copies, the dispatcher's branch list and held commands, and `oso-core`'s completion
   popup. Commands that return their error already showed it as one (part A).
+
+### B2a: the keys tell (2026-12-18)
+
+The first step of B2, with the echo row still there. Under `"toast"`:
+
+- **What it shows:** keys in progress (`C-x-`) and an undo's progress
+  (`Status::echo_is_tell`). They are not messages, and the author chose that an undo's progress
+  goes with the keys. isearch's and query-replace's lines stay on the echo row until the search
+  card (B2b).
+- **A jump's line** shows where a message's toast does, at the top right, and is never an
+  error (`Status::echo_is_message` says so for it). The author chose this after the window run:
+  at the bottom left it lay over the column where a line jump's labels are, and it would have
+  moved over the first rows' labels, as the jump leaves the cursor on the bottom row.
+- **Where:** in the tell's anchor, as a toast is, at its bottom left, a column in from the
+  edge. While the key list after a prefix shows, it sits just above the list's top edge, so
+  that it covers no entry; and while the primary cursor's row is one of its rows, at the
+  anchor's top left. The row counts, not the cell, as the author chose: a cursor at a line's
+  start is left of the panel, which would cover the rest of its line. A selected page keeps the
+  echo row, as for a message (ADR 0315, Q7).
+- **Look and size:** a toast's: the list's fill, the float edge, a column of padding a side, as
+  wide as its text needs up to half the anchor's columns or 30, and two rows at most. It is
+  never an error.
+- **One at a time:** keys in progress take the echo line's place, so a message's toast and the
+  keys tell never show together; the message comes back when the keys end, as on the echo row.
+- **The echo row** keeps only a small frame's warnings while the tell shows its line.
+- **Public API:** `Status::echo_is_tell`. `get-state`'s `echo` and the agent channel are
+  unchanged.
 
 ## Verification without window runs on the MacBook
 

@@ -1,7 +1,11 @@
 //! A message as a toast under `[ui] messages = "toast"` (ADR 0301, B1): one small float at the
 //! top right of its anchor, the tell's (ADR 0315), or at its bottom right while the primary
 //! cursor's cell is under it, which shows what the echo row would say, wrapped to two rows.
-//! An error's edge and mark are in the error face. The echo row keeps what is not a message.
+//! An error's edge and mark are in the error face. Keys in progress and an undo's progress show
+//! the same way in the keys tell (ADR 0301, B2): at the anchor's bottom left, just above the key
+//! list while it shows, or at its top left while the cursor's row is one of its rows. A jump's
+//! line shows where a message does, away from the line labels at the left. The echo row keeps
+//! isearch's line.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
@@ -19,6 +23,7 @@ use oso_render::{
 
 use super::Cells;
 use super::echo::error_mark;
+use super::key_list::KeyListSpans;
 
 /// The base of the toast's panes, a range of its own past the floats' edges'.
 const TOAST_PANES: u32 = 1 << 27;
@@ -64,6 +69,17 @@ pub(super) struct Toast {
     mark: &'static str,
 }
 
+/// Where in its anchor a toast goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// A message's: the top right, or the bottom right while the cursor is under it.
+    TopRight,
+    /// The keys tell's: the bottom left, its last row just above `above` where that is a row
+    /// of the anchor, as the key list's top is; or the top left while the cursor's row is one
+    /// of its rows, as a cursor at a line's start is left of its panel.
+    BottomLeft { above: Option<usize> },
+}
+
 /// The toast's spans, row by row.
 pub(super) struct ToastSpans<'a> {
     toast: Toast,
@@ -71,18 +87,32 @@ pub(super) struct ToastSpans<'a> {
 }
 
 impl Toast {
-    /// The toast `status`'s message shows as, if one does: under `[ui] messages = "toast"`,
-    /// `toasts`, while the echo line is a message, unless the selected window shows a page,
-    /// which has no header and which a float would freeze, where the echo row says it
-    /// (ADR 0315, Q7). `cells` give the frame's looks, and the rows of the selected tiled
-    /// window and the buffer float, for where the cursor is.
-    pub(super) fn of(editor: &Editor, status: &Status, cells: &Cells) -> Option<Self> {
-        if !cells.looks.toasts || !status.echo_is_message() || on_echo_row(editor) {
+    /// The toast `status`'s echo line shows as, if one does: under `[ui] messages = "toast"`,
+    /// `toasts`, while the echo line is a message or a jump's line, or keys in progress or an
+    /// undo's progress in the keys tell, unless the selected window shows a page, which has no
+    /// header and which a float would freeze, where the echo row says it (ADR 0315, Q7).
+    /// `cells` give the frame's looks, and the rows of the selected tiled window and the buffer
+    /// float, for where the cursor is; `key_list` is the key list after a prefix while it shows,
+    /// which the keys tell goes above.
+    pub(super) fn of(
+        editor: &Editor,
+        status: &Status,
+        cells: &Cells,
+        key_list: Option<&KeyListSpans<'_>>,
+    ) -> Option<Self> {
+        let message = status.echo_is_message();
+        if !cells.looks.toasts || !(message || status.echo_is_tell()) || on_echo_row(editor) {
             return None;
         }
         let anchor = editor.float_anchor(FloatFamily::Tell);
         let tiled = super::tiled::selected_screen(editor, &cells.windows);
         let cursor = cursor_cell(editor, (tiled, &cells.beneath.buffer_float));
+        if !message {
+            let place = Place::BottomLeft {
+                above: key_list.map(KeyListSpans::top),
+            };
+            return Self::placed_at(anchor, (&status.echo, 0), cursor, place);
+        }
         let mark = if status.echo_error {
             error_mark(cells.looks.marks_as_text)
         } else {
@@ -103,6 +133,16 @@ impl Toast {
         (text, taken): (&str, usize),
         cursor: Option<CellRect>,
     ) -> Option<Self> {
+        Self::placed_at(anchor, (text, taken), cursor, Place::TopRight)
+    }
+
+    /// As [`Self::placed`], at `place`.
+    fn placed_at(
+        anchor: CellRect,
+        (text, taken): (&str, usize),
+        cursor: Option<CellRect>,
+        place: Place,
+    ) -> Option<Self> {
         // A column of the anchor at its right, so the toast stands off the edge.
         let most = (anchor.columns / 2)
             .max(LEAST)
@@ -113,23 +153,43 @@ impl Toast {
             return None;
         }
         let outer_columns = widest + 2;
-        let right = anchor.column + anchor.columns - 1;
         // On the frame's top row a panel hangs from the frame's edge, as a prompt's does
         // (ADR 0075); a toast floats a row lower, its edge whole, where the anchor has the rows.
         let below_edge = usize::from(anchor.row == 0 && anchor.rows > count);
-        let top = CellRect {
-            row: anchor.row + below_edge,
-            column: right - outer_columns,
+        let top_row = anchor.row + below_edge;
+        let bottom_row = anchor.row + anchor.rows - count;
+        let (column, first, second) = match place {
+            Place::TopRight => {
+                let right = anchor.column + anchor.columns - 1;
+                (right - outer_columns, top_row, bottom_row)
+            }
+            Place::BottomLeft { above } => {
+                // Just above the key list, where the anchor has the rows over it.
+                let bottom = (above.and_then(|top| top.checked_sub(count)))
+                    .filter(|&row| row >= anchor.row && row < bottom_row)
+                    .unwrap_or(bottom_row);
+                (anchor.column + 1, bottom, top_row)
+            }
+        };
+        let first = CellRect {
+            row: first,
+            column,
             rows: count,
             columns: outer_columns,
         };
-        let outer = if cursor.is_some_and(|cursor| overlap(cursor, top)) {
+        let under = |cursor: CellRect| match place {
+            Place::TopRight => overlap(cursor, first),
+            Place::BottomLeft { .. } => {
+                cursor.row < first.row + first.rows && first.row < cursor.row + cursor.rows
+            }
+        };
+        let outer = if cursor.is_some_and(under) {
             CellRect {
-                row: anchor.row + anchor.rows - count,
-                ..top
+                row: second,
+                ..first
             }
         } else {
-            top
+            first
         };
         let inner = CellRect {
             column: outer.column + 1,

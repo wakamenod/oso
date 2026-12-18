@@ -204,8 +204,10 @@ pub(super) fn with_frame<R>(
     let hidden = echo::prompt_hidden(editor, status);
     let edges = edges::Edges::of(editor, &cells.edge_keys, menu_shown).filter(|_| !hidden);
     let edge_lines = edges.as_ref().map(edges::Edges::lines);
-    // A message shows as a toast, not on the echo row, under `[ui] messages` (ADR 0301).
-    let toast = toast::Toast::of(editor, status, cells).map(|toast| toast.spans(&status.echo));
+    let (shown_keys, mut page) = (cells.key_list.clone(), String::new());
+    let keys = key_list::KeyListSpans::of(editor, (shown_keys.as_deref(), &mut page), menu_shown);
+    let toast = toast::Toast::of(editor, status, cells, keys.as_ref())
+        .map(|toast| toast.spans(&status.echo));
     let echo = echo::spans(status, toast.is_some(), as_text);
     let echo = echo::lines(&echo);
     let mut room = std::mem::take(&mut cells.room);
@@ -314,8 +316,6 @@ pub(super) fn with_frame<R>(
             menu::panes(editor, &cells.menu, lines, list);
         });
     }
-    let (shown_keys, mut page) = (cells.key_list.clone(), String::new());
-    let keys = key_list::KeyListSpans::of(editor, (shown_keys.as_deref(), &mut page), menu_shown);
     let key_lines = keys.as_ref().map(key_list::KeyListSpans::lines);
     on_grid(&mut list, editor.float_origin(FloatFamily::Card), |list| {
         key_list::panes((keys.as_ref(), key_lines.as_deref()), list);

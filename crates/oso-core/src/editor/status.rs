@@ -160,9 +160,12 @@ pub struct Status {
     pub selected: bool,
     /// A frame has no modeline, so the echo row has its warnings.
     warnings_on_echo_row: bool,
-    /// [`Self::echo`] is a message, which a toast may show (ADR 0301): not keys in progress,
-    /// an undo's progress, a jump's line or isearch's.
+    /// [`Self::echo`] is a message or a jump's line, which a toast may show (ADR 0301): not
+    /// keys in progress, an undo's progress or isearch's line.
     echo_message: bool,
+    /// [`Self::echo`] is keys in progress or an undo's progress, which the keys tell may show
+    /// (ADR 0301, B2).
+    echo_tell: bool,
     /// `*Messages*` is in view at this revision, so that a message repeated there asks
     /// for a frame though the echo area stays the same.
     messages_in_view: Option<u64>,
@@ -211,10 +214,19 @@ impl Status {
     }
 
     /// Whether [`Self::echo`] is a message, which `[ui] messages = "toast"` shows as a toast
-    /// (ADR 0301): not keys in progress, an undo's progress, a jump's line or isearch's, which
-    /// stay on the echo row.
+    /// (ADR 0301), or a jump's line, which shows in the same place, away from the line labels
+    /// at the window's left (ADR 0301, B2a). Keys in progress, an undo's progress and isearch's
+    /// line are not.
     pub fn echo_is_message(&self) -> bool {
         self.echo_message
+    }
+
+    /// Whether [`Self::echo`] is keys in progress or an undo's progress, which
+    /// `[ui] messages = "toast"` shows in a small tell at the bottom left of the window, not on
+    /// the echo row (ADR 0301, B2). isearch's and query-replace's lines are neither this nor a
+    /// message.
+    pub fn echo_is_tell(&self) -> bool {
+        self.echo_tell
     }
 }
 

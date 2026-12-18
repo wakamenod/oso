@@ -7,7 +7,7 @@ use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FrameSize};
 use oso_render::{Face, MarkedLines, PaneContent, PaneId};
 
-use super::{TOAST_PANES, Toast};
+use super::{Place, TOAST_PANES, Toast};
 use crate::app::draw::echo::ECHO;
 use crate::app::draw::{Cells, statuses_into, with_panes};
 
@@ -216,11 +216,90 @@ fn an_errors_toast_has_its_mark_and_the_error_edge() {
 }
 
 #[test]
-fn keys_in_progress_stay_on_the_echo_row() {
+fn keys_in_progress_show_in_the_keys_tell_under_toasts_only() {
     let mut editor = editor();
     editor.message("Saved a.txt");
     editor.set_keys_in_progress("C-x-");
-    assert_eq!(drawn(&editor, true), (None, "C-x-".to_owned()));
+    assert_eq!(
+        drawn(&editor, true),
+        (Some(("C-x-".to_owned(), Face::FloatEdge)), String::new())
+    );
+    assert_eq!(drawn(&editor, false), (None, "C-x-".to_owned()));
+}
+
+#[test]
+fn isearchs_line_stays_on_the_echo_row() {
+    let mut editor = editor();
+    editor.isearch_begin(false, false);
+    editor.isearch_add("two");
+    let (toast, row) = drawn(&editor, true);
+    assert_eq!(toast, None);
+    assert!(row.contains("two"), "{row:?}");
+}
+
+/// The keys tell of `text` in [`ANCHOR`], above `above` if given, with `cursor`.
+fn keys_tell(text: &str, above: Option<usize>, cursor: Option<CellRect>) -> Toast {
+    Toast::placed_at(ANCHOR, (text, 0), cursor, Place::BottomLeft { above }).expect("room")
+}
+
+#[test]
+fn the_keys_tell_sits_at_the_bottom_left_a_column_in() {
+    let tell = keys_tell("C-x-", None, None);
+    assert_eq!(
+        tell.outer,
+        CellRect {
+            row: 20,
+            column: 1,
+            rows: 1,
+            columns: 6,
+        }
+    );
+    assert_eq!(tell.inner.column, 2);
+}
+
+#[test]
+fn the_keys_tell_goes_above_the_key_list() {
+    assert_eq!(keys_tell("C-x-", Some(17), None).outer.row, 16);
+    // A list that takes the anchor's top row leaves no row above it.
+    assert_eq!(keys_tell("C-x-", Some(1), None).outer.row, 20);
+}
+
+#[test]
+fn the_keys_tell_goes_to_the_top_left_while_the_cursors_row_is_under_it() {
+    let cursor = CellRect {
+        row: 20,
+        column: 3,
+        rows: 1,
+        columns: 1,
+    };
+    assert_eq!(keys_tell("C-x-", None, Some(cursor)).outer.row, 1);
+    // At the line's start, left of its panel, and far right of it, the row is what counts.
+    for column in [0, 60] {
+        let on_the_row = CellRect { column, ..cursor };
+        assert_eq!(keys_tell("C-x-", None, Some(on_the_row)).outer.row, 1);
+    }
+    let elsewhere = CellRect { row: 19, ..cursor };
+    assert_eq!(keys_tell("C-x-", None, Some(elsewhere)).outer.row, 20);
+}
+
+#[test]
+fn a_jumps_line_shows_where_a_message_does() {
+    let mut editor = editor();
+    assert!(editor.jump_begin(oso_core::jump::Kind::LineStart, false));
+    let mut statuses = Vec::new();
+    statuses_into(&editor, &mut statuses);
+    let mut cells = Cells::default();
+    cells.looks.toasts = true;
+    let status = &statuses[0].1;
+    let toast = Toast::of(&editor, status, &cells, None).expect("a toast");
+    let right = ANCHOR.column + ANCHOR.columns - 1;
+    assert_eq!(
+        toast.outer.column + toast.outer.columns,
+        right,
+        "at the right"
+    );
+    assert!(!toast.error);
+    assert_eq!(drawn(&editor, true).1, "", "off the echo row");
 }
 
 /// An error's mark is drawn as Lucide's `circle-x`, in a toast and on the echo row, but with

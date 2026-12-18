@@ -5994,6 +5994,7 @@ pub oso_core::editor::Status::warnings: alloc::string::String
 impl oso_core::editor::Status
 pub fn oso_core::editor::Status::agent_drawn(&self) -> &'static str
 pub fn oso_core::editor::Status::echo_is_message(&self) -> bool
+pub fn oso_core::editor::Status::echo_is_tell(&self) -> bool
 pub fn oso_core::editor::Status::echo_warnings(&self) -> &str
 pub fn oso_core::editor::Status::modeline(&self) -> alloc::string::String
 impl oso_core::editor::Status
