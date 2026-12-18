@@ -167,7 +167,7 @@ impl App {
                 self.dired.ops.names_asked = Some(asked);
                 self.request_redraw();
             }
-            Err(error) => self.editor.message(error.to_string()),
+            Err(error) => self.editor.error(error.to_string()),
         }
     }
 

@@ -124,7 +124,7 @@ impl App {
                 from.others = others;
                 from.left_out = left_out;
             }
-            return self.editor.message(format!("They cannot go in: {e}"));
+            return self.editor.error(format!("They cannot go in: {e}"));
         }
         let words = left_out_words(left_out).unwrap_or_else(|| "What was left out".to_owned());
         self.editor.message(format!(

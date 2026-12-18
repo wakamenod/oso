@@ -73,7 +73,7 @@ impl App {
             let _ = self.dispatcher.run_as_key(&mut self.editor, "oso-restart");
         } else {
             for why in &failed {
-                self.editor.message(format!("Browser: {why}"));
+                self.editor.error(format!("Browser: {why}"));
             }
             self.editor.error(not_restarted(&failed));
         }

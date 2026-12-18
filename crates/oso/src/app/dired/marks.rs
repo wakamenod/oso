@@ -248,7 +248,7 @@ impl App {
         }
         let regex = match oso_core::editor::compile_regex(pattern) {
             Ok(regex) => Arc::new(regex),
-            Err(why) => return self.editor.message(why),
+            Err(why) => return self.editor.error(why),
         };
         let within = lines.map(|lines| {
             let names = (lines.iter())

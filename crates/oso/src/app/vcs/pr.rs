@@ -306,9 +306,7 @@ impl App {
         );
         match started {
             Ok(worker) => self.gits.prs.repos[index].worker = Some(worker),
-            Err(e) => self
-                .editor
-                .message(format!("Cannot start gh's thread: {e}")),
+            Err(e) => self.editor.error(format!("Cannot start gh's thread: {e}")),
         }
     }
 

@@ -117,7 +117,7 @@ impl App {
             Ok(view) => view,
             Err(e) => {
                 self.editor.remove_review(id);
-                self.editor.message(format!("Cannot start the review: {e}"));
+                self.editor.error(format!("Cannot start the review: {e}"));
                 return None;
             }
         };

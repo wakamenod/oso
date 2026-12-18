@@ -194,7 +194,7 @@ impl App {
         self.jejeje.runs += 1;
         self.editor.set_internal_text(id, "");
         if let Err(why) = self.editor.open_buffer_float(id, PLACE) {
-            self.editor.message(format!("Cannot show {RESULTS}: {why}"));
+            self.editor.error(format!("Cannot show {RESULTS}: {why}"));
             return None;
         }
         let stop = Arc::new(Stop::default());

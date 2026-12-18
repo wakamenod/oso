@@ -158,8 +158,7 @@ impl App {
                 page.failed(Failed::Renderer, true);
             }
         }
-        self.editor
-            .message(format!("A page's renderer ended: {why}"));
+        self.editor.error(format!("A page's renderer ended: {why}"));
         self.write_page_placeholders();
         self.request_redraw();
     }

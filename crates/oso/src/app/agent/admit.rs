@@ -135,7 +135,7 @@ impl App {
             Ok(_) => self.agent.starting = true,
             Err(e) => self
                 .editor
-                .message(format!("The agent channel did not start: {e}")),
+                .error(format!("The agent channel did not start: {e}")),
         }
     }
 
@@ -171,7 +171,7 @@ impl App {
             Err(e) => {
                 log::warn!("the agent channel did not start: {e}");
                 self.editor
-                    .message(format!("The agent channel did not start: {e}"));
+                    .error(format!("The agent channel did not start: {e}"));
             }
         }
     }

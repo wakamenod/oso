@@ -38,7 +38,7 @@ impl App {
                     _reviewer: reviewer,
                 });
             }
-            Err(e) => self.editor.message(format!("Cannot take a baseline: {e}")),
+            Err(e) => self.editor.error(format!("Cannot take a baseline: {e}")),
         }
     }
 
@@ -61,8 +61,7 @@ impl App {
             }
             Report::Failed { why, .. } => {
                 let why = one_line(&why, MAX_MESSAGE);
-                self.editor
-                    .message(format!("Cannot take a baseline: {why}"));
+                self.editor.error(format!("Cannot take a baseline: {why}"));
             }
             other => self.freer.free(other),
         }

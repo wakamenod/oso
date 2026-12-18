@@ -302,12 +302,12 @@ impl App {
                 e @ (LoadError::NotFound | LoadError::NotAFile | LoadError::Directory),
             ) => {
                 if asked {
-                    self.editor.message(format!("Cannot reload: {e}: {name}"));
+                    self.editor.error(format!("Cannot reload: {e}: {name}"));
                 }
                 return false;
             }
             LoadUpdate::Failed(e) => {
-                self.editor.message(format!("Cannot reload: {e}: {name}"));
+                self.editor.error(format!("Cannot reload: {e}: {name}"));
                 self.editor.reload_failed(id);
                 return false;
             }

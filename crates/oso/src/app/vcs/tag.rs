@@ -139,7 +139,7 @@ impl App {
         let said = |why: String| one_line(&why, MAX_SAID);
         match (report, waiting) {
             (TagReport::Listed(Err(why)) | TagReport::Remotes(Err(why)), _) => {
-                self.editor.message(format!("git: {}", said(why)));
+                self.editor.error(format!("git: {}", said(why)));
             }
             (TagReport::Planned(Err(why)), _) => self.editor.message(said(why)),
             _ if !self.still_at(status) => self.editor.message("The tags are read: t asks again"),

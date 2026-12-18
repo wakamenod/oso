@@ -171,20 +171,20 @@ impl App {
             CompletionHistoryEvent::NotRead(why) => {
                 // Its writes fail for the same reason: said once.
                 self.chosen.said = true;
-                self.editor.message(format!(
+                self.editor.error(format!(
                     "The completion history is not read, and its file is left as it is: {why}"
                 ));
             }
             CompletionHistoryEvent::NotCleared(why) => {
                 self.chosen.clearing = 0;
-                self.editor.message(format!(
+                self.editor.error(format!(
                     "The completion history is cleared here, but its file is left as it is: {why}"
                 ));
             }
             CompletionHistoryEvent::NotWritten(why) => {
                 if !std::mem::replace(&mut self.chosen.said, true) {
                     self.editor
-                        .message(format!("The completion history is not kept: {why}"));
+                        .error(format!("The completion history is not kept: {why}"));
                 }
             }
         }

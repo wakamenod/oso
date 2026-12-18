@@ -183,7 +183,7 @@ impl App {
             Err(why) => {
                 return self
                     .editor
-                    .message(format!("Cannot read what was kept: {why}"));
+                    .error(format!("Cannot read what was kept: {why}"));
             }
         };
         let at = (self.gits.commits.discards.lists.iter()).position(|list| list.project == project);

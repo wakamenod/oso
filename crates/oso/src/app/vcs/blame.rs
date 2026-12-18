@@ -328,7 +328,7 @@ impl App {
             Ok(worker) => self.gits.blames.open[index].worker = Some(worker),
             Err(e) => self
                 .editor
-                .message(format!("Cannot start the annotation's thread: {e}")),
+                .error(format!("Cannot start the annotation's thread: {e}")),
         }
     }
 
@@ -391,7 +391,7 @@ impl App {
             BlameReport::Failed { generation, why } if generation == open.asked => {
                 open.loading = false;
                 let why = crate::commands::review::one_line(&why, super::MAX_MESSAGE);
-                self.editor.message(format!("git: {why}"));
+                self.editor.error(format!("git: {why}"));
             }
             // An older request's: a newer one is under way.
             report => self.freer.free(report),

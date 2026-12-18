@@ -86,7 +86,7 @@ mod look {
                 });
             match spawned {
                 Ok(_) => self.dired.browsing = true,
-                Err(error) => self.editor.message(format!(
+                Err(error) => self.editor.error(format!(
                     "Cannot look at the file: cannot start a thread: {error}"
                 )),
             }

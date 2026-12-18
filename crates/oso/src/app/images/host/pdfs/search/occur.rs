@@ -230,7 +230,7 @@ impl App {
                 self.images.kept.searches.occur.last = Some(pattern);
                 self.list_occur(window, pdf, regex);
             }
-            Err(why) => self.editor.message(why),
+            Err(why) => self.editor.error(why),
         }
     }
 
