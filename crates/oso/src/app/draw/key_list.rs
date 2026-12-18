@@ -185,6 +185,11 @@ impl<'a> KeyListSpans<'a> {
         })
     }
 
+    /// The row its panel starts on.
+    pub(super) fn top(&self) -> usize {
+        self.placed.outer.row
+    }
+
     /// Its lines, one per row, the page line last where it has one.
     pub(super) fn lines(&'a self) -> Vec<&'a [Span<'a>]> {
         (self.rows.iter())

@@ -168,6 +168,10 @@ fn a_line_jump_labels_each_line_in_view_at_once() {
     assert_eq!(jump.count(), 10, "the rows in view");
     assert_eq!(&targets(&editor)[..3], [row(3), row(2), row(4)]);
     assert_eq!(line(&editor), "Jump to a line");
+    // Under toasts it shows where a message's toast does, not in the keys tell (ADR 0301, B2a).
+    let mut status = Status::default();
+    editor.status_into(editor.tiled().0.id(), &mut status);
+    assert!(status.echo_is_message() && !status.echo_is_tell() && !status.echo_error);
     editor.jump_end();
     assert!(editor.jump_begin(Kind::LineEnd, false));
     assert_eq!(targets(&editor)[0], row(4) - 1);

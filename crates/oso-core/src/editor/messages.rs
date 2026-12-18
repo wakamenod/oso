@@ -550,6 +550,28 @@ mod tests {
         (status.echo, status.echo_error)
     }
 
+    /// Whether the echo row's line is a message and whether it is a tell (ADR 0301, B2).
+    fn kinds(editor: &Editor) -> (bool, bool) {
+        let mut status = Status::default();
+        editor.status_into(editor.tiled().0.id(), &mut status);
+        (status.echo_is_message(), status.echo_is_tell())
+    }
+
+    #[test]
+    fn keys_in_progress_are_a_tell_and_a_message_and_a_search_are_not() {
+        let mut editor = Editor::with_buffer(crate::buffer::Buffer::from_text("a.txt", "one"));
+        assert_eq!(kinds(&editor), (false, false), "nothing");
+        editor.message("Mark set");
+        assert_eq!(kinds(&editor), (true, false));
+        editor.set_keys_in_progress("C-x-");
+        assert_eq!(kinds(&editor), (false, true), "over the message");
+        editor.set_keys_in_progress("");
+        editor.clear_echo();
+        editor.isearch_begin(false, false);
+        editor.isearch_add("one");
+        assert_eq!(kinds(&editor), (false, false), "isearch's line");
+    }
+
     #[test]
     fn an_error_is_drawn_as_one_until_the_next_key_and_a_message_is_not() {
         let mut editor = Editor::default();
