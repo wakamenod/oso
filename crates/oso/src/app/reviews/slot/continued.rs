@@ -5,6 +5,8 @@
 //! Must not depend on: key presses or how a frame is drawn. Nothing here runs git: a saved
 //! review opens as `review-resume` opens it, after its trust check.
 
+use std::path::Path;
+
 use oso_core::editor::{Editor, ReviewId, WindowTree};
 
 use super::super::super::App;
@@ -122,8 +124,9 @@ impl App {
     /// layout is in front, else in the layout in front, else in a layout made for it with its
     /// cursor and rows above put back.
     fn continue_open_review(&mut self, id: ReviewId) {
+        let files = self.slot_files(id);
         let kept = self.watch.spaces_mut().kept_mut();
-        let (shown, old) = continue_open(&mut self.editor, kept, id);
+        let (shown, old) = continue_open(&mut self.editor, kept, id, files.as_deref());
         self.freer.free(old);
         match shown {
             Shown::Selected => {}
@@ -153,11 +156,13 @@ pub(super) enum Shown {
 
 /// Shows the open review `id` as it continues (ADR 0184): selected again where it was left
 /// while its layout is in the frame, out of a zoom made inside it first; else as an open
-/// shows it. Gives the trees taken out of the frame, for the caller to free.
+/// shows it, the slot showing unasked only files under `files` (ADR 0321). Gives the trees
+/// taken out of the frame, for the caller to free.
 pub(super) fn continue_open(
     editor: &mut Editor,
     kept: &mut Vec<Kept>,
     id: ReviewId,
+    files: Option<&Path>,
 ) -> (Shown, Vec<WindowTree>) {
     if editor.prompt().is_some() {
         return (Shown::Not, Vec::new());
@@ -178,7 +183,7 @@ pub(super) fn continue_open(
             Err(_) => (Shown::Not, old),
         };
     }
-    let (shown, old) = show_laid(editor, kept, id);
+    let (shown, old) = show_laid(editor, kept, id, files);
     let shown = if shown { Shown::Laid } else { Shown::Not };
     (shown, old.into_iter().collect())
 }

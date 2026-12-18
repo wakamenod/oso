@@ -1,6 +1,6 @@
 # 0184. Continue a review where it was left
 
-- Status: Accepted
+- Status: Accepted, amended by 0321
 - Date: 2026-11-26
 
 ## Context

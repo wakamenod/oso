@@ -163,17 +163,29 @@ fn send_grouped(app: &mut App) {
     });
 }
 
+/// In a review whose new side is a commit (ADR 0321): the slot shows no file of the checkout
+/// unasked; `RET` shows the version under review, read-only, unless the checkout's file is that
+/// version, and then opens it; `o` opens the checkout's file whatever its version; `M-RET` shows
+/// the side.
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn ret_in_a_commit_opens_the_file_now_else_its_side_and_m_ret_the_side() {
+fn ret_in_a_commit_shows_the_version_under_review_and_o_the_checkout_s_file() {
     let scratch = Scratch::new("review-commit-visit");
     let (mut app, first, _) = pull_request_of_two(&scratch);
     app.send_keys(&format!("C-x b {} RET", typing("a.txt")));
-    app.wait_for("the file", |state| state["buffer"]["name"] == "a.txt");
+    let state = app.wait_for("the file", |state| state["buffer"]["name"] == "a.txt");
+    let a_txt = state["buffer"]["id"].clone();
     app.send_keys("C-u C-c a v");
     app.wait_for("the review menu", |state| state["menu"] == "review");
     app.send_keys("p 7 RET");
-    app.wait_for("the review", |state| state["buffer"]["name"] == WHOLE);
+    let state = app.wait_for("the review", |state| state["buffer"]["name"] == WHOLE);
+    // The checkout's a.txt is no version of the pull request's: the slot does not show it.
+    let windows = state["windows"].as_array().cloned().unwrap_or_default();
+    assert_eq!(windows.len(), 2, "the review and the slot");
+    assert!(
+        windows.iter().all(|window| window["buffer"] != a_txt),
+        "{windows:?}"
+    );
     wait_text(&mut app, "the pull request's lines", "+sea");
     app.wait_for("its commits", |state| {
         state["modeline"]
@@ -187,22 +199,49 @@ fn ret_in_a_commit_opens_the_file_now_else_its_side_and_m_ret_the_side() {
     wait_text(&mut app, "its message", "    It holds a bee.");
     wait_text(&mut app, "its line", "+bee");
 
-    // `main` has no b.txt: the commit's side.
+    // `main` has no b.txt: the version under review, read-only.
     let side = format!("*new: b.txt \u{b7} commit {}*", &first[..12]);
     app.send_keys("M-< n C-n RET");
     app.wait_for("the side", |state| state["buffer"]["name"] == *side);
-    wait_echo(&mut app, "why", "Not in this checkout now");
+    wait_echo(&mut app, "why", "Not this checkout's version");
 
-    // A b.txt there now: that file, at the line carried, and what it is said.
+    // Another b.txt there now: `RET` still shows the version under review.
     fs::write(scratch.path().join("proj-git/b.txt"), "top\nbee\n").unwrap();
     app.send_keys("C-c a v");
     app.wait_for("the review again", |state| state["buffer"]["name"] == one);
     app.send_keys("RET");
+    app.wait_for("the side again", |state| state["buffer"]["name"] == *side);
+    wait_echo(&mut app, "why again", "Not this checkout's version");
+
+    // `o`: the checkout's file, at the line carried, and that it is another version.
+    app.send_keys("C-c a v");
+    app.wait_for("the review again", |state| state["buffer"]["name"] == one);
+    app.send_keys("o");
     // Its cursor too: the state has none until the file has loaded and been judged.
     app.wait_for("the file, at the line", |state| {
         state["buffer"]["name"] == "b.txt" && state["cursor"]["row"] == 1
     });
-    wait_echo(&mut app, "whose", "#7's head is not checked out here");
+    wait_echo(
+        &mut app,
+        "whose",
+        "The file as checked out now, not the version under review",
+    );
+
+    // Its buffer made the version under review, unsaved: `RET` opens it, at the line. `C-k` at
+    // a line's start takes its break too.
+    app.send_keys("M-< C-k");
+    let left = (0..200).any(|_| {
+        let shown = text(&mut app);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        shown.contains("bee") && !shown.contains("top")
+    });
+    assert!(left, "the first line was not taken out: {}", text(&mut app));
+    app.send_keys("C-c a v");
+    app.wait_for("the review again", |state| state["buffer"]["name"] == one);
+    app.send_keys("RET");
+    app.wait_for("the file, the version under review", |state| {
+        state["buffer"]["name"] == "b.txt"
+    });
 
     // `M-RET`: the side all the same.
     app.send_keys("C-c a v");

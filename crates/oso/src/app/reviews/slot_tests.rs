@@ -95,13 +95,18 @@ fn two_windows(editor: &mut Editor, other: BufferId) {
     );
 }
 
+/// A root every absolute path lies under, so that the slot may show any file unasked.
+fn anywhere() -> Option<&'static std::path::Path> {
+    Some(std::path::Path::new("/"))
+}
+
 #[test]
 fn the_layout_shows_the_review_beside_the_slot_and_restores_the_windows_exactly() {
     let (mut editor, review, file, other) = editor();
     two_windows(&mut editor, other);
     let before = look(&editor);
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let shown = windows(&editor);
     assert_eq!(shown.len(), 2, "the review and the slot");
     assert_eq!(Some(shown[0].1), editor.review_buffer(review));
@@ -120,10 +125,76 @@ fn the_layout_shows_the_review_beside_the_slot_and_restores_the_windows_exactly(
 }
 
 #[test]
+fn the_slot_shows_unasked_no_file_but_one_of_the_review_s_source() {
+    use std::path::Path;
+    let (mut editor, review, file, _) = editor();
+    let messages = editor.messages_buffer();
+    let slot_shows = |editor: &mut Editor, files: Option<&Path>| {
+        let mut kept = Vec::new();
+        assert!(enter(editor, &mut kept, review, files));
+        let shown = windows(editor)[1].1;
+        let laid = kept::review(&kept).unwrap();
+        assert_eq!(laid.files.as_deref(), files, "kept for a slot made again");
+        drop(restore(editor, &mut kept).unwrap());
+        shown
+    };
+    // A review of this root's work tree: its file.
+    let root = Path::new("/home/me/src/oso");
+    assert_eq!(slot_shows(&mut editor, Some(root)), file);
+    // A review of another checkout: not this one's file, nor one whose root merely starts
+    // with the same words.
+    let other = Path::new("/home/me/src/oso-worktree");
+    assert_eq!(slot_shows(&mut editor, Some(other)), messages);
+    assert_eq!(
+        slot_shows(&mut editor, Some(Path::new("/home/me/src/os"))),
+        messages
+    );
+    // A review of a commit or the index: no file at all.
+    assert_eq!(slot_shows(&mut editor, None), messages);
+    // A buffer of no file is shown as before.
+    let notes = editor.add_buffer(Buffer::from_text("*notes*", "notes\n"));
+    editor.show(notes);
+    assert_eq!(slot_shows(&mut editor, None), notes);
+}
+
+#[test]
+fn a_layout_made_again_shows_no_file_but_one_of_the_review_s_source() {
+    use std::path::Path;
+    let (mut editor, review, file, _) = editor();
+    let mut kept = Vec::new();
+    assert!(enter(&mut editor, &mut kept, review, None));
+    // The person shows the project's file in the review's window: once no window shows the
+    // review, the way back lays it out again, and the slot shows no file of a commit's review.
+    editor.show(file);
+    let shown = windows(&editor);
+    assert!(
+        shown
+            .iter()
+            .all(|(_, buffer, _)| Some(*buffer) != editor.review_buffer(review))
+    );
+    drop(back(&mut editor, &mut kept).unwrap());
+    let shown = windows(&editor);
+    assert_eq!(shown.len(), 2);
+    assert_eq!(shown[1].1, editor.messages_buffer());
+    drop(restore(&mut editor, &mut kept).unwrap());
+    // Of a review of this root's work tree, the file shown is taken.
+    let mut kept = Vec::new();
+    assert!(enter(
+        &mut editor,
+        &mut kept,
+        review,
+        Some(Path::new("/home/me/src/oso"))
+    ));
+    editor.show(file);
+    drop(back(&mut editor, &mut kept).unwrap());
+    assert_eq!(windows(&editor)[1].1, file);
+}
+
+#[test]
 fn each_jump_replaces_the_slot_s_buffer_and_the_way_back_lands_where_it_was_asked() {
     let (mut editor, review, _, other) = editor();
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let [(left, ..), (slot, ..)] = windows(&editor)[..] else {
         panic!("two windows");
     };
@@ -150,7 +221,7 @@ fn each_jump_replaces_the_slot_s_buffer_and_the_way_back_lands_where_it_was_aske
 fn a_slot_deleted_or_moved_by_hand_is_found_or_made_again_at_the_review_s_right() {
     let (mut editor, review, _, _) = editor();
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let [(left, ..), (slot, ..)] = windows(&editor)[..] else {
         panic!("two windows");
     };
@@ -205,7 +276,7 @@ fn beside_the_browser_area_the_slot_is_two_fifths_of_the_tree_s_row_and_the_file
     let (mut editor, review, _, _) = editor();
     let area = page_at_the_right(&mut editor);
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let [left, slot] = tree_windows(&editor)[..] else {
         panic!("the review and the slot");
     };
@@ -243,7 +314,7 @@ fn the_key_opens_the_menu_continues_goes_back_and_restores() {
     // No layout in front: the review left last is continued (ADR 0184), which the host knows.
     assert_eq!(press(&mut editor, &mut kept, false).0, Key::Continue);
     assert_eq!(look(&editor), before, "the host continues, not the press");
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let left = editor.window().id();
     jump_window(&mut editor, &mut kept, review).unwrap();
     editor.show(other);
@@ -257,7 +328,7 @@ fn the_key_opens_the_menu_continues_goes_back_and_restores() {
     assert_eq!(press(&mut editor, &mut kept, false).0, Key::Restored);
     assert_eq!(look(&editor), before);
     // The layout's review closed while it could not restore: the key restores.
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let project = editor.reviews().next().unwrap().1;
     editor.add_review(project, "*review: staged oso*".into());
     editor.remove_review(review);
@@ -279,10 +350,10 @@ fn a_review_continued_from_memory_is_laid_out_again_or_only_selected_where_it_wa
     let mut kept = Vec::new();
     let before = look(&editor);
     // After `q`'s restore, the review comes back in a layout made for it (ADR 0184).
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     restore(&mut editor, &mut kept).unwrap();
     assert_eq!(look(&editor), before);
-    let (shown, old) = continue_open(&mut editor, &mut kept, review);
+    let (shown, old) = continue_open(&mut editor, &mut kept, review, anywhere());
     assert_eq!((shown, old.len()), (Shown::Laid, 0));
     assert_eq!(kept::review(&kept).unwrap().review, review);
     let left = editor.window().id();
@@ -290,14 +361,14 @@ fn a_review_continued_from_memory_is_laid_out_again_or_only_selected_where_it_wa
     jump_window(&mut editor, &mut kept, review).unwrap();
     editor.show(other);
     let slot = editor.window().id();
-    let (shown, _) = continue_open(&mut editor, &mut kept, review);
+    let (shown, _) = continue_open(&mut editor, &mut kept, review, anywhere());
     assert_eq!(shown, Shown::Selected);
     assert_eq!(editor.window().id(), left);
     assert_eq!(editor.window_by_id(slot).unwrap().buffer(), other);
     // Zoomed inside its layout: out of the zoom first.
     editor.select_window(slot);
     kept::zoom(&mut editor, &mut kept).unwrap();
-    let (shown, old) = continue_open(&mut editor, &mut kept, review);
+    let (shown, old) = continue_open(&mut editor, &mut kept, review, anywhere());
     assert_eq!((shown, old.len()), (Shown::Selected, 1));
     assert!(kept::review_in_frame(&kept));
     // Beneath a prompt, nothing changes.
@@ -305,7 +376,7 @@ fn a_review_continued_from_memory_is_laid_out_again_or_only_selected_where_it_wa
     editor
         .open_prompt("Say: ", oso_core::minibuffer::Kind::Text { history: None })
         .unwrap();
-    let (shown, _) = continue_open(&mut editor, &mut kept, review);
+    let (shown, _) = continue_open(&mut editor, &mut kept, review, anywhere());
     assert_eq!(shown, Shown::Not);
     assert!(kept.is_empty());
 }
@@ -316,12 +387,12 @@ fn opening_another_review_in_the_layout_shows_it_at_the_left_even_from_the_slot(
     let project = editor.reviews().next().unwrap().1;
     let (second, buffer) = editor.add_review(project, "*review: staged oso*".into());
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let [(left, ..), (slot, ..)] = windows(&editor)[..] else {
         panic!("two windows");
     };
     editor.select_window(slot);
-    assert!(show_laid(&mut editor, &mut kept, second).0);
+    assert!(show_laid(&mut editor, &mut kept, second, anywhere()).0);
     assert_eq!(editor.window().id(), left);
     assert_eq!(editor.window().buffer(), buffer);
     assert_eq!(kept::review(&kept).unwrap().review, second);
@@ -339,7 +410,7 @@ fn a_zoom_inside_the_layout_nests_and_the_restore_drops_it() {
     two_windows(&mut editor, other);
     let before = look(&editor);
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let left = editor.window().id();
     jump_window(&mut editor, &mut kept, review).unwrap();
     kept::zoom(&mut editor, &mut kept).unwrap();
@@ -368,7 +439,7 @@ fn a_layout_a_restart_carried_restores_to_the_review_s_window_burying_the_review
     let slot = editor.split_window(Way::Across, false).unwrap();
     editor.show_in(slot, file);
     let mut kept = Vec::new();
-    carried(&editor, &mut kept, review, left, slot, None, None);
+    carried(&editor, &mut kept, review, left, slot, (None, None), None);
     assert!(kept::review_in_frame(&kept));
     jump_window(&mut editor, &mut kept, review).unwrap();
     assert_eq!(editor.window().id(), slot);
@@ -380,7 +451,7 @@ fn a_layout_a_restart_carried_restores_to_the_review_s_window_burying_the_review
     assert_eq!(shown[0].1, file, "what it showed behind the review");
     // A second carried layout is not taken over the first.
     let mut held = Vec::new();
-    carried(&editor, &mut held, review, left, slot, None, None);
+    carried(&editor, &mut held, review, left, slot, (None, None), None);
     assert!(held.is_empty(), "the slot is gone");
 }
 
@@ -427,7 +498,7 @@ proptest! {
         }
         let before = look(&editor);
         let mut kept = Vec::new();
-        prop_assert!(enter(&mut editor, &mut kept, review));
+        prop_assert!(enter(&mut editor, &mut kept, review, anywhere()));
         let buffer = editor.review_buffer(review).unwrap();
         let session = terminal(&mut editor, "*claude: repo*");
         for act in acts {
@@ -476,7 +547,7 @@ fn the_slot_never_brings_back_a_buffer_that_may_hold_secrets() {
     editor.show(env);
     editor.show(editor.review_buffer(review).unwrap());
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     assert_eq!(windows(&editor)[1].1, file, "a.rs, not .env");
     // A slot made again by a jump passes over it too.
     let slot = windows(&editor)[1].0;

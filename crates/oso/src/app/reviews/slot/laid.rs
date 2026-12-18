@@ -10,8 +10,8 @@
 //! - A line past the end goes to the last; a share is held to a tenth from either edge.
 //! - The session below the slot is kept by its record name: put back while it is live and
 //!   hosted, else named as ended; nothing here starts one.
-//! - From a saved file, a slot's file outside the review's root is not opened; on a layout a
-//!   restart carried, only what its slot lacks goes back.
+//! - A slot's file outside the review's root is not opened, from a saved file or from memory
+//!   (ADR 0321); on a layout a restart carried, only what its slot lacks goes back.
 
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
@@ -258,8 +258,8 @@ pub(in crate::app::reviews) fn slot_seen(
     })
 }
 
-/// Whether `path`, a file the slot showed as a saved review kept it, lies under the review's
-/// `root`, as the review's own files do: judged by its words, below the root, with no `..`.
+/// Whether `path`, a file the slot showed or may show, lies under the review's `root`, as the
+/// review's own files do: judged by its words, below the root, with no `..`.
 pub(in crate::app::reviews) fn under_root(root: &Path, path: &Path) -> bool {
     path.strip_prefix(root).is_ok_and(|rest| {
         rest.components().next().is_some()
@@ -291,8 +291,8 @@ pub(in crate::app::reviews) fn put_at(
     editor.restore_positions_in(window, SelectionSet::new(offset), scroll);
 }
 
-/// What the slot says of a file a saved review kept it showing outside the review's root,
-/// which it does not show (ADR 0184).
+/// What the slot says of a file a layout kept it showing outside the review's root, which it
+/// does not show (ADR 0184, ADR 0321).
 const SLOT_OUTSIDE: &str =
     "The file the slot showed is outside the review's root, so it is not shown again";
 
@@ -372,7 +372,6 @@ impl App {
             saving.layout = Some(state);
             saving.laid_changed = true;
         }
-        saving.layout_read = false;
     }
 
     /// Puts the layout kept with the review at `index` back on the layout of it in front
@@ -406,10 +405,7 @@ impl App {
                 Some(buffer) => (Some(buffer), Then::Nothing),
                 None => (None, Then::Message),
             },
-            SlotShows::Source { path, .. }
-                if (from != PutBack::Memory || running.saving.layout_read)
-                    && !under_root(running.root.path(), path) =>
-            {
+            SlotShows::Source { path, .. } if !under_root(running.root.path(), path) => {
                 self.editor.message(SLOT_OUTSIDE);
                 (None, Then::Nothing)
             }

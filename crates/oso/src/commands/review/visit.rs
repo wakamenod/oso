@@ -1,6 +1,8 @@
 //! Jumping to the source from a review (ADR 0122, "Jump to the source", step 3, part three):
-//! `RET` on a row opens the file at the line it shows, `M-RET` the line's own side as the review
-//! read it and `C-u RET` the old side, both read-only. The
+//! `RET` on a row opens the file at the line it shows where that file is the version under
+//! review, else that version read-only (ADR 0321); `o` the checkout's file whatever its version;
+//! `M-RET` the line's own side as the review read it and `C-u RET` the old side, both read-only.
+//! The
 //! command finds what the row is and asks the host, which carries the line to the file's text
 //! now on the review's thread and picks the window.
 //!
@@ -24,7 +26,7 @@ use super::current_review;
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "review-visit",
-        doc: "Open the file of the review's line at the primary cursor, at that line, in another window (`RET`).\n\nThe line is carried through the edits made to the file since the review read it, and one changed since goes to the start of what replaced it. A removed line goes to where it was removed; a hunk's header to its first line; a file's header to the file's first line; a comment to its line. In a review whose new side is a commit, as of a commit, a range or a pull request not checked out here, it goes to the file as checked out now, or to the commit's side, read-only, when the checkout has no such file. With a prefix argument, it shows the old side read-only, at the line.",
+        doc: "Open the file of the review's line at the primary cursor, at that line, in another window (`RET`).\n\nThe line is carried through the edits made to the file since the review read it, and one changed since goes to the start of what replaced it. A removed line goes to where it was removed; a hunk's header to its first line; a file's header to the file's first line; a comment to its line. In a review whose new side is not the work tree, as of a commit, a range, the staged changes or a pull request not checked out here, it opens the checkout's file only when that file is the version under review, and else shows that version read-only: `o` opens the checkout's file. With a prefix argument, it shows the old side read-only, at the line.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: review_visit,
@@ -32,10 +34,18 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "review-visit-side",
-        doc: "Show the side of the review's line at the primary cursor as the review read it, read-only, at that line (`M-RET`).\n\nA removed line shows the old side, any other line and a header the new one, and a comment the side of its line. `RET` goes to the file as it is now.",
+        doc: "Show the side of the review's line at the primary cursor as the review read it, read-only, at that line (`M-RET`).\n\nA removed line shows the old side, any other line and a header the new one, and a comment the side of its line. `RET` goes to the file as it is now where it is the version under review, and `o` to the file as checked out now.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: review_visit_side,
+        state: None,
+    },
+    Command {
+        name: "review-visit-checkout",
+        doc: "Open the checkout's file of the review's line at the primary cursor, at that line, whatever its version (`o`).\n\nThe line is carried through the edits made to the file since the review read it. In a review of the work tree it is `RET`; in a review whose new side is a commit, a range, the staged changes or a pull request not checked out here, the file may be another version than the one under review, and the echo area says so.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: review_visit_checkout,
         state: None,
     },
 ];
@@ -51,6 +61,10 @@ fn review_visit(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 
 fn review_visit_side(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     visit(ctx, VisitTo::Side)
+}
+
+fn review_visit_checkout(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    visit(ctx, VisitTo::Checkout)
 }
 
 /// Asks the host to go to the row at the primary cursor, where `to` says.

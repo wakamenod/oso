@@ -1,6 +1,6 @@
 # 0160. The review layout
 
-- Status: Accepted, amended by 0163, 0167, 0169, 0184 and 0199
+- Status: Accepted, amended by 0163, 0167, 0169, 0184, 0199 and 0321
 - Panes' width changed by [ADR 0199](0199-the-reviews-diff-aligned-and-marked.md): side by side in
   the layout from a frame of about 175 columns, not 270.
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the

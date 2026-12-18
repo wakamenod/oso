@@ -19,9 +19,14 @@
 //! - A restart hands over only the tree in the frame (ADR 0121): the layout comes back as its
 //!   windows, still the layout, with nothing to restore; `q` then leaves the review's window
 //!   alone with what it showed behind the review.
+//! - The slot shows unasked only the review's source (ADR 0321): no file outside the review's
+//!   root, and no file at all while its new side is a commit or the index, which no checkout's
+//!   file is known to be.
 //!
 //! The choices are free functions over the editor and the trees kept behind the frame's, so
 //! that they are tested without an app; [`App`]'s methods say what they did.
+
+use std::path::{Path, PathBuf};
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::{Editor, ReviewId, WindowTree};
@@ -136,8 +141,9 @@ impl App {
     /// while the frame is the layout, else in a layout made for it. Returns false, showing
     /// nothing, where it does not, as beneath a prompt or zoomed inside the layout.
     pub(super) fn show_review_laid(&mut self, id: ReviewId) -> bool {
+        let files = self.slot_files(id);
         let kept = self.watch.spaces_mut().kept_mut();
-        let (shown, old) = show_laid(&mut self.editor, kept, id);
+        let (shown, old) = show_laid(&mut self.editor, kept, id, files.as_deref());
         self.freer.free(old);
         shown
     }
@@ -199,8 +205,26 @@ impl App {
                 .filter(|buffer| self.is_session_buffer(*buffer))
         };
         let asked = ask.and_then(session).or_else(|| session(slot));
+        let files = self.slot_files(review);
         let kept = self.watch.spaces_mut().kept_mut();
-        carried(&self.editor, kept, review, window, slot, ask, asked);
+        carried(
+            &self.editor,
+            kept,
+            review,
+            window,
+            slot,
+            (ask, asked),
+            files,
+        );
+    }
+
+    /// The root under which the slot may show a file unasked while it shows the review `id`:
+    /// the review's root while its new side is that root's work tree, else none (ADR 0321).
+    pub(super) fn slot_files(&self, id: ReviewId) -> Option<PathBuf> {
+        let running = &self.reviews.open[self.reviews.index(id)?];
+        let checked_out = (running.pr.as_ref()).is_some_and(|found| found.head_checked_out);
+        (running.scope.new_side_is_work_tree(checked_out))
+            .then(|| running.root.path().to_path_buf())
     }
 
     /// The layout's slot and the window below it, for a restart to name, while the frame is the
@@ -289,12 +313,13 @@ pub(super) fn show_laid(
     editor: &mut Editor,
     kept: &mut Vec<Kept>,
     id: ReviewId,
+    files: Option<&Path>,
 ) -> (bool, Option<WindowTree>) {
     let Some(buffer) = editor.review_buffer(id) else {
         return (false, None);
     };
     if kept::review(kept).is_none() {
-        return (enter(editor, kept, id), None);
+        return (enter(editor, kept, id, files), None);
     }
     if !kept::review_in_frame(kept) {
         // Zoomed inside the layout: the zoomed window shows it.
@@ -302,6 +327,7 @@ pub(super) fn show_laid(
     }
     if let Some(laid) = kept::review_mut(kept) {
         laid.review = id;
+        laid.files = files.map(Path::to_path_buf);
     }
     match layout_window(editor, kept) {
         Some(window) => {
@@ -319,12 +345,18 @@ pub(super) fn show_laid(
 }
 
 /// Takes the frame's tree out, keeping it, and shows the review `id` at the left and the slot
-/// at the right, the review selected. Returns whether it did: not beneath a prompt.
-pub(super) fn enter(editor: &mut Editor, kept: &mut Vec<Kept>, id: ReviewId) -> bool {
+/// at the right, the review selected; the slot shows unasked only files under `files` (ADR
+/// 0321). Returns whether it did: not beneath a prompt.
+pub(super) fn enter(
+    editor: &mut Editor,
+    kept: &mut Vec<Kept>,
+    id: ReviewId,
+    files: Option<&Path>,
+) -> bool {
     let Some(buffer) = editor.review_buffer(id) else {
         return false;
     };
-    let slot_buffer = first_slot_buffer(editor);
+    let slot_buffer = first_slot_buffer(editor, files);
     let Some((window, slot, before)) = swap_in_layout(editor, buffer, slot_buffer) else {
         return false;
     };
@@ -338,6 +370,7 @@ pub(super) fn enter(editor: &mut Editor, kept: &mut Vec<Kept>, id: ReviewId) -> 
             from: None,
             ask: None,
             asked: None,
+            files: files.map(Path::to_path_buf),
         },
     );
     debug_assert!(pushed, "one layout a tree");
@@ -381,14 +414,16 @@ fn swap_in_layout(
 /// frame's, keeping the tree from before, its slot showing what the selected window does.
 /// Gives the frame's tree it took out.
 fn lay_out_again(editor: &mut Editor, kept: &mut [Kept]) -> Option<WindowTree> {
-    let id = kept::review(kept)?.review;
+    let laid = kept::review(kept)?;
+    let (id, files) = (laid.review, laid.files.clone());
     let buffer = editor.review_buffer(id)?;
     let here = editor.tiled().0.buffer();
-    let slot_buffer = if owner(editor, here).is_some() {
-        first_slot_buffer(editor)
-    } else {
-        here
-    };
+    let slot_buffer =
+        if owner(editor, here).is_some() || !shows_unasked(editor, here, files.as_deref()) {
+            first_slot_buffer(editor, files.as_deref())
+        } else {
+            here
+        };
     let (window, slot, old) = swap_in_layout(editor, buffer, slot_buffer)?;
     if let Some(laid) = kept::review_mut(kept) {
         laid.window = window;
@@ -401,18 +436,29 @@ fn lay_out_again(editor: &mut Editor, kept: &mut [Kept]) -> Option<WindowTree> {
 
 /// What the slot shows first: what the selected window shows, else the buffer it showed last
 /// that is no review's, else `*Messages*`, which every editor has. Never a buffer that may hold
-/// secrets or is withheld from agents, which would come back on screen unasked (ADR 0044).
-fn first_slot_buffer(editor: &Editor) -> BufferId {
+/// secrets or is withheld from agents, which would come back on screen unasked (ADR 0044), nor
+/// a file the review's source is not (ADR 0321): one outside `files`, or any while `files` is
+/// none.
+fn first_slot_buffer(editor: &Editor, files: Option<&Path>) -> BufferId {
     let (window, _) = editor.tiled();
     let fits = |id: BufferId| {
         editor.buffer(id).is_some_and(|buffer| {
             !buffer.is_secret() && !buffer.withheld_from_agents() && owner(editor, id).is_none()
-        })
+        }) && shows_unasked(editor, id, files)
     };
     std::iter::once(window.buffer())
         .chain(window.places().map(|(id, _)| id))
         .find(|id| fits(*id))
         .unwrap_or_else(|| editor.messages_buffer())
+}
+
+/// Whether the slot may show `buffer` unasked beside a review whose files are those under
+/// `files` (ADR 0321): a buffer of no file, or a file under `files`.
+fn shows_unasked(editor: &Editor, buffer: BufferId, files: Option<&Path>) -> bool {
+    match editor.buffer(buffer).and_then(|shown| shown.path()) {
+        None => true,
+        Some(path) => files.is_some_and(|root| laid::under_root(root, path)),
+    }
 }
 
 /// Restores the windows from before the layout, dropping a zoom made inside it, and gives the

@@ -12,7 +12,7 @@ use oso_core::frame::{FrameSize, Way};
 
 use oso_core::window::{RowMap, WindowId};
 
-use super::{enter, show_laid, windows};
+use super::{anywhere, enter, show_laid, windows};
 use crate::app::reviews::judge::SIDE_BY_SIDE;
 use crate::commands::review::tests::{in_project, lines_of, put_at, put_panes, with_review};
 use crate::sessions::spaces::kept::{self, Kept};
@@ -39,7 +39,7 @@ fn laid(way: Way) -> Laid {
     let first = with_review(&mut editor, project);
     let (second, second_buffer) = editor.add_review(project, "*review: commit 1 oso*".into());
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, first));
+    assert!(enter(&mut editor, &mut kept, first, anywhere()));
     let left = editor.window().id();
     let slot = windows(&editor)[1].0;
     put_panes(&mut editor, first);
@@ -85,7 +85,7 @@ fn a_review_shown_over_another_s_panes_takes_the_pair_s_whole_area() {
             assert_eq!(before[0].layout, ReviewLayout::Panes(way));
             laid.editor
                 .select_window(if from_right { laid.right } else { laid.left });
-            assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.second).0);
+            assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.second, anywhere()).0);
             assert_second_whole(&laid, &before);
             assert_eq!(windows(&laid.editor).len(), 2, "{way:?}");
             assert_eq!(laid.editor.window().id(), laid.left);
@@ -99,7 +99,7 @@ fn the_pair_s_right_window_may_be_the_layout_s_own() {
     let mut laid = laid(Way::Across);
     let before = areas(&laid.editor);
     kept::review_mut(&mut laid.kept).unwrap().window = laid.right;
-    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.second).0);
+    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.second, anywhere()).0);
     assert_second_whole(&laid, &before);
     assert_eq!(laid.editor.window().id(), laid.right);
 }
@@ -110,8 +110,8 @@ fn the_place_in_the_panes_is_where_the_review_shows_again() {
     // a's second new line, in the new pane, beside a filler row.
     laid.editor.select_window(laid.right);
     put_at(&mut laid.editor, &[4]);
-    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.second).0);
-    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.first).0);
+    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.second, anywhere()).0);
+    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.first, anywhere()).0);
     assert_eq!(laid.editor.window().id(), laid.left);
     assert_eq!(lines_of(&laid.editor), [5], "`+z` in the one stream");
 }
@@ -151,7 +151,7 @@ fn the_commit_list_and_a_window_split_by_hand_stay() {
     laid.editor.show_in(by_hand, pane);
     let before = areas(&laid.editor);
     laid.editor.select_window(list);
-    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.second).0);
+    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.second, anywhere()).0);
     // As `SPC` does, the list is selected again.
     laid.editor.select_window(list);
     assert_eq!(laid.editor.window().id(), list);
@@ -178,7 +178,7 @@ fn only_a_pair_of_a_review_s_panes_is_undone() {
     let other = (laid.editor)
         .pair_window(Way::Down, more, RowMap::same())
         .unwrap();
-    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.second).0);
+    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.second, anywhere()).0);
     assert_eq!(laid.editor.pair_of(laid.slot), Some(other));
     // As a show outside the layout asks of the selected window.
     assert!(!laid.editor.show_review_unified(laid.slot));
@@ -189,7 +189,7 @@ fn only_a_pair_of_a_review_s_panes_is_undone() {
 fn the_review_shown_already_shows_in_its_whole_area() {
     let mut laid = laid(Way::Across);
     let before = areas(&laid.editor);
-    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.first).0);
+    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.first, anywhere()).0);
     let now = areas(&laid.editor);
     assert_eq!(now.len(), 1);
     assert_eq!(now[0].columns, before[0].columns);
@@ -206,6 +206,6 @@ fn beneath_a_prompt_the_window_it_acts_on_stays() {
     laid.editor.select_window(laid.right);
     laid.editor.ask("Exit?", "keyboard-quit").unwrap();
     assert!(laid.editor.prompt().is_some());
-    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.second).0);
+    assert!(show_laid(&mut laid.editor, &mut laid.kept, laid.second, anywhere()).0);
     assert!(laid.editor.window_by_id(laid.right).is_some());
 }

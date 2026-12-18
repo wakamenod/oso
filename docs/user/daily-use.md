@@ -982,8 +982,10 @@ So the menu works from the orchestrator's terminal too, which is in no repositor
 A review opens in the review layout: the review at the left, and one window at the right, the
 slot, which shows one thing at a time. `RET` shows the source there, `M-RET` the line's
 side as the review read it, `C-u RET` the old side, and `C-c C-c` the message
-of your comments, each in place of the last, so windows do not pile up. `C-c a v` is the
-one key for the rest:
+of your comments, each in place of the last, so windows do not pile up. Until then the slot
+shows what your window showed, but never a file of another checkout than the review's, and no
+file at all in a review of a commit or of the staged changes, which no file there is known to
+be. `C-c a v` is the one key for the rest:
 
 - in the slot, it goes back to the review, where you were;
 - in the review, it puts back the windows you had before the review, exactly, as `q` does;
@@ -1000,7 +1002,8 @@ In a review buffer:
 
 | Key | What it does |
 |---|---|
-| `RET` | Its line in the file as it is now; in a commit, the checkout's file, or the commit's side if none |
+| `RET` | Its line in the file as it is now; where the review is of a commit, a range, the staged changes or a pull request not checked out here, the file only if it is the version under review, else that version, read-only |
+| `o` | Its line in the checkout's file now, whatever its version |
 | `M-RET` | Its line as the review read it, read-only |
 | `C-u RET` | The old side, read-only |
 | `n`, `p` | Next and previous hunk |

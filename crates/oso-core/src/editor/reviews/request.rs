@@ -14,8 +14,11 @@ use crate::review::Side;
 /// Where a jump from a review's line goes (ADR 0122, "Jump to the source").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VisitTo {
-    /// Its file now, at the line carried to it.
+    /// Its file now, at the line carried to it, where that file is the version under review;
+    /// else the new side as the review read it, read-only (ADR 0321).
     Source,
+    /// The checkout's file now, whatever its version, at the line carried to it (ADR 0321).
+    Checkout,
     /// The line's own side as the review read it, read-only.
     Side,
     /// The old side as the review read it, read-only.

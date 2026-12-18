@@ -19,7 +19,7 @@ use super::super::laid::{
     SlotKinds, lay_out_kept, layout_state, put_at, put_back_carried_slot, under_root,
 };
 use super::super::{carried, enter, restore, show_asked};
-use super::{editor, rows, terminal, windows};
+use super::{anywhere, editor, rows, terminal, windows};
 use crate::review::saved::{SavedLayout, SlotShows};
 use crate::sessions::hosted::{New, Run, Table};
 use crate::sessions::identity::{Origin, SessionId};
@@ -68,7 +68,7 @@ fn state_with(
 fn a_live_hosted_session_goes_below_the_slot_again_with_its_split() {
     let (mut editor, review, _, other) = editor();
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let slot = windows(&editor)[1].0;
     editor.show_in(slot, other);
     put_at(&mut editor, slot, (40, 0), 5);
@@ -81,7 +81,7 @@ fn a_live_hosted_session_goes_below_the_slot_again_with_its_split() {
     let below_rows = rows(&editor, windows(&editor)[2].0);
     // `q`, then continued: the layout is made again, the slot first, then the session below.
     restore(&mut editor, &mut kept).unwrap();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     assert!(lay_out_kept(
         &mut editor,
         &mut kept,
@@ -119,7 +119,7 @@ fn a_live_hosted_session_goes_below_the_slot_again_with_its_split() {
 fn an_ended_session_is_only_named_and_nothing_starts() {
     let (mut editor, review, _, _) = editor();
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let session = terminal(&mut editor, "*claude: oso-2*");
     let mut table = hosting(session);
     let key = table.iter().next().unwrap().key;
@@ -149,7 +149,7 @@ fn an_ended_session_is_only_named_and_nothing_starts() {
 fn a_session_whose_terminal_may_hold_secrets_is_never_named_nor_shown() {
     let (mut editor, review, _, other) = editor();
     let mut kept = Vec::new();
-    assert!(enter(&mut editor, &mut kept, review));
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
     let slot = windows(&editor)[1].0;
     editor.show_in(slot, other);
     let session = editor.add_terminal_buffer("claude: oso-2");
@@ -193,8 +193,8 @@ fn carried_windows(
         review,
         left,
         slot,
-        Some(below),
-        Some(session),
+        (Some(below), Some(session)),
+        None,
     );
     (kept, left, slot, session)
 }

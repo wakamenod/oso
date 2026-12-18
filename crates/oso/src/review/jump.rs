@@ -16,6 +16,9 @@
 //!   host says so and goes to the line as it was.
 //! - A line changed since goes to the start of the span that replaced it (the Decision's "a line
 //!   inside a changed span goes to the span's start").
+//! - Where the review's new side is not the work tree, `RET` lands in the file only when its
+//!   text now is the new side, byte for byte; else, and when the file cannot be compared, the
+//!   new side is built as a buffer's text, the version under review (ADR 0321).
 //! - Nothing here logs a file's text.
 
 use std::fmt;
@@ -44,13 +47,16 @@ pub(crate) struct Jump {
 pub(crate) enum Ask {
     /// Where line `line` of `new`, the side the review read, is in the file at `path` now:
     /// in `now`, the open buffer's text, else in the work tree's file; with `or_side`, `new`
-    /// built as a buffer's text when the work tree has no such file.
+    /// built as a buffer's text when the work tree has no such file. With `only_same`, the line
+    /// only where the text now is `new` itself, else `new` built as a buffer's text, as the
+    /// version under review (ADR 0321).
     Carry {
         path: Box<[u8]>,
         new: Arc<[u8]>,
         line: u32,
         now: Option<Rope>,
         or_side: bool,
+        only_same: bool,
     },
     /// `bytes`, a side, built as a buffer's text.
     Side { bytes: Arc<[u8]> },
@@ -90,7 +96,9 @@ pub(crate) enum Landed {
 /// How a line was carried to the text now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Carried {
-    /// The text is as the review read it, or the line moved with the edits around it.
+    /// The text is the one the review read, byte for byte.
+    Same,
+    /// The line moved with the edits around it.
     Kept,
     /// The line itself was changed since: this is the start of what replaced it.
     Changed,
@@ -123,7 +131,22 @@ pub(crate) fn answer(jump: Jump, top: Option<&Directory>) -> Jumped {
             new,
             line,
             now,
+            only_same: true,
+            ..
+        } => match same_now(&path, &new, now, top) {
+            true => Ok(Landed::Line {
+                line,
+                carried: Carried::Same,
+            }),
+            false => Ok(Landed::Side(Box::new(side_text(&new)))),
+        },
+        Ask::Carry {
+            path,
+            new,
+            line,
+            now,
             or_side,
+            only_same: false,
         } => match carry_to_now(&path, &new, line, now, top) {
             Err(Unopened::Gone) if or_side => Ok(Landed::Side(Box::new(side_text(&new)))),
             carried => carried.map_err(String::from),
@@ -181,6 +204,28 @@ fn carry_to_now(
     Ok(Landed::Line { line, carried })
 }
 
+/// Whether the file at `path` now, `now`, the open buffer's text, else the work tree's file, is
+/// `new` byte for byte. A file that cannot be read, or past a side's limit, is not.
+fn same_now(path: &[u8], new: &[u8], now: Option<Rope>, top: Option<&Directory>) -> bool {
+    match now {
+        Some(text) => {
+            if text.len() != new.len() {
+                return false;
+            }
+            let mut rest = new;
+            for chunk in text.chunks() {
+                let chunk = chunk.as_bytes();
+                match rest.split_at_checked(chunk.len()) {
+                    Some((head, tail)) if head == chunk => rest = tail,
+                    _ => return false,
+                }
+            }
+            rest.is_empty()
+        }
+        None => matches!(work_tree_file(path, top), Ok(Some(bytes)) if *bytes == *new),
+    }
+}
+
 /// Why the work tree's file was not opened.
 enum Unopened {
     /// There is none, reached through no link.
@@ -229,7 +274,7 @@ fn work_tree_file(path: &[u8], top: Option<&Directory>) -> Result<Option<Vec<u8>
 /// Where line `line` of `new` is in `now`, and how it got there, within `deadline`.
 pub(crate) fn carry(new: &[u8], now: &[u8], line: u32, deadline: Instant) -> (u32, Carried) {
     if new == now {
-        return (line, Carried::Kept);
+        return (line, Carried::Same);
     }
     let Some(hunks) = diff::base_hunks(new, now, deadline) else {
         let why = if Instant::now() >= deadline {
