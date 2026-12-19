@@ -1415,9 +1415,9 @@ native session's composer stands still too, and its seconds go on. `prompt_histo
 An archived session's buffers close once it no longer runs: its terminal, or a native session's
 transcript and composer. They stay while one is in the selected window, and close once you
 leave it; they stay while its input box, composer or answer holds a draft, until you go to
-it and leave it empty. The conversation stays: `session-resume`, or `A` on its row under
-`Archived`, brings the session back in new buffers. `archive_closes_buffers = false` keeps
-them open, as before.
+it and leave it empty. The conversation stays: on its row under `Archived`, `A` brings the
+session back in new buffers, stopped, and `r` resumes it there at once.
+`archive_closes_buffers = false` keeps them open, as before.
 `pane_width` is where the pane starts; `<` and `>` in it change it for this oso only.
 `text_width` holds the lines of a native session's conversation to so many cells, at the left of
 a wider window; it applies at once. Tables keep to 100 cells, and what is drawn behind the text,
