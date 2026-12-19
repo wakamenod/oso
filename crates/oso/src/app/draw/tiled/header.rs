@@ -234,10 +234,11 @@ pub(in crate::app::draw) struct Header<'a> {
 /// `status`'s header in a row of `columns` cells.
 pub(super) fn header(status: &Status, columns: usize) -> Header<'_> {
     let span = |text, face| Span { text, face };
-    let (name_face, plain) = if status.selected {
-        (Face::Modeline, Face::Text)
+    // A window not selected has its name as quiet as the rest of its header (ADR 0326).
+    let (pill_face, name_face, plain) = if status.selected {
+        (Face::Modeline, Face::Modeline, Face::Text)
     } else {
-        (Face::Float, Face::Prompt)
+        (Face::Float, Face::Prompt, Face::Prompt)
     };
     let warnings = status.warnings.trim_end();
     let (marker, name) = status.name_parts();
@@ -314,7 +315,7 @@ pub(super) fn header(status: &Status, columns: usize) -> Header<'_> {
     Header {
         spans,
         pill: (warnings_cells + 1, pill_cells),
-        pill_face: name_face,
+        pill_face,
         // The hairline keeps a blank from each group.
         hairline: (between >= 3).then(|| (left_cells + 1, between - 2)),
     }

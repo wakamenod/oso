@@ -1285,8 +1285,8 @@ plan.txt        2 days ago  exit      420 B  not open         /home/me/notes/pla
   [ADR 0314](adr/0314-what-the-pane-header-shows-beyond-0300.md)):
   - At the left, the warnings, then a rounded pill: the modified mark (`●`, or `%` while
     read-only, drawn as a lock where marks are images), the name and the mode, dimmed. The
-    selected window's pill is in `Face::Modeline` on `BgMode`; another's in `Face::Float` on
-    `BgFloat`.
+    selected window's pill is in `Face::Modeline` on `BgMode`; another's is on `BgFloat`, its
+    words quiet, in `Face::Prompt` (ADR 0326).
   - At the right, the frame's marks, the position, the region's size, the server's state and
     its counts, a terminal's or a session's note, what waits, the project and `restricted`,
     the space, the encoding unless it is `UTF-8 LF`, and `Def`. A hairline, the cards' edge
