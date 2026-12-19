@@ -2365,49 +2365,43 @@ a switch made with its command stands until that setting changes in the file
   has no room for that beside the tree's narrowest window; below 24 it takes no cells. `<` and
   `>` in it make it 4 columns narrower or wider, times the count, within 24 to 80, for this
   oso: never written to the configuration, and back to `pane_width` after an `oso dev`
-  restart; a changed `pane_width` replaces it. Under 36 columns a row drops its age before its
-  name is cut below 12 cells. It is shown
-  by itself while oso has a session that is not archived. Each session takes one line: its
-  state's mark (⚠ needs input, ✗ failed, ▶ working, ◆ ready for review, ● done, ○ idle,
-  ■ stopped), its name, cut in the middle when long so that its end shows, its space and
-  branch where there is room, and its age at the right: the time since it last changed state,
-  `now` under a minute. A session that needs input or failed, or a stopped native one
-  whose last resume was refused, takes a second line, its reason: the dialog's question, or why
-  it did not resume. Marks take their state's face: needs input and failed red, working
-  amber, ready for review and done green, idle and stopped grey; a working mark of a session
-  oso hosts turns through ten Braille frames, 8 a second, while it is in view, unless
-  `[sessions] spinner = false`. The marks the list places, at a row's start and at its right
-  edge, draw as images in their faces, larger over a plain space after them, never a mark's
-  character in a name; the spinner's
-  frames draw as one arc turned a tenth of a turn a frame. The text keeps its characters, and
-  `[ui] marks = "text"` draws them (ADR 0231). A session oso hosts that needs input blinks
-  while it is in view, a beat every 625 ms: on every other beat its mark and name are drawn inverse, the
-  text's background on a red fill, and so is the `⚠` its worktree's row and its space's row
-  roll up, folded or not; the session shown in the selected window of a focused oso window,
-  which is in front of the person, does not blink, and `[sessions] blink = false` keeps every
-  row still (ADR 0140, "Waiting rows blink, as amended"). While the pane is selected, the row at point has an accent
-  band and an accent bar in its first cell, which every row leaves free; while it is not, no band
-  marks point ([ADR 0140](adr/0140-a-spaces-pane-with-sections-and-guides.md)). Its modeline
-  says `Spaces`, the grouping, and `C-c a s to enter` (the keys of `sessions` as bound, ADR 0143)
-  or `q back · TAB fold · ? keys`. The
-  list is a tree ([ADR 0131](adr/0131-an-orca-style-sessions-pane.md), ADR 0140) under a
-  `Spaces` title row with the most urgent states of oso's sessions: each space, a section
-  row on a band, `▾ name ─── ⚠ 1`; in a space of several repositories, each repository,
-  `▾ name/`; then its worktrees, the main checkout first (its branch and `primary`), then the
-  newest made, as git lists them in a trusted project, each beginning with its fold, with its
-  branch where it differs from its directory's name, and at the right its sessions' most
-  urgent mark and its newest session's age; under each worktree its sessions on guides
-  (`├`, `└`, `│`), the most urgent first, nested ones under the session that started them,
-  each called by its title when its name is its worktree's, without the spinner, Braille or
-  `◐◓◑◒`, that Claude Code turns at its start. The worktree whose space is in
-  front has its name in an accent colour and a faint band behind its rows. A worktree with no
-  session of oso's running is folded, with its count; one with no session and no change for a
-  week waits in a folded `N quiet` row. A worktree git
-  makes outside oso shows within a second or two. Sessions run outside oso are listed under
-  their worktree, grey; those in no project of the tree go in a folded `Other projects`, by
-  repository. Archived sessions come last, folded. `s` shows the list grouped by state
-  instead, pinned ones first, and back. The list is withheld from agents: while it is shown,
-  the agent channel's commands answer in the echo area only.
+  restart; a changed `pane_width` replaces it. It is shown by itself
+  while oso has a session that is not archived. It is a tree (ADR 0131, ADR 0136), or, with `s`,
+  grouped by state, pinned ones first. How it looks, what opens by itself and what a narrow row
+  gives up are in [ADR 0140](adr/0140-a-spaces-pane-with-sections-and-guides.md), "A calm pane, as
+  amended":
+  - Each space is `▾ name`, bold, a blank row between open ones, and under it its orchestrator, its
+    worktrees' sessions, the main checkout's first, then the newest made, and those oso cannot
+    place; in a space of several repositories, under `▾ name/`. A worktree and the one session of it
+    that shows are one row, called by the worktree's name; one of several is a heading. A nested
+    session is under the one that started it. Worktrees with no session are in a folded
+    `N other worktrees`, but for one with a pull request or that may be another space's.
+  - Each session takes one line: its state's mark (⚠ needs input, ✗ failed, ▶ working, ◆ ready for
+    review, ● done, ○ idle, ■ stopped), its name, cut in the middle when long so that its end
+    shows, what else it says, dim, and at the right edge its age: the time since it last changed
+    state, `now` under a minute, after a word for a state its mark may not tell. One that needs
+    input takes a second line, what it waits for and its recap, and a stopped native one whose last
+    resume was refused, why.
+  - The space in front shows all it holds; another shows its busy sessions and `N more`, or, with
+    none, one dim row and its count. `TAB`'s folds win until `S-TAB`, and nothing opens or folds by
+    itself while the pane has the keys.
+  - A mark is amber for needs input, red for failed and green for working, and has no colour of
+    its own in other states. A working mark of a session oso hosts turns through ten Braille
+    frames, 8 a second, while it is in view, unless `[sessions] spinner = false`. The marks the list
+    places, at a row's start and at its right edge, draw as images, larger over a plain space after
+    them, never a mark's character in a name; the spinner's frames draw as one arc turned a tenth
+    of a turn a frame. The text keeps its characters, and `[ui] marks = "text"` draws them (ADR
+    0231). The mark of a session oso hosts that needs input blinks while it is in view, or that of
+    the folded heading over it, inverse on every other beat of 625 ms, but for the session in front
+    of the person and with `[sessions] blink = false`.
+  - The session the tree's window shows has a faint fill and, while the pane is not selected, the
+    accent bar at the edge; selected, the row at point has point's fill and the bar.
+  - Its header's pill is `Spaces`, with the grouping, and at the right are `C-c a s to enter` (the
+    keys of `sessions` as bound, ADR 0143) or `q back · TAB fold · ? keys`.
+  - A worktree git makes outside oso shows within a second or two. Sessions run outside oso are
+    listed under their worktree, dim and `outside`; those in no project of the tree go in a folded
+    `Other projects`. Archived sessions come last, folded. The list is withheld from agents: while
+    it is shown, the agent channel's commands answer in the echo area only.
   - `C-c a s` (`sessions`): shows and selects the list if hidden, selects it if shown, and
     goes back to the tree's window selected last if it is selected, as `q` in it does; with
     `C-u`, hides it. Hidden by the person, by `C-u C-c a s` or `C-x 0`, it stays hidden until
@@ -2418,7 +2412,7 @@ a switch made with its command stands until that setting changes in the file
     the keyboard: the agent channel cannot run them.
   - In the list: `RET` shows the session, `n`/`p` move between rows, `M-n`/`M-p` between
     spaces, repositories, worktrees and groups (the rows with a fold), `TAB` folds, `S-TAB`
-    folds to the spaces, then opens to the worktrees, then opens everything, `<right>` opens a
+    folds every space, then opens everything in them, then leaves it to the list, `<right>` opens a
     folded row or goes into an open one, `<left>` folds an open row or goes to the row it is
     under, `q` goes back to the tree's window, `g`
     renders again with fresh ages and lists each project's worktrees again, `s` groups by
@@ -2428,6 +2422,8 @@ a switch made with its command stands until that setting changes in the file
     that `RET` opens it again), `r` resumes, `k` hangs up (asking first while it works or needs input), `e`
     explains its state, `?` says what the marks mean, that working marks spin and waiting rows blink, and every key
     of the pane but `?`, `/` is `session-switch`.
+  - On a row a worktree shares with its session, the keys act on the session, and `M`, `o`, `y` and
+    `c` on the worktree; `k` and `A` say that the worktree is kept.
   - On a worktree's row, `RET` enters its space, or opens `C-x C-f`'s prompt in it when no
     space is there; on a project's or a group's row it folds; `k` says that `worktree-remove`
     removes worktrees.
@@ -2458,7 +2454,7 @@ a switch made with its command stands until that setting changes in the file
   limit but the rate and 16 members ([ADR 0161](adr/0161-an-orchestrator-adds-a-repository-to-its-space.md)). A session an agent's
   tool starts, asked or not, starts in the background: the selected window keeps its buffer. Once its start is under way, the
   echo area says `Agent: session "repo" is starting a session in a new worktree … without asking
-  (brief: 1 line; C-c a e explains)`, the row's place ends in `· unasked` (alone under its worktree in the tree), and
+  (brief: 1 line; C-c a e explains)`, its row says `unasked` after its name, and
   `*Session explain*` starts with who started it and ends with its brief, or says that the brief
   is not kept across a restart. The same setting lets `session_archive` stop an idle session of
   the caller's reach with no question, unless the session shows in the selected window; the echo
@@ -2478,7 +2474,6 @@ a switch made with its command stands until that setting changes in the file
   switches to another and shows its orchestrator, else the first session its rows in `*Spaces*`
   list, the space in front's too; `RET` on a space's row does the same
   ([ADR 0254](adr/0254-a-space-switch-shows-its-orchestrator-and-the-open-sessions-mark.md)).
-  In `*Spaces*`, `→` in the first cell marks the row of the session the tree's window shows.
   Showing a session of another space switches to it first. A space
   entered for the first time shows its last file and its last session side by side; one
   `space-new` just made shows `*scratch*` alone until its orchestrator starts there

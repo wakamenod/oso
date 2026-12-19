@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{Base, RowPlace, place_of};
+use super::{Base, RowPlace, place_of, shared_place};
 use crate::sessions::list::{Group, Key, Line, Project, Tree, Worktree};
 
 fn tree() -> Tree {
@@ -100,10 +100,26 @@ fn a_session_is_its_worktree_and_its_parent() {
     assert!(outside.repo().is_err());
 }
 
+/// A worktree and its only session in one row: `c` starts in the worktree and joins the row's
+/// space, and `w` makes a child of the row's session there, as on the two rows apart.
 #[test]
-fn only_an_other_projects_directory_of_the_groups_has_a_place() {
-    let dir = place(&Line::Header(Group::OtherDir(PathBuf::from("/q/x")))).unwrap();
-    assert_eq!(dir.directory, Path::new("/q/x"));
+fn a_shared_row_is_its_worktree_in_its_space_and_its_session() {
+    let api = "/p/oso/.claude/worktrees/api";
+    let shared = |row: &Line, path: &str| shared_place((&space(), Path::new(path)), row, &tree());
+    let own = shared(&Line::Session(Key::Hosted(7)), api);
+    let expected = RowPlace {
+        session: Some(7),
+        ..in_space(api, Base::Branch("api-fix".into())).unwrap()
+    };
+    assert_eq!(own, Some(expected));
+    // One oso only lists is no parent.
+    let outside = shared(&Line::Session(Key::External(42)), api);
+    assert_eq!(outside, in_space(api, Base::Branch("api-fix".into())));
+    assert_eq!(shared(&Line::Session(Key::Hosted(7)), "/p/gone"), None);
+}
+
+#[test]
+fn a_group_s_row_has_no_place() {
     for group in [Group::Other, Group::Archived, Group::State(0)] {
         assert_eq!(place(&Line::Header(group.clone())), None, "{group:?}");
     }

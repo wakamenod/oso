@@ -1,5 +1,5 @@
 //! The session the tree's window shows (ADR 0140, "The session shown, as amended"): its rows
-//! have their own band, and each time it changes, what hides its row opens.
+//! have a faint fill and a bar, and each time it changes, what hides its row opens.
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 
@@ -8,7 +8,7 @@ use super::{Place, Tree, by_depth, place};
 use crate::sessions::spaces::SpaceId;
 
 impl List {
-    /// The session the tree's window shows, of `entries`, whose row has its own band, if one
+    /// The session the tree's window shows, of `entries`, whose row has a fill and a bar, if one
     /// does (ADR 0140). Each time it changes, what hides its row opens: its space, repository
     /// and worktree, the sessions it is nested under, or its group. One folded again by hand
     /// stays folded until it changes again.
@@ -21,12 +21,7 @@ impl List {
             return;
         };
         let (space, folds) = self.tree.hiding(entry, entries);
-        if let Some(space) = space {
-            self.chosen.insert(space, false);
-        }
-        for fold in folds {
-            self.set.insert(fold, false);
-        }
+        self.folds.reveal(space, folds);
     }
 }
 
@@ -47,9 +42,8 @@ impl Tree {
                 Some(space.id.clone())
             }
             Place::Orchestrator(s) => Some(self.spaces[s].id.clone()),
-            Place::Other(dir) => {
+            Place::Other(_) => {
                 folds.push(Fold::Group(Group::Other));
-                folds.push(Fold::Group(Group::OtherDir(dir.to_path_buf())));
                 None
             }
             Place::Archived => {

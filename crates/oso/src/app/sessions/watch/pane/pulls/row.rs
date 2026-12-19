@@ -1,5 +1,5 @@
 //! `o` and `y` on a row of `*Spaces*` (ADR 0243): the pull request a worktree's row stands for,
-//! or the one of the worktree a session's row hangs from; on an orchestrator's row, the
+//! or the one of the worktree a session's row is in; on an orchestrator's row, the
 //! space's. With several, the open one, else the newest (Q3). The record alone answers: the
 //! worktree's newest read went into it, and nothing here asks `gh`.
 //!
@@ -62,7 +62,7 @@ impl App {
     }
 
     /// What line `line`'s pull request is looked for in: a worktree's row's worktree; an
-    /// orchestrator's row's space; another session's row's worktree, the one it hangs from.
+    /// orchestrator's row's space; another session's row's worktree.
     fn row_pulls_of(&self, line: usize) -> Option<Of> {
         match self.sessions_line(line)? {
             Line::Worktree(id, path) => Some(Of::Worktree(id.clone(), path.clone())),
@@ -70,7 +70,7 @@ impl App {
                 if let Some(id) = self.space_of_orchestrator(*key) {
                     return Some(Of::Space(id));
                 }
-                let (id, path) = hung_from(&self.watch.view.lines, line)?;
+                let (id, path) = self.watch.view.worktree_at(line)?;
                 Some(Of::Worktree(id.clone(), path.clone()))
             }
             _ => None,
@@ -104,21 +104,6 @@ impl App {
                 },
                 str::to_owned,
             )
-    }
-}
-
-/// The worktree the session's row at `line` of `lines` hangs from: the row above its run of
-/// sessions, if that is a worktree's. A session listed by state, under a group's heading, hangs
-/// from none.
-fn hung_from(lines: &[Line], line: usize) -> Option<(&SpaceId, &PathBuf)> {
-    let above = lines.get(..line)?;
-    let row = above
-        .iter()
-        .rev()
-        .find(|row| !matches!(row, Line::Session(_)))?;
-    match row {
-        Line::Worktree(id, path) => Some((id, path)),
-        _ => None,
     }
 }
 

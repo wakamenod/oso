@@ -25,7 +25,7 @@ use super::git_agent::{FAKE, WORKING};
 use super::harness::{App, emergency_dir};
 use super::session_tools::{Bridge, DONE, run_in};
 use super::sessions_tree::point_at;
-use super::spaces::{echo, line_starting, show_readme, space, space_menu};
+use super::spaces::{echo, line_starting, show_readme, space, space_menu, space_row};
 use super::worktrees::{Flow, asks, session_archived, terminal};
 
 /// oso's state directory for an instance started in `cwd`: beside its emergency copies.
@@ -238,11 +238,7 @@ fn f_shows_the_plan_and_m_turns_which_worktrees_a_finish_removes() {
     let flow = Flow::with_fake("space-finish-marks", "", FAKE);
     let (mut app, landed, local) = space_of_two(&flow);
     app.send_keys("C-c a s");
-    let row = |state: &Value| {
-        ["\u{25be}", "\u{25b8}"]
-            .iter()
-            .find_map(|fold| line_starting(state, &format!(" {fold} repo ")))
-    };
+    let row = |state: &Value| space_row(state, "repo");
     let state = app.wait_for("the space's row", |state| {
         state["buffer"]["name"] == "*Spaces*" && row(state).is_some()
     });
@@ -298,7 +294,7 @@ fn f_shows_the_plan_and_m_turns_which_worktrees_a_finish_removes() {
             .contains("local")
     );
 
-    closed_row_says(&mut app, "   \u{25a0} repo  1 worktree kept");
+    closed_row_says(&mut app, "   \u{25a0}  repo  1 worktree kept");
     flow.exit_with(0);
 }
 
@@ -317,7 +313,7 @@ fn mark(app: &mut App, plan: &str, start: &str, said: &str) -> String {
 /// Opens `Archived spaces` in `*Spaces*` and waits for a row starting with `row`.
 fn closed_row_says(app: &mut App, row: &str) {
     app.send_keys("C-c a s");
-    let heading = " \u{25b8} Archived spaces \u{2500}";
+    let heading = " \u{25b8} Archived spaces ";
     let state = app.wait_for("the closed spaces", |state| {
         line_starting(state, heading).is_some()
     });

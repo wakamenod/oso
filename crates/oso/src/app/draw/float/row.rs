@@ -292,7 +292,7 @@ mod tests {
 
     #[test]
     fn each_states_mark_is_drawn_in_its_states_face_as_spaces_draws_it() {
-        use crate::sessions::list::{face, mark};
+        use crate::sessions::list::{mark, mark_face};
         use crate::sessions::state::{Reason, State};
         let states = [
             State::NeedsInput(Reason::Permission),
@@ -306,7 +306,8 @@ mod tests {
         for state in states {
             let marked = Candidate::new("s", "", "").with_mark(mark(state));
             let spans = candidate_spans(&marked, (0, &[]), (20, 4, 2), false);
-            assert_eq!(spans[0].face, Face::of_highlight(face(state)), "{state}");
+            let face = mark_face(mark(state)).unwrap();
+            assert_eq!(spans[0].face, Face::of_highlight(face), "{state}");
         }
         // Another character, in the annotation's face.
         let other = Candidate::new("s", "", "").with_mark('x');

@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0313 (a page's
   window has no header row; a pill over it while it is not selected) and 0314 (what a window
-  not selected and a terminal show; floats under the headers)
+  not selected and a terminal show; floats under the headers) and 0140 (the spaces pane's pill,
+  2026-12-19)
 - Date: 2026-12-13
 
 ## Context

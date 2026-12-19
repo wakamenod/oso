@@ -72,7 +72,8 @@ fn m_j_labels_stay_while_a_session_works_until_a_label_is_typed() {
     app.wait_for("the reply, the session at work", |state| {
         state["buffer"]["name"] == "*claude: proj*"
             && text(state).contains("And zq there.")
-            && (state["sessions"]["list"].as_str()).is_some_and(|list| list.contains("▶ 1"))
+            && (state["sessions"]["sessions"].as_array())
+                .is_some_and(|all| all.iter().any(|session| session["state"] == "working"))
     });
 
     // In the transcript: a label moves point.
@@ -91,7 +92,7 @@ fn m_j_labels_stay_while_a_session_works_until_a_label_is_typed() {
     app.send_keys("C-g");
     let state = labels_stay(&mut app, "pr");
     assert!(
-        state["jump"]["count"].as_u64() >= Some(2),
+        state["jump"]["count"].as_u64() >= Some(1),
         "{}",
         state["jump"]
     );

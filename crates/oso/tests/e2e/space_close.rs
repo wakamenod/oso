@@ -18,6 +18,7 @@ use super::harness::App;
 use super::sessions_tree::{point_at, point_row};
 use super::spaces::{
     PrivateRoot, answer, answer_listed, echo, line_starting, show_readme, space, space_menu,
+    space_row,
 };
 use super::worktrees::Flow;
 
@@ -45,13 +46,8 @@ fn archived(state: &Value, name: &str) -> bool {
 
 /// Puts point on the row of the space called `name` in the selected `*Spaces*`, folded or not.
 fn on_space(app: &mut App, name: &str) {
-    let row = |state: &Value| {
-        ["▾", "▸"]
-            .iter()
-            .find_map(|fold| line_starting(state, &format!(" {fold} {name} ")))
-    };
-    let state = app.wait_for("the space's row", |state| row(state).is_some());
-    let row = row(&state).unwrap();
+    let state = app.wait_for("the space's row", |state| space_row(state, name).is_some());
+    let row = space_row(&state, name).unwrap();
     point_at(app, row);
 }
 
@@ -113,14 +109,13 @@ fn a_chosen_space_is_closed_and_one_at_work_is_refused_by_name() {
             && super::worktrees::terminal(state, "*claude: second*").is_none()
     });
     let state = app.wait_for("its row under the closed ones", |state| {
-        line_starting(state, " ▸ Archived spaces ─").is_some()
-            && line_starting(state, " ▾ Second ").is_none()
-            && line_starting(state, " ▸ Second ").is_none()
+        line_starting(state, " ▸ Archived spaces ").is_some()
+            && space_row(state, "Second").is_none()
     });
 
     // Point is on the closed ones' heading, not the next space, so a second `A` closes none.
     assert_eq!(
-        line_starting(&state, " ▸ Archived spaces ─"),
+        line_starting(&state, " ▸ Archived spaces "),
         Some(point_row(&state))
     );
     app.send_keys("A");
@@ -142,13 +137,13 @@ fn a_chosen_space_is_closed_and_one_at_work_is_refused_by_name() {
     );
 
     // `A` on a closed one's row closes nothing more.
-    let archived_row = line_starting(&state, " ▸ Archived spaces ─");
+    let archived_row = line_starting(&state, " ▸ Archived spaces ");
     point_at(&mut app, archived_row.expect("the closed spaces"));
     app.send_keys("TAB");
     let state = app.wait_for("the closed spaces open", |state| {
-        line_starting(state, "   ■ Third").is_some()
+        line_starting(state, "   ■  Third").is_some()
     });
-    let row = line_starting(&state, "   ■ Third").unwrap();
+    let row = line_starting(&state, "   ■  Third").unwrap();
     point_at(&mut app, row);
     app.send_keys("A");
     app.wait_for("what opens it", |state| echo(state) == "RET opens it again");
@@ -175,22 +170,17 @@ fn a_permanent_space_is_listed_first_and_its_close_asks() {
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });
-    let row = |state: &Value, name: &str| {
-        ["▾", "▸"]
-            .iter()
-            .find_map(|fold| line_starting(state, &format!(" {fold} {name} ")))
-    };
     let state = app.wait_for("both rows", |state| {
-        row(state, "Keep (permanent)").is_some() && row(state, "Fix login").is_some()
+        space_row(state, "Keep  permanent").is_some() && space_row(state, "Fix login").is_some()
     });
     assert!(
-        row(&state, "Keep (permanent)") < row(&state, "Fix login"),
+        space_row(&state, "Keep  permanent") < space_row(&state, "Fix login"),
         "the permanent one first"
     );
 
     // `A` asks first; `n` keeps it open.
     let question = "Space Keep is permanent: close it anyway? (y or n)";
-    on_space(&mut app, "Keep (permanent)");
+    on_space(&mut app, "Keep  permanent");
     app.send_keys("A");
     app.wait_for("the question", |state| {
         state["prompts"][0]["prompt"] == question
@@ -202,7 +192,7 @@ fn a_permanent_space_is_listed_first_and_its_close_asks() {
     assert!(!archived(&state, "keep") && is(&state, "keep", "idle"));
 
     // `y` closes it, its session stopped.
-    on_space(&mut app, "Keep (permanent)");
+    on_space(&mut app, "Keep  permanent");
     app.send_keys("A");
     app.wait_for("the question again", |state| {
         state["prompts"][0]["prompt"] == question

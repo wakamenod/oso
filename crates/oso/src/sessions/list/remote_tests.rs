@@ -33,13 +33,16 @@ fn row(entry: super::Entry, width: usize, now: Instant) -> (String, Vec<Highligh
 fn the_sign_stands_before_the_name_at_any_width() {
     let now = Instant::now();
     for state in [State::Idle, State::Working, State::Stopped, State::Done] {
-        for width in 8..60 {
+        for width in 12..60 {
             let mut connected = entry(1, "a-session-with-a-long-name", state, now);
             connected.remote = true;
             let (row, faces) = row(connected, width, now);
             assert!(row.contains("⇄ a"), "{width}: {row:?}");
             assert!(cells(&row) <= width, "{width}: {row:?}");
-            assert_eq!(faces, [Highlight::SessionAlert]);
+            // No colour of its own: the name's.
+            let quiet = matches!(state, State::Idle | State::Stopped);
+            let expected = quiet.then_some(Highlight::SessionQuiet);
+            assert_eq!(faces, expected.into_iter().collect::<Vec<_>>());
         }
     }
     let (plain, _) = row(entry(1, "wa", State::Idle, now), 40, now);
@@ -62,8 +65,8 @@ fn no_name_title_or_reason_begins_with_the_sign() {
         let (row, _) = row(entry(1, text, State::Idle, now), 40, now);
         assert!(!row.contains('⇄'), "{row:?}");
     }
-    let mut failed = entry(1, "wa", State::Failed, now);
-    failed.recap = "⇄ wa".into();
-    let shown = List::by_state().render(&[failed], 40, now);
+    let mut stopped = entry(1, "wa", State::Stopped, now);
+    stopped.not_resumed = Some("⇄ wa".into());
+    let shown = List::by_state().render(&[stopped], 40, now);
     assert!(!shown.text.contains('⇄'), "{}", shown.text);
 }

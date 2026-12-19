@@ -1,5 +1,5 @@
-//! The marks the tree names to be drawn as images (ADR 0231): at a row's start and at its right
-//! edge, the title's counts and a roll-up's, and never the same character in a name.
+//! The marks the tree names to be drawn as images (ADR 0231): at a row's start, at its right
+//! edge in a roll-up, and never the same character in a name.
 //!
 //! Must not depend on: `app` or `dispatch`; plain data in, text out.
 
@@ -26,24 +26,14 @@ fn the_tree_names_its_marks_at_both_edges_and_not_one_in_a_name() {
         let c = text[at..].chars().next().unwrap();
         assert!(MARKS.contains(c), "{c:?} at {at}: {text}");
     }
-    // Each row's last mark, at its right edge, past its name: the title's count, the space's
-    // and the worktrees' roll-ups.
-    let mut start = 0;
-    let mut right = 0;
-    for row in text.lines() {
-        let named = row.find("ask ⚠ me").map_or(0, |at| at + "ask ⚠ me".len());
-        if let Some(at) = row[named..].rfind(|c| MARKS.contains(c)) {
-            assert!(marks.contains(&(start + named + at)), "{row:?}: {text}");
-            if named + at > row.len() / 2 {
-                right += 1;
-            }
-        }
-        start += row.len() + 1;
-    }
-    // The title's, the space's and two worktrees' at least.
-    assert!(right >= 4, "{right}: {text}");
     // The session's own mark, before its name, and not the one in it.
     let name = text.find("ask ⚠ me").unwrap_or_else(|| panic!("{text}"));
-    assert!(marks.contains(&(name - "⚠ ".len())), "{text}");
+    assert!(marks.contains(&text.find('⚠').unwrap()), "{text}");
     assert!(!marks.contains(&(name + "ask ".len())), "{text}");
+    // Folded, its space's roll-up, at the right edge.
+    list.fold(&rendered.lines[1]);
+    let folded = list.render(&entries, 44, Instant::now());
+    let edge = folded.text.find('⚠').unwrap_or_else(|| panic!("{text}"));
+    let fold = folded.text.find('▸').unwrap();
+    assert_eq!(folded.bands.marks, [fold, edge], "{}", folded.text);
 }

@@ -5,21 +5,24 @@
 
 use std::ops::Range;
 
-use oso_core::syntax::Highlight;
+use oso_core::syntax::{Highlight, Highlights};
 
 use super::{Line, MARKS, Rendered};
 
 impl Rendered {
-    /// Pushes `text` as [`Rendered::push_marked`] does, with only its first `head` bytes the
-    /// list's own: a row with nothing of its own at its right edge.
-    pub(super) fn push_head_marked(
-        &mut self,
-        text: &str,
-        line: Line,
-        spans: &[(Range<usize>, Highlight)],
-        head: usize,
-    ) {
-        self.push_marked(text, line, spans, std::slice::from_ref(&(0..head)));
+    /// What each part of the text is drawn as, whole. The faces are in order, so they go in at
+    /// once: one by one, they cost a spinner's tick several times what rendering does.
+    pub fn faces(&self) -> Highlights {
+        let mut at = 0;
+        let runs = self.highlights.iter().flat_map(|(range, highlight)| {
+            debug_assert!(at <= range.start, "faces in order: {range:?}");
+            let plain = (range.start - at, None);
+            at = range.end;
+            [plain, (range.len(), Some(*highlight))]
+        });
+        let mut faces = Highlights::new(self.text.len());
+        faces.replace(0..self.text.len(), runs);
+        faces
     }
 
     /// Pushes `text` as [`Rendered::push_drawn`] does, and draws as images the marks in `own`:

@@ -73,6 +73,8 @@ impl App {
             // Whether spaces are on (ADR 0194).
             "spaces_on": !self.watch.spaces.is_off(),
             "list": list,
+            // The lines of the session the tree's window shows, which are on a fill (ADR 0140).
+            "shown": self.watch.pane_bands().shown.clone(),
             // The lines drawn inverse on the blink's lit beat (ADR 0140, as amended).
             "lit": self.watch.pane_bands().lit.iter().map(|(line, _)| *line).collect::<Vec<_>>(),
             "space": self

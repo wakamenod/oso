@@ -14,6 +14,8 @@
 //!   its end first), the mode, the server's state, the region's size and the position, in that
 //!   order. The warnings, the pill's name and mark, the counts and the frame's marks stay.
 //! - **A window not selected** keeps its warnings, its pill and its error and warning counts.
+//! - **`*Spaces*`** has no name of its own: its note's first part is its name, and the rest, its
+//!   keys, is at the right whether it is selected or not (ADR 0140).
 
 use oso_core::display_map::text_clusters;
 use oso_core::editor::{ServerFace, Status};
@@ -243,6 +245,10 @@ pub(super) fn header(status: &Status, columns: usize) -> Header<'_> {
     let frame = frame_marks(status);
     let frame_cells: usize = frame.iter().map(|span| cells_of(span.text)).sum();
     let mut segments = right_group(status, plain);
+    let name = match name {
+        "" => name_in_note(status, &mut segments[NOTE_AT], plain),
+        name => name,
+    };
     let mut mode = status.state_split().mode;
     let mut name_cells = cells_of(name);
     let left = |mode: &str, name_cells: usize| {
@@ -312,6 +318,21 @@ pub(super) fn header(status: &Status, columns: usize) -> Header<'_> {
         // The hairline keeps a blank from each group.
         hairline: (between >= 3).then(|| (left_cells + 1, between - 2)),
     }
+}
+
+/// The name of a window whose status has none, `*Spaces*`': what its note says before its first
+/// ` · `. The rest of the note, the keys, goes in `segment`, whether the window is selected or
+/// not, as it says how to enter the pane too (ADR 0140, "A calm pane, as amended").
+fn name_in_note<'a>(status: &'a Status, segment: &mut Segment<'a>, plain: Face) -> &'a str {
+    let note = status.state_split().note[0].0.trim();
+    let (name, keys) = note.split_once(" · ").unwrap_or((note, ""));
+    segment.spans = blank(plain);
+    segment.spans[0] = Span {
+        text: keys,
+        face: Face::Prompt,
+    };
+    segment.rank = NOTE;
+    name
 }
 
 /// The pill's mark for a status's `marker`, as Emacs's: `●` once modified, and `%` while

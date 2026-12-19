@@ -194,7 +194,7 @@ fn spaces_again(
     let rendered = Rendered {
         text: "Spaces\n⠙ two\n⠙ one\n".to_owned(),
         lines: vec![
-            Line::Title,
+            Line::Blank,
             Line::Session(Key::Hosted(2)),
             Line::Session(Key::Hosted(1)),
         ],
@@ -211,7 +211,7 @@ fn a_region_in_spaces_holds_the_list_until_m_w_copies_it() {
     use crate::sessions::list::Line;
     use oso_core::key::KeySequence;
     let lines = [
-        Line::Title,
+        Line::Blank,
         Line::Session(Key::Hosted(1)),
         Line::Session(Key::Hosted(2)),
     ];
@@ -253,7 +253,7 @@ fn a_region_left_in_spaces_keeps_to_its_rows_as_the_list_changes() {
     use crate::sessions::list::Line;
     use oso_core::key::KeySequence;
     let lines = [
-        Line::Title,
+        Line::Blank,
         Line::Session(Key::Hosted(1)),
         Line::Session(Key::Hosted(2)),
     ];
@@ -279,7 +279,7 @@ fn a_mark_whose_row_went_goes() {
     use crate::sessions::list::{Line, Rendered};
     use oso_core::key::KeySequence;
     let one = Line::Session(Key::Hosted(1));
-    let lines = [Line::Title, one.clone(), Line::Session(Key::Hosted(2))];
+    let lines = [Line::Blank, one.clone(), Line::Session(Key::Hosted(2))];
     let (mut editor, list, side) = spaces_shown("Spaces\n⠋ one\n⠋ two\n", &lines);
     let mut dispatcher = crate::dispatch::Dispatcher::new();
     dispatcher.handle_keys(
@@ -288,7 +288,7 @@ fn a_mark_whose_row_went_goes() {
     );
     let rendered = Rendered {
         text: "Spaces\n⠋ three\n⠋ two\n".to_owned(),
-        lines: vec![Line::Title, Line::Session(Key::Hosted(3)), lines[2].clone()],
+        lines: vec![Line::Blank, Line::Session(Key::Hosted(3)), lines[2].clone()],
         ..Default::default()
     };
     let scroll = editor.window_by_id(side).unwrap().scroll();

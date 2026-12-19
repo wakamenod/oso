@@ -763,12 +763,19 @@ pub(super) fn list(state: &Value) -> String {
         .to_owned()
 }
 
-/// `row` with the open mark of the session shown read as the blank it stands in (ADR 0254).
-pub(super) fn open_blank(row: &str) -> String {
-    match row.strip_prefix('→') {
-        Some(rest) => format!(" {rest}"),
-        None => row.to_owned(),
-    }
+/// The line of the row of the space called `name`, open or folded.
+pub(super) fn space_row(state: &Value, name: &str) -> Option<usize> {
+    folded_row(state, '▾', name).or_else(|| folded_row(state, '▸', name))
+}
+
+/// The line of the row of the space called `name` whose fold's mark is `fold`: the name ends
+/// the row, or two blanks end the name.
+pub(super) fn folded_row(state: &Value, fold: char, name: &str) -> Option<usize> {
+    let start = format!(" {fold} {name}");
+    list(state).lines().position(|row| {
+        row.strip_prefix(&start)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with("  "))
+    })
 }
 
 /// The line of the list that starts with `start`, indent and all.
@@ -856,18 +863,15 @@ fn the_pane_shows_spaces_their_repositories_worktrees_and_sessions() {
     show_readme(&mut app);
     app.send_keys("C-c a c");
     let state = app.wait_for("space, repositories, worktree and session", |state| {
-        line_starting(state, " ▾ Fix login ").is_some()
+        // The main checkout and its only session are one row; the repository with no session
+        // is folded (ADR 0140, "A calm pane, as amended").
+        folded_row(state, '▾', "Fix login").is_some()
             && line_starting(state, "   ▾ repo/").is_some()
-            && line_starting(state, "   ▾ other/").is_some()
-            && list(state)
-                .lines()
-                .any(|row| row.starts_with("    ") && row.contains("main  primary"))
-            && list(state)
-                .lines()
-                .any(|row| open_blank(row).starts_with("      ") && row.contains("repo"))
+            && line_starting(state, "   ▸ other/").is_some()
+            && (list(state).lines()).any(|row| row.starts_with("     ") && row.contains("  main "))
     });
     assert!(
-        line_starting(&state, "   ▾ repo/") < line_starting(&state, "   ▾ other/"),
+        line_starting(&state, "   ▾ repo/") < line_starting(&state, "   ▸ other/"),
         "{}",
         list(&state)
     );
@@ -877,13 +881,13 @@ fn the_pane_shows_spaces_their_repositories_worktrees_and_sessions() {
     app.send_keys("C-c a O");
     answer(&mut app, "Describe the space:", "Second");
     let state = app.wait_for("the first folded", |state| {
-        state["sessions"]["space"] == "second" && line_starting(state, " ▸ Fix login ").is_some()
+        state["sessions"]["space"] == "second" && folded_row(state, '▸', "Fix login").is_some()
     });
     app.send_keys("C-c a s");
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });
-    let row = line_starting(&state, " ▸ Fix login ").unwrap();
+    let row = folded_row(&state, '▸', "Fix login").unwrap();
     super::sessions_tree::point_at(&mut app, row);
     app.send_keys("RET");
     app.wait_for("the first space entered", |state| {
@@ -908,7 +912,7 @@ fn the_pane_shows_spaces_their_repositories_worktrees_and_sessions() {
     });
     close_front(&mut app, "Second");
     app.wait_for("the closed space listed", |state| {
-        line_starting(state, " ▸ Archived spaces ─").is_some()
+        line_starting(state, " ▸ Archived spaces ").is_some()
     });
     flow.exit_with(0);
 }
@@ -974,10 +978,10 @@ fn the_orchestrator_starts_in_the_spaces_directory_with_its_trusted_repositories
         space(state, "fix-login").is_some_and(|s| s["orchestrator"].is_string())
             && list(state)
                 .lines()
-                .any(|row| open_blank(row).starts_with("  ") && row.contains("orchestrator"))
+                .any(|row| row.starts_with("  ") && row.contains("orchestrator"))
     });
     assert!(
-        line_starting(&state, " ▾ Fix login ").is_some(),
+        folded_row(&state, '▾', "Fix login").is_some(),
         "{}",
         list(&state)
     );

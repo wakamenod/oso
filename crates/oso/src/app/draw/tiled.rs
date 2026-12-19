@@ -5,7 +5,7 @@
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
-//! `*Spaces*` in the side window draws its own bands instead of the current line's
+//! `*Spaces*` in the side window draws its own fills instead of the current line's
 //! (`pane.rs`, ADR 0140).
 //!
 //! The selected window draws as the one window always has. Any other has a hollow cursor, no
@@ -82,7 +82,7 @@ pub(super) struct WindowCells {
     trailing: Vec<CellRect>,
     provisional: Vec<CellRect>,
     review: ReviewCells,
-    /// `*Spaces*`' bands, in the side window (ADR 0140).
+    /// `*Spaces*`' fills and bar, in the side window (ADR 0140).
     pane: SpacesFills,
     transcript: TranscriptFills,
     card: CardFills,
@@ -467,6 +467,12 @@ fn gutter_panes<'a>(
             let content = PaneContent::Signs(&cells.signs);
             let its = (pane_id(*id, Part::Signs), layers_of(editor, *id)[0]);
             list.push(pane(its, (signs, &cells.screen), None, content));
+        }
+        // `*Spaces*`' bar, over the text, as the pane has no gutter, and so no sign column.
+        if let Some((edge, bars)) = cells.pane.bar(regions.text) {
+            let its = (pane_id(*id, Part::Signs), layers_of(editor, *id)[1]);
+            let content = PaneContent::Signs(bars);
+            list.push(pane(its, (edge, &cells.screen), None, content));
         }
         // No band: the current line's number marks the line there. A composer's is on its float's
         // panel, or on its text's background while it is carved.

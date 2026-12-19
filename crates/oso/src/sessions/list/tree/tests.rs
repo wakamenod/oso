@@ -1,6 +1,6 @@
 //! The tree: projects, their worktrees in order and their sessions, external sessions under
-//! their worktree or in `Other projects`, quiet worktrees, folds, the space in front, the
-//! spinner on a worktree's row, the blink of a waiting one, and its cost.
+//! their worktree or in `Other projects`, worktrees with no session, the spinner, the blink of
+//! a waiting session, and its cost.
 //!
 //! Must not depend on: `app` or `dispatch`; plain data in, text out.
 
@@ -9,6 +9,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use oso_core::syntax::Highlight;
 
+use super::super::cells::cells;
 use super::super::{Entry, Group, Key, Line, List};
 use super::{Project, Tree, Worktree};
 use crate::sessions::state::{Reason, State};
@@ -20,7 +21,7 @@ fn wall() -> SystemTime {
     UNIX_EPOCH + DAY * 20_000
 }
 
-pub(super) fn session(key: u64, name: &str, state: State, dir: &str) -> Entry {
+pub(in crate::sessions::list) fn session(key: u64, name: &str, state: State, dir: &str) -> Entry {
     Entry {
         key: Key::Hosted(key),
         name: name.to_owned(),
@@ -62,7 +63,7 @@ fn worktree(path: &str, branch: &str, made_days_ago: Option<u64>) -> Worktree {
     }
 }
 
-pub(super) fn tree() -> Tree {
+pub(in crate::sessions::list) fn tree() -> Tree {
     let main = Worktree {
         primary: true,
         ..worktree("/w/oso", "main", None)
@@ -80,22 +81,27 @@ pub(super) fn tree() -> Tree {
         }])
         .spaces,
         front_space: Some(crate::sessions::spaces::SpaceId::from_random([0; 16])),
-        front: Some(PathBuf::from("/w/oso/.claude/worktrees/pane")),
         wall: Some(wall()),
         ..Default::default()
     }
 }
 
-fn shown(list: &List, entries: &[Entry], width: usize) -> Vec<String> {
+pub(super) fn shown(list: &List, entries: &[Entry], width: usize) -> Vec<String> {
     let rendered = list.render(entries, width, Instant::now());
     for line in rendered.text.lines() {
-        assert!(super::cells(line) <= width, "{line:?}");
+        assert!(cells(line) <= width, "{line:?}");
     }
     rendered.text.lines().map(str::to_owned).collect()
 }
 
+/// `name` at the left and `right` at the right edge of a row 44 cells wide, one cell free.
+pub(super) fn edges(name: &str, right: &str) -> String {
+    let between = 43 - cells(name) - cells(right);
+    format!("{name}{}{right}", " ".repeat(between))
+}
+
 #[test]
-fn projects_hold_their_worktrees_main_first_then_newest_and_their_sessions() {
+fn a_space_holds_its_worktrees_main_first_then_newest_and_their_sessions() {
     let mut list = List::default();
     list.set_tree(tree());
     let entries = [
@@ -103,205 +109,245 @@ fn projects_hold_their_worktrees_main_first_then_newest_and_their_sessions() {
         session(2, "pane-c3", ASK, "/w/oso/.claude/worktrees/pane/src"),
         external(9, "oso-2", "/w/oso", Some("/w/oso")),
     ];
+    let rendered = list.render(&entries, 44, Instant::now());
+    let text: Vec<&str> = rendered.text.lines().collect();
+    let expected = [
+        String::new(),
+        " ▾ oso".to_owned(),
+        // Two sessions in the main checkout: its heading, then oso's own first.
+        "   ▾ main".to_owned(),
+        edges("     ▶  oso-bb", "now"),
+        edges("     ○  oso-2  outside", "now"),
+        // One in a worktree: one row, called by the worktree, saying what else it has to say.
+        edges("   ⚠  pane  pane-c3  feature/pane", "now"),
+        "      approval".to_owned(),
+        // Those with no session, folded away.
+        "   ▸  2 other worktrees".to_owned(),
+    ];
+    assert_eq!(text, expected);
+    // The one row is the session's, and noted as the worktree's too.
+    let (id, pane) = (&list.tree().spaces[0].id, "/w/oso/.claude/worktrees/pane");
+    assert_eq!(rendered.lines[5], Line::Session(Key::Hosted(2)));
+    assert_eq!(rendered.merged, [(5, id.clone(), PathBuf::from(pane))]);
+    list.fold(&rendered.lines[7]);
     let text = shown(&list, &entries, 44);
-    // The title, with the states that ask for the person among oso's own sessions.
-    assert_eq!(text[0], format!(" Spaces{}⚠ 1  ▶ 1", " ".repeat(29)));
-    // A space's row is a section: its name, a rule, its roll-up (ADR 0140).
-    assert_eq!(text[1], format!(" ▾ oso {} ⚠ 1", "─".repeat(33)));
-    // A worktree's row begins with its fold, its roll-up at the right before its age.
-    assert!(text[2].starts_with("   ▾ main  primary"), "{text:?}");
-    assert!(text[2].ends_with("▶  now"), "{text:?}");
-    // Its sessions hang from it, the last on a corner.
-    assert!(text[3].starts_with("     ├ ▶ oso-bb"), "{text:?}");
-    // An external session in the worktree comes after oso's own.
-    assert!(text[4].starts_with("     └ ○ oso-2"), "{text:?}");
-    // The newest made next; its branch shows as it is not the directory's name.
-    assert!(text[5].starts_with("   ▾ pane  feature/pane"), "{text:?}");
-    assert!(text[6].starts_with("     └ ⚠ pane-c3"), "{text:?}");
-    // A worktree with no session is folded, with no mark, nothing to show.
-    assert!(
-        text[7].starts_with("   ▸ old-fix") && text[7].ends_with("3d"),
-        "{text:?}"
-    );
-    // One unchanged for a month waits in the quiet row, folded.
-    assert_eq!(text[8].trim_end(), "   ▸ 1 quiet");
-    assert_eq!(text.len(), 9, "{text:?}");
+    assert_eq!(text[7], "   ▾  2 other worktrees");
+    assert_eq!(text[8], edges("     \u{2800}  old-fix", "3d"));
+    assert_eq!(text[9], edges("     \u{2800}  stale", "30d"));
+    // The keys stop on a worktree no session marks.
+    let read = crate::commands::agent_sessions::row_mark(text[8].chars());
+    assert_eq!(read, Some((5, '\u{2800}')));
 }
 
 #[test]
-fn every_other_external_session_goes_in_other_projects_folded_by_directory() {
+fn every_other_external_session_goes_in_other_projects_by_directory() {
     let mut list = List::default();
     list.set_tree(tree());
     let entries = [
-        session(1, "oso-bb", State::Idle, "/w/oso"),
-        external(7, "a", "/x/blog/posts", Some("/x/blog")),
-        external(8, "b", "/x/blog", Some("/x/blog")),
         external(9, "c", "/y/scripts", None),
+        external(7, "posts", "/x/blog/posts", Some("/x/blog")),
+        external(8, "blog", "/x/blog", Some("/x/blog")),
     ];
     let rendered = list.render(&entries, 44, Instant::now());
     let text: Vec<&str> = rendered.text.lines().collect();
-    let other = text
-        .iter()
-        .position(|row| row.starts_with(" ▸ Other projects ─"));
-    let other = other.unwrap_or_else(|| panic!("{text:?}"));
-    assert!(text[other].ends_with('3'), "{text:?}");
+    let other = text.len() - 1;
+    assert_eq!(text[other], edges(" ▸ Other projects", "3"));
+    assert_eq!(text[other - 1], "", "{text:?}");
     assert_eq!(rendered.lines[other], Line::Header(Group::Other));
     list.fold(&Line::Header(Group::Other));
     let text = shown(&list, &entries, 44);
-    assert_eq!(text[other + 1].trim_end(), "   ▸ blog (2)");
-    assert_eq!(text[other + 2].trim_end(), "   ▸ scripts (1)");
-    list.fold(&Line::Header(Group::OtherDir(PathBuf::from("/x/blog"))));
-    let text = shown(&list, &entries, 44);
-    assert!(text[other + 2].starts_with("       ○ a"), "{text:?}");
-    // A section is drawn on its band.
-    assert!(
-        rendered.bands.sections.contains(&other),
-        "{:?}",
-        rendered.bands
-    );
+    let expected = [
+        edges(" ▾ Other projects", "3"),
+        edges("   ○  posts  blog", "now"),
+        edges("   ○  blog", "now"),
+        edges("   ○  c  scripts", "now"),
+    ];
+    assert_eq!(text[other..], expected);
+}
+
+/// What `rendered` draws the first `needle` of its text as.
+pub(super) fn face_of(rendered: &super::super::Rendered, needle: &str) -> Option<Highlight> {
+    let at = rendered.text.find(needle);
+    let at = at.unwrap_or_else(|| panic!("{needle:?} in\n{}", rendered.text));
+    (rendered.highlights.iter())
+        .find(|(range, _)| range.start <= at && at < range.end)
+        .map(|(_, face)| *face)
 }
 
 #[test]
-fn the_space_in_front_and_marks_take_their_faces_and_a_working_worktree_spins() {
+fn names_are_bold_or_plain_or_quiet_and_only_three_states_have_a_colour() {
     let mut list = List::default();
     list.set_tree(tree());
     list.set_spin(Some(1));
-    let entries = [session(
-        2,
-        "pane-c3",
-        State::Working,
-        "/w/oso/.claude/worktrees/pane",
-    )];
-    let rendered = list.render(&entries, 44, Instant::now());
-    let text = &rendered.text;
-    let face_at = |at: usize| {
-        rendered
-            .highlights
-            .iter()
-            .find(|(range, _)| range.start == at)
-            .map(|(_, h)| *h)
-    };
-    let space = text.find("oso ─").unwrap_or_else(|| panic!("{text}"));
-    assert_eq!(face_at(space), Some(Highlight::SessionFront));
-    let worktree = text.find("▾ pane").unwrap_or_else(|| panic!("{text}"));
-    assert_eq!(
-        face_at(worktree + "▾ ".len()),
-        Some(Highlight::SessionFront)
-    );
-    let session = text.find("⠙ pane-c3").unwrap_or_else(|| panic!("{text}"));
-    assert_eq!(face_at(session), Some(Highlight::SessionWorking));
-    // The worktree's roll-up, at its row's right, and its session's mark both spin.
-    let rows: Vec<&str> = text.lines().collect();
-    assert!(rows[rendered.spinning[0]].ends_with("⠙  now"), "{text}");
-    assert_eq!(rendered.spinning.len(), 2, "{text}");
-    // The front worktree's row and its session's are on its tint (ADR 0140).
-    assert_eq!(rendered.bands.tint, rendered.spinning, "{text}");
-}
-
-#[test]
-fn the_session_shown_has_its_own_band_and_its_name_in_the_fronts_colour() {
-    let mut list = List::default();
-    list.set_tree(tree());
+    let at = |n: u64, name: &str, state| session(n, name, state, "/w/oso");
     let entries = [
-        session(1, "oso-bb", State::Working, "/w/oso"),
-        Entry {
-            recap: "Bash: ls".to_owned(),
-            ..session(2, "pane-c3", ASK, "/w/oso/.claude/worktrees/pane")
-        },
+        at(1, "waits", ASK),
+        at(2, "broke", State::Failed),
+        at(3, "works", State::Working),
+        at(4, "ended", State::Done),
+        at(5, "rests", State::Idle),
+        session(6, "pane", State::Working, "/w/oso/.claude/worktrees/pane"),
     ];
-    let face_of = |rendered: &super::super::Rendered, text: &str| {
-        let at = rendered.text.find(text).unwrap();
-        (rendered.highlights.iter())
-            .find(|(range, _)| *range == (at..at + text.len()))
-            .map(|(_, h)| *h)
-    };
-    // Nothing shown: no band, the name in the text's own colour.
-    let none = list.render(&entries, 44, Instant::now());
-    assert!(none.bands.shown.is_empty());
-    assert_eq!(face_of(&none, "oso-bb"), None);
-    // The session the tree's window shows, outside the front worktree too (ADR 0140): its row
-    // and the reason under it, and its name in the front's colour.
-    list.set_shown(Some(Key::Hosted(2)), &entries);
     let rendered = list.render(&entries, 44, Instant::now());
+    let face = |needle: &str| face_of(&rendered, needle);
+    assert_eq!(face("oso"), Some(Highlight::SessionHeading));
+    assert_eq!(face("main"), None);
+    let quiet = Some(Highlight::SessionQuiet);
+    let expected = [
+        ("⚠", Some(Highlight::SessionAlert), "waits", None),
+        ("✗", Some(Highlight::SessionFailed), "broke", None),
+        ("⠙", Some(Highlight::SessionWorking), "works", None),
+        ("●", None, "ended", None),
+        ("○", quiet, "rests", quiet),
+    ];
+    for (mark, mark_face, name, name_face) in expected {
+        assert_eq!((face(mark), face(name)), (mark_face, name_face), "{name}");
+    }
+    assert_eq!(face("2 other"), quiet);
+    // Each working session's mark spins, and no heading's does.
     let rows: Vec<&str> = rendered.text.lines().collect();
-    // Its first cell holds the open mark (ADR 0254).
-    let row = (rows.iter().position(|r| r.starts_with("→    └ ⚠ pane-c3")))
-        .unwrap_or_else(|| panic!("{rows:?}"));
-    let its: Vec<usize> = (0..rendered.lines.len())
-        .filter(|&at| rendered.lines[at] == Line::Session(Key::Hosted(2)))
-        .collect();
-    assert_eq!(its, [row, row + 1], "its reason too: {rows:?}");
-    assert_eq!(rendered.bands.shown, its, "{rows:?}");
-    assert_eq!(face_of(&rendered, "pane-c3"), Some(Highlight::SessionFront));
-    assert_eq!(face_of(&rendered, "oso-bb"), None);
-    // Its mark keeps its state's face.
-    let mark = rendered.text.find("⚠ pane-c3").unwrap();
-    assert!(
-        (rendered.highlights.iter()).any(|(r, h)| r.start == mark && *h == Highlight::SessionAlert),
-        "{:?}",
-        rendered.highlights
-    );
-    // The by-state list marks it too.
-    list.regroup();
-    let by_state = list.render(&entries, 44, Instant::now());
-    assert_eq!(by_state.bands.shown.len(), its.len());
-    assert_eq!(face_of(&by_state, "pane-c3"), Some(Highlight::SessionFront));
+    let spinning: Vec<&str> = rendered.spinning.iter().map(|&at| rows[at]).collect();
+    assert_eq!(spinning.len(), 2, "{rows:?}");
+    assert!(spinning.iter().all(|row| row.contains('⠙')), "{spinning:?}");
 }
 
 #[test]
-fn a_waiting_session_its_worktree_and_its_space_blink_even_folded() {
+fn the_session_shown_is_marked_by_its_lines_alone() {
     let mut list = List::default();
     list.set_tree(tree());
     let entries = [
         session(1, "oso-bb", State::Working, "/w/oso"),
         session(2, "pane-c3", ASK, "/w/oso/.claude/worktrees/pane"),
+    ];
+    let none = list.render(&entries, 44, Instant::now());
+    assert!(none.bands.shown.is_empty());
+    list.set_shown(Some(Key::Hosted(2)), &entries);
+    let rendered = list.render(&entries, 44, Instant::now());
+    let its: Vec<usize> = (0..rendered.lines.len())
+        .filter(|&at| rendered.lines[at] == Line::Session(Key::Hosted(2)))
+        .collect();
+    assert_eq!(its.len(), 2, "what it waits for too: {}", rendered.text);
+    assert_eq!(rendered.bands.shown, its);
+    assert_eq!(
+        (&rendered.text, &rendered.highlights),
+        (&none.text, &none.highlights)
+    );
+    // The by-state list marks it too.
+    list.regroup();
+    let by_state = list.render(&entries, 44, Instant::now());
+    assert_eq!(by_state.bands.shown.len(), 2);
+}
+
+#[test]
+fn a_waiting_session_s_mark_blinks_and_so_does_that_of_the_space_folded_over_it() {
+    let mut list = List::default();
+    list.set_tree(tree());
+    let entries = [
+        session(1, "oso-bb", State::Working, "/w/oso"),
+        session(2, "pane", ASK, "/w/oso/.claude/worktrees/pane"),
         external(9, "oso-2", "/w/oso", Some("/w/oso")),
     ];
     let now = Instant::now();
+    let inverse = |rendered: &super::super::Rendered| -> Vec<String> {
+        (rendered.highlights.iter())
+            .filter(|(_, face)| *face == Highlight::SessionAlertLit)
+            .map(|(range, _)| rendered.text[range.clone()].to_owned())
+            .collect()
+    };
     list.set_blink(Some(true), None);
     let lit = list.render(&entries, 44, now);
-    let rows: Vec<&str> = lit.text.lines().collect();
-    let at = |prefix: &str| {
-        (rows.iter().position(|row| row.starts_with(prefix)))
-            .unwrap_or_else(|| panic!("{prefix:?} in {rows:?}"))
-    };
-    let (space, worktree, row) = (at(" ▾ oso"), at("   ▾ pane"), at("     └ ⚠ pane-c3"));
-    assert_eq!(lit.blinking, [space, worktree, row], "{rows:?}");
-    // Its mark and name, the worktree's roll-up mark and the space's `⚠ 1`, by cells.
-    assert_eq!(
-        lit.bands.lit,
-        [(space, 41..44), (worktree, 38..39), (row, 7..16)],
-        "{rows:?}"
-    );
-    // Drawn inverse on the lit beat, from its mark to the end of its name.
-    let start = lit.text.find("⚠ pane-c3").unwrap();
-    let end = start + "⚠ pane-c3".len();
-    assert!(
-        lit.highlights
-            .contains(&(start..end, Highlight::SessionAlertLit)),
-        "{:?}",
-        lit.highlights
-    );
+    // Its row alone: its mark, and not its name; no heading over it, as it is in sight.
+    assert_eq!(lit.blinking, [5], "{}", lit.text);
+    assert_eq!(lit.bands.lit, [(5, 3..5)]);
+    assert_eq!(inverse(&lit), ["⚠"]);
     // The other beat: the same text, the mark in its own face, nothing filled.
     list.set_blink(Some(false), None);
     let unlit = list.render(&entries, 44, now);
-    assert_eq!(unlit.text, lit.text);
-    assert_eq!(unlit.blinking, lit.blinking);
-    assert!(unlit.bands.lit.is_empty());
-    let mark = start..start + '⚠'.len_utf8();
-    assert!(unlit.highlights.contains(&(mark, Highlight::SessionAlert)));
-    // Folded, its space still blinks.
-    list.fold(&lit.lines[space]);
+    assert_eq!((&unlit.text, &unlit.blinking), (&lit.text, &lit.blinking));
+    assert!(unlit.bands.lit.is_empty() && inverse(&unlit).is_empty());
+    assert_eq!(face_of(&unlit, "⚠"), Some(Highlight::SessionAlert));
+    // Folded, its space's does, at the right edge, the count beside it in its own face.
+    list.fold(&lit.lines[1]);
     list.set_blink(Some(true), None);
     let folded = list.render(&entries, 44, now);
-    assert_eq!(folded.text.lines().count(), space + 1, "{}", folded.text);
-    assert_eq!(folded.blinking, [space]);
-    assert_eq!(folded.bands.lit, [(space, 41..44)]);
+    let rows: Vec<&str> = folded.text.lines().collect();
+    assert_eq!(rows, ["", &edges(" ▸ oso", "⚠  1")]);
+    assert_eq!(folded.blinking, [1]);
+    assert_eq!(folded.bands.lit, [(1, 39..41)]);
+    assert_eq!(inverse(&folded), ["⚠"]);
+    assert_eq!(face_of(&folded, "  1"), Some(Highlight::SessionAlert));
     // On the other beat it still counts as blinking, so that the clock goes on.
     list.set_blink(Some(false), None);
     let folded = list.render(&entries, 44, now);
-    assert_eq!(folded.blinking, [space]);
+    assert_eq!(folded.blinking, [1]);
     assert!(folded.bands.lit.is_empty());
+}
+
+#[test]
+fn a_worktree_whose_sessions_all_stopped_is_folded_with_their_count() {
+    let mut list = List::default();
+    list.set_tree(tree());
+    let pane = "/w/oso/.claude/worktrees/pane";
+    let entries = [
+        session(2, "pane-c3", State::Stopped, pane),
+        session(3, "pane-c4", State::Stopped, pane),
+    ];
+    let rendered = list.render(&entries, 44, Instant::now());
+    let heading = Line::Worktree(list.tree().spaces[0].id.clone(), PathBuf::from(pane));
+    let at = rendered.lines.iter().position(|line| *line == heading);
+    let at = at.unwrap_or_else(|| panic!("{}", rendered.text));
+    let row = rendered.text.lines().nth(at).unwrap();
+    assert_eq!(row, edges("   ▸ pane  feature/pane", "2"));
+    assert!(!rendered.text.contains("pane-c3"), "{}", rendered.text);
+    list.fold(&heading);
+    let text = shown(&list, &entries, 44);
+    assert!(text[at + 1].starts_with("     ■  pane-c3"), "{text:?}");
+}
+
+#[test]
+fn names_from_git_are_cleaned() {
+    let mut tree = tree();
+    let worktree = &mut tree.spaces[0].projects[0].worktrees[2];
+    worktree.branch = Some("evil\u{202E}\nbranch".to_owned());
+    worktree.pull = Some("PR #12 open\u{202e}".into());
+    let mut list = List::default();
+    list.set_tree(tree);
+    let text = shown(&list, &[], 60);
+    // One with a pull request keeps its row with no session: what it is called, then the rest.
+    let row = text.iter().find(|row| row.contains("PR #12"));
+    let row = row.unwrap_or_else(|| panic!("{text:?}"));
+    assert!(
+        row.starts_with("   \u{2800}  pane  PR #12 open  evil branch"),
+        "{row:?}"
+    );
+}
+
+#[test]
+fn archived_sessions_say_where_they_ran_and_stand_still() {
+    let mut list = List::default();
+    list.set_tree(tree());
+    list.set_spin(Some(0));
+    list.set_blink(Some(true), None);
+    let archived = |n, name: &str, state| Entry {
+        archived: true,
+        space: "oso".to_owned(),
+        ..session(n, name, state, "/w/oso")
+    };
+    let entries = [
+        archived(9, "gone", State::Stopped),
+        archived(8, "asks", ASK),
+        archived(7, "works", State::Working),
+    ];
+    list.fold(&Line::Header(Group::Archived));
+    let rendered = list.render(&entries, 44, Instant::now());
+    let text: Vec<&str> = rendered.text.lines().collect();
+    let at = text.iter().position(|row| row.starts_with(" ▾ Archived"));
+    let at = at.unwrap_or_else(|| panic!("{text:#?}"));
+    assert_eq!(text[at], edges(" ▾ Archived", "3"));
+    assert!(text[at + 1].starts_with("   ⚠  asks  oso"), "{text:#?}");
+    assert!(text[at + 3].starts_with("   ▶  works  oso"), "{text:#?}");
+    assert!(text[at + 4].starts_with("   ■  gone  oso"), "{text:#?}");
+    assert!(rendered.spinning.is_empty() && rendered.blinking.is_empty());
 }
 
 /// What is drawn inverse is always on its fill, at any width, so that it never draws unseen in
@@ -340,10 +386,10 @@ fn whatever_is_drawn_inverse_is_on_its_fill_at_any_width() {
                     "{width} {range:?} {:?}",
                     rendered.text
                 );
-                let from = super::cells(&rendered.text[starts[line]..range.start]);
-                let to = from + super::cells(&rendered.text[range.clone()]);
+                let from = cells(&rendered.text[starts[line]..range.start]);
+                let to = from + cells(&rendered.text[range.clone()]);
                 let filled = (rendered.bands.lit.iter())
-                    .any(|(at, cells)| *at == line && cells.start <= from && to <= cells.end);
+                    .any(|(at, lit)| *at == line && lit.start <= from && to <= lit.end);
                 assert!(
                     filled,
                     "{width}: {range:?} {:?}\n{}",
@@ -360,7 +406,7 @@ fn nothing_blinks_in_front_of_the_person_outside_oso_or_while_still() {
     list.set_tree(tree());
     let mut entries = vec![session(2, "pane-c3", ASK, "/w/oso/.claude/worktrees/pane")];
     let now = Instant::now();
-    // The session in front of the person: neither it nor its roll-ups blink.
+    // The session in front of the person does not blink.
     list.set_blink(Some(true), Some(Key::Hosted(2)));
     let rendered = list.render(&entries, 44, now);
     assert!(rendered.blinking.is_empty() && rendered.bands.lit.is_empty());
@@ -404,66 +450,11 @@ fn in_the_tree_a_blinks_beat_costs_no_more_than_a_spinners_tick() {
     let mut list = List::default();
     list.set_tree(tree());
     let (tick, beat) = super::super::tests::tick_and_beat(list, &rows(ASK), &rows(State::Working));
-    // With its roll-ups, a worktree's and a space's, and no reasons: a beat does what a tick
-    // does, but set the text, and is held within a tenth of it, for the timer's noise.
+    // Each waiting row takes a second line, as by state.
     assert!(
-        cfg!(debug_assertions) || beat <= tick * 11 / 10,
+        cfg!(debug_assertions) || beat <= tick * 3 / 2,
         "{beat:?} against {tick:?}"
     );
-}
-
-#[test]
-fn a_worktree_with_no_running_session_of_osos_is_folded_with_its_count() {
-    let mut list = List::default();
-    list.set_tree(tree());
-    let entries = [
-        session(
-            2,
-            "pane-c3",
-            State::Stopped,
-            "/w/oso/.claude/worktrees/pane",
-        ),
-        external(9, "x", "/w/oso/.claude/worktrees/pane", Some("/w/oso")),
-    ];
-    let rendered = list.render(&entries, 44, Instant::now());
-    let at = rendered
-        .lines
-        .iter()
-        .position(|line| {
-            *line
-                == Line::Worktree(
-                    list.tree().spaces[0].id.clone(),
-                    PathBuf::from("/w/oso/.claude/worktrees/pane"),
-                )
-        })
-        .unwrap();
-    let row = rendered.text.lines().nth(at).unwrap();
-    assert!(row.contains("(2)"), "{row}");
-    assert!(!rendered.text.contains("pane-c3"), "{}", rendered.text);
-    list.fold(&rendered.lines[at]);
-    assert!(
-        list.render(&entries, 44, Instant::now())
-            .text
-            .contains("pane-c3")
-    );
-}
-
-#[test]
-fn a_project_folds_and_names_from_git_are_cleaned() {
-    let mut tree = tree();
-    tree.spaces[0].projects[0].worktrees[2].branch = Some("evil\u{202E}\nbranch".to_owned());
-    let mut list = List::default();
-    list.set_tree(tree);
-    let text = shown(&list, &[], 60);
-    assert!(
-        text.iter().any(|row| row.contains("evil branch")),
-        "{text:?}"
-    );
-    let space = list.tree().spaces[0].id.clone();
-    list.fold(&Line::Space(space));
-    let text = shown(&list, &[], 60);
-    assert_eq!(text.len(), 2, "{text:?}");
-    assert!(text[1].starts_with(" ▸ oso ─"), "{text:?}");
 }
 
 #[test]
@@ -487,11 +478,10 @@ fn twenty_worktrees_forty_sessions_and_three_hundred_folded_externals_render_in_
     let front_space = tree.spaces[0].id.clone();
     let tree = Tree {
         front_space: Some(front_space),
-        front: Some(PathBuf::from("/w/oso/.claude/worktrees/wt-1")),
         ..tree
     };
-    // Half named after their worktree, so their titles label them; every fifth nested; the
-    // front worktree tinted (ADR 0140): every path of a row is taken.
+    // Half named after their worktree, so their titles label them; every fifth nested: every
+    // path of a row is taken.
     let mut entries: Vec<Entry> = (0..40)
         .map(|n| {
             let dir = format!("/w/oso/.claude/worktrees/wt-{}", n % 20);
@@ -544,46 +534,4 @@ fn a_directory_is_held_by_its_deepest_worktree_and_a_project_found_by_its_root()
     assert!(tree.project(std::path::Path::new("/w/oso/src")).is_none());
 }
 
-#[test]
-fn archived_sessions_take_a_sessions_indent_under_their_group() {
-    let mut list = List::default();
-    list.set_tree(tree());
-    let gone = Entry {
-        archived: true,
-        ..session(9, "gone", State::Stopped, "/w/oso")
-    };
-    list.fold(&Line::Header(Group::Archived));
-    let rows = shown(&list, &[gone], 40);
-    let at = rows
-        .iter()
-        .position(|row| row.starts_with(" ▾ Archived ─"))
-        .unwrap_or_else(|| panic!("{rows:#?}"));
-    assert!(rows[at + 1].starts_with("     ■ gone"), "{rows:#?}");
-}
-
-#[test]
-fn a_session_started_without_asking_is_marked_under_its_worktree() {
-    let mut list = List::default();
-    list.set_tree(tree());
-    let mut unasked = session(2, "pane-c3", State::Idle, "/w/oso/.claude/worktrees/pane");
-    unasked.unasked = true;
-    let entries = [session(1, "oso-bb", State::Working, "/w/oso"), unasked];
-    let text = shown(&list, &entries, 44);
-    let row = text.iter().find(|row| row.contains("pane-c3")).unwrap();
-    assert!(row.contains("pane-c3  unasked"), "{text:?}");
-    let other = text.iter().find(|row| row.contains("oso-bb")).unwrap();
-    assert!(!other.contains("unasked"), "{text:?}");
-}
-
-mod spaces;
-
-#[test]
-fn a_worktree_s_row_shows_its_branch_s_pull_request() {
-    let mut with = worktree("/r/.claude/worktrees/w", "feature", Some(1));
-    with.pull = Some("PR #12 open\u{202e}".into());
-    let (name, tag) = super::worktree::names(&with);
-    assert_eq!(name, "w");
-    let tag = tag.unwrap();
-    assert!(tag.starts_with("feature, PR #12 open"), "{tag}");
-    assert!(!tag.contains('\u{202e}'), "escaped: {tag}");
-}
+pub(in crate::sessions::list) mod spaces;

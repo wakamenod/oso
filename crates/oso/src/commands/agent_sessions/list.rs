@@ -16,25 +16,23 @@ use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::{PullAct, RowAction, SessionRequest};
 use oso_core::selection::SelectionSet;
 
-/// The marks a row of `*Spaces*` begins with, after its indent and guides: a fold, which every
-/// space, repository, worktree and group has (ADR 0140), then each state's, then the frames of
-/// a working mark that spins (ADR 0131). The list draws them, and never begins another line
-/// with one.
+/// The marks a row of `*Spaces*` begins with, after its indent: a fold, which every space,
+/// repository, group, and worktree of several sessions has (ADR 0140), then each state's, then
+/// the frames of a working mark that spins (ADR 0131). The list draws them, and never begins
+/// another line with one.
 pub const ROW_MARKS: &str = "▾▸⚠✗▶◆●○■⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
 
-/// The guides that hang a session's row from its worktree's (ADR 0140), before its mark.
-pub const GUIDES: &str = "│├└";
+/// What begins the row of a worktree that no session marks (ADR 0140, "A calm pane, as
+/// amended"): a character that draws as nothing, which the keys read as a mark, so that they
+/// stop there.
+pub const NO_MARK: char = '\u{2800}';
 
-/// The mark in the first cell of the row of the session the tree's window shows (ADR 0254):
-/// rows are read past it as past a blank.
-pub const OPEN_MARK: char = '→';
-
-/// What `?` says in `*Spaces*` (ADR 0131, ADR 0140, ADR 0254): the marks, then, after ` · `,
+/// What `?` says in `*Spaces*` (ADR 0131, ADR 0140): the marks, then, after ` · `,
 /// the keys. A working mark turns through [`crate::sessions::list::SPINNER`], `▶` only with
 /// `[sessions] spinner = false`; a row waiting for the person blinks, unless `[sessions] blink
 /// = false`. Each key is named as the pane's keymap binds it, which a test of its table holds
 /// them to, and `?` itself goes unnamed.
-pub const LEGEND: &str = "⚠ needs input (blinks)  ✗ failed  ⠋ working (▶ when still)  ◆ ready for review  ● done  ○ idle  ■ stopped  → open  ⇄ claude.ai · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  g refresh  </> width  P pin  r resume  k stop  A archive  F finish  D delete  M move worktree (space X?: its branch names X)  R rename  e explain  o open PR  y copy PR link";
+pub const LEGEND: &str = "⚠ needs input (blinks)  ✗ failed  ⠋ working (▶ when still)  ◆ ready for review  ● done  ○ idle  ■ stopped  ⇄ claude.ai · RET show  n/p move  M-n/M-p headings  TAB fold  S-TAB fold all, open all, automatic  ←/→ close/open  q back  c new  w worktree  a add repo  / switch  s group  g refresh  </> width  P pin  r resume  k stop  A archive  F finish  D delete  M move worktree (space X?: its branch names X)  R rename  e explain  o open PR  y copy PR link";
 
 /// How many columns `<` and `>` take from or give to the pane, once each (ADR 0131).
 pub const PANE_STEP: isize = 4;
@@ -43,17 +41,16 @@ pub const PANE_STEP: isize = 4;
 /// quiet row's line (ADR 0140).
 pub const FOLDS: [char; 2] = ['▾', '▸'];
 
-/// The row `line`, a line of the list's text, begins, if it begins one: its indent in cells
-/// past its guides and the open mark (ADR 0254), and its mark (ADR 0140). The one rule the keys and the mouse read rows by.
+/// The row `line`, a line of the list's text, begins, if it begins one: its indent in cells,
+/// and its mark (ADR 0140). The one rule the keys and the mouse read rows by.
 pub fn row_mark(line: impl IntoIterator<Item = char>) -> Option<(usize, char)> {
     let mut indent = 0;
     let first = line.into_iter().find(|c| {
-        let lead = *c == ' ' || *c == OPEN_MARK || GUIDES.contains(*c);
-        indent += usize::from(lead);
-        !lead
+        indent += usize::from(*c == ' ');
+        *c != ' '
     });
     first
-        .filter(|c| ROW_MARKS.contains(*c))
+        .filter(|c| *c == NO_MARK || ROW_MARKS.contains(*c))
         .map(|c| (indent, c))
 }
 
@@ -115,13 +112,13 @@ pub const COMMANDS: &[Command] = &[
     },
     row(
         "sessions-toggle-fold",
-        "Fold or open the space, repository, worktree or group on this row, or the sessions nested under the session on it.",
+        "Fold or open the space, repository, worktree or group on this row, or the sessions nested under the session on it.\n\nWhat it folds or opens stays so, whatever the sessions in it do, until `sessions-cycle-folds`. On a space that shows its busy sessions, it opens the rest first.",
         Reach::Look,
         fold,
     ),
     row(
         "sessions-cycle-folds",
-        "Fold `*Spaces*` to its spaces, then open it down to its worktrees, then everything, in turn.\n\nIt starts from the deepest level an open row shows.",
+        "Fold every space of `*Spaces*`, then open everything in them, then leave it to the list, in turn.\n\nLeft to itself, the list opens the space in front, and of another its busy sessions. What `TAB` folded or opened goes back to that too.",
         Reach::Look,
         cycle_folds,
     ),
@@ -396,8 +393,8 @@ fn close(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     }
 }
 
-/// Line `line` of the selected buffer's indent, in cells past its guides, and its first mark,
-/// if it begins a row.
+/// Line `line` of the selected buffer's indent, in cells, and its first mark, if it begins a
+/// row.
 fn row_at(ctx: &Ctx<'_>, line: usize) -> Option<(usize, char)> {
     let text = ctx.editor.current().1.text();
     if line >= text.line_count() {

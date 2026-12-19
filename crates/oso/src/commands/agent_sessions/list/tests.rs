@@ -172,54 +172,53 @@ fn stops(editor: &mut Editor, name: &str) -> Vec<usize> {
 
 #[test]
 fn headings_are_spaces_worktrees_and_groups_in_the_tree() {
-    let tree = "\
- Spaces                   ▶ 1
- ▾ oso ──────────────── ▶ 1
-   ▾ main  primary    ▶  now
-     ├ ▶ api              now
-     │ └ ○ fork           2m
-     │     waits for you
-     └ ○ web              1h
-   ▸ side  side-branch     3d
-   ▾ 2 quiet
-     ▸ old                9d
- ▾ Other projects ───────── 1
-   ▾ elsewhere (1)
-       ○ far              1h
- ▾ Archived ─────────────── 1
-     ■ gone  oso          2d
+    let tree = "
+ ▾ oso
+   ▾ main
+     ▶  api               now
+        ⚠  fork           2m
+           question · Which one?
+     ○  web               1h
+   ○  side  side-branch    3d
+   ▾  1 other worktree
+     \u{2800}  old              9d
+
+ ▾ Other projects          1
+   ○  far                 1h
+ ▾ Archived                1
+   ■  gone  oso           2d
 ";
     let mut editor = showing(tree);
     assert_eq!(
         stops(&mut editor, "sessions-next-heading"),
-        [1, 2, 7, 8, 9, 10, 11, 13]
+        [1, 2, 8, 11, 13]
     );
     let back = stops(&mut editor, "sessions-previous-heading");
-    assert_eq!(back, [11, 10, 9, 8, 7, 2, 1]);
+    assert_eq!(back, [11, 8, 2, 1]);
     // `M-n` with a count, as `n` takes one.
     let mut editor = showing(tree);
     assert_eq!(
         run(&mut editor, "sessions-next-heading", Args::numeric(3)).0,
         Ok(())
     );
-    assert_eq!(editor.cursor_line(), 7);
-    // `n` stops at every row past its guides, the title and the reason line excepted.
+    assert_eq!(editor.cursor_line(), 8);
+    // `n` stops at every row, that of a worktree no session marks too; not at a blank one, nor
+    // at what a session waits for.
     let mut editor = showing(tree);
     assert_eq!(
         stops(&mut editor, "sessions-next"),
-        [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        [1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14]
     );
 }
 
 #[test]
 fn left_folds_or_goes_to_the_row_above_and_right_opens_or_goes_in() {
-    let tree = "\
- Spaces
- ▾ oso ──────────────── ▶ 1
-   ▾ main  primary    ▶  now
-     ├ ▶ api              now
-     │ └ ○ fork           2m
-     └ ○ web              1h
+    let tree = "
+ ▾ oso
+   ▾ main
+     ▶  api               now
+        ○  fork           2m
+     ○  web               1h
    ▸ side  side-branch     3d
 ";
     let mut editor = showing(tree);
@@ -227,7 +226,7 @@ fn left_folds_or_goes_to_the_row_above_and_right_opens_or_goes_in() {
         let offset = editor.current().1.text().line_start(line);
         editor.current_mut().0.selections = SelectionSet::new(offset);
     };
-    // On a nested session, the session it hangs from; on a session, its worktree.
+    // On a nested session, the session it is under; on a session, its worktree.
     to(&mut editor, 4);
     assert_eq!(run(&mut editor, "sessions-close", Args::NONE).0, Ok(()));
     assert_eq!(editor.cursor_line(), 3);

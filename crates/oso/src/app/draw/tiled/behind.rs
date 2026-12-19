@@ -39,7 +39,7 @@ impl<'a> Behind<'a> {
     }
 }
 
-/// The fills behind a window's text, from the back: `*Spaces*`' bands and the lit beat of its
+/// The fills behind a window's text, from the back: `*Spaces*`' and the lit beat of its
 /// blink, in the side window only (ADR 0140), an annotation's rows by age (ADR 0209), the band
 /// behind an Org buffer's blocks (ADR 0228, step 13), the current line's band, a native session's rows' bands (ADR 0165), a review's bands (added,
 /// removed and changed lines (ADR 0199), a pane's filler rows, their refined words, file headers
@@ -48,14 +48,11 @@ impl<'a> Behind<'a> {
 /// others (ADR 0116), and the regions over the matches.
 fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
     [
-        // `*Spaces*`' bands, in the side window only (ADR 0140).
-        (Face::SessionHeader, &cells.pane.sections[..]),
-        (Face::SessionFrontTint, &cells.pane.tint[..]),
-        // The session shown's, under point's (ADR 0140).
-        (Face::SessionShown, &cells.pane.shown[..]),
+        // `*Spaces*`' fills, in the side window only (ADR 0140).
+        // The session shown's rows, under point's.
+        (Face::SessionFrontTint, &cells.pane.shown[..]),
         (Face::SessionPoint, &cells.pane.point[..]),
-        (Face::SessionPointBar, &cells.pane.bar[..]),
-        // A waiting row's mark and name on the blink's lit beat, over the point's band.
+        // A waiting row's mark on the blink's lit beat, over both.
         (Face::SessionAlertLit, &cells.pane.lit[..]),
         // An annotation's rows by age, behind the current line's band, as Emacs's hl-line
         // shows over `vc-annotate`'s colours (ADR 0209); a dark theme's are its background.
@@ -122,4 +119,4 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 60;
+const FILLS: usize = 57;

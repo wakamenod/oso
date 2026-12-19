@@ -1,6 +1,6 @@
 # 0265. Agents make spaces
 
-- Status: Accepted, amended by 0275; its context's `space-new` by 0136 ("A new space's repository, as amended", 2026-12-16)
+- Status: Accepted, amended by 0275 and 0140 ("A calm pane, as amended", 2026-12-19); its context's `space-new` by 0136 ("A new space's repository, as amended", 2026-12-16)
 - Date: 2026-12-11
 
 ## Context
