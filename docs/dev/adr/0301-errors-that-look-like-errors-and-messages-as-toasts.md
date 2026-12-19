@@ -6,7 +6,7 @@
   header row); amended by 0323 (under "toast", a selected page's tells and one-row asks are
   chips over the live page, and B2 goes ahead). B1 built (2026-12-14, ADR 0315 step 8a); A2
   built (2026-12-18); B2a built (2026-12-18); B2b built (2026-12-19);
-  B2e built (2026-12-19)
+  B2e built (2026-12-19); docs written (2026-12-19)
 - Date: 2026-12-13
 
 ## Context
@@ -290,6 +290,15 @@ through the orchestrator).
 - **Public API:** unchanged. No `unsafe`, dependency or asset.
 - **e2e:** `config.rs` gains a flow: the window takes the row when the file says `"toast"`, what
   `get-state` says of messages and prompts stays, and the row comes back with `"echo"`.
+
+### Docs (2026-12-19)
+
+- The echo area section is in `docs/dev/ui.md`; there is no `docs/user/ui.md`, which step 5
+  named. It says what shows where under `"toast"`, over a page too, and so do its passages on
+  the frame, a page's chips and a frame of two rows.
+- `docs/user/daily-use.md` says it for the person, under "Messages as toasts". Where the rest of
+  both files says "the echo area", what stands for it under `"toast"` is meant, so those passages
+  stay as they are.
 
 ## Verification without window runs on the MacBook
 

@@ -1946,17 +1946,22 @@ A toast takes up to half the window's width and two rows, or one where the windo
 longer message is cut with `…`. `C-h e` shows `*Messages*`, which keeps most of them whole, but
 not those that may quote what you typed, such as an undefined key's. An error's toast has its
 edge and a crossed circle in the error colour, as an error on the echo row has. The next key
-clears it. The frame has no echo row then, and the windows take its cells. Keys you are typing,
-such as `C-x-`, and an undo's progress show in a small toast at the bottom left of the window,
-just above the list of keys after a prefix while it shows, or at its top left while the cursor
-is on that row. A jump's prompt shows where a message does. isearch and query-replace read in a
-one-row card at the bottom of the window, or at its top while the cursor is on its last row, and
-what an input method composes shows there too. While the window you type in shows a web page, a
-message or the keys you are typing show in the same small toasts over the page, which keeps
-working, and the frame's warnings start the chip at its top right; find in page, and any other
-question of one row, reads in a card at the page's bottom. On a narrow page the card cuts its
-label and leaves the keys out; a yes or no question that does not fit there whole opens as a
-float, and the page stays still until you answer. A change applies at once.
+clears it.
+
+The frame has no echo row then, and the windows take its cells. Where this guide says that the
+echo area says something, a toast says it. Keys you are typing, such as `C-x-`, and an undo's
+progress show in a small toast at the bottom left of the window, just above the list of keys
+after a prefix while it shows, or at its top left while the cursor is on that row. A jump's
+prompt shows where a message does. isearch and query-replace read in a one-row card at the
+bottom of the window, or at its top while the cursor is on its last row, and what an input
+method composes shows there too.
+
+While the window you type in shows a web page, a message or the keys you are typing show in the
+same small toasts over the page, which keeps working, and the frame's warnings start the chip at
+its top right; find in page, and any other question of one row, reads in a card at the page's
+bottom. On a narrow page the card cuts its label and leaves the keys out; a yes or no question
+that does not fit there whole opens as a float, and the page stays still until you answer. A
+change applies at once.
 
 ## The keys after a prefix
 
@@ -1966,8 +1971,9 @@ that leads to more keys shows as `+prefix`, and one that opens a menu as `+` and
 name. Type a key as usual and the list goes; a key such as `C-x r` shows its own list at once.
 
 `C-h` after a prefix shows the list without waiting. When the list does not fit, its last row
-says `1 of 3 · C-h for more`: `C-h` then asks on the echo row, and `n` shows the next page, `p`
-the previous one, `u` takes back the last key you typed, and `C-g` quits.
+says `1 of 3 · C-h for more`: `C-h` then asks on the echo row, or in the small toast with the
+keys you typed, and `n` shows the next page, `p` the previous one, `u` takes back the last key
+you typed, and `C-g` quits.
 
 ```toml
 [key-list]
@@ -2226,7 +2232,7 @@ to where you were. Its prompt reads on the echo row at the bottom of the frame, 
 toasts](#messages-as-toasts) in a card at the page's bottom, so the page stays live above it. So
 does any other prompt of one row you open while a page is selected, such as `M-g g`; a prompt
 with a list floats over the page, which stays still until it closes. A message takes the echo
-row until your next key.
+row until your next key; as a toast, it leaves the prompt where it is.
 
 A zoom goes along Chromium's steps, from 25% to 500%, and the echo area says it: `Zoom 125%`.
 It is kept for the page's site, its exact host (`docs.example.com` apart from `example.com`):
