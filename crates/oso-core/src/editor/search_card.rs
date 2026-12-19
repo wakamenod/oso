@@ -17,7 +17,11 @@ impl Editor {
     /// `[ui] messages = "toast"`, as the host's settings say: isearch's and query-replace's
     /// line reads in the search card, not on the echo row (ADR 0301, B2).
     pub fn set_toasts(&mut self, on: bool) {
-        self.toasts = on;
+        if self.toasts != on {
+            self.toasts = on;
+            // A one-row ask over a page reads on another row (ADR 0323).
+            self.relayout_prompt();
+        }
     }
 
     /// Whether `[ui] messages = "toast"` holds, as [`Editor::set_toasts`] last said.

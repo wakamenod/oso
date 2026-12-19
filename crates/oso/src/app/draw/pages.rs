@@ -20,7 +20,14 @@ use super::tiled::{self, Part, pane_id};
     test,
     all(feature = "browser", target_os = "macos", target_arch = "aarch64")
 ))]
+mod ask;
+#[cfg(any(
+    test,
+    all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+))]
 mod dress;
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub(in crate::app) use ask::PageAsk;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 pub(in crate::app) use dress::{Corner, PageDress, PageTell, page_dresses};
 
@@ -167,9 +174,18 @@ pub(super) fn covered(
         else {
             continue;
         };
-        // A toast over the page is under its chip, which shows it live (ADR 0323).
+        // A toast over the page, and an ask on its ask line, are under chips, which show them
+        // over the live page (ADR 0323).
+        let ask = (editor
+            .prompt_on_ask_line()
+            .then(|| editor.prompt_layout())
+            .flatten())
+        .map(|layout| super::float::ask_panel(layout.regions.outer));
+        let under_the_ask =
+            |pane: &Pane<'_>| ask.is_some_and(|ask| within(pane.region, ask) == pane.region);
         let floats = (list.iter())
-            .filter(|pane| pane.layer >= Layer::FLOAT && !super::toast::under_a_chip(pane.id));
+            .filter(|pane| pane.layer >= Layer::FLOAT && !super::toast::under_a_chip(pane.id))
+            .filter(|pane| !under_the_ask(pane));
         if floats
             .into_iter()
             .any(|pane| overlap(drawn_over(pane), text))
@@ -489,6 +505,17 @@ mod tests {
             .unwrap();
         assert!(editor.prompt_on_echo_row());
         assert_eq!(covers(&editor), [], "an ask on the echo row");
+        // Nor on the page's ask line, under its chip, a message's chip over it or not
+        // (ADR 0323); a list there still does.
+        editor.set_toasts(true);
+        assert!(editor.prompt_on_ask_line());
+        assert_eq!(covers(&editor), [], "an ask on the ask line");
+        editor.message("Zoom 125%");
+        assert_eq!(covers(&editor), [], "and a message");
+        editor.quit();
+        editor.open_prompt("Open: ", list).unwrap();
+        assert_eq!(covers(&editor), [window], "a list, under toasts");
+        editor.set_toasts(false);
         editor.quit();
         editor.select_window(tree);
         editor

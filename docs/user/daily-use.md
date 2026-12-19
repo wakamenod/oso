@@ -1951,7 +1951,8 @@ and query-replace read in a one-row card at the bottom of the window, or at its 
 cursor is on its last row, and what an input method composes shows there too. While the window
 you type in shows a web page, a message or the keys you are typing show in the same small toasts
 over the page, which keeps working, and the frame's warnings start the chip at its top right;
-find in page still reads on the echo row. A change applies at once.
+find in page, and any other question of one row, reads in a card at the page's bottom, or on the
+echo row where the page is too narrow for it. A change applies at once.
 
 ## The keys after a prefix
 

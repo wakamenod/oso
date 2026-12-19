@@ -19,7 +19,7 @@
 //!   panes are (ADR 0298), under either layout.
 //! - Under `[ui] messages = "toast"`, the selected page's chip starts with the frame's
 //!   warnings, and a message or a tell shows in a toast's chip of its own, at the cells its
-//!   toast takes in the page's window (ADR 0323).
+//!   toast takes in the page's window, and a one-row ask on the ask line's (ADR 0323).
 
 use oso_core::buffer::PageSecurity;
 use oso_core::editor::{Editor, Status};
@@ -27,7 +27,9 @@ use oso_core::frame::CellRect;
 use oso_core::window::WindowId;
 use oso_render::Face;
 
+use super::super::Cells;
 use super::super::toast::Toast;
+use super::ask::{PageAsk, page_ask};
 
 use super::super::tiled::in_use::is_in_use;
 use super::super::tiled::modeline::agent_face;
@@ -51,6 +53,8 @@ pub(in crate::app) struct PageDress {
     pub(in crate::app) chip: Option<(Corner, Vec<(String, Face)>)>,
     /// A toast's chip, the selected page's under toasts (ADR 0323).
     pub(in crate::app) tell: Option<PageTell>,
+    /// The ask line, the selected page's while a one-row ask reads there (ADR 0323).
+    pub(in crate::app) ask: Option<PageAsk>,
 }
 
 /// A toast over a selected page, as its chip draws it (ADR 0323).
@@ -81,11 +85,19 @@ fn page_tell(editor: &Editor, status: &Status) -> Option<PageTell> {
     })
 }
 
-/// What is drawn over each tiled window's page, of `statuses`, the frame's, into `out`; a page
-/// in a window not in use is dimmed while `dim` is over 0.
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+impl super::super::View {
+    /// What the last frame kept, for what is drawn over its pages.
+    pub(in crate::app) fn frame_cells(&self) -> &Cells {
+        &self.cells
+    }
+}
+
+/// What is drawn over each tiled window's page, of `statuses` and `cells`, the frame's, into
+/// `out`; a page in a window not in use is dimmed while `dim` is over 0.
 pub(in crate::app) fn page_dresses(
     editor: &Editor,
-    statuses: &[(WindowId, Status)],
+    (statuses, cells): (&[(WindowId, Status)], &Cells),
     dim: f32,
     out: &mut Vec<PageDress>,
 ) {
@@ -135,6 +147,7 @@ pub(in crate::app) fn page_dresses(
             dimmed: dim > 0.0 && undocked >= 2 && !is_in_use(editor, in_use, *id),
             chip: chip.filter(|(_, spans)| !spans.is_empty()),
             tell: selected.then(|| page_tell(editor, status)).flatten(),
+            ask: selected.then(|| page_ask(editor, cells)).flatten(),
         });
     }
 }

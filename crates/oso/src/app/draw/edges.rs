@@ -158,7 +158,8 @@ pub(super) struct Edges<'a> {
     source: [Span<'a>; 2],
     keys: [Span<'a>; 4 * MAX_KEYS],
     key_spans: usize,
-    /// Where the keys go on the echo row a prompt reads on, if they do (ADR 0315, Q7).
+    /// Where the keys go on the one row a prompt reads on, the echo row (ADR 0315, Q7) or a
+    /// page's ask line (ADR 0323), if they do.
     on_row: Option<CellRect>,
 }
 
@@ -220,7 +221,8 @@ impl<'a> Edges<'a> {
         let mut on_row = None;
         let (regions, anchor, owner) = if let Some(prompt) = editor.prompt() {
             let layout = editor.prompt_layout()?;
-            on_row = editor.prompt_on_echo_row().then_some(layout);
+            let one_row = editor.prompt_on_echo_row() || editor.prompt_on_ask_line();
+            on_row = one_row.then_some(layout);
             let regions = layout.regions;
             if let Some(source) = editor.prompt_source(prompt.id()) {
                 edges.request(source);
@@ -270,7 +272,7 @@ impl<'a> Edges<'a> {
         Some(edges)
     }
 
-    /// Places the keys at the end of the echo row `layout` reads on, past all it shows, as many
+    /// Places the keys at the end of the one row `layout` reads on, past all it shows, as many
     /// of them as fit there after a gap (ADR 0315, Q7).
     fn place_on_row(&mut self, layout: &PromptLayout) {
         let row = layout.regions.outer;

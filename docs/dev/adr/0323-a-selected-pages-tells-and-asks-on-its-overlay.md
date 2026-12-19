@@ -1,6 +1,7 @@
 # 0323. A selected page's tells and one-row asks on its overlay
 
-- Status: Accepted (the author, 2026-12-19, through the orchestrator). B2c built (2026-12-19)
+- Status: Accepted (the author, 2026-12-19, through the orchestrator). B2c built (2026-12-19);
+  B2d built (2026-12-19)
 - Date: 2026-12-19
 
 ## Context
@@ -204,3 +205,44 @@ page keeps painting and takes its clicks, wheel and pointer as before.
   still not drawn in them, as before.
 - **Public API:** `Editor::toasts` and `Editor::echo_as_tell`. No `unsafe`, dependency or
   asset; `get-state`'s `echo` and the agent channel are unchanged.
+
+### B2d: the ask line (2026-12-19)
+
+- **The line** is the page's bottom row, two cells in from each side, its panel a cell wider, as
+  the search card's. `Editor::prompt_on_ask_line` says whether the innermost prompt reads
+  there. The prompt's layout is on those cells, so the input method's cursor area, what it
+  composes, `get-state`'s prompt region and the agent's screen follow from it.
+- **The chip** is made of the panes the frame draws of the ask under the page's view, so the
+  window and a capture say the same: the label, the answer as scrolled, its cursor's box, a
+  region, a default, a message and the keys. Each character that is not ASCII is placed at its
+  own cell, so the box and a composition's underlines are where the input method is told they
+  are. A passphrase reaches the chip as its stars. `Debug` of what the chip holds leaves the
+  typed text out.
+- **The page stays live:** the ask's panes do not count as covering it. A list still does.
+- **A message while an ask reads** shows as its chip, and the ask stays. B2c, as merged, hid an
+  ask on the echo row until the next key while a message's chip showed; a test now opens both.
+- **A tell** goes above the line while an ask reads.
+- **End-to-end flows (a correction).** "REVIEW.md gates" says B2d's flows for find in page run
+  in CI. They cannot: the end-to-end builds have no browser, so no flow opens a page. Unit
+  tests cover the line's cells, the input method's area and composition, the chip's contents
+  and its picture. One run in the running app, in front, showed the chip over a live page with
+  a search's count, a composition, an error's chip and a tell, and the input method's area at
+  the composition's first cell. The flows for isearch, for prompts in ordinary windows and for
+  the input method are unchanged.
+- **The budget**, typing in find in page, dev builds, one run of 80 keys each: the key-to-frame
+  median was 1.99 ms on the echo row before B2d and 1.78 ms on the ask line, p95 2.25 and
+  1.92 ms. `take-timings` stops when the frame is presented, and the chip is painted just after
+  it, so those leave the chip out. Painting the chip's picture, timed alone with optimisation
+  on, takes a median of 0.16 ms at scale 1 and 0.29 ms at scale 2 (0.93 and 2.60 ms in a dev
+  build). Handing the picture to the window system is not measured.
+- **Public API:** `Editor::prompt_on_ask_line`. No `unsafe`, dependency or asset.
+
+**A page too narrow for the line (decided for B2e).** The line needs a page 48 columns wide, a
+prompt's float's 44 and its margins. On a narrower one, an ask reads on the echo row, as before
+B2d, but B2e removes that row under `"toast"`. The author chose (2026-12-19) that the line takes
+a narrower page too: the label is cut with `…`, the answer keeps at least 8 cells and the keys
+are left out, so the page stays live and nothing moves. Not chosen:
+
+- The frame's bottom row comes back while such an ask reads: every window is resized at each
+  ask.
+- The ask is a float there: the page freezes into a snapshot while one types.

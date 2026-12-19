@@ -12,15 +12,15 @@
 //! - A page's overlay is made only while the window has the focus, and kept from then on: a
 //!   page opened while oso is in the background gets its dim and chip when oso is in front.
 //! - Under `[ui] messages = "toast"`, a toast's chip, a panel with an edge, goes at the pixels of
-//!   the cells its toast takes in the page's window (ADR 0323).
+//!   the cells its toast takes in the page's window, and the ask line's at its (ADR 0323).
 
 use oso_platform::text::TextSystem;
 use oso_platform::window::OverlayChip;
 use oso_render::Face;
 
 use super::super::super::App;
-use super::super::super::draw::{Corner, PageDress, PageTell, page_dresses};
-use chips::{Picture, Run, paint, paint_panel};
+use super::super::super::draw::{Corner, PageAsk, PageDress, PageTell, page_dresses};
+use chips::{Line, Picture, Run, paint, paint_line, paint_panel};
 
 mod chips;
 
@@ -31,6 +31,28 @@ pub(in crate::app::browser) struct Dressed {
     dim: Option<([u8; 3], f32)>,
     chip: Option<Chip>,
     tell: Option<TellChip>,
+    ask: Option<AskChip>,
+}
+
+/// The ask line's chip as asked for (ADR 0323, section 4): its place and size in pixels from
+/// the page's top left, what is on it, its fill and its edge's colour, at the window's scale
+/// (its bits).
+#[derive(Clone, PartialEq, Eq)]
+struct AskChip {
+    rect: [u32; 4],
+    line: Line,
+    fill: [u8; 3],
+    edge: [u8; 3],
+    scale: u64,
+}
+
+impl std::fmt::Debug for AskChip {
+    /// Leaves out what the person typed.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AskChip")
+            .field("rect", &self.rect)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A toast's chip as asked for (ADR 0323): its place and size in pixels from the page's top
@@ -82,7 +104,12 @@ impl App {
         let mut engine = self.browser.engine.borrow_mut();
         let super::super::Engine { pages, dress, .. } = &mut *engine;
         let mut dresses = std::mem::take(&mut dress.dresses);
-        page_dresses(&self.editor, &self.statuses, dim, &mut dresses);
+        page_dresses(
+            &self.editor,
+            (&self.statuses, view.frame_cells()),
+            dim,
+            &mut dresses,
+        );
         let Some(theme) = oso_render::theme::themes()
             .get(self.editor.drawn_theme())
             .copied()
@@ -102,22 +129,12 @@ impl App {
             let shown = dresses.iter().find(|dress| dress.window == window);
             let wanted = Dressed {
                 dim: shown.filter(|dress| dress.dimmed).map(|_| (paper, dim)),
-                chip: shown
-                    .and_then(|dress| dress.chip.as_ref())
-                    .map(|(corner, spans)| {
-                        let runs = (spans.iter())
-                            .map(|(text, face)| (text.clone(), ink(*face)))
-                            .collect();
-                        Chip {
-                            corner: *corner,
-                            runs,
-                            fill,
-                            width,
-                            scale: scale.to_bits(),
-                        }
-                    }),
+                chip: (shown.and_then(|dress| dress.chip.as_ref()))
+                    .map(|chip| status_chip(chip, (fill, &ink), width, scale)),
                 tell: (shown.and_then(|dress| dress.tell.as_ref()))
                     .map(|tell| tell_chip(tell, grid, (fill, &ink), scale)),
+                ask: (shown.and_then(|dress| dress.ask.as_ref()))
+                    .and_then(|ask| ask_chip(ask, grid, &theme, scale)),
             };
             if page.dressed.as_ref() == Some(&wanted) {
                 continue;
@@ -158,6 +175,25 @@ impl App {
     }
 }
 
+/// The chip of `spans` in `corner`, on `fill`, its faces in `ink`'s colours, over a page `width`
+/// pixels wide, at `scale`.
+fn status_chip(
+    (corner, spans): &(Corner, Vec<(String, Face)>),
+    (fill, ink): ([u8; 3], &dyn Fn(Face) -> [u8; 3]),
+    width: u32,
+    scale: f64,
+) -> Chip {
+    Chip {
+        corner: *corner,
+        runs: (spans.iter())
+            .map(|(text, face)| (text.clone(), ink(*face)))
+            .collect(),
+        fill,
+        width,
+        scale: scale.to_bits(),
+    }
+}
+
 /// The toast's chip `tell` asks for, on `fill`, its faces in `ink`'s colours, its place by
 /// `grid`, at `scale`.
 fn tell_chip(
@@ -172,7 +208,7 @@ fn tell_chip(
         Face::FloatEdge
     };
     TellChip {
-        rect: pixels(grid, tell),
+        rect: pixels(grid, tell.cells),
         rows: (tell.rows.iter())
             .map(|row| row.iter().map(|(text, face)| (text.clone(), ink(*face))))
             .map(Iterator::collect)
@@ -184,7 +220,7 @@ fn tell_chip(
 }
 
 /// The pictures of `wanted`'s chips, by `system`, each with its top left over the page: the
-/// status chip's, then the toast's.
+/// status chip's, then the toast's, then the ask line's.
 fn pictures(system: &mut dyn TextSystem, wanted: &Dressed) -> Vec<(u32, u32, Picture)> {
     let status = (wanted.chip.as_ref()).and_then(|chip| place(system, chip));
     let tell = (wanted.tell.as_ref()).and_then(|tell| {
@@ -206,7 +242,12 @@ fn pictures(system: &mut dyn TextSystem, wanted: &Dressed) -> Vec<(u32, u32, Pic
         let chip = status.as_ref().map(|(_, top, chip)| (*top, chip.height));
         (x, under(chip, y), picture)
     });
-    status.into_iter().chain(tell).collect()
+    let ask = (wanted.ask.as_ref()).and_then(|ask| {
+        let [x, y, width, height] = ask.rect;
+        paint_line(system, &ask.line, (ask.fill, ask.edge), (width, height))
+            .map(|picture| (x, y, picture))
+    });
+    status.into_iter().chain(tell).chain(ask).collect()
 }
 
 /// Where a toast's chip asked for at `y` starts, under the status chip, its top and height in
@@ -216,16 +257,44 @@ fn under(status: Option<(u32, u32)>, y: u32) -> u32 {
     status.map_or(y, |(top, height)| y.max(top + height))
 }
 
-/// Where `tell`'s panel goes over its page, in pixels from the page's top left, by `grid`, the
-/// window's: its left, top, width and height.
-fn pixels(grid: oso_core::frame::PixelGrid, tell: &PageTell) -> [u32; 4] {
+/// The ask line's chip `ask` asks for, in `theme`'s colours, its place by `grid`, at `scale`.
+fn ask_chip(
+    ask: &PageAsk,
+    grid: oso_core::frame::PixelGrid,
+    theme: &oso_render::theme::Theme,
+    scale: f64,
+) -> Option<AskChip> {
+    let ink = |face: Face| theme.face_srgb(face).0;
+    let (on, caret) = theme.face_srgb(Face::Cursor);
+    let composed = ask.composed.clone();
+    Some(AskChip {
+        rect: pixels(grid, ask.cells?),
+        line: Line {
+            fills: (ask.fills.iter())
+                .map(|(cells, face)| (cells.clone(), theme.face_srgb(*face).1))
+                .collect(),
+            texts: (ask.texts.iter())
+                .map(|(column, text, face)| (*column, text.clone(), ink(*face)))
+                .collect(),
+            caret: ask.caret.clone().map(|cells| (cells, on, caret)),
+            composed: composed.map(|cells| (cells, ink(Face::Preedit))),
+        },
+        fill: theme.face_srgb(Face::Float).1,
+        edge: ink(Face::FloatEdge),
+        scale: scale.to_bits(),
+    })
+}
+
+/// Where a panel of `cells` goes over its page, in pixels from the page's top left, by `grid`,
+/// the window's: its left, top, width and height.
+fn pixels(grid: oso_core::frame::PixelGrid, cells: oso_core::frame::CellRect) -> [u32; 4] {
     let origin = grid.rect(oso_core::frame::CellRect {
         row: 0,
         column: 0,
         rows: 1,
         columns: 1,
     });
-    let rect = grid.rect(tell.cells);
+    let rect = grid.rect(cells);
     let whole = |pixels: f32| pixels.round().max(0.0) as u32;
     [
         whole(rect.x - origin.x),
