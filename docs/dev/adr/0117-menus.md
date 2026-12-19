@@ -912,13 +912,13 @@ What holds now:
 
 - **What each entry says (Q30):** what the key does, in a few plain words, `swap cursor and mark`,
   ending in `…` where it asks for something next. The words are oso's own, in one table,
-  `bindings/key_names.rs`, for the global keys and those of text, sessions, terminals, Org,
-  Markdown and PDFs. A command with none shows its name, in the last group, as those on Dired's
-  marks, an image's size and a commit's message do until they get words. Keys that run the same
+  `bindings/key_names.rs`, which has words for every command oso's own keys run after a prefix. One
+  without them, on a key the person binds, shows its name, in the last group. Keys that run the same
   command share an entry.
 - **In groups:** Files, Buffers, Windows, Edit and so on, each under its title, in an order of their
   own. A command is in its group whatever key runs it, so a key the person binds is with its kind. A
-  group of one goes with the last one, Other. With 8 entries or fewer there are no titles.
+  group of one goes with the last one, Other. With 8 entries or fewer, or with one group, there are
+  no titles.
 - **A prefix or a menu** says what it holds, `registers ›`, in `KeyListPrefix`. One with no words says
   how many keys it has, `3 more keys`, and a menu of the person's own says its title.
 - **Its first row** says the keys typed, the prefix argument before them, and what the prefix is
@@ -939,8 +939,9 @@ What holds now:
 - **Cost:** as before, the entries are worked out when the list shows and when the prefix changes, and
   it is laid out each frame only while it shows.
 
-A test checks that each name in the table is of a command, a prefix or a menu oso has, so that a
-renamed command leaves none behind.
+Tests check that each name in the table is of a command, a prefix or a menu oso has, so that a
+renamed command leaves none behind, and that each of oso's own keys after a prefix has words and
+each such prefix a title, so that a new command never shows its bare name.
 
 ## The author's choices
 
