@@ -142,7 +142,7 @@ impl<'a> Parts<'a> {
             kill,
             breaks: editor.kill_list_open(),
             search_rows,
-            chips: layout.keys.map(|key| (key, Face::Key)),
+            chips: layout.keys.map(|key| (letter(key), Face::MenuKey)),
         })
     }
 
@@ -242,11 +242,11 @@ impl<'a> Parts<'a> {
         let mut at = y.column;
         // A key the question does not have takes no cells, and is skipped.
         let parts = [
-            (y, ["", minibuffer::KEYS[0]], Face::Key),
+            (y, ["", minibuffer::KEYS[0]], Face::MenuKey),
             (yes, [" ", verbs[0]], Face::Prompt),
-            (n, ["", minibuffer::KEYS[1]], Face::Key),
+            (n, ["", minibuffer::KEYS[1]], Face::MenuKey),
             (no, [" ", verbs[1]], Face::Prompt),
-            (w, ["", minibuffer::KEYS[2]], Face::Key),
+            (w, ["", minibuffer::KEYS[2]], Face::MenuKey),
             (
                 other,
                 [" ", third.map_or("", |third| third.verb)],
@@ -561,6 +561,16 @@ fn fill(parts: &Parts<'_>) -> FloatFill {
         FloatFill::Surface
     } else {
         FloatFill::Prompt
+    }
+}
+
+/// The cell of the letter in a question's `key`, a blank at each side of it, which its chip is on
+/// as a menu's is (ADR 0326). A key the question does not have takes none.
+fn letter(key: CellRect) -> CellRect {
+    CellRect {
+        column: key.column + usize::from(key.columns > 2),
+        columns: key.columns.saturating_sub(2),
+        ..key
     }
 }
 

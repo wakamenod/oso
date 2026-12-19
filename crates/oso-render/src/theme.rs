@@ -1426,12 +1426,6 @@ pub(crate) mod tests {
             // (ADR 0299).
             (Face::Prompt, [0.52, 0.57, 0.74, 1.0], float),
             (Face::Field, [0.159, 0.2384, 0.5089, 1.0], bg),
-            // A key's chip stands a step darker than a prompt's panel instead (ADR 0241).
-            (
-                Face::Key,
-                [0.73, 0.77, 0.88, 1.0],
-                [0.0423, 0.0452, 0.0704, 1.0],
-            ),
             // A list's match, annotation and key are the nearest colours that meet their
             // floors on a surface's fill instead (ADR 0299).
             (Face::CompletionPrompt, [0.114, 0.680, 0.429, 1.0], bg),
@@ -1580,8 +1574,8 @@ pub(crate) mod tests {
                 (Face::Card, behind_text),
                 (Face::CardTitle, theme.background(Face::Card)),
                 (Face::Boxed, behind_text),
-                // A key's chip and an input field sit on a prompt's panel (ADR 0241).
-                (Face::Key, theme.panel().prompt),
+                // A question's key's chip and an input field sit on a prompt's panel (ADR 0241).
+                (Face::MenuKey, theme.panel().prompt),
                 (Face::Field, theme.panel().prompt),
                 (Face::Field, float),
                 (Face::CurrentLine, behind_text),
@@ -1647,8 +1641,8 @@ pub(crate) mod tests {
         }
     }
 
-    /// A prompt's panel is lit apart from the text, its words read on it, and a question's key
-    /// chips stand a step off it with their letters readable (ADR 0241).
+    /// A prompt's panel is lit apart from the text, its words read on it (ADR 0241), and a
+    /// question's key chips are marks on it with their letters readable (ADR 0326).
     #[test]
     fn a_prompts_panel_stands_out_and_its_words_and_keys_read_on_it() {
         const STEP: f32 = 0.06;
@@ -1663,10 +1657,10 @@ pub(crate) mod tests {
                 let ratio = contrast(over(theme.foreground(face), fill), fill);
                 assert!(ratio >= LABEL, "{name}: {face:?} on the panel {ratio:.2}");
             }
-            let chip = theme.background(Face::Key);
-            let step = (lightness(chip) - lightness(fill)).abs();
-            assert!(step >= STEP, "{name}: a key's chip on the panel {step:.3}");
-            let ratio = contrast(over(theme.foreground(Face::Key), chip), chip);
+            let chip = theme.background(Face::MenuKey);
+            let ratio = contrast(chip, fill);
+            assert!(ratio >= 3.0, "{name}: a key's chip on the panel {ratio:.2}");
+            let ratio = contrast(over(theme.foreground(Face::MenuKey), chip), chip);
             assert!(ratio >= LABEL, "{name}: a key on its chip {ratio:.2}");
         }
     }
@@ -1762,30 +1756,27 @@ pub(crate) mod tests {
         }
     }
 
-    /// A menu's key chips are marks on its panel, the text's background, and on the box that
-    /// marks the default head's row, at 3:1, and the three kinds are told apart by their fills
-    /// (ADR 0117).
+    /// A menu's filled chip is a mark on its panel and on the box that marks the default head's row,
+    /// at 3:1, and on a request's. A quiet one is a ground and no mark, so its letter is read on it,
+    /// as `pairs` holds, and the two kinds are told apart by their fills (ADR 0117, ADR 0326).
     #[test]
-    fn a_menus_key_chips_stand_out_on_its_panel_and_apart() {
-        let chips = [Face::MenuKey, Face::MenuKeyStay, Face::MenuKeySwitch];
+    fn a_menus_filled_chips_stand_out_on_its_panel_and_from_the_quiet_ones() {
         for theme in &themes() {
             let name = theme.name();
+            let filled = theme.background(Face::MenuKey);
             for under in [
                 Face::Text,
+                Face::Float,
                 Face::CompletionSelected,
                 Face::Card,
                 Face::CardTitle,
             ] {
-                for chip in chips {
-                    let ratio = contrast(theme.background(chip), theme.background(under));
-                    assert!(ratio >= 3.0, "{name}: {chip:?} on {under:?} {ratio:.2}");
-                }
+                let ratio = contrast(filled, theme.background(under));
+                assert!(ratio >= 3.0, "{name}: on {under:?} {ratio:.2}");
             }
-            for (i, a) in chips.iter().enumerate() {
-                for b in &chips[i + 1..] {
-                    let apart = distance(theme.background(*a), theme.background(*b));
-                    assert!(apart >= 0.09, "{name}: {a:?} and {b:?} {apart:.3}");
-                }
+            for quiet in [Face::MenuKeyStay, Face::MenuKeySwitch] {
+                let ratio = contrast(filled, theme.background(quiet));
+                assert!(ratio >= 3.0, "{name}: beside {quiet:?} {ratio:.2}");
             }
         }
     }

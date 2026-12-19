@@ -43,7 +43,8 @@ pub enum Face {
     /// An input field in a float: the text's background, and its outline in the foreground
     /// (ADR 0075).
     Field,
-    /// A key's chip, such as a question's `y`, and the key on it.
+    /// A key to press with no chip of its own, such as those on a float's edge, in the accent
+    /// (ADR 0326).
     Key,
     /// The region between a mark and its cursor (ADR 0071). Only its background
     /// is drawn, behind the text, which keeps its own face.
@@ -109,9 +110,10 @@ pub enum Face {
     JumpLabel,
     /// The keys of a jump's label after its first, in a fill of their own, as strong.
     JumpLabelNext,
-    /// A menu head's key and its chip (ADR 0117): a head that closes the menu.
+    /// A key that ends what shows it, and its chip, filled with the accent (ADR 0326): a menu's
+    /// head that closes it (ADR 0117), a question's answer or a request's.
     MenuKey,
-    /// The key and chip of a head that keeps the menu open, in a red hue.
+    /// The key and quiet chip of a head that keeps the menu open.
     MenuKeyStay,
     /// The key and chip of a switch, and the chip of a switch's `[x]` while it is on.
     MenuKeySwitch,

@@ -28,13 +28,13 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::Prompt => (FgPrompt, BgFloat),
         Face::Question => (FgQuestion, BgFloat),
         Face::Field => (FieldOutline, BgMain),
-        Face::Key => (FgKey, BgKey),
+        Face::Key => (Accent, BgKey),
         Face::Region => (FgMain, BgRegion),
         // A completion's float is filled with the text's background (ADR 0076).
         Face::CompletionSelected => (FgMain, BgSelected),
         Face::CompletionMatch => (Gold, BgMain),
         Face::CompletionAnnotation => (Slate, BgMain),
-        Face::CompletionBinding => (Azure, BgMain),
+        Face::CompletionBinding => (Accent, BgMain),
         Face::CompletionPrompt => (Teal, BgMain),
         Face::SearchMatch => (FgMain, BgMatch),
         Face::SearchCurrent => (FgMain, BgCurrent),
@@ -67,10 +67,11 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::JumpLabel => (FgJump, BgJump),
         Face::JumpLabelNext => (FgJumpNext, BgJumpNext),
         // A menu's float is a completion's panel, on the text's background (ADR 0117).
-        Face::MenuKey => (FgMenuKey, BgMenuKey),
-        Face::MenuKeyStay => (FgMenuKey, BgMenuStay),
-        Face::MenuKeySwitch => (FgMenuKey, BgMenuSwitch),
-        Face::MenuTitle => (Azure, BgMain),
+        // A key that ends what shows it is a filled chip, and one that does not a quiet one
+        // (ADR 0326).
+        Face::MenuKey => (FgMenuKey, Accent),
+        Face::MenuKeyStay | Face::MenuKeySwitch => (Accent, BgKey),
+        Face::MenuTitle => (FgPrompt, BgMain),
         Face::MenuNote => (Slate, BgMain),
         // A review's rows (ADR 0122): each text face on its band, which the window fills behind
         // the rows in view. The refined words' bands are fills only, behind their line's text.
@@ -290,7 +291,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // An echo area's error and its mark, in the same red (ADR 0301).
         Face::EchoError => (Terminal(9), BgMain),
         // The key list's rows are on a list's surface (ADR 0117, ADR 0299).
-        Face::KeyListPrefix => (SynKeyword, BgFloat),
+        Face::KeyListPrefix => (Accent, BgFloat),
         // A card's edge (ADR 0298), on the text's background: its foreground is derived from the
         // theme's colours in `edges.rs`, this stands for it in nothing drawn. The one in use's is
         // the accent (ADR 0326).
@@ -308,8 +309,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
 /// A session's state's colour (ADR 0131, as amended), by what it means: amber for what needs
 /// the person, green for work under way, red for a failure, purple for work to review, blue for
 /// work done, brown for an idle session, and quiet in a prompt's dim colour, each on the text's
-/// background; the space in front's name in the hue of an agent's comment, which no state uses
-/// (Azure falls short on dusk's band).
+/// background; the space in front's name in the hue of an agent's comment, which no state uses.
 fn session(face: Face) -> Name {
     match face {
         Face::SessionAlert => Name::Warning,

@@ -289,7 +289,7 @@ fn under_toasts_a_one_row_ask_is_the_ask_line_s_chip() {
     assert_eq!(ask.composed.unwrap().0, 19..23);
 }
 
-/// A passphrase shows its stars, a question its keys, filled.
+/// A passphrase shows its stars, a question its keys, each letter's cell filled (ADR 0326).
 #[test]
 fn the_ask_line_masks_a_passphrase_and_fills_a_question_s_keys() {
     let (mut editor, _) = frame(WindowLine::Header, true, PageSecurity::Https);
@@ -308,7 +308,10 @@ fn the_ask_line_masks_a_passphrase_and_fills_a_question_s_keys() {
     let ask = dresses(&editor, 0.0)[0].ask.clone().unwrap();
     assert!(asked(&editor).0.starts_with(" Lend the page?"));
     let keys: Vec<Face> = ask.fills.iter().map(|(_, face)| *face).collect();
-    assert_eq!(keys, [Face::Key, Face::Key]);
+    assert_eq!(keys, [Face::MenuKey, Face::MenuKey]);
+    let line = asked(&editor).0;
+    let filled = ask.fills.iter().map(|(cells, _)| &line[cells.clone()]);
+    assert_eq!(filled.collect::<Vec<_>>(), ["y", "n"]);
     assert_eq!(ask.caret, None);
 }
 

@@ -227,8 +227,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   answer given again moves to the front. A prompt opened while a buffer that may hold secrets
   is shown keeps none.
 - A prompt can open from a prompt, 8 deep. Only the innermost shows, its depth first: `[2]`.
-- **Questions** show in the same float, with their keys as chips on the last row, each with
-  what it does: `[y] exit  [n] stay`. Only `y` and `n` answer, and `w` where a question has a
+- **Questions** show in the same float, with their keys as filled chips on the last row (ADR 0326),
+  each with what it does: `[y] exit  [n] stay`. Only `y` and `n` answer, and `w` where a question has a
   third answer (below); `SPC`, `DEL` and `RET` do not, unlike in Emacs, and any other key says
   `Answer y or n`. A held
   key answers once. `C-x C-c` and the close button ask before exiting with unsaved work, and
@@ -637,11 +637,11 @@ list (step 6).
   head that runs. A key the menu does not bind is refused with `x is not in this menu: q to quit`
   and drops the prefix argument. `C-g` first ends a half-typed head or the prefix argument, then
   closes one level of submenus; `q` closes one level too unless a head binds it.
-- The float is completion's panel at the center of the tiled area. Each key is a chip: the usual
-  colour for a head that closes the menu, a red one for a head that stays, and a third for a
-  switch, whose `[x]` sits on a chip of its colour while it is on. Titles are in their own colour,
-  notes dim and aligned in a column, and a head that cannot run now is dim with no chip. The head
-  `RET` runs is marked with a box. `C-u 5-` shows at the end of the title's row while it is typed.
+- The float is completion's panel at the center of the tiled area. Each key is a chip in the accent
+  (ADR 0326): a filled one for a head that closes the menu, and a quiet one, its letter in the
+  accent, for a head that stays and for a switch, whose `[x]` sits on such a chip while it is on.
+  Titles are quiet, notes dim and aligned in a column, and a head that cannot run now is dim with
+  no chip. The head `RET` runs is marked with a box. `C-u 5-` shows at the end of the title's row while it is typed.
 - `C-u` and `M-1` to `M-9` begin a prefix argument for the next head, and `M--` and `M-0` go on it;
   plain digits are heads. Alone, `M--` and `M-0` zoom the frame, and the menu stays.
 - A head that opens a prompt, a search or a replay closes the menu first; no menu opens in a
