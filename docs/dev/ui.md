@@ -716,9 +716,10 @@ list (step 6).
   now. Its first row has the keys typed and what the prefix is for. Under it the entries are in
   groups, each under its title, in columns: the keys of one command as caps, then a few plain
   words from `bindings/key_names.rs`, which has each command's group too. A command with no words
-  there, as Dired's marks have none yet, shows its name under Other, where a group of one goes as
-  well; with 8 entries or fewer there are no titles. A prefix or a menu ends in `›`, in `KeyListPrefix`; the other faces are a
-  menu's. `[key-list.labels]` gives any key's words in place of oso's.
+  there, on a key the person binds, shows its name under Other, where a group of one goes as
+  well; with 8 entries or fewer, or with one group, there are no titles. A prefix or a menu ends
+  in `›`, in `KeyListPrefix`; the other faces are a menu's. `[key-list.labels]` gives any key's
+  words in place of oso's.
   A further prefix replaces the list at once, and any other key goes on as usual and closes it.
   The float is as large as its entries; what does not fit the window goes on pages of one size.
   `C-h` after a prefix that does not bind it shows the list at once, and while it shows, its next

@@ -7,8 +7,8 @@
 use std::time::{Duration, Instant};
 
 use oso_core::editor::{Editor, Status};
-use oso_core::key::KeySequence;
-use oso_core::keymap::{Binding, Keymap};
+use oso_core::key::{KeyPress, KeySequence};
+use oso_core::keymap::{Binding, Keymap, display_keys};
 
 use super::{KeyListEntry, KeyListShown};
 use crate::bindings::key_names;
@@ -176,10 +176,16 @@ fn a_label_names_a_prefix_its_list_and_a_command() {
 #[test]
 fn each_name_is_of_a_command_a_prefix_or_a_menu_oso_has() {
     let (d, _) = at("a\n", &[0]);
+    // Only a build with the browser has its commands, its keys and the web menu.
+    let browser = cfg!(all(
+        feature = "browser",
+        target_os = "macos",
+        target_arch = "aarch64"
+    ));
     let mut seen = Vec::new();
     for [group, command, name] in key_names::commands() {
         assert!(
-            d.registry.lookup(command).is_some(),
+            d.registry.lookup(command).is_some() || (!browser && command.starts_with("browser-")),
             "{group} names {command}, which is no command"
         );
         assert!(!seen.contains(&command), "{command} has two names");
@@ -191,16 +197,10 @@ fn each_name_is_of_a_command_a_prefix_or_a_menu_oso_has() {
         let sequence = keys.parse::<KeySequence>().unwrap().0;
         let prefix = (d.keymaps.all())
             .any(|keymap| matches!(keymap.lookup(&sequence), Some(Binding::Prefix(_))));
-        assert!(prefix, "{keys} is no prefix");
+        assert!(prefix || (!browser && keys == "g"), "{keys} is no prefix");
         assert!(groups.contains(&group), "{group} is no group");
     }
     for [menu, group] in key_names::menus() {
-        // Only a build with the browser has the web menu.
-        let browser = cfg!(all(
-            feature = "browser",
-            target_os = "macos",
-            target_arch = "aarch64"
-        ));
         let built = menu != "web" || browser;
         assert!(
             d.menus().lookup(menu).is_some() || !built,
@@ -208,6 +208,44 @@ fn each_name_is_of_a_command_a_prefix_or_a_menu_oso_has() {
         );
         assert!(groups.contains(&group), "{group} is no group");
     }
+}
+
+/// A command bound after a prefix by default is given words in `bindings/key_names.rs`, and a
+/// prefix its title: only the person's own keys may show a command's bare name.
+#[test]
+fn each_default_key_after_a_prefix_has_words_and_each_prefix_a_title() {
+    let (d, _) = at("a\n", &[0]);
+    let mut without = std::collections::BTreeSet::new();
+    let mut titled = |keys: &[KeyPress]| {
+        for end in 1..keys.len() {
+            let prefix = display_keys(&keys[..end]).to_string();
+            if key_names::prefix_title(&prefix).is_none() {
+                without.insert(format!("{prefix}, a prefix"));
+            }
+        }
+    };
+    let mut unnamed = Vec::new();
+    for keymap in d.keymaps.all() {
+        keymap.bindings(|keys, id| {
+            titled(keys);
+            let name = d.registry.get(id).unwrap().name;
+            if keys.len() > 1 && key_names::command(name).is_none() {
+                unnamed.push(format!("{}, {name}", display_keys(keys)));
+            }
+        });
+        keymap.menu_bindings(|keys, id| {
+            titled(keys);
+            let name = d.menus().get(id).unwrap().name().to_owned();
+            if keys.len() > 1 && key_names::menu(&name).is_none() {
+                unnamed.push(format!("{}, the menu {name}", display_keys(keys)));
+            }
+        });
+    }
+    without.extend(unnamed);
+    assert!(
+        without.is_empty(),
+        "no words in bindings/key_names.rs for: {without:#?}"
+    );
 }
 
 #[test]
