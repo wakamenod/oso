@@ -41,6 +41,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
+use super::ending::{Ended, Spent};
 use super::shown::{self, LineStart};
 use super::wire::images::Images;
 use super::wire::{
@@ -124,7 +125,7 @@ pub enum Kind {
     /// The conversation was compacted, from and to so many tokens.
     Compacted { pre: Option<u64>, post: Option<u64> },
     /// A turn ended.
-    Result(TurnResult),
+    Result(Ended),
     /// A line that did not read: its length.
     Unreadable(usize),
 }
@@ -206,6 +207,8 @@ pub struct Rows {
     /// The next read of the earlier turns leaves the last one under way: its process came over
     /// `oso-restart` running it (ADR 0281), and its stream ends it.
     goes_on: bool,
+    /// What the session cost so far, which each turn's own cost is worked out from.
+    spent: Spent,
 }
 
 /// A block that started: its message's id, its index, its row and its place in the row; for
@@ -236,7 +239,13 @@ impl Rows {
             anchors: Vec::new(),
             splits: Vec::new(),
             goes_on: false,
+            spent: Spent::default(),
         }
+    }
+
+    /// The conversation is new, so that its first turn's cost is known.
+    pub fn starts_new(&mut self) {
+        self.spent = Spent::nothing();
     }
 
     /// The width its rows are drawn for, in cells.
@@ -552,7 +561,8 @@ impl Rows {
         // What the turn did folds to one line, before its result (ADR 0200).
         let from = std::mem::replace(&mut self.turn_from, self.rows.len() + 1);
         changes.extend(self.fold_split_turn(from, self.rows.len(), result.millis));
-        changes.push(self.push(Kind::Result(result), 0, false));
+        let cost_usd = self.spent.turn(&result);
+        changes.push(self.push(Kind::Result(Ended { result, cost_usd }), 0, false));
         changes
     }
 }

@@ -93,7 +93,7 @@ pub fn recap(name: &str, reply: &str, cells: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sessions::native::wire::TurnResult;
+    use crate::sessions::native::ending::Ended;
 
     fn row(kind: Kind, depth: u8) -> Row {
         Row {
@@ -115,19 +115,7 @@ mod tests {
     }
 
     fn ended() -> Kind {
-        Kind::Result(TurnResult {
-            subtype: "success".into(),
-            error: false,
-            reason: None,
-            millis: None,
-            cost_usd: None,
-            turns: None,
-            denials: 0,
-            session_id: String::new(),
-            windows: Vec::new(),
-            local_command: None,
-            reply: String::new(),
-        })
+        Kind::Result(Ended::default())
     }
 
     #[test]

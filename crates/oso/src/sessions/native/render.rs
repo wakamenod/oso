@@ -52,10 +52,10 @@ pub(super) use tools::{
 };
 
 use super::capped;
+use super::ending::Ended;
 use super::rows::{Kind, Row, Tool};
 use super::shown::{LineStart, Style};
 use super::turns::interrupted;
-use super::wire::TurnResult;
 
 /// What stands in the first two columns of a nested row, a subagent's or an open row's call.
 pub(super) const GUIDE: &str = "│ ";
@@ -265,10 +265,10 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
         Kind::Pictures(images) => pictures::labels(&mut out, images, (None, true), "   "),
         Kind::Peer { .. } | Kind::Wake { .. } => not_the_persons(&mut out, row, width),
         Kind::Compacted { pre, post } => compacted(&mut out, *pre, *post),
-        Kind::Result(result) => {
-            let failed = result.error && !interrupted(result);
+        Kind::Result(ended) => {
+            let failed = ended.result.error && !interrupted(&ended.result);
             let face = if failed { Face::Error } else { Face::Dim };
-            let footer = footer(result);
+            let footer = footer(ended);
             let before = width.saturating_sub(cells_of(&footer)).max(2);
             out.put(&" ".repeat(before), None);
             out.put(&footer, Some(face));
@@ -300,8 +300,9 @@ fn compacted(out: &mut Rendered, pre: Option<u64>, post: Option<u64>) {
     out.put(&format!("── compacted{counts} ──\n"), Some(Face::Dim));
 }
 
-/// A turn's result line: how long it took and what it cost, or how it failed.
-fn footer(result: &TurnResult) -> String {
+/// A turn's result line: how long it took and what it alone cost, where that is known, or how it
+/// failed.
+fn footer(Ended { result, cost_usd }: &Ended) -> String {
     let mut line = String::new();
     if interrupted(result) {
         line.push_str("✗ interrupted");
@@ -329,10 +330,7 @@ fn footer(result: &TurnResult) -> String {
     if let Some(millis) = result.millis {
         add(seconds(millis));
     }
-    if let Some(cost) = result
-        .cost_usd
-        .filter(|cost| cost.is_finite() && *cost >= 0.0)
-    {
+    if let Some(cost) = *cost_usd {
         add(if cost < 1.0 {
             format!("${cost:.4}")
         } else {

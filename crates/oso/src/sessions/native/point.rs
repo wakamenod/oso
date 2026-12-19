@@ -149,9 +149,10 @@ pub fn whole(tool: &Tool, directory: &Path) -> Option<String> {
 mod tests {
     use std::path::Path;
 
+    use super::super::ending::Ended;
     use super::super::placed::Placed;
     use super::super::rows::{Kind, Row, Tool, ToolState, TurnPictures, Worked};
-    use super::super::wire::{Hunk, ToolInput, ToolResult, TurnResult};
+    use super::super::wire::{Hunk, ToolInput, ToolResult};
     use super::{Wanted, call, first_line, markdown, slot, step, whole};
     use crate::sessions::native::render::render;
 
@@ -202,7 +203,7 @@ mod tests {
             row(Kind::Tools(vec![tool("Bash", "x")])),
             row(Kind::Prompt("two".to_owned())),
             row(Kind::Tools(vec![tool("Read", "a"), tool("Read", "b")])),
-            row(Kind::Result(TurnResult::default())),
+            row(Kind::Result(Ended::default())),
         ]
     }
 
