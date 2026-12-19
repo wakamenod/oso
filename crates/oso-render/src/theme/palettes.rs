@@ -18,11 +18,11 @@ pub(super) enum Name {
     BgFloat,
     /// A prompt's panel, lit apart from the text so that it is seen at once (ADR 0241).
     BgPrompt,
-    /// A question's key chips, a step off the prompt's panel (ADR 0241).
+    /// A quiet key chip, the accent's letters on it (ADR 0326): of a key that keeps its menu open.
     BgKey,
     BgMode,
-    /// What has the keys or is theirs to press (ADR 0326): the edge of the window in use, and the
-    /// bar at the current row or hunk.
+    /// What has the keys or is theirs to press (ADR 0326): the edge of the window in use, the bar at
+    /// the current row or hunk, and a key.
     Accent,
     BgRegion,
     BgEscape,
@@ -31,7 +31,6 @@ pub(super) enum Name {
     BgSelected,
     FgMain,
     FgPrompt,
-    FgKey,
     /// A question's words, apart from every colour buffer text is drawn in.
     FgQuestion,
     Escape,
@@ -41,8 +40,6 @@ pub(super) enum Name {
     Gold,
     /// What is said of a candidate.
     Slate,
-    /// A candidate's key binding.
-    Azure,
     /// A completion's count and label.
     Teal,
     /// Information a language server reports (ADR 0138), a blue read on the modelines too, and
@@ -109,12 +106,8 @@ pub(super) enum Name {
     BgJump,
     FgJumpNext,
     BgJumpNext,
-    /// A menu's key chips (ADR 0117): an exit head's, a stay head's in a red hue, and a switch's
-    /// in a third, each a fill at 3:1 on the panel with its key at 4.5:1 on it.
+    /// The letter on a filled key chip, whose fill is the accent (ADR 0326).
     FgMenuKey,
-    BgMenuKey,
-    BgMenuStay,
-    BgMenuSwitch,
     /// A review's rows (ADR 0122): an added and a removed line's text and band, the stronger
     /// bands of their refined words, the headers' text and band, and the comments' labels, the
     /// person's and an agent's in hues apart, and their band.
@@ -195,8 +188,8 @@ fn terminal(table: &[u32; 16], n: u8) -> Color {
     rgb(table[usize::from(n % 16)])
 }
 
-/// `dark`'s terminal colours. From its palette: 0 the key chip's fill, 1 the stay chip's
-/// coral, 3 the completion's gold, 8 the line numbers' grey and 15 the modeline's white.
+/// `dark`'s terminal colours. From its palette: 3 the completion's gold, 8 the line numbers' grey
+/// and 15 the modeline's white.
 const DARK_TERMINAL: [u32; 16] = [
     0x2b2e3b, 0xff8f87, 0x8fd17a, 0xf7c96e, 0x82a8ff, 0xd99af0, 0x4fd0e0, 0xc4c8d4, //
     0x767c93, 0xffaaa4, 0xa8eb94, 0xffe08a, 0xa8c4ff, 0xebb4ff, 0x8ce8f0, 0xffffff,
@@ -224,7 +217,7 @@ pub(super) fn dark(name: Name) -> Color {
         BgMain => rgb(0x0d0e12),
         BgFloat => rgb(0x181a22),
         BgPrompt => rgb(0x343a52),
-        BgKey => rgb(0x4a5170),
+        BgKey => rgb(0x283050),
         // The selected window's modeline in blue, far apart from the others' (ADR 0112).
         BgMode => rgb(0x2c3f6e),
         Accent => rgb(0x71a4ff),
@@ -236,14 +229,12 @@ pub(super) fn dark(name: Name) -> Color {
         BgSelected => rgb(0x1e3366),
         FgMain => rgb(0xeceef4),
         FgPrompt => rgb(0xa6b0d0),
-        FgKey => rgb(0xe2e6f2),
         FgQuestion => rgb(0xb8dcff),
         Escape => rgb(0xfab06e),
         Warning => rgb(0xf5c84c),
         FieldOutline => rgb(0x5a76c2),
         Gold => rgb(0xf7c96e),
         Slate => rgb(0x9fabd2),
-        Azure => rgb(0x6cc4ff),
         FgInfo => rgb(0x6cc4ff),
         FgReview => rgb(0xc08cec),
         FgIdle => rgb(0xcc9278),
@@ -281,11 +272,7 @@ pub(super) fn dark(name: Name) -> Color {
         BgJump => rgb(0xff6ad5),
         FgJumpNext => rgb(0x0d0e12),
         BgJumpNext => rgb(0x4fe0d0),
-        // Light chips with the background's ink: slate, coral and amber.
         FgMenuKey => rgb(0x0d0e12),
-        BgMenuKey => rgb(0xa9b4d8),
-        BgMenuStay => rgb(0xff8f87),
-        BgMenuSwitch => rgb(0xf2c46a),
         // Dark green, red and amber bands, as saturated as highlighted text at 6:1 on them
         // allows, so that the other hunks' are seen beside the background (ADR 0201), under
         // green and red text.
@@ -346,7 +333,7 @@ pub(super) fn light(name: Name) -> Color {
         BgMain => rgb(0xfbfbf8),
         BgFloat => rgb(0xeff0f5),
         BgPrompt => rgb(0xd8deec),
-        BgKey => rgb(0xbfc8de),
+        BgKey => rgb(0xffffff),
         BgMode => rgb(0xb8cdf2),
         Accent => rgb(0x265bc0),
         BgRegion => rgb(0xc8d6f5),
@@ -356,14 +343,12 @@ pub(super) fn light(name: Name) -> Color {
         BgSelected => rgb(0xccdcff),
         FgMain => rgb(0x15161b),
         FgPrompt => rgb(0x46507a),
-        FgKey => rgb(0x15161b),
         FgQuestion => rgb(0x1a3a8c),
         Escape => rgb(0x8a3f00),
         Warning => rgb(0x6e4600),
         FieldOutline => rgb(0x4a6cc4),
         Gold => rgb(0x623c00),
         Slate => rgb(0x46507a),
-        Azure => rgb(0x0058b0),
         FgInfo => rgb(0x004c99),
         FgReview => rgb(0x6243b0),
         FgIdle => rgb(0x70403a),
@@ -401,11 +386,7 @@ pub(super) fn light(name: Name) -> Color {
         BgJump => rgb(0x9c1a80),
         FgJumpNext => rgb(0xffffff),
         BgJumpNext => rgb(0x005c5a),
-        // Dark chips with white keys: slate, red and amber.
         FgMenuKey => rgb(0xffffff),
-        BgMenuKey => rgb(0x46507a),
-        BgMenuStay => rgb(0xb02a22),
-        BgMenuSwitch => rgb(0x7a4a00),
         FgAdded => rgb(0x0b5a26),
         BgAdded => rgb(0xc2fee2),
         BgRefineAdded => rgb(0x8cdc98),
@@ -466,7 +447,7 @@ pub(super) fn dusk(name: Name) -> Color {
         // Darker than the text, as a lighter fill would bring the prompt's words under 4.5:1.
         BgPrompt => rgb(0x4f5265),
         // Darker than the panel, as a lighter chip would bring its key under 4.5:1.
-        BgKey => rgb(0x3a3c4b),
+        BgKey => rgb(0x33343f),
         BgMode => rgb(0x44507a),
         Accent => rgb(0xa2caff),
         BgRegion => rgb(0x3f5375),
@@ -476,7 +457,6 @@ pub(super) fn dusk(name: Name) -> Color {
         BgSelected => rgb(0x233670),
         FgMain => rgb(0xf3f3f6),
         FgPrompt => rgb(0xbfc7df),
-        FgKey => rgb(0xdee3f1),
         // A pale green: no buffer text is drawn in it.
         FgQuestion => rgb(0xc8f7c0),
         Escape => rgb(0xf4ba83),
@@ -484,7 +464,6 @@ pub(super) fn dusk(name: Name) -> Color {
         FieldOutline => rgb(0x6f86bd),
         Gold => rgb(0xffe490),
         Slate => rgb(0xb0badf),
-        Azure => rgb(0x51c5ff),
         FgInfo => rgb(0xa8dcff),
         FgReview => rgb(0xd4bdfd),
         FgIdle => rgb(0xe3c0b4),
@@ -523,9 +502,6 @@ pub(super) fn dusk(name: Name) -> Color {
         FgJumpNext => rgb(0x1a1a22),
         BgJumpNext => rgb(0x5ee8d6),
         FgMenuKey => rgb(0x1a1a22),
-        BgMenuKey => rgb(0xb4bee2),
-        BgMenuStay => rgb(0xff9d95),
-        BgMenuSwitch => rgb(0xffcf7e),
         // Bands darker than the grey, so that its pale text keeps 7:1 on them.
         FgAdded => rgb(0xbff5cc),
         BgAdded => rgb(0x24392c),

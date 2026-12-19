@@ -347,10 +347,10 @@ fn field_box(
     .cut(outline + 1.0, 0.0, clip)
 }
 
-/// A key's chip in `face`'s background, cut to `clip`: inside its `cells` for a question's key,
-/// which they pad (ADR 0075), and a little past them across for a menu's, which they only hold
-/// (ADR 0117). It goes down to where the font's own line ends, so that a letter's tail stays on it;
-/// its inset at the top keeps it apart from the one in the row above.
+/// A key's chip in `face`'s background, cut to `clip`: a little past its `cells` across for a
+/// menu's or a question's, which they only hold (ADR 0117, ADR 0326), and inside them for another
+/// face's, which they pad (ADR 0075). It goes down to where the font's own line ends, so that a
+/// letter's tail stays on it; its inset at the top keeps it apart from the one in the row above.
 fn key_chip(
     cells: CellRect,
     face: Face,
