@@ -52,7 +52,7 @@ fn the_zoom_and_the_file_change_the_cells_and_a_terminals_size() {
 
     // In a terminal the keys are oso's, and its program learns the new size.
     app.send_keys("M-= M-= M-=");
-    let larger = cell(&app.wait_for("larger cells", |state| cell(state)[1] > usual[1]));
+    app.wait_for("larger cells", |state| cell(state)[1] > usual[1]);
     app.send_keys(ask);
     app.wait_for("fewer rows told", |state| {
         told_its_rows(state).is_some_and(|rows| rows < before)
@@ -63,12 +63,10 @@ fn the_zoom_and_the_file_change_the_cells_and_a_terminals_size() {
         &config,
         &format!("{TERMINAL}[ui]\nfont_size = 10\nline_height = 2.0\n"),
     );
-    let tall = cell(&app.wait_for("the file's size", |state| cell(state)[0] < usual[0]));
-    let ratio = tall[1] / larger[1];
-    assert!(
-        ratio > 1.0,
-        "twice 10 pt is taller than 16 pt's own line: {ratio}"
-    );
+    let tall = app.wait_for("the file's size", |state| cell(state)[0] < usual[0]);
+    let scale = tall["scale"].as_f64().expect("the window's scale");
+    // The same on every system: no own line is this tall, a font's or the estimate's without one.
+    assert_eq!(cell(&tall)[1], (20.0 * scale).round(), "twice 10 pt");
 
     // Without them it is today's grid again, to the pixel.
     replace(&config, TERMINAL);
