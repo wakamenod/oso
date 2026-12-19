@@ -12,6 +12,8 @@
 //!   process is still the one that started when it was looked at, and only one proven a host.
 //! - `session-stop` on a stopped session whose host another oso has asks the same, and stops
 //!   that host so.
+//! - One whose host could not be verified, as after an install replaced its file, says so there
+//!   and in a refused resume's question: it is never signalled, and ends by itself.
 //! - `a` attaches an orphaned host of this state directory whose session is stopped here, as
 //!   one found at start is attached (step 7a): the host another oso of this state directory
 //!   left when it crashed, which no oso takes by itself.
@@ -41,6 +43,10 @@ impl crate::app::App {
     }
 
     pub(in crate::app) fn host_left_why(&self, _: u64) -> Option<&'static str> {
+        None
+    }
+
+    pub(in crate::app) fn unverified_host(&self, _: u64) -> Option<u32> {
         None
     }
 

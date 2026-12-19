@@ -31,7 +31,7 @@
 #[cfg(unix)]
 mod unix;
 #[cfg(unix)]
-pub use unix::{CleanupGuard, ControlDir, ControlListener, ControlStream, INHERITED_FD};
+pub use unix::{CleanupGuard, ControlDir, ControlListener, ControlStream, INHERITED_FD, descends};
 
 #[cfg(not(unix))]
 mod unsupported;

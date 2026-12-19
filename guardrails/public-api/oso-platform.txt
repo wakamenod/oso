@@ -242,6 +242,7 @@ pub fn oso_platform::control::Rereading::fmt(&self, &mut core::fmt::Formatter<'_
 impl std::io::Read for oso_platform::control::Rereading
 pub fn oso_platform::control::Rereading::read(&mut self, &mut [u8]) -> std::io::error::Result<usize>
 pub const oso_platform::control::INHERITED_FD: std::os::fd::raw::RawFd
+pub fn oso_platform::control::descends(u32, u32) -> bool
 pub mod oso_platform::file_meta
 pub enum oso_platform::file_meta::EntryKind
 pub oso_platform::file_meta::EntryKind::Directory

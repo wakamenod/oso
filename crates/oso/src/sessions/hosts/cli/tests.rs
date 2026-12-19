@@ -102,7 +102,7 @@ fn an_unproven_host_is_never_stopped() {
         asked: 0,
     };
     let mut seen = host(4_000_000, Some(SystemTime::now()));
-    for unproven in [Unseen::Unreachable, Unseen::Unverified] {
+    for unproven in [Unseen::Unreachable, Unseen::Unverified, Unseen::Replaced] {
         seen.what = Err(unproven);
         let (status, said) = stopped(&[4_000_000], std::slice::from_ref(&seen), &mut told);
         assert_eq!(status, 1);

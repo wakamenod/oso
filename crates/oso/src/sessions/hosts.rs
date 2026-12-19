@@ -9,6 +9,9 @@
 //! - A host's start time is read before and after its look, and kept only where both agree:
 //!   a stop then signals the process only while it is still the one that started then. A
 //!   host unreachable or unverified is never stopped: the process with its ID may be another.
+//! - A host's file replaced or removed since it started, as by an install, leaves it unverified
+//!   too, and is said apart ([`Unseen::Replaced`]): the person then knows their own session's
+//!   host in it, and oso still neither attaches nor signals it.
 //! - A host whose socket takes no connection and whose process has gone is left out: its socket
 //!   waits for the sweep of gone instances' files.
 //! - A stop is `SIGTERM` to the host, given the person's `y`: the host ends `claude` as a stop
@@ -21,16 +24,22 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use oso_platform::control::ControlStream;
+use oso_platform::control::{ControlStream, descends};
 use oso_platform::process::{self, Carried, Signal};
 use oso_session_host::attach::{NotAttached, hosts, look};
 use oso_session_host::wire::{Claude, End, Looked, Refusal, StateDir};
 
+use crate::sessions::identity::SessionId;
+use crate::sessions::registry::{self, Entry};
 use crate::sessions::spaces::stored::is_plain;
 
 pub mod cli;
 #[cfg(test)]
 mod tests;
+
+/// What ends a host oso may not stop: its orphan timeout, at most half an hour (ADR 0312,
+/// section 5). Nothing is known of the host itself, so this says only what any host does.
+pub const ENDS_BY_ITSELF: &str = "a host ends at most 30 min after its oso has gone";
 
 /// The hosts looked at at once.
 pub const AT_ONCE: usize = 4;
@@ -61,6 +70,9 @@ pub enum Unseen {
     Unreachable,
     /// It is not the host its socket names, or does not run the host's code.
     Unverified,
+    /// The file its program started from was replaced or removed since, as by an install, so
+    /// it cannot be verified either.
+    Replaced,
     /// A host of version 1, which refuses a look.
     Older,
     /// It shares no version with this oso.
@@ -80,6 +92,7 @@ impl Unseen {
             NotAttached::Unreachable(_) if !runs => return None,
             NotAttached::Unreachable(_) => Self::Unreachable,
             NotAttached::Unproven => Self::Unverified,
+            NotAttached::Replaced => Self::Replaced,
             NotAttached::Refused(Refusal::Malformed) => Self::Older,
             NotAttached::Refused(Refusal::Version) => Self::Unspoken,
             NotAttached::Refused(_) => Self::Refused,
@@ -92,7 +105,13 @@ impl Unseen {
     /// unverified may be any process that took a gone host's ID, and is never signalled.
     #[must_use]
     pub fn proven(self) -> bool {
-        !matches!(self, Self::Unreachable | Self::Unverified)
+        !matches!(self, Self::Unreachable | Self::Unverified | Self::Replaced)
+    }
+
+    /// Whether its socket took the connection, but what listens there could not be proven.
+    #[must_use]
+    pub fn unverified(self) -> bool {
+        matches!(self, Self::Unverified | Self::Replaced)
     }
 
     /// What a row says of it.
@@ -101,6 +120,7 @@ impl Unseen {
         match self {
             Self::Unreachable => "unreachable",
             Self::Unverified => "unverified: not this oso's host",
+            Self::Replaced => "unverified: its program was replaced or removed since it started",
             Self::Older => "from an older oso",
             Self::Unspoken => "from a newer oso",
             Self::Refused => "refused this oso",
@@ -160,6 +180,25 @@ pub fn look_one(pid: u32, versions: (u32, u32), program: &Path) -> Option<Seen> 
         Err(why) => Err(Unseen::of(&why, after.is_some())?),
     };
     Some(Seen { pid, started, what })
+}
+
+/// The session of `sessions` whose `claude` runs under process `host`, by Claude Code's registry
+/// `entries` and the parents the system names. It names a host that is not proven in what oso
+/// says, and proves nothing: such a host is neither attached nor signalled for it.
+#[must_use]
+pub fn session_under(host: u32, sessions: &HashSet<String>, entries: &[Entry]) -> Option<String> {
+    let id = |entry: &Entry| {
+        entry
+            .session_id
+            .as_ref()
+            .map(SessionId::as_str)
+            .map(str::to_owned)
+    };
+    (entries.iter())
+        .filter(|entry| id(entry).is_some_and(|id| sessions.contains(&id)))
+        .filter(|entry| registry::liveness(entry, process::start_time) == registry::Live::Yes)
+        .find(|entry| descends(entry.pid, host))
+        .and_then(id)
 }
 
 /// Stops host `pid`, which started at `started`, with `SIGTERM`, if it is still that process:

@@ -80,8 +80,8 @@ mod proven {
     use oso_platform::control::{ControlDir, Socket};
 
     use super::super::{
-        ORPHAN_MS, PATIENCE, Started, hello, lines, send, start_cat, start_with, this,
-        written_and_echoed,
+        ORPHAN_MS, PATIENCE, Started, hello, lines, scratch, send, start_cat, start_from,
+        start_with, this, written_and_echoed,
     };
     use super::{detach, look_in_versions};
     use crate::wire::{Claude, Looked, ToHost, VERSIONS, read_frame, write_frame};
@@ -154,5 +154,37 @@ mod proven {
         let looked = look_in(&dir, started.host.id(), VERSIONS, &this()).unwrap();
         assert_eq!(looked.session, "session-1");
         assert_eq!(looked.owner, Some(std::process::id()));
+    }
+
+    /// An install beside a host that runs (ADR 0320, as amended): with its file moved aside it
+    /// is proven from there; with another program written over its file, or the file gone, it
+    /// is not, and oso is told that apart from a process that is no host.
+    #[test]
+    fn a_host_is_proven_only_while_its_own_file_is_on_disk() {
+        use crate::attach::{NotAttached, look_in};
+        let bundle = scratch();
+        let (file, aside) = (bundle.join("host"), bundle.join("aside"));
+        std::fs::copy(this(), &file).unwrap();
+        let mut started = start_from(&file, "/bin/cat", &[], &[]);
+        hello(&mut started.owner);
+        // A program renamed in its first milliseconds may be ended (ADR 0320).
+        std::thread::sleep(Duration::from_millis(300));
+        let dir = ControlDir::at(started.scratch.join("oso")).unwrap();
+        let look = |program| look_in(&dir, started.host.id(), VERSIONS, program);
+        assert!(look(&file).is_ok(), "before the install");
+
+        std::fs::rename(&file, &aside).unwrap();
+        std::fs::copy("/bin/cat", &file).unwrap();
+        assert!(look(&aside).is_ok(), "moved aside");
+
+        std::fs::rename(&file, &aside).unwrap();
+        assert!(
+            matches!(look(&aside), Err(NotAttached::Replaced)),
+            "written over"
+        );
+        std::fs::remove_file(&aside).unwrap();
+        assert!(matches!(look(&aside), Err(NotAttached::Replaced)), "gone");
+        drop(started);
+        std::fs::remove_dir_all(&bundle).unwrap();
     }
 }

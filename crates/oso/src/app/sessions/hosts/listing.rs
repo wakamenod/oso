@@ -9,10 +9,10 @@ use std::fmt::Write as _;
 use oso_core::buffer::{Buffer, Mode};
 use oso_session_host::wire::StateDir;
 
-use super::state::{Left, Stop};
+use super::state::{Left, Stop, not_proven};
 use crate::app::{App, UserEvent};
 use crate::sessions::hosted::Run;
-use crate::sessions::hosts::{Known, Seen, about, look_all, row, state_dir};
+use crate::sessions::hosts::{Known, Seen, Unseen, about, look_all, row, state_dir};
 use crate::sessions::stream::host::{beside, found, versions};
 use crate::sessions::worker::SessionKey;
 
@@ -124,9 +124,7 @@ impl App {
             return self.ask_host_stop(question, Stop::Session(key));
         }
         let Some(started) = seen.stoppable() else {
-            return (self.editor).message(format!(
-                "Session host {pid} is not stopped: it was not proven a session host"
-            ));
+            return (self.editor).message(not_proven(pid));
         };
         let question = format!("Stop session host {pid} ({about})? It ends its claude.");
         self.ask_host_stop(question, Stop::Host { pid, started });
@@ -153,17 +151,30 @@ impl App {
     }
 
     /// The hosts `found::find` left, after a restart if `restarted`: each of a session stopped
-    /// here is kept for its row, and the echo says how many, but after a restart.
+    /// here is kept for its row, and the echo says how many. After a restart it counts only those
+    /// whose sessions did not come back for it: the hosts the instance before ended go meanwhile.
     pub(in crate::app) fn hosts_left(&mut self, left: Vec<found::Left>, restarted: bool) {
         let stopped: HashMap<&str, _> = (self.hosting.table.iter())
             .filter(|session| session.native && session.run == Run::Stopped)
             .map(|session| (session.id.as_str(), session.key))
             .collect();
         self.hosting.hosts.left = kept(&left, &stopped);
-        if let Some(echo) = echo(left.len()).filter(|_| !restarted) {
+        let said = (left.iter())
+            .filter(|host| !restarted || lost(host.why))
+            .count();
+        if let Some(echo) = echo(said) {
             self.editor.message(echo);
         }
     }
+}
+
+/// Whether a host left for `why` may hold a session a restart meant to carry: not one whose
+/// session is no stopped one, nor one that no longer listens, as a host ending does not.
+pub(super) fn lost(why: found::Why) -> bool {
+    !matches!(
+        why,
+        found::Why::NotStopped | found::Why::Unseen(Unseen::Unreachable)
+    )
 }
 
 /// The hosts of `left` whose sessions `stopped` names, by key: those a session's row names.
@@ -175,8 +186,16 @@ pub(super) fn kept(
     for host in left {
         let key = (host.session.as_deref()).and_then(|id| stopped.get(id));
         if let (Some(&key), Some(says)) = (key, host.why.says()) {
+            let unverified = (host.began)
+                .filter(|_| matches!(host.why, found::Why::Unseen(why) if why.unverified()));
             let (pid, started) = (host.pid, host.started);
-            kept.insert(key, Left { pid, started, says });
+            let host = Left {
+                pid,
+                started,
+                says,
+                unverified,
+            };
+            kept.insert(key, host);
         }
     }
     kept

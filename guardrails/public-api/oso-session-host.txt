@@ -3,6 +3,7 @@ pub mod oso_session_host::attach
 pub enum oso_session_host::attach::NotAttached
 pub oso_session_host::attach::NotAttached::Malformed
 pub oso_session_host::attach::NotAttached::Refused(oso_session_host::wire::Refusal)
+pub oso_session_host::attach::NotAttached::Replaced
 pub oso_session_host::attach::NotAttached::Unproven
 pub oso_session_host::attach::NotAttached::Unreachable(std::io::error::Error)
 impl core::fmt::Debug for oso_session_host::attach::NotAttached
