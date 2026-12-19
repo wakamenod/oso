@@ -136,17 +136,13 @@ pub(super) enum Name {
     BgAddedCurrent,
     BgRemovedCurrent,
     BgChangedCurrent,
-    /// A native session's rows (ADR 0165): the band behind the person's words and their mark, a
-    /// tool's name, inline code, a bullet and a running mark. A tool's name is in no hue a
-    /// reply's text has; inline code is in a string's.
-    BgSaid,
-    FgSaidMark,
+    /// A native session's rows (ADR 0165): a tool's name, inline code, a bullet and a running mark.
+    /// A tool's name is in no hue a reply's text has; inline code is in a string's.
     FgTool,
     FgInlineCode,
     FgBullet,
     FgRunning,
-    /// The band behind what an agent wrote to start a session, and its mark.
-    BgBrief,
+    /// The bar beside what an agent wrote to start a session, and who it is from (ADR 0327).
     FgBriefMark,
     /// A badge and its chip, by what its tool does.
     FgIconRead,
@@ -297,9 +293,6 @@ pub(super) fn dark(name: Name) -> Color {
         BgAddedCurrent => rgb(0x10402a),
         BgRemovedCurrent => rgb(0x5c1a28),
         BgChangedCurrent => rgb(0x4a3700),
-        BgSaid => rgb(0x2c4020),
-        FgSaidMark => rgb(0xb9e08a),
-        BgBrief => rgb(0x33264a),
         FgBriefMark => rgb(0xdcb6ff),
         FgTool => rgb(0xff9ccf),
         FgInlineCode => rgb(0xa1a7eb),
@@ -409,9 +402,6 @@ pub(super) fn light(name: Name) -> Color {
         BgAddedCurrent => rgb(0xa8f0a8),
         BgRemovedCurrent => rgb(0xffc9d4),
         BgChangedCurrent => rgb(0xffdc60),
-        BgSaid => rgb(0xd9eabb),
-        FgSaidMark => rgb(0x3a5c00),
-        BgBrief => rgb(0xeadcf8),
         FgBriefMark => rgb(0x6a1b84),
         FgTool => rgb(0xbf1a5e),
         FgInlineCode => rgb(0x3837c0),
@@ -526,9 +516,6 @@ pub(super) fn dusk(name: Name) -> Color {
         BgAddedCurrent => rgb(0x2a5a38),
         BgRemovedCurrent => rgb(0x64183a),
         BgChangedCurrent => rgb(0x4e3600),
-        BgSaid => rgb(0x34400e),
-        FgSaidMark => rgb(0xd2f2a0),
-        BgBrief => rgb(0x38244d),
         FgBriefMark => rgb(0xe4c0ff),
         FgTool => rgb(0xffaade),
         FgInlineCode => rgb(0xc4f2ff),

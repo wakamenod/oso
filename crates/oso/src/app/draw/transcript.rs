@@ -1,9 +1,9 @@
-//! The fills behind a native session's rows (ADR 0165, "The rows' look"): the bands of the
-//! person's messages, of an agent's brief and of the lines a change adds and removes, the band of a
-//! request's title and the tint of its block (ADR 0182), each to the window's edges,
-//! and the chip of a tool's badge. A row has its band by the highlight its line starts with,
-//! and its chip by a badge's near its line's start, which only `sessions::native::render`
-//! gives, and only there: what Claude's text holds is never looked at.
+//! The fills behind a native session's rows (ADR 0165, "The rows' look"): the bars of the person's
+//! messages and of an agent's brief, in their lines' first cells (ADR 0327), the bands of the lines
+//! a change adds and removes, the band of a request's title and the tint of its block (ADR 0182),
+//! each to the window's edges, and the chip of a tool's badge. A row has its bar or band by the
+//! highlight its line starts with, and its chip by a badge's near its line's start, which only
+//! `sessions::native::render` gives, and only there: what Claude's text holds is never looked at.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
@@ -31,6 +31,9 @@ pub(super) const ICONS: [Face; 8] = [
 /// How far into a line its badge starts, at most, in bytes: past its mark and two guides.
 const BADGE_WITHIN: usize = 24;
 
+/// The cells a message's line starts with, its mark's: where its bar stands.
+const BAR: usize = 2;
+
 /// A chip's cells: the badge's and the space's after it.
 const CHIP: usize = 2;
 
@@ -46,8 +49,9 @@ pub(super) fn styled(buffer: &Buffer) -> bool {
 /// What a transcript fills behind its text, kept from frame to frame.
 #[derive(Default)]
 pub(super) struct TranscriptFills {
+    /// The bars of the person's messages (ADR 0327).
     pub(super) prompts: Vec<CellRect>,
-    /// Behind what an agent wrote to start the session.
+    /// The bars of what an agent wrote to start the session.
     pub(super) briefs: Vec<CellRect>,
     pub(super) added: Vec<CellRect>,
     pub(super) removed: Vec<CellRect>,
@@ -93,6 +97,19 @@ impl TranscriptFills {
             let start = rope.line_start(rope.offset_to_point(row.start).row);
             let mut runs = highlights.runs(start..highlights.len().min(start + BADGE_WITHIN));
             let first = runs.next().and_then(|(_, highlight)| highlight);
+            let message = matches!(
+                first,
+                Some(Highlight::SessionPromptMark | Highlight::SessionBriefMark)
+            );
+            // A bar goes left with the text it is beside.
+            if message && screen.left() > 0 {
+                continue;
+            }
+            let columns = if message {
+                text.columns.min(BAR)
+            } else {
+                text.columns
+            };
             let rects = match first {
                 Some(Highlight::SessionPromptMark) => &mut self.prompts,
                 Some(Highlight::SessionBriefMark) => &mut self.briefs,
@@ -119,6 +136,7 @@ impl TranscriptFills {
                 _ => rects.push(CellRect {
                     row: at,
                     rows: 1,
+                    columns,
                     ..text
                 }),
             }
@@ -231,30 +249,41 @@ mod tests {
     }
 
     #[test]
-    fn a_band_is_where_oso_says_a_prompt_or_a_changed_line_is() {
+    fn a_bar_or_a_band_is_where_oso_says_a_message_or_a_changed_line_is() {
         let mut setup = Setup::new();
         // A message of two lines and an empty one between, then a reply that says the same,
         // then a change.
-        let rows = "〉 a\n\n   b\n\n  〉 a\n    + x\n    - y\n";
+        let rows = "〉a\n\n  b\n\n  〉 a\n    + x\n    - y\n";
         let runs = [
-            (4, MARK),
+            (3, MARK),
             (2, None),
             (1, MARK),
-            (3, MARK),
+            (2, MARK),
             (3, None),
             ("  〉 a\n".len(), None),
             (8, Some(Highlight::DiffAdded)),
             (7, Some(Highlight::DiffRemoved)),
         ];
         setup.put(rows, &runs);
-        assert_eq!(setup.bands(&setup.fills.prompts), [(0, 3, 0)]);
+        assert_eq!(setup.bands(&setup.fills.prompts), [(0, 3, 38)]);
         assert_eq!(setup.bands(&setup.fills.added), [(5, 1, 0)]);
         assert_eq!(setup.bands(&setup.fills.removed), [(6, 1, 0)]);
-        // An agent's brief has its own band.
-        let runs = [(9, BRIEF), (1, None), (3, BRIEF), (2, None), (4, MARK)];
-        setup.put("@  from a\n   b\n〉 c\n", &runs);
-        assert_eq!(setup.bands(&setup.fills.briefs), [(0, 2, 0)]);
-        assert_eq!(setup.bands(&setup.fills.prompts), [(2, 1, 0)]);
+        // An agent's brief has its own bar.
+        let runs = [(8, BRIEF), (1, None), (2, BRIEF), (2, None), (3, MARK)];
+        setup.put("@ from a\n  b\n〉c\n", &runs);
+        assert_eq!(setup.bands(&setup.fills.briefs), [(0, 2, 38)]);
+        assert_eq!(setup.bands(&setup.fills.prompts), [(2, 1, 38)]);
+        // Each row a line goes on in has it, and none once the text went left.
+        let long = format!("〉{}\n", "word ".repeat(20));
+        setup.editor.set_wraps(setup.id, true);
+        setup.put(&long, &[(3, MARK), (100, None)]);
+        assert_eq!(setup.bands(&setup.fills.prompts), [(0, 3, 38)]);
+        setup.editor.set_wraps(setup.id, false);
+        setup.put(&long, &[(3, MARK), (100, None)]);
+        assert_eq!(setup.bands(&setup.fills.prompts), [(0, 1, 38)]);
+        assert!(setup.editor.scroll_view_sideways(setup.window, 1));
+        setup.fill();
+        assert!(setup.fills.prompts.is_empty());
     }
 
     #[test]
@@ -278,7 +307,7 @@ mod tests {
         assert_eq!(setup.fills.added.len(), 1);
         // Wrapped, each row of a line has it.
         setup.editor.set_wraps(setup.id, true);
-        let input = serde_json::json!({"command": "x".repeat(100)});
+        let input = serde_json::json!({"command": "word ".repeat(20)});
         let block = Block::call("Bash", Some(&input), std::time::Instant::now());
         setup.put(&block.body().text, &block.body().runs());
         // The mark's row and three of the word, and not the empty line after them.

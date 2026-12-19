@@ -115,7 +115,7 @@ fn line_start(buffer: &str, start: usize, lines: usize) -> usize {
 }
 
 /// Whether only oso's marks stand in the first two columns of `row` as drawn, past the guides
-/// of a nested one, and only a prompt's or a change's lines start in a band's face.
+/// of a nested one, and only a prompt's or a change's lines start in a bar's or a band's face.
 fn only_oso_stands_first(row: &Row, rendered: &Rendered) -> bool {
     let guides = GUIDE.repeat(usize::from(row.depth));
     // A finished turn's line, oso's alone, ends the row before the turn's (ADR 0200), the
@@ -153,7 +153,9 @@ fn only_oso_stands_first(row: &Row, rendered: &Rendered) -> bool {
             | Kind::Result(_)
             | Kind::Peer { .. }
             | Kind::Wake { .. } => &[][..],
-            Kind::Prompt(_) => &["〉 ", "〉"],
+            // Its words right after it.
+            Kind::Prompt(_) if own.starts_with('〉') => &[first.as_str()],
+            Kind::Prompt(_) => &[][..],
             Kind::Brief { .. } => &["@ "],
             Kind::Thinking { .. } => &["… ", "· ", "▸ ", "▾ "],
             Kind::Tools(_) => &["… ", "✗ ", "· ", "▸ ", "▾ ", GUIDE],
@@ -175,7 +177,7 @@ fn only_oso_stands_first(row: &Row, rendered: &Rendered) -> bool {
 }
 
 /// Whether a message from another session's row, drawn as `text`, starts with oso's heading
-/// alone, in the dim face, after its gap, and every line after it stands three columns in, so
+/// alone, in the dim face, after its gap, and every line after it stands two columns in, so
 /// that none of its words passes for oso's or the person's (ADR 0200).
 fn peer_stands_first(text: &str, rendered: &Rendered) -> bool {
     let (mut at, mut heading) = (0, true);
@@ -193,7 +195,7 @@ fn peer_stands_first(text: &str, rendered: &Rendered) -> bool {
             let named = ["▸ Message from ", "▾ Message from "];
             return named.iter().any(|head| line.starts_with(head)) && face == Some(Face::Dim);
         }
-        line.is_empty() || line.starts_with("   ")
+        line.is_empty() || line.starts_with("  ")
     })
 }
 
@@ -270,7 +272,7 @@ fn sent_stay_apart(rows: &Rows, from: &str) -> bool {
     let briefs = waits.iter().filter(|sent| sent.from.is_some()).count();
     let marks = marks && named == briefs;
     let starts = lines()
-        .filter(|line| !line.is_empty() && !line.starts_with("   "))
+        .filter(|line| !line.is_empty() && !line.starts_with("  "))
         .count();
     one && known && quiet && marks && starts == waits.len()
 }

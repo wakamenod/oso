@@ -85,7 +85,7 @@ fn a_turn_folds_to_one_line_once_it_ends_and_its_replies_stay() {
     assert_eq!(
         shown(&rows),
         format!(
-            "〉 Go\n\n▸ Worked 2 min 14 s · 3 tools (Bash 2, worktree_remove 1)\n\n  Looking first.\n\n  Done.\n{}2 min 14 s\n\n",
+            "〉Go\n\n▸ Worked 2 min 14 s · 3 tools (Bash 2, worktree_remove 1)\n\n  Looking first.\n\n  Done.\n{}2 min 14 s\n\n",
             " ".repeat(90)
         ),
     );
@@ -160,7 +160,7 @@ fn an_interrupted_turn_with_no_reply_folds_whole() {
     read(&mut rows, &line);
     let text = shown(&rows);
     assert!(
-        text.starts_with("〉 Go\n\n▸ Worked 1.2 s · 1 tool (Bash 1)\n"),
+        text.starts_with("〉Go\n\n▸ Worked 1.2 s · 1 tool (Bash 1)\n"),
         "{text}"
     );
     assert!(text.contains("✗ interrupted"), "{text}");
@@ -233,11 +233,11 @@ fn earlier_turns_fold_as_the_next_starts_by_when_their_lines_were_written() {
     rows.past_at(said, &at, true);
     let text = shown(&rows);
     assert!(
-        text.contains("〉 One\n\n▸ Worked 1 min 1 s · 1 tool (Bash 1)\n\n  First."),
+        text.contains("〉One\n\n▸ Worked 1 min 1 s · 1 tool (Bash 1)\n\n  First."),
         "{text}"
     );
     // The second has nothing to fold.
-    assert!(text.ends_with("〉 Two\n\n  Second.\n"), "{text}");
+    assert!(text.ends_with("〉Two\n\n  Second.\n"), "{text}");
 }
 
 /// A message from another session as the CLI replays it (measured, CLI 2.1.332): its words in
@@ -287,7 +287,7 @@ fn a_message_from_another_session_starts_a_turn_as_the_persons_does() {
         .position(|row| matches!(row.kind, Kind::Peer { .. }))
         .unwrap();
     assert!(rows.toggle(at, None).is_some());
-    assert!(shown(&rows).contains("▾ Message from probe\n   Please look. Then more.\n"));
+    assert!(shown(&rows).contains("▾ Message from probe\n  Please look. Then more.\n"));
 }
 
 #[test]
@@ -308,7 +308,7 @@ fn one_that_came_while_a_turn_ran_splits_it_and_neither_part_says_how_long() {
     let drawn = shown(&rows);
     assert!(
         drawn.starts_with(
-            "〉 Go\n\n▸ Worked · 1 tool (Bash 1)\n\n▸ Message from probe · Also this.\n\n▸ Worked · 1 tool (Grep 1)\n\n  Both done.\n"
+            "〉Go\n\n▸ Worked · 1 tool (Bash 1)\n\n▸ Message from probe · Also this.\n\n▸ Worked · 1 tool (Grep 1)\n\n  Both done.\n"
         ),
         "{drawn}"
     );
@@ -468,7 +468,7 @@ fn the_last_earlier_turn_goes_on_while_a_carried_process_runs_it() {
     read(&mut rows, &text("m2", "Done."));
     read(&mut rows, &result(4_000));
     let text = shown(&rows);
-    assert!(text.contains("〉 One\n\n▸ Worked"), "{text}");
+    assert!(text.contains("〉One\n\n▸ Worked"), "{text}");
     // The next read is as before.
     rows.past_at(Vec::new(), &[], false);
     assert!(!rows.goes_on);
@@ -526,14 +526,14 @@ fn a_reply_before_a_call_stays_in_sight_and_empty_thinking_opens_nothing() {
     assert_eq!(
         shown(&rows),
         format!(
-            "〉 Go\n\n▸ Worked 7.3 s · 1 tool (Bash 1)\n\n  Agreed.\n\n  1. One\n  2. Two\n\n{tail}"
+            "〉Go\n\n▸ Worked 7.3 s · 1 tool (Bash 1)\n\n  Agreed.\n\n  1. One\n  2. Two\n\n{tail}"
         ),
     );
     rows.toggle_turn(0);
     assert_eq!(
         shown(&rows),
         format!(
-            "〉 Go\n\n▾ Worked 7.3 s · 1 tool (Bash 1)\n\n· Thinking · 773 ms\n\n  Agreed.\n\n  1. One\n  2. Two\n\n▸ $ Bash · ls\n\n{tail}"
+            "〉Go\n\n▾ Worked 7.3 s · 1 tool (Bash 1)\n\n· Thinking · 773 ms\n\n  Agreed.\n\n  1. One\n  2. Two\n\n▸ $ Bash · ls\n\n{tail}"
         ),
     );
     // A row of thinking with no text opens nothing.

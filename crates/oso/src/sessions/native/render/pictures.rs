@@ -66,7 +66,7 @@ impl PictureLine {
 }
 
 /// Where a folded turn's pictures start their text, and their thumbnails.
-pub const TURN_COLUMN: usize = 3;
+pub const TURN_COLUMN: usize = 2;
 
 /// The labels of `images`, each line after `body`: all, or the first [`SHOWN`] and a line
 /// that says how many more. `read` is the file a `Read` named, which names a result's one

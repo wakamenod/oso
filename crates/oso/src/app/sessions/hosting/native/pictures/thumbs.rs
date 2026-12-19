@@ -64,7 +64,7 @@ pub(in super::super) struct Fitted {
 const fn column_of(kind: &Kind, line: PictureLine) -> usize {
     match (line, kind) {
         _ if line.of_turn() => TURN_COLUMN,
-        (_, Kind::Pictures(_)) => 3,
+        (_, Kind::Pictures(_)) => 2,
         _ => 4,
     }
 }

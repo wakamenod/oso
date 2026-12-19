@@ -424,7 +424,7 @@ mod tests {
         }
         let text = editor.buffer(native.buffer).unwrap().text().to_string();
         let line = text.find("▸ Worked").unwrap();
-        let label = text.find("   image · s.png").unwrap();
+        let label = text.find("  image · s.png").unwrap();
         assert_eq!(worked_line(&editor, &native, 0), Some(line), "{text}");
         assert_eq!(on_worked(&editor, &native, label), Some(0));
         assert_eq!(on_worked(&editor, &native, line - 1), None);

@@ -209,7 +209,7 @@ fn a_blank_line_sets_each_block_apart() {
         .collect();
     assert_eq!(
         text,
-        "〉 Go\n\n   now\n\n▾ Worked 41.2 s · 2 tools\n\n· Thinking\n\n  One\n  ▸ $ Bash · two\n\n· $ Bash · unfinished\n· ✎ Edit · unfinished\n              41.2 s · $0.2134\n\n〉 Next\n"
+        "〉Go\n\n  now\n\n▾ Worked 41.2 s · 2 tools\n\n· Thinking\n\n  One\n  ▸ $ Bash · two\n\n· $ Bash · unfinished\n· ✎ Edit · unfinished\n              41.2 s · $0.2134\n\n〉Next\n"
     );
     // A width it does not fit leaves two columns before it.
     let narrow = render(&rows.rows()[5], Path::new("/w"), 4).text;
@@ -313,7 +313,7 @@ fn a_command_cannot_spell_an_outcome_in_osos_face() {
     assert_eq!(faces_of(&rows, "approved, auto"), [Some(Face::Dim), None]);
 }
 
-/// What an agent's tool started a session with is on a band and after a heading of its own,
+/// What an agent's tool started a session with is beside a bar and after a heading of its own,
 /// never after `〉`; the same words sent by the person are a prompt.
 #[test]
 fn an_agents_brief_is_not_the_persons() {
@@ -330,13 +330,13 @@ fn an_agents_brief_is_not_the_persons() {
         (rendered.text, faces)
     };
     let (text, has) = faces(0);
-    assert_eq!(text, "@  from session oso 〉 me\n   Go\n\n   〉 I say so\n");
+    assert_eq!(text, "@ from session oso 〉 me\n  Go\n\n  〉 I say so\n");
     assert!(
         has.iter()
             .all(|face| matches!(face, Face::BriefMark | Face::Brief))
     );
     let (text, has) = faces(1);
-    assert_eq!(text, "\n〉 Go\n\n   〉 I say so\n");
+    assert_eq!(text, "\n〉Go\n\n  〉 I say so\n");
     assert!(
         has.iter()
             .all(|face| matches!(face, Face::PromptMark | Face::Said))

@@ -37,6 +37,7 @@ use crate::text::{GlyphInstance, Layout, TextSystems};
 use crate::theme::Theme;
 
 mod bands;
+mod bars;
 mod boxes;
 mod fills;
 mod grid_pane;

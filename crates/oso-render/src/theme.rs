@@ -1057,11 +1057,12 @@ pub(crate) mod tests {
             ],
             // A native session's rows (ADR 0165): the person's words and inline code are read; a
             // mark, a tool's name and a bullet are labels, and a badge is one on its own chip.
-            Face::SessionPrompt => &[(Face::SessionPrompt, READ)],
-            Face::SessionPromptMark => &[(Face::SessionPrompt, LABEL)],
-            Face::SessionBrief => &[(Face::SessionBrief, READ)],
-            Face::SessionBriefMark => &[(Face::SessionBrief, LABEL)],
-            Face::SessionCode => &[(Face::Text, READ), (Face::CurrentLine, READ)],
+            Face::SessionPromptMark | Face::SessionBriefMark => {
+                &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)]
+            }
+            Face::SessionPrompt | Face::SessionBrief | Face::SessionCode => {
+                &[(Face::Text, READ), (Face::CurrentLine, READ)]
+            }
             // A preview's too.
             Face::SessionHeading
             | Face::SessionStrong
@@ -1614,9 +1615,7 @@ pub(crate) mod tests {
                 (Face::SessionShown, behind_text),
                 (Face::SessionShown, theme.background(Face::SessionFrontTint)),
                 (Face::SessionPoint, behind_text),
-                // A native session's prompt and its badges' chips (ADR 0165).
-                (Face::SessionPrompt, behind_text),
-                (Face::SessionBrief, behind_text),
+                // The chips of a native session's badges (ADR 0165).
                 (Face::SessionIconRead, behind_text),
                 (Face::SessionIconWrite, behind_text),
                 (Face::SessionIconShell, behind_text),
@@ -2233,7 +2232,6 @@ pub(crate) mod tests {
             ];
             for row in [
                 Face::SessionTool,
-                Face::SessionPromptMark,
                 Face::SessionBriefMark,
                 Face::SessionRunning,
             ] {
@@ -2262,20 +2260,15 @@ pub(crate) mod tests {
             }
             let apart = distance(ink(Face::SessionTool), ink(Face::SessionCode));
             assert!(apart >= 0.09, "{name}: a tool's name and code {apart:.3}");
-            let said = theme.background(Face::SessionPrompt);
-            // Who said it is never in doubt.
-            let apart = distance(said, theme.background(Face::SessionBrief));
+            // Who said it is never in doubt: the person's bar is in the text's colour (ADR 0327).
+            let bars = [Face::SessionPromptMark, Face::SessionBriefMark];
+            let [said, brief] = bars.map(ink);
+            assert_eq!(said, ink(Face::Text), "{name}");
+            let apart = distance(said, brief);
             assert!(
                 apart >= 0.09,
-                "{name}: the person's band and an agent's {apart:.3}"
+                "{name}: the person's bar and an agent's {apart:.3}"
             );
-            let changes = [Face::DiffAdded, Face::DiffRemoved, Face::CurrentLine];
-            for (band, floor) in [(Face::SessionPrompt, 0.05), (Face::SessionBrief, 0.04)] {
-                for fill in changes {
-                    let apart = distance(theme.background(band), theme.background(fill));
-                    assert!(apart >= floor, "{name}: {band:?} and {fill:?} {apart:.3}");
-                }
-            }
         }
     }
 

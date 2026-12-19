@@ -57,18 +57,18 @@ const NOTE: &str = r#"{"type":"user","isReplay":true,"message":{"content":"Done"
 fn a_message_shows_at_once_and_its_row_takes_its_place() {
     let (mut editor, id, mut native) = session();
     send(&mut editor, &mut native, "Fix it");
-    assert_eq!(text(&editor, id), "…  Fix it\n");
+    assert_eq!(text(&editor, id), "… Fix it\n");
     for (part, rows) in [(Part::Queue, "Queued (1)\n"), (Part::Body, "  ls\n")] {
         let runs = vec![(rows.len(), None)];
         put_tail(&mut editor, &mut native, part, rows.to_owned(), runs);
     }
     feed(&mut editor, &mut native, &[NOTE]);
-    assert_eq!(text(&editor, id), "  Done\n\n…  Fix it\nQueued (1)\n  ls\n");
+    assert_eq!(text(&editor, id), "  Done\n\n… Fix it\nQueued (1)\n  ls\n");
     // Point on the queue's row stays on it.
     let row = text(&editor, id).find("Queued").unwrap() + 3;
     editor.current_mut().0.selections.move_primary(row);
     feed(&mut editor, &mut native, &[REPLAY]);
-    let shown = "  Done\n\n〉 Fix it\nQueued (1)\n  ls\n";
+    let shown = "  Done\n\n〉Fix it\nQueued (1)\n  ls\n";
     assert_eq!(text(&editor, id), shown);
     let point = editor.window().selections.primary().cursor;
     assert_eq!(point, shown.find("Queued").unwrap() + 3);
@@ -82,7 +82,7 @@ fn it_says_once_its_turn_ended() {
     feed(&mut editor, &mut native, &[RESULT]);
     let shown = text(&editor, id);
     assert!(
-        shown.contains("\n\n✗  Fix it\n   claude did not say"),
+        shown.contains("\n\n✗ Fix it\n  claude did not say"),
         "{shown}"
     );
 }
@@ -96,7 +96,7 @@ fn nothing_is_being_sent_before_the_process_runs() {
     assert_eq!(text(&editor, id), "");
     native.state = NativeState::Running;
     assert!(super::sync(&mut editor, &mut native));
-    assert_eq!(text(&editor, id), "…  Fix it\n");
+    assert_eq!(text(&editor, id), "… Fix it\n");
 }
 
 /// The window at the end stays there with the same rows in view when the row takes the place of

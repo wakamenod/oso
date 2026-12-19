@@ -152,7 +152,7 @@ fn several_pictures_show_as_tiles_under_one_label_and_keys_and_a_press_go_among_
 
     flow.scratch.write("after.jsonl", after().as_bytes());
     flow.scratch.write(FOLD, b"");
-    let folded = format!("▸ Worked 1.0 s · 1 tool (take 1)\n   {}", label(0));
+    let folded = format!("▸ Worked 1.0 s · 1 tool (take 1)\n  {}", label(0));
     let state = app.wait_for("the folded turn", |state| {
         let shown = text(state);
         shown.contains("Here it is.") && shown.contains("▸ Worked")

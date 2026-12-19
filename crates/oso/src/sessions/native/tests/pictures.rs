@@ -89,13 +89,13 @@ fn a_rows_label_names_the_picture_point_went_to() {
     read(&mut rows, &reply("m2", "Here."));
     read(&mut rows, &ended());
     let text = shown(&rows);
-    assert!(text.contains("\n   3 images · t-0.png · 1 B\n"), "{text}");
+    assert!(text.contains("\n  3 images · t-0.png · 1 B\n"), "{text}");
     let change = rows.picture_at_point(0, (None, true), (&grid, 2));
     assert_eq!(change, Some(RowChange::Changed(0)));
     let _ = rows.toggle_turn(0);
     let _ = rows.toggle_turn(0);
     let text = shown(&rows);
-    assert!(text.contains("\n   3 images · t-2.png · 1 B\n"), "{text}");
+    assert!(text.contains("\n  3 images · t-2.png · 1 B\n"), "{text}");
     // No pictures, nothing to go to.
     assert_eq!(rows.picture_at_point(1, (Some(9), false), (&grid, 1)), None);
 }
@@ -108,7 +108,7 @@ fn the_persons_pictures_show_under_their_message() {
         {"type": "text", "text": "Look"}, png(b"a")
     ]}});
     read(&mut rows, &replay.to_string());
-    assert_eq!(shown(&rows), "〉 Look\n   image · u-1-0.png · 1 B\n");
+    assert_eq!(shown(&rows), "〉Look\n  image · u-1-0.png · 1 B\n");
     // As read from the transcript, too, and a turn's line never folds them away.
     let mut rows = Rows::new(PathBuf::from("/w"));
     let mut images = Images::default();
@@ -141,10 +141,7 @@ fn the_persons_pictures_show_under_their_message() {
     );
     assert!(!rows.rows()[1].hidden);
     let text = shown(&rows);
-    assert!(
-        text.starts_with("〉 Look\n   image · unreadable\n"),
-        "{text}"
-    );
+    assert!(text.starts_with("〉Look\n  image · unreadable\n"), "{text}");
 }
 
 /// The person's message `text`, as the CLI replays it.
@@ -175,13 +172,13 @@ fn a_folded_turn_shows_its_calls_pictures_under_its_line() {
     let text = shown(&rows);
     assert!(
         text.starts_with(
-            "〉 Show me\n\n▸ Worked 2.0 s · 1 tool (Read 1)\n   image · shot.png · 10 B\n\n  Here.\n"
+            "〉Show me\n\n▸ Worked 2.0 s · 1 tool (Read 1)\n  image · shot.png · 10 B\n\n  Here.\n"
         ),
         "{text}"
     );
     // Its label is the turn's, where `RET` opens the kept file.
     let drawn = render(&rows.rows()[0], rows.directory(), 80);
-    let label = drawn.text.find("   image").unwrap();
+    let label = drawn.text.find("  image").unwrap();
     assert_eq!(
         drawn.pictures,
         [(label..drawn.text.len() - 1, PictureLine::Turn(0))]
@@ -214,7 +211,7 @@ fn past_twelve_a_folded_turn_counts_the_rest_of_all_its_calls() {
     read(&mut rows, &ended());
     let drawn = render(&rows.rows()[0], rows.directory(), 80);
     assert!(
-        (drawn.text).ends_with("   12 of 16 images · a-0.png · 1 B\n   … 4 more images\n"),
+        (drawn.text).ends_with("\n  12 of 16 images · a-0.png · 1 B\n  … 4 more images\n"),
         "{}",
         drawn.text
     );
@@ -279,7 +276,7 @@ fn a_result_that_comes_after_the_fold_shows_under_its_line() {
     assert!(changes.contains(&RowChange::Changed(0)), "{changes:?}");
     let drawn = render(&rows.rows()[0], rows.directory(), 80);
     assert!(
-        drawn.text.contains("   image · late-0.png · 4 B\n"),
+        drawn.text.contains("  image · late-0.png · 4 B\n"),
         "{}",
         drawn.text
     );
@@ -315,7 +312,7 @@ fn an_earlier_turn_read_from_its_transcript_shows_them_too() {
     let _ = rows.past(said, false);
     let text = shown(&rows);
     assert!(
-        text.contains("▸ Worked · 1 tool (Read 1)\n   image · mock.png · 4 B\n\n  A mockup."),
+        text.contains("▸ Worked · 1 tool (Read 1)\n  image · mock.png · 4 B\n\n  A mockup."),
         "{text}"
     );
 }

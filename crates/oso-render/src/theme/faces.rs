@@ -144,14 +144,14 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // A permission card (ADR 0180), in amber as a warning is, apart from every other dock.
         Face::Card => (FgMain, BgAsk),
         Face::CardTitle => (FgAsk, BgAskTitle),
-        // A native session's rows (ADR 0165): the person's words on a green band, apart from a
-        // diff's; a tool's name and a running mark in hues no reply's text has; a badge on a
-        // chip of its own.
-        Face::SessionPrompt => (FgMain, BgSaid),
-        Face::SessionPromptMark => (FgSaidMark, BgSaid),
-        // An agent's, on a violet one.
-        Face::SessionBrief => (FgMain, BgBrief),
-        Face::SessionBriefMark => (FgBriefMark, BgBrief),
+        // A native session's rows (ADR 0165): the person's words and the bar beside them in the
+        // text's colour (ADR 0327); a tool's name and a running mark in hues no reply's text has; a
+        // badge on a chip of its own.
+        Face::SessionPrompt => (FgMain, BgMain),
+        Face::SessionPromptMark => (FgMain, BgMain),
+        // An agent's, its bar and who it is from in a violet.
+        Face::SessionBrief => (FgMain, BgMain),
+        Face::SessionBriefMark => (FgBriefMark, BgMain),
         Face::SessionTool => (FgTool, BgMain),
         Face::SessionCode => (FgInlineCode, BgMain),
         Face::SessionBullet => (FgBullet, BgMain),

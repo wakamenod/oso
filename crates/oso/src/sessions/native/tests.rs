@@ -320,7 +320,7 @@ fn only_what_oso_sent_is_the_persons() {
     }
     assert_eq!(
         shown(&rows),
-        "  Not confirmed by claude: /compact\n\n〉 Fix it\n\n  Done\n\n  Fix it\n\n  a message from elsewhere\n"
+        "  Not confirmed by claude: /compact\n\n〉Fix it\n\n  Done\n\n  Fix it\n\n  a message from elsewhere\n"
     );
 }
 

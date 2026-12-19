@@ -1,6 +1,6 @@
 //! A message from another session's row (ADR 0200, "A message from another session, as
 //! amended"): folded, `▸ Message from NAME · FIRST SENTENCE…`; open, `▾ Message from NAME`, then
-//! its words three columns in, as an agent's brief's are.
+//! its words two columns in, as an agent's brief's are.
 //!
 //! Must not depend on: the theme, the UI or files; a plain function over the row.
 //!
@@ -8,9 +8,10 @@
 //!   ([`oso_core::editor::row_text`]), so that neither spans lines nor reorders the line, and
 //!   cut: the name to [`MAX_NAME_CELLS`], the sentence to the window's width, so the row is
 //!   drawn again when the width changes.
-//! - Only the name is in the brief's mark face, which says words from another session: the mark
-//!   and oso's words are dim, as a finished turn's line. Open, its lines stand three columns
-//!   in, on the brief's band, so that none starts a line as oso's marks or the person's do.
+//! - Only the name is in the brief's mark face, which says words from another session: the mark and
+//!   oso's words are dim, as a finished turn's line. Open, its lines stand two columns in, the
+//!   brief's bar beside them (ADR 0327), so that none starts a line as oso's marks or the person's
+//!   do.
 
 use oso_core::editor::row_text;
 use oso_core::minibuffer::{cells_of, cut_to};
@@ -48,7 +49,7 @@ pub(super) fn peer_row(
     if !folded {
         out.put("\n", None);
         if !body.trim().is_empty() {
-            out.said("   ", body, (Face::BriefMark, Face::Brief));
+            out.said("  ", body, (Face::BriefMark, Face::Brief));
         }
         return;
     }
@@ -148,13 +149,13 @@ mod tests {
     }
 
     #[test]
-    fn open_its_lines_stand_in_on_the_band() {
+    fn open_its_lines_stand_in_beside_a_bar() {
         let out = row(Some("p"), "〉 not the person's\n▸ Worked", false, 80);
         assert_eq!(
             out.text,
-            "▾ Message from p\n   〉 not the person's\n   ▸ Worked\n"
+            "▾ Message from p\n  〉 not the person's\n  ▸ Worked\n"
         );
-        // Each line of its words starts in the brief's mark, which its band is drawn by.
+        // Each line of its words starts in the brief's mark, which its bar is drawn by.
         for line in out.text.lines().skip(1) {
             let start = out.text.find(line).unwrap();
             let face = out
@@ -164,7 +165,7 @@ mod tests {
                 .map(|(_, f)| *f);
             assert_eq!(face, Some(Face::BriefMark), "{line}");
         }
-        // Its heading is dim, but for its name: no band.
+        // Its heading is dim, but for its name: no bar.
         assert_eq!(out.faces.first().map(|(_, face)| *face), Some(Face::Dim));
     }
 }

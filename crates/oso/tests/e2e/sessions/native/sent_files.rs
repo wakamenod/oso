@@ -145,8 +145,8 @@ fn a_sent_picture_shows_kept_privately_and_a_sent_files_card_opens() {
     let shown = text(&state);
     assert!(
         shown.contains(&format!(
-            "▸ Worked 1.0 s · 1 tool (SendUserFile 1)\n   sent · {CAPTION}\n   image · \
-             render.png · {size}\n   file · {} · {} B\n\n  Here it is.",
+            "▸ Worked 1.0 s · 1 tool (SendUserFile 1)\n  sent · {CAPTION}\n  image · \
+             render.png · {size}\n  file · {} · {} B\n\n  Here it is.",
             REPORT.0,
             REPORT.1.len()
         )),

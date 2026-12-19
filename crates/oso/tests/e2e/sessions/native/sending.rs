@@ -81,29 +81,29 @@ fn a_message_shows_at_once_and_says_what_became_of_it() {
     app.send_keys("C-c C-o");
 
     // At once, with nothing of the CLI's: not the person's prompt yet.
-    let shown = shows(&mut app, &format!("…  {MESSAGE}"));
+    let shown = shows(&mut app, &format!("… {MESSAGE}"));
     assert!(!shown.contains('〉'), "{shown}");
     assert_eq!(flow.wait_for_file("sent.1").trim(), MESSAGE);
     flow.scratch.write("replay.1", b"");
-    let shown = shows(&mut app, &format!("〉 {MESSAGE}"));
+    let shown = shows(&mut app, &format!("〉{MESSAGE}"));
     assert!(!shown.contains('…'), "{shown}");
     flow.scratch.write("release.1", b"");
     shows(&mut app, "reply 1");
 
     // Its turn ends with no replay; a later message is confirmed, and passes it over.
     send(&mut app, &flow, "second", 2);
-    shows(&mut app, "…  second");
+    shows(&mut app, "… second");
     flow.scratch.write("release.2", b"");
-    shows(&mut app, "✗  second");
+    shows(&mut app, "✗ second");
     shows(&mut app, "claude did not say it took this");
     send(&mut app, &flow, "third", 3);
-    let shown = shows(&mut app, "…  third");
-    assert!(shown.contains("✗  second"), "not its turn: {shown}");
+    let shown = shows(&mut app, "… third");
+    assert!(shown.contains("✗ second"), "not its turn: {shown}");
     flow.scratch.write("replay.3", b"");
-    let shown = shows(&mut app, "〉 third");
+    let shown = shows(&mut app, "〉third");
     let passed = shown.find("Not confirmed by claude: second");
     assert!(
-        passed < shown.find("〉 third") && passed.is_some(),
+        passed < shown.find("〉third") && passed.is_some(),
         "{shown}"
     );
     flow.scratch.write("release.3", b"");
@@ -111,7 +111,7 @@ fn a_message_shows_at_once_and_says_what_became_of_it() {
 
     // The process ends first: it is said, and the text is in the composer again.
     send(&mut app, &flow, "fourth", 4);
-    shows(&mut app, "…  fourth");
+    shows(&mut app, "… fourth");
     flow.scratch.write("die.4", b"");
     shows(&mut app, "and back in the composer: fourth");
     app.send_keys("i");

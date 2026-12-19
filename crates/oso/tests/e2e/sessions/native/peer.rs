@@ -100,7 +100,7 @@ fn a_message_from_another_session_is_one_line_that_starts_its_turn() {
     });
     app.send_keys("TAB");
     app.wait_for("its words open", |state| {
-        text(state).contains("▾ Message from probe\n   Please look at it. Then tell me.")
+        text(state).contains("▾ Message from probe\n  Please look at it. Then tell me.")
     });
     app.send_keys("TAB");
     app.wait_for("its words folded", |state| {

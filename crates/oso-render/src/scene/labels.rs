@@ -37,24 +37,36 @@ const SHADE: char = '\u{2591}';
 /// How many characters a label draws: [`KEYS`] and [`SHADE`].
 const DRAWN: usize = KEY_COUNT + 1;
 
-/// The labels on one frame row, from the first that may still cover a glyph.
-pub(super) struct Covered<'a>(&'a [(CellRect, Span<'a>)]);
+/// The labels on one frame row, from the first that may still cover a glyph, and the columns a
+/// message's bar stands in (ADR 0327).
+pub(super) struct Covered<'a>(&'a [(CellRect, Span<'a>)], Range<i64>);
 
 impl<'a> Covered<'a> {
     /// None: for text no label is drawn over.
-    pub(super) const NONE: Covered<'static> = Covered(&[]);
+    pub(super) const NONE: Covered<'static> = Covered(&[], 0..0);
 
     /// The labels of `labels`, sorted by row, then column, that are on frame row `row`.
     pub(super) fn on(labels: &'a [(CellRect, Span<'a>)], row: i64) -> Self {
         let row_of = |cells: &CellRect| i64::try_from(cells.row).unwrap_or(i64::MAX);
         let start = labels.partition_point(|(cells, _)| row_of(cells) < row);
         let rest = &labels[start..];
-        Self(&rest[..rest.partition_point(|(cells, _)| row_of(cells) <= row)])
+        Self(
+            &rest[..rest.partition_point(|(cells, _)| row_of(cells) <= row)],
+            0..0,
+        )
     }
 
-    /// Whether a label covers any of the frame's columns `columns` on the row. Asked in rising
-    /// starts, as a row's glyphs come, so the labels left of them are done with.
+    /// And the row's columns `bar`, which a message's bar stands in.
+    pub(super) fn and(self, bar: Range<i64>) -> Self {
+        Self(self.0, bar)
+    }
+
+    /// Whether a label or a bar covers any of the frame's columns `columns` on the row. Asked in
+    /// rising starts, as a row's glyphs come, so the labels left of them are done with.
     pub(super) fn any(&mut self, columns: &Range<i64>) -> bool {
+        if columns.start < self.1.end && self.1.start < columns.end {
+            return true;
+        }
         let span = |cells: &CellRect| {
             let start = i64::try_from(cells.column).unwrap_or(i64::MAX);
             start..start.saturating_add(i64::try_from(cells.columns).unwrap_or(i64::MAX))
