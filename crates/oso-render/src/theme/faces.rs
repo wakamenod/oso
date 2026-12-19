@@ -92,7 +92,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::DiffAddedCurrent => (FgMain, BgAddedCurrent),
         Face::DiffRemovedCurrent => (FgMain, BgRemovedCurrent),
         Face::DiffChangedCurrent => (FgMain, BgChangedCurrent),
-        Face::DiffCurrentMark => (FgCurrentMark, BgMain),
+        Face::DiffCurrentMark => (Accent, BgMain),
         // One colour each, on the text's background (ADR 0120).
         Face::TerminalColor0 => (Terminal(0), BgMain),
         Face::TerminalColor1 => (Terminal(1), BgMain),
@@ -131,7 +131,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // tint and apart from point's blue.
         Face::SessionShown => (FgMain, BgShown),
         Face::SessionPoint => (FgMain, BgSelected),
-        Face::SessionPointBar => (Azure, Azure),
+        Face::SessionPointBar => (Accent, Accent),
         // A waiting row's mark and name on the lit beat of its blink (ADR 0140, as amended):
         // inverse video of the alert's amber, the text's background on a fill of it.
         Face::SessionAlertLit => (BgMain, Warning),
