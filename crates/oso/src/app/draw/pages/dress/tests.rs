@@ -4,13 +4,16 @@
 //!
 //! Must not depend on: the browser or the window layer; a frame only reads the editor's state.
 
-use oso_core::buffer::{PageKeys, PageLine, PageSecurity};
+use oso_core::buffer::{PageKeys, PageLine, PageSecurity, Replacement};
+use oso_core::display_map::Preedit;
 use oso_core::editor::{AgentChannel, DictationMark, Editor};
-use oso_core::frame::{CellRect, FrameSize, Way, WindowLine};
+use oso_core::frame::{CellRect, FrameSize, PixelGrid, Way, WindowLine};
+use oso_core::minibuffer::Kind;
 use oso_core::window::WindowId;
-use oso_render::Face;
+use oso_render::{Face, Layer};
 
 use super::super::super::tiled::statuses_into;
+use super::super::super::{Cells, with_panes};
 use super::{Corner, PageDress, page_dresses, selected_chip};
 
 /// A frame of 160 columns under `line`, a file's window on the left and a page's on the right,
@@ -55,7 +58,7 @@ fn dresses(editor: &Editor, dim: f32) -> Vec<PageDress> {
     let mut statuses = Vec::new();
     statuses_into(editor, &mut statuses);
     let mut out = Vec::new();
-    page_dresses(editor, &statuses, dim, &mut out);
+    page_dresses(editor, (&statuses, &Cells::default()), dim, &mut out);
     out
 }
 
@@ -214,4 +217,142 @@ fn under_toasts_the_selected_pages_chip_starts_with_the_warnings() {
     let spans = selected_chip(&status, "⚠ docks hidden  ", false);
     assert_eq!(spans[0], ("⚠ docks hidden  ".to_owned(), Face::Warning));
     assert_eq!(text(&spans), "⚠ docks hidden  main");
+}
+
+/// The text of the ask line's chip over the selected page, with blanks where it shows none, and
+/// its cursor's box.
+fn asked(editor: &Editor) -> (String, Option<std::ops::Range<usize>>) {
+    let ask = dresses(editor, 0.0)[0].ask.clone().expect("an ask line");
+    let mut line = String::new();
+    let mut at = 0;
+    for (column, text, _) in &ask.texts {
+        line.extend(std::iter::repeat_n(' ', column - at));
+        line.push_str(text);
+        at = column + oso_core::minibuffer::cells_of(text);
+    }
+    (line, ask.caret)
+}
+
+const TEXT: Kind = Kind::Text { history: None };
+
+/// Types `text` in the innermost prompt, empty until now, its cursor after it.
+fn typed(editor: &mut Editor, text: &str) {
+    let buffer = editor.prompt().unwrap().buffer();
+    editor
+        .apply_edits(buffer, &[Replacement { range: 0..0, text }])
+        .unwrap();
+    editor.follow_cursor();
+}
+
+/// Under toasts, a one-row ask over the selected page is a chip at its bottom: the label, the
+/// answer with its cursor, and the message, at the cells the prompt's layout gives the input
+/// method; what is composed goes in the answer, with its lines; and none under `"echo"`
+/// (ADR 0323, section 4).
+#[test]
+fn under_toasts_a_one_row_ask_is_the_ask_line_s_chip() {
+    let (mut editor, page) = frame(WindowLine::Header, true, PageSecurity::Https);
+    editor.open_prompt("Find in page: ", TEXT).unwrap();
+    assert_eq!(dresses(&editor, 0.0)[0].ask, None, "not under echo");
+    editor.set_toasts(true);
+    let area = editor.frame().regions(page).unwrap().text;
+    let ask = dresses(&editor, 0.0)[0].ask.clone().unwrap();
+    let panel = CellRect {
+        row: area.rows - 1,
+        column: 1,
+        rows: 1,
+        columns: area.columns - 2,
+    };
+    assert_eq!(ask.cells, Some(panel));
+    assert!(!format!("{ask:?}").contains("Find"), "not in a log");
+    // The frame's panel under it is the card the chip is, in its place and its fill.
+    let mut statuses = Vec::new();
+    statuses_into(&editor, &mut statuses);
+    with_panes(&editor, &statuses, &mut Cells::default(), |panes| {
+        let of_ask = |pane: &&oso_render::Pane<'_>| pane.region.row == area.row + panel.row;
+        let drawn = (panes.iter().filter(of_ask)).find_map(|pane| pane.panel.as_ref());
+        let drawn = drawn.expect("the ask's panel");
+        assert_eq!(drawn.cells.column, area.column + panel.column);
+        assert_eq!(drawn.cells.columns, panel.columns);
+        assert_eq!(drawn.fill, oso_render::FloatFill::Surface);
+        assert_eq!(drawn.edge, Face::FloatEdge);
+    });
+    // A column of the panel before the label.
+    assert_eq!(asked(&editor), (" Find in page: ".to_owned(), Some(15..16)));
+
+    typed(&mut editor, "ab日");
+    editor.prompt_says("2/9");
+    let (line, caret) = asked(&editor);
+    assert!(line.starts_with(" Find in page: ab日 "), "{line}");
+    assert!(line.contains(" [2/9]"), "{line}");
+    assert_eq!(caret, Some(19..20));
+    // The box is where the input method is told the cursor is.
+    let grid = PixelGrid::new(8.0, 16.0);
+    editor.set_pixel_grid(grid);
+    let input = editor.cursor_area(grid).unwrap();
+    assert_eq!(input.x, grid.cell(0, (area.column + 1 + 19) as i64)[0]);
+
+    editor.set_preedit(Some(Preedit::new("ほん".into(), Some(0..3))));
+    let ask = dresses(&editor, 0.0)[0].ask.clone().unwrap();
+    assert!(asked(&editor).0.starts_with(" Find in page: ab日ほん"));
+    assert_eq!(ask.composed.unwrap().0, 19..23);
+}
+
+/// A passphrase shows its stars, a question its keys, filled.
+#[test]
+fn the_ask_line_masks_a_passphrase_and_fills_a_question_s_keys() {
+    let (mut editor, _) = frame(WindowLine::Header, true, PageSecurity::Https);
+    editor.set_toasts(true);
+    editor
+        .open_prompt("Passphrase: ", Kind::Passphrase)
+        .unwrap();
+    typed(&mut editor, "sesame");
+    let (line, caret) = asked(&editor);
+    assert_eq!(line, " Passphrase: ******");
+    assert_eq!(caret, Some(19..20));
+    editor.quit();
+    editor
+        .ask("Lend the page? (y or n)", "keyboard-quit")
+        .unwrap();
+    let ask = dresses(&editor, 0.0)[0].ask.clone().unwrap();
+    assert!(asked(&editor).0.starts_with(" Lend the page?"));
+    let keys: Vec<Face> = ask.fills.iter().map(|(_, face)| *face).collect();
+    assert_eq!(keys, [Face::Key, Face::Key]);
+    assert_eq!(ask.caret, None);
+}
+
+/// A message over the page leaves the ask where it is, on the ask line or, on a page too
+/// narrow for one, on the echo row; and a tell goes above the line (ADR 0323, section 2).
+#[test]
+fn under_toasts_an_ask_stays_while_a_message_or_a_tell_shows() {
+    let (mut editor, page) = frame(WindowLine::Header, true, PageSecurity::Https);
+    editor.set_toasts(true);
+    editor.open_prompt("Find in page: ", TEXT).unwrap();
+    let rows = editor.frame().regions(page).unwrap().text.rows;
+    editor.message("Zoom 125%");
+    let dress = dresses(&editor, 0.0).remove(0);
+    assert_eq!(dress.tell.unwrap().cells.row, 1);
+    assert!(dress.ask.is_some());
+    editor.echo_as_tell("C-x-");
+    let dress = dresses(&editor, 0.0).remove(0);
+    assert_eq!(dress.tell.unwrap().cells.row, rows - 2, "above the line");
+
+    // Too narrow a page: the echo row, which the message's chip leaves to the ask.
+    editor.quit();
+    editor.set_frame_size(FrameSize {
+        rows: 30,
+        columns: 80,
+    });
+    editor.open_prompt("Find in page: ", TEXT).unwrap();
+    assert!(editor.prompt_on_echo_row());
+    editor.message("Zoom 125%");
+    let dress = dresses(&editor, 0.0).remove(0);
+    assert!(dress.tell.is_some() && dress.ask.is_none());
+    let mut statuses = Vec::new();
+    statuses_into(&editor, &mut statuses);
+    let echo = editor.frame().echo;
+    with_panes(&editor, &statuses, &mut Cells::default(), |panes| {
+        let label =
+            (panes.iter()).any(|pane| pane.layer >= Layer::FLOAT && pane.region.row == echo.row);
+        assert!(label, "the ask still reads there");
+    });
 }

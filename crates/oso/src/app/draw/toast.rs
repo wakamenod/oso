@@ -136,16 +136,17 @@ impl Toast {
     /// tell (ADR 0323): in the page's text below its first row, the status chip's, a message at
     /// the top right and a tell at the bottom left. A chip over the live page shows it, so the
     /// frame draws it under the page's view, where only a capture sees it. Its error's mark is
-    /// text, as a chip draws no image (D2).
+    /// text, as a chip draws no image (D2). Above the ask line while a prompt reads there.
     pub(in crate::app) fn on_page(editor: &Editor, status: &Status) -> Option<Self> {
         let message = status.echo_is_message();
         if !editor.toasts() || !(message || status.echo_is_tell()) || !on_echo_row(editor) {
             return None;
         }
         let text = editor.tiled_regions().text;
+        let ask = usize::from(editor.prompt_on_ask_line());
         let anchor = CellRect {
             row: text.row + 1,
-            rows: text.rows.saturating_sub(1),
+            rows: text.rows.saturating_sub(1 + ask),
             ..text
         };
         let error = message && status.echo_error;

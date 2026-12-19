@@ -1,22 +1,50 @@
 //! Which prompt reads on the echo row (ADR 0315, Q7): while the selected window shows a web
 //! page, the person's own ask of one row with no list, so that no float covers the page and
 //! freezes it into a snapshot. Until floats can be drawn over a live page, it reads there as
-//! isearch does; a request, a list, a draft or a date stays a float.
+//! isearch does; a request, a list, a draft or a date stays a float. Under `[ui] messages =
+//! "toast"`, it reads on the page's ask line, at the page's bottom (ADR 0323, section 4), or on
+//! the echo row where the page is too narrow for one.
 //!
 //! Must not depend on: `command`, `keymap` or the host's window.
 
 use super::Editor;
+use crate::frame::CellRect;
 use crate::minibuffer::{self, Kind, Prompt, PromptLayout};
 
+/// The cells the ask line's panel takes at each side of it, as the search card's does.
+const SIDE: usize = 2;
+
 impl Editor {
+    /// Whether the innermost prompt reads on the selected page's ask line (ADR 0323).
+    pub fn prompt_on_ask_line(&self) -> bool {
+        (self.prompt_layout.as_ref()).is_some_and(|layout| Some(layout.anchor) == self.ask_line())
+    }
+
+    /// The cells of the selected page's ask line, its panel a column wider at each side: the
+    /// bottom row of the page, under toasts and while no buffer float is open. `None` on a page
+    /// of one row, whose status chip is there.
+    fn ask_line(&self) -> Option<CellRect> {
+        if !self.toasts || self.buffer_float.is_some() || !self.tiled().1.is_page() {
+            return None;
+        }
+        let text = self.tiled_regions().text;
+        (text.rows > 1 && text.columns > 2 * SIDE).then(|| CellRect {
+            row: text.row + text.rows - 1,
+            column: text.column + SIDE,
+            rows: 1,
+            columns: text.columns - 2 * SIDE,
+        })
+    }
+
     /// Whether the innermost prompt reads on the echo row, not in a float (ADR 0315, Q7).
     pub fn prompt_on_echo_row(&self) -> bool {
         (self.prompt_layout.as_ref()).is_some_and(|layout| layout.anchor == self.frame.echo)
     }
 
-    /// Where `prompt` reads on the echo row with `message`, if it does: an ask of the person's
-    /// own, a text, a number, a passphrase or a question with no list and a label one row
-    /// holds, while the selected window shows a page and no buffer float is open.
+    /// Where `prompt` reads on one row with `message`, if it does: an ask of the person's own, a
+    /// text, a number, a passphrase or a question with no list and a label one row holds, while
+    /// the selected window shows a page and no buffer float is open. On the page's ask line
+    /// where that holds it, or else on the echo row.
     pub(super) fn echo_row_layout(
         &self,
         prompt: &Prompt,
@@ -33,15 +61,17 @@ impl Editor {
             return None;
         }
         let label = self.shown_label(prompt);
-        minibuffer::echo_row::layout(self.frame.echo, label, prompt.kind, message)
+        let on = |row| minibuffer::echo_row::layout(row, label, prompt.kind, message);
+        (self.ask_line().and_then(on)).or_else(|| on(self.frame.echo))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use crate::buffer::Buffer;
+    use crate::display_map::Preedit;
     use crate::editor::Editor;
-    use crate::frame::FrameSize;
+    use crate::frame::{CellRect, FrameSize, PixelGrid};
     use crate::minibuffer::Kind;
 
     const TEXT: Kind = Kind::Text { history: None };
@@ -86,6 +116,74 @@ mod tests {
         assert!(editor.prompt_on_echo_row(), "the find's again");
         editor.quit();
         assert!(!editor.prompt_on_echo_row());
+    }
+
+    /// Under toasts, on the page's bottom row, its answer's window as wide as its cells and on
+    /// the page's own grid, where the input method's candidates go (ADR 0323, section 4).
+    #[test]
+    fn under_toasts_a_one_row_ask_reads_on_the_page_s_ask_line() {
+        let mut editor = editor();
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        editor.open_prompt("Find in page: ", TEXT).unwrap();
+        assert!(!editor.prompt_on_ask_line(), "under echo, on the echo row");
+        // A setting that changes while it reads moves it.
+        editor.set_toasts(true);
+        assert!(editor.prompt_on_ask_line() && !editor.prompt_on_echo_row());
+        let text = editor.tiled_regions().text;
+        let layout = editor.prompt_layout().unwrap().clone();
+        let line = CellRect {
+            row: text.row + text.rows - 1,
+            column: text.column + 2,
+            rows: 1,
+            columns: text.columns - 4,
+        };
+        assert_eq!((layout.anchor, layout.regions.outer), (line, line));
+        assert_eq!(editor.current().0.size().columns, layout.input.columns);
+        let origin = editor.frame().origin_at(text.row, text.column);
+        assert_eq!(editor.selected_origin(), origin);
+        // The input method's cursor is in the answer's cells, and what it composes starts there.
+        let grid = PixelGrid::new(8.0, 16.0);
+        editor.set_pixel_grid(grid);
+        let cell = CellRect {
+            columns: 1,
+            ..layout.input
+        };
+        assert_eq!(editor.cursor_area(grid), Some(grid.rect(cell)));
+        editor.set_preedit(Some(Preedit::new("ほん".into(), None)));
+        let first = editor.preedit_layout(grid, &mut Vec::new());
+        assert_eq!(first, Some(grid.rect(cell)));
+        editor.set_preedit(None);
+        editor.set_toasts(false);
+        assert!(editor.prompt_on_echo_row(), "back on the echo row");
+    }
+
+    /// A page too narrow for the line keeps the echo row, as a float would freeze it; what is
+    /// no one-row ask over a page stays a float under toasts too.
+    #[test]
+    fn under_toasts_a_narrow_page_keeps_the_echo_row_and_other_prompts_stay_floats() {
+        let mut editor = editor();
+        editor.set_toasts(true);
+        editor.open_prompt("Go to line: ", TEXT).unwrap();
+        assert!(!editor.prompt_on_ask_line(), "no page");
+        editor.quit();
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        editor
+            .open_prompt("Open: ", Kind::Complete { history: "x" })
+            .unwrap();
+        assert!(!editor.prompt_on_ask_line(), "a list");
+        editor.quit();
+        editor.open_prompt("Find in page: ", TEXT).unwrap();
+        assert!(editor.prompt_on_ask_line());
+        editor.quit();
+        editor.set_frame_size(FrameSize {
+            rows: 40,
+            columns: 46,
+        });
+        editor.open_prompt("Find in page: ", TEXT).unwrap();
+        assert!(!editor.prompt_on_ask_line());
+        assert!(editor.prompt_on_echo_row(), "the frame's row holds it");
     }
 
     #[test]

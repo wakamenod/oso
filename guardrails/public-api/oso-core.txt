@@ -5219,6 +5219,7 @@ pub fn oso_core::editor::Editor::take_preview_request(&mut self) -> core::option
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::preview_selected_file(&mut self) -> core::result::Result<(), &'static str>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::prompt_on_ask_line(&self) -> bool
 pub fn oso_core::editor::Editor::prompt_on_echo_row(&self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::quit_window(&mut self) -> core::option::Option<oso_core::buffer::BufferId>

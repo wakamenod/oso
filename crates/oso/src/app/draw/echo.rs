@@ -111,9 +111,12 @@ pub(super) fn lines<'a>(spans: &'a [Span<'a>; 6]) -> [&'a [Span<'a>]; 4] {
 }
 
 /// Whether the innermost prompt reads on the echo row and what the row says takes it until the
-/// next key, as a message takes isearch's line (ADR 0315, Q7).
+/// next key, as a message takes isearch's line (ADR 0315, Q7). Not what a toast over the page
+/// says, which leaves the row to the prompt (ADR 0323).
 pub(super) fn prompt_hidden(editor: &Editor, status: &Status) -> bool {
-    editor.prompt_on_echo_row() && !status.echo.is_empty()
+    editor.prompt_on_echo_row()
+        && !status.echo.is_empty()
+        && super::toast::Toast::on_page(editor, status).is_none()
 }
 
 /// The echo area's panes, none while a prompt reads there, and the search card's while it

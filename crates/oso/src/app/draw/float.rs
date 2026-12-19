@@ -379,22 +379,29 @@ pub(super) fn panes<'a>(
         &[]
     };
     // The panel's pane is its anchor, which its shadow stays in, so it never reaches a page
-    // in the browser area (ADR 0315). A prompt on the echo row has none (ADR 0315, Q7).
+    // in the browser area (ADR 0315). A prompt on the echo row has none (ADR 0315, Q7), and one
+    // on a page's ask line a card's, with no shadow past it (ADR 0323).
+    let (cells, anchor, fill) = if editor.prompt_on_ask_line() {
+        let card = FloatFill::Surface;
+        (ask_panel(regions.outer), ask_panel(layout.anchor), card)
+    } else {
+        (regions.outer, layout.anchor, fill(parts))
+    };
     let panel = !editor.prompt_on_echo_row();
     list.extend(panel.then_some(Pane {
         id: PaneId(3),
-        region: layout.anchor,
+        region: anchor,
         layer: Layer::FLOAT,
         origin: None,
         background: None,
         panel: Some(Panel {
-            cells: regions.outer,
+            cells,
             field,
             field_room: layout.field_room,
             keys,
             selected: selected_row(parts).or_else(|| calendar::selected_day(parts)),
             marked: None,
-            fill: fill(parts),
+            fill,
             edge,
             chips,
         }),
@@ -424,6 +431,16 @@ pub(super) fn panes<'a>(
     list_panes(parts, lines, list);
     preview_panes(editor, (parts, screens), lines, list);
     calendar::pane(parts, lines, list);
+}
+
+/// The panel of an ask on a page's ask line, its cells `line`: a column wider at each side, as
+/// the search card's (ADR 0323, section 4).
+pub(super) fn ask_panel(line: CellRect) -> CellRect {
+    CellRect {
+        column: line.column.saturating_sub(1),
+        columns: line.columns + 2,
+        ..line
+    }
 }
 
 /// A pane of what the float shows, numbered `id`, at `region`.

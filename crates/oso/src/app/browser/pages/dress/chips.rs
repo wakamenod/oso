@@ -6,8 +6,12 @@
 //!
 //! - A chip is one row, a cell's width of fill at each end, as tall as a row of the grid, its
 //!   corners rounded by half its height, so it reads as ADR 0300's pill.
+//! - The ask line's chip places each piece of its text at its own cell, so that its cursor's box
+//!   and its composition's underlines are where the input method is told they are (ADR 0323).
 //! - A coverage glyph is blended over the fill in sRGB, as the renderer blends text; a colour
 //!   glyph, as an emoji, is put over it as it is.
+
+use std::ops::Range;
 
 use oso_platform::text::{FontStyle, GlyphFormat, ShapedGlyph, TextSystem};
 
@@ -88,7 +92,7 @@ pub(super) fn paint(
             let left = pad as f32 + glyph.x;
             let x = left.round() as i64 + i64::from(bitmap.left);
             let y = (baseline - glyph.y).round() as i64 - i64::from(bitmap.top);
-            put(&mut picture, &bitmap, (x, y), *colour);
+            put(&mut picture, &bitmap, (x, y), &(0..i64::MAX), *colour);
         }
     }
     Some(picture)
@@ -138,11 +142,89 @@ pub(super) fn paint_panel(
                 let left = pad as f32 + start + glyph.x;
                 let x = left.round() as i64 + i64::from(bitmap.left);
                 let y = (baseline - glyph.y).round() as i64 - i64::from(bitmap.top);
-                put(&mut picture, &bitmap, (x, y), run.colour);
+                put(&mut picture, &bitmap, (x, y), &(0..i64::MAX), run.colour);
             }
         }
     }
     Some(picture)
+}
+
+/// An ask line as its chip shows it (ADR 0323, section 4), in cells from its panel's left.
+#[derive(Clone, PartialEq, Eq)]
+pub(super) struct Line {
+    /// Filled behind the text, each in its colour.
+    pub(super) fills: Vec<(Range<usize>, [u8; 3])>,
+    /// Its text, each piece at the cell it starts at.
+    pub(super) texts: Vec<(usize, String, [u8; 3])>,
+    /// Its cursor's box, and the colours of the text on it and of the box.
+    pub(super) caret: Option<(Range<usize>, [u8; 3], [u8; 3])>,
+    /// A composition's cells, those of the segment being converted, and their lines' colour.
+    pub(super) composed: Option<(Composed, [u8; 3])>,
+}
+
+/// The cells of a composition, and those of the segment being converted in it.
+pub(super) type Composed = (Range<usize>, Option<Range<usize>>);
+
+/// The ask line's panel over a page, of `fill` and with an edge in `edge`, as
+/// [`paint_panel`]'s, with `line` on it by `system`. `None` when it has no room for a cell.
+pub(super) fn paint_line(
+    system: &mut dyn TextSystem,
+    line: &Line,
+    colours: ([u8; 3], [u8; 3]),
+    size: (u32, u32),
+) -> Option<Picture> {
+    let mut picture = paint_panel(system, &[], colours, size)?;
+    let metrics = system.metrics();
+    let (width, height) = (i64::from(picture.width), i64::from(picture.height));
+    let pixel = |column: usize| (column as f32 * metrics.width).round() as i64;
+    let pixels = |cells: &Range<usize>| pixel(cells.start)..pixel(cells.end);
+    for (cells, colour) in &line.fills {
+        // Inside the edge, which stays whole.
+        fill_rect(&mut picture, pixels(cells), 1..height - 1, *colour);
+    }
+    let mut glyphs = Vec::new();
+    let mut texts = |picture: &mut Picture, clip: &Range<i64>, over: Option<[u8; 3]>| {
+        for (column, text, colour) in &line.texts {
+            system.shape(text, FontStyle::Regular, &mut glyphs);
+            for glyph in &glyphs {
+                let Some(bitmap) = system.rasterize(glyph.key) else {
+                    continue;
+                };
+                let left = *column as f32 * metrics.width + glyph.x;
+                let x = left.round() as i64 + i64::from(bitmap.left);
+                let y = (metrics.ascent - glyph.y).round() as i64 - i64::from(bitmap.top);
+                put(picture, &bitmap, (x, y), clip, over.unwrap_or(*colour));
+            }
+        }
+    };
+    texts(&mut picture, &(0..width), None);
+    if let Some(((all, segment), colour)) = &line.composed {
+        let thin = i64::from(whole(metrics.height / 16.0).max(1));
+        let lines = [(Some(all), thin), (segment.as_ref(), 2 * thin)];
+        for (cells, thick) in lines
+            .iter()
+            .filter_map(|(cells, thick)| cells.zip(Some(thick)))
+        {
+            fill_rect(&mut picture, pixels(cells), height - thick..height, *colour);
+        }
+    }
+    if let Some((cells, on, colour)) = &line.caret {
+        let clip = pixels(cells);
+        fill_rect(&mut picture, clip.clone(), 0..height, *colour);
+        texts(&mut picture, &clip, Some(*on));
+    }
+    Some(picture)
+}
+
+/// Fills `columns` and `rows` of `picture`, in pixels, with `colour`, where they are in it.
+fn fill_rect(picture: &mut Picture, columns: Range<i64>, rows: Range<i64>, colour: [u8; 3]) {
+    let (width, height) = (i64::from(picture.width), i64::from(picture.height));
+    for row in rows.start.max(0)..rows.end.min(height) {
+        for column in columns.start.max(0)..columns.end.min(width) {
+            let at = ((row * width + column) * 4) as usize;
+            picture.rgba[at..at + 3].copy_from_slice(&colour);
+        }
+    }
 }
 
 /// An edge one pixel wide in `colour` just inside `picture`'s rounded outline, smoothed as
@@ -176,12 +258,13 @@ fn outline(picture: &mut Picture, colour: [u8; 3]) {
     }
 }
 
-/// Puts `bitmap` into `picture` with its top left at `at`, a coverage glyph in `colour`;
+/// Puts `bitmap` into `picture`, in the columns of `clip`, with its top left at `at`, a coverage glyph in `colour`;
 /// what falls outside is left out.
 fn put(
     picture: &mut Picture,
     bitmap: &oso_platform::text::GlyphBitmap,
     (x, y): (i64, i64),
+    clip: &Range<i64>,
     colour: [u8; 3],
 ) {
     let bytes = bitmap.format.bytes_per_pixel();
@@ -192,7 +275,8 @@ fn put(
         }
         for column in 0..i64::from(bitmap.width) {
             let to_column = x + column;
-            if to_column < 0 || to_column >= i64::from(picture.width) {
+            if !clip.contains(&to_column) || to_column < 0 || to_column >= i64::from(picture.width)
+            {
                 continue;
             }
             let from = (row * i64::from(bitmap.width) + column) as usize * bytes;
@@ -246,7 +330,7 @@ mod tests {
         TextSystem,
     };
 
-    use super::{Run, over, paint, paint_panel};
+    use super::{Line, Run, over, paint, paint_line, paint_panel};
 
     /// Cells 8 x 16, ascent 12; each character a glyph 8 wide, a 2 x 2 block of full coverage
     /// at its pen, its top 4 over the baseline, but a space, which draws nothing.
@@ -456,6 +540,7 @@ mod tests {
                 edge: INK,
                 scale: 1.0_f64.to_bits(),
             }),
+            ask: None,
         };
         let tops = |y: u32| -> Vec<(u32, u32)> {
             (pictures(&mut Blocks, &wanted(y)).iter())
@@ -474,5 +559,39 @@ mod tests {
             ..wanted(16)
         };
         assert_eq!(pictures(&mut Blocks, &alone)[0].1, 16);
+    }
+
+    /// Each piece of an ask line at its own cell, its cursor's box with the text on it in the
+    /// box's own colour, and a composition's lines at the row's foot (ADR 0323, section 4).
+    #[test]
+    fn an_ask_line_has_its_text_its_box_and_its_lines_at_their_cells() {
+        const EDGE: [u8; 3] = [250, 0, 0];
+        const KEY: [u8; 3] = [60, 60, 60];
+        const BOX: [u8; 3] = [240, 240, 240];
+        const ON: [u8; 3] = [1, 2, 3];
+        let line = Line {
+            fills: vec![(8..9, KEY)],
+            texts: vec![(1, "ab".to_owned(), INK), (8, "c".to_owned(), INK)],
+            caret: Some((2..3, ON, BOX)),
+            composed: Some(((4..6, Some(5..6)), INK)),
+        };
+        let picture = paint_line(&mut Blocks, &line, (FILL, EDGE), (80, 16)).unwrap();
+        assert_eq!((picture.width, picture.height, picture.radius), (80, 16, 8));
+        let opaque = |[r, g, b]: [u8; 3]| [r, g, b, 255];
+        assert_eq!(pixel(&picture, 8, 8), opaque(INK), "the first cell's glyph");
+        assert_eq!(pixel(&picture, 12, 8), opaque(FILL));
+        // The box over the second cell, and only it.
+        assert_eq!(pixel(&picture, 16, 8), opaque(ON), "the glyph on the box");
+        assert_eq!(pixel(&picture, 20, 8), opaque(BOX));
+        assert_eq!(pixel(&picture, 24, 8), opaque(FILL));
+        // A line a pixel thick under the composition, two under its segment.
+        assert_eq!(pixel(&picture, 4 * 8, 15), opaque(INK));
+        assert_eq!(pixel(&picture, 4 * 8, 14), opaque(FILL));
+        assert_eq!(pixel(&picture, 5 * 8, 14), opaque(INK));
+        // A key's fill inside the edge, its glyph on it.
+        assert_eq!(pixel(&picture, 8 * 8 + 4, 8), opaque(KEY));
+        assert_eq!(pixel(&picture, 8 * 8, 8), opaque(INK));
+        assert_eq!(pixel(&picture, 8 * 8 + 4, 0), opaque(EDGE));
+        assert!(paint_line(&mut Blocks, &line, (FILL, EDGE), (16, 16)).is_none());
     }
 }
