@@ -96,17 +96,41 @@ fn the_parts_give_way_whole_and_the_security_last() {
             after("  example.com  loading 40%  page  120%  ↓1 45%"),
             after("  example.com  loading 40%  page  120%  ↓1"),
             after("  example.com  loading 40%  page  ↓1"),
-            after("  loading 40%  page  ↓1"),
-            after("  loading 40%  page"),
-            after("  page"),
-            after(""),
-            "[docked hidden]  Agent  ● REC  ⚠ 2  not secure".to_owned(),
-            "Agent  ● REC  ⚠ 2  not secure".to_owned(),
+            after("  …  loading 40%  page  ↓1"),
+            after("  …  loading 40%  page"),
+            after("  …  page"),
+            after("  …"),
+            "[docked hidden]  Agent  ● REC  ⚠ 2  not secure  …".to_owned(),
+            "Agent  ● REC  ⚠ 2  not secure  …".to_owned(),
+            "● REC  ⚠ 2  not secure  …".to_owned(),
             "● REC  ⚠ 2  not secure".to_owned(),
             "● REC  not secure".to_owned(),
             "not secure".to_owned(),
         ]
     );
+}
+
+/// On a page of any width the chip has the site whole, or says with `…` that it is missing, as
+/// long as that has room beside the security; never a part of it, which could be another
+/// site's name.
+#[test]
+fn a_site_is_whole_or_its_place_says_it_is_missing() {
+    for origin in ["evilexample.com", "example.com.evil.test"] {
+        let mut editor = editor(PageSecurity::NotSecure);
+        let page = editor.window().buffer();
+        let mut line = editor.buffer(page).unwrap().page_line().unwrap().clone();
+        line.origin = origin.into();
+        editor.set_page_line(page, line);
+        for columns in 17..=200 {
+            editor.set_frame_size(FrameSize { rows: 30, columns });
+            let said = said(&editor, "", columns - 4);
+            assert!(said.contains("not secure"), "{columns}: {said}");
+            if !said.contains(origin) {
+                assert!(said.contains("not secure  …"), "{columns}: {said}");
+                assert!(!said.contains("ample"), "{columns}: {said}");
+            }
+        }
+    }
 }
 
 /// A waiting question keeps its mark as it gives way: first the key that goes to it.
@@ -115,10 +139,12 @@ fn a_waiting_question_shortens_before_it_goes() {
     let mut editor = editor(PageSecurity::NotSecure);
     asks(&mut editor);
     for (room, shown) in [
-        (34, "⚠ Agent asks · C-c C-j  not secure"),
-        (33, "⚠ Agent asks  not secure"),
-        (24, "⚠ Agent asks  not secure"),
-        (23, "⚠ Agent  not secure"),
+        (37, "⚠ Agent asks · C-c C-j  not secure  …"),
+        (36, "⚠ Agent asks  not secure  …"),
+        (27, "⚠ Agent asks  not secure  …"),
+        (26, "⚠ Agent  not secure  …"),
+        (22, "⚠ Agent  not secure  …"),
+        (21, "⚠ Agent  not secure"),
         (19, "⚠ Agent  not secure"),
         (18, "not secure"),
     ] {

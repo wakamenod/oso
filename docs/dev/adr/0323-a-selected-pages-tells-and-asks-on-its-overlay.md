@@ -1,7 +1,8 @@
 # 0323. A selected page's tells and one-row asks on its overlay
 
 - Status: Accepted (the author, 2026-12-19, through the orchestrator). B2c built (2026-12-19);
-  B2d built (2026-12-19); B2e built (2026-12-19)
+  B2d built (2026-12-19); B2e built (2026-12-19); amended by 0313 (a name pill's name is never
+  cut)
 - Date: 2026-12-19
 
 ## Context

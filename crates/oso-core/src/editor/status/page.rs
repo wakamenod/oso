@@ -6,8 +6,10 @@
 //!
 //! - What the site wrote can push off none of what oso must say: its words, written here from
 //!   `PageMark`, `PageSecurity` and `PageKeys`, `loading` and the downloads' count stay whole,
-//!   and the site's `origin` goes only last, keeping its end, where a host's most telling
-//!   labels are, so `accounts.example.com.evil.test` never shows as `accounts.example.com…`.
+//!   and the site's `origin` goes only last.
+//! - The site is whole, or [`CUT`] in its place says that it is missing. A part of it could be
+//!   another site's name: `evilexample.com` cut at its start shows as `…example.com`, and
+//!   `example.com.evil.test` at its end as `example.com…`.
 //! - The rest gives way in ADR 0313's order: the title first, then the path, then the
 //!   downloads' percent, then the buffer's name (beside a site, which names the host as well,
 //!   all of it at once; with none, down to its least), then the zoom.
@@ -16,12 +18,13 @@ use std::fmt::Write;
 use std::ops::Range;
 
 use super::note::{LEAST_NAME_CELLS, drop_names};
-use super::{GAP, Status, keep_end_from, keep_start_from, push_cut, text_cells};
+use super::{GAP, Status, keep_start_from, push_cut, text_cells};
 use crate::buffer::PageLine;
+use crate::minibuffer::CUT;
 
 /// The most cells a path takes, so that a title has room in a wide window.
 const PATH_CELLS: usize = 48;
-/// The fewest cells a cut site, path or title is shown in: one would be the cut's mark alone.
+/// The fewest cells a cut path or title is shown in: one would be the cut's mark alone.
 const LEAST_SHOWN: usize = 2;
 /// What precedes how far a page has loaded.
 const LOADING: &str = "loading ";
@@ -50,7 +53,7 @@ impl Status {
 /// Writes `line` into `status.page`, after `Page`, where the modeline's other parts but the
 /// buffer's name take `others` of `columns`, the space before the name among them, and gives the
 /// cells the name takes, `name` whole, or none, when the space goes too. The space's and the
-/// project's names go before the site would be cut.
+/// project's names go before the site would.
 pub(super) fn fit(
     status: &mut Status,
     line: &PageLine,
@@ -79,8 +82,8 @@ pub(super) fn fit(
     let others = others.saturating_sub(1);
     let origin = text_cells(&line.origin);
     let site_cells = if origin == 0 { 0 } else { GAP.len() + origin };
-    // The site names the host, as the name does: the name goes, all of it, before the site is
-    // cut (the author, 2026-12-07). With no site, the name keeps its least.
+    // The site names the host, as the name does: the name goes, all of it, before the site
+    // does (the author, 2026-12-07). With no site, the name keeps its least.
     let least = name.min(LEAST_NAME_CELLS);
     let kept = if origin > 0 { 0 } else { 1 + least };
     let others = drop_names(status, others, kept + fixed + site_cells, columns);
@@ -88,8 +91,9 @@ pub(super) fn fit(
 
     let page = &mut status.page;
     let (origin_at, site) = push_site(page, &line.origin, &mut left);
-    // The zoom gives way after the name, which says less beside the site.
-    let zoom = tail.zoom > 0 && tail.zoom <= left;
+    // The zoom gives way after the name, which says less beside the site, and does not come back
+    // in the room of a site that went.
+    let zoom = tail.zoom > 0 && tail.zoom <= left && (site || origin == 0);
     if zoom {
         left -= tail.zoom;
     }
@@ -152,23 +156,18 @@ pub(super) fn fit(
     name_cells
 }
 
-/// Writes the site, cut from its start to what is `left`, unless that would leave its cut's
-/// mark alone, and gives where it starts and whether it was written.
+/// Writes the site if it fits in what is `left`, or else [`CUT`] in its place, oso's word that it
+/// is missing, which never gives way; and gives where it starts and whether it is whole.
 fn push_site(page: &mut String, origin: &str, left: &mut usize) -> (usize, bool) {
-    let cells = text_cells(origin);
-    let room = left.saturating_sub(GAP.len());
-    // A site cut to its mark alone says nothing.
-    let site = cells > 0 && (room >= LEAST_SHOWN || cells <= room);
-    if site {
-        page.push_str(GAP);
+    if origin.is_empty() {
+        return (page.len(), false);
     }
+    let whole = GAP.len() + text_cells(origin) <= *left;
+    page.push_str(GAP);
     let at = page.len();
-    if site {
-        page.push_str(origin);
-        keep_end_from(page, at, room);
-        *left -= (GAP.len() + text_cells(&page[at..])).min(*left);
-    }
-    (at, site)
+    page.push_str(if whole { origin } else { CUT });
+    *left = left.saturating_sub(GAP.len() + text_cells(&page[at..]));
+    (at, whole)
 }
 
 /// The cells of what ends a page's line, oso's words all: what never gives way, `  loading
@@ -398,7 +397,7 @@ mod tests {
         // The widest each part still shows at, narrowing a column at a time: once gone, a part
         // stays gone.
         let mut gone = [None; 5];
-        // At 44 columns, oso's words that never go and the least of the site fill the row.
+        // At 44 columns, oso's words that never go, and `…` for the site, nearly fill the row.
         for columns in (44..=160).rev() {
             let status = shown(NAME, &full(), columns);
             let [_, site, path, title, tail] = status.page_parts();
@@ -416,7 +415,7 @@ mod tests {
                     _ => {}
                 }
             }
-            // oso's words that never go, and the site, cut at most.
+            // oso's words that never go, and the site, or `…` in its place.
             assert!(status.page.starts_with("  https  "), "{}", status.page);
             assert!(
                 tail.0.starts_with("  loading 40%  field") && tail.0.contains("  ↓2"),
@@ -430,7 +429,7 @@ mod tests {
     }
 
     #[test]
-    fn narrowed_the_title_goes_first_then_the_path_then_the_whole_name_then_the_site_s_start() {
+    fn narrowed_the_title_goes_first_then_the_path_then_the_whole_name_then_the_whole_site() {
         let at = |columns| shown(NAME, &github(), columns);
         let whole = text_cells(&at(200).modeline());
         assert_eq!(whole, 75);
@@ -451,10 +450,9 @@ mod tests {
         let no_name = at(44);
         assert_eq!(no_name.name, "%%  ");
         assert_eq!(no_name.modeline(), "%%  Page  https  github.com");
-        // Then the site keeps its end.
-        let least = at(26);
-        assert_eq!(least.page_parts()[1].0, "…thub.com");
-        assert_eq!(text_cells(&least.modeline()), 26);
+        // Then the site, all of it, and `…` says that it is missing.
+        assert_eq!(at(27).modeline(), "%%  Page  https  github.com");
+        assert_eq!(at(26).modeline(), "%%  Page  https  …");
     }
 
     #[test]
@@ -481,7 +479,7 @@ mod tests {
         );
         assert_eq!(
             shown(name, &loading, 40).modeline(),
-            "%%  Page  not secure  …8765  loading 30%"
+            "%%  Page  not secure  …  loading 30%"
         );
         // A page with no site keeps its name's least, as before.
         let withheld = PageLine {
@@ -496,19 +494,31 @@ mod tests {
         );
     }
 
+    /// Cut at either end, a site could show as another's name: `evilexample.com` as
+    /// `…example.com`, `example.com.evil.test` as `example.com…`. At any width the modeline has
+    /// it whole, or says with `…` that it is missing.
     #[test]
-    fn a_long_host_keeps_its_end_where_its_telling_labels_are() {
-        let line = PageLine {
-            origin: "accounts.example.com.sign-in.evil.test".into(),
-            path: String::new(),
-            ..github()
-        };
-        let status = shown("*web: accounts.example.com.sign-in.evil.test*", &line, 40);
-        let site = status.page_parts()[1].0;
-        assert!(
-            site.starts_with('…') && site.ends_with("evil.test"),
-            "{site}"
-        );
+    fn a_site_never_shows_as_another_s_name() {
+        for origin in [
+            "evilexample.com",
+            "example.com.evil.test",
+            "example.com:8443",
+        ] {
+            let line = PageLine {
+                security: PageSecurity::NotSecure,
+                origin: origin.into(),
+                ..full()
+            };
+            for columns in 20..200 {
+                let status = shown(&format!("*web: {origin}*"), &line, columns);
+                let [words, site, path, ..] = status.page_parts();
+                assert_eq!(words.0.trim(), "not secure", "{columns}");
+                assert!([origin, "…"].contains(&site.0), "{columns}: {:?}", site.0);
+                assert!(site.0 == origin || path.0.is_empty(), "{columns}");
+                let name = status.name.contains("example");
+                assert!(!name || status.name.contains(origin), "{columns}");
+            }
+        }
     }
 
     #[test]
@@ -578,7 +588,7 @@ mod tests {
 
     proptest! {
         #[test]
-        fn oso_s_words_stay_whole_and_the_site_keeps_its_end(
+        fn oso_s_words_stay_whole_and_the_site_is_whole_or_marked_missing(
             columns in 20usize..160,
             title in "\\PC{0,40}",
             path in "/[a-z0-9/]{0,80}",
@@ -599,13 +609,12 @@ mod tests {
             let count = line.downloads.map_or(String::new(), |d| format!("  ↓{}", d.count));
             prop_assert!(tail.0.starts_with(&loaded), "{:?}", tail.0);
             prop_assert!(tail.0.contains(&count), "{:?}", tail.0);
-            // The site is whole, or its end after the cut's mark, in no more cells than it had.
-            let kept = site.0.strip_prefix('…').unwrap_or(site.0);
-            prop_assert!(line.origin.ends_with(kept), "{:?}", site.0);
-            prop_assert!(site.0 == line.origin || site.0.is_empty() || site.0.starts_with('…'));
+            // The site is whole, or `…` in its place.
+            prop_assert!(site.0 == line.origin || site.0 == "…", "{:?}", site.0);
             prop_assert!(shown_path.0.is_empty() || line.path.starts_with(shown_path.0.trim_end_matches('…')));
-            // Below oso's words, `Page` and `loading`, nothing more gives way.
-            let least = 2 + 2 + 4 + text_cells(words.0) + text_cells(&loaded) + text_cells(&count);
+            // Below oso's words, `Page`, `…` for the site and `loading`, nothing more gives way.
+            let least =
+                2 + 2 + 4 + text_cells(words.0) + 3 + text_cells(&loaded) + text_cells(&count);
             prop_assert!(text_cells(&status.modeline()) <= columns.max(least), "{}", status.modeline());
             prop_assert!(!status.page.ends_with(' '), "{:?}", status.page);
             // Beside a site, the name is whole or gone, and the path and the title go before it.

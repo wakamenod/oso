@@ -19,14 +19,14 @@ use super::{Buffer, Mode};
 /// for them; the site's are in `origin`, `path` and `title`, which the host cleaned: no
 /// control, bidi or invisible character. The modeline shows them in this order (ADR 0313);
 /// narrowed, `title` gives way first, then the downloads' percent, then `path`, then the
-/// buffer's name, then `zoom`, then `origin` is cut, and oso's words, `loading`, `keys` and the
+/// buffer's name, then `zoom`, then `origin`, and oso's words, `loading`, `keys` and the
 /// downloads' count never go.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PageLine {
     pub mark: PageMark,
     pub security: PageSecurity,
-    /// Its site, as `github.com`, `127.0.0.1:8765` or `data:`, or nothing. Cut, it keeps its
-    /// end, where a host's most telling labels are.
+    /// Its site, as `github.com`, `127.0.0.1:8765` or `data:`, or nothing. It shows
+    /// whole, or `…` in its place: a part of it could be another site's name.
     pub origin: String,
     /// The rest of its address after `origin`, `/a/b?c#d`, or nothing. Cut, it keeps its start.
     pub path: String,

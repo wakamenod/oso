@@ -445,9 +445,9 @@ fn a_narrow_page_s_pill_keeps_its_security_words() {
     let pill = |columns| text(&name_pill("*web: 127.0.0.1*", status, true, columns - 4));
     for (columns, shown) in [
         (32, "*web: 127.0.0.1*  not secure"),
-        (31, "…eb: 127.0.0.1*  not secure"),
-        (23, "…0.0.1*  not secure"),
-        (21, "not secure"),
+        (31, "…  not secure"),
+        (17, "…  not secure"),
+        (16, "not secure"),
         (14, "not secure"),
         (10, "not s…"),
     ] {
@@ -456,7 +456,29 @@ fn a_narrow_page_s_pill_keeps_its_security_words() {
         assert!(oso_core::minibuffer::cells_of(&shown_now) <= columns - 4);
     }
     let https = text(&name_pill("*web: 127.0.0.1*", status, false, 10));
-    assert_eq!(https, "…27.0.0.1*", "its end");
+    assert_eq!(https, "…", "no part of it");
+}
+
+/// A pill has its page's name whole, or `…` in its place: cut at its start,
+/// `*web: evilexample.com*` would show as `…example.com*`, another site's.
+#[test]
+fn a_pill_s_name_never_shows_as_another_site_s() {
+    let (editor, _) = frame(WindowLine::Header, false, PageSecurity::NotSecure);
+    let mut statuses = Vec::new();
+    statuses_into(&editor, &mut statuses);
+    let status = (statuses.iter().map(|(_, status)| status))
+        .find(|status| !status.page_parts()[0].0.is_empty())
+        .expect("the page's");
+    let name = "*web: evilexample.com*";
+    for insecure in [true, false] {
+        let words = if insecure { "  not secure" } else { "" };
+        for room in 13..60 {
+            let shown = text(&name_pill(name, status, insecure, room));
+            let whole = [name, words].concat();
+            let missing = ["…", words].concat();
+            assert!([whole, missing].contains(&shown), "{room}: {shown}");
+        }
+    }
 }
 
 /// Under cards, the toast the frame draws under a page's chip is on the page's grid, on a wide
