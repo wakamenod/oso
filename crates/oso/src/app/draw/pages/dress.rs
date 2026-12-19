@@ -13,6 +13,8 @@
 //!   and after it the space (the author, 2026-12-17). On a narrow page its parts give way whole,
 //!   the security last ([`fit`]). A window not selected has a name pill at
 //!   its top left, `*web: HOST*`, and oso's words where the page is not plain `https`.
+//! - A site, and a pill's name, which names it, is whole, or `…` in its place says that it is
+//!   missing: a part of it could be another site's name.
 //! - A page that is not secure, whose certificate was refused, whose load failed or whose
 //!   renderer ended has oso's words in the warning face.
 //! - Under the modeline layout a page keeps its modeline, and has no chip.
@@ -22,12 +24,10 @@
 //!   warnings, and a message or a tell shows in a toast's chip of its own, at the cells its
 //!   toast takes in the page's window, and a one-row ask on the ask line's (ADR 0323).
 
-use std::borrow::Cow;
-
 use oso_core::buffer::{Buffer, PageSecurity};
 use oso_core::editor::{Editor, Status};
 use oso_core::frame::CellRect;
-use oso_core::minibuffer::{cells_of, cut_to};
+use oso_core::minibuffer::{CUT, cells_of, cut_to};
 use oso_core::window::WindowId;
 use oso_render::Face;
 
@@ -175,34 +175,18 @@ pub(super) fn page_chip(
 
 /// A window not selected's pill: its buffer's name, and oso's words where the page is not plain
 /// `https`. In `room` cells too few for both, the words never give way (ADR 0313,
-/// section 1): the name is cut from its start, as a site is, or left out, and the words are cut,
-/// with `…`, only where they have no room alone.
+/// section 1): the name is whole, or `…` in its place, or left out where not even that fits,
+/// and the words are cut, with `…`, only where they have no room alone.
 fn name_pill(name: &str, status: &Status, insecure: bool, room: usize) -> Vec<(String, Face)> {
     let [words, ..] = status.page_parts();
     let words = if insecure { words.0.trim() } else { "" };
     let (shown, cut) = cut_to(words, room);
     let words = [if words.is_empty() { "" } else { "  " }, shown, cut].concat();
-    let name = keep_end(name, room.saturating_sub(cells_of(&words)));
-    trimmed(&[(&name, Face::Float), (&words, Face::Warning)])
+    let left = room.saturating_sub(cells_of(&words));
+    let name = [name, CUT].into_iter().find(|name| cells_of(name) <= left);
+    let name = name.unwrap_or_default();
+    trimmed(&[(name, Face::Float), (&words, Face::Warning)])
 }
-
-/// The end of `name` in `cells` cells, after a `…` where its start is cut, or nothing where
-/// fewer than [`NAME_LEAST`] would show.
-fn keep_end(name: &str, cells: usize) -> Cow<'_, str> {
-    if cells_of(name) <= cells {
-        return name.into();
-    }
-    if cells < NAME_LEAST {
-        return "".into();
-    }
-    let end = (name.char_indices().map(|(at, _)| &name[at..]))
-        .find(|end| cells_of(end) < cells)
-        .unwrap_or_default();
-    format!("…{end}").into()
-}
-
-/// The fewest cells a cut name is shown in.
-const NAME_LEAST: usize = 6;
 
 /// `spans` as owned text, the empty ones left out, with no blank before the first nor after the
 /// last, and a span's leading blanks left out after one that ends in its own, so that two

@@ -3,6 +3,7 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator); "The selected page's
   chip, as amended" (2026-12-17); "The selected page's chip, narrowed, as amended" (2026-12-19);
   "The chip over a page's picture, as amended" (2026-12-19);
+  "A site is never cut, as amended" (2026-12-20);
   amended by 0323 (under `[ui] messages = "toast"`, a selected
   page's messages, tells and one-row asks are chips over it, and its warnings start its chip)
 - Date: 2026-12-13
@@ -622,6 +623,31 @@ secure, nor its site, nor the frame's marks. What holds now:
 - **Unchanged:** `window_line = "modeline"`, where the window keeps its modeline and the line is
   over the picture's first row.
 - **Public API:** unchanged. No `unsafe`, dependency or asset.
+
+## A site is never cut, as amended
+
+Amended on 2026-12-20, by the author's choice through the orchestrator. Where a site had no room,
+it was cut from its start, so that `accounts.example.com.evil.test` would not show as
+`accounts.example.com…`. But its end alone can be another site's name too: `evilexample.com` showed
+as `…example.com`. A name pill's name was cut the same way. What holds now, in the modeline, the
+selected page's chip and the name pill:
+
+- **A site shows whole, or `…` in its place** says that it is missing. No part of it shows. This
+  replaces "cut from its start, as now" and "The site keeps its end" in section 1, and ADR
+  0206's "the site goes last and keeps its end" ("A page's address in its modeline").
+- **In the modeline** the site still goes last. `…` then stays, as oso's own words do:
+  `%%  Page  not secure  …  loading 30%`.
+- **In the selected page's chip** the site goes where it went in the order, and leaves `…`. That
+  goes after whose page it is and before `⚠ 2`, so it takes no room from a session that needs
+  input, a question that waits, a recording or the security.
+- **In the name pill** the name shows whole, or `…` in its place, or not at all where not even
+  that fits beside the security. This replaces "cut from its start as a site is" in ADR 0323,
+  "B2e".
+- **The cost:** a long site goes sooner, all of it at once.
+- **Not chosen:** cutting only before the registrable domain. oso has no public suffix list, which
+  would be a dependency. Chromium names the domain, but in an experimental field, and the answer
+  comes from the page's own process.
+- **Public API:** unchanged.
 
 ## As built
 

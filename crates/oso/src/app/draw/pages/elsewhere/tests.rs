@@ -172,7 +172,7 @@ fn on_a_narrow_picture_the_security_gives_way_last_and_is_cut_only_alone() {
         }
         (width, rows[0].2.clone())
     };
-    assert_eq!(said(49), (24, "Agent  not secure".to_owned()));
+    assert_eq!(said(49), (24, "Agent  not secure  …".to_owned()));
     assert_eq!(said(33), (16, "not secure".to_owned()));
     assert_eq!(said(25), (12, "not sec…".to_owned()));
 }

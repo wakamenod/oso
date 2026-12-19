@@ -4,11 +4,14 @@
 //!
 //! Must not depend on: the browser, CEF or the window layer; it only reads a status.
 //!
+//! The site is whole, or `…` in its place says that it is missing: a part of it could be another
+//! site's name.
+//!
 //! A mark that blinks off is fitted as if it were lit and leaves blanks as wide, so that the
 //! chip neither moves nor changes what it says as it blinks.
 
 use oso_core::editor::{SessionMarks, Status};
-use oso_core::minibuffer::{cells_of, cut_to};
+use oso_core::minibuffer::{CUT, cells_of, cut_to};
 use oso_render::Face;
 
 use super::super::super::tiled::modeline::agent_face;
@@ -27,6 +30,7 @@ enum Part {
     Path,
     Percent,
     Zoom,
+    /// The whole site, which leaves [`Part::NoSite`] in its place.
     Site,
     Downloads,
     Loading,
@@ -39,6 +43,8 @@ enum Part {
     Channel,
     /// Whose page it is: `agent`, `lent` or `read`.
     Whose,
+    /// `…`, where the site had no room.
+    NoSite,
     NeedsInput,
     /// An agent's question that waits.
     Asks,
@@ -47,7 +53,7 @@ enum Part {
 }
 
 /// The order of [`Part`], but for the security, which is cut where it has no room alone.
-const ORDER: [Part; 17] = [
+const ORDER: [Part; 18] = [
     Part::Space,
     Part::Title,
     Part::Path,
@@ -62,6 +68,7 @@ const ORDER: [Part; 17] = [
     Part::Warnings,
     Part::Channel,
     Part::Whose,
+    Part::NoSite,
     Part::NeedsInput,
     Part::Asks,
     Part::Recording,
@@ -116,6 +123,14 @@ impl Parts {
         self.0.retain(|shown| shown.part != part);
     }
 
+    /// The site gives way, and `…` in its place says that it is missing.
+    fn mark_site_missing(&mut self) {
+        for shown in self.0.iter_mut().filter(|shown| shown.part == Part::Site) {
+            shown.part = Part::NoSite;
+            CUT.clone_into(&mut shown.text);
+        }
+    }
+
     /// The question that waits in its next shorter words, while there is one and the chip is
     /// wider than `room`.
     fn shorten_asks(&mut self, room: usize) {
@@ -145,6 +160,7 @@ pub(super) fn selected_chip(
         }
         match part {
             Part::ShorterAsks => parts.shorten_asks(room),
+            Part::Site => parts.mark_site_missing(),
             part => parts.give_way(part),
         }
     }
@@ -202,7 +218,13 @@ fn parts(status: &Status, (warnings, marks): (&str, SessionMarks), insecure: boo
         };
         parts.push(part, word, words_face);
     }
-    parts.push(Part::Site, site, Face::Float);
+    // The page line has the site whole, or `…` already.
+    let site_part = if site == CUT {
+        Part::NoSite
+    } else {
+        Part::Site
+    };
+    parts.push(site_part, site, Face::Float);
     let after_site = if site.trim().is_empty() { GAP } else { "" };
     parts.push_after(after_site, (Part::Path, path, Face::Prompt), false);
     parts.push(Part::Title, title, Face::Prompt);

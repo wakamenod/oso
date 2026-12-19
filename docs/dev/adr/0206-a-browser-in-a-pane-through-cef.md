@@ -3,7 +3,8 @@
 - Status: Accepted (the author, 2026-11-30, through the orchestrator), amended by 0234, 0253, 0259, 0266, 0271, 0276, 0293 (agents read the person's pages on listed sites, Q4), 0294, 0296, 0311 (the person's own
   extension, signed with their key, Q12), 0315 (a page's question shows its host as a source chip),
   0313 (a page that cannot show is hidden; `onbeforeunload` asks; refusals name the host;
-  pages zoom; a second window alone keeps a snapshot once floats draw over the live page),
+  pages zoom; a second window alone keeps a snapshot once floats draw over the live page;
+  a site in the modeline is never cut),
   0314 (a page's window has no header row, its segments in 0313's overlay) and
   0324 (oso keeps `M-=`, `M-+`, `M--` and `M-0`, which zoom the frame); Q4's
   list amended (2026-12-02, "An agent asks for a site off its list"); Q11's keys amended (2026-12-02,
