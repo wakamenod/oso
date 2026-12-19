@@ -670,7 +670,10 @@ null text system: the cursor is drawn on the grid, and no text. See
 - **Rasterizing** gives coverage bitmaps for text and premultiplied RGBA for
   color emoji. They are cached in a glyph atlas (one texture per format,
   packed in shelves, doubling when full), so a glyph is rasterized once
-  while its font is loaded.
+  while its font is loaded. Box drawing and block elements (U+2500 to U+259F)
+  are not the font's: `sprite/cells.rs` draws each as a shape the size of its
+  cell, so that lines meet at any row height, and the atlas keeps it as it does
+  a glyph.
 - **Per frame**, only visible rows are drawn, and of each only the visible
   columns, widened to 64-column steps, are shaped. The rows in view are a
   `window::Screen`, built once a frame, which the renderer, the frame's cells,

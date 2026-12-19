@@ -1,9 +1,10 @@
-//! Marks drawn as images in a row (ADR 0231): each in place of its grapheme's glyphs.
+//! Marks drawn as images in a row (ADR 0231), and box drawing and block elements drawn as shapes
+//! the size of their cell: each in place of its grapheme's glyphs.
 //!
 //! Must not depend on: the GPU or `text`.
 
 use crate::grid::{Grapheme, PlacedGlyph};
-use crate::sprite::{GlyphRef, Sprite, Sprites};
+use crate::sprite::{CellShape, GlyphRef, Sprite, Sprites};
 
 /// [`Sprites`], kept: whether a fold's placeholder draws as a mark, and the bytes of the marks
 /// and of the boxes drawn as images.
@@ -79,4 +80,34 @@ fn space_after(text: &str, graphemes: &[Grapheme], index: usize) -> bool {
     next.column == grapheme.column + grapheme.cells.max(1) as usize
         && next.cells == 1
         && text.get(next.byte as usize..end) == Some(" ")
+}
+
+/// The first byte in UTF-8 of every character a [`CellShape`] draws.
+const SHAPES_LEAD: u8 = 0xE2;
+
+/// Puts a shape the size of its cell in place of the glyphs of each grapheme of `text` that is
+/// one box drawing or block element character of one cell. One with a mark on it keeps its
+/// glyphs, and so does one the font drew as a run with its neighbours.
+pub(super) fn place_shapes(text: &str, graphemes: &[Grapheme], glyphs: &mut Vec<PlacedGlyph>) {
+    if !text.as_bytes().contains(&SHAPES_LEAD) {
+        return;
+    }
+    let shape_at = |column: usize| {
+        let index = (graphemes.binary_search_by_key(&column, |grapheme| grapheme.column)).ok()?;
+        let grapheme = graphemes[index];
+        let end = (graphemes.get(index + 1)).map_or(text.len(), |next| next.byte as usize);
+        let mut characters = text.get(grapheme.byte as usize..end)?.chars();
+        let shape = CellShape::of(characters.next()?)?;
+        (grapheme.cells == 1 && characters.next().is_none()).then_some(shape)
+    };
+    let mut shaped = None;
+    glyphs.retain_mut(|glyph| {
+        let Some(shape) = shape_at(glyph.column).filter(|_| glyph.cells == 1) else {
+            return true;
+        };
+        glyph.key = GlyphRef::Cell(shape);
+        glyph.offset = [0.0, 0.0];
+        // One shape, whatever number of glyphs the font drew it with.
+        shaped.replace(glyph.column) != Some(glyph.column)
+    });
 }

@@ -18,9 +18,15 @@
 //! - A mark is coverage, tinted by its face as a glyph is, so an SVG's colours are ignored.
 //! - The buffer's text keeps the character: only drawing changes, so copying, search and
 //!   agents see the same text.
+//! - Box drawing and block elements are drawn as shapes the size of their cell, in every row
+//!   ([`cells`]).
 
 use oso_platform::text::GlyphKey;
 use tiny_skia::{FillRule, Paint, PixmapMut, Transform};
+
+mod cells;
+
+pub(crate) use cells::CellShape;
 
 /// A mark drawn as an image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -184,17 +190,20 @@ pub struct Sprites<'a> {
     pub boxes: &'a [usize],
 }
 
-/// What a placed glyph draws: a font's glyph, or a mark as wide as `cells` cells, each at the
-/// base size or on a scaled line (ADR 0246). A scaled line's glyph comes from the scaled
-/// font's text system, whose keys may equal the base's, and a scaled mark is as large as its
-/// wider cells, so the atlas keeps each apart from the base one and rasterizes it with the
-/// scaled system.
+/// What a placed glyph draws: a font's glyph, a mark as wide as `cells` cells, or a shape the
+/// size of its cell, each at the base size or on a scaled line (ADR 0246). A scaled line's glyph
+/// comes from the scaled font's text system, whose keys may equal the base's, and a scaled mark or
+/// shape is as large as its larger cells, so the atlas keeps each apart from the base one and
+/// rasterizes it with the scaled system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum GlyphRef {
+    /// First, or the atlas's hasher would give it some font's glyphs' hashes.
+    Cell(CellShape),
     Font(GlyphKey),
     Sprite(Sprite, u32),
     ScaledFont(GlyphKey),
     ScaledSprite(Sprite, u32),
+    ScaledCell(CellShape),
 }
 
 impl GlyphRef {
@@ -203,7 +212,7 @@ impl GlyphRef {
     pub(crate) fn font(self) -> GlyphKey {
         match self {
             Self::Font(key) | Self::ScaledFont(key) => key,
-            Self::Sprite(..) | Self::ScaledSprite(..) => panic!("a mark, not a font's glyph"),
+            _ => panic!("a mark or a shape, not a font's glyph"),
         }
     }
 
@@ -212,6 +221,7 @@ impl GlyphRef {
         match self {
             Self::Font(key) => Self::ScaledFont(key),
             Self::Sprite(sprite, cells) => Self::ScaledSprite(sprite, cells),
+            Self::Cell(shape) => Self::ScaledCell(shape),
             scaled => scaled,
         }
     }
@@ -222,16 +232,16 @@ impl GlyphRef {
             Self::Sprite(sprite, cells) | Self::ScaledSprite(sprite, cells) => {
                 Some((sprite, cells))
             }
-            Self::Font(_) | Self::ScaledFont(_) => None,
+            Self::Font(_) | Self::ScaledFont(_) | Self::Cell(_) | Self::ScaledCell(_) => None,
         }
     }
 
-    /// The same mark, at the same size, as wide as `cells` cells; a font's glyph as it is.
+    /// The same mark, at the same size, as wide as `cells` cells; anything else as it is.
     pub(crate) fn with_cells(self, cells: u32) -> Self {
         match self {
             Self::Sprite(sprite, _) => Self::Sprite(sprite, cells),
             Self::ScaledSprite(sprite, _) => Self::ScaledSprite(sprite, cells),
-            font => font,
+            other => other,
         }
     }
 }

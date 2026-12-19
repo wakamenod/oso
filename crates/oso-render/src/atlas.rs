@@ -15,6 +15,8 @@
 //!   write per run of neighbors on a shelf ([`GlyphAtlas::flush`]).
 //! - A mark drawn as an image (ADR 0231) is a coverage glyph too, rasterized once per size,
 //!   as large as fits its cells and the row's height, centred there.
+//! - Box drawing and block elements are coverage glyphs the size of a cell, rasterized once
+//!   each, so a row of them costs what a row of letters does.
 
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
@@ -490,6 +492,7 @@ impl GlyphAtlas {
             GlyphRef::Sprite(sprite, cells) | GlyphRef::ScaledSprite(sprite, cells) => {
                 sprite_bitmap(&mut self.sprites, system.metrics(), sprite, cells)
             }
+            GlyphRef::Cell(shape) | GlyphRef::ScaledCell(shape) => shape.bitmap(system.metrics()),
         };
         self.rasterized += 1;
         let entry = match bitmap {
@@ -596,7 +599,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::{KeyHasher, Pending, RasterBudget, ShelfPacker, runs, sprite_bitmap, valid};
-    use crate::sprite::{GlyphRef, Painter, Sprite};
+    use crate::sprite::{CellShape, GlyphRef, Painter, Sprite};
     use oso_platform::text::{CellMetrics, FontId, GlyphBitmap, GlyphFormat, GlyphId, GlyphKey};
     use proptest::prelude::*;
 
@@ -633,6 +636,31 @@ mod tests {
             ..metrics
         };
         assert!(sprite_bitmap(&mut painter, none, Sprite::Done, 1).is_none());
+    }
+
+    /// A box character's shape covers its row from top to bottom, at the size of the cell however
+    /// tall the row is for its font, so that it meets the rows above and below.
+    #[test]
+    fn a_shape_is_the_size_of_its_cell_and_over_it() {
+        let tall = CellMetrics {
+            width: 9.0,
+            height: 26.0,
+            ascent: 18.0,
+            descent: 8.0,
+        };
+        let shape = CellShape::of('│').unwrap();
+        let line = shape.bitmap(tall).unwrap();
+        assert_eq!(
+            (line.width, line.height, line.left, line.top),
+            (9, 26, 0, 18)
+        );
+        assert!(valid(&line, 64));
+        // A line of 26 / 16 px is two whole ones, in every row.
+        for row in line.data.chunks_exact(9) {
+            assert_eq!(row.iter().filter(|&&pixel| pixel == u8::MAX).count(), 2);
+        }
+        let none = CellMetrics { width: 0.5, ..tall };
+        assert!(shape.bitmap(none).is_none());
     }
 
     #[test]
@@ -750,8 +778,8 @@ mod tests {
         assert!(budget.exhausted);
     }
 
-    /// The key hasher tells apart every glyph of a few fonts, both scales, and every mark at
-    /// a few widths, so the atlas's map gets no collisions from them.
+    /// The key hasher tells apart every glyph of a few fonts, both scales, every mark at a few
+    /// widths and every shape of a cell, so the atlas's map gets no collisions from them.
     #[test]
     fn every_glyph_key_hashes_apart() {
         use std::hash::{BuildHasher, BuildHasherDefault};
@@ -774,6 +802,9 @@ mod tests {
                     GlyphRef::ScaledSprite(sprite, cells),
                 ]);
             }
+        }
+        for shape in ('\u{2500}'..='\u{259F}').filter_map(CellShape::of) {
+            keys.extend([GlyphRef::Cell(shape), GlyphRef::ScaledCell(shape)]);
         }
         let mut hashes: Vec<u64> = keys.iter().map(|key| hasher.hash_one(key)).collect();
         hashes.sort_unstable();
