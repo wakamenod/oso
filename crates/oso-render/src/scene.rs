@@ -53,6 +53,7 @@ mod recolour;
 mod rules;
 mod shaping;
 mod text_pane;
+mod tiles;
 
 use boxes::{draw_shapes, fill_cursor, line_width, outline, pane_cursor};
 

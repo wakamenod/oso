@@ -1,6 +1,7 @@
 # 0318. Files a native session sends the person
 
-- Status: Accepted (the author, 2026-12-15, through the orchestrator)
+- Status: Accepted (the author, 2026-12-15, through the orchestrator), amended by 0325 (twelve
+  files, several pictures as a grid)
 - Date: 2026-12-15
 
 ## Context

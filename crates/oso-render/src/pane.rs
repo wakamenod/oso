@@ -181,6 +181,21 @@ pub struct RowPicture<'a> {
     /// Quarter turns clockwise, then mirrored, as [`Shown`] turns and flips a picture.
     pub turns: u8,
     pub flipped: bool,
+    /// The tile it is centred in, where its block holds a grid of pictures (ADR 0325); none for
+    /// a picture that has its block to itself.
+    pub tile: Option<RowTile>,
+}
+
+/// A tile of a grid of pictures in a block (ADR 0325), in pixels from the picture's column and
+/// the block's top. A tile is never narrower or lower than its picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RowTile {
+    pub left: u32,
+    pub top: u32,
+    pub width: u32,
+    pub height: u32,
+    /// Whether point is on it: it has a thick line around it, 3 points past it.
+    pub marked: bool,
 }
 
 /// What is drawn on a view's text for a language server's diagnostics (ADR 0138), each in the

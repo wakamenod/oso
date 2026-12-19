@@ -96,8 +96,10 @@ impl Rounded {
     }
 }
 
-/// The most rounded boxes in one frame: a float needs four.
-pub(crate) const MAX_ROUNDED: usize = 64;
+/// The most rounded boxes in one frame: 64 for floats' panels, headers' pills and cards' edges, of
+/// which a float needs four, and a tile and its mark for each picture a frame may draw (ADR 0325),
+/// which `scene` checks, so that however many tiles show, a panel built after them has its box.
+pub(crate) const MAX_ROUNDED: usize = 192;
 
 /// A wavy line as the GPU takes it: three `vec4`s (see `wave.wgsl`), its quad its band, cut to
 /// its pane already. One quad draws a run of

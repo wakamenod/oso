@@ -27,7 +27,7 @@ pub use pane::{
     Bands, CursorStyle, Edge, EdgeChip, Face, FlashFill, FloatFill, GridCell, GridColor,
     GridCursor, GridCursorShape, GridRow, GridStyle, GridView, ImageMark, ImageView, Layer,
     MarkedLines, Masked, Pane, PaneContent, PaneId, PaneImage, PaneRows, Panel, Placement,
-    RowPicture, Rules, Shown, Span, TextMarks, TextView,
+    RowPicture, RowTile, Rules, Shown, Span, TextMarks, TextView,
 };
 pub use scene::Origins;
 pub use sprite::{Sprite, Sprites};

@@ -7,8 +7,9 @@
 //!
 //! Must not depend on: `text_pane` or `grid_pane`; a picture has no text.
 
-use oso_core::frame::CellRect;
+use oso_core::frame::{CellRect, PixelRect};
 
+use super::tiles::{draw_tile, in_tile};
 use super::{Draws, recolour};
 use crate::image::{ImageDraw, ImageInstance, MAX_IMAGES, MAX_MARKS};
 use crate::pane::{Face, ImageMark, ImageView, PaneImage, Placement, Shown, TextView};
@@ -73,7 +74,7 @@ fn draw_marks(
     draws: &mut Draws,
     image: &PaneImage,
     marks: &[ImageMark],
-    (rect, shown): (oso_core::frame::PixelRect, Shown),
+    (rect, shown): (PixelRect, Shown),
 ) {
     let mut room = MAX_MARKS.saturating_sub(draws.images.len() - pictures(draws));
     for mark in marks {
@@ -122,7 +123,8 @@ fn shown_point(u: f32, v: f32, turns: u8, flipped: bool) -> (f32, f32) {
 /// Adds each of `view`'s pictures over its blocks' rows (ADR 0231, step 8) where `layout`
 /// places its row of its screen, as its top and height say (ADR 0246), from its column, cut at
 /// the pane's edges and to its row, while there is room for them. A row the view's top cuts,
-/// the first's by a `vscroll`, cuts that much of the picture's top too.
+/// the first's by a `vscroll`, cuts that much of the picture's top too. A picture of a grid is
+/// centred in its tile (ADR 0325).
 pub(super) fn draw_row_pictures(draws: &mut Draws, view: &TextView<'_>, layout: &Layout) {
     let cell = layout.cell_width();
     for picture in view.pictures {
@@ -130,7 +132,7 @@ pub(super) fn draw_row_pictures(draws: &mut Draws, view: &TextView<'_>, layout: 
             return;
         }
         let row = picture.row..picture.row.saturating_add(1);
-        let Some(mut rect) = layout.rows_px(view.screen, row) else {
+        let Some(room) = layout.rows_px(view.screen, row) else {
             continue;
         };
         #[expect(
@@ -138,10 +140,14 @@ pub(super) fn draw_row_pictures(draws: &mut Draws, view: &TextView<'_>, layout: 
             reason = "a column within a pane fits an f32's mantissa"
         )]
         let indent = picture.column as f32 * cell;
-        if indent >= rect.width {
+        if indent >= room.width {
             continue;
         }
-        (rect.x, rect.width) = (rect.x + indent, rect.width - indent);
+        let rect = PixelRect {
+            x: room.x + indent,
+            width: room.width - indent,
+            ..room
+        };
         let above = match picture.row {
             0 => view.screen.vscroll(),
             _ => 0,
@@ -153,6 +159,13 @@ pub(super) fn draw_row_pictures(draws: &mut Draws, view: &TextView<'_>, layout: 
             turns: picture.turns,
             flipped: picture.flipped,
             inset: (0, 0),
+        };
+        let shown = match picture.tile {
+            Some(tile) => {
+                draw_tile(draws, tile, (rect, room, above), layout.metrics().point());
+                in_tile(shown, tile)
+            }
+            None => shown,
         };
         if let Some(instance) = shown_in(rect, shown) {
             draws.images.push(ImageDraw {
@@ -198,7 +211,7 @@ pub(super) fn draw_icons(
 
 /// Where a picture of `size` goes in `rect`: as large as fits, to scale, centred, on whole
 /// pixels. None for no pixels.
-fn fitted(rect: oso_core::frame::PixelRect, (width, height): (u32, u32)) -> Option<ImageInstance> {
+fn fitted(rect: PixelRect, (width, height): (u32, u32)) -> Option<ImageInstance> {
     if width == 0 || height == 0 || rect.width <= 0.0 || rect.height <= 0.0 {
         return None;
     }
@@ -225,7 +238,7 @@ fn fitted(rect: oso_core::frame::PixelRect, (width, height): (u32, u32)) -> Opti
 }
 
 /// Where a picture of `size` goes in `rect`: as wide, its height to scale, cut at the bottom.
-fn placed(rect: oso_core::frame::PixelRect, (width, height): (u32, u32)) -> Option<ImageInstance> {
+fn placed(rect: PixelRect, (width, height): (u32, u32)) -> Option<ImageInstance> {
     #[expect(
         clippy::cast_precision_loss,
         reason = "a picture's sides fit an f32's mantissa"
@@ -249,14 +262,14 @@ fn placed(rect: oso_core::frame::PixelRect, (width, height): (u32, u32)) -> Opti
 /// Where a picture goes in `rect` as `shown` says: the part of it in view from its scroll,
 /// from the top left moved by its inset, and which point of the picture each corner of that
 /// part shows. None when none of it is in view.
-fn shown_in(rect: oso_core::frame::PixelRect, shown: Shown) -> Option<ImageInstance> {
+fn shown_in(rect: PixelRect, shown: Shown) -> Option<ImageInstance> {
     part_in(rect, shown, [0.0, 0.0, 1.0, 1.0])
 }
 
 /// As [`shown_in`], for the `part` of the picture as shown, its left, top, right and bottom as
 /// fractions of it: where what is in view of that part goes, and which points it shows.
 fn part_in(
-    rect: oso_core::frame::PixelRect,
+    rect: PixelRect,
     shown: Shown,
     [left, top, right, bottom]: [f32; 4],
 ) -> Option<ImageInstance> {
@@ -733,6 +746,7 @@ mod tests {
             height,
             turns: 0,
             flipped: false,
+            tile: None,
         }
     }
 

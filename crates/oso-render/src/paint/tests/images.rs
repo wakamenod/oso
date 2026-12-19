@@ -231,3 +231,89 @@ fn a_mark_shows_its_part_of_the_page_in_its_face_s_colours() {
     );
     assert_is(&pixels, (24, 28), white, "past it, the paper as it is");
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_tiles_picture_is_over_its_box_and_the_line_around_the_one_at_point_past_its_edge() {
+    use oso_core::buffer::Buffer;
+    use oso_core::display_map::{Block, DisplayPoint};
+    use oso_core::editor::Editor;
+    use oso_core::frame::PixelGrid;
+    use oso_core::window::{Screen, ViewSize};
+
+    use crate::pane::{CursorStyle, RowPicture, RowTile, TextMarks, TextView};
+
+    let image = red_then_blue();
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", "\n\n"));
+    editor.set_pixel_grid(PixelGrid::new(10.0, 20.0));
+    editor.set_view_size(ViewSize::new(4, 10));
+    let buffer = editor.window().buffer();
+    let block = Block {
+        line: 0,
+        height: 60,
+        key: 0,
+    };
+    editor.set_blocks(buffer, 0..usize::MAX, &[block]);
+    let mut screen = Screen::default();
+    editor.screen(&mut screen);
+    // Row 1 is y 28..88. The tile is x 18..78 and y 38..78, its picture, 40 x 20, centred in it:
+    // x 28..68 and y 48..68.
+    let pictures = [RowPicture {
+        row: 1,
+        column: 0,
+        image: &image,
+        width: 40,
+        height: 20,
+        turns: 0,
+        flipped: false,
+        tile: Some(RowTile {
+            left: 10,
+            top: 10,
+            width: 60,
+            height: 40,
+            marked: true,
+        }),
+    }];
+    let view = TextView {
+        display: editor.current().1.display(),
+        buffer,
+        revision: 1,
+        screen: &screen,
+        cursor: DisplayPoint::new(1000, 0),
+        cursor_style: CursorStyle::Box,
+        others: &[],
+        preedit: None,
+        fills: &[],
+        labels: &[],
+        whitespace: false,
+        flash: None,
+        highlights: None,
+        marks: TextMarks::NONE,
+        styled: false,
+        sprites: Default::default(),
+        pictures: &pictures,
+        secret: false,
+        looks: &[],
+    };
+    let text = Pane {
+        rows: PaneRows::Grid,
+        content: PaneContent::Text(view),
+        ..pane(0, (0, 0, 4, 10), 0, Some(Face::Text), &[])
+    };
+    let pixels = draw(&[text]);
+    let theme = theme();
+    assert_is(
+        &pixels,
+        (32, 58),
+        [1.0, 0.0, 0.0, 1.0],
+        "the picture's left",
+    );
+    assert_is(&pixels, (64, 58), [0.0, 0.0, 1.0, 1.0], "its right");
+    let fill = theme.background(Face::Float);
+    assert_is(&pixels, (22, 58), fill, "the tile beside the picture");
+    assert_is(&pixels, (48, 42), fill, "the tile above the picture");
+    let mark = theme.foreground(Face::SessionPointBar);
+    assert_is(&pixels, (15, 58), mark, "the line around the tile");
+    assert_is(&pixels, (10, 58), PAPER(), "past the line");
+    assert_is(&pixels, (48, 33), PAPER(), "the block above the line");
+}
