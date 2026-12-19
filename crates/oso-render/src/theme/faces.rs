@@ -210,7 +210,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::DiredHeader => (SynHeading, BgMain),
         Face::DiredDirectory => (Terminal(12), BgMain),
         Face::DiredSymlink => (Terminal(14), BgMain),
-        Face::DiredBrokenSymlink => (Terminal(9), BgMain),
+        Face::DiredBrokenSymlink => (Error, BgMain),
         Face::DiredExecutable => (Terminal(10), BgMain),
         Face::DiredSpecial => (Terminal(11), BgMain),
         Face::DiredDetails => (FgPrompt, BgMain),
@@ -274,22 +274,22 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::JejejeRe => (Terminal(13), BgMain),
         Face::JejejeSkip | Face::JejejeDetail => (FgPrompt, BgMain),
         // A plan limit's bar in `*usage*` (ADR 0208), as ecc draws it: green while there is room,
-        // the warning's amber past 70%, red past 90%, in a terminal's bright colours, which every
-        // theme has apart from its text.
+        // in a terminal's bright colour, which every theme has apart from its text, the warning's
+        // amber past 70%, and the error's red past 90%.
         Face::UsageBar => (Terminal(10), BgMain),
         Face::UsageWarning => (Warning, BgMain),
-        Face::UsageCritical => (Terminal(9), BgMain),
+        Face::UsageCritical => (Error, BgMain),
         // Dim, as an outdated comment's note, on the comments' band (ADR 0122, step 12).
         Face::ReviewSent => (Slate, BgCard),
         Face::ReviewDecided => (Teal, BgHeader),
         // A language server's diagnostics (ADR 0138): a wavy line, a sign and a count, each in
         // the foreground, in red, amber and blue, as Flymake and VS Code draw them. A
         // warning's is the warning face's amber.
-        Face::DiagnosticError => (Terminal(9), BgMain),
+        Face::DiagnosticError => (Error, BgMain),
         Face::DiagnosticWarning => (Warning, BgMain),
         Face::DiagnosticInfo => (FgInfo, BgMain),
         // An echo area's error and its mark, in the same red (ADR 0301).
-        Face::EchoError => (Terminal(9), BgMain),
+        Face::EchoError => (Error, BgMain),
         // The key list's rows are on a list's surface (ADR 0117, ADR 0299).
         Face::KeyListPrefix => (Accent, BgFloat),
         // A card's edge (ADR 0298), on the text's background: its foreground is derived from the
@@ -315,7 +315,7 @@ fn session(face: Face) -> Name {
         Face::SessionAlert => Name::Warning,
         Face::SessionWorking => Name::Terminal(10),
         Face::SessionDone => Name::FgInfo,
-        Face::SessionFailed => Name::Terminal(9),
+        Face::SessionFailed => Name::Error,
         Face::SessionReview => Name::FgReview,
         Face::SessionIdle => Name::FgIdle,
         Face::SessionFront => Name::FgCommentAgent,

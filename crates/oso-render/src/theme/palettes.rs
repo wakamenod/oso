@@ -24,6 +24,8 @@ pub(super) enum Name {
     /// What has the keys or is theirs to press (ADR 0326): the edge of the window in use, the bar at
     /// the current row or hunk, and a key.
     Accent,
+    /// What failed (ADR 0326), apart from a terminal's red.
+    Error,
     BgRegion,
     BgEscape,
     BgMatch,
@@ -221,6 +223,7 @@ pub(super) fn dark(name: Name) -> Color {
         // The selected window's modeline in blue, far apart from the others' (ADR 0112).
         BgMode => rgb(0x2c3f6e),
         Accent => rgb(0x71a4ff),
+        Error => rgb(0xff8a82),
         BgRegion => rgb(0x26365c),
         BgEscape => rgb(0x3a2718),
         BgMatch => rgb(0x3a2e10),
@@ -336,6 +339,7 @@ pub(super) fn light(name: Name) -> Color {
         BgKey => rgb(0xffffff),
         BgMode => rgb(0xb8cdf2),
         Accent => rgb(0x265bc0),
+        Error => rgb(0xa72126),
         BgRegion => rgb(0xc8d6f5),
         BgEscape => rgb(0xf7e2cf),
         BgMatch => rgb(0xf6e6b4),
@@ -450,6 +454,7 @@ pub(super) fn dusk(name: Name) -> Color {
         BgKey => rgb(0x33343f),
         BgMode => rgb(0x44507a),
         Accent => rgb(0xa2caff),
+        Error => rgb(0xffb1a8),
         BgRegion => rgb(0x3f5375),
         BgEscape => rgb(0x6b452b),
         BgMatch => rgb(0x613f10),
