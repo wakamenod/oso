@@ -3,7 +3,8 @@
 //! is in the selected window, and while a terminal's input box holds the person's draft or is
 //! scrolled back, or a native composer or answer holds text: a draft is not lost unasked (ADR
 //! 0248). A kept draft is looked at again only after the person went to it and left. `[sessions]
-//! archive_closes_buffers = false` keeps every buffer, as before.
+//! archive_closes_buffers = false` keeps every buffer, as before. The person brings the session
+//! back in new buffers, stopped, as a start of oso brings back one it remembers.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 
@@ -64,7 +65,29 @@ fn step(
     }
 }
 
+/// Whether a session the person brings back gets new buffers: its own closed with the archive,
+/// so `open` is false, and it does not run.
+fn gets_buffers(runs: bool, open: bool) -> bool {
+    !runs && !open
+}
+
 impl App {
+    /// The person brings session `key` back, by `A` or `r` on its row: archived no more, and in
+    /// new buffers, stopped, if its own closed. Nothing starts. One that runs, or whose buffer is
+    /// still open, is left as it is.
+    pub(in crate::app) fn bring_back_closed(&mut self, key: SessionKey) {
+        let Some(session) = self.hosting.table.get_mut(key) else {
+            return;
+        };
+        let open = (session.buffer).is_some_and(|buffer| self.editor.buffer(buffer).is_some());
+        if !gets_buffers(session.runs(), open) {
+            return;
+        }
+        session.archived = false;
+        self.bring_back_stopped(key);
+        self.remember_sessions();
+    }
+
     /// Notes that session `key` was archived: its buffers close once nothing keeps them.
     pub(in crate::app) fn archived_buffers_close(&mut self, key: SessionKey) {
         let closing = &mut self.hosting.closing.waiting;
@@ -144,7 +167,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{Step, Wait, step};
+    use super::{Step, Wait, gets_buffers, step};
 
     #[test]
     fn an_archived_session_s_buffers_close_once_nothing_keeps_them() {
@@ -160,6 +183,15 @@ mod tests {
             step(true, false, true, Wait::Look, none),
             Step::Keep(Wait::Look)
         );
+    }
+
+    #[test]
+    fn only_a_stopped_session_whose_buffer_closed_gets_new_ones() {
+        assert!(gets_buffers(false, false));
+        // Kept open, as `archive_closes_buffers = false` keeps it, or not closed yet.
+        assert!(!gets_buffers(false, true));
+        // Running, it runs on in its own.
+        assert!(!gets_buffers(true, true) && !gets_buffers(true, false));
     }
 
     #[test]

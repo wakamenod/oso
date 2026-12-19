@@ -432,14 +432,20 @@ impl App {
                     self.drop_session_images(session.id.clone());
                     // Running, it runs on; its buffers close once it ended (ADR 0275).
                     self.archived_buffers_close(key);
+                } else {
+                    self.bring_back_closed(key);
                 }
             }
-            RowAction::Resume => match self.hosting.table().get(key).and_then(|s| s.buffer) {
-                Some(buffer) => self.resume_session(buffer),
-                None => self
-                    .editor
-                    .message("That session has no terminal to resume in"),
-            },
+            RowAction::Resume => {
+                // Archived, with its buffers closed, it comes back first, as `A` brings it back.
+                self.bring_back_closed(key);
+                match self.hosting.table().get(key).and_then(|s| s.buffer) {
+                    Some(buffer) => self.resume_session(buffer),
+                    None => self
+                        .editor
+                        .message("That session has no terminal to resume in"),
+                }
+            }
             RowAction::Stop => self.stop_session(key, false),
             RowAction::Explain => self.explain_session(key),
             RowAction::Rename => self.ask_session_rename(key),
