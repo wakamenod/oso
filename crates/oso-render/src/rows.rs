@@ -38,6 +38,8 @@
 //!   and shaped as it, and placed as the mark over its cells: a fold's placeholder `▼`, and
 //!   the marks at the bytes a view names ([`Sprites`]). A change of which shapes every row
 //!   again.
+//! - Box drawing and block elements, shaped as any text, are placed as shapes the size of their
+//!   cell in every row, so that lines meet at any row height.
 //! - A terminal's grid rows are kept by their index, and reused while their generation
 //!   and their columns hold, without reading them (ADR 0120). The caller reads a row into
 //!   [`RowInput`] when it changes.
@@ -68,7 +70,7 @@ mod store;
 
 use looks::RowLooks;
 use pieces::{KEPT_PIECE_BYTES, Pieces, shape_pieces};
-use sprites::{SpriteRule, place_sprites};
+use sprites::{SpriteRule, place_shapes, place_sprites};
 use store::Input;
 pub(crate) use store::Store;
 
@@ -545,6 +547,7 @@ impl Rows {
                 system.metrics().width,
                 &mut shaped.glyphs,
             );
+            place_shapes(&self.text, &self.graphemes, &mut shaped.glyphs);
             place_sprites(
                 &self.text,
                 &self.graphemes,
@@ -630,7 +633,7 @@ pub(crate) mod tests {
     use super::read::visible_part;
     use super::*;
     use crate::pane::Face;
-    use crate::sprite::GlyphRef;
+    use crate::sprite::{CellShape, GlyphRef};
     use oso_core::buffer::Buffer;
     use oso_core::display_map::{DisplayMap, MAX_CLUSTER_BYTES, TabWidth, text_clusters};
     use oso_core::rope::Rope;
@@ -918,6 +921,35 @@ pub(crate) mod tests {
                 .count(),
             1
         );
+    }
+
+    /// Box drawing and block elements draw as shapes of their cells in a buffer's rows and in
+    /// rows that are no buffer's; with a mark on one, it keeps its font's glyphs.
+    #[test]
+    fn box_characters_draw_as_shapes_of_their_cells() {
+        let cell = |c| GlyphRef::Cell(CellShape::of(c).unwrap());
+        let text = "│a█ ─\u{301}日╴\n";
+        let buffer = Buffer::from_text("t", text);
+        let mut rows = Rows::default();
+        let mut system = Recorder::default();
+        let shaped = rows.row(&buffer.display(), 0, 0..128, None, &mut system);
+        let shapes: Vec<_> = (shaped.glyphs.iter())
+            .filter(|glyph| matches!(glyph.key, GlyphRef::Cell(_)))
+            .map(|glyph| (glyph.key, glyph.column, glyph.cells, glyph.offset))
+            .collect();
+        let at = |c, column| (cell(c), column, 1, [0.0, 0.0]);
+        assert_eq!(shapes, [at('│', 0), at('█', 2), at('╴', 7)]);
+        assert_eq!(shaped.text, "│a█ ─\u{301}日╴");
+
+        let mut rows = Rows::default();
+        let spans = [Span {
+            text: "┌┐",
+            face: Face::Float,
+        }];
+        rows.begin_lines();
+        let shaped = rows.line(0, (&spans, &[]), 8, &mut system);
+        let keys: Vec<_> = shaped.glyphs.iter().map(|glyph| glyph.key).collect();
+        assert_eq!(keys, [cell('┌'), cell('┐')]);
     }
 
     #[test]

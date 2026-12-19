@@ -175,3 +175,49 @@ fn a_full_grids_frame() {
     );
     assert!(none.1 < words.1 && words.1 < cells.1);
 }
+
+/// The same for a grid of nothing but box drawing and block elements, beside one of letters that
+/// changes colour as often. Run as the other is, with `a_grid_of_box_characters`.
+#[test]
+#[ignore = "measures; run in release with --nocapture"]
+fn a_grid_of_box_characters() {
+    let request = FontRequest {
+        families: &["SF Mono", "Menlo"],
+        size_pt: 13.0,
+    };
+    let mut system: Box<dyn TextSystem> = match text::load(&request, 2.0) {
+        Ok(system) => system,
+        Err(_) => Box::new(Recorder::default()),
+    };
+    let letters = || Grid::new((true, false));
+    let mut boxes = letters();
+    for (at, cell) in boxes.lines.iter_mut().flatten().enumerate() {
+        let place = (at * 31 + at / COLUMNS) as u32 % 0xA0;
+        cell.ch = char::from_u32(0x2500 + place).unwrap_or(' ');
+    }
+    let mut kept = letters();
+    kept.lines.clone_from(&boxes.lines);
+    kept.changed = false;
+    let mut grids = [letters(), boxes, kept];
+    for grid in &mut grids {
+        grid.frame(&mut *system, FRAMES + 1);
+    }
+    let mut times: [Vec<Duration>; 3] = Default::default();
+    for n in 1..=FRAMES {
+        for (grid, times) in grids.iter_mut().zip(&mut times) {
+            times.push(grid.frame(&mut *system, n));
+        }
+    }
+    let [letters, boxes, kept] = times.map(median_and_fastest);
+    let _ = writeln!(
+        std::io::stderr(),
+        "{COLUMNS} x {ROWS} grid, a frame's median (fastest): every row changed {:?} ({:?}) \
+         (letters), {:?} ({:?}) (box characters); none changed {:?} ({:?}) (box characters)",
+        letters.0,
+        letters.1,
+        boxes.0,
+        boxes.1,
+        kept.0,
+        kept.1
+    );
+}
