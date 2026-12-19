@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator); "A selected page's
   chip, as amended" (2026-12-17); amended by 0323 (under `[ui] messages = "toast"`, a message
-  over a selected page is a chip over it, and ADR 0301's B2 no longer waits)
+  over a selected page is a chip over it, and ADR 0301's B2 no longer waits) and 0326 (the right
+  group's order)
 - Date: 2026-12-13
 
 ## Context

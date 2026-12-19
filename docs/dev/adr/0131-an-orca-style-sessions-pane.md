@@ -1,6 +1,6 @@
 # 0131. An Orca-style sessions pane
 
-- Status: Accepted, amended by 0132, 0136, 0140, 0143, 0165, 0231 (marks drawn as icons) and 0306; "Each state its own colour, as amended" (2026-12-07)
+- Status: Accepted, amended by 0132, 0136, 0140, 0143, 0165, 0231 (marks drawn as icons), 0306 and 0326 (the failed red); "Each state its own colour, as amended" (2026-12-07)
 - Date: 2026-11-14
 
 ## Context

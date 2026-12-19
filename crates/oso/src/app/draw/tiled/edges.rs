@@ -7,6 +7,8 @@
 //!
 //! - The card in use has the focused edge: the selected window's, or the one beneath the
 //!   prompts and a buffer float, and its host's while a docked window is selected (ADR 0170).
+//! - It is pushed first, as of a layer's shapes the renderer draws the first pane's last: it is
+//!   wider than the others, and none of them cuts it (ADR 0326).
 //! - With one window there is nothing to tell it from, so its edge is the inactive one, and so
 //!   is every edge while oso's window is not focused.
 //! - Once the frame is laid out on the surface's pixels, the renderer draws an edge at its
@@ -33,30 +35,30 @@ pub(in crate::app::draw) fn push_edges(editor: &Editor, looks: Looks, list: &mut
     };
     let many = undocked().nth(1).is_some();
     let in_use = editor.tiled().0;
-    for (id, regions) in undocked() {
-        let Some(region) = outer(regions) else {
-            continue;
-        };
-        let focused = many && looks.focused && is_in_use(editor, in_use, *id);
-        let face = if focused {
-            Face::PaneEdgeFocused
-        } else {
-            Face::PaneEdge
-        };
-        list.push(Pane {
-            id: pane_id(*id, Part::Edge),
-            region,
-            layer: Layer::EDGE,
-            origin: None,
-            background: None,
-            panel: None,
-            bands: Bands::NONE,
-            rules: Rules::NONE,
-            rows: PaneRows::Grid,
-            content: PaneContent::Edge(face),
-            dim: 0.0,
-        });
+    let focused = |id| many && looks.focused && is_in_use(editor, in_use, id);
+    for (id, regions) in undocked().filter(|(id, _)| focused(*id)) {
+        list.extend(card(*id, regions, Face::PaneEdgeFocused));
     }
+    for (id, regions) in undocked().filter(|(id, _)| !focused(*id)) {
+        list.extend(card(*id, regions, Face::PaneEdge));
+    }
+}
+
+/// The edge of window `id`'s card in `face`, if the window has any cells.
+fn card<'a>(id: WindowId, regions: &WindowRegions, face: Face) -> Option<Pane<'a>> {
+    Some(Pane {
+        id: pane_id(id, Part::Edge),
+        region: outer(regions)?,
+        layer: Layer::EDGE,
+        origin: None,
+        background: None,
+        panel: None,
+        bands: Bands::NONE,
+        rules: Rules::NONE,
+        rows: PaneRows::Grid,
+        content: PaneContent::Edge(face),
+        dim: 0.0,
+    })
 }
 
 /// The cells a window's card holds: its status row, gutter and text, and with them the docks
@@ -150,7 +152,8 @@ mod tests {
         let drawn = edges(&editor, looks(true), &both);
         assert_eq!(
             drawn,
-            [(left, Face::PaneEdge), (right, Face::PaneEdgeFocused)]
+            [(right, Face::PaneEdgeFocused), (left, Face::PaneEdge)],
+            "the one in use first, so that it is drawn over the other's"
         );
         // The window a prompt came from keeps it.
         editor
@@ -159,7 +162,7 @@ mod tests {
         let drawn = edges(&editor, looks(true), &both);
         assert_eq!(
             drawn,
-            [(left, Face::PaneEdge), (right, Face::PaneEdgeFocused)]
+            [(right, Face::PaneEdgeFocused), (left, Face::PaneEdge)]
         );
     }
 

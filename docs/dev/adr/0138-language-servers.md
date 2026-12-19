@@ -1,6 +1,6 @@
 # 0138. Language servers
 
-- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299 and 0316; "A trigger character asks again, as amended" (2026-12-13)
+- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316 and 0326 (the error's red); "A trigger character asks again, as amended" (2026-12-13)
 - Date: 2026-11-15
 
 ## Context

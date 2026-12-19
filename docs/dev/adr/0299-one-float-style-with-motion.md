@@ -1,6 +1,6 @@
 # 0299. One float style for every float, with a short motion on open
 
-- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0308 (the composer takes the float's frame) and 0310 (the questions float)
+- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0308 (the composer takes the float's frame), 0310 (the questions float) and 0326 (a float's edge while it has the keys)
 - Date: 2026-12-13
 
 ## Context

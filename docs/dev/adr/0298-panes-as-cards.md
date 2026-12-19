@@ -2,7 +2,7 @@
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator); amended the same day:
   a window not in use keeps one contrast tier under each floor (see the amendment); amended by
-  0313 (a page dims by `D` too, Q6)
+  0313 (a page dims by `D` too, Q6) and 0326 (the focused edge's width and colour)
 - Date: 2026-12-13
 
 ## Context

@@ -52,10 +52,12 @@ pub(super) fn draw_edge(
             width: rect.width + 2.0 * pad,
             height: rect.height + 2.0 * pad,
         };
-        let colour = draws.theme.foreground(face);
-        draws
-            .rounded
-            .extend(panel::edge(rect, colour, metrics.point()));
+        let (colour, pt) = (draws.theme.foreground(face), metrics.point());
+        // No wider than the padding: without a gap it reaches into the next card's, and no
+        // further (ADR 0326).
+        let most = if pad > 0.0 { pad } else { f32::INFINITY };
+        let line = panel::edge_width(face, pt).min(most);
+        draws.rounded.extend(panel::edge(rect, (colour, line), pt));
     }
 }
 

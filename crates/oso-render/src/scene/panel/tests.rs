@@ -95,15 +95,15 @@ fn a_keys_cap_holds_its_letters_tails_and_caps_in_rows_one_under_the_other_stay_
     }
 }
 
-/// Whether `panel`'s edge, just outside its box, is inside what is drawn of it at the left, the
-/// top, the right and the bottom.
-fn edges(panel: &Rounded) -> [bool; 4] {
+/// Whether `panel`'s edge, `line` pixels just outside its box, is inside what is drawn of it at the
+/// left, the top, the right and the bottom.
+fn edges(panel: &Rounded, line: f32) -> [bool; 4] {
     let ([x, y, width, height], [left, top, right, bottom]) = (panel.rect, panel.bounds);
     [
-        left <= x - EDGE,
-        top <= y - EDGE,
-        right >= x + width + EDGE,
-        bottom >= y + height + EDGE,
+        left <= x - line,
+        top <= y - line,
+        right >= x + width + line,
+        bottom >= y + height + line,
     ]
 }
 
@@ -129,7 +129,11 @@ fn a_panels_edge_is_whole_where_its_pane_ends_at_its_cells() {
     ];
     for (cells, region) in flush {
         let body = drawn(&panel(cells, &[]), region, metrics)[0];
-        assert_eq!(edges(&body), [true; 4], "{cells:?} in {region:?}: {body:?}");
+        assert_eq!(
+            edges(&body, EDGE),
+            [true; 4],
+            "{cells:?} in {region:?}: {body:?}"
+        );
         let [x, y, width, height] = body.rect;
         // Inside its own cells, so that nothing beside them is drawn on.
         let (left, top) = (
@@ -140,6 +144,15 @@ fn a_panels_edge_is_whole_where_its_pane_ends_at_its_cells() {
         assert!(x + width <= left + 10.0 * cells.columns as f32);
         assert!(y + height <= top + 20.0 * cells.rows as f32);
     }
+    // The wider edge of one the keys go to is whole too, its outside where the thin one's is.
+    let keyed = Panel {
+        edge: Face::PaneEdgeFocused,
+        ..panel(rect(1, 2, 1, 20), &[])
+    };
+    let wide = drawn(&keyed, rect(1, 2, 1, 20), metrics)[0];
+    assert_eq!(wide.params[0], 2.0, "1.5 points of 20 / 16 px");
+    assert_eq!(edges(&wide, 2.0), [true; 4], "{wide:?}");
+    assert_eq!(wide.rect, [30.0, 30.0, 196.0, 16.0]);
     // One with room around it keeps its edge outside its cells, as before.
     let body = drawn(&panel(rect(4, 5, 3, 12), &[]), region, metrics)[0];
     assert_eq!(body.rect, [58.0, 88.0, 120.0, 60.0]);

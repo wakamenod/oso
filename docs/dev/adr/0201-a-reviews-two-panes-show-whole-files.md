@@ -1,7 +1,8 @@
 # 0201. A review's two panes show whole files
 
 - Status: Accepted (the author, 2026-11-29, through the coordinator); built; the other hunks'
-  bands amended (the author, 2026-12-01, through the coordinator)
+  bands amended (the author, 2026-12-01, through the coordinator); amended by 0326 (the
+  current hunk's bar in the accent)
 - Date: 2026-11-29
 
 ## Context

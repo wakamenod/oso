@@ -449,8 +449,8 @@ pub enum Face {
     /// A card's edge, a tiled window's but the one in use's (ADR 0298): its foreground, the
     /// text's background mixed 15% toward the text's colour, is decoration with no floor.
     PaneEdge,
-    /// The edge of the card in use (ADR 0298): its foreground, the selected modeline's
-    /// background moved in lightness until it keeps 3:1 on the text's background.
+    /// The edge of the card in use (ADR 0298), and of a float the keys go to: its foreground, the
+    /// accent, at 4.5:1 on the text's background (ADR 0326). Drawn wider than any other edge.
     PaneEdgeFocused,
 }
 

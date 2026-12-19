@@ -291,10 +291,11 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::EchoError => (Terminal(9), BgMain),
         // The key list's rows are on a list's surface (ADR 0117, ADR 0299).
         Face::KeyListPrefix => (SynKeyword, BgFloat),
-        // A card's edges (ADR 0298), on the text's background: their foregrounds are derived
-        // from the theme's colours in `edges.rs`, these stand for them in nothing drawn.
+        // A card's edge (ADR 0298), on the text's background: its foreground is derived from the
+        // theme's colours in `edges.rs`, this stands for it in nothing drawn. The one in use's is
+        // the accent (ADR 0326).
         Face::PaneEdge => (FgMain, BgMain),
-        Face::PaneEdgeFocused => (FgMain, BgMain),
+        Face::PaneEdgeFocused => (Accent, BgMain),
         // A date prompt's calendar (ADR 0193), on the completion float's background, the
         // text's: today in the info's blue and the default in the warning's amber, which no other
         // part of it uses, and the selected day on a candidate's bar, as a list's selected row.

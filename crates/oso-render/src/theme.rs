@@ -279,7 +279,6 @@ impl Theme {
         let inactive_cap = FACES.map(|face| inactive_cap(source, face));
         let mut foreground = colors(|(fg, _)| fg);
         foreground[index(Face::PaneEdge)] = edges::edge(source);
-        foreground[index(Face::PaneEdgeFocused)] = edges::focused(source);
         let mut background = colors(|(_, bg)| bg);
         let float_edge = edges::float(source);
         foreground[index(Face::FloatEdge)] = float_edge;
@@ -874,9 +873,10 @@ pub(crate) mod tests {
             Face::EchoError => &[(Face::Text, LABEL)],
             // What leads to more keys in the key list, a label on a list's surface (ADR 0117).
             Face::KeyListPrefix => &[(Face::Float, LABEL)],
-            // The edge of the card in use, a focus indicator: WCAG 1.4.11's 3:1 (ADR 0298).
-            // Another card's edge is decoration, with no floor.
-            Face::PaneEdgeFocused => &[(Face::Text, MARK)],
+            // The edge of the card in use, in the accent, which a key is read in too, on the
+            // text's background, a list's fill and its selected row (ADR 0326). Another card's
+            // edge is decoration, with no floor.
+            Face::PaneEdgeFocused => &[(Face::Text, LABEL), (LIST[0], LABEL), (LIST[1], LABEL)],
             Face::PaneEdge => &[],
             Face::Float => &[(Face::Float, READ)],
             Face::Question => &[(Face::Float, READ)],
