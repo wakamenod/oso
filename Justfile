@@ -116,6 +116,9 @@ install dir="" app="":
             echo "  Or set OSO_SIGN_IDENTITY to another identity, or to - to sign ad hoc."
             exit 1
         fi
+        # Before the long build too: a session's host that runs from the app must be kept aside
+        # (ADR 0320), or the install stops.
+        packaging/macos/kept-host.sh check "$app"
     elif [ -n "$app" ]; then
         echo "error: an app bundle is macOS only"; exit 1
     fi
@@ -211,12 +214,16 @@ install dir="" app="":
         # since `mv` onto a directory would move into it. A bundle without the browser has no
         # Frameworks, so one left by a browser install goes.
         mkdir -p "$app/Contents/MacOS"
+        # First, so that an install that cannot keep the old host stops with nothing replaced. A
+        # host that runs must keep the file it started from on disk, or the new oso cannot prove
+        # and attach it (ADR 0312), so the file is moved aside, not written over (ADR 0320). The
+        # view helper needs none of this: no one proves it, and it ends with the oso it draws for.
+        kept=$(packaging/macos/kept-host.sh keep "$app")
+        mv -f "$new/Contents/MacOS/oso-session-host" "$app/Contents/MacOS/oso-session-host"
         # A running oso keeps its own binary but starts this helper at its next picture. If the
         # protocol changed between the two builds, the helper refuses or breaks off each request,
         # and oso shows no picture until it is started again (ADR 0231).
         mv -f "$new/Contents/MacOS/oso-view-helper" "$app/Contents/MacOS/oso-view-helper"
-        # A host already running keeps the file it started from; the next one starts from this.
-        mv -f "$new/Contents/MacOS/oso-session-host" "$app/Contents/MacOS/oso-session-host"
         mv -f "$new/Contents/MacOS/oso" "$app/Contents/MacOS/oso"
         mv -f "$new/Contents/Info.plist" "$app/Contents/Info.plist"
         for part in Resources Frameworks _CodeSignature; do
@@ -247,6 +254,16 @@ install dir="" app="":
             *) signed="with a certificate of your own" ;;
         esac
         echo "installed oso $crate ($commit) as $app, signed $signed, linked from $dir/oso"
+        # Those of earlier installs that no session uses any more.
+        packaging/macos/kept-host.sh sweep
+        if [ -n "$kept" ]; then
+            echo "native sessions run on from the oso before ($kept of its session hosts); its session host is kept until they end"
+            if [ "$signed" = "ad hoc" ]; then
+                echo "  but an oso signed ad hoc cannot attach them after a restart or a crash: end them first"
+            else
+                echo "  the new oso attaches them if the same certificate signed both"
+            fi
+        fi
         if [ -n "$browser" ] && [ -n "$cef" ]; then
             echo "with the browser and CEF $(basename "$cef")"
         elif [ -n "$browser" ]; then
@@ -705,6 +722,7 @@ script-tests: page-scripts
     python3 -I -B -m unittest discover -s packaging/cef
     python3 -I -B -m unittest discover -s crates/oso-browser/tools
     bash packaging/macos/developer-id-test.sh
+    bash packaging/macos/kept-host-test.sh
     bash packaging/macos/dist-build-test.sh
     bash packaging/macos/dist-install-test.sh
     bash packaging/macos/dist-publish-test.sh

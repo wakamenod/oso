@@ -138,7 +138,12 @@ fn a_host_of_version_1_is_attached_as_before_and_one_not_looked_at_is_left() {
         choose(&unseen(Unseen::Older), OURS, &stopped, Duration::ZERO),
         Choice::Attach(None)
     );
-    for why in [Unseen::Unreachable, Unseen::Unverified, Unseen::Unspoken] {
+    for why in [
+        Unseen::Unreachable,
+        Unseen::Unverified,
+        Unseen::Replaced,
+        Unseen::Unspoken,
+    ] {
         assert_eq!(
             choose(&unseen(why), OURS, &stopped, Duration::ZERO),
             Choice::Leave(None, Why::Unseen(why))
@@ -158,6 +163,10 @@ fn a_stopped_sessions_row_names_only_what_is_its_hosts() {
     );
     assert_eq!(Why::NotStopped.says(), None);
     assert_eq!(Why::Unseen(Unseen::Older).says(), None);
+    for why in [Unseen::Unverified, Unseen::Replaced] {
+        let says = "its host could not be verified when oso started";
+        assert_eq!(Why::Unseen(why).says(), Some(says));
+    }
 }
 
 /// What the person's `a` says of a host it did not attach (step 7a).

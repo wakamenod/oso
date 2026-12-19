@@ -14,7 +14,7 @@
 
 use std::io::{self, BufRead, IsTerminal as _, Write};
 
-use super::{Known, Seen, about, look_all, row, state_dir, stop, under};
+use super::{ENDS_BY_ITSELF, Known, Seen, about, look_all, row, state_dir, stop, under};
 
 /// The word that runs this instead of the editor.
 const NAME: &str = "hosts";
@@ -163,7 +163,7 @@ fn stop_these(
             let _ = writeln!(
                 say,
                 "oso hosts: {pid}: not stopped, as it was not proven a session host, or when it \
-                 started could not be read"
+                 started could not be read; {ENDS_BY_ITSELF}"
             );
             status = 1;
             continue;

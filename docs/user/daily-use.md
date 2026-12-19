@@ -49,6 +49,14 @@ together under a temporary name and then renamed in, so an oso that is already r
 working, and the Dock keeps its item. The recipe prints where things went and the version and
 commit, and says if the directory is not on `PATH`. It never edits your shell profile.
 
+On macOS, native sessions can go on while you install. If a session's host runs from the app, the
+install keeps that host's old file (under 1 MB) in `browser/kept/` in oso's state directory, so that
+the new oso can attach the session after `M-x oso-restart`. A later install, or oso itself with the
+browser, removes it once no session uses it. If the file cannot be kept, for example because the
+state directory is on another volume than the app, the install stops before it replaces anything
+and says so: quit oso, which ends its sessions, then install again. An oso signed ad hoc cannot
+attach such a session, and the install says that too.
+
 ### The signing certificate (macOS, once)
 
 macOS remembers what you allow an app, such as access to your Documents folder, by the app's
@@ -176,7 +184,8 @@ On macOS, a native session runs in a host from the oso that started it, unless `
 = false`, and the next oso attaches it only while that oso's files are on disk. So when an install or a rollback
 would remove an oso that a host still runs from, oso moves it into `browser/kept/` in its
 state directory instead. It removes it at a later start or daily check, once no host runs from
-it. Each start says in `*Messages*` what stays there, about 400 MB for each oso kept.
+it. Each start says in `*Messages*` what stays there, about 400 MB for each oso kept (`just install`
+keeps only the host, under 1 MB).
 `dist-install.sh` likewise refuses to replace a dist while a session's host runs from it.
 
 ### The self-built CEF for oso built from source
@@ -1610,7 +1619,11 @@ orphaned one of this oso's state directory whose session is stopped here, as one
 the same state directory left when it crashed, which no oso takes by itself while this one runs.
 `k` stops the host at point after a question: one attached here stops as `session-stop` stops its session, and any other is sent
 `SIGTERM`, which ends its `claude`, then the host. One unreachable or unverified is listed but
-never stopped, as its process ID may be another program's by then. When oso starts and leaves
+never stopped, as its process ID may be another program's by then. One that says `its program was
+replaced or removed since it started` is most likely a session's own, from before an install that
+could not keep its file. Its session runs on where oso cannot reach it: `session-stop` and
+`session-resume` say so and name the host. A host ends by itself at most 30 minutes after its oso
+has gone, and `session-resume` works then. When oso starts, also after `M-x oso-restart`, and leaves
 hosts of its own state directory unattached, or hosts it could not look at, the echo area says
 `2 session hosts not attached: M-x session-hosts`. A stopped session whose host another oso runs
 says so under its row in `*Spaces*`, and `session-stop` on it asks to stop that host. From a

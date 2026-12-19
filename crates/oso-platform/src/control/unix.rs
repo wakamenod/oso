@@ -9,6 +9,7 @@
 )]
 
 mod peer;
+pub use peer::descends;
 // Passing descriptors, for the restart of terminals: `oso dev`'s (ADR 0120, step 11) and
 // `oso-restart`'s (ADR 0133).
 mod rights;

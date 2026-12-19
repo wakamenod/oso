@@ -18,7 +18,7 @@ use std::path::Path;
 use oso_platform::control::{ControlDir, ControlStream, Socket};
 
 use crate::limits::QUIET_PEER;
-use crate::proof::runs;
+use crate::proof::{self, runs};
 use crate::wire::{Attach, FromHost, Hello, Looked, Refusal, ToHost, read_frame, write_frame};
 
 #[cfg(test)]
@@ -39,6 +39,10 @@ pub enum NotAttached {
     Unreachable(io::Error),
     /// The process listening is not the host its socket names, or does not run the host's code.
     Unproven,
+    /// The process listening is the one its socket names, but the file its program started from
+    /// was replaced or removed since, so whether it runs the host's code cannot be told: as
+    /// little proven as [`NotAttached::Unproven`].
+    Replaced,
     /// The host refused: another owner has it, another state directory's, no version shared.
     Refused(Refusal),
     /// It answered with neither a hello nor a refusal, or not within [`QUIET_PEER`].
@@ -123,10 +127,14 @@ fn proven(dir: &ControlDir, pid: u32, program: &Path) -> Result<ControlStream, N
         .connect(Socket::Host, Some(pid))
         .map_err(NotAttached::Unreachable)?;
     let listening = connection.peer().process.map(|process| process.pid());
-    if listening != Some(pid) || runs(&connection, program).is_err() {
+    if listening != Some(pid) {
         return Err(NotAttached::Unproven);
     }
-    Ok(connection)
+    match runs(&connection, program) {
+        Ok(()) => Ok(connection),
+        Err(proof::Unproven::Replaced) => Err(NotAttached::Replaced),
+        Err(proof::Unproven::Other) => Err(NotAttached::Unproven),
+    }
 }
 
 /// Says `first` on `connection` and reads the host's answer, each within [`QUIET_PEER`].

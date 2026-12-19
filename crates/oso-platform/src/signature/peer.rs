@@ -17,7 +17,10 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::ptr;
 
-use super::{Cf, OsStatus, REQUIREMENT_FAILED, SignatureError, UNSIGNED, code, requirement};
+use super::{
+    Cf, FILE_GONE, OsStatus, REQUIREMENT_FAILED, STATIC_CODE_CHANGED, SignatureError, UNSIGNED,
+    code, requirement,
+};
 
 #[link(name = "Security", kind = "framework")]
 unsafe extern "C" {
@@ -67,7 +70,8 @@ const TOKEN_PID: usize = 5;
 ///
 /// What is wrong, as a [`SignatureError`]: [`SignatureError::PeerUnknown`] when the system
 /// names no process for the other end, [`SignatureError::OtherProgram`] when an ad hoc peer
-/// runs another program than `executable`.
+/// runs another program than `executable`, and [`SignatureError::ProgramReplaced`] when the
+/// file the peer started from is no longer the code it runs.
 pub fn check_peer_signed_like_this_app(
     socket: BorrowedFd<'_>,
     executable: &Path,
@@ -144,8 +148,17 @@ fn guest(token: &[u32; TOKEN_WORDS]) -> Result<Cf, SignatureError> {
     Cf::new(code).ok_or(if status == 0 {
         SignatureError::PeerUnknown
     } else {
-        SignatureError::Invalid(status)
+        invalid(status)
     })
+}
+
+/// What a check of a running process's code says by `status`, when it is no verdict on who
+/// signed it.
+fn invalid(status: OsStatus) -> SignatureError {
+    match status {
+        STATIC_CODE_CHANGED | FILE_GONE => SignatureError::ProgramReplaced,
+        status => SignatureError::Invalid(status),
+    }
 }
 
 /// Checks `code`, a running process's, as valid and, if given, meeting `requirement`.
@@ -156,7 +169,7 @@ fn valid(code: &Cf, requirement: Option<&Cf>) -> Result<(), SignatureError> {
         0 => Ok(()),
         UNSIGNED => Err(SignatureError::Unsigned),
         REQUIREMENT_FAILED => Err(SignatureError::OtherSigner),
-        status => Err(SignatureError::Invalid(status)),
+        status => Err(invalid(status)),
     }
 }
 

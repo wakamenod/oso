@@ -33,7 +33,8 @@ use oso_session_host::attach::{Attached, NotAttached, attach, hosts};
 use oso_session_host::wire::{Attach, Claude, End, Refusal, StateDir, ToHost, write_frame};
 
 use super::{Connected, HOST_WRITE, Host, replay};
-use crate::sessions::hosts::{Seen, Unseen, look_one};
+use crate::sessions::hosts::{Seen, Unseen, look_one, session_under};
+use crate::sessions::registry;
 use crate::sessions::stream::{Deliver, Out, Stream};
 
 /// How often a host that another oso has is asked again.
@@ -76,7 +77,11 @@ pub struct Left {
     /// When it started, if it was proven a host and that held across its look: it may be
     /// stopped then.
     pub started: Option<SystemTime>,
-    /// Its session, if its look or its hello said.
+    /// When it started, if that held across its look, proven or not: whether it still runs is
+    /// told by it.
+    pub began: Option<SystemTime>,
+    /// Its session, if its look or its hello said; of one not verified, the session whose
+    /// `claude` runs under it (`session_under`), for what oso says alone.
     pub session: Option<String>,
     pub why: Why,
 }
@@ -112,6 +117,9 @@ impl Why {
         match self {
             Self::Owned(_) => Some("its host runs it for another oso"),
             Self::NotAttached => Some("its host could not be attached"),
+            Self::Unseen(unseen) if unseen.unverified() => {
+                Some("its host could not be verified when oso started")
+            }
             Self::NotStopped | Self::Unseen(_) => None,
         }
     }
@@ -156,7 +164,21 @@ pub fn find(sessions: &HashSet<String>, busy: Duration) -> Hosts {
             None => {}
         }
     }
+    name_unverified(&mut found.left, sessions);
     found
+}
+
+/// Names the session of each host of `left` not verified, whose look said none: the one of
+/// `sessions` whose `claude` runs under it.
+fn name_unverified(left: &mut [Left], sessions: &HashSet<String>) {
+    let unnamed = |left: &Left| matches!(left.why, Why::Unseen(why) if why.unverified());
+    if !left.iter().any(unnamed) {
+        return;
+    }
+    let entries = registry::directory().map_or_else(Vec::new, |dir| registry::read(&dir));
+    for left in left.iter_mut().filter(|left| unnamed(left)) {
+        left.session = session_under(left.pid, sessions, &entries);
+    }
 }
 
 /// Host `pid` alone, for the person's `a` in `*Session Hosts*` (step 7a): looked at, then
@@ -202,6 +224,7 @@ fn one(
         Err(Left {
             pid,
             started: seen.stoppable(),
+            began: seen.started,
             session,
             why,
         })

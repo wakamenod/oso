@@ -217,9 +217,15 @@ impl App {
                 "Session {name} runs as process {pid}{place}: stop it there and adopt it again, \
                  or fork it instead?"
             ),
-            Some(pid) => {
-                format!("Session {name} runs already as process {pid}{place}; fork it instead?")
-            }
+            Some(pid) => match self.unverified_host(token) {
+                Some(host) => format!(
+                    "Session {name} runs on in session host {host}, which oso cannot verify, and \
+                     resumes once that has ended; fork it instead?"
+                ),
+                None => {
+                    format!("Session {name} runs already as process {pid}{place}; fork it instead?")
+                }
+            },
             None => format!(
                 "Session {name} may run already: oso cannot tell from Claude Code's registry; fork it instead?"
             ),

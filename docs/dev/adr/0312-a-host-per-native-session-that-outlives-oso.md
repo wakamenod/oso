@@ -10,7 +10,7 @@
   "A send while a session is being attached, as amended" (2026-12-15); step 7b built: hosts on
   unless set (2026-12-15); "A send while a session is being attached" extended to a session a
   restart carries with its pipes or resumes (2026-12-15); "A reader on its own end, as amended"
-  (2026-12-18)
+  (2026-12-18); "A host that cannot be verified, as amended" (2026-12-19)
 - Date: 2026-12-13
 
 ## Context
@@ -1150,6 +1150,40 @@ Amended on 2026-12-15, the author's choice, after step 7b's flows found it.
   what was sent to one no longer awaited. Only a dev build waits before the look, under
   `OSO_DEV_HOST_ATTACH_DELAY_MS`, for the flow `hosted_send_while_attaching`; `just
   release-safety` checks that no release build has it.
+
+## A host that cannot be verified, as amended
+
+Amended on 2026-12-19, the author's choice. An install had replaced the file of hosts that ran,
+so the new oso could not prove them ([ADR 0320](0320-the-updater-keeps-a-bundle-a-host-runs-from.md),
+"`just install`, as amended", which now keeps that file). oso gave the person no way to see it:
+nothing was said after the restart, `session-stop` said "That session does not run", and
+`session-resume` offered only a fork.
+
+- **The check, `a`, `k` and the orphan timeout are unchanged.** A host not proven is never
+  attached and never signalled, whatever the reason said. This replaces section 9's "but by the
+  person's `k`", as step 6b had already built it.
+- **Why it is not proven.** `attach::NotAttached::Replaced` says apart that the program's file was
+  replaced or removed since the process started. The list says so: "unverified: its program was
+  replaced or removed since it started". It proves nothing of who the process is. When the whole
+  bundle has gone, the system names no code at all, as for a process that ended, and the row says
+  only "unverified: not this oso's host".
+- **Its session.** A host not proven is told nothing and asked nothing, so its session is found
+  elsewhere: the stopped session whose `claude`, by Claude Code's registry, runs under that
+  process, by the parents the system names (`control::descends`). It is used only for what oso
+  says.
+- **What is said.**
+  - After `oso-restart` too, the echo counts the hosts not attached, where step 6b left it out.
+    It leaves out a host of no stopped session and one that no longer listens, as the hosts of
+    sessions the restart ended may still be going.
+  - The session's row in `*Spaces*`: "its host could not be verified when oso started".
+  - `session-stop`: "Not stopped: host PID is unverified. It ends at most 30 min after its oso;
+    then resume it (NAME)". The name comes last, as the echo area cuts what does not fit its row.
+  - `session-resume`'s question names the host, and says that the session resumes once it ended.
+  - `k` and `oso hosts stop` add the same of the 30 min. It is the most any host waits: oso cannot
+    tell whether this one was told less, or whether another oso has it.
+  - `session-stop` and `session-resume` name the host only while that process runs, by its ID and
+    start time.
+- **An agent's `session_resume`** is refused with the words it had.
 
 ## Changes to accepted ADRs
 

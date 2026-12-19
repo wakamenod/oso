@@ -1481,7 +1481,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     on the terminal, and none with no terminal), through `process::Carried`, only while the
     process with that ID started when the look found it (read before and after the look, and
     kept only where both agree). A host its look did not prove, unreachable or unverified, is
-    never signalled, as its ID may be another program's. A host attached here is stopped
+    never signalled, as its ID may be another program's. That holds too for one whose program was
+    replaced on disk since it started, and for one oso names a session for: the registry and the
+    system's parents name it for what oso says alone, and prove nothing. A host attached here is stopped
     through its session, as `session-stop` stops one, with no signal.
   - `oso hosts stop` refuses the host it runs under, and so its `claude`, as the ADR's section 4
     has it:

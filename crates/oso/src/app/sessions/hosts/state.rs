@@ -9,9 +9,11 @@ use std::time::SystemTime;
 use oso_core::buffer::BufferId;
 use oso_core::editor::SessionRequest;
 use oso_core::minibuffer::PromptId;
+use oso_platform::process::Carried;
 
 use crate::app::App;
 use crate::sessions::hosted::Run;
+use crate::sessions::hosts::ENDS_BY_ITSELF;
 use crate::sessions::worker::SessionKey;
 
 /// The hosts' list, the stop asked, and the hosts left at start.
@@ -48,6 +50,24 @@ pub(super) struct Left {
     pub(super) started: Option<SystemTime>,
     /// What the session's row says of it.
     pub(super) says: &'static str,
+    /// When it started, if it could not be verified: it is never stopped, only named.
+    pub(super) unverified: Option<SystemTime>,
+}
+
+/// What `session-stop` says of session `name`, whose host `pid` could not be verified. The name
+/// comes last: the echo area is one row and cuts what does not fit, and what ends the host and
+/// what to do then must show.
+pub(super) fn runs_on(name: &str, pid: u32) -> String {
+    format!(
+        "Not stopped: host {pid} is unverified. It ends at most 30 min after its oso; then \
+         resume it ({name})"
+    )
+}
+
+/// What `k` says of host `pid`, which it does not stop as its look did not prove it: short
+/// enough for the echo area's one row.
+pub(super) fn not_proven(pid: u32) -> String {
+    format!("Host {pid} not stopped: it is unverified; {ENDS_BY_ITSELF}")
 }
 
 impl App {
@@ -78,6 +98,13 @@ impl App {
             .filter(|_| stopped)
     }
 
+    /// The host of stopped session `key` that could not be verified at start, while it runs.
+    pub(in crate::app) fn unverified_host(&self, key: SessionKey) -> Option<u32> {
+        let left = self.left_host(key)?;
+        let runs = Carried::new(left.pid, left.unverified?).runs();
+        runs.unwrap_or(false).then_some(left.pid)
+    }
+
     /// Drops a stop whose question closed without a yes, so that a later `k` asks again.
     pub(in crate::app) fn drop_unasked_host_stop(&mut self) {
         if let Some((prompt, _)) = self.hosting.hosts.stop
@@ -88,15 +115,21 @@ impl App {
     }
 
     /// `session-stop` on stopped session `key` whose host another oso has: asks to stop that
-    /// host, if it may be stopped. Whether it asked.
+    /// host, if it may be stopped; of one that could not be verified, says that the session runs
+    /// on and what ends it. Whether it asked or said so.
     pub(in crate::app) fn ask_stop_left_host(&mut self, key: SessionKey) -> bool {
         let Some(left) = self.left_host(key) else {
             return false;
         };
-        let Some(started) = left.started else {
-            return false;
-        };
         let name = (self.hosting.table.get(key)).map_or("", |session| session.name.as_str());
+        let Some(started) = left.started else {
+            let Some(pid) = self.unverified_host(key) else {
+                return false;
+            };
+            let said = runs_on(name, pid);
+            self.editor.message(said);
+            return true;
+        };
         let question = format!(
             "Stop session host {} of {name}, {}? It ends its claude.",
             left.pid, left.says

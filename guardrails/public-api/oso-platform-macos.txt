@@ -242,6 +242,7 @@ pub fn oso_platform::control::Rereading::fmt(&self, &mut core::fmt::Formatter<'_
 impl std::io::Read for oso_platform::control::Rereading
 pub fn oso_platform::control::Rereading::read(&mut self, &mut [u8]) -> std::io::error::Result<usize>
 pub const oso_platform::control::INHERITED_FD: std::os::fd::raw::RawFd
+pub fn oso_platform::control::descends(u32, u32) -> bool
 pub mod oso_platform::file_meta
 pub enum oso_platform::file_meta::EntryKind
 pub oso_platform::file_meta::EntryKind::Directory
@@ -821,6 +822,7 @@ pub oso_platform::signature::SignatureError::OtherProgram
 pub oso_platform::signature::SignatureError::OtherSigner
 pub oso_platform::signature::SignatureError::OwnUnreadable(i32)
 pub oso_platform::signature::SignatureError::PeerUnknown
+pub oso_platform::signature::SignatureError::ProgramReplaced
 pub oso_platform::signature::SignatureError::Unsigned
 impl core::clone::Clone for oso_platform::signature::SignatureError
 pub fn oso_platform::signature::SignatureError::clone(&self) -> oso_platform::signature::SignatureError

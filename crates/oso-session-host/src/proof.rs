@@ -20,6 +20,20 @@ use oso_platform::control::ControlStream;
 
 use crate::wire::{Attach, LOOKS_FROM, Refusal, StateDir, common_version};
 
+/// Why a peer does not prove to run oso's code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unproven {
+    /// The file its program started from was replaced or removed since: what it runs cannot be
+    /// checked, so it may be anyone's.
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(dead_code, reason = "a peer is judged on macOS alone")
+    )]
+    Replaced,
+    /// It runs another program, or none the system names.
+    Other,
+}
+
 /// What a peer must match: the host's start, as its first owner gave it.
 #[derive(Debug, Clone)]
 pub(crate) struct Expected {
@@ -44,7 +58,7 @@ pub(crate) fn judge(
     if stream.peer().descends_from(expected.claude) {
         return Err(Refusal::Unverified);
     }
-    runs(stream, &expected.oso)?;
+    runs(stream, &expected.oso).map_err(|_| Refusal::Unverified)?;
     Ok(version)
 }
 
@@ -61,7 +75,7 @@ pub(crate) fn judge_look(
     if stream.peer().descends_from(expected.claude) {
         return Err(Refusal::Unverified);
     }
-    runs(stream, &expected.oso)?;
+    runs(stream, &expected.oso).map_err(|_| Refusal::Unverified)?;
     Ok(version)
 }
 
@@ -69,22 +83,27 @@ pub(crate) fn judge_look(
 /// ad hoc, that very file, which only the person and root can change. The host judges oso so;
 /// oso judges its host so (`attach`).
 #[cfg(target_os = "macos")]
-pub(crate) fn runs(stream: &ControlStream, program: &Path) -> Result<(), Refusal> {
+pub(crate) fn runs(stream: &ControlStream, program: &Path) -> Result<(), Unproven> {
     use std::os::fd::AsFd as _;
 
-    use oso_platform::signature::{Signer, check_peer_signed_like_this_app, own_signer};
-    check_peer_signed_like_this_app(stream.as_fd(), program).map_err(|_| Refusal::Unverified)?;
+    use oso_platform::signature::{
+        SignatureError, Signer, check_peer_signed_like_this_app, own_signer,
+    };
+    check_peer_signed_like_this_app(stream.as_fd(), program).map_err(|why| match why {
+        SignatureError::ProgramReplaced => Unproven::Replaced,
+        _ => Unproven::Other,
+    })?;
     // Signed ad hoc, the peer was judged by its program's path alone: that file must be one no
     // one else could have put there. A signature that cannot be read counts as ad hoc.
     if !matches!(own_signer(), Ok(Signer::Certificate { .. })) && !kept_by_the_person(program) {
-        return Err(Refusal::Unverified);
+        return Err(Unproven::Other);
     }
     Ok(())
 }
 
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn runs(_stream: &ControlStream, _program: &Path) -> Result<(), Refusal> {
-    Err(Refusal::Unverified)
+pub(crate) fn runs(_stream: &ControlStream, _program: &Path) -> Result<(), Unproven> {
+    Err(Unproven::Other)
 }
 
 /// Whether only the person and root can change `path` and the way to it.

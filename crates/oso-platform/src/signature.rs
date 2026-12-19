@@ -38,6 +38,10 @@ const STRICT: u32 = (1 << 0) | (1 << 3) | (1 << 4);
 const SIGNING_INFORMATION: u32 = 1 << 1;
 /// `errSecCSUnsigned`.
 const UNSIGNED: OsStatus = -67062;
+/// `errSecCSStaticCodeChanged`: a running process's file holds other code than it runs.
+const STATIC_CODE_CHANGED: OsStatus = -67034;
+/// `errSecErrnoBase` and `ENOENT`: a running process's file is gone.
+const FILE_GONE: OsStatus = 100_002;
 /// `errSecCSReqFailed`: valid, but not what the requirement asks.
 const REQUIREMENT_FAILED: OsStatus = -67050;
 /// `kCFStringEncodingUTF8`.
@@ -153,6 +157,9 @@ pub enum SignatureError {
     PeerUnknown,
     /// The process at the other end of a socket runs another program than the one named.
     OtherProgram,
+    /// The file the process at the other end of a socket started from was replaced or removed
+    /// since, so the system cannot check the code it runs: it may be anyone's.
+    ProgramReplaced,
 }
 
 impl fmt::Display for SignatureError {
@@ -171,6 +178,9 @@ impl fmt::Display for SignatureError {
             Self::Entitlements(why) => write!(f, "its entitlements are wrong: {why}"),
             Self::PeerUnknown => f.write_str("the process at the other end is not known"),
             Self::OtherProgram => f.write_str("the process at the other end runs another program"),
+            Self::ProgramReplaced => f.write_str(
+                "the program of the process at the other end was replaced or removed since it started",
+            ),
         }
     }
 }

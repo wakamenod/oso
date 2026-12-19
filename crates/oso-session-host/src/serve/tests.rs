@@ -72,6 +72,16 @@ fn scratch() -> PathBuf {
 /// Starts a host with `program` and `args` as its `claude`, `more` set in its environment,
 /// and sends it its start.
 fn start_with(program: &str, args: &[&str], more: &[(&str, &str)]) -> Started {
+    start_from(&this(), program, args, more)
+}
+
+/// [`start_with`], the host run from `file`, this test binary or a copy of it.
+fn start_from(
+    file: &std::path::Path,
+    program: &str,
+    args: &[&str],
+    more: &[(&str, &str)],
+) -> Started {
     let scratch = scratch();
     let meta = std::fs::metadata(&scratch).unwrap();
     let state_dir = StateDir {
@@ -79,7 +89,7 @@ fn start_with(program: &str, args: &[&str], more: &[(&str, &str)]) -> Started {
         inode: meta.ino(),
     };
     let (mut owner, theirs) = ControlStream::pair().unwrap();
-    let test = Executable::absolute(this()).unwrap();
+    let test = Executable::absolute(file).unwrap();
     let mut set = vec![(ROLE, std::ffi::OsStr::new("host"))];
     set.push(("XDG_RUNTIME_DIR", scratch.as_os_str()));
     for (name, value) in more {
