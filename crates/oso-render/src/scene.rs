@@ -1053,7 +1053,8 @@ mod tests {
         // Cells are 10 x 20 px from (8, 8), and a point is 20 / 16 px. On the top row the
         // panel reaches the surface's edge, with its top corners square.
         let panel = rounded[0];
-        assert_eq!(panel.rect, [28.0, 0.0, 100.0, 88.0]);
+        // Its right edge is in its last cell, where the region ends.
+        assert_eq!(panel.rect, [28.0, 0.0, 99.0, 88.0]);
         assert_eq!(panel.radii, [0.0, 0.0, 10.0, 10.0]);
         // Every quad is cut to the region, and to the margin above it on the top row.
         for r in rounded {
@@ -1101,7 +1102,8 @@ mod tests {
         build(&mut scene, &panes, &mut FakeAtlas::default());
         let panel = scene.rounded()[0];
         // Cells are 10 x 20 px from (8, 8): row 3 starts at y 68, and 8 points are 10 px.
-        assert_eq!(panel.rect, [28.0, 68.0, 100.0, 80.0]);
+        // The region ends at its right side, whose edge is in its last cell.
+        assert_eq!(panel.rect, [28.0, 68.0, 99.0, 80.0]);
         assert_eq!(panel.radii, [10.0; 4]);
         assert_eq!(panel.fill, theme().panel().prompt);
         assert!(panel.params[0] > 0.0, "a hairline all round");

@@ -100,7 +100,7 @@ pub(crate) struct FloatStyle {
     pub(crate) field_reach: [f32; 2],
     pub(crate) field_radius: f32,
     pub(crate) field_outline: f32,
-    /// How far a key's chip stays inside its cells, across and up and down.
+    /// How far a key's chip stays inside its cells, across and at their top.
     pub(crate) key_inset: [f32; 2],
     pub(crate) key_radius: f32,
     /// How far a menu key's chip reaches past its cells, across, which hold only the key.

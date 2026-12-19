@@ -1,0 +1,149 @@
+//! Tests of where a panel's boxes are in pixels: a key's cap holds its letters' tails at every
+//! size of text, and a panel's edge is drawn whole where its pane ends at its cells.
+//!
+//! Must not depend on: the GPU or the app.
+
+use oso_core::frame::CellRect;
+use oso_platform::text::{self, CellMetrics, FontRequest, FontStyle, TextSystem};
+
+use super::super::tests::{rect, theme};
+use super::{EDGE, boxes};
+use crate::pane::{Face, FloatFill, Panel};
+use crate::shape::Rounded;
+
+/// A panel on `cells` with the caps of `keys`.
+fn panel(cells: CellRect, keys: &[(CellRect, Face)]) -> Panel<'_> {
+    Panel {
+        cells,
+        field: None,
+        field_room: cells,
+        keys,
+        marked: None,
+        selected: None,
+        fill: FloatFill::Surface,
+        edge: Face::FloatEdge,
+        chips: &[],
+    }
+}
+
+/// The boxes of `panel` in a pane over `region`.
+fn drawn(panel: &Panel<'_>, region: CellRect, metrics: CellMetrics) -> Vec<Rounded> {
+    boxes(panel, (region, 0.0, None), metrics, &theme()).collect()
+}
+
+/// The system's font at each size the caps are checked at; none where it does not load.
+fn fonts() -> impl Iterator<Item = (String, Box<dyn TextSystem>)> {
+    let sizes = [
+        (8.0, None),
+        (13.0, None),
+        (15.0, Some(1.3)),
+        (20.0, None),
+        (32.0, Some(2.0)),
+    ];
+    sizes
+        .into_iter()
+        .flat_map(|size| [(size, 1.0), (size, 2.0)])
+        .filter_map(|((size_pt, line_height), scale)| {
+            let request = FontRequest {
+                families: &["Menlo"],
+                size_pt,
+                line_height,
+            };
+            let what = format!("{size_pt} pt, line height {line_height:?}, scale {scale}");
+            Some((what, text::load(&request, scale).ok()?))
+        })
+}
+
+/// How far below its row's top the lowest pixel of `text` is.
+fn bottom(system: &mut dyn TextSystem, text: &str) -> f32 {
+    let mut shaped = Vec::new();
+    system.shape(text, FontStyle::default(), &mut shaped);
+    let ascent = system.metrics().ascent;
+    let below = shaped.iter().filter_map(|glyph| {
+        let bitmap = system.rasterize(glyph.key)?;
+        // A bitmap may end in a row with nothing in it.
+        let rows = bitmap.data.chunks(bitmap.width as usize);
+        let inked = rows
+            .enumerate()
+            .filter(|(_, row)| row.iter().any(|&c| c > 0));
+        let last = inked.map(|(row, _)| row + 1).next_back()?;
+        Some(ascent - bitmap.top as f32 + last as f32)
+    });
+    below.fold(0.0, f32::max)
+}
+
+#[test]
+fn a_keys_cap_holds_its_letters_tails_and_caps_in_rows_one_under_the_other_stay_apart() {
+    for (what, mut system) in fonts() {
+        let metrics = system.metrics();
+        let tails = bottom(&mut *system, "qpyjg");
+        for face in [Face::Key, Face::MenuKey] {
+            let keys = [(rect(2, 2, 1, 3), face), (rect(3, 2, 1, 3), face)];
+            let caps = drawn(&panel(rect(1, 1, 4, 8), &keys), rect(0, 0, 8, 12), metrics);
+            let [.., upper, lower] = &caps[..] else {
+                panic!("two caps");
+            };
+            let top = 8.0 + 2.0 * metrics.height;
+            let end = upper.rect[1] + upper.rect[3];
+            assert!(
+                top + tails <= end,
+                "{what}: the tails end at {tails}, the cap at {}",
+                end - top
+            );
+            assert!(lower.rect[1] >= end + 1.0, "{what}: the caps touch");
+        }
+    }
+}
+
+/// Whether `panel`'s edge, just outside its box, is inside what is drawn of it at the left, the
+/// top, the right and the bottom.
+fn edges(panel: &Rounded) -> [bool; 4] {
+    let ([x, y, width, height], [left, top, right, bottom]) = (panel.rect, panel.bounds);
+    [
+        left <= x - EDGE,
+        top <= y - EDGE,
+        right >= x + width + EDGE,
+        bottom >= y + height + EDGE,
+    ]
+}
+
+#[test]
+fn a_panels_edge_is_whole_where_its_pane_ends_at_its_cells() {
+    let metrics = CellMetrics {
+        width: 10.0,
+        height: 20.0,
+        ascent: 16.0,
+        descent: 4.0,
+        above: 0.0,
+        below: 0.0,
+    };
+    let region = rect(1, 0, 10, 30);
+    // A toast at its window's top, of one row and of two, and at its bottom; the search card,
+    // whose pane is its own cells; and a float away from every side.
+    let flush = [
+        (rect(1, 10, 1, 12), region),
+        (rect(1, 10, 2, 12), region),
+        (rect(10, 1, 1, 12), region),
+        (rect(1, 2, 1, 20), rect(1, 2, 1, 20)),
+        (rect(4, 5, 3, 12), region),
+    ];
+    for (cells, region) in flush {
+        let body = drawn(&panel(cells, &[]), region, metrics)[0];
+        assert_eq!(edges(&body), [true; 4], "{cells:?} in {region:?}: {body:?}");
+        let [x, y, width, height] = body.rect;
+        // Inside its own cells, so that nothing beside them is drawn on.
+        let (left, top) = (
+            8.0 + 10.0 * cells.column as f32,
+            8.0 + 20.0 * cells.row as f32,
+        );
+        assert!(x >= left && y >= top);
+        assert!(x + width <= left + 10.0 * cells.columns as f32);
+        assert!(y + height <= top + 20.0 * cells.rows as f32);
+    }
+    // One with room around it keeps its edge outside its cells, as before.
+    let body = drawn(&panel(rect(4, 5, 3, 12), &[]), region, metrics)[0];
+    assert_eq!(body.rect, [58.0, 88.0, 120.0, 60.0]);
+    // On the frame's top row it hangs from the window's edge, which has no line.
+    let hung = drawn(&panel(rect(0, 5, 3, 12), &[]), rect(0, 0, 10, 30), metrics)[0];
+    assert_eq!(hung.rect, [58.0, 0.0, 120.0, 68.0]);
+}
