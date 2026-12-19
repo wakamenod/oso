@@ -295,11 +295,9 @@ impl App {
             .and_then(|f| f.drawn());
         if let Some(spot) = drawn.and_then(|drawn| drawn.spot_at(row))
             && self.picks_mut(key).is_some_and(|picks| picks.mark(spot))
+            && let Some(floated) = self.hosting.natives.permissions.requests.floated(key)
         {
-            if let Some(floated) = self.hosting.natives.permissions.requests.floated(key) {
-                floated.drawn = None;
-            }
-            self.show_marked(key);
+            floated.drawn = None;
         }
         self.write_questions(key, false);
         if self.look_at_questions(key) {

@@ -36,6 +36,9 @@ pub(in crate::sessions::native) const MAX_DIFF_SHOWN: usize = 40;
 /// The most of a change's line a row shows, in bytes.
 pub(in crate::sessions::native) const MAX_DIFF_LINE: usize = 1 << 10;
 
+/// The tool whose call waits on a card, with no block under its row.
+const PLAN: &str = "ExitPlanMode";
+
 /// One call: its line, then, unfolded, its input and its result. Of answered questions, the
 /// line is cut to `width` cells.
 pub(super) fn tool_row(
@@ -272,7 +275,6 @@ pub(super) fn group_row(
             "unfinished",
             None,
         ),
-        (waits, "waiting for you", Some(Face::Waiting)),
     ] {
         if n > 0 {
             out.put(&format!(" · {n} {what}"), face);
@@ -293,7 +295,9 @@ pub(super) fn group_row(
 /// What follows a tool's line: what came of it. An unfolded change says its counts above its
 /// lines instead.
 fn suffix(tool: &Tool, folded: bool) -> (String, Option<Face>) {
-    if tool.waiting && tool.state == ToolState::Running {
+    // A plan's card is apart from its row; any other's block is under it, and says so itself
+    // (ADR 0308, as amended).
+    if tool.waiting && tool.state == ToolState::Running && tool.name == PLAN {
         return (" · waiting for you".to_owned(), Some(Face::Waiting));
     }
     // The person's approval, on its card (part 3d), until it fails.

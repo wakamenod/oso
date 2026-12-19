@@ -10,6 +10,7 @@ use oso_core::editor::Editor;
 
 use super::{Native, draw, put_tail};
 use crate::app::App;
+use crate::app::sessions::empty_composer;
 use crate::sessions::native::render::{Rendered, sending_rows};
 use crate::sessions::native::tail::Part;
 use crate::sessions::worker::SessionKey;
@@ -49,7 +50,22 @@ pub(super) fn before_rows(editor: &mut Editor, native: &mut Native) {
     }
 }
 
+/// Whether `native`'s composer, in `editor`, holds nothing, and nothing is under way there, a dictation
+/// apart.
+fn free(editor: &Editor, native: &Native) -> bool {
+    let composer = native.composing.buffer.and_then(|id| editor.buffer(id));
+    !native.composing.under_way() && composer.is_some_and(empty_composer)
+}
+
 impl App {
+    /// Whether session `key`'s composer holds nothing, and nothing is under way there, so that a text
+    /// not sent may go back to it.
+    fn composer_free(&self, key: SessionKey) -> bool {
+        !self.dictation_under_way()
+            && !self.reads_image_for(key)
+            && (self.hosting.natives.map.get(&key)).is_some_and(|native| free(&self.editor, native))
+    }
+
     /// Native session `key`'s process ended: what was being sent is a note that says so, and the
     /// person's text whose turn was under way goes back to their composer, if that is free.
     pub(super) fn sending_ended(&mut self, key: SessionKey) {
@@ -60,9 +76,6 @@ impl App {
             return;
         }
         let free = self.composer_free(key);
-        if free {
-            self.composer_back(key);
-        }
         self.editor.refill_wraps();
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             end(&mut self.editor, native, free);

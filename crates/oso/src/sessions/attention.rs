@@ -72,7 +72,8 @@ impl Toggles {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Seen {
     pub state: State,
-    /// Shown in the selected window of a focused oso window.
+    /// In front of the person: in the selected window of a focused oso window, or a native session's
+    /// conversation in any window of it, which says itself what it waits for.
     pub watched: bool,
 }
 
@@ -211,7 +212,7 @@ impl Attention {
     }
 
     /// Session `key`, called `name`, entered `state` at `now`; `shown` if it is in a window of
-    /// oso's, `watched` if in the selected window of a focused one.
+    /// oso's, `watched` as [`Seen::watched`] has it.
     pub fn changed(
         &mut self,
         key: SessionKey,

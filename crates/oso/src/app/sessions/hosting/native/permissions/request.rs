@@ -1,6 +1,6 @@
 //! A native session's call or questions that wait for the person, in the app (ADR 0182): its block,
-//! the last text of its session's transcript, and its line, `*request: NAME*`, docked between that
-//! and the composer; a call's questions' float is `float`'s, and its keys `picking`'s (ADR 0310).
+//! the last text of its session's transcript, and its line, `*request: NAME*`, docked under it and in
+//! the composer's float while that shows (ADR 0308, as amended); a call's questions' float is `float`'s, and its keys `picking`'s (ADR 0310).
 //! Their texts are `sessions::native::request`'s; this puts them in, draws them again and takes them
 //! away.
 //!
@@ -10,8 +10,8 @@
 //! - The block's text under its title is put in once, and does not change until it goes; the title
 //!   alone is drawn again, as the window's width or the count changes.
 //! - The line is written again as what its keys do, or what was read, changes.
-//! - When point goes to the line by itself is `point`'s, the composer's place there `place`'s, and the
-//!   head of a block taller than its window `head`'s.
+//! - When point goes to the line is `point`'s and `next`'s, and the head of a block taller than its
+//!   window `head`'s.
 //! - What of the block was read is `read`'s, whether an answer counts `gate`'s, the keys `keys`',
 //!   and the question before a call not all read runs `ask`'s.
 
@@ -22,7 +22,6 @@ mod head;
 mod keys;
 mod next;
 mod picking;
-mod place;
 mod point;
 mod read;
 
@@ -237,8 +236,6 @@ impl App {
                     self.request_redraw();
                 }
             }
-            self.composer_back_with_text(key);
-            self.line_takes_place(key);
             self.sync_questions_float(key);
             self.show_heads(key);
             if !drawn_now {
@@ -347,7 +344,6 @@ impl App {
         head::to_end(&mut self.editor, transcript, &heads);
         let was_in = line.is_some_and(|line| self.editor.tiled().0.buffer() == line);
         self.editor.set_dock(transcript, DockSlot::Card, None);
-        self.composer_back(key);
         if let Some(line) = line {
             self.editor.set_internal_text(line, "");
         }

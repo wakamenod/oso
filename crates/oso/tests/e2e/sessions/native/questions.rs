@@ -208,11 +208,10 @@ fn questions_are_answered_in_their_float_and_in_own_words_over_a_draft() {
     app.wait_for("the draft", |state| text(state) == "half a thought");
     asks(&flow, &mut app, "ask", Keyboard::Plain);
     flow.scratch.write("ask2", b"");
-    // The line stands above the draft, which keeps point: nothing goes by itself over a draft.
+    // The line is under the draft, which keeps point: nothing goes by itself over a draft.
     app.wait_for("the questions' line", |state| {
-        (question(state)["line"].as_str()).is_some_and(|line| {
-            line.contains("Claude asks 2 questions") && line.contains("C-c C-j")
-        })
+        (question(state)["line"].as_str())
+            .is_some_and(|line| line.contains("2 questions") && line.contains("C-c C-j"))
     });
     thread::sleep(Duration::from_millis(800));
     let state = app.state();

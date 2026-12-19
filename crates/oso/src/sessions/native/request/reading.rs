@@ -171,18 +171,6 @@ impl Reading {
         (self.read.get(at)).is_some_and(|read| read.start <= bytes.start && bytes.end <= read.end)
     }
 
-    /// Whether all of `bytes` of the body is in view, where it can be read: an option's rows as the
-    /// mark comes to it. None of nothing.
-    pub fn in_view(&self, bytes: Range<usize>) -> bool {
-        let mut at = bytes.start;
-        for row in self.readable() {
-            if row.contains(&at) {
-                at = row.end;
-            }
-        }
-        !bytes.is_empty() && at >= bytes.end
-    }
-
     /// What of the call the block does not show.
     pub fn hidden(&self) -> Hidden {
         self.hidden

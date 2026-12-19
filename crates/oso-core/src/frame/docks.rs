@@ -13,6 +13,8 @@
 //!   side, with an edge row above and below its text and a cell inside each side edge. Its rows
 //!   are given first, from what the host keeps above it, [`ABOVE_FLOAT`], and what every carved
 //!   dock needs at least; a host with too few hides it alone, and says so.
+//! - A request's line is the row under the float's text, in as many rows as it has, while one
+//!   shows, in the place of its host's footer; with no float it is carved as the others are.
 //! - Its host may have a footer, a row given last, from what every ask leaves over: inside the
 //!   float under its text while one shows, else under the carved docks.
 //! - A docked window spans the host's gutter and text, its own gutter of the columns it asks
@@ -49,6 +51,9 @@ pub(crate) struct DockAsk {
     /// Whether it floats over its host's text rather than taking rows from it (ADR 0308): at
     /// most one of a host's asks does.
     pub(crate) floats: bool,
+    /// Whether it is a request's line, which is inside the floating one while that shows
+    /// (ADR 0308, as amended).
+    pub(crate) in_band: bool,
 }
 
 /// What a layout has beside its windows' regions, for its docks.
@@ -71,41 +76,42 @@ impl FrameLayout {
     /// Lays `asks` out, top to bottom, inside `host`'s text, from its bottom: each a window of
     /// this layout after `host`. Returns whether any has cells; `host` with too few rows hides
     /// them, and is listed in [`FrameLayout::docks_hidden`], as it is when it hides a floating
-    /// one alone. With `footer`, a row is inside the float under its text, or with no float under the
-    /// carved ones, where there is room for it, also while none of them shows, as the person hid
-    /// the composer.
+    /// one alone. With `footer`, a row is inside the float under its text, unless a request's line
+    /// is there, or with no float under the carved ones, where there is room for it, also while none
+    /// of them shows, as the person hid the composer.
     pub(crate) fn dock(&mut self, host: WindowId, asks: &[DockAsk], footer: bool) -> bool {
         let Some(at) = self.windows.iter().position(|(id, _)| *id == host) else {
             return false;
         };
         let regions = self.windows[at].1;
-        let carved: Vec<DockAsk> = asks.iter().filter(|ask| !ask.floats).copied().collect();
-        let least: usize = carved.iter().map(|ask| ask.least).sum();
         let area = regions.area();
-        let floating = asks.iter().find(|ask| ask.floats);
-        let float_rows = floating.and_then(|ask| float_rows(ask, &regions, least));
-        let keep = float_rows.map_or(HOST_LEAST, |rows| {
-            (rows + ABOVE_FLOAT + EDGE_ROWS).max(HOST_LEAST)
-        });
-        let room = regions.text.rows.saturating_sub(keep);
+        let Plan {
+            floating: float_rows,
+            line,
+            carved,
+            least,
+            room,
+        } = Plan::of(asks, &regions);
         if room < least || regions.text.columns == 0 {
             if !asks.is_empty() {
                 self.docks_hidden.push(host);
             }
             return false;
         }
-        if floating.is_some() && float_rows.is_none() {
+        if float_rows.is_none() && asks.iter().any(|ask| ask.floats) {
             self.docks_hidden.push(host);
         }
         let rows = rows_given(&carved, room - least);
         let shown = float_rows.is_some() || rows.iter().any(|&rows| rows > 0);
         let mut total: usize = rows.iter().sum();
-        let footer = footer && total < room;
+        let footer = footer && line == 0 && total < room;
         // In the float, it is a row more of what lies over the host's.
         let banded = footer && float_rows.is_some();
         total += usize::from(footer && !banded);
         let host_rows = regions.text.rows - total;
         let mut row = regions.text.row + host_rows;
+        let bottom = row;
+        let under = line + usize::from(banded);
         let mut placed = Vec::with_capacity(asks.len());
         let mut carved_rows = rows.iter();
         for ask in asks {
@@ -114,36 +120,35 @@ impl FrameLayout {
                 let Some(rows) = float_rows else {
                     continue;
                 };
-                let bottom = regions.text.row + host_rows;
-                let (float, inner) = float_cells(area, bottom, rows + usize::from(banded));
+                let (float, inner) = float_cells(area, bottom, rows + under);
                 self.around.floats.push((ask.window, float));
                 if banded {
                     let under = inner.row + rows;
                     self.around.footers.push((host, row_of(inner, under)));
                 }
                 (CellRect { rows, ..inner }, rows)
+            } else if ask.in_band && line > 0 {
+                (float_cells(area, bottom, line).1, line)
             } else {
                 let rows = carved_rows.next().copied().unwrap_or(0);
                 let cells = CellRect { row, rows, ..area };
                 row += rows;
                 (cells, rows)
             };
-            if rows > 0 {
-                self.docked_in.push((ask.window, host));
+            if rows == 0 {
+                placed.push((ask.window, WindowRegions::EMPTY));
+                continue;
             }
+            self.docked_in.push((ask.window, host));
             let docked = WindowRegions {
                 // Its host's grid: it is inside its host's card (ADR 0298).
                 origin: regions.origin,
                 ..docked_regions(cells, ask.gutter)
             };
-            placed.push((
-                ask.window,
-                if rows > 0 {
-                    docked
-                } else {
-                    WindowRegions::EMPTY
-                },
-            ));
+            placed.push((ask.window, docked));
+        }
+        if line > 0 {
+            self.line_under_float(asks);
         }
         if footer && !banded {
             self.around.footers.push((host, row_of(area, row)));
@@ -154,6 +159,20 @@ impl FrameLayout {
         self.windows.splice(at + 1..at + 1, placed);
         self.index();
         shown
+    }
+
+    /// Puts the request's line of `asks`, which is inside the float, after the floating one in the
+    /// order of their host's docks from the top.
+    fn line_under_float(&mut self, asks: &[DockAsk]) {
+        let of = |wanted: fn(&DockAsk) -> bool| asks.iter().find(|ask| wanted(ask));
+        let at = |window| self.docked_in.iter().position(|(id, _)| *id == window);
+        let line = of(|ask| ask.in_band).and_then(|ask| at(ask.window));
+        let float = of(|ask| ask.floats).and_then(|ask| at(ask.window));
+        if let (Some(line), Some(float)) = (line, float)
+            && line < float
+        {
+            self.docked_in[line..=float].rotate_left(1);
+        }
     }
 
     /// The window next to `window` on `side` if `window` is a host or a docked window with one
@@ -208,12 +227,18 @@ impl FrameLayout {
         floats.find_map(|(of, cells)| (*of == docked).then_some(*cells))
     }
 
-    /// The floating docked window the cell at `row` and `column` is in, and the part of it: its
-    /// text, its gutter, or its edges ([`Part::Padding`]). A float lies over its host, so it is
-    /// found first.
+    /// The floating docked window the cell at `row` and `column` is in, or the request's line inside
+    /// its float, and the part of it: its text, its gutter, or the float's edges
+    /// ([`Part::Padding`]). A float lies over its host, so it is found first.
     pub(super) fn float_hit(&self, row: usize, column: usize) -> Option<Hit> {
-        let (window, _) =
+        let (float, _) =
             (self.around.floats.iter()).find(|(_, cells)| cells.contains(row, column))?;
+        // No carved dock has a cell of a float's.
+        let line = (self.docked_in.iter().map(|(docked, _)| docked)).find(|docked| {
+            let text = self.regions(**docked).map(|regions| regions.text);
+            text.is_some_and(|text| text.contains(row, column))
+        });
+        let window = line.unwrap_or(float);
         let regions = self.regions(*window)?;
         let part = if regions.text.contains(row, column) {
             Part::Text
@@ -239,6 +264,44 @@ impl FrameLayout {
     }
 }
 
+/// What a host gives its docks, before its rows go round.
+struct Plan {
+    /// The text rows of the floating one, if it shows.
+    floating: Option<usize>,
+    /// The rows of a request's line inside the float: none while it is carved.
+    line: usize,
+    /// The docks carved from the host's rows.
+    carved: Vec<DockAsk>,
+    /// The rows those need.
+    least: usize,
+    /// The rows the host has for them.
+    room: usize,
+}
+
+impl Plan {
+    /// The plan of `asks` in a host of `regions`.
+    fn of(asks: &[DockAsk], regions: &WindowRegions) -> Self {
+        let least = |asks: &mut dyn Iterator<Item = &DockAsk>| asks.map(|ask| ask.least).sum();
+        let all = least(&mut asks.iter().filter(|ask| !ask.floats));
+        let floating =
+            (asks.iter().find(|ask| ask.floats)).and_then(|ask| float_rows(ask, regions, all));
+        let line =
+            (asks.iter().find(|ask| ask.in_band && floating.is_some())).map_or(0, |ask| ask.rows);
+        let carved: Vec<DockAsk> = (asks.iter())
+            .filter(|ask| !(ask.floats || ask.in_band && line > 0))
+            .copied()
+            .collect();
+        let keep = floating.map_or(HOST_LEAST, |rows| rows + line + ABOVE_FLOAT + EDGE_ROWS);
+        Self {
+            floating,
+            line,
+            least: least(&mut carved.iter()),
+            room: regions.text.rows.saturating_sub(keep),
+            carved,
+        }
+    }
+}
+
 /// The text rows of the floating dock `ask` over a host of `regions` whose carved docks need
 /// `least` rows: what the host has past those, the rows it keeps above the float and the float's
 /// edges, up to what it asks. None where that is fewer than it needs, or the host is too narrow
@@ -259,8 +322,8 @@ fn row_of(cells: CellRect, row: usize) -> CellRect {
     }
 }
 
-/// The cells of a float of `rows` rows between its edges over `area`, a host's gutter and text, whose bottom
-/// edge is on the row above `bottom`; and the cells of its gutter and text inside it.
+/// The cells of a float of `rows` rows between its edges over `area`, a host's gutter and text,
+/// whose bottom edge is on the row above `bottom`; and the cells of its gutter and text inside it.
 fn float_cells(area: CellRect, bottom: usize, rows: usize) -> (CellRect, CellRect) {
     let float = CellRect {
         row: bottom - rows - EDGE_ROWS,

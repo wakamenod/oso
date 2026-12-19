@@ -31,7 +31,6 @@ pub(crate) mod measure_tests;
 mod tests;
 
 use std::borrow::Cow;
-use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -80,23 +79,13 @@ impl Request {
     }
 }
 
-/// Where a call's block holds one of its questions, in bytes of its body: what the transcript
-/// shows as the float's mark moves (ADR 0310).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Places {
-    /// Its header and its text.
-    pub question: Range<usize>,
-    /// Each option's label and description.
-    pub options: Vec<Range<usize>>,
-}
-
 /// What a block asks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Kind {
     /// To run a call, which changes a file or not.
     Call { changes: bool },
-    /// A call's questions, all of them (ADR 0310), and where its block holds each.
-    Questions { places: Box<[Places]> },
+    /// This many questions of a call (ADR 0310).
+    Questions(usize),
 }
 
 /// The block of a request that waits: its text under the title, which never changes, and what its
@@ -133,17 +122,15 @@ impl Block {
         }
     }
 
-    /// The block of a call's questions, `asked`, all of them (ADR 0310); `None` if it is over
-    /// [`body::MAX_LINES`], as questions are shown whole or not asked.
+    /// The block of a call's questions, `asked` (ADR 0310, as amended): its title alone, as their text
+    /// is in their float; `None` if they are over [`body::MAX_LINES`], as questions are shown whole or
+    /// not asked.
     pub fn questions(asked: &[Asked]) -> Option<Self> {
-        let (body, places) = body::questions(asked)?;
-        Some(Self {
+        body::fits(asked).then(|| Self {
             tool: "Claude".to_owned(),
-            kind: Kind::Questions {
-                places: places.into_boxed_slice(),
-            },
+            kind: Kind::Questions(asked.len()),
             count: None,
-            body,
+            body: Rendered::default(),
             hidden: Hidden::Nothing,
         })
     }
@@ -161,13 +148,8 @@ impl Block {
 
     /// How many questions it asks, if it is a call's questions' block.
     pub fn questions_asked(&self) -> Option<usize> {
-        self.places().map(<[Places]>::len)
-    }
-
-    /// Where it holds each question and option, if it is a call's questions' block.
-    pub fn places(&self) -> Option<&[Places]> {
-        match &self.kind {
-            Kind::Questions { places } => Some(places),
+        match self.kind {
+            Kind::Questions(asked) => Some(asked),
             Kind::Call { .. } => None,
         }
     }
@@ -189,10 +171,8 @@ impl Block {
         match self.kind {
             Kind::Call { changes: true } => Cow::Borrowed("asks to change a file"),
             Kind::Call { changes: false } => Cow::Borrowed("asks to run"),
-            Kind::Questions { ref places } if places.len() < 2 => Cow::Borrowed("asks"),
-            Kind::Questions { ref places } => {
-                Cow::Owned(format!("asks {} questions", places.len()))
-            }
+            Kind::Questions(0 | 1) => Cow::Borrowed("asks"),
+            Kind::Questions(asked) => Cow::Owned(format!("asks {asked} questions")),
         }
     }
 }

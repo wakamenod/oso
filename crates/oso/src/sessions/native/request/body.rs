@@ -22,7 +22,6 @@ use std::time::Instant;
 
 use oso_core::display_map::text_clusters;
 
-use super::Places;
 use crate::review::diff::hunks;
 use crate::sessions::native::render::{Face, Rendered};
 use crate::sessions::native::wire::card::Asked;
@@ -136,37 +135,16 @@ pub(super) fn body(
     (body.out, body.count, hidden)
 }
 
-/// The body of a call's questions, `asked`: each one's header, its text, then each option, its
-/// number in oso's columns, its label and its description; and where each question and option is
-/// in it. `None` over [`MAX_LINES`], as the questions are shown whole or not asked (ADR 0310).
-pub(super) fn questions(asked: &[Asked]) -> Option<(Rendered, Vec<Places>)> {
-    let mut body = Body::default();
-    let mut places = Vec::with_capacity(asked.len());
-    for asked in asked {
-        let start = body.out.text.len();
-        if !asked.header.is_empty() {
-            body.text(INDENT, &asked.header, Some(Face::Dim));
-        }
-        body.text(INDENT, &asked.question, None);
-        let question = start..body.out.text.len();
-        let mut options = Vec::with_capacity(asked.options.len());
-        for (at, (label, description)) in asked.options.iter().enumerate() {
-            let start = body.out.text.len();
-            // At most nine, so that a number is one column.
-            let number = char::from_digit(u32::try_from(at + 1).ok()?, 10)?;
-            body.text(&format!("{number} "), label, None);
-            if !description.is_empty() {
-                body.text(INDENT, description, Some(Face::Dim));
-            }
-            // Past its lines it is not asked: the rest is not walked.
-            if body.left_out > 0 {
-                return None;
-            }
-            options.push(start..body.out.text.len());
-        }
-        places.push(Places { question, options });
-    }
-    (body.left_out == 0).then_some((body.out, places))
+/// Whether a call's questions, `asked`, are within [`MAX_LINES`] lines together: each one's header, its
+/// text, and its options' labels and descriptions. Over them they are not asked (ADR 0310).
+pub(super) fn fits(asked: &[Asked]) -> bool {
+    let of = |asked: &Asked| {
+        let options = asked.options.iter().flat_map(|(label, says)| [label, says]);
+        let texts = [&asked.header, &asked.question].into_iter().chain(options);
+        let shown = texts.filter(|text| !text.is_empty());
+        shown.map(|text| text.split('\n').count()).sum::<usize>()
+    };
+    asked.iter().map(of).sum::<usize>() <= MAX_LINES
 }
 
 /// A body as it is put together.

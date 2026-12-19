@@ -514,8 +514,9 @@ impl App {
         if to_composer {
             (self.editor).set_dock_hidden(transcript, DockSlot::Composer, false);
         }
-        // It takes its place back from a request's line (ADR 0182).
-        if to_composer && !self.composer_back_for_point(key) {
+        // A request's line is never out of sight for it (ADR 0182).
+        let line = carrier(&self.editor, transcript, DockSlot::Card).is_some();
+        if to_composer && line && carrier(&self.editor, transcript, DockSlot::Composer).is_none() {
             return self.editor.message(HIDDEN);
         }
         let composer = self.composer(key);
@@ -544,7 +545,6 @@ impl App {
         if len == 0 && text.is_empty() {
             return;
         }
-        self.composer_back(key);
         let edit = Replacement {
             range: 0..len,
             text,

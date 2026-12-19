@@ -10,14 +10,26 @@
 //!   one's line, which waited behind it: the person is answering. A float never opens by itself.
 //!   Not after a space's orchestrator answered, nor after a request went otherwise.
 
+use oso_core::window::DockSlot;
+
 use crate::app::App;
+use crate::app::sessions::hosting::native::carrier::carrier;
 use crate::sessions::worker::SessionKey;
 
 impl App {
-    /// Point goes to session `key`'s line, which takes a free composer's place: a call's answer is
-    /// given there, and its questions' float is opened from there. Whether it went.
-    pub(super) fn go_to_place(&mut self, key: SessionKey) -> bool {
-        self.select_line(key)
+    /// Point goes to session `key`'s line, if its window has room for it: a call's answer is given
+    /// there, and its questions' float is opened from there. Whether it went.
+    pub(super) fn select_line(&mut self, key: SessionKey) -> bool {
+        let Some(native) = self.hosting.natives.map.get(&key) else {
+            return false;
+        };
+        let shown = carrier(&self.editor, native.buffer, DockSlot::Card);
+        let line = shown.and(self.editor.dock_window(native.buffer, DockSlot::Card));
+        let Some(line) = line else {
+            return false;
+        };
+        self.editor.select_window(line);
+        true
     }
 
     /// As session `key`'s request shows in the place of one that was answered, point that was at
@@ -28,7 +40,7 @@ impl App {
         if requests.kept.take_if(|kept| *kept == key).is_none() {
             return false;
         }
-        if !self.go_to_place(key) {
+        if !self.select_line(key) {
             return false;
         }
         self.point_moved_by_oso();

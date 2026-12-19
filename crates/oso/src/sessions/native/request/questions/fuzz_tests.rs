@@ -1,8 +1,7 @@
 //! Questions' fuzz target (ADR 0182, "Order"), beside the calls' in `request/fuzz_tests.rs`: an
 //! `AskUserQuestion`'s input made at random of the same pieces, its fields of the wrong types too.
-//! Whatever it is, the questions are denied or one block holds them all whole, only oso in its
-//! columns 0 and 1 and in its faces, wrapped too (ADR 0310). The float they are picked in is
-//! `request/float/fuzz_tests.rs`'.
+//! Whatever it is, the questions are denied or their block is oso's one row (ADR 0310, as amended).
+//! The float they are picked in is `request/float/fuzz_tests.rs`'.
 //!
 //! Must not depend on: `app`, threads or a process; these tests drive the pure part only.
 //!
@@ -14,11 +13,8 @@ use proptest::prelude::*;
 use serde_json::{Map, Value, json};
 
 use super::read;
-use crate::sessions::native::render::{Face, Rendered};
-use crate::sessions::native::request::body::{BASE, MAX_LINES, SPACE};
-use crate::sessions::native::request::fuzz_tests::{
-    face_at, joins, only_oso_stands_in, text_of, unspaced, value, wraps_apart,
-};
+use crate::sessions::native::render::Rendered;
+use crate::sessions::native::request::fuzz_tests::{text_of, value};
 use crate::sessions::native::request::line::{self, Keys, line};
 use crate::sessions::native::request::reading::Reading;
 
@@ -84,54 +80,14 @@ pub(crate) fn asks() -> impl Strategy<Value = Value> {
     ]
 }
 
-/// The lines of Claude's in `range` of `body`, as they were before oso put its marks before them:
-/// its lines of oso's words left out.
-fn claudes_lines(body: &Rendered, range: std::ops::Range<usize>) -> Vec<String> {
-    let mut at = range.start;
-    let mut lines = Vec::new();
-    for line in body.text[range].split_inclusive('\n') {
-        let start = at;
-        at += line.len();
-        let line = line.trim_end_matches('\n');
-        let osos = face_at(body, start + 2) == Some(Face::RequestBody);
-        if osos && line == SPACE {
-            continue;
-        }
-        let line = line.get(2..).unwrap_or("");
-        let line = (line.strip_prefix(BASE))
-            .filter(|rest| joins(rest.trim_start_matches(BASE)))
-            .unwrap_or(line);
-        lines.push(unspaced(line).to_owned());
-    }
-    lines
-}
-
 proptest! {
-    /// A call's block holds each question and each option whole, in their order, oso's marks
-    /// alone in its columns; or the questions are denied.
+    /// A call's questions are denied, or their block is oso's one row with nothing of Claude's in it.
     #[test]
-    fn a_calls_questions_block_is_whole_and_apart(input in asks(), place in (1usize..4, 1usize..4), width in 0usize..140) {
+    fn a_calls_questions_block_is_osos_row_alone(input in asks(), place in (1usize..4, 1usize..4), width in 0usize..140) {
         let Ok((picks, block)) = read(Some(&input)) else { return Ok(()) };
         prop_assert!(picks.asked().len() <= 4);
         prop_assert_eq!(block.questions_asked(), Some(picks.asked().len()));
-        let body = block.body();
-        prop_assert_eq!(only_oso_stands_in(&block), Ok(()), "{:?}", body.text);
-        prop_assert!(body.text.lines().count() <= MAX_LINES);
-        prop_assert_eq!(body.runs().iter().map(|run| run.0).sum::<usize>(), body.text.len());
-        let mut wanted: Vec<String> = Vec::new();
-        for asked in picks.asked() {
-            if !asked.header.is_empty() {
-                wanted.extend(asked.header.split('\n').map(str::to_owned));
-            }
-            wanted.extend(asked.question.split('\n').map(str::to_owned));
-            for (label, description) in &asked.options {
-                wanted.extend(label.split('\n').map(str::to_owned));
-                if !description.is_empty() {
-                    wanted.extend(description.split('\n').map(str::to_owned));
-                }
-            }
-        }
-        prop_assert_eq!(claudes_lines(body, 0..body.text.len()), wanted);
+        prop_assert_eq!(block.body(), &Rendered::default());
         let title = block.title(place, width);
         prop_assert_eq!(title.text.matches('\n').count(), 1);
         prop_assert!(cells_of(title.text.trim_end_matches('\n')) <= width.max(1));
@@ -139,15 +95,8 @@ proptest! {
         let says = line::Says { here: place.0 == 1, answers: true };
         let line = line(&block, &Reading::new(&block), says, width);
         prop_assert!(matches!(line.keys, Keys::Go | Keys::Narrow));
-        prop_assert!(line.shown.text.chars().all(|c| c.is_ascii() || "·…".contains(c)));
+        prop_assert!(line.shown.text.chars().all(|c| c.is_ascii() || "⚠·…".contains(c)));
         prop_assert!(line.shown.text.split('\n').all(|row| cells_of(row) <= width.max(1)));
-    }
-
-    /// Wrapped, no row of a question's block starts in oso's two columns but a line's first.
-    #[test]
-    fn a_questions_wrapped_row_never_starts_in_osos_columns(input in asks(), columns in 15usize..100) {
-        let Ok((_, block)) = read(Some(&input)) else { return Ok(()) };
-        prop_assert_eq!(wraps_apart(&block, columns), Ok(()));
     }
 }
 

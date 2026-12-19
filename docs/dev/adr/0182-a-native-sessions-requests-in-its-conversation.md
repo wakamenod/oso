@@ -1,6 +1,6 @@
 # 0182. A native session's requests in its conversation
 
-- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27) and 0195 (a cancel closes a request, "The route", 2026-11-29), 0308 (the line under the composer's float), 0309 ("The line"'s words where point is not, 2026-12-13) and 0310 (a call's questions in one float, with free picks and one gated send, 2026-12-13) and 0315 (point no longer moves to the line by itself; digits pick a choice)
+- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27) and 0195 (a cancel closes a request, "The route", 2026-11-29), 0308 (the line under the composer's float), 0309 ("The line"'s words where point is not, 2026-12-13) and 0310 (a call's questions in one float, with free picks and one gated send, 2026-12-13) and 0315 (point no longer moves to the line by itself; digits pick a choice) and 0308, "A request in the row" (the line's place and words, and a question's block, 2026-12-19)
 - Date: 2026-11-24
 
 ## Context
@@ -83,6 +83,11 @@ written.
   alone, by [ADR 0186](0186-a-spaces-orchestrator-answers-its-workers-tool-calls.md)'s rules.
 
 ### The line
+
+Its place and its words amended 2026-12-19 by
+[ADR 0308](0308-the-composer-floats-over-the-transcript.md), "A request in the row, as amended": it
+is the row under the composer's text, inside its float, wherever point is, and never takes the
+composer's place. Its keys, "Reading" and the gate are as here.
 
 - **A dock of one row,** `*request: NAME*`, read-only and withheld, for a call or a plan. The
   order of docks is the to-do strip, the line, the composer.

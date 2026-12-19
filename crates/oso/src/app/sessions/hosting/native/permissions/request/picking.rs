@@ -21,7 +21,6 @@ use oso_core::editor::NativeAction;
 use oso_core::minibuffer::Kind;
 
 use super::gate::Gives;
-use super::keys::At;
 use crate::app::App;
 use crate::app::sessions::hosting::native::permissions::card::{
     Answer, BY_THE_PERSON, By, Writing,
@@ -29,7 +28,7 @@ use crate::app::sessions::hosting::native::permissions::card::{
 use crate::channel::protocol::permission;
 use crate::commands::agent_sessions::OWN_TEXT;
 use crate::sessions::native::request::float::named;
-use crate::sessions::native::request::picks::{Picks, Spot, Step};
+use crate::sessions::native::request::picks::{Picks, Step};
 use crate::sessions::worker::SessionKey;
 
 /// The most bytes of an own answer, as of a plan's edit: what the bridge carries whole.
@@ -138,32 +137,6 @@ impl App {
             return self.editor.message(edge);
         }
         self.draw_questions(key);
-        self.show_marked(key);
-    }
-
-    /// The transcript shows the rows of the option at session `key`'s mark, unless they are in view.
-    pub(super) fn show_marked(&mut self, key: SessionKey) {
-        let shown = self.hosting.natives.permissions.asks.shown(key);
-        let Some(asking) = shown.and_then(|ask| ask.asking()) else {
-            return;
-        };
-        let request = asking.request();
-        let Spot::Option { question, option } = asking.picks().spot() else {
-            return;
-        };
-        let places = request
-            .block
-            .places()
-            .and_then(|places| places.get(question));
-        let Some(rows) = places
-            .and_then(|places| places.options.get(option))
-            .cloned()
-        else {
-            return;
-        };
-        if !request.reading.in_view(rows.clone()) {
-            self.show_in_block(key, At::Body(rows.start));
-        }
     }
 
     /// The picks of session `key` changed: the float is written again, and the send waits.
@@ -213,7 +186,6 @@ impl App {
             *kept = picks;
         }
         self.picks_changed(key);
-        self.show_marked(key);
     }
 
     /// A pick that sends, of a call of one single-choice question: `picks` are kept and sent, if

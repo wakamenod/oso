@@ -104,6 +104,7 @@ fn docks_lie_under_the_host_s_text_with_its_header_above_it_all() {
         least: 1,
         rank: 0,
         gutter: 0,
+        in_band: false,
         floats: false,
     };
     assert!(frame.dock(A, &[ask], false));

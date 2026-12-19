@@ -11,10 +11,8 @@ use oso_core::editor::Editor;
 use oso_core::frame::FrameSize;
 use oso_core::window::{DockSlot, Screen};
 
-use super::place::{give, take};
 use super::read::view_of;
 use super::{put_title, runs};
-use crate::app::sessions::hosting::native::composer::new_docked_composer;
 use crate::app::sessions::hosting::native::markdown::tests::native;
 use crate::app::sessions::hosting::native::{NativeSessions, put_tail};
 use crate::sessions::native::request::measure_tests::{asks, calls, times};
@@ -41,28 +39,6 @@ fn transcript(columns: usize) -> (Editor, NativeSessions) {
     let mut natives = NativeSessions::default();
     natives.map.insert(KEY, its);
     (editor, natives)
-}
-
-#[test]
-#[ignore = "a timing to read, run by hand in release"]
-#[expect(clippy::disallowed_macros, reason = "the timing is printed to be read")]
-fn what_the_composers_place_costs_the_ui_thread() {
-    for columns in [20, 62, 100] {
-        let (mut editor, mut natives) = transcript(columns);
-        let native = natives.map.get_mut(&KEY).unwrap();
-        let composer = new_docked_composer(&mut editor, native.buffer, "s");
-        native.composing.buffer = Some(composer);
-        let (host, line) = (native.buffer, native.line.unwrap());
-        let mut screen = Screen::default();
-        let window = editor.window().id();
-        let place = times(|| {
-            give(&mut editor, host, line, composer);
-            editor.screen_of(window, &mut screen);
-            take(&mut editor, host, line, composer);
-            editor.screen_of(window, &mut screen);
-        });
-        eprintln!("{columns} columns: its place given and taken back {place}");
-    }
 }
 
 #[test]

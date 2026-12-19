@@ -10,7 +10,8 @@ use oso_core::frame::{CellRect, FrameSize, Way};
 use oso_core::window::{DockSlot, WindowId};
 use oso_render::{Face, FloatFill, Layer, PaneId};
 
-use super::{OVER_TEXT, PANEL, TEXT};
+use super::{OVER_TEXT, PANEL, TEXT, said};
+use crate::app::draw::tiled::composer;
 use crate::app::draw::tiled::{Part, pane_id, statuses_into};
 use crate::app::draw::{Cells, with_frame};
 use crate::app::sessions::NativeSessions;
@@ -166,54 +167,87 @@ fn a_composers_text_is_in_its_own_row_inside_its_float() {
 }
 
 #[test]
-fn a_card_a_line_and_the_strip_are_carved_under_the_composers_float() {
-    for above in [Mode::Card, Mode::Request] {
-        let (mut editor, host) = session(24, 80);
-        let card = dock(&mut editor, (host, DockSlot::Card), above, "y  allow");
-        let strip = dock(
+fn a_card_and_the_strip_are_carved_under_the_composers_float() {
+    let (mut editor, host) = session(24, 80);
+    let card = dock(
+        &mut editor,
+        (host, DockSlot::Card),
+        Mode::Card,
+        "y  approve",
+    );
+    let strip = dock(
+        &mut editor,
+        (host, DockSlot::Strip),
+        Mode::Fundamental,
+        "▸ Tasks (1/2)",
+    );
+    let composer = dock(&mut editor, (host, DockSlot::Composer), Mode::Composer, "");
+    assert_floats(&editor, composer, true);
+    assert_carved(&editor, card);
+    assert_carved(&editor, strip);
+    let float = editor.frame().floated(composer).unwrap();
+    let top = |id| editor.regions(id).unwrap().text.row;
+    assert_eq!(
+        top(strip),
+        float.row + float.rows,
+        "the float stands above them"
+    );
+}
+
+/// A request's line is inside the float, under the draft and over the panel, in the footer's place,
+/// with no background of its own, however many rows it and the draft have; the edge is lit while the
+/// keys go to either. With no composer, or too few rows for both, it is carved.
+#[test]
+fn a_requests_line_is_drawn_in_the_composers_float() {
+    let edge_of = |editor: &Editor, composer| {
+        let panes = drawn(editor, composer);
+        panes.iter().find_map(|pane| pane.4).map(|panel| panel.2)
+    };
+    for (draft, rows) in [("", 1), ("", 3), ("one\ntwo", 2)] {
+        let (mut editor, host) = session(24, 60);
+        let tree = editor.window().id();
+        editor.set_footer(host, Some(String::new()));
+        let text = vec!["y  allow"; rows].join("\n");
+        let line = dock(&mut editor, (host, DockSlot::Card), Mode::Request, &text);
+        assert_carved(&editor, line);
+        assert_eq!(composer::holder_of(&editor, line), None);
+        let composer = dock(
             &mut editor,
-            (host, DockSlot::Strip),
-            Mode::Fundamental,
-            "▸ Tasks (1/2)",
+            (host, DockSlot::Composer),
+            Mode::Composer,
+            draft,
         );
-        let composer = dock(&mut editor, (host, DockSlot::Composer), Mode::Composer, "");
-        assert_floats(&editor, composer, true);
-        assert_carved(&editor, card);
-        assert_carved(&editor, strip);
-        let float = editor.frame().floated(composer).unwrap();
-        let top = |id| editor.regions(id).unwrap().text.row;
+        assert_eq!(composer::holder_of(&editor, line), Some(composer));
+        assert_eq!(editor.frame().footer(tree), None);
+        let (its, text) = (
+            editor.regions(line).unwrap().text,
+            editor.regions(composer).unwrap().text,
+        );
+        assert_eq!((its.row, its.rows), (text.row + text.rows, rows));
         assert_eq!(
-            top(strip),
-            float.row + float.rows,
-            "the float stands above them"
+            drawn(&editor, line)[0],
+            (pane_id(line, Part::Text), its, OVER_TEXT, None, None)
         );
+        assert_eq!(edge_of(&editor, composer), Some(Face::PaneEdge));
+        for window in [line, composer] {
+            editor.select_window(window);
+            let wanted = lit(&editor, composer);
+            assert_eq!(wanted, Face::PaneEdgeFocused);
+        }
+        // Too few rows for the line and the float: the line alone, whole, over the text's end.
+        editor.set_frame_size(FrameSize {
+            rows: 7 + rows,
+            columns: 60,
+        });
+        assert_eq!(editor.frame().floated(composer), None);
+        assert_eq!(editor.regions(line).unwrap().text.rows, rows);
+        assert_carved(&editor, line);
     }
 }
 
-#[test]
-fn a_line_in_the_composers_place_does_not_float_and_the_composer_floats_again() {
-    let (mut editor, host) = session(24, 80);
-    let line = dock(
-        &mut editor,
-        (host, DockSlot::Card),
-        Mode::Request,
-        "y  allow",
-    );
-    let line = editor.window_by_id(line).unwrap().buffer();
-    let composer = dock(&mut editor, (host, DockSlot::Composer), Mode::Composer, "");
-    let buffer = editor.window_by_id(composer).unwrap().buffer();
-    // As `request::place` gives it, and takes it back.
-    editor.set_dock(host, DockSlot::Composer, None);
-    editor.set_dock(line, DockSlot::Composer, Some(buffer));
-    assert!(
-        editor
-            .windows()
-            .all(|window| editor.frame().floated(window.id()).is_none())
-    );
-    editor.set_dock(line, DockSlot::Composer, None);
-    editor.set_dock(host, DockSlot::Composer, Some(buffer));
-    let back = editor.dock_window(host, DockSlot::Composer).unwrap();
-    assert_floats(&editor, back, true);
+/// The edge of `composer`'s float while oso has the focus.
+fn lit(editor: &Editor, composer: WindowId) -> Face {
+    said::edge_face(editor, true, composer)
 }
 
 #[test]

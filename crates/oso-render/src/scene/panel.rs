@@ -142,12 +142,13 @@ pub(super) fn boxes(
     let pt = metrics.point();
     let clip = to_edge(grid.rect(region), region.row == 0);
     let attached = panel.cells.row == 0;
-    let cells = inset(
-        to_edge(grid.rect(panel.cells), attached),
-        panel.fill,
-        metrics.height,
-    );
+    let all = to_edge(grid.rect(panel.cells), attached);
+    let cells = inset(all, panel.fill, metrics.height);
     let fill = edge_room(cells, clip, attached);
+    // A composer's box is inside its cells: what they lie over would show cut in half around it.
+    let under = (panel.fill == FloatFill::Composer)
+        .then(|| plain(all, theme.float_fill(panel.fill), clip))
+        .flatten();
     let radius = style.radius * pt;
     let top = if attached { 0.0 } else { radius };
     let (shadow, down, sigma) = fit_shadow(style, pt, cells, clip);
@@ -180,12 +181,27 @@ pub(super) fn boxes(
         .chips
         .iter()
         .filter_map(move |chip| edge_chip(chip, (&grid, pt, fill), (theme, colours), clip));
-    body.into_iter()
+    (under.into_iter())
+        .chain(body)
         .chain(chips)
         .chain(field)
         .chain(selected)
         .chain(marked)
         .chain(keys)
+}
+
+/// `rect` in `fill`, square and with no edge, cut to `clip`.
+fn plain(rect: PixelRect, fill: [f32; 4], clip: PixelRect) -> Option<Rounded> {
+    Rounded {
+        rect: corners(rect),
+        radii: [0.0; 4],
+        fill,
+        outline: [0.0; 4],
+        shadow: [0.0; 4],
+        params: [0.0; 4],
+        bounds: [0.0; 4],
+    }
+    .cut(0.0, 0.0, clip)
 }
 
 /// The box of a panel filled with `fill` over `rect`, for rows `row` pixels high: a composer's is a

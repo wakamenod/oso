@@ -7,7 +7,8 @@
   amended" (2026-12-15), below. Q9's rows amended by "A row between the end and the float, as
   amended" (2026-12-15), below. "A mark of the rows below the view, as amended" (2026-12-15),
   below. "Point stays above the float, as amended" (2026-12-15), below. Q2, Q3 and the footer's
-  and the words' places amended by "One row under its text, as amended" (2026-12-19), below.
+  and the words' places amended by "One row under its text, as amended" (2026-12-19), below. A
+  waiting request's line by "A request in the row, as amended" (2026-12-19), below.
 - Date: 2026-12-13
 
 ## Context
@@ -490,12 +491,67 @@ What holds now:
   that takes it.
 - **How it is drawn:** the float's box is drawn a third of a row inside its cells at the top and the
   bottom, and the footer's row a fifth of a row down, both from the row's height, so that the text
-  has room around it at any font size. The cells, and what a press in them reaches, are whole rows: a
-  press or a wheel on the footer is the composer's, as on its edges.
+  has room around it at any font size. Behind the box its cells have the transcript's background, so
+  that no row under it shows cut in half around it. The cells, and what a press in them reaches, are
+  whole rows: a press or a wheel on the footer is the composer's, as on its edges.
 - **A window not in use** (ADR 0298) dims all of the row, with what the send key does among it.
 - **The dev socket:** `get-state`'s `composer.sends` is what shows of what the send key does, in the
   place of `composer.edges.bottom`; `footer` is as it was, wherever the footer is.
 - **Public items:** `oso_render::FloatFill::Composer` and `oso_render::PaneRows::Lowered`.
 
-A waiting request's line stays under the float in this change; the author chose that it be answered
-in this row, which is a change of its own.
+A waiting request's line stayed under the float in that change; "A request in the row, as amended",
+below, puts it in this row.
+
+## A request in the row, as amended
+
+Amended on 2026-12-19, the author's choices, through the orchestrator, from pictures of the app. A
+waiting request had two bands, its line and the footer, and changed places: the line stood above the
+composer until point went to it, and then in the empty composer's place. It said how to go to it but
+not what answers it, and its block, its tool's row and a notice said again that it waited.
+
+What holds now:
+
+- **The request's line is the row under the composer's text,** in the footer's place, from when the
+  request shows until it goes. The window's header says the mode and the model meanwhile, as it does
+  wherever no footer shows. The composer stays where it is, with its text, wherever point is, and no
+  draft changes that.
+
+  ```
+   ╭───────────────────────────────────────────────────────────────────╮
+   │ › Write to Claude                                                 │
+   │   ⚠ Bash asks to run   C-c C-j  then  y allow  n deny  N deny, …  │
+   ╰───────────────────────────────────────────────────────────────────╯
+  ```
+
+- **It is still a window of its own,** `*request: NAME*`, read-only and withheld from agents, and
+  **what answers does not change:** a key answers with point on the line alone, under all of ADR
+  0182's gate, and a letter typed in the composer is text, with a draft and with none. `C-c C-j`
+  goes to the line, and an answer leads back to the composer.
+- **It says its answers from the start:** with point elsewhere, `C-c C-j  then  y allow  n deny
+  N deny, saying why`, the answers dim; on it, the key that answers on a chip, and dim until it
+  would. A call not all read has `SPC read on` first. At the right is what was read, `34 of 202 rows
+  read`. `RET` (its input) and `i` (the composer) work and are no longer named there.
+- **A call's questions say one key,** `⚠ Claude asks 2 questions   C-c C-j  answers them`, wherever
+  point is.
+- **In a narrow window no answer key is left out:** the words get fewer, then the line takes two or
+  three rows, what asks in the first. At a width it has as many rows whatever it says, so that
+  reading a call never moves the rows read.
+- **What is under the float is not read.** The line's rows are the float's, so a call's rows under
+  them, or under a draft of any height, do not count until they were in view above it.
+- **With no room for the float and the whole line,** the float hides and the line is carved from the
+  window's rows, as before. The line is written at the width inside the float there too, so its rows
+  do not turn on which of the two shows.
+- **The float's edge is blue on the line too,** as the keys go to the composer's card.
+- **The transcript says it once,** in the block at its end; a call's own row no longer says
+  `waiting for you`, but for a plan's, which is asked on a card. The block of a call's questions is
+  its title alone, `⚠ Claude asks 2 questions · C-c C-j opens them`, as their text is in the float
+  ([ADR 0310](0310-all-of-a-calls-questions-in-one-float.md)).
+- **No notice comes for a conversation in view** ([ADR 0121](0121-agent-sessions-and-spaces.md),
+  Q10).
+- **The dev socket:** `get-state`'s `footer` is null while a request waits with the float shown, and
+  `request.line` is what the row says. The docked windows are the line and the composer, also with
+  point on the line.
+- **No public item.**
+
+Answering an approval from the composer itself, by chords of its own, is the author's choice too and
+a change of its own.
