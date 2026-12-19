@@ -122,6 +122,18 @@ impl Composing {
         self.busy = busy;
     }
 
+    /// Notes that a turn of native session `key` goes on that ran for `ran` ms before oso took the
+    /// session over.
+    pub(in crate::app::sessions::hosting::native) fn carried_turn(
+        &mut self,
+        key: SessionKey,
+        ran: u64,
+    ) {
+        self.note_turn(key, true, "the instance before says");
+        let ran = std::time::Duration::from_millis(ran);
+        self.turn_since = std::time::Instant::now().checked_sub(ran);
+    }
+
     /// Notes what the stream of native session `key` says of its turn, `target`.
     pub(in crate::app::sessions::hosting::native) fn stream_turn(
         &mut self,

@@ -39,7 +39,6 @@ use crate::sessions::native::mode::ModeState;
 use crate::sessions::native::remote::Remote;
 use crate::sessions::native::wire::{self, Event, remote::RemoteId};
 use crate::sessions::start::connect::Place;
-use crate::sessions::state::Target;
 use crate::sessions::stream::{self, Pipes, Stream};
 use crate::sessions::worker::{Job, SessionKey};
 
@@ -391,7 +390,7 @@ impl App {
             });
         }
         if entry.turn.running {
-            native.composing.stream_turn(key, &Target::Working);
+            (native.composing).carried_turn(key, entry.turn.ran_ms.unwrap_or(0));
         }
         if entry.turn.compacting {
             native.status.compacting.state = Compacting::carried(Instant::now());

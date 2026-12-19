@@ -6,6 +6,8 @@
 
 use std::fs;
 
+use serde_json::Value;
+
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::{Flow, MESSAGE, in_composer, text};
@@ -36,6 +38,11 @@ fn transcript(app: &mut super::super::super::harness::App) -> String {
         state["buffer"]["name"] == "*claude: proj*"
     });
     text(&state)
+}
+
+/// What the row above the composer says the session does.
+fn does(state: &Value) -> &str {
+    state["composer"]["doing"].as_str().unwrap_or_default()
 }
 
 #[test]
@@ -72,6 +79,10 @@ fn a_message_sent_while_a_turn_runs_waits_in_the_queue_and_goes_when_it_ends() {
     app.send_keys(&keys("second"));
     app.send_keys("C-c C-c");
     assert_eq!(flow.wait_for_file("sent.2").trim(), "second");
+    // The row above the composer says that the turn runs, and how to stop it (ADR 0327).
+    app.wait_for("the turn's row", |state| {
+        does(state).ends_with(" · C-c C-k stops")
+    });
 
     // While that turn runs, a message waits in the queue, grey at the transcript's end.
     app.send_keys(&keys("third"));
@@ -105,6 +116,9 @@ fn a_message_sent_while_a_turn_runs_waits_in_the_queue_and_goes_when_it_ends() {
     let shown = text(&state);
     assert!(shown.contains("〉third"), "{shown}");
     assert!(!shown.contains("Queued"), "{shown}");
+    app.wait_for("the turn's end on the row", |state| {
+        does(state).starts_with("done ")
+    });
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }

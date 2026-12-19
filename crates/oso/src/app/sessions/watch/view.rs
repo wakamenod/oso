@@ -143,6 +143,18 @@ impl super::Watch {
     }
 }
 
+impl super::Watch {
+    /// The clock of `*Spaces*`' marks.
+    pub(in crate::app) fn clock(&self) -> &Clock {
+        &self.view.clock
+    }
+
+    /// Whether oso's window is hidden: nothing turns or blinks in it.
+    pub(in crate::app) fn out_of_sight(&self) -> bool {
+        self.view.occluded
+    }
+}
+
 impl App {
     /// The pane's width in force (ADR 0131, Q7): as `<` and `>` left it, else
     /// `[sessions] pane_width`, else 44 columns.
@@ -342,6 +354,7 @@ impl App {
         let width = window.size().columns;
         let scroll = window.scroll();
         let shown = !self.watch.view.occluded;
+        (self.watch.view.clock).in_step(self.hosting.natives.doing_clock());
         let frame = shown.then(|| self.watch.view.clock.frame(now)).flatten();
         self.watch.list.set_spin(frame);
         let lit = shown.then(|| self.watch.view.clock.lit(now)).flatten();

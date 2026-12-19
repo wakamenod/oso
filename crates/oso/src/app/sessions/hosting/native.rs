@@ -56,6 +56,7 @@ mod carrier;
 mod compacting;
 mod composer;
 mod control;
+mod doing;
 mod drafts;
 mod drawing;
 mod end;
@@ -170,6 +171,8 @@ pub(in crate::app) struct NativeSessions {
     going: going::Going,
     /// The workers' ends that wait to wake their spaces' orchestrators (ADR 0302).
     waking: wakes::Waking,
+    /// The pace of what the sessions in the windows do (ADR 0327).
+    pace: doing::Pace,
     /// The thread that reads the files `SendUserFile` calls send (ADR 0318).
     sent_files: crate::sessions::sent_files::Reader,
 }
@@ -411,10 +414,9 @@ impl App {
         self.editor.refill_wraps();
         let sent = sending::sync(&mut self.editor, native);
         // Its first message was written: a turn is under way.
-        if native.first
-            && let Some(worker) = &self.sessions
-        {
-            worker.send(Job::Stream(key, Target::Working));
+        if native.first {
+            native.composing.turn_since = Some(std::time::Instant::now());
+            (self.sessions.iter()).for_each(|w| w.send(Job::Stream(key, Target::Working)));
         }
         // It ended before its start was said: it is said now.
         if let Some((status, stderr)) = native.ended.take() {

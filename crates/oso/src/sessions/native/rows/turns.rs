@@ -27,7 +27,7 @@
 
 use std::ops::Range;
 
-use super::{Kind, Row, RowChange, Rows, Tool, ToolState};
+use super::{Ended, Kind, Row, RowChange, Rows, Tool, ToolState};
 use crate::sessions::native::wire::images::{AtPoint, Image};
 use crate::sessions::native::wire::peer::Peer;
 
@@ -126,6 +126,22 @@ impl Worked {
 }
 
 impl Rows {
+    /// The rows of the turn under way.
+    pub fn under_way(&self) -> &[Row] {
+        self.rows.get(self.turn_from..).unwrap_or_default()
+    }
+
+    /// How the newest turn ended, unless a message came after it: none of a command the CLI ran
+    /// itself, such as `/model`.
+    pub fn newest_end(&self) -> Option<&Ended> {
+        let ended = (self.rows.iter().rev())
+            .find(|row| !matches!(row.kind, Kind::Note(_) | Kind::Compacted { .. }))?;
+        match &ended.kind {
+            Kind::Result(ended) => Some(ended).filter(|end| end.result.local_command.is_none()),
+            _ => None,
+        }
+    }
+
     /// Adds the row of `peer`, a message from another session, which starts a turn: if one runs,
     /// a part of it of its own (ADR 0200).
     pub(super) fn peer(&mut self, peer: Peer) -> RowChange {

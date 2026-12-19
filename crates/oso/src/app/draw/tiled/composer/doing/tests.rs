@@ -1,0 +1,176 @@
+//! Tests of the row above a composer that says what its session does (ADR 0327): where it is, that
+//! it gives way to text, what it drops, and that it is no text.
+//!
+//! Must not depend on: the window or the renderer; a frame's panes are read.
+
+use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::editor::Editor;
+use oso_core::frame::FrameSize;
+use oso_core::window::{DockSlot, WindowId};
+use oso_render::{Face, PaneContent};
+
+use super::super::below::{Seen, marks};
+use super::{Part, TEXT, pane_id, rows, said};
+use crate::app::draw::tiled::statuses_into;
+use crate::app::draw::{Cells, with_frame};
+use crate::app::sessions::NativeSessions;
+use crate::sessions::list::SpaceBands;
+use crate::sessions::native::doing::{Doing, End, How};
+use crate::sessions::native::sends::Outcome;
+use crate::terminal::hosted::Terminals;
+
+/// A transcript of `lines` lines in a window of `columns`, whose composer floats, and its session,
+/// which does `doing`.
+fn transcript(
+    lines: usize,
+    columns: usize,
+    doing: Doing,
+) -> (Editor, WindowId, BufferId, NativeSessions) {
+    let mut editor = Editor::default();
+    editor.set_frame_size(FrameSize { rows: 30, columns });
+    let host = editor.add_native_session_buffer("*claude: s*");
+    editor.show(host);
+    for line in 0..lines {
+        let end = editor.buffer(host).unwrap().text().len();
+        editor.replace_native_rows(host, end..end, &format!("line {line}\n"), &[]);
+    }
+    let mut composer = Buffer::from_text("*compose: s*", "");
+    composer.set_mode(Mode::Composer);
+    let composer = editor.add_buffer(composer);
+    editor.set_dock(host, DockSlot::Composer, Some(composer));
+    let natives = NativeSessions::sending((host, composer), Outcome::Sends, None).does(host, doing);
+    let window = editor.window().id();
+    (editor, window, host, natives)
+}
+
+fn running() -> Doing {
+    Doing::Running {
+        seconds: 92,
+        what: Some("Bash".to_owned()),
+    }
+}
+
+/// It stands on the row above the float, where a reply's words start, in a transcript longer than
+/// its window and in a short one, with the mark, the key and the words each in its face.
+#[test]
+fn it_is_on_the_blank_row_above_the_composer() {
+    for lines in [2, 80] {
+        let (editor, window, host, natives) = transcript(lines, 100, running());
+        let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
+        let float = editor.frame().floated(composer).unwrap();
+        let area = editor.regions(window).unwrap().text;
+        let [row] = &rows(&editor, Some(&natives))[..] else {
+            panic!("one row");
+        };
+        assert_eq!((row.cells.row, row.cells.rows), (float.row - 1, 1));
+        assert_eq!(row.cells.column, area.column + 2);
+        let mut statuses = Vec::new();
+        statuses_into(&editor, &mut statuses);
+        let (terminals, bands) = (Terminals::default(), SpaceBands::default());
+        let shown = (&editor, &terminals, &bands, Some(&natives));
+        with_frame(shown, None, &statuses, &mut Cells::default(), |panes| {
+            let pane = (panes.iter())
+                .find(|pane| pane.id == pane_id(window, Part::Placeholder))
+                .expect("its pane");
+            assert_eq!((pane.layer, pane.region), (TEXT, row.cells));
+            let PaneContent::Lines([line]) = &pane.content else {
+                panic!("one line");
+            };
+            let spans: Vec<_> = line.iter().map(|span| (span.text, span.face)).collect();
+            assert_eq!(
+                spans,
+                [
+                    ("⠋", Face::SessionWorking),
+                    (" 1m 32s", Face::Prompt),
+                    (" · Bash", Face::Prompt),
+                    (" · ", Face::Prompt),
+                    ("C-c C-k", Face::Key),
+                    (" stops", Face::Prompt),
+                ]
+            );
+            for other in panes.iter().filter(|other| other.id != pane.id) {
+                let apart = other.layer != pane.layer
+                    || other.region.row > pane.region.row
+                    || other.region.row + other.region.rows <= pane.region.row
+                    || other.region.column >= pane.region.column + pane.region.columns
+                    || other.region.column + other.region.columns <= pane.region.column;
+                assert!(apart, "{:?} overlaps it", other.id);
+            }
+        });
+        let text = editor.buffer(host).unwrap().text().to_string();
+        assert!(!text.contains("stops"), "it is no text");
+    }
+}
+
+/// Scrolled up, text has the row: the mark of the rows below says what runs first, and drops it
+/// after its key. Of a turn that ended it says only its own words.
+#[test]
+fn scrolled_up_the_mark_of_the_rows_below_says_it() {
+    let mark = |columns: usize, doing: Doing| {
+        let (mut editor, window, _, natives) = transcript(80, columns, doing);
+        editor.scroll_view(window, -10);
+        assert_eq!(said(&editor, &natives, window), None);
+        (marks(&editor, Some(&natives), &[], &mut Seen::new()).into_iter())
+            .next()
+            .map_or(String::new(), |mark| mark.text)
+    };
+    let below = |text: &str| {
+        let (first, rest) = text.split_once("↓ ").expect("the rows below");
+        let rest = rest.trim_start_matches(|c: char| c.is_ascii_digit());
+        format!("{first}↓ N{rest}")
+    };
+    assert_eq!(below(&mark(100, running())), "⠋ 1m 32s · ↓ N rows · M->");
+    assert_eq!(
+        below(&mark(100, Doing::Compacting(12))),
+        "⠋ compacting 12s · ↓ N rows · M->"
+    );
+    assert_eq!(below(&mark(26, running())), "⠋ 1m 32s · ↓ N rows");
+    assert_eq!(below(&mark(20, running())), "↓ N rows");
+    let end = End {
+        how: How::Done,
+        millis: Some(42_000),
+        cost_usd: None,
+    };
+    assert_eq!(below(&mark(100, Doing::Ended(end))), "↓ N rows · M->");
+}
+
+/// Scrolled up a row at a time, it stays until a line of the transcript comes on its row; then the
+/// mark of the rows below is there, and never both.
+#[test]
+fn text_of_the_transcript_is_never_under_it() {
+    let (mut editor, window, _, natives) = transcript(80, 100, running());
+    assert!(said(&editor, &natives, window).is_some());
+    let mut shown = Vec::new();
+    for _ in 0..4 {
+        editor.scroll_view(window, -1);
+        let marked = !marks(&editor, Some(&natives), &[], &mut Seen::new()).is_empty();
+        assert_ne!(said(&editor, &natives, window).is_some(), marked);
+        shown.push(marked);
+    }
+    // The transcript's last line ends with a line break: the row after it is empty.
+    assert_eq!(shown, [false, true, true, true]);
+    editor.scroll_view(window, 4);
+    assert!(said(&editor, &natives, window).is_some());
+}
+
+/// With its composer hidden there is no such row: the header says it.
+#[test]
+fn with_its_composer_hidden_there_is_no_row() {
+    let (mut editor, window, host, natives) = transcript(80, 100, running());
+    editor.set_dock_hidden(host, DockSlot::Composer, true);
+    assert_eq!(said(&editor, &natives, window), None);
+    editor.scroll_view(window, -10);
+    let marks = marks(&editor, Some(&natives), &[], &mut Seen::new());
+    assert!(marks[0].text.starts_with('↓'), "{}", marks[0].text);
+}
+
+/// In a narrow window its parts drop from the end, and it never passes the composer's edge.
+#[test]
+fn it_is_no_wider_than_its_composer() {
+    let at = |columns| {
+        let (editor, window, _, natives) = transcript(80, columns, running());
+        said(&editor, &natives, window)
+    };
+    assert_eq!(at(26).as_deref(), Some("⠋ 1m 32s · Bash"));
+    assert_eq!(at(14).as_deref(), Some("⠋ 1m 32s"));
+}
