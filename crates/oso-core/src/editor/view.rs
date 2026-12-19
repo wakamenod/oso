@@ -12,7 +12,7 @@ use crate::display_map::wrap_map::RowHeights;
 use crate::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
 use crate::frame::{
     self, Cards, CellRect, FloatFamily, FrameLayout, FrameSize, LIST_COLUMNS, PROMPT_COLUMNS,
-    PixelGrid, TELL_COLUMNS, WindowLine, WindowRegions,
+    PixelGrid, WindowLine, WindowRegions,
 };
 use crate::motion;
 use crate::selection::{MarkActive, SelectionSet};
@@ -222,20 +222,22 @@ impl Editor {
     }
 
     /// The rectangle a float of `family` is placed in, its anchor (ADR 0315). An ask's is the
-    /// selected window, or the one beneath the prompts, where it has room for the float; a
+    /// selected window, or the one beneath the prompts, where it has room for the float: with its
+    /// docks and footer, and from a docked one its host, so from a session's composer too; a
     /// view's, or an ask's without that room, the editing area; a completion's is wider than its
     /// window instead ([`Self::completion_anchor`]). A request's is an ask's, the
     /// window beneath it being the one it is about (ADR 0310). A tell's is the buffer float's
-    /// inner cells while it shows and holds the keys, and otherwise as an ask's (ADR 0301); a
-    /// card's as a tell's (ADR 0117).
+    /// inner cells while it shows and holds the keys, and otherwise an ask's window's text, above
+    /// a composer that floats over it ([`Self::tell_anchor`], ADR 0301); a card's as a tell's.
     pub fn float_anchor(&self, family: FloatFamily) -> CellRect {
         match family {
             FloatFamily::Ask | FloatFamily::Request => self.ask_anchor(PROMPT_COLUMNS),
             FloatFamily::List => self.ask_anchor(LIST_COLUMNS),
             FloatFamily::Completion => self.completion_anchor(),
             FloatFamily::View => self.editing_area(),
-            FloatFamily::Tell | FloatFamily::Card => (self.buffer_float_layout())
-                .map_or_else(|| self.ask_anchor(TELL_COLUMNS), |float| float.inner),
+            FloatFamily::Tell | FloatFamily::Card => {
+                (self.buffer_float_layout()).map_or_else(|| self.tell_anchor(), |float| float.inner)
+            }
         }
     }
 

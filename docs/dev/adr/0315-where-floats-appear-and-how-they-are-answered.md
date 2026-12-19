@@ -14,7 +14,8 @@
   Amended 2026-12-19 (the author's choice, from pictures): completion on a window too narrow for
   it, in "Completion on a narrow window, as amended", below; (the same day, the author's choice,
   from pictures) the key list after a prefix opens where completion does, in "The key list, as
-  amended", below
+  amended", below; (the same day, the author's choice, from pictures) a float opened from a
+  composer is placed on the whole conversation, in "From a docked window, as amended", below
 - Date: 2026-12-13
 
 ## Context
@@ -216,7 +217,8 @@ family's place, content rules and keys; its own ADR says only what differs.
 - **The editing area, when the window is too small:** the tiled area less the browser area
   (ADR 0234, 0253). An ask whose window has fewer columns than its float needs (64 for a list,
   44 for a prompt, plus 2 columns a side), or fewer than 5 rows, uses the editing area instead.
-  Completion stays on its window's rows since 2026-12-19, as amended below.
+  Completion stays on its window's rows since 2026-12-19, and a docked window's floats are on its
+  host, both as amended below.
 - **Views use the editing area,** as they are not about one window.
 - **The tiled area only when there is no editing area** (every tiled window is in the browser
   area), or when it is too narrow for an ask's float as well: the ask then crosses the page.
@@ -557,6 +559,34 @@ What holds now:
   menu, is over every float but a toast, and freezes a page it covers.
 
 The search card stays at the window's bottom, and is what `FloatFamily::Card` places now.
+
+## From a docked window, as amended
+
+Amended on 2026-12-19, the author's choices from pictures of the draft, through the orchestrator. As
+first built, a float opened from a session's composer, a window docked in the conversation's
+([ADR 0170](0170-docked-windows-under-a-sessions-transcript.md),
+[ADR 0308](0308-the-composer-floats-over-the-transcript.md)), took the composer for its window. Under
+5 rows, that put it on the editing area, across the Spaces pane or another window. From 5 rows on it
+went inside the draft: completion with 5 rows of candidates, a menu cut short, a toast over the
+draft's first row, and no key list, for lack of room.
+
+What holds now, from the composer and from any other docked window:
+
+- **Prompts, questions, dates, menus, completion and the key list** are placed on the whole
+  conversation: the host's gutter and text with its docks and its footer. The draft's height no
+  longer counts.
+- **They open in the same place from the conversation itself.** Its anchor has its docks and footer
+  too now, so a float no longer moves between the two. The questions float (ADR 0310), placed as an
+  ask is, takes the same anchor.
+- **A toast and the search card** are placed on the conversation's text, above the composer that
+  floats over it: the toast at its top right, the search card on the row above the composer. Neither
+  covers the draft. They too are in the same place from both sides, but the card goes to the top
+  while the cursor is on its row (ADR 0301, B2b), as in any window.
+- **As before:** in a conversation too narrow or too low for it, a float goes to the editing area.
+  Completion and the key list go past the edges of a narrow one instead, over part of the Spaces
+  pane too, which the author saw and accepted. Views use the editing area.
+
+No public API changes.
 
 ## Open questions
 

@@ -4,10 +4,10 @@
 //! Must not depend on: `command` or `keymap`; these run on the editor alone.
 
 use super::super::{Editor, Status};
-use crate::buffer::Buffer;
+use crate::buffer::{Buffer, Mode};
 use crate::display_map::Preedit;
 use crate::frame::{CellRect, FloatFamily, FrameSize, PixelGrid, Way};
-use crate::window::ViewSize;
+use crate::window::{DockSlot, ViewSize};
 
 /// An editor of 40 lines whose searches are literal, under toasts.
 fn editor() -> Editor {
@@ -256,5 +256,24 @@ fn under_toasts_a_shrunk_split_keeps_the_selected_window_s_header() {
         let regions = *editor.frame().regions(editor.tiled().0.id()).unwrap();
         assert_eq!(regions.header.rows, usize::from(rows > 1), "{rows} rows");
         assert!(regions.text.rows > 0, "{rows} rows");
+    }
+}
+
+#[test]
+fn the_card_is_right_above_a_composer_from_it_and_from_its_conversation() {
+    let mut editor = editor();
+    let host = editor.window().id();
+    let buffer = editor.window().buffer();
+    let mut draft = Buffer::from_text("*compose: s*", "line one\ntwo\nthree");
+    draft.set_mode(Mode::Composer);
+    let input = editor.add_buffer(draft);
+    editor.set_dock(buffer, DockSlot::Composer, Some(input));
+    let composer = editor.dock_window(buffer, DockSlot::Composer).unwrap();
+    let float = editor.frame().floated(composer).expect("it floats");
+    for selected in [composer, host] {
+        editor.select_window(selected);
+        search(&mut editor, "line");
+        assert_eq!(editor.search_card(), Some(card_at(&editor, float.row - 1)));
+        editor.isearch_exit();
     }
 }

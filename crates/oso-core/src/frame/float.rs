@@ -10,7 +10,7 @@
 use super::CellRect;
 
 /// What a float is, for where it goes (ADR 0315): each family is placed in the anchor the
-/// editor gives it.
+/// editor gives it. The selected window is its host for a docked one, as a session's composer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FloatFamily {
     /// What the person's own command reads in a field: a prompt, a question, a draft. It is
