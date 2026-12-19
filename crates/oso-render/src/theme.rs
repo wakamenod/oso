@@ -872,8 +872,8 @@ pub(crate) mod tests {
             Face::Divider => &[(Face::Text, MARK)],
             // An error on the echo row, read as a label (ADR 0301).
             Face::EchoError => &[(Face::Text, LABEL)],
-            // The key list's words, labels on a list's surface (ADR 0117, Q32).
-            Face::KeyListKey | Face::KeyListPrefix | Face::KeyListDim => &[(Face::Float, LABEL)],
+            // What leads to more keys in the key list, a label on a list's surface (ADR 0117).
+            Face::KeyListPrefix => &[(Face::Float, LABEL)],
             // The edge of the card in use, a focus indicator: WCAG 1.4.11's 3:1 (ADR 0298).
             // Another card's edge is decoration, with no floor.
             Face::PaneEdgeFocused => &[(Face::Text, MARK)],
@@ -1723,13 +1723,19 @@ pub(crate) mod tests {
         }
     }
 
-    /// The key list's words read on its panel (ADR 0117, Q32): its keys, its prefixes and its
-    /// dim arrows and page line, as labels at 4.5:1.
+    /// The key list's words read on its panel (ADR 0117): its titles, its names, what leads to
+    /// more keys and its own keys, as labels at 4.5:1.
     #[test]
     fn the_key_list_reads_on_its_panel() {
         for theme in &themes() {
             let paper = theme.float_fill(FloatFill::Surface);
-            for face in [Face::KeyListKey, Face::KeyListPrefix, Face::KeyListDim] {
+            for face in [
+                Face::MenuTitle,
+                Face::Text,
+                Face::KeyListPrefix,
+                Face::Key,
+                Face::Prompt,
+            ] {
                 let ratio = contrast(over(theme.foreground(face), paper), paper);
                 assert!(ratio >= 4.5, "{}: {face:?} {ratio:.2}", theme.name());
             }

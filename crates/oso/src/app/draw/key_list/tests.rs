@@ -1,161 +1,239 @@
-//! Where the key list goes and how it reads (ADR 0117, step 6): at its anchor's bottom, in
-//! columns down then across, a page line where it has more pages than rows, names cut to their
-//! column, and never with a menu.
+//! Where the key list goes and how it reads (ADR 0117, step 6): where a completion's float
+//! opens, as large as what it lists, its groups in columns under their titles, its pages in a
+//! float of one size, names cut to their column, and never with a menu.
 //!
 //! Must not depend on: key presses or commands; these lay out lists made here.
 
 use oso_core::buffer::Buffer;
-use oso_core::display_map::text_clusters;
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatFamily, FrameSize};
 use oso_core::minibuffer::Kind;
-use oso_render::Span;
+use oso_render::{Edge, Face, PaneRows};
 
-use super::{KeyListPlaced, KeyListSpans};
+use super::{CHROME, KeyList, cells_of};
 use crate::dispatch::{KeyListEntry, KeyListShown};
 
-fn entry(key: &str, name: &str) -> KeyListEntry {
+/// The tiled area of a frame of 40 rows of 120 columns.
+const ANCHOR: CellRect = CellRect {
+    row: 1,
+    column: 4,
+    rows: 40,
+    columns: 120,
+};
+
+fn entry(group: &'static str, keys: &[&str], name: &str) -> KeyListEntry {
     KeyListEntry {
-        key: key.to_owned(),
+        keys: keys.iter().map(|&key| key.to_owned()).collect(),
         name: name.to_owned(),
-        more: name.starts_with('+'),
+        more: false,
+        group,
     }
 }
 
-/// `count` entries, `a0` to `a{count - 1}`, each naming a command of `name_cells` cells.
-fn entries(count: usize, name_cells: usize) -> Vec<KeyListEntry> {
+/// `count` entries of `group`, each `key` and its number, named by as many cells as `name`.
+fn many(group: &'static str, key: &str, count: usize, name: usize) -> Vec<KeyListEntry> {
     (0..count)
-        .map(|i| entry(&format!("a{i}"), &"n".repeat(name_cells)))
+        .map(|i| entry(group, &[&format!("{key}{i}")], &"n".repeat(name)))
         .collect()
 }
 
-fn anchor(rows: usize, columns: usize) -> CellRect {
-    CellRect {
-        row: 2,
-        column: 5,
-        rows,
-        columns,
-    }
+/// `C-x`'s list of `entries`, on `page`.
+fn list(entries: Vec<KeyListEntry>, page: usize) -> KeyListShown {
+    KeyListShown::of_entries(("C-x", "Files, buffers, windows"), entries, page)
 }
 
-fn line_text(line: &[Span<'_>]) -> String {
-    line.iter().map(|span| span.text).collect()
-}
-
-fn cells(text: &str) -> usize {
-    text_clusters(text, 0).map(|cluster| cluster.cells).sum()
-}
-
-#[test]
-fn it_sits_on_its_anchors_bottom_a_column_in_from_each_side() {
-    let anchor = anchor(40, 80);
-    let shown = KeyListShown::of_entries(entries(6, 8), 0);
-    let placed = KeyListPlaced::of(anchor, &shown).unwrap();
-    assert_eq!(
-        placed.outer.row + placed.outer.rows,
-        anchor.row + anchor.rows
-    );
-    assert_eq!(placed.outer.column, anchor.column + 1);
-    assert_eq!(placed.outer.columns, anchor.columns - 2);
-    assert_eq!(placed.inner.column, placed.outer.column + 1);
-    assert_eq!(placed.inner.columns, anchor.columns - 4);
-    // `a0 → nnnnnnnn`, 13 cells, and a gap of 2: five columns in 76.
-    assert_eq!((placed.columns, placed.rows, placed.pages), (5, 2, 1));
-    assert_eq!(placed.outer.rows, 2, "no page line for one page");
+/// What `keys` says, each pane's rows by its first cell, and the rows its words are on.
+fn said(keys: &KeyList<'_>) -> Vec<(CellRect, Vec<String>)> {
+    let words = keys.words();
+    (words.0.iter())
+        .map(|words| {
+            let rows = (words.spans.iter())
+                .map(|spans| spans.iter().map(|span| span.text).collect())
+                .collect();
+            (words.cells, rows)
+        })
+        .collect()
 }
 
 #[test]
-fn its_entries_go_down_then_across() {
-    let shown = KeyListShown::of_entries(entries(6, 8), 0);
-    let placed = KeyListPlaced::of(anchor(40, 80), &shown).unwrap();
-    let key = |row, column| {
-        placed
-            .entry(shown.entries(), (row, column))
-            .map(|e| e.key.as_str())
+fn it_opens_where_a_completions_float_does_and_is_as_large_as_its_list() {
+    let shown = list(many("Files", "a", 3, 8), 0);
+    let keys = KeyList::placed(ANCHOR, &shown).unwrap();
+    // A completion's 20 rows centred on 40 start at row 11.
+    assert_eq!(keys.outer.row, 11);
+    assert_eq!(keys.outer.rows, 3 + CHROME);
+    // As wide as its title, and centred.
+    let title = cells_of("C-x  Files, buffers, windows");
+    assert_eq!(keys.outer.columns, title + 6);
+    let left = keys.outer.column - ANCHOR.column;
+    let right = ANCHOR.columns - left - keys.outer.columns;
+    assert!(left.abs_diff(right) <= 1, "{left} {right}");
+}
+
+#[test]
+fn a_tall_list_moves_up_to_stay_a_row_in_from_its_anchors_edge() {
+    let small = CellRect { rows: 24, ..ANCHOR };
+    let shown = list(many("Files", "a", 200, 30), 0);
+    let keys = KeyList::placed(small, &shown).unwrap();
+    assert_eq!(keys.outer.row, small.row + 1);
+    assert_eq!(keys.outer.rows, small.rows - 2);
+    assert!(keys.outer.column >= small.column + 2);
+}
+
+#[test]
+fn its_groups_go_down_columns_under_their_titles() {
+    let mut entries = many("Files", "a", 5, 4);
+    entries.extend(many("Windows", "b", 4, 4));
+    entries.push(entry("Git", &["g"], "git status"));
+    entries.push(entry("Other", &["u"], "undo"));
+    let shown = list(entries, 0);
+    let keys = KeyList::placed(ANCHOR, &shown).unwrap();
+    let said = said(&keys);
+    assert_eq!(said[0].1, ["C-x  Files, buffers, windows"]);
+    assert_eq!(said[1].1[0], "Files");
+    assert!(said[1].1[1].starts_with('╌'));
+    assert_eq!(said[1].1[2], "a0  nnnn");
+    assert_eq!(said[1].1.len(), 7);
+    assert_eq!(said[2].1[0], "Windows");
+    // A group of one is with the others, first.
+    assert_eq!(said[3].1[0], "Other");
+    assert_eq!(said[3].1[2..], ["g  git status", "u  undo"]);
+    assert_eq!(said.last().unwrap().1, ["C-g leave"]);
+    // The columns are side by side, under the title and a blank row.
+    assert!(said[1..4].iter().all(|(cells, _)| cells.row == 14));
+    assert!(said[1].0.column + said[1].0.columns < said[2].0.column);
+}
+
+#[test]
+fn a_short_list_has_no_titles() {
+    let mut entries = many("Files", "a", 3, 4);
+    entries.extend(many("Windows", "b", 5, 4));
+    let shown = list(entries, 0);
+    let keys = KeyList::placed(ANCHOR, &shown).unwrap();
+    let said = said(&keys);
+    assert_eq!(said.len(), 3, "the title, one column and its keys");
+    assert_eq!(said[1].1[0], "a0  nnnn");
+    assert_eq!(said[1].1.len(), 8);
+}
+
+#[test]
+fn what_does_not_fit_is_on_pages_of_one_size_that_go_round() {
+    let small = CellRect {
+        rows: 16,
+        columns: 60,
+        ..ANCHOR
     };
-    assert_eq!(key(0, 0), Some("a0"));
-    assert_eq!(key(1, 0), Some("a1"));
-    assert_eq!(key(0, 1), Some("a2"));
-    assert_eq!(key(1, 2), Some("a5"));
-    assert_eq!(key(0, 3), None);
-}
-
-#[test]
-fn it_takes_a_quarter_of_its_anchors_rows_or_3_and_pages_the_rest() {
-    // 20 rows: at most 5, of which the last says the page. `a10 → nnnnnnnn` is 14 cells: four
-    // columns in 76.
-    let shown = KeyListShown::of_entries(entries(100, 8), 0);
-    let placed = KeyListPlaced::of(anchor(20, 80), &shown).unwrap();
-    assert_eq!((placed.columns, placed.rows), (4, 4));
-    assert_eq!(placed.outer.rows, 5);
-    assert_eq!(placed.pages, 7);
-    // 8 rows: still 3, as Q10 keeps.
-    let placed = KeyListPlaced::of(anchor(8, 80), &shown).unwrap();
-    assert_eq!((placed.rows, placed.outer.rows), (2, 3));
-    assert_eq!(placed.pages, 13);
-}
-
-#[test]
-fn its_pages_go_round_and_its_last_row_says_which() {
-    let editor = editor(24, 84);
-    let shown = KeyListShown::of_entries(entries(100, 8), -1);
-    let mut page = String::new();
-    let spans = KeyListSpans::of(&editor, (Some(&shown), &mut page), false).unwrap();
-    let lines = spans.lines();
-    let pages = spans.placed.pages;
-    assert_eq!(
-        spans.placed.page,
-        pages - 1,
-        "back from the first is the last"
-    );
-    assert_eq!(lines.len(), spans.placed.outer.rows);
-    assert_eq!(
-        line_text(lines.last().unwrap()),
-        format!("{pages} of {pages} · C-h for more")
-    );
-    let first = line_text(lines[0]);
-    let at = (pages - 1) * spans.placed.rows * spans.placed.columns;
-    assert!(first.starts_with(&format!("a{at} → ")), "{first}");
-}
-
-#[test]
-fn a_long_name_is_cut_to_its_column() {
-    let mut list = entries(1, 8);
-    list.push(entry("C-f", &"x".repeat(200)));
-    let shown = KeyListShown::of_entries(list, 0);
-    let editor = editor(24, 44);
-    let mut page = String::new();
-    let spans = KeyListSpans::of(&editor, (Some(&shown), &mut page), false).unwrap();
-    let inner = spans.placed.inner.columns;
-    for line in spans.lines() {
-        let text = line_text(line);
-        assert!(cells(&text) <= inner, "{text:?} in {inner}");
+    let entries = many("Files", "a", 60, 16);
+    let mut listed = Vec::new();
+    let mut outer = None;
+    let mut pages = 0;
+    loop {
+        let shown = list(entries.clone(), pages);
+        let keys = KeyList::placed(small, &shown).unwrap();
+        assert_eq!(*outer.get_or_insert(keys.outer), keys.outer, "one size");
+        let said = said(&keys);
+        let last = &said.last().unwrap().1[0];
+        if pages > 0 && last.starts_with("C-h next page, 1 of") {
+            break;
+        }
+        pages += 1;
+        assert!(
+            last.starts_with(&format!("C-h next page, {pages} of")),
+            "{last}"
+        );
+        let columns = &said[1..said.len() - 1];
+        listed.extend(columns.iter().flat_map(|(_, rows)| rows.clone()));
     }
-    let long = spans
-        .lines()
-        .iter()
-        .map(|line| line_text(line))
-        .find(|t| t.contains("C-f"));
-    assert!(long.unwrap().trim_end().ends_with('…'));
+    assert!(pages > 1);
+    assert_eq!(listed.len(), 60, "each entry on one page: {listed:?}");
+}
+
+#[test]
+fn its_keys_have_caps_where_they_are_drawn() {
+    let shown = list(
+        vec![
+            entry("Edit", &["C-a", "b"], "both"),
+            entry("Edit", &["x"], "one"),
+        ],
+        0,
+    );
+    let keys = KeyList::placed(ANCHOR, &shown).unwrap();
+    let said = said(&keys);
+    assert_eq!(said[1].1, ["C-a b  both", "x      one"]);
+    let CellRect { row, column, .. } = said[1].0;
+    let caps: Vec<_> = (keys.caps.iter())
+        .map(|(cells, face)| (cells.row, cells.column, cells.columns, *face))
+        .collect();
+    assert_eq!(
+        caps[1..],
+        [
+            (row, column, 3, Face::MenuKey),
+            (row, column + 4, 1, Face::MenuKey),
+            (row + 1, column, 1, Face::MenuKey),
+        ]
+    );
+    assert_eq!(caps[0].2, 3, "the keys typed");
+}
+
+#[test]
+fn its_own_keys_are_on_its_bottom_edge() {
+    let shown = list(many("Files", "a", 3, 8), 0);
+    let keys = KeyList::placed(ANCHOR, &shown).unwrap();
+    let words = keys.words();
+    let hint = words.0.last().unwrap();
+    assert!(matches!(hint.rows, PaneRows::OnEdge(Edge::Bottom)));
+    assert_eq!(hint.cells, keys.edge[0].cells);
+    assert_eq!(hint.cells.row, keys.outer.row + keys.outer.rows - 1);
+}
+
+#[test]
+fn a_long_name_is_cut_to_the_room_and_what_leads_on_is_marked() {
+    let narrow = CellRect {
+        columns: 40,
+        ..ANCHOR
+    };
+    let mut long = entry("Files", &["a"], &"x".repeat(200));
+    long.more = true;
+    let shown = list(vec![long, entry("Files", &["b"], "short")], 0);
+    let keys = KeyList::placed(narrow, &shown).unwrap();
+    let said = said(&keys);
+    let (cells, rows) = &said[1];
+    assert!(cells.columns <= 30);
+    assert_eq!(cells_of(&rows[0]), cells.columns);
+    assert!(rows[0].ends_with("x… ›"), "{}", rows[0]);
+    assert_eq!(rows[1], "b  short");
+}
+
+#[test]
+fn an_anchor_with_no_room_shows_none() {
+    let shown = list(many("Files", "a", 3, 8), 0);
+    for (rows, columns) in [(8, 120), (40, 29), (0, 0)] {
+        let anchor = CellRect {
+            rows,
+            columns,
+            ..ANCHOR
+        };
+        assert!(
+            KeyList::placed(anchor, &shown).is_none(),
+            "{rows}x{columns}"
+        );
+    }
+    assert!(KeyList::placed(ANCHOR, &list(Vec::new(), 0)).is_none());
 }
 
 #[test]
 fn a_menu_or_a_prompt_hides_it() {
-    let mut editor = editor(24, 84);
-    let shown = KeyListShown::of_entries(entries(3, 8), 0);
-    let mut page = String::new();
-    assert!(KeyListSpans::of(&editor, (Some(&shown), &mut page), true).is_none());
-    assert!(KeyListSpans::of(&editor, (None, &mut page), false).is_none());
-    let anchor = editor.float_anchor(FloatFamily::Card);
-    let spans = KeyListSpans::of(&editor, (Some(&shown), &mut page), false).unwrap();
-    assert_eq!(spans.placed.anchor, anchor);
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "a\n"));
+    editor.set_frame_size(FrameSize {
+        rows: 24,
+        columns: 84,
+    });
+    let shown = list(many("Files", "a", 3, 8), 0);
+    assert!(KeyList::of(&editor, Some(&shown), true).is_none());
+    assert!(KeyList::of(&editor, None, false).is_none());
+    let keys = KeyList::of(&editor, Some(&shown), false).unwrap();
+    assert_eq!(keys.anchor, editor.float_anchor(FloatFamily::Completion));
     (editor.open_prompt("Say: ", Kind::Text { history: None })).unwrap();
     assert!(editor.prompt().is_some());
-    assert!(KeyListSpans::of(&editor, (Some(&shown), &mut page), false).is_none());
-}
-
-fn editor(rows: usize, columns: usize) -> Editor {
-    let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "a\n"));
-    editor.set_frame_size(FrameSize { rows, columns });
-    editor
+    assert!(KeyList::of(&editor, Some(&shown), false).is_none());
 }

@@ -6,7 +6,7 @@
 use crate::pane::Face;
 
 /// Every face, in the order of [`index`], so that a theme keeps a table of them.
-pub(super) const FACES: [Face; 218] = [
+pub(super) const FACES: [Face; 216] = [
     Face::Text,
     Face::Escape,
     Face::Boxed,
@@ -222,9 +222,7 @@ pub(super) const FACES: [Face; 218] = [
     Face::EchoError,
     Face::PaneEdge,
     Face::PaneEdgeFocused,
-    Face::KeyListKey,
     Face::KeyListPrefix,
-    Face::KeyListDim,
 ];
 
 /// Where `face` is in [`FACES`]. A match with no wildcard, so that a new face does not
@@ -450,8 +448,6 @@ pub(super) const fn index(face: Face) -> usize {
         Face::EchoError => 212,
         Face::PaneEdge => 213,
         Face::PaneEdgeFocused => 214,
-        Face::KeyListKey => 215,
-        Face::KeyListPrefix => 216,
-        Face::KeyListDim => 217,
+        Face::KeyListPrefix => 215,
     }
 }

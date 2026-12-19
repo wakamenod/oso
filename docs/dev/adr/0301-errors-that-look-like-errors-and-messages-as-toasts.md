@@ -6,7 +6,8 @@
   header row); amended by 0323 (under "toast", a selected page's tells and one-row asks are
   chips over the live page, and B2 goes ahead). B1 built (2026-12-14, ADR 0315 step 8a); A2
   built (2026-12-18); B2a built (2026-12-18); B2b built (2026-12-19);
-  B2e built (2026-12-19); docs written (2026-12-19)
+  B2e built (2026-12-19); docs written (2026-12-19). Amended 2026-12-19 (the author's choice, from
+  pictures): the keys tell gives way to the key list, in "B2a: the keys tell"
 - Date: 2026-12-13
 
 ## Context
@@ -220,8 +221,10 @@ The first step of B2, with the echo row still there. Under `"toast"`:
   at the bottom left it lay over the column where a line jump's labels are, and it would have
   moved over the first rows' labels, as the jump leaves the cursor on the bottom row.
 - **Where:** in the tell's anchor, as a toast is, at its bottom left, a column in from the
-  edge. While the key list after a prefix shows, it sits just above the list's top edge, so
-  that it covers no entry; and while the primary cursor's row is one of its rows, at the
+  edge. While the key list after a prefix shows, there is no tell of the keys, as the list's
+  first row says them (since 2026-12-19,
+  [ADR 0117](0117-menus.md#the-key-list-in-plain-words-as-amended); first it sat just above the
+  list). While the primary cursor's row is one of the tell's rows, it is at the
   anchor's top left. The row counts, not the cell, as the author chose: a cursor at a line's
   start is left of the panel, which would cover the rest of its line. A selected page keeps the
   echo row, as for a message (ADR 0315, Q7).

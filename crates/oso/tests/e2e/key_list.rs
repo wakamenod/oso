@@ -1,9 +1,9 @@
 //! The key list in a running instance (ADR 0117, step 6; ADR 0315): `C-h` after a prefix
-//! shows it at once along the bottom of the selected window, `C-g` closes it with the prefix,
-//! a prefix that waits its delay shows it by itself, and a key that runs a command closes it.
+//! shows it at once where a completion's float opens, `C-g` closes it with the prefix, a prefix
+//! that waits its delay shows it by itself, and a key that runs a command closes it.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. What it lists,
-//! its pages, its question and its place are in the dispatcher's and the draw's tests.
+//! in what words, its pages and its place are in the dispatcher's and the draw's tests.
 
 use std::thread;
 use std::time::Duration;
@@ -20,9 +20,10 @@ fn a_prefix_lists_its_keys_and_the_next_key_closes_the_list() {
     let mut app = App::start(Some(&file), scratch.path());
     app.visual_aids_off();
     let state = app.wait_until_ready();
-    // The lower half of the window's text, where the list goes: away from the cursor, on the
-    // first row, from the echo row, which shows the keys typed, and from the status row, which
-    // says the region's size while one shows (ADR 0300).
+    // The lower half of the window's text, which `C-x`'s list reaches in any window, as it is
+    // taller than half of one this small: away from the cursor, on the first row, from the echo
+    // row, which shows the keys typed, and from the status row, which says the region's size
+    // while one shows (ADR 0300).
     let (_, area) = window_px(&state);
     let cell = state["grid"]["cell"][1].as_f64().expect("a cell's height");
     let text = state["windows"][0]["rows"]

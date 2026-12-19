@@ -711,21 +711,22 @@ list (step 6).
   "C-c b" = { menu = "buffers" }
   ```
 - **The key list** (step 6): after a prefix key waits `[key-list] delay` (1.0 s) with no next
-  key, a panel along the bottom of the card's anchor (ADR 0315: the selected window's gutter and
-  text, a column in from each side, or the editing area where the window has fewer than 34
-  columns or 5 rows; the buffer float's inside while it takes the keys) lists every key that may
-  follow as the dispatcher would resolve it now, `key → name`, plain keys first, then `C-`, then
-  `M-`, in columns down then across. A further prefix replaces it at once, and any other key
-  goes on as usual and closes it. A prefix shows as `+prefix` or its `[key-list.labels]` label,
-  a menu as `+<menu>`. It takes up to a quarter of the anchor's rows, at least 3, and what does
-  not fit goes on pages, its last row `1 of 3 · C-h for more`. `C-h` after a prefix that does
-  not bind it shows the list at once; while it shows, `C-h` asks on the echo row after the keys:
-  `n` next page, `p` previous (both go round), `u` takes back the prefix's last key, and `C-g`
-  quits. A macro records none of these keys. It is not shown with a prompt or a menu, during a
-  replay or `describe-key`, or while the keys in progress are withheld around a secret
-  (ADR 0044). Over a selected web page it is drawn, and the page is frozen while it shows. Its
-  faces are `KeyListKey`, `KeyListPrefix` and `KeyListDim`, on the list's fill; a toast goes
-  over it. `[key-list] enabled = false` turns it off.
+  key, a float where a completion's opens (ADR 0315: the same anchor and top, or higher where it
+  would not fit) says what every key that may follow does, as the dispatcher would resolve it
+  now. Its first row has the keys typed and what the prefix is for. Under it the entries are in
+  groups, each under its title, in columns: the keys of one command as caps, then a few plain
+  words from `bindings/key_names.rs`, which has each command's group too. A command with no words
+  there, as Dired's marks have none yet, shows its name under Other, where a group of one goes as
+  well; with 8 entries or fewer there are no titles. A prefix or a menu ends in `›`, in `KeyListPrefix`; the other faces are a
+  menu's. `[key-list.labels]` gives any key's words in place of oso's.
+  A further prefix replaces the list at once, and any other key goes on as usual and closes it.
+  The float is as large as its entries; what does not fit the window goes on pages of one size.
+  `C-h` after a prefix that does not bind it shows the list at once, and while it shows, its next
+  page, past the last the first; the bottom edge says `C-h next page, 1 of 3  C-g leave`. A macro
+  records none of these keys. It is not shown with a prompt or a menu, during a replay or
+  `describe-key`, while the keys in progress are withheld around a secret (ADR 0044), or in an
+  anchor with fewer than 30 columns or 9 rows. Over a selected web page it is drawn, and the page
+  is frozen while it shows. A toast goes over it. `[key-list] enabled = false` turns it off.
 
 ## Reviews
 
@@ -1201,8 +1202,9 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
     after a space and cut with `…`. One shows at a time, until the next key, as the line. An
     error's toast has an edge and a `✕` in the error face. A window with fewer than 34 columns
     or 5 rows gives the editing area instead. A jump's line shows as a message does.
-  - Keys in progress and an undo's progress are the keys tell, a toast at the bottom left, just
-    above the key list while it shows, or at the top left while the cursor is on that row.
+  - Keys in progress and an undo's progress are the keys tell, a toast at the bottom left, or at
+    the top left while the cursor is on that row. The key list says the keys itself while it
+    shows, with no tell.
   - isearch and query-replace read in the search card, one row at the window's bottom, or at its
     top while the primary cursor is on the last row; an input method composes there, and a
     message leaves it. In a narrow window isearch's label gives way to what was typed.

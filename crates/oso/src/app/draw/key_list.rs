@@ -1,20 +1,24 @@
-//! The key list after a prefix key (ADR 0117, step 6): one panel along the bottom of its
-//! anchor, the card's (ADR 0315), of `key → name` entries in columns, down then across, a
-//! column as wide as its widest entry. It takes at most a quarter of the anchor's rows, and at
-//! least 3 where the anchor has them; what does not fit goes on further pages, and its last row
-//! says which, `1 of 3 · C-h for more`. It is never drawn with a prompt or a menu.
+//! The key list after a prefix key (ADR 0117, step 6): a float where a completion's opens
+//! (ADR 0315), as large as what it lists, over every other float but the toast. Its first row
+//! says the keys typed and what the prefix is for; under it are the groups in columns, each
+//! under its title, a key's cap before what it does; and its bottom edge says its own keys.
+//! A few entries have no group titles. What does not fit the window goes on further pages, all
+//! in a float of one size. It is never drawn with a prompt or a menu.
 //!
 //! Must not depend on: key presses or commands; a frame only reads what the dispatcher shows.
 
-use std::ops::Range;
+mod columns;
 
+use oso_core::complete;
 use oso_core::display_map::text_clusters;
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatFamily};
 use oso_render::{
-    Bands, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
+    Bands, Edge, EdgeChip, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel,
+    Rules, Span,
 };
 
+use self::columns::{COLUMN_GAP, Column, Columns, Item};
 use crate::dispatch::{KeyListEntry, KeyListShown};
 
 /// The base of the key list's panes, a range of its own past the toast's.
@@ -25,233 +29,334 @@ pub(super) const PANEL: Layer = Layer(Layer::FLOAT_CONTENT.0 + 2);
 /// Its text, over its panel.
 const TEXT: Layer = Layer(Layer::FLOAT_CONTENT.0 + 3);
 
-/// The fewest rows the list takes where its anchor has them (ADR 0315, Q10).
-const LEAST_ROWS: usize = 3;
+/// The rows around the columns: padding, the title, a blank, and the row of its keys.
+const CHROME: usize = 4;
+/// The columns between its edge and its text, a side.
+const PADDING: usize = 3;
+/// The columns and rows its anchor keeps around it, a side.
+const MARGIN: (usize, usize) = (2, 1);
+/// The fewest columns and rows of entries it shows with.
+const LEAST: (usize, usize) = (20, 3);
+/// The rows a completion's float takes with its list full: the answer's, the candidates' and
+/// the keys' (ADR 0076). The list's top is where that one's is, so every list opens in one place.
+const COMPLETION_ROWS: usize = complete::ROWS + 2;
 
-/// Between an entry's key and its name.
-const ARROW: &str = " → ";
-
-/// Between two columns.
+/// Between a key's cap and what it does, and between the keys typed and the title.
 const GAP: usize = 2;
-
-/// Spaces that pad an entry to its column; wider pads are cut, as no column is wider.
+/// Spaces that pad a key to its column.
 const SPACES: &str = "                                                                ";
-
+/// Under a group's title.
+const RULE: &str = "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌";
+/// After what leads to more keys.
+const MORE: &str = " ›";
 /// What marks a name cut short.
 const CUT: &str = "…";
 
-/// The key list to draw: where it goes, and which entries each row shows.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct KeyListPlaced {
-    /// The anchor its panel and shadow are cut to.
+/// Words on the list, and where they go.
+struct Words<'a> {
+    cells: CellRect,
+    rows: PaneRows<'a>,
+    spans: Vec<Vec<Span<'a>>>,
+}
+
+/// The key list to draw: where it goes, and its columns on the page shown.
+pub(super) struct KeyList<'a> {
+    shown: &'a KeyListShown,
+    /// The cells its anchor keeps it and its shadow in.
     anchor: CellRect,
     /// The cells its panel covers.
     outer: CellRect,
-    /// The cells its text takes, a column in from each side.
-    inner: CellRect,
-    /// The widest key, in cells, and a column's cells.
-    key_cells: usize,
-    column_cells: usize,
-    /// How many columns, the rows of entries a page has, the page shown and how many.
-    columns: usize,
-    rows: usize,
-    page: usize,
-    pages: usize,
+    /// The columns of the page shown, and where each is.
+    columns: Vec<(CellRect, Column)>,
+    /// What its bottom edge says after `C-h`, where it has more pages.
+    paging: Option<String>,
+    /// The caps behind its keys.
+    caps: Vec<(CellRect, Face)>,
+    /// The chip on its bottom edge, behind its own keys.
+    edge: [EdgeChip; 1],
 }
 
-/// The key list's spans, and each row's of them, the page line's last where it has one.
-pub(super) struct KeyListSpans<'a> {
-    placed: KeyListPlaced,
-    spans: Vec<Span<'a>>,
-    rows: Vec<Range<usize>>,
-}
+/// The key list's words, which its panes' lines borrow.
+pub(super) struct KeyListWords<'a>(Vec<Words<'a>>);
 
-impl KeyListPlaced {
-    /// The list `shown` lays out in `anchor`, if it has entries and the anchor has room for a
-    /// row of them.
-    fn of(anchor: CellRect, shown: &KeyListShown) -> Option<Self> {
-        let entries = shown.entries();
-        let inner_columns = anchor
-            .columns
-            .checked_sub(4)
-            .filter(|&columns| columns > 0)?;
-        if entries.is_empty() || anchor.rows == 0 {
-            return None;
-        }
-        let key_cells = (entries.iter())
-            .map(|entry| cells_of(&entry.key))
-            .max()
-            .unwrap_or(0);
-        let name_cells = (entries.iter())
-            .map(|entry| cells_of(&entry.name))
-            .max()
-            .unwrap_or(0);
-        let column_cells = (key_cells + cells_of(ARROW) + name_cells).min(inner_columns);
-        let columns = ((inner_columns + GAP) / (column_cells + GAP)).max(1);
-        let most = (anchor.rows / 4).max(LEAST_ROWS).min(anchor.rows);
-        let all_rows = entries.len().div_ceil(columns);
-        let (rows, pages) = if all_rows <= most {
-            (all_rows, 1)
-        } else {
-            // The last row says which page shows; a list of one row has room for none.
-            let rows = most.saturating_sub(1).max(1);
-            (rows, entries.len().div_ceil(rows * columns))
-        };
-        let shown_rows = rows + usize::from(pages > 1 && most > 1);
-        let outer = CellRect {
-            row: anchor.row + anchor.rows - shown_rows,
-            column: anchor.column + 1,
-            rows: shown_rows,
-            columns: anchor.columns - 2,
-        };
-        let inner = CellRect {
-            column: outer.column + 1,
-            columns: inner_columns,
-            ..outer
-        };
-        Some(Self {
-            anchor,
-            outer,
-            inner,
-            key_cells,
-            column_cells,
-            columns,
-            rows,
-            page: shown.page(pages),
-            pages,
-        })
-    }
+/// The lines of each of the key list's panes but its panel.
+pub(super) type KeyListLines<'a> = Vec<Vec<&'a [Span<'a>]>>;
 
-    /// The entry at `row` and `column` of the page shown, if there is one.
-    fn entry<'e>(
-        &self,
-        entries: &'e [KeyListEntry],
-        (row, column): (usize, usize),
-    ) -> Option<&'e KeyListEntry> {
-        let index = self.page * self.rows * self.columns + column * self.rows + row;
-        entries.get(index)
-    }
-}
-
-impl<'a> KeyListSpans<'a> {
-    /// The list's spans, if `shown` shows one and neither a prompt nor a menu, `menu_shown`,
-    /// does, and the keys in progress are not withheld around a secret (ADR 0044). Its page line is written into `page`, which the frame keeps.
+impl<'a> KeyList<'a> {
+    /// The list `shown` to draw, if one is and neither a prompt nor a menu, `menu_shown`, shows, the keys
+    /// in progress are not withheld around a secret (ADR 0044), and its anchor has room.
     pub(super) fn of(
         editor: &Editor,
-        (shown, page): (Option<&'a KeyListShown>, &'a mut String),
+        shown: Option<&'a KeyListShown>,
         menu_shown: bool,
     ) -> Option<Self> {
         let hidden = menu_shown || editor.prompt().is_some() || editor.keys_withheld();
         let shown = shown.filter(|_| !hidden)?;
-        let placed = KeyListPlaced::of(editor.float_anchor(FloatFamily::Card), shown)?;
+        Self::placed(editor.float_anchor(FloatFamily::Completion), shown)
+    }
+
+    /// The list `shown` in `anchor`, if it has entries and the anchor has room.
+    fn placed(anchor: CellRect, shown: &'a KeyListShown) -> Option<Self> {
         let entries = shown.entries();
-        let (mut spans, mut rows) = (Vec::new(), Vec::with_capacity(placed.outer.rows));
-        for row in 0..placed.rows {
-            let start = spans.len();
-            for column in 0..placed.columns {
-                let Some(entry) = placed.entry(entries, (row, column)) else {
-                    break;
-                };
-                if column > 0 {
-                    spans.push(Span {
-                        text: &SPACES[..GAP],
-                        face: Face::Text,
-                    });
-                }
-                entry_spans(entry, (placed.key_cells, placed.column_cells), &mut spans);
-            }
-            rows.push(start..spans.len());
+        let room = (
+            (anchor.columns).checked_sub(2 * (MARGIN.0 + PADDING))?,
+            (anchor.rows).checked_sub(2 * MARGIN.1 + CHROME)?,
+        );
+        if entries.is_empty() || room.0 < LEAST.0 || room.1 < LEAST.1 {
+            return None;
         }
-        if placed.outer.rows > placed.rows {
-            use std::fmt::Write as _;
-            let _ = write!(
-                page,
-                "{} of {} · C-h for more",
-                placed.page + 1,
-                placed.pages
-            );
-            let page: &'a String = page;
-            let start = spans.len();
-            spans.push(Span {
-                text: page,
-                face: Face::KeyListDim,
-            });
-            rows.push(start..spans.len());
-        }
-        Some(Self {
-            placed,
-            spans,
+        let mut laid = Columns::of(entries, room);
+        let at = shown.page(laid.pages.len());
+        let paging = (laid.pages.len() > 1)
+            .then(|| format!(" next page, {} of {}  ", at + 1, laid.pages.len()));
+        let hint_cells: usize = hint(paging.as_deref())
+            .iter()
+            .map(|s| cells_of(s.text))
+            .sum();
+        let title_cells = cells_of(shown.keys()) + GAP + cells_of(shown.title());
+        let columns = laid.cells.max(title_cells).max(hint_cells).min(room.0);
+        let rows = laid.rows + CHROME;
+        let full = COMPLETION_ROWS.min(anchor.rows);
+        // Higher than a completion's only where it would go past the anchor.
+        let top =
+            (anchor.row + (anchor.rows - full) / 2).min(anchor.row + anchor.rows - MARGIN.1 - rows);
+        let outer = CellRect {
+            row: top,
+            column: anchor.column + (anchor.columns - columns - 2 * PADDING) / 2,
             rows,
+            columns: columns + 2 * PADDING,
+        };
+        let mut left = outer.column + PADDING;
+        let keys = CellRect {
+            row: top + 1,
+            column: left,
+            rows: 1,
+            columns: cells_of(shown.keys()).min(columns),
+        };
+        let mut caps = vec![(keys, Face::MenuKey)];
+        let mut placed = Vec::new();
+        for column in laid.pages.swap_remove(at) {
+            let cells = CellRect {
+                row: top + CHROME - 1,
+                column: left,
+                rows: column.items.len(),
+                columns: column.cells,
+            };
+            left += column.cells + COLUMN_GAP;
+            key_caps(&column, cells, entries, &mut caps);
+            placed.push((cells, column));
+        }
+        let edge = EdgeChip {
+            cells: CellRect {
+                row: top + rows - 1,
+                column: outer.column + PADDING - 1,
+                rows: 1,
+                columns: hint_cells.min(columns),
+            },
+            edge: Edge::Bottom,
+            pill: None,
+        };
+        Some(Self {
+            shown,
+            anchor,
+            outer,
+            columns: placed,
+            paging,
+            caps,
+            edge: [edge],
         })
     }
 
-    /// The row its panel starts on.
-    pub(super) fn top(&self) -> usize {
-        self.placed.outer.row
+    /// Its words.
+    pub(super) fn words(&'a self) -> KeyListWords<'a> {
+        let title = CellRect {
+            row: self.outer.row + 1,
+            column: self.outer.column + PADDING,
+            rows: 1,
+            columns: self.outer.columns - 2 * PADDING,
+        };
+        let spans = vec![
+            span(self.shown.keys(), Face::MenuKey),
+            span(&SPACES[..GAP], Face::Text),
+            span(self.shown.title(), Face::MenuTitle),
+        ];
+        let mut words = vec![Words {
+            cells: title,
+            rows: PaneRows::Grid,
+            spans: vec![spans],
+        }];
+        let entries = self.shown.entries();
+        words.extend(self.columns.iter().map(|(cells, column)| {
+            Words {
+                cells: *cells,
+                rows: PaneRows::Grid,
+                spans: (column.items.iter())
+                    .map(|item| item_spans(*item, column, entries))
+                    .collect(),
+            }
+        }));
+        words.push(Words {
+            cells: self.edge[0].cells,
+            rows: PaneRows::OnEdge(Edge::Bottom),
+            spans: vec![hint(self.paging.as_deref())],
+        });
+        KeyListWords(words)
     }
 
-    /// Its lines, one per row, the page line last where it has one.
-    pub(super) fn lines(&'a self) -> Vec<&'a [Span<'a>]> {
-        (self.rows.iter())
-            .map(|row| &self.spans[row.clone()])
+    /// Its panes into `list`: its panel, cut to its anchor, and its words over it.
+    fn panes(
+        &'a self,
+        words: &KeyListWords<'a>,
+        lines: &'a KeyListLines<'a>,
+        list: &mut Vec<Pane<'a>>,
+    ) {
+        let panel = Panel {
+            cells: self.outer,
+            field: None,
+            field_room: CellRect {
+                rows: 0,
+                columns: 0,
+                ..self.outer
+            },
+            keys: &self.caps,
+            selected: None,
+            marked: None,
+            fill: FloatFill::Surface,
+            edge: Face::FloatEdge,
+            chips: &self.edge,
+        };
+        list.push(Pane {
+            panel: Some(panel),
+            ..pane((0, PANEL), self.anchor, PaneRows::Grid, &[])
+        });
+        for ((id, words), lines) in (1..).zip(&words.0).zip(lines) {
+            list.push(pane((id, TEXT), words.cells, words.rows, lines));
+        }
+    }
+}
+
+impl<'a> KeyListWords<'a> {
+    /// Each pane's lines.
+    pub(super) fn lines(&'a self) -> KeyListLines<'a> {
+        (self.0.iter())
+            .map(|words| words.spans.iter().map(Vec::as_slice).collect())
             .collect()
     }
 }
 
-/// An entry's spans: its key, padded to `key_cells`, the arrow, and its name, cut to fit a
-/// column of `column_cells` and padded to it.
-fn entry_spans<'a>(
-    entry: &'a KeyListEntry,
-    (key_cells, column_cells): (usize, usize),
-    spans: &mut Vec<Span<'a>>,
+/// The panes of the list `keys` into `list`, if it shows, with its `words` and their `lines`, on
+/// the grid of a completion's float.
+pub(super) fn panes<'a>(
+    editor: &Editor,
+    (keys, words, lines): (
+        &'a Option<KeyList<'a>>,
+        &Option<KeyListWords<'a>>,
+        &'a Option<KeyListLines<'a>>,
+    ),
+    list: &mut Vec<Pane<'a>>,
 ) {
-    let key = cut_to(&entry.key, column_cells);
-    spans.push(Span {
-        text: key,
-        face: Face::KeyListKey,
-    });
-    let mut used = cells_of(key);
-    let pad = key_cells.saturating_sub(used).min(column_cells - used);
-    spans.push(Span {
-        text: &SPACES[..pad.min(SPACES.len())],
-        face: Face::Text,
-    });
-    used += pad;
-    let arrow_cells = cells_of(ARROW);
-    if used + arrow_cells >= column_cells {
-        return;
+    if let (Some(keys), Some(words), Some(lines)) = (keys, words, lines) {
+        let origin = editor.float_origin(FloatFamily::Completion);
+        super::on_grid(list, origin, |list| keys.panes(words, lines, list));
     }
-    spans.push(Span {
-        text: ARROW,
-        face: Face::KeyListDim,
-    });
-    used += arrow_cells;
-    let room = column_cells - used;
-    let face = if entry.more {
-        Face::KeyListPrefix
-    } else {
-        Face::Text
+}
+
+/// A pane of `lines` in `region`, the list's `id`th, with no panel.
+fn pane<'a>(
+    (id, layer): (u32, Layer),
+    region: CellRect,
+    rows: PaneRows<'a>,
+    lines: &'a [&'a [Span<'a>]],
+) -> Pane<'a> {
+    Pane {
+        id: PaneId(KEY_LIST_PANES + id),
+        region,
+        layer,
+        origin: None,
+        background: None,
+        panel: None,
+        bands: Bands::NONE,
+        rules: Rules::NONE,
+        rows,
+        content: PaneContent::Lines(lines),
+        dim: 0.0,
+    }
+}
+
+fn span(text: &str, face: Face) -> Span<'_> {
+    Span { text, face }
+}
+
+/// What the bottom edge says: `C-h` and `paging`, where there are more pages, and `C-g`.
+fn hint(paging: Option<&str>) -> Vec<Span<'_>> {
+    let mut spans = Vec::with_capacity(4);
+    if let Some(paging) = paging {
+        spans.extend([span("C-h", Face::Key), span(paging, Face::Prompt)]);
+    }
+    spans.extend([span("C-g", Face::Key), span(" leave", Face::Prompt)]);
+    spans
+}
+
+/// The caps of the keys of `column`, which is at `cells`, into `caps`.
+fn key_caps(
+    column: &Column,
+    cells: CellRect,
+    entries: &[KeyListEntry],
+    caps: &mut Vec<(CellRect, Face)>,
+) {
+    let end = cells.column + cells.columns;
+    for (row, item) in (cells.row..).zip(&column.items) {
+        let Item::Entry(index) = item else { continue };
+        let mut at = cells.column;
+        for key in &entries[*index].keys {
+            if at >= end {
+                break;
+            }
+            let columns = cells_of(key);
+            let cap = CellRect {
+                row,
+                column: at,
+                rows: 1,
+                columns: columns.min(end - at),
+            };
+            caps.push((cap, Face::MenuKey));
+            at += columns + 1;
+        }
+    }
+}
+
+/// The spans of `item`, a row of `column`.
+fn item_spans<'a>(item: Item, column: &Column, entries: &'a [KeyListEntry]) -> Vec<Span<'a>> {
+    let index = match item {
+        Item::Blank => return Vec::new(),
+        Item::Title(title) => return vec![span(title, Face::MenuTitle)],
+        Item::Rule => return vec![span(cut_to(RULE, column.cells), Face::MenuNote)],
+        Item::Entry(index) => index,
     };
-    if cells_of(&entry.name) <= room {
-        spans.push(Span {
-            text: &entry.name,
-            face,
-        });
-        used += cells_of(&entry.name);
-    } else {
-        let name = cut_to(&entry.name, room - 1);
-        spans.push(Span { text: name, face });
-        spans.push(Span {
-            text: CUT,
-            face: Face::KeyListDim,
-        });
-        used += cells_of(name) + 1;
+    let entry = &entries[index];
+    let mut spans = Vec::with_capacity(2 * entry.keys.len() + 3);
+    for (n, key) in entry.keys.iter().enumerate() {
+        if n > 0 {
+            spans.push(span(" ", Face::Text));
+        }
+        spans.push(span(key, Face::MenuKey));
     }
-    let pad = column_cells.saturating_sub(used).min(SPACES.len());
-    spans.push(Span {
-        text: &SPACES[..pad],
-        face: Face::Text,
-    });
+    let pad = column.key_cells + GAP - columns::keys_cells(entry);
+    spans.push(span(&SPACES[..pad.min(SPACES.len())], Face::Text));
+    let (face, after) = if entry.more {
+        (Face::KeyListPrefix, MORE)
+    } else {
+        (Face::Text, "")
+    };
+    let room = (column.cells).saturating_sub(column.key_cells + GAP + cells_of(after));
+    if cells_of(&entry.name) <= room {
+        spans.push(span(&entry.name, face));
+    } else {
+        spans.push(span(cut_to(&entry.name, room.saturating_sub(1)), face));
+        spans.push(span(CUT, face));
+    }
+    spans.push(span(after, face));
+    spans
 }
 
 /// The longest start of `text` that takes at most `cells`.
@@ -271,54 +376,6 @@ fn cut_to(text: &str, cells: usize) -> &str {
 /// The cells `text` takes on a row.
 fn cells_of(text: &str) -> usize {
     text_clusters(text, 0).map(|cluster| cluster.cells).sum()
-}
-
-/// The list's panes into `list`, if it shows: its panel, cut to its anchor, and `lines`, its
-/// rows, over every float but the toast.
-pub(super) fn panes<'a>(
-    (spans, lines): (Option<&'a KeyListSpans<'a>>, Option<&'a [&'a [Span<'a>]]>),
-    list: &mut Vec<Pane<'a>>,
-) {
-    let (Some(spans), Some(lines)) = (spans, lines) else {
-        return;
-    };
-    let placed = &spans.placed;
-    list.push(Pane {
-        id: PaneId(KEY_LIST_PANES),
-        region: placed.anchor,
-        layer: PANEL,
-        origin: None,
-        background: None,
-        panel: Some(Panel {
-            cells: placed.outer,
-            field: None,
-            field_room: placed.outer,
-            keys: &[],
-            selected: None,
-            marked: None,
-            fill: FloatFill::Surface,
-            edge: Face::FloatEdge,
-            chips: &[],
-        }),
-        bands: Bands::NONE,
-        rules: Rules::NONE,
-        rows: PaneRows::Grid,
-        content: PaneContent::Lines(&[]),
-        dim: 0.0,
-    });
-    list.push(Pane {
-        id: PaneId(KEY_LIST_PANES + 1),
-        region: placed.inner,
-        layer: TEXT,
-        origin: None,
-        background: None,
-        panel: None,
-        bands: Bands::NONE,
-        rules: Rules::NONE,
-        rows: PaneRows::Grid,
-        content: PaneContent::Lines(lines),
-        dim: 0.0,
-    });
 }
 
 #[cfg(test)]

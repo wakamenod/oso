@@ -1,6 +1,9 @@
 # 0117. Menus
 
-- Status: Accepted, amended by 0143, 0154, 0160, 0182, 0253, 0299 and 0315 (menus in the anchor; the key list at its bottom)
+- Status: Accepted, amended by 0143, 0154, 0160, 0182, 0253, 0299 and 0315 (menus in the anchor; the key list at its bottom).
+  Amended 2026-12-19 (the author's choice, from pictures): the key list says what each key does in
+  plain words, in groups, where a completion's float opens, in
+  ["The key list in plain words, as amended"](#the-key-list-in-plain-words-as-amended)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
 - Date: 2026-11-13
@@ -366,6 +369,9 @@ question under [Questions](#questions), but Q1 (d) and Q24, which the author cha
 The author needs which-key, and wants it to behave as which-key does, not drawn in the menu's
 centred float. It is not a menu: nothing in it is chosen, the keys go on as usual, and it closes
 with the next key that is not a paging key.
+
+How an entry reads, where the list is, its paging and its faces (Q27, Q28, Q30 and Q32) changed on
+2026-12-19, [as amended](#the-key-list-in-plain-words-as-amended) below.
 
 - **When (Q26):** after a prefix key (`C-x`, `C-c`, `C-x 4`, `C-h`) has waited 1.0 s with no
   next key, as which-key's `which-key-idle-delay`. Once a list is shown, the list of a further
@@ -894,6 +900,47 @@ Built as ADR 0315's step 8b, with the author's answers to its plan, through the 
 - An end-to-end flow, `key_list.rs`, checks that `C-x C-h` shows the list at once and `C-g`
   closes it, that `C-x` shows it after its delay, and that `h`, which runs `C-x h`, closes it.
   Its pages and its question are in the dispatcher's tests.
+
+### The key list in plain words, as amended
+
+Amended on 2026-12-19, the author's choices from pictures of the draft, through the orchestrator.
+As first built, the list was a band along the window's bottom that named commands:
+`C-x → exchange-point-and-mark`, over 40 of them after `C-x` in the order of their keys. To find a key,
+the person had to know what oso calls the command, and to read all of them.
+
+What holds now:
+
+- **What each entry says (Q30):** what the key does, in a few plain words, `swap cursor and mark`,
+  ending in `…` where it asks for something next. The words are oso's own, in one table,
+  `bindings/key_names.rs`, for the global keys and those of text, sessions, terminals, Org,
+  Markdown and PDFs. A command with none shows its name, in the last group, as those on Dired's
+  marks, an image's size and a commit's message do until they get words. Keys that run the same
+  command share an entry.
+- **In groups:** Files, Buffers, Windows, Edit and so on, each under its title, in an order of their
+  own. A command is in its group whatever key runs it, so a key the person binds is with its kind. A
+  group of one goes with the last one, Other. With 8 entries or fewer there are no titles.
+- **A prefix or a menu** says what it holds, `registers ›`, in `KeyListPrefix`. One with no words says
+  how many keys it has, `3 more keys`, and a menu of the person's own says its title.
+- **Its first row** says the keys typed, the prefix argument before them, and what the prefix is
+  for: `C-x  Files, buffers, windows`. The keys tell gives way to it (ADR 0301).
+- **`[key-list.labels]`** gives the words of any key, not only of a prefix: they stand for oso's, and
+  a prefix's are its list's title too.
+- **Where (Q27):** where a completion's float opens, on the same anchor
+  ([ADR 0315](0315-where-floats-appear-and-how-they-are-answered.md)) and with the same top, or
+  higher where it would go past the anchor. It is as large as its entries in columns, in the fewest
+  rows that take one page, and a row and 2 columns in from the anchor's edges. In an anchor with
+  fewer than 30 columns or 9 rows it does not show, and the keys tell stays.
+- **Paging (Q28):** `C-h` while it shows turns to the next page at once, and past the last to the
+  first. It asks nothing: `n`, `p` and `u` are keys as any other, and go on through the prefix. Every
+  page has the same size, and the float's bottom edge says `C-h next page, 1 of 3  C-g leave`.
+- **Faces (Q32):** a menu's, for keys, titles and rules, so `KeyListKey` and `KeyListDim` are gone.
+- **Unchanged:** when it shows and what it lists (Q26, Q29, Q31), when it does not, its layer, and
+  that a macro records none of its keys.
+- **Cost:** as before, the entries are worked out when the list shows and when the prefix changes, and
+  it is laid out each frame only while it shows.
+
+A test checks that each name in the table is of a command, a prefix or a menu oso has, so that a
+renamed command leaves none behind.
 
 ## The author's choices
 

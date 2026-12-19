@@ -1,82 +1,100 @@
 //! The key list after a prefix key (ADR 0117, step 6): every key that may follow the keys
-//! typed, as the dispatcher would resolve it now, and its page. It shows when the host's delay
-//! passes with no next key, or at once on `C-h`; a further prefix replaces it at once, and any
-//! key that is not a paging key goes on as usual and closes it. While it shows, `C-h` asks on the
-//! echo row: `n` the next page, `p` the previous, `u` takes back the prefix's last key, and
-//! `C-g` quits, as any `C-g` does. Nothing in it is chosen.
+//! typed, as the dispatcher would resolve it now, in plain words and groups, and its page. It
+//! shows when the host's delay passes with no next key, or at once on `C-h`, which then turns
+//! its pages; a further prefix replaces it at once, and any other key goes on as usual and
+//! closes it. Nothing in it is chosen.
 //!
 //! Must not depend on: `app` or winit; the host keeps the time and draws it.
 
 use std::sync::Arc;
 
-use oso_core::command::Effects;
+use oso_core::command::{CommandId, Effects};
 use oso_core::editor::Editor;
 use oso_core::key::{Key, KeyPress, Modifiers};
-use oso_core::keymap::{Binding, Resolution, display_keys};
+use oso_core::keymap::{Binding, display_keys};
 
 use super::Dispatcher;
+use super::shown::prefix_text;
+use crate::bindings::key_names::{self, Named};
 
-/// `C-h`, which shows the list at once after a prefix, and pages it while it shows.
+/// `C-h`, which shows the list at once after a prefix, and its next page while it shows.
 const HELP: KeyPress = KeyPress {
     modifiers: Modifiers::CONTROL,
     key: Key::Char('h'),
 };
-
-/// What the echo row says after the keys while `C-h` asks (ADR 0117, Q28).
-pub(super) const ASKING: &str = " C-h: n next page, p previous page, u undo a key, C-g quit";
 
 /// The key list's state in the dispatcher: what the configuration gives it, and what shows.
 #[derive(Debug, Default)]
 pub(super) struct KeyList {
     /// `[key-list] enabled = false` turns it off.
     off: bool,
-    /// `[key-list.labels]`: a prefix's keys and its entry's words.
+    /// `[key-list.labels]`: keys, and the words that stand for what they do.
     labels: Vec<(Vec<KeyPress>, String)>,
     /// The list shown, if one is.
     shown: Option<Arc<KeyListShown>>,
-    /// `C-h` asked which page, and the next key answers.
-    asking: bool,
 }
 
-/// A key list that shows: the prefix's keys, its entries, and its page.
+/// A key list that shows: the prefix, its title, its entries, and its page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyListShown {
     prefix: Vec<KeyPress>,
+    /// The keys typed, after the prefix argument if one is given: `C-u C-x`.
+    keys: String,
+    /// What the prefix is for, in words; empty for one with no name.
+    title: String,
     entries: Vec<KeyListEntry>,
-    page: isize,
+    page: usize,
 }
 
-/// One key that may follow the prefix, and what it does.
+/// What may follow the prefix: a command, a further prefix or a menu, and its keys.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyListEntry {
-    /// The key, as Emacs writes it: `C-f`, `4`.
-    pub key: String,
-    /// The command's name, or `+` and a prefix's label or a menu's name.
+    /// The keys that do it, as Emacs writes them: `C-f`, `4`.
+    pub keys: Vec<String>,
+    /// What it does, in plain words, or the command's name where it has none.
     pub name: String,
-    /// Whether the key is itself a prefix or opens a menu.
+    /// Whether it is itself a prefix or opens a menu.
     pub more: bool,
+    /// Its group's title, the same for all of a group, which are side by side.
+    pub group: &'static str,
 }
 
 impl KeyListShown {
-    /// A list of `entries` on `page`, for the draw's tests.
+    /// The list of `keys` titled `title`, of `entries`, on `page`, for the draw's tests.
     #[cfg(test)]
-    pub(crate) fn of_entries(entries: Vec<KeyListEntry>, page: isize) -> Self {
+    pub(crate) fn of_entries(
+        (keys, title): (&str, &str),
+        entries: Vec<KeyListEntry>,
+        page: usize,
+    ) -> Self {
         Self {
             prefix: Vec::new(),
+            keys: keys.to_owned(),
+            title: title.to_owned(),
             entries,
             page,
         }
     }
 
-    /// Its entries, sorted: plain keys first, then `C-`, then `M-`, then the rest.
+    /// The keys typed so far.
+    pub fn keys(&self) -> &str {
+        &self.keys
+    }
+
+    /// What the prefix is for; empty for one with no name.
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// Its entries, group by group: those with a name in their group's order, then the rest by
+    /// key, plain keys first, then `C-`, then `M-`.
     pub fn entries(&self) -> &[KeyListEntry] {
         &self.entries
     }
 
-    /// Its page, of `pages`: `n` and `p` go round.
+    /// Its page, of `pages`: past the last comes the first.
     pub fn page(&self, pages: usize) -> usize {
-        let pages = isize::try_from(pages.max(1)).unwrap_or(1);
-        usize::try_from(self.page.rem_euclid(pages)).unwrap_or(0)
+        self.page % pages.max(1)
     }
 }
 
@@ -141,66 +159,31 @@ impl Dispatcher {
         };
         if !self.key_list_may_show(editor) {
             self.key_list.shown = None;
-            self.key_list.asking = false;
         } else if shown.prefix != self.resolver.pending() {
             self.key_list_of_pending(editor);
         }
     }
 
-    /// Whether `C-h` asks which page, for the echo row.
-    pub(super) fn key_list_asks(&self) -> bool {
-        self.key_list.asking && self.key_list.shown.is_some()
-    }
-
-    /// Takes `key` if the key list does: `C-h` after a prefix that does not bind it, and while
-    /// `C-h` asks, `n`, `p` and `u`. Any other key goes on as usual. What it takes is no part
-    /// of a recording: a replay shows no list, and `u` takes its key out too.
+    /// Takes `key` if the key list does: `C-h` after a prefix that does not bind it, which shows
+    /// the list, or its next page while it shows. Any other key goes on as usual. It is no part
+    /// of a recording, as a replay shows no list.
     pub(super) fn key_list_takes(&mut self, editor: &mut Editor, key: KeyPress) -> Option<Effects> {
-        let taken = self.key_list_takes_key(editor, key)?;
-        self.macro_unkey(taken);
+        if key != HELP || self.resolver.pending().is_empty() || self.prefix_binds_help(editor) {
+            return None;
+        }
+        if let Some(shown) = &mut self.key_list.shown {
+            let shown = Arc::make_mut(shown);
+            shown.page = shown.page.wrapping_add(1);
+        } else if self.key_list_may_show(editor) {
+            self.key_list_of_pending(editor);
+        } else {
+            return None;
+        }
+        self.macro_unkey();
         Some(Effects {
             redraw: true,
             ..Effects::default()
         })
-    }
-
-    /// What [`Self::key_list_takes`] does: how many recorded keys it takes back, if it takes
-    /// `key`.
-    fn key_list_takes_key(&mut self, editor: &Editor, key: KeyPress) -> Option<usize> {
-        let asking = std::mem::take(&mut self.key_list.asking);
-        if asking && self.key_list.shown.is_some() {
-            let plain = key.modifiers == Modifiers::NONE;
-            let step = match key.key {
-                Key::Char('n') if plain => 1,
-                Key::Char('p') if plain => -1,
-                Key::Char('u') if plain => {
-                    self.key_list_undo_key(editor);
-                    return Some(2);
-                }
-                // `C-h` again asks again.
-                _ if key == HELP => {
-                    self.key_list.asking = true;
-                    return Some(1);
-                }
-                _ => return None,
-            };
-            if let Some(shown) = &mut self.key_list.shown {
-                Arc::make_mut(shown).page += step;
-            }
-            return Some(1);
-        }
-        if key != HELP || self.resolver.pending().is_empty() || self.prefix_binds_help(editor) {
-            return None;
-        }
-        if self.key_list.shown.is_some() {
-            self.key_list.asking = true;
-            return Some(1);
-        }
-        if !self.key_list_may_show(editor) {
-            return None;
-        }
-        self.key_list_of_pending(editor);
-        Some(1)
     }
 
     /// Whether the keymaps bind `C-h` after the pending prefix, which then wins (ADR 0117, Q31).
@@ -214,85 +197,127 @@ impl Dispatcher {
             .is_some_and(|binding| binding != Binding::Undefined)
     }
 
-    /// Takes back the pending prefix's last key: the list shows the shorter prefix's keys, or
-    /// goes with the prefix's first key.
-    fn key_list_undo_key(&mut self, editor: &Editor) {
-        let mut keys = self.resolver.pending().to_vec();
-        keys.pop();
-        self.resolver.reset();
-        let reading = self.keymaps.reading(editor);
-        let layers = self.keymaps.active(&reading, self.prefix, editor);
-        for key in keys {
-            if !matches!(self.resolver.feed(&layers, key), Resolution::Pending) {
-                self.resolver.reset();
-                break;
-            }
-        }
-        self.follow_key_list(editor);
-    }
-
     /// Shows the list of the pending prefix, on its first page.
     fn key_list_of_pending(&mut self, editor: &Editor) {
         let prefix = self.resolver.pending().to_vec();
+        let mut keys = String::new();
+        prefix_text(self.prefix, &mut keys);
+        if !keys.is_empty() {
+            keys.push(' ');
+        }
+        let typed = display_keys(&prefix).to_string();
+        keys.push_str(&typed);
+        let title = (self.key_list.label(&prefix))
+            .or_else(|| key_names::prefix_title(&typed))
+            .unwrap_or_default()
+            .to_owned();
         let entries = self.key_list_entries(editor, &prefix);
         self.key_list.shown = Some(Arc::new(KeyListShown {
             prefix,
+            keys,
+            title,
             entries,
             page: 0,
         }));
     }
 
-    /// Every key that may follow `prefix`, each once, with the binding that wins through the
-    /// keymaps active now: a key left undefined, and a hidden command's or menu's, are not
-    /// listed (ADR 0117, Q29).
+    /// What may follow `prefix`, each key once, with the binding that wins through the keymaps
+    /// active now: a key left undefined, and a hidden command's or menu's, are not listed
+    /// (ADR 0117, Q29). The keys of one command share an entry.
     fn key_list_entries(&self, editor: &Editor, prefix: &[KeyPress]) -> Vec<KeyListEntry> {
         let reading = self.keymaps.reading(editor);
         let layers = self.keymaps.active(&reading, self.prefix, editor);
-        let mut candidates = Vec::new();
+        let mut candidates: Vec<(KeyPress, String)> = Vec::new();
+        let mut candidate = |key: KeyPress| {
+            if !candidates.iter().any(|(listed, _)| *listed == key) {
+                candidates.push((key, display_keys(&[key]).to_string()));
+            }
+        };
         for keymap in layers.iter() {
             if let Some(Binding::Prefix(sub)) = keymap.lookup(prefix) {
-                sub.bindings(|keys, _| candidates.push(keys[0]));
-                sub.menu_bindings(|keys, _| candidates.push(keys[0]));
+                sub.bindings(|keys, _| candidate(keys[0]));
+                sub.menu_bindings(|keys, _| candidate(keys[0]));
             }
         }
-        let mut entries: Vec<(KeyPress, KeyListEntry)> = Vec::new();
+        candidates.sort_by(|(a, x), (b, y)| (class(*a), x).cmp(&(class(*b), y)));
+        let mut found: Vec<Found> = Vec::new();
         let mut keys = prefix.to_vec();
-        for key in candidates {
-            if entries.iter().any(|(listed, _)| *listed == key) {
-                continue;
-            }
+        for (key, shown) in candidates {
             keys.push(key);
-            let entry = match layers.lookup(&keys) {
-                Some(Binding::Command(id)) if !self.hides(editor, id) => {
-                    (self.registry.get(id)).map(|command| (command.name.to_owned(), false))
-                }
-                Some(Binding::Prefix(_)) => {
-                    let label = (self.key_list.labels.iter()).find(|(of, _)| *of == keys);
-                    Some((
-                        format!("+{}", label.map_or("prefix", |(_, label)| label)),
-                        true,
-                    ))
-                }
-                Some(Binding::Menu(id)) if !self.hides_menu(editor, id) => {
-                    (self.menus_in_force().get(id)).map(|menu| (format!("+{}", menu.name()), true))
-                }
-                _ => None,
-            };
+            let says = (layers.lookup(&keys)).and_then(|binding| self.says(editor, &keys, binding));
             keys.pop();
-            if let Some((name, more)) = entry {
-                let shown = display_keys(&[key]).to_string();
-                entries.push((
-                    key,
-                    KeyListEntry {
-                        key: shown,
-                        name,
-                        more,
-                    },
-                ));
+            let Some(says) = says else { continue };
+            let same = (found.iter_mut())
+                .find(|of| of.command.is_some() && of.command == says.command)
+                .filter(|of| of.entry.name == says.entry.name);
+            match same {
+                Some(of) => of.entry.keys.push(shown),
+                None => {
+                    found.push(says);
+                    if let Some(of) = found.last_mut() {
+                        of.entry.keys.push(shown);
+                    }
+                }
             }
         }
-        entries.sort_by(|(a, x), (b, y)| (class(*a), &x.key).cmp(&(class(*b), &y.key)));
-        entries.into_iter().map(|(_, entry)| entry).collect()
+        // By place, and by key where the place is the same: the sort is stable.
+        found.sort_by_key(|of| of.place);
+        found.into_iter().map(|of| of.entry).collect()
+    }
+
+    /// What the list says of `binding`, the one of `keys`, with no keys yet: the words of
+    /// `[key-list.labels]` first, then oso's own, then a command's or a menu's name.
+    fn says(&self, editor: &Editor, keys: &[KeyPress], binding: Binding<'_>) -> Option<Found> {
+        let label = self.key_list.label(keys).map(str::to_owned);
+        let (command, named, name) = match binding {
+            Binding::Command(id) if !self.hides(editor, id) => {
+                let name = self.registry.get(id)?.name;
+                (Some(id), key_names::command(name), name.to_owned())
+            }
+            Binding::Prefix(sub) => {
+                let mut count = 0;
+                sub.bindings(|_, _| count += 1);
+                sub.menu_bindings(|_, _| count += 1);
+                let more = if count == 1 { "key" } else { "keys" };
+                let named = key_names::prefix(&display_keys(keys).to_string());
+                (None, named, format!("{count} more {more}"))
+            }
+            Binding::Menu(id) if !self.hides_menu(editor, id) => {
+                let menu = self.menus_in_force().get(id)?;
+                (None, key_names::menu(menu.name()), menu.title().to_owned())
+            }
+            _ => return None,
+        };
+        let place = named.map_or(key_names::UNNAMED, |Named { place, .. }| place);
+        let name = label
+            .or_else(|| named.map(|named| named.name.to_owned()))
+            .unwrap_or(name);
+        Some(Found {
+            command,
+            place,
+            entry: KeyListEntry {
+                keys: Vec::new(),
+                name,
+                more: command.is_none(),
+                group: key_names::group(place.0),
+            },
+        })
+    }
+}
+
+/// An entry as it is found: its command, if it is one, and its place in the list.
+struct Found {
+    command: Option<CommandId>,
+    place: (usize, usize),
+    entry: KeyListEntry,
+}
+
+impl KeyList {
+    /// The words the person gives `keys`, if they do.
+    fn label(&self, keys: &[KeyPress]) -> Option<&str> {
+        (self.labels.iter())
+            .find(|(of, _)| *of == keys)
+            .map(|(_, label)| label.as_str())
     }
 }
 

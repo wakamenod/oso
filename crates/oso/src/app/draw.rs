@@ -204,9 +204,11 @@ pub(super) fn with_frame<R>(
     let hidden = echo::prompt_hidden(editor, status);
     let edges = edges::Edges::of(editor, &cells.edge_keys, menu_shown).filter(|_| !hidden);
     let edge_lines = edges.as_ref().map(edges::Edges::lines);
-    let (shown_keys, mut page) = (cells.key_list.clone(), String::new());
-    let keys = key_list::KeyListSpans::of(editor, (shown_keys.as_deref(), &mut page), menu_shown);
-    let toast = toast::Toast::of(editor, status, cells, keys.as_ref())
+    let shown_keys = cells.key_list.clone();
+    let keys = key_list::KeyList::of(editor, shown_keys.as_deref(), menu_shown);
+    let key_words = keys.as_ref().map(key_list::KeyList::words);
+    let key_lines = key_words.as_ref().map(key_list::KeyListWords::lines);
+    let toast = toast::Toast::of(editor, status, cells, keys.is_some())
         .map(|toast| toast.spans(&status.echo));
     let echo = echo::spans(status, toast.is_some(), as_text);
     let echo = echo::lines(&echo);
@@ -315,10 +317,7 @@ pub(super) fn with_frame<R>(
             menu::panes(editor, &cells.menu, lines, list);
         });
     }
-    let key_lines = keys.as_ref().map(key_list::KeyListSpans::lines);
-    on_grid(&mut list, editor.float_origin(FloatFamily::Card), |list| {
-        key_list::panes((keys.as_ref(), key_lines.as_deref()), list);
-    });
+    key_list::panes(editor, (&keys, &key_words, &key_lines), &mut list);
     let toast_lines = toast.as_ref().map(toast::ToastSpans::lines);
     on_grid(&mut list, toast::origin(editor), |list| {
         toast::panes((toast.as_ref(), toast_lines.as_ref()), as_text, list);
