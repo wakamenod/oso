@@ -5,7 +5,7 @@
 //! Must not depend on: key presses or commands; this only carries settings and sizes over.
 
 use oso_core::editor::Editor;
-use oso_core::frame::{Cards, CellRect, FloatFamily, PixelGrid};
+use oso_core::frame::{Cards, CellRect, PixelGrid};
 use oso_core::window::WindowId;
 
 use super::App;
@@ -33,14 +33,15 @@ impl App {
     }
 }
 
-/// The host's `grid` as `editor` places the cells of a float of `family` on it: under cards on
-/// the grid of its anchor (ADR 0298, ADR 0315), as the renderer draws it.
-pub(in crate::app) fn float_grid(
-    editor: &Editor,
-    grid: PixelGrid,
-    family: FloatFamily,
-) -> PixelGrid {
-    on(editor, grid, editor.float_origin(family))
+/// The host's `grid` as `editor` places the buffer float's cells on it, as the renderer draws
+/// them: under cards the grid of its family's anchor, a request's for a call's questions' float
+/// and a view's for the others (ADR 0298, ADR 0315).
+pub(in crate::app) fn buffer_float_grid(editor: &Editor, grid: PixelGrid) -> PixelGrid {
+    on(
+        editor,
+        grid,
+        editor.float_origin(editor.buffer_float_family()),
+    )
 }
 
 /// The host's `grid` as `editor` places a float at point on it, the completion popup or a
@@ -59,7 +60,7 @@ fn on(editor: &Editor, grid: PixelGrid, origin: [u32; 2]) -> PixelGrid {
 }
 
 /// The host's `grid` as `editor` places `window`'s `text` on it: under cards a tiled window's
-/// own grid, and a float's, such as the buffer float's or the floating terminal's, a view's
+/// own grid, and the buffer float's, as the floating terminal's, [`buffer_float_grid`]'s
 /// (ADR 0298, ADR 0315).
 pub(in crate::app) fn text_grid(
     editor: &Editor,
@@ -69,7 +70,7 @@ pub(in crate::app) fn text_grid(
     if editor.frame().regions(window).is_some() {
         editor.frame().grid_of(grid, text)
     } else {
-        float_grid(editor, grid, FloatFamily::View)
+        buffer_float_grid(editor, grid)
     }
 }
 
