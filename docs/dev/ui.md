@@ -34,7 +34,8 @@ where the completion float does
 `oso_core::frame` divides the frame into whole cells
 ([ADR 0057](adr/0057-frame-layout.md)). The modeline and the echo area take the
 two bottom rows. A frame too small for all of it gives up the modeline first and
-the echo area next. The pixels left over go below the echo area and at the right edge,
+the echo area next. Under `[ui] messages = "toast"` there is no echo area ("Echo area"
+below). The pixels left over go below the echo area and at the right edge,
 in the background color, so no partly shown row or column is drawn
 ([ADR 0061](adr/0061-panes-clipping-and-layers.md)).
 
@@ -114,7 +115,9 @@ top rows take clicks as any other row does
   over the page instead (ADR 0313, L3, as amended): the selected page's status chip, at its top
   right, says the frame's marks (`Agent` or `⚠ Agent asks · C-c C-j`, `● REC`, the sessions'
   `⚠`/`●`), the whole page line and the space; a page not selected has its name pill at its top
-  left, and is dimmed by `[ui] inactive_dim`. The warnings stay on the echo row. After each
+  left, and is dimmed by `[ui] inactive_dim`. The warnings are on the echo row, or under
+  `[ui] messages = "toast"` first in the selected page's chip. On a narrow page the chip's parts
+  give way whole, whether the page is secure last of all. After each
   frame, `app/draw/pages/dress.rs` reads them from the frame's statuses, and
   `app/browser/pages/dress.rs` draws the chips in oso's font (`dress/chips.rs`) and gives
   them, and the dim, to the page's `ChildView`, whose overlay view, just above the page's view,
@@ -1180,19 +1183,29 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
   ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md)).
 - The minibuffer no longer lives there, so the line is for messages only, and for
   what is being typed: `C-x-` or `C-u 5-`, which comes ahead of any message.
-- Under `[ui] messages = "toast"`, a message shows as a toast instead: one float at the top
-  right of the selected window, under its header (a row down on the frame's top row), or of
-  the buffer float that holds the keys, and at the bottom right while the cursor is under that. It is at most half the window's
-  columns and at least 30, two rows at most, wrapped after a space and cut with `…`; the whole
-  message is in `*Messages*`. One shows at a time, until the next key, as the line. An error's
-  toast has an edge and a `✕` in the error face. A window with fewer than 34 columns or 5 rows
-  gives the editing area instead. The echo row stays and keeps keys in progress, isearch, a
-  jump's line and an undo's progress; while a message shows as a toast, the row says nothing
-  else. While the selected window shows a web page, which has no header and which a float
-  would freeze, messages stay on the echo row. The toast shows exactly what the line would, so
-  the control socket, the agent channel and secret buffers see no change
-  ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md),
-  [ADR 0315](adr/0315-where-floats-appear-and-how-they-are-answered.md)).
+- Under `[ui] messages = "toast"` the frame has no echo area, on one grid or as cards, and the
+  windows take its row. `Editor::set_toasts` takes the setting and lays the frame out again when
+  it changes ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md), B2).
+  What the line would say shows in the selected window, or in the buffer float that holds the
+  keys:
+  - A message is a toast, one float at the top right, under the header (a row down on the
+    frame's top row), or at the bottom right while the cursor is under that. It is at most half
+    the window's columns and at least 30, and two rows at most, or as many as there are, wrapped
+    after a space and cut with `…`. One shows at a time, until the next key, as the line. An
+    error's toast has an edge and a `✕` in the error face. A window with fewer than 34 columns
+    or 5 rows gives the editing area instead. A jump's line shows as a message does.
+  - Keys in progress and an undo's progress are the keys tell, a toast at the bottom left, just
+    above the key list while it shows, or at the top left while the cursor is on that row.
+  - isearch and query-replace read in the search card, one row at the window's bottom, or at its
+    top while the primary cursor is on the last row; an input method composes there, and a
+    message leaves it. In a narrow window isearch's label gives way to what was typed.
+  - Over a selected web page the toasts are native chips on the live page, and the frame's
+    warnings start its status chip. An ask of one row, as find in page, and a search read on the
+    ask line, a chip at the page's bottom. On a page under 48 columns the line cuts a label and
+    names no keys, and a question it does not hold whole is a float
+    ([ADR 0323](adr/0323-a-selected-pages-tells-and-asks-on-its-overlay.md)).
+  - `get-state`'s `echo`, the agent channel and what is withheld around a secret buffer are as
+    with the line. Below, "the echo area" is also what stands for it under toasts.
 - Every message is also appended to the `*Messages*` buffer, which `C-h e` shows, and until
   `C-x b` leaves. What a command says while a secret buffer is shown stays out of
   `*Messages*` and the log, and goes from the line once the window moves on. An
@@ -1286,8 +1299,9 @@ plan.txt        2 days ago  exit      420 B  not open         /home/me/notes/pla
   cut to what the rest leaves.
 - A buffer that may hold secrets shows `secret` for the line, the column and the cursor
   count, and a file not yet judged shows none of them.
-- A frame of two rows has no modeline, and its warnings go first on the echo row. A frame of
-  one row has no place for them ([ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md)).
+- A frame of two rows has no modeline, and its warnings go first on the echo row; with no
+  echo row, as under toasts, it keeps its status row. A frame of one row has no place for them
+  ([ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md)).
 - The project, after the name: its root's last component, cut to 24 cells, then
   `restricted` in the dim face, as `Agent` is, while the record of trusted projects
   does not trust it, also while that record is unread or refused. A buffer in no project
