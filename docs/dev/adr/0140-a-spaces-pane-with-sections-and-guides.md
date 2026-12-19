@@ -1,6 +1,6 @@
 # 0140. A spaces pane with sections and guides
 
-- Status: Accepted, amended by 0143, 0159, 0194, 0254 and 0306; "Waiting rows blink, as amended" (2026-11-21); "`A` on a space's row, as amended" (2026-11-24); "The session shown, as amended" (2026-11-26); "Waiting rows blink"'s fill in the alert's amber, not red, by 0131's "Each state its own colour, as amended" (2026-12-07)
+- Status: Accepted, amended by 0143, 0159, 0194, 0254 and 0306; "Waiting rows blink, as amended" (2026-11-21); "`A` on a space's row, as amended" (2026-11-24); "The session shown, as amended" (2026-11-26); "Waiting rows blink"'s fill in the alert's amber, not red, by 0131's "Each state its own colour, as amended" (2026-12-07); "A calm pane, as amended" (2026-12-19)
 - Date: 2026-11-16
 
 ## Context
@@ -366,3 +366,172 @@ band showed only while the pane was selected. And a space not in front sometimes
 - **Changes to accepted ADRs**, each passage staying as written: this ADR's "**The pane not
   selected** draws no band for point; only the front worktree's tint shows": only the front
   worktree's tint and the session shown's band show.
+
+## A calm pane, as amended
+
+Amended on 2026-12-19, with the author's choices of that day through the orchestrator, from
+samples drawn by a draft of the pane. The author found the pane hard to read: a band and a rule on
+each space, guides, a roll-up at the right of each worktree and space, a worktree and its only
+session as two rows of one name, and colours on marks, names and bands all at once. What waited for
+them did not stand out.
+
+### What a row is
+
+```text
+
+ ▾ checkout v2 #412
+   ○  orchestrator                       1m
+   ▾ api/
+     ▾ rate-limits
+       ⠧  Rate limits for guests         4m
+          ⚠  limits-tests               now
+             approval · Bash
+          ○  limits-docs  unasked        8m
+       ○  redis-probe                    2h
+     ⠧  ⇄ refund-window  fix/refun…-one  2m
+     ▸  1 other worktree
+   ▾ web/
+     ○  address-form  #418 ✓ approved    2h
+
+ ▾ payments                          2 more
+   ✗  refund-api                failed · 4m
+
+ ▸ mobile app                             2
+
+ ▸ Archived                               2
+```
+
+- **No band, rule, guide or title row.** A space's name is bold, in the text's colour, and one
+  blank row parts an open group from what is beside it. What is under a heading is two cells
+  further in; a nested session is under its parent's name. A row keeps its first cell free for the
+  bar, and one blank at its right edge.
+- **A session is one line:** its mark, its name, what else it says, dim, and at the right edge its
+  age. The edge says the state in a word where the mark alone may not tell it: `failed · 6m`,
+  `done · 2m`, `to review · 12m`, `stopped · 1h`, and `may be old · 9m` of any state. Grouped by
+  state, the heading says the state, so only `may be old` is said.
+- **A second line** is for a session that waits for the person, what it waits for in oso's own
+  word and then its recap (`approval · Bash`), and for a stopped one that did not resume, why. A
+  failed session has none.
+- **A worktree whose space shows one session of it is one row** with that session, called by the
+  worktree's name; the session's own name follows where it says more. The main checkout is called
+  by its branch, and says `primary` where that is not `main` or `master`. A worktree of several
+  sessions is a heading over them, folded while all of them are stopped.
+- **A worktree with no session** has a row where it has a pull request or may be another space's
+  (`space X?`); the others are in one folded `N other worktrees`, whatever their age, in place of
+  `N quiet`. Its mark is a blank character that draws as nothing (U+2800), so that the keys stop
+  there and no name can pass for it.
+- **A branch or a session's name shows only where it says what the row's name does not:** not past
+  the space's slug and `/`, `worktree-`, or how words are parted.
+- **`Other projects`** lists its sessions each with its directory's name, with no heading a
+  directory.
+- **Colour** is for three things: a mark that waits (amber), failed (red) or works (green); the
+  words of what is waited for; and the row of the session shown or at point. An idle or stopped
+  session's name is dim, and so is a folded space with nothing busy.
+- **A narrow row gives up,** in order: the session's own name and the branch; cells of the name,
+  down to 12 or two fifths of the pane; the state's word; a pull request, `space X?`,
+  `earlier` and `3 nested`; the age. `unasked`, `outside` (a session run outside oso, in a space),
+  `wake waits`, `made by X` and a nested session that waits stay longer, and the name is cut down
+  to 8 cells for them.
+
+### What opens and what folds
+
+- **A space not in front opens by itself while a session of oso's in it is busy:** it works, waits,
+  failed, is done or is to review. It shows those sessions alone, and `N more` at its heading's
+  right edge. Idle again, it folds to one dim row with how many sessions it has.
+  **This reverses the author's choice of 2026-11-26** ("The session shown, as amended", "A space
+  not in front is folded"), which folded them, busy or not, each time the space in front changed:
+  a folded row with a mark said that something happened there and not what, so each was opened
+  by hand.
+- **The space in front shows all it holds,** and with none in front, every space does.
+- **What the person folds or opens by hand wins,** whatever is busy or in front, until `S-TAB`, or
+  until they go to a session in it: what holds the session shown opens each time that changes, as
+  before.
+  `TAB` on a space that shows its busy sessions opens the rest, then folds it, then leaves it to
+  the list.
+- **While the pane has the person's keys, nothing opens, folds or goes by itself:** a session that
+  becomes busy in a folded space shows as that row's mark, and one that becomes idle keeps its row.
+  Another space in front is shown at once, as the person asked for it.
+- **`S-TAB`** folds every space, then opens everything in them, then leaves all to the list.
+- **The order never changes** for what a session does: permanent spaces first, then as before.
+- **A folded heading** says at its right edge how many of its sessions are in its most urgent busy
+  state, after that state's mark, else how many it has.
+
+### The session shown, point and the blink
+
+- **The session shown** has a faint fill (`Face::SessionFrontTint`) behind its lines, and, while
+  the pane is not selected, the accent bar, a third of a cell wide, at the edge. The open mark `→`
+  goes (ADR 0254).
+- **Selected,** the row at point has point's fill and the bar, on the session shown's row too.
+- **Only the mark blinks,** not the name. A folded heading's mark blinks for a session in it; an
+  open one has none.
+- **The pane's header** has `Spaces` as its pill and the keys at the right, selected or not (ADR
+  0300): its window has no name of its own.
+
+### The keys on a row that is a worktree's and its session's
+
+| Key | Does |
+|---|---|
+| `RET` | shows the session; for one run outside oso, goes to the worktree, as on its own row |
+| `k` | stops the session, asking first while it works or waits. Never removes a worktree |
+| `A` | archives the session |
+| `R`, `r`, `P`, `e` | rename, resume, pin and explain the session |
+| `o`, `y` | open and copy the worktree's pull request |
+| `M` | moves the worktree to another space |
+| `c` | starts a session in the worktree |
+| `w` | makes a worktree from its branch, and the session there a child of this one |
+| `TAB` | folds the sessions nested under the session |
+| `F`, `D` | say whose row they are for |
+
+As the row has the worktree's name, what `k` and `A` say names the session, says that its worktree
+is kept, and names the key that brings it back. `View::worktree_at` finds the worktree of a
+session's row for `M`, `o` and `y`.
+
+### As built
+
+- Rows are laid out in one place, `sessions/list/page.rs`, for the tree and by state. Folds are in
+  `sessions/list/folds.rs`, and `Other projects` and the archived groups in
+  `sessions/list/tree/rest.rs`. `list/row.rs` and `tree/headings.rs` are gone.
+- The bar is drawn as a column of signs is (ADR 0138), in a pane over the text's first column.
+- The text's faces are set at once, not one by one, as each tick of the spinner sets them.
+- `Face::SessionHeader`, `Face::SessionShown` and the highlights of the front's, a space's and a
+  repository's names are no longer used by the app. They stay in the public API.
+
+### Changes to accepted ADRs
+
+Each passage stays as written; what holds now follows it.
+
+- This ADR, "Rows (Q1, Q2)", "Focus (Q3, Q4)", "Waiting rows blink, as amended" (Q2's name, Q5's
+  open headings) and "The session shown, as amended": as above.
+- [ADR 0131](0131-an-orca-style-sessions-pane.md): a worktree with no session waits in
+  `N other worktrees` whatever its age, not in `N quiet` after 7 days; a failed session's recap is
+  not shown in the pane.
+- [ADR 0136](0136-issue-spaces.md), step 2, Q4, as amended here on 2026-11-26: a busy space opens
+  by itself again, to its busy sessions.
+- [ADR 0165](0165-native-claude-sessions-the-route.md), "transcripts alone" have font styles, as
+  widened by ADRs 0228 and 0246: `*Spaces*` has them too.
+- [ADR 0181](0181-remote-control-of-native-sessions.md): `⇄` before the name has the name's
+  colour.
+- [ADR 0254](0254-a-space-switch-shows-its-orchestrator-and-the-open-sessions-mark.md), "The open
+  mark": gone, with its entry in `?`. Which session a switch shows is unchanged.
+- [ADR 0265](0265-agents-make-spaces.md), [ADR 0275](0275-finishing-a-space-landed-work-leftovers-and-one-question.md)
+  and [ADR 0302](0302-a-workers-turn-end-wakes-its-orchestrator.md): a space's row says `made by X`,
+  `permanent` and `wake waits` with no brackets.
+- [ADR 0300](0300-a-pane-header-in-place-of-the-modeline.md): the pane's pill is the first part of its
+  note.
+
+### What is lost
+
+The author accepted both:
+
+- In a space of several repositories, an idle main checkout has no row of its own, so `RET` does
+  not go to it from the pane; `c` on the repository's row still starts a session there.
+- On a row a worktree shares with its session, the session's title does not show. `/` still finds
+  a session by it.
+
+Also gone, as in the samples:
+
+- The title row's counts over every session. The selected window's header still counts those that
+  ask for attention, and by state (`s`) each heading has its count.
+- Under a failed session, the last line of its screen: `RET` shows it.
+- The line that said why a state `may be old`. The reason is always one, that its terminal is
+  scrolled back and its screen could not be read; the user guide says it.

@@ -125,11 +125,16 @@ fn the_side_list_marks_and_notices_follow_a_sessions_state() {
     });
     let recap = sessions(&state)["sessions"][0]["recap"].as_str().unwrap();
     assert!(!recap.is_empty());
-    // The list says it under the row, as the person has something to do.
+    // The list says it under the row, after what it waits for, as the person has something to
+    // do.
     let list = sessions(&state)["list"].as_str().unwrap();
     let start: String = recap.chars().take(8).collect();
     assert!(
-        list.lines().any(|row| row.trim_start().starts_with(&start)),
+        (list.lines()).any(|row| {
+            row.trim_start()
+                .strip_prefix("approval · ")
+                .is_some_and(|said| said.starts_with(&start))
+        }),
         "{list}"
     );
 
@@ -192,8 +197,8 @@ fn lit(state: &Value) -> usize {
     sessions(state)["lit"].as_array().map_or(0, Vec::len)
 }
 
-/// The waiting session does not blink in front of the person; away from it, its row, its
-/// worktree's and its space's blink, lit then not, a beat every 625 ms (ADR 0140, as amended).
+/// The waiting session does not blink in front of the person; away from it, its mark does, lit
+/// then not, a beat every 625 ms (ADR 0140, as amended).
 fn blinks(app: &mut App, notes: &Path) {
     // A display with no window manager may say the window lost the keyboard: it takes it.
     app.call("focus", Some(json!({ "focused": true })));
@@ -217,14 +222,8 @@ fn spins(app: &mut App) {
             .as_str()
             .unwrap_or_default()
             .to_owned();
-        // The session's row, past the guide that hangs it from its worktree's (ADR 0140) and
-        // the open mark of the session shown (ADR 0254).
         list.lines()
-            .filter_map(|row| {
-                row.trim_start_matches([' ', '→', '│', '├', '└'])
-                    .chars()
-                    .next()
-            })
+            .filter_map(|row| row.trim_start().chars().next())
             .find(|c| SPINNER.contains(*c))
     };
     let first = app.wait_for("a spinning mark", |state| mark(state).is_some());
@@ -240,16 +239,11 @@ fn stop_asks_first(app: &mut App) {
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });
-    // Point to the session's row, past its guide, under its worktree's, whose roll-up spins at
-    // its right (ADR 0140).
+    // Point to the session's row, which is its worktree's too (ADR 0140).
     let working = |state: &Value| {
         let rows: Vec<&str> = sessions(state)["list"].as_str()?.lines().collect();
-        rows.iter().rposition(|row| {
-            row.trim_start_matches([' ', '→', '│', '├', '└'])
-                .chars()
-                .next()
-                .is_some_and(|c| SPINNER.contains(c))
-        })
+        rows.iter()
+            .rposition(|row| (row.trim_start().chars().next()).is_some_and(|c| SPINNER.contains(c)))
     };
     let state = app.wait_for("the session's row", |state| working(state).is_some());
     crate::sessions_tree::point_at(app, working(&state).unwrap());
@@ -312,8 +306,7 @@ fn another_programs_session_in_the_registry_is_listed() {
     let list = sessions(&state)["list"].as_str().unwrap().to_owned();
     let row = list.lines().find(|row| row.contains("elsewhere")).unwrap();
     assert!(
-        row.trim_start_matches([' ', '│', '├', '└'])
-            .starts_with("▶ elsewhere")
+        row.trim_start().starts_with("▶  elsewhere  outside")
             && (row.ends_with(" 5m") || row.ends_with(" 6m")),
         "{list}"
     );

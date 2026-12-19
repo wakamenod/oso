@@ -44,10 +44,10 @@ fn the_list_names_its_own_marks_and_not_one_in_a_name() {
         let c = text[at..].chars().next().unwrap();
         assert!(MARKS.contains(c), "{c:?} at {at}: {text}");
     }
-    let lead = " │├└";
     let mut start = 0;
-    for row in text.lines() {
-        let first = row.find(|c| !lead.contains(c)).unwrap();
+    for row in text.lines().filter(|row| !row.is_empty()) {
+        start = text[start..].find(row).unwrap() + start;
+        let first = row.find(|c| c != ' ').unwrap();
         let first_char = row[first..].chars().next().unwrap();
         if MARKS.contains(first_char) {
             assert!(marks.contains(&(start + first)), "{row:?}");

@@ -1,6 +1,7 @@
 //! The marks of sessions' states and the faces they are drawn in (ADR 0121, Q5; ADR 0131,
 //! Q5, as amended): one taxonomy for `*Spaces*`, the modeline's marks and the session switches'
-//! rows (ADR 0136, as amended), each state with one mark and one face.
+//! rows (ADR 0136, as amended), each state with one mark. `*Spaces*` colours fewer of them than
+//! the switches do (ADR 0140, "A calm pane, as amended").
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, glyphs and faces out.
 
@@ -22,7 +23,8 @@ pub fn mark(state: State) -> char {
 }
 
 /// What `mark` is drawn as where it stands for its state alone, as in the session switches'
-/// rows (ADR 0136, as amended): its state's [`face`]. `None` for a character no state is
+/// rows (ADR 0136, as amended): a face of its own for each state, by what it means, but a
+/// stopped session's, which is quiet. `None` for a character no state is
 /// marked with.
 pub fn mark_face(mark: char) -> Option<Highlight> {
     match mark {
@@ -37,16 +39,15 @@ pub fn mark_face(mark: char) -> Option<Highlight> {
     }
 }
 
-/// What a state's mark is drawn as (ADR 0131, Q5, as amended): a face of its own for each
-/// state, by what it means, but a stopped session's, which is quiet.
-pub fn face(state: State) -> Highlight {
+/// What a state's mark is drawn as in `*Spaces*` (ADR 0140, "A calm pane, as amended"): in a
+/// colour only where a session waits for the person, failed or works; quiet where nothing asks
+/// for a look; else, `None`, in the text's colour.
+pub(super) fn loud(state: State) -> Option<Highlight> {
     match state {
-        State::NeedsInput(_) => Highlight::SessionAlert,
-        State::Failed => Highlight::SessionFailed,
-        State::Working => Highlight::SessionWorking,
-        State::ReadyForReview => Highlight::SessionReview,
-        State::Done => Highlight::SessionDone,
-        State::Idle => Highlight::SessionIdle,
-        State::Stopped => Highlight::SessionQuiet,
+        State::NeedsInput(_) => Some(Highlight::SessionAlert),
+        State::Failed => Some(Highlight::SessionFailed),
+        State::Working => Some(Highlight::SessionWorking),
+        State::ReadyForReview | State::Done => None,
+        State::Idle | State::Stopped => Some(Highlight::SessionQuiet),
     }
 }

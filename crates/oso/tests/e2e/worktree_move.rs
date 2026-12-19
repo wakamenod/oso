@@ -4,7 +4,8 @@
 //! be that space's. `M` on a space's row says it moves only a worktree. `M` on the worktree's
 //! row opens the prompt holding `Billing`; `RET` moves the worktree there with its session,
 //! which is then in `Billing`. Resumed, the session runs, and `M` again is refused until it is
-//! stopped.
+//! stopped. The worktree and the session are one row (ADR 0140, "A calm pane, as amended"): `k`
+//! on it stops the session and `A` archives it, each saying so, and the worktree stays.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the prompt's
 //! command, the pull requests' move and the row's mark have their own tests.
@@ -18,8 +19,8 @@ use serde_json::Value;
 use super::git_agent::FAKE;
 use super::harness::{App, emergency_dir};
 use super::sessions_tree::point_at;
-use super::spaces::{PrivateRoot, answer, echo, line_starting, list, show_readme};
-use super::worktrees::{Flow, asks};
+use super::spaces::{PrivateRoot, answer, echo, folded_row, list, show_readme};
+use super::worktrees::{Flow, asks, terminal};
 
 /// Makes worktree `tax` of the flow's repository, on branch `billing/tax`.
 fn worktree(flow: &Flow) -> PathBuf {
@@ -60,11 +61,11 @@ fn row_with(state: &Value, text: &str) -> Option<usize> {
     list(state).lines().position(|row| row.contains(text))
 }
 
-/// The worktree's row, if it is marked as maybe space Billing's, its mark before its branch.
+/// The worktree's row, which is its session's too, if it is marked as maybe space Billing's.
 fn marked(state: &Value) -> Option<usize> {
     list(state)
         .lines()
-        .position(|row| row.contains("tax  space Billing?"))
+        .position(|row| row.contains("  tax  space Billing?"))
 }
 
 /// `*Spaces*`, its row holding `text` at point once it is there.
@@ -78,11 +79,45 @@ fn point_at_row(app: &mut App, text: &str) {
     point_at(app, row_with(&state, text).unwrap());
 }
 
+/// `k`, then `A`, on the row the worktree `tax` shares with its session: the session is stopped,
+/// then archived, and the worktree stays.
+fn stopped_then_archived(app: &mut App, tax: &Path) {
+    // Not before its program runs, when there is nothing to stop.
+    app.wait_for("the session idle, its program up", |state| {
+        tax_work(state).is_some_and(|s| s["state"] == "idle")
+            && terminal(state, "*claude: tax-work*")
+                .and_then(|terminal| terminal["rows"].as_array())
+                .is_some_and(|rows| rows.iter().any(|row| row == "fake ready"))
+    });
+    app.send_keys("k");
+    app.wait_for("the session stopped", |state| {
+        echo(state) == "Session tax-work stopped, its worktree kept: r on its row resumes it"
+            && tax_work(state).is_some_and(|s| s["state"] == "stopped")
+    });
+    point_at_row(app, "  tax  tax-work");
+    app.send_keys("A");
+    let state = app.wait_for("the session archived", |state| {
+        echo(state)
+            == "Session tax-work archived, its worktree kept: A on it in Archived brings it back"
+            && row_with(state, "  tax  tax-work").is_none()
+    });
+    assert!(tax.is_dir(), "the worktree stays");
+    assert!(
+        row_with(&state, "▸  1 other worktree").is_some(),
+        "{}",
+        list(&state)
+    );
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_worktree_moves_to_the_space_its_branch_names_with_its_session() {
     let root = PrivateRoot::new("worktree-move-root");
-    let config = format!("\n[spaces]\nroot = \"{}\"\n", root.0.display());
+    // Named here: what `claude` makes of the name would be said over what the keys say.
+    let config = format!(
+        "\n[spaces]\nroot = \"{}\"\nnaming = \"local\"\n",
+        root.0.display()
+    );
     let flow = Flow::with_fake("worktree-move", &config, FAKE);
     let tax = worktree(&flow);
     remembered(&flow, &tax);
@@ -100,23 +135,23 @@ fn a_worktree_moves_to_the_space_its_branch_names_with_its_session() {
     });
     app.send_keys("C-c a s");
     let state = app.wait_for("the repository's space, folded behind", |state| {
-        state["buffer"]["name"] == "*Spaces*" && line_starting(state, " ▸ repo").is_some()
+        state["buffer"]["name"] == "*Spaces*" && folded_row(state, '▸', "repo").is_some()
     });
-    point_at(&mut app, line_starting(&state, " ▸ repo").unwrap());
+    point_at(&mut app, folded_row(&state, '▸', "repo").unwrap());
     app.send_keys("TAB");
     app.wait_for("the worktree's row, marked", |state| {
         marked(state).is_some()
     });
 
     // Off a worktree's row, `M` says what it moves.
-    point_at_row(&mut app, " Billing ─");
+    point_at_row(&mut app, " ▾ Billing");
     app.send_keys("M");
     app.wait_for("the refusal", |state| {
         echo(state) == "M moves a worktree: on a linked worktree's row"
     });
 
     // On it, the prompt holds Billing, and `RET` moves the worktree with its session.
-    point_at_row(&mut app, "tax  space Billing?");
+    point_at_row(&mut app, "  tax  space Billing?");
     app.send_keys("M");
     app.wait_for("the prompt, holding Billing", |state| {
         asks(state).is_some_and(|prompt| prompt.starts_with("Move worktree to space:"))
@@ -129,18 +164,18 @@ fn a_worktree_moves_to_the_space_its_branch_names_with_its_session() {
     assert_eq!(tax_work(&state).unwrap()["space"], "Billing", "{state}");
     assert!(marked(&state).is_none(), "{}", list(&state));
 
-    // Resumed, it runs: `M` is refused. Its row is under the worktree's, folded.
-    point_at_row(&mut app, "tax  billing/tax");
-    app.send_keys("TAB");
-    point_at_row(&mut app, "tax-work");
+    // Resumed, it runs: `M` is refused.
+    point_at_row(&mut app, "  tax  tax-work");
     app.send_keys("r");
     app.wait_for("the session running", |state| {
         tax_work(state).is_some_and(|s| s["state"] != "stopped")
     });
-    point_at_row(&mut app, "tax  billing/tax");
+    point_at_row(&mut app, "  tax  tax-work");
     app.send_keys("M");
     app.wait_for("refused while it runs", |state| {
         echo(state) == "Worktree tax has a session running: stop it first"
     });
+
+    stopped_then_archived(&mut app, &tax);
     flow.exit_with(0);
 }

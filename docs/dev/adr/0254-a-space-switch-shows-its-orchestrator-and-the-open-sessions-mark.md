@@ -1,6 +1,6 @@
 # 0254. A space switch shows its orchestrator, and `*Spaces*` marks the open session
 
-- Status: Accepted, amended by 0292
+- Status: Accepted, amended by 0292 and 0140 ("A calm pane, as amended", 2026-12-19)
 - Date: 2026-12-08
 
 ## Context

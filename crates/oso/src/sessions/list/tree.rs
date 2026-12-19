@@ -1,55 +1,31 @@
 //! The tree of `*Spaces*` (ADR 0131, step 2; ADR 0136, step 2): each open issue space, its
 //! repositories, the worktrees it shows of each, the main checkout first and then the newest
-//! made, and the sessions in each, the most urgent first. A space of one repository shows its
-//! worktrees right under its own row. An external session in a worktree of the tree is listed
-//! under it, quiet; every other one goes in `Other projects`, by the repository or directory it
-//! runs in. A worktree with no session and no change for a week goes in its repository's quiet
-//! row; closed spaces go in `Archived spaces`, their sessions with the archived ones. A
-//! worktree's row never moves when a state changes, and a space behind the one in front stays
-//! folded while its sessions work or need input (ADR 0140, amending ADR 0136, Q4): urgency
-//! shows in the marks, and the roll-ups of a worktree, a repository and a space. Permanent
-//! spaces come first, each saying so (ADR 0275).
+//! made, and the sessions in each, the most urgent first. A worktree of one session is one row
+//! (ADR 0140, "A calm pane, as amended"). An external session in a worktree of the tree is
+//! listed under it, quiet; every other one goes in `Other projects`. The worktrees with no
+//! session and no pull request go in a folded row of their repository's; closed spaces go in
+//! `Archived spaces`, their sessions with the archived ones. A space's row never moves when a
+//! state changes, nor does a worktree's: urgency shows in the marks, and in the roll-ups of what
+//! is folded. Permanent spaces come first, each saying so (ADR 0275).
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 
 mod choose;
-mod headings;
 mod order;
+mod rest;
 mod shown;
 mod space;
 mod worktree;
 
 pub use choose::{SpaceInput, space_rows};
-use headings::{heading, named_heading, section};
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Instant, SystemTime};
 
-use oso_core::syntax::Highlight;
-
-use super::{
-    Entry, Fold, Group, Key, LEAD, Line, List, Rendered, Row, cells, cut, cut_middle, face, mark,
-    order, pad, rank, unmarked,
-};
+use super::{Entry, List, Page, Rendered, unmarked};
 use crate::sessions::recap::clean;
 use crate::sessions::spaces::SpaceId;
-use crate::sessions::state::State;
-
-/// How long a worktree with no session stays unchanged before it goes in the quiet row.
-pub const QUIET_AFTER: Duration = Duration::from_secs(7 * 86_400);
-
-/// The indents of the tree's rows, by depth, each beginning with the bar's cell ([`LEAD`]): a
-/// space's, a repository's or a one-repository space's worktree's, a worktree's of a space of
-/// several, and their sessions', whose guides follow (ADR 0140).
-const INDENT: [&str; 5] = [" ", "   ", "     ", "       ", "         "];
-
-/// The indent of an archived session's row, and of one in `Other projects`.
-const SESSION: &str = "     ";
-const OTHER_SESSION: &str = "       ";
-
-/// What a section's row draws from its name to its roll-up (ADR 0140).
-const RULE: char = '─';
 
 /// A project of the tree: a repository with a space in this oso.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -70,7 +46,7 @@ pub struct Worktree {
     pub primary: bool,
     /// When it was made: the newest come first after the main checkout.
     pub made: Option<SystemTime>,
-    /// When git last changed in it, for the quiet row.
+    /// When git last changed in it, for the age of one with no session.
     pub active: Option<SystemTime>,
     /// Its branch's open pull request, as its row shows it (ADR 0127, step 5b-2), else the
     /// merged or closed one a space's record holds of it (ADR 0243).
@@ -118,8 +94,6 @@ pub struct Tree {
     pub closed: Vec<ClosedSpace>,
     /// The space in front.
     pub front_space: Option<SpaceId>,
-    /// The worktree, or project root, the space in front showed last.
-    pub front: Option<PathBuf>,
     /// The wall-clock time the render's `now` stands for, for worktrees' activity.
     pub wall: Option<SystemTime>,
 }
@@ -141,27 +115,27 @@ type Placed<'e> = Vec<Vec<Vec<&'e Entry>>>;
 /// What the tree calls a session, as the session switches list it (ADR 0136, as amended).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TreeName<'e> {
-    /// Its row's label: its title where its name is its worktree's (ADR 0140, Q2), else its
-    /// name; without the marks a row may not begin with.
+    /// Its title where its name is its worktree's (ADR 0140, Q2), else its name; without the
+    /// marks a row may not begin with.
     pub label: &'e str,
-    /// What its row shows after its label in its space's own directory: `orchestrator`, or
-    /// `earlier` for one it replaced (ADR 0136, step 3).
+    /// What it is in its space's own directory: `orchestrator`, or `earlier` for one it
+    /// replaced (ADR 0136, step 3).
     pub tag: Option<&'static str>,
 }
 
 impl List {
-    /// The projects and worktrees the tree shows, and the space in front (ADR 0131). When the
-    /// space in front changes, every other space folds again, whatever was chosen (ADR 0140).
+    /// The projects and worktrees the tree shows, and the space in front (ADR 0131). What the
+    /// person folded or opened stays so when the space in front changes (ADR 0140, "A calm pane,
+    /// as amended").
     pub fn set_tree(&mut self, tree: Tree) {
         if tree.front_space != self.tree.front_space {
-            self.chosen
-                .retain(|id, _| tree.front_space.as_ref() == Some(id));
+            self.folds.look_again();
         }
         self.tree = tree;
     }
 
-    /// What the tree calls each of `entries`, in order, as its rows show them, whatever the
-    /// list is grouped by.
+    /// What each of `entries` is called where its worktree is not beside it, in order, whatever
+    /// the list is grouped by.
     pub fn tree_names<'e>(&self, entries: &'e [Entry]) -> Vec<TreeName<'e>> {
         let spaces = &self.tree.spaces;
         let worktrees = by_depth(spaces);
@@ -193,7 +167,6 @@ impl List {
 
     /// The tree of `entries` for a window `width` cells wide, ages as of `now`.
     pub(super) fn render_tree(&self, entries: &[Entry], width: usize, now: Instant) -> Rendered {
-        let mut out = Rendered::default();
         let spaces = &self.tree.spaces;
         let mut orchestrators: Vec<Vec<&Entry>> = vec![Vec::new(); spaces.len()];
         let mut placed: Vec<Placed<'_>> = spaces
@@ -209,7 +182,6 @@ impl List {
         let mut other_at: HashMap<&[u8], usize> = HashMap::new();
         let mut archived = Vec::new();
         let worktrees = by_depth(spaces);
-        title(&mut out, entries, width);
         for entry in entries {
             match place(&worktrees, &self.tree, entry) {
                 Place::Worktree(s, p, w) => placed[s][p][w].push(entry),
@@ -226,153 +198,14 @@ impl List {
                 Place::Archived => archived.push(entry),
             }
         }
-        for ((space, placed), orchestrator) in spaces.iter().zip(&placed).zip(&orchestrators) {
-            self.space(&mut out, (space, orchestrator), placed, width, now);
+        let mut page = Page::new(self, width, now);
+        page.in_space = true;
+        for ((space, placed), orchestrators) in spaces.iter().zip(&placed).zip(&orchestrators) {
+            page.space(space, orchestrators, placed);
         }
-        self.other(&mut out, &mut other, width, now);
-        self.archived(&mut out, &archived, width, now);
-        self.closed(&mut out, width);
-        out
+        page.rest(&mut other, &archived);
+        page.out
     }
-
-    /// A session's row in the tree: its worktree is the row above, so it says no place.
-    fn session(
-        &self,
-        out: &mut Rendered,
-        entry: &Entry,
-        indent: &'static str,
-        waiting: usize,
-        width: usize,
-        now: Instant,
-    ) {
-        Row::new(entry, indent, self.beat, waiting).render(out, width, now);
-    }
-
-    /// `Other projects`, folded by default, by directory, each folded too.
-    fn other(
-        &self,
-        out: &mut Rendered,
-        other: &mut [(&Path, Vec<&Entry>)],
-        width: usize,
-        now: Instant,
-    ) {
-        if other.is_empty() {
-            return;
-        }
-        let total: usize = other.iter().map(|(_, sessions)| sessions.len()).sum();
-        let working = other
-            .iter()
-            .flat_map(|(_, sessions)| sessions)
-            .filter(|e| e.state == State::Working)
-            .count();
-        let right = if working > 0 {
-            format!("{} {working}  {total}", mark(State::Working))
-        } else {
-            total.to_string()
-        };
-        let folded = self.folded(&Fold::Group(Group::Other));
-        let head = format!("{LEAD}{} ", if folded { '▸' } else { '▾' });
-        let roll = Some((right, Highlight::SessionQuiet));
-        section(
-            out,
-            (&head, "Other projects", None, None),
-            roll,
-            (width, false),
-            Line::Header(Group::Other),
-        );
-        if folded {
-            return;
-        }
-        other.sort_by_cached_key(|(dir, _)| dir_name(dir));
-        for (dir, sessions) in other.iter_mut() {
-            let group = Group::OtherDir(dir.to_path_buf());
-            let folded = self.folded(&Fold::Group(group.clone()));
-            let head = format!("{}{} ", INDENT[1], if folded { '▸' } else { '▾' });
-            let name = format!("{} ({})", dir_name(dir), sessions.len());
-            heading(out, (&head, &name), None, width, Line::Header(group));
-            if !folded {
-                sessions.sort_by(|a, b| order(a).cmp(&order(b)));
-                for entry in sessions.iter() {
-                    self.session(out, entry, OTHER_SESSION, 0, width, now);
-                }
-            }
-        }
-    }
-
-    /// Archived sessions, last and folded, each saying its place.
-    fn archived(&self, out: &mut Rendered, archived: &[&Entry], width: usize, now: Instant) {
-        if archived.is_empty() {
-            return;
-        }
-        let folded = self.folded(&Fold::Group(Group::Archived));
-        let head = format!("{LEAD}{} ", if folded { '▸' } else { '▾' });
-        let count = Some((archived.len().to_string(), Highlight::SessionQuiet));
-        section(
-            out,
-            (&head, "Archived", None, None),
-            count,
-            (width, false),
-            Line::Header(Group::Archived),
-        );
-        if folded {
-            return;
-        }
-        let mut archived = archived.to_vec();
-        archived.sort_by(|a, b| order(a).cmp(&order(b)));
-        for entry in archived {
-            let row = Row {
-                place: true,
-                ..Row::new(entry, SESSION, super::Beat::default(), 0)
-            };
-            row.render(out, width, now);
-        }
-    }
-}
-
-/// The tree's first row (ADR 0140): the pane's name, and at the right the three most urgent
-/// states among oso's own sessions that ask something of the person, each with its count.
-fn title(out: &mut Rendered, entries: &[Entry], width: usize) {
-    let mut counts = [0_usize; 5];
-    for entry in entries {
-        let rank = usize::from(rank(entry.state));
-        if matches!(entry.key, Key::Hosted(_)) && !entry.archived && rank < counts.len() {
-            counts[rank] += 1;
-        }
-    }
-    let states = [
-        State::NeedsInput(crate::sessions::state::Reason::Permission),
-        State::Failed,
-        State::Working,
-        State::ReadyForReview,
-        State::Done,
-    ];
-    let shown: Vec<(State, usize)> = (states.into_iter().zip(counts))
-        .filter(|(_, n)| *n > 0)
-        .take(3)
-        .collect();
-    let mut right = String::new();
-    let mut marks = Vec::new();
-    for (state, n) in &shown {
-        if !right.is_empty() {
-            right.push_str("  ");
-        }
-        marks.push((right.len(), mark(*state), face(*state)));
-        let _ = std::fmt::Write::write_fmt(&mut right, format_args!("{} {n}", mark(*state)));
-    }
-    let name = format!("{LEAD}Spaces");
-    let text = pad(&name, width.saturating_sub(cells(&right))) + &right;
-    let at = text.len() - right.len();
-    let mut spans = vec![(LEAD.len()..name.len(), Highlight::SessionSpace)];
-    for (offset, mark, face) in marks {
-        spans.push((at + offset..at + offset + mark.len_utf8(), face));
-    }
-    let own = at..text.len();
-    out.push_marked(
-        &cut(&text, width),
-        Line::Title,
-        &spans,
-        std::slice::from_ref(&own),
-    );
 }
 
 /// Where `entry` goes: with the archived sessions when it or its space is; under the deepest
@@ -502,14 +335,6 @@ fn by_depth(spaces: &[SpaceRows]) -> Vec<(usize, usize, usize, &[u8])> {
     all
 }
 
-/// The most urgent of `sessions`, oso's own before an external one in the same state.
-fn worst<'e>(sessions: &[&'e Entry]) -> Option<&'e Entry> {
-    sessions
-        .iter()
-        .copied()
-        .min_by_key(|e| (rank(e.state), matches!(e.key, Key::External(_))))
-}
-
 /// A directory's last name, as the tree shows it: cleaned as a recap is, as a path from git
 /// or Claude Code's registry may hold any character.
 fn dir_name(path: &Path) -> String {
@@ -525,4 +350,4 @@ mod marks_tests;
 #[cfg(test)]
 mod names_tests;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

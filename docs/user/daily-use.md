@@ -605,45 +605,53 @@ buffer or composer changes it. A session starts the agent channel, which its too
 ### The spaces pane
 
 `*Spaces*` shows in a window 44 columns wide at the frame's left while you have sessions;
-a frame with no room for that narrows it, down to 24 columns. It is a
-tree: each space, its repositories, the worktrees the space uses of each (the main checkout
-first, then the newest), and the sessions in each, one line each. Each level has a form of its
-own: a space's row is a section header on a band, with a rule to its most urgent state; a
-repository's name ends with `/`; a worktree's row starts with its fold (`▾` open, `▸` folded)
-and has its sessions' most urgent mark at the right; a session hangs from its worktree on a
-guide (`├`, `└`) and starts with its own mark. A session named after its worktree shows its
-title (the conversation's topic) instead. A space of one repository
-lists its worktrees right under its own row. While another space is in front, a space is
-folded, even while its sessions work or need you (its row's mark shows that); each time the
-space in front changes, the others fold again. Closed spaces wait in a folded
-`Archived spaces` group. Each line has a mark, a name, and how long since it last changed state (`now` under
-a minute). A worktree's mark is its most urgent session's. Worktrees made with git outside oso
-show too, and those untouched for a week wait in a folded `quiet` row. `s` groups the
-sessions by state instead. A session that needs you takes a second line with the question it
-asks, and a stopped one that could not resume one with the reason. Marks are coloured by what they ask of you:
-red needs you, amber works (its mark turns while it is in view), green is done, grey is idle.
-The marks, at a row's start and at its right edge, the same marks in the session switches'
-rows and the header's counts, and a fold's `▼` in any buffer, are drawn as small pictures; the text is still the character, for copying and search. `[ui] marks = "text"` in `config.toml`
-draws the characters instead.
-Sessions run outside oso are listed too, all in grey: under their worktree, or in a folded
-`Other projects` group. The worktree you are in has its name in an accent colour and a faint
-band behind its rows. The session your window shows has a stronger band of its own and its name
-in that accent colour, whether the pane has your keys or not; each time it changes, its space,
-repository and worktree open so that its row is in sight.
+a frame with no room for that narrows it, down to 24 columns. It lists your spaces, each name in
+bold with its sessions under it: the orchestrator, then those in the main checkout, then each
+worktree's, the newest first. In a space of several repositories they are under their repository's
+name, which ends with `/`. `▾` marks what is open and `▸` what is folded.
+
+A session is one line: its mark, its name, and at the right how long since it last changed state
+(`now` under a minute). `done`, `failed`, `to review` or `stopped` comes before the age where the
+mark may not tell. A session that needs you takes a second line with what it waits for, such as
+`approval · Bash`, and a stopped one that could not resume takes one with the reason. A worktree
+and its only session are one row, called by the worktree's name; a worktree of several sessions is
+a heading over them. After a name, dim, come a pull request, a branch or a session's own name that
+says more than the row's name, `unasked` for a session an agent started without asking you, and
+`outside` for one run outside oso. `may be old` before an age says that the session's terminal is
+scrolled back and oso could not read its screen. Worktrees with no session wait in a folded
+`N other worktrees`, but for those with a pull request.
+
+The space you are in shows all it has. Another opens by itself while a session in it works, needs
+you, failed or is done and not seen, and shows only those, with `2 more` at its right for the
+rest; then it folds again to one dim line with how many sessions it has. A folded row says at its
+right what is busy in it. What you fold or open by hand stays so, until `S-TAB`. While the pane
+has your keys, nothing opens or folds by itself, and the order of spaces never changes by what
+sessions do.
+
+Only a few things have a colour: the marks of sessions that need you (amber), failed (red) or work
+(green; the mark turns while it is in view), what a session waits for, and the row of the session
+your window shows, which has a faint fill and an accent bar at its left edge. Each time that
+session changes, what holds it opens so that its row is in sight.
+
+Sessions run outside oso are listed too, under their worktree, or in a folded `Other projects`
+group with the name of their directory. Closed spaces wait in a folded `Archived spaces` group.
+`s` groups the sessions by state instead. The marks, at a row's start and at its right edge, the
+same marks in the session switches' rows and the header's counts, and a fold's `▼` in any buffer,
+are drawn as small pictures; the text is still the character, for copying and search. `[ui] marks =
+"text"` in `config.toml` draws the characters instead.
 
 `C-c a s` (or `C-c C-p` in a session's terminal) moves you into the pane; pressing it again, or
 `q`, takes you back to the window you came from, and `C-u C-c a s` hides the pane. While the
-pane has your keys, the row at point has an accent band and an accent bar at its left edge, and the
-pane's header says `q back · TAB fold · ? keys`; otherwise it says `C-c a s to enter`, or the
-key you bound `sessions` to. A
-click on the pane moves you into it at that row; a second click, or `RET`, acts on the row. A
+pane has your keys, the row at point has an accent fill and the bar, and the pane's header says
+`q back · TAB fold · ? keys`; otherwise it says `C-c a s to enter`, or the key you bound `sessions`
+to. A click on the pane moves you into it at that row; a second click, or `RET`, acts on the row. A
 click on a `▾` or `▸` folds.
 The
 header shows `⚠ N` while sessions need input and `● N` while sessions are done or ready for
 review. When a session needs you and you are looking elsewhere, oso says so in the echo area
 and asks the desktop for your attention. In the pane, a session waiting for your answer (a
-permission, a question, a plan) blinks: its mark and name, and the `⚠` of its worktree and its
-space, even folded, until you answer or show it.
+permission, a question, a plan) blinks: its mark, or that of the folded row it is in, until you
+answer or show it.
 
 In `*Spaces*`:
 
@@ -652,8 +660,8 @@ In `*Spaces*`:
 | `RET` | Show the session on this row. On a space, go to it; on a closed one, open it again. On a worktree, show its session, or go to its space, or find a file in it when it has neither. On a repository or a group, fold it. |
 | `n`, `p` | Next and previous row. |
 | `M-n`, `M-p` | Next and previous space, repository, worktree or group. |
-| `TAB` | Fold or unfold a space, a repository, a worktree or a group. |
-| `S-TAB` | Fold everything to the spaces, then open down to the worktrees, then open everything, in turn. |
+| `TAB` | Fold or unfold a space, a repository, a worktree, a group or the sessions nested under a session. On a space that shows only its busy sessions, open the rest. |
+| `S-TAB` | Fold every space, then open everything in them, then let them open and fold by themselves again, in turn. |
 | `<right>`, `<left>` | Open a folded row, or go into an open one; fold an open row, or go to the row this one is under. |
 | `q` | Back to the window you came from. |
 | `a` | Add a repository to the space in front. |
@@ -676,8 +684,11 @@ In `*Spaces*`:
 | `y` | Copy the address of the pull request `o` opens. |
 | `?` | Say what the marks mean, and these keys. |
 
-A worktree's row shows its branch's open pull request beside the branch, with its review and
-checks. Once its newest pull request is merged or closed, the row says `PR #12 landed`,
+On a row that is a worktree's and its session's at once, the keys act on the session: `k` stops it
+and `A` archives it, and neither touches the worktree, as the echo area says. `M`, `o` and `y` act
+on the worktree, and `c` starts another session in it.
+
+A worktree's row shows its branch's open pull request, with its review and checks. Once its newest pull request is merged or closed, the row says `PR #12 landed`,
 `PR #12 merged into develop, not landed`, `PR #12 merged` until oso has judged it, or `PR #12
 closed`, from what oso kept of the space's pull requests (see `C-c a p` below, and "Merged is
 not always done").
@@ -755,7 +766,7 @@ read a space:
 | | `space-delete` | Delete a closed space, by completion, as `D` on its row of `*Spaces*` does: `*delete: spaces*` shows the plan, naming the space with its issue, how long it has been closed, whether `handoff.md` is in its directory, its instructions, and where its directory goes, into `.deleted` beside it as `SLUG-YYYYMMDD`. `x` or `y` asks once; `q` leaves. On `y`, the directory moves there, the instructions are copied into it as `instructions.md`, and the space's record, its pull requests and its archived sessions' records are forgotten; their conversations stay in Claude Code's files. Refused while the space holds a worktree or a session not archived. oso never removes anything in `.deleted`: empty it yourself. A new space never takes a deleted one's slug. |
 | | `spaces-delete-closed` | The same plan for every space closed 30 days ago or more, or a prefix argument's days (`C-u 0` for all), but permanent ones: one question deletes them all. A space that still holds a worktree is listed as kept. |
 | `f` | `space-finish` | Finish the space in front: `*finish: SPACE*` shows the plan, its worktrees fetched and read first. A worktree whose branch landed, with nothing uncommitted and nothing on this machine only, is marked `x` and removed, naming what git ignores there, which goes with it; every other is kept, saying why; its branch is kept either way. Then its sessions, all archived, the busy ones named, and their buffers. In the plan, `m` turns the worktree on its line: one marked `x` is kept, and one kept only as its branch has not landed or holds commits on no remote is removed, its branch kept; `x` or `y` asks once, naming the busy sessions it stops and how many worktrees you marked; `g` reads it again, keeping your marks; `q` leaves. On `y`, its sessions are stopped and archived, the marked worktrees removed one by one, each checked again, and the space closed. A session that holds a draft or runs a background shell is never stopped, and keeps the space open. A permanent space is not finished. A closed space's row in `Archived spaces` says how many worktrees it kept. |
-| `P` | `space-toggle-permanent` | Mark the space permanent, or no longer: a space that lasts, such as one that coordinates others. `*Spaces*` lists permanent spaces first, each marked `(permanent)`; no agent closes one, and `c`, or `A` on its row, asks you first. |
+| `P` | `space-toggle-permanent` | Mark the space permanent, or no longer: a space that lasts, such as one that coordinates others. `*Spaces*` lists permanent spaces first, each marked `permanent`; no agent closes one, and `c`, or `A` on its row, asks you first. |
 | `o` | `space-orchestrator-start` | Start the space's orchestrator again, the session you talk to about the work, in the space's directory, with each trusted repository as a working directory. `C-u` makes a space directory that is gone again at its place. |
 | `O` | `space-orchestrator-replace` | Replace the orchestrator by a new one that takes over from it, once it is idle: the old one is stopped and kept as `NAME-was-N`, and the new one is told to read `handoff.md` first. Asks first when there is no `handoff.md`. |
 

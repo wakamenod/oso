@@ -95,19 +95,10 @@ impl App {
         let front_space = (self.watch.spaces.current())
             .and_then(|at| self.watch.spaces.get(at))
             .map(|space| space.id().clone());
-        // The worktree of the session the space in front showed last.
-        let front = self
-            .watch
-            .spaces
-            .current()
-            .and_then(|at| self.watch.spaces.get(at)?.last_session)
-            .and_then(|buffer| self.hosting.table().by_buffer(buffer))
-            .map(|session| super::place(session).to_path_buf());
         Tree {
             spaces,
             closed,
             front_space,
-            front,
             wall: Some(SystemTime::now()),
         }
     }

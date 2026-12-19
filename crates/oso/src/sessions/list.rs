@@ -1,9 +1,9 @@
-//! `*Spaces*` (ADR 0121, Q6, step 3): sessions grouped by state, in the taxonomy's order, or by
-//! space; pinned first in a group; nested under the session that started them; archived last,
+//! `*Spaces*` (ADR 0121, Q6, step 3): sessions by space, or grouped by state, in the taxonomy's
+//! order; pinned first in a group; nested under the session that started them; archived last,
 //! folded. Rendered to the window's width, with a map from each line to what it shows. A session
-//! takes one line at any width (ADR 0131): its mark, its name cut in the middle, its place where
-//! there is room, its age at the right edge; and a second, its reason, only where it needs input,
-//! failed, did not resume, has nested sessions that need input, or may show an old state.
+//! takes one line at any width (ADR 0131): its mark, its name cut in the middle, what else it says
+//! where there is room, its age at the right edge; and a second only where it waits for the
+//! person or did not resume (ADR 0140, "A calm pane, as amended").
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, so
 //! that the board ADR 0126 plans is a second renderer of the same model.
@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use oso_core::syntax::Highlight;
 
+use super::spaces::SpaceId;
 use super::state::State;
 use super::worker::SessionKey;
 
@@ -28,38 +29,9 @@ pub const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦'
 /// The marks a row of the list begins with, after its indent: `n` and `p` move between them.
 pub use crate::commands::agent_sessions::ROW_MARKS as MARKS;
 
-/// What a row of the list may have before its mark: the guides of a session's row (ADR 0140).
-pub use crate::commands::agent_sessions::{GUIDES, OPEN_MARK};
-
-/// The fewest cells a place is shown in after a name; with less room it is left out.
-const PLACE_FROM: usize = 6;
-
-/// Below this width, a row's age gives way to its name (ADR 0131, Q7).
-const AGE_GIVES_WAY_BELOW: usize = 36;
-
-/// The cells of a name that keep its row's age, in a pane under [`AGE_GIVES_WAY_BELOW`].
-const NAME_KEPT: usize = 12;
-
-/// What a row `width` wide shows of `age` after `head` cells: all of it, unless the pane is
-/// under 36 columns and it would cut `name` below 12 cells, or below its length if shorter.
-pub(super) fn shown_age(age: String, width: usize, head: usize, name: &str) -> String {
-    if width >= AGE_GIVES_WAY_BELOW {
-        return age;
-    }
-    let room = width.saturating_sub(head + cells(&age) + 1);
-    if room >= cells(name).min(NAME_KEPT) {
-        age
-    } else {
-        String::new()
-    }
-}
-
 /// The first cell of every row, where the bar at point goes while the pane is selected
 /// (ADR 0140).
 pub const LEAD: &str = " ";
-
-/// How far a nested session is indented under its parent, past [`LEAD`].
-const NESTED: &str = "   ";
 
 /// A row of the list: a session oso hosts, or one it read from Claude Code's registry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -77,7 +49,7 @@ pub struct Entry {
     /// Its space's name, as rows and completions show it.
     pub space: String,
     /// Its space, which places it in the tree (ADR 0136).
-    pub space_id: Option<crate::sessions::spaces::SpaceId>,
+    pub space_id: Option<SpaceId>,
     /// Its branch, in a trusted project only.
     pub branch: Option<String>,
     pub state: State,
@@ -139,19 +111,15 @@ pub struct Rendered {
     pub blinking: Vec<usize>,
     /// The lines drawn on a band (ADR 0140).
     pub bands: SpaceBands,
-    /// How deep the tree shows open: 0 its spaces, 1 down to its worktrees, 2 a worktree's
-    /// sessions too, from which `S-TAB` goes on (ADR 0140).
-    pub open_to: u8,
+    /// The rows that are a worktree's and its only session's at once, in order: the line, the
+    /// space and the worktree, for the keys that act on a worktree.
+    pub merged: Vec<(usize, SpaceId, PathBuf)>,
 }
 
-/// The lines of the list drawn on a band (ADR 0140), by line from 0, in order.
+/// What of the list is drawn on a fill (ADR 0140), by line from 0, in order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SpaceBands {
-    /// A section's row: a space's, `Other projects`', `Archived`'s.
-    pub sections: Vec<usize>,
-    /// The front worktree's rows.
-    pub tint: Vec<usize>,
-    /// The rows of the session the tree's window shows: its row and its reason's.
+    /// The rows of the session the tree's window shows: its row and the line under it.
     pub shown: Vec<usize>,
     /// On the lit beat of the blink, the cells of each blinking line drawn inverse: its line
     /// and its columns, by line in order (ADR 0140, as amended).
@@ -187,28 +155,14 @@ impl Beat {
             && self.watched != Some(entry.key);
         waits.then_some(lit)
     }
-
-    /// The beat a roll-up of `sessions` blinks on: while one of them blinks, which needs input
-    /// and so is its most urgent.
-    pub(super) fn roll_blinks(self, sessions: &[&Entry]) -> Option<bool> {
-        sessions.iter().find_map(|e| self.blinks(e))
-    }
 }
 
 /// The list's own state: its grouping and what the person folded.
 #[derive(Debug, Default)]
 pub struct List {
     grouping: Grouping,
-    /// Folds toggled from their default: the archived group starts folded, the rest open.
-    toggled: HashSet<Fold>,
-    /// Spaces the person folded or opened, or `S-TAB` set, kept whatever their default comes
-    /// to, until the space in front changes: then all but its are dropped (ADR 0140).
-    chosen: HashMap<crate::sessions::spaces::SpaceId, bool>,
-    /// Whether each space was folded when the tree was last made, which `TAB` turns over.
-    shown: std::cell::RefCell<HashMap<crate::sessions::spaces::SpaceId, bool>>,
-    /// Folds `S-TAB` set, whatever their default: folded or open (ADR 0140). `TAB` turns one
-    /// over.
-    set: HashMap<Fold, bool>,
+    /// What shows and what is folded, by itself or by hand.
+    folds: Folds,
     /// The spinner's frame and the blink's beat.
     beat: Beat,
     /// What the tree shows besides sessions.
@@ -262,83 +216,35 @@ impl List {
         };
     }
 
+    /// Whether the pane has the person's keys: nothing in it opens or folds by itself then.
+    /// Called before each drawing.
+    pub fn hold(&mut self, held: bool) {
+        self.folds.hold(held);
+    }
+
     /// `TAB` on `line`: folds or opens its group, space, repository or worktree, or the
     /// session's nested sessions. A closed space's row folds nothing.
     pub fn fold(&mut self, line: &Line) {
         let fold = match line {
             Line::Header(group) => Fold::Group(group.clone()),
             Line::Session(key) => Fold::Nested(*key),
-            Line::Space(id) => {
-                let folded = self.shown.borrow().get(id).copied().unwrap_or(false);
-                self.chosen.insert(id.clone(), !folded);
-                return;
-            }
+            Line::Space(id) => return self.folds.turn_space(id),
             Line::Repository(id, root) => Fold::Repository(id.clone(), root.clone()),
             Line::Worktree(id, path) => Fold::Worktree(id.clone(), path.clone()),
-            Line::ClosedSpace(_) | Line::Title => return,
+            Line::ClosedSpace(_) | Line::Blank => return,
         };
-        if let Some(folded) = self.set.get_mut(&fold) {
-            *folded = !*folded;
-            return;
-        }
-        if !self.toggled.remove(&fold) {
-            self.toggled.insert(fold);
-        }
+        self.folds.turn(fold);
     }
 
-    fn folded(&self, fold: &Fold) -> bool {
-        let default = matches!(
-            fold,
-            Fold::Group(
-                Group::Archived
-                    | Group::ArchivedSpaces
-                    | Group::Other
-                    | Group::OtherDir(_)
-                    | Group::Quiet(..)
-            )
-        );
-        self.folded_as(fold, default)
-    }
-
-    /// Whether space `id` is folded: as the person chose, else `default`. Noted for `TAB`.
-    fn space_folded(&self, id: &crate::sessions::spaces::SpaceId, default: bool) -> bool {
-        let folded = self.chosen.get(id).copied().unwrap_or(default);
-        self.shown.borrow_mut().insert(id.clone(), folded);
-        folded
-    }
-
-    /// Whether `fold` is folded, when it is `default` until the person toggles it or `S-TAB`
-    /// sets it.
-    fn folded_as(&self, fold: &Fold, default: bool) -> bool {
-        match self.set.get(fold) {
-            Some(folded) => *folded,
-            None => default != self.toggled.contains(fold),
+    /// `S-TAB` (ADR 0140, "A calm pane, as amended"): every space folded, then everything in
+    /// them open, then as the list has it by itself, in turn. False, and nothing folds, while
+    /// the list is by state.
+    pub fn cycle_folds(&mut self) -> bool {
+        let tree = self.grouping == Grouping::Tree;
+        if tree {
+            self.folds.turn_all();
         }
-    }
-
-    /// `S-TAB` (ADR 0140): the tree folded to its spaces, then open down to its worktrees,
-    /// then everything, in turn, from `open_to`, how deep it showed open when last rendered
-    /// ([`Rendered::open_to`]). False, and nothing folds, while the list is by state.
-    pub fn cycle_folds(&mut self, open_to: u8) -> bool {
-        if self.grouping != Grouping::Tree {
-            return false;
-        }
-        let next = (open_to + 1) % 3;
-        for space in &self.tree.spaces {
-            self.chosen.insert(space.id.clone(), next == 0);
-            if next == 0 {
-                continue;
-            }
-            for project in &space.projects {
-                let repository = Fold::Repository(space.id.clone(), project.root.clone());
-                self.set.insert(repository, false);
-                for worktree in &project.worktrees {
-                    let fold = Fold::Worktree(space.id.clone(), worktree.path.clone());
-                    self.set.insert(fold, next == 1);
-                }
-            }
-        }
-        true
+        tree
     }
 
     /// The list of `entries` for a window `width` cells wide, ages as of `now`: the tree, or
@@ -347,52 +253,26 @@ impl List {
         if self.grouping == Grouping::Tree {
             return self.render_tree(entries, width, now);
         }
-        let mut out = Rendered::default();
-        let groups = self.groups(entries);
-        for (group, members) in &groups {
-            let folded = self.folded(&Fold::Group(group.clone()));
-            let header = format!(
-                "{LEAD}{} {} {}",
-                if folded { '▸' } else { '▾' },
-                group_name(group),
-                members
-                    .iter()
-                    .map(|(_, nested)| 1 + nested.len())
-                    .sum::<usize>()
-            );
-            let fold = LEAD.len()..LEAD.len() + '▾'.len_utf8();
-            out.push_marked(
-                &cut(&header, width),
-                Line::Header(group.clone()),
-                &[],
-                &[fold],
-            );
-            if folded {
-                continue;
-            }
-            for (parent, nested) in members {
-                let waiting = nested
-                    .iter()
-                    .filter(|entry| matches!(entry.state, State::NeedsInput(_)))
-                    .count();
-                let row = Row {
-                    place: true,
-                    ..Row::new(parent, LEAD, self.beat, waiting)
-                };
-                row.render(&mut out, width, now);
-                if self.folded(&Fold::Nested(parent.key)) {
-                    continue;
-                }
-                for entry in nested {
-                    let row = Row {
-                        place: true,
-                        ..Row::new(entry, NESTED, self.beat, 0)
-                    };
-                    row.render(&mut out, width, now);
+        let mut page = Page::new(self, width, now);
+        for (group, members) in self.groups(entries) {
+            let folded = self.folds.folded(&Fold::Group(group.clone()));
+            let count: usize = members.iter().map(|(_, nested)| 1 + nested.len()).sum();
+            page.heading(Heading {
+                line: Line::Header(group.clone()),
+                depth: 0,
+                folded,
+                name: group_name(&group),
+                tags: &[],
+                edge: Edge::Says(count.to_string()),
+                quiet: folded,
+            });
+            if !folded {
+                for (top, nested) in &members {
+                    page.family(top, nested, page::under(0), |entry| (None, placed(entry)));
                 }
             }
         }
-        out
+        page.out
     }
 
     /// The groups in their order, each with its top-level sessions in order, and under each
@@ -507,8 +387,7 @@ fn group_name(group: &Group) -> &str {
         Group::State(5) => "Idle",
         Group::State(_) => "Stopped",
         Group::Other => "Other projects",
-        Group::Quiet(..) => "quiet",
-        Group::OtherDir(_) => "",
+        Group::Quiet(..) => "",
         Group::Archived => "Archived",
         Group::ArchivedSpaces => "Archived spaces",
     }
@@ -536,30 +415,30 @@ pub fn age_of(ago: Duration) -> String {
 }
 
 mod cells;
-mod marks;
-mod push;
-use cells::{cells, pad};
-pub use cells::{cut, cut_middle, unmarked};
-pub use marks::{face, mark, mark_face};
-
+mod folds;
 mod lines;
-mod row;
+mod marks;
+mod page;
+mod push;
 mod tree;
 
-use lines::Fold;
+use cells::cells;
+pub use cells::{cut, cut_middle, unmarked};
+use folds::{Extent, Fold, Folds};
 pub use lines::{Group, Line, point_line};
-use row::Row;
+pub use marks::{mark, mark_face};
+use page::{Edge, Heading, Page, placed};
 pub use tree::{ClosedSpace, Project, SpaceInput, SpaceRows, Tree, Worktree, space_rows};
 
 #[cfg(test)]
+mod folds_tests;
+#[cfg(test)]
 mod marks_tests;
 #[cfg(test)]
-mod open_tests;
+mod page_tests;
 #[cfg(test)]
 mod remote_tests;
 #[cfg(test)]
 mod sprite_tests;
-#[cfg(test)]
-mod stale_tests;
 #[cfg(test)]
 mod tests;

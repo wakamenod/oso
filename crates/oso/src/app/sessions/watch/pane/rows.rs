@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use oso_core::buffer::Mode;
 
 use crate::app::App;
-use crate::sessions::list::{Group, Key, Line, Project, Tree, Worktree};
+use crate::sessions::list::{Key, Line, Project, Tree, Worktree};
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::worker::SessionKey;
 
@@ -123,17 +123,17 @@ impl App {
                 .dir
                 .clone()
         };
-        place_of(
-            self.sessions_line(line)?,
-            self.watch.list.tree(),
-            hosted,
-            external,
-        )
+        let row = self.sessions_line(line)?;
+        let tree = self.watch.list.tree();
+        match self.watch.view.merged_at(line) {
+            Some((id, path)) => shared_place((id, path), row, tree),
+            None => place_of(row, tree, hosted, external),
+        }
     }
 }
 
-/// The place of the row `line` of `tree`: none for a group's row but an `Other projects`
-/// directory's. `hosted` and `external` give a session's directory.
+/// The place of the row `line` of `tree`: none for a group's row. `hosted` and `external`
+/// give a session's directory.
 fn place_of(
     line: &Line,
     tree: &Tree,
@@ -177,15 +177,23 @@ fn place_of(
                 },
             })
         }
-        Line::Header(Group::OtherDir(dir)) => Some(RowPlace {
-            directory: dir.clone(),
-            repo: None,
-            base: Base::Head,
-            session: None,
-            space: None,
-        }),
-        Line::Header(_) | Line::Title => None,
+        Line::Header(_) | Line::Blank => None,
     }
+}
+
+/// The place of the row `row` of a worktree, `path` in space `id`, and its only session at once
+/// (ADR 0140, "A calm pane, as amended"): the worktree's, in the row's space, and the session a
+/// worktree made from it is a child of.
+fn shared_place((id, path): (&SpaceId, &Path), row: &Line, tree: &Tree) -> Option<RowPlace> {
+    let session = match row {
+        Line::Session(Key::Hosted(key)) => Some(*key),
+        _ => None,
+    };
+    let (project, worktree) = tree.holding_in(id, path)?;
+    Some(RowPlace {
+        space: Some(id.clone()),
+        ..in_worktree(project.root.clone(), worktree, session)
+    })
 }
 
 /// The place of `project`'s row in space `id`: its main checkout, as the space shows it, else

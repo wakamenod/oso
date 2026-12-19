@@ -113,7 +113,7 @@ impl App {
             SessionRequest::Spaces(request) => self.space_request(request),
             SessionRequest::Regroup => self.watch.list.regroup(),
             SessionRequest::CycleFolds => {
-                if !self.watch.list.cycle_folds(self.watch.view.open_to) {
+                if !self.watch.list.cycle_folds() {
                     self.editor.message("S-TAB folds the tree; s shows it");
                 }
             }
@@ -288,7 +288,7 @@ impl App {
     /// `RET` on the row of the worktree at `path` (ADR 0131, step 2b): the session there, in
     /// the space that holds it (ADR 0136, step 1a); else that space's tree with its window
     /// selected; else `find-file`'s prompt in it.
-    fn enter_worktree(&mut self, space: &SpaceId, path: &Path) {
+    pub(super) fn enter_worktree(&mut self, space: &SpaceId, path: &Path) {
         // The row's space, where a worktree two spaces show is entered (ADR 0136, step 2).
         let row_space = self.watch.spaces.find(space);
         let there = self
@@ -354,6 +354,13 @@ impl App {
         let Some(row) = self.sessions_line(line).cloned() else {
             return;
         };
+        let worktree = (self.watch.view.merged_at(line))
+            .map(|(id, path)| Line::Worktree(id.clone(), path.clone()));
+        if let Some(worktree) = worktree
+            && self.on_shared_row(&row, &worktree, action)
+        {
+            return;
+        }
         if matches!(
             action,
             RowAction::Finish | RowAction::Delete | RowAction::Move
@@ -386,41 +393,12 @@ impl App {
                     "worktree-remove removes a worktree whose work is done, from a buffer in it or *Worktrees*",
                 );
             }
-            // A space's row enters it on `RET` (ADR 0136, step 2, Q2); a closed one's reopens it
-            // (Q3).
-            // Its orchestrator when it has one (ADR 0136, step 3), else its first session that
-            // can be shown, else the space entered (ADR 0254).
-            Line::Space(id) if action == RowAction::Show => {
-                if let Some(at) = self.watch.spaces.find(&id) {
-                    self.jump_to_space(at);
-                }
-                return;
+            Line::Space(_) | Line::ClosedSpace(_)
+                if matches!(action, RowAction::Show | RowAction::Archive) =>
+            {
+                return self.on_space_row(&row, action);
             }
-            Line::ClosedSpace(id) if action == RowAction::Show => {
-                let name = self
-                    .watch
-                    .spaces
-                    .find(&id)
-                    .and_then(|at| Some(self.watch.spaces.get(at)?.name().to_owned()));
-                if let Some(name) = name {
-                    self.space_request(oso_core::editor::SpaceRequest::Reopen(name));
-                }
-                return;
-            }
-            // Its sessions stop and it goes in `Archived spaces`, as a session's `A` sends it to
-            // `Archived` (ADR 0136, "A chosen space is closed, as amended").
-            Line::Space(id) if action == RowAction::Archive => {
-                if let Some(at) = self.watch.spaces.find(&id) {
-                    // A held key's repeats are not meant for where point goes next.
-                    self.held_key.point_moved();
-                    self.close_space(at);
-                }
-                return;
-            }
-            Line::ClosedSpace(_) if action == RowAction::Archive => {
-                return self.editor.message("RET opens it again");
-            }
-            Line::ClosedSpace(_) | Line::Title => return,
+            Line::ClosedSpace(_) | Line::Blank => return,
             // A repository's row folds on `RET` too, as its worktrees are what it holds.
             Line::Space(_) | Line::Repository(..) | Line::Worktree(..) => {
                 if matches!(action, RowAction::Fold | RowAction::Show) {
@@ -440,7 +418,7 @@ impl App {
 
     /// Does `action` to hosted session `key`, from its row or from its own terminal's session
     /// mode (ADR 0132).
-    fn on_session(&mut self, key: SessionKey, action: RowAction) {
+    pub(super) fn on_session(&mut self, key: SessionKey, action: RowAction) {
         match action {
             RowAction::Show => self.show_session(key),
             RowAction::Fold => {}
@@ -462,7 +440,7 @@ impl App {
                     .editor
                     .message("That session has no terminal to resume in"),
             },
-            RowAction::Stop => self.stop_session(key),
+            RowAction::Stop => self.stop_session(key, false),
             RowAction::Explain => self.explain_session(key),
             RowAction::Rename => self.ask_session_rename(key),
             RowAction::Wake(name) => self.set_session_wake(key, name),
@@ -487,13 +465,14 @@ impl App {
     }
 
     /// `k` (Q8): hangs up session `key`'s terminal, asking first while it works or needs
-    /// input. The yes runs `session-stop` again, which finds the question answered.
-    fn stop_session(&mut self, key: SessionKey) {
-        if let Some((prompt, asked)) = self.watch.stop.take()
+    /// input. The yes runs `session-stop` again, which finds the question answered. On a row it
+    /// has with its worktree, `shared`, it says what was stopped.
+    pub(super) fn stop_session(&mut self, key: SessionKey, shared: bool) {
+        if let Some((prompt, asked, shared)) = self.watch.stop.take()
             && !self.editor.prompts().iter().any(|p| p.id() == prompt)
         {
             // The yes to the question: the session asked about, whatever row point is on now.
-            return self.hang_up_session(asked);
+            return self.hang_up_on_row(asked, shared);
         }
         // A stopped session whose host another oso has: that host, asked about (ADR 0312,
         // step 6b).
@@ -508,12 +487,12 @@ impl App {
         if let Some(state) = state.filter(|_| busy) {
             let question = format!("Session {} is {state}; hang it up?", session.name);
             match self.editor.ask(question, "session-stop") {
-                Ok(prompt) => self.watch.stop = Some((prompt, key)),
+                Ok(prompt) => self.watch.stop = Some((prompt, key, shared)),
                 Err(e) => self.editor.error(e.to_string()),
             }
             return;
         }
-        self.hang_up_session(key);
+        self.hang_up_on_row(key, shared);
     }
 
     /// Sends the hang-up to session `key`'s terminal: oso stopped it, so its end is no failure.
@@ -561,7 +540,7 @@ impl App {
 
     /// Drops a stop whose question closed without a yes, so that a later `k` asks again.
     pub(in crate::app) fn drop_unasked_stop(&mut self) {
-        if let Some((prompt, _)) = self.watch.stop
+        if let Some((prompt, ..)) = self.watch.stop
             && !self.editor.prompts().iter().any(|p| p.id() == prompt)
         {
             self.watch.stop = None;
@@ -589,6 +568,6 @@ impl super::Watch {
 
     /// Whether the person is asked whether to stop session `key`.
     pub(in crate::app) fn stop_asked(&self, key: SessionKey) -> bool {
-        self.stop.is_some_and(|(_, asked)| asked == key)
+        self.stop.is_some_and(|(_, asked, _)| asked == key)
     }
 }

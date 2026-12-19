@@ -207,12 +207,12 @@ fn it_is_turned_on_at_the_persons_yes_marked_and_turned_off() {
     assert_eq!(asked["request"]["keep_session_on_exit"], true);
     assert_eq!(asked["request"]["name"], "proj");
     assert_eq!(asked["request"]["reattach_session_id"], Value::Null);
-    // The mark in the list too.
+    // The mark in the list too, on the row of the main checkout and its only session.
     app.run_command("sessions", None).unwrap();
     app.wait_for("the list", |state| {
         state["sessions"]["list"]
             .as_str()
-            .is_some_and(|list| list.contains("⇄ proj"))
+            .is_some_and(|list| list.contains("⇄ main"))
     });
     show_transcript(&mut app);
 

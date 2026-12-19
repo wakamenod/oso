@@ -1,0 +1,316 @@
+//! What `*Spaces*` opens and folds by itself, what the person's own folds and `S-TAB` do, and
+//! that nothing moves while the pane has their keys (ADR 0140, "A calm pane, as amended").
+//!
+//! Must not depend on: `app` or `dispatch`; plain data in, text out.
+
+use std::time::Instant;
+
+use super::tests::ASK;
+use super::tree::tests::session;
+use super::tree::tests::spaces::{main_at, project, space};
+use super::{Entry, Group, Key, Line, List, Tree, Worktree};
+use crate::sessions::spaces::SpaceId;
+use crate::sessions::state::State;
+
+/// Three spaces, each of one repository with two worktrees `x` and `y`: `front`, in front,
+/// `other` and `third`.
+fn tree() -> Tree {
+    let of = |n: u8, name: &str| {
+        let root = format!("/w/{name}");
+        let linked = |dir: &str| Worktree {
+            path: format!("{root}/wt/{dir}").into(),
+            branch: Some(dir.to_owned()),
+            ..Worktree::default()
+        };
+        let worktrees = vec![main_at(&root), linked("x"), linked("y")];
+        space(n, name, vec![project(&root, worktrees)])
+    };
+    Tree {
+        spaces: vec![of(1, "front"), of(2, "other"), of(3, "third")],
+        front_space: Some(id(1)),
+        ..Tree::default()
+    }
+}
+
+fn id(n: u8) -> SpaceId {
+    SpaceId::from_random([n; 16])
+}
+
+fn list() -> List {
+    let mut list = List::default();
+    list.set_tree(tree());
+    list
+}
+
+/// A session of space `other`, in its worktree `dir`.
+fn other(n: u64, dir: &str, state: State) -> Entry {
+    let mut entry = session(
+        n,
+        &format!("{dir}-{n}"),
+        state,
+        &format!("/w/other/wt/{dir}"),
+    );
+    entry.space_id = Some(id(2));
+    entry
+}
+
+/// The rows of `other`'s section, without what is past a name: its mark and name.
+fn section(list: &List, entries: &[Entry]) -> Vec<String> {
+    let rendered = list.render(entries, 44, Instant::now());
+    let first = |line: &Line| *line == Line::Space(id(2));
+    let from = rendered.lines.iter().position(first).unwrap();
+    (rendered.text.lines().zip(&rendered.lines).skip(from))
+        .enumerate()
+        .take_while(|(n, (_, line))| *n == 0 || !matches!(line, Line::Space(_) | Line::Blank))
+        .map(|(_, (row, _))| row.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect()
+}
+
+#[test]
+fn a_space_behind_the_one_in_front_opens_by_itself_to_its_busy_sessions() {
+    let list = list();
+    let idle = [other(1, "x", State::Idle), other(2, "y", State::Stopped)];
+    assert_eq!(section(&list, &idle), ["▸ other 2"]);
+    // One idle and one working: the working one, and how many more there are.
+    let working = [other(1, "x", State::Idle), other(2, "y", State::Working)];
+    let open = ["▾ other 1 more", "▶ y y-2 now"];
+    assert_eq!(section(&list, &working), open);
+    // What the person has not seen the end of is as good as busy; idle again, it folds.
+    for state in [ASK, State::Failed, State::Done, State::ReadyForReview] {
+        let rows = section(&list, &[other(2, "y", state)]);
+        assert!(rows[0] == "▾ other" && rows.len() >= 2, "{state}: {rows:?}");
+    }
+    assert_eq!(section(&list, &idle), ["▸ other 2"]);
+    // The order never changes for it.
+    let rendered = list.render(&working, 44, Instant::now());
+    let spaces: Vec<&Line> = (rendered.lines.iter())
+        .filter(|line| matches!(line, Line::Space(_)))
+        .collect();
+    assert_eq!(spaces, [1, 2, 3].map(|n| Line::Space(id(n))).each_ref());
+}
+
+#[test]
+fn a_session_run_outside_oso_opens_no_space() {
+    let mut entry = other(1, "x", State::Working);
+    entry.key = Key::External(7);
+    assert_eq!(section(&list(), &[entry]), ["▸ other 1"]);
+}
+
+#[test]
+fn the_space_in_front_shows_all_it_holds_and_with_none_in_front_all_do() {
+    let mut list = list();
+    let entries = [other(1, "x", State::Idle), other(2, "y", State::Working)];
+    let whole = ["▾ other", "○ x x-1 now", "▶ y y-2 now"];
+    let sorted = |mut rows: Vec<String>| {
+        rows[1..].sort();
+        rows
+    };
+    let mut front = tree();
+    front.front_space = Some(id(2));
+    for front_space in [Some(id(2)), None] {
+        front.front_space = front_space;
+        list.set_tree(front.clone());
+        assert_eq!(
+            sorted(section(&list, &entries)),
+            sorted(whole.map(str::to_owned).to_vec())
+        );
+    }
+}
+
+#[test]
+fn what_the_person_folded_or_opened_stays_whatever_is_busy_or_in_front() {
+    let mut list = list();
+    let idle = [other(1, "x", State::Idle)];
+    let busy = [other(1, "x", State::Idle), other(2, "y", ASK)];
+    // Opened by hand while idle: all of it, and still when it is busy, then not.
+    assert_eq!(section(&list, &idle).len(), 1);
+    list.fold(&Line::Space(id(2)));
+    assert_eq!(
+        section(&list, &idle),
+        ["▾ other", "○ x x-1 now", "▸ 1 other worktree"]
+    );
+    assert!(section(&list, &busy).contains(&"○ x x-1 now".to_owned()));
+    // Folded by hand: it stays folded while a session in it waits, and its row says so.
+    list.fold(&Line::Space(id(2)));
+    assert_eq!(section(&list, &busy), ["▸ other ⚠ 1"]);
+    // In front and behind again: still.
+    let mut front = tree();
+    front.front_space = Some(id(2));
+    list.set_tree(front);
+    assert_eq!(section(&list, &busy), ["▸ other ⚠ 1"]);
+    list.set_tree(tree());
+    assert_eq!(section(&list, &busy), ["▸ other ⚠ 1"]);
+    // Once more: back to what the list shows by itself.
+    list.fold(&Line::Space(id(2)));
+    assert_eq!(
+        section(&list, &busy),
+        ["▾ other 1 more", "⚠ y y-2 now", "approval"]
+    );
+    assert_eq!(section(&list, &idle), ["▸ other 1"]);
+}
+
+/// On each state of a space's row, `TAB` changes what shows: none is a key that does nothing.
+#[test]
+fn tab_on_a_space_goes_round_all_it_can_show() {
+    let mut list = list();
+    let busy = [other(1, "x", State::Idle), other(2, "y", ASK)];
+    let firsts = |list: &List| section(list, &busy)[0].clone();
+    let mut seen = vec![firsts(&list)];
+    for _ in 0..3 {
+        list.fold(&Line::Space(id(2)));
+        seen.push(firsts(&list));
+    }
+    assert_eq!(
+        seen,
+        ["▾ other 1 more", "▾ other", "▸ other ⚠ 1", "▾ other 1 more"]
+    );
+    // With nothing busy, folded and open in turn.
+    let idle = [other(1, "x", State::Idle)];
+    let mut list = self::list();
+    let mut rows = Vec::new();
+    for _ in 0..4 {
+        rows.push(section(&list, &idle).len());
+        list.fold(&Line::Space(id(2)));
+    }
+    assert_eq!(rows, [1, 3, 1, 3]);
+}
+
+#[test]
+fn s_tab_folds_all_then_opens_all_then_leaves_it_to_the_list() {
+    let mut list = list();
+    let entries = [other(1, "x", State::Idle), other(2, "y", State::Working)];
+    let by_itself = list.render(&entries, 44, Instant::now()).text;
+    // The person's own folds go with it.
+    let others = Line::Header(Group::Quiet(id(1), "/w/front".into()));
+    let _ = section(&list, &entries);
+    list.fold(&others);
+    assert_ne!(
+        list.render(&entries, 44, Instant::now()).text,
+        by_itself,
+        "open"
+    );
+    list.fold(&Line::Space(id(1)));
+    list.fold(&Line::Space(id(2)));
+    let _ = section(&list, &entries);
+    let folds = |list: &List| {
+        let text = list.render(&entries, 44, Instant::now()).text;
+        (text.matches('▸').count(), text.matches('▾').count())
+    };
+    assert!(list.cycle_folds());
+    assert_eq!(folds(&list), (3, 0));
+    assert!(list.cycle_folds());
+    // Each space, and the worktrees with no session in two of them.
+    assert_eq!(folds(&list), (0, 5));
+    assert!(list.cycle_folds());
+    assert_eq!(list.render(&entries, 44, Instant::now()).text, by_itself);
+    // By state there is nothing for it to fold.
+    list.regroup();
+    assert!(!list.cycle_folds());
+}
+
+/// While the pane has the person's keys nothing opens, folds or goes from under point by itself;
+/// once it has not, the list looks again.
+#[test]
+fn while_the_pane_has_the_keys_nothing_opens_or_folds_by_itself() {
+    let mut list = list();
+    let idle = other(1, "x", State::Idle);
+    let quiet = [idle.clone(), other(2, "y", State::Idle)];
+    assert_eq!(section(&list, &quiet), ["▸ other 2"]);
+    list.hold(true);
+    // A session that comes to wait in a folded space: its row says so, and stays folded.
+    let asks = [idle.clone(), other(2, "y", ASK)];
+    assert_eq!(section(&list, &asks), ["▸ other ⚠ 1"]);
+    list.hold(false);
+    assert_eq!(
+        section(&list, &asks),
+        ["▾ other 1 more", "⚠ y y-2 now", "approval"]
+    );
+    // Answered, then idle: its row stays while the keys are there, and the space open.
+    list.hold(true);
+    assert_eq!(section(&list, &quiet), ["▾ other 1 more", "○ y y-2 now"]);
+    // Another that becomes busy in an open space comes in.
+    let both = [other(1, "x", State::Working), other(2, "y", State::Idle)];
+    assert_eq!(section(&list, &both).len(), 3);
+    // The person's own fold is done at once.
+    list.fold(&Line::Space(id(2)));
+    list.fold(&Line::Space(id(2)));
+    assert_eq!(section(&list, &quiet).len(), 1);
+    list.fold(&Line::Space(id(2)));
+    list.hold(false);
+    assert_eq!(section(&list, &quiet), ["▸ other 2"]);
+}
+
+#[test]
+fn another_space_in_front_is_shown_though_the_pane_has_the_keys() {
+    let mut list = list();
+    let entries = [other(1, "x", State::Idle)];
+    assert_eq!(section(&list, &entries).len(), 1);
+    list.hold(true);
+    let mut front = tree();
+    front.front_space = Some(id(2));
+    list.set_tree(front);
+    assert_eq!(section(&list, &entries).len(), 3);
+}
+
+#[test]
+fn the_session_shown_opens_what_hides_it_until_folded_by_hand() {
+    let mut list = list();
+    let mut lead = other(1, "x", State::Stopped);
+    lead.name = "lead".into();
+    let mut child = other(2, "x", State::Stopped);
+    child.parent = Some(Key::Hosted(1));
+    let also = other(3, "x", State::Stopped);
+    let entries = [lead, child, also];
+    let has_child = |list: &List| {
+        section(list, &entries)
+            .iter()
+            .any(|row| row.contains("x-2"))
+    };
+    list.fold(&Line::Session(Key::Hosted(1)));
+    assert_eq!(section(&list, &entries), ["▸ other 3"]);
+    // Its space, its worktree, whose sessions all stopped, and the session it is nested under.
+    list.set_shown(Some(Key::Hosted(2)), &entries);
+    assert!(has_child(&list), "{:?}", section(&list, &entries));
+    // Folded by hand while it stays shown, it stays folded.
+    list.fold(&Line::Space(id(2)));
+    list.set_shown(Some(Key::Hosted(2)), &entries);
+    assert_eq!(section(&list, &entries).len(), 1);
+    // Gone to again, it opens again.
+    list.set_shown(None, &entries);
+    list.set_shown(Some(Key::Hosted(2)), &entries);
+    assert!(has_child(&list), "{:?}", section(&list, &entries));
+}
+
+/// In a busy space a worktree of several shows as one row with its busy session, and its nested
+/// ones under the session that started them only where that shows too.
+#[test]
+fn a_busy_space_shows_no_session_that_is_not_busy() {
+    let list = list();
+    let mut nested = other(2, "x", State::Working);
+    nested.parent = Some(Key::Hosted(1));
+    let entries = [
+        other(1, "x", State::Idle),
+        nested,
+        other(3, "x", State::Idle),
+    ];
+    let rows = section(&list, &entries);
+    assert_eq!(rows, ["▾ other 2 more", "▶ x x-2 now"]);
+    let rendered = list.render(&entries, 44, Instant::now());
+    assert_eq!(rendered.merged.len(), 1, "{}", rendered.text);
+}
+
+#[test]
+fn groups_start_folded_and_open_by_hand() {
+    let mut list = list();
+    let mut gone = other(1, "x", State::Stopped);
+    gone.archived = true;
+    let rows = |list: &List| {
+        list.render(std::slice::from_ref(&gone), 44, Instant::now())
+            .text
+    };
+    assert!(rows(&list).contains("▸ Archived"));
+    list.fold(&Line::Header(Group::Archived));
+    assert!(rows(&list).contains("▾ Archived") && rows(&list).contains("x-1"));
+    list.fold(&Line::Header(Group::Archived));
+    assert!(rows(&list).contains("▸ Archived"));
+}

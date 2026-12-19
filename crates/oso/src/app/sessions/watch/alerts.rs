@@ -31,6 +31,8 @@ pub(super) struct Seen {
     watched: Option<(SessionKey, Option<Instant>)>,
     /// The session the tree's window showed, as last looked at (ADR 0140).
     shown: Option<SessionKey>,
+    /// Whether the pane had the person's keys, as last looked at (ADR 0140).
+    held: bool,
 }
 
 impl Seen {
@@ -128,11 +130,18 @@ impl App {
     /// stayed [`SEEN_AFTER`]. While a session needs input and the list could blink, it is drawn
     /// again at once, as the one in front does not blink (ADR 0140, as amended).
     pub(in crate::app) fn sync_seen(&mut self) {
-        // The session shown has its own band, and what hides its row opens (ADR 0140).
+        // The session shown has its own fill, and what hides its row opens (ADR 0140).
         let shown = self.shown_session();
         if self.watch.seen.shown != shown {
             self.watch.seen.shown = shown;
             self.watch.stale = true;
+        }
+        // With the person's keys gone from the pane, what it held open or folded may change; with
+        // them there, nothing does (ADR 0140).
+        let held = self.pane_holds_folds();
+        if std::mem::replace(&mut self.watch.seen.held, held) != held && !self.watch.stale {
+            self.watch.stale = true;
+            self.watch.aging = true;
         }
         let watched = self.watched_session();
         if self.watch.seen.watched.map(|(key, _)| key) == watched {

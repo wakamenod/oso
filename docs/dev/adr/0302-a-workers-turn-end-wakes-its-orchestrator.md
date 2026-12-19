@@ -2,7 +2,7 @@
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
   recommended; the author confirmed Q1's `end` and Q7's typing path by name. Amended by 0307 (a
-  waiting wake shows in the workers strip). Step 1 built (2026-12-13); step 2 split in two, 2a
+  waiting wake shows in the workers strip) and by 0140 (how its row says it, 2026-12-19). Step 1 built (2026-12-13); step 2 split in two, 2a
   built (2026-12-13), 2b built (2026-12-13). Step 3 built (2026-12-13). Step 4 built
   (2026-12-13), with the author's answers of that day that a clean exit and a failed start wake
   no one (sections 1 and 2). "The default rule is `failure`, as amended" (2026-12-15).

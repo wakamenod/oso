@@ -1,17 +1,20 @@
-//! Cells in `*Spaces*`: how many a text takes as oso draws it, and cutting and padding to a
-//! width, so that no row of the list runs past its window.
+//! Cells in `*Spaces*`: how many a text takes as oso draws it, and cutting to a width, so that
+//! no row of the list runs past its window.
 //!
 //! Must not depend on: anything but oso-core's cell classes; plain text in, text out.
 
 use oso_core::display_map::cell::{Clusters, classify};
 
-use super::row::REMOTE;
-use super::{GUIDES, MARKS, OPEN_MARK};
+use super::MARKS;
+use super::page::{NO_MARK, REMOTE};
 
 /// How many cells `text` takes as oso draws it, cluster by cluster, so that an emoji sequence
 /// counts as the one glyph it is drawn as (ADR 0159). Clusters of two pieces joined in a row
 /// take at most what the pieces take apart, so a line cut by it never runs past its width.
 pub(super) fn cells(text: &str) -> usize {
+    if text.bytes().all(|byte| matches!(byte, 0x20..=0x7e)) {
+        return text.len();
+    }
     pieces(text).map(|(_, cells)| cells).sum()
 }
 
@@ -61,18 +64,23 @@ fn may_join(c: char) -> bool {
 }
 
 fn char_cells(c: char) -> usize {
+    // Told by their ranges, as in `may_join`: most text is these.
+    match u32::from(c) {
+        0x20..=0x7e => return 1,
+        0x3041..=0x3096 | 0x30a1..=0x30fe | 0x4e00..=0x9fff | 0xac00..=0xd7a3 => return 2,
+        _ => {}
+    }
     let mut buffer = [0; 4];
     classify(c.encode_utf8(&mut buffer)).1
 }
 
-/// `text` without what it begins with that could pass for a row's start: blanks, the guides
-/// that hang a session's row (ADR 0140), the open mark (ADR 0254), marks and characters that take no cell. Every rule that
-/// reads a row from the list's text skips blanks and guides, then reads a mark.
+/// `text` without what it begins with that could pass for a row's start: blanks, marks and
+/// characters that take no cell. Every rule that reads a row from the list's text skips blanks,
+/// then reads a mark.
 pub fn unmarked(text: &str) -> &str {
     text.trim_start_matches(|c: char| {
         c.is_whitespace()
-            || GUIDES.contains(c)
-            || c == OPEN_MARK
+            || c == NO_MARK
             || MARKS.contains(c)
             || REMOTE.contains(c)
             || char_cells(c) == 0
@@ -105,7 +113,7 @@ pub fn cut(text: &str, width: usize) -> String {
 /// It is cut between clusters.
 pub fn cut_middle(text: &str, width: usize) -> String {
     let text = text.lines().next().unwrap_or_default();
-    if cells(text) <= width || width < 6 {
+    if width < 6 || cells(text) <= width {
         return cut(text, width);
     }
     let tail_room = (width - 1) / 3;
@@ -135,9 +143,19 @@ pub fn cut_middle(text: &str, width: usize) -> String {
     out
 }
 
-/// `text` with spaces after it to `width` cells, if it is shorter.
-pub(super) fn pad(text: &str, width: usize) -> String {
-    let mut out = text.to_owned();
-    out.extend(std::iter::repeat_n(' ', width.saturating_sub(cells(text))));
-    out
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The ranges told without a lookup have the cells oso draws them in.
+    #[test]
+    fn every_character_takes_the_cells_it_is_drawn_in() {
+        let mut buffer = [0; 4];
+        for c in '\u{20}'..=char::MAX {
+            let drawn = classify(c.encode_utf8(&mut buffer)).1;
+            assert_eq!(char_cells(c), drawn, "{:x}", u32::from(c));
+        }
+        let text: String = (' '..='~').collect();
+        assert_eq!(cells(&text), text.chars().map(char_cells).sum::<usize>());
+    }
 }

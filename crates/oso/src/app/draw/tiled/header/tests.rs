@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: the window or the renderer; a status's layout and a frame's panes are read.
 
-use oso_core::buffer::{Buffer, Replacement};
+use oso_core::buffer::{Buffer, Mode, Replacement};
 use oso_core::editor::{Editor, Status};
 use oso_core::frame::{FrameSize, Way, WindowLine};
 use oso_core::selection::{MarkActive, Selection, SelectionSet};
@@ -218,6 +218,51 @@ fn a_window_not_selected_keeps_its_pill_and_drops_its_position() {
         [("main.txt", Face::Float), ("Fundamental", Face::Prompt)],
         "no position: {:?}",
         text(&laid)
+    );
+}
+
+/// `*Spaces*` in the side window has no name of its own: its note's first part is its pill, and
+/// the keys are at the right, selected or not, as they say how to enter it and how to leave it
+/// (ADR 0140, "A calm pane, as amended").
+#[test]
+fn the_spaces_pane_s_pill_is_its_note_s_first_part() {
+    let mut editor = editor(Buffer::from_text("main.txt", "text\n"), 120);
+    let list = editor.add_internal_buffer("*Spaces*", Mode::Sessions);
+    let side = editor.show_side_window(list, 44);
+    let mut laid = |note: &str, selected: bool| {
+        editor.set_mode_note(list, note.to_owned());
+        if selected {
+            editor.select_window(side);
+        }
+        let mut status = Status::default();
+        editor.drawn_status_into(side, &mut status);
+        assert_eq!(status.selected, selected);
+        let laid = header(&status, 44);
+        let faces = faces(&laid)
+            .into_iter()
+            .map(|(text, face)| (text.to_owned(), face));
+        (faces.collect::<Vec<_>>(), laid.pill_face)
+    };
+    let pill = |name: &str, face| (name.to_owned(), face);
+    assert_eq!(
+        laid("Spaces · C-c a s to enter", false),
+        (
+            vec![
+                pill("Spaces", Face::Float),
+                pill("C-c a s to enter", Face::Prompt)
+            ],
+            Face::Float
+        )
+    );
+    assert_eq!(
+        laid("Spaces · q back · TAB fold · ? keys", true),
+        (
+            vec![
+                pill("Spaces", Face::Modeline),
+                pill("q back · TAB fold · ? keys", Face::Prompt)
+            ],
+            Face::Modeline
+        )
     );
 }
 

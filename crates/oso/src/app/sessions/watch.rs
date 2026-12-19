@@ -70,8 +70,9 @@ pub(in crate::app) struct Watch {
     view: view::View,
     seen: alerts::Seen,
     looks: alerts::Looks,
-    /// A stop that asked first: the question, and the session it stops on a yes.
-    stop: Option<(PromptId, SessionKey)>,
+    /// A stop that asked first: the question, the session it stops on a yes, and whether its
+    /// row is its worktree's too.
+    stop: Option<(PromptId, SessionKey, bool)>,
     /// Sessions `k` hung up, whose end is then a stop and not a failure.
     hung_up: HashSet<SessionKey>,
     /// Something the views show changed since they were last made.

@@ -64,14 +64,14 @@ fn close_and_show_plan(app: &mut App) {
     }
     let state = app.wait_for("the closed spaces", |state| {
         state["buffer"]["name"] == "*Spaces*"
-            && line_starting(state, " ▸ Archived spaces ─").is_some()
+            && line_starting(state, " ▸ Archived spaces ").is_some()
     });
-    point_at(app, line_starting(&state, " ▸ Archived spaces ─").unwrap());
+    point_at(app, line_starting(&state, " ▸ Archived spaces ").unwrap());
     app.send_keys("TAB");
     let state = app.wait_for("its row", |state| {
-        line_starting(state, "   ■ Login").is_some()
+        line_starting(state, "   ■  Login").is_some()
     });
-    point_at(app, line_starting(&state, "   ■ Login").unwrap());
+    point_at(app, line_starting(&state, "   ■  Login").unwrap());
     app.send_keys("D");
     app.wait_for("the plan", |state| {
         state["buffer"]["name"] == "*delete: spaces*"

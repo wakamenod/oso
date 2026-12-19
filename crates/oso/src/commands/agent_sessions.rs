@@ -41,7 +41,7 @@ pub use list::COMMANDS as LIST_COMMANDS;
 /// What `?` says in `*Spaces*`, for the test that holds it to the pane's keymap.
 #[cfg(test)]
 pub use list::LEGEND;
-pub use list::{FOLDS, GUIDES, OPEN_MARK, ROW_MARKS, SESSION_RENAME_TO, row_mark};
+pub use list::{FOLDS, NO_MARK, ROW_MARKS, SESSION_RENAME_TO, row_mark};
 pub use mode::{ARCHIVE_LABEL, COMMANDS as MODE_COMMANDS, PIN_LABEL, SESSION_HELP, agents_menu};
 pub use native::{COMMANDS as NATIVE_COMMANDS, REMOTE_CONFIRMED, VISIT_PICK};
 pub use pulls::{COMMANDS as PULL_COMMANDS, KEYS as PULL_KEYS};

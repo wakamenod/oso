@@ -10,20 +10,22 @@
 //! echo area only. Its marks and quiet text are drawn in the state faces, as highlights the
 //! list gives with its text, and a working mark spins while one is in view (ADR 0131), and a
 //! waiting row blinks, its faces alone set again on each beat (ADR 0140, as amended). Which
-//! of its lines a section's band or the front worktree's tint is behind is kept for the frame,
-//! and its modeline says how to enter it or leave it as it is selected or not (ADR 0140).
+//! of its lines a fill is behind is kept for the frame, and which a worktree shares with its
+//! session for the keys; and its modeline says how to enter it or leave it,
+//! as it is selected or not (ADR 0140).
 
+use std::path::PathBuf;
 use std::time::Instant;
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::editor::Editor;
 use oso_core::selection::{Selection, SelectionSet};
-use oso_core::syntax::Highlights;
 use oso_core::window::WindowId;
 
 use crate::app::App;
 use crate::sessions::list::{Entry, Key, Line, Rendered, SpaceBands, point_line};
 use crate::sessions::recap::{clean, without_spinner};
+use crate::sessions::spaces::SpaceId;
 use crate::sessions::spinner::Clock;
 use crate::sessions::width;
 
@@ -59,8 +61,9 @@ pub(super) struct View {
     configured: Option<usize>,
     /// Its lines on a band, as last rendered, for the frame.
     bands: SpaceBands,
-    /// How deep the tree showed open, as last rendered, for `S-TAB`.
-    pub(super) open_to: u8,
+    /// Its rows that are a worktree's and its only session's at once, as last rendered, in
+    /// order: the line, the space and the worktree.
+    merged: Vec<(usize, SpaceId, PathBuf)>,
     /// The keys of `sessions` its modeline names, as bound when last asked (ADR 0143), until
     /// the user's keys or menus change.
     enter_keys: Option<String>,
@@ -70,6 +73,49 @@ pub(super) struct View {
     person_acted: bool,
     /// The region that shows in its window came with the person's own input.
     persons_region: bool,
+}
+
+impl View {
+    /// A list of `lines`, of which `merged` are worktrees' too.
+    #[cfg(test)]
+    pub(super) fn of_rows(lines: Vec<Line>, merged: Vec<(usize, SpaceId, PathBuf)>) -> Self {
+        Self {
+            lines,
+            merged,
+            ..Self::default()
+        }
+    }
+
+    /// The worktree whose row line `line` is, when it is its only session's at once (ADR 0140,
+    /// "A calm pane, as amended"): its space and directory.
+    pub(super) fn merged_at(&self, line: usize) -> Option<(&SpaceId, &PathBuf)> {
+        let (first, id, path) = last_to(&self.merged, line)?;
+        (self.lines.get(*first) == self.lines.get(line)).then_some((id, path))
+    }
+
+    /// The worktree the session's row at `line` is in: the one whose row it is or is nested
+    /// under, else the one whose heading is above its run of sessions. A session listed by
+    /// state, under a group's heading, is in none.
+    pub(super) fn worktree_at(&self, line: usize) -> Option<(&SpaceId, &PathBuf)> {
+        let run = self.lines.get(..line)?;
+        let above = run.iter().rposition(|row| !matches!(row, Line::Session(_)));
+        let merged = last_to(&self.merged, line).filter(|(at, ..)| Some(*at) > above);
+        if let Some((_, id, path)) = merged {
+            return Some((id, path));
+        }
+        match &run[above?] {
+            Line::Worktree(id, path) => Some((id, path)),
+            _ => None,
+        }
+    }
+}
+
+/// The last of `merged` at or before `line`.
+fn last_to(
+    merged: &[(usize, SpaceId, PathBuf)],
+    line: usize,
+) -> Option<&(usize, SpaceId, PathBuf)> {
+    merged[..merged.partition_point(|(at, ..)| *at <= line)].last()
 }
 
 impl super::Watch {
@@ -279,6 +325,8 @@ impl App {
             return false;
         };
         let tree = self.sessions_tree();
+        let held = self.pane_holds_folds();
+        self.watch.list.hold(held);
         self.watch.list.set_tree(tree);
         self.note_pane_focus();
         if self.sessions_region_shown() {
@@ -322,7 +370,7 @@ impl App {
                 .is_some_and(|kept| kept.text().len() == rendered.text.len());
         let lit_moved = rendered.bands.lit != self.watch.view.bands.lit;
         self.watch.view.bands = std::mem::take(&mut rendered.bands);
-        self.watch.view.open_to = rendered.open_to;
+        self.watch.view.merged = std::mem::take(&mut rendered.merged);
         let same_faces = same && rendered.highlights == self.watch.view.highlights;
         if !same_faces {
             // A blink's beat changes faces alone: its text is not set again, so nothing is
@@ -332,7 +380,7 @@ impl App {
                 put_rows(&mut self.editor, (side, buffer), was, &rendered, scroll);
             }
             self.editor
-                .set_internal_highlights(buffer, highlights_of(&rendered));
+                .set_internal_highlights(buffer, rendered.faces());
             self.watch.view.highlights = std::mem::take(&mut rendered.highlights);
         }
         if same {
@@ -355,6 +403,15 @@ impl App {
                 clean(&title)
             })
             .unwrap_or_default()
+    }
+
+    /// Whether `*Spaces*` has the person's keys, so that nothing in it opens or folds by itself
+    /// (ADR 0140, "A calm pane, as amended"): selected, in a focused oso window.
+    pub(super) fn pane_holds_folds(&self) -> bool {
+        let side = self.editor.side_window();
+        self.terminals.focused
+            && side == Some(self.editor.tiled().0.id())
+            && self.sessions_list_shown()
     }
 
     /// Says on the pane's modeline how to enter it, or, while it is selected, how to leave it
@@ -434,15 +491,6 @@ pub(super) fn put_rows(
         }
         editor.restore_positions_in(side, selections, scroll);
     }
-}
-
-/// The highlights of the list's text, as it gives them (ADR 0131).
-fn highlights_of(rendered: &Rendered) -> Highlights {
-    let mut highlights = Highlights::new(rendered.text.len());
-    for (range, highlight) in &rendered.highlights {
-        highlights.replace(range.clone(), [(range.len(), Some(*highlight))]);
-    }
-    highlights
 }
 
 /// Whether a jump is under way, which `*Spaces*` may hold matches or labels of: its spinner,

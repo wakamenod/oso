@@ -592,8 +592,8 @@ fn a_first_entry_shows_its_file_beside_its_session_and_selects_the_sessions_wind
 
 /// `space-switch` shows the space's orchestrator, whichever session it showed last, else the
 /// first session its rows list, the space in front's too, in place of the file its window
-/// showed; and `*Spaces*` marks the session the tree's window shows with `→` in its row's first
-/// cell (ADR 0254).
+/// showed; and `*Spaces*` marks the row of the session the tree's window shows (ADR 0254, ADR
+/// 0140).
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_space_switch_shows_its_orchestrator_else_its_first_session_marked_open() {
@@ -617,26 +617,25 @@ fn a_space_switch_shows_its_orchestrator_else_its_first_session_marked_open() {
     switch_space(&mut app, "other");
     app.wait_for("its first session again, marked open", |state| {
         state["buffer"]["name"] == "*claude: other*"
-            && open_row(state).is_some_and(|row| row.contains("other"))
+            && open_row(state).is_some_and(|row| row.contains("  other "))
     });
     // Back: its orchestrator, though the helper was shown last, and the mark on its row alone.
     switch_space(&mut app, "fix-login");
     let back = app.wait_for("the orchestrator again, marked open", |state| {
         state["buffer"]["name"] == "*claude: fix-login*"
-            && open_row(state).is_some_and(|row| row.contains("fix-login"))
+            && open_row(state).is_some_and(|row| row.contains("  orchestrator "))
     });
-    let marked = list(&back).lines().filter(|row| row.contains('→')).count();
-    assert_eq!(marked, 1, "{}", list(&back));
+    let marked = back["sessions"]["shown"].as_array().map(Vec::len);
+    assert_eq!(marked, Some(1), "{}", list(&back));
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }
 
-/// The row of `*Spaces*` that has the open mark in its first cell (ADR 0254).
+/// The first row of `*Spaces*` marked as the session's the tree's window shows.
 fn open_row(state: &serde_json::Value) -> Option<String> {
-    list(state)
-        .lines()
-        .find(|row| row.starts_with('→'))
-        .map(str::to_owned)
+    let line = state["sessions"]["shown"][0].as_u64()?;
+    let line = usize::try_from(line).ok()?;
+    list(state).lines().nth(line).map(str::to_owned)
 }
 
 #[test]
