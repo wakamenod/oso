@@ -122,6 +122,7 @@ pub(super) fn row_pictures<'a>(
                     height,
                     turns: thumb.turns,
                     flipped: thumb.flipped,
+                    tile: None,
                 });
             }
         }

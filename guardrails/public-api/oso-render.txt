@@ -731,11 +731,27 @@ pub oso_render::RowPicture::flipped: bool
 pub oso_render::RowPicture::height: u32
 pub oso_render::RowPicture::image: &'a oso_render::PaneImage
 pub oso_render::RowPicture::row: usize
+pub oso_render::RowPicture::tile: core::option::Option<oso_render::RowTile>
 pub oso_render::RowPicture::turns: u8
 pub oso_render::RowPicture::width: u32
 impl<'a> core::clone::Clone for oso_render::RowPicture<'a>
 pub fn oso_render::RowPicture<'a>::clone(&self) -> oso_render::RowPicture<'a>
 impl<'a> core::marker::Copy for oso_render::RowPicture<'a>
+pub struct oso_render::RowTile
+pub oso_render::RowTile::height: u32
+pub oso_render::RowTile::left: u32
+pub oso_render::RowTile::marked: bool
+pub oso_render::RowTile::top: u32
+pub oso_render::RowTile::width: u32
+impl core::clone::Clone for oso_render::RowTile
+pub fn oso_render::RowTile::clone(&self) -> oso_render::RowTile
+impl core::cmp::Eq for oso_render::RowTile
+impl core::cmp::PartialEq for oso_render::RowTile
+pub fn oso_render::RowTile::eq(&self, &oso_render::RowTile) -> bool
+impl core::fmt::Debug for oso_render::RowTile
+pub fn oso_render::RowTile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_render::RowTile
+impl core::marker::StructuralPartialEq for oso_render::RowTile
 pub struct oso_render::Rules
 pub oso_render::Rules::above: core::option::Option<oso_render::Face>
 pub oso_render::Rules::below: core::option::Option<oso_render::Face>

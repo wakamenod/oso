@@ -9,7 +9,8 @@
   answers through the orchestrator) one-row asks over a selected page on the echo row; (the
   author's choice, through the orchestrator) `⚠ Agent asks` blinks, in "The waiting question's
   mark blinks, as amended", below; amended by 0323 (under `[ui] messages = "toast"`, a selected
-  page's one-row asks and messages are chips over the live page, and 0301's B2 goes ahead).
+  page's one-row asks and messages are chips over the live page, and 0301's B2 goes ahead);
+  amended by 0325 (the picture viewer leaves the Spaces pane free).
   Amended 2026-12-19 (the author's choice, from pictures): completion on a window too narrow for
   it, in "Completion on a narrow window, as amended", below; (the same day, the author's choice,
   from pictures) the key list after a prefix opens where completion does, in "The key list, as
