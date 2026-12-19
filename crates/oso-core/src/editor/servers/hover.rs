@@ -268,6 +268,7 @@ impl Editor {
             rows,
             scroll: Scroll { start, left: 0 },
             size: regions.inner.view_size(),
+            seen: usize::MAX,
             cursor: start,
             heights: self.row_heights(),
             vscroll: 0,

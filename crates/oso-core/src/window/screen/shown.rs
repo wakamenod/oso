@@ -29,7 +29,7 @@ fn shown(source: &ScreenSource<'_>) -> Option<Shown> {
     if !source.rows.has_tall_rows() {
         return None;
     }
-    let px = PxRows::new(source.rows, source.heights, source.size.rows);
+    let px = PxRows::new(source.rows, source.heights, source.size.rows).seen(source.seen);
     let row = source.rows.row_of(source.scroll.start);
     let at = TopPx {
         row,
@@ -126,6 +126,7 @@ impl Screen {
                 left: top.left,
             },
             size,
+            seen: usize::MAX,
             cursor: start,
             heights: RowHeights::new(cell_height),
             vscroll: 0,

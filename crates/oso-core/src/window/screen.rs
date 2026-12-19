@@ -250,6 +250,7 @@ impl Window {
             rows: self.rows(display),
             scroll: self.scroll,
             size: self.size,
+            seen: self.seen,
             cursor: self.selections.primary().cursor,
             heights,
             vscroll: self.vscroll(),
@@ -342,6 +343,8 @@ pub(crate) struct ScreenSource<'a> {
     pub(crate) rows: Rows<'a>,
     pub(crate) scroll: Scroll,
     pub(crate) size: ViewSize,
+    /// How many of its rows the person sees at most, by which a unit of rows is tall.
+    pub(crate) seen: usize,
     pub(crate) cursor: usize,
     /// The heights its rows are placed by (ADR 0246).
     pub(crate) heights: RowHeights,

@@ -124,6 +124,9 @@ pub struct Window {
     /// other, so that whatever moves the top leaves it.
     vscroll: Option<(usize, u32)>,
     size: ViewSize,
+    /// How many of its rows the person sees at most: those above what its composer's float
+    /// keeps, as the last layout gave it (ADR 0308).
+    seen: usize,
     /// Where it was in the buffers it showed before (ADR 0088).
     places: Places,
     /// The rows of its buffer at its width, while the buffer wraps (ADR 0100).
@@ -183,6 +186,7 @@ impl Window {
             scroll: Scroll::default(),
             vscroll: None,
             size: ViewSize::default(),
+            seen: usize::MAX,
             places: Places::default(),
             wrap: None,
             wrap_revision: 0,
@@ -210,6 +214,7 @@ impl Window {
             scroll: self.scroll,
             vscroll: self.vscroll,
             size: self.size,
+            seen: self.seen,
             places: self.places.clone(),
             wrap: self.wrap.as_ref().map(WrapMap::detached),
             wrap_revision: self.wrap_revision,
@@ -260,6 +265,11 @@ impl Window {
 
     pub(crate) fn set_size(&mut self, size: ViewSize) {
         self.size = size;
+    }
+
+    /// Notes how many of its rows the person sees at most.
+    pub(crate) fn set_seen(&mut self, rows: usize) {
+        self.seen = rows;
     }
 
     /// What the window shows.

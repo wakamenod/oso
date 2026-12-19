@@ -8,6 +8,8 @@
 //! - Setting them changes no byte and no revision of the buffer. Each window on the buffer
 //!   follows in the same call, as a splice over the lines, as for a fold (ADR 0229, 7); a window
 //!   whose buffer does not wrap holds rows that do not wrap while the buffer has blocks.
+//! - A window that follows a native session's transcript goes on showing its end (ADR 0165): a
+//!   picture's height comes after its rows, with perhaps no row to follow it.
 
 use std::ops::Range;
 
@@ -21,12 +23,14 @@ impl Editor {
     /// each on a line among `lines`, at most
     /// [`MAX_BLOCK_HEIGHT`](crate::display_map::MAX_BLOCK_HEIGHT) physical pixels tall and none
     /// of no pixels left out. The
-    /// windows on the buffer follow in one splice over the lines. Whether the blocks changed;
+    /// windows on the buffer follow in one splice over the lines, and one that follows a
+    /// transcript's end shows it still. Whether the blocks changed;
     /// false for a buffer that is gone.
     pub fn set_blocks(&mut self, id: BufferId, lines: Range<usize>, blocks: &[Block]) -> bool {
         let Some(before) = self.buffer(id).map(Buffer::display) else {
             return false;
         };
+        let following = self.following_rows(id);
         let Some(range) = self
             .buffer_mut(id)
             .and_then(|buffer| buffer.set_blocks(lines, blocks))
@@ -38,6 +42,9 @@ impl Editor {
             if self.windows[index].buffer() == id {
                 self.sync_wrap(index);
             }
+        }
+        for index in following {
+            self.follow_window(index);
         }
         true
     }

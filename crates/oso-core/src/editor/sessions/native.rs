@@ -78,12 +78,8 @@ impl Editor {
             return;
         };
         let old_len = buffer.text().len();
-        let mut following: Vec<usize> = (0..self.tiled_count())
-            .filter(|&index| self.windows[index].buffer() == id && self.follows_rows(index))
-            .collect();
-        // The one the person is in first, as in a command (ADR 0112).
+        let following = self.following_rows(id);
         let tiled = self.tiled_index();
-        following.sort_by_key(|&index| index != tiled);
         let moved = self.moved_selections(
             id,
             &staged.display(),
@@ -127,6 +123,20 @@ impl Editor {
             self.follow_window(index);
         }
         self.pass_wrap_budget(tiled);
+    }
+
+    /// The windows on the native session buffer `id` whose view goes with its cursor as rows
+    /// come, the one the person is in first, as in a command (ADR 0112); none on another buffer.
+    pub(in crate::editor) fn following_rows(&self, id: BufferId) -> Vec<usize> {
+        if !self.buffer(id).is_some_and(Buffer::is_native_session) {
+            return Vec::new();
+        }
+        let mut following: Vec<usize> = (0..self.tiled_count())
+            .filter(|&index| self.windows[index].buffer() == id && self.follows_rows(index))
+            .collect();
+        let tiled = self.tiled_index();
+        following.sort_by_key(|&index| index != tiled);
+        following
     }
 
     /// Whether the window at `index` shows a native session's transcript with its cursor at the
