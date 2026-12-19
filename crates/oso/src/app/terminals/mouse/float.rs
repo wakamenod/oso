@@ -9,7 +9,7 @@
 //! Must not depend on: how a frame is drawn, beyond the size of a cell and where a window's
 //! text is.
 
-use oso_core::frame::{CellRect, FloatFamily, PixelGrid};
+use oso_core::frame::{CellRect, PixelGrid};
 use oso_core::window::WindowId;
 use oso_platform::window::{Held, MouseButton, Position};
 
@@ -17,7 +17,7 @@ use super::super::super::App;
 use super::place::drag_place;
 use super::place::text_place;
 use super::{Drag, PressGoes, route_press};
-use crate::app::cards::{float_grid, text_grid};
+use crate::app::cards::{buffer_float_grid, text_grid};
 
 impl App {
     /// Whether the pointer `at` is over the buffer float, while it shows and no menu hides it.
@@ -47,7 +47,7 @@ impl App {
         let Some((text, grid)) = self.float_text().zip(self.grid()) else {
             return;
         };
-        let grid = float_grid(&self.editor, grid, FloatFamily::View);
+        let grid = buffer_float_grid(&self.editor, grid);
         let in_text = grid.cell_at(at.x, at.y).is_some_and(|(row, column)| {
             (text.row..text.row + text.rows).contains(&row)
                 && (text.column..text.column + text.columns).contains(&column)

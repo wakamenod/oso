@@ -3,11 +3,13 @@
 //!
 //! Must not depend on: a window or a terminal; the routing is pure.
 
+use oso_core::buffer::{Buffer, Mode};
 use oso_core::editor::Editor;
+use oso_core::frame::{Bound, Cards, CellRect, FloatPlace, FrameSize, Percent, PixelGrid, Way};
 use oso_platform::window::MouseButton;
-
-use oso_core::frame::{CellRect, PixelGrid};
 use oso_platform::window::Position;
+
+use crate::app::cards::text_grid;
 
 use super::place::{text_place, whole};
 use super::{Drag, Pointing, PressGoes, route_press};
@@ -109,4 +111,72 @@ fn a_press_on_a_text_area_is_its_pixel_down_and_its_cells_column_across() {
     assert_eq!(at(38.0, 47.9), None, "above it");
     assert_eq!(at(37.9, 48.0), None, "left of it");
     assert_eq!(at(2.0, 2.0), None, "in the margin");
+}
+
+/// An editor under cards whose selected window is past another along `way`, with a call's
+/// questions' float of six rows open about it, as a session's (ADR 0298, ADR 0310).
+fn questions_past_a_window(way: Way) -> Editor {
+    let mut editor = Editor::with_buffer(Buffer::from_text("*claude: s*", "one\ntwo\n"));
+    editor.set_frame_size(FrameSize {
+        rows: 60,
+        columns: 160,
+    });
+    editor.set_pixel_grid(PixelGrid::new(10.0, 20.0));
+    editor.set_cards(Some(Cards {
+        gap: 12,
+        padding: 8,
+    }));
+    editor.set_surface(1600, 1200);
+    editor.split_window(way, false).unwrap();
+    editor.other_window(1);
+    let id = editor.add_internal_buffer("*questions: s*", Mode::Questions);
+    editor.set_internal_text(id, "0\n1\n2\n3\n4\n5");
+    let bound = |max| Bound {
+        max,
+        share: Percent::new(100),
+        least: 1,
+    };
+    let place = FloatPlace::Centred {
+        columns: bound(40),
+        rows: bound(6),
+    };
+    editor.open_request_float(id, place).unwrap();
+    editor
+}
+
+#[test]
+fn a_press_on_a_calls_questions_float_goes_to_the_row_drawn_under_it() {
+    for way in [Way::Down, Way::Across] {
+        let mut editor = questions_past_a_window(way);
+        let host = PixelGrid::new(10.0, 20.0);
+        let text = editor.buffer_float_layout().unwrap().inner;
+        let window = editor.window().id();
+        // The grid a frame draws it on.
+        let drawn = host.with_origin(editor.float_origin(editor.buffer_float_family()));
+        for row in 0..6_usize {
+            let cell = CellRect {
+                row: text.row + row,
+                column: text.column,
+                rows: 1,
+                columns: 1,
+            };
+            let pixels = drawn.rect(cell);
+            for (x, y) in [(0.0, 0.0), (9.0, 19.0)] {
+                let at = Position {
+                    x: f64::from(pixels.x + x),
+                    y: f64::from(pixels.y + y),
+                };
+                let grid = text_grid(&editor, host, (window, text));
+                let place = text_place(grid, text, at);
+                let expected = (row * 20 + whole(f64::from(y)), whole(f64::from(x)));
+                let read = place.map(|(y, x)| (y as usize, x as usize));
+                assert_eq!(read, Some(expected), "{way:?}, row {row}");
+                let (y, x) = place.unwrap();
+                assert!(editor.click_point(window, y, x));
+                let point = editor.window().selections.primary().cursor;
+                let line = editor.current().1.text().offset_to_point(point).row;
+                assert_eq!(line, row, "{way:?}: the row under the press");
+            }
+        }
+    }
 }

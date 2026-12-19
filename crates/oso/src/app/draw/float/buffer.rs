@@ -12,7 +12,7 @@
 use crate::app::draw::edges::EdgeFrame;
 use oso_core::buffer::Mode;
 use oso_core::editor::Editor;
-use oso_core::frame::{CellRect, FloatFamily};
+use oso_core::frame::CellRect;
 use oso_core::window::Screen;
 use oso_render::{
     Bands, CursorStyle, FloatFill, GridCell, Layer, Pane, PaneContent, PaneId, PaneImage, PaneRows,
@@ -156,7 +156,7 @@ fn panel_pane<'a>(
 ) -> Pane<'a> {
     Pane {
         id: PaneId(BUFFER_FLOAT_PANES),
-        region: editor.float_anchor(FloatFamily::View),
+        region: editor.float_anchor(editor.buffer_float_family()),
         layer: Layer::FLOAT,
         origin: None,
         background: None,
@@ -237,7 +237,7 @@ mod tests {
 
     use oso_core::buffer::{Buffer, BufferId, Mode};
     use oso_core::editor::Editor;
-    use oso_core::frame::{CellRect, FloatPlace, FrameSize};
+    use oso_core::frame::{CellRect, FloatFamily, FloatPlace, FrameSize, Way};
     use oso_render::{FloatFill, Layer, PaneContent, PaneImage};
 
     use crate::app::draw::{Cells, with_panes};
@@ -321,5 +321,31 @@ mod tests {
         );
         let (other, _) = float_in(Mode::Fundamental);
         assert_eq!(drawn(&other, vec![icon()]), (None, None));
+    }
+
+    /// The panel's pane, which its shadow is cut to, is the anchor the float was placed in: the
+    /// window a call's questions are about, not a view's editing area (ADR 0310, ADR 0315).
+    #[test]
+    fn a_calls_questions_panel_is_cut_to_the_window_it_is_about() {
+        let (mut editor, id) = float_in(Mode::Questions);
+        let region = |editor: &Editor| {
+            with_panes(editor, &[], &mut Cells::default(), |panes| {
+                let panel = panes.iter().find(|pane| {
+                    let fill = pane.panel.as_ref().map(|panel| panel.fill);
+                    fill == Some(FloatFill::Content)
+                });
+                panel.map(|pane| pane.region)
+            })
+        };
+        let view = editor.float_anchor(FloatFamily::View);
+        assert_eq!(region(&editor), Some(view));
+        editor.close_buffer_float();
+        editor.split_window(Way::Across, false).unwrap();
+        editor.other_window(1);
+        let place = FloatPlace::CompletionPlace { rows: 20 };
+        editor.open_request_float(id, place).unwrap();
+        let request = editor.float_anchor(FloatFamily::Request);
+        assert_ne!(request, editor.float_anchor(FloatFamily::View));
+        assert_eq!(region(&editor), Some(request));
     }
 }
