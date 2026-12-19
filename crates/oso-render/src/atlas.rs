@@ -616,6 +616,8 @@ mod tests {
             height: 17.0,
             ascent: 13.0,
             descent: 4.0,
+            above: 0.0,
+            below: 0.0,
         };
         let mut painter = Painter::default();
         // One cell: as wide as the cell, centred down the row.
@@ -647,6 +649,8 @@ mod tests {
             height: 26.0,
             ascent: 18.0,
             descent: 8.0,
+            above: 0.0,
+            below: 0.0,
         };
         let shape = CellShape::of('│').unwrap();
         let line = shape.bitmap(tall).unwrap();

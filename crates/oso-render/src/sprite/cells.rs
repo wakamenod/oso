@@ -34,7 +34,7 @@ impl CellShape {
     }
 
     /// Its bitmap, the size of one cell of `metrics` and over it, its thin lines as thick as the
-    /// scene's: a point, the cell's height over 16, in whole pixels. `None` for cells too small to
+    /// scene's: a point, in whole pixels. `None` for cells too small to
     /// draw in.
     pub(crate) fn bitmap(self, metrics: CellMetrics) -> Option<GlyphBitmap> {
         #[expect(
@@ -44,7 +44,7 @@ impl CellShape {
         )]
         let pixels = |side: f32| side as u32;
         let (width, height) = (pixels(metrics.width), pixels(metrics.height));
-        let line = pixels((metrics.height / 16.0).round());
+        let line = pixels(metrics.point().round());
         Some(GlyphBitmap {
             width,
             height,

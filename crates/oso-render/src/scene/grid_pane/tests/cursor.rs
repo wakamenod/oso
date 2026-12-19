@@ -44,7 +44,7 @@ fn a_block_cursor_on_a_wide_cell_covers_both_its_cells() {
 fn a_bar_is_at_the_cells_left_and_an_underline_at_its_bottom_over_glyphs_as_they_are() {
     let cells = cells("ab");
     let rows = [row(1, &cells)];
-    // A line is a point, the cell's height over 16, in whole pixels: 1 px. These are two.
+    // A line is a point, the font's line of 20 px over 16, in whole pixels: 1 px. These are two.
     for (shape, want) in [
         (GridCursorShape::Bar, ([18.0, 8.0], [2.0, 20.0])),
         (GridCursorShape::Underline, ([18.0, 26.0], [10.0, 2.0])),

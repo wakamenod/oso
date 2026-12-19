@@ -7,24 +7,19 @@
 //! Must not depend on: `paint`, `capture` or a font backend.
 
 use oso_core::frame::{CellRect, PixelGrid, PixelRect};
+use oso_platform::text::CellMetrics;
 
 use crate::pane::{Edge, EdgeChip, Face, Panel};
 use crate::shape::Rounded;
 use crate::theme::{FloatStyle, Theme};
 
-/// One point in pixels: the cell's height over 16, so that what is sized in points follows
-/// the font's size as well as the display's scale.
-pub(super) fn point(cell_height: f32) -> f32 {
-    cell_height / 16.0
-}
-
 /// A card's corner's radius, in points (ADR 0298).
 const CARD_RADIUS: f32 = 6.0;
 
 /// A card's edge around `rect` (ADR 0298): one device pixel of `colour`, just outside it,
-/// rounded at [`CARD_RADIUS`], with no fill and no shadow, for cells `cell_height` pixels high.
-pub(super) fn edge(rect: PixelRect, colour: [f32; 4], cell_height: f32) -> Option<Rounded> {
-    let radius = whole(CARD_RADIUS, point(cell_height));
+/// rounded at [`CARD_RADIUS`], with no fill and no shadow, for a point of `pt` pixels.
+pub(super) fn edge(rect: PixelRect, colour: [f32; 4], pt: f32) -> Option<Rounded> {
+    let radius = whole(CARD_RADIUS, pt);
     // Its outline and a pixel past it, that the edge's antialiasing has room.
     let reach = 2.0;
     let clip = PixelRect {
@@ -51,10 +46,9 @@ const PILL_REACH: f32 = 6.0;
 const PILL_RADIUS: f32 = 5.0;
 
 /// A header's pill over `rect` (ADR 0300): `fill`, the row high, reaching [`PILL_REACH`] past
-/// it across, rounded at [`PILL_RADIUS`], with no outline and no shadow, for cells `cell_height`
-/// pixels high.
-pub(super) fn pill(rect: PixelRect, fill: [f32; 4], cell_height: f32) -> Option<Rounded> {
-    let pt = point(cell_height);
+/// it across, rounded at [`PILL_RADIUS`], with no outline and no shadow, for a point of `pt`
+/// pixels.
+pub(super) fn pill(rect: PixelRect, fill: [f32; 4], pt: f32) -> Option<Rounded> {
     let reach = whole(PILL_REACH, pt);
     let wide = PixelRect {
         x: rect.x - reach,
@@ -78,23 +72,23 @@ fn whole(size: f32, pt: f32) -> f32 {
     (size * pt).round().max(1.0)
 }
 
-/// The rounded boxes of `panel`, in a pane over `region` with cells of `cell` pixels, on the grid
+/// The rounded boxes of `panel`, in a pane over `region` with cells of `metrics`, on the grid
 /// at `origin` under cards (ADR 0298). On the frame's top row the panel and the region reach up
 /// to the surface's edge, over the margin. Every float has the same frame (ADR 0299): corners
 /// rounded, a one-pixel edge, the shadow, and the fill of its role.
 pub(super) fn boxes(
     panel: &Panel<'_>,
     (region, down, origin): (CellRect, f32, Option<[u32; 2]>),
-    cell: [f32; 2],
+    metrics: CellMetrics,
     theme: &Theme,
 ) -> impl Iterator<Item = Rounded> {
     let style = theme.panel();
     // A float at point off the grid is `down` pixels below its cells (ADR 0246).
-    let grid = PixelGrid::new(cell[0], cell[1]);
+    let grid = PixelGrid::new(metrics.width, metrics.height);
     let grid = origin
         .map_or(grid, |origin| grid.with_origin(origin))
         .moved(down);
-    let pt = point(cell[1]);
+    let pt = metrics.point();
     let clip = to_edge(grid.rect(region), region.row == 0);
     let attached = panel.cells.row == 0;
     let fill = to_edge(grid.rect(panel.cells), attached);
@@ -162,7 +156,7 @@ fn edge_chip(
         Edge::Bottom => cells.y + half,
     };
     let Some(face) = chip.pill else {
-        let tab = pill(PixelRect { y, ..cells }, fill, 16.0 * pt)?;
+        let tab = pill(PixelRect { y, ..cells }, fill, pt)?;
         // Only its half outside the panel, and the panel's edge under the words.
         let outside = match chip.edge {
             Edge::Top => PixelRect {
@@ -185,7 +179,7 @@ fn edge_chip(
         };
         return tab.cut(1.0, 0.0, cut(clip, outside)?);
     };
-    let rounded = pill(PixelRect { y, ..cells }, theme.background(face), 16.0 * pt)?;
+    let rounded = pill(PixelRect { y, ..cells }, theme.background(face), pt)?;
     rounded.cut(1.0, 0.0, clip)
 }
 

@@ -601,6 +601,8 @@ mod tests {
         height: 20.0,
         ascent: 16.0,
         descent: 4.0,
+        above: 0.0,
+        below: 0.0,
     };
 
     fn theme() -> Theme {
@@ -823,6 +825,8 @@ mod tests {
             height: 40.0,
             ascent: 33.0,
             descent: 7.0,
+            above: 0.0,
+            below: 0.0,
         };
         let cells = CellRect {
             row: 0,

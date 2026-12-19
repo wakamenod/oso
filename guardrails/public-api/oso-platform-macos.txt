@@ -913,12 +913,15 @@ impl core::fmt::Display for oso_platform::text::TextError
 pub fn oso_platform::text::TextError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_platform::text::TextError
 pub struct oso_platform::text::CellMetrics
+pub oso_platform::text::CellMetrics::above: f32
 pub oso_platform::text::CellMetrics::ascent: f32
+pub oso_platform::text::CellMetrics::below: f32
 pub oso_platform::text::CellMetrics::descent: f32
 pub oso_platform::text::CellMetrics::height: f32
 pub oso_platform::text::CellMetrics::width: f32
 impl oso_platform::text::CellMetrics
 pub fn oso_platform::text::CellMetrics::estimate(f32, f64) -> Self
+pub fn oso_platform::text::CellMetrics::point(&self) -> f32
 impl core::clone::Clone for oso_platform::text::CellMetrics
 pub fn oso_platform::text::CellMetrics::clone(&self) -> oso_platform::text::CellMetrics
 impl core::cmp::PartialEq for oso_platform::text::CellMetrics

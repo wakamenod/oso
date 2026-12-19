@@ -199,13 +199,15 @@ pub(super) fn paint_line(
     };
     texts(&mut picture, &(0..width), None);
     if let Some(((all, segment), colour)) = &line.composed {
-        let thin = i64::from(whole(metrics.height / 16.0).max(1));
+        let thin = i64::from(whole(metrics.point()).max(1));
+        // As far from the baseline as oso's own underlines are.
+        let bottom = height - i64::from(whole(metrics.below));
         let lines = [(Some(all), thin), (segment.as_ref(), 2 * thin)];
         for (cells, thick) in lines
             .iter()
             .filter_map(|(cells, thick)| cells.zip(Some(thick)))
         {
-            fill_rect(&mut picture, pixels(cells), height - thick..height, *colour);
+            fill_rect(&mut picture, pixels(cells), bottom - thick..bottom, *colour);
         }
     }
     if let Some((cells, on, colour)) = &line.caret {
@@ -343,6 +345,8 @@ mod tests {
                 height: 16.0,
                 ascent: 12.0,
                 descent: 4.0,
+                above: 0.0,
+                below: 0.0,
             }
         }
 

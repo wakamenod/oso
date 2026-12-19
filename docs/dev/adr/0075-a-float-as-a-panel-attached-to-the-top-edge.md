@@ -97,8 +97,11 @@ the save-over question opens with what it asks and the file's name. From screens
 - **One shape per frame,** drawn in pixels in `Layer::FLOAT`: a fill in `Face::Float`, its bottom
   corners rounded, a hairline along its sides and bottom, and a shadow below and to the sides. Its top
   edge is the surface's top edge, square, with no hairline.
-- **Sizes are in points,** where a point is the cell's height over 16, as `line_width` already takes
-  it, so they follow the font size as well as the scale:
+- **Sizes are in points,** where a point is the height of the font's own line over 16
+  (`CellMetrics::point`), so they follow the font size as well as the scale (*amended, 2026-12-19:*
+  it was the cell's height over 16, the same wherever a row is as tall as its font's line; in a
+  taller row it made every corner and line bigger. It is not the font's size over 13: that gives 2 px
+  at scale 2 where this gives 1.94, and would change today's sizes):
 
   | | Points | Scale 1 | Scale 2 |
   |---|---|---|---|

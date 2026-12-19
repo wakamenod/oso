@@ -28,6 +28,8 @@ impl TextSystem for Large {
             height: 40.0,
             ascent: 32.0,
             descent: 8.0,
+            above: 0.0,
+            below: 0.0,
         }
     }
 

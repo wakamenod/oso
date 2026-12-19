@@ -658,6 +658,8 @@ pub(crate) mod tests {
                 height: 20.0,
                 ascent: 16.0,
                 descent: 4.0,
+                above: 0.0,
+                below: 0.0,
             }
         }
 
