@@ -9,6 +9,7 @@
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
+use oso_core::frame::WindowRegions;
 use oso_core::window::DockSlot;
 
 use super::super::card::Current;
@@ -21,6 +22,14 @@ use crate::sessions::worker::SessionKey;
 /// The columns of a host that the composer's float and its edges keep from a line inside it
 /// (ADR 0308).
 const IN_FLOAT: usize = 4;
+
+/// The columns a line inside the composer's float has in the window of `host`, a conversation whose
+/// text is at most `most` cells wide: the float is as wide as that with the wrap's mark (ADR 0327).
+fn in_float(host: &WindowRegions, most: Option<usize>) -> usize {
+    let text = host.text.columns;
+    let text = most.map_or(text, |most| text.min(most.saturating_add(1)));
+    (host.gutter.columns + text).saturating_sub(IN_FLOAT)
+}
 
 /// Why a line takes no answer now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -313,7 +322,7 @@ impl App {
     pub(super) fn line_width(&self, key: SessionKey) -> Option<usize> {
         let native = self.hosting.natives.map.get(&key)?;
         let (_, regions) = carrier(&self.editor, native.buffer, DockSlot::Card)?;
-        Some((regions.gutter.columns + regions.text.columns).saturating_sub(IN_FLOAT))
+        Some(in_float(regions, self.editor.session_text_width()))
     }
 
     /// What session `key`'s line, `line`, says now.
@@ -431,12 +440,47 @@ mod tests {
 
     use super::super::float::Floated;
     use super::{
-        Pressed, QUIET, Refusal, Typed, lit_at, pick_refusal, send_refusal, send_since, since,
-        waited,
+        Pressed, QUIET, Refusal, Typed, in_float, lit_at, pick_refusal, send_refusal, send_since,
+        since, waited,
     };
     use crate::sessions::native::request::float::{Says, float};
     use crate::sessions::native::request::picks::Picks;
     use crate::sessions::native::request::questions::tests::asked;
+
+    /// A request's line is written as wide as the composer's float is inside, in a window of any
+    /// width, so that its answers' keys and how much was read of its call are all in it (ADR 0327).
+    #[test]
+    fn a_line_is_as_wide_as_the_composers_float_is_inside() {
+        use oso_core::buffer::Mode;
+        use oso_core::editor::Editor;
+        use oso_core::frame::FrameSize;
+        use oso_core::window::DockSlot;
+        let mut editor = Editor::default();
+        let host = editor.add_native_session_buffer("*claude: s*");
+        editor.show(host);
+        let input = editor.add_internal_buffer("*compose: s*".to_owned(), Mode::Composer);
+        editor.set_dock(host, DockSlot::Composer, Some(input));
+        for most in [None, Some(40), Some(100)] {
+            editor.set_session_text_width(most);
+            for columns in [30, 41, 42, 45, 100, 101, 102, 240] {
+                editor.set_frame_size(FrameSize { rows: 30, columns });
+                let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
+                let inside = editor.regions(composer).unwrap();
+                let carrier = editor.regions(editor.window().id()).unwrap();
+                let wide = in_float(carrier, most);
+                assert_eq!(
+                    wide,
+                    inside.gutter.columns + inside.text.columns,
+                    "{columns}"
+                );
+                assert!(wide <= columns - 4);
+                assert!(
+                    most.is_none_or(|most| wide <= most - 3),
+                    "{most:?} {columns}"
+                );
+            }
+        }
+    }
 
     /// A send, and a pick that sends, waits until every question was read: all its rows in the
     /// float's view (ADR 0310, "Read"). A float shorter than its rows has the questions below read

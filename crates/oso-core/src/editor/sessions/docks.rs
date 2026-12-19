@@ -213,7 +213,7 @@ impl Editor {
             let Some(carrier) = self.carrier(host) else {
                 continue;
             };
-            let Some(area) = self.frame.regions(carrier).map(|regions| regions.area()) else {
+            let Some(columns) = self.dock_columns(host, carrier) else {
                 continue;
             };
             let hidden = &self.sessions.docks.hidden;
@@ -221,7 +221,7 @@ impl Editor {
                 .iter()
                 .filter_map(|&slot| self.dock_index(host, slot).map(|at| (slot, at)))
                 .filter(|&(_, at)| !hidden.contains(&self.windows[at].id()))
-                .map(|(slot, at)| self.dock_ask(slot, at, area.columns))
+                .map(|(slot, at)| self.dock_ask(slot, at, columns))
                 .collect();
             self.sessions
                 .docks
@@ -372,8 +372,18 @@ impl Editor {
             .find(|id| shows(id))
     }
 
-    /// What the docked window at `at`, in `slot`, asks of a host `columns` wide.
-    fn dock_ask(&self, slot: DockSlot, at: usize, columns: usize) -> DockAsk {
+    /// The columns `host` has for its docks in `carrier`: its window's, and those of them a float
+    /// is laid out in, as many as its text takes (ADR 0327).
+    fn dock_columns(&self, host: BufferId, carrier: WindowId) -> Option<(usize, usize)> {
+        let regions = self.frame.regions(carrier)?;
+        let (gutter, text) = (regions.gutter.columns, regions.text.columns);
+        let within = (self.buffer(host)).map_or(text, |host| host.wrap_columns(text));
+        Some((gutter + text, gutter + within))
+    }
+
+    /// What the docked window at `at`, in `slot`, asks of a host `columns` wide, a float being laid
+    /// out in `within` of them.
+    fn dock_ask(&self, slot: DockSlot, at: usize, (columns, within): (usize, usize)) -> DockAsk {
         let window = &self.windows[at];
         let buffer = self.shown(window);
         let (most, least, rank) = match slot {
@@ -385,7 +395,7 @@ impl Editor {
         let floats = slot == DockSlot::Composer && buffer.mode() == Mode::Composer;
         // A float is a cell in from its anchor and from its own edge, on each side (ADR 0308).
         let columns = if floats {
-            columns.saturating_sub(4)
+            within.saturating_sub(4)
         } else {
             columns
         };
@@ -409,6 +419,7 @@ impl Editor {
             least,
             rank,
             gutter,
+            within,
             floats,
             in_band: buffer.mode() == Mode::Request,
         }
@@ -461,16 +472,12 @@ impl Editor {
         else {
             return;
         };
-        let (slot, columns) = match (self.windows[changed].docked(), self.dock_host(id)) {
-            (Some((_, slot)), Some(host)) => {
-                let columns = self
-                    .frame
-                    .regions(host)
-                    .map_or(0, |regions| regions.area().columns);
-                (slot, columns)
-            }
-            _ => return,
+        let (Some((host, slot)), Some(carrier)) =
+            (self.windows[changed].docked(), self.dock_host(id))
+        else {
+            return;
         };
+        let columns = self.dock_columns(host, carrier).unwrap_or_default();
         if self.dock_ask(slot, changed, columns).rows != wanted {
             self.lay_out(self.frame.size());
         }

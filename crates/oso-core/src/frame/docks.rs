@@ -48,6 +48,9 @@ pub(crate) struct DockAsk {
     pub(crate) rank: u8,
     /// Its gutter's columns.
     pub(crate) gutter: usize,
+    /// The columns of its host, from its left edge, that a float is laid out in: no more than its
+    /// host's text takes (ADR 0327). A carved dock takes its host's whole width.
+    pub(crate) within: usize,
     /// Whether it floats over its host's text rather than taking rows from it (ADR 0308): at
     /// most one of a host's asks does.
     pub(crate) floats: bool,
@@ -120,7 +123,7 @@ impl FrameLayout {
                 let Some(rows) = float_rows else {
                     continue;
                 };
-                let (float, inner) = float_cells(area, bottom, rows + under);
+                let (float, inner) = float_cells(within(area, ask), bottom, rows + under);
                 self.around.floats.push((ask.window, float));
                 if banded {
                     let under = inner.row + rows;
@@ -128,7 +131,7 @@ impl FrameLayout {
                 }
                 (CellRect { rows, ..inner }, rows)
             } else if ask.in_band && line > 0 {
-                (float_cells(area, bottom, line).1, line)
+                (float_cells(within(area, ask), bottom, line).1, line)
             } else {
                 let rows = carved_rows.next().copied().unwrap_or(0);
                 let cells = CellRect { row, rows, ..area };
@@ -309,7 +312,7 @@ impl Plan {
 fn float_rows(ask: &DockAsk, regions: &WindowRegions, least: usize) -> Option<usize> {
     let past = least + ABOVE_FLOAT + EDGE_ROWS;
     let rows = ask.rows.min(regions.text.rows.saturating_sub(past));
-    let wide = regions.area().columns > 4 * SIDE + ask.gutter;
+    let wide = regions.area().columns.min(ask.within) > 4 * SIDE + ask.gutter;
     (wide && rows >= ask.least.max(1)).then_some(rows)
 }
 
@@ -319,6 +322,14 @@ fn row_of(cells: CellRect, row: usize) -> CellRect {
         row,
         rows: 1,
         ..cells
+    }
+}
+
+/// The part of a host's `area` that the float of `ask`, or a line in it, is laid out in.
+fn within(area: CellRect, ask: &DockAsk) -> CellRect {
+    CellRect {
+        columns: area.columns.min(ask.within),
+        ..area
     }
 }
 
