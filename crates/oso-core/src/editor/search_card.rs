@@ -15,12 +15,13 @@ const SIDE: usize = 2;
 
 impl Editor {
     /// `[ui] messages = "toast"`, as the host's settings say: isearch's and query-replace's
-    /// line reads in the search card, not on the echo row (ADR 0301, B2).
+    /// line reads in the search card, and the frame has no echo area (ADR 0301, B2). It is laid
+    /// out again, as on a resize, if this changed.
     pub fn set_toasts(&mut self, on: bool) {
         if self.toasts != on {
             self.toasts = on;
-            // A one-row ask over a page reads on another row (ADR 0323).
-            self.relayout_prompt();
+            self.frame.set_echo_area(!on);
+            self.set_frame_size(self.frame.size());
         }
     }
 
@@ -30,16 +31,16 @@ impl Editor {
     }
 
     /// The cells of the search card's line, while it shows: under toasts, while isearch or
-    /// query-replace is under way, but not while the selected window shows a page with no
-    /// buffer float, where the echo row reads, as for a message (ADR 0315, Q7). The card's
-    /// panel is a column wider at each side, as the key list's is. It is at the card anchor's
-    /// bottom, or at its top while the primary cursor is on that row (ADR 0301, B2b).
+    /// query-replace is under way. The card's panel is a column wider at each side, as the key
+    /// list's is. It is at the card anchor's bottom, or at its top while the primary cursor is
+    /// on that row (ADR 0301, B2b); over a selected page with no buffer float, on the page's
+    /// ask line (ADR 0323).
     pub fn search_card(&self) -> Option<CellRect> {
         if !self.toasts || (self.isearch.is_none() && self.replace().is_none()) {
             return None;
         }
         if self.buffer_float_layout().is_none() && self.tiled().1.is_page() {
-            return None;
+            return self.ask_line();
         }
         let anchor = self.float_anchor(FloatFamily::Card);
         if anchor.rows == 0 || anchor.columns <= 2 * SIDE {
@@ -63,8 +64,12 @@ impl Editor {
         })
     }
 
-    /// `grid` on the grid the search card is drawn on, the card anchor's (ADR 0298).
+    /// `grid` on the grid the search card is drawn on, the card anchor's (ADR 0298), or the
+    /// page's on its ask line.
     pub(super) fn search_card_grid(&self, grid: PixelGrid) -> PixelGrid {
+        if let Some(line) = self.ask_line() {
+            return self.frame.grid_of(grid, line);
+        }
         match self.frame.cards() {
             Some(_) => grid.with_origin(self.float_origin(FloatFamily::Card)),
             None => grid,

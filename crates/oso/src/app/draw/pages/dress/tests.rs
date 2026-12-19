@@ -7,14 +7,15 @@
 use oso_core::buffer::{PageKeys, PageLine, PageSecurity, Replacement};
 use oso_core::display_map::Preedit;
 use oso_core::editor::{AgentChannel, DictationMark, Editor};
-use oso_core::frame::{CellRect, FrameSize, PixelGrid, Way, WindowLine};
+use oso_core::frame::{Cards, CellRect, FrameSize, PixelGrid, Way, WindowLine};
 use oso_core::minibuffer::Kind;
 use oso_core::window::WindowId;
-use oso_render::{Face, Layer};
+use oso_render::Face;
 
 use super::super::super::tiled::statuses_into;
+use super::super::super::toast::under_a_chip;
 use super::super::super::{Cells, with_panes};
-use super::{Corner, PageDress, page_dresses, selected_chip};
+use super::{Corner, PageDress, name_pill, page_dresses, selected_chip};
 
 /// A frame of 160 columns under `line`, a file's window on the left and a page's on the right,
 /// the page's selected if `page_selected`: the editor, and the page's window.
@@ -174,10 +175,10 @@ fn one_window_is_never_dimmed() {
 #[test]
 fn under_toasts_the_selected_pages_message_and_tell_are_a_toasts_chip() {
     let (mut editor, page) = frame(WindowLine::Header, true, PageSecurity::Https);
-    let area = editor.frame().regions(page).unwrap().text;
     editor.echo("Saved");
     assert_eq!(dresses(&editor, 0.0)[0].tell, None, "not under echo");
     editor.set_toasts(true);
+    let area = editor.frame().regions(page).unwrap().text;
     let tell = dresses(&editor, 0.0)[0].tell.clone().expect("a chip");
     let rows: Vec<String> = tell.rows.iter().map(|row| text(row)).collect();
     assert_eq!(rows, ["Saved"]);
@@ -320,8 +321,8 @@ fn the_ask_line_masks_a_passphrase_and_fills_a_question_s_keys() {
     assert_eq!(ask.caret, None);
 }
 
-/// A message over the page leaves the ask where it is, on the ask line or, on a page too
-/// narrow for one, on the echo row; and a tell goes above the line (ADR 0323, section 2).
+/// A message over the page leaves the ask where it is, and a tell goes above its line (ADR
+/// 0323, section 2).
 #[test]
 fn under_toasts_an_ask_stays_while_a_message_or_a_tell_shows() {
     let (mut editor, page) = frame(WindowLine::Header, true, PageSecurity::Https);
@@ -335,24 +336,166 @@ fn under_toasts_an_ask_stays_while_a_message_or_a_tell_shows() {
     editor.echo_as_tell("C-x-");
     let dress = dresses(&editor, 0.0).remove(0);
     assert_eq!(dress.tell.unwrap().cells.row, rows - 2, "above the line");
+}
 
-    // Too narrow a page: the echo row, which the message's chip leaves to the ask.
-    editor.quit();
+/// Whether the frame draws a panel on `row` that is no toast's.
+fn panel_drawn(editor: &Editor, row: usize) -> bool {
+    let mut statuses = Vec::new();
+    statuses_into(editor, &mut statuses);
+    with_panes(editor, &statuses, &mut Cells::default(), |panes| {
+        (panes.iter())
+            .any(|pane| pane.region.row == row && pane.panel.is_some() && !under_a_chip(pane.id))
+    })
+}
+
+/// On a narrow page the line keeps 8 cells for the answer, cuts the label and names no keys
+/// (ADR 0323, B2e).
+#[test]
+fn a_narrow_page_s_ask_line_cuts_the_label() {
+    let (mut editor, page) = frame(WindowLine::Header, true, PageSecurity::Https);
+    editor.set_toasts(true);
     editor.set_frame_size(FrameSize {
         rows: 30,
-        columns: 80,
+        columns: 50,
     });
+    let columns = editor.frame().regions(page).unwrap().text.columns;
+    assert!((20..26).contains(&columns), "{columns}");
     editor.open_prompt("Find in page: ", TEXT).unwrap();
-    assert!(editor.prompt_on_echo_row());
+    typed(&mut editor, "kanji");
+    editor.prompt_says("2/9");
+    let (line, caret) = asked(&editor);
+    let cut = line.find('…').expect("a cut label");
+    assert_eq!(&line[cut..], "… kanji", "{line}");
+    assert!(" Find in page:".starts_with(&line[..cut]), "{line}");
+    let before = oso_core::minibuffer::cells_of(&line);
+    assert_eq!(caret, Some(before..before + 1));
+}
+
+/// A search begun over a page, as by `C-M-s`, has its line in the chip, what is composed in it
+/// underlined; a message's chip leaves it there (ADR 0323, B2e).
+#[test]
+fn a_search_over_a_page_is_on_its_ask_line() {
+    let (mut editor, _) = frame(WindowLine::Header, true, PageSecurity::Https);
+    editor.set_toasts(true);
+    editor.set_migemo(false);
+    editor.isearch_begin(false, false);
+    editor.isearch_add("ab");
+    let (line, caret) = asked(&editor);
+    assert!(line.contains("I-search: ab"), "{line}");
+    assert_eq!(caret, None);
+    let before = line.find("ab").unwrap() + 2;
+    editor.set_preedit(Some(Preedit::new("ほん".into(), Some(0..3))));
+    let ask = dresses(&editor, 0.0)[0].ask.clone().unwrap();
+    assert!(asked(&editor).0.contains("I-search: abほん"));
+    let composed = ask.composed.expect("underlined");
+    assert_eq!(composed, (before..before + 4, Some(before..before + 2)));
+    editor.set_preedit(None);
     editor.message("Zoom 125%");
     let dress = dresses(&editor, 0.0).remove(0);
-    assert!(dress.tell.is_some() && dress.ask.is_none());
+    assert!(dress.tell.is_some() && dress.ask.is_some());
+    editor.isearch_exit();
+    editor.clear_echo();
+    assert_eq!(dresses(&editor, 0.0)[0].ask, None);
+}
+
+/// On a page of two rows the status chip has one and an ask the other: a message takes the
+/// ask's until the next key, in the frame too, as it took the echo row (ADR 0323, B2e).
+#[test]
+fn a_message_with_no_other_row_takes_the_ask_line() {
+    let (mut editor, page) = frame(WindowLine::Header, true, PageSecurity::Https);
+    editor.set_toasts(true);
+    editor.set_frame_size(FrameSize {
+        rows: 2,
+        columns: 160,
+    });
+    assert_eq!(editor.frame().regions(page).unwrap().text.rows, 2);
+    let begins: [fn(&mut Editor); 2] = [
+        |editor| {
+            editor.open_prompt("Find in page: ", TEXT).unwrap();
+        },
+        |editor| {
+            editor.isearch_begin(false, false);
+        },
+    ];
+    for begin in begins {
+        begin(&mut editor);
+        assert!(dresses(&editor, 0.0)[0].ask.is_some());
+        assert!(panel_drawn(&editor, 1));
+        editor.error("The page did not load");
+        let dress = dresses(&editor, 0.0).remove(0);
+        assert_eq!(dress.ask, None);
+        let tell = dress.tell.expect("the error");
+        assert!(tell.error);
+        assert_eq!((tell.cells.row, tell.cells.rows), (1, 1));
+        assert!(!panel_drawn(&editor, 1));
+        editor.clear_echo();
+        assert!(
+            dresses(&editor, 0.0)[0].ask.is_some(),
+            "back at the next key"
+        );
+        editor.quit();
+        editor.isearch_exit();
+        editor.clear_echo();
+    }
+}
+
+/// On a page too narrow for both, a pill's name gives way and the security words stay whole;
+/// where they have no room alone, their cut is marked (ADR 0313, section 1).
+#[test]
+fn a_narrow_page_s_pill_keeps_its_security_words() {
+    let (editor, _) = frame(WindowLine::Header, false, PageSecurity::NotSecure);
     let mut statuses = Vec::new();
     statuses_into(&editor, &mut statuses);
-    let echo = editor.frame().echo;
-    with_panes(&editor, &statuses, &mut Cells::default(), |panes| {
-        let label =
-            (panes.iter()).any(|pane| pane.layer >= Layer::FLOAT && pane.region.row == echo.row);
-        assert!(label, "the ask still reads there");
-    });
+    let status = statuses
+        .iter()
+        .map(|(_, status)| status)
+        .find(|status| !status.page_parts()[0].0.is_empty())
+        .expect("the page's");
+    let pill = |columns| text(&name_pill("*web: 127.0.0.1*", status, true, columns));
+    for (columns, shown) in [
+        (32, "*web: 127.0.0.1*  not secure"),
+        (31, "…eb: 127.0.0.1*  not secure"),
+        (23, "…0.0.1*  not secure"),
+        (21, "not secure"),
+        (14, "not secure"),
+        (10, "not s…"),
+    ] {
+        let shown_now = pill(columns);
+        assert_eq!(shown_now, shown, "{columns}");
+        assert!(oso_core::minibuffer::cells_of(&shown_now) <= columns - 4);
+    }
+    let https = text(&name_pill("*web: 127.0.0.1*", status, false, 14));
+    assert_eq!(https, "…27.0.0.1*", "its end");
+}
+
+/// Under cards, the toast the frame draws under a page's chip is on the page's grid, on a wide
+/// page and on one too narrow to hold a window's toast, where it stuck out over the window left
+/// of it (ADR 0298, ADR 0323).
+#[test]
+fn under_cards_the_toast_is_on_the_page_s_grid() {
+    let (mut editor, page) = frame(WindowLine::Header, true, PageSecurity::Https);
+    editor.set_toasts(true);
+    editor.set_pixel_grid(PixelGrid::new(10.0, 20.0));
+    editor.set_cards(Some(Cards {
+        gap: 12,
+        padding: 8,
+    }));
+    for (width, narrow) in [(1600, false), (520, true)] {
+        editor.set_surface(width, 800);
+        let regions = *editor.frame().regions(page).unwrap();
+        assert_eq!(regions.text.columns < 26, narrow);
+        let origin = regions.origin();
+        assert_ne!(origin, editor.frame().windows()[0].1.origin());
+        editor.echo_error("C-o is undefined");
+        let mut statuses = Vec::new();
+        statuses_into(&editor, &mut statuses);
+        let mut cells = Cells::default();
+        cells.looks.toasts = true;
+        with_panes(&editor, &statuses, &mut cells, |panes| {
+            let toast: Vec<_> = (panes.iter().filter(|pane| under_a_chip(pane.id)))
+                .map(|pane| pane.origin)
+                .collect();
+            assert_eq!(toast, [Some(origin); 2], "{width}");
+        });
+    }
 }

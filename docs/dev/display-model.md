@@ -359,7 +359,7 @@ one layer:
   placement is decided per feature, a float at point's by `frame::at_point`.
 - `oso_core::frame` lays out a frame in whole cells: each window's status row
   (`WindowRegions::header`, its first row by default, its last under the modeline layout, ADR
-  0300) and text area, and the echo area. `frame::float_regions` places a float in its anchor, outside the
+  0300) and text area, and the echo area, none under toasts (ADR 0301). `frame::float_regions` places a float in its anchor, outside the
   layout: `Editor::float_anchor` gives an ask, and a request such as a call's questions' float
   ([ADR 0310](adr/0310-all-of-a-calls-questions-in-one-float.md)), the selected window's gutter
   and text where it has room, and otherwise, as a view always, the editing area, the tiled area less the browser

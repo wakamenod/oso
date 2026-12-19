@@ -1,7 +1,7 @@
 # 0323. A selected page's tells and one-row asks on its overlay
 
 - Status: Accepted (the author, 2026-12-19, through the orchestrator). B2c built (2026-12-19);
-  B2d built (2026-12-19)
+  B2d built (2026-12-19); B2e built (2026-12-19)
 - Date: 2026-12-19
 
 ## Context
@@ -246,3 +246,32 @@ are left out, so the page stays live and nothing moves. Not chosen:
 - The frame's bottom row comes back while such an ask reads: every window is resized at each
   ask.
 - The ask is a float there: the page freezes into a snapshot while one types.
+
+### B2e: the ask line with no echo row (2026-12-19)
+
+- **A narrow page has the line,** as decided above. The label is cut only where the answer would
+  have less than 8 cells, with a blank after the `…`; where no letter has room beside the `…`,
+  the label goes, and on a page of 10 columns, the narrowest a split leaves, the answer has the
+  line's 6 cells. A message such as `[2/9]` shows only where it has 5 cells past those 8.
+- **A question is never cut** (the author, 2026-12-19): one whose whole text and keys the line
+  does not hold opens as a float, which freezes the page until it is answered, as a long one
+  does on a wide page. Cut, it could hide what one agrees to. A text's label that a page of 48
+  columns or more does not hold in its share still opens as a float too, as before.
+- **A search over a page,** which `C-M-s` or `M-x isearch-forward` begins, read on the echo row.
+  Its card is now on the ask line, in the same chip, and what an input method composes in it is
+  drawn and placed there.
+- **A page of two rows** has the status chip on one and the line on the other. A message or a
+  tell takes the line until the next key then, as a message took the echo row; the ask comes
+  back with the key.
+- **Older faults a narrow page showed,** found in the running app and fixed here:
+  - Under cards, on a page less than 34 columns wide, the toast that the frame draws under the
+    chip was on the editing area's grid and stuck out over the window to its left. From B2c.
+  - While a prompt reads on the line, the page has its name pill, and the pill's end was cut
+    with no mark, leaving `n` of `not secure`. From ADR 0313's L3, whose section 1 says that
+    the security never gives way. Now the name does, cut from its start as a site is, then left
+    out; the words are cut, with `…`, only where they have no room alone.
+  - An answer that a composition had scrolled stayed scrolled once it fitted again, its start
+    out of view. Older than toasts, and in any prompt: a prompt's view now leaves no blank cells
+    after its answer that its start could have.
+- **Public API:** unchanged. No end-to-end flow opens a page, as B2d says; unit tests cover the
+  line's cells, the cut, the search, the page of two rows and the three faults.

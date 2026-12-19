@@ -191,7 +191,7 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   window's text area, with a gutter for a language server's signs and line numbers at its
   left, under its header row (above its modeline row under `[ui] window_line = "modeline"`,
   [ADR 0300](adr/0300-a-pane-header-in-place-of-the-modeline.md)), a
-  divider column between side by side windows, and the echo area ([ADR 0057](adr/0057-frame-layout.md), [ADR 0097](adr/0097-visual-aids.md), [ADR 0112](adr/0112-window-splits.md)).
+  divider column between side by side windows, and the echo area, which a frame under `[ui] messages = "toast"` has none of ([ADR 0057](adr/0057-frame-layout.md), [ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md), [ADR 0097](adr/0097-visual-aids.md), [ADR 0112](adr/0112-window-splits.md)).
   The browser area's windows are stacked at the frame's right, outside the tree as the side
   window is at its left, a share of the frame's columns wide, and show page buffers only
   (`editor/windows/area.rs`, [ADR 0234](adr/0234-a-browser-area-at-the-frames-right.md)).
@@ -414,7 +414,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   B4c) is read the same way, built into `*Page: TITLE*` on `oso-page-text`, and its marks open
   links in new pages. A find in a page (`app/browser/find.rs`, "Find in a page") reads its
   string in a prompt opened through `Dispatcher::read_for_host`, on the echo row while the
-  page is selected (`Editor::prompt_on_echo_row`, ADR 0315), whose keys are
+  page is selected (`Editor::prompt_on_echo_row`, ADR 0315), or under toasts on the page's ask
+  line (`Editor::prompt_on_ask_line`, ADR 0323), whose keys are
   `Keymaps::page_find` while `Dispatcher::set_page_find` names it, and gives the strings
   `Editor::page_find` makes of it to `oso-browser`'s fixed find script, in an isolated world
   made the same way. They, an agent's reads and acts, and jejeje's submit (`app/browser/submit.rs`, ADR 0227,

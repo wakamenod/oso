@@ -2,8 +2,7 @@
 //! page, the person's own ask of one row with no list, so that no float covers the page and
 //! freezes it into a snapshot. Until floats can be drawn over a live page, it reads there as
 //! isearch does; a request, a list, a draft or a date stays a float. Under `[ui] messages =
-//! "toast"`, it reads on the page's ask line, at the page's bottom (ADR 0323, section 4), or on
-//! the echo row where the page is too narrow for one.
+//! "toast"`, it reads on the page's ask line, at the page's bottom (ADR 0323, section 4).
 //!
 //! Must not depend on: `command`, `keymap` or the host's window.
 
@@ -23,7 +22,7 @@ impl Editor {
     /// The cells of the selected page's ask line, its panel a column wider at each side: the
     /// bottom row of the page, under toasts and while no buffer float is open. `None` on a page
     /// of one row, whose status chip is there.
-    fn ask_line(&self) -> Option<CellRect> {
+    pub(super) fn ask_line(&self) -> Option<CellRect> {
         if !self.toasts || self.buffer_float.is_some() || !self.tiled().1.is_page() {
             return None;
         }
@@ -44,7 +43,7 @@ impl Editor {
     /// Where `prompt` reads on one row with `message`, if it does: an ask of the person's own, a
     /// text, a number, a passphrase or a question with no list and a label one row holds, while
     /// the selected window shows a page and no buffer float is open. On the page's ask line
-    /// where that holds it, or else on the echo row.
+    /// under toasts, and otherwise on the echo row.
     pub(super) fn echo_row_layout(
         &self,
         prompt: &Prompt,
@@ -61,8 +60,10 @@ impl Editor {
             return None;
         }
         let label = self.shown_label(prompt);
-        let on = |row| minibuffer::echo_row::layout(row, label, prompt.kind, message);
-        (self.ask_line().and_then(on)).or_else(|| on(self.frame.echo))
+        match self.ask_line() {
+            Some(line) => minibuffer::echo_row::on_line(line, label, prompt.kind, message),
+            None => minibuffer::echo_row::layout(self.frame.echo, label, prompt.kind, message),
+        }
     }
 }
 
@@ -71,7 +72,7 @@ mod tests {
     use crate::buffer::Buffer;
     use crate::display_map::Preedit;
     use crate::editor::Editor;
-    use crate::frame::{CellRect, FrameSize, PixelGrid};
+    use crate::frame::{CellRect, FrameSize, PixelGrid, WindowLine};
     use crate::minibuffer::Kind;
 
     const TEXT: Kind = Kind::Text { history: None };
@@ -158,11 +159,12 @@ mod tests {
         assert!(editor.prompt_on_echo_row(), "back on the echo row");
     }
 
-    /// A page too narrow for the line keeps the echo row, as a float would freeze it; what is
-    /// no one-row ask over a page stays a float under toasts too.
+    /// A narrow page has the line too, as a float would freeze it, but for a question it would
+    /// cut; what is no one-row ask over a page stays a float under toasts too.
     #[test]
-    fn under_toasts_a_narrow_page_keeps_the_echo_row_and_other_prompts_stay_floats() {
+    fn under_toasts_a_narrow_page_has_the_line_and_other_prompts_stay_floats() {
         let mut editor = editor();
+        editor.set_window_line(WindowLine::Header);
         editor.set_toasts(true);
         editor.open_prompt("Go to line: ", TEXT).unwrap();
         assert!(!editor.prompt_on_ask_line(), "no page");
@@ -179,11 +181,25 @@ mod tests {
         editor.quit();
         editor.set_frame_size(FrameSize {
             rows: 40,
-            columns: 46,
+            columns: 24,
         });
         editor.open_prompt("Find in page: ", TEXT).unwrap();
-        assert!(!editor.prompt_on_ask_line());
-        assert!(editor.prompt_on_echo_row(), "the frame's row holds it");
+        assert!(editor.prompt_on_ask_line() && !editor.prompt_on_echo_row());
+        // The input method's cells are the answer's, past the cut label.
+        let grid = PixelGrid::new(8.0, 16.0);
+        editor.set_pixel_grid(grid);
+        let input = editor.prompt_layout().unwrap().input;
+        let area = editor.cursor_area(grid).unwrap();
+        assert_eq!(area.x, grid.cell(0, input.column as i64)[0]);
+        assert_eq!(input.row, 39, "the frame's last row is the page's");
+        editor.quit();
+        editor.ask("Lend it?", "keyboard-quit").unwrap();
+        assert!(editor.prompt_on_ask_line(), "a question it holds whole");
+        editor.quit();
+        let long = "Lend example.com to the agent?";
+        editor.ask(long, "keyboard-quit").unwrap();
+        assert!(!editor.prompt_on_ask_line(), "a question it would cut");
+        assert!(!editor.prompt_layout().unwrap().label_cut);
     }
 
     #[test]

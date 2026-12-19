@@ -1,4 +1,4 @@
-//! A one-row ask on a selected page's ask line, as a chip over the live page shows it (ADR
+//! A one-row ask, or a search's line, on a selected page's ask line, as a chip over the live page shows it (ADR
 //! 0323, section 4): what the panes the frame draws of it under the page's view show, cell by
 //! cell, so that the window and a capture say the same.
 //!
@@ -10,15 +10,17 @@
 use std::fmt;
 use std::ops::{ControlFlow, Range};
 
-use oso_core::display_map::{DisplayPoint, row_clusters, text_clusters};
-use oso_core::editor::Editor;
+use oso_core::display_map::{DisplayPoint, Preedit, row_clusters, text_clusters};
+use oso_core::editor::{Editor, Status};
 use oso_core::frame::CellRect;
 use oso_core::window::Screen;
 use oso_render::{Face, Pane, PaneContent, Span, TextView};
 
 use super::super::Cells;
+use super::super::echo;
 use super::super::edges::Edges;
 use super::super::float::{self, Parts, Screens};
+use super::super::toast::{ask_line, takes_ask_line};
 
 /// The ask line over a page: its cells are its columns from its panel's left edge.
 #[derive(Clone, Default, PartialEq, Eq)]
@@ -43,11 +45,17 @@ impl fmt::Debug for PageAsk {
     }
 }
 
-/// The innermost prompt as its ask line's chip shows it, while it reads there, with the keys
-/// `cells` names for it.
-pub(super) fn page_ask(editor: &Editor, cells: &Cells) -> Option<PageAsk> {
+/// The innermost prompt, or else a search, as its ask line's chip shows it, while it reads
+/// there and no toast takes the line, with the keys `cells` names for a prompt and what `status`,
+/// the selected window's, says of a search.
+pub(super) fn page_ask(editor: &Editor, status: &Status, cells: &Cells) -> Option<PageAsk> {
+    let line = ask_line(editor).filter(|_| !takes_ask_line(editor, status))?;
     if !editor.prompt_on_ask_line() {
-        return None;
+        let spans = echo::spans(status, true, true);
+        let lines = echo::lines(&spans);
+        let mut panes = Vec::new();
+        echo::panes((editor, status), &lines, true, &mut panes);
+        return Some(PageAsk::of(editor, line, &panes));
     }
     let mut answer = Screen::default();
     editor.prompt_screen(&mut answer);
@@ -67,23 +75,28 @@ pub(super) fn page_ask(editor: &Editor, cells: &Cells) -> Option<PageAsk> {
     if let (Some(edges), Some(lines)) = (&edges, &edge_lines) {
         edges.panes(lines, &mut panes);
     }
-    let panel = float::ask_panel(editor.prompt_layout()?.regions.outer);
-    let text = editor.tiled_regions().text;
-    let mut ask = PageAsk {
-        cells: Some(CellRect {
-            row: panel.row - text.row,
-            column: panel.column - text.column,
-            ..panel
-        }),
-        ..PageAsk::default()
-    };
-    for pane in &panes {
-        ask.take(pane, panel.column);
-    }
-    Some(ask)
+    Some(PageAsk::of(editor, line, &panes))
 }
 
 impl PageAsk {
+    /// What `panes` show on `line`, the ask line's cells, and in its panel around them.
+    fn of(editor: &Editor, line: CellRect, panes: &[Pane<'_>]) -> Self {
+        let panel = float::ask_panel(line);
+        let text = editor.tiled_regions().text;
+        let mut ask = Self {
+            cells: Some(CellRect {
+                row: panel.row - text.row,
+                column: panel.column - text.column,
+                ..panel
+            }),
+            ..Self::default()
+        };
+        for pane in panes.iter().filter(|pane| pane.region.row == line.row) {
+            ask.take(pane, panel.column);
+        }
+        ask
+    }
+
     /// Adds what `pane` shows, on a panel that starts at column `left` of the frame.
     fn take(&mut self, pane: &Pane<'_>, left: usize) {
         let at = pane.region.column - left;
@@ -96,6 +109,8 @@ impl PageAsk {
         let end = at + pane.region.columns;
         match &pane.content {
             PaneContent::Lines(rows) => self.spans(rows.first().copied(), at, end),
+            PaneContent::MarkedLines(rows) => self.spans(rows.lines.first().copied(), at, end),
+            PaneContent::Grid(view) => self.composing(view.preedit, at, end),
             PaneContent::Masked(masked) => {
                 let stars = Span {
                     text: masked.text,
@@ -121,6 +136,26 @@ impl PageAsk {
                 });
             }
         }
+    }
+
+    /// Adds what an input method composes in a search, from column `at`.
+    fn composing(&mut self, preedit: Option<&Preedit>, at: usize, end: usize) {
+        let Some(preedit) = preedit else {
+            return;
+        };
+        let composed = Span {
+            text: preedit.text(),
+            face: Face::Preedit,
+        };
+        self.spans(Some(&[composed]), at, end);
+        let place = |cells: Range<usize>| {
+            let cells = cells.start.min(end)..cells.end.min(end);
+            (!cells.is_empty()).then_some(cells)
+        };
+        let caret = preedit.caret();
+        self.caret = caret.and_then(|(from, cells)| place(at + from..at + from + cells.max(1)));
+        let (all, segment) = preedit.underlines(at);
+        self.composed = place(all).map(|all| (all, segment.and_then(place)));
     }
 
     /// Adds the answer `view` shows in the cells `shown`: its row as it is scrolled, with what

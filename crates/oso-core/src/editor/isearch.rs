@@ -559,4 +559,15 @@ impl Editor {
         state.write_tail(out);
         Some(composed)
     }
+
+    /// As [`Self::write_isearch_line`], for the search card, whose line never hides what was
+    /// typed (ADR 0301, B2e).
+    pub(super) fn write_isearch_card(
+        &self,
+        columns: usize,
+        out: &mut String,
+    ) -> Option<Range<usize>> {
+        let state = self.isearch.as_ref()?;
+        Some(state.write_on_card(columns, self.preedit.as_ref(), out))
+    }
 }

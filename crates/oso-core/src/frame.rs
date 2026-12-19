@@ -6,7 +6,7 @@
 //! Sizes come in as plain numbers, positions through a display snapshot, and
 //! nothing here draws.
 //!
-//! A frame is a grid of whole cells. From the top: the tiled windows, then the echo area.
+//! A frame is a grid of whole cells. From the top: the tiled windows, then the echo area, if any.
 //! The side window, while there is one, takes the tiled area's left columns, outside the
 //! tree, with a divider at its right (ADR 0121), and gets none while the rest would be
 //! narrower than a split leaves a window. The browser area, while there is one, takes its right
@@ -138,6 +138,8 @@ pub struct FrameLayout {
     around: docks::Around,
     /// Where each tiled window's status row goes, kept through layouts (ADR 0300).
     line: WindowLine,
+    /// Whether it has no echo area, as under toasts, kept through layouts (ADR 0301, B2).
+    no_echo: bool,
     /// A cell's height in whole physical pixels, as the host's [`PixelGrid`] has it, at least
     /// 1: a text area's base row's (ADR 0246).
     cell_height: u32,
@@ -245,11 +247,6 @@ impl FrameLayout {
         }
     }
 
-    /// Takes where each tiled window's status row goes, for the next layout (ADR 0300).
-    pub(crate) fn set_line(&mut self, line: WindowLine) {
-        self.line = line;
-    }
-
     /// The window and part of it at `row` and `column`, a floating docked window's first (ADR 0308),
     /// or `None` in the echo area and past the frame. The wheel and clicks go by it (ADR 0112).
     pub(crate) fn hit(&self, row: usize, column: usize) -> Option<Hit> {
@@ -343,6 +340,7 @@ pub(crate) fn layout(
         around: docks::Around::default(),
         echo: CellRect::EMPTY,
         line: WindowLine::default(),
+        no_echo: false,
         cell_height: 1,
         cell_width: 1,
         scaled_cell: [1, 1],
@@ -407,7 +405,7 @@ fn lay_out_cells(
     gutter: &dyn Fn(WindowId) -> usize,
 ) {
     frame.echo_origin = MARGIN;
-    let echo_rows = size.rows.saturating_sub(1).min(1);
+    let echo_rows = frame.echo_rows(size.rows);
     let tiled_rows = size.rows - echo_rows;
     let rows = |row, rows| CellRect {
         row,

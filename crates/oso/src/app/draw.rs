@@ -321,7 +321,7 @@ pub(super) fn with_frame<R>(
         key_list::panes((keys.as_ref(), key_lines.as_deref()), list);
     });
     let toast_lines = toast.as_ref().map(toast::ToastSpans::lines);
-    on_grid(&mut list, editor.float_origin(FloatFamily::Tell), |list| {
+    on_grid(&mut list, toast::origin(editor), |list| {
         toast::panes((toast.as_ref(), toast_lines.as_ref()), as_text, list);
     });
     tiled::composer::give_way(&mut list);

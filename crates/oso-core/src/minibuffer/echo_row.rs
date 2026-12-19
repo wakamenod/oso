@@ -1,12 +1,15 @@
 //! A prompt on the echo row (ADR 0315, Q7): while the selected window shows a web page, which a
 //! float over it would freeze into a snapshot, an ask of one row reads where isearch does, so
 //! that nothing covers the page. Its label comes first, then the answer, its message, and the
-//! keys at the row's end, in no panel.
+//! keys at the row's end, in no panel. Under toasts it reads so on the page's ask line, which a
+//! narrow page has too (ADR 0323).
 //!
 //! Must not depend on: `editor`; the editor chooses which prompt reads here.
 
+use std::ops::Range;
+
 use super::{
-    INPUT_COLUMNS, Kind, MIN_INPUT_COLUMNS, PromptLayout, cells_of, keys_at, keys_cells,
+    INPUT_COLUMNS, Kind, MIN_INPUT_COLUMNS, PromptLayout, cells_of, cut_to, keys_at, keys_cells,
     label_body, label_width, rows_of,
 };
 use crate::frame::{CellRect, FloatRegions, PROMPT_COLUMNS};
@@ -14,6 +17,10 @@ use crate::frame::{CellRect, FloatRegions, PROMPT_COLUMNS};
 /// The cells kept at the row's end for the keys the row names, where the answer keeps twice
 /// [`INPUT_COLUMNS`] beside them: `C-s next  RET stop  C-g leave` and a gap before them.
 pub(crate) const KEYS_COLUMNS: usize = 32;
+
+/// The fewest cells a message takes, a blank and its brackets among them: in fewer it would say
+/// nothing, so the answer has them.
+const MESSAGE_LEAST: usize = 5;
 
 /// Where a prompt with `label` reads on `echo`, the echo row, with `message` at its answer's
 /// end, or a question's keys at the row's end: none where the row is narrower than a prompt's
@@ -27,9 +34,72 @@ pub(crate) fn layout(
     if echo.rows == 0 || echo.columns < PROMPT_COLUMNS {
         return None;
     }
-    let row = CellRect { rows: 1, ..echo };
+    let label = whole_label(echo.columns, label, kind)?;
+    Some(placed(echo, label, kind, message))
+}
+
+/// [`layout`] on `line`, a page's ask line. On one narrower than a prompt's float, a label that
+/// leaves the answer less than [`MIN_INPUT_COLUMNS`] is cut with `…`, or left out where not even
+/// that has room, and there are no keys beside the answer. A question is never cut: one that
+/// does not show whole with its keys reads on no line, and a float holds it.
+pub(crate) fn on_line(
+    line: CellRect,
+    label: &str,
+    kind: Kind,
+    message: Option<&str>,
+) -> Option<PromptLayout> {
+    let question = matches!(kind, Kind::Question { .. });
+    if line.columns >= PROMPT_COLUMNS || question {
+        let label = whole_label(line.columns, label, kind)?;
+        return Some(placed(line, label, kind, message));
+    }
+    if label.contains('\n') {
+        return None;
+    }
+    let room = line.columns.saturating_sub(MIN_INPUT_COLUMNS);
+    let label = if cells_of(label) <= room {
+        Label::whole(label)
+    } else {
+        // A blank after the `…`, which the label's own end no longer gives.
+        let (shown, cut) = cut_to(label, room.saturating_sub(1));
+        let cells = cells_of(shown) + cells_of(cut);
+        if shown.is_empty() {
+            Label::whole("")
+        } else {
+            Label {
+                rows: std::iter::once(0..shown.len()).collect(),
+                cells,
+                cut: true,
+            }
+        }
+    };
+    Some(placed(line, label, kind, message))
+}
+
+/// What of a label one row shows: its bytes, the cells they take, and whether it was cut.
+struct Label {
+    rows: Vec<Range<usize>>,
+    cells: usize,
+    cut: bool,
+}
+
+impl Label {
+    fn whole(body: &str) -> Self {
+        Self {
+            rows: (!body.is_empty())
+                .then_some(0..body.len())
+                .into_iter()
+                .collect(),
+            cells: cells_of(body),
+            cut: false,
+        }
+    }
+}
+
+/// The whole of `label` in its share of a row of `columns`, if that holds it.
+fn whole_label(columns: usize, label: &str, kind: Kind) -> Option<Label> {
     let body = label_body(label, kind);
-    let width = label_width(kind, row.columns);
+    let width = label_width(kind, columns);
     if width == 0 || body.contains('\n') {
         return None;
     }
@@ -37,9 +107,14 @@ pub(crate) fn layout(
     if cut || rows.len() > 1 {
         return None;
     }
-    let label_columns = rows
-        .first()
-        .map_or(0, |range| cells_of(&body[range.clone()]));
+    let cells = (rows.first()).map_or(0, |range| cells_of(&body[range.clone()]));
+    Some(Label { rows, cells, cut })
+}
+
+/// The layout of a prompt with `label` on `echo`, whose cells hold it.
+fn placed(echo: CellRect, label: Label, kind: Kind, message: Option<&str>) -> PromptLayout {
+    let row = CellRect { rows: 1, ..echo };
+    let label_columns = label.cells;
     let rect = |column: usize, columns: usize| {
         let columns = columns.min(row.columns.saturating_sub(column));
         CellRect {
@@ -58,14 +133,18 @@ pub(crate) fn layout(
         preview: none,
         shift: 0,
     };
-    let start = label_columns + usize::from(kind.is_question() && label_columns > 0);
+    let gap = (kind.is_question() && label_columns > 0) || label.cut;
+    let start = label_columns + usize::from(gap);
     let left = row.columns.saturating_sub(start);
-    let message_cells = |room: usize| message.map_or(0, |text| (cells_of(text) + 3).min(room));
+    let message_cells = |room: usize| {
+        let cells = message.map_or(0, |text| (cells_of(text) + 3).min(room));
+        if cells < MESSAGE_LEAST { 0 } else { cells }
+    };
     let mut layout = PromptLayout {
         anchor: echo,
         regions,
-        label: rows,
-        label_cut: false,
+        label: label.rows,
+        label_cut: label.cut,
         label_cells: rect(0, label_columns),
         input: none,
         field: none,
@@ -89,7 +168,7 @@ pub(crate) fn layout(
         layout.message = rect(start, message_columns);
         layout.keys = keys.map(|(column, columns)| rect(column, columns));
         layout.verbs = verbs.map(|(column, columns)| rect(column, columns));
-        return Some(layout);
+        return layout;
     }
     // The keys keep the row's end only where the answer keeps room enough beside them.
     let keys = if left >= KEYS_COLUMNS + 2 * INPUT_COLUMNS {
@@ -101,12 +180,12 @@ pub(crate) fn layout(
     let message_columns = message_cells(room.saturating_sub(MIN_INPUT_COLUMNS));
     layout.input = rect(start, room - message_columns);
     layout.message = rect(start + room - message_columns, message_columns);
-    Some(layout)
+    layout
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{KEYS_COLUMNS, layout};
+    use super::{KEYS_COLUMNS, layout, on_line};
     use crate::frame::CellRect;
     use crate::minibuffer::Kind;
 
@@ -165,6 +244,50 @@ mod tests {
             ..echo(120)
         };
         assert!(layout(none, "Go: ", TEXT, None).is_none());
+    }
+
+    /// A page's ask line narrower than a prompt's float: the answer keeps 8 cells, after a
+    /// blank, and the label is cut, or goes where it has no room (ADR 0323, B2e).
+    #[test]
+    fn a_narrow_line_cuts_a_text_s_label_and_never_a_question_s() {
+        let label = "Find in page: ";
+        let on = |columns| on_line(echo(columns), label, TEXT, Some("2/9")).unwrap();
+        let whole = on(22);
+        assert!(!whole.label_cut);
+        assert_eq!((whole.input.column, whole.input.columns), (14, 8));
+        assert_eq!(whole.message.columns, 0, "the answer goes first");
+        assert_eq!(on(28).message.columns, 6);
+        let cut = on(21);
+        assert!(cut.label_cut);
+        // `Find in pag…`, and a blank.
+        assert_eq!((cut.label.len(), cut.label.first()), (1, Some(&(0..11))));
+        assert_eq!(cut.label_cells.columns, 12);
+        assert_eq!((cut.input.column, cut.input.columns), (13, 8));
+        // Room for no letter beside the `…`: the answer has the line.
+        for columns in [6, 8, 10] {
+            let bare = on(columns);
+            assert_eq!((bare.label.len(), bare.label_cells.columns), (0, 0));
+            assert_eq!((bare.input.column, bare.input.columns), (0, columns));
+        }
+        assert!(on_line(echo(30), "Two\nrows: ", TEXT, None).is_none());
+        // As on the echo row from a prompt's float's width on.
+        assert_eq!(
+            on_line(echo(60), label, TEXT, None),
+            layout(echo(60), label, TEXT, None)
+        );
+
+        let kind = Kind::Question {
+            yes: "x",
+            verbs: ["lend", "keep"],
+            third: None,
+            no: None,
+        };
+        let ask = |columns| on_line(echo(columns), "Lend the page? (y or n)", kind, None);
+        // The text, a blank, and the keys with no verbs.
+        let placed = ask(22).unwrap();
+        assert!(!placed.label_cut && placed.verbs[0].columns == 0);
+        assert_eq!(placed.keys[1].column + placed.keys[1].columns, 22);
+        assert!(ask(21).is_none());
     }
 
     #[test]

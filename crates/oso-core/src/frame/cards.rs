@@ -8,7 +8,7 @@
 use super::splits::px::{Px, px_of, window_in};
 use super::{
     AREA_LEAST, AreaColumns, CellRect, FrameLayout, FrameSize, MARGIN, Part, PixelGrid, PixelRect,
-    SIDE_LEAST, SideColumns, Splits, Way, WindowRegions,
+    SIDE_LEAST, SideColumns, Splits, Way, WindowLine, WindowRegions,
 };
 use crate::window::WindowId;
 
@@ -93,9 +93,7 @@ pub(super) fn lay_out(
     ];
     // The echo area's row, while it and the gap above it leave the cards a row: a gap is its
     // cost as much as the row is, or a big gap on a small surface pushes it past the bottom.
-    let echo_rows = ((inner[1].saturating_sub(gap) / cell_h) as usize)
-        .saturating_sub(1)
-        .min(1);
+    let echo_rows = frame.echo_rows((inner[1].saturating_sub(gap) / cell_h) as usize);
     let echo_px = if echo_rows > 0 { cell_h + gap } else { 0 };
     let mut tree = PxBox {
         x: gap,
@@ -231,6 +229,22 @@ impl PixelGrid {
 }
 
 impl FrameLayout {
+    /// Takes where each tiled window's status row goes, for the next layout (ADR 0300).
+    pub(crate) fn set_line(&mut self, line: WindowLine) {
+        self.line = line;
+    }
+
+    /// Takes whether the frame has an echo area, for the next layout: none under toasts, whose
+    /// windows take its row (ADR 0301, B2).
+    pub(crate) fn set_echo_area(&mut self, shown: bool) {
+        self.no_echo = !shown;
+    }
+
+    /// The echo area's rows in a frame of `rows`: one, while the windows keep one over it.
+    pub(super) fn echo_rows(&self, rows: usize) -> usize {
+        usize::from(rows > 1 && !self.no_echo)
+    }
+
     /// Takes whether the tiled windows are cards, and their gap and padding, for the next layout
     /// (ADR 0298): `None` lays them out in cells on one grid, with a divider between side by side
     /// windows, as before.
