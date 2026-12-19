@@ -9,6 +9,8 @@
 //! rules and the text drawn have their own tests.
 
 use std::fs;
+use std::thread;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -75,14 +77,34 @@ fn btw(app: &mut App) {
     app.send_keys(&keys("btw"));
 }
 
-/// Writes `question` after `/btw` in the composer, and sends it.
+/// Writes `question` after `/btw` in the composer, and sends it: again as long as oso keeps it there
+/// because the fake, on a slow machine, has yet to answer `initialize` or the question before (ADR
+/// 0239, Q3).
 fn ask(app: &mut App, question: &str) {
     btw(app);
     app.send_keys(&keys(&format!(" {question}")));
     app.wait_for("the question typed", |state| {
         text(state).ends_with(question)
     });
-    app.send_keys("C-c C-c");
+    for _ in 0..200 {
+        app.send_keys("C-c C-c");
+        let state = app.wait_for("the question sent or kept", |state| {
+            !state["float"].is_null() || text(state).ends_with(question)
+        });
+        if !state["float"].is_null() {
+            return;
+        }
+        // The next key clears this, so that it stands for the one before, answered meanwhile or not.
+        let echo = state["echo"].as_str().unwrap_or_default();
+        assert!(
+            echo.starts_with("Not asked: the session is starting")
+                || echo.starts_with("A side question is being answered")
+                || echo.starts_with("Side question answered"),
+            "{echo}"
+        );
+        thread::sleep(Duration::from_millis(100));
+    }
+    panic!("{question:?} was never sent");
 }
 
 /// Waits for the float to show `*btw: proj*`.

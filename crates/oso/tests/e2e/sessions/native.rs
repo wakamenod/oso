@@ -182,7 +182,7 @@ impl Flow {
 /// `git init` in `dir`, so that it is a project oso finds.
 fn git_init(dir: &std::path::Path) {
     let git = Executable::from_path("git", None).expect("git is on PATH");
-    let args = ["init".into(), "-q".into()];
+    let args = ["init", "-q", "-b", "main"].map(Into::into);
     let child = spawn(&Spawn {
         executable: &git,
         args: &args,

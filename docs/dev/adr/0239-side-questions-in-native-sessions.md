@@ -1,6 +1,6 @@
 # 0239. Side questions in native sessions (`/btw`)
 
-- Status: Accepted (the author, 2026-12-06)
+- Status: Accepted (the author, 2026-12-06), "Cancel, time-outs and errors" amended: a control layer not up yet (2026-12-20)
 - Date: 2026-12-06
 
 ## Context
@@ -183,7 +183,9 @@ The scrubbed lines are the fixture `fixtures/2.1.337/side_question.jsonl`.
   - `response: null` that is not synthetic: "No answer."
   - the process ends while a question waits (an exit, a restart, tier 1's interrupt respawn):
     "The session's process ended before it answered."
-- **No control layer** (tier 1, `initialize` not answered): asking says
+- **The control layer not up yet** (`initialize` not answered, its wait not over): asking says
+  `Not asked: the session is starting. Ask again in a moment`, and the composer keeps the text.
+- **No control layer** (tier 1, `initialize` refused or not answered in time): asking says
   `Side questions need the CLI's control protocol, which this session's CLI did not answer`.
   There is no tier 1 fallback (Q8).
 - **No process** (a session stopped or not started): asking says to resume the session first.

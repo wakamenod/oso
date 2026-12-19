@@ -188,6 +188,9 @@ impl App {
                 self.editor.message(match refusal {
                     Refusal::Empty => "/btw takes a question",
                     Refusal::Busy => "A side question is being answered: k in its float cancels it",
+                    Refusal::Starting => {
+                        "Not asked: the session is starting. Ask again in a moment"
+                    }
                     Refusal::NoControl => NO_CONTROL,
                 });
                 return false;
