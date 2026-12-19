@@ -4733,6 +4733,12 @@ pub fn oso_core::editor::Editor::completion_typed(&self, oso_core::editor::AskAt
 pub fn oso_core::editor::Editor::note_completion_typed(&mut self)
 pub fn oso_core::editor::Editor::take_completion_typed(&mut self) -> core::option::Option<oso_core::editor::AskAt>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::configure_text_size(&mut self, u16)
+pub fn oso_core::editor::Editor::text_size(&self) -> u16
+pub fn oso_core::editor::Editor::zoom_text_by(&mut self, isize) -> bool
+pub fn oso_core::editor::Editor::zoom_text_to(&mut self, core::option::Option<u16>) -> bool
+pub fn oso_core::editor::Editor::zoomed_text_size(&self) -> core::option::Option<u16>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::confirm_exit(&mut self, bool) -> core::result::Result<(), oso_core::editor::ExitRefused>
 pub fn oso_core::editor::Editor::file_changed_on_disk(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::may_save_over(&mut self, oso_core::buffer::BufferId, oso_core::buffer::FileStamp)
@@ -6135,6 +6141,8 @@ pub const oso_core::editor::MAX_RECENT_FILES: usize
 pub const oso_core::editor::MAX_RECENT_PATH: usize
 pub const oso_core::editor::ORG_OUTLINE_LIMIT: usize
 pub const oso_core::editor::SCRATCH: &str
+pub const oso_core::editor::TEXT_SIZE: u16
+pub const oso_core::editor::TEXT_SIZES: core::ops::range::RangeInclusive<u16>
 pub fn oso_core::editor::compile_regex(&str) -> core::result::Result<regex::regex::string::Regex, alloc::string::String>
 pub fn oso_core::editor::completion_label_kept(&str) -> bool
 pub fn oso_core::editor::completion_mode_kept(&str) -> bool

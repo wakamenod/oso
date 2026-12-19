@@ -31,7 +31,7 @@ fn counts_reach_the_transposes() {
     let (mut d, mut editor) = at("a b c", &[1]);
     send(&mut d, &mut editor, "M-2 M-t");
     assert_eq!((text(&editor), cursors(&editor)), ("b c a".into(), vec![5]));
-    send(&mut d, &mut editor, "M-- C-t");
+    send(&mut d, &mut editor, "C-u - C-t");
     assert_eq!((text(&editor), cursors(&editor)), ("b ca ".into(), vec![4]));
     let (mut d, mut editor) = at("a\nb\nc\n", &[4]);
     send(&mut d, &mut editor, "C-SPC M-< C-u 0 C-x C-t");

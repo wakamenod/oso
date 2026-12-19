@@ -392,6 +392,8 @@ fn fill_float_screens(editor: &Editor, cells: &mut Cells) {
 pub(super) struct View {
     pub(super) window: Window,
     pub(super) render_state: RenderState,
+    /// What the renderer's fonts were loaded for.
+    pub(super) font: text::Font,
     /// When the window was requested, until the first frame is presented.
     started: Option<Instant>,
     /// The cells behind the text, kept from frame to frame.
@@ -401,13 +403,14 @@ pub(super) struct View {
 }
 
 impl View {
-    /// Opens the window and sets up its renderer.
-    pub(super) fn open(event_loop: &Loop<'_>) -> Self {
+    /// Opens the window and sets up its renderer, with `font` at the window's scale.
+    pub(super) fn open(event_loop: &Loop<'_>, font: text::Font) -> Self {
         let started = Instant::now();
         let window = event_loop.open_window();
         let (width, height) = window.inner_size();
         // With a scaled line's font, which its rows are drawn in (ADR 0246).
-        let text_systems = text::load_both(window.scale_factor());
+        let font = font.at(window.scale_factor());
+        let text_systems = text::load_both(font);
         let render_state = window.start_renderer(width, height, text_systems);
         // Under `ControlFlow::Wait` nothing is drawn until requested, and
         // not every platform sends an initial resize or redraw.
@@ -415,10 +418,18 @@ impl View {
         Self {
             window,
             render_state,
+            font,
             started: Some(started),
             cells: Cells::default(),
             theme: None,
         }
+    }
+
+    /// Draws with `font` from the next frame on.
+    pub(super) fn load_font(&mut self, font: text::Font) -> Redraw {
+        self.font = font;
+        let (base, scaled) = text::load_both(font);
+        self.render_state.set_text_system(base, scaled)
     }
 
     /// Tells the window if a frame was presented since `before` frames were: the next waits
@@ -448,11 +459,12 @@ impl App {
             if let Some(started) = self.started {
                 log::debug!("resumed {:?} after start", started.elapsed());
             }
-            self.view = Some(View::open(event_loop));
+            self.view = Some(View::open(event_loop, self.font_at(1.0)));
             // Before the first frame, so that it is drawn in the remembered theme.
             self.take_remembered_theme();
             // A read done by the first frame applies before it (ADR 0108).
             self.configuration_reported();
+            self.sync_font();
             // At once: it costs under 1 µs and does not slow the first frame.
             self.sync_ime(event_loop);
             self.sync_secure_input();
@@ -474,20 +486,6 @@ impl App {
             }
             view.redraw_if(redraw);
             self.update_frame_size();
-        }
-    }
-
-    /// Reloads the font for a display with another scale. The surface still has
-    /// the old display's pixels, so cells counted now would give a frame of the
-    /// wrong size for one event, and a taller one moves the view. The editor learns
-    /// the size from the `Resized` that follows, or from `draw_frame` if none does; the cells'
-    /// pixels at once, which place a window's rows and find a click's (ADR 0246).
-    pub(super) fn set_scale(&mut self, scale_factor: f64) {
-        if let Some(view) = &mut self.view {
-            let (base, scaled) = text::load_both(scale_factor);
-            let redraw = view.render_state.set_text_system(base, scaled);
-            view.redraw_if(redraw);
-            self.editor.set_pixel_grid(view.render_state.pixel_grid());
         }
     }
 

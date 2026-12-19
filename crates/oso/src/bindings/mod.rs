@@ -61,6 +61,7 @@ pub(crate) mod shell_command;
 mod side_question;
 mod terminal;
 mod text_motion;
+pub mod text_size;
 mod theme;
 mod transpose;
 mod usage;
@@ -72,6 +73,7 @@ mod worktrees;
 use oso_core::command::Registry;
 use oso_core::key::KeySequence;
 use oso_core::keymap::Keymap;
+pub use prefix::prefix_keymaps;
 
 /// Every feature's bindings. A new feature adds a module and one line here, in
 /// alphabetical order and never joined with another, so that features added at
@@ -117,6 +119,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     shell_command::BINDINGS,
     terminal::BINDINGS,
     text_motion::BINDINGS,
+    text_size::BINDINGS,
     theme::BINDINGS,
     transpose::BINDINGS,
     vcs::BINDINGS,
@@ -147,14 +150,6 @@ pub fn global_keymap(registry: &Registry) -> Keymap {
     // from them keeps (ADR 0117).
     bind_menus(&mut keymap, registry, &menus::default_menu_keys());
     keymap
-}
-
-/// The keymaps active while a prefix argument reads digits and a minus sign, above
-/// the global one (ADR 0058). Empty for a registry without their commands, as in
-/// tests that bring their own: such a prefix never starts.
-pub fn prefix_keymaps(registry: &Registry) -> (Keymap, Keymap) {
-    let keymap = |table| Keymap::from_table(registry, table).unwrap_or_default();
-    (keymap(prefix::DIGITS), keymap(prefix::MINUS))
 }
 
 /// The keymaps of a prompt that reads an answer, above the global one, of a question, in
@@ -867,9 +862,10 @@ mod tests {
 
     #[test]
     fn the_prefix_keymaps_bind_all_their_rows() {
-        let (digits, minus) = prefix_keymaps(&commands::registry());
+        let [digits, minus, begun] = prefix_keymaps(&commands::registry());
         assert_eq!(digits.len(), prefix::DIGITS.len());
         assert_eq!(minus.len(), prefix::MINUS.len());
+        assert_eq!(begun.len(), prefix::BEGUN.len());
     }
 
     #[test]

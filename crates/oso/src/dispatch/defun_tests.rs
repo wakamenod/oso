@@ -79,7 +79,7 @@ fn c_m_a_and_c_m_e_move_every_cursor_by_defuns() {
     // The other keys, a negative count, and one past the first.
     send(&mut d, &mut editor, "C-M-<home>");
     assert_eq!(cursors(&editor), [offset("struct S"), offset("fn one")]);
-    assert!(send(&mut d, &mut editor, "M-- C-M-<end>").redraw);
+    assert!(send(&mut d, &mut editor, "C-u - C-M-<end>").redraw);
     assert_eq!(cursors(&editor), [0, offset("\nimpl")]);
     send(&mut d, &mut editor, "C-M-a");
     assert_eq!(cursors(&editor), [0, offset("struct S")]);
@@ -175,7 +175,7 @@ fn c_m_h_marks_the_defun_with_its_comment_and_again_the_next() {
         offset("    fn one")..RUST.len() - "}\n".len()
     );
     place_at(&mut editor, &[offset("fn two")]);
-    send(&mut d, &mut editor, "C-g M-- 2 C-M-h");
+    send(&mut d, &mut editor, "C-g C-u - 2 C-M-h");
     assert_eq!(
         region(&editor),
         offset("    fn one")..RUST.len() - "}\n".len()

@@ -337,6 +337,7 @@ mod tests {
         let request = oso_platform::text::FontRequest {
             families: &["Menlo"],
             size_pt: 13.0,
+            line_height: None,
         };
         let mut system = oso_platform::text::load(&request, 1.0).unwrap();
         let cell = system.metrics().width;

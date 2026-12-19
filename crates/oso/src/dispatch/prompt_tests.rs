@@ -78,7 +78,7 @@ fn m_g_m_g_reads_a_line_and_a_column_and_m_g_g_stays_plain() {
     let (mut d, mut editor) = on("ab\ne\u{301}x\n");
     send(&mut d, &mut editor, "M-g M-g 2 : 1 RET");
     assert_eq!(cursors(&editor), ["ab\n".len()], "a cluster's start");
-    for (keys, at) in [("C-u 3 M-g M-g", "one\ntwo\n".len()), ("M-- M-g M-g", 0)] {
+    for (keys, at) in [("C-u 3 M-g M-g", "one\ntwo\n".len()), ("C-u - M-g M-g", 0)] {
         let (mut d, mut editor) = on(LINES);
         send(&mut d, &mut editor, keys);
         assert!(editor.prompt().is_none(), "{keys}");

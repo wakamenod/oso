@@ -112,6 +112,7 @@ mod switch;
 mod tab;
 mod tangle;
 mod terminals;
+mod text_size;
 mod themes;
 mod trim;
 mod undo_group;
@@ -182,6 +183,7 @@ pub use sessions::*;
 pub use status::{ServerFace, StateSplit, Status};
 pub use switch::{KillRefused, Preview};
 pub use terminals::{CopyAt, FloatAsk, TerminalRequest};
+pub use text_size::{TEXT_SIZE, TEXT_SIZES};
 pub use themes::NoSuchTheme;
 #[cfg(test)]
 use trim::TRIM_ON_THE_UI_THREAD;
@@ -373,6 +375,8 @@ pub struct Editor {
     trust: projects::Trust,
     themes: themes::Themes,
     aids: VisualAids,
+    /// The size of the frame's text (ADR 0324).
+    text_size: text_size::TextSize,
     /// Whether buffers are highlighted (`global-font-lock-mode`, ADR 0111).
     font_lock: bool,
     /// Whether `RET` and typed closers indent (`electric-indent-mode`, ADR 0115).
@@ -518,6 +522,7 @@ impl Editor {
             trust: projects::Trust::default(),
             themes: themes::Themes::default(),
             aids: VisualAids::default(),
+            text_size: text_size::TextSize::default(),
             font_lock: true,
             electric_indent: true,
             electric_pair: true,

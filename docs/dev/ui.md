@@ -157,7 +157,7 @@ top rows take clicks as any other row does
 Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md)):
 
 - `M-r` goes to the start of the window's middle row, then its top row, then its bottom row on
-  repeats. With N it goes to row N from the top, or from the bottom when N is negative (`M--` is
+  repeats. With N it goes to row N from the top, or from the bottom when N is negative (`C-u -` is
   the last), and a row past the text goes to the buffer's end. It leaves one cursor, grows a
   shown region and selects with Shift. Inside isearch, `M-r` still toggles regexps.
 - `C-M-v` and `M-<next>` scroll the next window in `C-x o`'s order up a screen, and `C-M-S-v`
@@ -636,7 +636,8 @@ list (step 6).
   switch, whose `[x]` sits on a chip of its colour while it is on. Titles are in their own colour,
   notes dim and aligned in a column, and a head that cannot run now is dim with no chip. The head
   `RET` runs is marked with a box. `C-u 5-` shows at the end of the title's row while it is typed.
-- `C-u`, `M-<digit>` and `M--` build a prefix argument for the next head; plain digits are heads.
+- `C-u` and `M-1` to `M-9` begin a prefix argument for the next head, and `M--` and `M-0` go on it;
+  plain digits are heads. Alone, `M--` and `M-0` zoom the frame, and the menu stays.
 - A head that opens a prompt, a search or a replay closes the menu first; no menu opens in a
   prompt (`Not in the minibuffer`). A menu's key ends isearch, query-replace or the layer of
   `C-x TAB` and opens the menu; during a jump it ends the jump and does not run, as any key
@@ -1569,7 +1570,7 @@ As multiple-cursors.el ([ADR 0091](adr/0091-multiple-cursor-keys-and-m-y.md)):
   word at point, which the first key selects; a string from a word matches whole words only,
   and case always matters. The new cursor's region covers the match, and it becomes the
   primary. There is no wrap: past the end the echo area says "No more matches".
-- `C-M->` and `C-M-<` skip: they move the last (first) cursor on to the next occurrence. `M--`
+- `C-M->` and `C-M-<` skip: they move the last (first) cursor on to the next occurrence. `C-u -`
   before `C->` or `C-<` removes the cursor at that end.
 - `C-c C-<` puts a cursor on every occurrence in the buffer, and `C-x SPC` one on each line from
   the mark's to the cursor's, at the cursor's column.
@@ -1797,7 +1798,8 @@ step 3):
   library frees them a page at a time, so a few hundred fewer may be kept. The wheel scrolls
   them; the next key sent to the program goes back to the bottom.
 - **Semi-char mode**, the default, sends every key to the program but `C-x` and `M-x`, the
-  `C-c` prefix, `C-q`, `C-y` and every key with Super (ADR 0143), and every key while a prompt, a
+  `C-c` prefix, `C-q`, `C-y`, the zoom's `M-=`, `M-+`, `M--` and `M-0` (ADR 0324) and every key
+  with Super (ADR 0143), and every key while a prompt, a
   search or a key sequence of oso's is open. `C-c C-c` sends `C-c`; `C-c C-t` is copy mode and
   `C-c M-d` switches to char mode, as ghostel's
   ([ADR 0203](adr/0203-terminal-copy-mode-as-the-authors-ghostel.md)); `C-c a` opens the Agents menu; `C-c` and any other key sends both, the global and the user's `C-c` bindings among them: in a terminal, `C-c` is the

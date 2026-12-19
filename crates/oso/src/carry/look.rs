@@ -1,11 +1,11 @@
 //! The look a state hands over (ADR 0089, ADR 0097, ADR 0111, ADR 0194, ADR 0202): the theme's
-//! name, the visual aids, whether buffers are highlighted, whether spaces are off and where the
-//! floating terminal showed, written and read back checked. A state from before one of them says nothing of it, and the new instance keeps
-//! its default.
+//! name, the visual aids, whether buffers are highlighted, the text's size (ADR 0324), whether spaces
+//! are off and where the floating terminal showed, written and read back checked. A state from
+//! before one of them says nothing of it, and the new instance keeps its default.
 //!
 //! Must not depend on: `app`, `server` or the editor; these are pure functions of values.
 
-use oso_core::editor::VisualAids;
+use oso_core::editor::{TEXT_SIZES, VisualAids};
 use serde_json::{Map, Value, json};
 
 /// The visual aids as a state holds them.
@@ -56,6 +56,14 @@ pub(super) fn parse_switch(state: &Map<String, Value>, key: &str) -> Result<Opti
             .map(Some)
             .ok_or_else(|| format!("{key} is not true or false")),
     }
+}
+
+/// The size of text zoomed to, in tenths of a point, if the state says one oso takes (ADR
+/// 0324). Anything else is left out, and the text has its configured size: how large it is
+/// never refuses a restart.
+pub(super) fn parse_text_size(state: &Map<String, Value>) -> Option<u16> {
+    let size = u16::try_from(state.get("text_size")?.as_u64()?).ok()?;
+    TEXT_SIZES.contains(&size).then_some(size)
 }
 
 /// Whether spaces were off: `"spaces": "off"`, left out while they were on, as in a state from

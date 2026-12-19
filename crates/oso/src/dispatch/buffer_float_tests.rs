@@ -29,7 +29,7 @@ const RESULTS: FloatPlace = FloatPlace::Centred {
 
 /// A float on 100 numbered lines over the file's buffer in `editor`, its cursor at 0, in a frame
 /// of 42 rows: the float shows 24.
-fn floating(editor: &mut Editor) -> BufferId {
+pub(super) fn floating(editor: &mut Editor) -> BufferId {
     editor.set_frame_size(FrameSize {
         rows: 42,
         columns: 200,

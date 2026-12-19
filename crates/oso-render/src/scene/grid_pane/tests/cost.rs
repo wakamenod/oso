@@ -22,6 +22,13 @@ use crate::rows::tests::Recorder;
 use crate::scene::tests::{rect, theme};
 use crate::scene::{GlyphSource, Limits, Scene};
 
+/// The request of a text system that draws nothing.
+const NO_FONT: FontRequest<'static> = FontRequest {
+    families: &[],
+    size_pt: 12.0,
+    line_height: None,
+};
+
 /// An atlas with a place for every glyph, which records nothing.
 struct Places;
 
@@ -129,7 +136,7 @@ impl Grid {
             &[grid_pane(rect(0, 0, ROWS, COLUMNS), content)],
             &mut TextSystems {
                 base: system,
-                scaled: &mut NullTextSystem::new(12.0, 1.0),
+                scaled: &mut NullTextSystem::new(&NO_FONT, 1.0),
             },
             &mut Places,
         );
@@ -149,6 +156,7 @@ fn a_full_grids_frame() {
     let request = FontRequest {
         families: &["SF Mono", "Menlo"],
         size_pt: 13.0,
+        line_height: None,
     };
     let mut system: Box<dyn TextSystem> = match text::load(&request, 2.0) {
         Ok(system) => system,
@@ -184,6 +192,7 @@ fn a_grid_of_box_characters() {
     let request = FontRequest {
         families: &["SF Mono", "Menlo"],
         size_pt: 13.0,
+        line_height: None,
     };
     let mut system: Box<dyn TextSystem> = match text::load(&request, 2.0) {
         Ok(system) => system,

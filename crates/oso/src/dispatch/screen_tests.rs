@@ -82,17 +82,17 @@ mod window_line {
         let (mut d, mut editor) = at(&numbered(), &[0]);
         send(&mut d, &mut editor, "M-3 M-r");
         assert_eq!(cursors(&editor), [3 * 3]);
-        send(&mut d, &mut editor, "M-0 M-r");
+        send(&mut d, &mut editor, "C-u 0 M-r");
         assert_eq!(cursors(&editor), [0]);
-        send(&mut d, &mut editor, "M-- M-r");
+        send(&mut d, &mut editor, "C-u - M-r");
         assert_eq!(cursors(&editor), [9 * 3], "the last row");
-        send(&mut d, &mut editor, "M-- 3 M-r");
+        send(&mut d, &mut editor, "C-u - 3 M-r");
         assert_eq!(cursors(&editor), [7 * 3]);
         send(&mut d, &mut editor, "C-u M-r");
         assert_eq!(cursors(&editor), [4 * 3], "C-u is 4");
         send(&mut d, &mut editor, "M-5 0 M-r");
         assert_eq!(cursors(&editor), [9 * 3], "past the bottom, the bottom");
-        send(&mut d, &mut editor, "M-- 5 0 M-r");
+        send(&mut d, &mut editor, "C-u - 5 0 M-r");
         assert_eq!(cursors(&editor), [0], "past the top, the top");
         assert_eq!(editor.top_row(), 0);
     }
@@ -143,7 +143,7 @@ mod window_line {
         send(&mut d, &mut editor, "M-1 M-r");
         let at = cursors(&editor)[0];
         assert!(at > 0 && at < 100, "a row inside the long line: {at}");
-        send(&mut d, &mut editor, "M-- M-r");
+        send(&mut d, &mut editor, "C-u - M-r");
         assert_eq!(
             cursors(&editor),
             [text.len()],
@@ -210,7 +210,7 @@ mod other_window {
             [bottom],
             "kept in view at the bottom"
         );
-        send(&mut d, &mut editor, "M-- C-M-v");
+        send(&mut d, &mut editor, "C-u - C-M-v");
         assert_eq!(
             top_of(&editor, lower),
             0,
@@ -322,7 +322,7 @@ mod other_window {
         assert_eq!(top_of(&editor, lower), 49, "the top");
         send(&mut d, &mut editor, "C-M-L");
         assert_eq!(top_of(&editor, lower), 50 - rows, "the bottom");
-        send(&mut d, &mut editor, "M-0 C-M-L");
+        send(&mut d, &mut editor, "C-u 0 C-M-L");
         assert_eq!(top_of(&editor, lower), 49);
         assert_eq!(cursors_of(&editor, lower), [49 * 3], "its cursor stays");
         assert_eq!((top_of(&editor, upper), cursors(&editor)), (0, vec![0]));
@@ -362,7 +362,7 @@ mod sideways {
             NOTHING,
             "at the left edge"
         );
-        send(&mut d, &mut editor, "M-- C-x >");
+        send(&mut d, &mut editor, "C-u - C-x >");
         assert_eq!(left(&editor), 1, "a negative count goes the other way");
     }
 

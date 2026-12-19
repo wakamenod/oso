@@ -269,7 +269,7 @@ fn the_prefix_argument_goes_to_the_next_head_and_plain_digits_are_heads() {
     assert_eq!(cursors(&editor), [5]);
     send(&mut d, &mut editor, "C-u 1");
     assert_eq!(cursors(&editor), [8], "the head's count, not C-u's 4");
-    send(&mut d, &mut editor, "M-- f");
+    send(&mut d, &mut editor, "C-u M-- f");
     assert_eq!(cursors(&editor), [7]);
     // The echo area shows no prefix argument in a menu: its title row does.
     send(&mut d, &mut editor, "C-u");

@@ -117,12 +117,12 @@ pub const COMMANDS: &[Command] = &[
     ),
     counted(
         "pdf-view-scroll-up-or-next-page",
-        "Scroll the PDF's page up by a window less two lines, or at its bottom show the next page from its top.\n\nWith a numeric argument N, by N lines (down if N is negative), and with `M--` alone a window down. Past the last page it stays and says so.",
+        "Scroll the PDF's page up by a window less two lines, or at its bottom show the next page from its top.\n\nWith a numeric argument N, by N lines (down if N is negative), and with `C-u -` alone a window down. Past the last page it stays and says so.",
         |ctx, args| ask(ctx, PdfChange::ScrollOrPage(screen_or_lines(args, 1))),
     ),
     counted(
         "pdf-view-scroll-down-or-previous-page",
-        "Scroll the PDF's page down by a window less two lines, or at its top show the previous page from its bottom.\n\nWith a numeric argument N, by N lines (up if N is negative), and with `M--` alone a window up. Past the first page it stays and says so.",
+        "Scroll the PDF's page down by a window less two lines, or at its top show the previous page from its bottom.\n\nWith a numeric argument N, by N lines (up if N is negative), and with `C-u -` alone a window up. Past the first page it stays and says so.",
         |ctx, args| ask(ctx, PdfChange::ScrollOrPage(screen_or_lines(args, -1))),
     ),
     counted(

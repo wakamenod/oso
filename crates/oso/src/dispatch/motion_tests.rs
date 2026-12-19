@@ -103,11 +103,11 @@ mod word_motion {
         let (mut d, mut editor) = at("fooBar baz qux", &[0]);
         send(&mut d, &mut editor, "M-3 M-f");
         assert_eq!(cursors(&editor), [10]);
-        send(&mut d, &mut editor, "M-- M-f");
+        send(&mut d, &mut editor, "C-u - M-f");
         assert_eq!(cursors(&editor), [7]);
         send(&mut d, &mut editor, "C-u - 2 M-b");
         assert_eq!(cursors(&editor), [14]);
-        assert_eq!(send(&mut d, &mut editor, "M-0 M-b"), NOTHING);
+        assert_eq!(send(&mut d, &mut editor, "C-u 0 M-b"), NOTHING);
     }
 
     #[test]
@@ -168,11 +168,11 @@ mod word_motion {
         assert_eq!(text(&editor), "one two ");
         send(&mut d, &mut editor, "C-z M-2 M-DEL");
         assert_eq!(text(&editor), "three four");
-        send(&mut d, &mut editor, "C-z M-- M-d");
+        send(&mut d, &mut editor, "C-z C-u - M-d");
         assert_eq!(text(&editor), "one three four");
-        send(&mut d, &mut editor, "C-z M-- M-DEL");
+        send(&mut d, &mut editor, "C-z C-u - M-DEL");
         assert_eq!(text(&editor), "one two  four");
-        send(&mut d, &mut editor, "C-z M-0 M-d");
+        send(&mut d, &mut editor, "C-z C-u 0 M-d");
         assert_eq!(text(&editor), "one two three four");
     }
 
@@ -374,7 +374,7 @@ mod mwim {
         let (mut d, mut editor) = at("a\n  b  \nc", &[0]);
         send(&mut d, &mut editor, "C-u 2 C-a");
         assert_eq!(cursors(&editor), [4]);
-        send(&mut d, &mut editor, "M-0 C-e");
+        send(&mut d, &mut editor, "C-u 0 C-e");
         assert_eq!(cursors(&editor), [1]);
     }
 
@@ -433,11 +433,11 @@ mod recenter {
         let (mut d, mut editor) = numbered(50);
         send(&mut d, &mut editor, "M-3 C-l");
         assert_eq!(top(&editor), 47);
-        send(&mut d, &mut editor, "M-0 C-l");
+        send(&mut d, &mut editor, "C-u 0 C-l");
         assert_eq!(top(&editor), 50);
-        send(&mut d, &mut editor, "M-- C-l");
+        send(&mut d, &mut editor, "C-u - C-l");
         assert_eq!(top(&editor), 41);
-        send(&mut d, &mut editor, "M-- 2 C-l");
+        send(&mut d, &mut editor, "C-u - 2 C-l");
         assert_eq!(top(&editor), 42);
         send(&mut d, &mut editor, "C-u C-l");
         assert_eq!(top(&editor), 45, "a plain C-u: the middle");
@@ -447,9 +447,9 @@ mod recenter {
     fn a_minus_alone_scrolls_a_screen_the_other_way() {
         let (mut d, mut editor) = numbered(50);
         let before = top(&editor);
-        send(&mut d, &mut editor, "M-- C-v");
+        send(&mut d, &mut editor, "C-u - C-v");
         assert_eq!(top(&editor), before - 8);
-        send(&mut d, &mut editor, "M-- M-v");
+        send(&mut d, &mut editor, "C-u - M-v");
         assert_eq!(top(&editor), before);
     }
 

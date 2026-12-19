@@ -65,7 +65,7 @@ fn m_at_again_or_with_the_region_shown_marks_more_words() {
 #[test]
 fn m_at_with_a_negative_count_marks_the_words_before() {
     let (mut d, mut editor) = at("one two three\n", &[13]);
-    send(&mut d, &mut editor, "M-- M-2 M-@");
+    send(&mut d, &mut editor, "C-u - M-2 M-@");
     assert_eq!(regions(&editor), [(13, Some(4))]);
     assert_eq!(shown(&editor), MarkActive::Active);
 }

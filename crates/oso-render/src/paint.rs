@@ -260,8 +260,15 @@ mod tests {
     use crate::theme::TextGamma;
     use oso_core::frame::CellRect;
     use oso_platform::text::{
-        CellMetrics, FontId, FontStyle, GlyphBitmap, GlyphFormat, GlyphId, GlyphKey,
+        CellMetrics, FontId, FontRequest, FontStyle, GlyphBitmap, GlyphFormat, GlyphId, GlyphKey,
         NullTextSystem, ShapedGlyph,
+    };
+
+    /// The request of a text system that draws nothing.
+    const NO_FONT: FontRequest<'static> = FontRequest {
+        families: &[],
+        size_pt: 12.0,
+        line_height: None,
     };
 
     mod images;
@@ -414,7 +421,7 @@ mod tests {
             // No row is scaled here: the scaled system draws nothing.
             let systems = TextSystems {
                 base: &mut *system,
-                scaled: &mut NullTextSystem::new(12.0, 1.0),
+                scaled: &mut NullTextSystem::new(&NO_FONT, 1.0),
             };
             let gpu = (device, queue, &mut encoder);
             painter.prepare(gpu, systems, panes, &mut budget, alpha);
@@ -760,6 +767,43 @@ mod tests {
         let panes = [pane(0, (1, 0, 1, 4), 1, None, &lines)];
         let pixels = draw(&panes);
         assert_is(&pixels, (20, 27), PAPER(), "above a row in a higher layer");
+    }
+
+    /// After new fonts, a painter that drew at another size draws what a new one does: none of
+    /// the old size's glyphs, box shapes or shaped rows is left (ADR 0324).
+    #[test]
+    #[ignore = "needs a GPU"]
+    fn a_new_size_leaves_nothing_of_the_old_one() {
+        let word = [Span {
+            text: "gjpq ÅÇ ┌─┐",
+            face: Face::Text,
+        }];
+        let lines: [&[Span<'_>]; 1] = [&word];
+        let panes = [pane(0, (0, 0, 1, 11), 0, None, &lines)];
+        let target = (400, 100, wgpu::TextureFormat::Rgba8UnormSrgb);
+        let load = |size_pt, line_height| {
+            let request = FontRequest {
+                families: &["Menlo"],
+                size_pt,
+                line_height,
+            };
+            oso_platform::text::load(&request, 2.0).ok()
+        };
+        let sizes = [(13.0, None), (20.0, Some(1.5)), (8.0, None), (13.0, None)];
+        let (device, _) = gpu();
+        let mut painter = Painter::new(device, target.2, 400.0, 100.0, theme());
+        let mut drawn = Vec::new();
+        for (size, line_height) in sizes {
+            let Some(mut system) = load(size, line_height) else {
+                return;
+            };
+            painter.invalidate();
+            let kept = render_with(&mut painter, &panes, &mut *system, target, 1.0);
+            let fresh = render(&panes, &mut *system, theme(), target);
+            assert!(kept == fresh, "{size} pt after another size");
+            drawn.push(kept);
+        }
+        assert!(drawn[0] == drawn[3] && drawn[0] != drawn[1] && drawn[0] != drawn[2]);
     }
 
     /// A float's panel over rows 0 to 2 and columns 2 to 7, x 28..88 and y 0..68, with a

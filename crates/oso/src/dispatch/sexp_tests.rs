@@ -44,7 +44,7 @@ fn counts_and_negative_counts_reach_the_motions() {
     let (mut d, mut editor) = at("a b c d", &[0]);
     send(&mut d, &mut editor, "C-u 3 C-M-f");
     assert_eq!(cursors(&editor), [5]);
-    send(&mut d, &mut editor, "M-- C-M-f");
+    send(&mut d, &mut editor, "C-u - C-M-f");
     assert_eq!(cursors(&editor), [4]);
     send(&mut d, &mut editor, "M-2 C-M-b");
     assert_eq!(cursors(&editor), [0]);

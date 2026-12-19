@@ -32,6 +32,7 @@ mod enghi;
 mod events;
 mod files;
 mod flash;
+mod fonts;
 mod freer;
 mod greps;
 mod handover;

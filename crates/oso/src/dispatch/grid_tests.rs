@@ -1252,7 +1252,7 @@ mod scenarios {
             "C-u x",
             "C-u 3 y",
             "C-u 2 C-u 5",
-            "M-- C-d",
+            "C-u - C-d",
             "C-u C-b",
             "M-2 DEL",
         ];

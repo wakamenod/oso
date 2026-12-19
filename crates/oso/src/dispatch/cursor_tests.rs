@@ -38,7 +38,7 @@ fn c_g_hides_the_regions_and_then_leaves_one_cursor() {
 fn a_negative_count_removes_and_a_skip_moves_on() {
     let (mut d, mut editor) = at("ab ab ab ab", &[0]);
     send(&mut d, &mut editor, "C-> C->");
-    send(&mut d, &mut editor, "M-- C->");
+    send(&mut d, &mut editor, "C-u - C->");
     assert_eq!(cursors(&editor), [2, 5]);
     send(&mut d, &mut editor, "C-M->");
     assert_eq!(cursors(&editor), [2, 8]);

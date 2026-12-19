@@ -1,6 +1,6 @@
 # 0058. Word motion, the prefix argument and positions in secret buffers
 
-- Status: Accepted, amended by 0101
+- Status: Accepted, amended by 0101 and 0324 (`M--` and `M-0` only go on an argument already begun)
 - Date: 2026-11-05
 
 ## Context

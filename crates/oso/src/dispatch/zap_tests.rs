@@ -44,10 +44,10 @@ fn a_count_goes_to_the_nth_and_a_negative_one_goes_back() {
     send(&mut d, &mut editor, "M-2 M-z -");
     assert_eq!(text(&editor), "c-d\n");
     let (mut d, mut editor) = at("a-b-c-d\n", &[7]);
-    send(&mut d, &mut editor, "M-- M-z -");
+    send(&mut d, &mut editor, "C-u - M-z -");
     assert_eq!(text(&editor), "a-b-c\n");
     assert_eq!(cursors(&editor), [5]);
-    send(&mut d, &mut editor, "M-- M-2 M-z -");
+    send(&mut d, &mut editor, "C-u - M-2 M-z -");
     assert_eq!(text(&editor), "a\n");
     assert_eq!(
         newest(&editor),
@@ -102,7 +102,7 @@ fn zap_up_to_char_stops_before_it_and_passes_the_one_at_point() {
     assert_eq!(text(&editor), "x2x\n");
     assert_eq!(cursors(&editor), [0]);
     let (mut d, mut editor) = at("x1x2x\n", &[5]);
-    send(&mut d, &mut editor, "M-- M-x");
+    send(&mut d, &mut editor, "C-u - M-x");
     d.insert_text(&mut editor, "zap-up-to-char");
     send(&mut d, &mut editor, "RET");
     d.insert_text(&mut editor, "x");
@@ -145,7 +145,7 @@ fn the_agent_gives_the_character_as_text_and_its_zap_is_a_change() {
 #[test]
 fn a_zap_that_would_read_past_its_budget_kills_nothing_and_says_so() {
     let long = format!("{}x\n", "a".repeat(5 * 1024 * 1024));
-    for (keys, at_) in [("M-z x", 0), ("M-- M-z y", long.len() - 1)] {
+    for (keys, at_) in [("M-z x", 0), ("C-u - M-z y", long.len() - 1)] {
         let (mut d, mut editor) = at(&long, &[at_]);
         let started = std::time::Instant::now();
         send(&mut d, &mut editor, keys);
@@ -208,7 +208,7 @@ fn a_folded_match_of_another_length_is_killed_to_its_own_end() {
     send(&mut d, &mut editor, "M-z \u{2c65}");
     assert_eq!(text(&editor), "bc\n");
     let (mut d, mut editor) = at("a\u{23a}bc\n", &[4]);
-    send(&mut d, &mut editor, "M-- M-x");
+    send(&mut d, &mut editor, "C-u - M-x");
     d.insert_text(&mut editor, "zap-up-to-char");
     send(&mut d, &mut editor, "RET");
     d.insert_text(&mut editor, "\u{2c65}");

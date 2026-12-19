@@ -1,6 +1,7 @@
 //! The tests of `[ui]` in [`parse`](super::parse): `marks`' two values, and what is reported of
 //! a bad one (ADR 0231); `unfocused_translucency`'s range (ADR 0257) and `inactive_dim`'s
-//! (ADR 0298), `pane_cards`' switch and `pane_gap`'s points; `window_line`'s two values (ADR 0300); `messages`' two (ADR 0301).
+//! (ADR 0298), `pane_cards`' switch and `pane_gap`'s points; `font_size`'s and `line_height`'s
+//! ranges (ADR 0324); `window_line`'s two values (ADR 0300); `messages`' two (ADR 0301).
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
 
@@ -209,5 +210,61 @@ fn ui_messages_are_echo_or_toast() {
     assert_eq!(
         messages(&bad),
         [r#"2:12: [ui] messages takes "echo" or "toast", not "popup""#]
+    );
+}
+
+/// `[ui] font_size` and `line_height` as parsed from `lines`, with the problems reported.
+fn font(lines: &str) -> (Option<u16>, Option<u16>, Vec<String>) {
+    let loaded = Fixture::new().parse(&format!("[ui]\n{lines}\n"));
+    let ui = loaded.settings.ui;
+    (ui.font_size, ui.line_height, messages(&loaded))
+}
+
+#[test]
+fn ui_font_size_and_line_height_take_numbers_in_their_ranges() {
+    let none: Vec<String> = Vec::new();
+    assert_eq!(font(""), (None, None, none.clone()));
+    for (lines, size, line_height) in [
+        ("font_size = 8\nline_height = 1", 80, 100),
+        ("font_size = 15\nline_height = 1.3", 150, 130),
+        ("font_size = 13.5\nline_height = 1.25", 135, 125),
+        // To the nearest tenth of a point, and hundredth.
+        ("font_size = 13.46\nline_height = 1.333", 135, 133),
+        ("font_size = 32.0\nline_height = 2.0", 320, 200),
+    ] {
+        assert_eq!(
+            font(lines),
+            (Some(size), Some(line_height), none.clone()),
+            "{lines}"
+        );
+    }
+}
+
+#[test]
+fn ui_font_size_and_line_height_out_of_range_are_clamped_and_another_type_ignored() {
+    assert_eq!(
+        font("font_size = 7.9\nline_height = 2.5"),
+        (
+            Some(80),
+            Some(200),
+            vec![
+                "2:13: [ui] font_size takes a number from 8 to 32, not 7.9; clamped".to_owned(),
+                "3:15: [ui] line_height takes a number from 1 to 2, not 2.5; clamped".to_owned(),
+            ]
+        )
+    );
+    let (size, line_height, problems) = font("font_size = 400\nline_height = -1");
+    assert_eq!((size, line_height), (Some(320), Some(100)));
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert_eq!(
+        font("font_size = \"15\"\nline_height = true"),
+        (
+            None,
+            None,
+            vec![
+                "2:13: [ui] font_size takes a number from 8 to 32, not a string".to_owned(),
+                "3:15: [ui] line_height takes a number from 1 to 2, not true or false".to_owned(),
+            ]
+        )
     );
 }

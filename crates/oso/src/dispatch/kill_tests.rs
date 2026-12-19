@@ -133,7 +133,7 @@ fn kill_line_with_a_count() {
         ("ab\nd\n", vec!["c".into()])
     );
     let (mut d, mut editor) = at("ab\ncd\n", &[4]);
-    send(&mut d, &mut editor, "M-- C-k");
+    send(&mut d, &mut editor, "C-u - C-k");
     assert_eq!(text(&editor), "d\n", "back to the line before");
 }
 

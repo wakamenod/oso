@@ -117,7 +117,7 @@ impl CoreTextSystem {
             .iter()
             .find_map(|family| font_named(family, size))
             .ok_or(TextError::NoFont)?;
-        let metrics = cell_metrics(&font, size);
+        let metrics = cell_metrics(&font, size).with_line_height(size as f32, request.line_height);
         Ok(Self {
             attributes: font_attributes(&font),
             bold: None,
@@ -599,6 +599,7 @@ mod tests {
     const REQUEST: FontRequest<'static> = FontRequest {
         families: &["Menlo"],
         size_pt: 13.0,
+        line_height: None,
     };
 
     const STYLES: [FontStyle; 4] = [
@@ -617,6 +618,7 @@ mod tests {
         let request = FontRequest {
             families: &["No Such Font oso", "Menlo"],
             size_pt: 13.0,
+            line_height: None,
         };
         let system = CoreTextSystem::load(&request, 1.0).unwrap();
         assert_eq!(system.metrics(), menlo(1.0).metrics());
@@ -627,6 +629,7 @@ mod tests {
         let request = FontRequest {
             families: &["No Such Font oso"],
             size_pt: 13.0,
+            line_height: None,
         };
         assert_eq!(
             CoreTextSystem::load(&request, 1.0).err(),
@@ -1071,6 +1074,7 @@ mod tests {
         let request = FontRequest {
             families: &["Monaco"],
             size_pt: 13.0,
+            line_height: None,
         };
         let mut system = CoreTextSystem::load(&request, 1.0).expect("Monaco ships with macOS");
         let mut regular = Vec::new();
