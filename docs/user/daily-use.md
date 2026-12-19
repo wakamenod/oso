@@ -1478,7 +1478,8 @@ each tool call one row: `▸` folded, `▾` open, `·` with nothing to open, `�
 asks), `✗` failed or denied. A subagent's rows, and the calls of an opened row of several, have
 a `│` at the left. Only oso's marks stand in the first two columns, so nothing Claude writes passes
 for one. An edit shows open, its first 40 lines numbered, and an open result its first
-12 lines; each turn's time and cost is at the right. Once a turn ends, all it did between your
+12 lines; each turn's time and its own cost are at the right, the cost left out where oso does not
+know what the session cost before that turn, as on the first one after a resume. Once a turn ends, all it did between your
 message and its last reply folds to one line, `▸ Worked 2 min 14 s · 7 tools (Bash 3, Read 2, …)`:
 `TAB` on that line opens the turn, and `C-u TAB` opens every turn, or folds them all again; a
 search does not look into a folded turn. Questions you answered are one row, each

@@ -4,8 +4,8 @@
 
 use std::time::Duration;
 
-use super::{TurnEnd, TurnWatch};
-use crate::sessions::native::wire::parse;
+use super::{Spent, TurnEnd, TurnWatch};
+use crate::sessions::native::wire::{TurnResult, parse};
 use crate::sessions::wake::{Failure, State};
 
 fn call(id: &str, name: &str, to: &str, parent: Option<&str>) -> String {
@@ -86,6 +86,32 @@ fn a_turns_own_cost_is_the_difference_from_the_one_before() {
     let second = run(&mut watch, &[result(false, "completed", 1, 0.56)]);
     let cost = second[0].cost_usd.expect("known");
     assert!((cost - 0.31).abs() < 1e-9, "{cost}");
+}
+
+#[test]
+fn a_turn_s_cost_is_none_where_the_total_before_it_is_not_known() {
+    let turns = |mut spent: Spent, totals: &[Option<f64>]| -> Vec<Option<f64>> {
+        let said = |cost_usd| TurnResult {
+            cost_usd,
+            ..TurnResult::default()
+        };
+        (totals.iter())
+            .map(|total| spent.turn(&said(*total)))
+            .collect()
+    };
+    let totals = [Some(0.25), Some(0.75)];
+    assert_eq!(turns(Spent::default(), &totals), [None, Some(0.5)]);
+    assert_eq!(turns(Spent::nothing(), &totals), [Some(0.25), Some(0.5)]);
+    // A result that does not say it, or says no cost, leaves the total as it was.
+    let odd = [Some(0.25), None, Some(f64::NAN), Some(-1.0), Some(0.5)];
+    let costs = [None, None, None, None, Some(0.25)];
+    assert_eq!(turns(Spent::default(), &odd), costs);
+    // A total that went back is another's: the turns after it count from there.
+    let back = [Some(2.0), Some(0.25), Some(0.5)];
+    assert_eq!(
+        turns(Spent::nothing(), &back),
+        [Some(2.0), None, Some(0.25)]
+    );
 }
 
 #[test]

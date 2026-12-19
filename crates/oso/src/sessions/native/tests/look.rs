@@ -182,6 +182,7 @@ fn a_question_s_row_shows_what_it_asks() {
 #[test]
 fn a_blank_line_sets_each_block_apart() {
     let mut rows = Rows::new(PathBuf::from("/w"));
+    rows.starts_new();
     let _ = rows.sent("Go\n\nnow");
     read(
         &mut rows,
@@ -339,5 +340,44 @@ fn an_agents_brief_is_not_the_persons() {
     assert!(
         has.iter()
             .all(|face| matches!(face, Face::PromptMark | Face::Said))
+    );
+}
+
+/// The CLI's `total_cost_usd` is the session's so far: a turn's row says the turn's own, and
+/// none where the total before it is not known, as after a resume.
+#[test]
+fn a_turns_row_says_what_that_turn_cost() {
+    let result = |total: &str| {
+        format!(r#"{{"type":"result","subtype":"success","duration_ms":4000{total}}}"#)
+    };
+    let ended = |rows: &mut Rows, total: &str| {
+        read(rows, &result(total));
+        let row = rows.rows().last().unwrap();
+        render(row, Path::new("/w"), 4).text.trim().to_owned()
+    };
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    assert_eq!(ended(&mut rows, r#","total_cost_usd":0.25"#), "4.0 s");
+    assert_eq!(
+        ended(&mut rows, r#","total_cost_usd":0.56"#),
+        "4.0 s · $0.3100"
+    );
+    // One that says no total, as a local command's, loses nothing of the next's.
+    assert_eq!(ended(&mut rows, ""), "4.0 s");
+    assert_eq!(
+        ended(&mut rows, r#","total_cost_usd":0.6"#),
+        "4.0 s · $0.0400"
+    );
+    // A total that went back is another conversation's: the next's is known again.
+    assert_eq!(ended(&mut rows, r#","total_cost_usd":0.1"#), "4.0 s");
+    assert_eq!(
+        ended(&mut rows, r#","total_cost_usd":1.6"#),
+        "4.0 s · $1.50"
+    );
+    // A new conversation's first turn is all of it.
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    rows.starts_new();
+    assert_eq!(
+        ended(&mut rows, r#","total_cost_usd":0.25"#),
+        "4.0 s · $0.2500"
     );
 }

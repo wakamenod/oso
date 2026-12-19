@@ -71,6 +71,9 @@ impl App {
         let first = brief.as_deref().filter(|brief| has_brief(Some(brief)));
         let first = first.map(|text| First { text, from });
         let order = self.native_session_buffer(key, name, directory, shown, first);
+        if let Some(native) = self.hosting.natives.map.get_mut(&key) {
+            native.rows.starts_new();
+        }
         if let Some(held) = held {
             self.hold_in_composer(key, &held);
         }

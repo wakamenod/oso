@@ -44,10 +44,10 @@ expression: shown(&rows)
 │     3	
 
   The subagent reports that notes.txt has 3 lines.
-                                                                 4.7 s · $0.0050
+                                                                 4.7 s · $0.0026
 
 ── compacted · 20.2k → 3.9k tokens ──
-                                                                 6.2 s · $0.0062
+                                                                 6.2 s · $0.0012
 
 〉 In one sentence: what fruit is in notes.txt now? Think briefly first.
 
@@ -56,4 +56,4 @@ expression: shown(&rows)
 · Thinking · 476 ms
 
   The fruits in notes.txt are pear, banana, and cherry: the first line now reads "pear banana" and the second line is "cherry."
-                                                                 1.2 s · $0.0076
+                                                                 1.2 s · $0.0015

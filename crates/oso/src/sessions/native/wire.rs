@@ -298,6 +298,7 @@ pub struct TurnResult {
     /// Why it ended, such as `completed` or `aborted_streaming`.
     pub reason: Option<String>,
     pub millis: Option<u64>,
+    /// What the session cost so far, its earlier turns and processes counted: not the turn's own.
     pub cost_usd: Option<f64>,
     pub turns: Option<u64>,
     pub denials: usize,

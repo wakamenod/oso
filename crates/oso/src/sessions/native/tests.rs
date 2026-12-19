@@ -47,6 +47,7 @@ fn events(lines: &str) -> Vec<Event> {
 
 fn recorded() -> Rows {
     let mut rows = Rows::new(PathBuf::from("/work/probe"));
+    rows.starts_new();
     // The command is never replayed: its row would be there at once.
     for text in SENT_2_1_330.iter().filter(|text| **text != "/compact") {
         let _ = rows.sent(text);
