@@ -249,7 +249,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "review-toggle-panes",
-        doc: "Show the review in two panes, its old side and its new side lined up row for row, or as one stream again.\n\nThe panes go side by side when the review's area is 160 columns wide or more, and stacked below 150. Every window showing the review follows the choice. With a prefix argument, the review shows as each area's width has it again, as it does at first: two panes side by side from 160 columns, one stream below 150.",
+        doc: "Show the review in two panes, its old side and its new side lined up row for row, or as one stream again.\n\nThe panes go side by side when the review's area is 104 columns wide or more, and stacked below 96. Every window showing the review follows the choice. With a prefix argument, the review shows as each area's width has it again, as it does at first: two panes side by side from 104 columns, one stream below 96.",
         args: ArgSpec::None,
         reach: Reach::Change,
         run: review_toggle_panes,
@@ -269,14 +269,17 @@ pub(crate) fn review_project(editor: &Editor) -> Option<ProjectId> {
 }
 
 /// The selected window's project: the review's when it shows a review buffer, which has no
-/// project of its own, else the project of the buffer it shows.
+/// project of its own, else the one source control takes there ([`status_project`]): a git
+/// status's, a graph's, an annotation's or a pull request's, else the shown buffer's.
+///
+/// [`status_project`]: super::vcs::status_project
 pub(crate) fn selected_project(editor: &Editor) -> Option<ProjectId> {
     let buffer = editor.tiled().0.buffer();
     match editor.review_of(buffer) {
         Some(review) => editor
             .reviews()
             .find_map(|(id, project)| (id == review).then_some(project)),
-        None => editor.buffer(buffer)?.project(),
+        None => super::vcs::status_project(editor),
     }
 }
 

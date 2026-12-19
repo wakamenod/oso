@@ -164,8 +164,8 @@ pub const KEYS: &[(&str, &str)] = &[
     ("?", "describe-mode"),
 ];
 
-/// The project `C-x g` and `C-x v l` show: the status's or the graph's when the selected window
-/// shows one, else the project of the buffer it shows.
+/// The project `C-x v l` shows, and `C-x g` outside a review: the status's or the graph's when
+/// the selected window shows one, else the project of the buffer it shows.
 pub(crate) fn status_project(editor: &Editor) -> Option<ProjectId> {
     let buffer = editor.tiled().0.buffer();
     (editor.git_status_of(buffer))
@@ -258,8 +258,9 @@ pub(super) fn cursor_lines(ctx: &Ctx<'_>) -> Vec<GitLines> {
 
 fn git_status(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
-    let project =
-        status_project(ctx.editor).ok_or_else(|| CommandError::new("Not in a project"))?;
+    // A review's too: the way back from what the status led to.
+    let project = super::review::selected_project(ctx.editor)
+        .ok_or_else(|| CommandError::new("Not in a project"))?;
     if !ctx.editor.project_trusted(project) {
         return Err(CommandError::new(RESTRICTED));
     }
