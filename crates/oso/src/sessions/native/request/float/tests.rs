@@ -92,6 +92,18 @@ fn no_row_is_wider_than_the_float() {
     }
 }
 
+/// A label whose word breaks before a cluster that joins what stands before it: a skin tone and
+/// joiners, which take other cells at a row's start.
+#[test]
+fn a_row_that_starts_with_a_joining_cluster_is_no_wider_than_the_float() {
+    let label = " y  allow\u{200d}\u{200d}🏻\u{200d}abababababab";
+    let picks = Picks::new(vec![asked("", "?", &[(label, "")], false)]);
+    let shown = float(&picks, Says::default(), 24);
+    for row in text(&shown).split('\n') {
+        assert!(cells_of(row) <= 24, "{} wide: {row:?}", cells_of(row));
+    }
+}
+
 #[test]
 fn at_60_columns_long_descriptions_wrap_in_line_with_their_column() {
     let picks = Picks::new(vec![asked(

@@ -11,7 +11,7 @@
 //!   `↵`. A view draws the boxes as images, into the first blank (ADR 0310, as amended).
 //! - Claude's text is only after them, wrapped in line with its first column, whole: what would
 //!   break or turn a row escaped, and a line's start that would join oso's mark or read as one on
-//!   `◌`. A header and a description are dim.
+//!   `◌`, as is a row's that would join the spaces before it. A header and a description are dim.
 //! - An option's description stands beside its label, the question's labels lined up, where
 //!   they are short and the row has room; under the label otherwise.
 //! - The person's own words stand on their `Other` row, escaped as Claude's are.
@@ -157,10 +157,21 @@ fn wrap(runs: &[Run<'_>], first: usize, rest: usize, width: usize) -> Vec<Vec<Pi
 }
 
 /// Puts `piece` on the last of `rows`, or breaks it first where it has no room.
-fn place(rows: &mut Vec<Vec<Piece>>, lead: &mut usize, rest: usize, width: usize, piece: Piece) {
+fn place(
+    rows: &mut Vec<Vec<Piece>>,
+    lead: &mut usize,
+    rest: usize,
+    width: usize,
+    mut piece: Piece,
+) {
     loop {
         let row = rows.last_mut().expect("a row at least");
         let room = width.saturating_sub(*lead).max(1);
+        // It would join the spaces before the row, and take other cells than it was measured at.
+        if row.is_empty() && joins(&piece.text) {
+            piece.text.insert_str(0, BASE);
+            piece.cells = cells_of(&piece.text);
+        }
         if row.is_empty() || cells(row) + piece.cells <= room {
             row.push(piece);
             return;
