@@ -284,12 +284,12 @@ fn the_folded_turn_keeps_its_picture(flow: &Flow, app: &mut App, size: &str) {
     let shown = text(&state);
     assert!(
         shown.contains(&format!(
-            "▸ Worked 1.0 s · 1 tool (Read 1)\n   image · shot.png · {size}\n\n  Here it is."
+            "▸ Worked 1.0 s · 1 tool (Read 1)\n  image · shot.png · {size}\n\n  Here it is."
         )),
         "{shown}"
     );
     assert!(!shown.contains("≡ Read"), "{shown}");
-    assert!(shown.contains("   image · u-1-0.png"), "{shown}");
+    assert!(shown.contains("\n  image · u-1-0.png"), "{shown}");
     if crate::images::PICTURES {
         let state = app.wait_for("the folded turn's block", |state| {
             let rows: Vec<&Value> = state["text"]["rows"]
@@ -299,7 +299,7 @@ fn the_folded_turn_keeps_its_picture(flow: &Flow, app: &mut App, size: &str) {
                 .collect();
             (rows.iter().position(|row| {
                 row.as_str()
-                    .is_some_and(|row| row.starts_with("   image · shot.png"))
+                    .is_some_and(|row| row.starts_with("  image · shot.png"))
             }))
             .is_some_and(|label| {
                 rows.get(label + 1)
@@ -330,7 +330,7 @@ fn a_pictures_label_shows_its_file_is_kept_private_and_ret_opens_it() {
     let shown = text(&state);
     let size = format!("{:.1} KiB", picture.len() as f64 / 1024.0);
     assert!(
-        shown.contains(&format!("〉 {MESSAGE}\n   image · u-1-0.png · {size}\n")),
+        shown.contains(&format!("〉{MESSAGE}\n  image · u-1-0.png · {size}\n")),
         "{shown}"
     );
     assert!(
@@ -367,7 +367,7 @@ fn a_pictures_label_shows_its_file_is_kept_private_and_ret_opens_it() {
         state["buffer"]["name"] == "*claude: proj*"
     });
     let label = (shown.lines())
-        .position(|line| line.starts_with("   image · u-1-0.png"))
+        .position(|line| line.starts_with("  image · u-1-0.png"))
         .unwrap();
     app.send_keys("M-<");
     app.run_command("next-line", Some(i64::try_from(label).unwrap()))

@@ -311,7 +311,7 @@ fn a_native_session_starts_with_its_first_message_and_shows_its_stream() {
             && text(state).contains("▸ Worked 1.5 s · 1 tool (Bash 1)")
     });
     let shown = text(&state);
-    assert!(shown.contains(&format!("〉 {MESSAGE}")), "{shown}");
+    assert!(shown.contains(&format!("〉{MESSAGE}")), "{shown}");
     assert!(shown.contains("There is one file."), "{shown}");
     assert!(shown.contains("Reading it."), "{shown}");
     assert!(!shown.contains("$ Bash"), "{shown}");

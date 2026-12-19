@@ -131,11 +131,11 @@ pub enum Highlight {
     /// What the person said in a native session (ADR 0165, "The rows' colours"). Only the
     /// host's transcripts give these and the 22 below; no parser does.
     SessionPrompt,
-    /// What a line of the person's starts with, such as `〉`, which its band is drawn by.
+    /// What a line of the person's starts with, such as `〉`, which its bar is drawn by (ADR 0327).
     SessionPromptMark,
     /// What an agent wrote to start a native session, or another session's message to it, open.
     SessionBrief,
-    /// What a line of it starts with, and who it is from, which its band is drawn by.
+    /// What a line of it starts with, and who it is from, which its bar is drawn by.
     SessionBriefMark,
     /// A tool's name on its row, which no reply's text is in.
     SessionTool,

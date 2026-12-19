@@ -14,6 +14,7 @@ use oso_core::motion;
 use oso_platform::text::CellMetrics;
 
 use super::bands::fills_cells;
+use super::bars;
 use super::boxes::{Line, line_under, row_lines};
 use super::boxes::{fill_cursor, outline_others};
 use super::highlight::RowCells;
@@ -153,7 +154,12 @@ pub(super) fn draw_fills(
     let fill = |draws: &mut Draws, fills: &[(Face, &[CellRect])]| {
         for &(face, cells) in fills {
             for cells in cells {
-                draws.fill(layout.cells_px(screen, *cells), face);
+                let rect = layout.cells_px(screen, *cells);
+                if bars::is_bar(face) {
+                    draws.bar(rect, face, metrics);
+                } else {
+                    draws.fill(rect, face);
+                }
             }
         }
     };
@@ -179,9 +185,10 @@ fn begin_rows(rows: &mut Rows, view: &TextView, store: &mut Store) {
     rows.set_conceals(view.display.conceal_revision());
 }
 
-/// Draws a window's view of a buffer in `layout`: the rows any pixel of which shows, its plain
-/// text in the faces of its highlights (ADR 0111), but where a jump's labels cover it
-/// (ADR 0116), a scaled line's with the scaled text system (ADR 0246).
+/// Draws a window's view of a buffer in `layout`: the rows any pixel of which shows, its plain text
+/// in the faces of its highlights (ADR 0111), but where a jump's labels cover it (ADR 0116) or a
+/// message's bar stands in its place (ADR 0327), a scaled line's with the scaled text system (ADR
+/// 0246).
 pub(super) fn draw_text<G: GlyphSource>(
     draws: &mut Draws,
     view: &TextView,
@@ -261,7 +268,8 @@ pub(super) fn draw_text<G: GlyphSource>(
                 .map(|cells| cells.column as i64..(cells.column + cells.columns) as i64),
         });
         let tint = Tint::on(view, frame_row, plain.on(frame_row), draws.cursor_box);
-        let faces = (faces, Covered::on(view.labels, frame_row), fade, tint);
+        let covered = Covered::on(view.labels, frame_row).and(bars::on(view.fills, frame_row));
+        let faces = (faces, covered, fade, tint);
         // Links' and struck text's lines as thick as the row's font's (ADR 0246).
         let on = (plain.on(frame_row), row_layout.metrics());
         draw_row_lines(draws, (&row_layout, index), shaped_row, on);

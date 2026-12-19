@@ -26,16 +26,16 @@ fn a_message_is_being_sent_until_its_replay() {
     assert_eq!(rows.sent("Fix\n\nit"), None);
     // No row of it yet, and what it shows is none of a prompt's.
     assert!(rows.rows().is_empty());
-    assert_eq!(sending(&rows), "…  Fix\n\n   it\n");
+    assert_eq!(sending(&rows), "… Fix\n\n  it\n");
     let faces = sending_rows(&rows).faces;
     let whole = sending(&rows).len();
     assert_eq!(faces, [(0..whole, Face::Dim)]);
     // What comes meanwhile is above it, and sets it apart.
     read(&mut rows, &replay("from elsewhere"));
-    assert_eq!(sending(&rows), "\n…  Fix\n\n   it\n");
+    assert_eq!(sending(&rows), "\n… Fix\n\n  it\n");
     read(&mut rows, &replay("Fix\n\nit"));
     assert_eq!(sending(&rows), "");
-    assert_eq!(shown(&rows), "  from elsewhere\n\n〉 Fix\n\n   it\n");
+    assert_eq!(shown(&rows), "  from elsewhere\n\n〉Fix\n\n  it\n");
 }
 
 #[test]
@@ -46,8 +46,8 @@ fn one_not_confirmed_says_so_and_is_confirmed_late() {
     read(&mut rows, RESULT);
     assert_eq!(
         sending(&rows),
-        "✗  Fix it\n   claude did not say it took this: M-p in the composer brings it back\n\n\
-         ✗@ from session a 〉 me\n   Go\n   claude did not say it took this\n"
+        "✗ Fix it\n  claude did not say it took this: M-p in the composer brings it back\n\n\
+         ✗@ from session a 〉 me\n  Go\n  claude did not say it took this\n"
     );
     // Another's turn, as one from claude.ai, is not theirs; the next one sent has its own.
     read(
@@ -56,9 +56,9 @@ fn one_not_confirmed_says_so_and_is_confirmed_late() {
     );
     let _ = rows.sent("Next");
     let sent = sending(&rows);
-    assert!(sent.starts_with("✗  Fix it\n") && sent.ends_with("\n\n…  Next\n"));
+    assert!(sent.starts_with("✗ Fix it\n") && sent.ends_with("\n\n… Next\n"));
     read(&mut rows, &replay("Fix it"));
-    assert!(shown(&rows).ends_with("\n〉 Fix it\n"));
+    assert!(shown(&rows).ends_with("\n〉Fix it\n"));
     assert!(sending(&rows).starts_with("\n✗@ from session a"));
 }
 
@@ -72,8 +72,8 @@ fn a_command_sent_before_the_list_came_is_its_row_once_it_did() {
     assert_eq!(rows.sending_commands(1, |_| false), []);
     let changes = rows.sending_commands(2, |text| text.starts_with('/'));
     assert_eq!(changes, [RowChange::Added(0), RowChange::Added(1)]);
-    assert_eq!(shown(&rows), "〉 /init\n\n@  from session a\n   /review\n");
-    assert_eq!(sending(&rows), "\n…  Go\n");
+    assert_eq!(shown(&rows), "〉/init\n\n@ from session a\n  /review\n");
+    assert_eq!(sending(&rows), "\n… Go\n");
 }
 
 /// Of two alike, the first is confirmed first, and the other still waits.
@@ -87,7 +87,7 @@ fn two_alike_are_confirmed_one_each() {
         read(&mut rows, &replay("Go on"));
         assert_eq!(rows.sending().len(), left);
     }
-    assert_eq!(shown(&rows), "〉 Go on\n\n〉 Go on\n");
+    assert_eq!(shown(&rows), "〉Go on\n\n〉Go on\n");
     read(&mut rows, &replay("Go on"));
     assert!(shown(&rows).ends_with("\n\n  Go on\n"), "not oso's");
 }
@@ -129,7 +129,7 @@ fn one_sent_again_is_the_one_confirmed() {
     let _ = rows.sent("Go on");
     read(&mut rows, &replay("Go on"));
     assert_eq!(rows.sending().len(), 0);
-    assert!(shown(&rows).ends_with("\n  Not confirmed by claude: Go on\n\n〉 Go on\n"));
+    assert!(shown(&rows).ends_with("\n  Not confirmed by claude: Go on\n\n〉Go on\n"));
 }
 
 /// What a start sent is not the person's to have back.
@@ -137,13 +137,13 @@ fn one_sent_again_is_the_one_confirmed() {
 fn a_first_message_does_not_go_back() {
     let mut rows = rows();
     let _ = rows.sent_first("Take over");
-    assert_eq!(sending(&rows), "…  Take over\n");
+    assert_eq!(sending(&rows), "… Take over\n");
     assert_eq!(rows.sending_back(), None);
     read(&mut rows, RESULT);
     let said = sending(&rows);
     assert!(said.ends_with("did not say it took this\n"), "{said}");
     read(&mut rows, &replay("Take over"));
-    assert!(shown(&rows).ends_with("\n〉 Take over\n"));
+    assert!(shown(&rows).ends_with("\n〉Take over\n"));
 }
 
 /// Nothing from elsewhere confirms one, whatever it says.
@@ -186,7 +186,7 @@ fn one_passed_over_is_a_note() {
     assert_eq!(changes, [RowChange::Added(0), RowChange::Added(1)]);
     assert_eq!(
         shown(&rows),
-        "  Not confirmed by claude: /later\n\n〉 Fix it\n"
+        "  Not confirmed by claude: /later\n\n〉Fix it\n"
     );
     assert_eq!(rows.sending().len(), 0);
     assert!(rows.sending_version() > version);
@@ -241,7 +241,7 @@ fn oso_s_wake_is_its_own_row_never_the_persons() {
     );
     assert_eq!(
         sending(&rows),
-        "…  Woken by oso · fix-login ended, docs-pass failed\n"
+        "… Woken by oso · fix-login ended, docs-pass failed\n"
     );
     read(&mut rows, &replay(&wake));
     assert_eq!(sending(&rows), "");
@@ -256,7 +256,7 @@ fn oso_s_wake_is_its_own_row_never_the_persons() {
     read(&mut rows, RESULT);
     assert_eq!(
         sending(&rows),
-        "✗  Woken by oso · fix-login ended\n   claude did not say it took this\n"
+        "✗ Woken by oso · fix-login ended\n  claude did not say it took this\n"
     );
     // One a restart carried, with no words kept, is still oso's, by its header.
     let mut rows = Rows::new(PathBuf::from("/w"));

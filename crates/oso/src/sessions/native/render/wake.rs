@@ -1,6 +1,6 @@
 //! oso's wake's row (ADR 0302, "It shows as a row"): folded, `▸ Woken by oso · fix-login
-//! ended, docs-pass failed`; open, `▾ Woken by oso`, then its words three columns in. All in
-//! oso's own dim face: never the person's `〉`, nor a brief's or a peer message's band.
+//! ended, docs-pass failed`; open, `▾ Woken by oso`, then its words two columns in. All in
+//! oso's own dim face: never the person's `〉`, nor a brief's or a peer message's bar.
 //!
 //! Must not depend on: the theme, the UI or files; a plain function over the row.
 //!
@@ -29,7 +29,7 @@ pub(super) fn wake_row(
 ) {
     if !folded {
         out.put("▾ Woken by oso\n", Some(Face::Dim));
-        out.lines(body, "   ", Some(Face::Dim), Some(Face::Dim));
+        out.lines(body, "  ", Some(Face::Dim), Some(Face::Dim));
         return;
     }
     let head = "▸ Woken by oso";
@@ -93,7 +93,7 @@ mod tests {
             "▸ Woken by oso · fix-login: turn ended after 4m12s.…\n"
         );
         assert_eq!(row(None, HEADER, true, 80).text, "▸ Woken by oso\n");
-        // All of it is oso's dim face: no band, no prompt mark.
+        // All of it is oso's dim face: no bar, no prompt mark.
         assert!(out.faces.iter().all(|(_, face)| *face == Face::Dim));
     }
 
@@ -113,7 +113,7 @@ mod tests {
         let out = row(Some("x"), &body(), false, 80);
         let mut lines = out.text.lines();
         assert_eq!(lines.next(), Some("▾ Woken by oso"));
-        assert!(lines.all(|line| line.starts_with("   ")), "{}", out.text);
+        assert!(lines.all(|line| line.starts_with("  ")), "{}", out.text);
         assert!(out.faces.iter().all(|(_, face)| *face == Face::Dim));
     }
 }

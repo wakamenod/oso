@@ -216,10 +216,7 @@ fn a_workers_end_wakes_its_orchestrator_once_after_the_persons_message() {
     assert_eq!(self::sent(&flow).len(), 3, "exactly one wake");
     // Its row is oso's, folded, never the person's prompt.
     let transcript = shows(&mut app, "▸ Woken by oso · ");
-    assert!(
-        !transcript.contains(&format!("〉 {HEADER}")),
-        "{transcript}"
-    );
+    assert!(!transcript.contains(&format!("〉{HEADER}")), "{transcript}");
 
     flow.scratch.write("go", b"0");
     let _ = app.exchange("exit", None);

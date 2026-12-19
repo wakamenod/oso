@@ -9,10 +9,11 @@ use std::ops::Range;
 use super::{Face, Rendered, one_line};
 use crate::sessions::native::rows::{Rows, Sending};
 
-/// In its turn, and once that ended: three columns, as `〉` and its space take.
-const MARKS: (&str, &str) = ("…  ", "✗  ");
+/// In its turn, and once that ended: the two columns `〉` takes, so that nothing moves as
+/// the bar comes (ADR 0327).
+const MARKS: (&str, &str) = ("… ", "✗ ");
 /// What is said under one whose turn ended.
-const NOT_CONFIRMED: &str = "   claude did not say it took this";
+const NOT_CONFIRMED: &str = "  claude did not say it took this";
 /// And of one the person sent.
 const BRINGS_BACK: &str = ": M-p in the composer brings it back";
 
@@ -38,7 +39,7 @@ pub fn sending_rows(rows: &Rows) -> Rendered {
                 // Its `@` stands where no message's words do.
                 let from = format!("{}@ from {}\n", mark.trim_end(), one_line(from));
                 out.put(&from, Some(Face::Dim));
-                out.said("   ", text, (Face::Dim, Face::Dim));
+                out.said("  ", text, (Face::Dim, Face::Dim));
             }
             (None, None) => out.said(mark, text, (Face::Dim, Face::Dim)),
         }

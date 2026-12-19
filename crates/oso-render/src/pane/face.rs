@@ -195,14 +195,14 @@ pub enum Face {
     SessionSpace,
     /// A repository's name in `*Spaces*` (ADR 0140).
     SessionRepository,
-    /// What the person said in a native session, and the band behind it (ADR 0165).
+    /// What the person said in a native session (ADR 0165).
     SessionPrompt,
-    /// The mark before it, on its band.
+    /// The mark before it, and the bar drawn in its place (ADR 0327): a fill in this face is a bar.
     SessionPromptMark,
-    /// What an agent wrote to start a native session, or another session's message to it, open,
-    /// and the band behind it, in a hue apart from the person's.
+    /// What an agent wrote to start a native session, or another session's message to it, open.
     SessionBrief,
-    /// Who it is from and the mark before it, on its band.
+    /// Who it is from, the mark before it and the bar in its place, as the person's, in a hue of
+    /// its own.
     SessionBriefMark,
     /// A tool's name on a native session's row, in no colour a reply's text has.
     SessionTool,

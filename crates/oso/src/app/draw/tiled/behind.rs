@@ -78,9 +78,10 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         // An Org block's band, under the current line's, as Emacs's hl-line over `org-block`.
         (Face::OrgBlock, &cells.org_blocks[..]),
         (Face::CurrentLine, &cells.band[..]),
-        // A native session's rows', as a review's (ADR 0165).
-        (Face::SessionPrompt, &cells.transcript.prompts[..]),
-        (Face::SessionBrief, &cells.transcript.briefs[..]),
+        // A native session's rows': the messages' bars (ADR 0327), then a change's bands, as a
+        // review's (ADR 0165).
+        (Face::SessionPromptMark, &cells.transcript.prompts[..]),
+        (Face::SessionBriefMark, &cells.transcript.briefs[..]),
         (Face::DiffAdded, &cells.transcript.added[..]),
         (Face::DiffRemoved, &cells.transcript.removed[..]),
         // A request's block (ADR 0182).

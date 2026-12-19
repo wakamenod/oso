@@ -206,7 +206,7 @@ fn a_folded_turn_shows_its_sent_files_first() {
     assert!(
         drawn
             .text
-            .contains("   sent · after\n   2 images · after.png · 4 B\n"),
+            .contains("\n  sent · after\n  2 images · after.png · 4 B\n"),
         "{}",
         drawn.text
     );

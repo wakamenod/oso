@@ -21,9 +21,9 @@
 //! - A row in a finished turn folded to one line shows nothing; that line ends the row before
 //!   the turn's rows ([`worked`], ADR 0200), with the labels of the pictures the turn's own calls
 //!   brought under it.
-//! - A message from another session is one dim line that names it, open its words three columns
-//!   in on a brief's band (`peer`, ADR 0200); oso's wake, folded to one line, open its words
-//!   three columns in, in oso's dim face (`wake`, ADR 0302).
+//! - A message from another session is one dim line that names it, open its words two columns
+//!   in beside a brief's bar (`peer`, ADR 0200); oso's wake, folded to one line, open its words
+//!   two columns in, in oso's dim face (`wake`, ADR 0302).
 
 use std::fmt::Write as _;
 use std::ops::Range;
@@ -67,7 +67,7 @@ const MAX_TARGET: usize = 160;
 pub enum Face {
     /// What the person does next, such as a key.
     Prompt,
-    /// What the lines of a message of the person's start with, which its band is drawn by.
+    /// What the lines of a message of the person's start with, which its bar is drawn by.
     PromptMark,
     /// What the person said.
     Said,
@@ -171,7 +171,7 @@ impl Rendered {
             .chain(text.is_empty().then_some(""))
             .enumerate()
         {
-            let before = blank_mark(if at == 0 { first } else { "   " }, line.is_empty());
+            let before = blank_mark(if at == 0 { first } else { "  " }, line.is_empty());
             self.put(before, Some(mark));
             self.put(line, Some(words));
             // With the words, so that a line is two runs.
@@ -220,14 +220,14 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
     let indent = GUIDE.repeat(usize::from(row.depth));
     let follow = format!("{indent}  ");
     match &row.kind {
-        Kind::Prompt(text) => out.said("〉 ", text, (Face::PromptMark, Face::Said)),
+        Kind::Prompt(text) => out.said("〉", text, (Face::PromptMark, Face::Said)),
         Kind::Brief { from, text } => {
             // No `〉`: it is not the person's.
             out.put(
-                &format!("@  from {}\n", one_line(from)),
+                &format!("@ from {}\n", one_line(from)),
                 Some(Face::BriefMark),
             );
-            out.said("   ", text, (Face::BriefMark, Face::Brief));
+            out.said("  ", text, (Face::BriefMark, Face::Brief));
         }
         Kind::Reply { .. } => {}
         Kind::Thinking {
@@ -262,7 +262,7 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
             _ => tools::group_row(&mut out, tools, row.folded, &indent, (directory, width)),
         },
         Kind::Note(text) => out.lines(text, &follow, Some(Face::Dim), Some(Face::Dim)),
-        Kind::Pictures(images) => pictures::labels(&mut out, images, (None, true), "   "),
+        Kind::Pictures(images) => pictures::labels(&mut out, images, (None, true), "  "),
         Kind::Peer { .. } | Kind::Wake { .. } => not_the_persons(&mut out, row, width),
         Kind::Compacted { pre, post } => compacted(&mut out, *pre, *post),
         Kind::Result(ended) => {
