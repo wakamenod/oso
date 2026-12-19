@@ -4569,6 +4569,7 @@ pub fn oso_core::editor::Editor::give_rows(&mut self, oso_core::minibuffer::Prom
 pub fn oso_core::editor::Editor::listed_candidates(&self, &str) -> alloc::sync::Arc<[oso_core::complete::Candidate]>
 pub fn oso_core::editor::Editor::request_session(&mut self, oso_core::editor::SessionRequest)
 pub fn oso_core::editor::Editor::rows_awaited(&self) -> bool
+pub fn oso_core::editor::Editor::session_marks(&self) -> oso_core::editor::SessionMarks
 pub fn oso_core::editor::Editor::set_front_space(&mut self, &str)
 pub fn oso_core::editor::Editor::set_listed(&mut self, &'static str, alloc::sync::Arc<[oso_core::complete::Candidate]>)
 pub fn oso_core::editor::Editor::set_session_marks(&mut self, oso_core::editor::SessionMarks)

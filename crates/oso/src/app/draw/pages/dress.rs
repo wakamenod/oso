@@ -10,7 +10,8 @@
 //!   line, as the modeline did: oso's words, the site, the path and the title dim, then how far
 //!   it has loaded, where the keys go, the zoom and the frame's downloads; and before it the
 //!   frame's marks, `Agent` or `⚠ Agent asks · C-c C-j`, `● REC` and the sessions' `⚠` and `●`,
-//!   and after it the space (the author, 2026-12-17). A window not selected has a name pill at
+//!   and after it the space (the author, 2026-12-17). On a narrow page its parts give way whole,
+//!   the security last ([`fit`]). A window not selected has a name pill at
 //!   its top left, `*web: HOST*`, and oso's words where the page is not plain `https`.
 //! - A page that is not secure, whose certificate was refused, whose load failed or whose
 //!   renderer ended has oso's words in the warning face.
@@ -33,9 +34,9 @@ use oso_render::Face;
 use super::super::Cells;
 use super::super::toast::Toast;
 use super::ask::{PageAsk, page_ask};
+use fit::selected_chip;
 
 use super::super::tiled::in_use::is_in_use;
-use super::super::tiled::modeline::agent_face;
 
 /// Where a chip goes over its page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,6 +134,9 @@ pub(in crate::app) fn page_dresses(
             )
         });
         let selected = editor.tiled().0.id() == *id;
+        // The page's columns, less one of the page and one of the chip at each side.
+        let room = (editor.frame().regions(*id))
+            .map_or(0, |regions| regions.text.columns.saturating_sub(4));
         let chip = if !headless {
             None
         } else if status.selected {
@@ -141,10 +145,11 @@ pub(in crate::app) fn page_dresses(
             } else {
                 ""
             };
-            Some((Corner::TopRight, selected_chip(status, warnings, insecure)))
+            let marks = editor.session_marks();
+            let chip = selected_chip(status, (warnings, marks), insecure, room);
+            Some((Corner::TopRight, chip))
         } else {
-            let columns = (editor.frame().regions(*id)).map_or(0, |regions| regions.text.columns);
-            let pill = name_pill(buffer.name(), status, insecure, columns);
+            let pill = name_pill(buffer.name(), status, insecure, room);
             Some((Corner::TopLeft, pill))
         };
         out.push(PageDress {
@@ -157,42 +162,13 @@ pub(in crate::app) fn page_dresses(
     }
 }
 
-/// The selected window's chip: `warnings`, the frame's marks, the page line and the space.
-fn selected_chip(status: &Status, warnings: &str, insecure: bool) -> Vec<(String, Face)> {
-    let dictation = if status.dictation.starts_with('●') {
-        Face::Dictation
-    } else {
-        Face::Prompt
-    };
-    let (waiting, done) =
-        (status.sessions).split_at(status.sessions.find('●').unwrap_or(status.sessions.len()));
-    let [words, site, path, title, tail] = status.page_parts();
-    let words_face = if insecure { Face::Warning } else { Face::Float };
-    let spans = [
-        (warnings, Face::Warning),
-        (status.agent_drawn(), agent_face(status)),
-        (status.dictation, dictation),
-        (waiting, Face::SessionAlert),
-        (done, Face::SessionDone),
-        (words.0, words_face),
-        (site.0, Face::Float),
-        (path.0, Face::Prompt),
-        (title.0, Face::Prompt),
-        (tail.0, Face::Float),
-        (&status.space[..], Face::Prompt),
-    ];
-    trimmed(&spans)
-}
-
 /// A window not selected's pill: its buffer's name, and oso's words where the page is not plain
-/// `https`. On a page of `columns` too narrow for both, the words never give way (ADR 0313,
+/// `https`. In `room` cells too few for both, the words never give way (ADR 0313,
 /// section 1): the name is cut from its start, as a site is, or left out, and the words are cut,
 /// with `…`, only where they have no room alone.
-fn name_pill(name: &str, status: &Status, insecure: bool, columns: usize) -> Vec<(String, Face)> {
+fn name_pill(name: &str, status: &Status, insecure: bool, room: usize) -> Vec<(String, Face)> {
     let [words, ..] = status.page_parts();
     let words = if insecure { words.0.trim() } else { "" };
-    // Less a cell of page and one of the pill at each side.
-    let room = columns.saturating_sub(4);
     let (shown, cut) = cut_to(words, room);
     let words = [if words.is_empty() { "" } else { "  " }, shown, cut].concat();
     let name = keep_end(name, room.saturating_sub(cells_of(&words)));
@@ -236,6 +212,8 @@ fn trimmed(spans: &[(&str, Face)]) -> Vec<(String, Face)> {
     }
     out
 }
+
+mod fit;
 
 #[cfg(test)]
 mod tests;
