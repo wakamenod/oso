@@ -254,14 +254,14 @@ fn isearchs_line_stays_on_the_echo_row() {
     assert!(row.contains("two"), "{row:?}");
 }
 
-/// The keys tell of `text` in [`ANCHOR`], above `above` if given, with `cursor`.
-fn keys_tell(text: &str, above: Option<usize>, cursor: Option<CellRect>) -> Toast {
-    Toast::placed_at(ANCHOR, (text, 0), cursor, Place::BottomLeft { above }).expect("room")
+/// The keys tell of `text` in [`ANCHOR`], with `cursor`.
+fn keys_tell(text: &str, cursor: Option<CellRect>) -> Toast {
+    Toast::placed_at(ANCHOR, (text, 0), cursor, Place::BottomLeft).expect("room")
 }
 
 #[test]
 fn the_keys_tell_sits_at_the_bottom_left_a_column_in() {
-    let tell = keys_tell("C-x-", None, None);
+    let tell = keys_tell("C-x-", None);
     assert_eq!(
         tell.outer,
         CellRect {
@@ -274,11 +274,24 @@ fn the_keys_tell_sits_at_the_bottom_left_a_column_in() {
     assert_eq!(tell.inner.column, 2);
 }
 
+/// The key list's title row says the keys typed, so the tell of them goes while it shows; a
+/// message's toast stays (ADR 0117, ADR 0301).
 #[test]
-fn the_keys_tell_goes_above_the_key_list() {
-    assert_eq!(keys_tell("C-x-", Some(17), None).outer.row, 16);
-    // A list that takes the anchor's top row leaves no row above it.
-    assert_eq!(keys_tell("C-x-", Some(1), None).outer.row, 20);
+fn the_keys_tell_gives_way_to_the_key_list() {
+    let mut editor = editor();
+    let mut cells = Cells::default();
+    cells.looks.toasts = true;
+    let toast = |editor: &Editor, cells: &Cells, listed| {
+        let mut statuses = Vec::new();
+        statuses_into(editor, &mut statuses);
+        Toast::of(editor, &statuses[0].1, cells, listed).is_some()
+    };
+    editor.set_keys_in_progress("C-x-");
+    assert!(toast(&editor, &cells, false));
+    assert!(!toast(&editor, &cells, true));
+    editor.set_keys_in_progress("");
+    editor.message("Saved a.txt");
+    assert!(toast(&editor, &cells, true));
 }
 
 #[test]
@@ -289,14 +302,14 @@ fn the_keys_tell_goes_to_the_top_left_while_the_cursors_row_is_under_it() {
         rows: 1,
         columns: 1,
     };
-    assert_eq!(keys_tell("C-x-", None, Some(cursor)).outer.row, 1);
+    assert_eq!(keys_tell("C-x-", Some(cursor)).outer.row, 1);
     // At the line's start, left of its panel, and far right of it, the row is what counts.
     for column in [0, 60] {
         let on_the_row = CellRect { column, ..cursor };
-        assert_eq!(keys_tell("C-x-", None, Some(on_the_row)).outer.row, 1);
+        assert_eq!(keys_tell("C-x-", Some(on_the_row)).outer.row, 1);
     }
     let elsewhere = CellRect { row: 19, ..cursor };
-    assert_eq!(keys_tell("C-x-", None, Some(elsewhere)).outer.row, 20);
+    assert_eq!(keys_tell("C-x-", Some(elsewhere)).outer.row, 20);
 }
 
 #[test]
@@ -308,7 +321,7 @@ fn a_jumps_line_shows_where_a_message_does() {
     let mut cells = Cells::default();
     cells.looks.toasts = true;
     let status = &statuses[0].1;
-    let toast = Toast::of(&editor, status, &cells, None).expect("a toast");
+    let toast = Toast::of(&editor, status, &cells, false).expect("a toast");
     let right = ANCHOR.column + ANCHOR.columns - 1;
     assert_eq!(
         toast.outer.column + toast.outer.columns,

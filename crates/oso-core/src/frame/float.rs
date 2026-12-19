@@ -33,8 +33,8 @@ pub enum FloatFamily {
     /// What oso says: a message's toast (ADR 0301). It is placed on the float that holds the
     /// keys, or else on the selected window while that has room for its 30 columns and 2 a side.
     Tell,
-    /// What the window's own state shows along its bottom: the key list after a prefix key
-    /// (ADR 0117, ADR 0315). It is anchored as a tell is.
+    /// What the window's own state shows along its bottom: the search card (ADR 0301, ADR 0315).
+    /// It is anchored as a tell is.
     Card,
 }
 

@@ -31,6 +31,7 @@ mod indent;
 mod isearch;
 pub(crate) mod jejeje;
 mod jump;
+pub(crate) mod key_names;
 mod kill;
 mod lines;
 mod lsp;

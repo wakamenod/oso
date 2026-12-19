@@ -1,6 +1,6 @@
 //! The key list through the [`Dispatcher`](super::Dispatcher) (ADR 0117, step 6): what it
-//! lists after a prefix, when it shows and goes, `C-h`'s question and its pages, labels, and
-//! what a recording keeps of it.
+//! says after a prefix and in what groups, when it shows and goes, its pages, labels, and what a
+//! recording keeps of it; and that each name it has for a command is of one oso has.
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU; the host's delay is a call.
 
@@ -8,8 +8,10 @@ use std::time::{Duration, Instant};
 
 use oso_core::editor::{Editor, Status};
 use oso_core::key::KeySequence;
+use oso_core::keymap::{Binding, Keymap};
 
-use super::KeyListShown;
+use super::{KeyListEntry, KeyListShown};
+use crate::bindings::key_names;
 use crate::dispatch::Dispatcher;
 use crate::dispatch::motion_tests::{at, drain, send, text};
 
@@ -23,11 +25,14 @@ fn shown(d: &Dispatcher) -> std::sync::Arc<KeyListShown> {
     d.key_list().expect("a key list shows")
 }
 
-/// The name a key shows with, if the list has it.
+/// The name a key shows with, if the list has it, and whether it leads to more keys.
 fn named<'a>(list: &'a KeyListShown, key: &str) -> Option<(&'a str, bool)> {
-    (list.entries().iter())
-        .find(|entry| entry.key == key)
-        .map(|entry| (entry.name.as_str(), entry.more))
+    entry(list, key).map(|entry| (entry.name.as_str(), entry.more))
+}
+
+/// The entry of `key`, if the list has it.
+fn entry<'a>(list: &'a KeyListShown, key: &str) -> Option<&'a KeyListEntry> {
+    (list.entries().iter()).find(|entry| entry.keys.iter().any(|listed| listed == key))
 }
 
 #[test]
@@ -38,19 +43,14 @@ fn c_h_after_a_prefix_shows_its_keys_at_once_and_a_command_closes_it() {
     assert!(d.key_list_waits(&editor));
     send(&mut d, &mut editor, "C-h");
     let list = shown(&d);
-    assert_eq!(named(&list, "C-f"), Some(("find-file", false)));
-    assert_eq!(named(&list, "r"), Some(("+prefix", true)));
+    assert_eq!(
+        (list.keys(), list.title()),
+        ("C-x", "Files, buffers, windows")
+    );
+    assert_eq!(named(&list, "C-f"), Some(("open file…", false)));
+    assert_eq!(named(&list, "r"), Some(("registers", true)));
     assert_eq!(named(&list, "C-h"), None, "an unbound key is not listed");
     assert_eq!(echo(&editor), "C-x-", "the prefix still waits");
-    // Plain keys first, then `C-`, then `M-`.
-    let classes: Vec<u8> = (list.entries().iter())
-        .map(|entry| match entry.key.as_bytes() {
-            [b'C', b'-', ..] => 1,
-            [b'M', b'-', ..] => 2,
-            _ => 0,
-        })
-        .collect();
-    assert!(classes.is_sorted(), "{:?}", list.entries());
     send(&mut d, &mut editor, "h");
     assert!(d.key_list().is_none(), "the prefix ended");
     assert!(!d.key_list_waits(&editor));
@@ -65,26 +65,22 @@ fn its_delay_shows_it_and_a_further_prefix_replaces_it() {
     assert!(!d.show_key_list(&editor), "once");
     send(&mut d, &mut editor, "r");
     let list = shown(&d);
-    assert_eq!(named(&list, "s"), Some(("copy-to-register", false)));
+    assert_eq!(named(&list, "s"), Some(("save text", false)));
     assert_eq!(named(&list, "C-f"), None);
     send(&mut d, &mut editor, "C-g");
     assert!(d.key_list().is_none());
 }
 
 #[test]
-fn c_h_while_it_shows_asks_and_n_and_p_go_round_its_pages() {
+fn c_h_while_it_shows_turns_to_the_next_page_and_past_the_last_to_the_first() {
     let (mut d, mut editor) = at("a\n", &[0]);
-    send(&mut d, &mut editor, "C-x C-h C-h");
-    assert!(
-        echo(&editor).starts_with("C-x- C-h: n next page"),
-        "{}",
-        echo(&editor)
-    );
-    send(&mut d, &mut editor, "n");
+    send(&mut d, &mut editor, "C-x C-h");
+    assert_eq!(shown(&d).page(3), 0);
+    send(&mut d, &mut editor, "C-h");
     assert_eq!(shown(&d).page(3), 1);
-    assert_eq!(echo(&editor), "C-x-", "one answer ends the question");
-    send(&mut d, &mut editor, "C-h p C-h p");
-    assert_eq!(shown(&d).page(3), 2, "back past the first");
+    assert_eq!(echo(&editor), "C-x-", "nothing is asked");
+    send(&mut d, &mut editor, "C-h C-h");
+    assert_eq!(shown(&d).page(3), 0);
     // Any other key goes on as usual, after the prefix.
     send(&mut d, &mut editor, "C-h h");
     assert!(d.key_list().is_none());
@@ -92,23 +88,126 @@ fn c_h_while_it_shows_asks_and_n_and_p_go_round_its_pages() {
 }
 
 #[test]
-fn u_takes_back_the_prefixs_last_key() {
+fn a_further_prefix_starts_on_its_first_page() {
     let (mut d, mut editor) = at("a\n", &[0]);
-    send(&mut d, &mut editor, "C-x r C-h C-h u");
-    assert_eq!(named(&shown(&d), "C-f"), Some(("find-file", false)));
-    assert_eq!(echo(&editor), "C-x-");
-    send(&mut d, &mut editor, "C-h u");
-    assert!(d.key_list().is_none(), "no prefix is left");
-    assert_eq!(echo(&editor), "");
+    send(&mut d, &mut editor, "C-x C-h C-h r");
+    let list = shown(&d);
+    assert_eq!((list.keys(), list.title()), ("C-x r", "Registers"));
+    assert_eq!(list.page(3), 0);
 }
 
 #[test]
-fn a_label_names_a_prefix() {
+fn its_keys_say_the_prefix_argument_too() {
     let (mut d, mut editor) = at("a\n", &[0]);
-    let keys = "C-x r".parse::<KeySequence>().unwrap().0;
-    d.set_key_list(true, vec![(keys, "registers".to_owned())]);
+    send(&mut d, &mut editor, "C-u 5 C-x C-h");
+    assert_eq!(shown(&d).keys(), "C-u 5 C-x");
+}
+
+#[test]
+fn its_groups_are_side_by_side_and_in_their_own_order() {
+    let (mut d, mut editor) = at("a\n", &[0]);
     send(&mut d, &mut editor, "C-x C-h");
-    assert_eq!(named(&shown(&d), "r"), Some(("+registers", true)));
+    let list = shown(&d);
+    let groups: Vec<_> = (list.entries().chunk_by(|a, b| a.group == b.group))
+        .map(|group| group[0].group)
+        .collect();
+    let mut once = groups.clone();
+    once.sort_unstable();
+    once.dedup();
+    assert_eq!(once.len(), groups.len(), "{groups:?}");
+    assert_eq!(groups[0], "Files");
+    assert_eq!(groups.last(), Some(&key_names::OTHER));
+    let files: Vec<_> = (list.entries().iter())
+        .filter(|entry| entry.group == "Files" && !entry.more)
+        .map(|entry| entry.name.as_str())
+        .take(3)
+        .collect();
+    assert_eq!(files, ["open file…", "recent file…", "save"]);
+}
+
+/// Binds the person's own `keys`, as `[keys.global]` does.
+fn bind(d: &mut Dispatcher, keys: &[(&str, &str)]) {
+    let user = Keymap::from_table(&d.registry, keys).expect("keys that bind");
+    d.set_user_keymap(user);
+}
+
+#[test]
+fn a_key_of_the_persons_own_is_in_its_commands_group() {
+    let (mut d, mut editor) = at("a\n", &[0]);
+    bind(&mut d, &[("C-x y", "git-graph"), ("C-x 9", "forward-char")]);
+    send(&mut d, &mut editor, "C-x C-h");
+    let list = shown(&d);
+    let graph = entry(&list, "y").unwrap();
+    assert_eq!((graph.name.as_str(), graph.group), ("git graph", "Git"));
+    // A command with no short name shows as it is called, with the others.
+    let named = entry(&list, "9").unwrap();
+    assert_eq!(named.name, "forward-char");
+    assert_eq!(named.group, key_names::OTHER);
+}
+
+#[test]
+fn two_keys_of_one_command_share_an_entry() {
+    let (mut d, mut editor) = at("a\n", &[0]);
+    bind(&mut d, &[("C-x y", "git-graph"), ("C-x C-y", "git-graph")]);
+    send(&mut d, &mut editor, "C-x C-h");
+    assert_eq!(entry(&shown(&d), "y").unwrap().keys, ["y", "C-y"]);
+}
+
+#[test]
+fn a_label_names_a_prefix_its_list_and_a_command() {
+    let (mut d, mut editor) = at("a\n", &[0]);
+    let keys = |keys: &str| keys.parse::<KeySequence>().unwrap().0;
+    let labels = vec![
+        (keys("C-x r"), "my registers".to_owned()),
+        (keys("C-x C-f"), "visit".to_owned()),
+    ];
+    d.set_key_list(true, labels);
+    send(&mut d, &mut editor, "C-x C-h");
+    let list = shown(&d);
+    assert_eq!(named(&list, "r"), Some(("my registers", true)));
+    let visit = entry(&list, "C-f").unwrap();
+    assert_eq!((visit.name.as_str(), visit.group), ("visit", "Files"));
+    send(&mut d, &mut editor, "r");
+    assert_eq!(shown(&d).title(), "my registers");
+}
+
+/// A command that is renamed or goes leaves no name behind it, and each has one name, in one
+/// group.
+#[test]
+fn each_name_is_of_a_command_a_prefix_or_a_menu_oso_has() {
+    let (d, _) = at("a\n", &[0]);
+    let mut seen = Vec::new();
+    for [group, command, name] in key_names::commands() {
+        assert!(
+            d.registry.lookup(command).is_some(),
+            "{group} names {command}, which is no command"
+        );
+        assert!(!seen.contains(&command), "{command} has two names");
+        assert!(!name.is_empty() && name != command, "{command}");
+        seen.push(command);
+    }
+    let groups: Vec<_> = (0..=key_names::UNNAMED.0).map(key_names::group).collect();
+    for [keys, group] in key_names::prefixes() {
+        let sequence = keys.parse::<KeySequence>().unwrap().0;
+        let prefix = (d.keymaps.all())
+            .any(|keymap| matches!(keymap.lookup(&sequence), Some(Binding::Prefix(_))));
+        assert!(prefix, "{keys} is no prefix");
+        assert!(groups.contains(&group), "{group} is no group");
+    }
+    for [menu, group] in key_names::menus() {
+        // Only a build with the browser has the web menu.
+        let browser = cfg!(all(
+            feature = "browser",
+            target_os = "macos",
+            target_arch = "aarch64"
+        ));
+        let built = menu != "web" || browser;
+        assert!(
+            d.menus().lookup(menu).is_some() || !built,
+            "{menu} is no menu"
+        );
+        assert!(groups.contains(&group), "{group} is no group");
+    }
 }
 
 #[test]
@@ -139,7 +238,7 @@ fn a_prompt_closes_it() {
 #[test]
 fn a_recording_keeps_none_of_its_keys() {
     let (mut d, mut editor) = at("\n", &[0]);
-    send(&mut d, &mut editor, "C-x ( C-x C-h C-h n u x C-x )");
+    send(&mut d, &mut editor, "C-x ( C-x C-h C-h [ x C-x )");
     assert_eq!(text(&editor), "x\n");
     send(&mut d, &mut editor, "C-x e");
     let until = Instant::now() + Duration::from_secs(10);

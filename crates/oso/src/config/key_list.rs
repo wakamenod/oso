@@ -1,5 +1,5 @@
 //! `[key-list]`: the list of a prefix key's keys that shows when the next key waits (ADR 0117,
-//! step 6): whether it shows, after how long, and the words a prefix is labelled with.
+//! step 6): whether it shows, after how long, and the words a key is labelled with.
 //!
 //! Must not depend on: `app` or the file system; these read strings alone.
 
@@ -32,8 +32,8 @@ pub struct KeyList {
     pub enabled: bool,
     /// `delay`: how long a prefix key waits with no next key before its list shows.
     pub delay: Duration,
-    /// `[key-list.labels]`: a prefix's keys and the words its entry shows in place of
-    /// `+prefix`, as the file gives them.
+    /// `[key-list.labels]`: the keys of a command, a prefix or a menu, and the words that stand
+    /// for what oso says of them, as the file gives them.
     pub labels: Vec<(Vec<KeyPress>, String)>,
 }
 

@@ -1952,8 +1952,8 @@ clears it.
 
 The frame has no echo row then, and the windows take its cells. Where this guide says that the
 echo area says something, a toast says it. Keys you are typing, such as `C-x-`, and an undo's
-progress show in a small toast at the bottom left of the window, just above the list of keys
-after a prefix while it shows, or at its top left while the cursor is on that row. A jump's
+progress show in a small toast at the bottom left of the window, or at its top left while the
+cursor is on that row. The list of keys after a prefix says them itself while it shows. A jump's
 prompt shows where a message does. isearch and query-replace read in a one-row card at the
 bottom of the window, or at its top while the cursor is on its last row, and what an input
 method composes shows there too.
@@ -1967,15 +1967,19 @@ change applies at once.
 
 ## The keys after a prefix
 
-When you type a prefix key such as `C-x` and wait a second, a panel along the bottom of the
-window lists every key that may follow and the command it runs, as `C-f → find-file`. A key
-that leads to more keys shows as `+prefix`, and one that opens a menu as `+` and the menu's
-name. Type a key as usual and the list goes; a key such as `C-x r` shows its own list at once.
+When you type a prefix key such as `C-x` and wait a second, a list opens where `M-x` does and
+says what every key that may follow does: `C-f` is "open file…" and `o` "next window". The keys
+are in groups, such as Files, Buffers and Windows, and `…` means that oso asks you something
+next. A name with `›` leads to more keys or opens a menu. A command oso has no short name for
+shows as `M-x` calls it, under Other. Type a key as usual and the list goes; a key such as
+`C-x r` shows its own list at once.
 
-`C-h` after a prefix shows the list without waiting. When the list does not fit, its last row
-says `1 of 3 · C-h for more`: `C-h` then asks on the echo row, or in the small toast with the
-keys you typed, and `n` shows the next page, `p` the previous one, `u` takes back the last key
-you typed, and `C-g` quits.
+`C-h` after a prefix shows the list without waiting. When the list does not fit the window, its
+bottom edge says which page you see, and `C-h` shows the next one, and after the last the first.
+`C-g` leaves the list and the prefix.
+
+The list says what your own keys do too: one you bind in `[keys.global]` is in its command's
+group. To give a key or a prefix a name of your own, write its keys in `[key-list.labels]`:
 
 ```toml
 [key-list]
@@ -1983,8 +1987,11 @@ delay = 0.5        # seconds before it shows, 0 to 10; 1 by default
 enabled = true     # false never shows it
 
 [key-list.labels]
-"C-x r" = "registers"   # shown as +registers in place of +prefix
+"C-x C-f" = "visit a file"  # what C-f says in C-x's list
+"C-x r" = "my registers"    # what r says there, and the title of its own list
 ```
+
+A label is at most 64 characters. A change applies at once.
 
 ## Windows not in use
 

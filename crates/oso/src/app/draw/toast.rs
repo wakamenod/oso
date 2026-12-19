@@ -23,7 +23,6 @@ use oso_render::{
 
 use super::Cells;
 use super::echo::error_mark;
-use super::key_list::KeyListSpans;
 
 /// The base of the toast's panes, a range of its own past the floats' edges'.
 const TOAST_PANES: u32 = 1 << 27;
@@ -78,10 +77,9 @@ pub(super) struct Toast {
 enum Place {
     /// A message's: the top right, or the bottom right while the cursor is under it.
     TopRight,
-    /// The keys tell's: the bottom left, its last row just above `above` where that is a row
-    /// of the anchor, as the key list's top is; or the top left while the cursor's row is one
-    /// of its rows, as a cursor at a line's start is left of its panel.
-    BottomLeft { above: Option<usize> },
+    /// The keys tell's: the bottom left, or the top left while the cursor's row is one of its
+    /// rows, as a cursor at a line's start is left of its panel.
+    BottomLeft,
 }
 
 /// The toast's spans, row by row.
@@ -96,16 +94,17 @@ impl Toast {
     /// undo's progress in the keys tell, unless the selected window shows a page, which has no
     /// header and which a float would freeze, where a chip over it does (ADR 0323).
     /// `cells` give the frame's looks, and the rows of the selected tiled window and the buffer
-    /// float, for where the cursor is; `key_list` is the key list after a prefix while it shows,
-    /// which the keys tell goes above.
+    /// float, for where the cursor is; the keys tell gives way to the key list after a prefix
+    /// while that is `listed`, as its title row says the keys (ADR 0117).
     pub(super) fn of(
         editor: &Editor,
         status: &Status,
         cells: &Cells,
-        key_list: Option<&KeyListSpans<'_>>,
+        listed: bool,
     ) -> Option<Self> {
         let message = status.echo_is_message();
-        if !cells.looks.toasts || !(message || status.echo_is_tell()) {
+        let tell = status.echo_is_tell() && !listed;
+        if !cells.looks.toasts || !(message || tell) {
             return None;
         }
         if over_page(editor) {
@@ -115,10 +114,7 @@ impl Toast {
         let tiled = super::tiled::selected_screen(editor, &cells.windows);
         let cursor = cursor_cell(editor, (tiled, &cells.beneath.buffer_float));
         if !message {
-            let place = Place::BottomLeft {
-                above: key_list.map(KeyListSpans::top),
-            };
-            return Self::placed_at(anchor, (&status.echo, 0), cursor, place);
+            return Self::placed_at(anchor, (&status.echo, 0), cursor, Place::BottomLeft);
         }
         let mark = if status.echo_error {
             error_mark(cells.looks.marks_as_text)
@@ -155,7 +151,7 @@ impl Toast {
         let (mark, place) = match (message, error) {
             (true, true) => (error_mark(true), Place::TopRight),
             (true, false) => ("", Place::TopRight),
-            (false, _) => ("", Place::BottomLeft { above: None }),
+            (false, _) => ("", Place::BottomLeft),
         };
         let toast = Self::placed_at(anchor, (&status.echo, cells_of(mark)), None, place)?;
         Some(Self {
@@ -222,13 +218,7 @@ impl Toast {
                 let right = anchor.column + anchor.columns - 1;
                 (right - outer_columns, top_row, bottom_row)
             }
-            Place::BottomLeft { above } => {
-                // Just above the key list, where the anchor has the rows over it.
-                let bottom = (above.and_then(|top| top.checked_sub(count)))
-                    .filter(|&row| row >= anchor.row && row < bottom_row)
-                    .unwrap_or(bottom_row);
-                (anchor.column + 1, bottom, top_row)
-            }
+            Place::BottomLeft => (anchor.column + 1, bottom_row, top_row),
         };
         let first = CellRect {
             row: first,
@@ -238,7 +228,7 @@ impl Toast {
         };
         let under = |cursor: CellRect| match place {
             Place::TopRight => overlap(cursor, first),
-            Place::BottomLeft { .. } => {
+            Place::BottomLeft => {
                 cursor.row < first.row + first.rows && first.row < cursor.row + cursor.rows
             }
         };

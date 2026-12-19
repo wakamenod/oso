@@ -11,7 +11,9 @@
   mark blinks, as amended", below; amended by 0323 (under `[ui] messages = "toast"`, a selected
   page's one-row asks and messages are chips over the live page, and 0301's B2 goes ahead).
   Amended 2026-12-19 (the author's choice, from pictures): completion on a window too narrow for
-  it, in "Completion on a narrow window, as amended", below
+  it, in "Completion on a narrow window, as amended", below; (the same day, the author's choice,
+  from pictures) the key list after a prefix opens where completion does, in "The key list, as
+  amended", below
 - Date: 2026-12-13
 
 ## Context
@@ -231,7 +233,7 @@ family's place, content rules and keys; its own ADR says only what differs.
 | ③ At point | under or over the cursor row (unchanged) | unchanged |
 | ④ Request | the asker's window: a question at the ask place of that window; the questions float centred there (0310); the request line docked (0182) | as its family member |
 | ⑤ Tell | the anchor's top right, under its header; bottom right when the cursor is there (0301) | as 0301 |
-| ⑥ Card | the anchor's bottom edge, its width | the key list up to ¼ of the anchor's rows |
+| ⑥ Card | the anchor's bottom edge, its width; the key list at completion's place since 2026-12-19 | one row; the key list as large as its entries |
 
 **Focused and unfocused windows.**
 
@@ -356,7 +358,8 @@ Two rules carry it:
    step B2 can go ahead.
 8. The source is a chip on the top edge, with the edge in the request accent.
 9. Every ask, view and request says its keys on its bottom edge.
-10. The key list is at the bottom of the selected window, its width.
+10. The key list is at the bottom of the selected window, its width. (Where completion opens since
+    2026-12-19, as amended below.)
 11. Digits pick wherever no field has point.
 
 ## Migration order
@@ -533,6 +536,26 @@ page it no longer covers shows its view again, as when any float closes.
 
 The date prompt and menus keep `FloatFamily::List`'s anchor, and buffer floats theirs. Public API:
 `FloatFamily::Completion`.
+
+## The key list, as amended
+
+Amended on 2026-12-19, the author's choice from pictures of the draft, through the orchestrator. As
+first decided (question 10), the key list after a prefix was a band along the bottom of the selected
+window, as wide as it. Its entries read in groups now
+([ADR 0117](0117-menus.md#the-key-list-in-plain-words-as-amended)), which a band a quarter of the
+window high has no room for, and the author looks for a list where the other lists open.
+
+What holds now:
+
+- **Its anchor is completion's** (`FloatFamily::Completion`), with that float's grid under cards, and
+  its top is that float's top, or higher where the list would go past the anchor's last row but one.
+- **It is as large as its entries,** centred across, and has further pages where the anchor is too
+  small for them.
+- **It says its own keys on its bottom edge,** as an ask does (question 9).
+- **As before,** it takes no keys but `C-h`, goes with the next key, never shows with an ask or a
+  menu, is over every float but a toast, and freezes a page it covers.
+
+The search card stays at the window's bottom, and is what `FloatFamily::Card` places now.
 
 ## Open questions
 
