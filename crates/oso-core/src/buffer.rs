@@ -1,5 +1,4 @@
-//! Buffers: the text of a file, with its display model (ADR 0022,
-//! ADR 0040).
+//! Buffers: the text of a file, with its display model (ADR 0022, ADR 0040).
 //!
 //! Must not depend on: `window`, `editor` or `command`, or file I/O; a buffer
 //! does not know who shows it or who reads the file.
@@ -200,6 +199,8 @@ pub struct Buffer {
     revision: u64,
     /// Whether its long lines wrap in the windows that show it (ADR 0100).
     wraps: bool,
+    /// The most cells a row of its wrapped lines holds: a transcript's limit (ADR 0327).
+    text_width: Option<usize>,
     /// The display column `next-line` and `previous-line` go to, in cells (ADR 0190).
     goal_column: Option<usize>,
     /// Whether the text may hold secrets (ADR 0044, ADR 0051). Withheld from the moment
@@ -312,6 +313,7 @@ impl Buffer {
             loading: None,
             revision: 0,
             wraps: false,
+            text_width: None,
             goal_column: None,
             verdict: Verdict::Ordinary,
             yanked_secret: false,

@@ -1,6 +1,7 @@
 //! What commands ask of the host about agent sessions (ADR 0121), and what the editor keeps
 //! for them: the side window (`side`), the window trees of spaces (`trees`) and the windows
-//! docked under a native session's transcript (`docks`, ADR 0170).
+//! docked under a native session's transcript (`docks`, ADR 0170) and how wide its text is
+//! (`text_width`, ADR 0327).
 //!
 //! Must not depend on: the host's threads or I/O. A command asks; the host takes the request
 //! after the command, does the work on its sessions worker or its worktree jobs, and fills an
@@ -20,6 +21,7 @@ mod docks;
 mod native;
 mod pictures;
 mod side;
+mod text_width;
 mod trees;
 
 pub use native::NativeAction;
@@ -36,6 +38,8 @@ pub(super) struct Sessions {
     /// What the docked windows asked and where they went at the last layout (ADR 0170).
     pub(super) docks: docks::Docks,
     marks: SessionMarks,
+    /// The most cells a row of a transcript holds, if there is a limit (ADR 0327).
+    text_width: Option<usize>,
     /// What the space in front is called, as the person sees it, for the selected window's
     /// modeline (ADR 0159); empty with none.
     space: String,

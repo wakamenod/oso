@@ -17,9 +17,8 @@ use super::indentation::{Indent, Modes};
 use super::paths::user_path;
 use super::problems::{Found, cut, quoted};
 use super::save::Save;
-use super::{table, type_name, unknown, whole_in};
+use super::{session_widths, table, type_name, unknown, whole_in};
 use crate::sessions::tools::StartLimit;
-use crate::sessions::width;
 
 /// Every setting the file holds.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -95,6 +94,8 @@ pub struct Sessions {
     pub no_prompt_history: bool,
     /// `pane_width`: the columns of `*Spaces*`' pane, from 24 to 80; else 44 (ADR 0131, Q7).
     pub pane_width: Option<usize>,
+    /// `text_width`: the most cells a row of a transcript holds, 0 for no limit (ADR 0327).
+    pub text_width: Option<usize>,
     /// `[sessions.notify]`: which states ask for the person's attention (ADR 0121, step 3).
     pub notify: crate::sessions::attention::Toggles,
     /// `agents_start_without_asking`: a session the person started may start sessions with no
@@ -358,7 +359,8 @@ pub(super) fn sessions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Sessi
                 let on = switch(value, "[sessions]", "prompt_history", found);
                 sessions.no_prompt_history = on != Some(true);
             }
-            "pane_width" => sessions.pane_width = pane_width(value, found),
+            "pane_width" => sessions.pane_width = session_widths::pane(value, found),
+            "text_width" => sessions.text_width = session_widths::text(value, found),
             "notify" => notify(value, &mut sessions.notify, found),
             "agents_start_without_asking" => {
                 let key = "agents_start_without_asking";
@@ -409,16 +411,6 @@ fn agents_start_limit(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option
         return None;
     }
     whole_in(value, found, 1..=MAX_AGENTS_START_LIMIT, &takes).map(StartLimit::Most)
-}
-
-/// `[sessions] pane_width`: a whole number of columns within [`width::WIDTHS`].
-fn pane_width(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<usize> {
-    let takes = format!(
-        "[sessions] pane_width takes a whole number of columns from {} to {}",
-        width::WIDTHS.start(),
-        width::WIDTHS.end()
-    );
-    whole_in(value, found, width::WIDTHS, &takes)
 }
 
 /// `[sessions.notify]`: a switch for each kind; one left out or wrong keeps its default.

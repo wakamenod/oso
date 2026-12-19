@@ -291,6 +291,34 @@ fn pane_width_takes_24_to_80_columns_and_says_any_other() {
 }
 
 #[test]
+fn text_width_is_100_cells_unless_set_and_0_is_no_limit() {
+    let f = Fixture::new();
+    let width = |text: &str| f.parse(text).settings.sessions.text_width();
+    assert_eq!(width(""), Some(100));
+    assert_eq!(width("[sessions]\n"), Some(100));
+    for (value, cells) in [("40", Some(40)), ("400", Some(400)), ("0", None)] {
+        let loaded = f.parse(&format!("[sessions]\ntext_width = {value}\n"));
+        assert_eq!(messages(&loaded), Vec::<String>::new());
+        assert_eq!(loaded.settings.sessions.text_width(), cells);
+    }
+    for (value, said) in [
+        ("39", "not 39"),
+        ("401", "not 401"),
+        ("-1", "not -1"),
+        ("\"0\"", "not a string"),
+    ] {
+        let loaded = f.parse(&format!("[sessions]\ntext_width = {value}\n"));
+        let said_all = messages_of(&loaded);
+        let takes = "[sessions] text_width takes 0 or a whole number of cells from 40 to 400";
+        assert!(
+            said_all.contains(takes) && said_all.contains(said),
+            "{value}: {said_all}"
+        );
+        assert_eq!(loaded.settings.sessions.text_width(), Some(100), "{value}");
+    }
+}
+
+#[test]
 fn mode_is_native_unless_the_tui_is_asked_for() {
     let f = Fixture::new();
     // Native is the default (ADR 0165, part 4e).

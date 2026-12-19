@@ -2133,6 +2133,7 @@ a switch made with its command stands until that setting changes in the file
   steer_worktrees = true             # sessions oso starts are steered to C-c a w
   prompt_history = false             # what native sessions were sent is not kept in a file (kept unless set)
   pane_width = 44                    # *Spaces*' pane, 24 to 80 columns
+  text_width = 100                   # the cells a transcript's line takes, 40 to 400, or 0 for the window's (ADR 0327)
   mode = "tui"                       # new sessions host the TUI; native in trusted projects unless set (ADR 0165)
   ```
 
@@ -2143,7 +2144,8 @@ a switch made with its command stands until that setting changes in the file
   right, with a blank line between them (ADR 0165, "The rows' look, as built"). A plan that
   waits for the person says `waiting for you` on its row. A result shows its first 12 lines, a change 40. Its
   long lines wrap, its composer's and its results' too, until `C-x x t` there; a transcript's go
-  on under their row's text. A
+  on under their row's text, and take at most 100 cells unless `[sessions] text_width` says otherwise
+  (ADR 0327). A
   start with no brief starts at once, with its composer selected, where the person writes the
   first message (step 2); a session stopped or killed before it was given one leaves nothing
   to resume, and goes (one that failed, or holds a draft, stays, saying why). Its state comes from its stream. In its buffer, `TAB` folds or unfolds

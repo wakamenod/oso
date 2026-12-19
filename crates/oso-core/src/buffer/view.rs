@@ -27,6 +27,17 @@ impl Buffer {
         }
     }
 
+    /// The columns of a window `columns` wide that its wrapped lines take: no more than its limit's
+    /// and the wrap mark's after them (ADR 0327).
+    pub(crate) fn wrap_columns(&self, columns: usize) -> usize {
+        (self.text_width).map_or(columns, |width| columns.min(width.saturating_add(1)))
+    }
+
+    /// Holds its wrapped lines' rows to `width` cells, or to the window's with none.
+    pub(crate) fn set_text_width(&mut self, width: Option<usize>) {
+        self.text_width = width;
+    }
+
     /// Wraps its long lines or not. The editor brings its windows along.
     pub(crate) fn set_wraps(&mut self, wraps: bool) {
         self.wraps = wraps;

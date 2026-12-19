@@ -9,7 +9,8 @@
   below. "Point stays above the float, as amended" (2026-12-15), below. Q2, Q3 and the footer's
   and the words' places amended by "One row under its text, as amended" (2026-12-19), below. A
   waiting request's line by "A request in the row, as amended" (2026-12-19), below. Amended by 0326
-  (the edge's accent and width while the composer has the keys).
+  (the edge's accent and width while the composer has the keys) and by 0327 (2026-12-20: its width, and
+  what the row above it and the mark of the rows below say).
 - Date: 2026-12-13
 
 ## Context

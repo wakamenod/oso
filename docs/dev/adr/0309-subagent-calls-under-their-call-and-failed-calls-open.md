@@ -1,7 +1,7 @@
 # 0309. A subagent's calls under its call, failed calls open, and one "waits on you"
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
-  recommended.
+  recommended. Amended by 0327 (2026-12-20): the rows in its sketches have columns.
 - Date: 2026-12-13
 
 ## Context

@@ -5326,6 +5326,9 @@ pub fn oso_core::editor::Editor::search_card(&self) -> core::option::Option<oso_
 pub fn oso_core::editor::Editor::set_toasts(&mut self, bool)
 pub fn oso_core::editor::Editor::toasts(&self) -> bool
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::session_text_width(&self) -> core::option::Option<usize>
+pub fn oso_core::editor::Editor::set_session_text_width(&mut self, core::option::Option<usize>)
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::set_blocks(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>, &[oso_core::display_map::Block]) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::set_completion_history(&mut self, alloc::vec::Vec<(alloc::boxed::Box<str>, alloc::vec::Vec<alloc::boxed::Box<str>>)>)

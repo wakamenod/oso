@@ -1,7 +1,8 @@
 //! What a native session's rows draw for their window's width (ADR 0165, "The rows' look" and
 //! "The look: tables"): its turns' results at the right edge, spaces before each, the box of
 //! each reply's table, and an answered question's line, cut (ADR 0182), for the narrowest window
-//! that shows the session, so that none wraps in any.
+//! that shows the session, and for no more than its text is wide (ADR 0327), so that none wraps in
+//! any.
 //!
 //! Must not depend on: key presses or how a frame is drawn; `render` lays a row out for a
 //! width, which this keeps.
@@ -146,7 +147,8 @@ fn lay(
         // The last column is the wrap mark's.
         .map(|regions| regions.text.columns.saturating_sub(1))
         .min();
-    let Some(width) = width else {
+    let most = editor.session_text_width().unwrap_or(usize::MAX);
+    let Some(width) = width.map(|width| width.min(most)) else {
         return false;
     };
     let mut stale = Vec::new();

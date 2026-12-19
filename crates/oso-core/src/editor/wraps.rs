@@ -18,6 +18,7 @@ use super::{Editor, Preview};
 use crate::buffer::{BufferId, Rewrap};
 use crate::display_map::DisplaySnapshot;
 use crate::display_map::wrap_map::{COMMAND_BUDGET, WrapJob, WrapMap, WrapReport};
+use crate::frame::CellRect;
 use crate::selection::{OffsetEdit, follow_offset};
 use crate::sum_tree::Bias;
 use crate::window::{Scroll, Window};
@@ -102,7 +103,7 @@ impl Editor {
         let columns = self
             .frame
             .row_heights()
-            .columns(self.windows[index].size().columns);
+            .columns(self.columns_to_wrap(index));
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
         let (wraps, revision) = (buffer.wraps(), buffer.revision());
@@ -159,6 +160,13 @@ impl Editor {
             (false, false) => budget,
         };
         self.wrap_pool = unspent;
+    }
+
+    /// The columns the window at `index` wraps its buffer's lines in (ADR 0327).
+    fn columns_to_wrap(&self, index: usize) -> usize {
+        let window = &self.windows[index];
+        let columns = window.size().columns;
+        (self.buffer(window.buffer())).map_or(columns, |buffer| buffer.wrap_columns(columns))
     }
 
     /// Whether the window at `index` holds rows that do not wrap while its buffer has neither
@@ -376,12 +384,17 @@ impl Editor {
             _ => None,
         };
         let region = self.prompt_layout().map(|layout| layout.regions.preview);
+        // As wide as a window on it would wrap.
         let wanted = previewed
             .zip(region)
             .filter(|(_, region)| region.rows > 0 && region.columns > 0)
             .and_then(|((id, start), region)| {
                 let buffer = self.buffer(id).filter(|buffer| buffer.wraps())?;
                 let rule = buffer.wrap_rule();
+                let region = CellRect {
+                    columns: buffer.wrap_columns(region.columns),
+                    ..region
+                };
                 Some((
                     id,
                     start,
