@@ -11,14 +11,14 @@ impl List {
     /// The session the tree's window shows, of `entries`, whose row has a fill and a bar, if one
     /// does (ADR 0140). Each time it changes, what hides its row opens: its space, repository
     /// and worktree, the sessions it is nested under, or its group. One folded again by hand
-    /// stays folded until it changes again.
+    /// stays folded until it changes again, and with none shown they are as if none had been.
     pub fn set_shown(&mut self, shown: Option<Key>, entries: &[Entry]) {
         if self.beat.shown == shown {
             return;
         }
         self.beat.shown = shown;
         let Some(entry) = shown.and_then(|key| entries.iter().find(|e| e.key == key)) else {
-            return;
+            return self.folds.reveal_none();
         };
         let (space, folds) = self.tree.hiding(entry, entries);
         self.folds.reveal(space, folds);

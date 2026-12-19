@@ -79,6 +79,9 @@ pub(super) struct Folds {
     /// What the session the tree's window shows is in: open while it is shown, unless the
     /// person folds it.
     revealed: (Option<SpaceId>, Vec<Fold>),
+    /// That session is shown no more, and no other is: what it opened folds again once the pane
+    /// has not the person's keys.
+    left: bool,
     /// The pane has the person's keys.
     held: bool,
     drawn: RefCell<Drawn>,
@@ -102,6 +105,9 @@ impl Folds {
         self.held = held;
         if !held {
             self.drawn.get_mut().busy.clear();
+            if std::mem::take(&mut self.left) {
+                self.revealed = (None, Vec::new());
+            }
         }
     }
 
@@ -205,19 +211,29 @@ impl Folds {
     }
 
     /// The session the tree's window shows changed, and is now in `space` and `folds`: they
-    /// open, though folded by hand, as the person went there.
+    /// open, though folded by hand, as the person went there. What they had opened stays theirs.
     pub(super) fn reveal(&mut self, space: Option<SpaceId>, folds: Vec<Fold>) {
         let drawn = self.drawn.get_mut();
         if let Some(id) = &space {
             drawn.spaces.remove(id);
-            if self.spaces.get(id) != Some(&Choice::Whole) {
+            let chosen = (self.spaces.get(id), self.all);
+            if matches!(chosen, (Some(Choice::Folded), _) | (None, All::Folded)) {
                 self.spaces.insert(id.clone(), Choice::Automatic);
             }
         }
         for fold in &folds {
             drawn.folds.remove(fold);
-            self.by_hand.remove(fold);
+            if self.by_hand.get(fold) == Some(&true) {
+                self.by_hand.remove(fold);
+            }
         }
         self.revealed = (space, folds);
+        self.left = false;
+    }
+
+    /// The tree's window shows no session now, as when it shows a file.
+    pub(super) fn reveal_none(&mut self) {
+        self.left = true;
+        self.hold(self.held);
     }
 }
