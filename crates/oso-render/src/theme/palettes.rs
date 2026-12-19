@@ -21,7 +21,8 @@ pub(super) enum Name {
     /// A question's key chips, a step off the prompt's panel (ADR 0241).
     BgKey,
     BgMode,
-    /// What has the keys or is theirs to press (ADR 0326): the edge of the window in use.
+    /// What has the keys or is theirs to press (ADR 0326): the edge of the window in use, and the
+    /// bar at the current row or hunk.
     Accent,
     BgRegion,
     BgEscape,
@@ -140,8 +141,6 @@ pub(super) enum Name {
     BgAddedCurrent,
     BgRemovedCurrent,
     BgChangedCurrent,
-    /// The current hunk's bar in a review's two panes' gutters (ADR 0201).
-    FgCurrentMark,
     /// A native session's rows (ADR 0165): the band behind the person's words and their mark, a
     /// tool's name, inline code, a bullet and a running mark. A tool's name is in no hue a
     /// reply's text has; inline code is in a string's.
@@ -308,7 +307,6 @@ pub(super) fn dark(name: Name) -> Color {
         BgAddedCurrent => rgb(0x10402a),
         BgRemovedCurrent => rgb(0x5c1a28),
         BgChangedCurrent => rgb(0x4a3700),
-        FgCurrentMark => rgb(0xf0b400),
         BgSaid => rgb(0x2c4020),
         FgSaidMark => rgb(0xb9e08a),
         BgBrief => rgb(0x33264a),
@@ -426,7 +424,6 @@ pub(super) fn light(name: Name) -> Color {
         BgAddedCurrent => rgb(0xa8f0a8),
         BgRemovedCurrent => rgb(0xffc9d4),
         BgChangedCurrent => rgb(0xffdc60),
-        FgCurrentMark => rgb(0xb07800),
         BgSaid => rgb(0xd9eabb),
         FgSaidMark => rgb(0x3a5c00),
         BgBrief => rgb(0xeadcf8),
@@ -548,7 +545,6 @@ pub(super) fn dusk(name: Name) -> Color {
         BgAddedCurrent => rgb(0x2a5a38),
         BgRemovedCurrent => rgb(0x64183a),
         BgChangedCurrent => rgb(0x4e3600),
-        FgCurrentMark => rgb(0xe8b040),
         BgSaid => rgb(0x34400e),
         FgSaidMark => rgb(0xd2f2a0),
         BgBrief => rgb(0x38244d),
