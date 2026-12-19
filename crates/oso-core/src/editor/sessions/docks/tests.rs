@@ -444,6 +444,31 @@ fn a_tall_draft_takes_its_rows_before_the_strip_and_the_footer() {
     }
 }
 
+/// The composer's float is as wide as the conversation's text, not its window's (ADR 0327): in a
+/// wide window it is as in one just wide enough for the text and its wrap mark, and as tall.
+#[test]
+fn a_composer_is_no_wider_than_the_conversations_text() {
+    let composer_of = |columns, limit| {
+        let mut editor = Editor::default();
+        editor.set_session_text_width(limit);
+        let host = editor.add_native_session_buffer("*claude: s*");
+        editor.show(host);
+        let input = editor.add_internal_buffer("*compose: s*".to_owned(), Mode::Composer);
+        editor.set_wraps(input, true);
+        editor.set_dock(host, DockSlot::Composer, Some(input));
+        editor.set_frame_size(FrameSize { rows: 40, columns });
+        editor.set_internal_text(input, &"word ".repeat(40));
+        let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
+        let float = editor.frame().floated(composer).unwrap();
+        (float.column, float.columns, rows(&editor, composer))
+    };
+    let fits = composer_of(61, Some(60));
+    assert_eq!((fits.0, fits.1), (1, 59));
+    assert_eq!(composer_of(200, Some(60)), fits);
+    assert_eq!(composer_of(50, Some(60)), composer_of(50, None));
+    assert_eq!(composer_of(200, None).1, 198);
+}
+
 /// The float is the composer's alone: no other buffer docked in its place, and no other dock,
 /// floats; they take their rows from the host.
 #[test]

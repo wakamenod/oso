@@ -2145,7 +2145,7 @@ a switch made with its command stands until that setting changes in the file
   waits for the person says `waiting for you` on its row. A result shows its first 12 lines, a change 40. Its
   long lines wrap, its composer's and its results' too, until `C-x x t` there; a transcript's go
   on under their row's text, and take at most 100 cells unless `[sessions] text_width` says otherwise
-  (ADR 0327). A
+  (ADR 0327), and the composer's float, with the request's line in it, is no wider. A
   start with no brief starts at once, with its composer selected, where the person writes the
   first message (step 2); a session stopped or killed before it was given one leaves nothing
   to resume, and goes (one that failed, or holds a draft, stays, saying why). Its state comes from its stream. In its buffer, `TAB` folds or unfolds
