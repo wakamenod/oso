@@ -1963,7 +1963,8 @@ window_line = "modeline"  # "header", at the top, by default
   a terminal's or a session's words (cut at their end first), the mode, the server's state,
   the region's size and the position. A long name is then cut in its middle, keeping its
   extension: `very-lo….rs`. The warnings, the name, the counts and oso's own marks stay.
-- **A window you are not in** keeps its pill, its warnings and its error and warning counts.
+- **A window you are not in** keeps its pill, its name dimmed, its warnings and its error and
+  warning counts.
 
 The modeline says the same in one row at the bottom, in its own order, cut at its end when the
 window is narrow. A window that shows a web page has no

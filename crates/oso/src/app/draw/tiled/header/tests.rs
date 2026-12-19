@@ -201,7 +201,7 @@ fn a_session_s_toned_usage_keeps_its_face() {
 }
 
 /// A window not selected keeps its pill, the mode in it, its warnings and its error and warning
-/// counts only (ADR 0314), on the float's face.
+/// counts only (ADR 0314), all of it quiet, on the float's fill (ADR 0326).
 #[test]
 fn a_window_not_selected_keeps_its_pill_and_drops_its_position() {
     let mut editor = editor(Buffer::from_text("main.txt", "text\n"), 80);
@@ -215,7 +215,7 @@ fn a_window_not_selected_keeps_its_pill_and_drops_its_position() {
     assert_eq!(laid.pill_face, Face::Float);
     assert_eq!(
         faces(&laid),
-        [("main.txt", Face::Float), ("Fundamental", Face::Prompt)],
+        [("main.txt", Face::Prompt), ("Fundamental", Face::Prompt)],
         "no position: {:?}",
         text(&laid)
     );
@@ -248,7 +248,7 @@ fn the_spaces_pane_s_pill_is_its_note_s_first_part() {
         laid("Spaces · C-c a s to enter", false),
         (
             vec![
-                pill("Spaces", Face::Float),
+                pill("Spaces", Face::Prompt),
                 pill("C-c a s to enter", Face::Prompt)
             ],
             Face::Float
