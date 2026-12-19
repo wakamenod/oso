@@ -117,7 +117,9 @@ top rows take clicks as any other row does
   `⚠`/`●`), the whole page line and the space; a page not selected has its name pill at its top
   left, and is dimmed by `[ui] inactive_dim`. The warnings are on the echo row, or under
   `[ui] messages = "toast"` first in the selected page's chip. On a narrow page the chip's parts
-  give way whole, whether the page is secure last of all. After each
+  give way whole, whether the page is secure last of all. A window that shows the page's picture,
+  as another has its view, has the same chip, which oso draws itself (`app/draw/pages/elsewhere.rs`),
+  then "Shown in another window." on its second row and the picture below. After each
   frame, `app/draw/pages/dress.rs` reads them from the frame's statuses, and
   `app/browser/pages/dress.rs` draws the chips in oso's font (`dress/chips.rs`) and gives
   them, and the dim, to the page's `ChildView`, whose overlay view, just above the page's view,

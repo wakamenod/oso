@@ -1929,7 +1929,9 @@ you, `⚠ Agent asks · C-c C-j`), then the page's state: whether it is secure, 
 and its title, how far it has loaded, where your keys go, its zoom and its downloads, then the
 space. On a narrow page it leaves out what there is no room for, and whether the page is secure
 last of all. A page in a window you are not in shows its name at its top left, and is dimmed as
-other windows are. Clicks, the wheel and typing go through the chips to the page.
+other windows are. Clicks, the wheel and typing go through the chips to the page. When you show
+one page in two windows, one has the page and the other a dimmed picture of it, with the same
+chip, "Shown in another window." below it, and the picture below that.
 
 ## Messages as toasts
 

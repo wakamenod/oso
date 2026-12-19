@@ -24,7 +24,7 @@
 
 use std::borrow::Cow;
 
-use oso_core::buffer::PageSecurity;
+use oso_core::buffer::{Buffer, PageSecurity};
 use oso_core::editor::{Editor, Status};
 use oso_core::frame::CellRect;
 use oso_core::minibuffer::{cells_of, cut_to};
@@ -112,54 +112,65 @@ pub(in crate::app) fn page_dresses(
         .count();
     let in_use = editor.tiled().0;
     for (id, status) in statuses {
-        let Some(window) = editor.window_by_id(*id) else {
+        if page_of(editor, *id).is_none() {
             continue;
-        };
-        let Some(buffer) = editor
-            .buffer(window.buffer())
-            .filter(|buffer| buffer.is_page())
-        else {
-            continue;
-        };
-        // A window with a status row of its own, under the modeline layout, keeps it.
-        let headless =
-            (editor.frame().regions(*id)).is_some_and(|regions| regions.header.rows == 0);
-        let insecure = buffer.page_line().is_some_and(|line| {
-            matches!(
-                line.security,
-                PageSecurity::NotSecure
-                    | PageSecurity::CertificateRefused
-                    | PageSecurity::Failed
-                    | PageSecurity::Ended
-            )
-        });
+        }
         let selected = editor.tiled().0.id() == *id;
-        // The page's columns, less one of the page and one of the chip at each side.
-        let room = (editor.frame().regions(*id))
-            .map_or(0, |regions| regions.text.columns.saturating_sub(4));
-        let chip = if !headless {
-            None
-        } else if status.selected {
-            let warnings = if editor.toasts() {
-                &status.warnings[..]
-            } else {
-                ""
-            };
-            let marks = editor.session_marks();
-            let chip = selected_chip(status, (warnings, marks), insecure, room);
-            Some((Corner::TopRight, chip))
-        } else {
-            let pill = name_pill(buffer.name(), status, insecure, room);
-            Some((Corner::TopLeft, pill))
-        };
         out.push(PageDress {
             window: *id,
             dimmed: dim > 0.0 && undocked >= 2 && !is_in_use(editor, in_use, *id),
-            chip: chip.filter(|(_, spans)| !spans.is_empty()),
+            chip: page_chip(editor, (*id, status)),
             tell: selected.then(|| page_tell(editor, status)).flatten(),
             ask: selected.then(|| page_ask(editor, status, cells)).flatten(),
         });
     }
+}
+
+/// The page tiled window `id` shows, if it shows one.
+fn page_of(editor: &Editor, id: WindowId) -> Option<&Buffer> {
+    let buffer = editor.buffer(editor.window_by_id(id)?.buffer())?;
+    buffer.is_page().then_some(buffer)
+}
+
+/// Whether window `id`'s page has a chip over it: a window with a status row of its own, as
+/// under the modeline layout, keeps that instead.
+pub(super) fn wears_chip(editor: &Editor, id: WindowId) -> bool {
+    page_of(editor, id).is_some()
+        && (editor.frame().regions(id)).is_some_and(|regions| regions.header.rows == 0)
+}
+
+/// Window `id`'s page's chip, of `status`, its window's: where, and its text in its faces, with
+/// no blank at either end. The same for the page's view and for its picture (ADR 0313).
+pub(super) fn page_chip(
+    editor: &Editor,
+    (id, status): (WindowId, &Status),
+) -> Option<(Corner, Vec<(String, Face)>)> {
+    let buffer = page_of(editor, id).filter(|_| wears_chip(editor, id))?;
+    let insecure = buffer.page_line().is_some_and(|line| {
+        matches!(
+            line.security,
+            PageSecurity::NotSecure
+                | PageSecurity::CertificateRefused
+                | PageSecurity::Failed
+                | PageSecurity::Ended
+        )
+    });
+    // The page's columns, less one of the page and one of the chip at each side.
+    let room = editor.frame().regions(id)?.text.columns.saturating_sub(4);
+    let chip = if status.selected {
+        let warnings = if editor.toasts() {
+            &status.warnings[..]
+        } else {
+            ""
+        };
+        let marks = editor.session_marks();
+        let chip = selected_chip(status, (warnings, marks), insecure, room);
+        (Corner::TopRight, chip)
+    } else {
+        let pill = name_pill(buffer.name(), status, insecure, room);
+        (Corner::TopLeft, pill)
+    };
+    Some(chip).filter(|(_, spans)| !spans.is_empty())
 }
 
 /// A window not selected's pill: its buffer's name, and oso's words where the page is not plain
