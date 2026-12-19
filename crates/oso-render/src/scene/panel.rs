@@ -142,14 +142,15 @@ pub(super) fn boxes(
     let pt = metrics.point();
     let clip = to_edge(grid.rect(region), region.row == 0);
     let attached = panel.cells.row == 0;
-    let fill = inset(
+    let cells = inset(
         to_edge(grid.rect(panel.cells), attached),
         panel.fill,
         metrics.height,
     );
+    let fill = edge_room(cells, clip, attached);
     let radius = style.radius * pt;
     let top = if attached { 0.0 } else { radius };
-    let (shadow, down, sigma) = fit_shadow(style, pt, fill, clip);
+    let (shadow, down, sigma) = fit_shadow(style, pt, cells, clip);
     let body = Rounded {
         rect: corners(fill),
         radii: [top, top, radius, radius],
@@ -166,7 +167,7 @@ pub(super) fn boxes(
     let keys = panel
         .keys
         .iter()
-        .filter_map(move |&(key, face)| key_chip(key, face, &grid, pt, theme, clip));
+        .filter_map(move |&(key, face)| key_chip(key, face, (&grid, metrics), theme, clip));
     let selected = panel
         .selected
         .and_then(|row| selected_box(row, Band::Inside, &grid, pt, theme, fill, clip));
@@ -203,6 +204,22 @@ fn inset(rect: PixelRect, fill: FloatFill, row: f32) -> PixelRect {
 
 /// A float's edge, in device pixels (ADR 0299).
 const EDGE: f32 = 1.0;
+
+/// `cells` with room for the edge around them inside `clip`: where the pane ends at the panel's
+/// cells, as at a toast's top or around the search card, the edge goes on them, as what is past
+/// them is another pane's (ADR 0075). An `attached` panel has no edge at its top.
+fn edge_room(cells: PixelRect, clip: PixelRect, attached: bool) -> PixelRect {
+    let top = if attached { cells.y } else { clip.y + EDGE };
+    let (x, y) = (cells.x.max(clip.x + EDGE), cells.y.max(top));
+    let right = (cells.x + cells.width).min(clip.x + clip.width - EDGE);
+    let bottom = (cells.y + cells.height).min(clip.y + clip.height - EDGE);
+    PixelRect {
+        x,
+        y,
+        width: (right - x).max(0.0),
+        height: (bottom - y).max(0.0),
+    }
+}
 
 /// What goes behind `chip`'s words on a float's edge (ADR 0315), centred on the edge of the
 /// panel's `frame` as the words are, cut to `clip`: a pill as a header's is, in its face's
@@ -297,12 +314,12 @@ fn field_box(
 
 /// A key's chip in `face`'s background, cut to `clip`: inside its `cells` for a question's key,
 /// which they pad (ADR 0075), and a little past them across for a menu's, which they only hold
-/// (ADR 0117).
+/// (ADR 0117). It goes down to where the font's own line ends, so that a letter's tail stays on it;
+/// its inset at the top keeps it apart from the one in the row above.
 fn key_chip(
     cells: CellRect,
     face: Face,
-    grid: &PixelGrid,
-    pt: f32,
+    (grid, metrics): (&PixelGrid, CellMetrics),
     theme: &Theme,
     clip: PixelRect,
 ) -> Option<Rounded> {
@@ -311,17 +328,19 @@ fn key_chip(
         return None;
     }
     let cells = grid.rect(cells);
-    let [inset, up] = style.key_inset.map(|inset| (inset * pt).round());
+    let pt = metrics.point();
+    let across = (style.key_inset[0] * pt).round();
+    let top = whole(style.key_inset[1], pt);
     let across = match face {
         Face::MenuKey | Face::MenuKeyStay | Face::MenuKeySwitch => -(style.key_reach * pt).round(),
-        _ => inset,
+        _ => across,
     };
     Rounded {
         rect: [
             cells.x + across,
-            cells.y + up,
+            cells.y + top,
             (cells.width - 2.0 * across).max(0.0),
-            (cells.height - 2.0 * up).max(0.0),
+            (cells.height - top - metrics.below).max(0.0),
         ],
         radii: [style.key_radius * pt; 4],
         fill: theme.background(face),
@@ -462,3 +481,6 @@ impl Rounded {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

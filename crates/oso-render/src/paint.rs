@@ -981,10 +981,16 @@ mod tests {
     #[test]
     #[ignore = "needs a GPU"]
     fn a_key_is_a_chip_inside_its_cells() {
-        // Its cells are x 58..88 and y 48..68, inset 1 and 3 px: below the field's reach.
+        // Its cells are x 58..88 and y 48..68, inset 1 px across and 3 px at the top, below the
+        // field's reach. It ends where the font's line does, under its letters' tails.
         let pixels = panel(6);
         assert_is(&pixels, (73, 60), theme().background(Face::Key), "the chip");
-        assert_is(&pixels, (73, 66), theme().panel().prompt, "below the chip");
+        assert_is(
+            &pixels,
+            (73, 66),
+            theme().background(Face::Key),
+            "under a tail",
+        );
         assert_is(
             &pixels,
             (58, 60),

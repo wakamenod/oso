@@ -118,7 +118,10 @@ the save-over question opens with what it asks and the file's name. From screens
 - **The shadow and the hairline stay inside the text area of the window beneath:** the panel pane's
   region is that text area, and nothing of it reaches the modeline or the echo row. With less room
   below the panel than the shadow reaches, it shrinks and fades to fit, so it ends before the text
-  area does, not in a hard line along it; with none, there is no shadow.
+  area does, not in a hard line along it; with none, there is no shadow. Where the pane ends at
+  the panel's own cells, as at a toast's top or around the search card, the fill gives way by 1 px on
+  that side and the hairline goes on those cells, not past them (*amended, 2026-12-19:* it was cut
+  there, so a toast had no line at its top).
 - **No corner is wider than half its box,** so a narrow panel, field or chip stays a box.
 - **The text beneath keeps drawing,** under the shadow, which only darkens it.
 
@@ -130,10 +133,12 @@ the save-over question opens with what it asks and the file's name. From screens
   filled in `Face::Field`'s background, the text's, with a 1-point outline in its foreground. A
   passphrase's `*` and the cursor box are in it as before.
 - **The chips (chosen):** a question shows its keys on their own row, right-aligned:
-  `y exit  n stay`. Each key is 3 cells, ` y `, on a chip of those cells inset 2 points top and
-  bottom and 1 point at the sides, in `Face::Key`, followed by a space and its verb in the label's dim
-  face. Pairs are 2 cells apart. The app draws each key and verb at the cells `minibuffer::layout`
-  gives it, as the snapshots do, so a chip and its letter cannot drift apart.
+  `y exit  n stay`. Each key is 3 cells, ` y `, on a chip of those cells inset 2 points at the top
+  and 1 point at the sides, down to where the font's own line ends (*amended, 2026-12-19:* it was
+  inset 2 points at the bottom too, which left the tails of `y`, `p` and `q` outside it), in
+  `Face::Key`, followed by a space and its verb in the label's dim face. Pairs are 2 cells apart. The
+  app draws each key and verb at the cells `minibuffer::layout` gives it, as the snapshots do, so a
+  chip and its letter cannot drift apart.
 - **The verbs come from the question (chosen):** `Editor::ask_with` takes them with the command
   `y` runs, as `&'static str`, so a command names what each key does: the exit guard `exit` and
   `stay`, saving over a changed file `save over` and `keep`. A question with none shows `yes` and
