@@ -837,6 +837,9 @@ fn fake_claude_for_both(scratch: &Scratch) -> PathBuf {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_composers_send_during_a_fix_waits_for_it_and_sends_the_fixed_text() {
+    // Its session's host's socket is there, never in the person's control directory (ADR
+    // 0312, step 7b); it goes after the instance.
+    let runtime = Runtime::new();
     let scratch = Scratch::new("dictation-composer-send");
     let fake = Fake::start(&scratch, &script(0));
     let claude = fake_claude_for_both(&scratch);
@@ -846,7 +849,7 @@ fn a_composers_send_during_a_fix_waits_for_it_and_sends_the_fixed_text() {
     git_init(&project);
     let file = project.join("notes.md");
     fs::write(&file, "notes\n").unwrap();
-    let mut app = start(&scratch, &config, &file);
+    let mut app = start_with(&scratch, &config, &file, &[runtime.variable()]);
     trust_restricted(&mut app, "proj");
     app.wait_for("the project trusted", |state| {
         state["modeline"]
