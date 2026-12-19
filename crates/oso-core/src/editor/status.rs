@@ -402,6 +402,9 @@ impl Editor {
             for part in [&mut status.lsp_counts, &mut status.waits, &mut status.name] {
                 part.clear();
             }
+            for part in [&mut status.region, &mut status.page] {
+                part.clear();
+            }
             // Read-only, as nothing of it can be changed here, its name cut to leave the state.
             status.name.push_str(marker_read_only());
             let columns = self.regions(id).map_or(0, |regions| regions.header.columns);
