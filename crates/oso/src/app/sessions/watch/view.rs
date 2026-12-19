@@ -23,7 +23,7 @@ use oso_core::selection::{Selection, SelectionSet};
 use oso_core::window::WindowId;
 
 use crate::app::App;
-use crate::sessions::list::{Entry, Key, Line, Rendered, SpaceBands, point_line};
+use crate::sessions::list::{Entry, Key, Line, Rendered, SpaceBands, point_line, same_line};
 use crate::sessions::recap::{clean, without_spinner};
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::spinner::Clock;
@@ -465,8 +465,8 @@ pub(super) fn region_shown(editor: &Editor, side: WindowId, buffer: BufferId) ->
 
 /// Sets `rendered` as the text of `*Spaces*`, `buffer`, in its window `side`, whose lines
 /// showed `was`: point goes to the start of the line [`point_line`] says, and the mark to the
-/// start of the line that shows its row, the region shown or not as it was, the view kept at
-/// `scroll`. Point stays at the start where it has no such line. The mark whose row is gone
+/// start of the line that shows what its line did, the region shown or not as it was, the view
+/// kept at `scroll`. Point stays at the start where it has no such line. The mark whose row is gone
 /// goes, so that a region never comes to hold a row it did not.
 pub(super) fn put_rows(
     editor: &mut Editor,
@@ -485,11 +485,9 @@ pub(super) fn put_rows(
         let text = rendered.text.split_inclusive('\n').take(line);
         text.map(str::len).sum::<usize>()
     };
-    let on = row(at.cursor);
-    let cursor = point_line(was.get(on), Some(on), &rendered.lines).map(line_start);
+    let cursor = point_line(was, row(at.cursor), &rendered.lines).map(line_start);
     let mark = (at.mark.map(row))
-        .and_then(|on| was.get(on))
-        .and_then(|shown| rendered.lines.iter().position(|line| line == shown))
+        .and_then(|on| same_line(was, on, &rendered.lines))
         .map(line_start);
     editor.set_internal_text(buffer, &rendered.text);
     if let Some(cursor) = cursor {
@@ -513,3 +511,6 @@ pub(super) fn put_rows(
 pub(super) fn jump_holds_sessions(editor: &Editor) -> bool {
     editor.jump().is_some()
 }
+
+#[cfg(test)]
+mod tests;

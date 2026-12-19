@@ -2420,7 +2420,8 @@ a switch made with its command stands until that setting changes in the file
     `*Messages*` and showing a buffer act on the window selected before it, and select it.
   - The commands that show a session or the list, and pinning and archiving, need a person at
     the keyboard: the agent channel cannot run them.
-  - In the list: `RET` shows the session, `n`/`p` move between rows, `M-n`/`M-p` between
+  - In the list: `RET` shows the session, `n`/`p` move between rows, `C-n`/`C-p` between lines,
+    past the blank ones, `M-n`/`M-p` between
     spaces, repositories, worktrees and groups (the rows with a fold), `TAB` folds, `S-TAB`
     folds every space, then opens everything in them, then leaves it to the list, `<right>` opens a
     folded row or goes into an open one, `<left>` folds an open row or goes to the row it is
