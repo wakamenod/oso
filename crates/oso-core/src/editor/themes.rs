@@ -126,7 +126,7 @@ impl Editor {
             && let Some(place) = candidates.place_of(current)
         {
             candidates.select(place);
-            self.keep_selection_in_view();
+            self.relayout_prompt();
         }
         self.themes.prompt = Some(id);
         Ok(id)

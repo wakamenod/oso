@@ -340,11 +340,12 @@ fn the_agent_segment_goes_to_the_bottom_modeline_too_while_a_float_covers_the_se
         says(&editor, top) && !says(&editor, bottom),
         "the selected one's alone"
     );
-    // Beside a window at its right, the top one is too narrow for a completion's float, which
-    // centres on the editing area instead (ADR 0315), over the top window's modeline.
-    editor.split_window(Way::Across, false).unwrap();
-    let items: std::sync::Arc<[crate::complete::Candidate]> =
-        vec![crate::complete::Candidate::new("forward-char", "", "")].into();
+    // Split twice more, the top one has too few rows for a completion's float, which centres on
+    // the editing area instead (ADR 0315), its list over the top window's modeline.
+    let below = [(); 2].map(|()| editor.split_window(Way::Down, false).unwrap());
+    let items: std::sync::Arc<[crate::complete::Candidate]> = (0..18)
+        .map(|n| crate::complete::Candidate::new(format!("command-{n}"), "", ""))
+        .collect();
     editor.open_completion("M-x", "command", items).unwrap();
     let float = editor.prompt_layout().unwrap().regions.outer;
     let modeline = editor.regions(top).unwrap().header;
@@ -352,8 +353,13 @@ fn the_agent_segment_goes_to_the_bottom_modeline_too_while_a_float_covers_the_se
     assert!(says(&editor, top), "still the selected one's");
     assert!(says(&editor, bottom), "and the bottom one's, in sight");
     assert!(status(&editor, bottom).agent_connected);
-    // A question's panel hangs from the top, clear of the top window's modeline.
+    // With its rows back, a question's panel on the top one is clear of its modeline.
     editor.quit();
+    for window in below {
+        editor.select_window(window);
+        editor.delete_window().unwrap();
+    }
+    editor.select_window(top);
     editor.ask("Exit?", "keyboard-quit").unwrap();
     assert!(!says(&editor, bottom), "not while the selected one's shows");
 }

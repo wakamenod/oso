@@ -121,11 +121,11 @@ fn a_buffer_float_at_the_completion_place_takes_its_centre_and_width_with_the_ow
     let place = FloatPlace::CompletionPlace { rows: 28 };
     let layout = one_window(42, 100);
     let regions = buffer_float_regions(layout.tiled(), place);
-    let completion = completion_regions(layout.tiled(), 18, false);
-    // As wide as a completion's float, with its padding, and as tall as asked, centred.
+    let list = list_regions(layout.tiled(), 18);
+    // As wide as a list's float, with its padding, and as tall as asked, centred.
     assert_eq!(
         (regions.outer.column, regions.outer.columns),
-        (completion.outer.column, completion.outer.columns)
+        (list.outer.column, list.outer.columns)
     );
     assert_eq!(regions.inner, rect(6, 19, 28, 62));
     assert_eq!(regions.outer, rect(5, 18, 30, 64));

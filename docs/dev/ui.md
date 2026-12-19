@@ -131,10 +131,13 @@ top rows take clicks as any other row does
   prompt or a buffer float, and the windows of its card: a dock and its host (ADR 0170). Each
   face keeps one contrast tier under its floor; faded text and floats are not dimmed.
 - Prompts, completion and menus are placed on the selected window, its gutter and text, when
-  it has room for them: 44 columns for a prompt, 64 for a list, 2 a side, and 5 rows. Otherwise
+  it has room for them: 44 columns for a prompt, 64 for a date or a menu, 2 a side, and 5 rows. Otherwise
   they go on the editing area, the tiled area less the browser area, as buffer floats always
   do, so they reach a page only when that page is the window they are about, or when the
   editing area is too narrow for them as well and they take the whole tiled area (ADR 0315).
+  Completion needs 96 columns. On a window in the editing area too narrow for them it keeps the
+  window's rows, centred on it and past its edges, but not past the editing area's
+  (`Editor::float_anchor`, `FloatFamily::Completion`).
   A call's questions' float, a buffer float, is placed as a prompt is, on the session's window
   beneath it (ADR 0310).
 - The wheel scrolls the window under the pointer without selecting it, its gutter and
@@ -237,10 +240,12 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - `C-g` does one thing at a time: a pending prefix, then the region, then the innermost
   prompt.
 - **Completion** ([ADR 0076](adr/0076-completion-and-m-x.md)) floats at the **center** of its
-  anchor (ADR 0315): 62% of its width, at least 64 columns, and always as tall as **18 candidate rows**, the answer's row
-  and a row of padding below for its keys
-  (configurable once configuration exists), however many match. The other prompts open with
-  their top on its top row (ADR 0241). A count such as `3/57`, the label and the answer share
+  anchor (ADR 0315): 62% of its width, at least 96 columns, and as tall as the answer's row, the
+  rows it has, up to **18**, and a row of padding below for its keys. Its top is where a float of 18
+  rows has it, so as the matches change only its bottom edge moves. While a list is on its way (a
+  listing, a walk, a search, a server's answer, a worker's match) it keeps the rows it had and only
+  grows, and with a preview beside the list it has all 18 while anything matches
+  (`Editor::list_rows`). The other prompts open with their top on the same row (ADR 0241). A count such as `3/57`, the label and the answer share
   the first row, with no field around the answer, and the candidates follow on the rows right
   below it, with a column of padding at each side. Every float has the same frame
   ([ADR 0299](adr/0299-one-float-style-with-motion.md)): rounded corners, a one-pixel edge
@@ -254,9 +259,9 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 │- budget │ 2/2     M-x forw█                                          │        │
 │- hiring │(forward-char (C-f)   Move point N characters forward (…   )│        │
 │- office │ forward-word (M-f)   Move point to the end of the next…    │        │
-│         │                                                            │        │
-│Decisions│                                                            │        │
-│- keep th╰─ RET choose  TAB insert  C-g leave ────────────────────────╯        │
+│         ╰─ RET choose  TAB insert  C-g leave ────────────────────────╯        │
+│Decisions                                                                      │
+│- keep the tokenizer                                                           │
 ```
 
 - **Words on a float's edges** ([ADR 0315](adr/0315-where-floats-appear-and-how-they-are-answered.md),
@@ -305,7 +310,7 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - A short frame gives up candidate rows first, down to one, then the padding.
 - **A float that shows a buffer** ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md))
   has the completion float's looks, centred with a cap and a share of the frame, or at the
-  completion float's centre and width with rows of its owner's, fixed whatever its text, and a
+  completion float's centre, 62% wide and at least 64 columns, with rows of its owner's, fixed whatever its text, and a
   row of padding above and below its text for its name and keys on its edges (ADR 0315). It is
   selected while it shows: its mode's keys, then `q` and `C-g` close it, `C-v` and `SPC`,
   `M-v` and `DEL` scroll it, and any other key, or a press of the mouse, closes it and acts

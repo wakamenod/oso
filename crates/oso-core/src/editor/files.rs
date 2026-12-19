@@ -340,7 +340,7 @@ impl Editor {
         if before.total() > WORKER_PAST {
             self.free_on_the_worker(Box::new((before, found)));
         }
-        self.keep_selection_in_view();
+        self.relayout_prompt();
     }
 
     /// Shows on the rows in view what looks found of them, in place of their candidates, unless

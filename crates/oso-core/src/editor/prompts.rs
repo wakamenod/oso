@@ -447,6 +447,7 @@ impl Editor {
     /// message changes.
     pub(super) fn relayout_prompt(&mut self) {
         let cut = self.files_cut();
+        let rows = self.list_rows();
         self.prompt_layout = self.prompts.last().map(|prompt| {
             let message = prompt.message.as_deref();
             // Over a selected page, an ask of one row reads on the echo row (ADR 0315, Q7).
@@ -462,6 +463,7 @@ impl Editor {
                     message,
                     (candidates.total(), cut),
                     candidates.previews(),
+                    rows,
                 ),
                 // A draft's answer grows with its text (ADR 0122).
                 None if prompt.kind == Kind::Draft => {

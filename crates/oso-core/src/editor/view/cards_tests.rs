@@ -163,6 +163,23 @@ fn a_float_on_the_editing_area_is_on_the_top_left_window_s_grid_and_inside_the_f
 }
 
 #[test]
+fn a_completion_past_its_cards_edges_stays_inside_the_frame() {
+    let mut editor = three_cards(1600);
+    let grid = PixelGrid::new(10.0, 20.0);
+    for _ in 0..3 {
+        editor.other_window(1);
+        let anchor = editor.float_anchor(FloatFamily::Completion);
+        let window = editor.tiled_regions().text;
+        assert!(anchor.columns > window.columns, "{anchor:?} {window:?}");
+        let on = grid
+            .with_origin(editor.float_origin(FloatFamily::Completion))
+            .rect(anchor);
+        assert!(on.x >= 0.0 && on.x + on.width <= 1600.0, "{on:?}");
+        assert!(on.y >= 0.0 && on.y + on.height <= 800.0, "{on:?}");
+    }
+}
+
+#[test]
 fn a_float_on_a_window_wide_enough_is_on_its_grid_and_a_view_on_the_top_left_s() {
     // Wide enough for a list's 64 columns in the narrow windows.
     let mut editor = three_cards(3000);

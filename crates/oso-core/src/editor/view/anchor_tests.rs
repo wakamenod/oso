@@ -40,7 +40,12 @@ const ASKS: [FloatFamily; 2] = [FloatFamily::Ask, FloatFamily::List];
 #[test]
 fn one_window_without_the_browser_area_gives_every_family_the_tiled_area() {
     let editor = editor(200);
-    for family in [FloatFamily::Ask, FloatFamily::List, FloatFamily::View] {
+    for family in [
+        FloatFamily::Ask,
+        FloatFamily::List,
+        FloatFamily::Completion,
+        FloatFamily::View,
+    ] {
         assert_eq!(editor.float_anchor(family), editor.frame().tiled());
     }
 }
@@ -178,6 +183,70 @@ fn a_window_narrower_than_the_float_needs_gives_the_editing_area() {
 }
 
 #[test]
+fn a_completion_is_centred_on_a_narrow_window_and_goes_past_its_edges() {
+    // Three windows of about 66 columns: each has its own rows, and 96 columns and 2 a side.
+    let mut editor = editor(200);
+    let left = editor.window().id();
+    let middle = editor.split_window(Way::Across, false).unwrap();
+    let right = editor.split_window(Way::Across, false).unwrap();
+    editor.balance_windows();
+    let anchor = |editor: &mut Editor, window| {
+        editor.select_window(window);
+        let (anchor, body) = (
+            editor.float_anchor(FloatFamily::Completion),
+            body(editor, window),
+        );
+        assert_eq!(anchor.columns, 100);
+        assert_eq!((anchor.row, anchor.rows), (body.row, body.rows));
+        (anchor, body)
+    };
+    let mut windows = [left, middle, right];
+    windows.sort_by_key(|&window| body(&editor, window).column);
+    let [first, second, third] = windows;
+    // At the frame's edges it moves in; between two others it is centred on its own window.
+    assert_eq!(anchor(&mut editor, first).0.column, 0);
+    let (last, _) = anchor(&mut editor, third);
+    assert_eq!(last.column + last.columns, 200);
+    let (between, body) = anchor(&mut editor, second);
+    assert_eq!(
+        between.column + between.columns / 2,
+        body.column + body.columns / 2
+    );
+}
+
+#[test]
+fn a_completion_on_a_narrow_window_beside_a_page_stays_off_the_page() {
+    let mut editor = editor(200);
+    let left = editor.window().id();
+    let page = placed(&mut editor);
+    editor.select_window(left);
+    let right = editor.split_window(Way::Across, false).unwrap();
+    let area = outer(&editor, page);
+    for window in [left, right] {
+        editor.select_window(window);
+        let anchor = editor.float_anchor(FloatFamily::Completion);
+        assert_eq!(anchor.columns, 100);
+        assert!(anchor.column + anchor.columns <= area.column, "{anchor:?}");
+    }
+    // On the page itself, 80 columns wide, it goes on the page as before.
+    editor.select_window(page);
+    assert_eq!(
+        editor.float_anchor(FloatFamily::Completion),
+        body(&editor, page)
+    );
+}
+
+#[test]
+fn a_completion_in_a_frame_narrower_than_it_takes_the_frames_columns() {
+    let mut editor = editor(90);
+    let left = editor.window().id();
+    editor.split_window(Way::Across, false).unwrap();
+    let anchor = editor.float_anchor(FloatFamily::Completion);
+    assert_eq!((anchor.column, anchor.columns), (0, 90));
+    assert_eq!(anchor.rows, body(&editor, left).rows);
+}
+
+#[test]
 fn a_window_of_few_rows_gives_the_editing_area() {
     let mut editor = editor(200);
     editor.set_frame_size(FrameSize {
@@ -187,7 +256,7 @@ fn a_window_of_few_rows_gives_the_editing_area() {
     let top = editor.window().id();
     editor.split_window(Way::Down, false).unwrap();
     assert!(body(&editor, top).rows < 5, "{:?}", body(&editor, top));
-    for family in ASKS {
+    for family in [FloatFamily::Ask, FloatFamily::List, FloatFamily::Completion] {
         assert_eq!(editor.float_anchor(family), editor.frame().tiled());
     }
 }
@@ -225,10 +294,9 @@ fn an_editing_area_too_narrow_too_gives_the_tiled_area() {
         // On the tree's window, or the editing area: off the page either way.
         let ask = editor.float_anchor(FloatFamily::Ask);
         assert!(ask.column + ask.columns <= area.column, "{ask:?}");
-        assert_eq!(
-            editor.float_anchor(FloatFamily::List),
-            editor.frame().tiled()
-        );
+        for family in [FloatFamily::List, FloatFamily::Completion] {
+            assert_eq!(editor.float_anchor(family), editor.frame().tiled());
+        }
     }
     // Views stay off the page, however narrow (step 2).
     let view = editor.float_anchor(FloatFamily::View);
