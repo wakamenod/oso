@@ -653,6 +653,7 @@ mod model;
 mod modes;
 mod past;
 mod peer;
+mod picture_grid;
 mod pictures;
 mod plan;
 mod point;

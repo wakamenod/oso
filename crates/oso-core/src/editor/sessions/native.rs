@@ -371,6 +371,9 @@ pub enum NativeAction {
     /// From the transcript or the composer (ADR 0231, step 8): turn the thumbnails of the
     /// pictures its messages brought off, or back on; their label lines stay either way.
     Pictures,
+    /// From the transcript (ADR 0325): point went to this picture of the grid below the line,
+    /// whose label names it.
+    Picture(usize),
     /// From a plan's card (part 3d): edit the plan in `*plan: NAME*`, in place of the
     /// transcript.
     EditPlan,

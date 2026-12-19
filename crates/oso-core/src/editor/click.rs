@@ -102,7 +102,7 @@ impl Editor {
     }
 
     /// Follows the cursor of the window at `index` a click or a drag moved.
-    fn follow_pointed(&mut self, index: usize) {
+    pub(super) fn follow_pointed(&mut self, index: usize) {
         if index == self.selected {
             self.follow_cursor();
         } else {

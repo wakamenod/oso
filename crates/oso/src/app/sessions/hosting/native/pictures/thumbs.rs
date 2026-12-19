@@ -11,27 +11,33 @@
 //!
 //! - Blocks are the buffer's, so every window shows the same rows; a narrower window cuts its
 //!   picture at the right edge.
+//! - Several pictures with one label share a block (ADR 0325), which `grid` arranges for the
+//!   narrowest window that shows the transcript, so that none hides a whole picture. It is set
+//!   once the size of each is known, or known not to be had.
 //! - A row drawn again loses its blocks with its line breaks, and sets them again at once from
 //!   what was fitted last. A size read, a window's new width, a new scale or a new label fits
 //!   them again before the next frame, and only the rows whose blocks changed are set.
 //! - Turned off (`C-c C-x C-v`), no block is set and the labels stay.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use oso_core::buffer::PictureGrid;
 use oso_core::display_map::{Block, MAX_BLOCK_HEIGHT};
 use oso_core::editor::Editor;
 
 use super::super::Native;
+use super::grid::arranged;
 use crate::app::App;
-use crate::app::draw::{Room, block_key, room_of};
+use crate::app::draw::{Room, block_key, grid_key, rooms_of};
+use crate::app::images::Images;
 use crate::sessions::images;
 use crate::sessions::native::render::{PictureLine, TURN_COLUMN};
 use crate::sessions::native::rows::{Kind, RowChange};
 use crate::sessions::worker::SessionKey;
 
 /// The lines of its window a picture leaves: its label's and one more.
-const LINES_LEFT: f32 = 2.0;
+pub(super) const LINES_LEFT: f32 = 2.0;
 
 /// The share of its window's text a picture taller than it is wide may always be as tall as,
 /// however tall it is.
@@ -42,29 +48,40 @@ const TALL_FLOOR: f32 = 0.4;
 pub(in super::super) struct Fitted {
     /// Turned off with `C-c C-x C-v`.
     off: bool,
-    room: Option<Room>,
+    /// The widest window's room, and the narrowest's.
+    rooms: Option<[Room; 2]>,
     /// The host's count of sizes read, when they were fitted.
     changed: u64,
     /// A row with labels was drawn since.
     pub(in super::super) stale: bool,
-    /// Each kept picture's block, by its file's name: its thumbnail's serial, its column and
-    /// its height in physical pixels.
-    blocks: HashMap<String, (u64, usize, u32)>,
+    /// Each kept picture's block that has a label of its own, by its file's name, and each
+    /// grid's, by its first's (ADR 0325): its key and its height in physical pixels.
+    blocks: Blocks,
 }
 
 /// The cell column picture label line `line` of a row of kind `kind` starts its text at, and its
 /// thumbnail too: under a folded turn's line, the person's message's text, or a call's.
 const fn column_of(kind: &Kind, line: PictureLine) -> usize {
     match (line, kind) {
-        (PictureLine::Turn(_) | PictureLine::TurnMore, _) => TURN_COLUMN,
+        _ if line.of_turn() => TURN_COLUMN,
         (_, Kind::Pictures(_)) => 3,
         _ => 4,
     }
 }
 
-/// Each kept picture's name on row `at`'s label lines, with its label's start in the row and
-/// its column.
-fn kept_on(native: &Native, at: usize) -> Vec<(usize, &str, usize)> {
+/// What has a block below a label line of a row: one picture, or a grid of several.
+struct Under<'a> {
+    /// Where the label starts in its row.
+    start: usize,
+    column: usize,
+    /// The kept files' names, in the order they came: one, or a grid's.
+    files: Vec<&'a str>,
+    /// Which of them is at point.
+    at: usize,
+}
+
+/// What has a block below each of row `at`'s label lines.
+fn kept_on(native: &Native, at: usize) -> Vec<Under<'_>> {
     let Some(labels) = native.pictures.labels.get(&at) else {
         return Vec::new();
     };
@@ -72,14 +89,14 @@ fn kept_on(native: &Native, at: usize) -> Vec<(usize, &str, usize)> {
         return Vec::new();
     };
     (labels.iter())
-        .filter(|(_, line)| matches!(line, PictureLine::Shown(_) | PictureLine::Turn(_)))
         .filter_map(|(range, line)| {
-            let image = super::image_at(native, at, range.start, *line)?;
-            Some((
-                range.start,
-                image.name.as_deref()?,
-                column_of(&row.kind, *line),
-            ))
+            let (files, at) = super::files_at(native, at, range.start, *line)?;
+            Some(Under {
+                start: range.start,
+                column: column_of(&row.kind, *line),
+                files,
+                at,
+            })
         })
         .collect()
 }
@@ -104,12 +121,12 @@ pub(in super::super) fn set_row_blocks(editor: &mut Editor, native: &Native, at:
     let line = |offset: usize| text.offset_to_point(offset.min(text.len())).row;
     let lines = line(range.start)..line(range.end);
     let blocks: Vec<Block> = (kept.iter())
-        .filter_map(|(start, name, _)| {
-            let (serial, column, height) = *fitted.blocks.get(*name)?;
+        .filter_map(|under| {
+            let (key, height) = *fitted.blocks.get(*under.files.first()?)?;
             Some(Block {
-                line: line(range.start + start),
+                line: line(range.start + under.start),
                 height,
-                key: block_key(serial, column),
+                key,
             })
         })
         .collect();
@@ -147,15 +164,61 @@ fn fit((width, height): (u32, u32), column: usize, room: Room) -> Option<((u32, 
     Some(((shown.0 as u32, shown.1 as u32), block as u32))
 }
 
-/// The rows whose blocks change from `old` to `new`: those with a picture whose block did.
-fn rows_changed(
+/// The blocks of the transcripts' pictures, as [`Fitted`] keeps them.
+type Blocks = HashMap<String, (u64, u32)>;
+
+/// Fits `native`'s pictures, kept in `directory`, to the widest and the narrowest window's
+/// `rooms`: the blocks, and what is in each grid's, by its key. A picture alone is fitted to the
+/// widest, and a grid to the narrowest, once every size in it was read, or could not be.
+fn fit_all(
+    images: &mut Images,
     native: &Native,
-    old: &HashMap<String, (u64, usize, u32)>,
-    new: &HashMap<String, (u64, usize, u32)>,
-) -> Vec<usize> {
+    directory: &Path,
+    [widest, narrowest]: [Room; 2],
+) -> (Blocks, HashMap<u64, PictureGrid>) {
+    let (mut blocks, mut grids) = (HashMap::new(), HashMap::new());
+    for under in (native.pictures.labels.keys()).flat_map(|at| kept_on(native, *at)) {
+        let sizes: Option<Vec<_>> = (under.files.iter())
+            .map(|name| images.thumb_size(&directory.join(name)))
+            .collect();
+        let (Some(sizes), Some(first)) = (sizes, under.files.first()) else {
+            continue;
+        };
+        if let [(serial, size)] = sizes[..] {
+            if let Some((shown, height)) = size.and_then(|size| fit(size, under.column, widest)) {
+                images.fit_thumb(serial, shown);
+                let key = block_key(serial, under.column);
+                blocks.insert((*first).to_owned(), (key, height));
+            }
+            continue;
+        }
+        if let Some((tiles, height)) = arranged(&sizes, under.column, narrowest) {
+            for (tile, shown) in &tiles {
+                if let (Some(serial), Some(shown)) = (tile.picture, shown) {
+                    images.fit_thumb(serial, *shown);
+                }
+            }
+            let key = grid_key(sizes[0].0);
+            blocks.insert((*first).to_owned(), (key, height));
+            let grid = PictureGrid {
+                column: under.column,
+                tiles: tiles.into_iter().map(|(tile, _)| tile).collect(),
+                at: under.at,
+            };
+            grids.insert(key, grid);
+        }
+    }
+    (blocks, grids)
+}
+
+/// The rows whose blocks change from `old` to `new`: those with a picture whose block did.
+fn rows_changed(native: &Native, old: &Blocks, new: &Blocks) -> Vec<usize> {
     let mut rows: Vec<usize> = (native.pictures.labels.keys().copied())
         .filter(|at| {
-            (kept_on(native, *at).iter()).any(|(_, name, _)| old.get(*name) != new.get(*name))
+            (kept_on(native, *at)
+                .iter()
+                .filter_map(|under| under.files.first()))
+            .any(|name| old.get(*name) != new.get(*name))
         })
         .collect();
     rows.sort_unstable();
@@ -188,30 +251,19 @@ impl App {
             let Some(native) = self.hosting.natives.map.get_mut(&key) else {
                 continue;
             };
-            let Some(room) = room_of(&self.editor, grid, scale, native.buffer) else {
+            let Some(rooms) = rooms_of(&self.editor, grid, scale, native.buffer) else {
                 continue;
             };
             let fitted = &native.pictures.thumbs;
-            if fitted.room == Some(room) && fitted.changed == changed && !fitted.stale {
+            if fitted.rooms == Some(rooms) && fitted.changed == changed && !fitted.stale {
                 continue;
             }
-            let mut blocks = HashMap::new();
-            for at in native.pictures.labels.keys() {
-                for (_, name, column) in kept_on(native, *at) {
-                    let size = self.images.thumb_size(&directory.join(name));
-                    let Some((serial, (shown, height))) =
-                        size.and_then(|(serial, size)| Some((serial, fit(size, column, room)?)))
-                    else {
-                        continue;
-                    };
-                    self.images.fit_thumb(serial, shown);
-                    blocks.insert(name.to_owned(), (serial, column, height));
-                }
-            }
+            let (blocks, grids) = fit_all(&mut self.images, native, &directory, rooms);
             let rows = rows_changed(native, &native.pictures.thumbs.blocks, &blocks);
             let fitted = &mut native.pictures.thumbs;
-            (fitted.room, fitted.changed, fitted.stale) = (Some(room), changed, false);
+            (fitted.rooms, fitted.changed, fitted.stale) = (Some(rooms), changed, false);
             fitted.blocks = blocks;
+            self.editor.set_picture_grids(native.buffer, grids);
             for at in rows {
                 set_row_blocks(&mut self.editor, native, at);
             }

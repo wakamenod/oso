@@ -156,3 +156,26 @@ fn each_owner_has_its_own_thumbnail_of_a_file_and_forgetting_one_keeps_the_other
     thumbs.want(7, vec![path], &mut slot);
     assert_eq!(slot, 4);
 }
+
+#[test]
+fn a_file_the_keeper_lost_is_never_opened_and_its_size_is_known_not_to_be_had() {
+    let (mut thumbs, mut slot) = (Thumbs::default(), 1);
+    thumbs.want(super::TRANSCRIPT, vec!["/k/a.png".into()], &mut slot);
+    let before = thumbs.changed;
+    let lost = vec![PathBuf::from("/k/a.png"), PathBuf::from("/k/b.png")];
+    thumbs.lost(super::TRANSCRIPT, lost, &mut slot);
+    assert_ne!(thumbs.changed, before, "transcripts fit again");
+    let asked: Vec<PathBuf> = (thumbs.next_probes().into_iter())
+        .map(|(_, path, _)| path)
+        .collect();
+    assert_eq!(
+        asked,
+        [PathBuf::from("/k/a.png")],
+        "known before: as it was"
+    );
+    let known = |path: &str| {
+        let serial = thumbs.serials[&(super::TRANSCRIPT, PathBuf::from(path))];
+        thumbs.thumbs[&serial].size
+    };
+    assert!(known("/k/b.png") == super::Size::Failed);
+}

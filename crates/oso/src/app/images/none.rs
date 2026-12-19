@@ -69,7 +69,7 @@ impl Images {
     pub(in crate::app) const fn thumb_size(
         &self,
         _path: &std::path::Path,
-    ) -> Option<(u64, (u32, u32))> {
+    ) -> Option<(u64, Option<(u32, u32)>)> {
         None
     }
 
@@ -100,6 +100,7 @@ impl App {
         &mut self,
         _key: crate::sessions::worker::SessionKey,
         _names: Vec<String>,
+        _lost: Vec<String>,
     ) {
     }
 

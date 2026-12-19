@@ -18,6 +18,7 @@
 //!   `sessions::sent_files`: [`SentFrom`] says which file, [`Source::File`] a card, and a
 //!   picture of it is kept as `<id>-sent-<n>.<ext>`.
 
+use std::ops::Range;
 use std::sync::Arc;
 
 use oso_platform::clipboard::ImageKind;
@@ -47,6 +48,30 @@ pub struct Images {
     pub read: Vec<Image>,
     /// How many came past them, not read.
     pub unread: usize,
+    /// Which of those read are at point, each in its grid.
+    pub at_point: AtPoint,
+}
+
+/// Which picture of each grid of a list of them is at point, by its place in the list (ADR
+/// 0325): a grid's first until point went to another.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AtPoint(Vec<usize>);
+
+impl AtPoint {
+    /// The picture at point of the grid of the list's pictures `grid`.
+    pub fn of(&self, grid: &Range<usize>) -> usize {
+        (self.0.iter().copied())
+            .find(|picture| grid.contains(picture))
+            .unwrap_or(grid.start)
+    }
+
+    /// Puts `picture` of the grid `grid` at point; the other grids keep theirs.
+    pub fn put(&mut self, grid: &Range<usize>, picture: usize) {
+        self.0.retain(|other| !grid.contains(other));
+        if grid.contains(&picture) && picture != grid.start {
+            self.0.push(picture);
+        }
+    }
 }
 
 impl Images {

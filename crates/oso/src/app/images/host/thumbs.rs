@@ -142,6 +142,20 @@ impl Thumbs {
         }
     }
 
+    /// The files at `paths` are not there to read: `owner`'s thumbnails of no size.
+    fn lost(&mut self, owner: u64, paths: Vec<PathBuf>, next_slot: &mut u64) {
+        let first = self.next;
+        self.want(owner, paths, next_slot);
+        // The newest wait first.
+        for serial in first..self.next {
+            self.waiting.retain(|waits| *waits != serial);
+            if let Some(thumb) = self.thumbs.get_mut(&serial) {
+                thumb.size = Size::Failed;
+                self.changed += 1;
+            }
+        }
+    }
+
     /// The sizes to read now, while fewer than [`PROBES`] are read.
     fn next_probes(&mut self) -> Vec<(u64, PathBuf, Ask)> {
         let mut asks = Vec::new();
@@ -319,24 +333,27 @@ fn picture(
 }
 
 impl Images {
-    /// The serial of the thumbnail of the file at `path`, and its size as shown, once read.
-    pub(in crate::app) fn thumb_size(&self, path: &Path) -> Option<(u64, (u32, u32))> {
+    /// The serial of the thumbnail of the file at `path`, and its size as shown, once its size
+    /// was read, or could not be.
+    pub(in crate::app) fn thumb_size(&self, path: &Path) -> Option<(u64, Option<(u32, u32)>)> {
         let serial = *self.thumbs.serials.get(&(TRANSCRIPT, path.to_path_buf()))?;
-        let Size::Read {
-            width,
-            height,
-            turns,
-            ..
-        } = self.thumbs.thumbs.get(&serial)?.size
-        else {
-            return None;
-        };
-        let shown = if turns % 2 == 1 {
-            (height, width)
-        } else {
-            (width, height)
-        };
-        Some((serial, shown))
+        match self.thumbs.thumbs.get(&serial)?.size {
+            Size::Waiting | Size::Probing => None,
+            Size::Failed => Some((serial, None)),
+            Size::Read {
+                width,
+                height,
+                turns,
+                ..
+            } => {
+                let shown = if turns % 2 == 1 {
+                    (height, width)
+                } else {
+                    (width, height)
+                };
+                Some((serial, Some(shown)))
+            }
+        }
     }
 
     /// Counts the thumbnails' sizes read, or not: a transcript whose count is behind fits its
@@ -389,8 +406,13 @@ impl Images {
 
 impl App {
     /// The keeper kept `names`, pictures of session `key`'s transcript: their sizes are read,
-    /// the newest first.
-    pub(in crate::app) fn pictures_kept(&mut self, key: SessionKey, names: Vec<String>) {
+    /// the newest first. Those of `lost` it could not keep, so they are not opened.
+    pub(in crate::app) fn pictures_kept(
+        &mut self,
+        key: SessionKey,
+        names: Vec<String>,
+        lost: Vec<String>,
+    ) {
         let id = (self.hosting.table().get(key)).map(|session| session.id.clone());
         let directory = id
             .zip(images::root())
@@ -398,11 +420,12 @@ impl App {
         let Some(directory) = directory else {
             return;
         };
-        let paths = names.iter().map(|name| directory.join(name)).collect();
+        let paths = |names: &[String]| names.iter().map(|name| directory.join(name)).collect();
         let Images {
             thumbs, next_slot, ..
         } = &mut self.images;
-        thumbs.want(TRANSCRIPT, paths, next_slot);
+        thumbs.want(TRANSCRIPT, paths(&names), next_slot);
+        thumbs.lost(TRANSCRIPT, paths(&lost), next_slot);
         self.probe_thumbs();
     }
 

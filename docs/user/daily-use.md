@@ -1498,8 +1498,13 @@ with too many columns for the window stays as written);
 `M-w` copies what shows.
 A picture a message brings, such as a screenshot or a `Read` of an image, shows as a line
 `image · NAME · SIZE` with its thumbnail below it (on macOS and Linux), at most 400 points tall and never
-larger than the picture; a call shows six of its pictures, and `RET` on `… N more images` shows
-the rest. `RET` on a picture's line opens it in image-mode in the next window, and
+larger than the picture. Two or more that come together show as small pictures side by side under one
+line, `6 images · NAME · SIZE`, which names the one at point. On that line `C-f` and `C-b`, or the
+arrows, move from picture to picture, `C-n` and `C-p` between rows of them, and past the last one
+on as usual; a line around a picture marks the one at point. With a region or several cursors, or
+with the pictures off, the keys move in the text as elsewhere. A call shows twelve of its pictures, and
+`RET` on `… N more images` shows the rest. `RET` on a picture's line opens the picture it names in
+image-mode in the next window, as a click on one of several does, and
 `C-c C-x C-v` turns the thumbnails off and back on. oso keeps each picture in the session's
 private directory, with the images it keeps for `C-c C-y`.
 Long lines wrap there, in the composer and in the results; `C-x x t` in one of them cuts them at

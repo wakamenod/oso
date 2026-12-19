@@ -15,7 +15,8 @@ use oso_platform::window::{Held, MouseButton, Position};
 
 use super::super::super::App;
 use super::place::drag_place;
-use super::{Drag, PressGoes, route_press, text_place};
+use super::place::text_place;
+use super::{Drag, PressGoes, route_press};
 use crate::app::cards::{float_grid, text_grid};
 
 impl App {

@@ -14,11 +14,14 @@
 //!   there, the one touch of the disk here, and says "Picture not kept" if not.
 //! - `RET` on a card of a file a `SendUserFile` call sent opens the path the call named, as
 //!   `visit` opens a reply's path (ADR 0318); one on another computer opens nothing.
-//! - Their thumbnails' blocks are `thumbs`'.
+//! - Their thumbnails' blocks are `thumbs`', and where those of several go `grid`'s (ADR 0325).
 
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
+
+use oso_core::buffer::BufferId;
+use oso_core::editor::NativeAction;
 
 use super::drawing::draw;
 use crate::app::App;
@@ -31,6 +34,7 @@ use crate::sessions::native::wire::transcript::Said;
 use crate::sessions::native::wire::{Event, User};
 use crate::sessions::worker::SessionKey;
 
+mod grid;
 mod thumbs;
 
 pub(super) use thumbs::set_row_blocks;
@@ -48,23 +52,64 @@ pub(super) struct Pictures {
 }
 
 /// The picture of row `at` of `native`'s rows that label line `line`, at byte `within` of it,
-/// shows: the person's message's, the result's of the call it is under, or one of the folded
-/// turn's whose line the row ends (ADR 0200).
+/// shows, or of a grid's the one at point (ADR 0325): the person's message's, the result's of the
+/// call it is under, or one of the folded turn's whose line the row ends (ADR 0200).
 fn image_at(native: &super::Native, at: usize, within: usize, line: PictureLine) -> Option<&Image> {
     let row = native.rows.rows().get(at)?;
-    match (line, &row.kind) {
-        (PictureLine::Turn(n), _) => Some(&row.worked.as_ref()?.pictures.shown.get(n)?.0),
-        (PictureLine::Shown(n), Kind::Pictures(images)) => images.read.get(n),
-        (PictureLine::Shown(n), Kind::Tools(tools)) => {
+    if line.of_turn() {
+        let pictures = &row.worked.as_ref()?.pictures;
+        let n = match line.grid() {
+            Some(grid) => pictures.at_point.of(&grid),
+            None => only(line)?,
+        };
+        return Some(&pictures.shown.get(n)?.0);
+    }
+    let images = match &row.kind {
+        Kind::Pictures(images) => images,
+        Kind::Tools(tools) => {
             let slot = (native.calls.get(&at)).and_then(|calls| point::slot(calls, within));
-            tools
-                .get(slot.unwrap_or(0))?
-                .result
-                .as_ref()?
-                .images
-                .read
-                .get(n)
+            &tools.get(slot.unwrap_or(0))?.result.as_ref()?.images
         }
+        _ => return None,
+    };
+    let n = match line.grid() {
+        Some(grid) => images.at_point.of(&grid),
+        None => only(line)?,
+    };
+    images.read.get(n)
+}
+
+/// The names of the files kept of the pictures whose label is `line`, at byte `within` of row `at`,
+/// one or a grid's in the order they came, and which of them is at point. `None` of none kept.
+fn files_at(
+    native: &super::Native,
+    at: usize,
+    within: usize,
+    line: PictureLine,
+) -> Option<(Vec<&str>, usize)> {
+    let (of, grid) = match (line.grid(), line.of_turn()) {
+        (Some(grid), true) => (PictureLine::Turn as fn(usize) -> PictureLine, grid),
+        (Some(grid), false) => (PictureLine::Shown as fn(usize) -> PictureLine, grid),
+        (None, _) => {
+            let name = image_at(native, at, within, line)?.name.as_deref()?;
+            return Some((vec![name], 0));
+        }
+    };
+    let here = image_at(native, at, within, line)?;
+    let images: Vec<&Image> = (grid.map(of))
+        .map(|line| image_at(native, at, within, line))
+        .collect::<Option<_>>()?;
+    let on = (images.iter()).position(|image| std::ptr::eq(*image, here))?;
+    let files = (images.iter())
+        .map(|image| image.name.as_deref())
+        .collect::<Option<_>>()?;
+    Some((files, on))
+}
+
+/// The picture whose own label `line` is, by its place among those it came with.
+const fn only(line: PictureLine) -> Option<usize> {
+    match line {
+        PictureLine::Shown(n) | PictureLine::Turn(n) => Some(n),
         _ => None,
     }
 }
@@ -147,7 +192,10 @@ impl App {
                 draw(&mut self.editor, native, changes);
                 return true;
             }
-            PictureLine::Shown(_) | PictureLine::Turn(_) => {
+            PictureLine::Shown(_)
+            | PictureLine::Turn(_)
+            | PictureLine::Grid { .. }
+            | PictureLine::TurnGrid { .. } => {
                 let image = image_at(native, row, within, line);
                 if let Some((path, why)) = image.and_then(card) {
                     let buffer = native.buffer;
@@ -186,5 +234,45 @@ impl App {
         self.serve_files();
         self.editor.message(format!("Opened {name}"));
         true
+    }
+
+    /// Point went to picture `at`, counted from the grid's first, of the grid below line `line`
+    /// of the transcript `buffer` (ADR 0325): the label there names it. The grid stays as it was
+    /// fitted.
+    pub(super) fn native_picture_at_point(&mut self, buffer: BufferId, line: usize, at: usize) {
+        let natives = &mut self.hosting.natives;
+        let native = (natives.map.values_mut())
+            .chain(natives.aside.values_mut())
+            .find(|native| native.buffer == buffer);
+        let offset = (self.editor.buffer(buffer)).map(|shown| shown.text().line_start(line));
+        let Some((native, offset)) = native.zip(offset) else {
+            return;
+        };
+        let Some(row) = native.placed.row_at(offset) else {
+            return;
+        };
+        let within = offset - native.placed.start(row);
+        let labels = native.pictures.labels.get(&row);
+        let line = labels.and_then(|lines| picture_at(lines, within));
+        let Some((line, grid)) = line.and_then(|line| Some((line, line.grid()?))) else {
+            return;
+        };
+        let slot = (native.calls.get(&row)).and_then(|calls| point::slot(calls, within));
+        let place = (slot, line.of_turn());
+        let at = grid.start + at;
+        if let Some(change) = native.rows.picture_at_point(row, place, (&grid, at)) {
+            let stale = native.pictures.thumbs.stale;
+            draw(&mut self.editor, native, [change]);
+            native.pictures.thumbs.stale = stale;
+            self.request_redraw();
+        }
+    }
+
+    /// A press put a picture of the grid below line `line` of `buffer`, a transcript, at point
+    /// (ADR 0325): its label names it, and it opens as `RET` there would open it.
+    pub(in crate::app) fn open_pressed_picture(&mut self, buffer: BufferId, line: usize) {
+        // What the press asked: the label's new name, which the picture opens by.
+        self.sync_sessions();
+        self.native_key(buffer, line, NativeAction::Open);
     }
 }

@@ -28,6 +28,30 @@ pub enum ReadOnly {
 }
 
 impl super::Buffer {
+    /// Why the buffer cannot be edited, if it cannot. A reason that lasts
+    /// wins over loading.
+    pub fn read_only(&self) -> Option<ReadOnly> {
+        if self.terminal {
+            Some(ReadOnly::Terminal)
+        } else if self.page {
+            Some(ReadOnly::Page)
+        } else if self.internal && !self.takes_typing && self.fields.is_none() {
+            Some(ReadOnly::Internal)
+        } else if self.is_viewed() && self.loading.is_none() {
+            // Before binary: nearly every picture's or PDF's file is, and its mode is the reason
+            // that tells the person and agents what the buffer is (ADR 0231).
+            Some(self.viewed_read_only())
+        } else if self.info.binary {
+            Some(ReadOnly::Binary)
+        } else if !self.invalid_bytes().is_empty() {
+            Some(ReadOnly::InvalidUtf8)
+        } else if self.loading.is_some() {
+            Some(ReadOnly::Loading)
+        } else {
+            None
+        }
+    }
+
     /// Why a buffer whose window draws its file cannot be edited: a picture's or a PDF's.
     pub(super) fn viewed_read_only(&self) -> ReadOnly {
         if self.is_pdf() {

@@ -230,6 +230,7 @@ impl App {
             | NativeAction::Unread
             | NativeAction::Todo
             | NativeAction::Pictures
+            | NativeAction::Picture(_)
             | NativeAction::EditPlan
             | NativeAction::Approve(_)
             | NativeAction::Confirmed

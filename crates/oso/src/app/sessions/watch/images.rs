@@ -189,8 +189,11 @@ impl App {
         };
         // Their sizes are read once they are there (ADR 0231, step 8).
         let waker = self.waker.clone();
-        let done = Box::new(move |kept| {
-            waker.send(UserEvent::PicturesKept(key, kept));
+        let names: Vec<String> = files.iter().map(|(name, _)| name.clone()).collect();
+        let done = Box::new(move |kept: Vec<String>| {
+            let lost = names.into_iter().filter(|name| !kept.contains(name));
+            let lost = lost.collect();
+            waker.send(UserEvent::PicturesKept(key, kept, lost));
         });
         (self.watch.sending.keeper).keep_pictures((root, id), files, done);
     }

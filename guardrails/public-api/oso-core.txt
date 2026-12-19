@@ -242,6 +242,18 @@ impl core::fmt::Debug for oso_core::buffer::PageSecurity
 pub fn oso_core::buffer::PageSecurity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::buffer::PageSecurity
 impl core::marker::StructuralPartialEq for oso_core::buffer::PageSecurity
+pub enum oso_core::buffer::PictureStep
+pub oso_core::buffer::PictureStep::Picture
+pub oso_core::buffer::PictureStep::Row
+impl core::clone::Clone for oso_core::buffer::PictureStep
+pub fn oso_core::buffer::PictureStep::clone(&self) -> oso_core::buffer::PictureStep
+impl core::cmp::Eq for oso_core::buffer::PictureStep
+impl core::cmp::PartialEq for oso_core::buffer::PictureStep
+pub fn oso_core::buffer::PictureStep::eq(&self, &oso_core::buffer::PictureStep) -> bool
+impl core::fmt::Debug for oso_core::buffer::PictureStep
+pub fn oso_core::buffer::PictureStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::buffer::PictureStep
+impl core::marker::StructuralPartialEq for oso_core::buffer::PictureStep
 pub enum oso_core::buffer::ReadOnly
 pub oso_core::buffer::ReadOnly::Binary
 pub oso_core::buffer::ReadOnly::Field
@@ -393,7 +405,6 @@ pub fn oso_core::buffer::Buffer::mark_saved(&mut self, oso_core::buffer::Content
 pub fn oso_core::buffer::Buffer::name(&self) -> &str
 pub fn oso_core::buffer::Buffer::new(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn oso_core::buffer::Buffer::path(&self) -> core::option::Option<&std::path::Path>
-pub fn oso_core::buffer::Buffer::read_only(&self) -> core::option::Option<oso_core::buffer::ReadOnly>
 pub fn oso_core::buffer::Buffer::revision(&self) -> u64
 pub fn oso_core::buffer::Buffer::set_baseline(&mut self, oso_core::buffer::Baseline)
 pub fn oso_core::buffer::Buffer::set_indent_settings(&mut self, oso_core::indent::Settings)
@@ -459,6 +470,10 @@ pub fn oso_core::buffer::Buffer::is_native_session(&self) -> bool
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::is_page(&self) -> bool
 pub fn oso_core::buffer::Buffer::page_line(&self) -> core::option::Option<&oso_core::buffer::PageLine>
+impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::picture_grid(&self, u64) -> core::option::Option<&oso_core::buffer::PictureGrid>
+impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::read_only(&self) -> core::option::Option<oso_core::buffer::ReadOnly>
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::server(&self) -> core::option::Option<oso_core::buffer::ServerMark>
 pub fn oso_core::buffer::Buffer::set_server(&mut self, core::option::Option<oso_core::buffer::ServerMark>)
@@ -573,6 +588,37 @@ pub fn oso_core::buffer::PageLine::default() -> oso_core::buffer::PageLine
 impl core::fmt::Debug for oso_core::buffer::PageLine
 pub fn oso_core::buffer::PageLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::buffer::PageLine
+pub struct oso_core::buffer::PictureGrid
+pub oso_core::buffer::PictureGrid::at: usize
+pub oso_core::buffer::PictureGrid::column: usize
+pub oso_core::buffer::PictureGrid::tiles: alloc::vec::Vec<oso_core::buffer::PictureTile>
+impl core::clone::Clone for oso_core::buffer::PictureGrid
+pub fn oso_core::buffer::PictureGrid::clone(&self) -> oso_core::buffer::PictureGrid
+impl core::cmp::Eq for oso_core::buffer::PictureGrid
+impl core::cmp::PartialEq for oso_core::buffer::PictureGrid
+pub fn oso_core::buffer::PictureGrid::eq(&self, &oso_core::buffer::PictureGrid) -> bool
+impl core::default::Default for oso_core::buffer::PictureGrid
+pub fn oso_core::buffer::PictureGrid::default() -> oso_core::buffer::PictureGrid
+impl core::fmt::Debug for oso_core::buffer::PictureGrid
+pub fn oso_core::buffer::PictureGrid::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::buffer::PictureGrid
+pub struct oso_core::buffer::PictureTile
+pub oso_core::buffer::PictureTile::height: u32
+pub oso_core::buffer::PictureTile::left: u32
+pub oso_core::buffer::PictureTile::picture: core::option::Option<u64>
+pub oso_core::buffer::PictureTile::top: u32
+pub oso_core::buffer::PictureTile::width: u32
+impl core::clone::Clone for oso_core::buffer::PictureTile
+pub fn oso_core::buffer::PictureTile::clone(&self) -> oso_core::buffer::PictureTile
+impl core::cmp::Eq for oso_core::buffer::PictureTile
+impl core::cmp::PartialEq for oso_core::buffer::PictureTile
+pub fn oso_core::buffer::PictureTile::eq(&self, &oso_core::buffer::PictureTile) -> bool
+impl core::default::Default for oso_core::buffer::PictureTile
+pub fn oso_core::buffer::PictureTile::default() -> oso_core::buffer::PictureTile
+impl core::fmt::Debug for oso_core::buffer::PictureTile
+pub fn oso_core::buffer::PictureTile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::buffer::PictureTile
+impl core::marker::StructuralPartialEq for oso_core::buffer::PictureTile
 pub struct oso_core::buffer::Replacement<'a>
 pub oso_core::buffer::Replacement::range: core::ops::range::Range<usize>
 pub oso_core::buffer::Replacement::text: &'a str
@@ -2739,6 +2785,7 @@ pub oso_core::editor::NativeAction::Open
 pub oso_core::editor::NativeAction::Page(isize)
 pub oso_core::editor::NativeAction::PastPrompt
 pub oso_core::editor::NativeAction::Pick(usize)
+pub oso_core::editor::NativeAction::Picture(usize)
 pub oso_core::editor::NativeAction::Pictures
 pub oso_core::editor::NativeAction::Prompt(isize)
 pub oso_core::editor::NativeAction::Question(isize)
@@ -5122,6 +5169,10 @@ pub fn oso_core::editor::Editor::may_write_over(&mut self, oso_core::buffer::Buf
 pub fn oso_core::editor::Editor::start_write(&mut self, std::path::PathBuf, bool) -> core::result::Result<bool, oso_core::editor::SaveRefused>
 pub fn oso_core::editor::Editor::write_over_asked(&self) -> core::option::Option<&std::path::Path>
 pub fn oso_core::editor::Editor::written_elsewhere(&mut self, oso_core::buffer::BufferId, std::path::PathBuf, oso_core::buffer::ContentId, std::path::PathBuf, oso_core::buffer::FileStamp, impl core::ops::function::FnOnce(&mut oso_core::buffer::Buffer))
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::move_among_pictures(&mut self, oso_core::buffer::PictureStep, isize) -> core::option::Option<isize>
+pub fn oso_core::editor::Editor::press_picture(&mut self, oso_core::window::WindowId, u32, u32) -> core::option::Option<usize>
+pub fn oso_core::editor::Editor::set_picture_grids(&mut self, oso_core::buffer::BufferId, std::collections::hash::map::HashMap<u64, oso_core::buffer::PictureGrid>)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::move_date(&mut self, i64, i64) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::open_date_prompt(&mut self, impl core::convert::Into<alloc::string::String>, oso_core::date::Date, oso_core::date::Date) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>

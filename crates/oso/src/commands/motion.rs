@@ -11,7 +11,7 @@
 //! keep its cursor in view (`Editor::follow_cursor`); `goto-line` and `consult-goto-line`
 //! follow first as a jump does, centered on a line out of view (ADR 0317).
 
-use oso_core::buffer::Mode;
+use oso_core::buffer::{Mode, PictureStep};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Prefix, Reach};
 use oso_core::display_map::DisplaySnapshot;
 use oso_core::motion::{self, Edge, MwimLines, WalkBudget};
@@ -48,7 +48,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "forward-char",
-        doc: "Move point N characters forward (backward if N is negative).\n\nA character is what the screen shows as one: a grapheme cluster such as `が` or an emoji sequence, a tab, a line break or an escape. At the end of the buffer, signal \"End of buffer\". A count that would read too much goes as far as it may and signals \"Count too large\".",
+        doc: "Move point N characters forward (backward if N is negative).\n\nA character is what the screen shows as one: a grapheme cluster such as `が` or an emoji sequence, a tab, a line break or an escape. At the end of the buffer, signal \"End of buffer\". A count that would read too much goes as far as it may and signals \"Count too large\".\n\nOn the line above several pictures in a native session's transcript, move to the next picture instead, and past the last one on from the line's end.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: forward_char,
@@ -80,7 +80,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "next-line",
-        doc: "Move point N lines down (up if N is negative), keeping the goal column.\n\nThe goal column, in display cells, is set by the first of consecutive line motions. Started at the end of a line, the motion stays at line ends. On the last line, move to the end of the buffer and signal \"End of buffer\".",
+        doc: "Move point N lines down (up if N is negative), keeping the goal column.\n\nThe goal column, in display cells, is set by the first of consecutive line motions. Started at the end of a line, the motion stays at line ends. On the last line, move to the end of the buffer and signal \"End of buffer\".\n\nOn the line above several pictures in a native session's transcript, move to the picture below first.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: next_line,
@@ -193,12 +193,33 @@ fn move_chars(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
     budget_left(budget)
 }
 
+/// Moves every cursor by `n` clusters, or on the label line of several pictures of a native
+/// session's transcript, point by `n` pictures, and by clusters from the line's end or start with
+/// what is left past them (ADR 0325).
+fn move_chars_or_pictures(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
+    match among_pictures(ctx, PictureStep::Picture, n) {
+        Some(0) => Ok(()),
+        left => move_chars(ctx, left.unwrap_or(n)),
+    }
+}
+
+/// Moves point `n` steps among the pictures of the grid whose label line it is on, and says how
+/// many are left past them. `None` anywhere else, and with Shift, which selects text.
+fn among_pictures(ctx: &mut Ctx<'_>, step: PictureStep, n: isize) -> Option<isize> {
+    if ctx.shifted() {
+        return None;
+    }
+    let left = ctx.editor.move_among_pictures(step, n)?;
+    ctx.request_redraw();
+    Some(left)
+}
+
 fn forward_char(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    move_chars(ctx, args.count())
+    move_chars_or_pictures(ctx, args.count())
 }
 
 fn backward_char(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    move_chars(ctx, args.count().saturating_neg())
+    move_chars_or_pictures(ctx, args.count().saturating_neg())
 }
 
 /// Moves every cursor by `n` words. A count that reads too much leaves them where
@@ -233,8 +254,13 @@ fn previous_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 /// Moves every cursor `n` lines, to the buffer's goal column while `set-goal-column` has set
 /// one (ADR 0190), and to each cursor's own goal otherwise. In an Org buffer whose markup
 /// hides, the lines they reach show as typed once there, so they land by those lines as typed
-/// (ADR 0244, 4).
+/// (ADR 0244, 4). On the label line of several pictures of a native session's transcript, point
+/// goes by rows of them first (ADR 0325).
 fn move_lines(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
+    let n = match among_pictures(ctx, PictureStep::Row, n) {
+        Some(0) => return Ok(()),
+        left => left.unwrap_or(n),
+    };
     let goal_column = ctx.editor.current().1.goal_column();
     let widths = ctx.editor.cell_widths();
     let step = move |display: &DisplaySnapshot, s: &mut Selection| {
@@ -414,8 +440,14 @@ fn move_to_window_line_top_bottom(ctx: &mut Ctx<'_>, args: Args) -> Result<(), C
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use crate::commands::tests::{cursor, editor, run};
+    use oso_core::buffer::{BufferId, PictureGrid, PictureTile};
     use oso_core::command::{Args, Effects};
+    use oso_core::display_map::Block;
+    use oso_core::editor::Editor;
+    use oso_core::selection::SelectionSet;
 
     #[test]
     fn char_motion_moves_by_cluster_and_redraws() {
@@ -476,6 +508,61 @@ mod tests {
         assert_eq!((result, cursor(&editor)), (Ok(()), 99_000));
         let (result, _) = run(&mut editor, "backward-char", Args::numeric(90_000));
         assert_eq!((result, cursor(&editor)), (Ok(()), 9_000));
+    }
+
+    /// Three pictures in a row below the label `l!`, and one under the first.
+    fn pictures() -> (Editor, BufferId) {
+        let mut editor = editor("");
+        let id = editor.add_native_session_buffer("*claude: x*");
+        editor.replace_native_rows(id, 0..0, "a\nl!\nb\n", &[]);
+        editor.show(id);
+        let block = Block {
+            line: 1,
+            height: 110,
+            key: 7,
+        };
+        assert!(editor.set_blocks(id, 0..4, &[block]));
+        let tiles = [(0, 0), (50, 0), (100, 0), (0, 60)].map(|(left, top)| PictureTile {
+            picture: None,
+            left,
+            top,
+            width: 40,
+            height: 40,
+        });
+        let grid = PictureGrid {
+            column: 0,
+            tiles: tiles.to_vec(),
+            at: 0,
+        };
+        editor.set_picture_grids(id, HashMap::from([(7, grid)]));
+        editor.current_mut().0.selections = SelectionSet::new(2);
+        (editor, id)
+    }
+
+    #[test]
+    fn char_and_line_motions_go_among_a_grids_pictures_and_then_on() {
+        let (mut editor, id) = pictures();
+        let mut go = |name, args, at, offset| {
+            let (result, effects) = run(&mut editor, name, args);
+            assert_eq!(result, Ok(()), "{name}");
+            assert!(effects.redraw, "{name}");
+            let grid = editor.buffer(id).unwrap().picture_grid(7).unwrap();
+            assert_eq!((grid.at, cursor(&editor)), (at, offset), "{name}");
+        };
+        go("forward-char", Args::NONE, 1, 2);
+        go("next-line", Args::NONE, 3, 2);
+        go("previous-line", Args::NONE, 0, 2);
+        go("forward-char", Args::numeric(2), 2, 2);
+        go("backward-char", Args::NONE, 1, 2);
+        // What is left past the first goes on from the line's start, past the last its end.
+        go("backward-char", Args::numeric(2), 0, 1);
+        go("next-line", Args::NONE, 0, 4);
+        go("forward-char", Args::numeric(4), 3, 5);
+        go("previous-line", Args::NONE, 3, 2);
+        go("next-line", Args::NONE, 3, 5);
+        // Other motions move in the line as ever.
+        go("previous-line", Args::NONE, 3, 2);
+        go("move-end-of-line", Args::NONE, 3, 4);
     }
 
     #[test]

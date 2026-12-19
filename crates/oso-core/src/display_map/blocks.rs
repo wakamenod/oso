@@ -341,15 +341,24 @@ impl DisplaySnapshot {
     /// there (ADR 0250, ADR 0246), for what reads a buffer's rows by its lines. O(1) with no
     /// blocks; else O(log b + log n).
     pub fn block_height_below(&self, line: usize) -> u32 {
+        (self.placed_below(line)).map_or(0, |block| u32::from(block.height))
+    }
+
+    /// The key of the block below display line `line`, if one shows there, at the same cost.
+    pub(crate) fn block_key_below(&self, line: usize) -> Option<u64> {
+        self.placed_below(line).map(|block| block.key)
+    }
+
+    /// The block that shows below display line `line`.
+    fn placed_below(&self, line: usize) -> Option<Placed> {
         if !self.has_blocks() || line >= self.row_count() {
-            return 0;
+            return None;
         }
         let end = match line + 1 < self.row_count() {
             true => self.display_point_to_offset(DisplayPoint::new(line + 1, 0), Bias::Left),
             false => self.len(),
         };
         self.block_below(line, end)
-            .map_or(0, |block| u32::from(block.height))
     }
 
     /// The block below display line `line`, which ends at `end`, past its line break: the one
