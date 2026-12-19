@@ -1927,8 +1927,9 @@ What a web page's header would say is drawn over the page, in a chip. While you 
 window, the chip at its top right says oso's own marks (`Agent`, `● REC`, the sessions that need
 you, `⚠ Agent asks · C-c C-j`), then the page's state: whether it is secure, its site, its path
 and its title, how far it has loaded, where your keys go, its zoom and its downloads, then the
-space. A page in a window you are not in shows its name at its top left, and is dimmed as other
-windows are. Clicks, the wheel and typing go through the chips to the page.
+space. On a narrow page it leaves out what there is no room for, and whether the page is secure
+last of all. A page in a window you are not in shows its name at its top left, and is dimmed as
+other windows are. Clicks, the wheel and typing go through the chips to the page.
 
 ## Messages as toasts
 

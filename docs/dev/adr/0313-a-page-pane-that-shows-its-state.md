@@ -1,7 +1,8 @@
 # 0313. A page pane that shows its state
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator); "The selected page's
-  chip, as amended" (2026-12-17); amended by 0323 (under `[ui] messages = "toast"`, a selected
+  chip, as amended" (2026-12-17); "The selected page's chip, narrowed, as amended" (2026-12-19);
+  amended by 0323 (under `[ui] messages = "toast"`, a selected
   page's messages, tells and one-row asks are chips over it, and its warnings start its chip)
 - Date: 2026-12-13
 
@@ -560,6 +561,38 @@ default since its PR 3, had also left the frame's marks nowhere while a page was
 So section 1's "exceptions only" list, its sketch's chip, FQ1 (a) and the Consequences' "its
 site and path are not on screen unless they changed recently or something is wrong" no longer
 hold. The 3 s chip after a move to another site is not needed: the site is always shown.
+
+## The selected page's chip, narrowed, as amended
+
+Amended on 2026-12-19, by the author's choice through the orchestrator. Section 1 says which
+parts of the page line never give way, but not what happens where those do not all fit, nor
+where the frame's marks, which the chip carries too, come in the order. On a narrow page the
+chip's end was cut with no mark, the security with it: on 24 columns, `Agent`, `● REC`, `⚠ 2` and
+`● 3` left nothing of `not secure`. What holds now, for the selected page's chip alone:
+
+- **The chip is fitted to its own room,** the page's columns less four. Each part shows as the
+  page line has it, where a site, a path or a title may be cut already, or not at all. They give
+  way in this order, the first to go first:
+  1. the space, the title, the path, the downloads' percent, the zoom and the site;
+  2. the downloads' count, `loading 40%`, and where the keys go;
+  3. `● 3`, the sessions that are done;
+  4. of `⚠ Agent asks · C-c C-j` its key, then ` asks`, which leaves `⚠ Agent`;
+  5. the frame's warnings, then `Agent` while the channel is on, then whose page it is (`agent`,
+     `lent` or `read`);
+  6. `⚠ 2`, the sessions that need input;
+  7. `⚠ Agent`, a question that waits, then `● REC`;
+  8. the security, last: it is cut, with `…`, only where it has no room alone, as the name pill's
+     is (ADR 0323, "B2e").
+- **The cost:** on a page of 24 columns, `certificate refused` leaves no room for any mark, so
+  the chip says nothing there of a question that waits or of a recording. The author chose the
+  security over both.
+- **The order they show in** is as it was.
+- **A mark that blinks off** is fitted as if it were lit, and leaves blanks as wide, so nothing
+  in the chip moves or changes as it blinks. Before, its blanks were left out of the chip.
+- **Unchanged:** the modeline, its order and what `get-state` says of it, which are fitted to
+  the window's columns, and the name pill.
+- **Public API:** `Editor::session_marks` is public, for the sessions' marks while they blink
+  off.
 
 ## As built
 

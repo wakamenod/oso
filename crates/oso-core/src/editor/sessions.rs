@@ -449,7 +449,7 @@ impl Editor {
     }
 
     /// What the selected window's modeline says of the sessions that need the person.
-    pub(crate) fn session_marks(&self) -> SessionMarks {
+    pub fn session_marks(&self) -> SessionMarks {
         self.sessions.marks
     }
 

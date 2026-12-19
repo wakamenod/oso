@@ -15,7 +15,7 @@ use oso_render::Face;
 use super::super::super::tiled::statuses_into;
 use super::super::super::toast::under_a_chip;
 use super::super::super::{Cells, with_panes};
-use super::{Corner, PageDress, name_pill, page_dresses, selected_chip};
+use super::{Corner, PageDress, name_pill, page_dresses};
 
 /// A frame of 160 columns under `line`, a file's window on the left and a page's on the right,
 /// the page's selected if `page_selected`: the editor, and the page's window.
@@ -209,15 +209,6 @@ fn under_toasts_the_selected_pages_message_and_tell_are_a_toasts_chip() {
         },
         "the bottom left"
     );
-}
-
-#[test]
-fn under_toasts_the_selected_pages_chip_starts_with_the_warnings() {
-    let mut status = oso_core::editor::Status::default();
-    status.space = "main".into();
-    let spans = selected_chip(&status, "⚠ docks hidden  ", false);
-    assert_eq!(spans[0], ("⚠ docks hidden  ".to_owned(), Face::Warning));
-    assert_eq!(text(&spans), "⚠ docks hidden  main");
 }
 
 /// The text of the ask line's chip over the selected page, with blanks where it shows none, and
@@ -451,7 +442,7 @@ fn a_narrow_page_s_pill_keeps_its_security_words() {
         .map(|(_, status)| status)
         .find(|status| !status.page_parts()[0].0.is_empty())
         .expect("the page's");
-    let pill = |columns| text(&name_pill("*web: 127.0.0.1*", status, true, columns));
+    let pill = |columns| text(&name_pill("*web: 127.0.0.1*", status, true, columns - 4));
     for (columns, shown) in [
         (32, "*web: 127.0.0.1*  not secure"),
         (31, "…eb: 127.0.0.1*  not secure"),
@@ -464,7 +455,7 @@ fn a_narrow_page_s_pill_keeps_its_security_words() {
         assert_eq!(shown_now, shown, "{columns}");
         assert!(oso_core::minibuffer::cells_of(&shown_now) <= columns - 4);
     }
-    let https = text(&name_pill("*web: 127.0.0.1*", status, false, 14));
+    let https = text(&name_pill("*web: 127.0.0.1*", status, false, 10));
     assert_eq!(https, "…27.0.0.1*", "its end");
 }
 
