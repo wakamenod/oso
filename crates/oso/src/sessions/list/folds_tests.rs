@@ -281,6 +281,110 @@ fn the_session_shown_opens_what_hides_it_until_folded_by_hand() {
     assert!(has_child(&list), "{:?}", section(&list, &entries));
 }
 
+/// A file shown, in no session: what had opened for the last one folds again, as the list by
+/// itself has it, but not while the pane has the person's keys, and not what they opened.
+#[test]
+fn with_no_session_shown_what_had_opened_for_the_last_one_folds_again() {
+    let mut list = list();
+    let entries = [other(1, "x", State::Idle)];
+    let rows = |list: &List| section(list, &entries).len();
+    list.set_shown(Some(Key::Hosted(1)), &entries);
+    assert_eq!(rows(&list), 3);
+    list.set_shown(None, &entries);
+    assert_eq!(section(&list, &entries), ["▸ other 1"]);
+
+    // With the person's keys in the pane it waits for them to go.
+    list.set_shown(Some(Key::Hosted(1)), &entries);
+    list.hold(true);
+    assert_eq!(rows(&list), 3);
+    list.set_shown(None, &entries);
+    assert_eq!(rows(&list), 3);
+    list.hold(false);
+    list.set_shown(None, &entries);
+    assert_eq!(rows(&list), 1);
+
+    // Shown again before they go, it stays after.
+    list.set_shown(Some(Key::Hosted(1)), &entries);
+    list.hold(true);
+    list.set_shown(None, &entries);
+    list.set_shown(Some(Key::Hosted(1)), &entries);
+    list.hold(false);
+    assert_eq!(rows(&list), 3);
+
+    // `TAB` twice leaves it to the list again (ADR 0140), so it folds once left.
+    list.fold(&Line::Space(id(2)));
+    list.fold(&Line::Space(id(2)));
+    assert_eq!(rows(&list), 3);
+    list.set_shown(None, &entries);
+    assert_eq!(rows(&list), 1);
+
+    // Opened by hand before the person went to its session, it stays open after.
+    list.fold(&Line::Space(id(2)));
+    assert_eq!(rows(&list), 3);
+    list.set_shown(Some(Key::Hosted(1)), &entries);
+    list.set_shown(None, &entries);
+    assert_eq!(rows(&list), 3);
+}
+
+/// From a session to a file in another space and back, `S-TAB` in between: its space opens each
+/// time the person goes to it, `S-TAB` acts on every space, and its last turn leaves them to the
+/// list again, which has only the space in front open.
+#[test]
+fn going_to_a_file_in_another_space_and_back_folds_and_opens_the_session_s() {
+    let mut list = list();
+    let entries = [other(1, "x", State::Idle)];
+    let rows = |list: &List| section(list, &entries).len();
+    for _ in 0..2 {
+        list.set_shown(Some(Key::Hosted(1)), &entries);
+        assert_eq!(rows(&list), 3, "gone to");
+        list.set_shown(None, &entries);
+        assert_eq!(rows(&list), 1, "left");
+    }
+    // `S-TAB` with the file shown: all folded, all open with the worktree of no session too, and
+    // as the list has it.
+    for shown in [1, 4, 1] {
+        list.cycle_folds();
+        assert_eq!(rows(&list), shown);
+    }
+    // All folded, then gone to: it opens, and once left it folds again.
+    list.cycle_folds();
+    list.set_shown(Some(Key::Hosted(1)), &entries);
+    assert_eq!(rows(&list), 3);
+    list.set_shown(None, &entries);
+    assert_eq!(rows(&list), 1);
+    // All open, it stays so when left.
+    list.cycle_folds();
+    list.set_shown(Some(Key::Hosted(1)), &entries);
+    list.set_shown(None, &entries);
+    assert_eq!(rows(&list), 4);
+}
+
+/// A group is as a space: `Archived` folds again once its session is shown no more.
+#[test]
+fn with_no_session_shown_the_group_of_the_last_one_folds_again() {
+    let mut list = list();
+    let mut gone = other(1, "x", State::Stopped);
+    gone.archived = true;
+    let entries = [gone];
+    let open = |list: &List| {
+        let text = list.render(&entries, 44, Instant::now()).text;
+        text.contains("▾ Archived")
+    };
+    list.set_shown(Some(Key::Hosted(1)), &entries);
+    assert!(open(&list));
+    list.hold(true);
+    list.set_shown(None, &entries);
+    assert!(open(&list), "held");
+    list.hold(false);
+    assert!(!open(&list));
+
+    // Opened by hand before the person went to its session, it stays open after.
+    list.fold(&Line::Header(Group::Archived));
+    list.set_shown(Some(Key::Hosted(1)), &entries);
+    list.set_shown(None, &entries);
+    assert!(open(&list));
+}
+
 /// In a busy space a worktree of several shows as one row with its busy session, and its nested
 /// ones under the session that started them only where that shows too.
 #[test]
