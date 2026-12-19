@@ -67,6 +67,10 @@ pub struct CellMetrics {
     pub ascent: f32,
     /// Distance from the baseline down to the bottom of a row.
     pub descent: f32,
+    /// What a row has above the font's own line, in its `height` and `ascent`.
+    pub above: f32,
+    /// What a row has below the font's own line, in its `height` and `descent`.
+    pub below: f32,
 }
 
 impl CellMetrics {
@@ -82,7 +86,16 @@ impl CellMetrics {
             height,
             ascent,
             descent: height - ascent,
+            above: 0.0,
+            below: 0.0,
         }
+    }
+
+    /// One point of what oso draws, such as a corner's radius or a thin line, in pixels: the
+    /// height of the font's own line over 16, so it follows the font's size and the display's
+    /// scale, and a taller row makes nothing thicker or rounder.
+    pub fn point(&self) -> f32 {
+        (self.height - self.above - self.below) / 16.0
     }
 }
 

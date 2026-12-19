@@ -561,6 +561,8 @@ fn cell_metrics(font: &CTFont, size: CGFloat) -> CellMetrics {
         height: height as f32,
         ascent: ascent as f32,
         descent: (height - ascent) as f32,
+        above: 0.0,
+        below: 0.0,
     }
 }
 

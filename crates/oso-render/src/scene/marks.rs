@@ -19,7 +19,7 @@ use oso_core::frame::{CellRect, PixelRect};
 use oso_core::window::Screen;
 use oso_platform::text::CellMetrics;
 
-use super::boxes::through;
+use super::boxes::{line_under, through};
 use super::highlight::RowCells;
 use super::{Draws, line_width};
 use crate::pane::{Face, TextMarks};
@@ -47,15 +47,15 @@ impl Fade<'_> {
 }
 
 impl Draws {
-    /// Adds a wavy line in `face`'s foreground at the bottom of `rect`, a row's cells, if it
-    /// shows and there is room.
+    /// Adds a wavy line in `face`'s foreground at the bottom of the font's own line in `rect`, a
+    /// row's cells, if it shows and there is room.
     fn wave(&mut self, rect: Option<PixelRect>, face: Face, metrics: CellMetrics) {
         let Some(rect) = rect.filter(|_| self.waves.len() < MAX_WAVES) else {
             return;
         };
         let thickness = line_width(metrics);
         let band = (3.0 * thickness).min(rect.height);
-        let y = rect.y + rect.height - band;
+        let y = line_under(rect, metrics, [0.0, band]).y;
         self.waves.push(Wave {
             rect: [rect.x, y, rect.width, band],
             color: self.theme.foreground(face),

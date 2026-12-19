@@ -14,7 +14,7 @@ use oso_core::frame::CellRect;
 use oso_platform::text::CellMetrics;
 
 use super::Draws;
-use super::boxes::{line_width, through};
+use super::boxes::{line_under, line_width, through};
 use super::highlight::RowCells;
 use crate::cells::{Ink, ink};
 use crate::pane::{GridCell, GridStyle, TextView};
@@ -49,11 +49,7 @@ pub(super) fn draw_look_lines(
             continue;
         };
         let ink = ink(look, &draws.theme, &draws.decode);
-        let under = |up: f32| oso_core::frame::PixelRect {
-            y: rect.y + rect.height - up - line,
-            height: line,
-            ..rect
-        };
+        let under = |up: f32| line_under(rect, metrics, [up, line]);
         if under_once {
             draws.fill_color(Some(under(0.0)), ink.underline);
         }

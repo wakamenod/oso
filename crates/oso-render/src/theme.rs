@@ -87,7 +87,7 @@ const TERMINAL: [Face; 16] = [
 ];
 
 /// How every float's panel is drawn (ADR 0299), beyond its faces' colours: sizes in points
-/// (the cell's height over 16), and the shadow's and the fills' colours (ADR 0075, ADR 0241).
+/// (`CellMetrics::point`), and the shadow's and the fills' colours (ADR 0075, ADR 0241).
 /// Its edge is one device pixel in [`Face::FloatEdge`]. A light theme wants a lighter shadow.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct FloatStyle {

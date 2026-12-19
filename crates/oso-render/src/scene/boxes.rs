@@ -55,7 +55,7 @@ pub(super) fn draw_edge(
         let colour = draws.theme.foreground(face);
         draws
             .rounded
-            .extend(panel::edge(rect, colour, metrics.height));
+            .extend(panel::edge(rect, colour, metrics.point()));
     }
 }
 
@@ -71,13 +71,13 @@ pub(super) fn draw_pill(
         let fill = draws.theme.background(face);
         draws
             .rounded
-            .extend(panel::pill(rect, fill, metrics.height));
+            .extend(panel::pill(rect, fill, metrics.point()));
     }
 }
 
-/// A thin line's width in whole pixels, as the metrics give the cell's height.
+/// A thin line's width in whole pixels, a point's.
 pub(super) fn line_width(metrics: CellMetrics) -> f32 {
-    panel::point(metrics.height).round().max(1.0)
+    metrics.point().round().max(1.0)
 }
 
 /// The four sides of `rect`, `width` thick, inside it.
@@ -182,10 +182,26 @@ pub(super) fn through(rect: PixelRect, line: f32) -> PixelRect {
     }
 }
 
+/// A line `height` thick under the text in `rect`, a row's cells of `metrics`, `up` pixels above
+/// the bottom of the font's own line: as far from the baseline in a row of any height.
+pub(super) fn line_under(
+    rect: PixelRect,
+    metrics: CellMetrics,
+    [up, height]: [f32; 2],
+) -> PixelRect {
+    PixelRect {
+        // Of what shows of the cells, as a ruled pane's text ends above its line.
+        y: (rect.y + rect.height - metrics.below - up - height).max(rect.y),
+        height,
+        ..rect
+    }
+}
+
 /// Where a row's line goes on its cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Line {
-    /// At the cells' bottom, below what tells letters apart: a link's or Org's underline.
+    /// At the bottom of the font's own line, below what tells letters apart: a link's or Org's
+    /// underline.
     Under,
     /// Through their middle, as a terminal's strike is: Org's `+struck+` (ADR 0228).
     Through,
@@ -205,12 +221,7 @@ pub(super) fn row_lines(
     let mut draw = |columns: Range<usize>, face| {
         let rect = layout.display_cells(row, columns.start, columns.len());
         let rect = rect.map(|rect| match kind {
-            Line::Under => PixelRect {
-                // Of what shows of the cells, as a ruled pane's text ends above its line.
-                y: rect.y + rect.height - line,
-                height: line,
-                ..rect
-            },
+            Line::Under => line_under(rect, metrics, [0.0, line]),
             Line::Through => through(rect, line),
         });
         let ink = draws.theme.foreground(face);

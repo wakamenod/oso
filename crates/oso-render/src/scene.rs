@@ -556,10 +556,9 @@ fn draw_behind(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: Cel
 fn draw_panel(draws: &mut Draws, pane: &Pane<'_>, metrics: CellMetrics) {
     if let Some(panel) = &pane.panel {
         let room = MAX_ROUNDED.saturating_sub(draws.rounded.len());
-        let cell = [metrics.width, metrics.height];
         let down = pane.rows.down(pane.region.row, metrics.height);
         let at = (pane.region, down, draws.placing.origin());
-        let boxes = panel::boxes(panel, at, cell, &draws.theme);
+        let boxes = panel::boxes(panel, at, metrics, &draws.theme);
         draws.rounded.extend(boxes.take(room));
     }
 }
@@ -584,6 +583,8 @@ mod peek_tests;
 mod edge_tests;
 #[cfg(test)]
 mod inactive_tests;
+#[cfg(test)]
+mod tall_tests;
 #[cfg(test)]
 mod translucent_tests;
 

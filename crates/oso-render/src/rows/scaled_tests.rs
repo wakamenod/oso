@@ -28,6 +28,8 @@ impl TextSystem for Scaled {
             height: 24.0,
             ascent: 19.0,
             descent: 5.0,
+            above: 0.0,
+            below: 0.0,
         }
     }
 

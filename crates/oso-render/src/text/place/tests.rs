@@ -21,12 +21,16 @@ const BASE: CellMetrics = CellMetrics {
     height: 20.0,
     ascent: 16.0,
     descent: 4.0,
+    above: 0.0,
+    below: 0.0,
 };
 const SCALED: CellMetrics = CellMetrics {
     width: 12.0,
     height: 24.0,
     ascent: 19.0,
     descent: 5.0,
+    above: 0.0,
+    below: 0.0,
 };
 
 /// A text area 20 cells wide from the frame's row 1 and column 2: its left edge is at x 28,

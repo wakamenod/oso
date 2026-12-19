@@ -18,6 +18,7 @@ use std::ops::Range;
 use oso_core::frame::{CellRect, PixelRect};
 use oso_platform::text::{CellMetrics, TextSystem};
 
+use super::boxes::line_under;
 use super::{Draws, GlyphSource, line_width, outline};
 use crate::cells::{Ink, cells_of, ink, is_blank, read_row};
 use crate::grid::PlacedGlyph;
@@ -88,12 +89,14 @@ pub(super) fn held(view: &GridView<'_>, region: CellRect) -> usize {
     cursor + preedit
 }
 
-/// One grid row being drawn: its layout and row, its cells shown, and a thin line's width.
+/// One grid row being drawn: its layout and row, its cells shown, a thin line's width and the
+/// cells' metrics.
 struct RowDraw<'a, 'b> {
     layout: &'a Layout,
     index: usize,
     cells: &'b [GridCell],
     line: f32,
+    metrics: CellMetrics,
     /// The frame's cells under the cursor box, whose glyphs keep the box's colours.
     cursor: Option<CellRect>,
 }
@@ -115,13 +118,9 @@ impl RowDraw<'_, '_> {
         (self.layout).display_cells(self.index, columns.start, columns.len())
     }
 
-    /// A line `height` thick, `up` pixels above the bottom of `columns`.
+    /// A line `height` thick, `up` pixels above the bottom of the font's own line in `columns`.
     fn line_at(&self, columns: Range<usize>, up: f32, height: f32) -> Option<PixelRect> {
-        self.cells_at(columns).map(|rect| PixelRect {
-            y: rect.y + rect.height - up - height,
-            height,
-            ..rect
-        })
+        (self.cells_at(columns)).map(|rect| line_under(rect, self.metrics, [up, height]))
     }
 }
 
@@ -275,6 +274,7 @@ pub(super) fn draw_grid<G: GlyphSource>(
             index,
             cells: &row.cells[..columns],
             line: line_width(metrics),
+            metrics,
             cursor: block.map(|cursor| cursor.cells),
         };
         draws.fill_grid_row(&draw, shaped);
@@ -286,17 +286,16 @@ pub(super) fn draw_grid<G: GlyphSource>(
     rows.evict(shown.len(), 0..=shown.len(), None);
     draws.held -= held;
     if let Some((row, columns)) = preedit {
-        let line = line_width(metrics);
         draw_preedit(
             draws,
             view,
-            (&layout, line),
+            (&layout, metrics),
             (row, columns),
             (rows, system, glyphs),
         );
     }
     if let Some(cursor) = cursor {
-        draw_cursor(draws, &layout, &cursor, line_width(metrics));
+        draw_cursor(draws, &layout, &cursor, metrics);
     }
 }
 
@@ -306,7 +305,7 @@ pub(super) fn draw_grid<G: GlyphSource>(
 fn draw_preedit<G: GlyphSource>(
     draws: &mut Draws,
     view: &GridView<'_>,
-    (layout, line): (&Layout, f32),
+    (layout, metrics): (&Layout, CellMetrics),
     (row, columns): (usize, Range<usize>),
     (rows, system, glyphs): (&mut Rows, &mut dyn TextSystem, &mut G),
 ) {
@@ -344,14 +343,11 @@ fn draw_preedit<G: GlyphSource>(
         let (start, end) = (under.start, under.end.min(columns.end));
         if start < end {
             let rect = layout.display_cells(row, start, end - start);
-            let rect = rect.map(|rect| PixelRect {
-                y: rect.y + rect.height - thickness,
-                height: thickness,
-                ..rect
-            });
+            let rect = rect.map(|rect| line_under(rect, metrics, [0.0, thickness]));
             draws.fill(rect, Face::Preedit);
         }
     };
+    let line = line_width(metrics);
     underline(all, line);
     if let Some(segment) = segment {
         underline(segment, 2.0 * line);
@@ -360,7 +356,8 @@ fn draw_preedit<G: GlyphSource>(
 
 /// Draws `cursor`: the cursor face's box, a bar at its left or a line at its bottom, each two
 /// lines thick, or a hollow one's outline, as a window that is not selected draws its cursor.
-fn draw_cursor(draws: &mut Draws, layout: &Layout, cursor: &Cursor, line: f32) {
+fn draw_cursor(draws: &mut Draws, layout: &Layout, cursor: &Cursor, metrics: CellMetrics) {
+    let line = line_width(metrics);
     let Some(rect) = layout.frame_cells(cursor.cells) else {
         return;
     };
@@ -377,11 +374,7 @@ fn draw_cursor(draws: &mut Draws, layout: &Layout, cursor: &Cursor, line: f32) {
             width: thick.min(rect.width),
             ..rect
         },
-        GridCursorShape::Underline => PixelRect {
-            y: rect.y + rect.height - thick.min(rect.height),
-            height: thick.min(rect.height),
-            ..rect
-        },
+        GridCursorShape::Underline => line_under(rect, metrics, [0.0, thick.min(rect.height)]),
     };
     draws.fill(Some(rect), Face::Cursor);
 }

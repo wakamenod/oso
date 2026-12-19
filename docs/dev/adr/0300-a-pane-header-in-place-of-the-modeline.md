@@ -102,8 +102,8 @@ anyone who prefers it. A change applies at once, and the layout is redone as on 
 
 - The active name keeps 7:1 on `BgMode`, and the inactive name 4.5:1 on its pill after ADR
   0298's dim. Theme tests check both, in every theme.
-- Sizes are in points (the cell's height over 16), so they follow the font's size and the
-  display's scale. The hairline is one device pixel at any scale.
+- Sizes are in points (ADR 0075, as amended: the height of the font's own line over 16), so they
+  follow the font's size and the display's scale. The hairline is one device pixel at any scale.
 
 ### Performance
 

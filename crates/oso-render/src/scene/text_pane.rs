@@ -9,12 +9,12 @@
 
 use std::ops::Range;
 
-use oso_core::frame::{self, CellRect, PixelRect};
+use oso_core::frame::{self, CellRect};
 use oso_core::motion;
 use oso_platform::text::CellMetrics;
 
 use super::bands::fills_cells;
-use super::boxes::{Line, row_lines};
+use super::boxes::{Line, line_under, row_lines};
 use super::boxes::{fill_cursor, outline_others};
 use super::highlight::RowCells;
 use super::image_pane::draw_row_pictures;
@@ -95,7 +95,7 @@ pub(super) fn preedit_lines(pane: &Pane<'_>) -> usize {
 }
 
 /// Underlines `view`'s preedit, one line thick, and the segment being converted
-/// two lines thick, at the bottom of its cells, as macOS text views draw them
+/// two lines thick, at the bottom of its font's own line, as macOS text views draw them
 /// (ADR 0069); a line of its row's font, a scaled line's on one's (ADR 0246).
 pub(super) fn underline_preedit(draws: &mut Draws, view: &TextView<'_>, layout: &Layout) {
     // A completion's preview has no underline (ADR 0238).
@@ -123,11 +123,7 @@ pub(super) fn underline_preedit(draws: &mut Draws, view: &TextView<'_>, layout: 
                 return;
             }
             let cells = row_layout.display_cells(index, start, end - start);
-            let rect = cells.map(|rect| PixelRect {
-                y: rect.y + rect.height - thickness,
-                height: thickness,
-                ..rect
-            });
+            let rect = cells.map(|rect| line_under(rect, row_layout.metrics(), [0.0, thickness]));
             draws.fill(rect, Face::Preedit);
         };
         underline(all.clone(), line);
