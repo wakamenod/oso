@@ -8,7 +8,8 @@
   author's delegation): each float on its anchor's grid under cards; (step 9, the author's
   answers through the orchestrator) one-row asks over a selected page on the echo row; (the
   author's choice, through the orchestrator) `⚠ Agent asks` blinks, in "The waiting question's
-  mark blinks, as amended", below
+  mark blinks, as amended", below; amended by 0323 (under `[ui] messages = "toast"`, a selected
+  page's one-row asks and messages are chips over the live page, and 0301's B2 goes ahead)
 - Date: 2026-12-13
 
 ## Context

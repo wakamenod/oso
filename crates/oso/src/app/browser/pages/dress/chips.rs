@@ -94,6 +94,88 @@ pub(super) fn paint(
     Some(picture)
 }
 
+/// A toast's panel over a page (ADR 0323): `size`, its width and height in pixels, of `fill`,
+/// with an edge one pixel wide in `edge` just inside it, its corners rounded by half a row as a
+/// float's are (ADR 0299), and `rows` of runs by `system`, a row each, from a cell in. What does
+/// not fit its width is left out. `None` when it has no room for a cell.
+pub(super) fn paint_panel(
+    system: &mut dyn TextSystem,
+    rows: &[Vec<Run<'_>>],
+    (fill, edge): ([u8; 3], [u8; 3]),
+    (width, height): (u32, u32),
+) -> Option<Picture> {
+    let metrics = system.metrics();
+    let pad = whole(metrics.width);
+    let row_height = whole(metrics.height).max(1);
+    let (width, height) = (width.min(MOST_WIDTH), height.min(MOST_WIDTH));
+    if width <= 2 * pad || height == 0 {
+        return None;
+    }
+    let radius = row_height / 2;
+    let mut picture = Picture {
+        width,
+        height,
+        radius,
+        rgba: [fill[0], fill[1], fill[2], 255].repeat((width * height) as usize),
+    };
+    outline(&mut picture, edge);
+    let room = (width - 2 * pad) as f32 + 0.5;
+    let mut glyphs = Vec::new();
+    for (index, runs) in rows.iter().enumerate() {
+        let baseline = metrics.ascent + (index as u32 * row_height) as f32;
+        let mut pen = 0.0_f32;
+        for run in runs.iter().filter(|run| !run.text.is_empty()) {
+            system.shape(run.text, FontStyle::Regular, &mut glyphs);
+            let start = pen;
+            for glyph in &glyphs {
+                pen = pen.max(start + glyph.x + glyph.advance);
+                if start + glyph.x + glyph.advance > room {
+                    continue;
+                }
+                let Some(bitmap) = system.rasterize(glyph.key) else {
+                    continue;
+                };
+                let left = pad as f32 + start + glyph.x;
+                let x = left.round() as i64 + i64::from(bitmap.left);
+                let y = (baseline - glyph.y).round() as i64 - i64::from(bitmap.top);
+                put(&mut picture, &bitmap, (x, y), run.colour);
+            }
+        }
+    }
+    Some(picture)
+}
+
+/// An edge one pixel wide in `colour` just inside `picture`'s rounded outline, smoothed as
+/// oso-render smooths a panel's.
+fn outline(picture: &mut Picture, colour: [u8; 3]) {
+    let (width, height) = (picture.width as f32, picture.height as f32);
+    let radius = picture.radius as f32;
+    // How much of a pixel the rounded shape `inset` pixels in from the outline covers.
+    let covered = |x: f32, y: f32, inset: f32| {
+        let (half_width, half_height) = (width / 2.0 - inset, height / 2.0 - inset);
+        let corner = (radius - inset).max(0.0);
+        let qx = (x - width / 2.0).abs() - (half_width - corner);
+        let qy = (y - height / 2.0).abs() - (half_height - corner);
+        let outside = qx.max(0.0).hypot(qy.max(0.0));
+        let distance = outside + qx.max(qy).min(0.0) - corner;
+        (0.5 - distance).clamp(0.0, 1.0)
+    };
+    for row in 0..picture.height {
+        for column in 0..picture.width {
+            let (x, y) = (column as f32 + 0.5, row as f32 + 0.5);
+            let band = covered(x, y, 0.0) - covered(x, y, 1.0);
+            if band <= 0.0 {
+                continue;
+            }
+            let cover = (band * 255.0).round() as u8;
+            let at = ((row * picture.width + column) * 4) as usize;
+            for (channel, ink) in picture.rgba[at..at + 3].iter_mut().zip(colour) {
+                *channel = over(ink, cover, *channel);
+            }
+        }
+    }
+}
+
 /// Puts `bitmap` into `picture` with its top left at `at`, a coverage glyph in `colour`;
 /// what falls outside is left out.
 fn put(
@@ -164,7 +246,7 @@ mod tests {
         TextSystem,
     };
 
-    use super::{Run, over, paint};
+    use super::{Run, over, paint, paint_panel};
 
     /// Cells 8 x 16, ascent 12; each character a glyph 8 wide, a 2 x 2 block of full coverage
     /// at its pen, its top 4 over the baseline, but a space, which draws nothing.
@@ -321,5 +403,76 @@ mod tests {
         assert_eq!(over(200, 255, 10), 200);
         assert_eq!(over(200, 0, 10), 10);
         assert_eq!(over(255, 128, 0), 128);
+    }
+
+    #[test]
+    fn a_toasts_panel_has_its_edge_inside_its_outline_and_its_rows_a_cell_in() {
+        const EDGE: [u8; 3] = [250, 0, 0];
+        let rows = [
+            vec![Run {
+                text: "ab",
+                colour: INK,
+            }],
+            vec![Run {
+                text: "c",
+                colour: INK,
+            }],
+        ];
+        let picture = paint_panel(&mut Blocks, &rows, (FILL, EDGE), (80, 32)).unwrap();
+        assert_eq!((picture.width, picture.height, picture.radius), (80, 32, 8));
+        // The edge along each side, past the corners' rounding, and the fill inside it.
+        for (x, y) in [(40, 0), (40, 31), (0, 16), (79, 16)] {
+            assert_eq!(pixel(&picture, x, y), [250, 0, 0, 255], "at {x}, {y}");
+        }
+        assert_eq!(pixel(&picture, 40, 1), [10, 20, 30, 255]);
+        // A corner's pixel is outside the rounded outline: fill, as its layer cuts it.
+        assert_eq!(pixel(&picture, 0, 0), [10, 20, 30, 255]);
+        // Each row's first glyph a cell in, its top 4 over the row's baseline.
+        assert_eq!(pixel(&picture, 8, 8), [200, 100, 50, 255]);
+        assert_eq!(pixel(&picture, 8, 16 + 8), [200, 100, 50, 255]);
+        // No room for a cell at each side: none.
+        assert!(paint_panel(&mut Blocks, &rows, (FILL, EDGE), (16, 32)).is_none());
+    }
+
+    /// Over one page, a message's chip starts where the status chip ends, a quarter row below
+    /// its toast's cells, and a tell at the bottom stays at its own (ADR 0323, section 1).
+    #[test]
+    fn a_message_s_chip_never_covers_the_status_chip() {
+        use super::super::{Chip, Corner, Dressed, TellChip, pictures};
+
+        let wanted = |y: u32| Dressed {
+            dim: None,
+            chip: Some(Chip {
+                corner: Corner::TopRight,
+                runs: vec![("ab".to_owned(), INK)],
+                fill: FILL,
+                width: 400,
+                scale: 1.0_f64.to_bits(),
+            }),
+            tell: Some(TellChip {
+                rect: [300, y, 80, 16],
+                rows: vec![vec![("c".to_owned(), INK)]],
+                fill: FILL,
+                edge: INK,
+                scale: 1.0_f64.to_bits(),
+            }),
+        };
+        let tops = |y: u32| -> Vec<(u32, u32)> {
+            (pictures(&mut Blocks, &wanted(y)).iter())
+                .map(|(_, y, picture)| (*y, picture.height))
+                .collect()
+        };
+        assert_eq!(
+            tops(16),
+            [(4, 16), (20, 16)],
+            "a row down, under the status chip"
+        );
+        assert_eq!(tops(304), [(4, 16), (304, 16)], "the bottom's stays");
+        // With no status chip, at its toast's cells.
+        let alone = Dressed {
+            chip: None,
+            ..wanted(16)
+        };
+        assert_eq!(pictures(&mut Blocks, &alone)[0].1, 16);
     }
 }

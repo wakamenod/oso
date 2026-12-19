@@ -160,8 +160,9 @@ impl App {
         }
         hinting.untold = false;
         let typed = hinting.typed.clone();
+        // What is typed, so a toast shows it in the keys tell (ADR 0323, Q4).
         self.editor
-            .echo(format!("Hint: {}", typed.to_ascii_uppercase()));
+            .echo_as_tell(format!("Hint: {}", typed.to_ascii_uppercase()));
         self.ask_hints(Call::HintsType(&typed), Step::Type);
     }
 
@@ -233,7 +234,7 @@ impl App {
                 }));
             }
             Some(_) => {
-                self.editor.echo("Hint: type a label (C-g quits)");
+                self.editor.echo_as_tell("Hint: type a label (C-g quits)");
                 self.tell_typed();
             }
         }

@@ -22,7 +22,7 @@ use super::tiled::{self, Part, pane_id};
 ))]
 mod dress;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-pub(in crate::app) use dress::{Corner, PageDress, page_dresses};
+pub(in crate::app) use dress::{Corner, PageDress, PageTell, page_dresses};
 
 /// A window whose text a page's view covers.
 pub(in crate::app) struct PageDrawn {
@@ -167,7 +167,9 @@ pub(super) fn covered(
         else {
             continue;
         };
-        let floats = list.iter().filter(|pane| pane.layer >= Layer::FLOAT);
+        // A toast over the page is under its chip, which shows it live (ADR 0323).
+        let floats = (list.iter())
+            .filter(|pane| pane.layer >= Layer::FLOAT && !super::toast::under_a_chip(pane.id));
         if floats
             .into_iter()
             .any(|pane| overlap(drawn_over(pane), text))
@@ -316,6 +318,13 @@ mod tests {
         list.push(pane(PaneId(1), below, Layer::FLOAT));
         covered(&editor, &pages, &list, &mut found);
         assert!(found.is_empty());
+        // A toast over a page is under the chip that shows it live (ADR 0323).
+        list.pop();
+        let toast = PaneId(super::super::toast::PAGE_TOAST_PANES);
+        assert!(super::super::toast::under_a_chip(toast));
+        list.push(pane(toast, over, Layer::FLOAT));
+        covered(&editor, &pages, &list, &mut found);
+        assert!(found.is_empty(), "the page stays live");
     }
 
     #[test]

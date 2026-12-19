@@ -75,6 +75,9 @@ pub(super) struct Echo {
     pub(super) withheld: bool,
     /// It says that something failed, so the host draws it as an error (ADR 0301).
     error: bool,
+    /// It says what is being typed, as keys in progress do, so a toast shows it in the keys
+    /// tell (ADR 0323, Q4).
+    tell: bool,
 }
 
 /// `text` as a row of an internal buffer shows it, escaped as in [`log_text`], so that a name
@@ -127,7 +130,7 @@ impl Editor {
                 return;
             }
             if self.shows_secret() || self.passphrase_command || self.agent_near_withheld() {
-                self.set_echo_as(text, false, error);
+                self.set_echo_as(text, false, (error, false));
                 return;
             }
         }
@@ -141,6 +144,7 @@ impl Editor {
             goes_with_the_window: false,
             withheld: false,
             error,
+            tell: false,
         });
         // Last, so that the log and the echo area have it if this panics. Outside a command
         // that is a panic like any other: the hook writes the emergency copies, and the process
@@ -224,37 +228,45 @@ impl Editor {
     /// says nothing, and what waits behind keys in progress is not replaced by what
     /// they echo, such as "Quit", which says less.
     pub fn echo(&mut self, text: impl Into<String>) {
-        self.echo_alone(text.into(), false, false);
+        self.echo_alone(text.into(), false, (false, false));
+    }
+
+    /// As [`Editor::echo`], for text that says what is being typed, as keys in progress do,
+    /// such as a page's hint letters: under toasts it shows in the keys tell (ADR 0323, Q4).
+    pub fn echo_as_tell(&mut self, text: impl Into<String>) {
+        self.echo_alone(text.into(), false, (false, true));
     }
 
     /// As [`Editor::echo`], for text that says something failed, such as an undefined key:
     /// the echo area draws it as an error (ADR 0301).
     pub fn echo_error(&mut self, text: impl Into<String>) {
-        self.echo_alone(text.into(), false, true);
+        self.echo_alone(text.into(), false, (true, false));
     }
 
     /// Shows `text` in the echo area alone, as [`Editor::echo`] does, and leaves it out of
     /// what the control socket and the agent channel read: for text out of a buffer withheld
     /// from agents, such as a native session's recap (ADR 0165).
     pub fn echo_withheld_text(&mut self, text: impl Into<String>) {
-        self.echo_alone(text.into(), true, false);
+        self.echo_alone(text.into(), true, (false, false));
     }
 
     /// [`Editor::echo`]'s rule, the echo `withheld` from the socket whatever it is around.
-    fn echo_alone(&mut self, text: String, withheld: bool, error: bool) {
+    /// `kind` says whether it is an error and whether it is a tell.
+    fn echo_alone(&mut self, text: String, withheld: bool, kind: (bool, bool)) {
         let waiting = !self.keys_in_progress.is_empty() && self.echo.is_some();
         if !waiting && self.command_left_secret != Some(true) {
-            self.set_echo_as(text, withheld, error);
+            self.set_echo_as(text, withheld, kind);
         }
     }
 
-    fn set_echo_as(&mut self, text: String, withheld: bool, error: bool) {
+    fn set_echo_as(&mut self, text: String, withheld: bool, (error, tell): (bool, bool)) {
         let secret = self.shows_secret() || self.passphrase_command;
         self.put_echo(Echo {
             text: capped(text),
             goes_with_the_window: self.shows_secret(),
             withheld: withheld || secret || self.agent_near_withheld(),
             error,
+            tell,
         });
     }
 
@@ -418,7 +430,12 @@ impl Editor {
     pub(super) fn echo_line_is_message(&self, line: &str) -> bool {
         !line.is_empty()
             && self.keys_in_progress.is_empty()
-            && (self.echo.as_ref()).is_some_and(|echo| echo.text == line)
+            && (self.echo.as_ref()).is_some_and(|echo| echo.text == line && !echo.tell)
+    }
+
+    /// Whether the echo line is a message said as a tell, [`Editor::echo_as_tell`].
+    pub(super) fn echo_said_as_tell(&self) -> bool {
+        self.keys_in_progress.is_empty() && self.echo.as_ref().is_some_and(|echo| echo.tell)
     }
 
     /// The internal buffer that keeps every message, one per row, oldest first, as the
@@ -555,6 +572,15 @@ mod tests {
         let mut status = Status::default();
         editor.status_into(editor.tiled().0.id(), &mut status);
         (status.echo_is_message(), status.echo_is_tell())
+    }
+
+    #[test]
+    fn a_message_said_as_a_tell_is_a_tell() {
+        let mut editor = Editor::default();
+        editor.echo_as_tell("Hint: AB");
+        assert_eq!(kinds(&editor), (false, true));
+        editor.echo("Saved");
+        assert_eq!(kinds(&editor), (true, false));
     }
 
     #[test]

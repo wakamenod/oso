@@ -11,14 +11,16 @@
 //! - The chips' font is loaded once for the window's scale, and again when the scale changes.
 //! - A page's overlay is made only while the window has the focus, and kept from then on: a
 //!   page opened while oso is in the background gets its dim and chip when oso is in front.
+//! - Under `[ui] messages = "toast"`, a toast's chip, a panel with an edge, goes at the pixels of
+//!   the cells its toast takes in the page's window (ADR 0323).
 
 use oso_platform::text::TextSystem;
 use oso_platform::window::OverlayChip;
 use oso_render::Face;
 
 use super::super::super::App;
-use super::super::super::draw::{Corner, PageDress, page_dresses};
-use chips::{Picture, Run, paint};
+use super::super::super::draw::{Corner, PageDress, PageTell, page_dresses};
+use chips::{Picture, Run, paint, paint_panel};
 
 mod chips;
 
@@ -28,6 +30,19 @@ pub(in crate::app::browser) struct Dressed {
     /// The dim's colour and how far, or none.
     dim: Option<([u8; 3], f32)>,
     chip: Option<Chip>,
+    tell: Option<TellChip>,
+}
+
+/// A toast's chip as asked for (ADR 0323): its place and size in pixels from the page's top
+/// left, its rows of text in their colours, its fill and its edge's colour, at the window's
+/// scale (its bits).
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct TellChip {
+    rect: [u32; 4],
+    rows: Vec<Vec<(String, [u8; 3])>>,
+    fill: [u8; 3],
+    edge: [u8; 3],
+    scale: u64,
 }
 
 /// A chip as asked for: where, its text in its colours on its fill, for a page `width` pixels
@@ -74,6 +89,7 @@ impl App {
         else {
             return;
         };
+        let grid = view.render_state.pixel_grid();
         let paper = theme.face_srgb(Face::Text).1;
         let fill = theme.face_srgb(Face::Float).1;
         let ink = |face: Face| theme.face_srgb(face).0;
@@ -100,6 +116,8 @@ impl App {
                             scale: scale.to_bits(),
                         }
                     }),
+                tell: (shown.and_then(|dress| dress.tell.as_ref()))
+                    .map(|tell| tell_chip(tell, grid, (fill, &ink), scale)),
             };
             if page.dressed.as_ref() == Some(&wanted) {
                 continue;
@@ -122,25 +140,99 @@ impl App {
                     system: crate::text::load(scale),
                 };
             }
-            match wanted
-                .chip
-                .as_ref()
-                .and_then(|chip| place(&mut *font.system, chip))
-            {
-                Some((x, y, picture)) => child.set_chips(&[OverlayChip {
-                    x,
-                    y,
+            let pictures = pictures(&mut *font.system, &wanted);
+            let chips: Vec<OverlayChip<'_>> = (pictures.iter())
+                .map(|(x, y, picture)| OverlayChip {
+                    x: *x,
+                    y: *y,
                     width: picture.width,
                     height: picture.height,
                     radius: picture.radius,
                     rgba: &picture.rgba,
-                }]),
-                None => child.set_chips(&[]),
-            }
+                })
+                .collect();
+            child.set_chips(&chips);
             page.dressed = Some(wanted);
         }
         dress.dresses = dresses;
     }
+}
+
+/// The toast's chip `tell` asks for, on `fill`, its faces in `ink`'s colours, its place by
+/// `grid`, at `scale`.
+fn tell_chip(
+    tell: &PageTell,
+    grid: oso_core::frame::PixelGrid,
+    (fill, ink): ([u8; 3], &dyn Fn(Face) -> [u8; 3]),
+    scale: f64,
+) -> TellChip {
+    let edge = if tell.error {
+        Face::EchoError
+    } else {
+        Face::FloatEdge
+    };
+    TellChip {
+        rect: pixels(grid, tell),
+        rows: (tell.rows.iter())
+            .map(|row| row.iter().map(|(text, face)| (text.clone(), ink(*face))))
+            .map(Iterator::collect)
+            .collect(),
+        fill,
+        edge: ink(edge),
+        scale: scale.to_bits(),
+    }
+}
+
+/// The pictures of `wanted`'s chips, by `system`, each with its top left over the page: the
+/// status chip's, then the toast's.
+fn pictures(system: &mut dyn TextSystem, wanted: &Dressed) -> Vec<(u32, u32, Picture)> {
+    let status = (wanted.chip.as_ref()).and_then(|chip| place(system, chip));
+    let tell = (wanted.tell.as_ref()).and_then(|tell| {
+        let [x, y, width, height] = tell.rect;
+        let rows: Vec<Vec<Run<'_>>> = (tell.rows.iter())
+            .map(|row| {
+                (row.iter())
+                    .map(|(text, colour)| Run {
+                        text,
+                        colour: *colour,
+                    })
+                    .collect()
+            })
+            .collect();
+        paint_panel(system, &rows, (tell.fill, tell.edge), (width, height))
+            .map(|picture| (x, y, picture))
+    });
+    let tell = tell.map(|(x, y, picture)| {
+        let chip = status.as_ref().map(|(_, top, chip)| (*top, chip.height));
+        (x, under(chip, y), picture)
+    });
+    status.into_iter().chain(tell).collect()
+}
+
+/// Where a toast's chip asked for at `y` starts, under the status chip, its top and height in
+/// `status`: a toast's cells start a row down, but the status chip ends a quarter row past that,
+/// as it stands off the page's top (ADR 0323, section 1).
+fn under(status: Option<(u32, u32)>, y: u32) -> u32 {
+    status.map_or(y, |(top, height)| y.max(top + height))
+}
+
+/// Where `tell`'s panel goes over its page, in pixels from the page's top left, by `grid`, the
+/// window's: its left, top, width and height.
+fn pixels(grid: oso_core::frame::PixelGrid, tell: &PageTell) -> [u32; 4] {
+    let origin = grid.rect(oso_core::frame::CellRect {
+        row: 0,
+        column: 0,
+        rows: 1,
+        columns: 1,
+    });
+    let rect = grid.rect(tell.cells);
+    let whole = |pixels: f32| pixels.round().max(0.0) as u32;
+    [
+        whole(rect.x - origin.x),
+        whole(rect.y - origin.y),
+        whole(rect.width),
+        whole(rect.height),
+    ]
 }
 
 /// `chip`'s picture, by `system`, and where it goes over its page: its top left, in pixels from

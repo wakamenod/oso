@@ -6,12 +6,12 @@
 
 use oso_core::buffer::{PageKeys, PageLine, PageSecurity};
 use oso_core::editor::{AgentChannel, DictationMark, Editor};
-use oso_core::frame::{FrameSize, Way, WindowLine};
+use oso_core::frame::{CellRect, FrameSize, Way, WindowLine};
 use oso_core::window::WindowId;
 use oso_render::Face;
 
 use super::super::super::tiled::statuses_into;
-use super::{Corner, PageDress, page_dresses};
+use super::{Corner, PageDress, page_dresses, selected_chip};
 
 /// A frame of 160 columns under `line`, a file's window on the left and a page's on the right,
 /// the page's selected if `page_selected`: the editor, and the page's window.
@@ -163,4 +163,55 @@ fn one_window_is_never_dimmed() {
     editor.show(page);
     let dresses = dresses(&editor, 0.3);
     assert!(!dresses[0].dimmed);
+}
+
+/// Under toasts, a message over the selected page is a toast's chip at the top right of its
+/// text, below the status chip's row; an error has its edge and the text `✕`; a tell, as the
+/// hint letters, is at the bottom left; and nothing under `"echo"` (ADR 0323).
+#[test]
+fn under_toasts_the_selected_pages_message_and_tell_are_a_toasts_chip() {
+    let (mut editor, page) = frame(WindowLine::Header, true, PageSecurity::Https);
+    let area = editor.frame().regions(page).unwrap().text;
+    editor.echo("Saved");
+    assert_eq!(dresses(&editor, 0.0)[0].tell, None, "not under echo");
+    editor.set_toasts(true);
+    let tell = dresses(&editor, 0.0)[0].tell.clone().expect("a chip");
+    let rows: Vec<String> = tell.rows.iter().map(|row| text(row)).collect();
+    assert_eq!(rows, ["Saved"]);
+    assert!(!tell.error);
+    let at = tell.cells;
+    assert_eq!(at.row, 1, "below the status chip's row");
+    assert_eq!(
+        at.column + at.columns,
+        area.columns - 1,
+        "a column in from the right"
+    );
+    assert_eq!((at.rows, at.columns), (1, "Saved".len() + 2));
+
+    editor.echo_error("C-x C-z is undefined");
+    let tell = dresses(&editor, 0.0)[0].tell.clone().unwrap();
+    assert!(tell.error);
+    assert_eq!(tell.rows[0][0], ("✕ ".to_owned(), Face::EchoError));
+
+    editor.echo_as_tell("Hint: AB");
+    let tell = dresses(&editor, 0.0)[0].tell.clone().unwrap();
+    assert_eq!(
+        tell.cells,
+        CellRect {
+            row: area.rows - 1,
+            column: 1,
+            rows: 1,
+            columns: "Hint: AB".len() + 2,
+        },
+        "the bottom left"
+    );
+}
+
+#[test]
+fn under_toasts_the_selected_pages_chip_starts_with_the_warnings() {
+    let mut status = oso_core::editor::Status::default();
+    status.space = "main".into();
+    let spans = selected_chip(&status, "⚠ docks hidden  ", false);
+    assert_eq!(spans[0], ("⚠ docks hidden  ".to_owned(), Face::Warning));
+    assert_eq!(text(&spans), "⚠ docks hidden  main");
 }

@@ -168,8 +168,8 @@ pub struct Status {
     /// [`Self::echo`] is a message or a jump's line, which a toast may show (ADR 0301): not
     /// keys in progress, an undo's progress or isearch's line.
     echo_message: bool,
-    /// [`Self::echo`] is keys in progress or an undo's progress, which the keys tell may show
-    /// (ADR 0301, B2).
+    /// [`Self::echo`] is keys in progress, an undo's progress or a message said as a tell,
+    /// which the keys tell may show (ADR 0301, B2; ADR 0323).
     echo_tell: bool,
     /// `*Messages*` is in view at this revision, so that a message repeated there asks
     /// for a frame though the echo area stays the same.
@@ -226,10 +226,10 @@ impl Status {
         self.echo_message
     }
 
-    /// Whether [`Self::echo`] is keys in progress or an undo's progress, which
-    /// `[ui] messages = "toast"` shows in a small tell at the bottom left of the window, not on
-    /// the echo row (ADR 0301, B2). isearch's and query-replace's lines are neither this nor a
-    /// message.
+    /// Whether [`Self::echo`] is keys in progress, an undo's progress or a message said as a
+    /// tell, such as a page's hint letters (ADR 0323), which `[ui] messages = "toast"` shows in
+    /// a small tell at the bottom left of the window, not on the echo row (ADR 0301, B2).
+    /// isearch's and query-replace's lines are neither this nor a message.
     pub fn echo_is_tell(&self) -> bool {
         self.echo_tell
     }
@@ -530,7 +530,7 @@ impl Editor {
         let cells = name_cells(status, named, note, others, columns);
         push_name(&mut status.name, named, marker, cells);
 
-        status.warnings_on_echo_row = regions.header.rows == 0 && window.docked().is_none();
+        status.warnings_on_echo_row = self.warnings_on_echo_row(window, buffer, &regions);
         self.echo_into(status);
         status.messages_in_view =
             (window.buffer() == self.messages_buffer).then(|| buffer.revision());
@@ -620,6 +620,35 @@ mod tests {
         let mut editor = Editor::with_buffer(Buffer::from_text("notes.md", text));
         editor.set_view_size(ViewSize::new(10, 80));
         editor
+    }
+
+    /// A selected page has no status row, so the echo row has the frame's warnings, but under
+    /// toasts its status chip starts with them (ADR 0323, Q1).
+    #[test]
+    fn a_selected_pages_warnings_leave_the_echo_row_under_toasts() {
+        let mut editor = editor("");
+        editor.set_frame_size(FrameSize {
+            rows: 20,
+            columns: 80,
+        });
+        editor.set_window_line(crate::frame::WindowLine::Header);
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        assert!(status(&editor).warnings_on_echo_row);
+        editor.set_toasts(true);
+        assert!(!status(&editor).warnings_on_echo_row);
+        // Another window keeps them on the row.
+        editor.show(editor.messages_buffer());
+        assert_eq!(
+            status(&editor).warnings_on_echo_row,
+            editor
+                .frame()
+                .regions(editor.tiled().0.id())
+                .unwrap()
+                .header
+                .rows
+                == 0
+        );
     }
 
     /// An editor showing a file judged ordinary.
