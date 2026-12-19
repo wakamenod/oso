@@ -893,20 +893,20 @@ mod tests {
 
     /// The placeholder's pane of a frame of `editor`: where it is, over which background, and
     /// its text and face.
-    fn placeholder(editor: &Editor, window: WindowId, hint: [&str; 3]) -> Option<Shown> {
-        placeholder_with(editor, window, (hint, None))
+    fn placeholder(editor: &Editor, window: WindowId) -> Option<Shown> {
+        placeholder_with(editor, window, None)
     }
 
     /// As [`placeholder`], with `suggested` the suggestion of the window's composer.
     fn placeholder_with(
         editor: &Editor,
         window: WindowId,
-        (hint, suggested): ([&str; 3], Option<&str>),
+        suggested: Option<&str>,
     ) -> Option<Shown> {
         let (terminals, bands) = (Terminals::default(), SpaceBands::default());
         let its = editor.window_by_id(window)?.buffer();
         let takes = "   (C-c C-s takes it)";
-        let natives = NativeSessions::saying(hint, takes, suggested.map(|text| (its, text)));
+        let natives = NativeSessions::saying(takes, suggested.map(|text| (its, text)));
         let shown = (editor, &terminals, &bands, Some(&natives));
         let statuses = statuses(editor);
         with_frame(shown, None, &statuses, &mut Cells::default(), |panes| {
@@ -932,52 +932,47 @@ mod tests {
             let _ = editor.apply_edits(id, &[edit]);
         };
         let (mut editor, docked) = composer("");
-        let hint = ["Write to Claude"; 3];
+        let hint = "Write to Claude";
         let text = editor.regions(docked).unwrap().text;
         let region = CellRect {
             column: text.column + 1,
             columns: text.columns - 1,
             ..text
         };
-        let wanted = (region, None, vec![(hint[0].to_owned(), Face::Prompt)]);
-        let shown = placeholder(&editor, docked, hint);
+        let wanted = (region, None, vec![(hint.to_owned(), Face::Prompt)]);
+        let shown = placeholder(&editor, docked);
         assert_eq!(shown, Some(wanted.clone()), "not selected");
         let host = editor.window().id();
-        assert_eq!(placeholder(&editor, host, hint), None, "the transcript");
+        assert_eq!(placeholder(&editor, host), None, "the transcript");
 
         editor.select_window(docked);
-        assert_eq!(placeholder(&editor, docked, hint), Some(wanted.clone()));
+        assert_eq!(placeholder(&editor, docked), Some(wanted.clone()));
         assert!(editor.current().1.text().is_empty());
         // An input method's text, and the person's.
         editor.set_preedit(Some(oso_core::display_map::Preedit::new("か".into(), None)));
-        assert_eq!(placeholder(&editor, docked, hint), None, "composing");
+        assert_eq!(placeholder(&editor, docked), None, "composing");
         editor.set_preedit(None);
-        assert_eq!(placeholder(&editor, docked, hint), Some(wanted.clone()));
+        assert_eq!(placeholder(&editor, docked), Some(wanted.clone()));
         type_in(&mut editor, 0..0, "x");
-        assert_eq!(placeholder(&editor, docked, hint), None, "typed");
+        assert_eq!(placeholder(&editor, docked), None, "typed");
         type_in(&mut editor, 0..1, "");
-        assert_eq!(placeholder(&editor, docked, hint), Some(wanted));
+        assert_eq!(placeholder(&editor, docked), Some(wanted));
     }
 
-    /// A narrow window leaves the placeholder's last parts out, whole; the first is cut.
+    /// A narrow window's pane cuts the placeholder, which names no key (ADR 0308, as amended).
     #[test]
-    fn a_narrow_windows_placeholder_leaves_whole_parts_out() {
+    fn a_narrow_windows_placeholder_is_cut_by_its_pane() {
         let (mut editor, docked) = composer("");
-        let forms = ["Write · a b · c", "Write · a b", "Write"];
         let mut at = |columns: usize| {
             // The mark's two cells and the cursor's come before it, and the float's two on each
             // side: a cell in from the window, and a cell in from its edge (ADR 0308).
             let columns = columns + 7;
             editor.set_frame_size(FrameSize { rows: 24, columns });
-            let (region, _, spans) = placeholder(&editor, docked, forms).unwrap();
+            let (region, _, spans) = placeholder(&editor, docked).unwrap();
             assert_eq!(region.columns, columns - 7);
             spans[0].0.clone()
         };
-        assert_eq!(at(15), "Write · a b · c");
-        assert_eq!(at(14), "Write · a b");
-        assert_eq!(at(11), "Write · a b");
-        assert_eq!(at(10), "Write");
-        assert_eq!(at(4), "Write", "cut by its pane");
+        assert_eq!([80, 15, 4].map(&mut at), ["Write to Claude"; 3]);
     }
 
     /// A session's suggestion shows over the hint in an empty composer, with the key that takes
@@ -985,9 +980,8 @@ mod tests {
     #[test]
     fn a_suggestion_shows_in_the_placeholder_until_anything_is_typed() {
         let (mut editor, docked) = composer("");
-        let hint = ["Write to Claude"; 3];
         let says = |editor: &Editor| {
-            let shown = placeholder_with(editor, docked, (hint, Some("run the tests")));
+            let shown = placeholder_with(editor, docked, Some("run the tests"));
             shown.map(|(_, _, spans)| spans.iter().map(|span| &span.0[..]).collect::<String>())
         };
         let wanted = Some("run the tests   (C-c C-s takes it)".to_owned());
@@ -1017,11 +1011,10 @@ mod tests {
     #[test]
     fn a_narrow_window_cuts_the_suggestion_never_its_key() {
         let (mut editor, docked) = composer("");
-        let hint = ["Write · a b", "Write", "W"];
         let mut at = |columns: usize, text: &str| {
             let columns = columns + 7;
             editor.set_frame_size(FrameSize { rows: 24, columns });
-            let shown = placeholder_with(&editor, docked, (hint, Some(text))).unwrap();
+            let shown = placeholder_with(&editor, docked, Some(text)).unwrap();
             let spans = shown.2.iter().map(|span| &span.0[..]);
             spans.collect::<String>()
         };
@@ -1030,10 +1023,9 @@ mod tests {
         assert_eq!(at(36, text), "Write to Claude   (C-c C-s takes it)");
         assert_eq!(at(35, text), "Write to Clau…   (C-c C-s takes it)");
         assert_eq!(at(29, text), "Write t…   (C-c C-s takes it)");
-        assert_eq!(at(28, text), "Write · a b", "fewer than eight cells");
-        assert_eq!(at(10, text), "Write");
+        assert_eq!(at(28, "run the tests"), text, "fewer than eight cells");
         assert_eq!(at(23, "go"), "go   (C-c C-s takes it)", "short and whole");
-        assert_eq!(at(22, "go"), "Write · a b");
+        assert_eq!(at(22, "go"), text);
         // Whole characters, two cells each.
         assert_eq!(at(29, "テストを実行"), "テスト…   (C-c C-s takes it)");
     }
@@ -1043,22 +1035,18 @@ mod tests {
     #[test]
     fn no_placeholder_in_a_secret_composer_or_another_buffer() {
         let (mut editor, docked) = composer("");
-        assert!(placeholder(&editor, docked, ["hint"; 3]).is_some());
+        assert!(placeholder(&editor, docked).is_some());
         let host = editor.window().buffer();
         let plain = editor.add_buffer(Buffer::from_text("plain", ""));
         editor.set_dock(host, oso_core::window::DockSlot::Composer, Some(plain));
-        assert_eq!(
-            placeholder(&editor, docked, ["hint"; 3]),
-            None,
-            "no composer"
-        );
+        assert_eq!(placeholder(&editor, docked), None, "no composer");
         // As `suggesting`'s test makes one.
         let mut secret = Buffer::visiting(std::path::PathBuf::from("/tmp/.env"));
         secret.set_mode(Mode::Composer);
         assert!(secret.is_secret() && secret.text().is_empty());
         let secret = editor.add_buffer(secret);
         editor.set_dock(host, oso_core::window::DockSlot::Composer, Some(secret));
-        assert_eq!(placeholder(&editor, docked, ["hint"; 3]), None, "secret");
+        assert_eq!(placeholder(&editor, docked), None, "secret");
     }
 
     #[test]

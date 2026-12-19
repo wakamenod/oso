@@ -1,6 +1,7 @@
 //! A native session's footer (ADR 0165, the look, part G2; ADR 0170): the row under what is docked
 //! in its window, the permission mode and its key at the left and the model at the right. It is
 //! drawn, and is no text of a buffer's, so nothing that reads a buffer or goes to a window meets it.
+//! While the composer floats, its place is inside the float, and `composer::said` draws it.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
@@ -18,14 +19,13 @@ use super::composer::is_composer;
 use super::{Part, pane_id};
 use crate::app::draw::reuse;
 use crate::app::sessions::NativeSessions;
-use crate::sessions::native::footer::Tone;
+use crate::sessions::native::footer::{SIDE, Tone};
 
 /// What the footer starts with: its words are in line with the composer's text.
 const INDENT: &str = "  ";
 /// The blank column after the model.
 const MARGIN: usize = 1;
-/// What says a side question's answer waits to be seen, and what sets it apart from the model.
-const SIDE: &str = "btw ✓";
+/// What sets a side question's mark apart from the model.
 const SIDE_GAP: &str = "  ";
 
 /// A window's footer: where it is, the spans at its left, and the model's at its right and the
@@ -43,22 +43,13 @@ pub(in crate::app::draw) struct Room {
 }
 
 /// The face of a mode of kind `tone`, on the text's background.
-fn face(tone: Tone) -> Face {
+pub(super) fn face(tone: Tone) -> Face {
     match tone {
         Tone::Quiet => Face::Prompt,
         Tone::Edits => Face::SessionCode,
         Tone::Plan => Face::DiagnosticInfo,
         Tone::Auto => Face::Warning,
         Tone::Alarm => Face::DiagnosticError,
-    }
-}
-
-/// The face of a composer's float's edge in a mode of kind `tone` (ADR 0305): the mode's, but
-/// for a quiet one, whose float keeps the edge every float has.
-pub(in crate::app::draw) fn edge_face(tone: Tone) -> Face {
-    match tone {
-        Tone::Quiet => Face::FloatEdge,
-        tone => face(tone),
     }
 }
 
@@ -77,7 +68,7 @@ pub(in crate::app::draw) fn rows<'a>(
     rows
 }
 
-/// The footer of window `id`, if it shows one.
+/// The footer of window `id`, if it shows one under its docks.
 fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option<Row<'a>> {
     // None while `C-x b` previews another buffer behind its float there (ADR 0232); a list's
     // place is in its own (ADR 0233).
@@ -86,6 +77,9 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
     }
     let region = editor.frame().footer(id)?;
     let host = editor.window_by_id(id)?.buffer();
+    if super::composer::band_of(editor, host).is_some() {
+        return None;
+    }
     let footer = natives.footer(host)?;
     // The key is the composer's: none while its place is another's.
     let composer =
@@ -178,13 +172,19 @@ pub(super) fn panes<'a>(rows: &'a [Row<'a>], lines: &'a [Lines<'a>], list: &mut 
     }
 }
 
-/// What the first footer of a frame says, its model after it, for the dev socket.
+/// What the first footer of a frame says, its model after it, for the dev socket: under a
+/// window's docks, or inside its composer's float.
 #[cfg(feature = "dev")]
 pub(in crate::app::draw) fn said(editor: &Editor, natives: &NativeSessions) -> Option<String> {
-    let rows = rows(editor, Some(natives), &mut Room::default());
-    let (_, _, left, (right, _)) = rows.first()?;
     let text = |spans: &[Span<'_>]| spans.iter().map(|span| span.text).collect::<String>();
-    Some(format!("{}  {}", text(left).trim(), text(right)))
+    (editor.frame().windows().iter()).find_map(|(id, _)| {
+        let Some((_, _, left, (right, _))) = row(editor, natives, *id) else {
+            let host = editor.window_by_id(*id)?.buffer();
+            editor.frame().footer(*id)?;
+            return super::composer::said::footer(editor, natives, host);
+        };
+        Some(format!("{}  {}", text(&left).trim(), text(&right)))
+    })
 }
 
 #[cfg(test)]

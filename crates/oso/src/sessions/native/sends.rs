@@ -1,5 +1,5 @@
 //! What the composer's send key does now, said before it is pressed (ADR 0305, ADR 0308): the
-//! mark on the composer's first row and the words on its float's bottom edge, both from
+//! mark on the composer's first row and the words in its float, under its text, both from
 //! [`outcome`], so that they cannot disagree. These are the outcomes oso has today; steering
 //! (ADR 0303) and a request that takes the composer's text come with rows of their own.
 //!
@@ -93,7 +93,7 @@ pub struct SendKeys {
     pub cancel: Option<String>,
 }
 
-/// A piece of what the edge says.
+/// A piece of what is said.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Piece {
     /// A key, in the key face.
@@ -104,12 +104,22 @@ pub enum Piece {
     Warning(&'static str),
 }
 
-/// A part of what the edge says: the first always shows, the others while there is room.
+impl Piece {
+    /// Its text.
+    pub fn text(&self) -> &str {
+        match self {
+            Self::Key(text) | Self::Words(text) => text,
+            Self::Warning(text) => text,
+        }
+    }
+}
+
+/// A part of what is said, which shows whole or not at all.
 pub type Part = Vec<Piece>;
 
-/// What the composer's float's bottom edge says `C-c C-c` does (ADR 0305), with `keys`, for
-/// `outcome` and a composer that is `secret` or not. Nothing when the send key is unbound and
-/// the queue is not full.
+/// What the row under a composer's text says `C-c C-c` does (ADR 0305; ADR 0308, as amended), with
+/// `keys`, for `outcome` and a composer that is `secret` or not. Nothing when the send key is
+/// unbound and the queue is not full.
 pub fn words(outcome: Outcome, secret: bool, keys: &SendKeys) -> Vec<Part> {
     if outcome == Outcome::Full && !secret {
         return vec![vec![Piece::Warning("queue full")]];
@@ -155,13 +165,9 @@ pub fn words(outcome: Outcome, secret: bool, keys: &SendKeys) -> Vec<Part> {
 }
 
 /// The text of `part`, as one string.
+#[cfg(test)]
 pub fn text_of(part: &[Piece]) -> String {
-    part.iter()
-        .map(|piece| match piece {
-            Piece::Key(text) | Piece::Words(text) => text.as_str(),
-            Piece::Warning(text) => text,
-        })
-        .collect()
+    part.iter().map(Piece::text).collect()
 }
 
 #[cfg(test)]

@@ -4,7 +4,8 @@
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
-//! - A window's text, gutter, sign column, placeholder, footer and modeline are dimmed; its
+//! - A window's text, gutter, sign column, placeholder, footer, what its composer says and modeline
+//!   are dimmed; its
 //!   divider and a dock's rules draw no glyph, and a page's line is a page's, which is never
 //!   dimmed.
 
@@ -15,7 +16,7 @@ use oso_render::Pane;
 use super::ids::{Part, pane_id};
 
 /// The parts of a window a window not in use dims.
-const DIMMED: [Part; 7] = [
+const DIMMED: [Part; 8] = [
     Part::Text,
     Part::Gutter,
     Part::Modeline,
@@ -23,6 +24,7 @@ const DIMMED: [Part; 7] = [
     Part::Placeholder,
     Part::Footer,
     Part::Model,
+    Part::Said,
 ];
 
 /// Dims `dim` of the way the panes of `panes` of each tiled window not in use.

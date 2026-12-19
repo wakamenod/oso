@@ -144,7 +144,8 @@ impl Editor {
         };
         // A terminal's grid is its program's to mark (ADR 0120), and its copy draws as it
         // (ADR 0268).
-        if buffer.drawn_as_terminal() {
+        // A composer is a field to write in, its own frame around it (ADR 0308, as amended).
+        if buffer.drawn_as_terminal() || buffer.mode() == Mode::Composer {
             return None;
         }
         let line = window.cursor_point(&buffer.display()).row;

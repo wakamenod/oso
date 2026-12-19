@@ -1,6 +1,7 @@
 //! A native session's composer as its window is drawn (ADR 0170, ADR 0308): a float over the bottom
-//! of its transcript's text, in the one frame every float has (ADR 0299), filled as a prompt is,
-//! its text and gutter over that panel.
+//! of its transcript's text, in the one frame every float has (ADR 0299), on the text's background,
+//! its text and gutter over that panel, and under its text the session's footer with what its send
+//! key does.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
@@ -13,7 +14,7 @@
 //! - A hidden draft's pill and the mark of rows below are floats of their own, on the floats'
 //!   layers; another float over them, such as a call's questions, hides them whole.
 
-use oso_core::buffer::Mode;
+use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::{DockSlot, WindowId};
@@ -81,6 +82,17 @@ pub(super) fn float_of(editor: &Editor, id: WindowId) -> Option<CellRect> {
     editor.frame().floated(id)
 }
 
+/// The cells of `host`'s session's footer where it is inside its composer's float, under its text
+/// (ADR 0308, as amended): none while the composer does not float, or has no room for it.
+pub(super) fn band_of(editor: &Editor, host: BufferId) -> Option<CellRect> {
+    let composer = editor.dock_window(host, DockSlot::Composer)?;
+    let float = float_of(editor, composer).filter(|_| is_composer(editor, composer))?;
+    let row = editor.frame().footer(editor.dock_carrier(host)?)?;
+    (float.row..float.row + float.rows)
+        .contains(&row.row)
+        .then_some(row)
+}
+
 /// The layer of window `id`'s text, gutter and placeholder: over its panel if it floats, else as
 /// a tiled window's, its placeholder just over its text.
 pub(super) fn layers_of(editor: &Editor, id: WindowId) -> [Layer; 2] {
@@ -90,9 +102,9 @@ pub(super) fn layers_of(editor: &Editor, id: WindowId) -> [Layer; 2] {
     }
 }
 
-/// Pushes the panel of docked window `id`, if it floats: the float's frame around its cells, in the
-/// prompt's fill, its shadow reaching into its host's gutter and text, its edge in its mode's
-/// colour; and the words on its edge, as `drawn` has them.
+/// Pushes the panel of docked window `id`, if it floats: the float's frame around its cells, on the
+/// text's background, its shadow reaching into its host's gutter and text, its edge lit while its
+/// keys go to it; and the row under its text, as `drawn` has it.
 pub(super) fn panel_pane<'a>(
     editor: &Editor,
     drawn: &Drawn<'a>,
@@ -127,10 +139,9 @@ pub(super) fn panel_pane<'a>(
             keys: &[],
             selected: None,
             marked: None,
-            // A place to write in, as a prompt's answer is (ADR 0308, Q2).
-            fill: FloatFill::Prompt,
-            edge: said::edge_face(editor, drawn.natives, id),
-            chips: said::chips(drawn.said.0, id),
+            fill: FloatFill::Composer,
+            edge: said::edge_face(editor, drawn.looks.focused, id),
+            chips: &[],
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,
@@ -142,8 +153,8 @@ pub(super) fn panel_pane<'a>(
 }
 
 /// The composer of the session the selected tiled window shows, for the dev socket: whether the
-/// person hid it, its send's mark, its float's cells, its pill, its bottom edge's words, and the
-/// mark of rows below its transcript's view in the window that carries it.
+/// person hid it, its send's mark, what shows of what its send does, its float's cells, its pill,
+/// and the mark of rows below its transcript's view in the window that carries it.
 #[cfg(feature = "dev")]
 pub(in crate::app::draw) fn dev_state(
     editor: &Editor,
@@ -159,8 +170,8 @@ pub(in crate::app::draw) fn dev_state(
     };
     let rect = |c: CellRect| json!({ "row": c.row, "column": c.column, "rows": c.rows, "columns": c.columns });
     let rows = said::rows(editor, Some(natives));
-    let bottom = (rows.iter().find(|(id, _, _)| *id == composer))
-        .map(|(_, _, spans)| spans.iter().map(|span| span.text).collect::<String>());
+    let sends = (rows.iter().find(|row| row.id == composer))
+        .map(|row| row.right.1.iter().map(|span| span.text).collect::<String>());
     let pill = (pill::pills(editor, Some(natives)).into_iter())
         .find(|pill| pill.host == host)
         .map(|pill| json!({ "text": pill.text, "rect": rect(pill.cells) }));
@@ -175,7 +186,7 @@ pub(in crate::app::draw) fn dev_state(
         "rect": editor.frame().floated(composer).map(rect),
         "pill": pill,
         "below": below,
-        "edges": { "bottom": bottom },
+        "sends": sends,
     })
 }
 

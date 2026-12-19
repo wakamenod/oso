@@ -3,7 +3,7 @@
 //! Must not depend on: the editor; plain layouts of one window.
 
 use super::{ABOVE_FLOAT, DockAsk, HOST_LEAST};
-use crate::frame::{FrameLayout, FrameSize, Part, Splits, layout_into, single};
+use crate::frame::{CellRect, FrameLayout, FrameSize, Part, Splits, layout_into, single};
 use crate::window::WindowId;
 
 /// One window of `rows` rows of text and a modeline, 80 columns, with a gutter of 4.
@@ -111,7 +111,7 @@ fn floating(strip: usize, card: usize, composer: usize) -> [DockAsk; 3] {
 }
 
 #[test]
-fn a_floating_dock_lies_over_the_hosts_text_above_the_carved_ones_and_the_footer() {
+fn a_floating_dock_lies_over_the_hosts_text_above_the_carved_ones_with_the_footer_inside() {
     let mut frame = host(30);
     let before = *frame.regions(HOST).unwrap();
     let modeline = before.header;
@@ -119,15 +119,15 @@ fn a_floating_dock_lies_over_the_hosts_text_above_the_carved_ones_and_the_footer
     let host = *frame.regions(HOST).unwrap();
     assert_eq!(
         host.text.rows,
-        30 - 4,
-        "a strip, a card and the footer: none for the float"
+        30 - 3,
+        "a strip and a card: none for the float, or the footer in it"
     );
     let strip = frame.regions(WindowId::new(1)).unwrap().text;
     let card = frame.regions(WindowId::new(2)).unwrap().text;
     let footer = frame.footer(HOST).unwrap();
-    let tops = [strip, card, footer, modeline].map(|rect| rect.row);
+    let tops = [strip, card, modeline].map(|rect| rect.row);
     let first = host.text.row + host.text.rows;
-    assert_eq!(tops, [0, 1, 3, 4].map(|row| first + row));
+    assert_eq!(tops, [0, 1, 3].map(|row| first + row));
     // Over the host's last rows: its text and an edge row above and below, a cell in from the
     // host's gutter and text on each side, and its text a cell in from its edge.
     let float = frame.floated(WindowId::new(3)).unwrap();
@@ -136,9 +136,17 @@ fn a_floating_dock_lies_over_the_hosts_text_above_the_carved_ones_and_the_footer
         first,
         "its bottom edge on the strip's top"
     );
-    assert_eq!((float.rows, float.column, float.columns), (5, 1, 78));
+    assert_eq!((float.rows, float.column, float.columns), (6, 1, 78));
     let composer = *frame.regions(WindowId::new(3)).unwrap();
     assert_eq!((composer.text.row, composer.text.rows), (float.row + 1, 3));
+    // The footer is under its text, as wide as its gutter and text.
+    let under = CellRect {
+        row: float.row + 4,
+        column: 2,
+        rows: 1,
+        columns: 76,
+    };
+    assert_eq!(footer, under);
     assert_eq!((composer.gutter.column, composer.gutter.columns), (2, 2));
     assert_eq!((composer.text.column, composer.text.columns), (4, 74));
     assert_eq!(composer.origin(), host.origin(), "its host's grid");
@@ -169,7 +177,11 @@ fn a_floating_dock_lies_over_the_hosts_text_above_the_carved_ones_and_the_footer
         "the host's beside it"
     );
     assert_eq!(hit(float.row - 1, 40), Some((0, Part::Text)));
-    assert_eq!(hit(footer.row, 40), Some((0, Part::Footer)));
+    assert_eq!(
+        hit(footer.row, 40),
+        Some((3, Part::Padding)),
+        "the float's, not its host's"
+    );
     assert!(frame.docks_hidden().is_empty());
     // Laid out again, with no docks, none is left over.
     let (size, splits) = (frame.size(), Splits::new(HOST));
@@ -202,10 +214,16 @@ fn a_short_host_shrinks_the_float_then_hides_it_and_keeps_the_carved_docks() {
             let host = frame.regions(HOST).unwrap().text;
             assert!(float.row >= host.row + ABOVE_FLOAT, "{rows}");
             assert_eq!(float.row + float.rows, host.row + host.rows, "{rows}");
+            let footer = usize::from(has.1);
+            assert_eq!(float.rows, text(3) + 2 + footer, "{rows}: the footer in it");
         }
         if docked {
-            let total = text(0) + text(1) + text(2) + usize::from(has.1);
-            assert_eq!(total, rows, "every row is one's, the float's none");
+            let carved = has.1 && float.is_none();
+            let total = text(0) + text(1) + text(2) + usize::from(carved);
+            assert_eq!(
+                total, rows,
+                "every row is one's, the float's and its footer's none"
+            );
             assert!(text(0) >= HOST_LEAST);
         }
         seen.push(has);

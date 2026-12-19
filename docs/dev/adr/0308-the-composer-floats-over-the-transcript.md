@@ -6,7 +6,8 @@
   below. "The draft is not carried" amended by ADR 0165's "Drafts across `oso-restart`, as
   amended" (2026-12-15), below. Q9's rows amended by "A row between the end and the float, as
   amended" (2026-12-15), below. "A mark of the rows below the view, as amended" (2026-12-15),
-  below. "Point stays above the float, as amended" (2026-12-15), below.
+  below. "Point stays above the float, as amended" (2026-12-15), below. Q2, Q3 and the footer's
+  and the words' places amended by "One row under its text, as amended" (2026-12-19), below.
 - Date: 2026-12-13
 
 ## Context
@@ -446,3 +447,55 @@ What holds now, in the window the composer floats over:
 out, and `Editor::rows_seen` gives `M-r` the rows: a public-API line approved with this
 amendment. The follow unit tests check the wheel, `M-v`, `C-v` and a moved cursor. No e2e flow
 changes.
+
+## One row under its text, as amended
+
+Amended on 2026-12-19, the author's choices, through the orchestrator, from pictures of the app. The
+words on the float's bottom edge were drawn over the line of the edge and close over the footer's
+row under it, the keys were named three times (the placeholder, the edge and the footer), and the
+edge in the mode's colour did not say whether the keys typed go to the composer or the transcript.
+
+What holds now:
+
+- **The footer is inside the float,** one row under the composer's text and above its bottom edge,
+  while the float shows and the host has a row for it: the mode and its key, a side question's
+  `btw ✓` (ADR 0239) and the model at the left, in line with the text, and what the send key does
+  (ADR 0305's table) at the right, all its parts while there is room. Nothing is written on the
+  float's edge or under it. The float is a row higher for it, so its least height is 4 rows.
+
+  ```
+   … the transcript's rows …
+   ╭───────────────────────────────────────────────────────────────────╮
+   │ › Write to Claude                                                 │
+   │   ⏸ manual mode on (S-TAB to cycle) · Opus 5.5      C-c C-c sends │
+   ╰───────────────────────────────────────────────────────────────────╯
+  ```
+
+- **The rows above the float are those they were:** the footer took a row of the host before, and
+  the float takes it now. While the float is hidden, by a short host or by the person, the footer is
+  under the carved docks as before, with the model at the right edge. A short host gives the footer
+  up first, as before.
+- **In a narrow window its parts give way whole,** and the two sides never meet: the mode's key goes
+  first, then the send key's parts from the last, then the model, then where the mode was set or
+  that it is being changed, then the side question's mark. The mode stays. That a send takes nothing (`queue full`, `secret`) goes
+  after the model, its words of warning last. With no mode to say, the model stays.
+- **With no mode said yet,** the footer says none, where it said `mode not known`. A mode that cannot
+  be shown is still said in red.
+- **Its fill is the transcript's background** (Q2 was the prompt's), so that the edge alone sets it
+  apart, and it has no band on its current line.
+- **Its edge says who has the keys** (Q3 was the mode's colour): the blue of a card in use (ADR 0298)
+  while they go to the composer and oso has the focus, else the quiet edge of a card. The mode's
+  colour is its words' alone.
+- **An empty composer says only `Write to Claude`,** or its session's prompt suggestion and the key
+  that takes it.
+- **How it is drawn:** the float's box is drawn a third of a row inside its cells at the top and the
+  bottom, and the footer's row a fifth of a row down, both from the row's height, so that the text
+  has room around it at any font size. The cells, and what a press in them reaches, are whole rows: a
+  press or a wheel on the footer is the composer's, as on its edges.
+- **A window not in use** (ADR 0298) dims all of the row, with what the send key does among it.
+- **The dev socket:** `get-state`'s `composer.sends` is what shows of what the send key does, in the
+  place of `composer.edges.bottom`; `footer` is as it was, wherever the footer is.
+- **Public items:** `oso_render::FloatFill::Composer` and `oso_render::PaneRows::Lowered`.
+
+A waiting request's line stays under the float in this change; the author chose that it be answered
+in this row, which is a change of its own.

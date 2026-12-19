@@ -49,6 +49,10 @@ pub enum FloatFill {
     Surface,
     /// A buffer's or a terminal's float: the text's background, as its rows are a buffer's.
     Content,
+    /// A session's composer: the text's background too, its box drawn a third of a row inside
+    /// its cells at the top and the bottom, so that it is even around its text (ADR 0308, as
+    /// amended).
+    Composer,
 }
 
 /// The top or the bottom edge of a float's panel.

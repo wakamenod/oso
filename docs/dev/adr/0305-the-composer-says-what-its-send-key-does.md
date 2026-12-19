@@ -1,7 +1,9 @@
 # 0305. The composer says what its send key does, and its edge takes the mode's colour
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): Q1 and Q3 by ADR 0308's
-  Q1 and Q3; Q2 (a), Q4 (a).
+  Q1 and Q3; Q2 (a), Q4 (a). The words' place, the edge's colour and the placeholder are amended by
+  ADR 0308's "One row under its text, as amended" (2026-12-19): the words are in a row inside the
+  float, the edge says who has the keys, and the placeholder names none.
 - Date: 2026-12-13
 
 ## Context

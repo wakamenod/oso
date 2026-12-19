@@ -197,3 +197,29 @@ fn a_chip_on_the_frame_s_top_row_stays_on_its_cells() {
     assert_eq!(PaneRows::OnEdge(Edge::Top).down(4, 20.0), -10.0);
     assert_eq!(PaneRows::OnEdge(Edge::Bottom).down(9, 20.0), 10.0);
 }
+
+/// A composer's box is drawn a third of a row inside its cells at the top and the bottom, on the
+/// text's background, at any row height; and the row under its text a fifth of a row down, which
+/// stays inside the box (ADR 0308, as amended).
+#[test]
+fn a_composer_s_box_is_inside_its_cells_and_its_lowered_row_inside_the_box() {
+    use crate::pane::{FloatFill, PaneRows};
+    let built = |fill| {
+        let mut pane = edged_panel(Face::PaneEdge, &[]);
+        if let Some(panel) = &mut pane.panel {
+            panel.fill = fill;
+        }
+        let mut scene = Scene::new(LIMITS, theme());
+        build(&mut scene, &[pane], &mut FakeAtlas::default());
+        scene.rounded()[0]
+    };
+    let (whole, inside) = (built(FloatFill::Content), built(FloatFill::Composer));
+    assert_eq!(inside.fill, whole.fill);
+    // Rows of 20 px.
+    let [x, y, width, height] = whole.rect;
+    assert_eq!(inside.rect, [x, y + 7.0, width, height - 14.0]);
+    for height in [13.0, 16.0, 20.0, 33.0, 47.0_f32] {
+        let (down, inset) = (PaneRows::Lowered.down(9, height), (height / 3.0).round());
+        assert!(down > 0.0 && down < height - inset, "{height}");
+    }
+}

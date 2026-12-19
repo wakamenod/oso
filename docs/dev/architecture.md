@@ -848,9 +848,9 @@ buffer, from that window's bottom rows: a native session's to-do strip, card or
 request's line, and composer
 ([ADR 0170](adr/0170-docked-windows-under-a-sessions-transcript.md), ADR 0182), the card and the
 line on a face of their own. A call's questions are answered in a buffer float over that
-window instead (ADR 0310). The rows around a composer's text and a session's
-footer under its docks (`FrameLayout::padding`, `footer`) are no windows: the host draws them
-(`app/draw/tiled/composer.rs`, `footer.rs`).
+window instead (ADR 0310). A session's footer (`FrameLayout::footer`), inside its composer's float or
+under its docks while the float is hidden, is no window: the host draws it
+(`app/draw/tiled/composer/said.rs`, `footer.rs`).
 A terminal view renders a cell grid that the terminal's thread publishes as
 snapshots, at most one in flight, so the UI thread never parses, searches or
 touches the PTY. `C-s` searches the screen and scrollback on that thread, and

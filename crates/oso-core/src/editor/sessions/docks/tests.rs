@@ -395,8 +395,9 @@ fn heights(editor: &Editor, host: BufferId) -> (usize, usize, usize, bool, bool)
 }
 
 /// A host of each number of rows, at 20 columns as at 80: the composer floats over the host's
-/// text and takes none of its rows while the host keeps 4 above it; the strip and the footer are
-/// given what is left, the footer last; a host too short for the float hides it alone.
+/// text and takes none of its rows while the host keeps 4 above it; the strip and the footer, which
+/// is inside the float, are given what is left, the footer last; a host too short for the float
+/// hides it alone, and has the footer under its docks.
 #[test]
 fn a_hosts_rows_go_by_their_order_at_any_width() {
     for columns in [20, 80] {
@@ -409,8 +410,8 @@ fn a_hosts_rows_go_by_their_order_at_any_width() {
             });
             heights(&editor, host)
         };
-        assert_eq!(at(28), (26, 1, 1, true, true));
-        assert_eq!(at(9), (7, 1, 1, true, true));
+        assert_eq!(at(28), (27, 1, 1, true, true));
+        assert_eq!(at(9), (8, 1, 1, true, true));
         assert_eq!(at(8), (7, 1, 1, true, false));
         assert_eq!(at(7), (7, 0, 1, true, false));
         assert_eq!(at(6), (4, 1, 0, false, true));
@@ -419,7 +420,7 @@ fn a_hosts_rows_go_by_their_order_at_any_width() {
         assert_eq!(at(1), (1, 0, 0, false, false));
         assert_eq!(
             at(28),
-            (26, 1, 1, true, true),
+            (27, 1, 1, true, true),
             "a frame that grows gives them back"
         );
     }
@@ -430,7 +431,7 @@ fn a_hosts_rows_go_by_their_order_at_any_width() {
 #[test]
 fn a_tall_draft_takes_its_rows_before_the_strip_and_the_footer() {
     for (whole, expected) in [
-        (28, (26, 1, 10, true, true)),
+        (28, (27, 1, 10, true, true)),
         (16, (16, 0, 10, true, false)),
         (12, (12, 0, 6, true, false)),
         (7, (7, 0, 1, true, false)),

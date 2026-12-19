@@ -55,7 +55,7 @@ fn modeline(state: &Value) -> &str {
 
 /// Hides `*Spaces*`, which shows on its own beside a session, with `C-u C-c a s` (ADR 0140);
 /// the composer stays selected.
-fn hide_the_side_list(app: &mut App) {
+pub(super) fn hide_the_side_list(app: &mut App) {
     app.wait_for("the list shown", |state| {
         !state["sessions"]["side"].is_null()
     });

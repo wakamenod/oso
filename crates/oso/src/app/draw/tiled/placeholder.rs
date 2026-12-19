@@ -1,7 +1,7 @@
-//! An empty composer's placeholder (ADR 0170, as amended): what the composer is for and its keys,
-//! or its session's prompt suggestion and the key that takes it (ADR 0165, part 3f), dim, over
-//! its first row from the cell after the cursor's. It is drawn over the window and is no text of
-//! the buffer's, so nothing that reads the buffer meets it.
+//! An empty composer's placeholder (ADR 0170 and 0308, as amended): what the composer is for, or
+//! its session's prompt suggestion and the key that takes it (ADR 0165, part 3f), dim, over its
+//! first row from the cell after the cursor's. It is drawn over the window and is no text of the
+//! buffer's, so nothing that reads the buffer meets it.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
@@ -17,7 +17,7 @@ use oso_render::{Bands, Face, Layer, Pane, PaneContent, PaneRows, Rules, Span};
 
 use super::{Part, WindowCells, pane_id};
 use crate::app::draw::reuse;
-use crate::app::sessions::{NativeSessions, Placeholder, empty_composer};
+use crate::app::sessions::{NativeSessions, Placeholder, WRITE, empty_composer};
 
 /// The fewest cells a suggestion is cut to, its `…` among them: with no room for them, it is not
 /// shown.
@@ -50,11 +50,7 @@ pub(in crate::app::draw) fn rows<'a>(
         let windows = editor.frame().windows();
         rows.extend(windows.iter().zip(cells).filter_map(|(place, cells)| {
             let (composer, region) = shown(editor, (place.0, &place.1), &cells.screen)?;
-            // Its first part says what the send key does now (ADR 0305).
-            let usual = natives
-                .says_of(composer)
-                .map_or(&says.usual, |own| &own.usual);
-            let texts = texts((says, usual), natives.suggested(composer), region.columns)?;
+            let texts = texts(says, natives.suggested(composer), region.columns);
             // Dim on the float's background, which a composer has.
             let span = |text| Span {
                 text,
@@ -110,23 +106,18 @@ fn shown(
 }
 
 /// The texts of a placeholder in `columns` cells: what is `suggested`, cut with `…` for the key
-/// after it, which is whole; with none, or with no room for both, the longest of `usual`
-/// that fits, else the shortest, cut by its pane.
-fn texts<'a>(
-    (says, usual): (&'a Placeholder, &'a [String; 3]),
-    suggested: Option<&'a str>,
-    columns: usize,
-) -> Option<[&'a str; 3]> {
+/// after it, which is whole; with none, or with no room for both, what the composer is for, cut by
+/// its pane.
+fn texts<'a>(says: &'a Placeholder, suggested: Option<&'a str>, columns: usize) -> [&'a str; 3] {
     if let Some(text) = suggested {
         let takes = says.takes.as_str();
         let room = columns.saturating_sub(cells_of(takes));
         let (kept, cut) = cut_to(text, room);
         if cut.is_empty() || room >= MIN_SUGGESTED {
-            return Some([kept, cut, takes]);
+            return [kept, cut, takes];
         }
     }
-    let fits = usual.iter().find(|text| cells_of(text) <= columns);
-    (fits.or(usual.last())).map(|text| [text.as_str(), "", ""])
+    [WRITE, "", ""]
 }
 
 /// The pane of a placeholder over its window's text, `line` its spans, in `layer`, just over its

@@ -1,41 +1,50 @@
-//! What a floating composer says on its float (ADR 0305, ADR 0308): what its send key does, on
-//! its bottom edge at the right, the keys in the key face, and the mark on its first row; and
-//! the colour its edge takes, the mode's unless the mode is quiet.
+//! What a floating composer says (ADR 0305, ADR 0308, as amended): in the row under its text, inside
+//! its float, its session's footer at the left, the permission mode and its key, a side question's
+//! mark and the model, and what its send key does at the right, the keys in the key face; the mark on
+//! its first row; and its edge, which is lit while the keys go to it.
 //!
 //! Must not depend on: key presses or commands; a frame only reads what the sessions worked out
 //! before it.
 //!
-//! - The first part always shows where it fits; the parts after it drop from the end.
-//! - The words sit on a chip of the float's own fill, which the edge goes around.
+//! - What the row says at a width is [`Footer::band`]'s: here it only gets its faces and cells.
+//! - The two sides are panes of their own, side by side, so that neither is ever over the other.
 
+use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::minibuffer::cells_of;
-use oso_core::window::{DockSlot, WindowId};
-use oso_render::{Bands, Edge, EdgeChip, Face, Pane, PaneContent, PaneRows, Rules, Span};
+use oso_core::window::WindowId;
+use oso_render::{Bands, Face, Pane, PaneContent, PaneRows, Rules, Span};
 
-use super::{OVER_TEXT, float_of, is_composer};
-use crate::app::draw::tiled::footer;
-use crate::app::draw::tiled::{Part, WindowCells, pane_id};
+use super::{OVER_TEXT, band_of, is_composer};
+use crate::app::draw::tiled::{Part, WindowCells, footer, pane_id};
 use crate::app::sessions::{NativeSessions, Says};
+use crate::sessions::native::footer::{BETWEEN, Band, Footer, SIDE, Sends, warning};
 use crate::sessions::native::sends::{MarkKind, Piece};
 
-/// The columns the words keep from the float's corners, as other floats' do.
-const CORNER: usize = 2;
-/// What stands between two parts.
-const BETWEEN: &str = " · ";
-/// The most spans a composer's words take: two parts of at most three pieces, and what is
+/// What the row starts with: its words are in line with the composer's text.
+const INDENT: &str = "  ";
+/// The blank column after the row's words.
+const MARGIN: usize = 1;
+/// The spans the left takes: its indent, the mode, where it was set and its key, what is between,
+/// the side question's mark, what is between, and the model.
+const LEFT: usize = 8;
+/// The most spans what the send key does takes: two parts of at most three pieces, and what is
 /// between them.
-const MOST: usize = 7;
+const RIGHT: usize = 7;
 
-/// A floating composer's words: its window, the chip they are on, and their spans, the unused
-/// ones empty.
-pub(in crate::app::draw) type Row<'a> = (WindowId, [EdgeChip; 1], [Span<'a>; MOST]);
+/// The row under a floating composer's text: the composer's window, and each side's cells and spans,
+/// the unused ones empty.
+pub(in crate::app::draw) struct Row<'a> {
+    pub(super) id: WindowId,
+    left: (CellRect, [Span<'a>; LEFT]),
+    pub(super) right: (CellRect, [Span<'a>; RIGHT]),
+}
 
-/// The line of a composer's words.
-pub(in crate::app::draw) type Line<'a> = [&'a [Span<'a>]; 1];
+/// The lines of a row: its left's and its right's.
+pub(in crate::app::draw) type Line<'a> = [[&'a [Span<'a>]; 1]; 2];
 
-/// The words of every floating composer of the frame, as `natives` worked them out.
+/// The row of every floating composer of the frame, as `natives` worked them out.
 pub(in crate::app::draw) fn rows<'a>(
     editor: &Editor,
     natives: Option<&'a NativeSessions>,
@@ -48,77 +57,112 @@ pub(in crate::app::draw) fn rows<'a>(
         .collect()
 }
 
-/// Floating composer `id`'s words, if it has any that fit.
-fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option<Row<'a>> {
-    let float = float_of(editor, id).filter(|_| is_composer(editor, id))?;
-    let (host, _) = editor.window_by_id(id)?.docked()?;
-    let says = natives.says(host)?;
-    let room = float.columns.saturating_sub(2 * CORNER);
-    let mut spans: [Span<'a>; MOST] = std::array::from_fn(|_| blank());
-    let mut used = 0;
-    let mut width = 0;
-    for (index, part) in says.parts.iter().enumerate() {
-        let between = if index == 0 { 0 } else { cells_of(BETWEEN) };
-        let cells: usize = part.iter().map(|piece| cells_of(text(piece))).sum();
-        if width + between + cells > room || used + usize::from(index > 0) + part.len() > MOST {
-            break;
-        }
-        if index > 0 {
-            spans[used] = dim(BETWEEN);
-            used += 1;
-        }
-        for piece in part {
-            spans[used] = span(piece);
-            used += 1;
-        }
-        width += between + cells;
-    }
-    if width == 0 {
-        return None;
-    }
-    let cells = CellRect {
-        row: float.row + float.rows - 1,
-        column: float.column + float.columns - CORNER - width,
-        rows: 1,
-        columns: width,
-    };
-    let chip = EdgeChip {
-        cells,
-        edge: Edge::Bottom,
-        pill: None,
-    };
-    Some((id, [chip], spans))
+/// What the row of the composer of the session whose transcript is `host` says, and its cells.
+fn band<'a>(
+    editor: &Editor,
+    natives: &'a NativeSessions,
+    host: BufferId,
+) -> Option<(CellRect, Band<'a>, &'a Says)> {
+    let cells = band_of(editor, host)?;
+    let (footer, says): (&Footer, _) = (natives.footer(host)?, natives.says(host)?);
+    let key = natives
+        .placeholder()
+        .map_or("", |says| says.cycles.as_str());
+    let room = cells.columns.saturating_sub(INDENT.len() + MARGIN);
+    let side = natives.side_unread(host);
+    Some((cells, footer.band(room, (key, side), &says.parts), says))
 }
 
-/// The line of each of `rows`.
+/// The row of floating composer `id`, if it has room for one.
+fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option<Row<'a>> {
+    let (host, _) = (editor.window_by_id(id)?.docked()).filter(|_| is_composer(editor, id))?;
+    let (cells, band, says) = band(editor, natives, host)?;
+    let parts = &band.left;
+    let side = if band.side { SIDE } else { "" };
+    let between = |before: bool, after: &str| {
+        let shown = before && !after.is_empty();
+        dim(if shown { BETWEEN } else { "" })
+    };
+    let left = [
+        dim(INDENT),
+        Span {
+            text: parts.mode,
+            face: footer::face(parts.tone),
+        },
+        dim(parts.strayed),
+        dim(parts.then),
+        between(!parts.mode.is_empty(), side),
+        Span {
+            text: side,
+            face: Face::DiagnosticInfo,
+        },
+        between(!parts.mode.is_empty() || band.side, parts.model),
+        dim(parts.model),
+    ];
+    let mut right: [Span<'a>; RIGHT] = std::array::from_fn(|_| dim(""));
+    let mut room = right.iter_mut();
+    let mut say = |said: Span<'a>| {
+        if let Some(span) = room.next() {
+            *span = said;
+        }
+    };
+    match band.sends {
+        Sends::Warning => warning(&says.parts).into_iter().for_each(|p| say(span(p))),
+        Sends::Parts(shown) => {
+            for (index, part) in says.parts.iter().take(shown).enumerate() {
+                if index > 0 {
+                    say(dim(BETWEEN));
+                }
+                part.iter().for_each(|piece| say(span(piece)));
+            }
+        }
+    }
+    let width = right.iter().map(|span| cells_of(span.text)).sum::<usize>();
+    let taken = if width == 0 { 0 } else { width + MARGIN }.min(cells.columns);
+    let at = |column, columns| CellRect {
+        column: cells.column + column,
+        columns,
+        ..cells
+    };
+    let beside = cells.columns - taken;
+    Some(Row {
+        id,
+        left: (at(0, beside), left),
+        right: (at(beside, width.min(taken)), right),
+    })
+}
+
+/// The lines of each of `rows`.
 pub(in crate::app::draw) fn lines<'a>(rows: &'a [Row<'a>]) -> Vec<Line<'a>> {
+    fn used<'a>(spans: &'a [Span<'a>]) -> &'a [Span<'a>] {
+        let last = spans.iter().rposition(|span| !span.text.is_empty());
+        &spans[..last.map_or(0, |last| last + 1)]
+    }
     (rows.iter())
-        .map(|(_, _, spans)| {
-            let used = spans.iter().rposition(|span| !span.text.is_empty());
-            [&spans[..used.map_or(0, |last| last + 1)]]
-        })
+        .map(|row| [[used(&row.left.1)], [used(&row.right.1)]])
         .collect()
 }
 
-/// The chips on composer `id`'s float, from `rows`.
-pub(super) fn chips<'a>(rows: &'a [Row<'a>], id: WindowId) -> &'a [EdgeChip] {
-    (rows.iter())
-        .find(|(of, _, _)| *of == id)
-        .map_or(&[], |(_, chip, _)| &chip[..])
-}
-
-/// Pushes the pane of composer `id`'s words, as `said` has them and their lines, onto `list`,
-/// on its bottom edge at the right.
+/// Pushes the panes of composer `id`'s row, as `said` has them and their lines, onto `list`: inside
+/// its float, under its text, the left's and the right's side by side.
 pub(super) fn pane<'a>(
     (rows, lines): (&'a [Row<'a>], &'a [Line<'a>]),
     id: WindowId,
     list: &mut Vec<Pane<'a>>,
 ) {
-    let found = rows.iter().zip(lines).find(|((of, _, _), _)| *of == id);
-    if let Some(((_, [chip], _), line)) = found {
+    let Some((row, [left, right])) = rows.iter().zip(lines).find(|(row, _)| row.id == id) else {
+        return;
+    };
+    for (part, region, line) in [
+        (Part::Footer, row.left.0, left),
+        (Part::Said, row.right.0, right),
+    ] {
+        if region.columns == 0 {
+            continue;
+        }
         list.push(Pane {
-            id: pane_id(id, Part::Said),
-            region: chip.cells,
+            id: pane_id(id, part),
+            region,
             layer: OVER_TEXT,
             // On its host's grid, as the composer's other panes are.
             origin: None,
@@ -126,24 +170,42 @@ pub(super) fn pane<'a>(
             panel: None,
             bands: Bands::NONE,
             rules: Rules::NONE,
-            rows: PaneRows::OnEdge(chip.edge),
+            rows: PaneRows::Lowered,
             content: PaneContent::Lines(line),
             dim: 0.0,
         });
     }
 }
 
-/// The face of composer `id`'s float's edge: its session's mode's, unless the mode is quiet,
-/// which keeps the float's own (ADR 0305, Q4).
-pub(super) fn edge_face(editor: &Editor, natives: Option<&NativeSessions>, id: WindowId) -> Face {
-    let host = editor.window_by_id(id).and_then(|window| window.docked());
-    let tone = host.and_then(|(host, slot)| {
-        let footer = natives?
-            .footer(host)
-            .filter(|_| slot == DockSlot::Composer)?;
-        Some(footer.tone())
-    });
-    tone.map_or(Face::FloatEdge, footer::edge_face)
+/// What the row of the composer of the session whose transcript is `host` says of its footer, as the
+/// dev socket has a footer: the mode, then the side question's mark and the model.
+#[cfg(feature = "dev")]
+pub(in crate::app::draw::tiled) fn footer(
+    editor: &Editor,
+    natives: &NativeSessions,
+    host: BufferId,
+) -> Option<String> {
+    let (_, band, _) = band(editor, natives, host)?;
+    let parts = &band.left;
+    let mode = format!("{}{}{}", parts.mode, parts.strayed, parts.then);
+    let side = if band.side { SIDE } else { "" };
+    let gap = if band.side && !parts.model.is_empty() {
+        "  "
+    } else {
+        ""
+    };
+    Some(format!("{mode}  {side}{gap}{}", parts.model))
+}
+
+/// The face of composer `id`'s float's edge: the card in use's while the keys go to it and oso has
+/// the `focus`, so that the side of the conversation they go to is plain to see; else a card's
+/// beside it (ADR 0308, as amended). The mode's colour is its words' alone.
+pub(super) fn edge_face(editor: &Editor, focus: bool, id: WindowId) -> Face {
+    if focus && editor.window().id() == id {
+        Face::PaneEdgeFocused
+    } else {
+        Face::PaneEdge
+    }
 }
 
 /// Puts the mark of what each composer's send key does in its gutter's row that holds one, in
@@ -173,7 +235,7 @@ pub(in crate::app::draw) fn mark<'a>(
 }
 
 /// The spans of `says`' mark, the mark in the face of its kind and a space after it: a send's in
-/// the panel's text, a queue's dim, a put back's as information (ADR 0308, Q4).
+/// the float's text, a queue's dim, a put back's as information (ADR 0308, Q4).
 fn mark_spans(says: &Says) -> [Span<'static>; 2] {
     let face = match says.outcome.mark_kind() {
         MarkKind::Sends => Face::Float,
@@ -192,21 +254,10 @@ fn mark_spans(says: &Says) -> [Span<'static>; 2] {
     ]
 }
 
-fn blank() -> Span<'static> {
-    dim("")
-}
-
 fn dim(text: &str) -> Span<'_> {
     Span {
         text,
         face: Face::Prompt,
-    }
-}
-
-fn text(piece: &Piece) -> &str {
-    match piece {
-        Piece::Key(text) | Piece::Words(text) => text,
-        Piece::Warning(text) => text,
     }
 }
 
@@ -217,7 +268,7 @@ fn span(piece: &Piece) -> Span<'_> {
         Piece::Warning(_) => Face::Warning,
     };
     Span {
-        text: text(piece),
+        text: piece.text(),
         face,
     }
 }

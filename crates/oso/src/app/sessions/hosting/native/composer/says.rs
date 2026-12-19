@@ -1,7 +1,6 @@
 //! What a native session's composer says its send key does now (ADR 0305, ADR 0308): the
-//! outcome of a send, which the mark on its first row, the words on its float's bottom edge and
-//! its placeholder's first part all come from, worked out before a frame and kept until it
-//! changes, with the keys as bound.
+//! outcome of a send, which the mark on its first row and the words in the row under its text
+//! both come from, worked out before a frame and kept until it changes, with the keys as bound.
 //!
 //! Must not depend on: how a frame is drawn: the drawing decides where and whether it shows.
 
@@ -13,17 +12,15 @@ use super::super::note::NativeState;
 use super::Placeholder;
 use crate::app::App;
 use crate::sessions::native::queue::{Run, Turn};
-use crate::sessions::native::sends::{Outcome, Part, SendKeys, outcome, text_of, words};
+use crate::sessions::native::sends::{Outcome, Part, SendKeys, outcome, words};
 
 /// What a composer says, kept from frame to frame while its outcome stays.
 #[derive(Debug)]
 pub(in crate::app) struct Says {
     pub(in crate::app) outcome: Outcome,
     secret: bool,
-    /// The bottom edge's parts, the first always shown.
+    /// What the send key does, in parts, the first first to keep.
     pub(in crate::app) parts: Vec<Part>,
-    /// The placeholder's, the whole of it first and then with fewer of its parts.
-    pub(in crate::app) usual: [String; 3],
 }
 
 /// Where native session `native`'s process is, `awaited` while its host is looked for or it
@@ -92,24 +89,11 @@ fn refresh(kept: &mut Option<Says>, (outcome, secret): (Outcome, bool), placehol
         return;
     }
     let parts = words(outcome, secret, &placeholder.keys);
-    let usual = usual(parts.first().map(|part| text_of(part)), &placeholder.back);
     *kept = Some(Says {
         outcome,
         secret,
         parts,
-        usual,
     });
-}
-
-/// An empty composer's placeholder, its first part `first` and `back` the key back to the
-/// transcript: the whole of it, then without that key, then its words alone.
-fn usual(first: Option<String>, back: &str) -> [String; 3] {
-    let what = "Write to Claude".to_owned();
-    let says = match first {
-        Some(first) => format!("{what} · {first}"),
-        None => what.clone(),
-    };
-    [format!("{says} · {back} transcript"), says, what]
 }
 
 /// The keys the words name, as `bound` names them in the composer: `None` for one unbound.
@@ -131,21 +115,19 @@ impl NativeSessions {
         outcome: Outcome,
         footer: Option<crate::sessions::native::footer::Footer>,
     ) -> Self {
-        let mut natives = Self::saying(["Write to Claude"; 3], "", None);
+        let mut natives = Self::saying("", None);
         let keys = SendKeys {
             send: Some("C-c C-c".to_owned()),
             prefix: Some("C-u".to_owned()),
             cancel: Some("C-c C-k".to_owned()),
         };
         let parts = words(outcome, false, &keys);
-        let usual = usual(parts.first().map(|part| text_of(part)), "C-c C-o");
         let mut native = super::super::markdown::tests::native(host);
         native.composing.buffer = Some(composer);
         native.composing.says = Some(Says {
             outcome,
             secret: false,
             parts,
-            usual,
         });
         native.status.footer = footer;
         natives.map.insert(1, native);
@@ -158,8 +140,8 @@ mod tests {
     use super::super::super::markdown::tests::native;
     use super::super::super::note::NativeState;
     use super::{Outcome, Placeholder, Run, Says, SendKeys, Turn, outcome, refresh, run_of};
-    use super::{text_of, usual};
     use crate::sessions::native::queue::{Queue, Sent};
+    use crate::sessions::native::sends::text_of;
     use oso_core::buffer::Buffer;
     use oso_core::editor::Editor;
 
@@ -218,14 +200,12 @@ mod tests {
     #[test]
     fn what_a_composer_says_is_made_again_only_as_it_changes() {
         let placeholder = Placeholder {
-            usual: Default::default(),
             takes: String::new(),
             cycles: String::new(),
             keys: SendKeys {
                 send: Some("C-c C-c".to_owned()),
                 ..SendKeys::default()
             },
-            back: "C-c C-o".to_owned(),
             compose: None,
             end: None,
         };
@@ -234,36 +214,13 @@ mod tests {
         let said = |kept: &Option<Says>| text_of(&kept.as_ref().unwrap().parts[0]);
         assert_eq!(said(&kept), "C-c C-c sends");
         // The same: kept as it was, its strings not made again.
-        let before = kept.as_ref().unwrap().usual[0].as_ptr();
+        let before = kept.as_ref().unwrap().parts.as_ptr();
         refresh(&mut kept, (Outcome::Sends, false), &placeholder);
-        assert_eq!(kept.as_ref().unwrap().usual[0].as_ptr(), before);
+        assert_eq!(kept.as_ref().unwrap().parts.as_ptr(), before);
         // A turn starts; the composer turns secret.
         refresh(&mut kept, (Outcome::QueuesForTurn(0), false), &placeholder);
         assert_eq!(said(&kept), "C-c C-c queues for the turn's end");
         refresh(&mut kept, (Outcome::QueuesForTurn(0), true), &placeholder);
         assert_eq!(said(&kept), "C-c C-c sends nothing: secret");
-    }
-
-    #[test]
-    fn the_placeholder_begins_with_what_the_send_does() {
-        assert_eq!(
-            usual(
-                Some("C-c C-c queues for the turn's end".to_owned()),
-                "C-c C-o"
-            ),
-            [
-                "Write to Claude · C-c C-c queues for the turn's end · C-c C-o transcript",
-                "Write to Claude · C-c C-c queues for the turn's end",
-                "Write to Claude",
-            ]
-        );
-        assert_eq!(
-            usual(None, "C-c C-o"),
-            [
-                "Write to Claude · C-c C-o transcript",
-                "Write to Claude",
-                "Write to Claude",
-            ]
-        );
     }
 }
