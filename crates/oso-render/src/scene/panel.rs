@@ -9,7 +9,7 @@
 use oso_core::frame::{CellRect, PixelGrid, PixelRect};
 use oso_platform::text::CellMetrics;
 
-use crate::pane::{Edge, EdgeChip, Face, Panel};
+use crate::pane::{Edge, EdgeChip, Face, FloatFill, Panel};
 use crate::shape::Rounded;
 use crate::theme::{FloatStyle, Theme};
 
@@ -91,7 +91,11 @@ pub(super) fn boxes(
     let pt = metrics.point();
     let clip = to_edge(grid.rect(region), region.row == 0);
     let attached = panel.cells.row == 0;
-    let fill = to_edge(grid.rect(panel.cells), attached);
+    let fill = inset(
+        to_edge(grid.rect(panel.cells), attached),
+        panel.fill,
+        metrics.height,
+    );
     let radius = style.radius * pt;
     let top = if attached { 0.0 } else { radius };
     let (shadow, down, sigma) = fit_shadow(style, pt, fill, clip);
@@ -130,6 +134,20 @@ pub(super) fn boxes(
         .chain(selected)
         .chain(marked)
         .chain(keys)
+}
+
+/// The box of a panel filled with `fill` over `rect`, for rows `row` pixels high: a composer's is a
+/// third of a row in at its top and bottom (ADR 0308, as amended), any other's is `rect`.
+fn inset(rect: PixelRect, fill: FloatFill, row: f32) -> PixelRect {
+    if fill != FloatFill::Composer {
+        return rect;
+    }
+    let by = (row / 3.0).round();
+    PixelRect {
+        y: rect.y + by,
+        height: (rect.height - 2.0 * by).max(0.0),
+        ..rect
+    }
 }
 
 /// A float's edge, in device pixels (ADR 0299).

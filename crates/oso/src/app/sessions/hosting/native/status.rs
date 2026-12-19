@@ -123,7 +123,7 @@ impl NativeSessions {
     /// Sessions that name their keys, one of them with the transcript `buffer`, which says `footer`.
     #[cfg(test)]
     pub(in crate::app) fn footed(buffer: BufferId, footer: Footer) -> Self {
-        let mut natives = Self::saying(["hint"; 3], "", None);
+        let mut natives = Self::saying("", None);
         let mut native = super::markdown::tests::native(buffer);
         native.status.footer = Some(footer);
         natives.map.insert(1, native);

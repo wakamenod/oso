@@ -215,7 +215,7 @@ fn a_send_beside_a_reader_moves_the_carrier_alone_and_point_keeps_its_queued_mes
 }
 
 /// The composer floats over its transcript and says what its send key does: that it sends while
-/// the session is idle and queues while a turn runs, in its mark and on its bottom edge.
+/// the session is idle and queues while a turn runs, in its mark and in the row under its text.
 /// `C-u C-c C-o` hides it with its draft, which leaves a pill over the transcript; a click on the
 /// pill brings it back, as `i` does, its draft kept (ADR 0305, ADR 0308).
 #[test]
@@ -224,11 +224,11 @@ fn the_composer_says_what_its_send_key_does_and_hides_leaving_a_pill() {
     let (flow, mut app) = started("native-composer-float");
     let composer = |state: &Value| state["composer"].clone();
     let state = app.wait_for("the words of an idle session", |state| {
-        composer(state)["mark"] == "›" && composer(state)["edges"]["bottom"] == "C-c C-c sends"
+        composer(state)["mark"] == "›" && composer(state)["sends"] == "C-c C-c sends"
     });
-    // One text row between its two edges, a cell in from its host's sides.
+    // A row of text and the row under it between its two edges, a cell in from its host's sides.
     let rect = composer(&state)["rect"].clone();
-    assert_eq!(rect["rows"], 3, "{state}");
+    assert_eq!(rect["rows"], 4, "{state}");
     let host = &transcript(&state)["area"];
     assert_eq!(
         rect["column"].as_u64(),
@@ -239,7 +239,7 @@ fn the_composer_says_what_its_send_key_does_and_hides_leaving_a_pill() {
     say(&flow, &mut app, 1, "one");
     app.wait_for("the words of a turn under way", |state| {
         composer(state)["mark"] == "⏸"
-            && (composer(state)["edges"]["bottom"].as_str())
+            && (composer(state)["sends"].as_str())
                 .is_some_and(|said| said.starts_with("C-c C-c queues for the turn's end"))
     });
     super::end_turn(&flow, &mut app, "release.1");

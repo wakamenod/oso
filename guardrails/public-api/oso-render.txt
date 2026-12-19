@@ -316,6 +316,7 @@ pub fn oso_render::Face::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt:
 impl core::marker::Copy for oso_render::Face
 impl core::marker::StructuralPartialEq for oso_render::Face
 pub enum oso_render::FloatFill
+pub oso_render::FloatFill::Composer
 pub oso_render::FloatFill::Content
 pub oso_render::FloatFill::Prompt
 pub oso_render::FloatFill::Surface
@@ -372,6 +373,7 @@ pub oso_render::PaneContent::Signs(&'a [core::option::Option<oso_render::Face>])
 pub oso_render::PaneContent::Text(oso_render::TextView<'a>)
 pub enum oso_render::PaneRows<'a>
 pub oso_render::PaneRows::Grid
+pub oso_render::PaneRows::Lowered
 pub oso_render::PaneRows::OnEdge(oso_render::Edge)
 pub oso_render::PaneRows::Screen(&'a oso_core::window::screen::Screen)
 pub oso_render::PaneRows::Shifted(i32)

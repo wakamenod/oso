@@ -338,7 +338,11 @@ fn what_was_read_stays_read_as_the_line_takes_the_composers_place_and_gives_it_b
 
         setup.select(DockSlot::Card);
         place::give(&mut setup.editor, setup.transcript, line, composer);
-        assert_eq!(rows(&setup), before, "the float took none of them");
+        assert_eq!(
+            rows(&setup),
+            before - 1,
+            "the float took none, and its footer is under the line now"
+        );
         assert_eq!(setup.reading.lines(), read, "nothing is forgotten");
         let now = in_view(&setup).unwrap();
         match head {

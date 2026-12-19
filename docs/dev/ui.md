@@ -2144,8 +2144,9 @@ a switch made with its command stands until that setting changes in the file
   `C-c +` and `C-c -`, as it has no screen for an agent to read. Its next messages are
   written in its composer (step 2, ADR 0170), `*compose: NAME*`, withheld from agents, which
   floats over the transcript's last rows in a frame of its own (ADR 0308): its first row's mark
-  says what `C-c C-c` would do (`›` sends, `⏸` queues, `✎` puts back) and its bottom edge says it
-  in words (ADR 0305), and the edge takes the footer's colour. `i` goes there and `C-c C-o` back;
+  says what `C-c C-c` would do (`›` sends, `⏸` queues, `✎` puts back) and the row under its
+  text says it in words at the right (ADR 0305), beside the session's footer at the left; its edge
+  is blue while the keys go to it. Empty, it says `Write to Claude`. `i` goes there and `C-c C-o` back;
   `C-u C-c C-o` goes back and hides it, and a draft hidden leaves a pill over the transcript's
   last row, `✎ draft · "its first words" · N chars · i`, that a click brings it back by. A
   window too short for it hides it too. `C-c C-c` sends (at most
@@ -2297,9 +2298,10 @@ a switch made with its command stands until that setting changes in the file
   and red from 90%, and when it resets by the local clock, each once known; a resumed session shows
   its cost and window before its first turn, where the CLI answers `get_usage`. A narrow
   window drops them from the right. A window that shows the session's footer leaves the model and the
-  mode to it: a row under the composer (ADR 0165, "The footer, as built"), `▶▶ accept edits on
-  (S-TAB to cycle)` in the mode's colour, dim after it, and the model at the right edge. It says
-  what the running `claude` said: `mode not known` before, `⚠ mode not shown` of one it cannot show, `(changing…)` from `S-TAB` until it says
+  mode to it: a row under the composer's text, inside its float, or under the docks while the float is
+  hidden (ADR 0165, "The footer, as built"; ADR 0308), `▶▶ accept edits on
+  (S-TAB to cycle)` in the mode's colour, dim after it, and the model. It says
+  what the running `claude` said: no mode before, `⚠ mode not shown` of one it cannot show, `(changing…)` from `S-TAB` until it says
   the new one, `set by no key here` of one from elsewhere. It is drawn, no window and no buffer, and
   a short window gives it up first. `S-TAB` in the transcript or the composer switches the
   permission mode to the next (part 3b): `default`, `acceptEdits`, `plan`, `auto`, and round,

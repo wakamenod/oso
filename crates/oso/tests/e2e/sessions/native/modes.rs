@@ -14,6 +14,7 @@ use serde_json::Value;
 use super::super::super::harness::App;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
+use super::status::hide_the_side_list;
 use super::{Flow, in_composer, text};
 
 /// The fake: run `N` from 1 writes its arguments to `run.N`, and starts in the mode its
@@ -116,6 +117,8 @@ pub(super) fn send(app: &mut App, message: &str) {
 #[ignore = "opens windows; run with `just e2e`"]
 fn on_tier_two_s_tab_asks_and_the_footer_waits_for_the_clis_word() {
     let (flow, mut app) = started("native-modes-2", 2);
+    // The row in the composer has room for the mode's key beside what the send key does.
+    hide_the_side_list(&mut app);
     // `initialize` says the mode before the first turn.
     footer_says(&mut app, "⏸ manual mode on (S-TAB to cycle)");
 
@@ -160,7 +163,10 @@ fn on_tier_one_s_tab_resumes_an_idle_session_in_the_mode_and_an_interrupt_keeps_
     assert!(args.contains("arg --resume="), "{args}");
     assert!(args.contains("arg --permission-mode=acceptEdits"), "{args}");
     // The process that runs now said none yet.
-    footer_says(&mut app, "mode not known");
+    app.wait_for("a footer with no mode", |state| {
+        (state["footer"].as_str())
+            .is_some_and(|said| !said.contains("mode") && !said.contains("edits on"))
+    });
     app.send_keys("C-c C-o");
     app.wait_for("the row", |state| {
         state["buffer"]["name"] == "*claude: proj*"

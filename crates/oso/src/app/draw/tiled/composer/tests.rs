@@ -51,7 +51,7 @@ type Drawn = (
 
 fn drawn(editor: &Editor, id: WindowId) -> Vec<Drawn> {
     let (terminals, bands) = (Terminals::default(), SpaceBands::default());
-    let natives = NativeSessions::saying(["Write to Claude"; 3], "", None);
+    let natives = NativeSessions::saying("", None);
     let mut statuses = Vec::new();
     statuses_into(editor, &mut statuses);
     let shown = (editor, &terminals, &bands, Some(&natives));
@@ -69,8 +69,8 @@ fn drawn(editor: &Editor, id: WindowId) -> Vec<Drawn> {
     })
 }
 
-/// Whether `window`, a composer's, floats: its panel around its cells in the prompt's fill and the
-/// float's edge, its host's gutter and text its region; its text and gutter over it with no
+/// Whether `window`, a composer's, floats: its panel around its cells in the composer's fill and a
+/// card's edge, its host's gutter and text its region; its text and gutter over it with no
 /// background of their own, and its placeholder over its text if it is `empty`.
 fn assert_floats(editor: &Editor, window: WindowId, empty: bool) {
     let regions = *editor.regions(window).unwrap();
@@ -96,7 +96,7 @@ fn assert_floats(editor: &Editor, window: WindowId, empty: bool) {
         wanted.push((id(Part::Placeholder), region, OVER_TEXT, None, None));
     }
     wanted.push((id(Part::Gutter), regions.gutter, TEXT, None, None));
-    let panel = Some((float, FloatFill::Prompt, Face::FloatEdge));
+    let panel = Some((float, FloatFill::Composer, Face::PaneEdge));
     wanted.push((id(Part::Float), host, PANEL, None, panel));
     assert_eq!(drawn(editor, window), wanted);
     assert!(
@@ -132,9 +132,9 @@ fn a_composer_floats_over_its_gutter_and_its_text_at_every_width() {
     }
 }
 
-/// An empty composer takes none of its host's rows, and the footer one; its cursor, its
-/// placeholder and its current line's band are in its text's row alone, and the wheel over its
-/// float, its edges among it, scrolls it.
+/// An empty composer takes none of its host's rows, nor does the footer, which is inside its float
+/// under its text; it has no current line's band, and the wheel over its float, its footer and its
+/// edges among it, scrolls it.
 #[test]
 fn a_composers_text_is_in_its_own_row_inside_its_float() {
     let (mut editor, host) = session(24, 80);
@@ -143,27 +143,26 @@ fn a_composers_text_is_in_its_own_row_inside_its_float() {
     let composer = dock(&mut editor, (host, DockSlot::Composer), Mode::Composer, "");
     assert_eq!(editor.regions(tree).unwrap().text.rows, before);
     editor.set_footer(host, Some(String::new()));
-    assert_eq!(editor.regions(tree).unwrap().text.rows, before - 1);
+    assert_eq!(editor.regions(tree).unwrap().text.rows, before);
     editor.select_window(composer);
     let text = editor.regions(composer).unwrap().text;
     let float = editor.frame().floated(composer).unwrap();
-    assert_eq!((float.row + 1, float.rows), (text.row, 3));
+    assert_eq!((float.row + 1, float.rows), (text.row, 4));
     let mut screen = oso_core::window::Screen::default();
     editor.screen_of(composer, &mut screen);
-    let band = editor.current_line_cells(composer, &screen).unwrap();
-    assert_eq!((band.row, band.rows), (text.row, 1));
+    assert_eq!(editor.current_line_cells(composer, &screen), None);
     let footer = editor.frame().footer(tree).unwrap();
-    assert_eq!(footer.row, float.row + float.rows, "the footer under it");
+    assert_eq!(footer.row, text.row + 1, "the footer under its text");
     let wheel = |(row, column)| editor.wheel_window(Some((row, column)));
     let edges = [
         (float.row, 40),
         (text.row, float.column),
-        (float.row + 2, 40),
+        (footer.row, 40),
+        (float.row + 3, 40),
     ];
-    assert_eq!(edges.map(wheel), [composer; 3]);
+    assert_eq!(edges.map(wheel), [composer; 4]);
     assert_eq!(wheel((text.row, 0)), tree, "beside it, the transcript");
     assert_eq!(wheel((float.row - 1, 40)), tree);
-    assert_eq!(wheel((footer.row, 40)), tree);
 }
 
 #[test]

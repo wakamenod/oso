@@ -13,8 +13,8 @@
 //!   side, with an edge row above and below its text and a cell inside each side edge. Its rows
 //!   are given first, from what the host keeps above it, [`ABOVE_FLOAT`], and what every carved
 //!   dock needs at least; a host with too few hides it alone, and says so.
-//! - Its host may have a footer, a row under its carved docks, given last, from what every ask
-//!   leaves over.
+//! - Its host may have a footer, a row given last, from what every ask leaves over: inside the
+//!   float under its text while one shows, else under the carved docks.
 //! - A docked window spans the host's gutter and text, its own gutter of the columns it asks
 //!   for at its left; it has no status row and no divider, and the host's divider runs beside it.
 
@@ -71,8 +71,9 @@ impl FrameLayout {
     /// Lays `asks` out, top to bottom, inside `host`'s text, from its bottom: each a window of
     /// this layout after `host`. Returns whether any has cells; `host` with too few rows hides
     /// them, and is listed in [`FrameLayout::docks_hidden`], as it is when it hides a floating
-    /// one alone. With `footer`, a row is under the carved ones, where there is room for it, also
-    /// while none of them shows, as the person hid the composer.
+    /// one alone. With `footer`, a row is inside the float under its text, or with no float under the
+    /// carved ones, where there is room for it, also while none of them shows, as the person hid
+    /// the composer.
     pub(crate) fn dock(&mut self, host: WindowId, asks: &[DockAsk], footer: bool) -> bool {
         let Some(at) = self.windows.iter().position(|(id, _)| *id == host) else {
             return false;
@@ -100,7 +101,9 @@ impl FrameLayout {
         let shown = float_rows.is_some() || rows.iter().any(|&rows| rows > 0);
         let mut total: usize = rows.iter().sum();
         let footer = footer && total < room;
-        total += usize::from(footer);
+        // In the float, it is a row more of what lies over the host's.
+        let banded = footer && float_rows.is_some();
+        total += usize::from(footer && !banded);
         let host_rows = regions.text.rows - total;
         let mut row = regions.text.row + host_rows;
         let mut placed = Vec::with_capacity(asks.len());
@@ -112,9 +115,13 @@ impl FrameLayout {
                     continue;
                 };
                 let bottom = regions.text.row + host_rows;
-                let (float, inner) = float_cells(area, bottom, rows);
+                let (float, inner) = float_cells(area, bottom, rows + usize::from(banded));
                 self.around.floats.push((ask.window, float));
-                (inner, rows)
+                if banded {
+                    let under = inner.row + rows;
+                    self.around.footers.push((host, row_of(inner, under)));
+                }
+                (CellRect { rows, ..inner }, rows)
             } else {
                 let rows = carved_rows.next().copied().unwrap_or(0);
                 let cells = CellRect { row, rows, ..area };
@@ -138,13 +145,8 @@ impl FrameLayout {
                 },
             ));
         }
-        if footer {
-            let under = CellRect {
-                row,
-                rows: 1,
-                ..area
-            };
-            self.around.footers.push((host, under));
+        if footer && !banded {
+            self.around.footers.push((host, row_of(area, row)));
         }
         let host_regions = &mut self.windows[at].1;
         host_regions.text.rows = host_rows;
@@ -188,9 +190,10 @@ impl FrameLayout {
         }
     }
 
-    /// The row under what is docked in `host`, above a modeline, from its left edge to its right:
-    /// none while it has no docks, its buffer no footer ([`Editor::set_footer`]), or the host too
-    /// few rows for it.
+    /// The row of `host`'s footer: inside the composer's float, under its text and as wide as its
+    /// gutter and text, while that shows (ADR 0308, as amended); else under what is docked in
+    /// `host`, above a modeline, from its left edge to its right. None while it has no docks, its
+    /// buffer no footer ([`Editor::set_footer`]), or the host too few rows for it.
     ///
     /// [`Editor::set_footer`]: crate::editor::Editor::set_footer
     pub fn footer(&self, host: WindowId) -> Option<CellRect> {
@@ -247,7 +250,16 @@ fn float_rows(ask: &DockAsk, regions: &WindowRegions, least: usize) -> Option<us
     (wide && rows >= ask.least.max(1)).then_some(rows)
 }
 
-/// The cells of a float of `rows` text rows over `area`, a host's gutter and text, whose bottom
+/// The row `row` of `cells`, as wide as they are.
+fn row_of(cells: CellRect, row: usize) -> CellRect {
+    CellRect {
+        row,
+        rows: 1,
+        ..cells
+    }
+}
+
+/// The cells of a float of `rows` rows between its edges over `area`, a host's gutter and text, whose bottom
 /// edge is on the row above `bottom`; and the cells of its gutter and text inside it.
 fn float_cells(area: CellRect, bottom: usize, rows: usize) -> (CellRect, CellRect) {
     let float = CellRect {

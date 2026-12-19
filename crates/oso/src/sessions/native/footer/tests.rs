@@ -4,7 +4,8 @@
 
 use oso_core::minibuffer::cells_of;
 
-use super::{Footer, Said, Tone};
+use super::{Footer, SIDE, Said, Sends, Tone, warning};
+use crate::sessions::native::sends::{Outcome, Part, SendKeys, text_of, words};
 use crate::sessions::native::wire::status_line::{Kind, readable};
 
 const KEY: &str = " (S-TAB to cycle)";
@@ -53,10 +54,10 @@ fn each_mode_says_itself_as_the_terminal_does() {
 }
 
 #[test]
-fn no_mode_said_is_quiet_and_one_that_cannot_be_shown_is_not() {
+fn no_mode_said_says_nothing_and_one_that_cannot_be_shown_is_an_alarm() {
     let unknown = footer(None);
     let parts = unknown.parts(80, KEY);
-    assert_eq!((parts.tone, parts.mode), (Tone::Quiet, "mode not known"));
+    assert_eq!((parts.tone, parts.mode, parts.then), (Tone::Quiet, "", ""));
     let unshown = Said {
         unshown: true,
         strayed: true,
@@ -154,4 +155,133 @@ fn a_models_name_holds_no_mark_of_a_mode() {
     let parts = long.parts(200, KEY);
     assert_eq!((cells_of(parts.model), parts.model_cells), (24, 24));
     assert!(parts.model.ends_with('…'));
+}
+
+/// What the row inside a composer's float says, at `columns`: its left, `|`, and its right.
+fn row(footer: &Footer, (columns, side): (usize, bool), sends: &[Part]) -> String {
+    let band = footer.band(columns, (KEY, side), sends);
+    let left = format!("{}{}{}", band.left.mode, band.left.strayed, band.left.then);
+    let side = if band.side { SIDE } else { "" };
+    let left = [left.as_str(), side, band.left.model];
+    let left: Vec<&str> = left.into_iter().filter(|said| !said.is_empty()).collect();
+    let right = match band.sends {
+        Sends::Warning => warning(sends).unwrap().text().to_owned(),
+        Sends::Parts(shown) => {
+            let parts = sends[..shown].iter().map(|part| text_of(part));
+            parts.collect::<Vec<_>>().join(" · ")
+        }
+    };
+    let left = left.join(" · ");
+    let cells = cells_of(&left) + cells_of(&right);
+    let apart = if left.is_empty() || right.is_empty() {
+        0
+    } else {
+        2
+    };
+    assert!(
+        cells + apart <= columns || left == band.left.mode || left == band.left.model,
+        "{columns}: {left} | {right}"
+    );
+    format!("{left}|{right}")
+}
+
+/// Each line the row goes through as it narrows, the widest first.
+fn narrowing(footer: &Footer, side: bool, sends: &[Part]) -> Vec<String> {
+    let mut seen: Vec<String> = (0..140)
+        .rev()
+        .map(|columns| row(footer, (columns, side), sends))
+        .collect();
+    seen.dedup();
+    seen
+}
+
+fn sends(outcome: Outcome, secret: bool) -> Vec<Part> {
+    let keys = SendKeys {
+        send: Some("C-c C-c".to_owned()),
+        prefix: Some("C-u".to_owned()),
+        cancel: None,
+    };
+    words(outcome, secret, &keys)
+}
+
+/// Narrower, the mode's key goes, then what the send key does from its end, then the model; the mode
+/// stays (ADR 0308, as amended).
+#[test]
+fn the_composers_row_gives_way_whole_part_by_whole_part_and_keeps_the_mode() {
+    let queues = sends(Outcome::QueuesForTurn(2), false);
+    assert_eq!(
+        narrowing(&footer(Some("acceptEdits")), false, &queues),
+        [
+            "▶▶ accept edits on (S-TAB to cycle) · Opus 5.5|\
+             C-c C-c queues behind 2 · C-u C-c C-c interrupts",
+            "▶▶ accept edits on · Opus 5.5|C-c C-c queues behind 2 · C-u C-c C-c interrupts",
+            "▶▶ accept edits on · Opus 5.5|C-c C-c queues behind 2",
+            "▶▶ accept edits on · Opus 5.5|",
+            "▶▶ accept edits on|",
+        ]
+    );
+}
+
+/// That a send takes nothing outlasts the model, and then all of its own words but the warning; where
+/// the mode was set and the side question's mark outlast the model too.
+#[test]
+fn a_warning_outlasts_the_model() {
+    let strayed = Said {
+        strayed: true,
+        ..said(Some("auto"))
+    };
+    assert_eq!(
+        narrowing(
+            &Footer::of(strayed, "Opus 5.5"),
+            true,
+            &sends(Outcome::Sends, true)
+        ),
+        [
+            "▶▶ auto mode on · set by no key here (S-TAB to cycle) · btw ✓ · Opus 5.5|\
+             C-c C-c sends nothing: secret",
+            "▶▶ auto mode on · set by no key here · btw ✓ · Opus 5.5|C-c C-c sends nothing: secret",
+            "▶▶ auto mode on · set by no key here · btw ✓|C-c C-c sends nothing: secret",
+            "▶▶ auto mode on · set by no key here · btw ✓|secret",
+            "▶▶ auto mode on · btw ✓|secret",
+            "▶▶ auto mode on|secret",
+            "▶▶ auto mode on|",
+        ]
+    );
+    let full = sends(Outcome::Full, false);
+    let narrow = narrowing(&footer(Some("default")), false, &full);
+    assert_eq!(narrow[2], "⏸ manual mode on|queue full");
+}
+
+/// That the mode is being changed is no key: it outlasts the model.
+#[test]
+fn the_composers_row_says_a_change_under_way_as_long_as_where_the_mode_was_set() {
+    let changing = Said {
+        changing: true,
+        ..said(Some("default"))
+    };
+    assert_eq!(
+        narrowing(
+            &Footer::of(changing, "Opus 5.5"),
+            false,
+            &sends(Outcome::Sends, false)
+        ),
+        [
+            "⏸ manual mode on (changing…) · Opus 5.5|C-c C-c sends",
+            "⏸ manual mode on (changing…) · Opus 5.5|",
+            "⏸ manual mode on (changing…)|",
+            "⏸ manual mode on|",
+        ]
+    );
+}
+
+/// With no mode to say, before the process says one or once it ended, the model is what stays.
+#[test]
+fn with_no_mode_the_composers_row_keeps_the_model() {
+    let queues = sends(Outcome::QueuesUntilRuns, false);
+    for unknown in [said(None), Said::default()] {
+        assert_eq!(
+            narrowing(&Footer::of(unknown, "Opus 5.5"), false, &queues),
+            ["Opus 5.5|C-c C-c queues until it runs again", "Opus 5.5|"]
+        );
+    }
 }

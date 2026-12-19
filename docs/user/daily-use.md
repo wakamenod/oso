@@ -599,7 +599,7 @@ A session's buffer belongs to the project its session runs in, so `C-c a v`, `C-
 `C-c a w` work from it.
 
 A TUI session starts in the permission mode your own Claude Code settings give it: oso passes
-it no permission option. A native session shows its mode under its composer, and `S-TAB` in its
+it no permission option. A native session shows its mode in its composer, and `S-TAB` in its
 buffer or composer changes it. A session starts the agent channel, which its tools need.
 
 ### The spaces pane

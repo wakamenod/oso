@@ -1,4 +1,5 @@
-//! A session's footer as a frame draws it: where it is, in which faces, and in which windows.
+//! A session's footer as a frame draws it under its docks, while its composer does not float: where
+//! it is, in which faces, and in which windows. Inside the float, `composer::said` draws it.
 //!
 //! Must not depend on: the window or the renderer; a frame's panes are read.
 
@@ -16,7 +17,8 @@ use crate::sessions::list::SpaceBands;
 use crate::sessions::native::footer::{Footer, Said, Tone};
 use crate::terminal::hosted::Terminals;
 
-/// A session's buffer in a frame of `rows` by `columns`, its composer docked under it, with a footer.
+/// A session's buffer in a frame of `rows` by `columns`, its composer docked under it and hidden by
+/// the person, with a footer.
 fn session(rows: usize, columns: usize) -> (Editor, BufferId) {
     let mut editor = Editor::default();
     let host = editor.add_native_session_buffer("*claude: s*");
@@ -24,6 +26,7 @@ fn session(rows: usize, columns: usize) -> (Editor, BufferId) {
     let composer = editor.add_internal_buffer("*compose: s*".to_owned(), Mode::Composer);
     editor.set_dock(host, DockSlot::Composer, Some(composer));
     editor.set_footer(host, Some(String::new()));
+    editor.set_dock_hidden(host, DockSlot::Composer, true);
     editor.set_frame_size(FrameSize { rows, columns });
     (editor, host)
 }
@@ -93,12 +96,6 @@ fn the_mode_is_at_the_left_in_its_face_and_the_model_at_the_right() {
         assert_eq!((left.column, left.column + left.columns), (0, right.column));
         assert_eq!(right.columns, "Opus 5.5".len() + 1);
         assert_eq!(right.column + right.columns, row.column + row.columns);
-        // Under the composer's float, whose text is a cell in from its edge, which is a cell in
-        // from the window's (ADR 0308).
-        let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
-        let float = editor.frame().floated(composer).unwrap();
-        assert_eq!(float.row + float.rows, row.row);
-        assert_eq!(editor.regions(composer).unwrap().text.column, 4);
     }
 }
 
@@ -162,8 +159,13 @@ fn only_the_window_that_carries_the_docks_has_it() {
     let (mut editor, host) = session(24, 120);
     let first = editor.window().id();
     let second = editor.split_window(Way::Across, false).unwrap();
-    let carries =
-        |editor: &Editor| [first, second].map(|id| !shown(editor, id, (host, auto())).is_empty());
+    // Inside the float, its composer's pane draws it.
+    editor.set_dock_hidden(host, DockSlot::Composer, false);
+    let carries = |editor: &Editor| {
+        assert!(shown(editor, first, (host, auto())).is_empty());
+        assert!(shown(editor, second, (host, auto())).is_empty());
+        [first, second].map(|id| editor.frame().footer(id).is_some())
+    };
     let before = carries(&editor);
     assert_eq!(before.iter().filter(|has| **has).count(), 1);
     let other = if before[0] { second } else { first };
@@ -191,6 +193,7 @@ fn nothing_reads_it_or_goes_to_it() {
     let window = editor.window().id();
     assert!(!shown(&editor, window, (host, auto())).is_empty());
     assert!(editor.buffer(host).unwrap().text().is_empty());
+    editor.set_dock_hidden(host, DockSlot::Composer, false);
     let mut seen = vec![window];
     for _ in 0..4 {
         editor.other_window(1);

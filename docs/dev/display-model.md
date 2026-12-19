@@ -338,7 +338,8 @@ one layer:
   with an edge row above and below its text, while the host keeps 4 rows above it; a host too
   short for that hides it, and the person may hide it too, which leaves a pill while it holds a
   draft ([ADR 0308](adr/0308-the-composer-floats-over-the-transcript.md)). A host may have a
-  footer, a row under its docks that holds no text. A
+  footer, a row that holds no text, under the composer's text inside its float, or under the docks
+  while it does not float. A
   request's line is a row a line too, gives up none, and stands in an empty composer's place while point
   is there
   ([ADR 0182](adr/0182-a-native-sessions-requests-in-its-conversation.md)). A call's questions are

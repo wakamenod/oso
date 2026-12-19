@@ -325,7 +325,7 @@ pub(super) struct Drawn<'a> {
     pub(super) placeholders: (&'a [placeholder::Row<'a>], &'a [placeholder::Line<'a>]),
     /// The sessions' footers, and the lines of each (ADR 0170).
     pub(super) footers: (&'a [footer::Row<'a>], &'a [footer::Lines<'a>]),
-    /// The floating composers' words, and the line of each (ADR 0305).
+    /// The rows under the floating composers' text, and the lines of each (ADR 0305, ADR 0308).
     pub(super) said: (
         &'a [composer::said::Row<'a>],
         &'a [composer::said::Line<'a>],
@@ -369,7 +369,7 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
         .filter(|window| window.docked().is_some())
         .map(oso_core::window::Window::id)
         .collect();
-    // A floating composer's text is on its panel's fill, with no background of its own.
+    // A floating composer's text is on its panel, with no background of its own.
     let floats = |id: WindowId| composer::float_of(editor, id).is_some();
     let docked_face = |id: WindowId| super::card::dock_face(editor, id).filter(|_| !floats(id));
     // The selected window's text last, or the text of the one beneath the prompts.

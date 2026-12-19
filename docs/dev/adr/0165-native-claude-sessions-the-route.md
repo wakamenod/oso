@@ -2821,7 +2821,10 @@ own, in its three themes; none is ECC's.
 The plan's part G2, the author's wish of 2026-11-24, with a picture of Claude Code's terminal; the
 words and colours are its, and the answers to what was left open the author's and the space's
 orchestrator's. Where the row is and when it gives way is
-[ADR 0170](0170-docked-windows-under-a-sessions-transcript.md)'s.
+[ADR 0170](0170-docked-windows-under-a-sessions-transcript.md)'s. Amended 2026-12-19 by
+[ADR 0308](0308-the-composer-floats-over-the-transcript.md), "One row under its text, as amended":
+inside the composer's float the model follows the mode and the send key's words are at the right, what
+a narrow one leaves out is that ADR's, and with no mode said the row says none.
 
 - **At the left, the permission mode** in oso's own words, as the terminal of CLI 2.1.331 has them:
   `⏸ manual mode on` (`default`), `▶▶ accept edits on`, `⏸ plan mode on`, `▶▶ auto mode on`,

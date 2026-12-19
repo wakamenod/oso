@@ -546,6 +546,9 @@ pub enum PaneRows<'a> {
     /// on a float's edge are (ADR 0315). On the frame's top row, where a float hangs from the
     /// surface's edge, it stays on its cells.
     OnEdge(Edge),
+    /// Its rows a fifth of a row below their cells, apart from the text above them, as the row
+    /// under a composer's text is (ADR 0308, as amended).
+    Lowered,
     /// Each row at the top and the height of this screen's row of the same index, as a
     /// window's text is drawn: its gutter's numbers and signs ([`PaneContent::Lines`] and
     /// [`PaneContent::Signs`]). A row past the screen's is a row of text's height below it.
@@ -557,7 +560,7 @@ impl<'a> PaneRows<'a> {
     pub(crate) fn screen(self) -> Option<&'a Screen> {
         match self {
             Self::Screen(screen) => Some(screen),
-            Self::Grid | Self::Shifted(_) | Self::OnEdge(_) => None,
+            Self::Grid | Self::Shifted(_) | Self::OnEdge(_) | Self::Lowered => None,
         }
     }
 
@@ -568,6 +571,7 @@ impl<'a> PaneRows<'a> {
             Self::Shifted(down) => down as f32,
             Self::OnEdge(Edge::Top) if row > 0 => -(cell_height / 2.0).round(),
             Self::OnEdge(Edge::Bottom) => (cell_height / 2.0).round(),
+            Self::Lowered => (cell_height / 5.0).round(),
             Self::OnEdge(_) | Self::Grid | Self::Screen(_) => 0.0,
         }
     }
