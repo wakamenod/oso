@@ -7,10 +7,11 @@ use std::path::PathBuf;
 use super::super::edit_tests::plain_edit;
 use super::super::test_buffers::secret_buffer;
 use super::*;
+use crate::buffer::PageLine;
 use crate::complete::Candidate;
 use crate::editor::CompletionStyle;
 use crate::editor::SCRATCH;
-use crate::frame::FrameSize;
+use crate::frame::{FrameSize, WindowLine};
 use crate::selection::SelectionSet;
 use crate::window::Scroll;
 
@@ -395,6 +396,51 @@ fn a_recent_files_name_whose_mark_joins_its_space_is_cut_as_it_is_drawn() {
     let name = &status.name;
     let cut = name.contains('…') && name.starts_with("%% \u{1e023}") && name.ends_with("n  ");
     assert!(cut, "{name:?}");
+}
+
+/// A recent file's lines drawn over a window have nothing of the window's own buffer on its
+/// modeline or header: neither a web page's line nor the size of a region.
+#[test]
+fn a_recent_files_lines_say_nothing_of_the_windows_own_page_or_region() {
+    for line in [WindowLine::Modeline, WindowLine::Header] {
+        for shows_page in [true, false] {
+            let (mut editor, a, _) = editor();
+            editor.set_window_line(line);
+            editor.show(a);
+            if shows_page {
+                let page = editor.add_page_buffer("*web: docs.example.com*");
+                let said = PageLine {
+                    origin: "docs.example.com".into(),
+                    title: "Counting words".into(),
+                    ..PageLine::default()
+                };
+                editor.set_page_line(page, said);
+                editor.show(page);
+            } else {
+                let mut region = SelectionSet::new(0);
+                region.push_marks();
+                region.move_primary(6);
+                region.set_mark_active(crate::selection::MarkActive::Active);
+                editor.current_mut().0.selections = region;
+            }
+            editor.set_home(Some(home()));
+            editor.remember_recent_files([home().join("notes").join("todo.md")]);
+            let id = editor.tiled().0.id();
+            let mut status = crate::editor::Status::default();
+            editor.drawn_status_into(id, &mut status);
+            let own = |status: &crate::editor::Status| (status.page.clone(), status.region.clone());
+            assert_ne!(own(&status), Default::default(), "its own is said");
+            switch(&mut editor, &["a", "~/notes/todo.md"]);
+            step(&mut editor, 1);
+            editor.preview_selected_file().unwrap();
+            let request = editor.take_preview_request().expect("the file is read");
+            read(&mut editor, &request, "first\n");
+            assert!(editor.drawn_excerpt(id).is_some());
+            editor.drawn_status_into(id, &mut status);
+            assert_eq!(status.state, "not open");
+            assert_eq!(own(&status), Default::default(), "{}", status.modeline());
+        }
+    }
 }
 
 #[test]
