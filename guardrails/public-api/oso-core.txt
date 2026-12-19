@@ -4539,6 +4539,7 @@ pub fn oso_core::editor::Editor::begin_command(&mut self)
 pub fn oso_core::editor::Editor::clear_echo(&mut self)
 pub fn oso_core::editor::Editor::clear_echo_saying(&mut self, &str)
 pub fn oso_core::editor::Editor::echo(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn oso_core::editor::Editor::echo_as_tell(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_error(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_unless_news(&mut self, &str, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_withheld(&self) -> bool
@@ -5264,6 +5265,7 @@ pub fn oso_core::editor::Editor::scroll_view_sideways(&mut self, oso_core::windo
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::search_card(&self) -> core::option::Option<oso_core::frame::CellRect>
 pub fn oso_core::editor::Editor::set_toasts(&mut self, bool)
+pub fn oso_core::editor::Editor::toasts(&self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::set_blocks(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>, &[oso_core::display_map::Block]) -> bool
 impl oso_core::editor::Editor

@@ -17,11 +17,17 @@
 //! - Under the modeline layout a page keeps its modeline, and has no chip.
 //! - A page in a window not in use is dimmed by `[ui] inactive_dim`, as the other windows'
 //!   panes are (ADR 0298), under either layout.
+//! - Under `[ui] messages = "toast"`, the selected page's chip starts with the frame's
+//!   warnings, and a message or a tell shows in a toast's chip of its own, at the cells its
+//!   toast takes in the page's window (ADR 0323).
 
 use oso_core::buffer::PageSecurity;
 use oso_core::editor::{Editor, Status};
+use oso_core::frame::CellRect;
 use oso_core::window::WindowId;
 use oso_render::Face;
+
+use super::super::toast::Toast;
 
 use super::super::tiled::in_use::is_in_use;
 use super::super::tiled::modeline::agent_face;
@@ -43,6 +49,36 @@ pub(in crate::app) struct PageDress {
     pub(in crate::app) dimmed: bool,
     /// Its chip, if it has one: where, and its text in its faces, with no blank at either end.
     pub(in crate::app) chip: Option<(Corner, Vec<(String, Face)>)>,
+    /// A toast's chip, the selected page's under toasts (ADR 0323).
+    pub(in crate::app) tell: Option<PageTell>,
+}
+
+/// A toast over a selected page, as its chip draws it (ADR 0323).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::app) struct PageTell {
+    /// The cells its panel takes, from the top left of the page's text, which its view covers.
+    pub(in crate::app) cells: CellRect,
+    /// Its rows, each in its faces.
+    pub(in crate::app) rows: Vec<Vec<(String, Face)>>,
+    /// It says something failed: its edge is in the error face.
+    pub(in crate::app) error: bool,
+}
+
+/// The toast over the selected page `status` is about, as a chip, while one shows.
+fn page_tell(editor: &Editor, status: &Status) -> Option<PageTell> {
+    let toast = Toast::on_page(editor, status)?;
+    let text = editor.tiled_regions().text;
+    let (outer, error) = (toast.outer(), toast.error());
+    let spans = toast.spans(&status.echo);
+    Some(PageTell {
+        cells: CellRect {
+            row: outer.row - text.row,
+            column: outer.column - text.column,
+            ..outer
+        },
+        rows: spans.chip_rows(),
+        error,
+    })
 }
 
 /// What is drawn over each tiled window's page, of `statuses`, the frame's, into `out`; a page
@@ -81,10 +117,16 @@ pub(in crate::app) fn page_dresses(
                     | PageSecurity::Ended
             )
         });
+        let selected = editor.tiled().0.id() == *id;
         let chip = if !headless {
             None
         } else if status.selected {
-            Some((Corner::TopRight, selected_chip(status, insecure)))
+            let warnings = if editor.toasts() {
+                &status.warnings[..]
+            } else {
+                ""
+            };
+            Some((Corner::TopRight, selected_chip(status, warnings, insecure)))
         } else {
             Some((Corner::TopLeft, name_pill(buffer.name(), status, insecure)))
         };
@@ -92,12 +134,13 @@ pub(in crate::app) fn page_dresses(
             window: *id,
             dimmed: dim > 0.0 && undocked >= 2 && !is_in_use(editor, in_use, *id),
             chip: chip.filter(|(_, spans)| !spans.is_empty()),
+            tell: selected.then(|| page_tell(editor, status)).flatten(),
         });
     }
 }
 
-/// The selected window's chip: the frame's marks, the page line and the space.
-fn selected_chip(status: &Status, insecure: bool) -> Vec<(String, Face)> {
+/// The selected window's chip: `warnings`, the frame's marks, the page line and the space.
+fn selected_chip(status: &Status, warnings: &str, insecure: bool) -> Vec<(String, Face)> {
     let dictation = if status.dictation.starts_with('●') {
         Face::Dictation
     } else {
@@ -108,6 +151,7 @@ fn selected_chip(status: &Status, insecure: bool) -> Vec<(String, Face)> {
     let [words, site, path, title, tail] = status.page_parts();
     let words_face = if insecure { Face::Warning } else { Face::Float };
     let spans = [
+        (warnings, Face::Warning),
         (status.agent_drawn(), agent_face(status)),
         (status.dictation, dictation),
         (waiting, Face::SessionAlert),

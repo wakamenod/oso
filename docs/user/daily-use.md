@@ -1949,8 +1949,9 @@ bottom left of the window, just above the list of keys after a prefix while it s
 top left while the cursor is on that row. A jump's prompt shows where a message does. isearch
 and query-replace read in a one-row card at the bottom of the window, or at its top while the
 cursor is on its last row, and what an input method composes shows there too. While the window
-you type in shows a web page, messages stay on the echo row, so the page keeps working. A change
-applies at once.
+you type in shows a web page, a message or the keys you are typing show in the same small toasts
+over the page, which keeps working, and the frame's warnings start the chip at its top right;
+find in page still reads on the echo row. A change applies at once.
 
 ## The keys after a prefix
 

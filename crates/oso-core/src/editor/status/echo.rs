@@ -15,7 +15,8 @@ use crate::frame::{CellRect, PixelGrid};
 /// Which kind of line the echo row's is, for where a toast shows it (ADR 0301, B2).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
-    /// Keys in progress or an undo's progress: the keys tell's, [`Status::echo_is_tell`].
+    /// Keys in progress, an undo's progress or a message said as a tell: the keys tell's,
+    /// [`Status::echo_is_tell`].
     Tell,
     /// A jump's line: a message's toast's, as [`Status::echo_is_message`] says.
     Jump,
@@ -60,7 +61,7 @@ impl Editor {
         }
         out.push_str(self.echo_text());
         if !out.is_empty() {
-            let keys = !self.keys_in_progress.is_empty();
+            let keys = !self.keys_in_progress.is_empty() || self.echo_said_as_tell();
             return (None, if keys { Kind::Tell } else { Kind::Other });
         }
         self.write_jump_line(out);
@@ -70,6 +71,19 @@ impl Editor {
         let composed = self.write_isearch_line(columns, out);
         self.write_replace_line(out);
         (composed, Kind::Other)
+    }
+
+    /// Whether the echo row has the frame's warnings for `window`, showing `buffer` in
+    /// `regions`: where it has no status row of its own and is not docked, but for a page under
+    /// toasts, whose status chip starts with them (ADR 0323, Q1).
+    pub(in crate::editor) fn warnings_on_echo_row(
+        &self,
+        window: &crate::window::Window,
+        buffer: &crate::buffer::Buffer,
+        regions: &crate::frame::WindowRegions,
+    ) -> bool {
+        let on_chip = self.toasts && buffer.is_page();
+        regions.header.rows == 0 && window.docked().is_none() && !on_chip
     }
 
     /// The cell where text is composed in isearch, after the search string, or the line's last

@@ -1,7 +1,8 @@
 # 0313. A page pane that shows its state
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator); "The selected page's
-  chip, as amended" (2026-12-17)
+  chip, as amended" (2026-12-17); amended by 0323 (under `[ui] messages = "toast"`, a selected
+  page's messages, tells and one-row asks are chips over it, and its warnings start its chip)
 - Date: 2026-12-13
 
 ## Context

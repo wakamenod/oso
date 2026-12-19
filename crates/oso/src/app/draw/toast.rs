@@ -27,6 +27,8 @@ use super::key_list::KeyListSpans;
 
 /// The base of the toast's panes, a range of its own past the floats' edges'.
 const TOAST_PANES: u32 = 1 << 27;
+/// Those of a toast over a selected page (ADR 0323).
+pub(super) const PAGE_TOAST_PANES: u32 = TOAST_PANES + 16;
 
 /// The toast's panel, over every other float and their contents, the key list's too
 /// (ADR 0301).
@@ -67,6 +69,8 @@ pub(super) struct Toast {
     error: bool,
     /// The mark before its text, an error's or none.
     mark: &'static str,
+    /// It is over a selected page, where a chip over the live page shows it (ADR 0323).
+    on_page: bool,
 }
 
 /// Where in its anchor a toast goes.
@@ -101,8 +105,11 @@ impl Toast {
         key_list: Option<&KeyListSpans<'_>>,
     ) -> Option<Self> {
         let message = status.echo_is_message();
-        if !cells.looks.toasts || !(message || status.echo_is_tell()) || on_echo_row(editor) {
+        if !cells.looks.toasts || !(message || status.echo_is_tell()) {
             return None;
+        }
+        if on_echo_row(editor) {
+            return Self::on_page(editor, status);
         }
         let anchor = beside_card(editor.float_anchor(FloatFamily::Tell), editor.search_card());
         let tiled = super::tiled::selected_screen(editor, &cells.windows);
@@ -123,6 +130,55 @@ impl Toast {
             mark,
             ..toast
         })
+    }
+
+    /// The toast over the selected page, under toasts, while the echo line is a message or a
+    /// tell (ADR 0323): in the page's text below its first row, the status chip's, a message at
+    /// the top right and a tell at the bottom left. A chip over the live page shows it, so the
+    /// frame draws it under the page's view, where only a capture sees it. Its error's mark is
+    /// text, as a chip draws no image (D2).
+    pub(in crate::app) fn on_page(editor: &Editor, status: &Status) -> Option<Self> {
+        let message = status.echo_is_message();
+        if !editor.toasts() || !(message || status.echo_is_tell()) || !on_echo_row(editor) {
+            return None;
+        }
+        let text = editor.tiled_regions().text;
+        let anchor = CellRect {
+            row: text.row + 1,
+            rows: text.rows.saturating_sub(1),
+            ..text
+        };
+        let error = message && status.echo_error;
+        let (mark, place) = match (message, error) {
+            (true, true) => (error_mark(true), Place::TopRight),
+            (true, false) => ("", Place::TopRight),
+            (false, _) => ("", Place::BottomLeft { above: None }),
+        };
+        let toast = Self::placed_at(anchor, (&status.echo, cells_of(mark)), None, place)?;
+        Some(Self {
+            error,
+            mark,
+            on_page: true,
+            ..toast
+        })
+    }
+
+    #[cfg(any(
+        test,
+        all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+    ))]
+    /// The cells its panel covers.
+    pub(in crate::app) fn outer(&self) -> CellRect {
+        self.outer
+    }
+
+    #[cfg(any(
+        test,
+        all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+    ))]
+    /// Whether it says something failed.
+    pub(in crate::app) fn error(&self) -> bool {
+        self.error
     }
 
     /// The toast of `text`, after a mark of `taken` cells, in `anchor`: as wide as it needs, at
@@ -205,12 +261,13 @@ impl Toast {
             cut,
             error: false,
             mark: "",
+            on_page: false,
         })
     }
 
     /// Its spans for `text`, the message it was made of: the mark, the row's text, and on the
     /// last row of a message cut short, `…`.
-    pub(super) fn spans(self, text: &str) -> ToastSpans<'_> {
+    pub(in crate::app) fn spans(self, text: &str) -> ToastSpans<'_> {
         let mark = self.mark;
         let row = |index: usize| text.get(self.rows[index].clone()).unwrap_or_default();
         let tail = |index: usize| {
@@ -244,6 +301,28 @@ impl<'a> ToastSpans<'a> {
     pub(super) fn lines(&'a self) -> [&'a [Span<'a>]; ROWS] {
         self.rows.each_ref().map(|row| &row[..])
     }
+
+    #[cfg(any(
+        test,
+        all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+    ))]
+    /// Its rows as a chip over a page draws them: each row's text in its faces, the empty
+    /// spans left out (ADR 0323).
+    pub(in crate::app) fn chip_rows(&self) -> Vec<Vec<(String, Face)>> {
+        (self.rows.iter().take(self.toast.count))
+            .map(|row| {
+                (row.iter().filter(|span| !span.text.is_empty()))
+                    .map(|span| (span.text.to_owned(), span.face))
+                    .collect()
+            })
+            .collect()
+    }
+}
+
+/// Whether a pane is a toast's over a selected page, which a chip over the live page shows:
+/// it does not cover the page, which stays live (ADR 0323).
+pub(super) fn under_a_chip(id: PaneId) -> bool {
+    (PAGE_TOAST_PANES..PAGE_TOAST_PANES + 2).contains(&id.0)
 }
 
 /// The toast's panes into `list`, if one shows: its panel, cut to its anchor, and `lines`, its
@@ -261,8 +340,13 @@ pub(super) fn panes<'a>(
         return;
     };
     let toast = &spans.toast;
+    let ids = if toast.on_page {
+        PAGE_TOAST_PANES
+    } else {
+        TOAST_PANES
+    };
     list.push(Pane {
-        id: PaneId(TOAST_PANES),
+        id: PaneId(ids),
         region: toast.anchor,
         layer: PANEL,
         origin: None,
@@ -289,7 +373,7 @@ pub(super) fn panes<'a>(
         dim: 0.0,
     });
     list.push(Pane {
-        id: PaneId(TOAST_PANES + 1),
+        id: PaneId(ids + 1),
         region: toast.inner,
         layer: TEXT,
         origin: None,
@@ -300,7 +384,7 @@ pub(super) fn panes<'a>(
         rows: PaneRows::Grid,
         content: PaneContent::MarkedLines(MarkedLines {
             lines: &lines[..toast.count],
-            marks: if toast.error && !marks_as_text {
+            marks: if toast.error && !marks_as_text && !toast.on_page {
                 ERROR_MARK_AT
             } else {
                 &[]
@@ -310,8 +394,8 @@ pub(super) fn panes<'a>(
     });
 }
 
-/// Whether a message stays on the echo row though toasts are on: while the selected window
-/// shows a page and no buffer float holds the keys (ADR 0315, Q7).
+/// Whether the selected window shows a page and no buffer float holds the keys, where a toast
+/// is a chip over the live page (ADR 0323), as a float would freeze it (ADR 0315, Q7).
 fn on_echo_row(editor: &Editor) -> bool {
     editor.buffer_float_layout().is_none() && editor.tiled().1.is_page()
 }

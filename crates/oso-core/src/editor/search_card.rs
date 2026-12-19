@@ -20,6 +20,11 @@ impl Editor {
         self.toasts = on;
     }
 
+    /// Whether `[ui] messages = "toast"` holds, as [`Editor::set_toasts`] last said.
+    pub fn toasts(&self) -> bool {
+        self.toasts
+    }
+
     /// The cells of the search card's line, while it shows: under toasts, while isearch or
     /// query-replace is under way, but not while the selected window shows a page with no
     /// buffer float, where the echo row reads, as for a message (ADR 0315, Q7). The card's
