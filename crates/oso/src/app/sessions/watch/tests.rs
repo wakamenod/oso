@@ -10,7 +10,7 @@ use super::{Known, Watch, marks, since_ms};
 use crate::sessions::list::{Entry, Key};
 use crate::sessions::state::{Reason, STARTUP_QUESTION, State};
 
-fn entry(key: u64, state: State, archived: bool) -> Entry {
+pub(super) fn entry(key: u64, state: State, archived: bool) -> Entry {
     Entry {
         key: Key::Hosted(key),
         name: format!("s{key}"),

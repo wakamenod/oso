@@ -3,6 +3,7 @@
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data.
 
+use std::ops::Range;
 use std::path::PathBuf;
 
 use super::Key;
@@ -40,22 +41,59 @@ pub enum Line {
     ClosedSpace(SpaceId),
 }
 
-/// The line of `lines`, the list made again, that point goes to from line `on`, which showed
-/// `was`: where that shows now, else the same line. A closed space's row goes to the heading of
-/// the closed ones, where no key closes another (ADR 0136, "A chosen space is closed, as
-/// amended"); and not a blank one, where no key acts (ADR 0140).
-pub fn point_line(was: Option<&Line>, on: Option<usize>, lines: &[Line]) -> Option<usize> {
-    let at = |wanted: &Line| lines.iter().position(|line| line == wanted);
-    let closed = || match was {
-        Some(Line::Space(_)) => at(&Line::Header(Group::ArchivedSpaces)),
+/// The line of `lines`, the list made again, that shows what line `on` of `was` showed, if one
+/// does: of a session's several lines, the same one, or the last it has now; of the blank rows,
+/// which are all alike, the one above all stays so, and another is the one above the row that was
+/// under it, else under the row that was above it.
+pub fn same_line(was: &[Line], on: usize, lines: &[Line]) -> Option<usize> {
+    let shown = was.get(on)?;
+    if *shown == Line::Blank {
+        let blank = |line: &usize| lines.get(*line) == Some(&Line::Blank);
+        let Some(over) = on.checked_sub(1) else {
+            return Some(0).filter(blank);
+        };
+        let under = || rows_of(lines, was.get(on + 1)?)?.start.checked_sub(1);
+        let above = || Some(rows_of(lines, &was[over])?.end);
+        return under().filter(blank).or_else(|| above().filter(blank));
+    }
+    let nth = was[..on].iter().rev().take_while(|line| *line == shown);
+    let rows = rows_of(lines, shown)?;
+    Some((rows.start + nth.count()).min(rows.end - 1))
+}
+
+/// The lines of `lines` that show `line`, which are together, if any does.
+fn rows_of(lines: &[Line], line: &Line) -> Option<Range<usize>> {
+    let start = lines.iter().position(|at| at == line)?;
+    let rows = lines[start..].iter().take_while(|at| *at == line);
+    Some(start..start + rows.count())
+}
+
+/// The line of `lines`, the list made again, that point goes to from line `on` of `was`: the
+/// [`same_line`], else, from a blank row, the row that was under it or above it, else the line as
+/// far down, or the last. A closed space's row goes to the heading of the closed ones, where no
+/// key closes another (ADR 0136, "A chosen space is closed, as amended"). Only a blank row point
+/// was on takes it, and not the one above all: no key acts there (ADR 0140).
+pub fn point_line(was: &[Line], on: usize, lines: &[Line]) -> Option<usize> {
+    let same = same_line(was, on, lines);
+    if same.is_some_and(|line| line > 0) {
+        return same;
+    }
+    let beside = || {
+        was.get(on).filter(|shown| **shown == Line::Blank)?;
+        let under = was.get(on + 1).and_then(|row| rows_of(lines, row));
+        let above = || rows_of(lines, was.get(on.checked_sub(1)?)?);
+        (under.map(|rows| rows.start)).or_else(|| above().map(|rows| rows.end - 1))
+    };
+    let closed = || match was.get(on) {
+        Some(Line::Space(_)) => {
+            rows_of(lines, &Line::Header(Group::ArchivedSpaces)).map(|rows| rows.start)
+        }
         _ => None,
     };
-    let line = was
-        .and_then(at)
-        .or_else(closed)
-        .or(on.filter(|&line| line < lines.len()))?;
-    match lines.get(line) {
-        Some(Line::Blank) if line + 1 < lines.len() => Some(line + 1),
+    let last = lines.len().checked_sub(1)?;
+    let line = (same.or_else(beside).or_else(closed)).unwrap_or(on.min(last));
+    match lines[line] {
+        Line::Blank => Some((line + 1).min(last)),
         _ => Some(line),
     }
 }
@@ -71,23 +109,35 @@ mod tests {
     #[test]
     fn point_stays_on_its_row_and_off_a_blank_one() {
         let lines = [Line::Blank, space(2), space(1)];
-        assert_eq!(point_line(Some(&space(1)), Some(1), &lines), Some(2));
         let gone = Line::ClosedSpace(SpaceId::from_random([9; 16]));
-        assert_eq!(point_line(Some(&gone), Some(2), &lines), Some(2));
-        assert_eq!(point_line(Some(&Line::Blank), Some(0), &lines), Some(1));
-        assert_eq!(point_line(Some(&gone), Some(7), &lines), None);
+        let was = [Line::Blank, space(1), gone.clone(), gone];
+        assert_eq!(point_line(&was, 1, &lines), Some(2));
+        assert_eq!(point_line(&was, 2, &lines), Some(2));
+        assert_eq!(point_line(&was, 0, &lines), Some(1));
+        assert_eq!(
+            point_line(&was, 3, &lines),
+            Some(2),
+            "the last, not the first"
+        );
+        assert_eq!(
+            point_line(&[], 0, &lines),
+            Some(1),
+            "the list's first showing"
+        );
+        assert_eq!(point_line(&was, 1, &[]), None);
     }
 
     #[test]
     fn a_closed_spaces_row_goes_to_the_closed_ones_heading_not_the_next_space() {
         let archived = Line::Header(Group::ArchivedSpaces);
+        let was = [Line::Blank, space(1), space(2), space(3)];
         let mut lines = vec![Line::Blank, space(2), space(3), archived];
-        assert_eq!(point_line(Some(&space(1)), Some(1), &lines), Some(3));
+        assert_eq!(point_line(&was, 1, &lines), Some(3));
         // Open, its closed space's row is under it: the heading still.
         lines.push(Line::ClosedSpace(SpaceId::from_random([1; 16])));
-        assert_eq!(point_line(Some(&space(1)), Some(1), &lines), Some(3));
+        assert_eq!(point_line(&was, 1, &lines), Some(3));
         // Grouped by state, no space has a row, nor do the closed ones a heading.
         let by_state = [Line::Header(Group::Archived), Line::Header(Group::Other)];
-        assert_eq!(point_line(Some(&space(1)), Some(1), &by_state), Some(1));
+        assert_eq!(point_line(&was, 1, &by_state), Some(1));
     }
 }

@@ -80,7 +80,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "next-line",
-        doc: "Move point N lines down (up if N is negative), keeping the goal column.\n\nThe goal column, in display cells, is set by the first of consecutive line motions. Started at the end of a line, the motion stays at line ends. On the last line, move to the end of the buffer and signal \"End of buffer\".\n\nOn the line above several pictures in a native session's transcript, move to the picture below first.",
+        doc: "Move point N lines down (up if N is negative), keeping the goal column.\n\nThe goal column, in display cells, is set by the first of consecutive line motions. Started at the end of a line, the motion stays at line ends. On the last line, move to the end of the buffer and signal \"End of buffer\".\n\nIn `*Spaces*`, move past a blank row, and stay on the first or the last row.\n\nOn the line above several pictures in a native session's transcript, move to the picture below first.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: next_line,
@@ -255,7 +255,7 @@ fn previous_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 /// one (ADR 0190), and to each cursor's own goal otherwise. In an Org buffer whose markup
 /// hides, the lines they reach show as typed once there, so they land by those lines as typed
 /// (ADR 0244, 4). On the label line of several pictures of a native session's transcript, point
-/// goes by rows of them first (ADR 0325).
+/// goes by rows of them first (ADR 0325). In `*Spaces*` it rests on no blank row.
 fn move_lines(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
     let n = match among_pictures(ctx, PictureStep::Row, n) {
         Some(0) => return Ok(()),
@@ -263,14 +263,44 @@ fn move_lines(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
     };
     let goal_column = ctx.editor.current().1.goal_column();
     let widths = ctx.editor.cell_widths();
+    let rows = ctx.editor.current().1.mode() == Mode::Sessions;
     let step = move |display: &DisplaySnapshot, s: &mut Selection| {
         if let Some(column) = goal_column {
             s.goal = Some(Goal::Column(column));
         }
-        motion::move_lines(display, s, n, widths)
+        let moved = motion::move_lines(display, s, n, widths);
+        match rows && n != 0 {
+            true => moved.and(past_blank_rows(display, s, n.signum(), widths)),
+            false => moved,
+        }
     };
     ctx.editor.show_landing_lines_as_typed(step);
     move_cursors(ctx, step)
+}
+
+/// Takes `s` on from a blank row of `*Spaces*`, where no key acts (ADR 0140), by `way`, one line
+/// down or up; with no row further that way, as under the last, back to the nearest, and
+/// reports the edge.
+fn past_blank_rows(
+    display: &DisplaySnapshot,
+    s: &mut Selection,
+    way: isize,
+    widths: [u32; 2],
+) -> Result<(), Edge> {
+    let blank = |s: &Selection| {
+        let row = display.offset_to_display_point(s.cursor).row;
+        motion::line_start(display, row) == motion::line_end(display, row)
+    };
+    let mut met = Ok(());
+    for way in [way, -way] {
+        while blank(s) {
+            if let Err(edge) = motion::move_lines(display, s, way, widths) {
+                met = met.and(Err(edge));
+                break;
+            }
+        }
+    }
+    met
 }
 
 fn move_beginning_of_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
