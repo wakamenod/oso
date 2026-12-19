@@ -43,6 +43,7 @@ mod projects;
 mod save;
 mod session_mode;
 mod session_wake;
+mod session_widths;
 mod settings;
 mod source;
 mod spaces;

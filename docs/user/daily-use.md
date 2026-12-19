@@ -1394,6 +1394,7 @@ agents_restart_without_asking = true # let your sessions restart oso into a new 
 prompt_history = false               # keep what you send native sessions in no file (kept by default)
 archive_closes_buffers = false       # keep an archived session's buffers open (closed by default)
 pane_width = 52                      # the *Spaces* pane's columns, 24 to 80 (44 by default)
+text_width = 0                       # the most cells a line of a conversation takes, 40 to 400 (100 by default), 0 for the window's
 mode = "tui"                         # new sessions host Claude Code's TUI in a terminal ("native" by default, in trusted projects)
 wakes = false                        # a worker's turn end wakes its space's orchestrator no more (on by default)
 wake = "end"                         # which ends wake it: "end", "failure", "all", "quiet" or "none" ("failure" by default)
@@ -1417,6 +1418,9 @@ it and leave it empty. The conversation stays: `session-resume`, or `A` on its r
 `Archived`, brings the session back in new buffers. `archive_closes_buffers = false` keeps
 them open, as before.
 `pane_width` is where the pane starts; `<` and `>` in it change it for this oso only.
+`text_width` holds the lines of a native session's conversation to so many cells, at the left of
+a wider window; it applies at once. Tables keep to 100 cells, and what is drawn behind the text,
+such as a change's bands, is as wide as the window.
 The `[sessions.notify]` values shown are the defaults.
 
 `mode = "tui"` starts new sessions, forks, adopted ones and new orchestrators as Claude Code's TUI in a terminal,

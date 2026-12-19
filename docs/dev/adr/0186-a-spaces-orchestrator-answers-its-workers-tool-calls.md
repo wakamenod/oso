@@ -2,8 +2,8 @@
 
 - Status: Accepted (the author, 2026-11-27); steps 1 (reads) and 2 (answers) built; the deny
   list adds to the defaults and a card takes no answer at all (the author, 2026-11-27, after step 1); amended by 0195 (the
-  answer's route, `requires_user_interaction`, 2026-11-29) and 0182 (questions in the conversation,
-  judged by their tool, R2b, 2026-11-29)
+  answer's route, `requires_user_interaction`, 2026-11-29), 0182 (questions in the conversation,
+  judged by their tool, R2b, 2026-11-29) and 0327 (the words on a denied call's row, 2026-12-20)
 - Date: 2026-11-27
 
 ## Context

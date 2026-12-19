@@ -1,6 +1,6 @@
 # 0100. Soft wrap
 
-- Status: Accepted, amended by 0102, 0103, 0104, 0125, 0165, 0232 and 0268
+- Status: Accepted, amended by 0102, 0103, 0104, 0125, 0165, 0232, 0268 and 0327
 - Date: 2026-11-09
 
 ## Context

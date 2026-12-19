@@ -1,7 +1,8 @@
 # 0304. The composer's top edge says what the session is doing
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): Q1 by ADR 0308's Q1,
-  Q2 to Q4 (a), Q5 (b).
+  Q2 to Q4 (a), Q5 (b). Amended by 0327 (2026-12-20): the words are drawn on the row above the
+  composer, a running turn's without `working`, and the stop key `stops`.
 - Date: 2026-12-13
 
 ## Context
