@@ -93,6 +93,9 @@ then `... N more lines · RET shows all`. The divider above the composer says
 oso already shows romacs' line: the request's block and its docked line, with keys. What
 changes is that the same words open it in every place, so that the person learns one phrase:
 
+- Amended 2026-12-19 by ADR 0308's "A request in the row, as amended": the request's line says
+  `⚠ Bash asks to run` and the keys that answer, in the composer's float, and nothing is said on the
+  float's edge.
 - **The request's line,** where point is not: `⚠ waits on you · Bash asks to run · C-c C-j
   answers it`. Where point is, its keys are unchanged.
 - **The composer float's top edge** (ADR 0304, 0308) says `⚠ waits on you · C-c C-j goes to it`.

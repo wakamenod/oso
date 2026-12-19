@@ -35,6 +35,18 @@ pub(super) fn slots(state: &Value) -> Vec<String> {
         .collect()
 }
 
+/// What the request's line says.
+fn line(state: &Value) -> &str {
+    state["request"]["line"].as_str().unwrap_or_default()
+}
+
+/// The cells of the window docked in `slot`.
+fn place<'a>(state: &'a Value, slot: &str) -> &'a Value {
+    (state["windows"].as_array().into_iter().flatten())
+        .find(|window| window["docked"]["slot"] == slot)
+        .map_or(&Value::Null, |window| &window["area"])
+}
+
 /// The session's flow, point in its empty composer, oso's window in front for a while.
 fn in_empty_composer(name: &str) -> (Flow, App) {
     let (flow, mut app) = asking(name);
@@ -76,9 +88,19 @@ fn point_stays_in_the_empty_composer_whatever_the_source_and_the_person_goes_to_
     app.send_keys("DEL");
     stays(&mut app, "the letter gone", "");
 
-    // `C-c C-j` goes to the line, in the empty composer's place.
+    // `C-c C-j` goes to the line, in the composer's float, which stays: its row says the keys.
+    let state = app.state();
+    assert!(line(&state).contains(" C-c C-j "), "{state}");
     go(&mut app);
-    assert_eq!(slots(&app.state()), ["card"]);
+    let state = app.state();
+    assert_eq!(slots(&state), ["card", "composer"], "{state}");
+    assert!(!line(&state).contains("C-c C-j"), "{state}");
+    let (float, its) = (&state["composer"]["rect"], place(&state, "card"));
+    assert_eq!(
+        its["row"].as_u64().unwrap() + its["rows"].as_u64().unwrap() + 1,
+        float["row"].as_u64().unwrap() + float["rows"].as_u64().unwrap(),
+        "the line is the last of the float's rows: {state}"
+    );
     read_on(&mut app);
     allow(&mut app);
     let state = app.wait_for("the composer, empty", in_composer);
@@ -107,7 +129,7 @@ fn a_draft_stays_where_it_is_and_an_answer_leads_back_to_it() {
     asks(&flow, &mut app, "ask", Plain);
     stays(&mut app, "a draft", "wait, y");
     assert_eq!(slots(&app.state()), ["card", "composer"]);
-    // Over a draft the line stands above it, and an answer leads back to it.
+    // Over a draft the line is under it, and an answer leads back to it.
     go(&mut app);
     assert_eq!(slots(&app.state()), ["card", "composer"]);
     until(&mut app, "some of it read", |state| {
@@ -122,15 +144,15 @@ fn a_draft_stays_where_it_is_and_an_answer_leads_back_to_it() {
     app.send_keys("C-a C-k");
     stays(&mut app, "the draft cleared", "");
     go(&mut app);
-    // It leaves for the transcript and stays there; the composer gives its place still.
+    // It leaves for the transcript and stays there.
     app.send_keys("C-g");
     let state = app.wait_for("the transcript", |state| {
         state["buffer"]["name"] == "*claude: proj*"
     });
-    assert_eq!(slots(&state), ["card"], "{state}");
+    assert_eq!(slots(&state), ["card", "composer"], "{state}");
     thread::sleep(LONG);
     assert_eq!(app.state()["buffer"]["name"], "*claude: proj*");
-    // Gone, withdrawn by the CLI, while its line has the composer's place.
+    // Gone, withdrawn by the CLI.
     flow.scratch.write("cancel", b"req-3");
     let state = app.wait_for("the request gone", |state| slots(state) == ["composer"]);
     assert_eq!(state["buffer"]["name"], "*claude: proj*", "{state}");

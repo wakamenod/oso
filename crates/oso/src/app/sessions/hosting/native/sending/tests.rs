@@ -2,13 +2,14 @@
 //!
 //! Must not depend on: the app or a window's frame; the tests draw as it does.
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{Buffer, BufferId, Mode, Replacement};
 use oso_core::editor::Editor;
 use oso_core::frame::FrameSize;
 
 use super::super::composer::new_docked_composer;
 use super::super::markdown::tests::native;
 use super::super::{Native, NativeState, draw, put_tail};
+use super::free;
 use crate::sessions::native::rows::Changes;
 use crate::sessions::native::tail::Part;
 use crate::sessions::native::wire::parse;
@@ -170,4 +171,38 @@ fn a_killed_transcript_is_not_drawn() {
     feed(&mut editor, &mut native, &[REPLAY, RESULT]);
     let _ = native.rows.sent("Next");
     assert!(!super::sync(&mut editor, &mut native));
+}
+
+/// What the composer holds, or what is under way there, keeps a text not sent from going back.
+#[test]
+fn only_a_composer_with_nothing_in_it_is_free() {
+    let (mut editor, id, mut native) = session();
+    let composer = new_docked_composer(&mut editor, id, "s");
+    native.composing.buffer = Some(composer);
+    assert!(free(&editor, &native));
+    for text in ["a", " ", "\n", ""] {
+        let len = editor.buffer(composer).unwrap().text().len();
+        let edit = Replacement {
+            range: 0..len,
+            text,
+        };
+        editor.apply_edits(composer, &[edit]).unwrap();
+        assert_eq!(free(&editor, &native), text.is_empty(), "{text:?}");
+    }
+    // A queued message is edited in it, its text taken out.
+    native.composing.edits_a_queued();
+    assert!(!free(&editor, &native));
+    native.composing = Default::default();
+    // A buffer in another mode, and one that holds secrets.
+    let other = Buffer::from_text("*compose: s*", "");
+    native.composing.buffer = Some(editor.add_buffer(other));
+    assert!(!free(&editor, &native));
+    let mut secret = Buffer::visiting("/tmp/.env".into());
+    secret.set_mode(Mode::Composer);
+    assert!(secret.is_secret() && secret.text().is_empty());
+    native.composing.buffer = Some(editor.add_buffer(secret));
+    assert!(!free(&editor, &native));
+    // Killed by the person.
+    native.composing.buffer = None;
+    assert!(!free(&editor, &native));
 }

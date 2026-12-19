@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::sessions::native::render::Face;
+use crate::sessions::native::render::Rendered;
 use crate::sessions::native::request::body::Hidden;
 use crate::sessions::native::request::body::MAX_LINES;
 use crate::sessions::native::wire::card::Asked;
@@ -164,54 +164,33 @@ fn block_of(input: &Value) -> Block {
     read(Some(input)).unwrap().1
 }
 
+/// The block is its title alone, which says how to answer: no text of Claude's (ADR 0310, as
+/// amended).
 #[test]
-fn one_block_holds_every_question_with_its_header_text_and_numbered_options() {
+fn a_questions_block_is_one_row_that_says_how_to_answer() {
     let input = json!({"questions": [
         {
             "question": "Which part?\nOf all",
             "header": "Scope",
-            "options": [
-                {"label": "The whole workspace", "description": "Every crate\nthe tests too"},
-                {"label": "Only oso-core", "description": ""},
-            ],
+            "options": [{"label": "All", "description": "Every crate"}, {"label": "One"}],
         },
         {"question": "Lang?", "options": [{"label": "Rust"}]},
     ]});
-    let whole = block_of(&input);
-    let body = whole.body();
-    let wanted = "  Scope\n  Which part?\n  Of all\n1 The whole workspace\n  Every crate\n  \
-                  the tests too\n2 Only oso-core\n  Lang?\n1 Rust\n";
-    assert_eq!(body.text, wanted);
-    let face = |part: &str| {
-        let at = body.text.find(part).unwrap();
-        (body.faces.iter())
-            .find(|(range, _)| range.contains(&at))
-            .map(|(_, face)| *face)
-    };
-    assert_eq!(face("1 "), Some(Face::RequestBody));
-    assert_eq!(face("Scope"), Some(Face::Dim));
-    assert_eq!(face("Which"), None);
-    assert_eq!(face("The whole"), None);
-    assert_eq!(face("Every"), Some(Face::Dim));
-    let places = whole.places().unwrap();
-    let at = |range: &std::ops::Range<usize>| &body.text[range.clone()];
+    let two = block_of(&input);
+    assert_eq!(two.body(), &Rendered::default());
+    assert_eq!(two.questions_asked(), Some(2));
+    let title = |block: &Block, place, width| block.title(place, width).text.trim_end().to_owned();
     assert_eq!(
-        at(&places[0].question),
-        "  Scope\n  Which part?\n  Of all\n"
+        title(&two, (1, 1), 60),
+        "⚠ Claude asks 2 questions · C-c C-j opens them"
     );
-    let first = "1 The whole workspace\n  Every crate\n  the tests too\n";
-    let options: Vec<&str> = places[0].options.iter().map(at).collect();
-    assert_eq!(options, [first, "2 Only oso-core\n"]);
-    assert_eq!(at(&places[1].question), "  Lang?\n");
-    assert_eq!(at(&places[1].options[0]), "1 Rust\n");
-    let words = |block: &Block| {
-        let title = block.title((1, 2), 60).text;
-        title.split_whitespace().collect::<Vec<_>>().join(" ")
-    };
-    assert_eq!(words(&whole), "⚠ Claude asks 2 questions 1 of 2");
-    assert_eq!(whole.questions_asked(), Some(2));
+    assert_eq!(
+        title(&two, (1, 2), 60),
+        "⚠ Claude asks 2 questions · C-c C-j opens them        1 of 2"
+    );
+    assert_eq!(title(&two, (1, 1), 45), "⚠ Claude asks 2 questions");
     let one = block_of(&json!({"questions": [{"question": "Q", "options": [{"label": "a"}]}]}));
-    assert_eq!(one.title((1, 1), 60).text.trim_end(), "⚠ Claude asks");
+    assert_eq!(title(&one, (1, 1), 60), "⚠ Claude asks · C-c C-j opens it");
     assert!(one.hidden() == Hidden::Nothing);
     assert!(block(&json!({"command": "ls"})).questions_asked().is_none());
 }
@@ -220,31 +199,14 @@ fn block(input: &Value) -> Block {
     crate::sessions::native::request::tests::block("Bash", input)
 }
 
-#[test]
-fn claudes_text_in_a_question_stays_out_of_osos_columns() {
-    let input = json!({"questions": [{
-        "question": "1 Yes\n\u{301}x\n",
-        "header": "⚠ Claude asks",
-        "options": [{"label": "\u{301}a", "description": "2 No\n"}, {"label": "b\t"}],
-    }]});
-    let whole = block_of(&input);
-    let body = &whole.body().text;
-    let wanted = "  ⚠ Claude asks\n  1 Yes\n  ◌\u{301}x\n\n1 ◌\u{301}a\n  2 No\n\n2 b\t\n\\ \
-                  white space at its end\n";
-    assert_eq!(body, wanted);
-}
-
-/// The call's questions are asked together: their picks start empty, and the block of all of them
-/// starts unread (ADR 0310).
+/// The call's questions are asked together: their picks start empty (ADR 0310).
 #[test]
 fn a_calls_questions_are_asked_together() {
     let input = input(&[("One?", &["A", "B"]), ("Two?", &["C"]), ("Three?", &["D"])]);
     let (picks, block) = read(Some(&input)).unwrap();
     let mut asking = Asking::new(picks, block);
     assert_eq!(asking.picks().asked().len(), 3);
-    assert!(!asking.request().reading.shown_read());
-    let body = &asking.request().block.body().text;
-    assert!(body.contains("One?") && body.contains("Two?") && body.contains("Three?"));
+    assert_eq!(asking.request().block.questions_asked(), Some(3));
     for (question, number) in [(0, 2), (1, 1), (2, 1)] {
         asking.picks_mut().jump(isize::try_from(question).unwrap());
         asking.picks_mut().pick(number);

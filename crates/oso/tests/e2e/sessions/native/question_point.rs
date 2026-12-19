@@ -2,7 +2,7 @@
 //! fake asking about `AskUserQuestion`s its stream shows: no questions' float opens by itself,
 //! whatever the input source, and a digit typed in the composer is text there; `C-c C-j` opens it;
 //! once its questions are sent, a next request that waited already keeps point on its line, and
-//! its float opens on `C-c C-j` again; and a tall question shows its head.
+//! its float opens on `C-c C-j` again; and a tall question is one row in the conversation.
 //!
 //! Must not depend on: the app's internals. The input source is the dev socket's, never the
 //! keyboard's.
@@ -149,20 +149,26 @@ fn send_unread(app: &mut App, key: &str) {
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn a_question_taller_than_its_window_shows_its_head() {
+fn a_question_taller_than_its_window_is_one_row_until_its_float_opens() {
     let (flow, mut app) = asking("native-question-head", &[tall()]);
     keyboard(&mut app, Plain);
     thread::sleep(LONG);
     asks(&flow, &mut app, "ask", Plain);
-    // From the transcript's end, where the window follows, point stays, and its head shows there.
+    // From the transcript's end, point stays, and one row there says how to answer.
     app.wait_for("the question's line", |state| {
         (question(state)["line"].as_str()).is_some_and(|line| line.contains("Claude asks"))
     });
     thread::sleep(LONG);
     let state = app.state();
     assert_eq!(state["buffer"]["name"], "*claude: proj*", "{state}");
-    assert!(text(&state).starts_with("⚠ Claude asks"), "{state}");
-    assert!(!text(&state).contains("line 79 of"), "{state}");
+    let shown = text(&state);
+    assert!(
+        shown
+            .trim_end()
+            .ends_with("⚠ Claude asks · C-c C-j opens it"),
+        "{state}"
+    );
+    assert!(!shown.contains("line 79 of"), "{state}");
     // Its float, shorter than its rows, is declined unread: a decline needs no reading.
     app.send_keys("C-c C-j");
     app.wait_for("the float", in_float);
@@ -191,8 +197,7 @@ fn a_question_takes_no_drafts_place_by_itself_and_one_that_went_leaves_point_in_
     asks(&flow, &mut app, "ask", Plain);
     flow.scratch.write("ask2", b"");
     app.wait_for("the question's line", |state| {
-        (question(state)["line"].as_str())
-            .is_some_and(|line| line.contains("Claude asks 2 questions"))
+        (question(state)["line"].as_str()).is_some_and(|line| line.contains("2 questions"))
     });
     thread::sleep(LONG);
     keyboard(&mut app, Plain);

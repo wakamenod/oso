@@ -168,24 +168,10 @@ pub(super) fn face_at(body: &Rendered, at: usize) -> Option<Face> {
 
 /// What a line of a call's block starts with, in its mark's face, but for a change's.
 const CALL_LEADS: [&str; 5] = ["  ", "    ", "$ ", "", "$"];
-/// And of a question's, its options' numbers among them, alone where a label starts empty.
-const QUESTION_LEADS: [&str; 20] = [
-    "  ", "", "1 ", "2 ", "3 ", "4 ", "5 ", "6 ", "7 ", "8 ", "9 ", "1", "2", "3", "4", "5", "6",
-    "7", "8", "9",
-];
-
 /// Says what of `body` is not as it must be: each line starts with oso's mark, in oso's face or a
 /// changed line's, or is oso's words, and Claude's text is in neither place.
 pub(crate) fn only_oso_stands_first(body: &Rendered) -> Result<(), String> {
     stands_first(body, &CALL_LEADS)
-}
-
-/// As [`only_oso_stands_first`], of a call's block or a question's.
-pub(crate) fn only_oso_stands_in(block: &Block) -> Result<(), String> {
-    match block.questions_asked() {
-        Some(_) => stands_first(block.body(), &QUESTION_LEADS),
-        None => stands_first(block.body(), &CALL_LEADS),
-    }
 }
 
 fn stands_first(body: &Rendered, leads: &[&str]) -> Result<(), String> {
@@ -428,7 +414,7 @@ proptest! {
         let says = Says { here: late, answers: shown };
         let line = line(&block, &Reading::new(&block), says, width);
         prop_assert_eq!(line.shown.text.split('\n').count(), line.rows);
-        prop_assert!(line.shown.text.chars().all(|c| c.is_ascii() || "·…".contains(c)));
+        prop_assert!(line.shown.text.chars().all(|c| c.is_ascii() || "⚠·…".contains(c)));
         prop_assert!(line.shown.text.split('\n').all(|row| cells_of(row) <= width.max(1)));
     }
 

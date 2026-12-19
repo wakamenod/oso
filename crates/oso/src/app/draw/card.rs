@@ -148,7 +148,7 @@ mod tests {
     }
 
     #[test]
-    fn a_requests_line_is_a_band_on_every_row_with_a_chip_on_each_lit_key() {
+    fn a_requests_line_is_a_band_on_every_row_with_a_chip_on_its_main_key() {
         use crate::sessions::native::request::line::{Says, line};
         use crate::sessions::native::request::{Block, Request};
         let mut editor = Editor::default();
@@ -162,12 +162,12 @@ mod tests {
         let input = serde_json::json!({"command": "ls"});
         let block = Block::call("Bash", Some(&input), std::time::Instant::now());
         let request = Request::new(block);
-        let mut fill = |answers| {
+        let mut fill = |answers, width| {
             let says = Says {
                 here: true,
                 answers,
             };
-            let line = line(&request.block, &request.reading, says, 40);
+            let line = line(&request.block, &request.reading, says, width);
             editor.set_internal_text(id, &line.shown.text);
             let mut highlights = Highlights::new(line.shown.text.len());
             for (range, face) in &line.shown.faces {
@@ -186,10 +186,14 @@ mod tests {
             assert_eq!(dock_face(&editor, window), Some(Face::Card));
             (line.rows, fills.title.len(), fills.keys.len())
         };
-        let (rows, bands, keys) = fill(true);
-        assert!(rows > 1 && bands == rows, "{bands} of {rows}");
-        assert!(keys >= 3, "{keys}");
-        // Dim, no key has a chip.
-        assert_eq!(fill(false), (rows, rows, 0));
+        let mut most = 0;
+        for width in 20..=40 {
+            let (rows, bands, keys) = fill(true, width);
+            assert_eq!((bands, keys), (rows, 1), "{width}: the main key's");
+            // Dim, no key has a chip.
+            assert_eq!(fill(false, width), (rows, rows, 0));
+            most = most.max(rows);
+        }
+        assert!(most > 2);
     }
 }

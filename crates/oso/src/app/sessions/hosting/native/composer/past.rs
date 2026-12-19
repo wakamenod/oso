@@ -140,7 +140,6 @@ impl App {
         if len.saturating_add(text.len()) > MAX_MESSAGE {
             return Err(too_much());
         }
-        self.composer_back(key);
         let at = self.editor.current().0.selections.primary().cursor;
         let edit = Replacement {
             range: at..at,

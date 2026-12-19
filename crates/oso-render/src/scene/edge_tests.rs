@@ -199,8 +199,9 @@ fn a_chip_on_the_frame_s_top_row_stays_on_its_cells() {
 }
 
 /// A composer's box is drawn a third of a row inside its cells at the top and the bottom, on the
-/// text's background, at any row height; and the row under its text a fifth of a row down, which
-/// stays inside the box (ADR 0308, as amended).
+/// text's background, at any row height, over all its cells in that background, so that no row it
+/// lies over shows cut in half; and the row under its text a fifth of a row down, which stays inside
+/// the box (ADR 0308, as amended).
 #[test]
 fn a_composer_s_box_is_inside_its_cells_and_its_lowered_row_inside_the_box() {
     use crate::pane::{FloatFill, PaneRows};
@@ -211,10 +212,15 @@ fn a_composer_s_box_is_inside_its_cells_and_its_lowered_row_inside_the_box() {
         }
         let mut scene = Scene::new(LIMITS, theme());
         build(&mut scene, &[pane], &mut FakeAtlas::default());
-        scene.rounded()[0]
+        scene.rounded().to_vec()
     };
-    let (whole, inside) = (built(FloatFill::Content), built(FloatFill::Composer));
-    assert_eq!(inside.fill, whole.fill);
+    let (content, composer) = (built(FloatFill::Content), built(FloatFill::Composer));
+    let ([whole], [under, inside]) = (&content[..], &composer[..]) else {
+        panic!("{content:?} {composer:?}");
+    };
+    assert_eq!((under.rect, under.radii), (whole.rect, [0.0; 4]));
+    assert_eq!([under.fill, inside.fill], [whole.fill; 2]);
+    assert_eq!((under.outline, under.shadow), ([0.0; 4], [0.0; 4]));
     // Rows of 20 px.
     let [x, y, width, height] = whole.rect;
     assert_eq!(inside.rect, [x, y + 7.0, width, height - 14.0]);

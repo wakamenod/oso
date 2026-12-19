@@ -321,6 +321,9 @@ amended").
   focused oso window, and is still in that state 1 s later. Each kind has its toggle in
   `[sessions.notify]`: `needs_input`, `done`, `failed` on by default, `ready_for_review` off. Several
   within 2 s are one notification ("3 sessions need input").
+  - Amended 2026-12-19 (the author, through the orchestrator): a native session's conversation is
+    shown in any window of the frame, selected or not, as it says itself that it waits (ADR 0308, "A
+    request in the row"). A terminal's session is shown in the selected window, as built.
 - **How (Q9):** a new module, `oso-platform::notify`, with one function, `attention(kind, title,
   body)`:
   - **In oso always:** the modeline mark and an echo-area line naming the session.

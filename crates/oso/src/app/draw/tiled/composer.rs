@@ -5,9 +5,10 @@
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
-//! - The float is the composer's alone, so that it shows where a text to send is written: a card,
-//!   the strip, a request's line and any other buffer docked in the composer's place are carved
-//!   rows of their host, and draw as they did.
+//! - The float is the composer's, so that it shows where a text to send is written, with its
+//!   session's request's line in the footer's place under its text while one waits: a card, the strip,
+//!   a line with no float and any other buffer docked in the composer's place are carved rows of
+//!   their host.
 //! - Its layers are under every other float's and over its host's panes and its card's edge: it is
 //!   part of its host's window, on its host's grid (ADR 0298), and a prompt, a view or a toast goes
 //!   over it.
@@ -93,12 +94,28 @@ pub(super) fn band_of(editor: &Editor, host: BufferId) -> Option<CellRect> {
         .then_some(row)
 }
 
-/// The layer of window `id`'s text, gutter and placeholder: over its panel if it floats, else as
-/// a tiled window's, its placeholder just over its text.
+/// The composer whose float window `id` is in, if it is a request's line there, in the footer's place
+/// (ADR 0308, as amended).
+pub(super) fn holder_of(editor: &Editor, id: WindowId) -> Option<WindowId> {
+    let (host, _) =
+        (editor.window_by_id(id)?.docked()).filter(|(_, slot)| matches!(slot, DockSlot::Card))?;
+    let composer = editor.dock_window(host, DockSlot::Composer)?;
+    let float = float_of(editor, composer)?;
+    let line = editor.regions(id)?.text;
+    let inside = (float.row..float.row + float.rows).contains(&line.row);
+    (line.rows > 0 && inside).then_some(composer)
+}
+
+/// The layer of window `id`'s text, gutter and placeholder: over its panel if it floats, its request's
+/// line just over its text, which it is drawn a little below; else as a tiled window's, its
+/// placeholder just over its text.
 pub(super) fn layers_of(editor: &Editor, id: WindowId) -> [Layer; 2] {
-    match float_of(editor, id) {
-        Some(_) => [TEXT, OVER_TEXT],
-        None => [Layer::TILED, Layer(Layer::TILED.0 + 1)],
+    if float_of(editor, id).is_some() {
+        [TEXT, OVER_TEXT]
+    } else if holder_of(editor, id).is_some() {
+        [OVER_TEXT; 2]
+    } else {
+        [Layer::TILED, Layer(Layer::TILED.0 + 1)]
     }
 }
 

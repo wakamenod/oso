@@ -254,7 +254,6 @@ fn a_running_session_goes_on_in_the_new_instance_with_its_own_process() {
     let (flow, mut old, mut new, id, mut child, fds) = two_instances("native-taken-over");
     hand_over(&mut old, &mut new, &id, &child, Some(fds));
     transcript_says(&mut new, "Carried over oso-restart.");
-    footer_says(&mut new, "▶▶ accept edits on");
 
     // The open ask is asked again, and its answer goes to the same process.
     request::keyboard(&mut new, Keyboard::Japanese);
@@ -267,6 +266,8 @@ fn a_running_session_goes_on_in_the_new_instance_with_its_own_process() {
         answer["response"]["response"]["behavior"], "allow",
         "{answer}"
     );
+    // Its row had the mode's place while it waited.
+    footer_says(&mut new, "▶▶ accept edits on");
 
     // Its stream goes on where the instance before stopped, and the turn ends.
     say(

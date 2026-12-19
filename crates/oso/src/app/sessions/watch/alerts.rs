@@ -115,9 +115,10 @@ impl App {
         let watched = self.watched_session() == Some(key);
         let shown = self.session_shown(key);
         let now = Instant::now();
+        let told = watched || self.native_in_view(key);
         self.watch
             .attention
-            .changed(key, &name, state, shown, watched, now);
+            .changed(key, &name, state, shown, told, now);
         if watched {
             self.watch.seen.watched = Some((key, Some(now + SEEN_AFTER)));
         }
@@ -175,14 +176,15 @@ impl App {
             .iter()
             .map(|(key, known)| (*key, known.state))
             .collect();
+        let in_view = |key| watched == Some(key) || self.native_in_view(key);
+        let seen: Vec<(SessionKey, Where)> = (states.into_iter())
+            .map(|(key, state)| {
+                let watched = in_view(key);
+                (key, Where { state, watched })
+            })
+            .collect();
         let notice = self.watch.attention.tick(now, |key| {
-            states
-                .iter()
-                .find(|(k, _)| *k == key)
-                .map(|(_, state)| Where {
-                    state: *state,
-                    watched: watched == Some(key),
-                })
+            (seen.iter().find(|(k, _)| *k == key)).map(|(_, seen)| *seen)
         });
         if let Some(notice) = notice {
             self.editor.message(notice.text.clone());

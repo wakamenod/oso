@@ -21,7 +21,7 @@ use crate::app::sessions::hosting::native::markdown::tests::native;
 use crate::app::sessions::hosting::native::{Native, draw, put_tail};
 use crate::sessions::native::fuzz_tests::line;
 use crate::sessions::native::render::{Face, Rendered, sending_rows};
-use crate::sessions::native::request::fuzz_tests::{call, only_oso_stands_in};
+use crate::sessions::native::request::fuzz_tests::{call, only_oso_stands_first};
 use crate::sessions::native::request::questions::fuzz_tests::asks;
 use crate::sessions::native::request::{Block, questions};
 use crate::sessions::native::tail::Part;
@@ -170,7 +170,7 @@ proptest! {
                 prop_assert!(highlight.is_none_or(|highlight| !osos.contains(&highlight)));
             }
             if let Some(block) = &block {
-                prop_assert_eq!(only_oso_stands_in(block), Ok(()));
+                prop_assert_eq!(only_oso_stands_first(block.body()), Ok(()));
                 let mut now: Vec<(usize, Option<Highlight>)> = Vec::new();
                 for (range, highlight) in highlights.runs(shown.clone()) {
                     match now.last_mut() {

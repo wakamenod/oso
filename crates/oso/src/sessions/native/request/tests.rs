@@ -334,49 +334,34 @@ fn a_tools_whole_name_is_in_its_block() {
     );
 }
 
-/// A question's block read whole allows nothing: `y` and `C-u y` are a call's, and questions are
-/// answered in their float alone (ADR 0310).
+/// `y` and `C-u y` are a call's: questions, whose block has nothing to read, are answered in their
+/// float alone (ADR 0310).
 #[test]
-fn a_question_read_whole_is_allowed_by_no_y() {
+fn questions_are_allowed_by_no_y() {
     use super::reading::{Row, View};
     let input = json!({"questions": [{"question": "Which?", "options": [{"label": "A"}]}]});
     let (_, asked) = questions::read(Some(&input)).unwrap();
-    let mut request = Request::new(asked);
-    let len = request.block.body().text.len();
-    let view = View {
-        window: None,
-        columns: 80,
-        wraps: true,
-        attended: true,
-        rows: vec![Row {
-            start: 0,
-            end: len,
-            at: 0,
-            cells: 10,
-        }],
-    };
     let now = Instant::now();
-    request.reading.look(&view, true, now);
-    request
-        .reading
-        .look(&view, false, now + Duration::from_secs(1));
-    assert!(request.reading.allows(), "read whole, its end in view");
-    assert!(!request.allows_call(), "no y answers a question");
-    assert!(!request.may_ask_unread(), "nor C-u y");
-    // A call read so is allowed.
-    let mut call = Request::new(block("Bash", &json!({"command": "ls"})));
-    let len = call.block.body().text.len();
-    let view = View {
-        rows: vec![Row {
-            start: 0,
-            end: len,
-            at: 0,
-            cells: 10,
-        }],
-        ..view
+    let looked = |block: Block| {
+        let mut request = Request::new(block);
+        let view = View {
+            window: None,
+            columns: 80,
+            wraps: true,
+            attended: true,
+            rows: vec![Row {
+                start: 0,
+                end: request.block.body().text.len(),
+                at: 0,
+                cells: 10,
+            }],
+        };
+        request.reading.look(&view, true, now);
+        let later = now + Duration::from_secs(1);
+        request.reading.look(&view, false, later);
+        (request.allows_call(), request.may_ask_unread())
     };
-    call.reading.look(&view, true, now);
-    call.reading
-        .look(&view, false, now + Duration::from_secs(1));
-    assert!(call.allows_call() && call.may_ask_unread());
+    assert_eq!(looked(asked), (false, false), "no y answers a question");
+    let call = block("Bash", &json!({"command": "ls"}));
+    assert_eq!(looked(call), (true, true), "a call read so is allowed");
 }

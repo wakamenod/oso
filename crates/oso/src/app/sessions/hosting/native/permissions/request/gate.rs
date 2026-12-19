@@ -18,6 +18,10 @@ use crate::app::sessions::hosting::native::carrier::carrier;
 use crate::sessions::native::request::line::{NARROWEST, Says};
 use crate::sessions::worker::SessionKey;
 
+/// The columns of a host that the composer's float and its edges keep from a line inside it
+/// (ADR 0308).
+const IN_FLOAT: usize = 4;
+
 /// Why a line takes no answer now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Refusal {
@@ -303,11 +307,13 @@ impl App {
             && (scroll.start, scroll.left) == (0, 0)
     }
 
-    /// The width session `key`'s line is written at, if a window carries it.
+    /// The width session `key`'s line is written at, if a window carries it: that inside the
+    /// composer's float, also where it is carved, so that its rows, which say whether the float has
+    /// room, never turn on whether it shows.
     pub(super) fn line_width(&self, key: SessionKey) -> Option<usize> {
         let native = self.hosting.natives.map.get(&key)?;
         let (_, regions) = carrier(&self.editor, native.buffer, DockSlot::Card)?;
-        Some(regions.gutter.columns + regions.text.columns)
+        Some((regions.gutter.columns + regions.text.columns).saturating_sub(IN_FLOAT))
     }
 
     /// What session `key`'s line, `line`, says now.

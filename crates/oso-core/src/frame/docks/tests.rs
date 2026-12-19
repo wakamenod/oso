@@ -30,6 +30,7 @@ fn asks(strip: usize, card: usize, composer: usize) -> [DockAsk; 3] {
             rank: 2,
             gutter: 0,
             floats: false,
+            in_band: false,
         },
         DockAsk {
             window: WindowId::new(2),
@@ -38,6 +39,7 @@ fn asks(strip: usize, card: usize, composer: usize) -> [DockAsk; 3] {
             rank: 1,
             gutter: 0,
             floats: false,
+            in_band: false,
         },
         DockAsk {
             window: WindowId::new(3),
@@ -46,6 +48,7 @@ fn asks(strip: usize, card: usize, composer: usize) -> [DockAsk; 3] {
             rank: 0,
             gutter: 2,
             floats: false,
+            in_band: false,
         },
     ]
 }
@@ -274,4 +277,73 @@ fn a_footer_is_under_carved_docks_and_under_none() {
     assert!(!bare.dock(HOST, &[], true));
     assert_eq!(bare.footer(HOST).map(|row| row.row), Some(9));
     assert_eq!(bare.regions(HOST).unwrap().text.rows, 9);
+}
+
+/// A request's line of `line` rows and a composer of `composer`, which floats, after a strip of one.
+fn asks_with_line(line: usize, composer: usize) -> [DockAsk; 3] {
+    let mut asks = asks(1, line, composer);
+    asks[1].least = line;
+    asks[1].in_band = true;
+    asks[2].floats = true;
+    asks
+}
+
+/// A request's line is inside the composer's float, under its text, in the footer's place, with every
+/// row it has: the cells there are the line's, and down from the composer goes to it.
+#[test]
+fn a_requests_line_is_inside_the_float_in_the_footers_place() {
+    use crate::frame::Side;
+    for line in 1..4 {
+        let mut frame = host(30);
+        let before = rows(&frame, 0);
+        assert!(frame.dock(HOST, &asks_with_line(line, 2), true));
+        assert_eq!(rows(&frame, 0), before - 1, "the strip's alone");
+        let [strip, its, composer] = [1, 2, 3].map(|id| {
+            let regions = frame.regions(WindowId::new(id)).unwrap();
+            (regions.text.row, regions.text.rows)
+        });
+        let float = frame.floated(WindowId::new(3)).unwrap();
+        assert_eq!(composer, (float.row + 1, 2));
+        assert_eq!(its, (composer.0 + 2, line));
+        assert_eq!(its.0 + line + 1, float.row + float.rows, "then its edge");
+        assert_eq!(strip.0, float.row + float.rows);
+        assert_eq!(frame.footer(HOST), None, "the line has its place");
+        let hit = |row| frame.hit(row, 40).map(|hit| (hit.window.get(), hit.part));
+        assert_eq!(hit(composer.0), Some((3, Part::Text)));
+        assert_eq!(hit(its.0 + line - 1), Some((2, Part::Text)));
+        assert_eq!(hit(its.0 + line), Some((3, Part::Padding)));
+        let next = |id, side| frame.docked_neighbour(WindowId::new(id), side, 40);
+        let window = |id| Some(Some(WindowId::new(id)));
+        assert_eq!(next(1, Side::Down), window(3));
+        assert_eq!(next(3, Side::Down), window(2));
+        assert_eq!(next(2, Side::Up), window(3));
+    }
+}
+
+/// With no room for the float and the whole line in it, the line is carved from the host as before,
+/// whole too, and the float alone hides.
+#[test]
+fn a_line_that_does_not_fit_with_the_float_is_carved_whole() {
+    for height in 3..24 {
+        for line in 1..4 {
+            let mut frame = host(height);
+            let before = rows(&frame, 0);
+            let shown = frame.dock(HOST, &asks_with_line(line, 1), true);
+            let its = rows(&frame, 2);
+            assert_eq!(
+                its,
+                if shown { line } else { 0 },
+                "{height}: all of it or none"
+            );
+            match frame.floated(WindowId::new(3)) {
+                Some(float) => {
+                    assert_eq!(float.rows, 1 + line + 2);
+                    let above = rows(&frame, 0) - float.rows;
+                    assert!(above >= ABOVE_FLOAT, "{height}: {above}");
+                }
+                None if shown => assert!(rows(&frame, 0) + line <= before),
+                None => {}
+            }
+        }
+    }
 }

@@ -400,6 +400,7 @@ impl Editor {
             rank,
             gutter,
             floats,
+            in_band: buffer.mode() == Mode::Request,
         }
     }
 

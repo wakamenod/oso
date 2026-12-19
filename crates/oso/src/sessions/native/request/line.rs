@@ -1,26 +1,32 @@
-//! The text of a request's line (ADR 0182): the keys that act on it, each on a chip before what it
-//! does, and at the right what of it was read.
+//! The text of a request's line (ADR 0182; ADR 0308, "A request in the row", as amended), the row in
+//! the composer's float while its call waits: what asks, the keys that answer it, the first on a chip,
+//! and at the right what of it was read.
 //!
 //! Must not depend on: the app or the UI; plain functions over a block and what it was read.
 //!
 //! - Oso's words and the tool's name only, never a target, a path or a reason of Claude's.
-//! - What it shows is what a key does now: the keys are dim while an answer would be refused, and
-//!   `y` and `C-u y` while what they need was not read. Whether one answers is not read from here:
-//!   the gate asks [`Reading::allows`] and [`Reading::may_ask`], as this does.
-//! - Where the keys do not fit a row they take fewer words, then more rows: none is left out.
+//! - What it shows is what a key does now: the keys are dim while an answer would be refused, `y` and
+//!   `C-u y` while what they need was not read, and every key but the one that goes to the line while
+//!   point is not there. Whether one answers is not read from here: the gate asks
+//!   [`Reading::allows`] and [`Reading::may_ask`], as this does.
+//! - Where they do not fit a row they take fewer words, then more rows: none is left out. A line has as
+//!   many rows at a width whatever it says, so that what it says never moves what it is said of.
 
 use oso_core::minibuffer::cells_of;
 
 use super::Block;
 use super::body::Hidden;
 use super::reading::Reading;
-use super::title::{GAP, cut, said};
+use super::title::{GAP, MARK, cut, said};
 use crate::sessions::native::render::{Face, Rendered};
 
 /// The narrowest window a line takes an answer in, in cells.
 pub const NARROWEST: usize = 20;
-/// The cells a line keeps free at each end, the cursor's among them.
-pub(super) const MARGIN: usize = 1;
+/// The cells before a line's words, the cursor's among them: they are in line with the composer's
+/// text.
+const BEFORE: usize = 2;
+/// The cells after them.
+const AFTER: usize = 1;
 /// The most cells of the tool's name at the right.
 const MAX_NAME: usize = 24;
 
@@ -67,12 +73,10 @@ enum Key {
     ReadOn,
     Deny,
     Why,
-    /// `N`, always in few words.
-    WhyShort,
-    Input,
-    Write,
+    /// `C-c C-j`, to the line.
     Go,
-    /// `C-c C-j` to a call's several questions (ADR 0310).
+    /// `C-c C-j`, to a question's float, or several questions' (ADR 0310).
+    GoIt,
     GoThem,
 }
 
@@ -80,21 +84,25 @@ impl Key {
     fn words(self) -> (&'static str, &'static str, &'static str) {
         match self {
             Self::Allow => ("y", "allow", "allow"),
-            Self::Unread => ("C-u y", "unread", "unread"),
+            Self::Unread => ("C-u y", "allow unread", "unread"),
             Self::ReadOn => ("SPC", "read on", "read on"),
             Self::Deny => ("n", "deny", "deny"),
             Self::Why => ("N", "deny, saying why", "why"),
-            Self::WhyShort => ("N", "why", "why"),
-            Self::Input => ("RET", "its input", "input"),
-            Self::Write => ("i", "write", "write"),
-            Self::Go => ("C-c C-j", "answers it", "answers"),
+            Self::Go => ("C-c C-j", "then", "then"),
+            Self::GoIt => ("C-c C-j", "answers it", "answers"),
             Self::GoThem => ("C-c C-j", "answers them", "answers"),
         }
     }
 }
 
-/// The states a line at which point is can be in.
-const HERE: [Keys; 4] = [Keys::Allow, Keys::ToEnd, Keys::ReadOn, Keys::Unread];
+/// The states a call's line can be in.
+const STATES: [Keys; 5] = [
+    Keys::Go,
+    Keys::Allow,
+    Keys::ToEnd,
+    Keys::ReadOn,
+    Keys::Unread,
+];
 
 impl Keys {
     /// The keys shown of a request read as `reading` says.
@@ -115,99 +123,185 @@ impl Keys {
         }
     }
 
-    fn keys(self) -> &'static [Key] {
-        match self {
-            Self::Go => &[Key::Go],
-            Self::Allow => &[Key::Allow, Key::Deny, Key::Why, Key::Input, Key::Write],
-            Self::ToEnd => &[Key::ReadOn, Key::Deny, Key::Why, Key::Input, Key::Write],
-            Self::ReadOn => &[
-                Key::ReadOn,
-                Key::Deny,
-                Key::WhyShort,
-                Key::Unread,
-                Key::Write,
-            ],
-            Self::Unread => &[Key::Unread, Key::Deny, Key::Why, Key::Input, Key::Write],
-            Self::Narrow => &[],
+    /// The keys it shows of `block`, the first the main one.
+    fn keys(self, block: &Block) -> &'static [Key] {
+        match (self, block.questions_asked()) {
+            (Self::Narrow, _) => &[],
+            (_, Some(1)) => &[Key::GoIt],
+            (_, Some(_)) => &[Key::GoThem],
+            (Self::Go, None) => &[Key::Go, Key::Allow, Key::Deny, Key::Why],
+            (Self::Allow, None) => &[Key::Allow, Key::Deny, Key::Why],
+            (Self::ToEnd, None) => &[Key::ReadOn, Key::Deny, Key::Why],
+            (Self::ReadOn, None) => &[Key::ReadOn, Key::Deny, Key::Why, Key::Unread],
+            (Self::Unread, None) => &[Key::Unread, Key::Deny, Key::Why],
         }
     }
 }
 
-/// `block`'s line, `width` cells wide, of which `reading` was read. Where point is on it, it has as
-/// many rows at a width whatever it says, so that what it says never moves what it is said of.
+/// `block`'s line, `width` cells wide, of which `reading` was read.
 pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line {
     let keys = Keys::of(block, says, reading, width);
-    let margin = if keys == Keys::Narrow { 0 } else { MARGIN };
-    let width = width.saturating_sub(2 * margin);
-    let rows = match keys {
-        Keys::Narrow => vec![vec![(said(block, "", width), Face::CardTitle)]],
-        Keys::Go => go(block, width),
-        _ => {
-            // What a key's answer needs to have been read.
-            let lit = |key| {
-                says.answers
-                    && match key {
-                        Key::Allow => reading.allows(),
-                        Key::Unread => reading.may_ask(),
-                        _ => true,
-                    }
-            };
-            let widest = widest(block, reading.count(), width);
-            let mut rows = chips(keys, widest, lit, width);
-            let most = HERE.map(|keys| chips(keys, widest, |_| true, width).len());
-            let most = most.into_iter().max().unwrap_or(1);
-            rows.resize(rows.len().max(most), Pieces::new());
-            if let Some(last) = rows.last_mut() {
-                let right = right(block, reading, width);
-                let before = width.saturating_sub(cells(last) + cells_of(&right));
-                last.push((format!("{}{right}", " ".repeat(before)), Face::CardTitle));
-            }
-            rows
+    let mut shown = Rendered::default();
+    if keys == Keys::Narrow {
+        shown.put(&said(block, "", width), Some(Face::CardTitle));
+        return Line {
+            shown,
+            rows: 1,
+            keys,
+        };
+    }
+    let room = width.saturating_sub(BEFORE + AFTER);
+    // What a key needs: point on the line, but for going there, an answer taken now, and what its
+    // answer needs to have been read.
+    let lit = |key| match key {
+        Key::Go | Key::GoIt | Key::GoThem => true,
+        _ if keys == Keys::Go || !says.answers => false,
+        Key::Allow => reading.allows(),
+        Key::Unread => reading.may_ask(),
+        _ => true,
+    };
+    let widest = widest(block, reading.count(), room);
+    let most = STATES.map(|keys| rows(block, keys, (widest, &|_| true), (room, 1)).len());
+    let most = most.into_iter().max().unwrap_or(1);
+    let mut rows = rows(block, keys, (widest, &lit), (room, most));
+    rows.resize(rows.len().max(most), Pieces::new());
+    // Beside what asks, where its room was kept.
+    if let Some(first) = rows.first_mut() {
+        let right = right(block, reading, widest);
+        let before = room.saturating_sub(cells(first) + cells_of(&right));
+        if !right.is_empty() && before >= GAP {
+            first.push((format!("{}{right}", " ".repeat(before)), Face::Dim));
         }
-    };
-    let mut line = Line {
-        rows: rows.len(),
-        keys,
-        shown: Rendered::default(),
-    };
+    }
     for (at, row) in rows.iter().enumerate() {
         if at > 0 {
-            line.shown.put("\n", Some(Face::CardTitle));
+            shown.put("\n", Some(Face::CardTitle));
         }
-        line.shown.put(&" ".repeat(margin), Some(Face::CardTitle));
+        // A row kept blank holds no space, which would be marked as one at a line's end.
+        if !row.is_empty() {
+            shown.put(&" ".repeat(BEFORE), Some(Face::CardTitle));
+        }
         for (text, face) in row {
-            line.shown.put(text, Some(*face));
+            shown.put(text, Some(*face));
         }
     }
-    line
-}
-
-/// The cells of the widest of what the line of `block`, of `of` lines, says at its right.
-fn widest(block: &Block, of: usize, width: usize) -> usize {
-    let read = [
-        format!("{} · all read", cut(&block.tool, MAX_NAME)),
-        format!("{of} of {of} rows read"),
-    ];
-    let most = read.iter().map(|words| cells_of(words)).max();
-    most.unwrap_or(0).min(width)
-}
-
-/// The rows of `keys`, in few words unless one row holds them in more, the last with room at its
-/// right for `right` cells, each key dim unless it is `lit`.
-fn chips(keys: Keys, right: usize, lit: impl Fn(Key) -> bool, width: usize) -> Vec<Pieces> {
-    let fits = |rows: &[Pieces]| {
-        let last = rows.last().map_or(0, |row| cells(row));
-        last + GAP + right <= width
-    };
-    let long = rows_of(keys.keys(), false, &lit, width);
-    if long.len() == 1 && fits(&long) {
-        return long;
+    Line {
+        rows: rows.len(),
+        keys,
+        shown,
     }
-    let mut rows = rows_of(keys.keys(), true, &lit, width);
-    if !fits(&rows) {
-        rows.push(Pieces::new());
+}
+
+/// The cells of the widest of what the line of `block`, of `of` lines, says at its right: none of
+/// questions, which are read in their float.
+fn widest(block: &Block, of: usize, width: usize) -> usize {
+    if block.questions_asked().is_some() {
+        return 0;
+    }
+    let most = cells_of(&format!("{of} of {of} rows read"));
+    most.max(cells_of(NOT_SHOWN)).min(width)
+}
+
+/// What a line says at its right of a call its block shows nothing of.
+const NOT_SHOWN: &str = "not shown at all";
+
+/// What `block`'s line says but for its right, in rows at most `width` cells wide, the first with room
+/// at its right for `right` cells, each key dim unless it is `lit`: what asks and `keys` in a row, in
+/// fewer words if they need it, else what asks in a row and its keys under it. It fills `least` rows
+/// as far as its words go.
+fn rows(
+    block: &Block,
+    keys: Keys,
+    (right, lit): (usize, &dyn Fn(Key) -> bool),
+    (width, least): (usize, usize),
+) -> Vec<Pieces> {
+    let keys = keys.keys(block);
+    let right = if right == 0 { 0 } else { right + GAP };
+    let asks = said(block, MARK, width);
+    let few = match block.questions_asked() {
+        Some(1) => format!("{MARK}1 question"),
+        Some(of) => format!("{MARK}{of} questions"),
+        None => format!("{MARK}{}", cut(&block.tool, MAX_NAME)),
+    };
+    let its = |short| {
+        let keys = keys.iter().enumerate();
+        keys.map(|(at, &key)| said_key(key, (at == 0, lit(key)), short, width))
+            .collect::<Vec<_>>()
+    };
+    for (asks, short) in [(&asks, false), (&asks, true), (&few, true)] {
+        let mut row = vec![vec![(asks.clone(), Face::CardTitle)]];
+        row.extend(its(short));
+        let row = wrapped(&row, usize::MAX, GAP).concat();
+        if least == 1 && cells(&row) + right <= width {
+            return vec![row];
+        }
+    }
+    // The tool's name before what was read, which is left out where both do not fit.
+    let of_asks = width.saturating_sub(right).max(cells_of(&few).min(width));
+    // What asks in full, if it has the room, else the tool's name alone.
+    let whole = said(block, MARK, usize::MAX);
+    let asks = if cells_of(&whole) <= of_asks {
+        whole
+    } else {
+        few
+    };
+    let mut rows = vec![vec![(cut(&asks, of_asks), Face::CardTitle)]];
+    let keys = its(true);
+    // Closer together, where that takes fewer rows.
+    let rows_at = |gap| wrapped(&keys, width, gap);
+    let gap = if rows_at(1).len() < rows_at(GAP).len() {
+        1
+    } else {
+        GAP
+    };
+    let greedy = rows_at(gap);
+    // The main key in a row of its own, where that takes no row more.
+    let mut apart = wrapped(keys.get(..1).unwrap_or_default(), width, gap);
+    apart.extend(wrapped(keys.get(1..).unwrap_or_default(), width, gap));
+    let most = greedy.len().max(least.saturating_sub(1));
+    let takes = greedy.len() > 1 || least > 2;
+    rows.extend(if takes && apart.len() <= most {
+        apart
+    } else {
+        greedy
+    });
+    rows
+}
+
+/// `parts`, `gap` cells apart, in rows at most `width` cells wide: none cut, one wider has a row to
+/// itself.
+fn wrapped(parts: &[Pieces], width: usize, gap: usize) -> Vec<Pieces> {
+    let mut rows: Vec<Pieces> = Vec::new();
+    for part in parts {
+        match rows.last_mut() {
+            Some(row) if cells(row).saturating_add(gap + cells(part)) <= width => {
+                row.push((" ".repeat(gap), Face::CardTitle));
+                row.extend(part.iter().cloned());
+            }
+            _ => rows.push(part.clone()),
+        }
     }
     rows
+}
+
+/// `key` and what it does, in fewer words if `short`, cut to `width` cells: on a chip if it is the
+/// main one, and dim unless it is lit.
+fn said_key(key: Key, (main, lit): (bool, bool), short: bool, width: usize) -> Pieces {
+    let (key, does, shortly) = key.words();
+    let (on, words) = match (lit, main) {
+        (false, _) => (Face::Dim, Face::Dim),
+        (true, true) => (Face::CardKey, Face::CardTitle),
+        (true, false) => (Face::CardTitle, Face::Dim),
+    };
+    // The main one keeps its chip's cells while dim, so that nothing moves as it lights up.
+    let key = if main {
+        format!(" {key} ")
+    } else {
+        key.to_owned()
+    };
+    let does = format!(" {}", if short { shortly } else { does });
+    let does = cut(&does, width.saturating_sub(cells_of(&key)));
+    vec![(key, on), (does, words)]
 }
 
 /// A row of a line, in pieces each in its face.
@@ -217,76 +311,19 @@ pub(super) fn cells(row: &[(String, Face)]) -> usize {
     row.iter().map(|(text, _)| cells_of(text)).sum()
 }
 
-/// What the line says where point is not: what asks, then how to go there.
-fn go(block: &Block, width: usize) -> Vec<Pieces> {
-    let words = said(block, "", width);
-    let chip = |short| {
-        let keys: &[Key] = match block.questions_asked() {
-            Some(of) if of > 1 => &[Key::GoThem],
-            _ => Keys::Go.keys(),
-        };
-        let rows = rows_of(keys, short, |_| true, width);
-        rows.into_iter().flatten()
-    };
-    for short in [false, true] {
-        let mut row: Pieces = vec![(format!("{words}{}", " ".repeat(GAP)), Face::CardTitle)];
-        row.extend(chip(short));
-        if cells(&row) <= width {
-            return vec![row];
-        }
-    }
-    vec![vec![(words, Face::CardTitle)], chip(false).collect()]
-}
-
-/// `keys` as rows of chips at most `width` cells wide, in fewer words if `short`, each dim unless
-/// it is `lit`. One that takes more than a row has it to itself, its words cut.
-fn rows_of(keys: &[Key], short: bool, lit: impl Fn(Key) -> bool, width: usize) -> Vec<Pieces> {
-    let keys = keys.iter().map(|&key| (key.words(), lit(key)));
-    chip_rows(keys, short, width)
-}
-
-/// `keys`, each its key, what it does and that in fewer words, and whether it is lit, as rows of
-/// chips at most `width` cells wide, in fewer words if `short`, each dim unless lit. One that
-/// takes more than a row has it to itself, its words cut.
-pub(super) fn chip_rows<'a>(
-    keys: impl IntoIterator<Item = ((&'a str, &'a str, &'a str), bool)>,
-    short: bool,
-    width: usize,
-) -> Vec<Pieces> {
-    let mut rows = vec![Pieces::new()];
-    for ((key, does, shortly), lit) in keys {
-        let (on_chip, words) = match lit {
-            true => (Face::CardKey, Face::CardTitle),
-            false => (Face::Dim, Face::Dim),
-        };
-        let key = format!(" {key} ");
-        let does = format!(" {}", if short { shortly } else { does });
-        let does = cut(&does, width.saturating_sub(cells_of(&key)));
-        let chip = [(key, on_chip), (does, words)];
-        let used = rows.last().map_or(0, |row| cells(row));
-        if used > 0 && used + GAP + cells(&chip) > width {
-            rows.push(Pieces::new());
-        }
-        let Some(row) = rows.last_mut() else { continue };
-        if !row.is_empty() {
-            row.push((" ".repeat(GAP), Face::CardTitle));
-        }
-        row.extend(chip);
-    }
-    rows
-}
-
-/// What the line says at its right: the tool, and what of its call was read.
+/// What the line says at its right: what of its call was read.
 fn right(block: &Block, reading: &Reading, width: usize) -> String {
-    let tool = cut(&block.tool, MAX_NAME);
+    if block.questions_asked().is_some() {
+        return String::new();
+    }
     let words = match reading.hidden() {
-        Hidden::All => "not shown at all".to_owned(),
-        _ if reading.all_read() => format!("{tool} · all read"),
+        Hidden::All => NOT_SHOWN.to_owned(),
+        _ if reading.all_read() => "all read".to_owned(),
         Hidden::Lines(lines) if reading.shown_read() => {
             format!("{} not shown", super::body::lines(lines))
         }
         // What is in view is about to be read.
-        Hidden::Nothing if reading.unread_in_view() => tool,
+        Hidden::Nothing if reading.unread_in_view() => String::new(),
         Hidden::Nothing | Hidden::Lines(_) => {
             let (read, of) = reading.lines();
             format!("{read} of {of} rows read")

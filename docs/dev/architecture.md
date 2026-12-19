@@ -1822,8 +1822,7 @@ Full details are in [`security.md`](security.md).
     of it (`request/read.rs`, looked at after each event and as `app/draw.rs` presented a frame), its
     gate (`request/gate.rs`), its keys (`request/keys.rs`), the question before one not read
     (`request/ask.rs`), what point moved by oso is not the person's going there
-    (`request/point.rs`; point goes to none by itself, ADR 0315), the composer's place
-    there (`request/place.rs`) and the head of a tall block (`request/head.rs`). Questions are asked
+    (`request/point.rs`; point goes to none by itself, ADR 0315) and the head of a tall block (`request/head.rs`). Questions are asked
     in the conversation too (ADR 0182, R2b): their input read whole by `sessions::native::wire::questions`
     and the block of all a call's questions made on the socket's thread (`request::questions::Asking`),
     and they are answered together in one float, `*questions: NAME*` (`Mode::Questions`), a

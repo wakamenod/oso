@@ -11,7 +11,7 @@ use oso_core::frame::{FrameSize, Way};
 use oso_core::window::{DockSlot, Screen, WindowId};
 use serde_json::json;
 
-use super::super::{head, place, put_title, runs};
+use super::super::{head, put_title, runs};
 use super::{View, view_of};
 use crate::app::sessions::hosting::native::carrier::carrier;
 use crate::app::sessions::hosting::native::markdown::tests::native;
@@ -298,72 +298,81 @@ fn a_frame_not_presented_whole_reads_nothing() {
     assert!(!setup.reading.allows());
 }
 
-/// The first and the last row of the block that the window shows, by their bytes.
-fn in_view(setup: &Setup) -> Option<(usize, usize)> {
-    let view = setup.view(true);
-    let first = view.rows.first()?.start;
-    Some((first, view.rows.last()?.end))
-}
-
-/// As point goes to the line and the composer gives it its place, the rows its float covered show,
-/// and are covered again as the composer has it back (ADR 0308): what was read stays read, the
-/// rows in view are at the window's end or at the block's head as they were, and a block that fits
-/// is still read whole, its last row in view.
+/// What is under the composer's float, its text or its request's line, is not in view, however many
+/// rows the draft and the line have (ADR 0308, as amended): the rows read are those above the float
+/// and no others, and a call with a row under it is not read whole.
 #[test]
-fn what_was_read_stays_read_as_the_line_takes_the_composers_place_and_gives_it_back() {
+fn what_is_under_the_composer_or_its_line_is_not_read() {
     let long: String = (0..60).map(|n| format!("echo {n}\n")).collect();
-    for (command, head) in [
-        ("ls\npwd", false),
-        (long.trim_end(), false),
-        (long.trim_end(), true),
+    for (what, columns, draft, keys) in [
+        ("an empty draft", 80, 1, 1),
+        ("a draft of some rows", 80, 5, 1),
+        ("a narrow window, two rows of keys", 44, 1, 2),
+        ("a narrow window, three rows of keys", 30, 1, 3),
+        ("both", 30, 5, 3),
     ] {
-        let mut setup = Setup::new((24, 80), command);
-        setup
-            .editor
-            .set_footer(setup.transcript, Some(String::new()));
-        setup.editor.follow_cursor();
-        let window = setup.carrier().unwrap();
-        let rows = |setup: &Setup| setup.editor.regions(window).unwrap().text.rows;
-        if head {
-            let (natives, editor) = (&setup.natives, &mut setup.editor);
-            assert!(head::show(editor, &natives.map[&KEY], window));
-        }
-        let top = |setup: &Setup| setup.editor.window_by_id(window).unwrap().scroll().start;
-        setup.seen();
-        let (before, read, shown) = (rows(&setup), setup.reading.lines(), top(&setup));
-        assert!(read.0 > 0 && setup.editor.frame().footer(window).is_some());
-        let seen = in_view(&setup).unwrap();
+        let mut setup = Setup::new((30, columns), long.trim_end());
         let its = &setup.natives.map[&KEY];
         let (line, composer) = (its.line.unwrap(), its.composing.buffer.unwrap());
+        (setup.editor).set_internal_text(line, &vec!["keys"; keys].join("\n"));
+        (setup.editor).set_internal_text(composer, &vec!["draft"; draft].join("\n"));
+        let window = setup.carrier().unwrap();
+        let text = setup.editor.regions(window).unwrap().text;
+        let docked = |slot| setup.editor.dock_window(setup.transcript, slot).unwrap();
+        let float = (setup.editor.frame().floated(docked(DockSlot::Composer))).unwrap();
+        // The draft, the line under it and the float's edges, over the transcript's last rows.
+        assert_eq!(float.rows, draft + keys + 2, "{what}");
+        assert_eq!(float.row + float.rows, text.row + text.rows, "{what}");
+        let above = float.row - text.row;
+        let under = setup.editor.regions(docked(DockSlot::Card)).unwrap().text;
+        assert_eq!((under.row, under.rows), (float.row + draft + 1, keys));
 
-        setup.select(DockSlot::Card);
-        place::give(&mut setup.editor, setup.transcript, line, composer);
-        assert_eq!(
-            rows(&setup),
-            before - 1,
-            "the float took none, and its footer is under the line now"
-        );
-        assert_eq!(setup.reading.lines(), read, "nothing is forgotten");
-        let now = in_view(&setup).unwrap();
-        match head {
-            // Its first row is where it was, and three more are under what was shown.
-            true => assert_eq!((top(&setup), now.0), (shown, seen.0)),
-            // Its last row is still the window's last.
-            false => assert_eq!(now.1, seen.1),
-        }
-        assert!(
-            now.0 <= seen.0 && now.1 >= seen.1,
-            "all that was in view is"
-        );
+        let (natives, editor) = (&setup.natives, &mut setup.editor);
+        assert!(head::show(editor, &natives.map[&KEY], window), "{what}");
+        // The title and the blank row over it have no bytes of the call's.
+        let seen = setup.view(true).rows.len();
+        assert!(seen > 0 && seen < above, "{what}: {seen} of {above}");
         setup.seen();
-        let after = setup.reading.lines();
-        assert!(after.0 >= read.0);
-        assert_eq!(setup.reading.allows(), command.len() < 10);
+        assert_eq!(setup.reading.lines(), (seen, 60), "{what}");
 
-        place::take(&mut setup.editor, setup.transcript, line, composer);
-        assert_eq!(rows(&setup), before);
-        assert_eq!(setup.reading.lines(), after);
-        assert_eq!(top(&setup), shown, "the rows are where they were");
-        assert_eq!(in_view(&setup), Some(seen));
+        // At the call's end the last row is in view, over the float: scrolled a row back, it is
+        // under the float's edge, and nothing is allowed though every other row was read.
+        for _ in 0..60 {
+            setup.seen();
+            setup.editor.scroll_view(window, 1);
+        }
+        setup.seen();
+        assert!(setup.reading.all_read(), "{what}");
+        assert!(setup.reading.allows(), "{what}");
+        setup.editor.scroll_view(window, -1);
+        while setup
+            .view(true)
+            .rows
+            .last()
+            .is_some_and(|row| row.end >= setup.natives.map[&KEY].part_place(Part::Body).len())
+        {
+            setup.editor.scroll_view(window, -1);
+        }
+        setup.seen();
+        assert!(
+            setup.reading.all_read() && !setup.reading.allows(),
+            "{what}"
+        );
     }
+}
+
+/// As a draft grows by a row over a call that fitted, its first rows go out of view, and come back
+/// as it is taken out: what was read stays read.
+#[test]
+fn what_was_read_stays_read_as_the_draft_grows_and_shrinks() {
+    let mut setup = Setup::new((24, 80), "ls\npwd");
+    setup.seen();
+    assert!(setup.reading.allows());
+    let composer = setup.natives.map[&KEY].composing.buffer.unwrap();
+    for draft in ["a\nb\nc", ""] {
+        setup.editor.set_internal_text(composer, draft);
+        setup.seen();
+        assert_eq!(setup.reading.lines(), (2, 2), "{draft:?}");
+    }
+    assert!(setup.reading.allows());
 }

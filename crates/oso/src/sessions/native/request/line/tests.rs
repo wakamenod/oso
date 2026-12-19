@@ -50,56 +50,71 @@ fn text(set_up: &(Block, Reading), says: Says, width: usize) -> String {
     line(&set_up.0, &set_up.1, says, width).shown.text
 }
 
-/// The words on chips.
-fn lit(line: &Line) -> Vec<&str> {
-    (line.shown.faces.iter())
-        .filter(|(_, face)| *face == Face::CardKey)
-        .map(|(range, _)| line.shown.text[range.clone()].trim())
-        .collect()
+/// The keys that are lit, the one on the chip in brackets: the only words in the title's face that
+/// are a key's.
+fn lit(line: &Line) -> String {
+    let its = [
+        Key::Allow,
+        Key::Unread,
+        Key::ReadOn,
+        Key::Deny,
+        Key::Why,
+        Key::Go,
+    ];
+    let keys = its.map(|key| key.words().0);
+    let faces = line.shown.faces.iter();
+    let said = faces.filter_map(|(range, face)| {
+        let text = &line.shown.text[range.clone()];
+        match face {
+            Face::CardKey => Some(format!("[{}]", text.trim())),
+            Face::CardTitle if keys.contains(&text) => Some(text.to_owned()),
+            _ => None,
+        }
+    });
+    said.collect::<Vec<_>>().join(" ")
 }
 
 #[test]
-fn a_line_says_the_keys_and_what_was_read() {
-    let all = set_up("Bash", 3, 3, 3);
-    assert_eq!(
-        text(&all, HERE, 92),
-        "  y  allow   n  deny   N  deny, saying why   RET  its input   i  write      Bash · all read"
-    );
-    assert_eq!(
-        text(&all, HERE, 62),
-        concat!(
-            "  y  allow   n  deny   N  why   RET  input   i  write\n",
-            "                                              Bash · all read"
-        )
-    );
-    assert_eq!(
-        text(&all, HERE, 74),
-        concat!(
-            "  y  allow   n  deny   N  why   RET  input   i  write\n",
-            "                                                          Bash · all read"
-        )
-    );
-    let some = set_up("Edit", 201, 34, 34);
-    assert_eq!(
-        text(&some, HERE, 83),
-        "  SPC  read on   n  deny   N  why   C-u y  unread   i  write   34 of 202 rows read"
-    );
+fn a_line_says_what_asks_the_keys_and_what_was_read() {
     let elsewhere = Says {
         here: false,
         ..HERE
     };
+    let all = set_up("Bash", 3, 3, 3);
     assert_eq!(
-        text(&all, elsewhere, 62),
-        " Bash asks to run   C-c C-j  answers it"
+        text(&all, HERE, 80),
+        "  ⚠ Bash asks to run   y  allow  n deny  N deny, saying why            all read"
     );
     assert_eq!(
-        text(&all, elsewhere, 39),
-        " Bash asks to run   C-c C-j  answers"
+        text(&all, elsewhere, 80),
+        "  ⚠ Bash asks to run   C-c C-j  then  y allow  n deny  N why           all read"
     );
     assert_eq!(
-        text(&all, elsewhere, 30),
-        " Bash asks to run\n  C-c C-j  answers it"
+        text(&all, HERE, 60),
+        concat!(
+            "  ⚠ Bash asks to run                               all read\n",
+            "   y  allow  n deny  N why"
+        )
     );
+    assert_eq!(
+        text(&all, elsewhere, 28),
+        concat!(
+            "  ⚠ Bash           all read\n",
+            "   C-c C-j  then\n",
+            "  y allow  n deny  N why"
+        )
+    );
+    let some = set_up("Edit", 201, 34, 34);
+    assert_eq!(
+        text(&some, HERE, 40),
+        concat!(
+            "  ⚠ Edit            34 of 202 rows read\n",
+            "   SPC  read on\n",
+            "  n deny  N why  C-u y unread"
+        )
+    );
+    // The tool before what was read.
+    assert!(text(&some, HERE, 28).starts_with("  ⚠ Edit\n"));
     assert_eq!(text(&all, HERE, 19), "Bash asks to run");
 }
 
@@ -108,23 +123,23 @@ fn what_a_line_shows_is_what_a_key_does_now() {
     let shown = |set_up: &(Block, Reading), says| {
         let line = line(&set_up.0, &set_up.1, says, 120);
         let keys = line.keys;
-        (keys, lit(&line).join(" "), line.shown.text.clone())
+        (keys, lit(&line), line.shown.text.clone())
     };
     let all = set_up("Bash", 3, 3, 3);
     assert_eq!(shown(&all, HERE).0, Keys::Allow);
-    assert_eq!(shown(&all, HERE).1, "y n N RET i");
+    assert_eq!(shown(&all, HERE).1, "[y] n N");
     // While an answer would be refused, none is lit.
     let waits = Says {
         answers: false,
         ..HERE
     };
     assert_eq!(shown(&all, waits).1, "");
-    assert!(shown(&all, waits).2.starts_with("  y  allow   n  deny"));
+    assert!(shown(&all, waits).2.contains("   y  allow  n deny"));
     // All of it in view, and not read yet: `y` would not allow.
     let soon = set_up("Bash", 3, 0, 3);
     assert_eq!(shown(&soon, HERE).0, Keys::Allow);
-    assert_eq!(shown(&soon, HERE).1, "n N RET i");
-    assert!(shown(&soon, HERE).2.ends_with("  Bash"));
+    assert_eq!(shown(&soon, HERE).1, "n N");
+    assert!(shown(&soon, HERE).2.ends_with("saying why"));
     // Where the view is not attended, the same keys, dim.
     let mut away = set_up("Bash", 3, 3, 3);
     let mut unattended = View {
@@ -145,18 +160,18 @@ fn what_a_line_shows_is_what_a_key_does_now() {
     // Read, and its end out of view: `y` is not shown.
     let away = set_up("Bash", 3, 3, 2);
     assert_eq!(shown(&away, HERE).0, Keys::ToEnd);
-    assert_eq!(shown(&away, HERE).1, "SPC n N RET i");
-    assert!(shown(&away, HERE).2.ends_with("Bash · all read"));
+    assert_eq!(shown(&away, HERE).1, "[SPC] n N");
+    assert!(shown(&away, HERE).2.ends_with("all read"));
     let some = set_up("Bash", 30, 10, 10);
     assert_eq!(shown(&some, HERE).0, Keys::ReadOn);
-    assert_eq!(shown(&some, HERE).1, "SPC n N C-u y i");
+    assert_eq!(shown(&some, HERE).1, "[SPC] n N C-u y");
     // Nothing of it was in view for long enough to ask about.
     let unseen = set_up("Bash", 30, 0, 10);
-    assert_eq!(shown(&unseen, HERE).1, "SPC n N i");
+    assert_eq!(shown(&unseen, HERE).1, "[SPC] n N");
     // What is not shown is allowed only unread.
     let long = set_up("Bash", 2002, 2001, 2001);
     assert_eq!(shown(&long, HERE).0, Keys::Unread);
-    assert_eq!(shown(&long, HERE).1, "C-u y n N RET i");
+    assert_eq!(shown(&long, HERE).1, "[C-u y] n N");
     assert!(shown(&long, HERE).2.ends_with("2 lines not shown"));
     let long = set_up("Bash", 2002, 20, 20);
     assert_eq!(shown(&long, HERE).0, Keys::ReadOn);
@@ -169,7 +184,7 @@ fn what_a_line_shows_is_what_a_key_does_now() {
         here: false,
         answers: false,
     };
-    assert_eq!(shown(&all, elsewhere).1, "C-c C-j");
+    assert_eq!(shown(&all, elsewhere).1, "[C-c C-j]");
 }
 
 #[test]
@@ -200,21 +215,24 @@ fn a_line_fits_any_width_and_leaves_no_key_out() {
                 let text = &line.shown.text;
                 let rows: Vec<&str> = text.split('\n').collect();
                 assert_eq!(rows.len(), line.rows, "{width}");
-                assert!(!text.ends_with('\n'));
                 for row in &rows {
                     assert!(cells_of(row) <= width.max(1), "{width}: {row:?}");
+                    assert!(!row.ends_with(' '), "{width}: {row:?}");
                 }
                 if width < NARROWEST {
                     assert_eq!((line.keys, lit(&line).len()), (Keys::Narrow, 0));
                     continue;
                 }
-                for key in line.keys.keys() {
+                for key in line.keys.keys(&block) {
                     let (key, ..) = key.words();
                     assert!(
-                        text.contains(&format!(" {key} ")),
+                        rows.iter().any(|row| row.contains(&format!(" {key} "))),
                         "{width}: {key} in {text:?}"
                     );
                 }
+                // The tool's name is there, as far as it fits a narrow row.
+                let name: String = block.tool.chars().take(4).collect();
+                assert!(rows[0].contains(&name), "{width}: {text:?}");
                 // Every byte is oso's, and in one of its faces.
                 let mut at = 0;
                 for (range, face) in &line.shown.faces {
@@ -224,12 +242,40 @@ fn a_line_fits_any_width_and_leaves_no_key_out() {
                 }
                 assert_eq!(at, text.len());
                 assert!(
-                    text.chars().all(|c| c.is_ascii() || "·…\n".contains(c)),
+                    text.chars().all(|c| c.is_ascii() || "⚠·…\n".contains(c)),
                     "{text:?}"
                 );
             }
         }
     }
+}
+
+/// At a width, a line has as many rows whatever it says, so that nothing it says as its call is read,
+/// answered or left moves the transcript's rows.
+#[test]
+fn a_calls_line_keeps_its_rows_as_it_is_read() {
+    let states = [
+        set_up("Edit", 201, 0, 34),
+        set_up("Edit", 201, 34, 34),
+        set_up("Edit", 201, 202, 34),
+        set_up("Edit", 201, 202, 202),
+    ];
+    let mut most = 0;
+    for width in NARROWEST..=160 {
+        let mut rows = states.iter().flat_map(|its| {
+            [true, false].map(|here| line(&its.0, &its.1, Says { here, ..HERE }, width).rows)
+        });
+        let first = rows.next().unwrap();
+        assert!(rows.all(|rows| rows == first), "{width}");
+        most = most.max(first);
+        if width >= 100 {
+            assert_eq!(first, 1, "{width}");
+        }
+        if width >= 24 {
+            assert!(first <= 3, "{width}: {first}");
+        }
+    }
+    assert!(most <= 5);
 }
 
 /// Questions' line says how to go to their float, wherever point is (ADR 0310).
@@ -245,19 +291,17 @@ fn a_questions_line_says_how_to_go_to_their_float() {
             answers: here,
         };
         let line = line(&block, &reading, says, 62);
-        assert_eq!(line.keys, Keys::Go);
+        assert_eq!((line.keys, line.rows), (Keys::Go, 1));
+        assert_eq!(lit(&line), "[C-c C-j]");
         assert_eq!(
             line.shown.text,
-            " Claude asks 2 questions   C-c C-j  answers them"
+            "  ⚠ Claude asks 2 questions   C-c C-j  answers them"
         );
-        assert!(!line.shown.text.contains("Which") && !line.shown.text.contains("And?"));
     }
+    let narrow = line(&block, &reading, HERE, 40);
+    assert_eq!(narrow.shown.text, "  ⚠ 2 questions   C-c C-j  answers");
     let one = Block::questions(&two[..1]).unwrap();
-    let line = line(&one, &Reading::new(&one), HERE, 20);
-    assert_eq!(line.shown.text, " Claude asks\n  C-c C-j  answers…");
-    let narrow = super::line(&one, &Reading::new(&one), HERE, 19);
-    assert_eq!(
-        (narrow.keys, narrow.shown.text.as_str()),
-        (Keys::Narrow, "Claude asks")
-    );
+    let at = |width| line(&one, &Reading::new(&one), HERE, width).shown.text;
+    assert_eq!(at(20), "  ⚠ Claude asks\n   C-c C-j  answers");
+    assert_eq!(at(19), "Claude asks");
 }

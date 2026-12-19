@@ -136,21 +136,33 @@ fn a_long_change_shows_its_first_lines_each_cut() {
     assert!(text.lines().count() <= 2 * MAX_DIFF_SHOWN + 3);
 }
 
+/// A call that waits has its block under its row, which says so itself; a plan's card is apart from
+/// its row, which says so.
 #[test]
-fn a_call_that_waits_for_the_person_says_so() {
+fn only_a_plan_that_waits_says_so_on_its_row() {
     let mut rows = Rows::new(PathBuf::from("/w"));
     let input = serde_json::json!({"command": "ls"});
     read(&mut rows, &call("m", "t", "Bash", &input));
     assert_eq!(shown(&rows), "… $ Bash · ls\n");
     assert_eq!(rows.waits("t", true), [RowChange::Changed(0)]);
     assert_eq!(rows.waits("t", true), [], "said already");
-    assert_eq!(shown(&rows), "… $ Bash · ls · waiting for you\n");
+    assert_eq!(shown(&rows), "… $ Bash · ls\n");
+    let mark = |rows: &Rows| render(&rows.rows()[0], Path::new("/w"), 80).faces[0].1;
+    assert_eq!(mark(&rows), Face::Dim, "its turn is the person's");
     assert_eq!(rows.waits("t", false), [RowChange::Changed(0)]);
+    assert_eq!(mark(&rows), Face::Running);
     assert_eq!(shown(&rows), "… $ Bash · ls\n");
     assert_eq!(rows.waits("none", true), []);
     rows.waits("t", true);
     rows.denied("t", "no");
     assert_eq!(shown(&rows), "✗ $ Bash · ls · denied: no\n");
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    read(
+        &mut rows,
+        &call("m", "p", "ExitPlanMode", &serde_json::json!({})),
+    );
+    rows.waits("p", true);
+    assert!(shown(&rows).ends_with(" · waiting for you\n"));
 }
 
 #[test]
@@ -292,7 +304,8 @@ fn a_command_cannot_spell_an_outcome_in_osos_face() {
     rows.waits("t", true);
     assert_eq!(
         faces_of(&rows, "waiting for you"),
-        [Some(Face::Dim), Some(Face::Waiting)]
+        [Some(Face::Dim)],
+        "its command's alone"
     );
     rows.waits("t", false);
     rows.approved("t", false, oso_core::editor::Approval::Auto);

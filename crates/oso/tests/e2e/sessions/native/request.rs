@@ -238,8 +238,18 @@ fn a_call_is_read_in_the_conversation_and_allowed_from_its_line() {
         text(&state).starts_with("⚠ Edit asks to change a file"),
         "{state}"
     );
-    assert_eq!(
-        state["request"]["line"], " Edit asks to change a file   C-c C-j  answers it",
+    // Its row says how to answer, wherever point is, and no notice does, the conversation being in
+    // view (ADR 0121, Q10).
+    let line = state["request"]["line"].as_str().unwrap_or_default();
+    for said in ["⚠ Edit", " C-c C-j ", "y allow", "n deny", "N "] {
+        assert!(line.contains(said), "{said}: {state}");
+    }
+    thread::sleep(Duration::from_millis(1500));
+    let state = app.state();
+    let echo = state["echo"].as_str().unwrap_or_default();
+    assert!(!echo.contains("needs input"), "{state}");
+    assert!(
+        state["sessions"].to_string().contains("needs input"),
         "{state}"
     );
     held_while_it_waits(&mut app);

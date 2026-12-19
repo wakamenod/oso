@@ -80,7 +80,25 @@ fn session_at(natives: &NativeSessions, window: &Window) -> Option<SessionKey> {
     its.or_else(|| natives.permissions.plans.session(shown))
 }
 
+/// Whether a window of `editor`'s frame shows native session `key`'s conversation, with room for it.
+fn in_view(editor: &Editor, natives: &NativeSessions, key: SessionKey) -> bool {
+    let Some(native) = natives.map.get(&key) else {
+        return false;
+    };
+    (editor.frame().windows().iter()).any(|(id, regions)| {
+        let window = editor.window_by_id(*id);
+        let its = window.is_some_and(|window| window.buffer() == native.buffer);
+        its && regions.text.rows > 0 && regions.text.columns > 0
+    })
+}
+
 impl App {
+    /// Whether native session `key`'s conversation is in view in a focused oso window, selected or
+    /// not: it says itself that it waits, under its composer, and no notice does (ADR 0121, Q10).
+    pub(in crate::app) fn native_in_view(&self, key: SessionKey) -> bool {
+        self.terminals.focused && in_view(&self.editor, &self.hosting.natives, key)
+    }
+
     /// Where a native session's request waits.
     pub(in crate::app) fn request_waits(&self) -> RequestWaits {
         request_waits(&self.editor, &self.hosting.natives)
@@ -101,7 +119,7 @@ mod tests {
     use oso_core::window::DockSlot;
 
     use super::super::plan::tests::editing;
-    use super::{NativeSessions, request_waits, waiting_at};
+    use super::{NativeSessions, in_view, request_waits, waiting_at};
     use crate::app::sessions::hosting::native::markdown::tests::native;
     use crate::channel::protocol::permission::Call;
     use crate::sessions::native::asks::{Ask, Made, Process, RequestId};
@@ -228,5 +246,35 @@ mod tests {
         }
         let _ = natives.permissions.asks.remove_where(|_| true);
         assert_eq!(at(&natives, &editor), (false, false, false, false));
+    }
+
+    /// The conversation is in view wherever it shows, its own window selected or not; not while a
+    /// window shows another buffer of the session's in its place, nor another session's.
+    #[test]
+    fn a_conversation_is_in_view_in_any_window_that_shows_it() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("notes.md", ""));
+        editor.set_frame_size(oso_core::frame::FrameSize {
+            rows: 40,
+            columns: 120,
+        });
+        let transcript = editor.add_native_session_buffer("*claude: s*");
+        let result = editor.add_internal_buffer("*result: s*".to_owned(), Mode::Fundamental);
+        let mut natives = NativeSessions::default();
+        let mut its = native(transcript);
+        its.result = Some(result);
+        natives.map.insert(KEY, its);
+        assert!(!in_view(&editor, &natives, KEY), "no window shows it");
+        let notes = editor.window().id();
+        let beside = editor
+            .split_window(oso_core::frame::Way::Across, true)
+            .unwrap();
+        editor.select_window(beside);
+        for (shown, seen) in [(transcript, true), (result, false), (transcript, true)] {
+            editor.show(shown);
+            assert_eq!(in_view(&editor, &natives, KEY), seen);
+            assert!(!in_view(&editor, &natives, KEY + 1));
+        }
+        editor.select_window(notes);
+        assert!(in_view(&editor, &natives, KEY), "beside the one selected");
     }
 }

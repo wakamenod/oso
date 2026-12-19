@@ -5,7 +5,8 @@
   float's title and keys on its edges (ADR 0315), chosen by the orchestrator on the author's
   delegation, 2026-12-15. PRs 1 and 2 as built (2026-12-15), with #1238's fixes, below; "Own
   words beside a multi question's picks, as amended" (2026-12-15); "The boxes drawn as images,
-  as amended" (2026-12-15).
+  as amended" (2026-12-15). The transcript's block by ADR 0308's "A request in the row, as
+  amended" (2026-12-19): its title alone.
 - Date: 2026-12-13
 
 ## Context
@@ -129,6 +130,11 @@ an earlier answer once the next question shows.
   rows as the mark moves, as today.
 
 ### The transcript and the line
+
+Amended 2026-12-19 ([ADR 0308](0308-the-composer-floats-over-the-transcript.md), "A request in the
+row, as amended"): the block is one row that says how to answer, and the questions and their options
+are in the float alone, so the mark moves nothing in the transcript. What was said of the float, its
+picks, what counts as read and its gate holds.
 
 - **The call's block** shows all its questions at once. The line says `⚠ waits on you ·
   Claude asks 2 questions · C-c C-j answers them` (ADR 0309's words).
