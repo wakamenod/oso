@@ -1,7 +1,7 @@
 # 0208. A usage view
 
 - Status: Accepted (the author, 2026-12-01); "Its looks": a window's pace, by "The pace, as
-  amended" (the author, 2026-12-12)
+  amended" (the author, 2026-12-12); amended by 0326 (`UsageCritical` in the error's red)
 - Date: 2026-12-01
 
 ## Context

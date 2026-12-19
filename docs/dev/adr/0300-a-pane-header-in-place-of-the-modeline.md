@@ -1,9 +1,9 @@
 # 0300. A pane header in place of the modeline
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0313 (a page's
-  window has no header row; a pill over it while it is not selected) and 0314 (what a window
-  not selected and a terminal show; floats under the headers) and 0140 (the spaces pane's pill,
-  2026-12-19)
+  window has no header row; a pill over it while it is not selected), 0314 (what a window
+  not selected and a terminal show; floats under the headers), 0140 (the spaces pane's pill,
+  2026-12-19) and 0326 (the right group's order, and an inactive name's colour)
 - Date: 2026-12-13
 
 ## Context

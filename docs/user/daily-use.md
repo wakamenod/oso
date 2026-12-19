@@ -1923,7 +1923,7 @@ do, and `M-1 M-0` is still 10.
 
 Each window is drawn as a card: a thin rounded edge goes around its text, line numbers and
 header, a little way out from them. With two windows or more, the window you type in has a
-blue edge, and the others a faint one. With a prompt or a float open, the window it came from
+bright blue edge, and the others a thin, faint one. With a prompt or a float open, the window it came from
 keeps the blue edge, and while oso's window is not the one you are using, every edge is faint.
 Windows are parted by a gap, side by side and stacked, and the same gap goes around the frame.
 A frame shows a column or two and a row fewer than without cards. Set the gap, or go back to

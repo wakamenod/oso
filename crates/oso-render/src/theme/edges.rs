@@ -1,8 +1,7 @@
-//! The colours of a card's edge (ADR 0298), derived from each theme's own: another card's edge
-//! is the text's background mixed toward the text's colour, and the edge of the card in use is
-//! the selected modeline's background, moved in lightness until it keeps 3:1 on the text's
-//! background, as a focus indicator must (WCAG 1.4.11). A float's edge (ADR 0299) is a
-//! prompt's fill moved the same way until it stands apart from every fill and the text.
+//! The edges' colours that are derived from each theme's own: a card's edge (ADR 0298) is the
+//! text's background mixed toward the text's colour, and a float's (ADR 0299) a prompt's fill
+//! moved in lightness until it stands apart from every fill and the text. The edge of the card in
+//! use is the theme's accent (ADR 0326), checked here beside them.
 //!
 //! Must not depend on: the GPU or a font backend; colours alone.
 
@@ -13,10 +12,7 @@ use crate::pane::Face;
 /// How far another card's edge is from the text's background toward its colour, in sRGB.
 const EDGE: f32 = 0.15;
 
-/// The contrast the edge of the card in use keeps on the text's background.
-const FOCUSED_FLOOR: f32 = 3.0;
-
-/// How far one step moves the focused edge's lightness, in OKLab.
+/// How far one step moves a float's edge's lightness, in OKLab.
 const STEP: f32 = 0.005;
 
 /// The contrast a float's edge keeps on each fill a float has (ADR 0299).
@@ -34,23 +30,6 @@ pub(super) fn edge(source: &Source) -> [f32; 4] {
     );
     let mix = |i: usize| decode(encode(paper[i]) + (encode(ink[i]) - encode(paper[i])) * EDGE);
     [mix(0), mix(1), mix(2), 1.0]
-}
-
-/// The edge of the card in use: the selected modeline's background, its hue and chroma kept,
-/// made lighter on a dark text background or darker on a light one until it keeps
-/// [`FOCUSED_FLOOR`] on it.
-pub(super) fn focused(source: &Source) -> [f32; 4] {
-    let colour = |face| (source.palette)((source.faces)(face).1).linear();
-    let (accent, paper) = (colour(Face::Modeline), colour(Face::Text));
-    let [lightness, a, b] = oklab(accent);
-    let away = if oklab(paper)[0] < 0.5 { STEP } else { -STEP };
-    let mut lightness = lightness;
-    let mut edge = accent;
-    while contrast(edge, paper) < FOCUSED_FLOOR && (0.0..=1.0).contains(&(lightness + away)) {
-        lightness += away;
-        edge = linear([lightness, a, b]);
-    }
-    edge
 }
 
 /// A float's edge (ADR 0299): a prompt's fill, its hue and chroma kept, made lighter on a
@@ -106,7 +85,7 @@ fn linear([lightness, a, b]: [f32; 3]) -> [f32; 4] {
 
 #[cfg(test)]
 mod tests {
-    use super::{FLOAT_EDGE_ON_FILL, FLOAT_EDGE_ON_TEXT, FOCUSED_FLOOR, linear, oklab};
+    use super::{FLOAT_EDGE_ON_FILL, FLOAT_EDGE_ON_TEXT, linear, oklab};
     use crate::pane::{Face, FloatFill};
     use crate::theme::{contrast, themes};
 
@@ -117,7 +96,7 @@ mod tests {
     }
 
     #[test]
-    fn an_edge_is_near_the_background_and_the_focused_one_keeps_the_modeline_s_hue() {
+    fn an_edge_is_near_the_background_and_the_focused_one_far_from_it() {
         for theme in themes() {
             let name = theme.name();
             let (text, paper) = (theme.foreground(Face::Text), theme.background(Face::Text));
@@ -127,14 +106,29 @@ mod tests {
                 ratio > 1.05 && ratio < contrast(text, paper) / 2.0,
                 "{name}: {ratio}"
             );
-            let focused = theme.foreground(Face::PaneEdgeFocused);
-            assert!(contrast(focused, paper) >= FOCUSED_FLOOR, "{name}");
-            let accent = theme.background(Face::Modeline);
-            let turn = (hue(focused) - hue(accent)).abs();
-            assert!(
-                turn < 0.2,
-                "{name}: hue moved {turn} rad, {focused:?} from {accent:?}"
-            );
+            let apart = contrast(theme.foreground(Face::PaneEdgeFocused), edge);
+            assert!(apart >= 4.0, "{name}: the two edges {apart}");
+        }
+    }
+
+    /// The accent (ADR 0326) is read on every float's fill, as a key is, and is taken for no
+    /// error, nothing that waits and nothing that runs.
+    #[test]
+    fn the_accent_reads_on_every_float_and_is_told_from_the_states() {
+        for theme in themes() {
+            let name = theme.name();
+            let accent = theme.foreground(Face::PaneEdgeFocused);
+            let fills = [FloatFill::Prompt, FloatFill::Surface, FloatFill::Content];
+            for fill in fills.map(|fill| theme.float_fill(fill)) {
+                let ratio = contrast(accent, fill);
+                assert!(ratio >= 4.5, "{name}: {ratio} on {fill:?}");
+            }
+            for state in [Face::EchoError, Face::SessionAlert, Face::SessionWorking] {
+                let (a, b) = (oklab(accent), oklab(theme.foreground(state)));
+                let square = |i: usize| (a[i] - b[i]).powi(2);
+                let apart = (square(0) + square(1) + square(2)).sqrt();
+                assert!(apart >= 0.05, "{name}: {state:?} {apart}");
+            }
         }
     }
 

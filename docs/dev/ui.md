@@ -85,8 +85,9 @@ top rows take clicks as any other row does
   it came from keeps its region and band, its cursor hollow and its modeline inactive.
 - With `[ui] pane_cards`, on by default, each tiled window is a card (ADR 0298): a rounded
   edge one device pixel wide just outside its gutter, text, docks, footer and modeline, in
-  `Face::PaneEdge`, or `Face::PaneEdgeFocused` for the card in use while there are two windows
-  or more and oso's window has the focus. A docked window is inside its host's card. Side by
+  `Face::PaneEdge`, or 1.5 points wide in the theme's accent, `Face::PaneEdgeFocused`, for the card
+  in use while there are two windows or more and oso's window has the focus. That one is drawn last,
+  over the others (ADR 0326). A docked window is inside its host's card. Side by
   side windows draw no divider line. Once the window has a surface, the frame is laid out on
   its pixels (ADR 0298, PR 3): `[ui] pane_gap` points between cards and around the frame, 4
   points of padding inside each edge, and each window's cells on a grid of its own,

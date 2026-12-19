@@ -30,9 +30,9 @@ fn an_edge_is_one_rounded_outline_around_its_cells_in_its_face() {
     assert_eq!(rounded.fill, [0.0; 4]);
     assert_eq!(rounded.shadow, [0.0; 4]);
     assert_eq!(rounded.outline, theme().foreground(Face::PaneEdgeFocused));
-    assert_eq!(rounded.params[0], 1.0, "one pixel wide");
-    // Its quad reaches two pixels past the cells, for the outline.
-    assert_eq!(rounded.bounds, [26.0, 26.0, 70.0, 90.0]);
+    assert_eq!(rounded.params[0], 2.0, "1.5 points");
+    // Its quad reaches a pixel past the outline, for its antialiasing.
+    assert_eq!(rounded.bounds, [25.0, 25.0, 71.0, 91.0]);
     assert!(scene.rects().is_empty() && scene.quads().is_empty());
 }
 
@@ -44,8 +44,49 @@ fn an_edge_in_another_face_takes_that_face_s_colour() {
         &[edge(rect(0, 0, 2, 2), Face::PaneEdge)],
         &mut FakeAtlas::default(),
     );
-    let colours: Vec<_> = scene.rounded().iter().map(|r| r.outline).collect();
-    assert_eq!(colours, [theme().foreground(Face::PaneEdge)]);
+    let [rounded] = scene.rounded() else {
+        panic!("{:?}", scene.rounded());
+    };
+    assert_eq!(rounded.outline, theme().foreground(Face::PaneEdge));
+    assert_eq!(rounded.params[0], 1.0, "one pixel");
+}
+
+/// Of two edges, the first pane's is drawn last, over the other's: the app pushes the one of the
+/// window in use first, so that no other cuts it (ADR 0326).
+#[test]
+fn the_first_edge_is_drawn_over_the_others() {
+    let mut scene = Scene::new(LIMITS, theme());
+    let under = Pane {
+        id: crate::pane::PaneId(4),
+        ..edge(rect(0, 4, 2, 2), Face::PaneEdge)
+    };
+    let panes = [edge(rect(0, 0, 2, 4), Face::PaneEdgeFocused), under];
+    build(&mut scene, &panes, &mut FakeAtlas::default());
+    let widths: Vec<_> = scene.rounded().iter().map(|r| r.params[0]).collect();
+    assert_eq!(widths, [1.0, 2.0], "in the order they are drawn");
+}
+
+/// The focused edge follows the font's size, and reaches no further than a card's padding, into
+/// which it goes where cards have no gap (ADR 0326).
+#[test]
+fn the_focused_edge_follows_the_font_and_stays_within_the_padding() {
+    use crate::scene::panel::edge_width;
+    // A point at 13 pt at scale 1 and 2, and at 8 and 32 pt.
+    for (pt, line) in [(1.0, 2.0), (1.94, 3.0), (0.6, 1.0), (4.7, 7.0)] {
+        assert_eq!(edge_width(Face::PaneEdgeFocused, pt), line, "{pt}");
+        assert_eq!(edge_width(Face::PaneEdge, pt), 1.0);
+        assert_eq!(edge_width(Face::FloatEdge, pt), 1.0);
+    }
+    let cards = oso_core::frame::Cards { gap: 0, padding: 1 };
+    let origins = [(rect(1, 2, 3, 4), [20, 10])];
+    let mut scene = Scene::new(LIMITS, theme());
+    scene.place(Some(cards), crate::scene::Origins { cells: &origins });
+    build(
+        &mut scene,
+        &[edge(rect(1, 2, 3, 4), Face::PaneEdgeFocused)],
+        &mut FakeAtlas::default(),
+    );
+    assert_eq!(scene.rounded()[0].params[0], 1.0, "the padding's");
 }
 
 #[test]

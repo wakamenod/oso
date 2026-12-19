@@ -21,6 +21,8 @@ pub(super) enum Name {
     /// A question's key chips, a step off the prompt's panel (ADR 0241).
     BgKey,
     BgMode,
+    /// What has the keys or is theirs to press (ADR 0326): the edge of the window in use.
+    Accent,
     BgRegion,
     BgEscape,
     BgMatch,
@@ -226,6 +228,7 @@ pub(super) fn dark(name: Name) -> Color {
         BgKey => rgb(0x4a5170),
         // The selected window's modeline in blue, far apart from the others' (ADR 0112).
         BgMode => rgb(0x2c3f6e),
+        Accent => rgb(0x71a4ff),
         BgRegion => rgb(0x26365c),
         BgEscape => rgb(0x3a2718),
         BgMatch => rgb(0x3a2e10),
@@ -347,6 +350,7 @@ pub(super) fn light(name: Name) -> Color {
         BgPrompt => rgb(0xd8deec),
         BgKey => rgb(0xbfc8de),
         BgMode => rgb(0xb8cdf2),
+        Accent => rgb(0x265bc0),
         BgRegion => rgb(0xc8d6f5),
         BgEscape => rgb(0xf7e2cf),
         BgMatch => rgb(0xf6e6b4),
@@ -467,6 +471,7 @@ pub(super) fn dusk(name: Name) -> Color {
         // Darker than the panel, as a lighter chip would bring its key under 4.5:1.
         BgKey => rgb(0x3a3c4b),
         BgMode => rgb(0x44507a),
+        Accent => rgb(0xa2caff),
         BgRegion => rgb(0x3f5375),
         BgEscape => rgb(0x6b452b),
         BgMatch => rgb(0x613f10),

@@ -16,12 +16,24 @@ use crate::theme::{FloatStyle, Theme};
 /// A card's corner's radius, in points (ADR 0298).
 const CARD_RADIUS: f32 = 6.0;
 
-/// A card's edge around `rect` (ADR 0298): one device pixel of `colour`, just outside it,
-/// rounded at [`CARD_RADIUS`], with no fill and no shadow, for a point of `pt` pixels.
-pub(super) fn edge(rect: PixelRect, colour: [f32; 4], pt: f32) -> Option<Rounded> {
+/// How wide the edge is that says where the keys go, a card's or a float's, in points (ADR 0326).
+const FOCUSED_EDGE: f32 = 1.5;
+
+/// How wide an edge in `face` is, in pixels, for a point of `pt` of them: one device pixel, but
+/// [`FOCUSED_EDGE`] for the one that says where the keys go.
+pub(super) fn edge_width(face: Face, pt: f32) -> f32 {
+    match face {
+        Face::PaneEdgeFocused => whole(FOCUSED_EDGE, pt),
+        _ => EDGE,
+    }
+}
+
+/// A card's edge around `rect` (ADR 0298): `line` pixels of `colour`, just outside it, rounded at
+/// [`CARD_RADIUS`], with no fill and no shadow, for a point of `pt` pixels.
+pub(super) fn edge(rect: PixelRect, (colour, line): ([f32; 4], f32), pt: f32) -> Option<Rounded> {
     let radius = whole(CARD_RADIUS, pt);
     // Its outline and a pixel past it, that the edge's antialiasing has room.
-    let reach = 2.0;
+    let reach = line + 1.0;
     let clip = PixelRect {
         x: rect.x - reach,
         y: rect.y - reach,
@@ -34,7 +46,7 @@ pub(super) fn edge(rect: PixelRect, colour: [f32; 4], pt: f32) -> Option<Rounded
         fill: [0.0; 4],
         outline: colour,
         shadow: [0.0; 4],
-        params: [1.0, 0.0, 0.0, 0.0],
+        params: [line, 0.0, 0.0, 0.0],
         bounds: [0.0; 4],
     }
     .cut(reach, 0.0, clip)
@@ -126,7 +138,8 @@ fn whole(size: f32, pt: f32) -> f32 {
 /// The rounded boxes of `panel`, in a pane over `region` with cells of `metrics`, on the grid
 /// at `origin` under cards (ADR 0298). On the frame's top row the panel and the region reach up
 /// to the surface's edge, over the margin. Every float has the same frame (ADR 0299): corners
-/// rounded, a one-pixel edge, the shadow, and the fill of its role.
+/// rounded, the shadow, the fill of its role, and an edge of one pixel, or as wide as a card's
+/// while it says where the keys go (ADR 0326).
 pub(super) fn boxes(
     panel: &Panel<'_>,
     (region, down, origin): (CellRect, f32, Option<[u32; 2]>),
@@ -144,7 +157,8 @@ pub(super) fn boxes(
     let attached = panel.cells.row == 0;
     let all = to_edge(grid.rect(panel.cells), attached);
     let cells = inset(all, panel.fill, metrics.height);
-    let fill = edge_room(cells, clip, attached);
+    let line = edge_width(panel.edge, pt);
+    let fill = edge_room(cells, clip, (attached, line));
     // A composer's box is inside its cells: what they lie over would show cut in half around it.
     let under = (panel.fill == FloatFill::Composer)
         .then(|| plain(all, theme.float_fill(panel.fill), clip))
@@ -158,10 +172,10 @@ pub(super) fn boxes(
         fill: theme.float_fill(panel.fill),
         outline: theme.foreground(panel.edge),
         shadow,
-        params: [EDGE, down, sigma, 0.0],
+        params: [line, down, sigma, 0.0],
         bounds: [0.0; 4],
     }
-    .cut(3.0 * sigma + EDGE + 1.0, down, clip);
+    .cut(3.0 * sigma + line + 1.0, down, clip);
     let field = panel
         .field
         .and_then(|field| field_box(field, panel.field_room, &grid, pt, theme, clip));
@@ -176,11 +190,15 @@ pub(super) fn boxes(
     let marked = panel
         .marked
         .and_then(|row| selected_box(row, Band::Past, &grid, pt, theme, fill, clip));
-    let colours = [theme.float_fill(panel.fill), theme.foreground(panel.edge)];
+    let tab = (
+        theme.float_fill(panel.fill),
+        theme.foreground(panel.edge),
+        line,
+    );
     let chips = panel
         .chips
         .iter()
-        .filter_map(move |chip| edge_chip(chip, (&grid, pt, fill), (theme, colours), clip));
+        .filter_map(move |chip| edge_chip(chip, (&grid, pt, fill), (theme, tab), clip));
     (under.into_iter())
         .chain(body)
         .chain(chips)
@@ -218,17 +236,18 @@ fn inset(rect: PixelRect, fill: FloatFill, row: f32) -> PixelRect {
     }
 }
 
-/// A float's edge, in device pixels (ADR 0299).
+/// An edge that does not say where the keys go, a float's or a card's, in device pixels (ADR 0298,
+/// ADR 0299).
 const EDGE: f32 = 1.0;
 
-/// `cells` with room for the edge around them inside `clip`: where the pane ends at the panel's
-/// cells, as at a toast's top or around the search card, the edge goes on them, as what is past
-/// them is another pane's (ADR 0075). An `attached` panel has no edge at its top.
-fn edge_room(cells: PixelRect, clip: PixelRect, attached: bool) -> PixelRect {
-    let top = if attached { cells.y } else { clip.y + EDGE };
-    let (x, y) = (cells.x.max(clip.x + EDGE), cells.y.max(top));
-    let right = (cells.x + cells.width).min(clip.x + clip.width - EDGE);
-    let bottom = (cells.y + cells.height).min(clip.y + clip.height - EDGE);
+/// `cells` with room for an edge of `line` pixels around them inside `clip`: where the pane ends at
+/// the panel's cells, as at a toast's top or around the search card, the edge goes on them, as what
+/// is past them is another pane's (ADR 0075). An `attached` panel has no edge at its top.
+fn edge_room(cells: PixelRect, clip: PixelRect, (attached, line): (bool, f32)) -> PixelRect {
+    let top = if attached { cells.y } else { clip.y + line };
+    let (x, y) = (cells.x.max(clip.x + line), cells.y.max(top));
+    let right = (cells.x + cells.width).min(clip.x + clip.width - line);
+    let bottom = (cells.y + cells.height).min(clip.y + clip.height - line);
     PixelRect {
         x,
         y,
@@ -239,12 +258,12 @@ fn edge_room(cells: PixelRect, clip: PixelRect, attached: bool) -> PixelRect {
 
 /// What goes behind `chip`'s words on a float's edge (ADR 0315), centred on the edge of the
 /// panel's `frame` as the words are, cut to `clip`: a pill as a header's is, in its face's
-/// background; or, with none, a tab in the panel's fill whose edge goes around the words, so that
-/// the panel's edge does too.
+/// background; or, with none, a tab in the panel's `fill` whose `edge`, `line` pixels wide, goes
+/// around the words, so that the panel's does too.
 fn edge_chip(
     chip: &EdgeChip,
     (grid, pt, frame): (&PixelGrid, f32, PixelRect),
-    (theme, [fill, edge]): (&Theme, [[f32; 4]; 2]),
+    (theme, (fill, edge, line)): (&Theme, ([f32; 4], [f32; 4], f32)),
     clip: PixelRect,
 ) -> Option<Rounded> {
     if chip.cells.rows == 0 || chip.cells.columns == 0 {
@@ -276,10 +295,10 @@ fn edge_chip(
         };
         let tab = Rounded {
             outline: edge,
-            params: [EDGE, 0.0, 0.0, 0.0],
+            params: [line, 0.0, 0.0, 0.0],
             ..tab
         };
-        return tab.cut(1.0, 0.0, cut(clip, outside)?);
+        return tab.cut(line, 0.0, cut(clip, outside)?);
     };
     let rounded = pill(PixelRect { y, ..cells }, theme.background(face), pt)?;
     rounded.cut(1.0, 0.0, clip)
