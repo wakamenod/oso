@@ -49,7 +49,12 @@ fn the_floating_terminal_shows_hides_moves_and_its_buffer_goes_when_its_shell_ex
     );
     // Keys go to its program.
     type_line(&mut app, "echo in-the-float");
-    wait_for_row(&mut app, "in-the-float");
+    // The next prompt too: one that came later would change the screen compared below.
+    app.wait_for("the echo's row and the next prompt", |state| {
+        let rows = rows(state);
+        let last = rows.iter().rfind(|row| !row.is_empty());
+        shows_row(state, "in-the-float") && last.is_some_and(|row| row.ends_with('$'))
+    });
     // The PTY takes the float's size, which each place keeps.
     let sized = app.wait_for("the float's size", |state| !size(state).is_null());
     let float_size = size(&sized);

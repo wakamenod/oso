@@ -65,8 +65,14 @@ fn a_question_goes_on_tier_2_alone_and_one_at_a_time() {
     let mut tier_1 = Control::started(now);
     assert_eq!(
         side.ask(Some(&mut tier_1), "why?", now),
+        Err(Refusal::Starting),
+        "initialize not answered yet"
+    );
+    assert!(tier_1.due(now + Duration::from_secs(3600)).is_some());
+    assert_eq!(
+        side.ask(Some(&mut tier_1), "why?", now),
         Err(Refusal::NoControl),
-        "initialize not answered"
+        "nor in time"
     );
     let mut control = on(now);
     assert_eq!(

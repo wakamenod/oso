@@ -103,6 +103,8 @@ pub enum Refusal {
     Empty,
     /// Another is in flight.
     Busy,
+    /// The session's CLI has yet to answer `initialize`, and has time left to.
+    Starting,
     /// The session's CLI does not speak the control layer.
     NoControl,
 }
@@ -173,9 +175,13 @@ impl Side {
         if self.waiting.is_some() {
             return Err(Refusal::Busy);
         }
-        let control = control
-            .filter(|control| control.has(Request::SideQuestion))
-            .ok_or(Refusal::NoControl)?;
+        let control = control.ok_or(Refusal::NoControl)?;
+        if !control.has(Request::SideQuestion) {
+            return Err(match control.deadline() {
+                Some(_) => Refusal::Starting,
+                None => Refusal::NoControl,
+            });
+        }
         let id = control.ask(Request::SideQuestion);
         let line = side::request(id, question, &self.history());
         self.waiting = Some(Waiting {
