@@ -234,6 +234,50 @@ fn the_status_needs_a_trusted_project() {
 }
 
 #[test]
+fn the_status_of_a_reviews_project_shows_from_the_review() {
+    let in_review = |trusted| {
+        let (mut editor, project) = crate::commands::review::tests::in_project(trusted);
+        let (_, buffer) = editor.add_review(project, "*review*".into());
+        editor.show_in(editor.tiled().0.id(), buffer);
+        let (result, _) = run(&mut editor, "git-status", Args::NONE);
+        (result, editor.take_git_requests(), project)
+    };
+    let (result, asked, _) = in_review(false);
+    assert_eq!(result.unwrap_err().to_string(), super::RESTRICTED);
+    assert!(asked.is_empty());
+    // Unix only from here, as above.
+    if cfg!(not(unix)) {
+        return;
+    }
+    let (result, asked, project) = in_review(true);
+    assert_eq!(result, Ok(()));
+    assert_eq!(asked, [GitRequest::Status { project }]);
+}
+
+#[test]
+fn reviews_start_from_the_project_of_source_controls_buffers() {
+    let (mut editor, project) = crate::commands::review::tests::in_project(true);
+    let window = editor.tiled().0.id();
+    let shown = [
+        editor.add_git_status(project, "*git: oso*"),
+        editor.add_git_graph(project, "*git graph: oso*"),
+        editor.add_git_blame(project, "*blame: a.rs*"),
+        editor.add_git_pr(project, "*pull request: oso*"),
+        editor.add_git_pr_list(project, "*pull requests: oso*"),
+    ];
+    for buffer in shown {
+        editor.show_in(window, buffer);
+        let name = editor.tiled().1.name().to_owned();
+        assert_eq!(editor.tiled().1.project(), None, "{name}");
+        assert_eq!(
+            crate::commands::review::review_project(&editor),
+            Some(project),
+            "{name}"
+        );
+    }
+}
+
+#[test]
 fn the_keys_of_what_is_stopped_are_those_its_messages_name() {
     use crate::vcs::sequence::Step;
     for (step, name) in [

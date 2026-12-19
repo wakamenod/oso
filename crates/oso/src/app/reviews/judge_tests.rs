@@ -9,7 +9,7 @@ use oso_core::editor::{ReviewChoice, ReviewId, ReviewLayout};
 use oso_core::frame::Way;
 use oso_core::window::WindowId;
 
-use super::{Judge, SETTLE};
+use super::{Judge, SETTLE, SIDE_BY_SIDE, UNIFIED_BELOW};
 
 const AUTO: ReviewChoice = ReviewChoice::Auto;
 const UNIFIED: ReviewLayout = ReviewLayout::Unified;
@@ -128,4 +128,15 @@ fn a_window_showing_another_review_is_judged_anew() {
     judge.see([(window(), b, 100)], later);
     assert_eq!(judge.want(window(), AUTO, UNIFIED, later), Some(UNIFIED));
     assert_eq!(judge.wanted(window()), Some((UNIFIED, 100)));
+}
+
+#[test]
+fn the_help_of_the_toggle_says_the_widths_judged_by() {
+    let registry = crate::commands::registry();
+    let toggle = registry.lookup("review-toggle-panes").unwrap();
+    let doc = registry.get(toggle).unwrap().doc;
+    assert!(doc.contains(&format!("{SIDE_BY_SIDE} columns wide or more")));
+    assert!(doc.contains(&format!("stacked below {UNIFIED_BELOW}")));
+    assert!(doc.contains(&format!("from {SIDE_BY_SIDE} columns")));
+    assert!(doc.contains(&format!("one stream below {UNIFIED_BELOW}")));
 }

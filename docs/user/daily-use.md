@@ -1129,9 +1129,9 @@ band. The hunk you are on is the current one, the first as the review opens: the
 
 ## Source control
 
-`C-x g` shows the git status of the current project, as magit's: the head, the untracked,
-unstaged and staged files, then the unpushed, unpulled and recent commits. It runs git, so the
-project must be trusted.
+`C-x g` shows the git status of the current project, also from a review of it, as magit's: the
+head, the untracked, unstaged and staged files, then the unpushed, unpulled and recent commits.
+It runs git, so the project must be trusted.
 
 | Key | Does |
 |---|---|
