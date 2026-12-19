@@ -1967,7 +1967,8 @@ chip, "Shown in another window." below it, and the picture below that.
 
 Messages such as "Saved" and errors show on the echo row at the bottom of the frame. They can
 show as a toast instead: a small float at the top right of the window you type in, or at its
-bottom right while the cursor is under that spot.
+bottom right while the cursor is under that spot. While you write to an agent, that is the top
+right of the conversation, and a search's line is right above what you write.
 
 ```toml
 [ui]

@@ -27,6 +27,7 @@
 use super::super::Editor;
 use crate::buffer::{BufferId, Mode};
 use crate::display_map::wrap_map;
+use crate::frame::CellRect;
 use crate::frame::docks::DockAsk;
 use crate::window::{DockSlot, ViewSize, Window, WindowId};
 
@@ -169,6 +170,14 @@ impl Editor {
     pub(in crate::editor) fn dock_host(&self, id: WindowId) -> Option<WindowId> {
         (self.sessions.docks.carried.iter())
             .find_map(|&(docked, host)| (docked == id).then_some(host))
+    }
+
+    /// The cells of the dock that floats over `host`'s text, its edges among them, if one does
+    /// (ADR 0308): its composer's.
+    pub(in crate::editor) fn floating_dock(&self, host: WindowId) -> Option<CellRect> {
+        (self.sessions.docks.carried.iter())
+            .filter(|&&(_, carrier)| carrier == host)
+            .find_map(|&(docked, _)| self.frame.floated(docked))
     }
 
     /// Lays out every host's docks inside the window that carries them, once the tree's windows

@@ -1,14 +1,14 @@
 //! Where floats are anchored (ADR 0315): a view on the editing area, the tiled area less the
 //! browser area at its right, so no float reaches a page there (step 2); an ask on the selected
 //! window, where it has room for the float, on the editing area otherwise, and on the tiled area
-//! when the editing area has no room either (step 3).
+//! when the editing area has no room either (step 3); and from a docked window on its host.
 //!
 //! Must not depend on: the host; plain editors.
 
-use crate::buffer::Buffer;
+use crate::buffer::{Buffer, Mode};
 use crate::editor::Editor;
 use crate::frame::{CellRect, FloatFamily, FrameSize, Way, WindowLine, float_regions};
-use crate::window::WindowId;
+use crate::window::{DockSlot, WindowId};
 
 fn editor(columns: usize) -> Editor {
     let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "a\nb\nc"));
@@ -326,4 +326,118 @@ fn a_tell_and_a_card_go_on_the_window_while_it_has_34_columns() {
             "{family:?}"
         );
     }
+}
+
+/// `host`'s composer docked under it, holding `text`, and selected.
+fn composing(editor: &mut Editor, host: WindowId, text: &str) -> WindowId {
+    editor.select_window(host);
+    let buffer = editor.window().buffer();
+    let mut draft = Buffer::from_text("*compose: s*", text);
+    draft.set_mode(Mode::Composer);
+    let input = editor.add_buffer(draft);
+    editor.set_dock(buffer, DockSlot::Composer, Some(input));
+    let composer = editor.dock_window(buffer, DockSlot::Composer).unwrap();
+    editor.select_window(composer);
+    composer
+}
+
+/// What a float is placed on from a window with docks, or from one of the docks: the window's
+/// gutter and text with its docks and footer.
+fn whole(editor: &Editor, host: WindowId) -> CellRect {
+    editor.frame().regions(host).unwrap().body()
+}
+
+#[test]
+fn a_docked_window_s_floats_go_on_its_host_with_its_docks_at_any_height() {
+    for text in ["", "1\n2\n3\n4\n5\n6"] {
+        let mut editor = editor(260);
+        let left = editor.window().id();
+        let host = editor.split_window(Way::Across, false).unwrap();
+        let composer = composing(&mut editor, host, text);
+        let rows = body(&editor, composer).rows;
+        assert_eq!(rows, text.lines().count().max(1), "{text:?}");
+        let whole = whole(&editor, host);
+        assert!(whole.column > outer(&editor, left).column && whole.rows > 30);
+        for family in [
+            FloatFamily::Ask,
+            FloatFamily::List,
+            FloatFamily::Completion,
+            FloatFamily::Request,
+        ] {
+            editor.select_window(composer);
+            assert_eq!(editor.float_anchor(family), whole, "{family:?}, {text:?}");
+            // The same place from the conversation itself.
+            editor.select_window(host);
+            assert_eq!(editor.float_anchor(family), whole, "{family:?}, the host");
+        }
+    }
+}
+
+#[test]
+fn a_completion_from_a_docked_window_is_centred_on_a_narrow_host() {
+    let mut editor = editor(200);
+    // The middle one of three, so that nothing moves the float in from an edge.
+    let host = editor.split_window(Way::Across, false).unwrap();
+    editor.select_window(host);
+    editor.split_window(Way::Across, false).unwrap();
+    editor.balance_windows();
+    composing(&mut editor, host, "");
+    let (whole, anchor) = (
+        whole(&editor, host),
+        editor.float_anchor(FloatFamily::Completion),
+    );
+    assert!(whole.columns < 100);
+    assert_eq!(
+        (anchor.row, anchor.rows, anchor.columns),
+        (whole.row, whole.rows, 100)
+    );
+    let off = (anchor.column + 50).abs_diff(whole.column + whole.columns / 2);
+    assert!(off <= 1, "{anchor:?} on {whole:?}");
+}
+
+#[test]
+fn a_tell_and_a_card_go_above_a_composer_from_it_and_from_its_conversation() {
+    for text in ["", "1\n2\n3\n4\n5\n6"] {
+        let mut editor = editor(260);
+        let host = editor.split_window(Way::Across, false).unwrap();
+        let composer = composing(&mut editor, host, text);
+        let float = editor.frame().floated(composer).expect("it floats");
+        for selected in [composer, host] {
+            editor.select_window(selected);
+            for family in [FloatFamily::Tell, FloatFamily::Card] {
+                let anchor = editor.float_anchor(family);
+                let of = body(&editor, host);
+                assert_eq!(
+                    (anchor.row, anchor.column, anchor.columns),
+                    (of.row, of.column, of.columns)
+                );
+                assert_eq!(anchor.row + anchor.rows, float.row, "{family:?}, {text:?}");
+            }
+        }
+        // Hidden, it leaves the conversation all its text.
+        let buffer = editor.window().buffer();
+        editor.set_dock_hidden(buffer, DockSlot::Composer, true);
+        assert_eq!(
+            editor.float_anchor(FloatFamily::Card),
+            body(&editor, host),
+            "{text:?}"
+        );
+    }
+}
+
+/// Where a tall draft leaves a short conversation fewer rows than a window of its own needs, a
+/// tell and a card still go in them, not over the draft.
+#[test]
+fn a_card_stays_above_a_composer_that_leaves_few_rows() {
+    let mut editor = editor(120);
+    editor.set_frame_size(FrameSize {
+        rows: 14,
+        columns: 120,
+    });
+    let host = editor.window().id();
+    let composer = composing(&mut editor, host, "1\n2\n3\n4\n5\n6\n7\n8");
+    let float = editor.frame().floated(composer).expect("it floats");
+    let anchor = editor.float_anchor(FloatFamily::Card);
+    assert!((1..5).contains(&anchor.rows), "{anchor:?}");
+    assert_eq!(anchor.row + anchor.rows, float.row);
 }

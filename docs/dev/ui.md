@@ -138,6 +138,9 @@ top rows take clicks as any other row does
   Completion needs 96 columns. On a window in the editing area too narrow for them it keeps the
   window's rows, centred on it and past its edges, but not past the editing area's
   (`Editor::float_anchor`, `FloatFamily::Completion`).
+  The window is taken with its docks and footer, and from a docked window it is the host: from a
+  session's composer these floats are placed on the whole conversation, as from the conversation
+  itself, however tall the draft is (ADR 0315, as amended).
   A call's questions' float, a buffer float, is placed as a prompt is, on the session's window
   beneath it (ADR 0310).
 - The wheel scrolls the window under the pointer without selecting it, its gutter and
@@ -1203,7 +1206,9 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
     the window's columns and at least 30, and two rows at most, or as many as there are, wrapped
     after a space and cut with `…`. One shows at a time, until the next key, as the line. An
     error's toast has an edge and a `✕` in the error face. A window with fewer than 34 columns
-    or 5 rows gives the editing area instead. A jump's line shows as a message does.
+    or 5 rows gives the editing area instead. A jump's line shows as a message does. From a
+    conversation or its composer, the toast and the search card are on the conversation's text
+    above the composer, so neither covers the draft (ADR 0315, as amended).
   - Keys in progress and an undo's progress are the keys tell, a toast at the bottom left, or at
     the top left while the cursor is on that row. The key list says the keys itself while it
     shows, with no tell.
