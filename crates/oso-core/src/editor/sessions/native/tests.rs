@@ -3,6 +3,7 @@
 //! Must not depend on: the host's threads, files or processes.
 
 mod follow;
+mod pictures;
 
 use crate::buffer::{Mode, ReadOnly};
 use crate::editor::Editor;

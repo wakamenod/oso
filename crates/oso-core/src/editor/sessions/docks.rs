@@ -59,6 +59,16 @@ pub(in crate::editor) struct Docks {
     moved_room: Vec<WindowId>,
 }
 
+impl Docks {
+    /// The blank rows window `id` keeps under its transcript's last row while it follows the end,
+    /// as the last layout gave them.
+    pub(in crate::editor) fn room_of(&self, id: WindowId) -> usize {
+        (self.room.iter())
+            .find_map(|&(of, rows)| (of == id).then_some(rows))
+            .unwrap_or(0)
+    }
+}
+
 impl Editor {
     /// Docks `buffer` under `host`'s window in `slot`, or, with `None`, takes the docked window
     /// there away (ADR 0170). A slot that shows another buffer shows `buffer` in the same window,
@@ -289,10 +299,10 @@ impl Editor {
     /// The blank rows the window at `index` keeps under its transcript's last row while it
     /// follows the end, as its docks float over it (ADR 0308): none while it does not follow.
     pub(in crate::editor) fn end_room(&self, index: usize) -> usize {
-        let id = self.windows[index].id();
-        let room =
-            (self.sessions.docks.room.iter()).find_map(|&(of, rows)| (of == id).then_some(rows));
-        room.filter(|_| self.at_native_end(index)).unwrap_or(0)
+        match self.at_native_end(index) {
+            true => self.sessions.docks.room_of(self.windows[index].id()),
+            false => 0,
+        }
     }
 
     /// The rows at the bottom of the text of the window at `index` that its composer's float

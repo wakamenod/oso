@@ -123,6 +123,7 @@ mod tests {
                 rows: 4,
                 columns: 40,
             },
+            seen: usize::MAX,
             cursor,
             heights: RowHeights::default(),
             vscroll: 0,

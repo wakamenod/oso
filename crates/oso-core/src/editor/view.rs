@@ -141,6 +141,8 @@ impl Editor {
             let view = regions.map_or(ViewSize::new(1, 1), |regions| regions.text.view_size());
             added.push(view.rows.saturating_sub(window.size().rows));
             window.set_size(view);
+            let room = self.sessions.docks.room_of(window.id());
+            window.set_seen(view.rows.saturating_sub(room));
         }
         // A prompt's window takes where its answer goes, and the window beneath it
         // follows its own cursor too, as the frame changed under both.

@@ -100,7 +100,7 @@ impl Window {
 /// The view in pixels (ADR 0246, PR 3), for a window whose rows have blocks among them.
 impl Window {
     /// How many pixels below its top row's top its view starts, in a unit of rows taller than
-    /// the window (ADR 0246); 0 for any other top.
+    /// the rows of it the person sees (ADR 0246); 0 for any other top.
     pub fn vscroll(&self) -> u32 {
         match self.vscroll {
             Some((start, px)) if start == self.scroll.start => px,
@@ -114,7 +114,7 @@ impl Window {
         display: &'a DisplaySnapshot,
         heights: RowHeights,
     ) -> PxRows<'a> {
-        PxRows::new(self.rows(display), heights, self.size.rows)
+        PxRows::new(self.rows(display), heights, self.size.rows).seen(self.seen)
     }
 
     /// Where its view starts, its `vscroll` as it may show.
@@ -166,7 +166,7 @@ impl Window {
             display,
             self.wrap.as_ref().map(|wrap| (wrap, self.wrap_revision)),
         );
-        let px = PxRows::new(rows, heights, self.size.rows);
+        let px = PxRows::new(rows, heights, self.size.rows).seen(self.seen);
         let primary = self.selections.primary().cursor;
         self.selections.update(|selection| {
             if let Some(row) = px.in_view(at, rows.row_of(selection.cursor)) {

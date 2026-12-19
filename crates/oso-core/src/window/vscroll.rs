@@ -5,7 +5,10 @@
 //! Must not depend on: `editor`, `command` or anything that draws.
 //!
 //! - A **unit** is a row of text and the block below it, if it is its line's last row: what an
-//!   Emacs image line is here. It is **tall** when it takes more pixels than the window.
+//!   Emacs image line is here. It is **tall** when it takes more pixels than the rows of the
+//!   window the person sees: all of them, or those above what its composer's float keeps
+//!   (ADR 0308, as amended), as a unit the float covers the end of scrolls like one that is too
+//!   tall.
 //! - A view's top is a row of text and a `vscroll` into its unit, non-zero only in a tall unit
 //!   and less than its pixels, so that the rows after it may show below its end.
 //! - Every command makes a pixel the window's top should be at, and [`PxRows::resolve`] makes it
@@ -41,15 +44,27 @@ pub(crate) struct PxRows<'a> {
     heights: RowHeights,
     /// The window's rows, as its size counts them: base rows.
     size: usize,
+    /// How many of them the person sees; a unit that takes more is tall.
+    seen: usize,
 }
 
 impl<'a> PxRows<'a> {
-    /// `rows` weighed by `heights`, in a window `size` base rows tall.
+    /// `rows` weighed by `heights`, in a window `size` base rows tall, all of them seen.
     pub(crate) fn new(rows: Rows<'a>, heights: RowHeights, size: usize) -> Self {
+        let size = size.max(1);
         Self {
             rows,
             heights,
-            size: size.max(1),
+            size,
+            seen: size,
+        }
+    }
+
+    /// These, with at most `seen` of the window's rows seen.
+    pub(crate) fn seen(self, seen: usize) -> Self {
+        Self {
+            seen: seen.clamp(1, self.size),
+            ..self
         }
     }
 
@@ -61,6 +76,11 @@ impl<'a> PxRows<'a> {
     /// The window's pixels.
     pub(crate) fn window(&self) -> usize {
         self.size.saturating_mul(self.base())
+    }
+
+    /// Whether a unit of `px` pixels is tall.
+    fn is_tall(&self, px: usize) -> bool {
+        px > self.seen.saturating_mul(self.base())
     }
 
     /// The top of row `y`; past the last, their bottom.
@@ -87,7 +107,7 @@ impl<'a> PxRows<'a> {
         }
         let (top, bottom) = self.unit(at.row);
         let px = bottom - top;
-        let vscroll = match px > self.window() {
+        let vscroll = match self.is_tall(px) {
             true => (at.vscroll as usize).min(px - 1),
             false => 0,
         };
@@ -110,7 +130,7 @@ impl<'a> PxRows<'a> {
         let (y, _) = self.rows.at_px(target, self.heights);
         let row = self.rows.text_row(y, false);
         let (top, bottom) = self.unit(row);
-        if bottom - top > self.window() {
+        if self.is_tall(bottom - top) {
             let vscroll = u32::try_from(target - top).unwrap_or(u32::MAX);
             return TopPx { row, vscroll };
         }
