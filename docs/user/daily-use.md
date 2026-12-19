@@ -1948,16 +1948,17 @@ window_line = "modeline"  # "header", at the top, by default
 ```
 
 ```
- ● main.rs  Rust ──────────────  ⚠ 1  12:5  2L 7c  lsp E2 W5  oso  dev
+ ● main.rs  Rust ────────────  ⚠ 1  lsp · E2 W5  12:5 · 2L 7c  oso · dev
 ```
 
 - **At the left,** after any warnings, a pill: `●` once the buffer is modified, a lock while it
   is read-only (`%` under `[ui] marks = "text"`), then its name and, dimmed, its mode.
 - **At the right,** for the window you are in: oso's own marks (`Agent`, `● REC`, the sessions
-  that need you), the line and column, the size of the region while one shows (`2L 7c`, the
-  lines it touches and its characters), the language server and its counts, what a terminal
-  or a session says of itself, what waits for you, the project and `restricted`, the space,
-  the encoding when it is not `UTF-8 LF`, and `Def` while a keyboard macro records.
+  that need you), then the language server and its counts, what a terminal or a session says of
+  itself, and what waits for you; the line and column, and the size of the region while one shows
+  (`2L 7c`, the lines it touches and its characters); the project, `restricted` and the space, the
+  name once when the two have the same; the encoding when it is not `UTF-8 LF`; and `Def` while a
+  keyboard macro records.
 - **A line** runs between the two.
 - **A narrow window** drops, in this order, the encoding, what waits, the space, the project,
   a terminal's or a session's words (cut at their end first), the mode, the server's state,
