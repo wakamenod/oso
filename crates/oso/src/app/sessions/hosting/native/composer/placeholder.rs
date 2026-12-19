@@ -32,6 +32,19 @@ pub(in crate::app) struct Placeholder {
     pub(in crate::app) end: Option<String>,
 }
 
+impl Placeholder {
+    /// The keys of the composer, as bound.
+    pub(in crate::app::sessions::hosting::native) fn keys(&self) -> &SendKeys {
+        &self.keys
+    }
+
+    /// `key` cancels.
+    #[cfg(test)]
+    pub(in crate::app::sessions::hosting::native) fn bind_cancel(&mut self, key: &str) {
+        self.keys.cancel = Some(key.to_owned());
+    }
+}
+
 impl NativeSessions {
     /// What oso says in an empty composer's placeholder, or nothing before one was drawn.
     pub(in crate::app) fn placeholder(&self) -> Option<&Placeholder> {

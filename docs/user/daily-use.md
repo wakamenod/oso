@@ -1410,7 +1410,8 @@ ready_for_review = false
 `steer_worktrees` gives each new session a hook that turns down Claude Code's own worktree
 tools and points the agent to `start_worktree_session`, so its worktrees show in oso.
 `spinner = false` stops the working marks from turning, and `blink = false` stops waiting
-sessions from blinking; with both, the list runs no timer. `prompt_history = false` also leaves the file there as it is (`M-x native-prompt-history-clear` empties it); it is off at once, and on again from oso's next start.
+sessions from blinking; with both, the list runs no timer. With `spinner = false` the mark above a
+native session's composer stands still too, and its seconds go on. `prompt_history = false` also leaves the file there as it is (`M-x native-prompt-history-clear` empties it); it is off at once, and on again from oso's next start.
 An archived session's buffers close once it no longer runs: its terminal, or a native session's
 transcript and composer. They stay while one is in the selected window, and close once you
 leave it; they stay while its input box, composer or answer holds a draft, until you go to
@@ -1553,6 +1554,10 @@ git remote's address holds a password or a user name (but `git@`).
 You write the next messages in the composer under the conversation, which agents cannot read; a thin line is above and below it.
 The row under it says the permission mode, with the key that changes it, and the model. It changes
 once `claude` says that it did. In a window too short for the row, the header says both.
+The row above the composer says what the session does: `⠹ 1m 32s · Bash · C-c C-k stops` while a
+turn runs, with the tool that runs, and `done 42 s · $0.23` once it ended, how long it took and what
+it alone cost, until your next message. While you are scrolled up, the mark of the rows below says
+how long the turn runs; with the composer hidden, the header does (`working 3m`).
 While the composer is empty it says in grey what it is and its keys. `i` goes there and `C-c C-o` back, `C-c C-c` sends, and `M-p` and `M-n` bring back what you
 sent, from any native session, also before a restart; past the newest, what you were writing comes
 back. `C-c C-r` lists it all (`Past prompt:`), with the whole message beside, and `RET` puts the one

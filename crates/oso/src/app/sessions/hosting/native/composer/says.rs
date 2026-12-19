@@ -25,7 +25,7 @@ pub(in crate::app) struct Says {
 
 /// Where native session `native`'s process is, `awaited` while its host is looked for or it
 /// is being taken over from it: starting, as what is sent then goes once it runs.
-pub(super) fn run_of(native: &Native, awaited: bool) -> Run {
+pub(in crate::app::sessions::hosting::native) fn run_of(native: &Native, awaited: bool) -> Run {
     match (&native.stream, native.state) {
         (Some(_), _) => Run::Running,
         (None, NativeState::Starting) => Run::Starting,

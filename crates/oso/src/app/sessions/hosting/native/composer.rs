@@ -29,6 +29,7 @@ mod says;
 
 pub(in crate::app) use placeholder::{Placeholder, WRITE};
 pub(in crate::app) use says::Says;
+pub(super) use says::run_of;
 
 use oso_core::buffer::{BufferId, Mode, Replacement};
 use oso_core::editor::{Editor, NativeAction};
@@ -71,6 +72,8 @@ pub(super) struct Composing {
     logged: Option<queue_log::Seen>,
     /// What it says its send key does (ADR 0305), as the last frame had it.
     says: Option<says::Says>,
+    /// What the row above it says its session does, as the last frame had it (`doing`).
+    pub(super) doing: Option<crate::sessions::native::doing::Doing>,
 }
 
 impl Composing {

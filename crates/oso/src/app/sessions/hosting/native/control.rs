@@ -154,7 +154,8 @@ impl App {
     }
 
     /// When a native session's control layer, interrupt, mode switch, Remote Control request,
-    /// a request's reading or line, `get_usage` or a compaction's line in sight is next due, if
+    /// a request's reading or line, `get_usage`, a compaction's line in sight or what a window says
+    /// a session does is next due, if
     /// one is. A request that waits on a process that ended waits for nothing.
     pub(in crate::app) fn natives_deadline(&self) -> Option<Instant> {
         (self.hosting.natives.map.values())
@@ -173,12 +174,13 @@ impl App {
             .chain(self.usage_view_deadline())
             .chain(self.side_deadline())
             .chain(self.compacting_deadline())
+            .chain(self.hosting.natives.doing_deadline())
             .min()
     }
 
     /// Carries out what is due of each native session's control layer, interrupt, mode switch,
-    /// Remote Control request, where an answer may come from, requests, `get_usage` and
-    /// compaction's line at `now`.
+    /// Remote Control request, where an answer may come from, requests, `get_usage`,
+    /// compaction's line and what a window says it does at `now`.
     pub(in crate::app) fn natives_due(&mut self, now: Instant) {
         // Where an answer may come from now: the person may have gone to a card, its composer
         // or a line by any key or click since the last event (ADR 0315).
@@ -188,6 +190,7 @@ impl App {
         self.usage_view_due(now);
         self.side_due(now);
         self.compacting_due(now);
+        self.doing_due(now);
         let processes: Vec<_> = (self.hosting.natives.map.keys())
             .filter_map(|key| Some((*key, self.mode_process(*key)?)))
             .collect();

@@ -17,7 +17,7 @@ use std::time::Instant;
 use oso_core::editor::{Editor, MatchCells, Status};
 use oso_core::frame::{CellRect, FloatFamily};
 use oso_core::window::{Screen, WindowId};
-use oso_render::{Acquired, Face, GridRow, Pane, PaneImage, Redraw, RenderState};
+use oso_render::{Acquired, Face, GridRow, Pane, Redraw, RenderState};
 
 use super::App;
 use super::shell::{Loop, Window};
@@ -28,6 +28,7 @@ use crate::terminal::hosted::Terminals;
 use crate::text;
 
 mod around;
+mod beneath;
 mod capture;
 mod card;
 mod chip;
@@ -75,7 +76,7 @@ pub(super) struct Cells {
     answer: Screen,
     preview: Screen,
     /// The floats over the tiled panes and under a prompt's.
-    beneath: Beneath,
+    beneath: beneath::Beneath,
     /// The matches a project search's preview shows (ADR 0114).
     preview_matches: MatchCells,
     /// Room for the spans and rows each frame lists, empty between frames.
@@ -117,33 +118,13 @@ pub(super) struct Cells {
 impl Cells {
     /// The pictures of the buffer float's lines, which the host gives before a frame: the open
     /// web pages' icons (ADR 0206).
-    pub(super) fn float_icons(&mut self) -> &mut Vec<Option<PaneImage>> {
+    pub(super) fn float_icons(&mut self) -> &mut Vec<Option<oso_render::PaneImage>> {
         &mut self.beneath.icons
     }
 }
 
 /// The cells a list's icon takes at the start of its line, in a buffer float (ADR 0206).
 pub(super) const LIST_ICON_CELLS: usize = 2;
-
-/// The rows of the floats over the tiled panes and under a prompt's, kept from frame to frame.
-#[derive(Default)]
-struct Beneath {
-    /// A server's description at point, and the cells of its first row, which names the
-    /// server and is drawn dim (ADR 0138).
-    hover: Screen,
-    hover_named: Vec<CellRect>,
-    /// A float that shows a buffer (ADR 0193).
-    buffer_float: Screen,
-    /// What it draws behind and over its text while it shows the floating terminal's copy
-    /// (ADR 0268).
-    copy_float: tiled::WindowCells,
-    /// The pictures of its lines, from its first, which the host gives: the open web pages'
-    /// icons (ADR 0206). Empty for a float with none.
-    icons: Vec<Option<PaneImage>>,
-    /// The bytes of the option boxes it draws as images, while it shows an agent's questions
-    /// (ADR 0310, as amended).
-    boxes: Vec<usize>,
-}
 
 /// `room`'s allocation, emptied, for elements that differ from its own only in their
 /// lifetimes. Collecting a `Vec`'s own iterator reuses its buffer when the elements have the
@@ -196,7 +177,9 @@ pub(super) fn with_frame<R>(
     let hosted = (bands, terminals);
     tiled::copy_float::fill(editor, hosted, &mut cells.beneath.copy_float);
     editor.prompt_screen(&mut cells.answer);
-    fill_float_screens(editor, cells);
+    editor.preview_screen(&mut cells.preview);
+    editor.preview_cells(&cells.preview, &mut cells.preview_matches);
+    cells.beneath.fill(editor);
     let as_text = cells.looks.marks_as_text;
     float::question_boxes(editor, natives, as_text, &mut cells.beneath.boxes);
     let empty = Status::default();
@@ -230,6 +213,9 @@ pub(super) fn with_frame<R>(
     let belows = tiled::composer::below::marks(editor, natives, &pills, below);
     let below_spans = tiled::composer::below::spans(&belows);
     let below_lines = tiled::composer::below::lines(&belows, &below_spans);
+    let doing = tiled::composer::doing::rows(editor, natives);
+    let doing_spans = tiled::composer::doing::spans(&doing);
+    let doing_lines = tiled::composer::doing::lines(&doing_spans);
     let rows = tiled::rows_of(&spans.0, &spans.1, &mut room);
     let mut grid_rows: Vec<GridRow<'_>> = reuse(std::mem::take(&mut cells.grid_rows));
     let mut grids = std::mem::take(&mut cells.grids);
@@ -263,6 +249,7 @@ pub(super) fn with_frame<R>(
     let thumbs = (&cells.thumbs, &cells.no_pixels);
     thumbs::row_pictures(editor, &cells.windows, thumbs, into, thumbs_seen);
     thumbs::show(&pictures, &placed, &mut list);
+    tiled::composer::doing::panes(&doing, &doing_lines, &mut list);
     tiled::composer::pill::panes(&pills, &pill_lines, &mut list);
     tiled::composer::below::panes(&belows, &below_lines, &mut list);
     // After the windows, so that no amount of text can take its place (ADR 0061).
@@ -276,7 +263,7 @@ pub(super) fn with_frame<R>(
     let copy_looks = &cells.beneath.copy_float.copy.cells[..];
     let copy_float = (&copy_behind, &copy_labels[..], copy_looks);
     let edged = (edges.as_ref(), &edge_lines);
-    floats_beneath_prompt(
+    beneath::panes(
         editor,
         &cells.beneath,
         (&drawn, copy_float),
@@ -342,51 +329,6 @@ pub(super) fn with_frame<R>(
     tiled::give_back_spans(&mut room, spans);
     cells.room = room;
     result
-}
-
-/// The floats over the tiled panes and under a prompt's, into `list`: a description at point,
-/// which a prompt closes anyway, and a buffer float, which a prompt or a menu, `menu_shown`,
-/// hides (ADR 0138, ADR 0193), the floating terminal's with its grid from `drawn` (ADR 0202),
-/// and a list's icons beside its lines (ADR 0206).
-fn floats_beneath_prompt<'a>(
-    editor: &'a Editor,
-    beneath: &'a Beneath,
-    (drawn, copy_float): (&tiled::Drawn<'a>, float::CopyDrawn<'a>),
-    (menu_shown, edges): (bool, Option<&'a edges::Edges<'a>>),
-    list: &mut Vec<Pane<'a>>,
-) {
-    on_grid(list, editor.selected_origin(), |list| {
-        float::hover_panes(editor, (&beneath.hover, &beneath.hover_named), list);
-    });
-    let frame = edges::Edges::frame(edges, false);
-    let shown = (&beneath.buffer_float, &drawn.terminals, (menu_shown, frame));
-    on_grid(
-        list,
-        editor.float_origin(editor.buffer_float_family()),
-        |list| {
-            let drawn = (&beneath.icons[..], &beneath.boxes[..], copy_float);
-            float::buffer_float_panes(editor, shown, drawn, list);
-        },
-    );
-}
-
-/// The rows the floats over the windows show into `cells`: a prompt's preview with the matches
-/// of a search in it, and a server's description at point (ADR 0138).
-fn fill_float_screens(editor: &Editor, cells: &mut Cells) {
-    editor.preview_screen(&mut cells.preview);
-    editor.preview_cells(&cells.preview, &mut cells.preview_matches);
-    let beneath = &mut cells.beneath;
-    editor.hover_screen(&mut beneath.hover);
-    editor.buffer_float_screen(&mut beneath.buffer_float);
-    beneath.hover_named.clear();
-    let named = editor.hover().filter(|shown| shown.top() == 0);
-    if let (Some(regions), Some(shown)) = (editor.hover_layout(), named) {
-        beneath.hover_named.push(CellRect {
-            rows: 1,
-            columns: shown.label().min(regions.inner.columns),
-            ..regions.inner
-        });
-    }
 }
 
 /// The window and its renderer. The tip crate owns the window; `oso-render`

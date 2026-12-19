@@ -18,6 +18,7 @@ pub(in crate::app::draw) enum Part {
     Modeline = 2,
     Divider = 3,
     Signs = 4,
+    /// An empty composer's, or a transcript's row of what its session does (ADR 0327).
     Placeholder = 5,
     /// A composer's float, its panel around its text (ADR 0308).
     Float = 6,

@@ -13,7 +13,9 @@
 //!   on the window's last text row, at the right; left of a hidden composer's pill on that row.
 //! - It is drawn in the done sessions' face while the transcript grew since the window left its
 //!   end, which the frames keep ([`Seen`]).
-//! - Narrow, the key drops first, then the word `rows`, then the count.
+//! - Above a composer's float, where the row would say what the session does (`doing`), it says
+//!   that first, short: `⠹ 1m 32s · ↓ 37 rows · M->` (ADR 0327).
+//! - Narrow, the key drops first, then what the session does, then the word `rows`, then the count.
 //! - It is a float, so the agent's picture paints it over as it paints every float.
 
 use std::ops::Range;
@@ -27,13 +29,16 @@ use oso_render::{
     Bands, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
 };
 
+use super::doing::face as doing_face;
 use super::pill::{PILL_PANES, Pill};
 use crate::app::sessions::NativeSessions;
+use crate::sessions::native::doing::Piece;
 
 /// What stands between the count and the key.
 const BETWEEN: &str = " · ";
-/// The most runs a mark has: the count, what is between and the key.
-const MOST: usize = 3;
+/// The most runs a mark has: three of what the session does, the count, the key, and what is
+/// between.
+const MOST: usize = 7;
 /// The first id of the marks' panes, two each: as many marks as windows on transcripts, so not
 /// a window's.
 pub(in crate::app::draw) const BELOW_PANES: u32 = PILL_PANES + (1 << 28);
@@ -80,7 +85,10 @@ pub(in crate::app::draw) fn marks(
                 length
             }
         };
-        if let Some(mark) = mark(editor, id, (rows, length > left), pills, end) {
+        let doing = (natives.filter(|_| says_doing(editor, id)))
+            .and_then(|natives| natives.doing_briefly(editor.window_by_id(id)?.buffer()));
+        let said = (doing.as_deref(), end);
+        if let Some(mark) = mark(editor, id, (rows, length > left), pills, said) {
             marks.push(mark);
         }
     }
@@ -120,14 +128,20 @@ fn float_top(editor: &Editor, host: BufferId, id: WindowId) -> Option<usize> {
     Some(editor.frame().floated(composer)?.row)
 }
 
+/// Whether the window `id` has a row above its transcript's composer.
+fn says_doing(editor: &Editor, id: WindowId) -> bool {
+    (editor.window_by_id(id)).is_some_and(|window| float_top(editor, window.buffer(), id).is_some())
+}
+
 /// The mark of the window `id`, `rows` below its view and `grown` since it left its end, beside
-/// `pills`, naming `end`, the key to the end; none where it does not fit.
+/// `pills`, saying first what its session is `doing` and naming `end`, the key to the end; none
+/// where it does not fit.
 fn mark(
     editor: &Editor,
     id: WindowId,
     (rows, grown): (usize, bool),
     pills: &[Pill],
-    end: Option<&str>,
+    (doing, end): (Option<&[Piece]>, Option<&str>),
 ) -> Option<Below> {
     let host = editor.window_by_id(id)?.buffer();
     let area = Some(editor.regions(id)?.text).filter(|area| area.rows > 0)?;
@@ -144,10 +158,11 @@ fn mark(
     let counted = format!("↓ {count} {}", if rows == 1 { "row" } else { "rows" });
     let short = format!("↓ {count}");
     let tries = [
-        (counted.as_str(), end),
-        (counted.as_str(), None),
-        (short.as_str(), None),
-        ("↓", None),
+        (doing, counted.as_str(), end),
+        (doing, counted.as_str(), None),
+        (None, counted.as_str(), None),
+        (None, short.as_str(), None),
+        (None, "↓", None),
     ];
     let face = if grown {
         Face::SessionDone
@@ -155,7 +170,7 @@ fn mark(
         Face::Float
     };
     let (text, runs, count) = (tries.into_iter())
-        .map(|(said, key)| texts(said, face, key))
+        .map(|(doing, said, key)| texts(doing.unwrap_or_default(), (said, face), key))
         .find(|(text, _, _)| area.column + cells_of(text) + 2 <= right)?;
     let columns = cells_of(&text) + 2;
     let cells = CellRect {
@@ -176,25 +191,35 @@ fn mark(
     })
 }
 
-/// A mark's text and the faces of its runs: what it says, in `face`, and `key`, if given.
+/// A mark's text and the faces of its runs: what its session is `doing`, if anything, what it says,
+/// in `face`, and `key`, if given.
 fn texts(
-    said: &str,
-    face: Face,
+    doing: &[Piece],
+    (said, face): (&str, Face),
     key: Option<&str>,
 ) -> (String, [(Range<usize>, Face); MOST], usize) {
     let mut runs: [(Range<usize>, Face); MOST] = std::array::from_fn(|_| (0..0, Face::Text));
-    let mut text = said.to_owned();
-    runs[0] = (0..text.len(), face);
-    let Some(key) = key else {
-        return (text, runs, 1);
+    let (mut text, mut count) = (String::new(), 0);
+    let mut add = |piece: &str, face: Face| {
+        let start = text.len();
+        text.push_str(piece);
+        if let Some(run) = runs.get_mut(count) {
+            *run = (start..text.len(), face);
+            count += 1;
+        }
     };
-    let start = text.len();
-    text.push_str(BETWEEN);
-    runs[1] = (start..text.len(), Face::Prompt);
-    let start = text.len();
-    text.push_str(key);
-    runs[2] = (start..text.len(), Face::Key);
-    (text, runs, MOST)
+    for (piece, tone) in doing {
+        add(piece, doing_face(*tone));
+    }
+    if !doing.is_empty() {
+        add(BETWEEN, Face::Prompt);
+    }
+    add(said, face);
+    if let Some(key) = key {
+        add(BETWEEN, Face::Prompt);
+        add(key, Face::Key);
+    }
+    (text, runs, count)
 }
 
 /// The spans of each of `marks`.

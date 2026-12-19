@@ -14,6 +14,7 @@
 //!   over it.
 //! - A hidden draft's pill and the mark of rows below are floats of their own, on the floats'
 //!   layers; another float over them, such as a call's questions, hides them whole.
+//! - The row above it says what its session does, over its host's text (`doing`).
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::Editor;
@@ -24,6 +25,7 @@ use oso_render::{Bands, FloatFill, Layer, Pane, PaneContent, PaneRows, Panel, Ru
 use super::{Drawn, Part, pane_id};
 
 pub(in crate::app::draw) mod below;
+pub(in crate::app::draw) mod doing;
 pub(in crate::app::draw) mod pill;
 pub(in crate::app::draw) mod said;
 
@@ -171,7 +173,8 @@ pub(super) fn panel_pane<'a>(
 
 /// The composer of the session the selected tiled window shows, for the dev socket: whether the
 /// person hid it, its send's mark, what shows of what its send does, its float's cells, its pill,
-/// and the mark of rows below its transcript's view in the window that carries it.
+/// what the row above it says its session does, and the mark of rows below its transcript's view in
+/// the window that carries it.
 #[cfg(feature = "dev")]
 pub(in crate::app::draw) fn dev_state(
     editor: &Editor,
@@ -203,6 +206,7 @@ pub(in crate::app::draw) fn dev_state(
         "rect": editor.frame().floated(composer).map(rect),
         "pill": pill,
         "below": below,
+        "doing": carrier.and_then(|carrier| doing::said(editor, natives, carrier)),
         "sends": sends,
     })
 }

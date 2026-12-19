@@ -1,10 +1,12 @@
-//! A native session's run state and its modeline note (ADR 0165): `starting`, nothing while
-//! it runs, or `interrupting` (step 2c), `stopped` or `failed`, `compacting` while a compaction
-//! is under way (`compacting`), how many of its messages wait (step 2), then its status line (part 3a, `status`), each part once known, joined by
-//! ` · `, its window's share in a severity's face from 70% (part 3a, amended). The note is written
-//! here alone; a narrow modeline drops its parts from the right. Its
-//! footer's words are written with it (ADR 0170): the modeline of a window that shows the footer
-//! says the note without the model and the mode, which the footer says from the same values.
+//! A native session's run state and its modeline note (ADR 0165): `starting`, nothing while it
+//! runs, or `working 3m` while a turn does and its composer does not float (`doing`), or
+//! `interrupting` (step 2c), `stopped` or `failed`, `compacting` while a compaction is under way
+//! (`compacting`), how many of its messages wait (step 2), then its status line (part 3a,
+//! `status`), each part once known, joined by ` · `, its window's share in a severity's face from
+//! 70% (part 3a, amended). The note is written here alone; a narrow modeline drops its parts from
+//! the right. Its footer's words are written with it (ADR 0170): the modeline of a window that
+//! shows the footer says the note without the model and the mode, which the footer says from the
+//! same values.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 
@@ -67,6 +69,7 @@ impl App {
     /// line; and its footer. Returns whether either changed.
     pub(super) fn write_native_note(&mut self, key: SessionKey) -> bool {
         let wake = self.wake_note(key).unwrap_or_default();
+        let working = self.working_note(key).unwrap_or_default();
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return false;
         };
@@ -87,7 +90,7 @@ impl App {
             true => "compacting",
             false => "",
         };
-        let front = [mark.as_str(), state, compacting, &queued, &wake]
+        let front = [mark.as_str(), state, &working, compacting, &queued, &wake]
             .into_iter()
             .filter(|part| !part.is_empty())
             .collect::<Vec<_>>()

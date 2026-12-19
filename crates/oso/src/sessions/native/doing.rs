@@ -7,13 +7,6 @@
 //! - Of what the session runs, only a tool's name is said, never what it works on, and a name that
 //!   is not plain ASCII is `tool`: none of the stream's text stands beside oso's words.
 //! - Where they do not fit, parts drop from the end; the mark and a state's word never do.
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the row that draws it comes next (ADR 0327, step 5)"
-    )
-)]
 
 #[cfg(test)]
 mod tests;
@@ -79,9 +72,32 @@ impl Doing {
     /// Its words in at most `width` cells, `mark` being the frame of what runs and `stop` the key
     /// that stops a turn, if one does.
     pub fn words(&self, mark: &str, stop: Option<&str>, width: usize) -> Vec<Piece> {
+        let mut parts = self.parts(mark, stop);
+        let cells = |part: &Vec<Piece>| part.iter().map(|(text, _)| cells_of(text)).sum::<usize>();
+        while parts.len() > 1 && parts.iter().map(cells).sum::<usize>() > width {
+            parts.pop();
+        }
+        parts.into_iter().flatten().collect()
+    }
+
+    /// Its state and its time alone, to stand before other words; none of a turn that ended.
+    pub fn briefly(&self, mark: &str) -> Option<Vec<Piece>> {
+        if matches!(self, Self::Ended(_)) {
+            return None;
+        }
+        Some(
+            self.parts(mark, None)
+                .into_iter()
+                .take(2)
+                .flatten()
+                .collect(),
+        )
+    }
+
+    /// Its words, the first never to drop and the others from the last.
+    fn parts(&self, mark: &str, stop: Option<&str>) -> Vec<Vec<Piece>> {
         let quiet = |text: String| (text, Tone::Quiet);
-        // The first never drops; the others from the last.
-        let mut parts: Vec<Vec<Piece>> = match self {
+        match self {
             Self::Starting => vec![vec![quiet("starting…".to_owned())]],
             Self::Interrupting => vec![vec![quiet("interrupting…".to_owned())]],
             Self::Compacting(seconds) => vec![
@@ -107,12 +123,7 @@ impl Doing {
                 parts
             }
             Self::Ended(end) => end.parts(),
-        };
-        let cells = |part: &Vec<Piece>| part.iter().map(|(text, _)| cells_of(text)).sum::<usize>();
-        while parts.len() > 1 && parts.iter().map(cells).sum::<usize>() > width {
-            parts.pop();
         }
-        parts.into_iter().flatten().collect()
     }
 
     /// Whether its words go on as time passes: the mark turns, and the seconds count.

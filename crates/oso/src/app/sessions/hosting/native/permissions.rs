@@ -95,6 +95,13 @@ pub(in crate::app) struct Permissions {
     plans: card::Plans,
 }
 
+impl Permissions {
+    /// Whether a request of session `key`'s waits.
+    pub(super) fn waits(&self, key: SessionKey) -> bool {
+        self.asks.shown(key).is_some()
+    }
+}
+
 impl App {
     /// Whether native session `key` asks the person now: a request shown, a plan's edit among
     /// them (part 3d).

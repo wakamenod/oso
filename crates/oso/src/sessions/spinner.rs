@@ -1,7 +1,8 @@
 //! The clock of `*Spaces*`: the spinner of working marks (ADR 0131, Q11–Q14) and the blink of
 //! waiting rows (ADR 0140, as amended). Which frame and which beat show at an instant, and when
 //! the next one is due, only while a spinning or blinking row is in view. All rows share one
-//! phase, from the instant the clock started, so one deadline serves them all; a beat is five
+//! phase, from the instant the clock started, so one deadline serves them all. The row above a
+//! native session's composer has a clock of its own in step with it (ADR 0327); a beat is five
 //! frames, so that while both run a beat falls on a frame and wakes nothing more.
 //!
 //! Must not depend on: `app`, `dispatch` or a clock: the instants come from the caller.
@@ -45,6 +46,17 @@ impl Clock {
         if self.blink_off {
             self.stop();
         }
+    }
+
+    /// Whether working marks turn: `[sessions] spinner` is not `false`.
+    pub fn spins(&self) -> bool {
+        !self.off
+    }
+
+    /// Starts with `other`, if that runs and this does not, so that the marks of both turn
+    /// together.
+    pub fn in_step(&mut self, other: &Self) {
+        self.epoch = self.epoch.or(other.epoch);
     }
 
     /// Whether waiting rows blink: `[sessions] blink` is not `false`.
@@ -142,6 +154,26 @@ mod tests {
         assert_eq!(spinner.due(), None);
         spinner.set_spinner(true);
         assert_eq!(spinner.frame(t + FRAME), Some(0));
+    }
+
+    /// Two clocks, whichever starts first, show the same frame, and one that stopped starts with
+    /// the other again.
+    #[test]
+    fn a_clock_turns_in_step_with_one_that_runs() {
+        let t = Instant::now();
+        let (mut first, mut second) = (Clock::default(), Clock::default());
+        second.in_step(&first);
+        assert_eq!(second.frame(t), Some(0), "none runs: its own start");
+        second.drawn(false, false, t);
+        assert_eq!(first.frame(t), Some(0));
+        let later = t + FRAME * 3 + Duration::from_millis(10);
+        second.in_step(&first);
+        assert_eq!(
+            (first.frame(later), second.frame(later)),
+            (Some(3), Some(3))
+        );
+        second.drawn(true, false, later);
+        assert_eq!(second.due(), Some(t + FRAME * 4));
     }
 
     #[test]
