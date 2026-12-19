@@ -1,13 +1,13 @@
 //! A web page's window in a frame (ADR 0206, B3c, B3d): where a page's view is hidden for a
 //! float over it, its window's text shows the page's snapshot, or its background until one
 //! comes; a window that shows the page while another has its view shows the snapshot dimmed,
-//! with "Shown in another window." on its top line; and which page windows a float covers,
+//! with "Shown in another window." over it and the page's chip ([`elsewhere`]); and which page windows a float covers,
 //! which the host learns after the frame: a float's panel covers what its cells and its
 //! shadow reach, not the whole of its pane.
 //!
 //! Must not depend on: the browser or CEF; a frame only reads what the host gives it.
 
-use oso_core::editor::Editor;
+use oso_core::editor::{Editor, Status};
 use oso_core::frame::CellRect;
 use oso_core::window::WindowId;
 use oso_render::{
@@ -26,6 +26,7 @@ mod ask;
     all(feature = "browser", target_os = "macos", target_arch = "aarch64")
 ))]
 mod dress;
+mod elsewhere;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 pub(in crate::app) use ask::PageAsk;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -39,7 +40,10 @@ pub(in crate::app) struct PageDrawn {
 
 /// What a page's window shows of it.
 #[cfg_attr(
-    not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")),
+    not(any(
+        test,
+        all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+    )),
     expect(dead_code, reason = "only a build with the browser has pages")
 )]
 pub(in crate::app) enum PageShows {
@@ -53,11 +57,15 @@ pub(in crate::app) enum PageShows {
     Elsewhere(Option<PaneImage>),
 }
 
-/// The line over a dimmed snapshot of a page shown in another window (the author's Q4).
-const ELSEWHERE: &[&[Span<'static>]] = &[&[Span {
-    text: "Shown in another window.",
-    face: Face::SyntaxComment,
-}]];
+/// The line over a dimmed snapshot of a page shown in another window (the author's Q4), after
+/// the row of the page's chip.
+const ELSEWHERE: &[&[Span<'static>]] = &[
+    &[],
+    &[Span {
+        text: "Shown in another window.",
+        face: Face::SyntaxComment,
+    }],
+];
 
 /// The tiled windows' panes, into `list`, those of windows not in use dimmed (ADR 0298), each
 /// hidden page's snapshot in place of its window's text, and a page's dimmed snapshot where
@@ -76,16 +84,22 @@ pub(super) fn tiled_panes<'a>(
     show_shots(editor, pages, list);
 }
 
-/// Draws the frame's `list` with `draw`, after noting into `covered` the page windows of
-/// `pages` a float covers part of.
+/// Draws the frame's `list` with `draw`, with the chips of the pictures among `pages`, of
+/// `statuses`, after noting into `covered` the page windows of `pages` a float covers part of.
+/// Gives `list`'s room back, emptied.
 pub(super) fn then_draw<R>(
-    editor: &Editor,
+    (editor, statuses): (&Editor, &[(WindowId, Status)]),
     (pages, covered_now): (&[PageDrawn], &mut Vec<WindowId>),
-    list: &[Pane<'_>],
+    list: Vec<Pane<'_>>,
     draw: impl FnOnce(&[Pane<'_>]) -> R,
-) -> R {
-    covered(editor, pages, list, covered_now);
-    draw(list)
+) -> (R, Vec<Pane<'static>>) {
+    covered(editor, pages, &list, covered_now);
+    let chips = elsewhere::chips(editor, statuses, pages);
+    let spans = elsewhere::spans(&chips);
+    let lines: Vec<[&[Span<'_>]; 1]> = spans.iter().map(|spans| [&spans[..]]).collect();
+    let mut list = list;
+    elsewhere::panes(&chips, &lines, &mut list);
+    (draw(&list), super::reuse(list))
 }
 
 /// Puts each hidden page's snapshot, or nothing, in place of its window's text, and each page's
@@ -130,10 +144,22 @@ pub(super) fn show_shots<'a>(editor: &Editor, pages: &'a [PageDrawn], list: &mut
             pane.dim = 0.0;
         }
         if line && region.rows > 0 {
-            // In front of the picture's top row.
+            // Below the chip, and the picture below both; with no chip, in front of the picture's
+            // top row.
+            let lines = if elsewhere::wears_chip(editor, page.window) {
+                let above = ELSEWHERE.len().min(region.rows);
+                pane.region.row += above;
+                pane.region.rows -= above;
+                ELSEWHERE
+            } else {
+                &ELSEWHERE[1..]
+            };
             list.push(Pane {
                 id: pane_id(page.window, Part::PageLine),
-                region: CellRect { rows: 1, ..region },
+                region: CellRect {
+                    rows: lines.len().min(region.rows),
+                    ..region
+                },
                 layer: Layer(1),
                 origin: None,
                 background: Some(Face::Text),
@@ -141,7 +167,7 @@ pub(super) fn show_shots<'a>(editor: &Editor, pages: &'a [PageDrawn], list: &mut
                 bands: Bands::NONE,
                 rules: Rules::NONE,
                 rows: PaneRows::Grid,
-                content: PaneContent::Lines(ELSEWHERE),
+                content: PaneContent::Lines(lines),
                 dim: 0.0,
             });
         }

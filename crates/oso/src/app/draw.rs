@@ -256,8 +256,7 @@ pub(super) fn with_frame<R>(
     let image_lines = images::lines(&image_spans);
     images::show(&cells.images, &image_lines, &mut list);
     let (mut pictures, mut placed) = (Vec::new(), Vec::new());
-    let thumbs_seen = &mut cells.thumbs_seen;
-    let into = (&mut pictures, &mut placed);
+    let (thumbs_seen, into) = (&mut cells.thumbs_seen, (&mut pictures, &mut placed));
     thumbs::row_pictures(editor, &cells.windows, &cells.thumbs, into, thumbs_seen);
     thumbs::show(&pictures, &placed, &mut list);
     tiled::composer::pill::panes(&pills, &pill_lines, &mut list);
@@ -325,8 +324,9 @@ pub(super) fn with_frame<R>(
         toast::panes((toast.as_ref(), toast_lines.as_ref()), as_text, list);
     });
     tiled::composer::give_way(&mut list);
-    let result = pages::then_draw(editor, (&cells.pages, &mut cells.covered), &list, draw);
-    cells.panes = reuse(list);
+    let pages = (&cells.pages[..], &mut cells.covered);
+    let (result, panes) = pages::then_draw((editor, statuses), pages, list, draw);
+    cells.panes = panes;
     cells.copy_labels = reuse(copy_labels);
     (cells.grid_rows, cells.grids) = (reuse(grid_rows), grids);
     let menu_room = menu::lines_back(menu_room, menu_lines);
@@ -1210,8 +1210,8 @@ mod tests {
         let [left, right] = [first, second].map(|id| *editor.regions(id).unwrap());
         let ids: Vec<_> = panes.iter().map(|pane| pane.0.0).collect();
         // The texts, the selected one's last, then the gutters, the modelines, the divider and
-        // the echo area. Each window has fourteen ids, the others for what is drawn in some alone.
-        assert_eq!(ids, [30, 16, 17, 31, 18, 32, 19, ECHO.0]);
+        // the echo area. Each window has sixteen ids, the others for what is drawn in some alone.
+        assert_eq!(ids, [32, 16, 17, 33, 18, 34, 19, ECHO.0]);
         assert_eq!(panes[0].1, right.text);
         assert_eq!(panes[0].3, "Hollow", "the other");
         assert_eq!(panes[1].1, left.text);
@@ -1234,7 +1234,7 @@ mod tests {
         // Deleted, the first gives its cells to the second, which keeps its ids.
         editor.delete_window().unwrap();
         let ids: Vec<_> = split_panes(&editor).iter().map(|pane| pane.0.0).collect();
-        assert_eq!(ids, [30, 31, 32, ECHO.0]);
+        assert_eq!(ids, [32, 33, 34, ECHO.0]);
     }
 
     /// With cards, side by side windows are parted by their edges, and no divider (ADR 0298).
@@ -1278,7 +1278,7 @@ mod tests {
         let panes = split_panes(&editor);
         let tiled: Vec<_> = panes.iter().filter(|pane| pane.0.0 >= 16).collect();
         // The window the prompt came from, the first, has its text last.
-        assert_eq!((tiled[0].0.0, tiled[1].0.0), (30, 16));
+        assert_eq!((tiled[0].0.0, tiled[1].0.0), (32, 16));
         assert_eq!(tiled[0].3, "Hollow");
         assert_eq!(tiled[1].3, "Hollow");
         assert_eq!(tiled[4].2, Some(Face::ModelineInactive));

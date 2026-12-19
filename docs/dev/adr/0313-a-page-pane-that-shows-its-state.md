@@ -2,6 +2,7 @@
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator); "The selected page's
   chip, as amended" (2026-12-17); "The selected page's chip, narrowed, as amended" (2026-12-19);
+  "The chip over a page's picture, as amended" (2026-12-19);
   amended by 0323 (under `[ui] messages = "toast"`, a selected
   page's messages, tells and one-row asks are chips over it, and its warnings start its chip)
 - Date: 2026-12-13
@@ -593,6 +594,34 @@ chip's end was cut with no mark, the security with it: on 24 columns, `Agent`, `
   the window's columns, and the name pill.
 - **Public API:** `Editor::session_marks` is public, for the sessions' marks while they blink
   off.
+
+## The chip over a page's picture, as amended
+
+Amended on 2026-12-19, by the author's choice through the orchestrator. With one page in two
+windows, its view stays in one of them, and the other shows the page's picture, dimmed (ADR 0206,
+B3d). The chips are drawn over the view, and a page's window has no header (ADR 0314), so the
+picture's window said nothing of the page: selected, it showed neither whether the page is
+secure, nor its site, nor the frame's marks. What holds now:
+
+- **The picture's window has the chip the page itself would have there:** the same text, faces,
+  corner, room and order of giving way. Selected, it has the status chip, and while a prompt is
+  open the name pill.
+- **Not selected,** it has the name pill, as any page not selected has.
+- **"Shown in another window."** goes from the window's first row to its second, below the chip,
+  whether or not the window is selected. A toast covers it until the next key.
+- **The picture** starts below that line, so neither row hides any of it. It is as wide as
+  before, so its last two rows are cut where it is as tall as the window.
+- **The window with the page's view** is as it was: not selected, its name pill still says
+  whether the page is secure.
+- **oso draws this chip itself,** as that window has no view for a native one to be over: a
+  header's pill, on whole cells, on the window's first row. The native chip is a quarter of a row
+  lower.
+- **Until the first picture comes,** the chip is over the page's text, which the window shows.
+- **Under toasts** the chip starts with the warnings of the window's buffer, as the page's own
+  does (ADR 0323). Since ADR 0301's B2e they had shown nowhere while the picture was selected.
+- **Unchanged:** `window_line = "modeline"`, where the window keeps its modeline and the line is
+  over the picture's first row.
+- **Public API:** unchanged. No `unsafe`, dependency or asset.
 
 ## As built
 
