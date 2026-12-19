@@ -1293,6 +1293,8 @@ fn a_failing_test_leaves_nothing_behind_and_other_instances_alone() {
     changed.retain(|field| field != "ime.current_input_context");
     // Whether the window is focused, which the sessions report (ADR 0121), follows focus too.
     changed.retain(|field| field != "sessions.focused");
+    // How opaque the background is, less than 1 while the window is unfocused (ADR 0257), does too.
+    changed.retain(|field| field != "background_alpha");
     changed.retain(|field| on_ci() || field == "buffers");
     assert!(
         changed.is_empty(),
