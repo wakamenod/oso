@@ -218,6 +218,9 @@ const COMMANDS: &[Group] = &[
             ("scroll-right", "scroll right"),
             ("winner-undo", "undo layout"),
             ("winner-redo", "redo layout"),
+            ("text-scale-increase", "larger text"),
+            ("text-scale-decrease", "smaller text"),
+            ("text-scale-reset", "usual text size"),
         ],
     ),
     (

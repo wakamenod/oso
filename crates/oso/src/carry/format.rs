@@ -82,6 +82,8 @@ pub struct State {
     pub theme: Option<String>,
     /// The visual aids the previous instance drew with, if it said (ADR 0097).
     pub visual_aids: Option<oso_core::editor::VisualAids>,
+    /// The size of text the previous instance was zoomed to, in tenths of a point (ADR 0324).
+    pub text_size: Option<u16>,
     /// Whether buffers were highlighted, if the previous instance said (ADR 0111).
     pub font_lock: Option<bool>,
     /// Whether `RET` indented, if the previous instance said (ADR 0115).
@@ -265,6 +267,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
         frame: super::layout::parse_frame(state)?,
         theme: super::look::parse_theme(state)?,
         visual_aids: super::look::parse_aids(state)?,
+        text_size: super::look::parse_text_size(state),
         font_lock: super::look::parse_font_lock(state)?,
         electric_indent: super::look::parse_switch(state, "electric_indent")?,
         electric_pair: super::look::parse_switch(state, "electric_pair")?,

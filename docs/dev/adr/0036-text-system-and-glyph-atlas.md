@@ -1,6 +1,6 @@
 # 0036. Text system, glyph atlas and the default font
 
-- Status: Accepted, amended by 0089 and 0165
+- Status: Accepted, amended by 0089, 0165 and 0324 (the size is a setting)
 - Date: 2026-11-03
 
 ## Context

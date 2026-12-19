@@ -264,6 +264,11 @@ fn add_switches(editor: &Editor, state: &mut Value) {
     state["electric_indent"] = json!(editor.electric_indent());
     // Whether typed brackets and quotes pair (`electric-pair-mode`, ADR 0218).
     state["electric_pair"] = json!(editor.electric_pair());
+    // The size zoomed to, only then: an instance from before it has the configured size (ADR
+    // 0324).
+    if let Some(size) = editor.zoomed_text_size() {
+        state["text_size"] = json!(size);
+    }
     // Said only while off: an instance from before reads the same state (ADR 0194).
     if !editor.spaces_on() {
         state["spaces"] = json!("off");

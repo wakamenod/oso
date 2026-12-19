@@ -86,6 +86,7 @@ pub(crate) mod shell_command;
 pub mod side_question;
 pub(crate) mod terminal;
 mod text_motion;
+mod text_size;
 mod theme;
 mod transpose;
 mod usage;
@@ -242,6 +243,7 @@ const TABLES: &[&[Command]] = &[
     terminal::FLOAT_COMMANDS,
     terminal::LINK_COMMANDS,
     text_motion::COMMANDS,
+    text_size::COMMANDS,
     theme::COMMANDS,
     transpose::COMMANDS,
     side_question::COMMANDS,
@@ -1090,6 +1092,10 @@ mod tests {
         "lsp-restart",
         "lsp-shutdown",
         "lsp-start",
+        // The size of the frame's text, the person's too (ADR 0324).
+        "text-scale-decrease",
+        "text-scale-increase",
+        "text-scale-reset",
         "toggle-theme",
         // The browser area, in front of the person, and its width, remembered on disk
         // (ADR 0234).

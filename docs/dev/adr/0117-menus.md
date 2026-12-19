@@ -1,6 +1,7 @@
 # 0117. Menus
 
-- Status: Accepted, amended by 0143, 0154, 0160, 0182, 0253, 0299 and 0315 (menus in the anchor; the key list at its bottom).
+- Status: Accepted, amended by 0143, 0154, 0160, 0182, 0253, 0299, 0315 (menus in the anchor; the key list at its bottom)
+  and 0324 (`M--` and `M-0` zoom unless a prefix argument is begun).
   Amended 2026-12-19 (the author's choice, from pictures): the key list says what each key does in
   plain words, in groups, where a completion's float opens, in
   ["The key list in plain words, as amended"](#the-key-list-in-plain-words-as-amended)

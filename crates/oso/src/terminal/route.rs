@@ -97,10 +97,16 @@ fn is_c_m_p(key: KeyPress) -> bool {
     key.key == Key::Char('p') && key.modifiers == Modifiers::CONTROL | Modifiers::META
 }
 
+/// The keys of one press that zoom the whole frame's text (ADR 0324), which oso keeps in a
+/// terminal and on a web page: `M-=`, `M-+`, `M--` and `M-0`, Command's on macOS.
+pub(crate) fn zoom_key(key: KeyPress) -> bool {
+    key.modifiers == Modifiers::META && matches!(key.key, Key::Char('+' | '=' | '-' | '0'))
+}
+
 /// The keys semi-char mode keeps for oso: `C-x` and `M-x`, the `C-c` prefix, `C-q`, which sends
 /// the next key as it is, `C-y`, which pastes, `C-SPC`, which marks in the terminal's copy,
-/// and `C-s`, which searches it (ADR 0203), `` C-` ``, `C-~` and ``C-M-` ``, the floating terminal's (ADR 0202), and
-/// any key with Super, which few programs read, so that a key the user binds with Super, or a
+/// and `C-s`, which searches it (ADR 0203), `` C-` ``, `C-~` and ``C-M-` ``, the floating terminal's (ADR 0202),
+/// `M-=`, `M-+`, `M--` and `M-0`, which zoom the whole frame (ADR 0324), and any key with Super, which few programs read, so that a key the user binds with Super, or a
 /// keyboard's Hyper, works in a terminal too (ADR 0143).
 fn oso_keeps(key: KeyPress) -> bool {
     let control = |c| {
@@ -121,7 +127,8 @@ fn oso_keeps(key: KeyPress) -> bool {
     let float = key == C_BACKTICK
         || control('~')
         || (key.key == Key::Char('`') && key.modifiers == Modifiers::CONTROL | Modifiers::META);
-    control('x') || control('c') || control('q') || control('y') || float || meta_x || sup || mark
+    let kept = control('x') || control('c') || control('q') || control('y') || float;
+    kept || meta_x || sup || mark || zoom_key(key)
 }
 
 /// Where `key` goes. The caller clears `quoted` once a key was routed.
@@ -172,6 +179,7 @@ mod tests {
         // `C-SPC` and `C-s` too, which mark and search in copy mode (ADR 0203).
         for name in [
             "C-x", "M-x", "C-c", "C-q", "C-y", "s-a", "s-SPC", "C-M-s-A", "s-<up>", "C-SPC", "C-s",
+            "M-=", "M-+", "M--", "M-0",
         ] {
             assert_eq!(route(semi(), key(name)), Route::Oso, "{name}");
         }

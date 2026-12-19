@@ -46,7 +46,7 @@ fn meta_digits_begin_a_number_and_plain_digits_go_on() {
     assert_eq!(cursors(&editor), [15]);
     send(&mut d, &mut editor, "M-1 M-2 C-f");
     assert_eq!(cursors(&editor), [27]);
-    send(&mut d, &mut editor, "M-- 2 C-f");
+    send(&mut d, &mut editor, "C-u - 2 C-f");
     assert_eq!(cursors(&editor), [25]);
     send(&mut d, &mut editor, "M-5 M-- C-f");
     assert_eq!(cursors(&editor), [20]);
@@ -74,7 +74,7 @@ fn a_minus_sign_after_digits_is_text_as_in_emacs() {
     assert_eq!(text(&editor), "---");
     send(&mut d, &mut editor, "M-2 -");
     assert_eq!(text(&editor), "-----");
-    send(&mut d, &mut editor, "M-- 2 -");
+    send(&mut d, &mut editor, "C-u - 2 -");
     assert_eq!(
         kept_messages(&editor).len(),
         1,
@@ -93,7 +93,7 @@ fn a_further_c_u_after_a_closed_number_starts_over() {
 #[test]
 fn a_negative_count_to_typing_signals_and_changes_nothing() {
     let (mut d, mut editor) = at("", &[0]);
-    assert_eq!(send(&mut d, &mut editor, "M-- a"), NOTHING);
+    assert_eq!(send(&mut d, &mut editor, "C-u - a"), NOTHING);
     assert_eq!(text(&editor), "");
     assert_eq!(kept_messages(&editor).len(), 1);
 }
@@ -105,7 +105,7 @@ fn a_count_goes_to_del_too() {
     assert_eq!(text(&editor), "abcd");
     send(&mut d, &mut editor, "C-u C-u DEL");
     assert_eq!(text(&editor), "abcd", "past the start: nothing");
-    send(&mut d, &mut editor, "M-- DEL");
+    send(&mut d, &mut editor, "C-u - DEL");
     assert_eq!(text(&editor), "abcd", "nothing after the cursor");
 }
 
@@ -148,7 +148,7 @@ fn a_huge_number_saturates_and_commands_limit_their_work() {
     send(
         &mut d,
         &mut editor,
-        "M-- 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 C-f",
+        "C-u - 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 C-f",
     );
     assert_eq!(cursors(&editor), [0]);
     send(
@@ -226,7 +226,7 @@ fn modified() -> (super::Dispatcher, oso_core::editor::Editor) {
 
 #[test]
 fn a_prefix_does_not_answer_the_exit_question() {
-    for before in ["C-u", "M-5", "M--", "C-u 3"] {
+    for before in ["C-u", "M-5", "C-u -", "C-u 3"] {
         let (mut d, mut editor) = modified();
         assert!(!send(&mut d, &mut editor, "C-x C-c").exit, "{before}");
         assert!(!send(&mut d, &mut editor, before).exit, "{before}");

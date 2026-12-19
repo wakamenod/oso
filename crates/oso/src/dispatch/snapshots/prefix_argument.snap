@@ -30,7 +30,7 @@ keys: C-u 2 C-u 5
 │                    │
 "                    "
 
-keys: M-- C-d
+keys: C-u - C-d
 =** test  1:8  Fundam=
 │xxxxyyy5            │
 :        ^           :

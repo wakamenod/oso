@@ -60,6 +60,8 @@ impl App {
     /// What follows every event, before the next is read: the input method's part, then the
     /// agent channel's (ADR 0069, ADR 0085).
     pub(super) fn after_event(&mut self, event_loop: &Loop<'_>) {
+        // First: what follows places pages and sizes terminals by the cells (ADR 0324).
+        self.sync_font();
         self.sync_ime_after_event(event_loop);
         // What commands asked of dictation, and its text once a composition ended (ADR 0175).
         self.sync_dictation();

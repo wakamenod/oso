@@ -297,6 +297,11 @@ impl App {
     /// its positions, in a window of the state's size and place, and feeds back its pending
     /// keys (ADR 0112).
     fn take_view(&mut self, named: &[BufferId], state: carry::State) {
+        // The text's size before the frame's, whose cells it makes (ADR 0324).
+        if let Some(size) = state.text_size {
+            self.editor.zoom_text_to(Some(size));
+            self.sync_font();
+        }
         // The size first, so that positions are restored against it. A system that applies
         // it at once says what it came to, with no `Resized`. Most apply it later, so the
         // view takes the size asked for now, and a `Resized` event corrects this if the

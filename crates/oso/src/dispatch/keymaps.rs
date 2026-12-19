@@ -16,7 +16,7 @@ use oso_core::buffer::{Buffer, Mode, ServerMark};
 use oso_core::command::{CommandId, Prefix, Registry};
 use oso_core::editor::Editor;
 use oso_core::key::KeyPress;
-use oso_core::keymap::{CANCEL, Keymap, Layers, is_cancel};
+use oso_core::keymap::{Binding, CANCEL, Keymap, Layers, is_cancel};
 use oso_core::minibuffer::{Kind, PromptId};
 
 use crate::bindings;
@@ -37,6 +37,10 @@ pub(super) struct Keymaps {
     /// Active while the prefix argument reads digits, and a minus sign. They come
     /// first among the minor modes, as what is being typed is for them.
     pub(super) prefix: [Keymap; 2],
+    /// `M--` and `M-0` on a prefix argument already begun, below the two above (ADR 0324).
+    pub(super) begun: Keymap,
+    /// The commands that zoom the frame's text, whose keys of one press run whatever is open.
+    pub(super) zooms: Vec<CommandId>,
     /// The keys of a prompt that reads an answer, above the global ones (ADR 0072).
     pub(super) minibuffer: Keymap,
     /// The keys of a question, in place of the global ones.
@@ -113,7 +117,7 @@ impl Keymaps {
     /// The default keymaps over the commands in `registry`, with `global` as the global keymap
     /// and no user keys.
     pub(super) fn new(registry: &Registry, global: Keymap) -> Self {
-        let (digits, minus) = bindings::prefix_keymaps(registry);
+        let [digits, minus, begun] = bindings::prefix_keymaps(registry);
         let [minibuffer, question, completing, draft, date] = bindings::prompt_keymaps(registry);
         let modes = Modes::new(registry);
         let (popup, [popup_commands, popup_own]) = bindings::popup_keymap(registry);
@@ -121,6 +125,10 @@ impl Keymaps {
             global,
             user: Keymap::new(),
             prefix: [digits, minus],
+            begun,
+            zooms: (bindings::text_size::COMMANDS.iter())
+                .filter_map(|name| registry.lookup(name))
+                .collect(),
             minibuffer,
             question,
             completing,
@@ -162,6 +170,8 @@ impl Keymaps {
             global,
             user,
             prefix: [digits, minus],
+            begun,
+            zooms: _,
             minibuffer,
             question,
             completing,
@@ -199,6 +209,7 @@ impl Keymaps {
             user,
             digits,
             minus,
+            begun,
             minibuffer,
             question,
             completing,
@@ -231,7 +242,7 @@ impl Keymaps {
     /// session's terminal and the `lsp` layer's elsewhere: a session's terminal is never a
     /// buffer a server follows, so the two share a place. In the float's terminal's copy, which
     /// neither is, they are the floating terminal's keys (ADR 0268).
-    pub(super) fn reading(&self, editor: &Editor) -> [&Keymap; 5] {
+    pub(super) fn reading(&self, editor: &Editor) -> [&Keymap; 6] {
         let minor = if editor.current().1.hosts_session() {
             &self.user_session
         } else if copy_in_float(editor) {
@@ -250,7 +261,14 @@ impl Keymaps {
         } else {
             &self.rigid
         };
-        [&self.prefix[1], &self.prefix[0], minor, transient, minor]
+        [
+            &self.prefix[1],
+            &self.prefix[0],
+            &self.begun,
+            minor,
+            transient,
+            minor,
+        ]
     }
 
     /// The layers `key` resolves through, and the key to feed: [`Keymaps::active`]'s, but
@@ -259,7 +277,7 @@ impl Keymaps {
     /// runs and `describe-key` both resolve through this (ADR 0150).
     pub(super) fn for_key<'a>(
         &'a self,
-        reading: &'a [&'a Keymap; 5],
+        reading: &'a [&'a Keymap; 6],
         prefix: Option<Prefix>,
         pending: bool,
         editor: &Editor,
@@ -293,7 +311,7 @@ impl Keymaps {
     /// them.
     pub(super) fn active<'a>(
         &'a self,
-        reading: &'a [&'a Keymap; 5],
+        reading: &'a [&'a Keymap; 6],
         prefix: Option<Prefix>,
         editor: &Editor,
     ) -> Layers<'a> {
@@ -343,15 +361,16 @@ impl Keymaps {
         };
         let minor_len = usize::from(minor_on && editor.prompt().is_none());
         let minor: &[&Keymap] = match prefix {
-            Some(prefix) if prefix.reads_minus() => &reading[..2 + minor_len],
-            Some(prefix) if prefix.reads_digits() => &reading[1..2 + minor_len],
+            Some(prefix) if prefix.reads_minus() => &reading[..3 + minor_len],
+            Some(prefix) if prefix.reads_digits() => &reading[1..3 + minor_len],
+            Some(_) => &reading[2..3 + minor_len],
             _ if editor.indent_rigidly_layer()
                 || editor.completion_popup().is_some()
                 || editor.hover().is_some() =>
             {
-                &reading[3..4 + minor_len]
+                &reading[4..5 + minor_len]
             }
-            _ => &reading[2..2 + minor_len],
+            _ => &reading[3..3 + minor_len],
         };
         let major = if let Some(prompt) = editor.prompt() {
             match prompt.kind() {
@@ -381,6 +400,26 @@ impl Keymaps {
             user: self.user(),
             ..Layers::global(&self.global)
         }
+    }
+
+    /// The command that zooms the frame's text which `key` alone runs, by the user's keys or else
+    /// the global ones, whatever is open (ADR 0324). `None` where what is open binds `key` to
+    /// something else.
+    pub(super) fn zoom(&self, editor: &Editor, key: KeyPress) -> Option<CommandId> {
+        let of = |keymap: &Keymap| match keymap.lookup(&[key]) {
+            Some(Binding::Command(id)) => Some(id),
+            _ => None,
+        };
+        let bound = self.user().and_then(|user| user.lookup(&[key]));
+        let id = match bound {
+            Some(Binding::Command(id)) => id,
+            Some(_) => return None,
+            None => of(&self.global)?,
+        };
+        let reading = self.reading(editor);
+        let here = self.active(&reading, None, editor).lookup(&[key]);
+        let free = here.is_none_or(|bound| matches!(bound, Binding::Command(now) if now == id));
+        (free && self.zooms.contains(&id)).then_some(id)
     }
 
     /// A native session's permission card's keys, some of which its composer takes (ADR 0180).

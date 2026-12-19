@@ -129,7 +129,7 @@ fn a_prefix_argument_shows_as_it_is_typed() {
     send(&mut dispatcher, &mut editor, "C-g");
     assert_eq!(echo(&editor), "Quit");
 
-    send(&mut dispatcher, &mut editor, "M--");
+    send(&mut dispatcher, &mut editor, "C-u -");
     assert_eq!(echo(&editor), "C-u --");
     send(&mut dispatcher, &mut editor, "5");
     assert_eq!(echo(&editor), "C-u -5-");

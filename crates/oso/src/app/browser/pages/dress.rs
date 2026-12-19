@@ -8,7 +8,8 @@
 //!
 //! - A chip goes a cell from its page's top and side edges, a quarter of a row down, and is at
 //!   most the page's width but those cells.
-//! - The chips' font is loaded once for the window's scale, and again when the scale changes.
+//! - The chips' font is the window's, at its size, line height and scale (ADR 0324): loaded once,
+//!   and again when one of them changes.
 //! - A page's overlay is made only while the window has the focus, and kept from then on: a
 //!   page opened while oso is in the background gets its dim and chip when oso is in front.
 //! - Under `[ui] messages = "toast"`, a toast's chip, a panel with an edge, goes at the pixels of
@@ -20,6 +21,7 @@ use oso_render::Face;
 
 use super::super::super::App;
 use super::super::super::draw::{Corner, PageAsk, PageDress, PageTell, page_dresses};
+use crate::text::Font;
 use chips::{Line, Picture, Run, paint, paint_line, paint_panel};
 
 mod chips;
@@ -43,7 +45,7 @@ struct AskChip {
     line: Line,
     fill: [u8; 3],
     edge: [u8; 3],
-    scale: u64,
+    font: Font,
 }
 
 impl std::fmt::Debug for AskChip {
@@ -56,26 +58,26 @@ impl std::fmt::Debug for AskChip {
 }
 
 /// A toast's chip as asked for (ADR 0323): its place and size in pixels from the page's top
-/// left, its rows of text in their colours, its fill and its edge's colour, at the window's
-/// scale (its bits).
+/// left, its rows of text in their colours, its fill and its edge's colour, in the
+/// window's font.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct TellChip {
     rect: [u32; 4],
     rows: Vec<Vec<(String, [u8; 3])>>,
     fill: [u8; 3],
     edge: [u8; 3],
-    scale: u64,
+    font: Font,
 }
 
 /// A chip as asked for: where, its text in its colours on its fill, for a page `width` pixels
-/// wide, at the window's scale (its bits).
+/// wide, in the window's font.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Chip {
     corner: Corner,
     runs: Vec<(String, [u8; 3])>,
     fill: [u8; 3],
     width: u32,
-    scale: u64,
+    font: Font,
 }
 
 /// What is drawn over the pages' views beyond each page's own: the last frame's dresses, kept
@@ -86,9 +88,9 @@ pub(in crate::app::browser) struct Dress {
     font: Option<ChipFont>,
 }
 
-/// The chips' font, for the window's scale.
+/// The chips' font, the window's.
 struct ChipFont {
-    scale: f64,
+    font: Font,
     system: Box<dyn TextSystem>,
 }
 
@@ -98,7 +100,7 @@ impl App {
         let Some(view) = &self.view else {
             return;
         };
-        let scale = view.window.scale_factor();
+        let font = view.font;
         let dim = self.configuration.inactive_dim();
         let focused = self.terminals.focused;
         let mut engine = self.browser.engine.borrow_mut();
@@ -130,11 +132,11 @@ impl App {
             let wanted = Dressed {
                 dim: shown.filter(|dress| dress.dimmed).map(|_| (paper, dim)),
                 chip: (shown.and_then(|dress| dress.chip.as_ref()))
-                    .map(|chip| status_chip(chip, (fill, &ink), width, scale)),
+                    .map(|chip| status_chip(chip, (fill, &ink), width, font)),
                 tell: (shown.and_then(|dress| dress.tell.as_ref()))
-                    .map(|tell| tell_chip(tell, grid, (fill, &ink), scale)),
+                    .map(|tell| tell_chip(tell, grid, (fill, &ink), font)),
                 ask: (shown.and_then(|dress| dress.ask.as_ref()))
-                    .and_then(|ask| ask_chip(ask, grid, &theme, scale)),
+                    .and_then(|ask| ask_chip(ask, grid, &theme, font)),
             };
             if page.dressed.as_ref() == Some(&wanted) {
                 continue;
@@ -147,17 +149,17 @@ impl App {
             }
             let (rgb, opacity) = wanted.dim.unwrap_or((paper, 0.0));
             child.set_dim(rgb, opacity);
-            let font = dress.font.get_or_insert_with(|| ChipFont {
-                scale,
-                system: crate::text::load(scale),
+            let loaded = dress.font.get_or_insert_with(|| ChipFont {
+                font,
+                system: crate::text::load(font),
             });
-            if font.scale.to_bits() != scale.to_bits() {
-                *font = ChipFont {
-                    scale,
-                    system: crate::text::load(scale),
+            if loaded.font != font {
+                *loaded = ChipFont {
+                    font,
+                    system: crate::text::load(font),
                 };
             }
-            let pictures = pictures(&mut *font.system, &wanted);
+            let pictures = pictures(&mut *loaded.system, &wanted);
             let chips: Vec<OverlayChip<'_>> = (pictures.iter())
                 .map(|(x, y, picture)| OverlayChip {
                     x: *x,
@@ -176,12 +178,12 @@ impl App {
 }
 
 /// The chip of `spans` in `corner`, on `fill`, its faces in `ink`'s colours, over a page `width`
-/// pixels wide, at `scale`.
+/// pixels wide, in `font`.
 fn status_chip(
     (corner, spans): &(Corner, Vec<(String, Face)>),
     (fill, ink): ([u8; 3], &dyn Fn(Face) -> [u8; 3]),
     width: u32,
-    scale: f64,
+    font: Font,
 ) -> Chip {
     Chip {
         corner: *corner,
@@ -190,17 +192,17 @@ fn status_chip(
             .collect(),
         fill,
         width,
-        scale: scale.to_bits(),
+        font,
     }
 }
 
 /// The toast's chip `tell` asks for, on `fill`, its faces in `ink`'s colours, its place by
-/// `grid`, at `scale`.
+/// `grid`, in `font`.
 fn tell_chip(
     tell: &PageTell,
     grid: oso_core::frame::PixelGrid,
     (fill, ink): ([u8; 3], &dyn Fn(Face) -> [u8; 3]),
-    scale: f64,
+    font: Font,
 ) -> TellChip {
     let edge = if tell.error {
         Face::EchoError
@@ -215,7 +217,7 @@ fn tell_chip(
             .collect(),
         fill,
         edge: ink(edge),
-        scale: scale.to_bits(),
+        font,
     }
 }
 
@@ -257,12 +259,12 @@ fn under(status: Option<(u32, u32)>, y: u32) -> u32 {
     status.map_or(y, |(top, height)| y.max(top + height))
 }
 
-/// The ask line's chip `ask` asks for, in `theme`'s colours, its place by `grid`, at `scale`.
+/// The ask line's chip `ask` asks for, in `theme`'s colours, its place by `grid`, in `font`.
 fn ask_chip(
     ask: &PageAsk,
     grid: oso_core::frame::PixelGrid,
     theme: &oso_render::theme::Theme,
-    scale: f64,
+    font: Font,
 ) -> Option<AskChip> {
     let ink = |face: Face| theme.face_srgb(face).0;
     let (on, caret) = theme.face_srgb(Face::Cursor);
@@ -281,7 +283,7 @@ fn ask_chip(
         },
         fill: theme.face_srgb(Face::Float).1,
         edge: ink(Face::FloatEdge),
-        scale: scale.to_bits(),
+        font,
     })
 }
 

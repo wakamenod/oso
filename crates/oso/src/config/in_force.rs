@@ -105,6 +105,11 @@ pub struct InForce {
     pub pane_cards: bool,
     /// `[ui] pane_gap`, in points: the gap between cards and around them (ADR 0298).
     pub pane_gap: u8,
+    /// `[ui] font_size`, in tenths of a point: the size of the frame's text (ADR 0324).
+    pub font_size: u16,
+    /// `[ui] line_height`, in hundredths: a row's height as a multiple of the text's size, or
+    /// `None` for the font's own line (ADR 0324).
+    pub line_height: Option<u16>,
     /// `[ui] window_line`: where each window's status row goes (ADR 0300).
     pub window_line: WindowLine,
     /// `[ui] messages = "toast"`: messages show as a toast, not on the echo row (ADR 0301).
@@ -226,6 +231,8 @@ impl InForce {
             pane_cards: true,
             // `[ui] pane_gap`'s default, in points (ADR 0298).
             pane_gap: 6,
+            font_size: oso_core::editor::TEXT_SIZE,
+            line_height: None,
             // `[ui] window_line`'s default, the header (ADR 0300, PR 3); the core's own
             // default, which tests start from, stays the modeline.
             window_line: WindowLine::Header,
@@ -294,6 +301,8 @@ impl InForce {
             inactive_dim: settings.ui.inactive_dim.unwrap_or(compiled.inactive_dim),
             pane_cards: or(settings.ui.pane_cards, compiled.pane_cards),
             pane_gap: settings.ui.pane_gap.unwrap_or(compiled.pane_gap),
+            font_size: settings.ui.font_size.unwrap_or(compiled.font_size),
+            line_height: settings.ui.line_height.or(compiled.line_height),
             window_line: settings.ui.window_line.unwrap_or(compiled.window_line),
             toasts: or(settings.ui.toasts, compiled.toasts),
             agent_channel_start: settings
@@ -552,6 +561,8 @@ mod tests {
                 inactive_dim: 12,
                 pane_cards: true,
                 pane_gap: 6,
+                font_size: 130,
+                line_height: None,
                 window_line: WindowLine::Header,
                 toasts: false,
                 agent_channel_start: false,
@@ -631,6 +642,8 @@ mod tests {
                 inactive_dim: Some(20),
                 pane_cards: Some(false),
                 pane_gap: Some(10),
+                font_size: Some(150),
+                line_height: Some(130),
                 window_line: Some(WindowLine::Modeline),
                 toasts: Some(true),
             },
@@ -671,6 +684,8 @@ mod tests {
                 inactive_dim: 20,
                 pane_cards: false,
                 pane_gap: 10,
+                font_size: 150,
+                line_height: Some(130),
                 window_line: WindowLine::Modeline,
                 toasts: true,
                 agent_channel_start: true,

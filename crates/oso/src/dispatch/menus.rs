@@ -231,6 +231,16 @@ impl Dispatcher {
         }
     }
 
+    /// Whether the open menu on top waits for more of a head's keys, or binds `key` itself.
+    pub(super) fn menu_binds(&self, key: KeyPress) -> bool {
+        let Some(stack) = self.menus.open.as_ref() else {
+            return false;
+        };
+        let top = (stack.levels.last()).and_then(|level| stack.set.get(level.id));
+        !stack.pending.is_empty()
+            || top.is_some_and(|menu| !matches!(menu.lookup(&[key]), Lookup::Unbound))
+    }
+
     fn in_menu(&mut self, editor: &mut Editor, key: KeyPress) -> InMenu {
         if is_cancel(key) {
             return InMenu::Done(self.menu_cancel(editor));
@@ -328,7 +338,12 @@ impl Dispatcher {
     /// as the default global keymap binds them, whatever the user's keys bind (ADR 0117, Q15). Plain
     /// digits and `-` are keys for heads.
     fn menu_prefix(&mut self, editor: &mut Editor, key: KeyPress) -> Effects {
-        let Some(Binding::Command(id)) = Layers::global(&self.keymaps.global).lookup(&[key]) else {
+        // `M--` and `M-0` only go on one already begun; alone they zoom (ADR 0324).
+        let layers = Layers {
+            minor: &[&self.keymaps.begun],
+            ..Layers::global(&self.keymaps.global)
+        };
+        let Some(Binding::Command(id)) = layers.lookup(&[key]) else {
             return Effects::default();
         };
         let mut utf8 = [0; 4];

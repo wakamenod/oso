@@ -254,7 +254,7 @@ The editing keys are Emacs's, and `docs/dev/ui.md` lists them. Some that are eas
 
 | Key | What it does |
 | --- | --- |
-| `M-u` / `M-l` / `M-c` | Upper case, lower case or capitalize the next word, and move past it. `M--` first changes the word before point and stays. |
+| `M-u` / `M-l` / `M-c` | Upper case, lower case or capitalize the next word, and move past it. `C-u -` first changes the word before point and stays. |
 | `C-x C-u` / `C-x C-l` | Upper or lower case the region. They run with no question; `C-z` undoes them. |
 | `M-;` (`Cmd-;` on macOS) | Comment the region out, or back in if it is all commented. With no region, add a comment after the code, or go to the line's comment; `C-u M-;` kills it. |
 | `C-x C-;` | Comment or uncomment the line, and move to the next. |
@@ -1872,6 +1872,36 @@ have the default background. Cells a program colours, inverse cells and selected
 opaque, and so does a terminal in a float. A change to the setting applies at once, even while
 the window is unfocused. Linux and Windows builds ignore it: the window stays opaque there.
 
+## The size of the text
+
+The keys make the text of the whole frame larger or smaller, a point a press:
+
+| Key | What it does |
+| --- | --- |
+| `M-=` or `M-+` (`Cmd-=` on macOS), `C-x C-=` or `C-x C-+` | Larger |
+| `M--` (`Cmd--`), `C-x C--` | Smaller |
+| `M-0` (`Cmd-0`), `C-x C-0` | Back to the size you configured |
+
+The `M-` keys work whatever is open: a prompt, a question, a menu, a search, a float or a web page.
+On a page, `C-=`, `C--` and `C-0` zoom the page alone. In a terminal, `C-q` first sends one of them
+to its program.
+
+They go from 8 to 32 points. A restart of oso's own keeps the size; a new start has the one in
+`config.toml`:
+
+```toml
+[ui]
+font_size = 15     # points, from 8 to 32; 13 by default
+line_height = 1.3  # a row's height as a multiple of the size, from 1 to 2
+```
+
+Without `line_height`, a row is as tall as the font itself asks for, about 1.2 times the size, and
+a smaller multiple gives that too. A change applies at once, and a new `font_size` replaces what you
+zoomed to.
+
+Unlike in Emacs, `M--` and `M-0` begin no numeric argument: use `C-u -` and `C-u 0`. `M-1` to `M-9`
+do, and `M-1 M-0` is still 10.
+
 ## Windows as cards
 
 Each window is drawn as a card: a thin rounded edge goes around its text, line numbers and
@@ -2225,8 +2255,8 @@ letter is the page's.
 
 The keys scroll what is under the middle of the page, as your mouse wheel would there: a column
 that scrolls on its own, or the whole page. A site's own keys on these letters, such as
-GitHub's `j` and `k`, reach it after `C-q`. `C-x`, `M-x`, `C-c`, `C-g`, `C-u` and `C-h` are
-always oso's.
+GitHub's `j` and `k`, reach it after `C-q`. `C-x`, `M-x`, `C-c`, `C-g`, `C-u`, `C-h` and the keys of
+[the size of the text](#the-size-of-the-text) are always oso's.
 
 A page has no header: its state shows in the chip at its top right, or on its modeline with
 `[ui] window_line = "modeline"` (see [The header at the top](#the-header-at-the-top)). The

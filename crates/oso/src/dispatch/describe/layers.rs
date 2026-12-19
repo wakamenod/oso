@@ -112,7 +112,7 @@ impl Dispatcher {
     /// The keymaps a key resolves through now, the first to take a key first, each named: as
     /// [`Keymaps::active`](super::super::keymaps::Keymaps::active) gives them with no prefix
     /// argument, which the command that asks has taken.
-    fn layers<'a>(&'a self, reading: &'a [&'a Keymap; 5], editor: &Editor) -> Vec<Layer<'a>> {
+    fn layers<'a>(&'a self, reading: &'a [&'a Keymap; 6], editor: &Editor) -> Vec<Layer<'a>> {
         let active = self.keymaps.active(reading, None, editor);
         let mut layers = Vec::new();
         for keymap in active.minor {
@@ -154,10 +154,11 @@ impl Dispatcher {
     /// The head and the name of a keymap that is no major mode's.
     fn minor_names(&self, keymap: &Keymap) -> (&'static str, &'static str) {
         let k = &self.keymaps;
-        let named: [(&Keymap, &str, &str); 12] = [
+        let named: [(&Keymap, &str, &str); 13] = [
             (&k.global, "Global keys", "the global keymap"),
             (&k.prefix[0], "Prefix argument", "the prefix argument"),
             (&k.prefix[1], "Prefix argument", "the prefix argument"),
+            (&k.begun, "Prefix argument", "the prefix argument"),
             (&k.lsp, "Minor mode lsp", "minor mode lsp"),
             (
                 &k.user_session,

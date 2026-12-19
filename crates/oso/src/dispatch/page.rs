@@ -113,7 +113,8 @@ impl Dispatcher {
 /// The keys oso keeps in a page, in a field or not: `C-x`, `M-x`, `C-c`, `C-g`, `C-u`, `C-h`,
 /// `C-q`, which sends the next key to the page as it is, `C-S-h` and `C-S-l`, which move the
 /// browser area's border (ADR 0234), the floating terminal's `` C-` ``,
-/// `C-~` and ``C-M-` `` (ADR 0202), and any key with Super, which pages rarely read, so that the
+/// `C-~` and ``C-M-` `` (ADR 0202), `M-=`, `M-+`, `M--` and `M-0`, which zoom oso's whole frame
+/// where `C-=` and its kin zoom the page (ADR 0324), and any key with Super, which pages rarely read, so that the
 /// person's Super and Hyper keys, the window keys among them, work over a page (ADR 0143).
 pub(crate) fn oso_keeps(key: KeyPress) -> bool {
     let control = |c| {
@@ -133,7 +134,8 @@ pub(crate) fn oso_keeps(key: KeyPress) -> bool {
     let kept = ['x', 'c', 'g', 'u', 'h', 'q', 'H', 'L']
         .into_iter()
         .any(control);
-    kept || meta_x || float || key.modifiers.contains(Modifiers::SUPER)
+    let zoom = crate::terminal::route::zoom_key(key);
+    kept || meta_x || float || zoom || key.modifiers.contains(Modifiers::SUPER)
 }
 
 /// The keys that start a page's find, as isearch's, which oso takes in a page, in a field or
@@ -175,7 +177,7 @@ mod tests {
     fn oso_keeps_its_prefixes_cancel_help_quote_and_super_and_leaves_the_rest() {
         for name in [
             "C-x", "M-x", "C-c", "C-g", "C-u", "C-h", "C-q", "C-`", "C-~", "C-M-`", "s-a",
-            "C-M-s-A", "s-<up>", "C-S-h", "C-S-l",
+            "C-M-s-A", "s-<up>", "C-S-h", "C-S-l", "M-=", "M-+", "M--", "M-0",
         ] {
             assert!(oso_keeps(key(name)), "{name}");
         }

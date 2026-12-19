@@ -36,12 +36,12 @@ fn m_u_m_l_and_m_c_change_the_next_word_and_move_past_it() {
         ("HELLO World foo".into(), vec![15])
     );
     // A negative argument changes the words before point, which stays.
-    send(&mut d, &mut editor, "M-- M-2 M-u");
+    send(&mut d, &mut editor, "C-u - M-2 M-u");
     assert_eq!(
         (text(&editor), cursors(&editor)),
         ("HELLO WORLD FOO".into(), vec![15])
     );
-    send(&mut d, &mut editor, "M-- M-3 M-c");
+    send(&mut d, &mut editor, "C-u - M-3 M-c");
     assert_eq!(
         (text(&editor), cursors(&editor)),
         ("Hello World Foo".into(), vec![15])

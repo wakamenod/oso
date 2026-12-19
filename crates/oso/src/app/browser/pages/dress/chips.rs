@@ -527,6 +527,7 @@ mod tests {
     #[test]
     fn a_message_s_chip_never_covers_the_status_chip() {
         use super::super::{Chip, Corner, Dressed, TellChip, pictures};
+        use crate::text::Font;
 
         let wanted = |y: u32| Dressed {
             dim: None,
@@ -535,14 +536,14 @@ mod tests {
                 runs: vec![("ab".to_owned(), INK)],
                 fill: FILL,
                 width: 400,
-                scale: 1.0_f64.to_bits(),
+                font: Font::new(130, None, 1.0),
             }),
             tell: Some(TellChip {
                 rect: [300, y, 80, 16],
                 rows: vec![vec![("c".to_owned(), INK)]],
                 fill: FILL,
                 edge: INK,
-                scale: 1.0_f64.to_bits(),
+                font: Font::new(130, None, 1.0),
             }),
             ask: None,
         };
@@ -563,6 +564,37 @@ mod tests {
             ..wanted(16)
         };
         assert_eq!(pictures(&mut Blocks, &alone)[0].1, 16);
+    }
+
+    /// The same words in a new size or line height are another chip to draw, a row of the new
+    /// cells tall (ADR 0324).
+    #[test]
+    fn a_status_chip_follows_the_texts_size_and_line_height() {
+        use oso_render::Face;
+
+        use super::super::{Corner, status_chip};
+        use crate::text::{Font, load};
+
+        let spans = (
+            Corner::TopRight,
+            vec![("example.com".to_owned(), Face::Text)],
+        );
+        let chip = |font| status_chip(&spans, (FILL, &|_| INK), 1000, font);
+        let mut drawn = Vec::new();
+        for (size, line_height) in [(130, None), (150, Some(130)), (200, None)] {
+            let font = Font::new(size, line_height, 2.0);
+            assert!(chip(font) == chip(font));
+            let mut system = load(font);
+            let runs = [Run {
+                text: "example.com",
+                colour: INK,
+            }];
+            let picture = paint(&mut *system, &runs, FILL, 1000).unwrap();
+            assert_eq!(picture.height, system.metrics().height as u32, "{size}");
+            drawn.push((chip(font), picture.height));
+        }
+        assert!(drawn[0].0 != drawn[1].0 && drawn[1].0 != drawn[2].0);
+        assert!(drawn[0].1 < drawn[1].1 && drawn[1].1 < drawn[2].1);
     }
 
     /// Each piece of an ask line at its own cell, its cursor's box with the text on it in the

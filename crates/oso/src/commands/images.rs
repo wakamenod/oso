@@ -135,12 +135,12 @@ pub const COMMANDS: &[Command] = &[
     ),
     counted(
         "image-scroll-up",
-        "Scroll the picture up by a window less two lines, stopping at its bottom.\n\nWith a numeric argument N, by N lines (down if N is negative), and with `M--` alone a window down.",
+        "Scroll the picture up by a window less two lines, stopping at its bottom.\n\nWith a numeric argument N, by N lines (down if N is negative), and with `C-u -` alone a window down.",
         |ctx, args| scroll(ctx, screen_or_lines(args, 1)),
     ),
     counted(
         "image-scroll-down",
-        "Scroll the picture down by a window less two lines, stopping at its top.\n\nWith a numeric argument N, by N lines (up if N is negative), and with `M--` alone a window up.",
+        "Scroll the picture down by a window less two lines, stopping at its top.\n\nWith a numeric argument N, by N lines (up if N is negative), and with `C-u -` alone a window up.",
         |ctx, args| scroll(ctx, screen_or_lines(args, -1)),
     ),
     counted(
@@ -305,7 +305,7 @@ fn signed(args: Args) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
 }
 
-/// A window `toward` with no number, `M--` alone a window the other way, or a number of lines.
+/// A window `toward` with no number, `C-u -` alone a window the other way, or a number of lines.
 pub(super) fn screen_or_lines(args: Args, toward: i64) -> ImageScroll {
     match args.raw() {
         None => ImageScroll::Screens(toward),

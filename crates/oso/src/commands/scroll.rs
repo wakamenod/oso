@@ -16,7 +16,7 @@ use oso_core::window::{Recenter, WindowId};
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "scroll-up-command",
-        doc: "Scroll the text up by a screen, keeping 2 lines of context.\n\nWith a numeric argument N, scroll N lines (down if N is negative), and with `M--` alone a screen down. Point moves to the top line if it would leave the window. When the end of the buffer cannot scroll further up, signal \"End of buffer\".",
+        doc: "Scroll the text up by a screen, keeping 2 lines of context.\n\nWith a numeric argument N, scroll N lines (down if N is negative), and with `C-u -` alone a screen down. Point moves to the top line if it would leave the window. When the end of the buffer cannot scroll further up, signal \"End of buffer\".",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: scroll_up_command,
@@ -24,7 +24,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "scroll-down-command",
-        doc: "Scroll the text down by a screen, keeping 2 lines of context.\n\nWith a numeric argument N, scroll N lines (up if N is negative), and with `M--` alone a screen up. Point moves to the bottom line if it would leave the window. At the start of the buffer, signal \"Beginning of buffer\".",
+        doc: "Scroll the text down by a screen, keeping 2 lines of context.\n\nWith a numeric argument N, scroll N lines (up if N is negative), and with `C-u -` alone a screen up. Point moves to the bottom line if it would leave the window. At the start of the buffer, signal \"Beginning of buffer\".",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: scroll_down_command,
@@ -56,7 +56,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "scroll-other-window",
-        doc: "Scroll the next window up by a screen, as `scroll-up-command` scrolls the selected one.\n\nThe next window is the one `other-window` would select. With a numeric argument N, scroll N lines (down if N is negative), and with `M--` alone a screen down. Its cursors move into view. With only one window, signal \"No other window to scroll\".",
+        doc: "Scroll the next window up by a screen, as `scroll-up-command` scrolls the selected one.\n\nThe next window is the one `other-window` would select. With a numeric argument N, scroll N lines (down if N is negative), and with `C-u -` alone a screen down. Its cursors move into view. With only one window, signal \"No other window to scroll\".",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: scroll_other_window,
@@ -127,7 +127,7 @@ fn scroll(ctx: &mut Ctx<'_>, lines: isize) -> Result<(), CommandError> {
 }
 
 /// What a screen command scrolls by: the numeric argument's lines, or a screen, less the
-/// context lines, toward the end if `true`. `M--` alone is a screen the other way, as in Emacs.
+/// context lines, toward the end if `true`. `C-u -` alone is a screen the other way, as in Emacs.
 #[derive(Clone, Copy)]
 enum By {
     Screen(bool),

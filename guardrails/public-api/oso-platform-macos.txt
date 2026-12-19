@@ -948,6 +948,7 @@ impl core::marker::Copy for oso_platform::text::FontId
 impl core::marker::StructuralPartialEq for oso_platform::text::FontId
 pub struct oso_platform::text::FontRequest<'a>
 pub oso_platform::text::FontRequest::families: &'a [&'a str]
+pub oso_platform::text::FontRequest::line_height: core::option::Option<f32>
 pub oso_platform::text::FontRequest::size_pt: f32
 impl<'a> core::clone::Clone for oso_platform::text::FontRequest<'a>
 pub fn oso_platform::text::FontRequest<'a>::clone(&self) -> oso_platform::text::FontRequest<'a>
@@ -1008,7 +1009,7 @@ impl core::marker::Copy for oso_platform::text::GlyphKey
 impl core::marker::StructuralPartialEq for oso_platform::text::GlyphKey
 pub struct oso_platform::text::NullTextSystem
 impl oso_platform::text::NullTextSystem
-pub fn oso_platform::text::NullTextSystem::new(f32, f64) -> Self
+pub fn oso_platform::text::NullTextSystem::new(&oso_platform::text::FontRequest<'_>, f64) -> Self
 impl core::clone::Clone for oso_platform::text::NullTextSystem
 pub fn oso_platform::text::NullTextSystem::clone(&self) -> oso_platform::text::NullTextSystem
 impl core::fmt::Debug for oso_platform::text::NullTextSystem
@@ -1033,6 +1034,7 @@ pub fn oso_platform::text::ShapedGlyph::fmt(&self, &mut core::fmt::Formatter<'_>
 impl core::marker::Copy for oso_platform::text::ShapedGlyph
 impl core::marker::StructuralPartialEq for oso_platform::text::ShapedGlyph
 pub const oso_platform::text::FONT_SIZES: core::ops::range::RangeInclusive<f32>
+pub const oso_platform::text::LINE_HEIGHTS: core::ops::range::RangeInclusive<f32>
 pub trait oso_platform::text::TextSystem
 pub fn oso_platform::text::TextSystem::metrics(&self) -> oso_platform::text::CellMetrics
 pub fn oso_platform::text::TextSystem::rasterize(&mut self, oso_platform::text::GlyphKey) -> core::option::Option<oso_platform::text::GlyphBitmap>

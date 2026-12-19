@@ -100,7 +100,7 @@ pub enum Prefix {
     /// `C-u` alone: 4, and 4 times more with each one after it. A command may treat
     /// it apart from a number, as `C-u C-l` does.
     Universal(isize),
-    /// `M--` or `C-u -` alone: -1, and digits make it a negative number.
+    /// `C-u -` alone: -1, and digits make it a negative number.
     Negative,
     /// A number, which more digits go on to build.
     Number(isize),

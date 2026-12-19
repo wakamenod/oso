@@ -479,6 +479,7 @@ mod fonts {
         let request = FontRequest {
             families: &["Menlo"],
             size_pt: 13.0,
+            line_height: None,
         };
         let mut system = load(&request, 2.0).expect("Menlo ships with macOS");
         let buffer = Buffer::from_text("t", text);

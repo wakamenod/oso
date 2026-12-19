@@ -43,7 +43,7 @@ const ARCHIVED: &str = "Subtree is archived and stays closed.  Use C-c C-<tab> t
 pub enum OrgPrefix {
     /// `C-u` typed this many times over: 4, 16, 64.
     Universal(isize),
-    /// A number, `M--` and `C-u -` included.
+    /// A number, `C-u -` included.
     Number(isize),
 }
 

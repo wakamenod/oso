@@ -60,6 +60,7 @@ mod terminal;
 mod text_input;
 mod transient;
 mod unbound;
+mod zoom;
 
 use keymaps::Keymaps;
 use shown::{masked, reads_passphrase};
@@ -485,6 +486,9 @@ impl Dispatcher {
     }
 
     fn resolve_key(&mut self, editor: &mut Editor, key: KeyPress) -> Effects {
+        if let Some(effects) = self.zoom_takes(editor, key) {
+            return effects;
+        }
         // An open menu's keys come first, as isearch's do, then the key list's (ADR 0117).
         let menu = self.menu_takes(editor, key);
         if let Some(effects) = menu.or_else(|| self.key_list_takes(editor, key)) {
@@ -790,6 +794,8 @@ mod wrap_tests;
 mod yank_pop_tests;
 #[cfg(test)]
 mod zap_tests;
+#[cfg(test)]
+mod zoom_tests;
 
 #[cfg(test)]
 mod tests {

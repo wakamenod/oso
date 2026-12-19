@@ -344,7 +344,7 @@ fn c_x_tab_with_a_count_shifts_by_it() {
     send(&mut dispatcher, &mut editor, "C-SPC M-> C-u 3 C-x TAB");
     assert!(!editor.indent_rigidly_layer());
     assert_eq!(editor.current().1.text().to_string(), "     a\n       b");
-    send(&mut dispatcher, &mut editor, "C-x C-x M-- 6 C-x TAB");
+    send(&mut dispatcher, &mut editor, "C-x C-x C-u - 6 C-x TAB");
     assert_eq!(editor.current().1.text().to_string(), "a\n b");
 }
 
@@ -410,7 +410,7 @@ fn a_prefix_argument_before_an_arrow_still_moves() {
     let (mut dispatcher, mut editor) = at(Mode::Fundamental, "|abcdef\nx");
     send(&mut dispatcher, &mut editor, "C-SPC C-n C-p C-u <right>");
     assert_eq!(marked(&editor), "abcd|ef\nx");
-    send(&mut dispatcher, &mut editor, "M-- <right> C-u S-<left>");
+    send(&mut dispatcher, &mut editor, "C-u - <right> C-u S-<left>");
     assert_eq!(marked(&editor), "|abcdef\nx");
     // With the layer open too: the prefix argument closes it, and the arrow moves.
     send(

@@ -66,6 +66,10 @@ impl Dispatcher {
     /// Before command `id` runs: each layer it is not one of the commands of closes, and a
     /// command run apart closes `C-x TAB`'s and the popup.
     pub(super) fn close_transient_layers(&self, editor: &mut Editor, id: CommandId, step: Step) {
+        // A zoom changes how all of them read, and closes none (ADR 0324).
+        if self.keymaps.zooms.contains(&id) {
+            return;
+        }
         // `C-x TAB`'s keys' edits join, so its commands keep it open.
         if step == Step::Apart || !self.keymaps.rigid_commands.contains(&id) {
             editor.set_indent_rigidly_layer(false);
