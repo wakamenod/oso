@@ -10,6 +10,7 @@
 //!   [`MAX_INPUT`] bytes in all, at most [`MAX_QUESTIONS`] questions of [`MAX_OPTIONS`]
 //!   options, and each answer within [`MAX_ASKED`], as the person's own words may be longer.
 
+use std::ops::Range;
 use std::path::Path;
 
 use oso_core::buffer::Buffer;
@@ -175,6 +176,29 @@ impl Rows {
             tool.all_images = true;
             RowChange::Changed(index)
         })
+    }
+
+    /// Point is on picture `at` of the grid `grid` of row `index` (ADR 0325): of the folded
+    /// turn's the row ends with `turn`, else of the person's, or of those the call at `slot`
+    /// brought. The row draws its label with that one's name.
+    pub fn picture_at_point(
+        &mut self,
+        index: usize,
+        (slot, turn): (Option<usize>, bool),
+        (grid, at): (&Range<usize>, usize),
+    ) -> Option<RowChange> {
+        let row = self.rows.get_mut(index)?;
+        let at_point = match &mut row.kind {
+            _ if turn => &mut row.worked.as_mut()?.pictures.at_point,
+            Kind::Pictures(images) => &mut images.at_point,
+            Kind::Tools(tools) => {
+                let result = tools.get_mut(slot.unwrap_or(0))?.result.as_mut()?;
+                &mut result.images.at_point
+            }
+            _ => return None,
+        };
+        at_point.put(grid, at);
+        Some(RowChange::Changed(index))
     }
 
     /// The files `SendUserFile` call `id` sent, read (ADR 0318): its result shows them, its row

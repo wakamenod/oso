@@ -23,7 +23,6 @@ use super::{Native, draw};
 use crate::app::App;
 use crate::app::sessions::show_withheld;
 use crate::sessions::native::point::{self, Wanted};
-use crate::sessions::native::render::PictureLine;
 use crate::sessions::native::rows::Kind;
 use crate::sessions::worker::SessionKey;
 
@@ -47,6 +46,10 @@ impl App {
         line: usize,
         action: NativeAction,
     ) {
+        // Point moved among a grid's pictures (ADR 0325), in a transcript set aside too.
+        if let NativeAction::Picture(at) = action {
+            return self.native_picture_at_point(buffer, line, at);
+        }
         // A transcript set aside while its session runs in the TUI sends nothing (part 4d).
         if self.refuse_aside_key(buffer) {
             return;
@@ -346,7 +349,7 @@ fn worked_line(editor: &Editor, native: &Native, row: usize) -> Option<usize> {
     native.rows.rows().get(row)?.worked.as_ref()?;
     let text = editor.buffer(native.buffer)?.text();
     let pictures = (native.pictures.labels.get(&row).into_iter().flatten())
-        .find(|(_, line)| matches!(line, PictureLine::Turn(_) | PictureLine::TurnMore))
+        .find(|(_, line)| line.of_turn())
         .map(|(range, _)| native.placed.start(row) + range.start);
     let end = match pictures {
         Some(first) => first,

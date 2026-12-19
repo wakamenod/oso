@@ -3,7 +3,8 @@
 //! buffer's text also moves point to the cell under it, on the row whose pixels hold it
 //! (ADR 0246), selected or not (ADR 0183), and a drag from it selects the region (ADR 0269);
 //! the first press on a terminal not selected does only select it. A left press in the gap
-//! after a card, or on a divider, drags that window's edge instead (`edge`, ADR 0298). A press
+//! after a card, or on a divider, drags that window's edge instead (`edge`, ADR 0298), and one on a
+//! picture of a transcript's grid opens it (`press`, ADR 0325). A press
 //! over the buffer
 //! float is its own, acts in it as in a tiled window, and reaches nothing beneath; a press
 //! elsewhere closes it (`float`, ADR 0269). `*Spaces*` in the side window takes a
@@ -28,7 +29,7 @@ use oso_term::{Button, Pointer, PointerAction};
 use super::super::App;
 use super::super::cards::{float_grid, text_grid};
 use super::reads_a_password;
-use place::{text_place, whole};
+use place::whole;
 use route::{PressGoes, route_press};
 
 /// A cell of a terminal's screen, and the pointer in pixels from the screen's top left:
@@ -200,6 +201,7 @@ impl App {
                 self.request_redraw();
                 Drag::Nothing
             }
+            (PressGoes::Point, _) if self.picture_pressed(window, at) => Drag::Nothing,
             (PressGoes::Point, _) => {
                 self.press_point(window, at);
                 Drag::Text { window }
@@ -416,39 +418,6 @@ impl App {
         Some((window, in_text))
     }
 
-    /// A left press at `at` on the text of `window`, a text buffer's: selects the window, and
-    /// moves point to the cell under it as a plain motion (ADR 0183), on the row whose pixels
-    /// hold it (ADR 0246).
-    fn press_point(&mut self, window: WindowId, at: Position) {
-        let grid = self
-            .view
-            .as_ref()
-            .map(|view| view.render_state.pixel_grid());
-        let text = self
-            .editor
-            .frame()
-            .regions(window)
-            .map(|regions| regions.text);
-        let selected = window == self.editor.tiled().0.id();
-        // Read from the rows drawn now, before selecting lays the frame out again.
-        let inside = grid.zip(text).and_then(|(grid, text)| {
-            let grid = text_grid(&self.editor, grid, (window, text));
-            text_place(grid, text, at)
-        });
-        let moved = inside.is_some_and(|(y, x)| self.editor.click_point(window, y, x));
-        if !selected {
-            self.editor.select_window(window);
-            self.start_released();
-            if moved {
-                // So that the other window of a review's pair follows, as after a key.
-                self.editor.follow_cursor();
-            }
-        }
-        // A click into a window counts as the person's command there (ADR 0118, Q9).
-        self.editor.note_persons_command();
-        self.request_redraw();
-    }
-
     /// Whether the pointer `at` is over the buffer float's panel, while it shows.
     fn over_buffer_float(&self, at: Position) -> bool {
         let cell = (self.view.as_ref())
@@ -596,6 +565,7 @@ mod float;
 mod link;
 mod place;
 mod popup;
+mod press;
 mod route;
 #[cfg(test)]
 mod tests;

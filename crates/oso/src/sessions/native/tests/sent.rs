@@ -114,6 +114,7 @@ fn the_call_shows_its_caption_then_its_files_once_read() {
             sent("notes.md", None, None),
         ],
         unread: 0,
+        ..Images::default()
     };
     let changes = rows.files_sent("send", files);
     assert_eq!(changes, [RowChange::Changed(0)]);
@@ -147,6 +148,7 @@ fn a_card_says_why_it_is_no_picture() {
             card("//h/b.png", Some(Why::Elsewhere)),
         ],
         unread: 2,
+        ..Images::default()
     };
     let _ = rows.files_sent("send", files);
     let text = shown(&rows);
@@ -165,14 +167,15 @@ fn past_six_the_line_counts_files() {
     read(&mut rows, &sending(&["a"], ""));
     read(&mut rows, &delivered("send"));
     let files = Images {
-        read: (0..8)
+        read: (0..14)
             .map(|n| sent(&format!("{n}.md"), None, None))
             .collect(),
         unread: 0,
+        ..Images::default()
     };
     let _ = rows.files_sent("send", files);
     let text = shown(&rows);
-    assert_eq!(text.matches("file · ").count(), 6, "{text}");
+    assert_eq!(text.matches("file · ").count(), 12, "{text}");
     assert!(text.ends_with("    … 2 more files\n"), "{text}");
 }
 
@@ -195,19 +198,20 @@ fn a_folded_turn_shows_its_sent_files_first() {
             Some("after"),
         )],
         unread: 0,
+        ..Images::default()
     };
     let changes = rows.files_sent("send", files);
     assert!(changes.contains(&RowChange::Changed(0)), "{changes:?}");
     let drawn = render(&rows.rows()[0], rows.directory(), 80);
     assert!(
-        drawn.text.contains(
-            "   sent · after\n   image · after.png · 4 B\n   image · before.png · 10 B\n"
-        ),
+        drawn
+            .text
+            .contains("   sent · after\n   2 images · after.png · 4 B\n"),
         "{}",
         drawn.text
     );
     let lines: Vec<_> = drawn.pictures.iter().map(|(_, line)| *line).collect();
-    assert_eq!(lines, [PictureLine::Turn(0), PictureLine::Turn(1)]);
+    assert_eq!(lines, [PictureLine::TurnGrid { first: 0, count: 2 }]);
 }
 
 #[test]

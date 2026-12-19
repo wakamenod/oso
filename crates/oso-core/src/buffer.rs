@@ -43,6 +43,7 @@ mod mode;
 mod names;
 mod naming;
 mod page;
+mod pictures;
 mod read_only;
 mod recovery;
 mod reload;
@@ -72,6 +73,7 @@ pub(crate) use mode::Reveal;
 pub use mode::{ImageFormat, Mode};
 pub(crate) use names::{base as file_base, distinct as distinct_names};
 pub use page::{PageDownloads, PageKeys, PageLine, PageMark, PageSecurity};
+pub use pictures::{PictureGrid, PictureStep, PictureTile};
 pub use read_only::ReadOnly;
 pub use server::ServerMark;
 pub(crate) use sliced::{Budget, FOLLOW_WORK, PIECE, SPLICE_WORK};
@@ -237,6 +239,8 @@ pub struct Buffer {
     agent_reads: bool,
     /// What a terminal's copy marks in its text (ADR 0203).
     copy_marks: Option<Box<CopyMarks>>,
+    /// A native session's transcript's grids of pictures, by their blocks' keys (ADR 0325).
+    picture_grids: std::collections::HashMap<u64, PictureGrid>,
     /// Its terminal hosts an agent session, so session mode's keys apply (ADR 0132).
     session: bool,
     /// The directory that session runs in, whose project the buffer is in, once asked.
@@ -326,6 +330,7 @@ impl Buffer {
             notes: terminal::Notes::default(),
             agent_reads: false,
             copy_marks: None,
+            picture_grids: std::collections::HashMap::new(),
             session: false,
             session_directory: None,
             agent_pending: false,
@@ -571,30 +576,6 @@ impl Buffer {
     /// How far the file has loaded, while it loads.
     pub fn loading(&self) -> Option<Progress> {
         self.loading
-    }
-
-    /// Why the buffer cannot be edited, if it cannot. A reason that lasts
-    /// wins over loading.
-    pub fn read_only(&self) -> Option<ReadOnly> {
-        if self.terminal {
-            Some(ReadOnly::Terminal)
-        } else if self.page {
-            Some(ReadOnly::Page)
-        } else if self.internal && !self.takes_typing && self.fields.is_none() {
-            Some(ReadOnly::Internal)
-        } else if self.is_viewed() && self.loading.is_none() {
-            // Before binary: nearly every picture's or PDF's file is, and its mode is the reason
-            // that tells the person and agents what the buffer is (ADR 0231).
-            Some(self.viewed_read_only())
-        } else if self.info.binary {
-            Some(ReadOnly::Binary)
-        } else if !self.invalid_bytes().is_empty() {
-            Some(ReadOnly::InvalidUtf8)
-        } else if self.loading.is_some() {
-            Some(ReadOnly::Loading)
-        } else {
-            None
-        }
     }
 }
 

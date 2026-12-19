@@ -1,5 +1,6 @@
 //! The label lines of the pictures a tool's result or the person's message brought (ADR 0231,
-//! step 8): `image · NAME · SIZE`, one a picture, where `RET` opens the kept file.
+//! step 8): `image · NAME · SIZE`, one a picture or a grid of them, where `RET` opens the kept
+//! file.
 //!
 //! Must not depend on: the theme, the UI or files; plain functions over a row's pictures.
 //!
@@ -9,12 +10,15 @@
 //!   them all. Pictures past what `wire` read are counted on a line of their own.
 //! - The label's words are oso's; a name or an address, which come from the model or a tool,
 //!   is dim, as on a call's line.
-//! - A folded turn shows its own calls' pictures under its line, at most six, as the rows keep
+//! - Two or more pictures kept that follow one another have one label, `6 images · NAME · SIZE`,
+//!   the name and the size those of the one at point, or `12 of 15 images · …` where some are left
+//!   out (ADR 0325); a caption, a card or a picture not kept ends them, with its own line.
+//! - A folded turn shows its own calls' pictures under its line, at most twelve, as the rows keep
 //!   them, then `… N more images`, where `RET` opens the turn (ADR 0200, as amended).
 //! - A file a `SendUserFile` call sent (ADR 0318) is a picture named by its path's file name, or a
 //!   card, `file · PATH · SIZE` and why it is no picture if a check said. The call's caption is a
-//!   line `sent · CAPTION` before its first file, which counts toward no six; past six of a
-//!   call's files, the line counts `files`.
+//!   line `sent · CAPTION` before its first file, which counts toward no twelve; past twelve of
+//!   a call's files, the line counts `files`.
 
 use std::ops::Range;
 use std::path::Path;
@@ -25,19 +29,40 @@ use crate::sessions::native::wire::MAX_NAME;
 use crate::sessions::native::wire::images::{Image, Images, Source};
 
 /// The most pictures a call shows before `RET` on its `… N more images`.
-pub const SHOWN: usize = 6;
+pub const SHOWN: usize = 12;
 
 /// What a label line of a row is, for `RET` on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PictureLine {
     /// The label of the `n`th picture read.
     Shown(usize),
+    /// The one label of `count` pictures read shown as a grid, from the `first`th (ADR 0325).
+    Grid { first: usize, count: usize },
     /// `… N more images`, which shows them all.
     More,
     /// The label of a folded turn's `n`th picture, under its line.
     Turn(usize),
+    /// As [`PictureLine::Grid`], of a folded turn's pictures.
+    TurnGrid { first: usize, count: usize },
     /// A folded turn's `… N more images`, which opens the turn.
     TurnMore,
+}
+
+impl PictureLine {
+    /// Whether it is under a folded turn's line, not a call's or the person's message's.
+    pub const fn of_turn(self) -> bool {
+        matches!(self, Self::Turn(_) | Self::TurnGrid { .. } | Self::TurnMore)
+    }
+
+    /// The pictures of its grid, if it is one's label.
+    pub fn grid(self) -> Option<Range<usize>> {
+        match self {
+            Self::Grid { first, count } | Self::TurnGrid { first, count } => {
+                Some(first..first + count)
+            }
+            _ => None,
+        }
+    }
 }
 
 /// Where a folded turn's pictures start their text, and their thumbnails.
@@ -55,14 +80,23 @@ pub(super) fn labels(
     let shown = if all { images.read.len() } else { SHOWN };
     let named = read.filter(|_| images.read.len() == 1);
     let noun = noun(images.read.iter());
-    for (n, image) in images.read.iter().enumerate().take(shown) {
-        caption(out, image, body);
-        let start = out.text.len();
-        out.put(body, Some(Face::Dim));
-        label(out, image, named);
-        out.pictures
-            .push((start..out.text.len(), PictureLine::Shown(n)));
-        out.put("\n", None);
+    for run in runs(images.read.iter()) {
+        let first = run.start;
+        let count = run.len().min(shown.saturating_sub(first));
+        // Those past what `wire` read go on from a grid that ends with the last.
+        let unread = images.unread * usize::from(run.end == images.read.len());
+        let lines = (
+            PictureLine::Shown(first),
+            PictureLine::Grid { first, count },
+        );
+        let at = images.at_point.of(&(first..first + count));
+        if let (Some(head), Some(image), true) =
+            (images.read.get(first), images.read.get(at), count > 0)
+        {
+            caption(out, head, body);
+            let of = (count, run.len() + unread);
+            line(out, (image, named), of, body, lines);
+        }
     }
     let more = images.read.len().saturating_sub(shown);
     if more > 0 {
@@ -93,25 +127,77 @@ pub(super) fn labels(
 /// says how many more.
 pub(super) fn turn_labels(out: &mut Rendered, pictures: &TurnPictures) {
     let body = " ".repeat(TURN_COLUMN);
-    for (n, (image, read)) in pictures.shown.iter().enumerate() {
-        caption(out, image, &body);
-        let start = out.text.len();
-        out.put(&body, Some(Face::Dim));
-        label(out, image, read.as_deref().and_then(read_name));
-        out.pictures
-            .push((start..out.text.len(), PictureLine::Turn(n)));
-        out.put("\n", None);
+    let shown = || pictures.shown.iter().map(|(image, _)| image);
+    // What the rest are is not kept: those past a turn's files may be cards.
+    let more = pictures.more * usize::from(shown().all(|image| image.sent.is_none()));
+    for run in runs(shown()) {
+        let (first, count) = (run.start, run.len());
+        let at = pictures.at_point.of(&run);
+        let (Some((head, _)), Some((image, read))) =
+            (pictures.shown.get(first), pictures.shown.get(at))
+        else {
+            continue;
+        };
+        caption(out, head, &body);
+        let more = more * usize::from(run.end == pictures.shown.len());
+        let lines = (
+            PictureLine::Turn(first),
+            PictureLine::TurnGrid { first, count },
+        );
+        let read = read.as_deref().and_then(read_name);
+        line(out, (image, read), (count, count + more), &body, lines);
     }
     if pictures.more > 0 {
         let start = out.text.len();
         out.put(&body, Some(Face::Dim));
         let more = pictures.more;
-        let noun = noun(pictures.shown.iter().map(|(image, _)| image));
+        let noun = noun(shown());
         out.put(&format!("… {more} more {}", noun(more)), None);
         out.pictures
             .push((start..out.text.len(), PictureLine::TurnMore));
         out.put("\n", None);
     }
+}
+
+/// `images`, in runs: those kept that follow one another, which show as a grid when they are
+/// two or more (ADR 0325), a new one at each caption; and each other alone.
+fn runs<'a>(images: impl Iterator<Item = &'a Image>) -> Vec<Range<usize>> {
+    let mut runs: Vec<(Range<usize>, bool)> = Vec::new();
+    for (n, image) in images.enumerate() {
+        let kept = matches!(image.source, Source::Data { .. }) && image.name.is_some();
+        let captioned = (image.sent.as_ref()).is_some_and(|sent| sent.caption.is_some());
+        match runs.last_mut() {
+            Some((run, true)) if kept && !captioned => run.end = n + 1,
+            _ => runs.push((n..n + 1, kept)),
+        }
+    }
+    runs.into_iter().map(|(run, _)| run).collect()
+}
+
+/// The label line, after `body`, of `count` pictures of `all`, of which `image`, named `read` if
+/// a `Read` named it, is the one at point: `lines` says what it is of one, and of several.
+fn line(
+    out: &mut Rendered,
+    (image, read): (&Image, Option<&str>),
+    (count, all): (usize, usize),
+    body: &str,
+    lines: (PictureLine, PictureLine),
+) {
+    let start = out.text.len();
+    out.put(body, Some(Face::Dim));
+    if count == 1 {
+        label(out, image, read);
+    } else {
+        let of = match all > count {
+            true => format!("{count} of {all} images · "),
+            false => format!("{count} images · "),
+        };
+        out.put(&of, None);
+        named(out, image, read);
+    }
+    let line = if count == 1 { lines.0 } else { lines.1 };
+    out.pictures.push((start..out.text.len(), line));
+    out.put("\n", None);
 }
 
 /// The line `sent · CAPTION` before the first file a `SendUserFile` call sent, if it has a
@@ -144,6 +230,12 @@ fn label(out: &mut Rendered, image: &Image, read: Option<&str>) {
         return;
     }
     out.put("image · ", None);
+    named(out, image, read);
+}
+
+/// A picture's name and size, or why it shows none, as its label ends.
+fn named(out: &mut Rendered, image: &Image, read: Option<&str>) {
+    let sent = image.sent.as_ref().map(|sent| sent.path.as_str());
     let read = read.or_else(|| sent.and_then(read_name));
     match &image.source {
         Source::Data { len, .. } => match read.or(image.name.as_deref()) {

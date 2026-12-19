@@ -102,7 +102,7 @@ impl App {
         let buffer = native.buffer;
         self.keep_native_pictures(key, kept);
         if !found.is_empty() {
-            self.pictures_kept(key, found);
+            self.pictures_kept(key, found, Vec::new());
         }
         if (self.editor.windows()).any(|window| window.buffer() == buffer) {
             self.request_redraw();

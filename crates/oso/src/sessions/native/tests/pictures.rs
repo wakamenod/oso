@@ -1,5 +1,5 @@
 //! The pictures a tool's result and the person's message bring, as rows show them (ADR 0231,
-//! step 8): a call that brought one opens on its label, past six a line says how many more,
+//! step 8): a call that brought one opens on its label, past twelve a line says how many more,
 //! and the person's show under their message, never folded away with the turn. A folded
 //! turn's own calls' pictures show under its line (ADR 0200, as amended).
 //!
@@ -57,19 +57,47 @@ fn a_read_of_a_picture_opens_on_its_label_and_keeps_no_bytes() {
 }
 
 #[test]
-fn past_six_a_line_counts_the_rest_until_ret_shows_them() {
+fn past_twelve_a_line_counts_the_rest_until_ret_shows_them() {
     let mut rows = Rows::new(PathBuf::from("/w"));
     read(&mut rows, &call("m", "t", "mcp__shots__take", &json!({})));
-    let parts: Vec<Value> = (0..8).map(|n| png(&[n])).collect();
+    let parts: Vec<Value> = (0..14).map(|n| png(&[n])).collect();
     read(&mut rows, &result("t", &parts));
     let text = shown(&rows);
-    assert_eq!(text.matches("image · t-").count(), 6);
-    assert!(text.ends_with("    … 2 more images\n"), "{text}");
+    assert!(
+        text.ends_with("    12 of 14 images · t-0.png · 1 B\n    … 2 more images\n"),
+        "{text}"
+    );
     assert!(rows.show_all_images(0, None).is_some());
     assert!(rows.show_all_images(0, None).is_none(), "once");
     let text = shown(&rows);
-    assert_eq!(text.matches("image · t-").count(), 8);
-    assert!(!text.contains("more images"));
+    assert!(text.ends_with("    14 images · t-0.png · 1 B\n"), "{text}");
+}
+
+#[test]
+fn a_rows_label_names_the_picture_point_went_to() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    said(&mut rows, "Show me");
+    read(&mut rows, &call("m", "t", "mcp__shots__take", &json!({})));
+    read(&mut rows, &result("t", &[png(b"a"), png(b"bc"), png(b"d")]));
+    let call = rows.rows().len() - 1;
+    let grid = 0..3;
+    let change = rows.picture_at_point(call, (None, false), (&grid, 1));
+    assert_eq!(change, Some(RowChange::Changed(call)));
+    let text = shown(&rows);
+    assert!(text.ends_with("    3 images · t-1.png · 2 B\n"), "{text}");
+    // The folded turn's grid is one of its own, and keeps its picture as its line draws again.
+    read(&mut rows, &reply("m2", "Here."));
+    read(&mut rows, &ended());
+    let text = shown(&rows);
+    assert!(text.contains("\n   3 images · t-0.png · 1 B\n"), "{text}");
+    let change = rows.picture_at_point(0, (None, true), (&grid, 2));
+    assert_eq!(change, Some(RowChange::Changed(0)));
+    let _ = rows.toggle_turn(0);
+    let _ = rows.toggle_turn(0);
+    let text = shown(&rows);
+    assert!(text.contains("\n   3 images · t-2.png · 1 B\n"), "{text}");
+    // No pictures, nothing to go to.
+    assert_eq!(rows.picture_at_point(1, (Some(9), false), (&grid, 1)), None);
 }
 
 #[test]
@@ -171,7 +199,7 @@ fn a_folded_turn_shows_its_calls_pictures_under_its_line() {
 }
 
 #[test]
-fn past_six_a_folded_turn_counts_the_rest_of_all_its_calls() {
+fn past_twelve_a_folded_turn_counts_the_rest_of_all_its_calls() {
     let mut rows = Rows::new(PathBuf::from("/w"));
     said(&mut rows, "Shots");
     for id in ["a", "b"] {
@@ -179,22 +207,22 @@ fn past_six_a_folded_turn_counts_the_rest_of_all_its_calls() {
             &mut rows,
             &call(&format!("m-{id}"), id, "mcp__shots__take", &json!({})),
         );
-        let parts: Vec<Value> = (0..4).map(|n| png(&[n])).collect();
+        let parts: Vec<Value> = (0..8).map(|n| png(&[n])).collect();
         read(&mut rows, &result(id, &parts));
     }
     read(&mut rows, &reply("m", "Done."));
     read(&mut rows, &ended());
     let drawn = render(&rows.rows()[0], rows.directory(), 80);
-    assert_eq!(drawn.text.matches("image · ").count(), 6, "{}", drawn.text);
-    // In the order they came: the first call's four, then two of the second's.
-    assert!(drawn.text.contains("image · a-3.png"), "{}", drawn.text);
-    assert!(drawn.text.contains("image · b-1.png"), "{}", drawn.text);
-    assert!(!drawn.text.contains("b-2.png"), "{}", drawn.text);
     assert!(
-        drawn.text.ends_with("   … 2 more images\n"),
+        (drawn.text).ends_with("   12 of 16 images · a-0.png · 1 B\n   … 4 more images\n"),
         "{}",
         drawn.text
     );
+    // In the order they came: the first call's eight, then four of the second's.
+    let _ = rows.picture_at_point(0, (None, true), (&(0..12), 11));
+    let text = render(&rows.rows()[0], rows.directory(), 80).text;
+    assert!(text.contains("images · b-3.png · 1 B"), "{text}");
+    let drawn = render(&rows.rows()[0], rows.directory(), 80);
     assert_eq!(
         drawn.pictures.last().map(|(_, line)| *line),
         Some(PictureLine::TurnMore)

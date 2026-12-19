@@ -28,14 +28,14 @@
 use std::ops::Range;
 
 use super::{Kind, Row, RowChange, Rows, Tool, ToolState};
-use crate::sessions::native::wire::images::Image;
+use crate::sessions::native::wire::images::{AtPoint, Image};
 use crate::sessions::native::wire::peer::Peer;
 
 /// The most tools a turn's line names; the calls of others are counted in all only.
 pub const MAX_NAMES: usize = 32;
 
 /// The most pictures a folded turn shows under its line, then `… N more images`.
-pub const TURN_SHOWN: usize = 6;
+pub const TURN_SHOWN: usize = 12;
 
 /// A finished turn folded to one line, or opened again.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,6 +65,8 @@ pub struct TurnPictures {
     pub shown: Vec<(Image, Option<String>)>,
     /// How many more came, read or not.
     pub more: usize,
+    /// Which of those shown are at point, each in its grid (ADR 0325).
+    pub at_point: AtPoint,
 }
 
 impl TurnPictures {
@@ -242,8 +244,11 @@ impl Rows {
     pub(super) fn turn_pictures_of(&mut self, row: usize) -> Option<RowChange> {
         let anchor = self.turn_of(row)?;
         let rows = self.rows[anchor].worked.as_ref()?.rows.clone();
-        let pictures = TurnPictures::of(&self.rows[rows]);
+        let mut pictures = TurnPictures::of(&self.rows[rows]);
         let worked = self.rows[anchor].worked.as_mut()?;
+        if worked.pictures.shown == pictures.shown {
+            pictures.at_point = worked.pictures.at_point.clone();
+        }
         let changed = worked.pictures != pictures;
         worked.pictures = pictures;
         (changed && worked.folded()).then_some(RowChange::Changed(anchor))

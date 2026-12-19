@@ -110,6 +110,7 @@ pub fn read(job: &Job) -> Images {
     let mut found = Images {
         read: Vec::with_capacity(job.sent.files.len()),
         unread: job.sent.more,
+        at_point: Default::default(),
     };
     for (n, path) in job.sent.files.iter().enumerate() {
         let (source, name, bytes) = if job.live {

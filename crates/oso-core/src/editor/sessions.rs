@@ -18,6 +18,7 @@ use crate::minibuffer::PromptId;
 
 mod docks;
 mod native;
+mod pictures;
 mod side;
 mod trees;
 

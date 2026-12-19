@@ -145,8 +145,8 @@ pub enum UserEvent {
         Box<Result<crate::sessions::images::Kept, String>>,
     ),
     /// The image thread kept these pictures of this native session's transcript, by name, now
-    /// or before (ADR 0231, step 8).
-    PicturesKept(SessionKey, Vec<String>),
+    /// or before (ADR 0231, step 8), and could not keep those after them.
+    PicturesKept(SessionKey, Vec<String>, Vec<String>),
     /// The sent files' reader found what this native session's `SendUserFile` call, by its id,
     /// sent (ADR 0318).
     SentFiles(

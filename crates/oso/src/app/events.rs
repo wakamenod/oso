@@ -209,7 +209,7 @@ impl App {
             UserEvent::StoppedPast(key, past) => self.native_stopped_past(key, *past),
             UserEvent::RemoteLooked(looked) => self.remote_looked(looked),
             UserEvent::ImageKept(key, kept) => self.image_kept(key, *kept),
-            UserEvent::PicturesKept(key, kept) => self.pictures_kept(key, kept),
+            UserEvent::PicturesKept(key, kept, lost) => self.pictures_kept(key, kept, lost),
             UserEvent::SentFiles(key, id, files) => self.sent_files_read(key, &id, *files),
             UserEvent::Adoptable(found) => self.adoptable_found(*found),
             UserEvent::MoveLooked(token, found) => self.move_looked(token, *found),

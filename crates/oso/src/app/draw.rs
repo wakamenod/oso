@@ -58,7 +58,7 @@ pub(super) use pages::PageDrawn;
 pub(super) use pages::{Corner, PageAsk, PageDress, PageShows, PageTell, page_dresses};
 #[cfg(any(unix, windows))]
 pub(super) use thumbs::THUMB_IDS;
-pub(super) use thumbs::{Room, ThumbDrawn, block_key, room_of};
+pub(super) use thumbs::{Room, ThumbDrawn, block_key, grid_key, room_of, rooms_of};
 pub(super) use tiled::composer::below::below_at;
 pub(super) use tiled::composer::pill::pill_at;
 pub(super) use tiled::statuses_into;
@@ -101,6 +101,7 @@ pub(super) struct Cells {
     /// frame showed, for the host after it (ADR 0231, step 8).
     pub(super) thumbs: std::collections::HashMap<u64, ThumbDrawn>,
     pub(super) thumbs_seen: Vec<u64>,
+    no_pixels: thumbs::NoPixels,
     /// Room for where each window's cells start under cards, for the renderer (ADR 0298).
     origins: Vec<(CellRect, [u32; 2])>,
     /// The keys the edge of the float that takes the keys names (ADR 0315).
@@ -259,7 +260,8 @@ pub(super) fn with_frame<R>(
     images::show(&cells.images, &image_lines, &mut list);
     let (mut pictures, mut placed) = (Vec::new(), Vec::new());
     let (thumbs_seen, into) = (&mut cells.thumbs_seen, (&mut pictures, &mut placed));
-    thumbs::row_pictures(editor, &cells.windows, &cells.thumbs, into, thumbs_seen);
+    let thumbs = (&cells.thumbs, &cells.no_pixels);
+    thumbs::row_pictures(editor, &cells.windows, thumbs, into, thumbs_seen);
     thumbs::show(&pictures, &placed, &mut list);
     tiled::composer::pill::panes(&pills, &pill_lines, &mut list);
     tiled::composer::below::panes(&belows, &below_lines, &mut list);

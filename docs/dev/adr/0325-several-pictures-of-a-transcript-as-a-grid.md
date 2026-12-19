@@ -135,6 +135,25 @@ Each brings its tests, its e2e flow and its changes to the API snapshots. None n
 `unsafe`, a process or a new kind of file. A change of design on the way is recorded here, as
 built.
 
+### The grid, as built (PR 2)
+
+- **The keys are the motion commands' own.** `forward-char`, `backward-char`, `next-line` and
+  `previous-line` go among the pictures themselves, instead of keys of the transcript's: a mode's
+  keys come before the person's `[keys]`, so such keys would take back `C-f` or `C-n` on every
+  line of a transcript from a person who binds them otherwise. Whatever key runs the command, and
+  a macro, does the same. With Shift, which selects text, and in an agent's run they move as on
+  any other line.
+- **The tiles are on the buffer,** in `oso-core`, under their block's key, with which one is at
+  point. The motions, a press and the frame read the same ones. The host arranges them and is
+  asked to write the label again when point goes to another picture.
+- **So the keys need the grid to show:** with the pictures off, before every size is read, and
+  where no size of the group could be, there is no block and the label is a line like any other.
+- **A count** does what the key pressed that many times would: what is left past the last picture
+  goes on from the label line's end, and past the first from its start.
+- **The row above or below** is entered at the picture nearest across.
+- **A picture the keeper could not write** is one whose size could not be read.
+- **The folded turn's grid and the call's** are two groups, each with its own picture at point.
+
 ## Consequences
 
 - Six pictures take 107 points where they took about 3,900, and the reply under them stays in
