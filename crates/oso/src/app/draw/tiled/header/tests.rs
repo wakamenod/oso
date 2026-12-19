@@ -135,7 +135,7 @@ fn a_narrow_row_drops_the_mode_then_the_position_and_keeps_the_name() {
 }
 
 /// A region's size follows the position, and a narrow row drops it after the mode and before
-/// the position (ADR 0300, Q5).
+/// the position (ADR 0300, Q5), as a part of one group with it (ADR 0326).
 #[test]
 fn a_region_s_size_follows_the_position_and_drops_before_it() {
     let mut editor = editor(Buffer::from_text("main.txt", "text\nmore\n"), 80);
@@ -154,9 +154,17 @@ fn a_region_s_size_follows_the_position_and_drops_before_it() {
             .map(str::to_owned)
             .collect::<Vec<_>>()
     };
-    assert_eq!(shown(35), ["main.txt", "Fundamental", "2:2", "2L", "7c"]);
-    assert_eq!(shown(34), ["main.txt", "2:2", "2L", "7c"], "the mode first");
-    assert_eq!(shown(21), ["main.txt", "2:2"], "then the region's size");
+    let region = ["2:2", "\u{b7}", "2L", "7c"];
+    assert_eq!(
+        shown(36),
+        [&["main.txt", "Fundamental"], &region[..]].concat()
+    );
+    assert_eq!(
+        shown(35),
+        [&["main.txt"], &region[..]].concat(),
+        "the mode first"
+    );
+    assert_eq!(shown(22), ["main.txt", "2:2"], "then the region's size");
     assert_eq!(shown(14), ["main.txt"], "then the position");
 }
 
@@ -167,11 +175,11 @@ fn a_session_s_note_is_cut_at_its_end_before_the_mode_drops() {
     let status = status_of(&editor);
     let full = text(&header(&status, 100));
     assert!(
-        full.ends_with("   1:0  ctx 3% · 7d 93% · resets 16:30 "),
+        full.ends_with("   ctx 3% · 7d 93% · resets 16:30  1:0 "),
         "{full:?}"
     );
     let cut = text(&header(&status, 45));
-    assert!(cut.ends_with("Session  1:0  ctx 3% · 7d 9… "), "{cut:?}");
+    assert!(cut.ends_with("Session  ctx 3% · 7d 9…  1:0 "), "{cut:?}");
     assert_eq!(cut.chars().count(), 45);
     let narrow = text(&header(&status, 25));
     assert!(
@@ -180,6 +188,36 @@ fn a_session_s_note_is_cut_at_its_end_before_the_mode_drops() {
     );
     assert!(
         narrow.contains("*claude: s*") && narrow.ends_with("1:0 "),
+        "{narrow:?}"
+    );
+}
+
+/// The right group is the state, the position, then where the window belongs, two blanks between
+/// them and a dot between the parts of one; a project and a space of one name are said once (ADR
+/// 0326).
+#[test]
+fn the_right_group_is_in_groups_and_says_one_name_once() {
+    let editor = editor(Buffer::from_text("main.txt", "text\n"), 120);
+    let mut status = status_of(&editor);
+    status.lsp = "rust-analyzer  ".to_owned();
+    status.waits = "waits: server  ".to_owned();
+    status.project = "oso  ".to_owned();
+    status.restricted = "restricted  ";
+    status.space = "colours  ".to_owned();
+    let full = text(&header(&status, 120));
+    assert!(
+        full.ends_with("   rust-analyzer · waits: server  1:0  oso · restricted · colours "),
+        "{full:?}"
+    );
+    status.space = "oso  ".to_owned();
+    let once = text(&header(&status, 120));
+    assert!(once.ends_with("  1:0  oso · restricted "), "{once:?}");
+    assert_eq!(once.chars().count(), 120);
+    // The state of a narrow row drops as before, and what parted it goes with it.
+    let narrow = text(&header(&status, 45));
+    assert!(narrow.chars().count() <= 45, "{narrow:?}");
+    assert!(
+        !narrow.contains("waits") && narrow.ends_with(' '),
         "{narrow:?}"
     );
 }
