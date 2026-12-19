@@ -7,6 +7,7 @@ use super::test_buffers::secret_buffer;
 use super::{Editor, Quit};
 use crate::buffer::{Buffer, Replacement};
 use crate::complete::Candidate;
+use crate::display_map::Preedit;
 use crate::frame::CellRect;
 use crate::frame::{FrameSize, PixelGrid};
 use crate::minibuffer::{Kind, MAX_DEPTH, Outcome, PromptError, Third};
@@ -512,4 +513,23 @@ fn an_agent_s_question_fits_unless_the_frame_cuts_it() {
     editor.ask_for_agent(&long, "exit-now", verbs).unwrap();
     editor.open_waiting_prompt().unwrap();
     assert!(editor.prompt_layout().unwrap().label_cut);
+}
+
+/// An answer a composition scrolled comes back whole once it fits again, and a longer one
+/// leaves no blank cells after its end.
+#[test]
+fn an_answer_that_fits_again_after_a_composition_shows_whole() {
+    let mut editor = editor(3);
+    editor
+        .open_prompt("Find: ", Kind::Text { history: None })
+        .unwrap();
+    type_in_prompt(&mut editor, "text");
+    editor.follow_cursor();
+    let columns = editor.window().size().columns;
+    assert_eq!(editor.window().scroll().left, 0);
+    let composed = "日".repeat(columns / 2);
+    editor.set_preedit(Some(Preedit::new(composed, None)));
+    assert!(editor.window().scroll().left > 0, "to its caret");
+    editor.set_preedit(None);
+    assert_eq!(editor.window().scroll().left, 0);
 }

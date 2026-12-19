@@ -6,7 +6,7 @@
 use super::super::{Editor, Status};
 use crate::buffer::Buffer;
 use crate::display_map::Preedit;
-use crate::frame::{CellRect, FloatFamily, PixelGrid};
+use crate::frame::{CellRect, FloatFamily, FrameSize, PixelGrid, Way};
 use crate::window::ViewSize;
 
 /// An editor of 40 lines whose searches are literal, under toasts.
@@ -148,4 +148,113 @@ fn a_composition_and_its_candidates_are_in_the_card() {
     let mut positions = Vec::new();
     assert_eq!(editor.preedit_layout(grid, &mut positions), Some(cell(at)));
     assert_eq!(positions, [0.0, 20.0]);
+}
+
+/// Over a selected page the line is on the page's ask line, its cells the input method's too
+/// (ADR 0323, B2e).
+#[test]
+fn over_a_page_the_card_is_on_its_ask_line() {
+    let mut editor = editor();
+    let page = editor.add_page_buffer("*web: example.com*");
+    editor.show(page);
+    search(&mut editor, "x");
+    let text = editor.tiled_regions().text;
+    let line = CellRect {
+        row: text.row + text.rows - 1,
+        column: text.column + 2,
+        rows: 1,
+        columns: text.columns - 4,
+    };
+    assert_eq!(editor.search_card(), Some(line));
+    let said = status(&editor).search;
+    assert!(said.contains("I-search: x"), "{said}");
+    editor.set_preedit(Some(Preedit::new("日".into(), None)));
+    let grid = PixelGrid::new(8.0, 16.0);
+    let area = editor.cursor_area(grid).expect("the cell composed at");
+    assert_eq!(area.y, grid.rect(line).y);
+}
+
+/// On a card too narrow for the line, what was typed shows and the label gives way, saying
+/// still that the search fails (ADR 0301, B2e). What the echo line says, as `get-state` gives
+/// it, is whole.
+#[test]
+fn a_narrow_card_shows_what_was_typed_and_that_it_fails() {
+    let mut editor = editor();
+    editor.isearch_begin(false, true);
+    editor.isearch_add("zq");
+    drain(&mut editor);
+    let whole = "Failing regexp I-search: zq [0/0]";
+    for (columns, line) in [
+        (40, whole),
+        (33, whole),
+        // The label is whole while the string has its 8 cells, then cut.
+        (32, "Failing regexp I-searc… zq [0/0]"),
+        (19, "Failing r… zq [0/0]"),
+        (17, "Failing… zq [0/0]"),
+        (16, "✕ zq [0/0]"),
+        (6, "✕ zq"),
+    ] {
+        editor.set_frame_size(FrameSize {
+            rows: 24,
+            columns: columns + 4,
+        });
+        assert_eq!(editor.search_card().expect("a card").columns, columns);
+        assert_eq!(status(&editor).search, line, "{columns}");
+        assert_eq!(status(&editor).echo, whole, "{columns}");
+    }
+    // Of a longer string its end shows, and what is composed after it.
+    editor.isearch_add("0123456789abcdef");
+    drain(&mut editor);
+    editor.set_frame_size(FrameSize {
+        rows: 24,
+        columns: 23,
+    });
+    assert_eq!(status(&editor).search, "Failing r… …9abcdef");
+    editor.set_preedit(Some(Preedit::new("日".into(), None)));
+    let said = status(&editor);
+    assert_eq!(said.search, "Failing r… …bcdef日");
+    let composed = said.search_composed.expect("where it composes");
+    assert_eq!(&said.search[composed], "日");
+}
+
+/// The frame has no echo row under toasts, its windows taking it, and one again once the
+/// setting goes; a small one has its header longer (ADR 0301, B2).
+#[test]
+fn under_toasts_the_windows_take_the_echo_row() {
+    let mut editor = editor();
+    for rows in [1, 2, 3, 24] {
+        editor.set_toasts(true);
+        editor.set_frame_size(FrameSize { rows, columns: 80 });
+        let regions = *editor.frame().regions(editor.tiled().0.id()).unwrap();
+        assert_eq!(editor.frame().echo.rows, 0);
+        assert_eq!(regions.header.rows, usize::from(rows > 1), "{rows}");
+        assert_eq!(regions.text.rows + regions.header.rows, rows);
+        let size = editor.window().size();
+        assert_eq!(size.rows, regions.text.rows);
+        editor.set_toasts(false);
+        assert_eq!(editor.frame().size().rows, rows, "as large a frame");
+        let echo = editor.frame().echo;
+        assert_eq!(
+            (echo.row + echo.rows, echo.rows),
+            (rows, usize::from(rows > 1))
+        );
+        if rows > 2 {
+            assert_eq!(editor.window().size().rows, size.rows - 1);
+        }
+    }
+}
+
+/// However a frame of split windows shrinks, the selected window has a header for its warnings,
+/// as no echo row has them, but in a frame of one row (ADR 0301, B2).
+#[test]
+fn under_toasts_a_shrunk_split_keeps_the_selected_window_s_header() {
+    let mut editor = editor();
+    editor.split_window(Way::Down, true).unwrap();
+    editor.split_window(Way::Down, true).unwrap();
+    for rows in (1..24).rev() {
+        editor.set_frame_size(FrameSize { rows, columns: 80 });
+        let regions = *editor.frame().regions(editor.tiled().0.id()).unwrap();
+        assert_eq!(regions.header.rows, usize::from(rows > 1), "{rows} rows");
+        assert!(regions.text.rows > 0, "{rows} rows");
+    }
 }

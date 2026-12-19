@@ -357,3 +357,28 @@ fn wait_for_file(path: &Path, expected: &[u8]) {
         thread::sleep(Duration::from_millis(20));
     }
 }
+
+/// Under `[ui] messages = "toast"` the windows take the echo row's cells, at once when the file
+/// changes, and give them back under `"echo"` (ADR 0301, B2e). What `get-state` says of the
+/// messages and prompts stays.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn under_toasts_the_window_takes_the_echo_row_and_gives_it_back() {
+    let (scratch, config) = with_config("echo-row", b"[ui]\nmessages = \"echo\"\n");
+    let file = scratch.write("notes.txt", b"one\ntwo\n");
+    let mut app = App::start_with_config(Some(&file), scratch.path(), &config);
+    app.wait_until_ready();
+    let rows = |state: &Value| state["window"]["rows"].as_u64().expect("the window's rows");
+    let under_echo = rows(&app.state());
+    replace(&config, "[ui]\nmessages = \"toast\"\n");
+    // A row, or two where the gap over it under cards makes one more.
+    app.wait_for("the echo row's cells", |state| rows(state) > under_echo);
+    app.send_keys("C-g");
+    assert_eq!(app.state()["echo"], "Quit", "as under echo");
+    app.send_keys("M-g g");
+    assert_eq!(app.state()["prompts"].as_array().map(Vec::len), Some(1));
+    app.send_keys("2 RET");
+    assert_eq!(cursor(&app.state()), (1, 0));
+    replace(&config, "[ui]\nmessages = \"echo\"\n");
+    app.wait_for("the row back", |state| rows(state) == under_echo);
+}

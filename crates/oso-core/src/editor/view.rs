@@ -471,6 +471,7 @@ impl Editor {
         // The window is borrowed from the whole editor, so the preedit steps out.
         let (preedit, preview) = self.preedit_out(index);
         let heights = self.row_heights();
+        let answer = index == self.selected && !self.prompts.is_empty();
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
         let before = (window.scroll(), window.vscroll());
@@ -481,6 +482,9 @@ impl Editor {
         // (ADR 0103); a top they moved is found again, while the budget lasts.
         window.realize(&display, window.selections.primary().cursor, 0);
         let shown = preedit.as_ref().or(preview.as_ref());
+        if answer {
+            sideways::back_to_the_end(window, &display, shown);
+        }
         follow_in(window, (&display, heights), shown);
         while window.realize_view(&display) {
             follow_in(window, (&display, heights), shown);

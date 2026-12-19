@@ -3,8 +3,29 @@
 //!
 //! Must not depend on: `command` or `keymap`; the rule it applies is a pure function.
 
-use crate::editor::Editor;
-use crate::window::{self, Scroll, WindowId};
+use crate::display_map::DisplaySnapshot;
+use crate::editor::{Editor, Preedit};
+use crate::window::{self, Scroll, Window, WindowId};
+
+/// Scrolls `window`, a prompt's, back where it leaves blank cells after its answer, with
+/// `preedit` in it, so that an answer that fits again, as after a composition, shows whole.
+pub(super) fn back_to_the_end(
+    window: &mut Window,
+    display: &DisplaySnapshot,
+    preedit: Option<&Preedit>,
+) {
+    let scroll = window.scroll();
+    if scroll.left == 0 || window.rows(display).wrapped() {
+        return;
+    }
+    let row = window.cursor_point(display).row;
+    // And a cell for the cursor at its end.
+    let cells = display.row_cells(row) + preedit.map_or(0, Preedit::cells) + 1;
+    let left = cells.saturating_sub(window.size().columns);
+    if left < scroll.left {
+        window.set_scroll(Scroll { left, ..scroll });
+    }
+}
 
 impl Editor {
     /// Scrolls the view of the tiled window `id` by `columns` (toward the ends of lines if

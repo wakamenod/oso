@@ -19,8 +19,8 @@
 use std::fmt::Write;
 use std::ops::Range;
 
-pub(super) use self::cut::keep_end;
-use self::cut::{keep_end_from, keep_middle_from, keep_start_from, push_cut, text_cells};
+pub(super) use self::cut::{keep_end, keep_end_from, keep_start_from};
+use self::cut::{keep_middle_from, push_cut, text_cells};
 pub use self::parts::StateSplit;
 use self::state::{StateAt, push_copy_state, push_state};
 use super::Editor;
@@ -163,7 +163,8 @@ pub struct Status {
     /// Its modeline is drawn active (ADR 0112): the window is the selected one, or the host of
     /// the docked one that is (ADR 0170), and no prompt is open.
     pub selected: bool,
-    /// A frame has no modeline, so the echo row has its warnings.
+    /// A frame has no modeline, so the echo row has its warnings. Under toasts only a frame of
+    /// one row has none, which has no echo row either (ADR 0301, B2).
     warnings_on_echo_row: bool,
     /// [`Self::echo`] is a message or a jump's line, which a toast may show (ADR 0301): not
     /// keys in progress, an undo's progress or isearch's line.

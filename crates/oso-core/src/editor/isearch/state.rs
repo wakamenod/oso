@@ -16,7 +16,23 @@ use crate::buffer::BufferId;
 use crate::search::{self, CompileError, Find, MAX_QUERY_CHARS, Needle, On, Prepared};
 use crate::window::Place;
 
+use crate::editor::Preedit;
 use crate::editor::migemo::{Cache, Migemo, Sought};
+use crate::editor::status::{keep_end_from, keep_start_from};
+use crate::minibuffer::{cells_of, cut_to};
+
+/// What the echo line starts with while migemo searches (ADR 0116).
+const MIGEMO: &str = "[migemo] ";
+
+/// The first word of a failing search's label.
+const FAILING: &str = "Failing";
+
+/// The fewest cells the search card keeps for the string, as a prompt keeps for its answer.
+const STRING_LEAST: usize = 8;
+
+/// The fewest cells what comes after the string is cut to on the search card: in fewer it would
+/// say nothing.
+const TAIL_LEAST: usize = 5;
 
 /// The most steps `DEL` can go back. The oldest go first.
 const MAX_STEPS: usize = 4096;
@@ -244,8 +260,62 @@ impl Isearch {
     /// and `[migemo]` before them while migemo searches (ADR 0116).
     pub(super) fn write_head(&self, out: &mut String) {
         if self.migemo() {
-            out.push_str("[migemo] ");
+            out.push_str(MIGEMO);
         }
+        self.write_label(out);
+        out.push_str(&self.string);
+    }
+
+    /// The search card's line in `columns` cells: the echo line where that fits, and otherwise
+    /// cut as a page's ask line is (ADR 0323), so that what was typed shows, with `preedit`
+    /// after it. The label gives way first, `[migemo]` and then its end, until the string has
+    /// [`STRING_LEAST`]; then the string's start, and what comes after it last of all shows in
+    /// the cells left. A failing search says so in any width: by its label's first word, or by
+    /// `✕` where that has no room. Returns where text is composed, empty while none is.
+    pub(super) fn write_on_card(
+        &self,
+        columns: usize,
+        preedit: Option<&Preedit>,
+        out: &mut String,
+    ) -> Range<usize> {
+        let room = columns.saturating_sub(STRING_LEAST);
+        let mut label = String::new();
+        self.write_label(&mut label);
+        if self.migemo() && cells_of(&label) + cells_of(MIGEMO) <= room {
+            out.push_str(MIGEMO);
+        }
+        if cells_of(&label) <= room {
+            out.push_str(&label);
+        } else {
+            // A blank after the `…`, which the label's own end no longer gives.
+            let (shown, cut) = cut_to(&label, room.saturating_sub(1));
+            if self.failing && !shown.starts_with(FAILING) {
+                out.push_str("✕ ");
+            } else if !shown.is_empty() {
+                out.extend([shown, cut, " "]);
+            }
+        }
+        let composing = preedit.map_or(0, Preedit::cells);
+        let left = columns.saturating_sub(cells_of(out));
+        let start = out.len();
+        out.push_str(&self.string);
+        keep_end_from(out, start, left.saturating_sub(composing));
+        let at = out.len();
+        out.push_str(preedit.map_or("", Preedit::text));
+        let composed = at..out.len();
+        let left = columns.saturating_sub(cells_of(out));
+        let tail = out.len();
+        self.write_tail(out);
+        if cells_of(&out[tail..]) > left && left < TAIL_LEAST {
+            out.truncate(tail);
+        } else {
+            keep_start_from(out, tail, left);
+        }
+        composed
+    }
+
+    /// What the echo line says before the string: `Failing regexp I-search: `.
+    fn write_label(&self, out: &mut String) {
         let start = out.len();
         let mut word = |word: &str| {
             if out.len() > start {
@@ -276,7 +346,6 @@ impl Isearch {
         // Every word is ASCII.
         out[start..=start].make_ascii_uppercase();
         out.push_str(": ");
-        out.push_str(&self.string);
     }
 
     /// The echo line after the string: ` [3/17]`.

@@ -1,11 +1,11 @@
 //! A message as a toast under `[ui] messages = "toast"` (ADR 0301, B1): one small float at the
 //! top right of its anchor, the tell's (ADR 0315), or at its bottom right while the primary
-//! cursor's cell is under it, which shows what the echo row would say, wrapped to two rows.
+//! cursor's cell is under it, which shows what the echo line says, wrapped to two rows.
 //! An error's edge and mark are in the error face. Keys in progress and an undo's progress show
 //! the same way in the keys tell (ADR 0301, B2): at the anchor's bottom left, just above the key
 //! list while it shows, or at its top left while the cursor's row is one of its rows. A jump's
-//! line shows where a message does, away from the line labels at the left. The echo row keeps
-//! isearch's line.
+//! line shows where a message does, away from the line labels at the left. The frame has no echo
+//! row then, so a message its anchor's rows do not hold is cut to those it has, with `…`.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
@@ -94,7 +94,7 @@ impl Toast {
     /// The toast `status`'s echo line shows as, if one does: under `[ui] messages = "toast"`,
     /// `toasts`, while the echo line is a message or a jump's line, or keys in progress or an
     /// undo's progress in the keys tell, unless the selected window shows a page, which has no
-    /// header and which a float would freeze, where the echo row says it (ADR 0315, Q7).
+    /// header and which a float would freeze, where a chip over it does (ADR 0323).
     /// `cells` give the frame's looks, and the rows of the selected tiled window and the buffer
     /// float, for where the cursor is; `key_list` is the key list after a prefix while it shows,
     /// which the keys tell goes above.
@@ -108,7 +108,7 @@ impl Toast {
         if !cells.looks.toasts || !(message || status.echo_is_tell()) {
             return None;
         }
-        if on_echo_row(editor) {
+        if over_page(editor) {
             return Self::on_page(editor, status);
         }
         let anchor = beside_card(editor.float_anchor(FloatFamily::Tell), editor.search_card());
@@ -136,17 +136,19 @@ impl Toast {
     /// tell (ADR 0323): in the page's text below its first row, the status chip's, a message at
     /// the top right and a tell at the bottom left. A chip over the live page shows it, so the
     /// frame draws it under the page's view, where only a capture sees it. Its error's mark is
-    /// text, as a chip draws no image (D2). Above the ask line while a prompt reads there.
+    /// text, as a chip draws no image (D2). Above the ask line while a prompt or a search reads
+    /// there, or in its place until the next key on a page with no row between.
     pub(in crate::app) fn on_page(editor: &Editor, status: &Status) -> Option<Self> {
         let message = status.echo_is_message();
-        if !editor.toasts() || !(message || status.echo_is_tell()) || !on_echo_row(editor) {
+        if !editor.toasts() || !(message || status.echo_is_tell()) || !over_page(editor) {
             return None;
         }
         let text = editor.tiled_regions().text;
-        let ask = usize::from(editor.prompt_on_ask_line());
+        let ask = usize::from(ask_line(editor).is_some());
+        let below = text.rows.saturating_sub(1);
         let anchor = CellRect {
             row: text.row + 1,
-            rows: text.rows.saturating_sub(1 + ask),
+            rows: below.saturating_sub(ask).max(below.min(1)),
             ..text
         };
         let error = message && status.echo_error;
@@ -205,8 +207,8 @@ impl Toast {
             .max(LEAST)
             .min(anchor.columns.saturating_sub(1));
         let room = most.checked_sub(2).filter(|&room| room > taken)?;
-        let (rows, count, cut, widest) = wrap(text, room, taken);
-        if count == 0 || anchor.rows < count {
+        let (rows, count, cut, widest) = wrap(text, (room, anchor.rows.min(ROWS)), taken);
+        if count == 0 {
             return None;
         }
         let outer_columns = widest + 2;
@@ -320,6 +322,16 @@ impl<'a> ToastSpans<'a> {
     }
 }
 
+/// Where the frame's cell `(0, 0)` is on the grid a toast is drawn on under cards: its
+/// anchor's, the page's over a selected page, so that the frame's is under its chip.
+pub(super) fn origin(editor: &Editor) -> [u32; 2] {
+    if over_page(editor) {
+        let text = editor.tiled_regions().text;
+        return editor.frame().origin_at(text.row, text.column);
+    }
+    editor.float_origin(FloatFamily::Tell)
+}
+
 /// Whether a pane is a toast's over a selected page, which a chip over the live page shows:
 /// it does not cover the page, which stays live (ADR 0323).
 pub(super) fn under_a_chip(id: PaneId) -> bool {
@@ -397,8 +409,25 @@ pub(super) fn panes<'a>(
 
 /// Whether the selected window shows a page and no buffer float holds the keys, where a toast
 /// is a chip over the live page (ADR 0323), as a float would freeze it (ADR 0315, Q7).
-fn on_echo_row(editor: &Editor) -> bool {
+fn over_page(editor: &Editor) -> bool {
     editor.buffer_float_layout().is_none() && editor.tiled().1.is_page()
+}
+
+/// The cells of the selected page's ask line, while a prompt or a search reads there.
+pub(super) fn ask_line(editor: &Editor) -> Option<CellRect> {
+    if editor.prompt_on_ask_line() {
+        return editor.prompt_layout().map(|layout| layout.regions.outer);
+    }
+    editor.search_card().filter(|_| over_page(editor))
+}
+
+/// Whether a toast over the selected page takes the ask line until the next key, as the page has
+/// no other row for it: a message says why an ask went on, so it comes first.
+pub(super) fn takes_ask_line(editor: &Editor, status: &Status) -> bool {
+    ask_line(editor).is_some_and(|line| {
+        Toast::on_page(editor, status)
+            .is_some_and(|toast| toast.outer.row + toast.outer.rows > line.row)
+    })
 }
 
 /// The primary cursor's cells, in the buffer float that holds the keys, or else in the selected
@@ -450,10 +479,14 @@ fn cells_of(text: &str) -> usize {
 }
 
 /// `text` in rows of at most `columns` cells, the first after `taken` cells, each ending after
-/// its last space where a word would not fit, and at most [`ROWS`]: their byte ranges, how many,
+/// its last space where a word would not fit, and at most `most`: their byte ranges, how many,
 /// whether text is left out, and the widest row's cells, `taken` included. A last row that
 /// leaves text out keeps a cell for `…`.
-fn wrap(text: &str, columns: usize, taken: usize) -> ([Range<usize>; ROWS], usize, bool, usize) {
+fn wrap(
+    text: &str,
+    (columns, most): (usize, usize),
+    taken: usize,
+) -> ([Range<usize>; ROWS], usize, bool, usize) {
     // A cluster: its bytes, its cells, and whether it is a space a row may end after.
     struct Piece {
         bytes: Range<usize>,
@@ -462,7 +495,7 @@ fn wrap(text: &str, columns: usize, taken: usize) -> ([Range<usize>; ROWS], usiz
     }
     // Only what two rows can hold is looked at, however long the message.
     let mut seen = 0;
-    let room = ROWS * columns;
+    let room = most * columns;
     let pieces: Vec<Piece> = text_clusters(text, 0)
         .take_while(|cluster| {
             let fits = seen <= room;
@@ -479,7 +512,7 @@ fn wrap(text: &str, columns: usize, taken: usize) -> ([Range<usize>; ROWS], usiz
     let mut spans = [0..0, 0..0];
     let mut count = 0;
     let mut next = 0;
-    while next < pieces.len() && count < ROWS {
+    while next < pieces.len() && count < most {
         let width = columns.saturating_sub(if count == 0 { taken } else { 0 });
         let (first, mut end, mut used, mut after_space) = (next, next, 0, None);
         while end < pieces.len() && used + pieces[end].cells <= width {
@@ -490,7 +523,7 @@ fn wrap(text: &str, columns: usize, taken: usize) -> ([Range<usize>; ROWS], usiz
             }
         }
         // A word that would not fit goes to the next row, where there is one.
-        if end < pieces.len() && count + 1 < ROWS {
+        if end < pieces.len() && count + 1 < most {
             end = after_space.filter(|&at| at > first).unwrap_or(end);
         }
         // A cluster wider than the row goes in anyway, cut by the pane.

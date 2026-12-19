@@ -21,9 +21,12 @@
 //!   warnings, and a message or a tell shows in a toast's chip of its own, at the cells its
 //!   toast takes in the page's window, and a one-row ask on the ask line's (ADR 0323).
 
+use std::borrow::Cow;
+
 use oso_core::buffer::PageSecurity;
 use oso_core::editor::{Editor, Status};
 use oso_core::frame::CellRect;
+use oso_core::minibuffer::{cells_of, cut_to};
 use oso_core::window::WindowId;
 use oso_render::Face;
 
@@ -140,14 +143,16 @@ pub(in crate::app) fn page_dresses(
             };
             Some((Corner::TopRight, selected_chip(status, warnings, insecure)))
         } else {
-            Some((Corner::TopLeft, name_pill(buffer.name(), status, insecure)))
+            let columns = (editor.frame().regions(*id)).map_or(0, |regions| regions.text.columns);
+            let pill = name_pill(buffer.name(), status, insecure, columns);
+            Some((Corner::TopLeft, pill))
         };
         out.push(PageDress {
             window: *id,
             dimmed: dim > 0.0 && undocked >= 2 && !is_in_use(editor, in_use, *id),
             chip: chip.filter(|(_, spans)| !spans.is_empty()),
             tell: selected.then(|| page_tell(editor, status)).flatten(),
-            ask: selected.then(|| page_ask(editor, cells)).flatten(),
+            ask: selected.then(|| page_ask(editor, status, cells)).flatten(),
         });
     }
 }
@@ -180,12 +185,37 @@ fn selected_chip(status: &Status, warnings: &str, insecure: bool) -> Vec<(String
 }
 
 /// A window not selected's pill: its buffer's name, and oso's words where the page is not plain
-/// `https`.
-fn name_pill(name: &str, status: &Status, insecure: bool) -> Vec<(String, Face)> {
+/// `https`. On a page of `columns` too narrow for both, the words never give way (ADR 0313,
+/// section 1): the name is cut from its start, as a site is, or left out, and the words are cut,
+/// with `…`, only where they have no room alone.
+fn name_pill(name: &str, status: &Status, insecure: bool, columns: usize) -> Vec<(String, Face)> {
     let [words, ..] = status.page_parts();
-    let words = if insecure { words.0 } else { "" };
-    trimmed(&[(name, Face::Float), (words, Face::Warning)])
+    let words = if insecure { words.0.trim() } else { "" };
+    // Less a cell of page and one of the pill at each side.
+    let room = columns.saturating_sub(4);
+    let (shown, cut) = cut_to(words, room);
+    let words = [if words.is_empty() { "" } else { "  " }, shown, cut].concat();
+    let name = keep_end(name, room.saturating_sub(cells_of(&words)));
+    trimmed(&[(&name, Face::Float), (&words, Face::Warning)])
 }
+
+/// The end of `name` in `cells` cells, after a `…` where its start is cut, or nothing where
+/// fewer than [`NAME_LEAST`] would show.
+fn keep_end(name: &str, cells: usize) -> Cow<'_, str> {
+    if cells_of(name) <= cells {
+        return name.into();
+    }
+    if cells < NAME_LEAST {
+        return "".into();
+    }
+    let end = (name.char_indices().map(|(at, _)| &name[at..]))
+        .find(|end| cells_of(end) < cells)
+        .unwrap_or_default();
+    format!("…{end}").into()
+}
+
+/// The fewest cells a cut name is shown in.
+const NAME_LEAST: usize = 6;
 
 /// `spans` as owned text, the empty ones left out, with no blank before the first nor after the
 /// last, and a span's leading blanks left out after one that ends in its own, so that two

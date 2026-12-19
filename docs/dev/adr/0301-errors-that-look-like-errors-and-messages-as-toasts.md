@@ -5,7 +5,8 @@
   same for a page, until floats draw over it) and 0314 (the same, as a page's window has no
   header row); amended by 0323 (under "toast", a selected page's tells and one-row asks are
   chips over the live page, and B2 goes ahead). B1 built (2026-12-14, ADR 0315 step 8a); A2
-  built (2026-12-18); B2a built (2026-12-18); B2b built (2026-12-19)
+  built (2026-12-18); B2a built (2026-12-18); B2b built (2026-12-19);
+  B2e built (2026-12-19)
 - Date: 2026-12-13
 
 ## Context
@@ -261,6 +262,34 @@ through the orchestrator).
   `Status::search_composed`. `get-state`'s `echo` and the agent channel are unchanged.
 - **e2e:** `isearch.rs` gains a flow under toasts: a Japanese composition's cell is on the
   window's last text row, `echo` is as it was, and a commit searches.
+
+### B2e: no echo row (2026-12-19)
+
+- **Under `"toast"` the frame has no echo row,** on one grid of cells or as cards, where the gap
+  over the row goes too, and the windows take its cells. `Editor::set_toasts` lays the frame out
+  again when the setting changes, so a change applies at once, and the row is back under
+  `"echo"`. `FrameLayout::echo` is then a rectangle of no rows at the frame's bottom.
+- **A small frame** follows "Changes to accepted ADRs": two rows hold a header and text, and
+  the header has the warnings; one row holds text. However a frame of split windows shrinks,
+  the selected one keeps its header, so none needs the row for its warnings. (The plan for B2's
+  steps, in no ADR, had kept the row in a frame too short for a header. There is no such frame
+  but that of one row, which never had an echo row.)
+- **A message its anchor has no rows for,** as in a window of one text row, is cut to the rows
+  there are, with `…`. Before, one of two rows there went on the echo row. `*Messages*` has what
+  `Editor::message` and `Editor::error` say whole, but by ADR 0056 not what `Editor::echo` and
+  `Editor::echo_error` say, as an undefined key's message, which may quote what was typed.
+- **A search card too narrow for its line** keeps what was typed, which B2b cut off at the
+  line's end. `[migemo]` goes first, then the label is cut with `…` until the string has 8
+  cells, as on a page's ask line (ADR 0323), then the string's start; the count has what is
+  left, and a longer reason is cut with `…`. A failing search says so in any width, by the
+  label's first word or, where that has no room, by `✕`. `get-state`'s `echo` is whole.
+- **What shows nowhere:** a message in a frame of one row whose window shows a page, as the
+  status chip has that row, or in a frame too narrow for a letter and the toast's sides.
+  Neither frame is of use, and the first had no echo row before.
+- **Over a selected page** the rest of what read on the row is in ADR 0323's "B2e".
+- **Public API:** unchanged. No `unsafe`, dependency or asset.
+- **e2e:** `config.rs` gains a flow: the window takes the row when the file says `"toast"`, what
+  `get-state` says of messages and prompts stays, and the row comes back with `"echo"`.
 
 ## Verification without window runs on the MacBook
 

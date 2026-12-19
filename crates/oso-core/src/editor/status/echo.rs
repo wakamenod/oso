@@ -40,7 +40,7 @@ impl Editor {
         status.search.clear();
         status.search_composed = None;
         if let Some(card) = self.search_card() {
-            status.search_composed = self.write_isearch_line(card.columns, &mut status.search);
+            status.search_composed = self.write_isearch_card(card.columns, &mut status.search);
             self.write_replace_line(&mut status.search);
         }
     }

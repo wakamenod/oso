@@ -176,11 +176,7 @@ pub(super) fn covered(
         };
         // A toast over the page, and an ask on its ask line, are under chips, which show them
         // over the live page (ADR 0323).
-        let ask = (editor
-            .prompt_on_ask_line()
-            .then(|| editor.prompt_layout())
-            .flatten())
-        .map(|layout| super::float::ask_panel(layout.regions.outer));
+        let ask = super::toast::ask_line(editor).map(super::float::ask_panel);
         let under_the_ask =
             |pane: &Pane<'_>| ask.is_some_and(|ask| within(pane.region, ask) == pane.region);
         let floats = (list.iter())

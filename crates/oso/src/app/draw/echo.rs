@@ -1,7 +1,8 @@
 //! The echo area: its line, and in isearch what an input method is composing after the search
 //! string, underlined as in a buffer, with what the line says after it (ADR 0158). Under
 //! `[ui] messages = "toast"`, isearch's and query-replace's line goes in the search card, at
-//! the window's bottom, composition and all (ADR 0301, B2b), and the row keeps its warnings.
+//! the window's bottom, composition and all (ADR 0301, B2b), over a selected page on its ask
+//! line (ADR 0323), and the frame has no row.
 //!
 //! Must not depend on: key presses or commands; it reads what `Status` says.
 
@@ -111,12 +112,11 @@ pub(super) fn lines<'a>(spans: &'a [Span<'a>; 6]) -> [&'a [Span<'a>]; 4] {
 }
 
 /// Whether the innermost prompt reads on the echo row and what the row says takes it until the
-/// next key, as a message takes isearch's line (ADR 0315, Q7). Not what a toast over the page
-/// says, which leaves the row to the prompt (ADR 0323).
+/// next key, as a message takes isearch's line (ADR 0315, Q7); or on a page's ask line, where a
+/// toast takes it only on a page with no other row for it (ADR 0323).
 pub(super) fn prompt_hidden(editor: &Editor, status: &Status) -> bool {
-    editor.prompt_on_echo_row()
-        && !status.echo.is_empty()
-        && super::toast::Toast::on_page(editor, status).is_none()
+    (editor.prompt_on_echo_row() && !status.echo.is_empty())
+        || (editor.prompt_on_ask_line() && super::toast::takes_ask_line(editor, status))
 }
 
 /// The echo area's panes, none while a prompt reads there, and the search card's while it
@@ -130,13 +130,15 @@ pub(super) fn panes<'a>(
 ) {
     let (row, card_lines) = lines.split_at(2);
     let card = editor.search_card();
-    if let Some(card) = card {
+    let on_page = super::toast::ask_line(editor).is_some();
+    if let Some(card) = card.filter(|_| !super::toast::takes_ask_line(editor, status)) {
         let composing = status
             .search_composed
             .as_ref()
             .is_some_and(|range| !range.is_empty());
         let preedit = editor.preedit().filter(|_| composing);
-        let origin = Some(editor.float_origin(FloatFamily::Card));
+        // On a page's ask line it is on the page's grid, as the cells around it are.
+        let origin = (!on_page).then(|| editor.float_origin(FloatFamily::Card));
         card_panel(card, origin, list);
         let place = (card, CARD_TEXT, origin, CARD);
         line_panes(place, (card_lines, preedit), marks_as_text, list);

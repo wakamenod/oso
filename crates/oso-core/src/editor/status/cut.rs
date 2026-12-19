@@ -24,7 +24,7 @@ pub(super) fn push_cut_from(out: &mut String, start: usize, name: &str, cells: u
 /// more than `cells` cells, so that its start shows; a cluster stays whole. It is measured as one
 /// span, as it is drawn: a mark at a text's start joins a space before it in the same span, and
 /// what the mark's cluster then holds can take other cells than the text alone would.
-pub(super) fn keep_start_from(out: &mut String, start: usize, cells: usize) {
+pub(in crate::editor) fn keep_start_from(out: &mut String, start: usize, cells: usize) {
     let mut used = 0;
     let mut keep = 0;
     let cut = text_clusters(&out[start..], 0).find_map(|cluster| {
@@ -65,7 +65,7 @@ pub(in crate::editor) fn keep_end(out: &mut String, cells: usize) {
 }
 
 /// As [`keep_end`], for what `out` holds from the byte `start` on.
-pub(super) fn keep_end_from(out: &mut String, start: usize, cells: usize) {
+pub(in crate::editor) fn keep_end_from(out: &mut String, start: usize, cells: usize) {
     let all = text_cells(&out[start..]);
     if all <= cells {
         return;

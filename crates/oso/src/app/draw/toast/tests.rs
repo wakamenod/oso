@@ -109,6 +109,23 @@ fn past_two_rows_it_is_cut_and_keeps_a_cell_for_the_mark_of_the_cut() {
     assert!(toast.inner.columns <= 38);
 }
 
+/// In an anchor of one row, as a window of two has, a message of two rows is cut to one with
+/// `…`, as there is no echo row to say it (ADR 0301, B2e).
+#[test]
+fn an_anchor_of_one_row_cuts_the_message_to_it() {
+    let one = CellRect { rows: 1, ..ANCHOR };
+    let text = "one two three four five six seven eight nine ten eleven";
+    let toast = Toast::placed(one, (text, 2), None).unwrap();
+    assert_eq!((toast.outer.row, toast.count, toast.cut), (1, 1, true));
+    assert!(rows(&toast, text)[0].starts_with("one two three four five"));
+    assert!(toast.inner.columns <= 38);
+    let spans = toast.spans(text);
+    let said: String = spans.lines()[0].iter().map(|span| span.text).collect();
+    assert!(said.ends_with('…'), "{said}");
+    let none = CellRect { rows: 0, ..ANCHOR };
+    assert!(Toast::placed(none, (text, 0), None).is_none());
+}
+
 #[test]
 fn an_errors_mark_takes_cells_on_the_first_row() {
     let text = "x".repeat(36);
