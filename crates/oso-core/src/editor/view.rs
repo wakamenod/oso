@@ -11,20 +11,16 @@ use crate::buffer::Buffer;
 use crate::display_map::wrap_map::RowHeights;
 use crate::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
 use crate::frame::{
-    self, Cards, CellRect, FLOAT_EDGE, FloatFamily, FrameLayout, FrameSize, LIST_COLUMNS,
-    PROMPT_COLUMNS, PixelGrid, TELL_COLUMNS, WindowLine, WindowRegions,
+    self, Cards, CellRect, FloatFamily, FrameLayout, FrameSize, LIST_COLUMNS, PROMPT_COLUMNS,
+    PixelGrid, TELL_COLUMNS, WindowLine, WindowRegions,
 };
 use crate::motion;
 use crate::selection::{MarkActive, SelectionSet};
 use crate::window::{self, Screen, Scroll, ViewSize, ViewTop, Window, WindowId};
 
-/// The fewest rows of text a window gives an ask's float on it (ADR 0315): a prompt's with one
-/// row of label, unsqueezed, its padding, gap and answer's row. In fewer, as a docked
-/// composer's, it goes on the editing area.
-const ASK_ROWS: usize = 5;
-
 #[cfg(test)]
 mod anchor_tests;
+mod anchors;
 #[cfg(test)]
 mod cards_tests;
 #[cfg(test)]
@@ -227,7 +223,8 @@ impl Editor {
 
     /// The rectangle a float of `family` is placed in, its anchor (ADR 0315). An ask's is the
     /// selected window, or the one beneath the prompts, where it has room for the float; a
-    /// view's, or an ask's without that room, the editing area. A request's is an ask's, the
+    /// view's, or an ask's without that room, the editing area; a completion's is wider than its
+    /// window instead ([`Self::completion_anchor`]). A request's is an ask's, the
     /// window beneath it being the one it is about (ADR 0310). A tell's is the buffer float's
     /// inner cells while it shows and holds the keys, and otherwise as an ask's (ADR 0301); a
     /// card's as a tell's (ADR 0117).
@@ -235,52 +232,10 @@ impl Editor {
         match family {
             FloatFamily::Ask | FloatFamily::Request => self.ask_anchor(PROMPT_COLUMNS),
             FloatFamily::List => self.ask_anchor(LIST_COLUMNS),
+            FloatFamily::Completion => self.completion_anchor(),
             FloatFamily::View => self.editing_area(),
             FloatFamily::Tell | FloatFamily::Card => (self.buffer_float_layout())
                 .map_or_else(|| self.ask_anchor(TELL_COLUMNS), |float| float.inner),
-        }
-    }
-
-    /// The selected tiled window's gutter and text, under its header and above its modeline,
-    /// as floats centre on both (ADR 0097, ADR 0315), while they have `least` columns and
-    /// [`FLOAT_EDGE`] a side, and [`ASK_ROWS`] rows; the editing area otherwise, or the tiled
-    /// area, over the browser area's pages, when the editing area is too narrow too.
-    fn ask_anchor(&self, least: usize) -> CellRect {
-        let regions = self.tiled_regions();
-        let (gutter, text) = (regions.gutter, regions.text);
-        let window = CellRect {
-            column: gutter.column,
-            columns: gutter.columns + text.columns,
-            ..text
-        };
-        if window.columns >= least + 2 * FLOAT_EDGE && window.rows >= ASK_ROWS {
-            window
-        } else {
-            let editing = self.editing_area();
-            if editing.columns >= least + 2 * FLOAT_EDGE {
-                editing
-            } else {
-                self.frame.tiled()
-            }
-        }
-    }
-
-    /// The tiled area less the browser area at its right (ADR 0234, ADR 0315), below the top
-    /// row's headers as the tiled area is, so no float and no shadow cut to it reaches a page
-    /// there. The tiled area while the browser area has no cells, or leaves no room.
-    fn editing_area(&self) -> CellRect {
-        let tiled = self.frame.tiled();
-        let area = (self.area_windows().into_iter())
-            .filter_map(|id| self.frame.regions(id))
-            .filter(|regions| regions.has_cells())
-            .map(|regions| regions.outer().column)
-            .min();
-        match area {
-            Some(column) if column > tiled.column => CellRect {
-                columns: column - tiled.column,
-                ..tiled
-            },
-            _ => tiled,
         }
     }
 

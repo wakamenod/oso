@@ -46,6 +46,7 @@ impl Prompt {
             asked: None,
             label_withheld: false,
             completion: None,
+            list_rows: 0,
             regexp: false,
             history_key: None,
             date: None,

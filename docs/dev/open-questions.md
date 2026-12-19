@@ -508,8 +508,6 @@ item notes when it must be settled.
 - The UI polish ADRs' loose ends:
   - a page is neither dimmed nor rounded while it is a native view
     ([ADR 0298](adr/0298-panes-as-cards.md)); ADR 0206's options B or C would change that;
-  - completion's size, 62% of the columns and 18 rows, left out of
-    [ADR 0299](adr/0299-one-float-style-with-motion.md) as a taste question;
   - two Lucide SVGs to add, each after the author's yes: `circle-x` for errors
     ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md)) and a lock for
     read-only buffers ([ADR 0300](adr/0300-a-pane-header-in-place-of-the-modeline.md));

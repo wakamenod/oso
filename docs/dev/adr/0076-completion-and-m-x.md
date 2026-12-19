@@ -1,6 +1,8 @@
 # 0076. Completion and `M-x`
 
-- Status: Accepted, amended by 0089, 0096, 0112, 0114, 0116, 0143, 0299 and 0315 (placed in the anchor)
+- Status: Accepted, amended by 0089, 0096, 0112, 0114, 0116, 0143, 0299 and 0315 (placed in the anchor).
+  Amended 2026-12-19 (the author's choice, from pictures): the float is as tall as its rows and at
+  least 96 columns wide, in ["The float's height and width, as amended"](#the-floats-height-and-width-as-amended)
 - Date: 2026-11-08
 
 ## Context
@@ -143,9 +145,10 @@ A completion's float, unlike every other prompt's:
 - **At the center of the frame's text area,** both ways, not on its top edge. Questions and the other
   prompts keep ADR 0075's panel on the top edge, which stands for the minibuffer; a question asked
   from inside `M-x` shows there, as the innermost prompt.
-- **62% of the text area's columns,** at least 40 and never closer than 2 to an edge, as ADR 0075's
+- **62% of the text area's columns,** at least 40 (96 since 2026-12-19) and never closer than 2 to an edge, as ADR 0075's
   floats are bounded, with a column of padding at each side.
-- **As tall as the answer's row and 18 candidate rows, from the moment it opens,** with no padding rows:
+- **As tall as the answer's row and 18 candidate rows, from the moment it opens** (as tall as its
+  rows since 2026-12-19), with no padding rows:
   the list starts on the row after the answer's, and nothing follows it. The float neither grows nor
   shrinks with the matches: rows that nothing fills stay empty. The number is a constant,
   `complete::ROWS`, until configuration (M3) sets it.
@@ -391,6 +394,37 @@ the status of ADR 0034, ADR 0072 and ADR 0075 becomes `Accepted, amended by 0076
   `oso-core`'s also `minibuffer::{annotation_column, BINDING_OPEN, BINDING_CLOSE}`.
 - M2-18's worker gives back matches, not where the list is scrolled to, which stays with the prompt.
 
+## The float's height and width, as amended
+
+Amended on 2026-12-19, the author's choice from pictures of the draft, through the orchestrator. As
+first decided, the float always had 18 candidate rows, so one match left 17 rows empty over the
+text. Its least width, 40 columns and 64 since ADR 0315, cut most of `M-x`'s summaries.
+
+What holds now:
+
+- **As tall as what it holds.** The float has the answer's row, a row for each candidate that
+  matches and each group's title, up to 18, and the row of padding that holds its keys (ADR 0315).
+  With nothing that matches it is the answer's row and the keys' row. It follows each key, both ways.
+- **Its top never moves.** The top is where a float of 18 rows has it, so the answer's row stays in
+  its place, and so do the prompts placed by it (ADR 0241). Only the bottom edge moves.
+- **Steady while a list is on its way:** a directory being listed, a project's walk, a search, a
+  server's answer or a match on a worker. Until it is whole the float keeps the rows it had, and
+  grows as more come. One that opens with nothing known yet opens with no rows and grows, so no
+  empty rows flash.
+- **A list with a preview beside it keeps all 18 rows** while anything matches, as the preview fills
+  them (ADR 0088). One with its preview behind the float (ADR 0232) follows its rows.
+- **At least 96 columns wide,** or what its anchor leaves, 2 a side: a command's name, its key and
+  most of its summary. 62% reaches that at 155 columns, which is what a window 1400 points
+  wide has with a cell 9 points wide. In 100 to 154 columns the float is 96 columns.
+- **On a window too narrow for that,** it is centred on the window and goes past its edges, in
+  ADR 0315's placement, as amended.
+
+The date prompt's calendar, menus and buffer floats at completion's place keep their sizes.
+
+"A height that fits the matches at every key", under the alternatives below, was refused because the
+panel's edge jumps. The author now takes that for the text it gives back; the fixed top and the
+steady height while a list loads leave one edge moving, once a key.
+
 ## Alternatives considered
 
 - **`nucleo-matcher` or `fuzzy-matcher`:** ready and fast, but MPL-2.0 is refused by `deny.toml`
@@ -404,8 +438,10 @@ the status of ADR 0034, ADR 0072 and ADR 0075 becomes `Accepted, amended by 0076
 - **The float on the top edge, as ADR 0075's, growing to fit the list and never shrinking while open
   (the first build):** one place for every prompt, but the panel's bottom edge left most of the panel
   empty once typing narrowed the list, and a long list hangs from the top far from where the eye is.
-- **A height that fits the matches at every key:** covers the least, but the panel's edge jumps as the
-  list narrows.
+- **A height that fits the matches at every key** (taken on 2026-12-19, as amended above): covers the
+  least, but the panel's edge jumps as the list narrows.
+- **Shrinking only after a pause in typing** (2026-12-19): steadier, but the float covers text for no
+  reason until then, and it moves when no key was typed.
 - **A background per row in `PaneContent::Lines`:** what ADR 0072 expected, but a flat box beside ADR
   0075's rounded field and chips, and a field every `Lines` pane would carry.
 - **Listing every command, as Emacs before 28:** simplest, but `answer-yes` or `digit-argument` from

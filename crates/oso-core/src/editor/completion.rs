@@ -13,12 +13,14 @@ use std::sync::Arc;
 use super::Editor;
 use super::migemo::Cache;
 use crate::buffer::Replacement;
-use crate::complete::{Candidate, Candidates, MAX_INPUT_BYTES, WORKER_PAST};
+use crate::complete::{Candidate, Candidates, MAX_INPUT_BYTES, ROWS, WORKER_PAST};
 use crate::migemo;
 use crate::minibuffer::{Kind, PromptError, PromptId};
 
 pub(super) use worker::CompletionWork;
 
+#[cfg(test)]
+mod height_tests;
 mod worker;
 
 /// How a prompt that completes orders its candidates, and what it takes.
@@ -245,6 +247,30 @@ impl Editor {
     pub fn candidate_rows(&self) -> usize {
         self.prompt_layout()
             .map_or(0, |layout| layout.regions.candidates.rows)
+    }
+
+    /// How many rows the innermost prompt's list takes (ADR 0076, as amended): as many as it
+    /// has, its groups' titles included, up to [`ROWS`]; all of them beside a preview while
+    /// anything matches, as the preview fills them. While its list is on its way it only grows,
+    /// from what it had, so that its edge does not go up and down between a key and its answer.
+    pub(super) fn list_rows(&mut self) -> usize {
+        let waits = self.files_pending();
+        let Some(prompt) = self.prompts.last_mut() else {
+            return 0;
+        };
+        let Some((candidates, _)) = &prompt.completion else {
+            return 0;
+        };
+        let needed = match candidates.rows_needed(ROWS) {
+            needed if needed > 0 && candidates.previews() => ROWS,
+            needed => needed,
+        };
+        prompt.list_rows = if waits || candidates.pending() {
+            needed.max(prompt.list_rows)
+        } else {
+            needed
+        };
+        prompt.list_rows
     }
 
     /// Scrolls the innermost prompt's candidates so that the selected one shows in the rows

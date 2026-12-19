@@ -9,7 +9,9 @@
   answers through the orchestrator) one-row asks over a selected page on the echo row; (the
   author's choice, through the orchestrator) `⚠ Agent asks` blinks, in "The waiting question's
   mark blinks, as amended", below; amended by 0323 (under `[ui] messages = "toast"`, a selected
-  page's one-row asks and messages are chips over the live page, and 0301's B2 goes ahead)
+  page's one-row asks and messages are chips over the live page, and 0301's B2 goes ahead).
+  Amended 2026-12-19 (the author's choice, from pictures): completion on a window too narrow for
+  it, in "Completion on a narrow window, as amended", below
 - Date: 2026-12-13
 
 ## Context
@@ -211,6 +213,7 @@ family's place, content rules and keys; its own ADR says only what differs.
 - **The editing area, when the window is too small:** the tiled area less the browser area
   (ADR 0234, 0253). An ask whose window has fewer columns than its float needs (64 for a list,
   44 for a prompt, plus 2 columns a side), or fewer than 5 rows, uses the editing area instead.
+  Completion stays on its window's rows since 2026-12-19, as amended below.
 - **Views use the editing area,** as they are not about one window.
 - **The tiled area only when there is no editing area** (every tiled window is in the browser
   area), or when it is too narrow for an ask's float as well: the ask then crosses the page.
@@ -223,7 +226,7 @@ family's place, content rules and keys; its own ADR says only what differs.
 
 | Family | Place | Size |
 |---|---|---|
-| ① Ask | centred across; top on the completion row (0241), moving up when short | today's shares (60% for a prompt, 62% for a list) of the anchor, at least 44 / 64 columns |
+| ① Ask | centred across; top on the completion row (0241), moving up when short | today's shares (60% for a prompt, 62% for a list) of the anchor, at least 44 / 64 columns, 96 for completion since 2026-12-19 |
 | ② View | centred; the terminal keeps top, centre and bottom (`C-M-p`) | today's caps and shares, of the editing area |
 | ③ At point | under or over the cursor row (unchanged) | unchanged |
 | ④ Request | the asker's window: a question at the ask place of that window; the questions float centred there (0310); the request line docked (0182) | as its family member |
@@ -503,6 +506,33 @@ What holds now:
 the editor with `Editor::set_agent_asks_dark`, and draws `Status::agent_drawn`: two public-API
 lines approved with this amendment. Unit tests check the phases, the 5 s, the stop, the focus and
 what is drawn. No e2e flow changes.
+
+## Completion on a narrow window, as amended
+
+Amended on 2026-12-19, the author's choice from pictures of the draft, through the orchestrator. As
+first decided, completion on a window with fewer than 68 columns went to the middle of the editing
+area, away from the window it is about: in a frame split in three, `M-x` in the right window opened
+over the middle one.
+
+What holds now, for completion only (`FloatFamily::Completion`):
+
+- **Its float needs 96 columns,** 2 a side ([ADR 0076](0076-completion-and-m-x.md), as amended). A
+  window with room for that is its anchor, as before.
+- **A narrower window in the editing area** gives it an anchor of its own: the window's rows, over
+  100 columns or as many as the editing area has, centred on the window, then moved in from the
+  editing area's edges. The float goes past its window's edges, over the windows beside it, and
+  never over the browser area or past the frame.
+- **As before:** on a window of fewer than 5 rows it goes to the editing area. On a selected page in
+  the browser area it is on the page while that has 68 columns, and on the editing area otherwise.
+  Where the editing area has fewer than 68 columns it takes the tiled area.
+- **Under cards** it is on the grid of the window its anchor's first cell is in (step 11), which is
+  left of or is its own window, so it stays inside the frame.
+
+Over a page the float covers, a change of its height draws over the page's snapshot (ADR 0206). A
+page it no longer covers shows its view again, as when any float closes.
+
+The date prompt and menus keep `FloatFamily::List`'s anchor, and buffer floats theirs. Public API:
+`FloatFamily::Completion`.
 
 ## Open questions
 

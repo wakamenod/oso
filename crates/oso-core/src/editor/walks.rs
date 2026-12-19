@@ -316,7 +316,7 @@ impl Editor {
             });
         let history = self.project_files.history.iter().map(String::as_str);
         candidates.merge(paths.map(|path| Candidate::new(path, "", "")), history);
-        self.keep_selection_in_view();
+        self.relayout_prompt();
     }
 
     /// Leaves the batches that came, and the innermost prompt's answer now, for a job that adds

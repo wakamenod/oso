@@ -228,6 +228,8 @@ pub struct Prompt {
     /// Its candidates, for a prompt that completes, and the revision of its buffer they
     /// were last matched against.
     pub(crate) completion: Option<(Candidates, u64)>,
+    /// The rows its list last took, which it keeps while the next list is on its way.
+    pub(crate) list_rows: usize,
     /// Its answer must be a regexp that compiles, or the prompt stays open saying why
     /// (ADR 0113).
     pub(crate) regexp: bool,

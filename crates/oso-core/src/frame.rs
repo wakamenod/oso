@@ -45,14 +45,15 @@ pub(crate) use cells::match_cells_on_row;
 pub use cells::{cursor_rect, match_cells, other_cursor_cells, region_cells};
 #[cfg(test)]
 pub(crate) use float::at_point;
-pub(crate) use float::completion_regions;
 pub(crate) use float::{Anchor, at_px};
 pub use float::{
     Bound, FloatFamily, FloatPlace, FloatRegions, MIN_LIST_COLUMNS, Percent, float_regions,
 };
 pub(crate) use float::{
-    FLOAT_EDGE, LIST_COLUMNS, PROMPT_COLUMNS, TELL_COLUMNS, buffer_float_regions, float_regions_for,
+    COMPLETION_COLUMNS, FLOAT_EDGE, LIST_COLUMNS, PROMPT_COLUMNS, TELL_COLUMNS,
+    buffer_float_regions, float_regions_for,
 };
+pub(crate) use float::{completion_regions, list_regions};
 pub(crate) use regions::{Hit, Part};
 pub use regions::{WindowLine, WindowRegions};
 pub(crate) use splits::Splits;
@@ -644,7 +645,11 @@ mod tests {
     #[test]
     fn a_float_opens_on_a_completions_top_row() {
         let layout = frame(42, 100);
-        let completion = completion_regions(layout.tiled(), crate::complete::ROWS, false);
+        let completion = completion_regions(
+            layout.tiled(),
+            (crate::complete::ROWS, crate::complete::ROWS),
+            false,
+        );
         let regions = float_regions(layout.tiled(), 1);
         assert_eq!(regions.outer.row, completion.outer.row);
         assert_eq!(
@@ -721,35 +726,62 @@ mod tests {
     #[test]
     fn a_completion_is_centered_with_its_rows_right_below_the_answer() {
         // 40 text rows: the answer, 18 rows and a row of padding for the keys on its bottom
-        // edge (ADR 0315), centered. 62% of 100 is under a list's 64.
-        let regions = completion_regions(frame(42, 100).tiled(), 18, false);
-        assert_eq!(regions.outer, rect(10, 18, 20, 64));
-        assert_eq!(regions.inner, rect(10, 19, 1, 62));
-        assert_eq!(regions.candidates, rect(11, 19, 18, 62));
-        let wide = completion_regions(frame(42, 200).tiled(), 18, false);
+        // edge (ADR 0315), centered. 62% of 120 is under a completion's 96.
+        let regions = completion_regions(frame(42, 120).tiled(), (18, 18), false);
+        assert_eq!(regions.outer, rect(10, 12, 20, 96));
+        assert_eq!(regions.inner, rect(10, 13, 1, 94));
+        assert_eq!(regions.candidates, rect(11, 13, 18, 94));
+        let wide = completion_regions(frame(42, 200).tiled(), (18, 18), false);
         assert_eq!(wide.outer, rect(10, 38, 20, 124));
         assert!(!regions.gap && !regions.padded_below() && regions.candidates_padded());
+        // 155 columns, as a larger font gives a window of 1400 points: 62% is 96 already. In
+        // 90, the float takes what the edges leave.
+        let larger = completion_regions(frame(42, 155).tiled(), (18, 18), false);
+        assert_eq!(larger.outer.columns, 96);
+        let small = completion_regions(frame(42, 90).tiled(), (18, 18), false);
+        assert_eq!(small.outer, rect(10, 2, 20, 86));
+    }
+
+    #[test]
+    fn a_completion_is_as_tall_as_its_rows_and_its_top_stays() {
+        let of = |wanted| completion_regions(frame(42, 120).tiled(), (18, wanted), false);
+        assert_eq!(of(3).outer, rect(10, 12, 5, 96));
+        assert_eq!(of(3).candidates, rect(11, 13, 3, 94));
+        assert_eq!(of(0).outer, rect(10, 12, 2, 96), "the answer and the keys");
+        assert_eq!(of(18), of(40), "never past a full one");
+        // In 19 rows a full list gives up the row of padding for its keys; a shorter one has it.
+        let short = |wanted| completion_regions(frame(21, 120).tiled(), (18, wanted), false);
+        assert!(!short(18).candidates_padded());
+        assert!(short(17).candidates_padded());
+        assert_eq!(short(17).outer.rows, 19);
+    }
+
+    #[test]
+    fn a_date_s_list_is_as_tall_as_asked_and_keeps_its_64_columns() {
+        let regions = list_regions(frame(42, 100).tiled(), 8);
+        assert_eq!(regions.outer, rect(15, 18, 10, 64));
+        assert_eq!(regions.candidates, rect(16, 19, 8, 62));
     }
 
     #[test]
     fn a_preview_takes_three_fifths_past_a_dividing_column_or_goes_when_narrow() {
-        let regions = completion_regions(frame(42, 100).tiled(), 18, true);
-        assert_eq!(regions.inner, rect(10, 19, 1, 62));
-        assert_eq!(regions.candidates, rect(11, 19, 18, 24));
-        assert_eq!(regions.preview, rect(11, 44, 18, 37));
+        let regions = completion_regions(frame(42, 120).tiled(), (18, 18), true);
+        assert_eq!(regions.inner, rect(10, 13, 1, 94));
+        assert_eq!(regions.candidates, rect(11, 13, 18, 37));
+        assert_eq!(regions.preview, rect(11, 51, 18, 56));
         // In 54 columns the float takes the 50 the edges leave, and the list would get 19,
         // under its 20.
-        let narrow = completion_regions(frame(42, 54).tiled(), 18, true);
+        let narrow = completion_regions(frame(42, 54).tiled(), (18, 18), true);
         assert_eq!(narrow.candidates.columns, narrow.inner.columns);
         assert_eq!(narrow.preview.columns, 0);
-        let none = completion_regions(frame(42, 100).tiled(), 18, false);
+        let none = completion_regions(frame(42, 100).tiled(), (18, 18), false);
         assert_eq!(none.preview.columns, 0);
     }
 
     #[test]
     fn a_short_frame_gives_up_a_completions_rows() {
         let shape = |rows: usize| {
-            let regions = completion_regions(frame(rows + 2, 100).tiled(), 18, false);
+            let regions = completion_regions(frame(rows + 2, 100).tiled(), (18, 18), false);
             (regions.outer.rows, regions.candidates.rows)
         };
         // The padding below goes first, then the candidates.
@@ -980,9 +1012,28 @@ mod tests {
             prop_assert_eq!(with.size(), size);
             prop_assert_eq!(float_regions(with.tiled(), content), float_regions(without.tiled(), content));
             prop_assert_eq!(
-                completion_regions(with.tiled(), listed, true),
-                completion_regions(without.tiled(), listed, true)
+                completion_regions(with.tiled(), (listed, listed), true),
+                completion_regions(without.tiled(), (listed, listed), true)
             );
+        }
+
+        /// A completion's float with fewer rows starts where the full one does, with the answer
+        /// in the same cells, and is inside it (ADR 0076, as amended).
+        #[test]
+        fn prop_a_shorter_completion_is_inside_the_full_one(
+            rows in 0usize..60, columns in 0usize..300, most in 0usize..30, wanted in 0usize..40,
+            previews: bool,
+        ) {
+            let area = frame(rows, columns).tiled();
+            let full = completion_regions(area, (most, most), previews);
+            let fitted = completion_regions(area, (most, wanted), previews);
+            prop_assert_eq!(fitted.inner, full.inner);
+            prop_assert_eq!(fitted.candidates.rows, full.candidates.rows.min(wanted));
+            prop_assert_eq!(
+                CellRect { rows: 0, ..fitted.outer },
+                CellRect { rows: 0, ..full.outer }
+            );
+            prop_assert!(fitted.outer.rows <= full.outer.rows);
         }
 
         /// A float stays inside the text area, its inner cells inside it, and leaves the
@@ -997,7 +1048,7 @@ mod tests {
             let regions = if listed == 0 {
                 float_regions(layout.tiled(), content)
             } else {
-                completion_regions(layout.tiled(), listed, false)
+                completion_regions(layout.tiled(), (listed, listed), false)
             };
             let FloatRegions { outer, inner, candidates, .. } = regions;
             // The candidates, inside the float and below what it shows, never over it.

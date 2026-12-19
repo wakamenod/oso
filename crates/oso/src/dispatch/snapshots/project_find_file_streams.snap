@@ -18,20 +18,10 @@ step: C-x p f, nothing walked yet
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 18: 12 x 64
-│ …/… Find file in oso:                                          │
-:                       ^                                        :
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
+float at row 1, column 2: 2 x 96
+│ …/… Find file in oso:                                                                          │
+:                       ^                                                                        :
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 step: a batch
 --- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
@@ -49,20 +39,13 @@ step: a batch
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 18: 12 x 64
-│ …/… Find file in oso:                                          │
-:                       ^                                        :
-│>Cargo.toml                                                     │
-│ docs/ui.md                                                     │
-│ src/main.rs                                                    │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
+float at row 1, column 2: 5 x 96
+│ …/… Find file in oso:                                                                          │
+:                       ^                                                                        :
+│>Cargo.toml                                                                                     │
+│ docs/ui.md                                                                                     │
+│ src/main.rs                                                                                    │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 step: C-n, then a batch: the row moved to stays
 --- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
@@ -80,20 +63,16 @@ step: C-n, then a batch: the row moved to stays
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 18: 12 x 64
-│ …/… Find file in oso:                                          │
-:                       ^                                        :
-│ a.rs                                                           │
-│ Cargo.toml                                                     │
-│>docs/ui.md                                                     │
-│ src/lib.rs                                                     │
-│ src/main.rs                                                    │
-│ .github/ci.yml                                                 │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
+float at row 1, column 2: 8 x 96
+│ …/… Find file in oso:                                                                          │
+:                       ^                                                                        :
+│ a.rs                                                                                           │
+│ Cargo.toml                                                                                     │
+│>docs/ui.md                                                                                     │
+│ src/lib.rs                                                                                     │
+│ src/main.rs                                                                                    │
+│ .github/ci.yml                                                                                 │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 step: the last batch, and the walk ends
 --- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
@@ -111,20 +90,17 @@ step: the last batch, and the walk ends
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 18: 12 x 64
-│ 4/7 Find file in oso:                                          │
-:                       ^                                        :
-│ a.rs                                                           │
-│ build.rs                                                       │
-│ Cargo.toml                                                     │
-│>docs/ui.md                                                     │
-│ src/lib.rs                                                     │
-│ src/main.rs                                                    │
-│ .github/ci.yml                                                 │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
+float at row 1, column 2: 9 x 96
+│ 4/7 Find file in oso:                                                                          │
+:                       ^                                                                        :
+│ a.rs                                                                                           │
+│ build.rs                                                                                       │
+│ Cargo.toml                                                                                     │
+│>docs/ui.md                                                                                     │
+│ src/lib.rs                                                                                     │
+│ src/main.rs                                                                                    │
+│ .github/ci.yml                                                                                 │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 step: r s
 --- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
@@ -142,21 +118,15 @@ step: r s
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 18: 12 x 64
-│ 1/4 Find file in oso: rs                                       │
-:                         ^                                      :
-│>a.rs                                                           │
-:   **                                                           :
-│ build.rs                                                       │
-:       **                                                       :
-│ src/lib.rs                                                     │
-:         **                                                     :
-│ src/main.rs                                                    │
-:          **                                                    :
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
+float at row 1, column 2: 6 x 96
+│ 1/4 Find file in oso: rs                                                                       │
+:                         ^                                                                      :
+│>a.rs                                                                                           │
+:   **                                                                                           :
+│ build.rs                                                                                       │
+:       **                                                                                       :
+│ src/lib.rs                                                                                     │
+:         **                                                                                     :
+│ src/main.rs                                                                                    │
+:          **                                                                                    :
+└────────────────────────────────────────────────────────────────────────────────────────────────┘

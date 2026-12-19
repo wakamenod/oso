@@ -28,28 +28,12 @@ keys: C-x b
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 18: 20 x 64
-│ 1/2 Switch to buffer:                                          │
-:                       ^                                        :
-│>*Messages*          0  Fundamental                             │
-│ test                6  Fundamental                             │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-└────────────────────────────────────────────────────────────────┘
+float at row 2, column 2: 4 x 96
+│ 1/2 Switch to buffer:                                                                          │
+:                       ^                                                                        :
+│>*Messages*          0  Fundamental                                                             │
+│ test                6  Fundamental                                                             │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 keys: t e
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
@@ -77,29 +61,12 @@ keys: t e
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 18: 20 x 64
-│ 1/1 Switch to buffer: te                                       │
-:                         ^                                      :
-│>test          6  Fundamental                                   │
-: **                                                             :
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-└────────────────────────────────────────────────────────────────┘
+float at row 2, column 2: 3 x 96
+│ 1/1 Switch to buffer: te                                                                       │
+:                         ^                                                                      :
+│>test          6  Fundamental                                                                   │
+: **                                                                                             :
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 keys: C-p
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
@@ -127,29 +94,12 @@ keys: C-p
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 18: 20 x 64
-│ 0/1 Switch to buffer: te                                       │
-:                         ^                                      :
-│ test          6  Fundamental                                   │
-: **                                                             :
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-│                                                                │
-└────────────────────────────────────────────────────────────────┘
+float at row 2, column 2: 3 x 96
+│ 0/1 Switch to buffer: te                                                                       │
+:                         ^                                                                      :
+│ test          6  Fundamental                                                                   │
+: **                                                                                             :
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 keys: C-g
 =-- test  1:0  Fundamental  UTF-8 LF                                                                 =

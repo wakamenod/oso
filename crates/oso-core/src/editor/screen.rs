@@ -193,8 +193,8 @@ impl Editor {
         }
     }
 
-    /// The family the innermost prompt is placed as, if one is open (ADR 0315): a list for one
-    /// that completes or reads a date, an ask otherwise.
+    /// The family the innermost prompt is placed as, if one is open (ADR 0315): a completion
+    /// for one that completes, a list for one that reads a date, an ask otherwise.
     fn prompt_family(&self) -> Option<FloatFamily> {
         self.prompts.last().map(family_of)
     }
@@ -281,10 +281,12 @@ impl Editor {
     }
 }
 
-/// The family `prompt` is placed as (ADR 0315): a list for one that completes or reads a date,
-/// with its rows of candidates or days, an ask otherwise.
+/// The family `prompt` is placed as (ADR 0315): a completion for one that completes, a list for
+/// one that reads a date, an ask otherwise.
 pub(super) fn family_of(prompt: &Prompt) -> FloatFamily {
-    if prompt.candidates().is_some() || matches!(prompt.kind, Kind::Date { .. }) {
+    if prompt.candidates().is_some() {
+        FloatFamily::Completion
+    } else if matches!(prompt.kind, Kind::Date { .. }) {
         FloatFamily::List
     } else {
         FloatFamily::Ask

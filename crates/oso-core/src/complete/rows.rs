@@ -25,6 +25,11 @@ impl Candidates {
         self.rows_from(self.top, rows)
     }
 
+    /// The rows its candidates and their groups' titles take, up to `most`.
+    pub(crate) fn rows_needed(&self, most: usize) -> usize {
+        self.rows_from(0, most).len()
+    }
+
     /// The row the selected candidate shows on, of the `rows` shown, if it shows.
     pub fn selected_row(&self, rows: usize) -> Option<usize> {
         let selected = self.selected()?;

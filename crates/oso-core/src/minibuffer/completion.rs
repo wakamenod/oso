@@ -6,7 +6,7 @@
 
 use super::{MIN_INPUT_COLUMNS, PromptLayout, cells_of, cut_to};
 use crate::complete::ROWS;
-use crate::frame::{CellRect, FloatRegions, completion_regions};
+use crate::frame::{CellRect, FloatRegions, completion_regions, list_regions};
 
 /// The rows of a date prompt's calendar under its answer (ADR 0193): the month's name, the
 /// weekdays' and six weeks, so that it keeps one height whatever the month.
@@ -33,8 +33,9 @@ pub(crate) fn completion_layout(
     message: Option<&str>,
     (total, cut): (usize, bool),
     previews: bool,
+    wanted: usize,
 ) -> PromptLayout {
-    let regions = completion_regions(area, ROWS, previews);
+    let regions = completion_regions(area, (ROWS, wanted), previews);
     centred_layout((area, regions), label, message, count_cells(total, cut))
 }
 
@@ -43,7 +44,7 @@ pub(crate) fn completion_layout(
 /// completion's with no count, and [`CALENDAR_ROWS`] rows of its calendar below in the
 /// candidates' place.
 pub(crate) fn date_layout(area: CellRect, label: &str, message: Option<&str>) -> PromptLayout {
-    let regions = completion_regions(area, CALENDAR_ROWS, false);
+    let regions = list_regions(area, CALENDAR_ROWS);
     centred_layout((area, regions), label, message, 0)
 }
 
@@ -101,7 +102,7 @@ fn centred_layout(
 
 #[cfg(test)]
 mod tests {
-    use super::completion_layout;
+    use super::{ROWS, completion_layout};
     use crate::frame::{CellRect, FrameSize, single as frame_layout};
 
     fn end(rect: CellRect) -> usize {
@@ -128,7 +129,14 @@ mod tests {
             },
             0,
         );
-        let layout = completion_layout(frame.tiled(), "M-x", Some("No match"), (340, false), false);
+        let layout = completion_layout(
+            frame.tiled(),
+            "M-x",
+            Some("No match"),
+            (340, false),
+            false,
+            ROWS,
+        );
         let inner = layout.regions.inner;
         assert_eq!(
             layout.count,
@@ -157,7 +165,7 @@ mod tests {
             0,
         );
         let label = "a label much longer than half of the float's row, by far and away";
-        let layout = completion_layout(frame.tiled(), label, None, (3, false), false);
+        let layout = completion_layout(frame.tiled(), label, None, (3, false), false, ROWS);
         assert!(layout.label_cut);
         assert_eq!(layout.label_cells.columns, layout.regions.inner.columns / 3);
     }
@@ -173,7 +181,7 @@ mod tests {
             message in proptest::option::of("[a-z]{0,30}"),
         ) {
             let frame = frame_layout(FrameSize { rows, columns }, 0);
-            let layout = completion_layout(frame.tiled(), &label, message.as_deref(), (total, false), false);
+            let layout = completion_layout(frame.tiled(), &label, message.as_deref(), (total, false), false, ROWS);
             let outer = layout.regions.outer;
             let parts = [
                 layout.count,
