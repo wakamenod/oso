@@ -46,6 +46,7 @@ use origins::on_grid;
 mod pages;
 mod replace_keys;
 mod spaces;
+mod theme;
 mod thumbs;
 mod tiled;
 mod toast;
@@ -54,6 +55,8 @@ mod transcript;
 pub(super) use dev::{composer_said, footer_said};
 
 pub(super) use capture::NotCaptured;
+pub(super) use edges::PictureSays;
+pub(super) use float::{picture_cells, picture_side};
 pub(super) use images::{ImageDrawn, ImageShows};
 pub(super) use pages::PageDrawn;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -256,7 +259,6 @@ pub(super) fn with_frame<R>(
     pages::tiled_panes(editor, &drawn, &cells.pages, &mut list);
     let image_spans = images::spans(&cells.images);
     let image_lines = images::lines(&image_spans);
-    images::show(&cells.images, &image_lines, &mut list);
     let (mut pictures, mut placed) = (Vec::new(), Vec::new());
     let (thumbs_seen, into) = (&mut cells.thumbs_seen, (&mut pictures, &mut placed));
     let thumbs = (&cells.thumbs, &cells.no_pixels);
@@ -286,6 +288,8 @@ pub(super) fn with_frame<R>(
         (menu_shown, edged.0),
         &mut list,
     );
+    // After the float, which may show one (ADR 0325).
+    images::show(&cells.images, &image_lines, &mut list);
     if let (Some(parts), Some(lines)) = (&float, &lines) {
         let screens = float::Screens {
             answer: &cells.answer,
@@ -299,7 +303,8 @@ pub(super) fn with_frame<R>(
     }
     if let (Some(edges), Some(lines)) = edged {
         on_grid(&mut list, edges.origin(editor), |list| {
-            edges.panes(lines, list)
+            edges.panes(lines, list);
+            float::side_panes(editor, &cells.edge_keys, menu_shown, list);
         });
     }
     // The completion popup at point goes over the tiled panes too (ADR 0138, step 9).
@@ -478,9 +483,10 @@ impl App {
         let Some(view) = self.view.as_mut() else {
             return;
         };
-        take_theme(view, &self.editor, &self.terminals);
+        theme::take(view, &self.editor, &self.terminals);
         view.cells.take_pulls(self.watch.pulls_shown());
-        view.cells.edge_keys.update(&self.editor, &self.dispatcher);
+        let picture = self.hosting.natives.viewer_says();
+        (view.cells.edge_keys).update(&self.editor, &self.dispatcher, picture);
         let window_size = || view.window.inner_size();
         statuses_into(&self.editor, &mut self.statuses);
         let presented = view.render_state.presented_frames();
@@ -550,22 +556,6 @@ impl App {
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.take_covered_pages();
     }
-}
-
-/// Draws in the theme the editor names, from this frame on: the one chosen, or the one
-/// `load-theme`'s prompt selects (ADR 0291). A switch costs this frame only: nothing is shaped
-/// again (ADR 0089), and moving through the prompt's list switches at most once a frame. The
-/// editor's names are the renderer's, so it never refuses one.
-fn take_theme(view: &mut View, editor: &Editor, terminals: &super::terminals::Host) {
-    let wanted = editor.drawn_theme_name();
-    let Some(name) = wanted.filter(|_| wanted != view.theme) else {
-        return;
-    };
-    match view.render_state.set_theme(name) {
-        Some(_) => view.theme = Some(name),
-        None => debug_assert!(false, "the renderer has no theme named {name}"),
-    }
-    super::terminals::retheme(&terminals.map, &terminals.palettes, editor.drawn_theme());
 }
 
 #[cfg(test)]

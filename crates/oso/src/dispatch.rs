@@ -737,6 +737,8 @@ mod past_prompt_tests;
 #[cfg(test)]
 mod paste_guard_tests;
 #[cfg(test)]
+mod picture_float_tests;
+#[cfg(test)]
 mod prefix_tests;
 #[cfg(test)]
 mod project_tests;

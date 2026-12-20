@@ -362,7 +362,8 @@ impl App {
 
     /// Starts the restart's thread.
     fn start_the_restart(&mut self, start: carry::going::Start) {
-        // Nothing of a buffer float is carried (ADR 0193).
+        // Nothing of a buffer float is carried (ADR 0193), nor the files it was opened on.
+        self.close_viewer();
         if self.editor.buffer_float().is_some() {
             self.editor.close_buffer_float();
             self.request_redraw();

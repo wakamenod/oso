@@ -8,14 +8,15 @@
 //! - Its window goes after the tiled ones and before the prompts' in [`Editor::windows`], so
 //!   [`Editor::tiled`] is the window beneath it, which the modeline and `get-state` speak of.
 //!   While it shows it is the selected window, so its buffer's keys and motion work there.
-//! - One at a time: opening another replaces it. Never a file's buffer, a prompt's, or one
-//!   that may hold secrets; the agent channel never reads the one it shows. A terminal shows
+//! - One at a time: opening another replaces it. Never a file's buffer but a picture's, a
+//!   prompt's, or one that may hold secrets; the agent channel never reads the one it shows. A terminal shows
 //!   only through [`Editor::open_terminal_float`], under a terminal's own rules: what it reads
 //!   and withholds is the terminal's, and a password prompt in it keeps it open (ADR 0202).
 //!   A page shows only through [`Editor::open_page_float`]: its buffer is withheld already,
 //!   and the host puts the page's view over the float's text (ADR 0253). The floating
 //!   terminal's copy shows only through [`Editor::show_in_terminal_float`], in its terminal's
-//!   place, and takes the keys a tiled window does (ADR 0268, in `copy`).
+//!   place, and takes the keys a tiled window does (ADR 0268, in `copy`). A picture's file
+//!   shows only through [`Editor::open_picture_float`], in image-mode (ADR 0325, in `picture`).
 //! - Its place and size are fixed from the moment it opens ([`FloatPlace`]): they follow the
 //!   frame, never the text.
 //! - While a prompt, isearch, a jump or query-replace is open it is hidden, and it comes back as
@@ -56,6 +57,8 @@ pub enum FloatRefused {
     NotTerminal,
     /// [`Editor::open_page_float`] was given a buffer that is not a web page's (ADR 0253).
     NotPage,
+    /// [`Editor::open_picture_float`] was given a buffer that is not in image-mode (ADR 0325).
+    NotPicture,
 }
 
 impl fmt::Display for FloatRefused {
@@ -66,6 +69,7 @@ impl fmt::Display for FloatRefused {
             Self::Secret => "A buffer that may hold secrets shows in no float",
             Self::NotTerminal => "Only a terminal shows in the floating terminal",
             Self::NotPage => "Only a web page shows in a page's float",
+            Self::NotPicture => "Only a picture shows in a picture's float",
         })
     }
 }
@@ -100,6 +104,8 @@ enum Shows {
     Terminal,
     /// A web page's buffer (ADR 0253), withheld from agents from the start.
     Page,
+    /// A picture's file in image-mode (ADR 0325).
+    Picture,
     /// The floating terminal's copy (ADR 0268), which keys and text commands act in, and which
     /// follows its terminal for agents and a password prompt, as the host keeps it.
     TerminalCopy,
@@ -531,6 +537,7 @@ impl Editor {
 }
 
 mod copy;
+mod picture;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

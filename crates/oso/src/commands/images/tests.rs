@@ -73,6 +73,14 @@ fn outside_a_picture_they_say_so_and_ask_nothing() {
 }
 
 #[test]
+fn a_picture_opens_in_a_window_from_the_viewer_only() {
+    let mut editor = picture();
+    let (result, _) = run(&mut editor, "image-open-in-window", Args::NONE);
+    assert_eq!(result, Err("No picture is shown in a float".to_owned()));
+    assert!(editor.take_image_requests().is_empty());
+}
+
+#[test]
 fn sizes_go_up_and_down_20_percent_a_step_or_n_tenths() {
     assert_eq!(
         asked("image-increase-size", Args::NONE),

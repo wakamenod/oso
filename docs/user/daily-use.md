@@ -1570,9 +1570,12 @@ line, `6 images · NAME · SIZE`, which names the one at point. On that line `C-
 arrows, move from picture to picture, `C-n` and `C-p` between rows of them, and past the last one
 on as usual; a line around a picture marks the one at point. With a region or several cursors, or
 with the pictures off, the keys move in the text as elsewhere. A call shows twelve of its pictures, and
-`RET` on `… N more images` shows the rest. `RET` on a picture's line opens the picture it names in
-image-mode in the next window, as a click on one of several does, and
-`C-c C-x C-v` turns the thumbnails off and back on. oso keeps each picture in the session's
+`RET` on `… N more images` shows the rest. `RET` on the line of one picture opens it in image-mode in
+the next window. On the line of several, `RET` opens the one at point over the windows, as a click on
+one does: there `n` and `p`, `<right>` and `<left>`, or a click on `›` and `‹` turn to the next and the
+previous of them, up to the last and the first, `RET` opens the picture in the next window, where an
+animation plays, and `q` closes it. The other keys are image-mode's: `i +` zooms, `f` and `b` step an
+animation's frames. `C-c C-x C-v` turns the thumbnails off and back on. oso keeps each picture in the session's
 private directory, with the images it keeps for `C-c C-y`.
 Long lines wrap there, in the composer and in the results; `C-x x t` in one of them cuts them at
 the window's edge instead.

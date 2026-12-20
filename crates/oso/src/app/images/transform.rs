@@ -40,6 +40,9 @@ pub(super) struct Transform {
     pub(super) scroll: (u32, u32),
     /// Its file's EXIF orientation, 1 to 8, which it first shows in.
     orientation: u8,
+    /// The most times its own size it shows at fitted down only: 1, or in the picture viewer the
+    /// display's scale, at which a picture's pixel is a logical pixel (ADR 0325).
+    pub(super) most: f64,
 }
 
 impl Default for Transform {
@@ -83,7 +86,13 @@ impl Transform {
             flipped,
             scroll: (0, 0),
             orientation: code,
+            most: 1.0,
         }
+    }
+
+    /// This, shown at `most` times its own size where it is fitted down only.
+    pub(super) const fn at_most(self, most: f64) -> Self {
+        Self { most, ..self }
     }
 
     /// A picture of `size` as turned.
@@ -106,7 +115,9 @@ impl Transform {
             Size::Fit(ImageFit::Window) => (most_width / width).min(most_height / height),
             Size::Fit(ImageFit::Width) => most_width / width,
             Size::Fit(ImageFit::Height) => most_height / height,
-            Size::Fit(ImageFit::Both) => (most_width / width).min(most_height / height).min(1.0),
+            Size::Fit(ImageFit::Both) => (most_width / width)
+                .min(most_height / height)
+                .min(self.most),
         };
         scale.min(f64::from(MOST_SHOWN) / width.max(height))
     }
@@ -172,7 +183,12 @@ impl Transform {
             }
             ImageChange::Scale(scale) => self.set_scale(scale, size)?,
             ImageChange::Fit(fit) => self.size = Size::Fit(fit),
-            ImageChange::Initial => *self = Self::oriented(self.orientation),
+            ImageChange::Initial => {
+                *self = Self {
+                    most: self.most,
+                    ..Self::oriented(self.orientation)
+                };
+            }
             ImageChange::Turn(turn) => self.turn(i16::from(turn)),
             // 0 is the file's own turn, as Emacs takes a rotation of 0 to mean.
             ImageChange::Turned(0) => self.turns = orientation(self.orientation).0,
@@ -187,6 +203,7 @@ impl Transform {
             // The host makes these elsewhere: a visit reads a directory, and an animation is
             // its buffer's, not a window's; a PDF's view makes its own (`pages`).
             ImageChange::Visit(_)
+            | ImageChange::InWindow
             | ImageChange::Animate
             | ImageChange::Frame(_)
             | ImageChange::FrameNumber(_)

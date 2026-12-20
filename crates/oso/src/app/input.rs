@@ -295,6 +295,14 @@ impl App {
             self.wheel_terminal(shown, (rows, columns), at);
             return Some((shown, false));
         }
+        // Over the picture viewer, it scrolls its picture, and with Control zooms it (ADR 0325).
+        let viewer = (
+            self.editor.current().0.id(),
+            self.editor.current().1.is_image(),
+        );
+        if float && viewer.1 && self.wheel_picture(viewer.0, rows, columns) {
+            return Some((viewer.0, false));
+        }
         if let Some(moved) = self.wheel_float(float, rows, grid, at) {
             return Some((window, moved));
         }

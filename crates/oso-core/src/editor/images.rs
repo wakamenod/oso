@@ -61,6 +61,8 @@ pub enum ImageChange {
     /// the order a listing of the directory shows (`n`, `p`), in place of its buffer. Not
     /// cyclic.
     Visit(i64),
+    /// Open it in a window, from the float that shows it (ADR 0325).
+    InWindow,
     /// Play its animation once through, from the frame it shows or from the first if it shows
     /// the last, or stop it if it plays (`RET`). The animation is the buffer's: every window
     /// that shows it shows the same frame.

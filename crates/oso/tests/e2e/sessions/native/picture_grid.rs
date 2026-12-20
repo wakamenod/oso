@@ -1,8 +1,9 @@
 //! Several pictures of a native session's transcript as a grid (ADR 0325), with the fake
 //! `claude -p`: a tool's result brings three synthetic PNGs, which show under one label line as
 //! tiles of one block. `C-f` and `C-b` on the label go from one to the next, its name on the
-//! label and a line around its tile, and on from the last; a press on a tile opens its file in
-//! image-mode, as `RET` does. Once the turn ends and folds, the grid stays under its line. Where
+//! label and a line around its tile, and on from the last; a press on a tile opens it in the
+//! viewer, as `RET` does, which turns to the others, up to the first and the last, and opens one
+//! in a window. Once the turn ends and folds, the grid stays under its line. Where
 //! the helper reads no pictures, the label stands alone and keeps its keys as any line's.
 //!
 //! Must not depend on: the app's internals, or what the unit tests cover: where the tiles go,
@@ -10,7 +11,7 @@
 
 use serde_json::{Value, json};
 
-use super::super::super::harness::App;
+use super::super::super::harness::{App, window_px};
 use super::super::super::png::{PICTURE_LEVELS, Png, near};
 use super::pictures::{FOLD, after, base64, blocks, folding_fake, png, started};
 use super::{Flow, MESSAGE, text, untimed};
@@ -114,23 +115,116 @@ fn keys_and_a_press_go_among_the_tiles(app: &mut App, line: usize) {
     let state = app.wait_for("the third's name", |state| text(state).contains(&label(2)));
     assert_eq!(state["cursor"]["row"], json!(line + 1), "{state}");
 
+    the_viewer_turns_and_opens_a_window(app, first);
+}
+
+/// Waits for the viewer to show picture `n`, its pixels too.
+fn viewed(app: &mut App, n: usize) {
+    let file = format!("{CALL}-{n}.png");
+    let state = app.wait_for("the picture in the viewer", |state| {
+        state["float"] == json!({ "buffer": file.as_str(), "shown": true })
+    });
+    // Its float, and the picture in it, are in the middle of the session's window.
+    let (across, down) = window_px(&state);
+    let (x, y) = ((across.start + across.end) / 2, (down.start + down.end) / 2);
+    for _ in 0..100 {
+        let shot = app.screenshot();
+        let middle = y as usize * shot.width as usize + x as usize;
+        if near(
+            &shot.rgba[middle * 4..middle * 4 + 4],
+            COLOURS[n],
+            PICTURE_LEVELS,
+        ) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    panic!("picture {n} never showed in the viewer");
+}
+
+/// The names of the call's kept files that buffers show.
+fn kept(state: &Value) -> Vec<String> {
+    let mut names: Vec<String> = (state["buffers"].as_array().into_iter().flatten())
+        .filter_map(|buffer| buffer["name"].as_str())
+        .filter(|name| name.starts_with(CALL))
+        .map(str::to_owned)
+        .collect();
+    names.sort();
+    names
+}
+
+/// A press on the viewer's left side: its float is as wide as the room or 52 columns, centred.
+fn press_side(app: &mut App) {
+    let state = app.state();
+    let (across, down) = window_px(&state);
+    let cell = state["grid"]["cell"][0].as_f64().expect("a cell's width");
+    let width = f64::from(across.end - across.start);
+    let columns = ((width / cell).floor() - 6.0).min(52.0);
+    let middle = f64::from(across.start) + width / 2.0;
+    let at = json!({
+        "x": middle - (columns / 2.0 - 0.5) * cell,
+        "y": (down.start + down.end) / 2,
+    });
+    app.call("mouse", Some(json!({ "press": "left", "at": at })));
+    app.call("mouse", Some(json!({ "release": "left", "at": at })));
+}
+
+/// A press on the tile at `first` opens the viewer, which `n`, `p` and a press on its side turn;
+/// `q` closes it with the last one shown at point, and `RET` opens it in a window.
+fn the_viewer_turns_and_opens_a_window(app: &mut App, first: [usize; 4]) {
     let at = json!({"x": (first[0] + first[2]) / 2, "y": (first[1] + first[3]) / 2});
     app.call("mouse", Some(json!({ "press": "left", "at": at })));
     app.call("mouse", Some(json!({ "release": "left", "at": at })));
-    let opened = format!("{CALL}-0.png");
-    app.wait_for("the pressed picture in image-mode", |state| {
-        state["buffer"]["name"] == opened.as_str()
+    viewed(app, 0);
+    assert_eq!(kept(&app.state()), [format!("{CALL}-0.png")]);
+
+    app.send_keys("p");
+    app.wait_for("the first is the first", |state| {
+        state["echo"].as_str() == Some("No previous picture")
+    });
+    app.send_keys("n");
+    viewed(app, 1);
+    app.send_keys("n");
+    viewed(app, 2);
+    let state = app.state();
+    assert_eq!(
+        kept(&state),
+        [format!("{CALL}-2.png")],
+        "one buffer at a time"
+    );
+    app.send_keys("n");
+    app.wait_for("the last is the last", |state| {
+        state["echo"].as_str() == Some("No next picture")
+    });
+
+    press_side(app);
+    viewed(app, 1);
+    app.send_keys("q");
+    let state = app.wait_for("no viewer", |state| state["float"].is_null());
+    assert!(
+        text(&state).contains(&label(1)),
+        "the last shown is at point"
+    );
+    assert_eq!(kept(&state), Vec::<String>::new(), "and no buffer is left");
+
+    app.send_keys("RET");
+    viewed(app, 1);
+    app.send_keys("C-c C-c");
+    app.wait_for("no text in the viewer", |state| {
+        state["echo"].as_str() == Some("Open the picture in a window first (RET)")
+    });
+    app.send_keys("RET");
+    let opened = format!("{CALL}-1.png");
+    app.wait_for("the picture in a window", |state| {
+        state["float"].is_null()
+            && state["buffer"]["name"] == opened.as_str()
             && (state["buffers"].as_array().into_iter().flatten())
                 .any(|buffer| buffer["name"] == opened.as_str() && buffer["kind"] == "image")
     });
     app.send_keys("C-x o");
-    let state = app.wait_for("the session again", |state| {
+    app.wait_for("the session again", |state| {
         state["buffer"]["name"] == "*claude: proj*"
     });
-    assert!(
-        text(&state).contains(&label(0)),
-        "the press put it at point"
-    );
 }
 
 #[test]

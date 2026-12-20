@@ -8,6 +8,8 @@
 //! - The order is an open dired listing's of the directory, as it shows its rows, as Emacs walks
 //!   a dired buffer's lines; with none open, the order a new listing would show. No listing is
 //!   opened, and no listing's point moves.
+//! - In the picture viewer they walk the group it was opened on, which the viewer knows (ADR
+//!   0325).
 //! - The pictures are the entries whose name gives image-mode, besides the buffer's own file,
 //!   and no directory. The walk stops at either end: it does not go round.
 
@@ -38,9 +40,14 @@ impl App {
         let mut rest = Vec::new();
         for request in self.editor.take_image_requests() {
             match request.change {
+                // In the picture viewer, the conversation's next picture (ADR 0325).
+                ImageChange::Visit(steps) if self.viewer_shows(request.buffer) => {
+                    self.turn_viewer(steps);
+                }
                 ImageChange::Visit(steps) => {
                     self.find_picture(request.window, request.buffer, steps);
                 }
+                ImageChange::InWindow => self.open_viewed(request.buffer),
                 ImageChange::Pdf(PdfChange::OpenExternally) => {
                     self.open_pdf_externally(request.buffer);
                 }

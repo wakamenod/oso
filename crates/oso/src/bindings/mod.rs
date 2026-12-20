@@ -557,6 +557,11 @@ pub fn buffer_float_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, buffer_float::BUFFER_FLOAT).unwrap_or_default()
 }
 
+/// The picture viewer's keys, above image-mode's (ADR 0325); empty as [`buffer_float_keymap`]'s.
+pub fn picture_float_keymap(registry: &Registry) -> Keymap {
+    Keymap::from_table(registry, buffer_float::PICTURE).unwrap_or_default()
+}
+
 /// The floating terminal's keys while it shows, below its terminal's (ADR 0202). Empty for a
 /// registry without its commands, as in tests that bring their own.
 pub fn terminal_float_keymap(registry: &Registry) -> Keymap {

@@ -24,7 +24,7 @@
 use oso_core::buffer::BufferId;
 
 use super::note::NativeState;
-use super::{Native, draw};
+use super::{Native, NativeSessions, draw};
 use crate::app::App;
 use crate::sessions::hosted::Run;
 use crate::sessions::native::switch::NativeAt;
@@ -37,6 +37,19 @@ const ASIDE: &str = "This session runs in the TUI now: its transcript sends noth
 /// The name a transcript set aside takes.
 pub(in crate::app::sessions::hosting) fn aside_name(name: &str) -> String {
     format!("*native: {name}*")
+}
+
+impl NativeSessions {
+    /// Whether session `key`'s native transcript is set aside while it runs in the TUI
+    /// (part 4d).
+    pub(in crate::app) fn has_aside(&self, key: SessionKey) -> bool {
+        self.aside.contains_key(&key)
+    }
+
+    /// Session `key`'s transcript set aside while it runs in the TUI, if one is (part 4d).
+    pub(in crate::app) fn aside_buffer(&self, key: SessionKey) -> Option<BufferId> {
+        self.aside.get(&key).map(|native| native.buffer)
+    }
 }
 
 impl App {

@@ -76,6 +76,8 @@ impl App {
         self.sync_tangle();
         // What image-mode's keys asked of its views (ADR 0231).
         self.sync_images();
+        // The picture viewer, once its float closed or its next picture loaded (ADR 0325).
+        self.sync_viewer();
         // The outlines Org's visibility commands asked for, of buffers too large to read
         // here (ADR 0228, step 10).
         self.sync_org_outlines();

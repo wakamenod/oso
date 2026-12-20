@@ -66,6 +66,9 @@ pub(super) struct View {
     pub(super) stopped: Option<String>,
     /// Shown in the frame being made.
     pub(super) seen: bool,
+    /// Its picture is centred where it is smaller than the text area, as in the picture viewer
+    /// (ADR 0325).
+    pub(super) centred: bool,
 }
 
 impl View {
@@ -87,6 +90,7 @@ impl View {
             picture: None,
             stopped: None,
             seen: false,
+            centred: false,
         }
     }
 
@@ -96,13 +100,20 @@ impl View {
         let info = self.info?;
         let area = self.area.0;
         let (width, height) = self.transform.shown((info.width, info.height), area)?;
+        let inset = match self.centred {
+            true => (
+                area.0.saturating_sub(width) / 2,
+                area.1.saturating_sub(height) / 2,
+            ),
+            false => (0, 0),
+        };
         Some(Shown {
             width,
             height,
             scroll: self.transform.clamped((info.width, info.height), area),
             turns: self.transform.turns,
             flipped: self.transform.flipped,
-            inset: (0, 0),
+            inset,
         })
     }
 
@@ -143,7 +154,7 @@ impl View {
             } => {
                 // No key changed it yet: a key before the header changes nothing.
                 if self.info.is_none() {
-                    self.transform = Transform::oriented(orientation);
+                    self.transform = Transform::oriented(orientation).at_most(self.transform.most);
                 }
                 self.info = Some(Info {
                     format,

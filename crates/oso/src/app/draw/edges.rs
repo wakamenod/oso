@@ -1,7 +1,8 @@
 //! The words on the edges of the float that takes the keys (ADR 0315): a view's title and a
 //! request's source on its top edge, and its keys on its bottom edge, each centred on the edge
 //! over a chip there. A view's title is its buffer's name in the selected header's pill
-//! (ADR 0300); a request's source is the request accent's pill, and its whole edge is in that
+//! (ADR 0300), or in the picture viewer the picture's, with its place among them at the edge's
+//! right (ADR 0325); a request's source is the request accent's pill, and its whole edge is in that
 //! accent; the keys sit in a tab of the float's own fill, which its edge goes around. Words go
 //! only where the float has a row of padding along the edge, which they half cover. A prompt on
 //! the echo row says its keys at the row's end (ADR 0315, Q7). With them is the key a review's
@@ -12,13 +13,20 @@
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::Editor;
-use oso_core::frame::{CellRect, FloatRegions};
+use oso_core::frame::{CellRect, FloatFamily, FloatRegions};
 use oso_core::minibuffer::{Kind, PromptId, PromptLayout, cells_of};
 use oso_render::{
     Bands, Edge, EdgeChip, Face, Layer, Pane, PaneContent, PaneId, PaneRows, Rules, Span,
 };
 
 use crate::dispatch::Dispatcher;
+
+mod says;
+
+use says::{
+    AGENT_QUESTION, ANSWER, DATE, DRAFT, FIND, LIST, LISTS, ON_ONE, PICTURE, PULLS, QUESTION,
+    QUESTIONS, REPLACE, Says, TERMINAL, VIEW,
+};
 
 /// The chips on a float's edges, and its edge's face, as its panel takes them.
 pub(in crate::app::draw) type EdgeFrame<'a> = (&'a [EdgeChip], Face);
@@ -34,116 +42,27 @@ enum Owner {
     Replace,
 }
 
-/// A key the edge names: its default binding, the command it runs, and what it does, in words.
-type Says = (&'static str, &'static str, &'static str);
-
-/// A prompt that reads an answer.
-const ANSWER: &[Says] = &[
-    ("RET", "exit-minibuffer", "answer"),
-    ("C-g", "keyboard-quit", "leave"),
-];
-/// A prompt that completes (ADR 0076).
-const LIST: &[Says] = &[
-    ("RET", "exit-minibuffer", "choose"),
-    ("TAB", "insert-completion", "insert"),
-    ("C-g", "keyboard-quit", "leave"),
-];
-/// A date prompt (ADR 0193).
-const DATE: &[Says] = &[
-    ("RET", "exit-minibuffer", "choose"),
-    ("C-g", "keyboard-quit", "leave"),
-];
-/// A review comment's draft (ADR 0122).
-const DRAFT: &[Says] = &[
-    ("C-c C-c", "review-keep-draft", "keep"),
-    ("C-g", "keyboard-quit", "leave"),
-];
-/// A question, whose answers are chips in its own row (ADR 0075).
-const QUESTION: &[Says] = &[("C-g", "keyboard-quit", "leave")];
-/// A question the agent channel caused, which `?` explains and `C-g` puts off: it waits on, and
-/// `n` refuses (ADR 0121, ADR 0315).
-const AGENT_QUESTION: &[Says] = &[
-    ("?", "agent-question-details", "details"),
-    ("C-g", "keyboard-quit", "leave"),
-];
-/// A page's find, which steps with its own keys (ADR 0206, "Find in a page").
-const FIND: &[Says] = &[
-    ("C-s", "browser-find-next", "next"),
-    ("RET", "exit-minibuffer", "stop"),
-    ("C-g", "keyboard-quit", "leave"),
-];
-/// A space's pull requests (ADR 0243): the keys that act on one first, those on the list after
-/// them, and the one that closes it, which a narrow edge keeps.
-const PULLS: &[Says] = &[
-    ("RET", "space-pull-open", "open"),
-    ("v", "space-pull-view", "view"),
-    ("w", "space-pull-copy-link", "copy"),
-    ("D", "space-pull-remove", "forget"),
-    ("+", "space-pull-add", "add"),
-    ("g", "space-pulls-refresh", "read"),
-    ("a", "space-pulls-all", "all spaces"),
-    ("q", "buffer-float-close", "close"),
-];
-/// What its keys that need a chosen pull request do.
-const ON_ONE: [&str; 4] = ["open", "view", "copy", "forget"];
-/// A float that shows a buffer (ADR 0193).
-const VIEW: &[Says] = &[("q", "buffer-float-close", "close")];
 /// The names of the browser's lists, by which their floats' edges name their keys.
 pub(in crate::app) const PAGES: &str = "*Pages*";
 pub(in crate::app) const DOWNLOADS: &str = "*Downloads*";
 pub(in crate::app) const BOOKMARKS: &str = "*Bookmarks*";
-/// The lists of web pages, of this run's downloads and of the bookmarks, which share a mode and
-/// its commands (ADR 0206, ADR 0253, ADR 0313), by their buffers' names.
-const LISTS: [(&str, &[Says]); 3] = [
-    (
-        PAGES,
-        &[
-            ("RET", "browser-pages-go", "go"),
-            ("k", "browser-pages-close", "close"),
-            ("q", "buffer-float-close", "quit"),
-        ],
-    ),
-    (
-        DOWNLOADS,
-        &[
-            ("RET", "browser-pages-go", "show in Dired"),
-            ("k", "browser-pages-close", "cancel"),
-            ("q", "buffer-float-close", "quit"),
-        ],
-    ),
-    (
-        BOOKMARKS,
-        &[
-            ("RET", "browser-pages-go", "open"),
-            ("k", "browser-pages-close", "delete"),
-            ("q", "buffer-float-close", "quit"),
-        ],
-    ),
-];
-/// A call's questions' float (ADR 0310).
-const QUESTIONS: &[Says] = &[
-    ("RET", "native-request-take", "take"),
-    ("C-c C-c", "native-request-answer", "send"),
-    ("q", "native-request-leave", "hide"),
-];
-/// The floating terminal (ADR 0202).
-const TERMINAL: &[Says] = &[
-    ("C-`", "terminal-float-toggle", "hide"),
-    ("C-M-p", "terminal-float-cycle-position", "move"),
-];
-
-/// A query-replace, beside its line (ADR 0113): `?`, which the line names, shows the rest.
-const REPLACE: &[Says] = &[
-    ("y", "replace-this", "replace"),
-    ("n", "replace-skip", "skip"),
-    ("!", "replace-all", "all the rest"),
-    ("q", "replace-end", "stop"),
-];
 
 /// The most keys an edge names.
 const MAX_KEYS: usize = 8;
 
-/// The keys of the float that takes the keys, and what each does, kept from frame to frame.
+/// What the picture viewer says of the picture it shows (ADR 0325).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::app) struct PictureSays {
+    /// Its name, as its label gives it.
+    pub(in crate::app) name: String,
+    /// Its place among the others, `3 / 6`.
+    pub(in crate::app) place: String,
+    /// Whether there is one before it, and one after it.
+    pub(in crate::app) beside: [bool; 2],
+}
+
+/// The keys of the float that takes the keys, and what each does, kept from frame to frame; and
+/// what the picture viewer says, while it is open.
 #[derive(Default)]
 pub(super) struct EdgeKeys {
     owner: Owner,
@@ -152,6 +71,7 @@ pub(super) struct EdgeKeys {
     review: Option<(BufferId, Option<String>)>,
     /// What the list of pull requests shows, which the host gives before a frame.
     pulls: Option<PullsShown>,
+    picture: Option<PictureSays>,
 }
 
 /// What a space's list of pull requests shows (ADR 0243), by which its edge's keys are dim and
@@ -189,8 +109,16 @@ impl EdgeKeys {
     }
 
     /// Works the keys out again when the float that takes the keys changed, as `dispatcher`
-    /// binds them where the person types now.
-    pub(super) fn update(&mut self, editor: &Editor, dispatcher: &Dispatcher) {
+    /// binds them where the person types now, and takes in what the picture viewer says.
+    pub(super) fn update(
+        &mut self,
+        editor: &Editor,
+        dispatcher: &Dispatcher,
+        picture: Option<&PictureSays>,
+    ) {
+        if self.picture.as_ref() != picture {
+            self.picture = picture.cloned();
+        }
         let typed_in = editor.current().0.buffer();
         if editor.review_of(typed_in).is_none() {
             self.review = None;
@@ -219,6 +147,12 @@ impl EdgeKeys {
     /// The key the header of the review the person types in names for the list of its keys.
     pub(super) fn help(&self) -> Option<&str> {
         self.review.as_ref().and_then(|(_, key)| key.as_deref())
+    }
+
+    /// What the picture viewer says, while its float is the one open.
+    pub(super) fn picture(&self, editor: &Editor) -> Option<&PictureSays> {
+        let shows = editor.buffer_float_family() == FloatFamily::Picture;
+        self.picture.as_ref().filter(|_| shows)
     }
 }
 
@@ -253,6 +187,9 @@ fn owner(editor: &Editor) -> (Owner, &'static [Says]) {
         {
             (Owner::Float(id), PULLS)
         }
+        Some(id) if editor.buffer_float_family() == FloatFamily::Picture => {
+            (Owner::Float(id), PICTURE)
+        }
         Some(id) => (Owner::Float(id), list(editor, id).unwrap_or(VIEW)),
         None => (Owner::None, &[]),
     }
@@ -285,6 +222,7 @@ pub(super) struct Edges<'a> {
     count: usize,
     title: [Span<'a>; 1],
     source: [Span<'a>; 2],
+    source_pill: Option<Face>,
     keys: [Span<'a>; 4 * MAX_KEYS],
     key_spans: usize,
     /// Whether the last key stays where not all fit, and those before it leave first.
@@ -345,6 +283,7 @@ impl<'a> Edges<'a> {
             count: 0,
             title: [blank()],
             source: [blank(), blank()],
+            source_pill: None,
             keys: std::array::from_fn(|_| blank()),
             key_spans: 0,
             keeps_last: false,
@@ -364,10 +303,20 @@ impl<'a> Edges<'a> {
             let id = editor.buffer_float().filter(|_| !menu_shown)?;
             let regions = editor.buffer_float_layout()?;
             edges.prompt = false;
+            let picture = keys.picture(editor);
             edges.title = [Span {
-                text: editor.buffer(id)?.name(),
+                text: match picture {
+                    Some(picture) => &picture.name,
+                    None => editor.buffer(id)?.name(),
+                },
                 face: Face::Modeline,
             }];
+            if let Some(picture) = picture {
+                edges.source[1] = Span {
+                    text: &picture.place,
+                    face: Face::Prompt,
+                };
+            }
             // A call's questions are a request (ADR 0310).
             if questions(editor, id) {
                 edges.request(QUESTIONS_SOURCE);
@@ -432,6 +381,7 @@ impl<'a> Edges<'a> {
     /// A request's: its `source` on its top edge, and its edge, in the request accent.
     fn request(&mut self, source: &'a str) {
         self.edge = Face::SessionAlert;
+        self.source_pill = Some(Face::SessionAlertLit);
         self.source = [SOURCE_MARK, source].map(|text| Span {
             text,
             face: Face::SessionAlertLit,
@@ -457,7 +407,7 @@ impl<'a> Edges<'a> {
         if top && cells(&self.source[1..]) > 0 && title + source + 2 <= room {
             let column = outer.column + outer.columns - CORNER - source;
             let cells = row_of(outer, outer.row, column, source);
-            self.push(cells, Edge::Top, Some(Face::SessionAlertLit), Words::Source);
+            self.push(cells, Edge::Top, self.source_pill, Words::Source);
         }
         // The last key's gap after it is no part of the chip.
         while self.key_spans > 0 && cells(&self.keys[..self.key_spans - 1]) > room {
@@ -592,7 +542,7 @@ mod tests {
 
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     use super::{BOOKMARKS, DOWNLOADS, PAGES};
-    use super::{EdgeKeys, Edges, PullsShown};
+    use super::{EdgeKeys, Edges, PictureSays, PullsShown};
     use crate::dispatch::Dispatcher;
 
     fn editor() -> Editor {
@@ -610,7 +560,7 @@ mod tests {
     /// The words of each chip, and where each is, and the float's edge's face.
     fn said(editor: &Editor) -> (Vec<Chip>, Face) {
         let mut keys = EdgeKeys::default();
-        keys.update(editor, &Dispatcher::new());
+        keys.update(editor, &Dispatcher::new(), None);
         let edges = Edges::of(editor, &keys, false).unwrap();
         let lines = edges.lines();
         let chips = (edges.chips[..edges.count].iter().zip(&lines.rows))
@@ -699,6 +649,64 @@ mod tests {
         assert_eq!(chips[2].3, outer.row + outer.rows - 1);
     }
 
+    /// The picture viewer names its picture, not the kept file, with its place among the others
+    /// and its four keys (ADR 0325).
+    #[test]
+    fn the_picture_viewer_says_its_picture_its_place_and_its_keys() {
+        let mut editor = editor();
+        let path = std::path::PathBuf::from("/kept/t0-1.png");
+        let mut file = oso_core::buffer::Buffer::visiting(path.clone());
+        file.finish_empty();
+        file.judge_secret(Some(&[path]));
+        let id = editor.add_buffer(file);
+        let bound = |max| Bound {
+            max,
+            share: Percent::new(100),
+            least: 0,
+        };
+        let sized = |columns| FloatPlace::Centred {
+            columns: bound(columns),
+            rows: bound(10),
+        };
+        editor.open_picture_float(id, sized(80)).unwrap();
+        let says = PictureSays {
+            name: "after.png".into(),
+            place: "3 / 6".into(),
+            beside: [true, true],
+        };
+        let mut keys = EdgeKeys::default();
+        keys.update(&editor, &Dispatcher::new(), Some(&says));
+        let words = |editor: &Editor, keys: &EdgeKeys| -> Vec<(String, Edge, Option<Face>)> {
+            let edges = Edges::of(editor, keys, false).unwrap();
+            let lines = edges.lines();
+            (edges.chips[..edges.count].iter().zip(&lines.rows))
+                .map(|(chip, row)| {
+                    let text = row[0].iter().map(|span| span.text).collect();
+                    (text, chip.edge, chip.pill)
+                })
+                .collect()
+        };
+        let all = words(&editor, &keys);
+        assert_eq!(
+            all,
+            [
+                ("after.png".into(), Edge::Top, Some(Face::Modeline)),
+                ("3 / 6".into(), Edge::Top, None),
+                (
+                    "n next  p previous  RET open in a window  q close".into(),
+                    Edge::Bottom,
+                    None
+                ),
+            ]
+        );
+        // In a narrow one, the keys that fit.
+        editor.open_picture_float(id, sized(30)).unwrap();
+        assert_eq!(words(&editor, &keys)[2].0, "n next  p previous");
+        // Another float takes nothing of it.
+        editor.close_buffer_float();
+        assert_eq!(keys.picture(&editor), None);
+    }
+
     #[test]
     fn a_view_has_its_name_on_its_top_edge_and_its_key_on_its_bottom_edge() {
         let mut editor = editor();
@@ -776,7 +784,7 @@ mod tests {
         editor.open_buffer_float(id, place).unwrap();
         let mut keys = EdgeKeys::default();
         keys.take_pulls(Some(shown));
-        keys.update(&editor, &Dispatcher::new());
+        keys.update(&editor, &Dispatcher::new(), None);
         let edges = Edges::of(&editor, &keys, false).unwrap();
         let row = edges.lines().rows[1][0];
         let dim = (row.chunks(4))
@@ -822,7 +830,7 @@ mod tests {
             .open_prompt("Find in page: ", Kind::Text { history: None })
             .unwrap();
         let mut keys = EdgeKeys::default();
-        keys.update(&editor, &Dispatcher::new());
+        keys.update(&editor, &Dispatcher::new(), None);
         let edges = Edges::of(&editor, &keys, false).unwrap();
         assert_eq!(edges.count, 0, "no chips");
         let lines = edges.lines();
@@ -850,7 +858,7 @@ mod tests {
         let mut dispatcher = Dispatcher::new();
         dispatcher.set_page_find(Some(prompt));
         let mut keys = EdgeKeys::default();
-        keys.update(&editor, &dispatcher);
+        keys.update(&editor, &dispatcher, None);
         let edges = Edges::of(&editor, &keys, false).unwrap();
         let lines = edges.lines();
         let text: String = lines.on_row[0].iter().map(|span| span.text).collect();
@@ -862,13 +870,13 @@ mod tests {
         let mut editor = editor();
         let mut keys = EdgeKeys::default();
         let dispatcher = Dispatcher::new();
-        keys.update(&editor, &dispatcher);
+        keys.update(&editor, &dispatcher, None);
         assert!(keys.keys.is_empty(), "no float");
         editor.ask("Revert notes.md?", "save-buffer").unwrap();
-        keys.update(&editor, &dispatcher);
+        keys.update(&editor, &dispatcher, None);
         assert_eq!(keys.keys, [("C-g".to_owned(), "leave")]);
         keys.keys.clear();
-        keys.update(&editor, &dispatcher);
+        keys.update(&editor, &dispatcher, None);
         assert!(keys.keys.is_empty(), "the same float: kept as it was");
     }
 }
