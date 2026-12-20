@@ -225,6 +225,9 @@ worktree that holds the head.
 - **One answer for all:** the look before an open, the review's own new side, where its comments and
   questions go, and where a pull request's checks and threads are sent from `*pr: #N*` (ADR 0127, step
   6b) use the same function, so a review opened on the worktree found shows that work tree.
+- **A review saved on another root** still reopens there ("Reopening keeps the root"). Where its head is
+  then in a worktree, the echo area names it and the key that opens the review there: "Reviewing #N, its
+  head commit shows; p in the review menu opens it in TREE" (the author, 2026-12-20).
 - **Alternatives:**
   - Any worktree whose `HEAD` holds the head commit: a branch stacked on the pull request's holds it too,
     and the review would show that branch's work as the pull request's.

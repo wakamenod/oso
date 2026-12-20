@@ -4,6 +4,8 @@
 //!
 //! Must not depend on: the editor's state, key presses or the threads; plain functions.
 
+use std::path::Path;
+
 use oso_core::editor::{ScopeKind, row_text};
 
 use crate::commands::review::{MAX_NAME, one_line, pull_number};
@@ -85,8 +87,9 @@ pub(super) fn scope_of(
 }
 
 /// What the echo area says of a review's pull request: the fixed words first, with `why` its
-/// head is not checked out where the review opened (ADR 0321, A), then the branch and the
-/// title, escaped, so that neither reads as the words oso says of it.
+/// head is not checked out where the review opened, or the worktree it is in, as a saved review
+/// reopens where it was (ADR 0321, A); then the branch and the title, escaped, so that neither
+/// reads as the words oso says of it.
 pub(super) fn found_said(found: &PrFound, why: Option<&str>) -> String {
     let title = one_line(&row_text(&found.title), MAX_NAME);
     let branch = one_line(&row_text(&found.head_branch), MAX_NAME);
@@ -96,7 +99,13 @@ pub(super) fn found_said(found: &PrFound, why: Option<&str>) -> String {
         }
         _ if found.head_checked_out => "checked out here, so the work tree shows".to_owned(),
         Some(why) => format!("its head commit shows, as its {why}"),
-        None => "its head commit shows".to_owned(),
+        None => match found.worktree.as_deref().and_then(Path::file_name) {
+            Some(tree) => {
+                let tree = one_line(&row_text(&tree.to_string_lossy()), MAX_NAME);
+                format!("its head commit shows; p in the review menu opens it in {tree}")
+            }
+            None => "its head commit shows".to_owned(),
+        },
     };
     format!(
         "Reviewing #{}, {shown} \u{b7} {branch} \u{b7} {title}",

@@ -1174,8 +1174,8 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
   `RET` visits a thread's file at its line, shows a check's address, or shows a listed one; `o`
   opens, `w` copies an address, `g` reads it again, and `r` reviews the pull request (ADR
   0122, step 12b), `*review: pull request #N <project>*`, the echo area saying `Reviewing #N,
-  its head commit shows · BRANCH · TITLE` (or `checked out here, so the work tree shows`),
-  and `Fetching #N's commits from REMOTE: closing the review stops it` while it fetches.
+  its head commit shows · BRANCH · TITLE` (or `checked out here, so the work tree shows`, or the
+  worktree the review menu's `p` opens it in), and `Fetching #N's commits from REMOTE: closing the review stops it` while it fetches.
 - Making and merging (step 5a-2): `N c` opens `*pull request: BRANCH*`, the branch's commit's
   message or its commits' subjects above the template, its first line the title; `C-c C-c` makes
   it, asking first to push a branch with no upstream or ahead of it, `C-c C-k` cancels, `M-p`
