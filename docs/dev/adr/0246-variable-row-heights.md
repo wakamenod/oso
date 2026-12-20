@@ -531,6 +531,45 @@ The plan's questions were answered on 2026-12-08; the author chose the sizes.
   wide past its `#+attr_org` width, edits, a fold, turning off, and a Markdown picture at its
   own size. The dev socket's `get-state` gives the window's `scale`.
 
+## A picture that fits, as amended
+
+Amended on 2026-12-20, the author's choice. PR 3 kept ADR 0250's rule for a block that fits its
+window: it scrolls whole. In a session's transcript that follows its end, a picture then left all at
+once. One row more, and a screenshot as tall as the window was gone, with the window nearly empty
+under the last lines.
+
+- **In a native session's transcript, the view's top may rest inside any picture's unit,** not only
+  in a tall one: `vscroll` is valid there, less than the unit's pixels, and `PxRows::resolve` puts
+  the top exactly at the pixel asked for. So a picture leaves by as many pixels as rows come, and the
+  wheel, `C-v`, `M-v` and `C-l` move through it as through a tall one.
+- **Everywhere else the rule stays:** in an Org file or any other buffer, a block that fits scrolls
+  whole, as an Emacs image line does, and so does a heading's taller row, in a transcript too.
+- **The cursor** on the label of a picture that goes out of view moves to the line after the picture,
+  as from any row the view leaves, so `C-p` back to the label shows the picture whole. Where no line
+  after it shows whole, it stays on the label and counts as in view, as in a tall unit.
+- **It is the buffer's own,** beside its blocks, so every window that shows the transcript, and a
+  preview of it, has it. An edit keeps a view's `vscroll` as it does a tall unit's, and a restart
+  does not carry it, as before.
+- **Cost:** one test more where a top is made, only in a window whose rows have blocks. Nothing per
+  frame.
+- **Tests:** rows that come one at a time after a picture that fits move it by one row's pixels each,
+  with the newest right above the composer; the wheel goes through it down and up by its rows, and
+  `C-p` shows it whole; the same block in a buffer that is no transcript still goes whole; and the
+  proptest of every command's top runs with and without the rule.
+
+### Changes to accepted ADRs
+
+- **This ADR's "PR 3, as built":** "ADR 0250's rule kept for a block that fits" and "It is non-zero
+  only in a tall unit" hold outside a native session's transcript.
+- **ADR 0250, "Motion and scrolling":** "A window's top is never a block's row" and "a block scrolls
+  whole" have this exception. A note there points here.
+
+### Alternatives considered
+
+- **Only while the view follows the end:** the first turn of the wheel would jump by what had gone.
+- **In every buffer:** Org's pictures would no longer scroll as Emacs's do, which the author chose on
+  2026-12-07.
+
 ## Consequences
 
 - Org and Markdown can show headings and images as the author's Emacs does, and transcript

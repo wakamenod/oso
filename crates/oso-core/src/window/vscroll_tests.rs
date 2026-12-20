@@ -16,6 +16,11 @@ use proptest::prelude::*;
 /// `lines` lines, `l0` on, with `blocks` as (line, height), and the rows of a window that does
 /// not wrap.
 fn rows_of(lines: usize, blocks: &[(usize, u32)]) -> (DisplaySnapshot, WrapMap) {
+    rows_in(lines, blocks, false)
+}
+
+/// [`rows_of`], of a transcript if `transcript`: a view may start inside any block.
+fn rows_in(lines: usize, blocks: &[(usize, u32)], transcript: bool) -> (DisplaySnapshot, WrapMap) {
     let text: String = (0..lines).map(|line| format!("l{line}\n")).collect();
     let mut map = DisplayMap::new(&Rope::from(text.as_str()), TabWidth::default());
     let blocks: Vec<Block> = (blocks.iter())
@@ -26,6 +31,9 @@ fn rows_of(lines: usize, blocks: &[(usize, u32)]) -> (DisplaySnapshot, WrapMap) 
         })
         .collect();
     map.set_blocks(0..usize::MAX, &blocks);
+    if transcript {
+        map.scroll_into_blocks();
+    }
     let display = map.snapshot();
     let wrap = WrapMap::unwrapped(&display);
     (display, wrap)
@@ -211,12 +219,56 @@ fn a_cursor_the_view_leaves_goes_to_the_nearest_row_of_text_in_view() {
     assert_eq!(px.in_view(top(1, 45), 0), Some(1));
 }
 
+/// In a transcript, with a block 42 px tall below `l1` that fits a window of 8 rows, 80 px: the
+/// view goes through it as through a tall one, and no other row holds its top.
+#[test]
+fn a_transcripts_view_starts_inside_a_block_that_fits() {
+    let (display, wrap) = rows_in(20, &[(1, 42)], true);
+    let rows = Rows::new(&display, Some((&wrap, display.revision())));
+    let px = PxRows::new(rows, RowHeights::new(10), 8);
+    assert_eq!(px.wheel(top(1, 0), 1), top(1, 10));
+    assert_eq!(px.wheel(top(1, 10), 3), top(1, 40));
+    assert_eq!(px.wheel(top(1, 40), 1), top(1, 50), "its last two pixels");
+    assert_eq!(px.wheel(top(1, 40), 2), top(4, 0), "past it: l3's, whole");
+    assert_eq!(px.wheel(top(4, 0), -3), top(1, 32), "back into it");
+    assert_eq!(px.resolve(5, true), top(1, 0), "l0 has no block");
+    assert_eq!(
+        px.follow(top(0, 0), 8),
+        Some(top(1, 32)),
+        "l7 at the bottom"
+    );
+    assert_eq!(px.shown(top(1, 32)), (2, 22, 7));
+}
+
+/// There a cursor on the row above a block goes to the row after it as the view leaves its own,
+/// and one moved back to that row shows it, whole; where the block alone is in view it stays.
+#[test]
+fn a_transcripts_cursor_goes_past_a_block_that_fits_and_back_to_its_row() {
+    let (display, wrap) = rows_in(20, &[(1, 42)], true);
+    let rows = Rows::new(&display, Some((&wrap, display.revision())));
+    let px = PxRows::new(rows, RowHeights::new(10), 8);
+    assert_eq!(px.in_view(top(1, 10), 1), Some(3));
+    assert_eq!(px.in_view(top(1, 10), 0), Some(3));
+    assert_eq!(px.in_view(top(1, 10), 3), None);
+    assert_eq!(px.follow(top(1, 10), 1), Some(top(1, 0)));
+    assert_eq!(px.follow(top(1, 10), 3), None);
+    // In a window of 6 rows, 60 px, a pixel into l1's unit no row of text shows whole.
+    let px = PxRows::new(rows, RowHeights::new(10), 6);
+    assert_eq!(
+        px.in_view(top(1, 1), 1),
+        None,
+        "l2 ends at 72, the view at 71"
+    );
+    assert_eq!(px.follow(top(1, 1), 1), None);
+    assert_eq!(px.in_view(top(1, 2), 1), Some(3));
+}
+
 /// A view and a cursor row, and whether the cursor shows: its row whole, or the top's row in a
-/// tall unit scrolled into.
+/// tall unit scrolled into, or in one that fits where no row of text shows below it.
 fn cursor_shows(px: &PxRows<'_>, at: TopPx, row: usize) -> bool {
     let start = px.px(at);
     let whole = px.top(row) >= start && px.top(row + 1) <= start + px.window();
-    whole || (row == at.row && at.vscroll > 0)
+    whole || (row == at.row && at.vscroll > 0 && px.follow(at, row).is_none())
 }
 
 /// The row rules' top after `step` from `was`, as `Window::set_top` puts it: never at a block's
@@ -279,8 +331,8 @@ proptest! {
         prop_assert_eq!(px.follow(at, cursor), expected);
     }
 
-    /// Over rows of any heights, every command leaves a top `vscroll` only in a tall unit, and
-    /// the cursor, moved into view as a command moves it, in view; screens move the top the way
+    /// Over rows of any heights, of a transcript or not, every command leaves a top `vscroll`
+    /// only in a unit that holds one, and the cursor, moved into view as a command moves it, in view; screens move the top the way
     /// they go.
     #[test]
     fn prop_scrolling_keeps_the_cursor_in_view(
@@ -288,9 +340,10 @@ proptest! {
         blocks in prop::collection::vec((0usize..25, 1u32..120), 0..5),
         base in 1u32..12,
         size in 1usize..8,
+        transcript in any::<bool>(),
         steps in prop::collection::vec((0u8..6, -9isize..9, 0usize..40), 1..12),
     ) {
-        let (display, wrap) = rows_of(lines, &blocks);
+        let (display, wrap) = rows_in(lines, &blocks, transcript);
         let rows = Rows::new(&display, Some((&wrap, display.revision())));
         let px = PxRows::new(rows, RowHeights::new(base), size);
         let count = rows.count();

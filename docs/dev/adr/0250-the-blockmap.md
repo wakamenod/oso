@@ -69,7 +69,9 @@ The author approved the plan on 2026-12-07, its six questions as recommended.
   down, and to the block's line when it moves up: a block scrolls whole, as an Emacs image line
   does without pixel scrolling. A block taller than the window shows its top rows until ADR 0246
   brings `vscroll`. (ADR 0246's PR 3 built it: a block that fits still scrolls whole, by this
-  rule; a top in one taller than the window stays at its line with a `vscroll` into it.)
+  rule; a top in one taller than the window stays at its line with a `vscroll` into it. In a
+  native session's transcript a top goes into one that fits too: ADR 0246, "A picture that fits, as
+  amended".)
 - A cursor the view leaves behind goes to the nearest row in view, and from a block's row to the
   block's line, which is in view too.
 

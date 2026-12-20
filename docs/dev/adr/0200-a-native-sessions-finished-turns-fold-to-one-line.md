@@ -1,6 +1,6 @@
 # 0200. A native session's finished turns fold to one line
 
-- Status: Accepted (the author, 2026-11-29), amended by 0302, 0303, 0309, 0318, 0325 (several pictures as a grid) and 0327 (its line's clock, and the row at its end); "A message from another session, as amended" (2026-11-30); "A folded turn's pictures, as amended" (2026-12-13); "Every reply stays, as amended" (2026-12-16); "A tall picture, as amended" (2026-12-16)
+- Status: Accepted (the author, 2026-11-29), amended by 0302, 0303, 0309, 0318, 0325 (several pictures as a grid) and 0327 (its line's clock, and the row at its end); "A message from another session, as amended" (2026-11-30); "A folded turn's pictures, as amended" (2026-12-13); "Every reply stays, as amended" (2026-12-16); "A tall picture, as amended" (2026-12-16); "A picture above the composer, as amended" (2026-12-20)
 - Date: 2026-11-29
 
 ## Context
@@ -250,6 +250,50 @@ that pushed the conversation out of sight, and that no one reads at that size an
 
 - **This ADR's "A folded turn's pictures, as amended", Size, and ADR 0231's step 8b "Fit":** a
   picture taller than it is wide is held to the height above.
+
+## A picture above the composer, as amended
+
+Amended on 2026-12-20, the author's choice. A picture may be as tall as its window's text but two
+lines. Since ADR 0308 the composer floats over the last of those rows, so a picture at that height
+came with its top out of view already, and nothing showed all of it at once.
+
+- **Size (amends "A folded turn's pictures" and "A tall picture", Size):** `R` in both is now the
+  height of the widest window's text **above the composer with an empty draft**: less its float's
+  rows, which are the draft's, the footer's and its two edges, and less the row the view keeps blank
+  above it (ADR 0308, `ABOVE_END`). A picture is at most `R−2L` tall: the two lines are its label and
+  the transcript's empty last row. So a picture just come shows whole above the composer, with its
+  label.
+- **A longer draft changes no picture's size.** While the view follows the end, a picture's top goes
+  out of view by the rows the float grows; in a view scrolled back, the float may cover a picture's
+  end. Nor does hiding the composer change a size, nor selecting another window on the same session,
+  which the float then goes to. Pictures that were fitted again as one types would move the whole
+  conversation at each new line. What takes rows from the window's text still changes a size, as
+  before: a to-do strip that comes or goes, which a long draft in a window of fewer than 17 rows or
+  so does too.
+- **A window too short for the float** (ADR 0308, fewer than 4 rows above it) has no float, and `R` is
+  its whole text.
+- **Several pictures (ADR 0325):** a row that grows is held to the same height. Its 14 lines are less
+  than that in all but a short window.
+- **Everything else holds:** to scale, at most a picture's pixel to a logical pixel and the window's
+  width past the label's column, and fitted again when the window's width or height, the cell or the
+  scale changes.
+- **Cost:** one subtraction in each fit; nothing per frame. Pictures take fewer pixels than before.
+- **Public items:** `Editor::empty_composer_rows` in `oso-core`, the rows to leave out.
+- **Tests:** the rows left out are the float's and the blank one in a window of each height, and stay
+  with a draft of ten lines, with the composer hidden, and in a second window; the room pictures are fitted to ends
+  above the composer and stays as the draft grows.
+
+### Changes to accepted ADRs
+
+- **This ADR's two sections on size, and ADR 0231's step 8b "Fit":** "that window's text" is that text
+  above the composer with an empty draft.
+- **ADR 0325, "Never larger than a picture":** the height a grown row is held to is this one.
+
+### Alternatives considered
+
+- **The room above the composer as it is:** every line of a draft would resize every picture.
+- **The picture as tall as before, with the view starting at its label:** the end stays covered, and
+  the newest row would not be in view.
 
 ## Consequences
 

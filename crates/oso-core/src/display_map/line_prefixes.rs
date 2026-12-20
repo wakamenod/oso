@@ -19,6 +19,7 @@ use std::fmt;
 use std::ops::Range;
 
 use super::DisplayCluster;
+use super::blocks::PastBlocks;
 use crate::rope::{Rope, RopeEdit};
 use crate::sum_tree::{Bias, Dimension, Item, SumTree, Summary};
 
@@ -51,6 +52,8 @@ pub(crate) struct LinePrefixes {
     watched: bool,
     /// Whether its level-1 headings are drawn at a scale (ADR 0246, `scaled.rs`).
     scaled: bool,
+    /// How a view goes past its blocks: here it takes no room, as a display map is kept small.
+    pub(super) past_blocks: PastBlocks,
     tree: SumTree<Run>,
 }
 

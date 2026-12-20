@@ -38,6 +38,12 @@ impl Buffer {
         self.text_width = width;
     }
 
+    /// Lets a view of it start inside any of its blocks (ADR 0246, "A picture that fits, as
+    /// amended").
+    pub(crate) fn scroll_into_blocks(&mut self) {
+        self.display.scroll_into_blocks();
+    }
+
     /// Wraps its long lines or not. The editor brings its windows along.
     pub(crate) fn set_wraps(&mut self, wraps: bool) {
         self.wraps = wraps;

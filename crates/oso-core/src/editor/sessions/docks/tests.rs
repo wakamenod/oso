@@ -524,3 +524,49 @@ fn a_hidden_composer_keeps_its_place_and_comes_back_to_it() {
     editor.set_dock_hidden(host, DockSlot::Strip, true);
     assert!(!editor.dock_hidden(host, DockSlot::Strip));
 }
+
+/// The rows an empty composer takes are its float's and the blank one above it, in a host of each
+/// number of rows; and
+/// they leave as many above them with a draft of ten rows, with the composer hidden, whose footer
+/// has a row of its own then, and in a window that does not carry it.
+#[test]
+fn an_empty_composers_rows_stay_as_its_draft_grows_and_as_it_is_hidden() {
+    for whole in 1..30 {
+        let (mut editor, host, input) = native(whole + 2, 80);
+        let carrier = editor.window().id();
+        let above = |editor: &Editor, id| rows(editor, id) - editor.empty_composer_rows(id);
+        let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
+        let float = editor
+            .frame()
+            .floated(composer)
+            .map_or(0, |cells| cells.rows + 1);
+        assert_eq!(editor.empty_composer_rows(carrier), float, "{whole}");
+        if float == 0 {
+            continue;
+        }
+        let empty = above(&editor, carrier);
+        // As tall as leaves the strip and the footer their rows with any draft.
+        if whole > 17 {
+            editor.set_internal_text(input, &"line\n".repeat(20));
+            assert_eq!(above(&editor, carrier), empty, "{whole}, a draft");
+            editor.set_internal_text(input, "");
+            editor.set_dock_hidden(host, DockSlot::Composer, true);
+            assert_eq!(above(&editor, carrier), empty, "{whole}, hidden");
+            editor.set_dock_hidden(host, DockSlot::Composer, false);
+        }
+    }
+    let (mut editor, _, _) = native(30, 80);
+    let carrier = editor.window().id();
+    let other = editor.split_window(Way::Across, false).unwrap();
+    assert_eq!(
+        editor.empty_composer_rows(other),
+        editor.empty_composer_rows(carrier)
+    );
+    let (editor, _, _) = docked(30, "");
+    let id = editor.window().id();
+    assert_eq!(
+        editor.empty_composer_rows(id),
+        0,
+        "a composer that does not float"
+    );
+}

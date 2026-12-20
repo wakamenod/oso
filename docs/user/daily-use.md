@@ -1564,8 +1564,8 @@ and a table as a box as wide as the window lets it, at most 100 columns, once it
 with too many columns for the window stays as written);
 `M-w` copies what shows.
 A picture a message brings, such as a screenshot or a `Read` of an image, shows as a line
-`image · NAME · SIZE` with its thumbnail below it (on macOS and Linux), at most 400 points tall and never
-larger than the picture. Two or more that come together show as small pictures side by side under one
+`image · NAME · SIZE` with its thumbnail below it (on macOS and Linux), no taller than the conversation above
+an empty composer and never larger than the picture. Two or more that come together show as small pictures side by side under one
 line, `6 images · NAME · SIZE`, which names the one at point. On that line `C-f` and `C-b`, or the
 arrows, move from picture to picture, `C-n` and `C-p` between rows of them, and past the last one
 on as usual; a line around a picture marks the one at point. With a region or several cursors, or
