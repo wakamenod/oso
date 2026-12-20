@@ -153,7 +153,7 @@ fn c_x_b_lists_the_files_no_buffer_visits_after_the_buffers_and_opens_one() {
             .collect::<Vec<_>>(),
         ["*scratch*", "*Messages*", "todo.md", "~/main.rs"]
     );
-    assert_eq!(rows(&editor)[3].1, "file");
+    assert_eq!(rows(&editor)[3].1, "not open");
     send(&mut d, &mut editor, "C-n C-n C-n");
     assert_eq!(editor.preview(), Some(Preview::NotOpen));
     // `C-M-n` and `C-M-p` preview the row where it is: a file's first lines are read, from its

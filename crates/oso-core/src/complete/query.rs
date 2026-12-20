@@ -221,8 +221,7 @@ impl Component {
     }
 
     /// Whether it matches `candidate`, and where, in the original text, into `out` if it is
-    /// given. Nothing is recorded for a component that says what must not match, or that
-    /// matches the annotation.
+    /// given. Nothing is recorded for a component that says what must not match.
     fn matches(
         &self,
         candidate: &Candidate,
@@ -243,7 +242,7 @@ impl Component {
             let composed = candidate.composed().and_then(|c| c.text.as_deref());
             return self.hits(text, haystack, composed) != self.not;
         };
-        let mut out = Some(out).filter(|_| !self.not && !self.annotation);
+        let mut out = Some(out).filter(|_| !self.not);
         let start = out.as_ref().map_or(0, |out| out.len());
         let mut push = |range: Range<usize>| {
             if let Some(out) = out.as_mut() {
@@ -523,8 +522,28 @@ impl Query {
     /// joined where they touch, into `out`, which is cleared first. Nothing for a component
     /// that says what must not match, or that matches the annotation.
     pub fn highlights(&self, candidate: &Candidate, out: &mut Vec<Range<usize>>) {
+        self.find(candidate, false, out);
+    }
+
+    /// Where the components that match the annotation matched `candidate`'s, as
+    /// [`Query::highlights`] gives the others' (ADR 0330).
+    pub(crate) fn annotation_highlights(&self, candidate: &Candidate, out: &mut Vec<Range<usize>>) {
+        self.find(candidate, true, out);
+    }
+
+    /// Whether a component matches the annotation.
+    pub(crate) fn reads_annotation(&self) -> bool {
+        self.components.iter().any(|component| component.annotation)
+    }
+
+    /// Where the components that match the annotation, or those that match the text, matched.
+    fn find(&self, candidate: &Candidate, annotation: bool, out: &mut Vec<Range<usize>>) {
         out.clear();
-        for component in &self.components {
+        for component in self
+            .components
+            .iter()
+            .filter(|c| c.annotation == annotation)
+        {
             component.matches(candidate, self.ignore_case, Some(out));
         }
         out.sort_unstable_by_key(|range| range.start);

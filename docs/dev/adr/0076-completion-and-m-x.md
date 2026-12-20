@@ -1,6 +1,6 @@
 # 0076. Completion and `M-x`
 
-- Status: Accepted, amended by 0089, 0096, 0112, 0114, 0116, 0143, 0299, 0315 (placed in the anchor) and 0326 (a binding in the accent).
+- Status: Accepted, amended by 0089, 0096, 0112, 0114, 0116, 0143, 0299, 0315 (placed in the anchor), 0326 (a binding in the accent) and 0330 (rows that pick a file or a buffer).
   Amended 2026-12-19 (the author's choice, from pictures): the float is as tall as its rows and at
   least 96 columns wide, in ["The float's height and width, as amended"](#the-floats-height-and-width-as-amended)
 - Date: 2026-11-08

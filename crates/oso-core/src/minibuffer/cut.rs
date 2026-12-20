@@ -1,5 +1,5 @@
 //! Cutting a prompt's text to its cells: a label into rows, and a message or a name to a
-//! width with `…` (ADR 0072, ADR 0075).
+//! width with `…`, and a passphrase to the `*` that fit (ADR 0072, ADR 0075).
 //!
 //! Must not depend on: `editor`, `command` or `keymap`; it measures text in cells.
 
@@ -8,6 +8,7 @@ use std::ops::Range;
 
 use super::CUT;
 use crate::display_map::text_clusters;
+use crate::rope::Rope;
 
 /// The cells of `text` as one row.
 pub fn cells_of(text: &str) -> usize {
@@ -20,6 +21,22 @@ pub fn cells_of(text: &str) -> usize {
 /// not a blank, stays whole where it fits, as a buffer's name is cut (ADR 0300). A cluster
 /// stays whole. A name that says a web page's site loses that whole, as [`site_in_name`] says.
 pub fn cut_middle(text: &str, cells: usize) -> Option<(&str, &str)> {
+    let first = text.len() - text.trim_start_matches(' ').len();
+    let extension = (text.rfind('.'))
+        .filter(|&dot| dot > first)
+        .map_or(0, |dot| cells_of(&text[dot..]));
+    cut_keeping(text, cells, extension)
+}
+
+/// [`cut_middle`] for a path's directories, whose last `.` starts no extension: half the cells
+/// for each end, so that both the first and the last of them show (ADR 0330).
+pub(crate) fn cut_halves(text: &str, cells: usize) -> Option<(&str, &str)> {
+    cut_keeping(text, cells, 0)
+}
+
+/// The start and the end of `text` that show when it is cut in its middle to `cells` cells, the
+/// end at least `least` cells of them where it fits, or `None` if `text` fits.
+fn cut_keeping(text: &str, cells: usize, least: usize) -> Option<(&str, &str)> {
     let all = cells_of(text);
     if all <= cells {
         return None;
@@ -28,11 +45,7 @@ pub fn cut_middle(text: &str, cells: usize) -> Option<(&str, &str)> {
     if let Some(site) = site_in_name(text) {
         return Some(around_a_site(text, &site, room));
     }
-    let first = text.len() - text.trim_start_matches(' ').len();
-    let extension = (text.rfind('.'))
-        .filter(|&dot| dot > first)
-        .map_or(0, |dot| cells_of(&text[dot..]));
-    let tail = extension.max(room / 2).min(room);
+    let tail = least.max(room / 2).min(room);
     let head = room - tail;
     let mut head_end = 0;
     let mut tail_start = text.len();
@@ -182,6 +195,17 @@ fn around_a_site<'a>(text: &'a str, site: &Range<usize>, room: usize) -> (&'a st
         }
     }
     (&before[..end], "")
+}
+
+/// How many `*` a passphrase of `text` shows in `columns` cells with its cursor at `cursor`,
+/// and the cursor's column among them: one per character, with the cursor in view, at the
+/// last column at most. O(log n), from the rope's summaries.
+pub fn mask(text: &Rope, cursor: usize, columns: usize) -> (usize, usize) {
+    let shown = columns.max(1);
+    let typed = text.char_count();
+    let before = text.slice(0..cursor).char_count();
+    let start = before.saturating_sub(shown - 1);
+    (typed.saturating_sub(start).min(shown), before - start)
 }
 
 #[cfg(test)]

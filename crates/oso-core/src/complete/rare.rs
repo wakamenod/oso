@@ -1,10 +1,10 @@
 //! What few candidates have, boxed apart so that the rest stay small: their text composed for
-//! migemo, a name they are also matched by (ADR 0116, ADR 0136), and the group they show in
-//! (ADR 0313).
+//! migemo, a name they are also matched by (ADR 0116, ADR 0136), the group they show in
+//! (ADR 0313), and what a row that picks a file or a buffer says (ADR 0330).
 //!
 //! Must not depend on: `editor` or `minibuffer`; a candidate is strings alone.
 
-use super::{Candidate, Folded};
+use super::{Candidate, Folded, Picked};
 
 /// What few candidates have.
 pub(super) struct Rare {
@@ -16,6 +16,8 @@ pub(super) struct Rare {
     alias: Option<Candidate>,
     /// The title of the group it shows in, which a row of its own shows above the group.
     group: Option<Box<str>>,
+    /// What its row says beside its name, if it picks a file or a buffer (ADR 0330).
+    picked: Option<Picked>,
 }
 
 impl Rare {
@@ -25,6 +27,7 @@ impl Rare {
             composed: self.composed.clone(),
             alias: self.alias.as_ref().map(Candidate::duplicate),
             group: self.group.clone(),
+            picked: self.picked.clone(),
         }
     }
 
@@ -34,6 +37,7 @@ impl Rare {
             composed: None,
             alias: None,
             group: None,
+            picked: None,
         })
     }
 
@@ -43,6 +47,7 @@ impl Rare {
             composed: Some(composed),
             alias: None,
             group: None,
+            picked: None,
         })
     }
 }
@@ -75,6 +80,21 @@ impl Candidate {
     /// The title of the group it shows in, if it is in one.
     pub fn group(&self) -> Option<&str> {
         self.rare.as_ref()?.group.as_deref()
+    }
+
+    /// The same, with a row that says `picked` beside its name.
+    pub(super) fn with_picked(self, picked: Picked) -> Self {
+        let mut rare = self.rare.unwrap_or_else(Rare::none);
+        rare.picked = Some(picked);
+        Self {
+            rare: Some(rare),
+            ..self
+        }
+    }
+
+    /// What its row says beside its name, if it picks a file or a buffer.
+    pub(super) fn picks(&self) -> Option<&Picked> {
+        self.rare.as_ref()?.picked.as_ref()
     }
 
     /// Its text composed for migemo, where that differs.

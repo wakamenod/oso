@@ -587,14 +587,16 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 ### Buffers (`C-x b`, `C-x k`, `M-,`, `M-/`, `C-.`)
 
 [ADR 0088](adr/0088-switching-and-killing-buffers.md), [ADR 0148](adr/0148-recent-files.md),
-[ADR 0171](adr/0171-one-buffer-order-for-the-editor.md):
+[ADR 0171](adr/0171-one-buffer-order-for-the-editor.md),
+[ADR 0330](adr/0330-rows-that-pick-a-file-or-a-buffer.md):
 
 ```
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ 1/4 Switch to buffer: █                                    ┃
-┃▌todo.md  *  2k  Te…▐┃# Todo                                 ┃
-┃ notes.md    9k  Te… ┃- budget for Q3                        ┃
-┃ *Messages*  1k  Me… ┃▯ hiring: two engineers                ┃
+┃▌todo.md ●      ~/notes                                    ▐┃
+┃ forecast.rs    weather/src                                 ┃
+┃ *web: docs.rs* web page · https                            ┃
+┃ design.md      weather/docs · not open                     ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ```
 
@@ -602,13 +604,16 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   first, then those other windows show, then the current one, so `RET` goes back to the previous
   one. One order serves the whole editor: a buffer rises when the selected window shows it or its
   window is selected, but not for a step of `M-,` or `M-/`, and `q` sends the buffer it leaves to
-  the end. A restart keeps the order. A row is the name, `*` when modified, the size, the mode and
-  the path. A name that matches nothing creates a buffer.
+  the end. A restart keeps the order. A name that matches nothing creates a buffer.
+- A row is the name, `●` when modified, then where the buffer is: its directory from the name of
+  its open project on, or from `~/`. One with no file says what it is, as `terminal · weather` or
+  `web page · not secure`. `&` matches the mode and the whole path, which the row then shows. A
+  narrow row cuts the place, then the name, each in its middle, and a page's site never.
 - The list takes the float's width, and the window behind the float shows the selected buffer
   where `RET` would leave it, as consult-buffer does, until `RET` or `C-g`; nothing of that window
   changes before `RET` ([ADR 0232](adr/0232-c-x-b-previews-in-the-window-behind.md)). A buffer
   that may hold secrets is never shown there: the window keeps the last one shown, and the row
-  says `may hold secrets`.
+  says `may hold secrets` too.
 - A window comes back to a buffer where it left it: cursors, marks and scroll.
 - Two files with one name show as `notes.md<work>` and `notes.md<home>`.
 - `C-x k` reads a buffer, the current first, then those the window showed before, and asks before
@@ -619,10 +624,10 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - `C-.` lists the mark ring, and the window behind the float shows the selected mark as the
   selection moves, its line in hl-line's face, as `M-s l` shows a match
   ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)).
-- After the buffers, `C-x b` lists the recent files no buffer visits, each its path from `~/`
-  marked `file`; on their rows the window behind keeps the last buffer shown, `C-M-n` and `C-M-p`
-  draw the file's first lines there, read with nothing opened, uncoloured and unwrapped, and `RET`
-  opens one ([ADR 0148](adr/0148-recent-files.md),
+- After the buffers, `C-x b` lists the recent files no buffer visits, each drawn name first and
+  marked `not open`, its text still its path from `~/`; on their rows the window behind keeps the
+  last buffer shown, `C-M-n` and `C-M-p` draw the file's first lines there, read with nothing
+  opened, uncoloured and unwrapped, and `RET` opens one ([ADR 0148](adr/0148-recent-files.md),
   [ADR 0232](adr/0232-c-x-b-previews-in-the-window-behind.md)). A file that may hold secrets
   says `may hold secrets` beside the answer, and one that cannot be read, as one right in the
   home directory, `not read`.

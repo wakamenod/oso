@@ -26,6 +26,7 @@ pub(crate) use job::{
 };
 pub use job::{CompletionJob, CompletionReport};
 pub use path::{Name, NameKind, typed_form};
+pub use picked::{Picked, WORD_GAP};
 pub(crate) use query::MAX_INPUT_BYTES;
 pub use query::Query;
 pub use rows::ShownRow;
@@ -39,6 +40,7 @@ mod front;
 mod job;
 mod merge;
 pub(crate) mod path;
+pub(crate) mod picked;
 mod query;
 mod rare;
 mod rows;
