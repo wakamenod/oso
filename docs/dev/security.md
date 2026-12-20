@@ -1356,7 +1356,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     (ADR 0308, "An approval answered from the composer"), under the same checks, with the composer as the
     selected place, and also not within 500 ms of a composition or a dictated text, nor during one;
     none allows a call not all read, and none comes from a macro, a held key's repeat, input held back or
-    an agent. They answer no question and no plan. Point goes to the line only as the
+    an agent. They answer no question. Point goes to the line only as the
     person goes there (`C-c C-j`, `C-x o`, a click; ADR 0315), never by itself, so that no key meant
     for the composer or the transcript answers it. The line then takes no key before 500 ms since a
     frame that shows point there was presented. An `ExitPlanMode` whose plan cannot be read is denied unasked, and said.
@@ -1432,11 +1432,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     again, or the card's came to show all of it (longer after a prompt an agent opened closed);
     never from a macro, nor from a window that shows less than all of
     the card from its start, unwrapped, or is under 20 cells wide; a held key answers once, `RET`
-    and a plan's chords among them. From the session's composer,
-    `y`, `n` and `N` answer a plan only while it is empty and selected, with
-    one cursor and no composition, under the same gate, measured since it was so, which looks at
-    the card's window, and only as a
-    key that would be typed: never text an input method commits, a held key's repeat, nor what a
+    and a plan's chords among them. From the session's composer no letter answers a plan.
+    `C-c y`, `C-c d` and `C-c D` do (ADR 0308, "A plan answered from the composer"), whatever is written
+    there, under the same gate, which looks at the card's window, and also not within 500 ms of a
+    composition or a dictated text, nor during one; never from a held key's repeat, nor what a
     macro replays. Never a plan's `a`, `A` or `e`. Point moves
     to it only from that session's transcript, or its composer with no draft, at once as it
     appears and never in the middle of a key sequence, a prompt, a search, a composition or a

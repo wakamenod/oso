@@ -319,8 +319,8 @@ often, so it must rebuild within 2 s.
   `Mode::Questions`, opened, written and read in `request/float.rs`, its keys and own answers in
   `request/picking.rs`, its send's gate in `request/gate.rs`, ADR 0310), and a plan on the
   session's card (`permissions/card.rs`, over `sessions::native::card`, step 2e-2; when point goes
-  to it in `card/focus.rs`, its keys typed in the session's empty composer in `card/composer.rs` and
-  `dispatch/card.rs`, its pages in `card/pages.rs`, its size in `card/size.rs`, and what is drawn behind both in
+  to it in `card/focus.rs`, the composer's chords that answer it in `request/keys.rs`, its pages in
+  `card/pages.rs`, its size in `card/size.rs`, and what is drawn behind both in
   `app/draw/card.rs` and `app/draw/transcript.rs`, ADR 0180), what answers running only as the person's
   key is pressed (`dispatch/answers.rs`), and a plan's
   edit and its approvals with a mode in `permissions/card/plan.rs` (part 3d), the question before

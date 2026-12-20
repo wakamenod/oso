@@ -1,5 +1,5 @@
 //! Whether a native session's permission card takes an answer now (ADR 0165, step 2e-2): the
-//! one check of the card's keys, of the composer's that answer it (ADR 0180) and of the dev state,
+//! one check of the card's keys, of the composer's chords that answer it (ADR 0308) and of the dev state,
 //! so that end-to-end flows wait for exactly what the card checks. And whether its plan's edit
 //! takes an approval (part 3d), as the edit's keys and the dev state check it.
 //!
@@ -14,18 +14,21 @@ use oso_core::window::DockSlot;
 use super::Current;
 use super::plan::answered_in_time;
 use crate::app::App;
+use crate::app::sessions::hosting::native::permissions::request::gate::{
+    Pressed, answer_since, waited,
+};
 use crate::sessions::native::card::NARROWEST;
 use crate::sessions::worker::SessionKey;
 
 impl App {
     /// The gate of session `key`'s card's answers: whether it takes one from buffer `from`, the
-    /// card or the session's composer (ADR 0180), now; else the echo area says why.
+    /// card or the session's composer (ADR 0308), now; else the echo area says why.
     pub(super) fn card_admits_answer(&mut self, key: SessionKey, from: BufferId) -> bool {
-        // The key being answered is the last one: the quiet moment is since the one before, up to
-        // when the person pressed it, also where it was held back and comes later.
-        let before = self.agent_key_before();
-        let now = self.agent_person_typed().unwrap_or_else(Instant::now);
-        let Some(refusal) = self.card_refusal(key, from, before, now) else {
+        // The quiet moment is since the key before the answer's first one, up to when the person
+        // pressed that, also where it was held back and comes later.
+        let now = Instant::now();
+        let pressed = Pressed::last(self.person_typed_at(), now);
+        let Some(refusal) = self.card_refusal(key, from, pressed) else {
             return true;
         };
         // Which check refused, and how long since what it measures, so that an end-to-end
@@ -42,7 +45,7 @@ impl App {
         log::debug!(
             "native sessions: a card took no answer: {refusal:?}; point came {} ago, the key before {} ago",
             ms(since),
-            ms(before),
+            ms(pressed.before),
         );
         // Point came to it with this key: the wait starts now.
         if refusal == Refusal::NotCurrent {
@@ -87,16 +90,15 @@ impl App {
         Some(self.edit_refusal(key, buffer, Instant::now()).is_none())
     }
 
-    /// Why session `key`'s card takes no answer from buffer `from` at `now`, if it takes none;
-    /// `before` is when the person typed the key before the answer. The one check of the card's
-    /// keys, of the composer's that answer it and of the dev state, so that end-to-end flows wait
-    /// for exactly what the card checks.
+    /// Why session `key`'s card takes no answer from a key `pressed` so in buffer `from`, if it takes
+    /// none. The one check of the card's keys, of the composer's chords that answer it and of the dev
+    /// state, so that end-to-end flows wait for exactly what the card checks. From the composer, where
+    /// the person writes, also not since a composition or a dictated text, as a call (ADR 0308).
     pub(super) fn card_refusal(
         &self,
         key: SessionKey,
         from: BufferId,
-        before: Option<Instant>,
-        now: Instant,
+        pressed: Pressed,
     ) -> Option<Refusal> {
         if self.editor.macro_replaying() {
             return Some(Refusal::Macro);
@@ -105,7 +107,12 @@ impl App {
         let Some(current) = current.filter(|now| now.key == key && now.place == from) else {
             return Some(Refusal::NotCurrent);
         };
-        if !answered_in_time(current.since, before, now) {
+        let composer = self.composer_session(from).is_some();
+        let (committed, dictated) = (self.composition_committed(), self.dictation_quiet_since());
+        let Ok(since) = answer_since(composer, current.since, committed, dictated) else {
+            return Some(Refusal::Dictation);
+        };
+        if !waited(since, pressed) {
             return Some(Refusal::Wait);
         }
         if !self.card_shows_all(key) {
@@ -155,6 +162,16 @@ impl App {
         }
     }
 
+    /// What the card of the selected composer's session says, if one shows. For end-to-end flows.
+    #[cfg(feature = "dev")]
+    pub(in crate::app) fn card_said_in_composer(&self) -> Option<String> {
+        let key = self.composer_session(self.editor.window().buffer())?;
+        let ask = self.hosting.natives.permissions.asks.shown(key)?;
+        ask.question()?;
+        let card = self.hosting.natives.map.get(&key)?.card?;
+        Some(self.editor.buffer(card)?.text().to_string())
+    }
+
     /// Whether the selected card, or the card of the selected composer's session, if one is,
     /// takes an answer from there now: what its keys check, with the next key the answer. For
     /// end-to-end flows.
@@ -164,8 +181,8 @@ impl App {
         let key = (self.card_session(from)).or_else(|| self.composer_session(from))?;
         // A card with no call shown takes no answer, as its keys say before this gate.
         (self.hosting.natives.permissions.asks.shown(key)).and_then(|ask| ask.question())?;
-        // The next key's key before is the last one now.
-        let refusal = self.card_refusal(key, from, self.agent_person_typed(), Instant::now());
+        let pressed = Pressed::next(self.person_typed_at(), Instant::now());
+        let refusal = self.card_refusal(key, from, pressed);
         Some(refusal.is_none())
     }
 }
@@ -190,10 +207,12 @@ fn edit_refusal(
 pub(super) enum Refusal {
     /// A macro replays.
     Macro,
-    /// The card, or its session's empty composer, is not the selected buffer point came to.
+    /// The card, or its session's composer, is not the selected buffer point came to.
     NotCurrent,
     /// Its quiet moment has not passed since point came to it or since the last key.
     Wait,
+    /// In the composer, a dictation is under way, or its fix.
+    Dictation,
     /// Its window shows less than all of it.
     Cut,
 }
@@ -204,6 +223,7 @@ impl Refusal {
         match self {
             Self::Macro => "A macro does not answer a card",
             Self::NotCurrent | Self::Wait => "Wait a moment, then answer the card",
+            Self::Dictation => "Wait until the dictation's text settled, then answer",
             Self::Cut => "The card is cut: make the window taller to answer it",
         }
     }

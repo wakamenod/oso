@@ -33,7 +33,7 @@ fn in_float(host: &WindowRegions, most: Option<usize>) -> usize {
 
 /// Why a line takes no answer now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Refusal {
+pub(in crate::app::sessions::hosting::native::permissions) enum Refusal {
     /// A macro replays.
     Macro,
     /// The line is not the selected buffer point came to, or oso's window is not in front.
@@ -135,7 +135,7 @@ fn send_since(
 
 /// Since when a call could be answered, `since` being so for its line: in the `composer`, where the
 /// person writes, also not since a composition or a dictated text, as a send (ADR 0308).
-fn answer_since(
+pub(in crate::app::sessions::hosting::native::permissions) fn answer_since(
     composer: bool,
     since: Instant,
     committed: Option<Instant>,

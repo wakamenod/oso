@@ -87,11 +87,6 @@ impl HeldKey {
         self.once = once.then_some(key);
     }
 
-    /// `key` answered, and does nothing more.
-    fn answered(&mut self, key: KeyPress) {
-        self.once = Some(key);
-    }
-
     /// Whether the repeat of `key`, which would answer `once` where it goes, is dropped.
     fn drops(&self, key: KeyPress, once: bool) -> bool {
         once || self.once == Some(key)
@@ -144,13 +139,7 @@ impl App {
             if self.asked_remotely(key) {
                 return;
             }
-            let answers = !input.repeat && self.composer_key_answers(key);
-            self.dispatcher.set_key_answers_card(answers);
             self.handle_key(event_loop, key);
-            // A key that answered a card from the composer answers once too (ADR 0180).
-            if self.note_card_letter() {
-                self.held_key.answered(key);
-            }
         } else if let Some(text) = keys::typed_text(input, self.modifiers) {
             self.handle_text(event_loop, text);
         } else if !input.repeat {
@@ -634,9 +623,6 @@ mod tests {
         assert!(held.drops(key("y"), false));
         held.pressed(key("y"), false);
         assert!(!held.drops(key("y"), false));
-        held.pressed(key("C-n"), false);
-        held.answered(key("C-n"));
-        assert!(held.drops(key("C-n"), false));
     }
 
     #[test]
