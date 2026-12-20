@@ -533,7 +533,7 @@ fn a_reply_before_a_call_stays_in_sight_and_empty_thinking_opens_nothing() {
     assert_eq!(
         shown(&rows),
         format!(
-            "〉Go\n\n▾ Worked 7.3 s · 1 tool (Bash 1)\n\n· Thinking · 773 ms\n\n  Agreed.\n\n  1. One\n  2. Two\n\n▸ $ Bash · ls\n\n{tail}"
+            "〉Go\n\n▾ Worked 7.3 s · 1 tool (Bash 1)\n\n· Thinking · 773 ms\n\n  Agreed.\n\n  1. One\n  2. Two\n\n▸ $ Bash                ls\n\n{tail}"
         ),
     );
     // A row of thinking with no text opens nothing.

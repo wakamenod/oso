@@ -1381,8 +1381,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     deny carries at most 200 plain characters of its reason. Questions and plans are neither
     allowed nor denied. A request the person answered, one answered already, and one whose
     `C-u y` question or note is open are refused. The person sees each answer on the call's row
-    ("allowed by", "denied: by" and the orchestrator's name), in the echo area and in the agent
-    log.
+    ("allowed by" and the orchestrator's name, or "denied" and, after what the call works on,
+    "by" and the name), in the echo area and in the agent log.
   - **Only a key pressed now answers** a call, a question or a plan: no macro's, none held back while
     something else went on, no repeat of a held key, and no text an input method commits.
   - **Questions** are asked in the conversation, a call's all in one block (ADR 0182, R2b; ADR

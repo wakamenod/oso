@@ -334,7 +334,7 @@ proptest! {
                 prop_assert_eq!(placed.end(), buffer.len());
             }
             prop_assert!(sent_stay_apart(&rows, from));
-            // Its window's width changes: a result is drawn again, and of a reply, its tables.
+            // Its window's width changes: a tool's row is drawn again, and of a reply, its tables.
             let Some(next) = widths.next() else {
                 continue;
             };
@@ -356,7 +356,7 @@ proptest! {
                     buffer.replace_range(range.clone(), text);
                     placed.put(at, range, text.len());
                 }
-                if matches!(row.kind, Kind::Result(_)) || row.worked.is_some() {
+                if matches!(row.kind, Kind::Tools(_)) || row.worked.is_some() {
                     let range = placed.start(at)..placed.start(at + 1);
                     let text = render(row, directory, next).text;
                     buffer.replace_range(range.clone(), &text);

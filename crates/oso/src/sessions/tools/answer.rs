@@ -181,7 +181,7 @@ pub fn denial(name: &str, reason: Option<&str>) -> String {
     }
 }
 
-/// What the denied call's row says: "denied: by NAME".
+/// What the denied call's row says after what it works on: "by NAME".
 pub fn denied_row(name: &str) -> String {
     format!("by {name}")
 }

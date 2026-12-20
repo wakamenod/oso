@@ -42,12 +42,16 @@ fn a_call_the_orchestrator_answered_says_who_on_its_row() {
     rows.allowed("q", "allowed by fix-login");
     let failed = r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"q","is_error":true,"content":"no"}]}}"#;
     read(&mut rows, failed);
-    assert!(shown(&rows).contains("make · error"), "{}", shown(&rows));
+    assert!(
+        shown(&rows).contains("Bash     error      make\n"),
+        "{}",
+        shown(&rows)
+    );
     let third = r#"{"type":"assistant","message":{"id":"o","content":[{"type":"tool_use","id":"d","name":"Bash","input":{"command":"rm x"}}]}}"#;
     read(&mut rows, third);
     rows.denied("d", "by fix-login");
     assert!(
-        shown(&rows).contains("rm x · denied: by fix-login"),
+        shown(&rows).contains("Bash     denied     rm x · by fix-login"),
         "{}",
         shown(&rows)
     );
@@ -105,12 +109,12 @@ fn an_answered_question_is_one_row_that_tab_opens() {
     let mut rows = answered_rows(two_answers());
     assert_eq!(
         shown(&rows),
-        "▸ ? AskUserQuestion · Scope → The whole workspace · Lang → Rust\n"
+        "▸ ? AskUserQuestion     Scope → The whole workspace · Lang → Rust\n"
     );
     rows.toggle(0, None);
     assert_eq!(
         shown(&rows),
-        "▾ ? AskUserQuestion · Scope → The whole workspace · Lang → Rust\n\
+        "▾ ? AskUserQuestion     Scope → The whole workspace · Lang → Rust\n\
          \x20      Scope\n\
          \x20      Which part should change?\n\
          \x20   1  The whole workspace\n\
@@ -150,7 +154,7 @@ fn a_question_with_no_header_shows_its_text() {
     )]);
     assert_eq!(
         shown(&rows),
-        "▸ ? AskUserQuestion · Which one should go? → Neither: both stay\n"
+        "▸ ? AskUserQuestion     Which one should go? → Neither: both stay\n"
     );
 }
 
@@ -163,7 +167,7 @@ fn an_answered_row_is_cut_at_its_width() {
     let line = |width| render(row, Path::new("/w"), width).text;
     assert_eq!(
         line(60),
-        "▸ ? AskUserQuestion · Scope → The whole workspace · Lang → …\n"
+        "▸ ? AskUserQuestion     Scope → The whole workspace · Lang …\n"
     );
     assert_eq!(cells_of(line(60).trim_end()), 60);
     for width in [0, 10, 19, 20, 22, 23, 24, 40, 61, 62, 63] {
@@ -189,7 +193,7 @@ fn an_answered_row_escapes_its_words() {
         "x\u{7}\ty\n\nz",
     )]);
     let text = shown(&rows);
-    assert_eq!(text, "▸ ? AskUserQuestion · Sc [31mope → x y z\n");
+    assert_eq!(text, "▸ ? AskUserQuestion     Sc [31mope → x y z\n");
 }
 
 /// The row keeps what was asked within the request's bounds and each answer within a
