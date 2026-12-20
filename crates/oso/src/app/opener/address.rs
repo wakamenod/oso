@@ -121,7 +121,11 @@ impl App {
         self.open_page_in_area(
             asked.address.to_owned(),
             echo,
-            Some(format!("Opening {shown}")),
+            Some(
+                crate::app::browser::Label::default()
+                    .say("Opening ")
+                    .address(&shown),
+            ),
         );
     }
 

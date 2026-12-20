@@ -322,3 +322,41 @@ fn the_toggles_float_shows_each_toggles_state_and_the_theme() {
     // The theme's note, in a column of its own, names the theme drawn now, padded.
     assert!(rows.iter().any(|row| row.contains("dusk ")), "{rows:?}");
 }
+
+/// The line of a menu over a page cuts after the page's site, or names none (ADR 0313).
+#[test]
+fn a_line_that_names_the_page_s_site_names_it_whole_or_not_at_all() {
+    use oso_core::buffer::PageLine;
+
+    const SITE: &str = "a.line";
+    let (d, mut editor) = opened();
+    let page = editor.add_page_buffer("*web: a.line*");
+    editor.show(page);
+    editor.set_page_line(
+        page,
+        PageLine {
+            origin: SITE.into(),
+            ..PageLine::default()
+        },
+    );
+    let menu = d.menu().unwrap();
+    let mut cells = super::MenuCells::default();
+    for (line, columns, shown) in [
+        ("https  a.line/path", 18, None),
+        ("https  a.line/path", 14, None),
+        ("https  a.line/path", 13, Some("https  …/path")),
+        ("https  a.line", 13, None),
+        ("https  a.line", 12, Some("https  …")),
+        ("nothing of it", 4, None),
+    ] {
+        cells.update(&editor, Some(&menu));
+        cells.notes = crate::dispatch::Described::of_line(line);
+        let at = cells.layout.as_mut().unwrap().line.as_mut().unwrap();
+        at.columns = columns;
+        assert_eq!(
+            cells.line_without_its_site(&editor).as_deref(),
+            shown,
+            "{line} in {columns}"
+        );
+    }
+}

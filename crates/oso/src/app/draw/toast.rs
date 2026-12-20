@@ -196,12 +196,11 @@ impl Toast {
         cursor: Option<CellRect>,
         place: Place,
     ) -> Option<Self> {
-        // A column of the anchor at its right, so the toast stands off the edge.
-        let most = (anchor.columns / 2)
-            .max(LEAST)
-            .min(anchor.columns.saturating_sub(1));
-        let room = most.checked_sub(2).filter(|&room| room > taken)?;
-        let (rows, count, cut, widest) = wrap(text, (room, anchor.rows.min(ROWS)), taken);
+        let (room, most) = room(anchor);
+        if room <= taken {
+            return None;
+        }
+        let (rows, count, cut, widest) = wrap(text, (room, most), taken);
         if count == 0 {
             return None;
         }
@@ -464,6 +463,15 @@ fn overlap(a: CellRect, b: CellRect) -> bool {
 /// The cells `text` takes.
 fn cells_of(text: &str) -> usize {
     text_clusters(text, 0).map(|cluster| cluster.cells).sum()
+}
+
+/// The cells of text a row of a toast in `anchor` has at most, and its rows.
+pub(in crate::app) fn room(anchor: CellRect) -> (usize, usize) {
+    // A column of the anchor at its right, so the toast stands off the edge.
+    let most = (anchor.columns / 2)
+        .max(LEAST)
+        .min(anchor.columns.saturating_sub(1));
+    (most.saturating_sub(2), anchor.rows.min(ROWS))
 }
 
 /// `text` in rows of at most `columns` cells, the first after `taken` cells, each ending after

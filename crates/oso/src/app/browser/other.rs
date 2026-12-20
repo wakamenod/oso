@@ -31,6 +31,7 @@ use oso_core::window::{Window, WindowId};
 
 use super::super::App;
 use super::Echo;
+use super::sites::Label;
 
 /// The fewest columns of the only window split at the right for a judge's problem page beside
 /// the solution, not below: two halves of 40.
@@ -46,7 +47,7 @@ impl App {
         &mut self,
         buffer: BufferId,
         echo: &mut Echo,
-    ) -> Option<(WindowId, String)> {
+    ) -> Option<(WindowId, Label)> {
         // The width remembered applies before the area first shows.
         self.take_area_share();
         let placed = self.editor.place_page(buffer)?;
@@ -57,13 +58,12 @@ impl App {
                     *echo = Echo::Withheld;
                 }
                 drop(engine);
-                let name = (self.editor.buffer(replaced)).map_or("", |buffer| buffer.name());
-                format!(" in place of {name}: no room for another page")
+                in_place_of(&self.editor, replaced)
             }
             Placed::New(_) if !self.editor.area_has_cells() => {
-                "; the frame is too narrow for the browser area".to_owned()
+                Label::default().say("; the frame is too narrow for the browser area")
             }
-            Placed::New(_) => String::new(),
+            Placed::New(_) => Label::default(),
         };
         Some((placed.window(), note))
     }
@@ -105,8 +105,9 @@ impl App {
         let mut echo = Echo::Shown;
         if let Some((window, note)) = self.place_in_area(buffer, &mut echo) {
             self.editor.select_window(window);
-            if !note.is_empty() {
-                self.echo_as(echo, format!("Opened the page{note}"));
+            if !note.text.is_empty() {
+                let said = Label::default().say("Opened the page").then(&note);
+                self.echo_as(echo, self.noticed(&said));
             }
         }
         self.request_redraw();
@@ -132,14 +133,14 @@ impl App {
     /// `jejeje-submit` to fill (ADR 0227): its page buffer, unless it opened nothing, which
     /// the echo area says, or opened in Brave.
     pub(super) fn open_submit_page(&mut self, address: String) -> Option<BufferId> {
-        let said = "Opening the task's submit page…".to_owned();
+        let said = Label::default().say("Opening the task's submit page…");
         self.open_judge_page(address, Some(said))
     }
 
     /// Opens `address`, a judge's page, as [`App::open_page_in_other_window`] does, but in the
     /// window [`judge_or_other`] picks (ADR 0191). The echo area says `said`, else the host. Its
     /// page buffer, unless it opened nothing or in Brave.
-    fn open_judge_page(&mut self, address: String, said: Option<String>) -> Option<BufferId> {
+    fn open_judge_page(&mut self, address: String, said: Option<Label>) -> Option<BufferId> {
         if !self.left_for_a_page(&address, Echo::Shown) {
             return None;
         }
@@ -169,7 +170,7 @@ impl App {
         &mut self,
         address: String,
         echo: Echo,
-        said: Option<String>,
+        said: Option<Label>,
     ) -> bool {
         if !self.left_for_a_page(&address, echo) {
             return false;
@@ -198,20 +199,23 @@ impl App {
         window: Option<WindowId>,
         address: String,
         mut echo: Echo,
-        said: Option<String>,
+        said: Option<Label>,
     ) -> BufferId {
-        let said =
-            said.or_else(|| super::names::host_of(&address).map(|host| format!("Opening {host}")));
+        let said = said.or_else(|| {
+            let host = super::names::host_of(&address)?;
+            Some(Label::default().say("Opening ").site(&host))
+        });
         let buffer = self.open_page_buffer(address, echo == Echo::Withheld);
         let note = match window {
             Some(window) => {
                 self.editor.show_in(window, buffer);
-                String::new()
+                Label::default()
             }
-            None => (self.place_in_area(buffer, &mut echo)).map_or_else(String::new, |(_, n)| n),
+            None => (self.place_in_area(buffer, &mut echo))
+                .map_or_else(Label::default, |(_, note)| note),
         };
         if let Some(said) = said {
-            self.echo_as(echo, said + &note);
+            self.echo_as(echo, self.noticed(&said.then(&note)));
         }
         self.request_redraw();
         buffer
@@ -294,6 +298,12 @@ fn lone_columns(editor: &Editor) -> Option<usize> {
         .regions(tree)
         .map(|regions| regions.area().columns);
     columns.filter(|_| !others)
+}
+
+/// What the echo area adds of a page that took the place of `replaced`'s.
+pub(super) fn in_place_of(editor: &Editor, replaced: BufferId) -> Label {
+    let name = (editor.buffer(replaced)).map_or("", |buffer| buffer.name());
+    (Label::default().say(" in place of ").site(name)).say(": no room for another page")
 }
 
 #[cfg(test)]

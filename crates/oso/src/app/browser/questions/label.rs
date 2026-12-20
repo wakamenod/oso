@@ -3,50 +3,20 @@
 //!
 //! Must not depend on: the app or CEF; it puts words together.
 
-use std::ops::Range;
-
-use oso_core::minibuffer::cells_of;
-
 use super::super::names::host_of;
-
-/// The cells a toast's first row has in every window, less than its 30 columns (ADR 0301).
-pub(super) const TOAST: usize = 24;
+use super::super::sites::{Label, Room};
 
 /// What oso says as it answers no for the person, as the question of `who`, such as
 /// `Page example.com`, would not show its site whole: the answer first, as a narrow row cuts the
-/// end, then `who` if `cells` hold it whole.
-pub(super) fn no_room(who: &str, cells: usize) -> String {
+/// end, then `who` if `room` holds it whole.
+pub(super) fn no_room(who: &str, room: Room) -> String {
     const ANSWERED: &str = "Answered no to ";
-    // A cell for the `:` after it, and one for a `…`.
-    let who = if cells_of(ANSWERED) + cells_of(who) + 2 <= cells {
+    let who = if room.shows(ANSWERED, who, true) {
         who
     } else {
         "a page"
     };
     format!("{ANSWERED}{who}: this window is too small to show its site")
-}
-
-/// A label, and where it says a site, in order.
-#[derive(Default)]
-pub(super) struct Label {
-    pub(super) text: String,
-    pub(super) sites: Vec<Range<usize>>,
-}
-
-impl Label {
-    /// With `words` after it.
-    pub(super) fn say(mut self, words: &str) -> Self {
-        self.text.push_str(words);
-        self
-    }
-
-    /// With `words` after it that name a site.
-    fn site(mut self, words: &str) -> Self {
-        let start = self.text.len();
-        self.text.push_str(words);
-        self.sites.push(start..self.text.len());
-        self
-    }
 }
 
 /// How a dialog's label starts: the site of the frame at `origin` says, and, when it is not
@@ -113,6 +83,11 @@ pub(super) fn upload(path: &str, page_host: &str) -> Label {
     .say("?")
 }
 
+/// The prompt for the file to upload to `page_host`, a list's, which has no chip.
+pub(super) fn choose(page_host: &str) -> Label {
+    (Label::default().say("Upload to ").site(page_host)).say(": ")
+}
+
 /// The question whether to choose another file for `page_host`.
 pub(super) fn another(page_host: &str) -> Label {
     let label = Label::default().say("Choose another file to upload to ");
@@ -121,7 +96,8 @@ pub(super) fn another(page_host: &str) -> Label {
 
 #[cfg(test)]
 mod tests {
-    use super::{Label, TOAST, another, leave, no_room};
+    use super::super::super::sites::{Label, Room};
+    use super::{another, choose, leave, no_room};
     use super::{password, says, source, upload, user_name};
 
     /// The words `label` says are sites.
@@ -176,12 +152,16 @@ mod tests {
     fn the_notice_says_the_answer_first_and_names_the_site_only_where_it_fits_whole() {
         let who = "Page bank.example";
         let whole = "Answered no to Page bank.example:";
-        for cells in [0, TOAST, whole.len()] {
-            let said = no_room(who, cells);
+        let row = |columns| Room {
+            columns,
+            wraps: false,
+        };
+        for cells in [0, 24, whole.len() - 1] {
+            let said = no_room(who, row(cells));
             assert!(said.starts_with("Answered no to a page: "), "{said}");
         }
-        for cells in [whole.len() + 1, 200] {
-            let said = no_room(who, cells);
+        for cells in [whole.len(), 200] {
+            let said = no_room(who, row(cells));
             assert!(said.starts_with(whole), "{said}");
         }
     }
@@ -206,6 +186,9 @@ mod tests {
         let question = upload("/tmp/a.txt", "bank.example");
         assert_eq!(question.text, "Upload /tmp/a.txt to bank.example?");
         assert_eq!(sites(&question), ["/tmp/a.txt to bank.example"]);
+        let file = choose("bank.example");
+        assert_eq!(file.text, "Upload to bank.example: ");
+        assert_eq!(sites(&file), ["bank.example"]);
         let more = another("bank.example");
         assert_eq!(more.text, "Choose another file to upload to bank.example?");
         assert_eq!(sites(&more), ["bank.example"]);

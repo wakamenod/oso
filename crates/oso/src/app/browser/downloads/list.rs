@@ -27,6 +27,7 @@ use oso_core::syntax::{Highlight, Highlights};
 use super::super::super::App;
 use super::super::names::one_line;
 use super::super::page_list::rows::{cells, padded, scrolled};
+use super::super::sites::padded_site;
 use super::{Download, Run, size};
 
 /// `*Downloads*`' name.
@@ -312,7 +313,11 @@ fn draw(rows: &[Row], chosen: usize, top: usize, (columns, shown): (usize, usize
         piece(&mut out, &gap, None);
         piece(&mut out, &padded(&row.amount, widths.amount), None);
         piece(&mut out, &gap, None);
-        piece(&mut out, &padded(&row.host, widths.host), Some(Look::Quiet));
+        piece(
+            &mut out,
+            &padded_site(&row.host, widths.host),
+            Some(Look::Quiet),
+        );
         let kept = out.text.trim_end().len().max(start);
         out.text.truncate(kept);
         out.looks.retain(|(range, _)| range.start < kept);

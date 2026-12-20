@@ -2395,6 +2395,10 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   path.
 - **Downloads** are never opened by oso. *Proposed* (Q5, before B4): they go to
   `~/Downloads` with the quarantine attribute, and a name that is taken gets a number.
+- **A site in oso's own words** shows whole or as `…`, as a part of its name can read as
+  another site: in a page's header and modeline, in questions, messages, lists and completions
+  (ADR 0313, "A site is never cut, as amended"). Residual: a window made smaller while a message
+  shows cuts the message where it ends, and a page's title is the page's own text, whatever it says.
 - **A page's text in oso** is untrusted: bidi and invisible characters show as elsewhere (T3),
   it is cut at 4 MiB, and nothing is saved unless the person saves it. The modeline shows a
   host whose name mixes scripts in its ASCII form.

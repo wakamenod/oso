@@ -20,7 +20,7 @@ use std::ops::Range;
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{Editor, PageListAct};
 use oso_core::frame::FloatPlace;
-use oso_core::minibuffer::PromptId;
+use oso_core::minibuffer::{PromptId, VERBS};
 use oso_core::selection::SelectionSet;
 use oso_core::syntax::{Highlight, Highlights};
 use oso_render::PaneImage;
@@ -29,6 +29,7 @@ use super::super::super::App;
 use super::super::names::one_line;
 use super::super::page_list::rows::{Icon, cells, icon_letter, padded};
 use super::super::pages::Page;
+use super::super::sites::{padded_address, shorter_addresses};
 use super::{Bookmark, NOT_KEPT};
 use crate::commands::browser::bookmarks::DELETE_YES;
 
@@ -223,12 +224,12 @@ impl App {
     /// Asks whether to delete `chosen`, `y` running [`DELETE_YES`]; the question names its
     /// title, so is withheld from agents.
     fn ask_to_delete(&mut self, chosen: Bookmark) {
+        let question = delete_question(&self.editor, &chosen);
         let title = if chosen.title.is_empty() {
             chosen.address.clone()
         } else {
             chosen.title
         };
-        let question = format!("Delete bookmark {}?", one_line(&title));
         match self.editor.ask(question, DELETE_YES) {
             Ok(prompt) => {
                 self.editor.withhold_prompt_label_from_agents(prompt);
@@ -403,7 +404,7 @@ fn draw(
         piece(&mut out, &" ".repeat(GAP), None);
         piece(
             &mut out,
-            &padded(&one_line(&row.address), address_width),
+            &padded_address(&one_line(&row.address), address_width),
             Some(Look::Quiet),
         );
         let kept = out.text.trim_end().len().max(start);
@@ -474,6 +475,21 @@ fn write(editor: &mut Editor, buffer: BufferId, drawn: &Drawn) {
         highlights.replace(range.clone(), [(range.len(), Some(face))]);
     }
     let _ = editor.set_internal_highlights(buffer, highlights);
+}
+
+/// The question whether to delete `chosen`, by its title. One with none goes by its address,
+/// without its path where that has no room, and then without its site.
+fn delete_question(editor: &Editor, chosen: &Bookmark) -> String {
+    let ask = |named: &str| format!("Delete bookmark {named}?");
+    if !chosen.title.is_empty() {
+        return ask(&one_line(&chosen.title));
+    }
+    let address = one_line(&chosen.address);
+    let [site, none] = shorter_addresses(&address);
+    [ask(&address), ask(&site)]
+        .into_iter()
+        .find(|question| editor.question_fits(question, VERBS))
+        .unwrap_or_else(|| ask(&none))
 }
 
 #[cfg(test)]

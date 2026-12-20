@@ -291,7 +291,9 @@ impl App {
     /// (ADR 0234): a pull request's, or a space's issue's (ADR 0275).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     pub(in crate::app) fn open_from_pane(&mut self, address: String, _: PathBuf, said: String) {
-        self.open_page_in_area(address, crate::app::browser::Echo::Withheld, Some(said));
+        use crate::app::browser::{Echo, Label};
+        let said = Label::default().say(&said);
+        self.open_page_in_area(address, Echo::Withheld, Some(said));
     }
 
     /// Opens `address` with the system's opener, from `project`, on a thread of its own, as

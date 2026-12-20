@@ -31,6 +31,7 @@ use oso_core::minibuffer::PromptId;
 
 use super::super::super::App;
 use super::super::Phase;
+use super::super::sites::Label;
 use crate::app::agent::AGENT_VERBS;
 use crate::channel::protocol::browser::Ask;
 use crate::channel::{Connection, Reply};
@@ -292,9 +293,9 @@ impl App {
                     self.agent_log_time()
                 ));
                 if !kept {
-                    self.editor.message(format!(
-                        "{host} is let for now, but not kept: too many hosts"
-                    ));
+                    let said = Label::default().site(host);
+                    let said = said.say(" is let for now, but not kept: too many hosts");
+                    self.editor.message(self.noticed(&said));
                 }
                 self.sync_agent_sites();
             }
@@ -414,9 +415,9 @@ impl App {
                         "{}  agents may no longer open {host}",
                         self.agent_log_time()
                     ));
-                    self.editor.echo(format!(
-                        "Agents are asked again before they open {host}; pages already open stay"
-                    ));
+                    let said = Label::default().say("Agents are asked again before they open ");
+                    let said = said.site(&host).say("; pages already open stay");
+                    self.editor.echo(self.noticed(&said));
                     self.sync_agent_sites();
                 } else {
                     self.editor.echo("Agents were not let open that host");
@@ -461,9 +462,9 @@ impl App {
                         "{}  agents may no longer show you {host}",
                         self.agent_log_time()
                     ));
-                    self.editor.echo(format!(
-                        "Agents are asked again before they show you {host}; pages already shown stay"
-                    ));
+                    let said = Label::default().say("Agents are asked again before they show you ");
+                    let said = said.site(&host).say("; pages already shown stay");
+                    self.editor.echo(self.noticed(&said));
                 } else {
                     self.editor.echo("Agents were not let show you that host");
                 }

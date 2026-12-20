@@ -19,6 +19,7 @@ use oso_core::display_map::text_clusters;
 use oso_render::PaneImage;
 
 use super::super::names::{host_of, one_line};
+use super::super::sites::padded_address;
 
 /// The cells of a page's icon, its letter or its picture.
 const ICON: usize = crate::app::draw::LIST_ICON_CELLS;
@@ -187,7 +188,7 @@ pub(super) fn draw(rows: &[Row], chosen: usize, top: usize, size: Size) -> Drawn
         out.piece(&padded(&one_line(&row.title), widths.title), title);
         out.piece(&" ".repeat(GAP), None);
         out.piece(
-            &padded(&one_line(&row.address), widths.address),
+            &padded_address(&one_line(&row.address), widths.address),
             Some(Look::Quiet),
         );
         if widths.mark > 0 {

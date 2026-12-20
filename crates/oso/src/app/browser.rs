@@ -69,6 +69,7 @@ mod questions;
 mod refusals;
 mod saved_pages;
 mod shots;
+mod sites;
 mod start;
 mod submit;
 mod text;
@@ -94,6 +95,7 @@ use super::browser_update::{
 pub(super) use ending::CLOSE_LIMIT;
 use pages::Page;
 use pixels::{points, whole_pixels};
+pub(super) use sites::Label;
 pub(super) use start::Loaded;
 pub(super) use version::{Bundle, read_bundle};
 
@@ -104,16 +106,6 @@ pub(super) use version::{Bundle, read_bundle};
 pub enum Echo {
     Shown,
     Withheld,
-}
-
-impl App {
-    /// Says `said` in the echo area as `echo` says.
-    pub(super) fn echo_as(&mut self, echo: Echo, said: String) {
-        match echo {
-            Echo::Shown => self.editor.echo(said),
-            Echo::Withheld => self.editor.echo_withheld_text(said),
-        }
-    }
 }
 
 /// What a thread tells the UI thread of the browser.

@@ -37,6 +37,7 @@ use serde_json::{Value, json};
 use super::super::App;
 use super::names::{note_title, one_line};
 use super::saved_pages::file::saved_address;
+use super::sites::Label;
 
 /// The file's name in `browser/`.
 const FILE: &str = "bookmarks";
@@ -266,8 +267,7 @@ impl App {
             );
         };
         let title = note_title(&title);
-        let named = if title.is_empty() { &address } else { &title };
-        let said = format!("Bookmarked {}", one_line(named));
+        let said = self.noticed(&named("Bookmarked ", &title, &address));
         // A person's page is withheld from agents, and so is its title (ADR 0198).
         self.editor
             .echo_withheld_text(if kept { said } else { said + NOT_KEPT });
@@ -278,6 +278,16 @@ impl App {
     /// comes once it has.
     pub(in crate::app) fn browser_bookmarks_flush(&mut self) -> Option<Receiver<()>> {
         self.browser.bookmarks.flush()
+    }
+}
+
+/// `before`, then a bookmark's `title`, or its `address` if it has none.
+fn named(before: &str, title: &str, address: &str) -> Label {
+    let label = Label::default().say(before);
+    if title.is_empty() {
+        label.address(&one_line(address))
+    } else {
+        label.say(&one_line(title))
     }
 }
 

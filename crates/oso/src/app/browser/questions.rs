@@ -32,8 +32,9 @@ use oso_core::minibuffer::{Kind as PromptKind, PromptId};
 
 use super::super::App;
 use super::names::{host_of, one_line};
+use super::sites::Label;
 use crate::commands::browser::answers::{ANSWER, CONFIRMED, FILE, PASSWORD};
-use label::{Label, source};
+use label::source;
 pub(super) use state::Asked;
 use state::{Arrival, Question, Questions, Stage, Then};
 
@@ -222,10 +223,8 @@ impl App {
                 self.confirm_for_question(label::another(&page_host))
             }
             (Asked::Files { .. }, _) => {
-                // A list's float has no room for a chip; the question that follows, whether to
-                // upload the file, names the site.
-                let label = "The page in this window asks for a file to upload: ".to_owned();
-                (self.read_file_for_question(label), Vec::new())
+                let label = label::choose(&page_host);
+                (self.read_file_for_question(label.text), label.sites)
             }
         };
         match prompt {
@@ -240,14 +239,19 @@ impl App {
                 };
                 self.editor.set_prompt_source(prompt, &chip, &said);
                 self.editor.set_prompt_sites(prompt, &sites);
-                let leaving = matches!(
-                    question.asked,
-                    Asked::Dialog {
-                        dialog: Dialog::Leave { .. },
-                        ..
-                    }
+                // A question before leaving is the person's own doing, and a chosen file goes
+                // nowhere before the question that names the site: `…` does there.
+                let may_hide = matches!(
+                    (&question.asked, &question.stage),
+                    (
+                        Asked::Dialog {
+                            dialog: Dialog::Leave { .. },
+                            ..
+                        },
+                        _
+                    ) | (Asked::Files { .. }, Stage::Ask)
                 );
-                if !leaving && !self.editor.prompt_sites_shown(prompt) {
+                if !may_hide && !self.editor.prompt_sites_shown(prompt) {
                     return self.no_room_to_ask(question, prompt, &chip);
                 }
                 self.browser.questions.state.shown(question.page);
@@ -270,12 +274,7 @@ impl App {
             self.editor.quit();
         }
         if self.browser.questions.state.no_room(&question) {
-            let cells = if self.editor.toasts() {
-                label::TOAST
-            } else {
-                self.editor.frame().echo.columns
-            };
-            self.editor.echo(label::no_room(who, cells));
+            self.editor.echo(label::no_room(who, self.notice_room()));
         }
         self.question_then(question.dismissed());
     }

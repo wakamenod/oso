@@ -22,14 +22,19 @@ use std::time::{Duration, Instant};
 use oso_browser::PageId;
 use oso_core::buffer::BufferId;
 use oso_core::complete::Candidate;
-use oso_core::editor::{BrowserRequest, CompletionStyle};
+use oso_core::editor::{BrowserRequest, CompletionStyle, Editor};
 use oso_core::minibuffer::PromptId;
 
 use super::super::super::App;
 use super::super::names::{host_of, one_line};
 use super::super::pages::Page;
+use super::super::sites::Label;
 use crate::channel::Connection;
 use crate::commands::browser::page::{LEND_ANSWER, LEND_YES};
+
+/// Said as a lending question has no room for all it says.
+const TOO_NARROW: &str =
+    "The window is too narrow to ask the whole question: nothing was lent; widen it and lend again";
 
 /// How long after an agent's act on a lent page its new windows, downloads, dialogs, file
 /// choosers and sites for Brave are refused.
@@ -195,9 +200,7 @@ impl App {
         // A question cut with `…` could hide the site the agent would act on as the person
         // (the author, 2026-12-05).
         if !(self.editor).question_fits(&question, oso_core::minibuffer::VERBS) {
-            return self.editor.echo(
-                "The window is too narrow to ask the whole question: nothing was lent; widen it and lend again",
-            );
+            return self.editor.echo(TOO_NARROW);
         }
         match self.editor.ask(question, LEND_YES) {
             Ok(prompt) => {
@@ -213,6 +216,28 @@ impl App {
                 });
             }
             Err(why) => self.editor.echo(why.to_string()),
+        }
+    }
+
+    /// The lending question closes if the window is now too small for all of it: a part of the
+    /// site it names could read as another's.
+    fn lending_question_still_whole(&mut self) {
+        let asking = match &self.browser.agent.lending {
+            Some(Lending {
+                stage: Stage::Asking { prompt, .. },
+                ..
+            }) => *prompt,
+            _ => return,
+        };
+        let in_front = |editor: &Editor| editor.prompt().is_some_and(|open| open.id() == asking);
+        let cut = (self.editor.prompt_layout()).is_some_and(|layout| layout.label_cut);
+        if cut && in_front(&self.editor) {
+            self.browser.agent.lending = None;
+            while in_front(&self.editor) {
+                self.editor.quit();
+            }
+            self.editor.echo(TOO_NARROW);
+            self.request_redraw();
         }
     }
 
@@ -299,8 +324,9 @@ impl App {
         self.agent_logged(buffer, &format!("loan ended: {why}"), "");
         let name = (self.editor.buffer(buffer))
             .map_or_else(|| "the page".to_owned(), |buffer| buffer.name().to_owned());
-        self.editor
-            .echo(format!("The loan of {name} to the agent ended: {why}"));
+        let said = (Label::default().say("The loan of ").site(&name))
+            .say(&format!(" to the agent ended: {why}"));
+        self.editor.echo(self.noticed(&said));
         let live = self.agent_live_pages();
         self.forget_gone_agent_pages(&live);
         self.request_redraw();
@@ -351,6 +377,7 @@ impl App {
         if unanswered {
             self.browser.agent.lending = None;
         }
+        self.lending_question_still_whole();
     }
 
     /// The main frame of `id` shows `address`: a page lent at another site is lent no more.
