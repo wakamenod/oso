@@ -30,7 +30,7 @@ pub struct Row {
     /// Its first byte of the body, and where the next row starts: a line's last row has its break.
     pub start: usize,
     pub end: usize,
-    /// Which row of its window it is, from the top.
+    /// Which row of its window's cells its top is in, from the top.
     pub at: usize,
     /// The cells it takes from the window's left edge, its indent among them.
     pub cells: usize,
