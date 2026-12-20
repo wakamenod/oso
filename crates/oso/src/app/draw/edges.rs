@@ -241,7 +241,7 @@ pub(super) struct EdgeLines<'a> {
 /// The cells the keys on the echo row keep from what is before them.
 const ROW_GAP: usize = 2;
 
-/// What goes before a request's source on its chip.
+/// What goes before a questions' float's source on its chip.
 const SOURCE_MARK: &str = "◆ ";
 
 /// A call's questions' source, on their float's top edge (ADR 0310).
@@ -295,8 +295,15 @@ impl<'a> Edges<'a> {
             let one_row = editor.prompt_on_echo_row() || editor.prompt_on_ask_line();
             on_row = one_row.then_some(layout);
             let regions = layout.regions;
-            if let Some(source) = editor.prompt_source(prompt.id()) {
+            if editor.prompt_source(prompt.id()).is_some() {
+                edges.edge = Face::SessionAlert;
+            }
+            // The prompt's layout says whether its source's chip has room: where it has none,
+            // the label names the asker (ADR 0315, as amended).
+            if let Some((cells, source)) = editor.prompt_source_chip() {
                 edges.request(source);
+                let pill = Some(Face::SessionAlertLit);
+                edges.push(cells, Edge::Top, pill, Words::Source);
             }
             (regions, layout.anchor, Owner::Prompt(prompt.id()))
         } else {
@@ -319,7 +326,7 @@ impl<'a> Edges<'a> {
             }
             // A call's questions are a request (ADR 0310).
             if questions(editor, id) {
-                edges.request(QUESTIONS_SOURCE);
+                edges.request([SOURCE_MARK, QUESTIONS_SOURCE]);
             }
             let anchor = editor.float_anchor(editor.buffer_float_family());
             (regions, anchor, Owner::Float(id))
@@ -378,11 +385,12 @@ impl<'a> Edges<'a> {
         }
     }
 
-    /// A request's: its `source` on its top edge, and its edge, in the request accent.
-    fn request(&mut self, source: &'a str) {
+    /// A request's: its `source`, a mark and words, on its top edge, and its edge, in the
+    /// request accent.
+    fn request(&mut self, source: [&'a str; 2]) {
         self.edge = Face::SessionAlert;
         self.source_pill = Some(Face::SessionAlertLit);
-        self.source = [SOURCE_MARK, source].map(|text| Span {
+        self.source = source.map(|text| Span {
             text,
             face: Face::SessionAlertLit,
         });
@@ -404,7 +412,8 @@ impl<'a> Edges<'a> {
             self.push(cells, Edge::Top, Some(Face::Modeline), Words::Title);
         }
         let source = cells(&self.source);
-        if top && cells(&self.source[1..]) > 0 && title + source + 2 <= room {
+        // A prompt's is placed as its layout says.
+        if !self.prompt && top && source > 0 && title + source + 2 <= room {
             let column = outer.column + outer.columns - CORNER - source;
             let cells = row_of(outer, outer.row, column, source);
             self.push(cells, Edge::Top, self.source_pill, Words::Source);
@@ -614,6 +623,54 @@ mod tests {
         );
         assert_eq!(chips[1].0, "? details  C-g leave");
         assert_eq!(chips[1].1, Edge::Bottom);
+    }
+
+    /// Whether the prompt's float shows `words` whole, on a chip or in its label's rows.
+    fn shows(editor: &Editor, words: &str) -> bool {
+        let layout = editor.prompt_layout().unwrap();
+        let label = editor.shown_label(editor.prompt().unwrap());
+        let rows = match (layout.label.first(), layout.label.last()) {
+            (Some(first), Some(last)) => &label[first.start..last.end],
+            _ => "",
+        };
+        rows.contains(words) || said(editor).0.iter().any(|chip| chip.0.contains(words))
+    }
+
+    /// A page's question names its site in every frame: on the chip, or in its words where the
+    /// chip has no room, beside it or above it (ADR 0315, as amended).
+    #[test]
+    fn a_page_s_question_names_its_site_where_its_chip_has_no_room() {
+        let long = format!("{}.example", "a".repeat(80));
+        for (host, rows, columns) in [
+            ("bank.example", 42, 120),
+            (long.as_str(), 42, 120),
+            ("accounts.a-longer-name.bank.example", 42, 48),
+            ("bank.example", 8, 120),
+        ] {
+            let mut editor = editor();
+            editor.set_frame_size(FrameSize { rows, columns });
+            let says = format!("Page {host} says: ");
+            let id = editor.ask(format!("{says}Go on?"), "save-buffer").unwrap();
+            editor.set_prompt_source(id, &format!("Page {host}"), &says);
+            assert!(shows(&editor, host), "{host} in {rows} by {columns}");
+            assert!(shows(&editor, "Go on?"), "{host} in {rows} by {columns}");
+        }
+    }
+
+    /// It follows the frame while the question is open.
+    #[test]
+    fn a_page_s_question_keeps_its_site_as_the_frame_changes() {
+        let mut editor = editor();
+        let host = "accounts.a-longer-name.bank.example";
+        let says = format!("Page {host} says: ");
+        let id = editor.ask(format!("{says}Go on?"), "save-buffer").unwrap();
+        editor.set_prompt_source(id, &format!("Page {host}"), &says);
+        for columns in [120, 48, 120] {
+            editor.set_frame_size(FrameSize { rows: 42, columns });
+            assert!(shows(&editor, host), "{columns} columns");
+            let on_chip = said(&editor).0.iter().any(|chip| chip.0.contains(host));
+            assert_eq!(on_chip, columns == 120);
+        }
     }
 
     /// A call's questions' float is a request: its source on its top edge and its edge in the

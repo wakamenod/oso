@@ -15,11 +15,15 @@
 //! - A dialog names the site of the frame that asks, and the page's too when they differ. An
 //!   authentication says "(not encrypted)" before anything the site wrote when the address
 //!   that asks is `http:`. A chooser names no site, as CEF says none.
+//! - A question that names a site is asked only where the site shows whole, on its float's chip
+//!   or in its words; else it is answered no, and oso says why. A question before a page is left
+//!   is asked all the same, `…` in the site's place.
 //! - A file is uploaded only once the person said yes to its real path, after `files` checked
 //!   it off the UI thread.
 //! - An answer counts only from the question's own prompt.
 
 pub(super) mod files;
+mod label;
 mod state;
 
 use oso_browser::{Dialog, PageId};
@@ -29,6 +33,7 @@ use oso_core::minibuffer::{Kind as PromptKind, PromptId};
 use super::super::App;
 use super::names::{host_of, one_line};
 use crate::commands::browser::answers::{ANSWER, CONFIRMED, FILE, PASSWORD};
+use label::{Label, source};
 pub(super) use state::Asked;
 use state::{Arrival, Question, Questions, Stage, Then};
 
@@ -45,6 +50,9 @@ pub(super) struct PageQuestions {
     state: Questions<PageId>,
     open: Option<Open>,
 }
+
+/// A prompt opened, if it did, and where its label says a site.
+type Opened = (Option<PromptId>, Vec<std::ops::Range<usize>>);
 
 impl App {
     /// What CEF told of a page's question, routed here from the browser's events.
@@ -182,7 +190,7 @@ impl App {
     /// Opens `question`'s prompt for its stage; if it cannot open, the question waits again.
     fn open_question(&mut self, question: Question<PageId>) {
         let page_host = self.page_host(question.page);
-        let prompt = match (&question.asked, &question.stage) {
+        let (prompt, sites) = match (&question.asked, &question.stage) {
             (Asked::Dialog { dialog, origin }, _) => self.open_dialog(dialog, origin, &page_host),
             (
                 Asked::Auth {
@@ -198,46 +206,51 @@ impl App {
                     && origin
                         .get(..5)
                         .is_some_and(|s| s.eq_ignore_ascii_case("http:"));
-                let warning = if plain { " (not encrypted)" } else { "" };
                 if let Stage::Password { .. } = stage {
-                    let label = format!("Password for {asker}{warning}: ");
+                    let label = label::password(&asker, plain);
                     self.read_for_question(PASSWORD, label, PromptKind::Passphrase)
                 } else {
-                    let who = if *proxy { "The proxy" } else { "Page" };
-                    let realm = if realm.is_empty() {
-                        String::new()
-                    } else {
-                        format!(" ({})", one_line(realm))
-                    };
-                    let label = format!("{who} {asker}{warning} asks for a user name{realm}: ");
+                    let label = label::user_name(*proxy, &asker, plain, &one_line(realm));
                     self.read_for_question(ANSWER, label, PromptKind::Text { history: None })
                 }
             }
             (Asked::Files { .. }, Stage::Upload { path }) => {
                 let path = one_line(&path.to_string_lossy());
-                self.editor
-                    .ask(format!("Upload {path} to {page_host}?"), CONFIRMED)
-                    .ok()
+                self.confirm_for_question(label::upload(&path, &page_host))
             }
             (Asked::Files { .. }, Stage::Another) => {
-                let question = format!("Choose another file to upload to {page_host}?");
-                self.editor.ask(question, CONFIRMED).ok()
+                self.confirm_for_question(label::another(&page_host))
             }
             (Asked::Files { .. }, _) => {
+                // A list's float has no room for a chip; the question that follows, whether to
+                // upload the file, names the site.
                 let label = "The page in this window asks for a file to upload: ".to_owned();
-                self.read_file_for_question(label)
+                (self.read_file_for_question(label), Vec::new())
             }
         };
         match prompt {
             Some(prompt) => {
                 // The float names the page on a chip, in place of the label's start (ADR 0315).
                 let (chip, said) = match &question.asked {
-                    Asked::Dialog { origin, .. } => {
-                        (source(origin, &page_host), says(origin, &page_host))
-                    }
+                    Asked::Dialog { origin, .. } => (
+                        source(origin, &page_host),
+                        label::says(origin, &page_host).text,
+                    ),
                     _ => (format!("Page {page_host}"), String::new()),
                 };
                 self.editor.set_prompt_source(prompt, &chip, &said);
+                self.editor.set_prompt_sites(prompt, &sites);
+                let leaving = matches!(
+                    question.asked,
+                    Asked::Dialog {
+                        dialog: Dialog::Leave { .. },
+                        ..
+                    }
+                );
+                if !leaving && !self.editor.prompt_sites_shown(prompt) {
+                    return self.no_room_to_ask(question, prompt, &chip);
+                }
+                self.browser.questions.state.shown(question.page);
                 self.dispatcher.set_page_question(Some(prompt));
                 self.browser.questions.open = Some(Open {
                     question,
@@ -250,48 +263,61 @@ impl App {
         self.request_redraw();
     }
 
-    /// Opens a dialog's prompt, its label starting with what [`says`] makes of the frame at
+    /// `question`, whose `prompt` just opened, would not show its site whole: the prompt closes,
+    /// and the question goes on as one dismissed. `who` asked is said where it surely fits.
+    fn no_room_to_ask(&mut self, question: Question<PageId>, prompt: PromptId, who: &str) {
+        while self.editor.prompt().is_some_and(|p| p.id() == prompt) {
+            self.editor.quit();
+        }
+        if self.browser.questions.state.no_room(&question) {
+            let cells = if self.editor.toasts() {
+                label::TOAST
+            } else {
+                self.editor.frame().echo.columns
+            };
+            self.editor.echo(label::no_room(who, cells));
+        }
+        self.question_then(question.dismissed());
+    }
+
+    /// Opens a dialog's prompt, its label starting with what [`label::says`] makes of the frame at
     /// `origin` on the page at `page_host`; a question before leaving names the page's host
-    /// alone (ADR 0313).
-    fn open_dialog(&mut self, dialog: &Dialog, origin: &str, page_host: &str) -> Option<PromptId> {
-        let says = says(origin, page_host);
+    /// alone (ADR 0313). Returns where the label says a site too.
+    fn open_dialog(&mut self, dialog: &Dialog, origin: &str, page_host: &str) -> Opened {
+        let says = label::says(origin, page_host);
         match dialog {
-            Dialog::Leave { reload } => self
-                .editor
-                .ask(leave_question(*reload, page_host), CONFIRMED)
-                .ok(),
-            Dialog::Confirm { message } => {
-                let question = format!("{says}{}", one_line(message));
-                self.editor.ask(question, CONFIRMED).ok()
-            }
+            Dialog::Leave { reload } => self.confirm_for_question(label::leave(*reload, page_host)),
+            Dialog::Confirm { message } => self.confirm_for_question(says.say(&one_line(message))),
             Dialog::Alert { message } => {
-                let label = format!("{says}{} (RET) ", one_line(message));
+                let label = says.say(&one_line(message)).say(" (RET) ");
                 self.read_for_question(ANSWER, label, PromptKind::Text { history: None })
             }
             Dialog::Prompt { message, default } => {
-                let label = format!("{says}{} ", one_line(message));
+                let label = says.say(&one_line(message)).say(" ");
                 let kind = PromptKind::Text { history: None };
-                let prompt = self.read_for_question(ANSWER, label, kind);
+                let (prompt, sites) = self.read_for_question(ANSWER, label, kind);
                 if let Some(prompt) = prompt {
                     // It opens holding the page's default, as a browser's does, so an empty
                     // answer is the page's to have (ADR 0315, step 6).
                     self.editor.fill_prompt(prompt, one_line(default));
                 }
-                prompt
+                (prompt, sites)
             }
         }
     }
 
+    /// Asks `question`, answered `y` or `n`.
+    fn confirm_for_question(&mut self, question: Label) -> Opened {
+        let prompt = self.editor.ask(question.text, CONFIRMED).ok();
+        (prompt, question.sites)
+    }
+
     /// Opens a prompt of `kind` that says `label`, whose answer runs `command`.
-    fn read_for_question(
-        &mut self,
-        command: &str,
-        label: String,
-        kind: PromptKind,
-    ) -> Option<PromptId> {
-        (self.dispatcher).read_for_host(&mut self.editor, command, |editor| {
-            editor.open_prompt(label, kind)
-        })
+    fn read_for_question(&mut self, command: &str, label: Label, kind: PromptKind) -> Opened {
+        let prompt = (self.dispatcher).read_for_host(&mut self.editor, command, |editor| {
+            editor.open_prompt(label.text, kind)
+        });
+        (prompt, label.sites)
     }
 
     /// Opens a prompt for a file's path, completing as `C-x C-f` does, from the home directory;
@@ -401,75 +427,5 @@ impl App {
             .find(|shown| shown.id == Some(page))
             .and_then(|shown| host_of(shown.address()))
             .unwrap_or_else(|| "the page".into())
-    }
-}
-
-/// The question before the page at `page_host` is left, or reloaded if `reload`; `n` or `C-g`
-/// stays (ADR 0313).
-fn leave_question(reload: bool, page_host: &str) -> String {
-    let verb = if reload { "Reload" } else { "Leave" };
-    format!("{verb} {page_host}? Changes you made may not be saved.")
-}
-
-/// How a dialog's label starts: the site of the frame at `origin` says, and, when it is not
-/// the page's own, the page's too.
-fn says(origin: &str, page_host: &str) -> String {
-    match host_of(origin) {
-        Some(frame) if frame != page_host => {
-            format!("An embedded page at {frame} on {page_host} says: ")
-        }
-        _ => format!("Page {page_host} says: "),
-    }
-}
-
-/// Who asks, as a float's chip names them (ADR 0315): the page at `page_host`, or the frame at
-/// `origin` in it when that is another site's.
-fn source(origin: &str, page_host: &str) -> String {
-    match host_of(origin) {
-        Some(frame) if frame != page_host => format!("Page {frame} in {page_host}"),
-        _ => format!("Page {page_host}"),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{leave_question, says, source};
-
-    #[test]
-    fn a_dialog_s_chip_names_its_frame_s_site_when_it_is_another_s() {
-        assert_eq!(
-            source("https://bank.example/x", "bank.example"),
-            "Page bank.example"
-        );
-        assert_eq!(
-            source("https://ads.example/", "bank.example"),
-            "Page ads.example in bank.example"
-        );
-        assert_eq!(source("", "bank.example"), "Page bank.example");
-    }
-
-    #[test]
-    fn a_question_before_leaving_names_the_page_s_host() {
-        assert_eq!(
-            leave_question(false, "example.com"),
-            "Leave example.com? Changes you made may not be saved."
-        );
-        assert_eq!(
-            leave_question(true, "the page"),
-            "Reload the page? Changes you made may not be saved."
-        );
-    }
-
-    #[test]
-    fn a_dialog_names_the_frame_that_asks() {
-        assert_eq!(
-            says("https://bank.example/x", "bank.example"),
-            "Page bank.example says: "
-        );
-        assert_eq!(
-            says("https://ads.example/", "bank.example"),
-            "An embedded page at ads.example on bank.example says: "
-        );
-        assert_eq!(says("", "bank.example"), "Page bank.example says: ");
     }
 }

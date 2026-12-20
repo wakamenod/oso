@@ -74,6 +74,41 @@ fn question(asked: Asked, stage: Stage) -> Question<u32> {
     }
 }
 
+/// A page that asks with no room to show its site, and changes its own address to be asked
+/// again, has oso say so once, until a question of it shows.
+#[test]
+fn a_page_with_no_room_to_ask_is_told_of_once() {
+    let mut questions = Questions::<u32>::default();
+    let mut said = 0;
+    for id in 0..20 {
+        match questions.arrive(1, id, alert(), None) {
+            Arrival::Waits => {
+                let asked = questions.take_for(1).unwrap();
+                said += u32::from(questions.no_room(&asked));
+                questions.count(&asked);
+            }
+            Arrival::No { say } => said += u32::from(say),
+        }
+        if id % 5 == 4 {
+            questions.page_moved(1);
+        }
+    }
+    assert_eq!(said, 1);
+    // Another page's is its own, and so is one whose prompt before it the person answered.
+    let other = Question {
+        page: 2,
+        ..question(alert(), Stage::Ask)
+    };
+    assert!(questions.no_room(&other));
+    let password = Stage::Password {
+        user: "alice".into(),
+    };
+    assert!(questions.no_room(&question(auth(), password)));
+    assert!(!questions.no_room(&question(auth(), Stage::Ask)));
+    questions.shown(1);
+    assert!(questions.no_room(&question(alert(), Stage::Ask)));
+}
+
 #[test]
 fn an_authentication_asks_a_password_after_its_user_name() {
     let Then::Next(next) = question(auth(), Stage::Ask).answered(Some("alice".into())) else {

@@ -11,6 +11,8 @@ use crate::buffer::{Buffer, BufferId, ChangedBy};
 use crate::frame::FloatFamily;
 use crate::minibuffer::{self, Kind, PromptError, PromptId};
 
+use super::sources::{AGENT, chip_cells};
+
 /// The name of the internal buffer that lists the channel's requests.
 pub(crate) const AGENT_LOG: &str = "*Agent*";
 
@@ -204,16 +206,21 @@ impl Editor {
     /// in the frame as it is, not cut with `…`: for a question whose every word the person
     /// must see before answering, as an address an agent shows them (ADR 0206).
     pub fn agent_question_fits(&self, question: &str, verbs: [&'static str; 2]) -> bool {
-        self.question_shows_whole(question, verbs)
+        self.question_shows_whole(question, verbs, true)
     }
 
     /// Whether `question`, asked now with [`Self::ask_with`] and `verbs`, would show whole in
     /// the frame as it is: [`Self::agent_question_fits`] for a question of the person's own.
     pub fn question_fits(&self, question: &str, verbs: [&'static str; 2]) -> bool {
-        self.question_shows_whole(question, verbs)
+        self.question_shows_whole(question, verbs, false)
     }
 
-    fn question_shows_whole(&self, question: &str, verbs: [&'static str; 2]) -> bool {
+    fn question_shows_whole(
+        &self,
+        question: &str,
+        verbs: [&'static str; 2],
+        from_agent: bool,
+    ) -> bool {
         let kind = Kind::Question {
             yes: "",
             verbs,
@@ -221,9 +228,15 @@ impl Editor {
             no: None,
         };
         let depth = self.prompts.len() + 1;
-        // The agent's float names it on a chip, not in its label (ADR 0315).
-        let label = prompt_label(question.to_owned(), kind, false, depth);
-        !minibuffer::layout(self.float_anchor(FloatFamily::Ask), &label, kind, None).label_cut
+        let laid = |from_agent| {
+            let label = prompt_label(question.to_owned(), kind, from_agent, depth);
+            minibuffer::layout(self.float_anchor(FloatFamily::Ask), &label, kind, None)
+        };
+        // The agent's float names it on a chip, or in its label where the chip has no room
+        // (ADR 0315, as amended).
+        let named = laid(false);
+        let on_chip = !from_agent || chip_cells(&named, AGENT).is_some();
+        !named.label_cut && (on_chip || !laid(true).label_cut)
     }
 
     /// Adds a row to `*Agent*`, which is made the first time. `row` is one line, which the
