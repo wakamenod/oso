@@ -78,6 +78,8 @@ A review buffer's gutter shows **the files' line numbers**, whether line numbers
   labels on the row: a cursor on a filler row, the other pane's hollow one too, and a jump's label
   on its start are in its first cells, and the shade is drawn as labels are, over everything. A
   filler row that shows text, were the rows ever to miss the text, is not shaded.
+- A hunk accepted or viewed has none of these bands ([ADR 0122](0122-agent-review.md), step 5, Q-F,
+  as amended; the author, 2026-12-20).
 - Pairing is decided in one place (`review/refine.rs`), which refinement and both views ask, so
   that a changed band and refined words are always on the same lines.
 

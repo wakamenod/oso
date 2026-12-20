@@ -526,6 +526,7 @@ pub(crate) fn render(reading: &Reading, room: usize, shown: &Shown) -> Rendered 
                 writer.line(
                     RowKind::Hunk { hunk: index },
                     &[
+                        cards.tick(shape, index),
                         (text.as_bytes(), highlight),
                         (said.as_bytes(), Some(Highlight::Decided)),
                     ],

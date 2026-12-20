@@ -318,8 +318,14 @@ fn decisions_show_on_their_hunks_header_and_the_files() {
     let text = text_of(&rendered);
     let lines: Vec<&str> = text.lines().collect();
     assert!(lines[0].ends_with("  \u{b7} 1/2 decided"), "{text}");
-    assert_eq!(lines[1], "@@ -2 +2 @@  \u{b7} accepted \u{b7} viewed");
-    assert!(lines.contains(&"@@ -6 +6 @@  \u{b7} viewed"), "{text}");
+    assert_eq!(
+        lines[1],
+        "\u{2713} @@ -2 +2 @@  \u{b7} accepted \u{b7} viewed"
+    );
+    assert!(
+        lines.contains(&"\u{2713} @@ -6 +6 @@  \u{b7} viewed"),
+        "{text}"
+    );
     // Read again with the second hunk rewritten: the first keeps its marks, the second's drop
     // and are said; and the reading before, shown with this snapshot, marks nothing.
     let other = crate::review::view::cards::tests::read(
@@ -332,12 +338,14 @@ fn decisions_show_on_their_hunks_header_and_the_files() {
     );
     let again = text_of(&decided_shown(&other, &review));
     assert!(
-        again.contains("1 decision dropped: its hunk changed\n@@ -2 +2 @@  \u{b7} accepted"),
+        again.contains(
+            "1 decision dropped: its hunk changed\n\u{2713} @@ -2 +2 @@  \u{b7} accepted"
+        ),
         "{again}"
     );
     let stale = text_of(&decided_shown(&reading, &review));
     assert!(
-        !stale.contains("decided") && !stale.contains("accepted"),
+        !stale.contains("decided") && !stale.contains('\u{2713}'),
         "{stale}"
     );
 }

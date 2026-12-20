@@ -197,6 +197,12 @@ Steps 1 and 2 add none.
 - `oso_core::editor::ReviewCells::{current_added, current_removed, current_changed}`.
 - `oso_render::Face::{DiffAddedCurrent, DiffRemovedCurrent, DiffChangedCurrent, DiffCurrentMark}`.
 
+## A done hunk's bands (2026-12-20)
+
+A hunk accepted or viewed has no bands, as [ADR 0122](0122-agent-review.md) says (step 5, Q-F, as
+amended; the author, 2026-12-20), but for the current one, which keeps its stronger bands in the two
+panes.
+
 ## The other hunks' bands (2026-12-01)
 
 The author found the hunks other than the current one all but invisible in the dark theme, in a

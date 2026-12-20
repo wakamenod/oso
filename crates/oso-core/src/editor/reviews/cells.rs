@@ -13,6 +13,7 @@
 
 use std::ops::Range;
 
+use crate::buffer::BufferId;
 use crate::editor::Editor;
 use crate::frame::{self, CellRect};
 use crate::review::{RowKind, Side};
@@ -159,6 +160,8 @@ impl Editor {
         // In two panes, the current hunk in its own colours, and only its words (ADR 0201).
         let pane = self.review_panes_hold(shown_window.buffer());
         let current = self.review_current_in_pane(shown_window.buffer());
+        // The hunk looked up last, and whether it is done: its lines come together.
+        let mut looked = None;
         let mut spans = std::mem::take(&mut out.spans);
         for (index, screen_row) in screen.rows().iter().enumerate().take(area.rows) {
             // A block's row is no line's (ADR 0250).
@@ -178,6 +181,14 @@ impl Editor {
                 continue;
             }
             let now = current.as_ref().is_some_and(|lines| lines.contains(&line));
+            // A done hunk has no bands, so that what is left to do is what has colour behind it;
+            // in the two panes the current one keeps its own (ADR 0122, step 5, as amended).
+            if let RowKind::Lines { hunk, .. } = row.kind
+                && !now
+                && self.review_hunk_done(shown_window.buffer(), (row.path, hunk), &mut looked)
+            {
+                continue;
+            }
             let list = match kind {
                 Band::Added if now => &mut out.current_added,
                 Band::Removed if now => &mut out.current_removed,
@@ -223,6 +234,27 @@ impl Editor {
         }
         spans.clear();
         out.spans = spans;
+    }
+
+    /// Whether the hunk `of` a path in the review `buffer` shows is decided or viewed, as
+    /// `looked` says when it was the last looked up, and else looked up and put there.
+    fn review_hunk_done<'a>(
+        &self,
+        buffer: BufferId,
+        of: (&'a [u8], usize),
+        looked: &mut Option<((&'a [u8], usize), bool)>,
+    ) -> bool {
+        if let Some((last, done)) = *looked
+            && last == of
+        {
+            return done;
+        }
+        let (path, hunk) = of;
+        let done = self.reviews.holding(buffer).is_some_and(|open| {
+            open.review.decision(path, hunk).is_some() || open.review.viewed(path, hunk)
+        });
+        *looked = Some((of, done));
+        done
     }
 
     /// The bands and the words refinement marked in the rows in view of a git status the
