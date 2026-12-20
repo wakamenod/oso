@@ -1338,7 +1338,8 @@ columns, and 62% high.
   another buffer or with `M-x`.
 - With several and none showing, `` C-` `` asks which one to show. The prompt lists them by
   name, `1` for `*float-terminal*`, with the one shown last first, so `` C-` `` `RET` shows it
-  again. `C-~` and ``C-M-` `` ask the same way.
+  again. `C-~` and ``C-M-` `` ask the same way. Each row says `running` or when you last used
+  it, its directory, and, while something runs, the title its program set, in quotes.
 - `M-x terminal-float-find` always asks.
 - `C-c C-n` and `C-c C-p` in the float show the next and the previous one in its place, in the
   order they were made, and around. In a tiled terminal they stay the program's keys. With

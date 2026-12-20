@@ -54,6 +54,9 @@ pub(crate) struct Hosted {
     pub ready: bool,
     /// When it was last selected, by the app's count, for `terminal`'s "last".
     pub selected: u64,
+    /// When the person last had it, the last event while keys went to it or to a prompt over it,
+    /// if since oso started: a restart does not carry it.
+    pub used: Option<std::time::SystemTime>,
     /// It runs the person's shell, started by `terminal` or carried from one by a restart,
     /// which `terminal` may switch to: never a hosted session's `claude` (ADR 0156). Not
     /// `Buffer::hosts_session`'s opposite: a carried `claude` whose session did not come back
@@ -107,6 +110,7 @@ impl Hosted {
             pending_paste: None,
             ready: false,
             selected: 0,
+            used: None,
             person_shell: false,
             float: false,
             prompt: PromptMarks::default(),
@@ -204,10 +208,7 @@ impl Hosted {
             push(ended);
         }
         if !self.title.is_empty() {
-            // The title's own quotation marks become plain ones, so that it never closes the
-            // quotes oso put around it.
-            let title = self.title.replace(['\u{201c}', '\u{201d}'], "\"");
-            push(&format!("\u{201c}{title}\u{201d}"));
+            push(&in_quotes(&self.title));
         }
         note
     }
@@ -221,6 +222,13 @@ pub(crate) struct Marks {
     pub secret: bool,
     /// The person let agents read it (Q16).
     pub agent_reads: bool,
+}
+
+/// `title`, a program's word, in curly quotes: its own become plain ones, so that it never
+/// closes those oso put around it.
+pub(crate) fn in_quotes(title: &str) -> String {
+    let title = title.replace(['\u{201c}', '\u{201d}'], "\"");
+    format!("\u{201c}{title}\u{201d}")
 }
 
 /// Every hosted terminal.

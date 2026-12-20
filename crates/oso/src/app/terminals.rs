@@ -74,6 +74,8 @@ pub(super) struct Host {
     pub(super) float_lasts_carried: Vec<(String, String)>,
     /// Where the floating terminal picked in the prompt a key opened shows (ADR 0297).
     pub(super) float_asking: Option<float::Asking>,
+    /// The prompt whose rows of floating terminals were made as it opened, while it is open.
+    pub(super) float_listed: Option<oso_core::minibuffer::PromptId>,
     /// The terminals in copy mode and their copies (ADR 0203).
     pub(super) copies: copy::Copies,
     /// The looks for a `file:` link's file under way (`links`).
@@ -100,6 +102,7 @@ impl Host {
             float_carried: HashMap::new(),
             float_lasts_carried: Vec::new(),
             float_asking: None,
+            float_listed: None,
             copies: copy::Copies::default(),
             link_looks: links::Looks::default(),
         }
@@ -130,6 +133,7 @@ impl App {
         self.float_side_changed();
         self.forget_float_window();
         self.forget_float_asking();
+        self.renew_floats_listed();
         for (buffer, send) in sends {
             self.terminal_send(buffer, send);
         }
@@ -237,6 +241,9 @@ impl App {
             .is_some_and(|hosted| hosted.owner != Some(window) || hosted.lent_from.is_some())
         {
             self.terminals.map.selected(buffer, window);
+        }
+        if let Some(hosted) = self.terminals.map.get_mut(buffer) {
+            hosted.used = Some(std::time::SystemTime::now());
         }
     }
 

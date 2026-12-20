@@ -153,6 +153,15 @@ mod table {
             matches!(&events[..], [Event::Title(t)] if t == "make  build"),
             "{events:?}"
         );
+        // None of what could reorder, hide or break a row of oso's that shows the title comes on:
+        // every bidi control, invisible characters, and C0, DEL and C1 controls.
+        for c in ('\u{202a}'..='\u{202e}')
+            .chain('\u{2066}'..='\u{2069}')
+            .chain(['\u{200b}', '\u{200e}', '\u{200f}', '\u{61c}', '\u{feff}'])
+            .chain(['\t', '\n', '\u{7f}', '\u{85}', '\u{9b}'])
+        {
+            assert_eq!(text(format!("a{c}b").as_bytes()), "ab", "{c:?}");
+        }
         let long = format!("\x1b]0;{}\x07", "x".repeat(1000));
         let (_, events) = feed(long.as_bytes());
         assert!(
