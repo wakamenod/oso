@@ -1,7 +1,7 @@
 //! A session's own `--settings` (ADR 0121, Q15; ADR 0165): the JSON of the parts oso turns on
 //! for one session, the hook that steers Claude away from its worktree tools
-//! (`worktree::steer`) and Remote Control turned off. Nothing is written into Claude Code's
-//! settings files.
+//! (`worktree::steer`), Remote Control turned off, and a native session's thoughts sent with
+//! their summaries' text. Nothing is written into Claude Code's settings files.
 //!
 //! Must not depend on: `app`, `dispatch`, the file system or sockets; plain functions over
 //! values.
@@ -19,6 +19,11 @@ const DISABLE_REMOTE_CONTROL: &str = "disableRemoteControl";
 
 /// The person's setting that connects each session as it starts.
 const AT_STARTUP: &str = "remoteControlAtStartup";
+
+/// The documented setting that has the CLI send a summary of each thought, whose first line a
+/// folded thought's row shows (ADR 0327, as amended 2026-12-21). Without it a thought comes
+/// with no text. Its summary costs nothing more: the thinking is billed alike, shown or not.
+const THOUGHT_SUMMARIES: &str = "showThinkingSummaries";
 
 /// What a session's `--settings` says of Remote Control.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -40,6 +45,8 @@ pub struct Parts {
     /// `[sessions] steer_worktrees`: install the hook.
     pub steer_worktrees: bool,
     pub remote_control: RemoteControl,
+    /// A native session's: its thoughts come with their summaries' text.
+    pub thought_summaries: bool,
 }
 
 /// Why no `--settings` can be made.
@@ -62,7 +69,7 @@ impl std::error::Error for SettingsError {}
 /// The `--settings` JSON for `parts`, `None` when no part is on. With `steer_worktrees`, a
 /// `PreToolUse` hook for `EnterWorktree` and `Bash` that runs `oso` (quoted for a POSIX shell)
 /// with [`HOOK`]. With Remote Control off, `disableRemoteControl` is
-/// true.
+/// true. With `thought_summaries`, `showThinkingSummaries` is true.
 ///
 /// # Errors
 ///
@@ -85,6 +92,9 @@ pub fn settings(oso: &Path, parts: &Parts) -> Result<Option<String>, SettingsErr
         RemoteControl::Off => settings.insert(DISABLE_REMOTE_CONTROL.to_owned(), Value::Bool(true)),
         RemoteControl::Asked => settings.insert(AT_STARTUP.to_owned(), Value::Bool(false)),
     };
+    if parts.thought_summaries {
+        settings.insert(THOUGHT_SUMMARIES.to_owned(), Value::Bool(true));
+    }
     Ok((!settings.is_empty()).then(|| Value::Object(settings).to_string()))
 }
 

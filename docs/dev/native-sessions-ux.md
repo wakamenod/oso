@@ -115,7 +115,7 @@ the rest).
 | # | Proposal | Value | Effort | Step |
 |---|---|---|---|---|
 | 1 | **Tool rows as one line:** a status mark, the tool, its target relative to the project, and what came of it (`+4 −2`, `3 lines`, `error`, `denied`). Consecutive reads and searches grouped (`Read 3 files`), unfolded with `TAB`. Its shape since: mark, badge, name, ` · ` and the rest (ADR 0165, "The rows' look, as built"). | H | S | 1 |
-| 2 | **Thinking as one row,** `∴ Thought for 4 s`. The CLI sends no thinking text by default, so the row has nothing to unfold unless it does. Since: `▸ Thinking · 4 s`. | M | S | 1 |
+| 2 | **Thinking as one row,** `∴ Thought for 4 s`. The CLI sends no thinking text by default, so the row has nothing to unfold unless it does. Since: `▸ Thinking · 4 s`; since 2026-12-21 oso asks for the summaries, and a folded thought shows the first line of its summary (ADR 0327, as amended). | M | S | 1 |
 | 3 | **A compaction marker:** a full-width rule, `── compacted · 20.2k → 3.9k tokens ──`. | M | S | 1 |
 | 4 | **A turn footer,** dim, right-aligned: `12.3 s · $0.21`, or `✗ interrupted`. Built at the left, and right-aligned since 2026-11-24. | M | S | 1 |
 | 5 | **Sub-agent progress on its row:** the Agent row shows the subagent's description and its live progress line; its own calls are folded one level under it. | M | S | 1 |

@@ -39,6 +39,9 @@ pub(super) struct Columns {
     pub(super) cut: bool,
     /// What more is said of it.
     pub(super) after: Vec<(String, Option<Face>)>,
+    /// The faces of the name and of what it works on, when they are not a tool's: a thought's row
+    /// stands in the same columns.
+    pub(super) faces: Option<(Face, Face)>,
 }
 
 impl Columns {
@@ -52,7 +55,8 @@ impl Columns {
             true => column.max(end + APART),
             false => end + APART,
         };
-        out.put(&self.name, Some(Face::Tool));
+        let (name, works_on) = self.faces.unwrap_or((Face::Tool, Face::Dim));
+        out.put(&self.name, Some(name));
         let mut end = cells_of(&self.name);
         if let Some((result, face)) = &self.result {
             let at = start(NAME, end);
@@ -72,7 +76,7 @@ impl Columns {
         let mut apart = " ".repeat(at - end);
         if !target.is_empty() {
             out.put(&apart, None);
-            out.put(&target, Some(Face::Dim));
+            out.put(&target, Some(works_on));
             BETWEEN.clone_into(&mut apart);
         }
         for (text, face) in &self.after {

@@ -560,6 +560,7 @@ fn launch_of(
         &settings::Parts {
             steer_worktrees: order.steer_worktrees,
             remote_control: order.runs.remote_control(),
+            thought_summaries: order.runs.native(),
         },
     )
     .map_err(|e| format!("The session did not start: {e}"))?;

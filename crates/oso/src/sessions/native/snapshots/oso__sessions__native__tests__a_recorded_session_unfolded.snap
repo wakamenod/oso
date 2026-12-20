@@ -6,7 +6,7 @@ expression: shown(&rows)
 
 ▾ Worked 4.0 s · 4 tools (Bash 2, Read 1, Edit 1)
 
-· Thinking · 306 ms
+·   Thinking  306 ms
 
 ▾ ≡ Read     3 lines    notes.txt
     1	apple banana
@@ -21,7 +21,7 @@ expression: shown(&rows)
 ✗ $ Bash     denied     python3 -c 'print(1)' · This command requires approval
     This command requires approval
 
-· Thinking · 369 ms
+·   Thinking  369 ms
 
   All four steps ran in order. Read notes.txt, replaced apple with pear via Edit, and echo hello printed hello. The python3 -c 'print(1)' command was denied: it requires approval.
   1 denied
@@ -50,6 +50,6 @@ expression: shown(&rows)
 
 ▾ Worked 1.2 s
 
-· Thinking · 476 ms
+·   Thinking  476 ms
 
   The fruits in notes.txt are pear, banana, and cherry: the first line now reads "pear banana" and the second line is "cherry."

@@ -13,6 +13,7 @@ fn row(name: &str, result: &str, target: &str, after: &[&str]) -> Columns {
         after: (after.iter())
             .map(|text| ((*text).to_owned(), Some(Face::Error)))
             .collect(),
+        faces: None,
     }
 }
 

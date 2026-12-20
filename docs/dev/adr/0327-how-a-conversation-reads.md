@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-20, from pictures of a draft):
   every choice as recommended. "The person's band, as amended" (the author, 2026-12-20), below. What
-  shows scrolled up amended by ADR 0308's "The mark is an arrow alone, as amended" (2026-12-20)
+  shows scrolled up amended by ADR 0308's "The mark is an arrow alone, as amended" (2026-12-20). "A
+  folded thought's first line, as amended" (the author, 2026-12-21), below
 - Date: 2026-12-20
 
 ## Context
@@ -188,7 +189,8 @@ and the float, as amended") says what ADR 0304 put on the edge:
 - **A row at each turn's end, at the left:** it says the time twice, and takes a row a turn.
 - **Code at 140 cells and prose at 100:** the wrap sees lines, not what they are. It would need a layer
   kept in step while a reply streams.
-- **The first line of a folded thought:** Claude Code sends no text for one by default.
+- **The first line of a folded thought:** Claude Code sends no text for one by default. Taken since,
+  with the setting that has it send some ("A folded thought's first line, as amended").
 
 ## The person's band, as amended
 
@@ -209,3 +211,33 @@ replies beside it.
   bar, once Claude Code has taken the message.
 - **Verification:** the theme tests hold the band's contrast with the words and its distance from the
   fills above; a unit test holds its rows and its width.
+
+## A folded thought's first line, as amended
+
+The author, 2026-12-21, from pictures of a draft (look C of three, and question 3 (a)): a folded
+thought said only `▸ Thinking · 12 s`, so what Claude was doing was hidden until it was opened.
+
+- **A thought's row stands in the tool rows' columns:** its mark, two blank cells where a tool's badge
+  is, `Thinking` in the name's column, its time in the result's, and, folded, the thought's first line
+  in the target's: `▸   Thinking  12 s     The column is split by tabs…`. In a window under 60 cells
+  they stand two cells apart, as a tool row's do. The name and time are dim, as before; the words are
+  in the face an opened thought's words have (`SessionThinking`), so Claude's words have a column of
+  their own and never pass for oso's, in a script with no italic too. Open, the row has no words
+  beside it, and the thought is under it as before.
+- **The first line** is the first with words, cut to the window with `…`. A `#` heading's marks, a
+  `- `, `* `, `+ ` or `> ` at its start and a `**…**` around all of it are left out; marks inside it
+  stay as written, so code is never changed. Only the first 1024 bytes of a thought are read for it.
+  Its control and reordering characters are escaped, as in a message from another session.
+- **A thought with no text** has its name and time, `·   Thinking  773 ms`, and nothing opens (ADR
+  0200).
+- **While it streams** it is `…   Thinking` until its first line has ended, then that line: one more
+  drawing a thought, not one a part.
+- **A width change** draws it again as a tool row is drawn: it is fitted, so only the rows in view are
+  drawn at once.
+- **The text:** every native start asks the CLI for each thought's summary, with the documented setting
+  `showThinkingSummaries` in its one `--settings` (ADR 0165, "What is blocked", which builds that
+  object), not with an unlisted flag. One real call with the CLI 2.1.353 had its thought's text sent in
+  its `thinking` block and in its parts. The summary costs nothing more: the thinking is billed alike,
+  shown or not. A CLI that leaves the setting out sends no text, and each row is as for one with none.
+- **Verification:** unit tests of the row at both widths, empty and open, of the first line's marks, of
+  its limit and of its escape; the recorded session's snapshot; the start line's settings.

@@ -35,6 +35,7 @@ mod queued;
 mod reply;
 mod runs;
 mod sending;
+mod thought;
 mod tools;
 mod wake;
 mod worked;
@@ -44,6 +45,7 @@ pub use queued::{QueueKeys, queue_rows};
 pub(super) use reply::reply_lines;
 pub use reply::{tables, tail};
 pub use sending::sending_rows;
+pub(super) use thought::first_line;
 #[cfg(test)]
 pub(super) use tools::{
     MAX_DIFF_LINE, MAX_DIFF_SHOWN, MAX_SHOWN_RESULT, RESULT_LINES, first_lines,
@@ -234,29 +236,13 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
             text,
             millis,
             streaming,
-        } => {
-            // With no text, nothing opens: `·`, as a call with nothing to show, so that the
-            // reply after it does not read as its folded lines.
-            let (mark, face) = match (streaming, text.is_empty(), row.folded) {
-                (true, ..) => ("…", Face::Running),
-                (false, true, _) => ("·", Face::Dim),
-                (false, false, true) => ("▸", Face::Dim),
-                (false, false, false) => ("▾", Face::Dim),
-            };
-            let time = (millis.filter(|_| !streaming))
-                .map_or(String::new(), |millis| format!(" · {}", took(millis)));
-            out.put(&indent, Some(Face::Dim));
-            out.put(mark, Some(face));
-            out.put(&format!(" Thinking{time}\n"), Some(Face::Dim));
-            if !row.folded && !text.is_empty() {
-                out.lines(
-                    text,
-                    &format!("{indent}    "),
-                    Some(Face::Dim),
-                    Some(Face::Thought),
-                );
-            }
-        }
+        } => thought::thought_row(
+            &mut out,
+            (text, *millis, *streaming),
+            row.folded,
+            &indent,
+            width,
+        ),
         Kind::Tools(tools) => match tools.as_slice() {
             [tool] => tools::tool_row(&mut out, tool, row.folded, &indent, (directory, width)),
             _ => tools::group_row(&mut out, tools, row.folded, &indent, (directory, width)),

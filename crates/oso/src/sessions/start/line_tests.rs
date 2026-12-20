@@ -144,12 +144,17 @@ fn a_sessions_own_model_goes_on_each_of_its_lines_unless_a_choice_since_names_on
     }
 }
 
+/// Every native start has Remote Control off, and its thoughts come with their summaries' text
+/// (ADR 0165; ADR 0327, as amended 2026-12-21).
 #[test]
-fn every_native_start_has_remote_control_off() {
+fn every_native_start_has_remote_control_off_and_asks_for_thought_summaries() {
     for kind in kinds() {
         for gated in [false, true] {
             let said = settings(kind.clone(), native(), false, gated);
-            let off = serde_json::json!({"disableRemoteControl": true});
+            let off = serde_json::json!({
+                "disableRemoteControl": true,
+                "showThinkingSummaries": true,
+            });
             assert_eq!(said, Some(off), "{kind:?}");
         }
     }
