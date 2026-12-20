@@ -4,13 +4,15 @@
 //! then, when the person asked, the repository's open pull requests through `gh` (ADR 0127,
 //! step 5b-2), then the reviews and checks of those a row shows, and the state of those a
 //! space's record calls open that the list left out (ADR 0243); and whether its merged ones
-//! landed, after a fetch of the landing branches if one is due for the person (ADR 0275). And one pull request read by number, to add it to a
-//! space's record by hand (ADR 0275, step 6a), and the repository on GitHub a space's issue
+//! landed, after a fetch of the landing branches if one is due for the person (ADR 0275). And one
+//! pull request read by number, to add it to a space's record by hand (ADR 0275, step 6a), the
+//! repositories on GitHub that what the person typed for it may name, and the one a space's issue
 //! `#N` is read against (section 8).
 //!
 //! Must not depend on: `app` or `dispatch`; the report goes back as the other jobs' do.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::SystemTime;
 
 use super::reading::Reading;
@@ -98,6 +100,36 @@ impl Jobs {
         self.gh_host.as_deref()
     }
 
+    /// Reads the repositories on GitHub that the remotes of those at the roots of `repos` name,
+    /// each under its trust, for what the person typed at `+`'s prompt (ADR 0243, as amended):
+    /// `git` alone, ahead of other jobs, as a person waits. One that cannot be run in names none.
+    pub fn remotes_named(&self, token: u64, repos: Vec<(PathBuf, Trust)>) {
+        let reading = self.reading();
+        let (send, state) = (Arc::clone(&self.send), self.state.clone());
+        let job = move || {
+            let gh_host = reading.gh_host.as_deref();
+            let named = |trust: &Trust| {
+                trust.root.check()?;
+                let repo = super::repo(trust, state.as_deref())?;
+                let found = git::github_of(&repo, &repo.remotes(), gh_host);
+                Ok(found.map(|(_, github)| github.as_str().to_owned()))
+            };
+            let found = (repos.into_iter())
+                .map(|(root, trust)| {
+                    let named = named(&trust).unwrap_or_else(|why: String| {
+                        log::info!("a repository's remotes were not read: {why}");
+                        None
+                    });
+                    (root, named)
+                })
+                .collect();
+            send(Report::RemotesNamed { token, found });
+        };
+        if !self.pool.run_first(job) {
+            log::warn!("a worktree job was dropped: no thread could start");
+        }
+    }
+
     /// Reads the repository on GitHub that the remotes of the repository `trust` names name,
     /// for a space's issue `#N` (ADR 0275, section 8): `git` alone, nothing fetched.
     pub fn github_of(&self, token: u64, trust: Trust) {
@@ -147,6 +179,7 @@ fn read_pulls(
         remote,
         github,
         open,
+        full,
     } = match list_pulls(repo, reading, gh) {
         Ok(read) => read,
         Err(why) => {
@@ -166,6 +199,7 @@ fn read_pulls(
         read: Ok(TreeRead {
             repo: name.clone(),
             open,
+            full,
             ties,
         }),
     });
@@ -194,6 +228,7 @@ struct Listed {
     remote: String,
     github: GhRepo,
     open: Vec<git::OpenPull>,
+    full: bool,
 }
 
 /// The open pull requests of `repo`'s GitHub repository, without their reviews and checks, with
@@ -203,12 +238,13 @@ fn list_pulls(repo: &git::Repo, reading: &Reading, gh: Option<Gh>) -> Result<Lis
     let gh_host = reading.gh_host.as_deref();
     let (remote, github) =
         git::github_of(repo, &repo.remotes(), gh_host).ok_or("no remote on GitHub")?;
-    let open = open_pulls::light_list(&gh, &github, repo.hooks())?;
+    let (open, full) = open_pulls::light_list(&gh, &github, repo.hooks())?;
     Ok(Listed {
         gh,
         remote,
         github,
         open,
+        full,
     })
 }
 

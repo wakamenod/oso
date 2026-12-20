@@ -216,24 +216,5 @@ impl AddRate {
     }
 }
 
-/// What the person typed at `+`'s prompt: `NUMBER`, or `REPO#NUMBER` naming a repository of the
-/// space by its name. `None` for anything else.
-pub fn parse_added(text: &str) -> Option<(Option<&str>, u64)> {
-    let text = text.trim();
-    let (repo, number) = match text.rsplit_once('#') {
-        Some((repo, number)) => (Some(repo.trim()).filter(|repo| !repo.is_empty()), number),
-        None => (None, text),
-    };
-    let number = number
-        .trim()
-        .parse::<u64>()
-        .ok()
-        .filter(|n| (1..=MAX_NUMBER).contains(n))?;
-    Some((repo, number))
-}
-
-/// The largest pull request number taken, as `space_pull_add`'s schema says.
-const MAX_NUMBER: u64 = 999_999_999;
-
 #[cfg(test)]
 mod tests;

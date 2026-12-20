@@ -802,8 +802,9 @@ nor the main checkout's. Once found, it stays the space's, whatever you commit l
 
 The list shows what oso kept at once and reads the space's repositories again with `gh` if it did
 not in the last minute. Its header says when they were read, and under it, for each repository
-that gave nothing, why: `gh` runs only where a trusted project of the repository is open. An empty
-list says how many pull requests are open in the space's repositories, which `+` adds by number.
+that gave nothing, why: `gh` runs only in a repository oso trusts, whether or not a file of it is
+open. An empty list says how many pull requests are open in the space's repositories, which `+`
+adds by number; "or more" follows the number where `gh` gave its newest 100 only.
 oso also reads them:
 
 - when you enter `*Spaces*`;
@@ -820,7 +821,7 @@ These reads too happen at most once a minute per repository. A terminal session'
 | `RET`, `o` | Open the pull request at point in the browser area, the selection staying in the list; with the system's browser where oso has none. |
 | `w`, `y` | Copy its address. |
 | `v` | Show it in `*pr: #N*`, with its checks and threads; it needs a trusted project of its repository. |
-| `+` | Add a pull request the space waits on that oso did not find from its worktrees, such as the one that carries `develop` into `main`: type its number, or `REPO#NUMBER` when the space has more than one repository. oso reads it once with `gh pr view` in that repository, which needs a trusted project, and keeps it with the others; its row says `added by hand`. |
+| `+` | Add a pull request the space waits on that oso did not find from its worktrees, such as the one that carries `develop` into `main`: type its number, or `REPO#NUMBER` when the space has more than one repository, or paste its address on GitHub. `REPO` is the repository's name in the space, which the prompt lists, its name on GitHub or `OWNER/REPO`; letter case counts only between two names that differ in nothing else. oso reads it once with `gh pr view` in that repository, which it must trust, and keeps it with the others; its row says `added by hand`. If it is not added, the reason stands under the header until the next `+` or `g`. |
 | `D` | Forget the pull request at point. One added with `+` is gone; one a worktree's branch opened comes back at a read while the worktree is there. GitHub is not touched. |
 | `g` | Read them again, at most once a minute. |
 | `n`, `p`, `q`, `?` | The next and previous line, quit, and the keys. |

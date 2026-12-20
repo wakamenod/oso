@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use super::{ADDS_AN_HOUR, AddRate, Added, for_agent, parse_added};
+use super::{ADDS_AN_HOUR, AddRate, Added, for_agent};
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::spaces::pulls::{Found, HeldWorktree, MAX_PER_SPACE, PullState, SpacePulls};
@@ -200,16 +200,4 @@ fn a_session_adds_at_most_ten_an_hour() {
     let wait = rate.wait(&me, start + Duration::from_secs(60)).unwrap();
     assert_eq!(wait, Duration::from_secs(3600 - 60));
     assert_eq!(rate.wait(&me, start + Duration::from_secs(3600)), None);
-}
-
-#[test]
-fn the_person_types_a_number_or_repo_and_number() {
-    assert_eq!(parse_added("12"), Some((None, 12)));
-    assert_eq!(parse_added(" api#7 "), Some((Some("api"), 7)));
-    assert_eq!(parse_added("#7"), Some((None, 7)));
-    assert_eq!(parse_added("my repo#7"), Some((Some("my repo"), 7)));
-    assert_eq!(parse_added("0"), None);
-    assert_eq!(parse_added("api#"), None);
-    assert_eq!(parse_added("seven"), None);
-    assert_eq!(parse_added("1000000000"), None);
 }

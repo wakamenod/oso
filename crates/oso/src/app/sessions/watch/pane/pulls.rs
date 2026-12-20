@@ -25,7 +25,7 @@ use crate::sessions::worktree::jobs::{TreeFollowed, TreeRead};
 
 use crate::vcs::pr::Counts;
 use crate::vcs::pr::status::PullChecks;
-pub(in crate::app) use list::{PullAdds, PullsList};
+pub(in crate::app) use list::{Asker, PullAdds, PullsList};
 
 impl Watch {
     /// The spaces' pull requests.
@@ -180,7 +180,8 @@ impl App {
     /// The linked worktrees spaces hold among those git last listed of the repository at
     /// `root`, each on a branch.
     fn held_in_spaces(&self, root: &Path) -> Vec<HeldWorktree> {
-        let Some(listed) = self.watch.view.pane.listed.get(root) else {
+        let pane = &self.watch.view.pane;
+        let Some(listed) = pane.aside.get(root).or_else(|| pane.listed.get(root)) else {
             return Vec::new();
         };
         (listed.iter().filter(|worktree| !worktree.primary))

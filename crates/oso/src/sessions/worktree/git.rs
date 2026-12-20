@@ -264,16 +264,17 @@ impl OpenPull {
 ///
 /// Why `gh` gave no answer.
 pub fn open_pulls(gh: &Gh, repo: &GhRepo, cwd: &Path) -> Result<Vec<OpenPull>, String> {
-    list_open(gh, repo, cwd, crate::vcs::pr::LIST_FIELDS)
+    Ok(list_open(gh, repo, cwd, crate::vcs::pr::LIST_FIELDS)?.0)
 }
 
-/// As [`open_pulls`], with the fields `fields` of each asked for.
+/// As [`open_pulls`], with the fields `fields` of each asked for; and whether `gh` gave as many
+/// as it was asked for.
 pub(super) fn list_open(
     gh: &Gh,
     repo: &GhRepo,
     cwd: &Path,
     fields: &str,
-) -> Result<Vec<OpenPull>, String> {
+) -> Result<(Vec<OpenPull>, bool), String> {
     use crate::vcs::pr::{LIST_LIMIT, MAX_LIST, read_list};
     let args = [
         "pr",
@@ -289,7 +290,8 @@ pub(super) fn list_open(
     ];
     let out = answered(gh.run(repo, &args, cwd, MAX_LIST, RUN_LIMIT)?)?;
     let items = read_list(&out).ok_or("gh gave an unexpected answer")?;
-    Ok(own_pulls(&items))
+    let full = LIST_LIMIT.parse() == Ok(items.len());
+    Ok((own_pulls(&items), full))
 }
 
 /// The state of each pull request of `repo` numbered in `numbers`, read one by one (ADR 0243),

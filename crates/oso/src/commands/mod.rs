@@ -310,6 +310,7 @@ pub(crate) fn prompt_default(editor: &oso_core::editor::Editor, name: &str) -> O
 /// own: `M-!`'s and `M-&`'s name the directory the command runs in (ADR 0261).
 pub(crate) fn prompt_label(editor: &oso_core::editor::Editor, name: &str) -> Option<String> {
     shell_command::prompt_label(editor, name)
+        .or_else(|| agent_sessions::pull_prompt_label(editor, name))
 }
 
 /// `place` as the person reads it in a question or a message: under `home` as `~`, and only its

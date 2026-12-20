@@ -25,6 +25,8 @@ use super::sessions_tree::point_at;
 use super::spaces::{PrivateRoot, answer as reply_with, space};
 use super::worktrees::{Flow, asks, keys, text_until};
 
+mod add;
+
 /// The tip of the worktree's branch, which the merged pull request's head must be.
 const TIP: &str = "TIP";
 

@@ -61,11 +61,45 @@ pub struct Section<'a> {
     /// Whether a read is under way.
     pub reading: bool,
     /// Whether each of them gave its pull requests, and how many are open from a branch of those
-    /// that did, whosever they are.
+    /// that did, whosever they are; and whether one gave as many as it was asked for, so that
+    /// there may be more.
     pub whole: bool,
     pub open: usize,
+    pub full: bool,
     /// Whether `+` adds one here: in one space's own list.
     pub adds: bool,
+    /// What `+` last added none for, until the next `+`, `g` or opening of the list.
+    pub not_added: Option<&'a NotAdded>,
+}
+
+/// What a failed add says after what was typed.
+const NOT_ADDED: &str = " not added:";
+
+/// An add by hand that failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotAdded {
+    /// What the person typed.
+    pub typed: String,
+    /// Why, and then what can be typed instead.
+    pub why: Vec<String>,
+}
+
+impl NotAdded {
+    /// Its sentences, the first naming what was typed.
+    fn sentences(&self) -> Vec<String> {
+        let typed = printable(&self.typed, MAX_COLUMN);
+        (self.why.iter().enumerate())
+            .map(|(at, why)| match at {
+                0 => format!("{typed}{NOT_ADDED} {why}"),
+                _ => why.clone(),
+            })
+            .collect()
+    }
+
+    /// As the echo area says it, on one line.
+    pub fn said(&self) -> String {
+        self.sentences().join(". ")
+    }
 }
 
 /// The pull request a line names.
@@ -216,10 +250,12 @@ fn why_none(section: &Section<'_>) -> Vec<String> {
         (true, _) => "its repositories",
         (false, _) => "the repositories read",
     };
-    let (open, one) = match section.open {
-        0 => (format!("None is open from a branch of {there}"), None),
-        1 => (format!("1 is open in {there}"), Some("it")),
-        open => (format!("{open} are open in {there}"), Some("one")),
+    let (open, one) = match (section.open, section.full) {
+        (0, false) => (format!("None is open from a branch of {there}"), None),
+        (1, false) => (format!("1 is open in {there}"), Some("it")),
+        (open, false) => (format!("{open} are open in {there}"), Some("one")),
+        // `gh` lists the newest only.
+        (open, true) => (format!("{open} or more are open in {there}"), Some("one")),
     };
     let adds = one.filter(|_| section.adds);
     let adds = adds.map_or_else(String::new, |one| format!(": + adds {one} by number"));
@@ -312,6 +348,41 @@ fn header(
         laid.part(&printable(why, 120), None);
         laid.end_line();
     }
+    for (at, said) in (section.not_added.iter().flat_map(|add| add.sentences())).enumerate() {
+        for (line, words) in wrapped(&printable(&said, 1000), WRAPPED).iter().enumerate() {
+            let mark = if (at, line) == (0, 0) {
+                "\u{2717} "
+            } else {
+                "  "
+            };
+            laid.part(mark, Some(FAILED));
+            // What was typed in the failure's face, as a repository not read is.
+            let typed = (at == 0).then(|| words.find(NOT_ADDED)).flatten();
+            let (typed, why) = words.split_at(typed.map_or(0, |at| at + NOT_ADDED.len()));
+            laid.part(typed, Some(FAILED));
+            laid.part(why, None);
+            laid.end_line();
+        }
+    }
+}
+
+/// The cells a failed add's lines take at most, its mark left out, so that a narrow window shows
+/// the whole of it: the list is not wrapped.
+const WRAPPED: usize = 56;
+
+/// `text` broken at its blanks into lines of at most `cells`, a longer word alone on its line.
+fn wrapped(text: &str, cells: usize) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for word in text.split(' ') {
+        match lines.last_mut() {
+            Some(line) if cells_of(line) + 1 + cells_of(word) <= cells => {
+                line.push(' ');
+                line.push_str(word);
+            }
+            _ => lines.push(word.to_owned()),
+        }
+    }
+    lines
 }
 
 /// The name of the repository at `root`, escaped, where the space has more than one.

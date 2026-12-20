@@ -22,6 +22,7 @@
 
 mod found;
 mod hand;
+pub mod named;
 pub mod record;
 pub mod view;
 
@@ -34,7 +35,7 @@ use super::stored::SpaceId;
 use crate::sessions::identity::SessionId;
 pub(crate) use crate::vcs::pr::status::PullState;
 use crate::vcs::pr::status::PullStatus;
-pub use hand::{ADDS_AN_HOUR, AddRate, Added, for_agent, parse_added};
+pub use hand::{ADDS_AN_HOUR, AddRate, Added, for_agent};
 
 /// The most pull requests a space keeps.
 pub const MAX_PER_SPACE: usize = 64;

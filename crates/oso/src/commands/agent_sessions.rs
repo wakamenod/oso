@@ -44,7 +44,8 @@ pub use list::LEGEND;
 pub use list::{FOLDS, NO_MARK, ROW_MARKS, SESSION_RENAME_TO, row_mark};
 pub use mode::{ARCHIVE_LABEL, COMMANDS as MODE_COMMANDS, PIN_LABEL, SESSION_HELP, agents_menu};
 pub use native::{COMMANDS as NATIVE_COMMANDS, REMOTE_CONFIRMED, VISIT_PICK};
-pub use pulls::{COMMANDS as PULL_COMMANDS, KEYS as PULL_KEYS};
+pub(crate) use pulls::prompt_label as pull_prompt_label;
+pub use pulls::{COMMANDS as PULL_COMMANDS, KEYS as PULL_KEYS, PULL_REPOSITORIES};
 pub use request::{COMMANDS as REQUEST_COMMANDS, OWN_TEXT};
 pub use search::COMMANDS as SEARCH_COMMANDS;
 pub use send::{
