@@ -254,7 +254,7 @@ fn set_mode(ctx: &mut Ctx<'_>, mode: Mode) -> Result<(), CommandError> {
     if !ctx.editor.set_buffer_mode(id, mode) {
         return Err(CommandError::new("This buffer's mode cannot change"));
     }
-    ctx.editor.message(format!("{} mode", mode.name()));
+    ctx.editor.done(format!("{} mode", mode.name()));
     ctx.request_redraw();
     Ok(())
 }
@@ -266,7 +266,7 @@ fn global_font_lock_mode(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandErr
     let now = super::minor_mode_on(args, was);
     ctx.editor.set_font_lock(now);
     ctx.editor
-        .message(super::minor_mode_said("Global Font-Lock", now));
+        .done(super::minor_mode_said("Global Font-Lock", now));
     if now != was {
         ctx.request_redraw();
     }

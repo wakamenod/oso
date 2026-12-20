@@ -7,7 +7,7 @@ use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FrameSize};
 use oso_render::{Face, MarkedLines, PaneContent, PaneId};
 
-use super::{Place, TOAST_PANES, Toast, beside_card, room};
+use super::{Place, TOAST_PANES, Toast, Width, beside_card, room};
 use crate::app::draw::echo::ECHO;
 use crate::app::draw::{Cells, statuses_into, with_panes};
 
@@ -20,7 +20,7 @@ const ANCHOR: CellRect = CellRect {
 };
 
 fn placed(text: &str, taken: usize, cursor: Option<CellRect>) -> Toast {
-    Toast::placed(ANCHOR, (text, taken), cursor).expect("room for it")
+    Toast::placed_at(ANCHOR, (text, taken), cursor, Place::TopRight).expect("room for it")
 }
 
 /// Its rows' text.
@@ -57,10 +57,10 @@ fn a_short_message_sits_at_the_top_right_a_column_in() {
 #[test]
 fn on_the_frames_top_row_it_floats_a_row_lower() {
     let top = CellRect { row: 0, ..ANCHOR };
-    let toast = Toast::placed(top, ("Saved a.txt", 0), None).unwrap();
+    let toast = Toast::placed_at(top, ("Saved a.txt", 0), None, Place::TopRight).unwrap();
     assert_eq!(toast.outer.row, 1);
     let one = CellRect { rows: 1, ..top };
-    let toast = Toast::placed(one, ("Saved a.txt", 0), None).unwrap();
+    let toast = Toast::placed_at(one, ("Saved a.txt", 0), None, Place::TopRight).unwrap();
     assert_eq!(toast.outer.row, 0, "no row to spare");
 }
 
@@ -115,7 +115,7 @@ fn past_two_rows_it_is_cut_and_keeps_a_cell_for_the_mark_of_the_cut() {
 fn an_anchor_of_one_row_cuts_the_message_to_it() {
     let one = CellRect { rows: 1, ..ANCHOR };
     let text = "one two three four five six seven eight nine ten eleven";
-    let toast = Toast::placed(one, (text, 2), None).unwrap();
+    let toast = Toast::placed_at(one, (text, 2), None, Place::TopRight).unwrap();
     assert_eq!((toast.outer.row, toast.count, toast.cut), (1, 1, true));
     assert!(rows(&toast, text)[0].starts_with("one two three four five"));
     assert!(toast.inner.columns <= 38);
@@ -123,7 +123,7 @@ fn an_anchor_of_one_row_cuts_the_message_to_it() {
     let said: String = spans.lines()[0].iter().map(|span| span.text).collect();
     assert!(said.ends_with('…'), "{said}");
     let none = CellRect { rows: 0, ..ANCHOR };
-    assert!(Toast::placed(none, (text, 0), None).is_none());
+    assert!(Toast::placed_at(none, (text, 0), None, Place::TopRight).is_none());
 }
 
 #[test]
@@ -138,10 +138,13 @@ fn an_errors_mark_takes_cells_on_the_first_row() {
 }
 
 /// What a notice that names a site counts on (`browser::sites`): a word is whole on one of the
-/// two rows, a cell left after it, if it fits a row and what is before it fits the first.
+/// two rows, a cell left after it, if it fits a row and what is before it fits the first; as
+/// oso's own words, which take half where two rows of 40% do not hold them, too.
 #[test]
 fn a_word_that_fits_a_row_is_whole_where_what_is_before_it_fits_the_first() {
-    for columns in 20..100 {
+    for (columns, width) in
+        (20..100).flat_map(|columns| [(columns, Width::Half), (columns, Width::Own)])
+    {
         let anchor = CellRect { columns, ..ANCHOR };
         let (cells, _) = room(anchor);
         for before in ["Opened ", "Could not open ", "Opened a window from "] {
@@ -153,11 +156,11 @@ fn a_word_that_fits_a_row_is_whole_where_what_is_before_it_fits_the_first() {
                     "{before}{} and more words, past the end of it",
                     "s".repeat(site)
                 );
-                let toast = Toast::placed(anchor, (&text, 0), None).unwrap();
+                let toast = Toast::placed(anchor, (&text, 0, width), None).unwrap();
                 let whole = "s".repeat(site);
                 assert!(
                     rows(&toast, &text).iter().any(|row| row.contains(&whole)),
-                    "{columns} {before}{site}"
+                    "{columns} {width:?} {before}{site}"
                 );
             }
         }
@@ -170,7 +173,13 @@ fn a_narrow_anchor_gives_it_all_but_a_column() {
         columns: 20,
         ..ANCHOR
     };
-    let toast = Toast::placed(narrow, ("a message of some length", 0), None).unwrap();
+    let toast = Toast::placed_at(
+        narrow,
+        ("a message of some length", 0),
+        None,
+        Place::TopRight,
+    )
+    .unwrap();
     assert!(toast.outer.columns <= 19, "{:?}", toast.outer);
     assert!(toast.outer.column >= narrow.column);
 }
@@ -398,4 +407,76 @@ fn toasts_stay_off_the_search_cards_row() {
     // A card at the top: a message's toast goes below it.
     let below = beside_card(ANCHOR, Some(card(ANCHOR.row)));
     assert_eq!((below.row, below.rows), (ANCHOR.row + 1, ANCHOR.rows - 1));
+}
+
+/// An editor under toasts and cards, whose windows have headers.
+fn with_headers() -> Editor {
+    let mut editor = editor();
+    editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
+    editor.set_cards(Some(oso_core::frame::Cards {
+        gap: 12,
+        padding: 8,
+    }));
+    editor.set_surface(1000, 800);
+    editor.set_window_line(oso_core::frame::WindowLine::Header);
+    editor.set_toasts(true);
+    editor
+}
+
+/// The toast's text and the selected window's header's, as a frame draws them, `over` if the
+/// done word's while is over.
+fn toast_and_header(editor: &Editor, over: bool) -> (Option<String>, String) {
+    use crate::app::draw::tiled::{Part, pane_id};
+    let mut statuses = Vec::new();
+    statuses_into(editor, &mut statuses);
+    let mut cells = Cells::default();
+    cells.looks.toasts = true;
+    cells.looks.done_over = over;
+    let header = pane_id(editor.tiled().0.id(), Part::Modeline);
+    with_panes(editor, &statuses, &mut cells, |panes| {
+        let text = |id| {
+            let pane = panes.iter().find(|pane| pane.id == id)?;
+            let (PaneContent::Lines(lines) | PaneContent::MarkedLines(MarkedLines { lines, .. })) =
+                &pane.content
+            else {
+                panic!("lines");
+            };
+            Some(
+                (lines.iter())
+                    .flat_map(|line| line.iter().map(|span| span.text))
+                    .collect::<String>(),
+            )
+        };
+        let toast = text(PaneId(TOAST_PANES + 1));
+        (toast, text(header).unwrap_or_default())
+    })
+}
+
+/// A done word shows in the header and makes no toast, and once its while is over it shows
+/// nowhere; a message is a toast as before (ADR 0301, as amended).
+#[test]
+fn a_done_word_shows_in_the_header_not_as_a_toast() {
+    let mut editor = with_headers();
+    editor.done("Mark set");
+    let (toast, header) = toast_and_header(&editor, false);
+    assert_eq!(toast, None);
+    assert!(header.contains(" Mark set  "), "{header:?}");
+    let (toast, header) = toast_and_header(&editor, true);
+    assert_eq!(toast, None, "its while is over");
+    assert!(!header.contains("Mark set"), "{header:?}");
+    editor.message("Mark set");
+    let (toast, header) = toast_and_header(&editor, true);
+    assert_eq!(toast.as_deref(), Some("Mark set"), "a message is as before");
+    assert!(!header.contains("Mark set"), "{header:?}");
+}
+
+/// A done word the header has no room for is a toast, until its while is over.
+#[test]
+fn a_done_word_the_header_cannot_hold_is_a_toast() {
+    let mut editor = with_headers();
+    editor.done(format!("Mark set {}", "x".repeat(120)));
+    let (toast, header) = toast_and_header(&editor, false);
+    assert!(toast.is_some_and(|toast| toast.starts_with("Mark set")));
+    assert!(!header.contains("Mark set"), "{header:?}");
+    assert_eq!(toast_and_header(&editor, true).0, None);
 }

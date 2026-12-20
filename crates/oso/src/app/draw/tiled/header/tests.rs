@@ -28,7 +28,12 @@ fn status_of(editor: &Editor) -> Status {
 
 /// `status`'s header in `columns` cells, with no review's key.
 fn header(status: &Status, columns: usize) -> Header<'_> {
-    super::header(status, None, columns)
+    super::header(status, (None, false), columns)
+}
+
+/// As [`header`], where a done word may show (ADR 0301, as amended).
+fn header_saying(status: &Status, columns: usize) -> Header<'_> {
+    super::header(status, (None, true), columns)
 }
 
 /// The header's text, and its spans' that are not blank, with their faces.
@@ -444,9 +449,9 @@ fn a_reviews_header_names_the_key_that_lists_its_keys() {
     let mut editor = editor(Buffer::from_text("main.txt", "text\n"), 80);
     show_review(&mut editor);
     let status = status_of(&editor);
-    let shown = |columns| text(&super::header(&status, Some("?"), columns));
+    let shown = |columns| text(&super::header(&status, (Some("?"), false), columns));
     assert!(shown(80).ends_with("  ? keys "), "{:?}", shown(80));
-    let laid = super::header(&status, Some("?"), 80);
+    let laid = super::header(&status, (Some("?"), false), 80);
     let key = (faces(&laid).into_iter()).find(|(text, _)| *text == "?");
     assert_eq!(key, Some(("?", Face::MenuKeyStay)));
     let narrow = shown(30);
@@ -455,7 +460,7 @@ fn a_reviews_header_names_the_key_that_lists_its_keys() {
     assert!(!text(&header(&status, 80)).contains("keys"));
     let mut quiet = status_of(&editor);
     quiet.selected = false;
-    assert!(!text(&super::header(&quiet, Some("?"), 80)).contains("keys"));
+    assert!(!text(&super::header(&quiet, (Some("?"), false), 80)).contains("keys"));
 }
 
 #[test]
@@ -469,4 +474,67 @@ fn the_key_is_the_one_bound_where_the_person_types() {
     show_review(&mut editor);
     keys.update(&editor, &dispatcher, None);
     assert_eq!(keys.help(), Some("?"));
+}
+
+/// A status whose echo line is the done word `Mark set`, with a project and a space.
+fn done_status(columns: usize) -> Status {
+    let mut editor = editor(Buffer::from_text("main.txt", "text\n"), columns);
+    editor.done("Mark set");
+    let mut status = status_of(&editor);
+    assert!(status.echo_is_done());
+    status.project = "oso  ".to_owned();
+    status.space = "colours  ".to_owned();
+    status
+}
+
+#[test]
+fn a_done_word_shows_dim_left_of_the_right_group() {
+    let status = done_status(117);
+    let laid = header_saying(&status, 117);
+    let shown = text(&laid);
+    assert!(laid.says_done);
+    assert_eq!(shown.chars().count(), 117, "{shown:?}");
+    assert!(
+        shown.ends_with(" Mark set  1:0  oso · colours "),
+        "{shown:?}"
+    );
+    assert!(faces(&laid).contains(&("Mark set", Face::Prompt)), "dim");
+    let (start, cells) = laid.hairline.unwrap();
+    assert_eq!(
+        start + cells + 1,
+        shown.find("Mark set").unwrap(),
+        "the hairline ends a blank before it"
+    );
+    // Not where it may not show, nor as a message.
+    assert!(!text(&header(&status, 117)).contains("Mark set"));
+    let mut said = editor(Buffer::from_text("main.txt", "text\n"), 117);
+    said.message("Mark set");
+    let plain = status_of(&said);
+    assert!(!text(&header_saying(&plain, 117)).contains("Mark set"));
+}
+
+#[test]
+fn a_done_word_with_no_room_between_takes_the_project_s_place_or_none() {
+    let status = done_status(60);
+    let wide = text(&header_saying(&status, 60));
+    assert!(wide.ends_with(" Mark set  1:0  oso · colours "), "{wide:?}");
+    let tight = header_saying(&status, 40);
+    let shown = text(&tight);
+    assert!(tight.says_done);
+    assert!(shown.chars().count() <= 40, "{shown:?}");
+    assert!(shown.ends_with("1:0  Mark set "), "{shown:?}");
+    assert!(!shown.contains("oso"), "in their place: {shown:?}");
+    let none = header_saying(&status, 24);
+    let shown = text(&none);
+    assert!(!none.says_done, "{shown:?}");
+    assert!(shown.contains("1:0"), "the position stays: {shown:?}");
+}
+
+#[test]
+fn a_window_not_selected_says_no_done_word() {
+    let mut status = done_status(117);
+    status.selected = false;
+    let laid = header_saying(&status, 117);
+    assert!(!laid.says_done);
+    assert!(!text(&laid).contains("Mark set"));
 }

@@ -15,6 +15,9 @@
 //!   the note (cut at its end first), the mode, the server's state, the region's size and the
 //!   position, in that order. The warnings, the pill's name and mark, the counts and the frame's
 //!   marks stay.
+//! - **A done word** (ADR 0301, as amended) shows dim in the selected window's header under
+//!   toasts, left of the right group, or in place of the project and the space where the blanks
+//!   do not hold it: [`done`].
 //! - **A window not selected** keeps its warnings, its pill and its error and warning counts.
 //! - **`*Spaces*`** has no name of its own: its note's first part is its name, and the rest, its
 //!   keys, is at the right whether it is selected or not (ADR 0140).
@@ -33,6 +36,7 @@ use super::Looks;
 use super::ids::{Part, pane_id};
 use super::modeline::{MODELINE_SPANS, modeline_spans};
 
+pub(super) mod done;
 mod help;
 mod note;
 
@@ -51,18 +55,19 @@ pub(in crate::app::draw) enum StatusRow<'a> {
 }
 
 impl<'a> StatusRow<'a> {
-    /// `status`' row in a window's `regions`, with `help`, the key that lists a review's keys;
-    /// `page` is the web page the window shows, if it shows one.
+    /// `status`' row in a window's `regions`, with `help`, the key that lists a review's keys,
+    /// and whether a done word may show in it, `done`; `page` is the web page the window shows,
+    /// if it shows one.
     pub(super) fn of(
         status: &'a Status,
-        help: Option<&'a str>,
+        (help, done): (Option<&'a str>, bool),
         page: Option<PageShown<'a>>,
         regions: &WindowRegions,
     ) -> Self {
-        if regions.header.rows > 0 && regions.header.row < regions.text.row {
+        if has_header(regions) {
             Self::Header(match page {
                 Some(page) => page::header(status, page, regions.header.columns),
-                None => header(status, help, regions.header.columns),
+                None => header(status, (help, done), regions.header.columns),
             })
         } else {
             Self::Modeline(modeline_spans(status))
@@ -256,12 +261,24 @@ pub(in crate::app::draw) struct Header<'a> {
     pub(super) pill_face: Face,
     /// The hairline's cells from the row's left edge, if there is room for one.
     pub(super) hairline: Option<(usize, usize)>,
+    /// It shows the echo line's done word.
+    pub(super) says_done: bool,
+}
+
+/// What a header has besides its status: the key that lists a review's keys, and whether a
+/// done word may show in it.
+pub(super) type HeaderKeys<'a> = (Option<&'a str>, bool);
+
+/// Whether a window's `regions` have a header, its status row at its top (ADR 0300).
+fn has_header(regions: &WindowRegions) -> bool {
+    regions.header.rows > 0 && regions.header.row < regions.text.row
 }
 
 /// `status`'s header in a row of `columns` cells, with `help`, the key that lists a review's
-/// keys, while it is selected.
-pub(super) fn header<'a>(status: &'a Status, help: Option<&'a str>, columns: usize) -> Header<'a> {
-    let span = |text, face| Span { text, face };
+/// keys, while it is selected, and the echo line's done word if `done` lets it show and the row
+/// has room for it.
+pub(super) fn header<'a>(status: &'a Status, keys: HeaderKeys<'a>, columns: usize) -> Header<'a> {
+    let (help, done) = keys;
     // A window not selected has its name as quiet as the rest of its header (ADR 0326).
     let (pill_face, name_face, plain) = if status.selected {
         (Face::Modeline, Face::Modeline, Face::Text)
@@ -319,6 +336,9 @@ pub(super) fn header<'a>(status: &'a Status, help: Option<&'a str>, columns: usi
     }
     let mut spans: [Span<'_>; HEADER_SPANS] = blank(plain);
     let (warnings_cells, pill_cells) = left(mode, name_cells);
+    let left_cells = warnings_cells + 1 + pill_cells + 1;
+    let blanks = columns.saturating_sub(left_cells + frame_cells);
+    let room = done::make_room(&mut segments, done::word(status, done), blanks, plain);
     let pill = (
         mark,
         name,
@@ -333,15 +353,15 @@ pub(super) fn header<'a>(status: &'a Status, help: Option<&'a str>, columns: usi
         spans[at] = mark;
     }
     place(&mut spans, &segments, plain);
-    let left_cells = warnings_cells + 1 + pill_cells + 1;
-    let between = columns.saturating_sub(left_cells + frame_cells + right_cells(&segments));
-    spans[AT_BETWEEN] = span(&BLANKS[..between.min(BLANKS.len())], plain);
+    let between = blanks.saturating_sub(right_cells(&segments));
+    let between = done::fill_between(&mut spans, between, room, plain);
     Header {
         spans,
         pill: (warnings_cells + 1, pill_cells),
         pill_face,
         // The hairline keeps a blank from each group.
         hairline: (between >= 3).then(|| (left_cells + 1, between - 2)),
+        says_done: room.is_some(),
     }
 }
 

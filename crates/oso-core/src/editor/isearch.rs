@@ -333,9 +333,9 @@ impl Editor {
             // That it moved says the search matched: around a secret, the screen alone.
             let saved = "Mark saved where search started";
             if secret {
-                self.echo(saved);
+                self.echo_done(saved);
             } else {
-                self.message(saved);
+                self.done(saved);
             }
         }
         true

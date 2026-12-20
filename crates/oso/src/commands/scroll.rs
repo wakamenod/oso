@@ -265,7 +265,7 @@ fn jump_other(
         Ok::<(), ()>(())
     });
     if mark {
-        ctx.editor.message("Mark set");
+        ctx.editor.done("Mark set");
     }
     let recentered = ctx.editor.recenter_of(id, Recenter::Middle);
     if update.changed || recentered || mark {

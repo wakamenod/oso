@@ -53,7 +53,7 @@ impl Dispatcher {
         if self.project_wait.is_some() {
             if is_cancel(key) {
                 self.project_wait = None;
-                editor.echo("Quit");
+                editor.echo_done("Quit");
                 return Some(redraw);
             }
             self.hold_key(key);

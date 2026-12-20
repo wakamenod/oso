@@ -101,13 +101,13 @@ fn set_mark_command(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     if repeated && selections.mark_active().is_active() {
         selections.set_mark_active(MarkActive::Inactive);
         ctx.request_redraw();
-        ctx.editor.message("Mark deactivated");
+        ctx.editor.done("Mark deactivated");
         return Ok(());
     }
     selections.push_marks();
     selections.set_mark_active(MarkActive::Active);
     ctx.request_redraw();
-    ctx.editor.message("Mark set");
+    ctx.editor.done("Mark set");
     Ok(())
 }
 
@@ -152,7 +152,7 @@ fn pop_to_mark_command(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         ctx.request_redraw();
     }
     if after.0 == before.0 {
-        ctx.editor.message("Mark popped");
+        ctx.editor.done("Mark popped");
     }
     Ok(())
 }
@@ -172,7 +172,7 @@ fn mark_whole_buffer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     });
     selections.set_mark_active(MarkActive::Active);
     ctx.request_redraw();
-    ctx.editor.message("Mark set");
+    ctx.editor.done("Mark set");
     Ok(())
 }
 
@@ -223,7 +223,7 @@ pub(super) fn mark_objects(
     selections.set_mark_active(MarkActive::Active);
     ctx.request_redraw();
     if !extends {
-        ctx.editor.message("Mark set");
+        ctx.editor.done("Mark set");
     }
     budget_left(budget)
 }

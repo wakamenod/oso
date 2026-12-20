@@ -349,7 +349,7 @@ fn goto_file(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let buffer = listing(ctx)?;
     let path = PathBuf::from(ctx.answer().unwrap_or_default());
     ctx.editor.current_mut().0.selections.push_marks();
-    ctx.editor.message("Mark set");
+    ctx.editor.done("Mark set");
     ctx.editor
         .request_listing(ListingRequest::Goto { buffer, path });
     ctx.request_redraw();

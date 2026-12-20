@@ -123,7 +123,7 @@ fn keyboard_quit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         return Ok(());
     }
     log::debug!("Quit");
-    ctx.editor.echo("Quit");
+    ctx.editor.echo_done("Quit");
     Ok(())
 }
 

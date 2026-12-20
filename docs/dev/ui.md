@@ -1245,10 +1245,20 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
   What the line would say shows in the selected window, or in the buffer float that holds the
   keys:
   - A message is a toast, one float at the top right, under the header (a row down on the
-    frame's top row), or at the bottom right while the cursor is under that. It is at most half
-    the window's columns and at least 30, and two rows at most, or as many as there are, wrapped
-    after a space and cut with `…`. One shows at a time, until the next key, as the line. An
-    error's toast has an edge and a `✕` in the error face. A window with fewer than 34 columns
+    frame's top row), or at the bottom right while the cursor is under that. It is at most 40%
+    of the window's columns and at least 30, and two rows at most, or as many as there are,
+    wrapped after a space and cut with `…`; two rows are made as even as they can be. An error
+    keeps half; oso's own words that two rows of 40% do not hold take up to half, so none is cut
+    more than before; what is at point (`Editor::echo_at_point`), a diagnostic or a link's
+    target, keeps to 40% (`app/draw/toast/width.rs`). One shows at a time, until the next key,
+    as the line. An error's toast has an edge and a `✕` in the error face.
+  - A done word (`Editor::done`, `Editor::echo_done`, `Editor::done_unlogged`) shows dim in the
+    selected window's header, left of its right group, or in place of the project and the space
+    where the blanks do not hold it (`app/draw/tiled/header/done.rs`), and a toast where neither
+    does. It goes after 1.5 s or at the next key, whichever is first (`app/done_word.rs`); the
+    echo area keeps it until the next key. In a buffer float or over a page it is a toast as any
+    message. `Editor::done`'s doc comment has the rule a word must meet; in doubt it is a
+    message (ADR 0301, as amended). A window with fewer than 34 columns
     or 5 rows gives the editing area instead. A jump's line shows as a message does. From a
     conversation or its composer, the toast and the search card are on the conversation's text
     above the composer, so neither covers the draft (ADR 0315, as amended).
@@ -1575,7 +1585,9 @@ As Emacs's motion by balanced expressions
 - They work at every cursor, take a count (negative goes the other way), keep a shown region,
   and select with Shift.
 - In a buffer a language server follows, the diagnostics are on `M-g n` and `M-g p` (and
-  `M-g M-n`, `M-g M-p`), as Emacs's `next-error`.
+  `M-g M-n`, `M-g M-p`), as Emacs's `next-error`. A jump that wraps says so at once, before the
+  diagnostic's line: `Wrapped · rust-analyzer: unused import`; one that does not leaves the line
+  to the wait at point (ADR 0138, as amended).
 - macOS may take `C-M-SPC` (Emoji & Symbols) and `C-M-d` (Look Up) before oso sees them.
 
 ## Comments

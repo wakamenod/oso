@@ -2106,11 +2106,19 @@ right of the conversation, and a search's line is right above what you write.
 messages = "toast"  # "echo", on the echo row, by default
 ```
 
-A toast takes up to half the window's width and two rows, or one where the window has no more; a
-longer message is cut with `…`. `C-h e` shows `*Messages*`, which keeps most of them whole, but
-not those that may quote what you typed, such as an undefined key's. An error's toast has its
-edge and a crossed circle in the error colour, as an error on the echo row has. The next key
-clears it.
+A toast takes up to 40% of the window's width and two rows, or one where the window has no more,
+and two rows are made about as long as each other. A message of oso's that two such rows do not
+hold may take up to half the width, as an error's toast always may; a longer message is cut with
+`…`. A diagnostic at the cursor keeps to 40%. `C-h e` shows `*Messages*`, which keeps most of
+them whole, but not those that may quote what you typed, such as an undefined key's. An error's
+toast has its edge and a crossed circle in the error colour, as an error on the echo row has.
+The next key clears it.
+
+Words that only confirm what your key did, such as `Mark set`, `Quit`, `Copied …` or a mode
+turned on, show dim in the window's header instead, left of the position, or in place of the
+project where the row has no blank room. They go after a second and a half, or at your next
+key. Where the header has no room for them, they are a toast for that long. `C-h e` keeps them
+as before.
 
 The frame has no echo row then, and the windows take its cells. Where this guide says that the
 echo area says something, a toast says it. Keys you are typing, such as `C-x-`, and an undo's

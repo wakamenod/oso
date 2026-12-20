@@ -200,7 +200,7 @@ impl Dispatcher {
                 editor.echo(format!("{} is undefined", shown()));
             }
             Found::Menu(_) => editor.echo(format!("{} opens a menu", shown())),
-            Found::Quit => editor.echo("Quit"),
+            Found::Quit => editor.echo_done("Quit"),
         }
         Some(Effects {
             redraw: true,

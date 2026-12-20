@@ -201,7 +201,7 @@ impl App {
             Some(_) => (false, false),
         };
         let removed = usize::from(unmark) * marked + usize::from(unflag) * flagged;
-        self.editor.message(if removed == 1 {
+        self.editor.done(if removed == 1 {
             "1 mark removed".to_owned()
         } else {
             format!("{removed} marks removed")

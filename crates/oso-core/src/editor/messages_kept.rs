@@ -27,14 +27,14 @@ impl Editor {
     /// Takes the echo area's line out, leaving it empty, to be put back with
     /// [`Editor::put_back_echo`] (ADR 0292).
     pub fn keep_echo(&mut self) -> KeptEcho {
-        KeptEcho(self.echo.take())
+        KeptEcho(self.echo.line.take())
     }
 
     /// Puts back the line [`Editor::keep_echo`] took out, in place of what was said since.
     /// Returns what was said since, unless it is withheld from the control socket and the
     /// agent channel.
     pub fn put_back_echo(&mut self, kept: KeptEcho) -> Option<String> {
-        let said = std::mem::replace(&mut self.echo, kept.0);
+        let said = std::mem::replace(&mut self.echo.line, kept.0);
         said.filter(|echo| !echo.withheld).map(|echo| echo.text)
     }
 }

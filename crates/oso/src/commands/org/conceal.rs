@@ -32,7 +32,7 @@ fn toggle_link_display(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         .editor
         .org_toggle_link_display()
         .map_err(CommandError::new)?;
-    ctx.editor.message(if descriptive {
+    ctx.editor.done(if descriptive {
         "Descriptive links display"
     } else {
         "Literal links display"
@@ -46,7 +46,7 @@ fn toggle_emphasis_markers(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandErro
         .editor
         .org_toggle_emphasis_markers()
         .map_err(CommandError::new)?;
-    ctx.editor.message(if hidden {
+    ctx.editor.done(if hidden {
         "Emphasis markers hidden"
     } else {
         "Emphasis markers shown"

@@ -8,7 +8,9 @@
   messages stay chips). B1 built (2026-12-14, ADR 0315 step 8a); A2
   built (2026-12-18); B2a built (2026-12-18); B2b built (2026-12-19);
   B2e built (2026-12-19); docs written (2026-12-19). Amended 2026-12-19 (the author's choice, from
-  pictures): the keys tell gives way to the key list, in "B2a: the keys tell"
+  pictures): the keys tell gives way to the key list, in "B2a: the keys tell". Amended by the
+  author, 2026-12-21, from pictures: done words, and a toast's width, in "Done words and a
+  toast's width, as amended"
 - Date: 2026-12-13
 
 ## Context
@@ -333,3 +335,44 @@ through the orchestrator).
   alarm for "Search failed", and the row's background would be a new surface to theme.
 - **Kinds for every message at once:** complete, but it means auditing 1,380 call sites in one
   change. The dispatcher's four paths cover most failures a person sees.
+
+## Done words and a toast's width, as amended
+
+Amended by the author, 2026-12-21, from pictures. Under `"toast"`, `Mark set` covered the text
+as long as a question about trust did, until the next key, and a long message was a band across
+half the window. What holds now:
+
+- **Done words.** `Editor::done`, `Editor::done_unlogged` and `Editor::echo_done` say a done word,
+  in every other way as `Editor::message`, `Editor::message_unlogged` and `Editor::echo` say a
+  line. Under `"toast"` it shows dim, in `Face::Prompt`, in the selected window's header: left of
+  the right group, a blank before it and two after, where the blanks between the groups hold it,
+  and otherwise in place of the project and the space ([ADR
+  0314](0314-what-the-pane-header-shows-beyond-0300.md), "A done word, as amended"). Where
+  neither holds it, it is a toast with Part B's look. It goes after 1.5 s or at the next key,
+  whichever is first: one wake and one frame a word, as the cursor's flash takes. The echo area
+  keeps it until the next key, so `get-state`, the agent channel, `*Messages*` and the log see no
+  change; only the drawing ends early. In a buffer float that holds the keys, and over a web
+  page, it is a toast as any message, over a page until the next key. Under `"echo"` nothing
+  changes. "There is no timer" holds for every other message.
+- **The rule a done word meets**, in `Editor::done`'s doc comment, so the author of a new
+  message decides at the call: all three of (1) it answers the person's own key at once, and is
+  no news that comes later; (2) the command did exactly what it always does, with no refusal,
+  failure, limit or partial act; (3) nothing is lost if it is never read: it names no key to
+  press next and no choice, and says nothing of secrets, trust, agents, saving or restarting. In
+  doubt it is a message, so a message nobody thought about stays as visible as before. The words
+  said so first: `Mark set`, `Mark deactivated`, `Mark popped`, `Mark saved where search
+  started`, `Quit`, the keyboard macro's `Defining keyboard macro...` and `Keyboard macro
+  defined`, a major mode's name and a minor mode turned on or off, `Truncate long lines …`, inline
+  images, Org's links and emphasis markers and a session's pictures' thumbnails on or off,
+  `Theme: …`, the text's size, a page's zoom, Org's fold words (`FOLDED`, `CHILDREN`, `SUBTREE`,
+  `OVERVIEW`, …), `Winner undo (2 / 5)` and `Winner undid undo`, `*Spaces*: 40 columns`,
+  `Copied …` of a commit, a pull request's or an issue's address and a page's address, dired's
+  `3 marks removed` and `(Wraparound for next marked file)`. `Agent comments folded` and the
+  copies of an agent's reply or answer stay messages, by (3).
+- **A toast's width.** Part B's "at most half the window's columns, and at least 30" is now: at
+  most 40%, at least 30, and no wider than two rows as even as they can be need. An error's toast
+  keeps half. oso's own words that two rows of 40% do not hold take up to half, so none is cut
+  more than before. What is at point, a diagnostic or a link's target, which
+  `Editor::echo_at_point` says, keeps to 40%: it is the long line that comes most often, and a
+  diagnostic's first line is whole in `M-g d`. The floor of 30 columns stays, so a window of up
+  to 61 columns sees no change. The keys tell keeps half.

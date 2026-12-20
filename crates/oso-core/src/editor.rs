@@ -78,6 +78,7 @@ mod listings;
 mod macros;
 mod marks;
 mod messages;
+mod messages_done;
 mod messages_kept;
 mod migemo;
 mod order;
@@ -275,7 +276,7 @@ pub struct Editor {
     /// What a person asked of the emergency copies, for the host.
     copy_actions: Vec<RecoveryAction>,
     /// The echo area's line, until the next key.
-    echo: Option<messages::Echo>,
+    echo: messages::EchoArea,
     /// A prefix argument and a prefix key being typed, for the echo area. The dispatcher
     /// holds them, and says so here after each key, so that a frame reads only the editor.
     keys_in_progress: String,
@@ -472,7 +473,7 @@ impl Editor {
             freed: Vec::new(),
             copies_buffer: None,
             copy_actions: Vec::new(),
-            echo: None,
+            echo: messages::EchoArea::default(),
             keys_in_progress: String::new(),
             keys_withheld: false,
             preedit_withheld: false,

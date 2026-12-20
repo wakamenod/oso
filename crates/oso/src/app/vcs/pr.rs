@@ -553,7 +553,7 @@ impl App {
         }
         self.editor.kill_new(url, false);
         self.write_clipboard();
-        self.editor.message(format!("Copied {url}"));
+        self.editor.done(format!("Copied {url}"));
     }
 
     /// Visits `path`, a review thread's file as GitHub names it, at `line`, if it is a plain

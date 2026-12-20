@@ -405,7 +405,7 @@ fn jump(
     let keep = matches!(args.raw(), Some(Prefix::Universal(_)));
     if !keep && !selections.mark_active().is_active() {
         selections.push_marks();
-        ctx.editor.message("Mark set");
+        ctx.editor.done("Mark set");
     }
     move_selections(ctx, |display, s| {
         s.move_to(target(display, motion::buffer_end(display)));

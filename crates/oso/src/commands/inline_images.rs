@@ -34,7 +34,7 @@ fn toggle(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         .editor
         .toggle_inline_images()
         .map_err(CommandError::new)?;
-    ctx.editor.message(if on {
+    ctx.editor.done(if on {
         "Inline images on"
     } else {
         "Inline images off"

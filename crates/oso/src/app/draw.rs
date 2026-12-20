@@ -221,7 +221,8 @@ pub(super) fn with_frame<R>(
     let feet = tiled::footer::rows(editor, natives, &mut room.feet);
     let foot_lines = tiled::footer::lines(&feet, &mut room.feet);
     let windows = editor.frame().windows();
-    let stated = (statuses, cells.edge_keys.help());
+    let done = tiled::header_may_say_done(editor, cells.looks);
+    let stated = (statuses, cells.edge_keys.help(), done);
     let mut spans = tiled::spans_of(editor, windows, stated, &cells.windows, &empty, &mut room);
     tiled::composer::said::mark(editor, natives, &cells.windows, &mut spans.1);
     let said = tiled::composer::said::rows(editor, natives);
@@ -506,6 +507,7 @@ impl App {
         let cells = &mut view.cells;
         let flash = self.flash.strength(Instant::now());
         cells.looks = tiled::Looks::of(&self.configuration, flash, self.terminals.focused);
+        cells.looks.done_over = self.done_word.is_over(Instant::now());
         cells.key_list = self.dispatcher.key_list();
         let result = match acquired {
             Some(Ok(Acquired::Ready(drawable))) => {

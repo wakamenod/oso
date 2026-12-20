@@ -205,7 +205,7 @@ fn go(ctx: &mut Ctx<'_>, line: usize, mark: bool) {
     }
     selections.move_primary(to);
     if marked {
-        ctx.editor.message("Mark set");
+        ctx.editor.done("Mark set");
     }
     ctx.editor.follow_cursor();
     ctx.request_redraw();

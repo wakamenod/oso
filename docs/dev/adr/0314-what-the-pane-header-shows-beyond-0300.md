@@ -3,7 +3,8 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator); "A selected page's
   chip, as amended" (2026-12-17); amended by 0323 (under `[ui] messages = "toast"`, a message
   over a selected page is a chip over it, and ADR 0301's B2 no longer waits), 0326 (the right
-  group's order) and 0328 (a web page's window has a header row)
+  group's order) and 0328 (a web page's window has a header row); "A done word, as amended"
+  (2026-12-21)
 - Date: 2026-12-13
 
 ## Context
@@ -234,3 +235,15 @@ the review was the alternative, at a row of text in each pane.
   and went, or lose a row for good if it stayed; ADR 0313's overlay needs neither.
 - **Settings for each segment:** nobody has asked, and fixed rules can be tested in full
   (0300's alternative).
+
+## A done word, as amended
+
+The author, 2026-12-21, from pictures ([ADR
+0301](0301-errors-that-look-like-errors-and-messages-as-toasts.md), "Done words and a toast's
+width, as amended"). Under `[ui] messages = "toast"`, the selected window's header says a done
+word, such as `Mark set`, for 1.5 s or until the next key: dim, as the mode is, at the end of the
+blanks between the groups, a blank before it and two after, the hairline ending a blank before it.
+Where the blanks do not hold it, it takes the place of the project and the space while it shows,
+if that holds it with two blanks between the groups. It never takes the place of the warnings,
+the pill, the error and warning counts, the position or a waiting agent; where neither place holds
+it, a toast says it. A window not selected, and a web page's header, never say one.

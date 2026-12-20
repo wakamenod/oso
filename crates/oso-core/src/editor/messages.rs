@@ -73,11 +73,37 @@ pub(super) struct Echo {
     /// It was said around such a buffer or by a command that got a passphrase, so the control
     /// socket leaves it out.
     pub(super) withheld: bool,
+    /// Which kind of line it is, for how the host draws it.
+    said: Said,
+    /// Which line of the echo area it is, counted from the first: the host tells a done word
+    /// from the same word said again by it (ADR 0301, as amended).
+    pub(super) count: u64,
+}
+
+/// The echo area: its line, until the next key, and how many it has had, for
+/// [`Editor::done_said`].
+#[derive(Default)]
+pub(super) struct EchoArea {
+    pub(super) line: Option<Echo>,
+    count: u64,
+}
+
+/// Which kind of line the echo area was given, for how the host draws it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Said {
+    /// A message, as most are.
+    Plain,
     /// It says that something failed, so the host draws it as an error (ADR 0301).
-    error: bool,
+    Error,
     /// It says what is being typed, as keys in progress do, so a toast shows it in the keys
     /// tell (ADR 0323, Q4).
-    tell: bool,
+    Tell,
+    /// A done word, [`Editor::done`]: under toasts it shows quietly, and not for long
+    /// (ADR 0301, as amended).
+    Done,
+    /// What is at point, a diagnostic or a link's target, which comes from outside oso's own
+    /// words: under toasts its toast keeps to the narrower width (ADR 0301, as amended).
+    AtPoint,
 }
 
 /// `text` as a row of an internal buffer shows it, escaped as in [`log_text`], so that a name
@@ -107,30 +133,30 @@ impl Editor {
     /// command says can depend on the text. So does the agent channel's around a buffer
     /// withheld from it, and the channel does not read that echo.
     pub fn message(&mut self, text: impl Into<String>) {
-        self.say(text.into(), true, false);
+        self.say(text.into(), true, Said::Plain);
     }
 
     /// As [`Editor::message`], for a message that says something failed, such as a command's
     /// error: the echo area draws it as one (ADR 0301). The control socket and the agent
     /// channel read it as any message.
     pub fn error(&mut self, text: impl Into<String>) {
-        self.say(text.into(), true, true);
+        self.say(text.into(), true, Said::Error);
     }
 
     /// As [`Editor::message`], with no log line: for text that comes from outside oso, such as
     /// a language server's, which may quote what it read and must not reach the log
     /// (ADR 0138).
     pub fn message_unlogged(&mut self, text: impl Into<String>) {
-        self.say(text.into(), false, false);
+        self.say(text.into(), false, Said::Plain);
     }
 
-    fn say(&mut self, text: String, logged: bool, error: bool) {
+    pub(super) fn say(&mut self, text: String, logged: bool, said: Said) {
         if let Some(left_secret) = self.command_left_secret {
             if left_secret {
                 return;
             }
             if self.shows_secret() || self.passphrase_command || self.agent_near_withheld() {
-                self.set_echo_as(text, false, (error, false));
+                self.set_echo_as(text, false, said);
                 return;
             }
         }
@@ -143,8 +169,8 @@ impl Editor {
             text,
             goes_with_the_window: false,
             withheld: false,
-            error,
-            tell: false,
+            said,
+            count: 0,
         });
         // Last, so that the log and the echo area have it if this panics. Outside a command
         // that is a panic like any other: the hook writes the emergency copies, and the process
@@ -228,45 +254,45 @@ impl Editor {
     /// says nothing, and what waits behind keys in progress is not replaced by what
     /// they echo, such as "Quit", which says less.
     pub fn echo(&mut self, text: impl Into<String>) {
-        self.echo_alone(text.into(), false, (false, false));
+        self.echo_alone(text.into(), false, Said::Plain);
     }
 
     /// As [`Editor::echo`], for text that says what is being typed, as keys in progress do,
     /// such as a page's hint letters: under toasts it shows in the keys tell (ADR 0323, Q4).
     pub fn echo_as_tell(&mut self, text: impl Into<String>) {
-        self.echo_alone(text.into(), false, (false, true));
+        self.echo_alone(text.into(), false, Said::Tell);
     }
 
     /// As [`Editor::echo`], for text that says something failed, such as an undefined key:
     /// the echo area draws it as an error (ADR 0301).
     pub fn echo_error(&mut self, text: impl Into<String>) {
-        self.echo_alone(text.into(), false, (true, false));
+        self.echo_alone(text.into(), false, Said::Error);
     }
 
     /// Shows `text` in the echo area alone, as [`Editor::echo`] does, and leaves it out of
     /// what the control socket and the agent channel read: for text out of a buffer withheld
     /// from agents, such as a native session's recap (ADR 0165).
     pub fn echo_withheld_text(&mut self, text: impl Into<String>) {
-        self.echo_alone(text.into(), true, (false, false));
+        self.echo_alone(text.into(), true, Said::Plain);
     }
 
-    /// [`Editor::echo`]'s rule, the echo `withheld` from the socket whatever it is around.
-    /// `kind` says whether it is an error and whether it is a tell.
-    fn echo_alone(&mut self, text: String, withheld: bool, kind: (bool, bool)) {
-        let waiting = !self.keys_in_progress.is_empty() && self.echo.is_some();
+    /// [`Editor::echo`]'s rule, the echo `withheld` from the socket whatever it is around,
+    /// `said` the kind of line it is.
+    pub(super) fn echo_alone(&mut self, text: String, withheld: bool, said: Said) {
+        let waiting = !self.keys_in_progress.is_empty() && self.echo.line.is_some();
         if !waiting && self.command_left_secret != Some(true) {
-            self.set_echo_as(text, withheld, kind);
+            self.set_echo_as(text, withheld, said);
         }
     }
 
-    fn set_echo_as(&mut self, text: String, withheld: bool, (error, tell): (bool, bool)) {
+    fn set_echo_as(&mut self, text: String, withheld: bool, said: Said) {
         let secret = self.shows_secret() || self.passphrase_command;
         self.put_echo(Echo {
             text: capped(text),
             goes_with_the_window: self.shows_secret(),
             withheld: withheld || secret || self.agent_near_withheld(),
-            error,
-            tell,
+            said,
+            count: 0,
         });
     }
 
@@ -285,7 +311,7 @@ impl Editor {
     /// Whether the echo area's line was said by a command that got a passphrase, so the
     /// control socket leaves it out (ADR 0072).
     pub fn echo_withheld(&self) -> bool {
-        self.echo.as_ref().is_some_and(|echo| echo.withheld)
+        self.echo.line.as_ref().is_some_and(|echo| echo.withheld)
     }
 
     /// Shows `echo` in the echo area, or in the innermost prompt if a command run there said
@@ -294,24 +320,39 @@ impl Editor {
         if self.message_goes_in_prompt() {
             self.say_in_prompt(echo.text, echo.withheld);
         } else {
-            self.echo = Some(echo);
+            self.echo.count += 1;
+            let count = self.echo.count;
+            self.echo.line = Some(Echo { count, ..echo });
         }
     }
 
     /// Echoes `text` if the echo area is empty or still says `before`, so that a line that says
     /// how far something has come never covers news: a long run's time (ADR 0127).
     pub fn echo_unless_news(&mut self, before: &str, text: impl Into<String>) {
-        let quiet = self.echo.as_ref().is_none_or(|echo| echo.text == before);
+        self.echo_kind_unless_news(before, text.into(), Said::Plain);
+    }
+
+    pub(super) fn echo_kind_unless_news(&mut self, before: &str, text: String, said: Said) {
+        let quiet = self
+            .echo
+            .line
+            .as_ref()
+            .is_none_or(|echo| echo.text == before);
         if quiet && self.keys_in_progress.is_empty() && self.prompts.is_empty() {
-            self.echo(text);
+            self.echo_alone(text, false, said);
         }
     }
 
     /// Empties the echo area if it still says `text`, for what said it was only until something
     /// ended, as anything said since is news.
     pub fn clear_echo_saying(&mut self, text: &str) {
-        if self.echo.as_ref().is_some_and(|echo| echo.text == text) {
-            self.echo = None;
+        if self
+            .echo
+            .line
+            .as_ref()
+            .is_some_and(|echo| echo.text == text)
+        {
+            self.echo.line = None;
         }
     }
 
@@ -320,7 +361,7 @@ impl Editor {
     /// been seen, so it stays for when they end.
     pub fn clear_echo(&mut self) {
         if self.keys_in_progress.is_empty() {
-            self.echo = None;
+            self.echo.line = None;
         }
         self.clear_prompt_message();
     }
@@ -329,12 +370,8 @@ impl Editor {
     /// secrets goes, and does not come back with the next such buffer, and a command
     /// running then has left it.
     pub(super) fn window_moves_on(&mut self) {
-        if self
-            .echo
-            .as_ref()
-            .is_some_and(|echo| echo.goes_with_the_window)
-        {
-            self.echo = None;
+        if (self.echo.line.as_ref()).is_some_and(|echo| echo.goes_with_the_window) {
+            self.echo.line = None;
         }
         if self.command_left_secret.is_some() && self.shows_secret() {
             self.command_left_secret = Some(true);
@@ -415,14 +452,22 @@ impl Editor {
         if !self.keys_in_progress.is_empty() {
             return &self.keys_in_progress;
         }
-        self.echo.as_ref().map_or("", |echo| &echo.text)
+        self.echo.line.as_ref().map_or("", |echo| &echo.text)
     }
 
     /// Whether `line`, what the echo row says, is a message that says something failed
     /// (ADR 0301): not keys in progress, nor an undo's progress, a jump's or isearch's line
     /// shown in its place.
     pub(super) fn echo_line_is_error(&self, line: &str) -> bool {
-        self.echo_line_is_message(line) && self.echo.as_ref().is_some_and(|echo| echo.error)
+        self.echo_line_said(line) == Some(Said::Error)
+    }
+
+    /// The kind of line `line`, what the echo row says, was said as, while it is a message as
+    /// [`Editor::echo_line_is_message`] says.
+    pub(super) fn echo_line_said(&self, line: &str) -> Option<Said> {
+        (self.echo_line_is_message(line))
+            .then(|| self.echo.line.as_ref().map(|echo| echo.said))
+            .flatten()
     }
 
     /// Whether `line`, what the echo row says, is a message (ADR 0301): not empty, and not keys
@@ -430,12 +475,14 @@ impl Editor {
     pub(super) fn echo_line_is_message(&self, line: &str) -> bool {
         !line.is_empty()
             && self.keys_in_progress.is_empty()
-            && (self.echo.as_ref()).is_some_and(|echo| echo.text == line && !echo.tell)
+            && (self.echo.line.as_ref())
+                .is_some_and(|echo| echo.text == line && echo.said != Said::Tell)
     }
 
     /// Whether the echo line is a message said as a tell, [`Editor::echo_as_tell`].
     pub(super) fn echo_said_as_tell(&self) -> bool {
-        self.keys_in_progress.is_empty() && self.echo.as_ref().is_some_and(|echo| echo.tell)
+        self.keys_in_progress.is_empty()
+            && (self.echo.line.as_ref()).is_some_and(|echo| echo.said == Said::Tell)
     }
 
     /// The internal buffer that keeps every message, one per row, oldest first, as the
@@ -573,6 +620,56 @@ mod tests {
         let mut status = Status::default();
         editor.status_into(editor.tiled().0.id(), &mut status);
         (status.echo_is_message(), status.echo_is_tell())
+    }
+
+    /// Whether the echo row's line is a done word and whether it is what is at point (ADR 0301,
+    /// as amended).
+    fn done_or_at_point(editor: &Editor) -> (bool, bool) {
+        let mut status = Status::default();
+        editor.status_into(editor.tiled().0.id(), &mut status);
+        (status.echo_is_done(), status.echo_is_at_point())
+    }
+
+    #[test]
+    fn a_done_word_is_a_message_said_quietly_and_counted_each_time() {
+        let mut editor = Editor::default();
+        editor.done("Mark set");
+        assert_eq!(done_or_at_point(&editor), (true, false));
+        assert_eq!(kinds(&editor), (true, false), "a message");
+        assert!(
+            messages_text(&editor).contains("Mark set"),
+            "kept as a message"
+        );
+        let first = editor.done_said().unwrap();
+        editor.done("Mark set");
+        let second = editor.done_said().unwrap();
+        assert!(second > first, "said again, it is told apart");
+        editor.echo_done("Quit");
+        assert_eq!(done_or_at_point(&editor), (true, false));
+        assert!(!messages_text(&editor).contains("Quit"), "echoed only");
+        // Keys in progress show in its place, and it is none then.
+        editor.set_keys_in_progress("C-x-");
+        assert_eq!(editor.done_said(), None);
+        assert_eq!(done_or_at_point(&editor), (false, false));
+        editor.set_keys_in_progress("");
+        editor.message("Mark set");
+        assert_eq!(editor.done_said(), None, "a message is no done word");
+        editor.echo_at_point("server: unused");
+        assert_eq!(done_or_at_point(&editor), (false, true));
+        editor.clear_echo();
+        assert_eq!(editor.done_said(), None);
+        assert_eq!(done_or_at_point(&editor), (false, false));
+    }
+
+    #[test]
+    fn what_is_at_point_waits_for_news_as_any_echo() {
+        let mut editor = Editor::default();
+        editor.done("Mark set");
+        editor.echo_at_point_unless_news("", "server: unused");
+        assert_eq!(echo(&editor), "Mark set", "news stays");
+        editor.clear_echo();
+        editor.echo_at_point_unless_news("", "server: unused");
+        assert_eq!(done_or_at_point(&editor), (false, true));
     }
 
     #[test]

@@ -260,7 +260,7 @@ impl App {
                 self.editor.kill_new(&address, false);
                 self.write_clipboard();
                 // Not quoted: it is a site's text, which the echo area would show as it is.
-                self.editor.echo("Copied the page's address");
+                self.editor.echo_done("Copied the page's address");
             }
             _ => self.editor.echo("The page has no address"),
         }

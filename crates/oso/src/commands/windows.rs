@@ -365,7 +365,7 @@ fn winner_undo(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         .editor
         .winner_undo()
         .map_err(|error| CommandError::new(error.to_string()))?;
-    ctx.editor.message(format!("Winner undo ({back} / {of})"));
+    ctx.editor.done(format!("Winner undo ({back} / {of})"));
     ctx.request_redraw();
     Ok(())
 }
@@ -376,7 +376,7 @@ fn winner_redo(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor
         .winner_redo()
         .map_err(|error| CommandError::new(error.to_string()))?;
-    ctx.editor.message("Winner undid undo");
+    ctx.editor.done("Winner undid undo");
     ctx.request_redraw();
     Ok(())
 }

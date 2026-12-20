@@ -182,7 +182,7 @@ impl Editor {
     fn show_theme(&mut self, index: usize) {
         self.themes.current = index;
         if let Some(name) = self.theme_name() {
-            self.message(format!("Theme: {name}"));
+            self.done(format!("Theme: {name}"));
         }
     }
 }

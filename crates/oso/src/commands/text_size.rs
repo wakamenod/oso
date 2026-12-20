@@ -59,7 +59,7 @@ fn by(ctx: &mut Ctx<'_>, points: isize) -> Result<(), CommandError> {
         )));
     }
     let said = said(ctx);
-    ctx.editor.echo(said);
+    ctx.editor.echo_done(said);
     Ok(())
 }
 
@@ -76,7 +76,7 @@ fn reset(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         ctx.request_redraw();
     }
     let said = said(ctx);
-    ctx.editor.echo(said);
+    ctx.editor.echo_done(said);
     Ok(())
 }
 

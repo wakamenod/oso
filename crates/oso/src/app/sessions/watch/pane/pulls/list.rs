@@ -134,7 +134,7 @@ impl App {
                 let address = target.address();
                 self.editor.kill_new(&address, false);
                 self.write_clipboard();
-                self.editor.message(format!("Copied {address}"));
+                self.editor.done(format!("Copied {address}"));
             }
             PullAct::View => match self.trusted_project_of(&target.root) {
                 Some(project) => self.show_pr(project, Some(target.number), false, false),
