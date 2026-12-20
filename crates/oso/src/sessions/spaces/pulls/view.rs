@@ -1,28 +1,49 @@
-//! `*pulls: SPACE*`'s text (ADR 0243): a space's pull requests, open ones first, then the
-//! others, newest first, one line each, under a header that says when they were read and why
-//! the last read gave nothing; and the pull request each line names. A merged one says whether
-//! it landed, and how old a judgment that it has not is (ADR 0275).
+//! `*pulls: SPACE*`'s text (ADR 0243, as amended): a space's pull requests by their state, the
+//! open ones, then the merged ones that have not landed, then the rest, newest first, one line
+//! each with its title early; under a header that counts them and says when they were read, and
+//! a line for each repository whose last read gave nothing; its faces; and the pull request
+//! each line names. How old a judgment that a merged one has not landed is stands in its
+//! group's heading (ADR 0275).
 //!
 //! Must not depend on: `app`, the clock or the record's file; the caller gives what it knows,
 //! now and the local offset too, so that the text is a plain function of them.
 //!
-//! Every word from GitHub or a session (a title, a branch, a name) is escaped as
-//! [`printable`](crate::git::printable) does, and cut.
+//! - Every word from GitHub or a session (a title, a branch, a name) is escaped as
+//!   [`printable`](crate::git::printable) does, and cut.
+//! - No face is the only sign of anything (ADR 0326): a check has its mark, and a state its
+//!   word or its group's heading.
 
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use oso_core::date::Date;
 use oso_core::minibuffer::cells_of;
+use oso_core::project::same_place;
+use oso_core::syntax::Highlight;
 
-use super::{SpacePull, shown_order, state_words};
+use super::{PullState, SpacePull, shown_order};
 use crate::git::printable;
+use crate::sessions::list::cut;
+use crate::vcs::pr::status::PullChecks;
+use crate::vcs::pr::{Counts, Review};
 
-/// The most characters a branch or a session's column shows.
+/// The most characters a repository's, a branch's or a session's name shows.
 const MAX_COLUMN: usize = 30;
-/// The most characters a state's column shows: a merged one's base and the judgment's age too.
-const MAX_STATE: usize = 100;
-/// The most characters a title shows; the window cuts it further, as the buffer does not wrap.
+/// The most characters the branch a pull request was merged into shows.
+const MAX_BASE: usize = 20;
+/// The most characters of a title looked at, and the most cells its column takes: what comes
+/// after it is the first to leave a narrow window.
 const MAX_SHOWN_TITLE: usize = 120;
+const TITLE_CELLS: usize = 56;
+
+/// The faces, by their roles (ADR 0326): what failed, what waits for the person, and what runs or
+/// went well; the number an open or not landed one is named by; and what is said quietly.
+const FAILED: Highlight = Highlight::SessionFailed;
+const WAITS: Highlight = Highlight::SessionAlert;
+const WELL: Highlight = Highlight::SessionWorking;
+const NAME: Highlight = Highlight::SessionRepository;
+const QUIET: Highlight = Highlight::SessionQuiet;
+const HEADING: Highlight = Highlight::SessionStrong;
 
 /// One space's part of the list.
 #[derive(Debug)]
@@ -30,10 +51,13 @@ pub struct Section<'a> {
     /// The space's name, as `*Spaces*` shows it.
     pub name: &'a str,
     pub pulls: Vec<&'a SpacePull>,
-    /// When its repositories' pull requests were last read, in ms since 1970, if they were.
+    /// The space's repositories, by their names in it and their roots: with two or more, a line
+    /// names its own.
+    pub repositories: Vec<(String, PathBuf)>,
+    /// When one of them last gave its pull requests, in ms since 1970, if one did.
     pub read: Option<u64>,
-    /// Why the last read of one of its repositories gave nothing, if it did.
-    pub why: Option<String>,
+    /// Those whose last read gave nothing, by their roots, and why.
+    pub unread: Vec<(&'a Path, &'a str)>,
     /// Whether a read is under way.
     pub reading: bool,
 }
@@ -54,11 +78,14 @@ impl Target {
     }
 }
 
-/// The list's text, and the pull request of each line that names one, by line.
+/// The list's text, its faces in order, and the pull request of each line that names one, by
+/// line.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Laid {
     pub text: String,
+    pub faces: Vec<(Range<usize>, Highlight)>,
     pub targets: Vec<(usize, Target)>,
+    lines: usize,
 }
 
 impl Laid {
@@ -68,6 +95,20 @@ impl Laid {
             .find(|(at, _)| *at == line)
             .map(|(_, target)| target)
     }
+
+    /// Adds `text`, a part of one line, in `face`.
+    fn part(&mut self, text: &str, face: Option<Highlight>) {
+        let start = self.text.len();
+        self.text.push_str(text);
+        if let Some(face) = face.filter(|_| !text.is_empty()) {
+            self.faces.push((start..self.text.len(), face));
+        }
+    }
+
+    fn end_line(&mut self) {
+        self.text.push('\n');
+        self.lines += 1;
+    }
 }
 
 /// What the list shows of the world besides the record.
@@ -76,49 +117,114 @@ pub struct Seen<'a> {
     pub now: u64,
     /// The local offset from UTC, in seconds.
     pub offset: i32,
-    /// An open pull request's line as the tree last read it, its checks and review in it.
-    pub open_line: &'a dyn Fn(&SpacePull) -> Option<String>,
+    /// An open pull request's review and checks, as the tree last read them.
+    pub(crate) checks: &'a dyn Fn(&SpacePull) -> Option<PullChecks>,
     /// Whether a pull request's worktree is gone.
     pub gone: &'a dyn Fn(&SpacePull) -> bool,
+}
+
+/// Where a pull request is listed, in this order.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Group {
+    Open,
+    NotLanded,
+    Done,
+}
+
+impl Group {
+    fn of(pull: &SpacePull) -> Self {
+        if pull.state.is_open() {
+            Self::Open
+        } else if pull.short_of_landing() {
+            Self::NotLanded
+        } else {
+            Self::Done
+        }
+    }
 }
 
 /// The text of `sections`, one after another, each under its header.
 pub fn lay_out(sections: &[Section<'_>], seen: &Seen<'_>) -> Laid {
     let mut laid = Laid::default();
-    let mut line = 0;
     for (n, section) in sections.iter().enumerate() {
         if n > 0 {
-            laid.text.push('\n');
-            line += 1;
+            laid.end_line();
         }
-        laid.text.push_str(&header(section, seen));
-        laid.text.push_str("\n\n");
-        line += 2;
-        let mut pulls = section.pulls.clone();
-        pulls.sort_by_key(|pull| shown_order(pull));
-        if pulls.is_empty() {
-            laid.text.push_str("  No pull request known yet\n");
-            line += 1;
-            continue;
-        }
-        let rows: Vec<[String; 5]> = pulls.iter().map(|pull| columns(pull, seen)).collect();
-        let widths: Vec<usize> = (0..4)
-            .map(|c| rows.iter().map(|row| cells_of(&row[c])).max().unwrap_or(0))
-            .collect();
-        for (pull, row) in pulls.iter().zip(&rows) {
-            laid.text.push_str("  ");
-            for (c, width) in widths.iter().enumerate() {
-                laid.text.push_str(&row[c]);
-                let pad = width - cells_of(&row[c]) + 2;
-                laid.text.extend(std::iter::repeat_n(' ', pad));
-            }
-            laid.text.push_str(&row[4]);
-            laid.text.push('\n');
-            laid.targets.push((line, target(pull)));
-            line += 1;
-        }
+        lay_out_section(&mut laid, section, seen);
     }
     laid
+}
+
+fn lay_out_section(laid: &mut Laid, section: &Section<'_>, seen: &Seen<'_>) {
+    let mut pulls = section.pulls.clone();
+    pulls.sort_by_key(|pull| shown_order(pull));
+    let group = |wanted: Group| -> Vec<&SpacePull> {
+        (pulls.iter().copied())
+            .filter(|pull| Group::of(pull) == wanted)
+            .collect()
+    };
+    let groups = [Group::Open, Group::NotLanded, Group::Done].map(|g| (g, group(g)));
+    header(laid, section, &groups, seen);
+    if pulls.is_empty() {
+        laid.end_line();
+        laid.part("  No pull request known yet", None);
+        laid.end_line();
+        return;
+    }
+    // The columns line up over the groups.
+    let rows = groups.map(|(group, pulls)| {
+        let rows: Vec<Row<'_>> = (pulls.into_iter())
+            .map(|pull| row(pull, section, seen))
+            .collect();
+        (group, rows)
+    });
+    let widths: [usize; COLUMNS] = std::array::from_fn(|c| {
+        let all = rows.iter().flat_map(|(_, rows)| rows);
+        all.map(|row| cells_of(&row.columns[c].0))
+            .max()
+            .unwrap_or(0)
+    });
+    for (group, rows) in &rows {
+        if rows.is_empty() {
+            continue;
+        }
+        laid.end_line();
+        heading(laid, *group, rows, seen);
+        for row in rows {
+            laid.targets.push((laid.lines, target(row.pull)));
+            write_row(laid, &row.columns, &widths);
+        }
+    }
+}
+
+/// One line's pull request, and its columns with their faces.
+struct Row<'a> {
+    pull: &'a SpacePull,
+    columns: [(String, Option<Highlight>); COLUMNS],
+}
+
+/// Its number, its checks, its title, its state, who worked there and its branch.
+const COLUMNS: usize = 6;
+
+/// Writes a line of `columns`, each as wide as `widths` says, two blanks between them; a column
+/// empty on every line takes no room, and a line ends with what it last says.
+fn write_row(
+    laid: &mut Laid,
+    columns: &[(String, Option<Highlight>); COLUMNS],
+    widths: &[usize; COLUMNS],
+) {
+    let mut gap = 2;
+    for ((text, face), width) in columns.iter().zip(widths) {
+        if !text.is_empty() {
+            laid.part(&" ".repeat(gap), None);
+            laid.part(text, *face);
+            gap = 0;
+        }
+        if *width > 0 {
+            gap += width - cells_of(text) + 2;
+        }
+    }
+    laid.end_line();
 }
 
 /// What a line, or a row of `*Spaces*`, names of `pull`.
@@ -130,67 +236,171 @@ pub fn target(pull: &SpacePull) -> Target {
     }
 }
 
-/// A section's header: the space, when its pull requests were read, and why not.
-fn header(section: &Section<'_>, seen: &Seen<'_>) -> String {
-    let name = printable(section.name, 80);
-    let mut header = format!("Pull requests of {name}");
-    match section.read {
-        Some(read) => {
-            let ago = seen.now.saturating_sub(read) / 60_000;
-            let clock = clock(read / 1000, seen.offset);
-            header.push_str(&format!(", read {clock} ({ago} min ago)"));
+/// A section's header: the space, how many pull requests of it are where, and when they were
+/// read; then a line for each repository whose last read gave nothing.
+fn header(
+    laid: &mut Laid,
+    section: &Section<'_>,
+    groups: &[(Group, Vec<&SpacePull>); 3],
+    seen: &Seen<'_>,
+) {
+    laid.part(&printable(section.name, 80), Some(HEADING));
+    let counts: Vec<String> = (groups.iter())
+        .filter(|(_, pulls)| !pulls.is_empty())
+        .map(|(group, pulls)| match group {
+            Group::Open => format!("{} open", pulls.len()),
+            Group::NotLanded => format!("{} merged but not landed", pulls.len()),
+            Group::Done => format!("{} done", pulls.len()),
+        })
+        .collect();
+    if !counts.is_empty() {
+        laid.part(&format!("   {}", counts.join(", ")), None);
+    }
+    let read = match section.read {
+        Some(read) if seen.now.saturating_sub(read) < 86_400_000 => {
+            Some(format!("read {}", clock(read / 1000, seen.offset)))
         }
-        None => header.push_str(", not read yet"),
+        Some(read) => Some(format!("read {}", stamp(read / 1000, seen.offset))),
+        None if section.unread.is_empty() => Some("not read yet".to_owned()),
+        // The lines below say why it was not.
+        None => None,
+    };
+    let reading = section.reading.then(|| "reading\u{2026}".to_owned());
+    let read: Vec<String> = read.into_iter().chain(reading).collect();
+    if !read.is_empty() {
+        laid.part(&format!("   {}", read.join(", ")), Some(QUIET));
     }
-    if section.reading {
-        header.push_str("; reading\u{2026}");
+    laid.end_line();
+    for (root, why) in &section.unread {
+        let said = match named(section, root) {
+            Some(name) => format!("\u{2717} {name} not read: "),
+            None => "\u{2717} Not read: ".to_owned(),
+        };
+        laid.part(&said, Some(FAILED));
+        laid.part(&printable(why, 120), None);
+        laid.end_line();
     }
-    if let Some(why) = &section.why {
-        header.push_str(&format!(
-            "; the last read gave nothing: {}",
-            printable(why, 120)
-        ));
-    }
-    header
 }
 
-/// A line's columns: number, state, branch, who worked there, title.
-fn columns(pull: &SpacePull, seen: &Seen<'_>) -> [String; 5] {
-    let state = if pull.state.is_open() {
-        let prefix = format!("PR #{} ", pull.number);
-        (seen.open_line)(pull)
-            .and_then(|line| line.strip_prefix(&prefix).map(str::to_owned))
-            .unwrap_or_else(|| pull.state.word().to_owned())
-    } else {
-        let mut state = state_words(pull);
-        if let Some(ended) = pull.ended {
-            state.push(' ');
-            state.push_str(&stamp(ended, seen.offset));
+/// The name of the repository at `root`, escaped, where the space has more than one.
+fn named(section: &Section<'_>, root: &Path) -> Option<String> {
+    let repositories = &section.repositories;
+    let of = |(_, at): &&(String, PathBuf)| same_place(at, root);
+    (repositories.len() > 1)
+        .then(|| repositories.iter().find(of))
+        .flatten()
+        .map(|(name, _)| printable(name, MAX_COLUMN))
+}
+
+/// A group's heading; the not landed ones' says how old the oldest judgment of them is.
+fn heading(laid: &mut Laid, group: Group, rows: &[Row<'_>], seen: &Seen<'_>) {
+    let words = match group {
+        Group::Open => "Open",
+        Group::NotLanded => "Merged, not landed",
+        // One is merged and not judged yet, or cannot be.
+        Group::Done if rows.iter().any(|row| row.pull.word() == "merged") => {
+            "Merged, landed or closed"
         }
-        // How old the judgment is that it has not landed (ADR 0275).
-        if let Some(judged) = pull.judged.filter(|_| pull.short_of_landing()) {
-            let ago = seen.now.saturating_sub(judged) / 60_000;
-            state.push_str(&format!(", checked {ago} min ago"));
-        }
-        state
+        Group::Done => "Landed or closed",
     };
+    laid.part(words, Some(HEADING));
+    let judged = rows.iter().filter_map(|row| row.pull.judged).min();
+    if let Some(judged) = judged.filter(|_| group == Group::NotLanded) {
+        let ago = ago(seen.now.saturating_sub(judged));
+        laid.part(&format!("   checked {ago} ago"), Some(QUIET));
+    }
+    laid.end_line();
+}
+
+/// A line's columns.
+fn row<'a>(pull: &'a SpacePull, section: &Section<'_>, seen: &Seen<'_>) -> Row<'a> {
+    let done = Group::of(pull) == Group::Done;
+    let number = match named(section, &pull.root) {
+        Some(name) => format!("{name} #{}", pull.number),
+        None => format!("#{}", pull.number),
+    };
+    let read = (seen.checks)(pull).filter(|_| pull.state.is_open());
+    let title = cut(&printable(&pull.title, MAX_SHOWN_TITLE), TITLE_CELLS);
+    Row {
+        pull,
+        columns: [
+            (number, Some(if done { QUIET } else { NAME })),
+            read.map_or_else(Default::default, |read| worst(read.counts)),
+            (title, done.then_some(QUIET)),
+            state(pull, read, seen),
+            (who(pull, seen), Some(QUIET)),
+            (printable(&pull.branch, MAX_COLUMN), Some(QUIET)),
+        ],
+    }
+}
+
+/// The checks by the worst of them: how many failed, else still run, else passed; nothing where
+/// there are none.
+fn worst(counts: Counts) -> (String, Option<Highlight>) {
+    if counts.fail > 0 {
+        (format!("\u{2717} {}", counts.fail), Some(FAILED))
+    } else if counts.pending > 0 {
+        (format!("\u{25cf} {}", counts.pending), Some(WELL))
+    } else if counts.pass > 0 {
+        (format!("\u{2713} {}", counts.pass), Some(WELL))
+    } else {
+        (String::new(), None)
+    }
+}
+
+/// What a line says of its state besides its group's heading: an open one's review, or that it
+/// is a draft; what a merged one is in; or how and when the rest ended.
+fn state(
+    pull: &SpacePull,
+    read: Option<PullChecks>,
+    seen: &Seen<'_>,
+) -> (String, Option<Highlight>) {
+    if pull.state.is_open() {
+        let draft = read.map_or(pull.state == PullState::Draft, |read| read.draft);
+        let review = read.and_then(|read| read.review);
+        let (words, face) = match review {
+            Some(review @ Review::Approved) => (review.words(), WELL),
+            Some(review @ Review::ChangesRequested) => (review.words(), FAILED),
+            Some(review @ Review::Required) if !draft => (review.words(), QUIET),
+            Some(Review::Required) | None => ("", QUIET),
+        };
+        return match (draft, words) {
+            (true, "") => ("draft".to_owned(), Some(QUIET)),
+            (true, words) => (format!("draft, {words}"), Some(face)),
+            (false, words) => (words.to_owned(), Some(face)),
+        };
+    }
+    if let Some(base) = (pull.base.as_deref()).filter(|_| pull.short_of_landing()) {
+        return (format!("in {}", printable(base, MAX_BASE)), Some(WAITS));
+    }
+    let when = pull.ended.map(|ended| stamp(ended, seen.offset));
+    let words = [Some(pull.word().to_owned()), when];
+    let said: Vec<String> = words.into_iter().flatten().collect();
+    (said.join(" "), Some(QUIET))
+}
+
+/// Who worked on `pull`: its session, else its worktree's directory, `(gone)` once that is; or
+/// that the person added it.
+fn who(pull: &SpacePull, seen: &Seen<'_>) -> String {
     let who = match pull.sessions.first() {
         Some((_, name)) => printable(name, MAX_COLUMN),
         None if pull.by_hand => "added by hand".to_owned(),
         None => printable(&directory(&pull.worktree), MAX_COLUMN),
     };
-    let who = if (seen.gone)(pull) && !pull.by_hand {
+    if (seen.gone)(pull) && !pull.by_hand {
         format!("{who} (gone)")
     } else {
         who
-    };
-    [
-        format!("#{}", pull.number),
-        printable(&state, MAX_STATE),
-        printable(&pull.branch, MAX_COLUMN),
-        who,
-        printable(&pull.title, MAX_SHOWN_TITLE),
-    ]
+    }
+}
+
+/// `ms` gone by, as `5 min`, `3 h` or `2 d`.
+fn ago(ms: u64) -> String {
+    match ms / 60_000 {
+        minutes @ 0..120 => format!("{minutes} min"),
+        minutes @ 120..2880 => format!("{} h", minutes / 60),
+        minutes => format!("{} d", minutes / 1440),
+    }
 }
 
 /// The last part of `path`, or all of it.

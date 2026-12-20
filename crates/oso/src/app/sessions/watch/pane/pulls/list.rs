@@ -17,8 +17,9 @@ pub(in crate::app) use hand::PullAdds;
 use std::path::PathBuf;
 
 use oso_core::buffer::{BufferId, Mode};
-use oso_core::editor::PullAct;
+use oso_core::editor::{Editor, PullAct};
 use oso_core::selection::SelectionSet;
+use oso_core::syntax::Highlights;
 
 use crate::app::App;
 use crate::sessions::spaces::SpaceId;
@@ -152,7 +153,7 @@ impl App {
                     });
                     found.unwrap_or(line)
                 });
-            self.editor.set_internal_text(buffer, &laid.text);
+            write(&mut self.editor, buffer, &laid);
             self.watch.pulls_lists[at].laid = laid;
             if let Some(line) = kept {
                 let (window, shown) = self.editor.current_mut();
@@ -179,21 +180,30 @@ impl App {
         let sections: Vec<Section<'_>> = (spaces.iter())
             .map(|(id, name)| {
                 let pulls: Vec<&SpacePull> = self.watch.pulls.of_space(id).collect();
-                let roots = self.space_roots(id, &pulls);
-                let said = roots.iter().filter_map(|root| pane.pulls_said.get(root));
+                let repositories = self.space_repositories(id, &pulls);
+                let said = || {
+                    (repositories.iter())
+                        .filter_map(|(_, root)| pane.pulls_said.get_key_value(root))
+                };
+                let unread = said()
+                    .filter_map(|(root, (_, why))| Some((root.as_path(), why.as_deref()?)))
+                    .collect();
+                let given = said().filter(|(_, (_, why))| why.is_none());
                 Section {
                     name,
                     pulls,
-                    read: said.clone().map(|(read, _)| *read).max(),
-                    why: said.filter_map(|(_, why)| why.clone()).next(),
-                    reading: roots.iter().any(|root| pane.pulls_reading.contains(root)),
+                    read: given.map(|(_, (read, _))| *read).max(),
+                    unread,
+                    reading: (repositories.iter())
+                        .any(|(_, root)| pane.pulls_reading.contains(root)),
+                    repositories,
                 }
             })
             .collect();
-        let open_line = |pull: &SpacePull| {
+        let checks = |pull: &SpacePull| {
             let open = pane.pulls.get(&pull.root)?;
             let found = open.iter().find(|open| open.number == pull.number)?;
-            Some(found.line.clone())
+            Some(found.checks())
         };
         let gone = |pull: &SpacePull| {
             let space =
@@ -203,23 +213,24 @@ impl App {
         let seen = Seen {
             now: now_ms(),
             offset: self.editor.utc_offset().unwrap_or(0),
-            open_line: &open_line,
+            checks: &checks,
             gone: &gone,
         };
         lay_out(&sections, &seen)
     }
 
-    /// The repositories of space `id`: its members', and those its pull requests were found in.
-    fn space_roots(&self, id: &SpaceId, pulls: &[&SpacePull]) -> Vec<PathBuf> {
-        let space = (self.watch.spaces.find(id)).and_then(|at| self.watch.spaces.get(at));
-        let members = space.into_iter().flat_map(|space| &space.stored.members);
-        let mut roots: Vec<PathBuf> = members.map(|member| member.root.clone()).collect();
+    /// The repositories of space `id`, by their names in it and their roots: its members', and
+    /// those its pull requests were found in, by their names on GitHub.
+    fn space_repositories(&self, id: &SpaceId, pulls: &[&SpacePull]) -> Vec<(String, PathBuf)> {
+        let spaces = &self.watch.spaces;
+        let mut named = (spaces.find(id)).map_or_else(Vec::new, |at| spaces.member_names(at));
         for pull in pulls {
-            if !roots.contains(&pull.root) {
-                roots.push(pull.root.clone());
+            if !named.iter().any(|(_, root)| *root == pull.root) {
+                let name = pull.repo.rsplit('/').next().unwrap_or_default().to_owned();
+                named.push((name, pull.root.clone()));
             }
         }
-        roots
+        named
     }
 
     /// Asks for the reads of list `at`'s repositories that are due; with `said`, the person's
@@ -237,7 +248,7 @@ impl App {
         let mut roots: Vec<PathBuf> = Vec::new();
         for id in &ids {
             let pulls: Vec<&SpacePull> = self.watch.pulls.of_space(id).collect();
-            for root in self.space_roots(id, &pulls) {
+            for (_, root) in self.space_repositories(id, &pulls) {
                 if !roots.contains(&root) {
                     roots.push(root);
                 }
@@ -336,5 +347,54 @@ impl App {
             Ok(_) => self.editor.message(format!("Opening {address}")),
             Err(e) => self.editor.error(format!("Cannot open {address}: {e}")),
         }
+    }
+}
+
+/// Puts `laid` in the list's `buffer`: its text, in its faces.
+fn write(editor: &mut Editor, buffer: BufferId, laid: &Laid) {
+    editor.set_internal_text(buffer, &laid.text);
+    let mut faces = Highlights::new(laid.text.len());
+    for (range, face) in &laid.faces {
+        faces.replace(range.clone(), [(range.len(), Some(*face))]);
+    }
+    let _ = editor.set_internal_highlights(buffer, faces);
+}
+
+#[cfg(test)]
+mod tests {
+    use oso_core::buffer::{Buffer, Mode};
+    use oso_core::editor::Editor;
+    use oso_core::syntax::Highlight;
+
+    use super::{Section, Seen, lay_out, write};
+
+    #[test]
+    fn a_list_s_text_is_shown_in_its_faces() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("a", "a"));
+        let list = editor.add_internal_buffer("*pulls: s*", Mode::SpacePulls);
+        let section = Section {
+            name: "oso-2",
+            pulls: Vec::new(),
+            repositories: Vec::new(),
+            read: None,
+            unread: Vec::new(),
+            reading: false,
+        };
+        let seen = Seen {
+            now: 0,
+            offset: 0,
+            checks: &|_| None,
+            gone: &|_| false,
+        };
+        let laid = lay_out(&[section], &seen);
+        write(&mut editor, list, &laid);
+        let buffer = editor.buffer(list).unwrap();
+        assert_eq!(buffer.text().to_string(), laid.text);
+        let faces = buffer.highlights().expect("the mode takes a host's faces");
+        assert_eq!(laid.faces[0], (0..5, Highlight::SessionStrong));
+        for (range, face) in &laid.faces {
+            assert_eq!(faces.at(range.start), Some(*face));
+        }
+        assert_eq!(faces.at(5), Some(Highlight::SessionQuiet));
     }
 }

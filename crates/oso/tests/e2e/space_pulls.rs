@@ -181,21 +181,20 @@ fn a_space_s_pull_request_is_listed_open_then_merged_and_past_its_worktree() {
     });
 
     // The list reads the repository, and shows the worktree's open pull request.
-    let lines = list_until(&mut app, "the open pull request", "#7  open");
-    let row = lines.iter().find(|line| line.contains("#7")).unwrap();
+    let lines = list_until(&mut app, "the open pull request", "#7");
+    let at = lines.iter().position(|line| line.contains("#7")).unwrap();
+    assert_eq!(lines[at - 1], "Open", "{lines:?}");
+    let row = &lines[at];
     assert!(
-        row.contains("side-work") && row.ends_with("Add side"),
+        row.contains("  Add side  ") && row.contains("side-work"),
         "{lines:?}"
     );
-    assert!(
-        lines[0].starts_with("Pull requests of repo, read "),
-        "{lines:?}"
-    );
+    assert!(lines[0].starts_with("repo   1 open   read "), "{lines:?}");
 
     // Merged on GitHub: the worktrees' merged test finds it, and the list says so.
     fs::write(bin.join("merged"), "").unwrap();
     worktrees_until(&mut app, &readme, "the merge", "merged (pull request #7)");
-    list_until(&mut app, "the merged pull request", "#7  landed ");
+    list_until(&mut app, "the merged pull request", "  landed ");
     row_copies(&mut app);
 
     // Its worktree removed, it stays listed, its session's name saying so.
@@ -214,7 +213,7 @@ fn a_space_s_pull_request_is_listed_open_then_merged_and_past_its_worktree() {
     });
     let lines = list_until(&mut app, "the gone worktree", "side-work (gone)");
     assert!(
-        lines.iter().any(|line| line.contains("#7  landed ")),
+        (lines.iter()).any(|line| line.contains("#7") && line.contains("  landed ")),
         "{lines:?}"
     );
 

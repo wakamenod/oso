@@ -540,8 +540,8 @@ impl Buffer {
     /// `*Spaces*`, a directory's listing (ADR 0134), a git status (ADR 0127) or a native
     /// session's conversation and what is docked under it but its composer (ADR 0165), or a
     /// terminal's copy (ADR 0203), a web page's text, its links drawn (ADR 0206, B4c), or a
-    /// PDF's occur list, its matches drawn (ADR 0231, step 6c), which are internal; or a web
-    /// page's buffer (ADR 0206).
+    /// PDF's occur list, its matches drawn (ADR 0231, step 6c), or a space's pull requests (ADR
+    /// 0243), which are internal; or a web page's buffer (ADR 0206).
     fn generated(&self) -> bool {
         if self.page {
             return true;
@@ -572,6 +572,7 @@ impl Buffer {
                     | Mode::TerminalCopy
                     | Mode::PageText
                     | Mode::PdfOccur
+                    | Mode::SpacePulls
             ) && self.internal)
     }
 

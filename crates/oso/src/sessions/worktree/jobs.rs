@@ -119,11 +119,11 @@ pub enum Report {
         root: PathBuf,
         read: Result<TreeRead, String>,
     },
-    /// The lines of the pull requests `TreePulls` gave whose reviews and checks were read, by
-    /// number: the others show none (ADR 0243, as amended).
+    /// The reviews and checks read of the pull requests `TreePulls` gave: the others show none
+    /// (ADR 0243, as amended).
     TreeChecks {
         root: PathBuf,
-        lines: Vec<(u64, String)>,
+        checks: Vec<crate::vcs::pr::status::PullChecks>,
     },
     /// The state of the pull requests a space's record followed up, after those (ADR 0243).
     TreeFollowed { read: TreeFollowed },

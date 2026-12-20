@@ -23,7 +23,8 @@ use crate::sessions::spaces::stored::now_ms;
 use crate::sessions::worktree::git::{MergedPr, OpenPull};
 use crate::sessions::worktree::jobs::{TreeFollowed, TreeRead};
 
-use crate::sessions::worktree::open_pulls::plain_line;
+use crate::vcs::pr::Counts;
+use crate::vcs::pr::status::PullChecks;
 pub(in crate::app) use list::{PullAdds, PullsList};
 
 impl Watch {
@@ -75,11 +76,11 @@ impl App {
 
     /// The reviews and checks of the open pull requests of the repository at `root` came: each
     /// of `lines` shows on its row, and the others show none (ADR 0243, as amended).
-    pub(in crate::app) fn tree_checks(&mut self, root: &Path, lines: &[(u64, String)]) {
+    pub(in crate::app) fn tree_checks(&mut self, root: &Path, checks: &[PullChecks]) {
         let Some(open) = self.watch.view.pane.pulls.get_mut(root) else {
             return;
         };
-        take_checks(open, lines);
+        take_checks(open, checks);
         self.lay_out_pulls_lists();
         self.watch.stale = true;
     }
@@ -236,16 +237,18 @@ pub(super) fn keep_checks(open: &mut [OpenPull], kept: &[OpenPull]) {
     for pull in open {
         let same = |old: &&OpenPull| (old.number, old.draft) == (pull.number, pull.draft);
         if let Some(old) = kept.iter().find(same) {
-            pull.line.clone_from(&old.line);
+            (pull.review, pull.counts) = (old.review, old.counts);
         }
     }
 }
 
-/// Each of `open` takes its line of `lines`, with its review and checks, or one with none.
-fn take_checks(open: &mut [OpenPull], lines: &[(u64, String)]) {
+/// Each of `open` takes its review and checks of `checks`, or none.
+fn take_checks(open: &mut [OpenPull], checks: &[PullChecks]) {
     for pull in open {
-        let read = lines.iter().find(|(number, _)| *number == pull.number);
-        pull.line = read.map_or_else(|| plain_line(pull), |(_, line)| line.clone());
+        let read = checks.iter().find(|read| read.number == pull.number);
+        pull.draft = read.map_or(pull.draft, |read| read.draft);
+        pull.review = read.and_then(|read| read.review);
+        pull.counts = read.map_or_else(Counts::default, |read| read.counts);
     }
 }
 
@@ -259,42 +262,34 @@ fn branch_name(branch: &str) -> Option<String> {
 mod tests {
     use super::{keep_checks, take_checks};
     use crate::sessions::worktree::git::OpenPull;
+    use crate::vcs::pr::{Counts, Review};
 
-    fn pull(number: u64, draft: bool, line: &str) -> OpenPull {
+    fn pull(number: u64, draft: bool, review: Option<Review>) -> OpenPull {
         OpenPull {
             number,
             branch: "b".into(),
-            line: line.into(),
             title: "t".into(),
             draft,
+            review,
+            counts: Counts {
+                pass: usize::from(review.is_some()),
+                ..Counts::default()
+            },
         }
-    }
-
-    fn lines(open: &[OpenPull]) -> Vec<&str> {
-        open.iter().map(|pull| pull.line.as_str()).collect()
     }
 
     #[test]
     fn a_row_keeps_its_checks_until_theirs_are_read_and_shows_none_if_they_were_not() {
-        let kept = [
-            pull(1, false, "PR #1 open, approved"),
-            pull(2, true, "PR #2 draft  old"),
-        ];
-        let mut open = [
-            pull(1, false, "PR #1 open"),
-            pull(2, false, "PR #2 open"),
-            pull(3, false, "PR #3 open"),
-        ];
+        let approved = Some(Review::Approved);
+        let kept = [pull(1, false, approved), pull(2, true, approved)];
+        let listed = || [1, 2, 3].map(|number| pull(number, false, None));
+        let mut open = listed();
         keep_checks(&mut open, &kept);
-        // #2 is no longer a draft: its old line is wrong.
-        assert_eq!(
-            lines(&open),
-            ["PR #1 open, approved", "PR #2 open", "PR #3 open"]
-        );
-        take_checks(&mut open, &[(3, "PR #3 open, approved".into())]);
-        assert_eq!(
-            lines(&open),
-            ["PR #1 open", "PR #2 open", "PR #3 open, approved"]
-        );
+        // #2 is no longer a draft: what it showed is of before.
+        let [_, two, three] = listed();
+        assert_eq!(open, [pull(1, false, approved), two, three]);
+        take_checks(&mut open, &[pull(3, true, approved).checks()]);
+        let [one, two, _] = listed();
+        assert_eq!(open, [one, two, pull(3, true, approved)]);
     }
 }

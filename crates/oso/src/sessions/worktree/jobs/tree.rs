@@ -162,10 +162,10 @@ fn read_pulls(
         }),
     });
     let cwd = repo.hooks();
-    let lines = open_pulls::checked_lines(&gh, &github, &check, cwd, open_pulls::CHECKS_LIMIT);
+    let checks = open_pulls::read_all_checks(&gh, &github, &check, cwd, open_pulls::CHECKS_LIMIT);
     send(Report::TreeChecks {
         root: root(),
-        lines,
+        checks,
     });
     let statuses = git::pull_statuses(&gh, &github, &asked.followed(&numbers), cwd);
     let (judged, fetch_failed) = judge(repo, reading, &gh, &asked.to_judge(&statuses));

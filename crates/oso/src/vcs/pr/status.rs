@@ -113,7 +113,7 @@ pub(crate) fn read_status(json: &[u8]) -> Option<PullStatus> {
 pub(crate) const CHECKS_FIELDS: &str = "number,isDraft,reviewDecision,statusCheckRollup";
 
 /// An open pull request's review and checks as `gh` read them by number.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct PullChecks {
     pub(crate) number: u64,
     pub(crate) draft: bool,

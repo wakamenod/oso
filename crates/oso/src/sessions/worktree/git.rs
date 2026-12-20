@@ -26,7 +26,9 @@ use super::porcelain;
 use crate::git::ListedWorktree;
 use crate::git::{Gh, GhRepo, Git, GitError, MAX_GH, MAX_SHORT, RUN_LIMIT};
 use crate::project::linked_worktree;
-use crate::vcs::pr::status::PullStatus;
+use crate::vcs::pr::status::{PullChecks, PullStatus};
+use crate::vcs::pr::write::open_summary;
+use crate::vcs::pr::{Counts, Review};
 
 /// The most bytes of a listing read: worktrees, branches, refs, paths.
 pub const MAX_LISTING: usize = 4 * 1024 * 1024;
@@ -228,15 +230,29 @@ pub(super) fn answered(answer: crate::git::GhAnswer) -> Result<Vec<u8>, String> 
 }
 
 /// A repository's open pull request whose head is in the repository itself, by its head branch,
-/// and the line a worktree's row shows of it (ADR 0127, step 5b-2).
+/// with what a worktree's row and a space's list show of it (ADR 0127, step 5b-2; ADR 0243).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpenPull {
     pub number: u64,
     pub branch: String,
-    pub line: String,
     /// Its title, anyone's words, for a space's record (ADR 0243).
     pub title: String,
     pub draft: bool,
+    /// Its review and checks: none until they are read.
+    pub(crate) review: Option<Review>,
+    pub(crate) counts: Counts,
+}
+
+impl OpenPull {
+    /// What `gh` said of it, without its words.
+    pub(crate) fn checks(&self) -> PullChecks {
+        PullChecks {
+            number: self.number,
+            draft: self.draft,
+            review: self.review,
+            counts: self.counts,
+        }
+    }
 }
 
 /// The open pull requests of `repo` whose heads are in it, not in a fork, with their reviews
@@ -312,9 +328,10 @@ fn own_pulls(items: &[crate::vcs::pr::Listed]) -> Vec<OpenPull> {
         .map(|item| OpenPull {
             number: item.number,
             branch: item.branch.clone(),
-            line: crate::vcs::pr::write::pull_summary(item),
             title: item.title.clone(),
             draft: item.draft,
+            review: item.review,
+            counts: item.counts,
         })
         .collect()
 }
@@ -326,7 +343,7 @@ pub fn pull_line(pulls: &[OpenPull], branch: Option<&str>) -> Option<String> {
     let branch = branch.strip_prefix("refs/heads/").unwrap_or(branch);
     (pulls.iter())
         .find(|pull| pull.branch == branch)
-        .map(|pull| pull.line.clone())
+        .map(|pull| open_summary(&pull.checks()))
 }
 
 /// The first of `remotes` whose address names a repository on GitHub, or on the host `gh_host`
@@ -408,9 +425,10 @@ mod tests {
             [OpenPull {
                 number: 7,
                 branch: "feature".into(),
-                line: "PR #7 open".into(),
                 title: "t".into(),
                 draft: false,
+                review: None,
+                counts: Counts::default(),
             }]
         );
         assert_eq!(pull_line(&pulls, Some("main")), None);
