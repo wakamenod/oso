@@ -77,6 +77,8 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         (Face::GitUncommitted, &cells.review.ages[18][..]),
         // An Org block's band, under the current line's, as Emacs's hl-line over `org-block`.
         (Face::OrgBlock, &cells.org_blocks[..]),
+        // The band of the person's message (ADR 0327), under the current line's too.
+        (Face::SessionPrompt, &cells.transcript.said[..]),
         (Face::CurrentLine, &cells.band[..]),
         // A native session's rows': the messages' bars (ADR 0327), then a change's bands, as a
         // review's (ADR 0165).
@@ -120,4 +122,4 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 57;
+const FILLS: usize = 58;
