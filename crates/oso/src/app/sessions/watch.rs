@@ -270,6 +270,7 @@ impl App {
             self.sending_lists(&entries);
         }
         visible |= self.note_sessions(&entries, now);
+        visible |= self.note_message_target();
         visible |= self.show_sessions_list(&entries, now);
         visible
     }

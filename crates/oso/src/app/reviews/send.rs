@@ -148,15 +148,8 @@ impl App {
             worktree: Some(worktree),
             checkpoint,
         });
-        let to = match self.message_session(&Origin::Review(review)) {
-            Some(key) => format!("to {}", self.review_session_name(key)),
-            None => match self.review_orchestrator(review) {
-                Some(Orchestrator::Stopped { name, .. } | Orchestrator::NoTerminal { name }) => {
-                    format!("to orchestrator {name}, which is not running")
-                }
-                _ => "to no session yet".to_owned(),
-            },
-        };
+        self.note_message_target();
+        let to = self.message_target(&Origin::Review(review));
         let more = match left {
             0 => String::new(),
             n => format!("; {n} more wait for the next, past 256 KiB"),
@@ -597,6 +590,8 @@ fn resolved_threads(model: &Review) -> HashSet<CommentId> {
 mod groups;
 #[path = "send/pull.rs"]
 mod pull;
+#[path = "send/whom.rs"]
+mod whom;
 
 #[cfg(test)]
 #[path = "send_tests.rs"]

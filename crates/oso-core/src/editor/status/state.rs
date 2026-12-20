@@ -140,7 +140,8 @@ pub(super) fn push_state(
     // A listing has no encoding: its order instead, as dired's `Dired by name` (ADR 0134). A git
     // status or graph has none either (ADR 0127), nor a native session, whose state follows (ADR
     // 0165), nor a review, text oso writes, whose hunk count follows, in a pane's narrow
-    // modeline too (ADR 0201), nor an annotation, whose revision and staleness follow (ADR 0209).
+    // modeline too (ADR 0201), nor a review's message, which says whom it goes to (ADR 0122,
+    // step 12), nor an annotation, whose revision and staleness follow (ADR 0209).
     if notes_in_place_of_encoding(buffer.mode()) {
         if buffer.mode() == Mode::NativeSession {
             return push_native_note(out, buffer, footer);
@@ -195,6 +196,7 @@ fn notes_in_place_of_encoding(mode: Mode) -> bool {
             | Mode::GitBlame
             | Mode::NativeSession
             | Mode::Review
+            | Mode::ReviewMessage
     )
 }
 

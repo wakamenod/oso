@@ -2113,6 +2113,10 @@ second. The author approved the plan's public items and answered its questions (
   hold an agent's words, which ADR 0074 keeps off the OS clipboard (Q-G), and a terminal runs
   where the kill ring stood in for one. The echo area names `C-u C-c C-c` and the keys that start
   a session.
+- **The message's header says whom it goes to,** `to NAME`, `to no session yet`, or that the space's
+  orchestrator is not running, in place of the encoding, for as long as it waits: the echo area said
+  it once, as the message opened (the author, 2026-12-20). It is worked out again as the sessions
+  change, by what `C-c C-c` would pick then, and nothing about sending changes.
 - **Marking sent (Q8):** once pasted, the comments the message was made from are marked sent
   if the review still holds each saying what it said when the message was made, whatever the
   person changed in the message. A comment edited to other words or removed meanwhile stays
