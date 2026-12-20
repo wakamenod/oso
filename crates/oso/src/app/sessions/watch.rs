@@ -65,8 +65,8 @@ pub(in crate::app) struct Watch {
     spaces: Spaces,
     /// The spaces' pull requests (ADR 0243).
     pulls: crate::sessions::spaces::pulls::SpacePulls,
-    /// The `*pulls: SPACE*` lists shown (ADR 0243).
-    pulls_lists: Vec<pane::PullsList>,
+    /// The `*pulls: SPACE*` list, while its float is open (ADR 0243).
+    pulls_list: Option<pane::PullsList>,
     /// The pull requests being read to be added by hand (ADR 0275).
     pull_adds: pane::PullAdds,
     view: view::View,

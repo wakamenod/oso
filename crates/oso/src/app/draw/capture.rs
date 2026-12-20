@@ -82,6 +82,7 @@ impl App {
         cells.looks = Looks::of(&self.configuration, None, true);
         cells.key_list = self.dispatcher.key_list();
         // The keys the float's edge names, as the window's frame has them (ADR 0315).
+        cells.take_pulls(self.watch.pulls_shown());
         cells.edge_keys.update(&self.editor, &self.dispatcher);
         // What the window's frames keep of the marks of rows below a transcript's view, so a
         // mark is drawn as the window's frame draws it (ADR 0308, as amended).

@@ -1,20 +1,22 @@
 //! `+` in the list of a space of four repositories, none of which has a buffer open (ADR 0243,
-//! as amended): the trusted ones are read for the list, and the fourth is said not to be
-//! trusted; the prompt names them; one typed by its name on GitHub or as an address is added;
-//! and why one was not stands in the list, until the next `+` or `g`.
+//! as amended): the trusted ones are read for the list, and the fourth is not; the prompt names
+//! them; one typed by its name on GitHub or as an address is added; one that cannot be leaves the
+//! list open as it was; and `a` lists every space's and goes back.
 //!
-//! Must not depend on: the app's internals, a real `gh` or the network. What a name means and the
-//! list's text have their own tests.
+//! Must not depend on: the app's internals, a real `gh` or the network. What a name means, why one
+//! was not added and the list's text have their own tests.
 
 use std::fs;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant};
 
-use super::{list_until, stand_in_gh, state_dir};
+use super::{list_shown, open_list, rows, rows_until, stand_in_gh, state_dir};
 use crate::harness::App;
 use crate::spaces::{answer, switch_space};
 use crate::starts::record_line;
-use crate::worktrees::{Flow, asks, text_until};
+use crate::worktrees::{DEADLINE, Flow, asks};
 
 /// Writes `text` to `path`, for this user alone.
 fn write_private(path: &Path, text: &str) {
@@ -84,73 +86,81 @@ fn asked(bin: &Path, part: &str) -> Vec<String> {
     of.map(str::to_owned).collect()
 }
 
-/// `+` answered with `typed`, the prompt naming the repositories; then the list once `shows`.
-fn add(app: &mut App, typed: &str, shows: &dyn Fn(&[String]) -> bool) -> Vec<String> {
+/// What the stand-in `gh` was asked that holds `part`, once it was `times`.
+fn asked_until(bin: &Path, part: &str, times: usize) -> Vec<String> {
+    let deadline = Instant::now() + DEADLINE;
+    loop {
+        let of = asked(bin, part);
+        if of.len() >= times {
+            assert_eq!(of.len(), times, "{of:?}");
+            return of;
+        }
+        assert!(Instant::now() < deadline, "{part} was not asked: {of:?}");
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// `+` answered with `typed`, the prompt naming the repositories; then the list is back.
+fn add(app: &mut App, typed: &str) {
     app.send_keys("+");
     let state = app.wait_for("the prompt", |state| asks(state).is_some());
+    assert!(list_shown(&state).is_none(), "the prompt hides it");
     let prompt = asks(&state).unwrap();
     assert!(prompt.contains("REPO: api, docs, site, tools"), "{prompt}");
     answer(app, "Add pull request (", typed);
-    text_until(app, typed, |lines| shows(lines))
+    app.wait_for("the list again", |state| list_shown(state).is_some());
 }
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn a_space_of_four_repositories_is_read_and_says_why_one_was_not_added() {
+fn a_space_of_four_repositories_is_read_and_one_not_added_leaves_the_list_open() {
     let (flow, bin) = space_of_four();
     let gh = bin.join("gh");
     let (mut app, _) = flow.start_with(&[("OSO_DEV_GH", gh.as_os_str())]);
     switch_space(&mut app, "repo");
 
     // The three trusted ones are read though no buffer of theirs is open; `tools` is not.
-    let open = "3 are open in the repositories read: + adds one by number";
-    let lines = list_until(&mut app, "the three open", open);
-    let has = |lines: &[String], part: &str| lines.iter().any(|line| line.contains(part));
-    let untrusted = "\u{2717} tools not read: oso does not trust it";
-    assert!(has(&lines, untrusted), "{lines:?}");
-    assert_eq!(asked(&bin, "| pr list ").len(), 3);
+    open_list(&mut app);
+    asked_until(&bin, "| pr list ", 3);
     assert!(asked(&bin, "github.com/o/tools").is_empty());
+    assert!(rows(&mut app).is_empty());
 
-    // Why one was not added stands in the list, with the names that can be typed.
-    let failed = |part: &'static str| move |lines: &[String]| has(lines, part);
-    let lines = add(
-        &mut app,
-        "wbe#30",
-        &failed("wbe#30 not added: no repository"),
-    );
-    assert!(
-        has(&lines, "Its repositories: api (o/api-server), docs, site"),
-        "{lines:?}"
-    );
-    let lines = add(
-        &mut app,
-        "tools#30",
-        &failed("tools#30 not added: oso does"),
-    );
-    assert!(!has(&lines, "wbe"), "{lines:?}");
-    add(
-        &mut app,
-        "web#31",
-        &failed("web#31 not added: PR #31 was not"),
-    );
-    assert_eq!(
-        asked(&bin, "| pr view 31 --repo github.com/o/Web ").len(),
-        1
-    );
+    // Those that cannot be added: no such repository, one not trusted, one `gh` does not know.
+    // The list stays open, with the reason in it and not in the echo area.
+    for typed in ["wbe#30", "tools#30", "seven", "web#31"] {
+        add(&mut app, typed);
+        if typed == "web#31" {
+            asked_until(&bin, "| pr view 31 --repo github.com/o/Web ", 1);
+        }
+        app.wait_for("nothing under way", |state| {
+            list_shown(state) == Some("*pulls: repo*") && state["echo"] == ""
+        });
+        assert!(rows(&mut app).is_empty(), "{typed}");
+    }
+    assert!(asked(&bin, "| pr view 30 ").is_empty());
 
     // An address adds it, its repository called otherwise in the space.
-    let address = "https://github.com/O/api-server/pull/30/files";
-    let lines = add(&mut app, address, &failed("Release 30"));
-    assert!(!has(&lines, "not added"), "{lines:?}");
-    let views = asked(&bin, "| pr view 30 ");
-    assert_eq!(views.len(), 1, "{views:?}");
+    add(&mut app, "https://github.com/O/api-server/pull/30/files");
+    rows_until(&mut app, "#30", &["o/api-server#30"]);
+    let views = asked_until(&bin, "| pr view 30 ", 1);
     assert!(
         views[0].contains("--repo github.com/o/api-server "),
         "{views:?}"
     );
 
-    // `g` takes the last failure away.
-    add(&mut app, "seven", &failed("seven not added: type a number"));
-    app.send_keys("g");
-    text_until(&mut app, "no failure", |lines| !has(lines, "not added"));
+    // `a` lists every space's, and goes back.
+    app.send_keys("a");
+    app.wait_for("every space's", |state| {
+        list_shown(state) == Some("*pulls: every space*")
+    });
+    assert_eq!(rows(&mut app), ["o/api-server#30"]);
+    app.send_keys("a");
+    app.wait_for("the space's", |state| {
+        list_shown(state) == Some("*pulls: repo*")
+    });
+
+    // A key the list does not have closes it.
+    app.send_keys("C-f");
+    app.wait_for("the list closed", |state| state["float"].is_null());
+    assert!(!app.state()["buffers"].to_string().contains("*pulls: "));
 }

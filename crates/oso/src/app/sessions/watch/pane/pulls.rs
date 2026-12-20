@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use oso_core::project::same_place;
 
 use crate::app::App;
+use crate::app::draw::edges::PullsShown;
 use crate::app::sessions::watch::Watch;
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::pulls::{
@@ -36,6 +37,11 @@ impl Watch {
     /// The spaces' pull requests, to take what changed to keep.
     pub(in crate::app) fn pulls_mut(&mut self) -> &mut SpacePulls {
         &mut self.pulls
+    }
+
+    /// What their list shows, while its float is open, for its edge and its bar.
+    pub(in crate::app) fn pulls_shown(&self) -> Option<PullsShown> {
+        self.pulls_list.as_ref().map(PullsList::shown)
     }
 }
 
@@ -81,7 +87,7 @@ impl App {
             return;
         };
         take_checks(open, checks);
-        self.lay_out_pulls_lists();
+        self.lay_out_pulls_list();
         self.watch.stale = true;
     }
 
@@ -101,7 +107,7 @@ impl App {
         if let Some(why) = &read.fetch_failed {
             log::info!("the landing branches were not fetched: {why}");
         }
-        self.lay_out_pulls_lists();
+        self.lay_out_pulls_list();
         self.watch.stale = true;
     }
 
@@ -150,7 +156,7 @@ impl App {
             if let Some(open) = self.watch.view.pane.pulls.get_mut(&held.root) {
                 open.retain(|open| open.number != pull.number);
             }
-            self.lay_out_pulls_lists();
+            self.lay_out_pulls_list();
             self.watch.stale = true;
         }
     }

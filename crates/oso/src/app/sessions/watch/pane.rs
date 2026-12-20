@@ -369,7 +369,7 @@ impl App {
                 if pane.pulls_reading.remove(&root) {
                     pane.pulls_said
                         .insert(root, (crate::sessions::spaces::stored::now_ms(), Some(why)));
-                    self.lay_out_pulls_lists();
+                    self.lay_out_pulls_list();
                 }
             }
         }
@@ -411,7 +411,7 @@ impl App {
                 pane.pulls_said.insert(root, (now, Some(why)));
             }
         }
-        self.lay_out_pulls_lists();
+        self.lay_out_pulls_list();
         self.watch.stale = true;
     }
 
@@ -471,7 +471,7 @@ impl App {
             asked |= self.pulls_ready(root) && self.relist(root, true);
         }
         if asked {
-            self.lay_out_pulls_lists();
+            self.lay_out_pulls_list();
         }
     }
 

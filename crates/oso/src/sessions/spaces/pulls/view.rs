@@ -129,13 +129,6 @@ pub struct Laid {
 }
 
 impl Laid {
-    /// The pull request on `line`, if it names one.
-    pub fn at(&self, line: usize) -> Option<&Target> {
-        (self.targets.iter())
-            .find(|(at, _)| *at == line)
-            .map(|(_, target)| target)
-    }
-
     /// Adds `text`, a part of one line, in `face`.
     fn part(&mut self, text: &str, face: Option<Highlight>) {
         let start = self.text.len();
@@ -161,6 +154,8 @@ pub struct Seen<'a> {
     pub(crate) checks: &'a dyn Fn(&SpacePull) -> Option<PullChecks>,
     /// Whether a pull request's worktree is gone.
     pub gone: &'a dyn Fn(&SpacePull) -> bool,
+    /// The columns the list shows, for what is wrapped to them.
+    pub columns: usize,
 }
 
 /// Where a pull request is listed, in this order.
@@ -348,8 +343,10 @@ fn header(
         laid.part(&printable(why, 120), None);
         laid.end_line();
     }
+    // As wide as the list, its mark left out: the list itself is not wrapped.
+    let cells = seen.columns.saturating_sub(2).max(LEAST_WRAPPED);
     for (at, said) in (section.not_added.iter().flat_map(|add| add.sentences())).enumerate() {
-        for (line, words) in wrapped(&printable(&said, 1000), WRAPPED).iter().enumerate() {
+        for (line, words) in wrapped(&printable(&said, 1000), cells).iter().enumerate() {
             let mark = if (at, line) == (0, 0) {
                 "\u{2717} "
             } else {
@@ -366,9 +363,8 @@ fn header(
     }
 }
 
-/// The cells a failed add's lines take at most, its mark left out, so that a narrow window shows
-/// the whole of it: the list is not wrapped.
-const WRAPPED: usize = 56;
+/// The fewest cells a failed add's lines are wrapped to, however narrow the list.
+const LEAST_WRAPPED: usize = 20;
 
 /// `text` broken at its blanks into lines of at most `cells`, a longer word alone on its line.
 fn wrapped(text: &str, cells: usize) -> Vec<String> {

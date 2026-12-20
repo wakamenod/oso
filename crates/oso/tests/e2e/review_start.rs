@@ -14,6 +14,7 @@ use std::path::Path;
 use super::git_agent::FAKE;
 use super::harness::App;
 use super::review_pr::{stand_in_gh, tip};
+use super::space_pulls::list_shown;
 use super::spaces::{PrivateRoot, answer, answer_listed, space};
 use super::worktrees::{Flow, terminal};
 
@@ -128,9 +129,7 @@ fn in_a_space_p_opens_a_pull_request_on_the_worktree_its_head_is_checked_out_in(
     // Added to the space by hand, it is a row, labelled with its repository: picked, the same
     // review shows again.
     app.send_keys("C-c a p");
-    app.wait_for("*pulls* of the space", |state| {
-        (state["buffer"]["name"].as_str()).is_some_and(|name| name.starts_with("*pulls: "))
-    });
+    app.wait_for("the list's float", |state| list_shown(state).is_some());
     app.send_keys("+");
     answer(&mut app, "Add pull request (NUMBER or REPO#NUMBER):", "7");
     app.wait_for("the add", |state| {

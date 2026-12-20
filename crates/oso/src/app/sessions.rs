@@ -55,6 +55,7 @@ pub(super) fn worker(waker: &Waker, state: Option<&std::path::Path>) -> Option<W
 impl App {
     /// After each event: hands what commands asked about sessions to the worker.
     pub(super) fn sync_sessions(&mut self) {
+        self.settle_pulls_list();
         let mut asked = false;
         for request in self.editor.take_session_requests() {
             let job = match request {

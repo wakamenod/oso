@@ -284,7 +284,9 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
     and `C-M-p move`. A key the person rebound shows as rebound, and a command no key runs is
     left out. They sit in a tab of the float's own fill, which its edge goes around. The lists of
     pages, downloads and bookmarks share a mode and name their keys there by what each does in
-    that list, `RET go  k close  q quit`, and nowhere in their text.
+    that list, `RET go  k close  q quit`, and nowhere in their text. A space's list of pull requests
+    ([ADR 0243](adr/0243-a-spaces-pull-requests.md)) names all eight of its keys, dim where one does
+    nothing on what is chosen; on a narrow float keys leave from the end, and there `q close` stays.
   - **A view's title:** a buffer float's and the floating terminal's buffer name is on its top
     edge, at the left, in the selected header's pill (ADR 0300).
   - **A request's source:** an agent's question and a page's question name their asker on a
@@ -1243,7 +1245,7 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
   `[keys.global]` and the global keymap. A key a keymap above takes is marked shadowed in the
   one below, and one the user leaves undefined says so. `C-h m` lists the major and minor modes'
   keys with each command's summary; `?` runs it in a review, its files pane, a pull request's
-  commit list, a git status and `*pulls: SPACE*`, and `h` in Dired
+  commit list, a git status and `*pulls: SPACE*`, whose float it closes, and `h` in Dired
   ([ADR 0284](adr/0284-describe-bindings-and-describe-mode-from-the-live-keymaps.md)).
 - `C-h f` reads a command's name and shows in `*Help*`, selected, the keys that run it here and
   its documentation; `C-h w` says those keys in the echo area; `C-h a` lists in `*Apropos*`,

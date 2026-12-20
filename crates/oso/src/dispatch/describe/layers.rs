@@ -92,13 +92,17 @@ struct Row {
 
 impl Dispatcher {
     /// Shows what `scope` lists in `*Help*`, in another window, not selected, as help-mode's
-    /// `describe-bindings` and `describe-mode` show it (ADR 0247).
+    /// `describe-bindings` and `describe-mode` show it (ADR 0247). Asked by a key of a list in a
+    /// float, the float closes, as it would cover what is shown (ADR 0243).
     pub(super) fn show_layers(&mut self, editor: &mut Editor, scope: Scope) {
         let text = {
             let reading = self.keymaps.reading(editor);
             let layers = self.layers(&reading, editor);
             self.described_layers(&layers, editor, scope)
         };
+        if editor.buffer_float_layout().is_some() && !editor.current().1.is_terminal() {
+            editor.close_buffer_float();
+        }
         let help = (HELP, text.as_str());
         if show_internal(editor, &mut self.describe.buffer, help, false, false).is_some()
             && let Some(id) = self.describe.buffer

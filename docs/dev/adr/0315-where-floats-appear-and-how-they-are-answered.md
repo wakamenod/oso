@@ -16,7 +16,9 @@
   it, in "Completion on a narrow window, as amended", below; (the same day, the author's choice,
   from pictures) the key list after a prefix opens where completion does, in "The key list, as
   amended", below; (the same day, the author's choice, from pictures) a float opened from a
-  composer is placed on the whole conversation, in "From a docked window, as amended", below
+  composer is placed on the whole conversation, in "From a docked window, as amended", below.
+  Amended 2026-12-20 (the author's choice, from pictures): an edge with more keys, in "A list with more
+  keys, as amended", below
 - Date: 2026-12-13
 
 ## Context
@@ -588,6 +590,17 @@ What holds now, from the composer and from any other docked window:
   pane too, which the author saw and accepted. Views use the editing area.
 
 No public API changes.
+
+## A list with more keys, as amended
+
+Amended on 2026-12-20, the author's choice from pictures, with the list of a space's pull requests in a
+float ([ADR 0243](0243-a-spaces-pull-requests.md)). An edge named at most four keys, and where they did
+not all fit, the last left first.
+
+- **An edge names up to eight keys.** The other floats name those they did.
+- **That list's keys that do nothing now are dim,** by what is chosen in it, in the line numbers' grey.
+- **On that list, the key that closes it stays** where the keys do not all fit: the others leave from the
+  end. The other floats drop their last key first, as before.
 
 ## Open questions
 

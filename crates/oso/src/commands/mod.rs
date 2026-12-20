@@ -828,6 +828,7 @@ mod tests {
         // 0243).
         "space-pulls",
         "space-pulls-refresh",
+        "space-pulls-all",
         "space-pull-open",
         "space-pull-copy-link",
         "space-pull-view",

@@ -4,10 +4,11 @@
 //! Must not depend on: `bindings`, `dispatch`, `app` or winit; these run commands through the
 //! registry.
 
-use oso_core::buffer::{Buffer, Mode};
+use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::command::{Args, Ctx, ExecuteError, Invocation, Prefix};
 use oso_core::complete::Candidate;
 use oso_core::editor::{Editor, PullAct, SessionRequest, SpaceRequest};
+use oso_core::frame::FloatPlace;
 
 use super::{PULL_REPOSITORIES, prompt_label};
 use crate::commands::registry;
@@ -35,6 +36,12 @@ fn answered(editor: &mut Editor, name: &str, answer: &str) -> Result<(), String>
         ExecuteError::Failed { error, .. } => error.message().to_owned(),
         other => panic!("{other}"),
     })
+}
+
+/// Shows `list` in its float.
+fn float(editor: &mut Editor, list: BufferId) {
+    let place = FloatPlace::CompletionPlace { rows: 20 };
+    editor.open_buffer_float(list, place).unwrap();
 }
 
 fn asked(editor: &mut Editor) -> Vec<SpaceRequest> {
@@ -73,6 +80,7 @@ fn the_list_s_keys_ask_only_in_a_list() {
         ),
         ("space-pull-view", SpaceRequest::Pull(PullAct::View)),
         ("space-pull-remove", SpaceRequest::Pull(PullAct::Forget)),
+        ("space-pulls-all", SpaceRequest::Pulls { all: true }),
     ];
     for (name, _) in &names {
         let refused = run(&mut editor, name, Args::NONE);
@@ -80,7 +88,7 @@ fn the_list_s_keys_ask_only_in_a_list() {
     }
     assert!(asked(&mut editor).is_empty());
     let list = editor.add_internal_buffer("*pulls: s*", Mode::SpacePulls);
-    editor.show(list);
+    float(&mut editor, list);
     for (name, request) in names {
         assert_eq!(run(&mut editor, name, Args::NONE), Ok(()), "{name}");
         assert_eq!(asked(&mut editor), [request]);
@@ -93,7 +101,7 @@ fn plus_asks_to_add_what_was_typed_in_a_list_only() {
     let refused = answered(&mut editor, "space-pull-add", "api#12");
     assert!(refused.is_err_and(|why| why.contains("*pulls*")));
     let list = editor.add_internal_buffer("*pulls: s*", Mode::SpacePulls);
-    editor.show(list);
+    float(&mut editor, list);
     assert!(answered(&mut editor, "space-pull-add", "  ").is_err());
     assert!(asked(&mut editor).is_empty());
     assert_eq!(answered(&mut editor, "space-pull-add", " api#12 "), Ok(()));
@@ -110,10 +118,10 @@ fn plus_names_the_repositories_of_the_list_in_front() {
     editor.set_listed(PULL_REPOSITORIES, offered.into());
     assert_eq!(label(&editor), None);
     let list = editor.add_internal_buffer(one, Mode::SpacePulls);
-    editor.show(list);
+    float(&mut editor, list);
     assert_eq!(label(&editor), None, "one repository needs no name");
     let list = editor.add_internal_buffer(four, Mode::SpacePulls);
-    editor.show(list);
+    float(&mut editor, list);
     assert_eq!(
         label(&editor).as_deref(),
         Some("Add pull request (REPO#NUMBER or its URL; REPO: api, docs, site, tools): ")

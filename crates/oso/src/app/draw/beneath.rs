@@ -29,6 +29,8 @@ pub(super) struct Beneath {
     /// The bytes of the option boxes it draws as images, while it shows an agent's questions
     /// (ADR 0310, as amended).
     pub(super) boxes: Vec<usize>,
+    /// Whether its list has no row to put a bar on, which the host gives (ADR 0243).
+    pub(super) no_row: bool,
 }
 
 impl Beneath {
@@ -64,7 +66,11 @@ pub(super) fn panes<'a>(
         float::hover_panes(editor, (&beneath.hover, &beneath.hover_named), list);
     });
     let frame = edges::Edges::frame(edges, false);
-    let shown = (&beneath.buffer_float, &drawn.terminals, (menu_shown, frame));
+    let shown = (
+        &beneath.buffer_float,
+        &drawn.terminals,
+        (menu_shown, beneath.no_row, frame),
+    );
     on_grid(
         list,
         editor.float_origin(editor.buffer_float_family()),
