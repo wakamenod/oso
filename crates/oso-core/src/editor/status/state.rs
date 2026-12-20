@@ -42,6 +42,27 @@ pub(super) fn push_copy_state(
     None
 }
 
+/// Writes where the cursor of `window` is in `buffer`, and how many cursors there are, if more
+/// than one: the buffer's line and column, as Emacs's `line-number-at-pos` and `current-column`
+/// count them, folds or not (ADR 0229). A review's rows are its own and the gutter has its
+/// files' line numbers, so it says which hunk the cursor is in instead, elsewhere (ADR 0201).
+fn push_position(out: &mut String, window: &Window, buffer: &Buffer) {
+    let cursors = window.selections.len();
+    let review = buffer.mode() == Mode::Review;
+    if !review {
+        let cursor = window.selections.primary().cursor;
+        let point = buffer.display().buffer_point(cursor);
+        let _ = write!(out, "{}:{}", point.row + 1, point.column);
+    }
+    if cursors > 1 {
+        let gap = if review { "" } else { " " };
+        let _ = write!(out, "{gap}({cursors} cursors)");
+    }
+    if !review || cursors > 1 {
+        out.push_str(GAP);
+    }
+}
+
 /// Writes what the modeline says of `buffer`'s state into `out`, and where a native session's
 /// note is in it, with what the host notes for the window's PDF; `footer` if the window shows
 /// its footer, which says some of the note itself (ADR 0170). Where the mode and the encoding are
@@ -100,18 +121,7 @@ pub(super) fn push_state(
     match buffer.verdict() {
         // Nothing has loaded, and whether it may hold secrets is not known yet.
         Verdict::Unjudged => {}
-        Verdict::Ordinary => {
-            // The buffer's line and column, as Emacs's `line-number-at-pos` and
-            // `current-column` count them, folds or not (ADR 0229).
-            let cursor = window.selections.primary().cursor;
-            let point = buffer.display().buffer_point(cursor);
-            let _ = write!(out, "{}:{}", point.row + 1, point.column);
-            let cursors = window.selections.len();
-            if cursors > 1 {
-                let _ = write!(out, " ({cursors} cursors)");
-            }
-            out.push_str(GAP);
-        }
+        Verdict::Ordinary => push_position(out, window, buffer),
         Verdict::Unresolved
         | Verdict::SecretName
         | Verdict::Passphrase

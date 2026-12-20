@@ -1158,7 +1158,10 @@ each pane its own side's. A changed line, one oso pairs with a line of the other
 most of its words, is on a band of its own colour, beside its pair in the panes, its changed words
 red on the old side and green on the new; a line that pairs with nothing is on a red or green
 band. The hunk you are on is the current one, the first as the review opens: the header says
-`diff 3 of 8`, and `n` and `p` show the hunk they go to a quarter of the window down.
+`diff 3/8`, with `accepted` or `viewed` once it is, then how many of your comments wait to be
+sent, how many hunks are done and how many viewed, as
+`diff 3/8 accepted · 1 to send · 2 done · 1 viewed`.
+`n` and `p` show the hunk they go to a quarter of the window down.
 
 ## Source control
 

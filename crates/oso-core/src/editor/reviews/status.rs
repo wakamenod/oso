@@ -5,15 +5,15 @@
 
 use crate::buffer::BufferId;
 use crate::editor::Editor;
-use crate::review::Author;
+use crate::review::{Author, Decision};
 
 use super::commits;
 
 impl Editor {
     /// What a review buffer's modeline says after its mode, `Review`, into `out`: how many agent
-    /// comments are unread, how far a reading is and how far the person is, each after a gap,
-    /// as the fields after the state are. Nothing for another buffer. Costs a look at each
-    /// comment.
+    /// comments are unread and how far a reading is, each after a gap, as the fields after the
+    /// state are, then `diff 3/8 accepted · 1 to send · 2 done · 1 viewed`, a part that is none left
+    /// out. Nothing for another buffer. Costs a look at each comment.
     pub(in crate::editor) fn review_status_into(&self, buffer: BufferId, out: &mut String) {
         use std::fmt::Write as _;
         let Some(open) = self.reviews.holding(buffer) else {
@@ -55,32 +55,37 @@ impl Editor {
             let noun = if total == 1 { "commit" } else { "commits" };
             let _ = write!(out, "  #{} all {total} {noun}", commits.number);
         }
-        // The hunk the person is on among those shown, as ediff counts its differences, before
-        // how far they are, as a narrow modeline cuts what comes last (ADR 0201).
+        // The hunk the person is on among those shown, as ediff counts its differences, then what
+        // waits and how far they are, by need, as a narrow header cuts what comes last
+        // (ADR 0122, step 5; ADR 0201).
+        let mut gap = "  ";
+        let mut part = |text: std::fmt::Arguments<'_>| {
+            let _ = write!(out, "{gap}{text}");
+            gap = " \u{b7} ";
+        };
         if let Some(current) = open.current.as_ref()
             && let Some((at, total)) = open.rows.hunk_number(&current.path, current.hunk)
         {
-            let _ = write!(out, "  diff {at} of {total}");
             // What was decided of it, which no hunk header says in the two panes (ADR 0201).
             let (path, hunk) = (&current.path, current.hunk);
-            let decided = match open.review.decision(path, hunk) {
-                Some(crate::review::Decision::Accepted) => Some("accepted"),
-                Some(crate::review::Decision::Rejected) => Some("rejected"),
-                None => None,
+            let word = match open.review.decision(path, hunk) {
+                Some(Decision::Accepted) => " accepted",
+                Some(Decision::Rejected) => " rejected",
+                None if open.review.viewed(path, hunk) => " viewed",
+                None => "",
             };
-            let viewed = open.review.viewed(path, hunk).then_some("viewed");
-            for word in [decided, viewed].into_iter().flatten() {
-                let _ = write!(out, " \u{b7} {word}");
-            }
+            part(format_args!("diff {at}/{total}{word}"));
         }
-        // How far the person is (ADR 0122, step 5).
-        let (decided, viewed, hunks) = open.review.progress();
-        if hunks > 0 {
-            let noun = if hunks == 1 { "hunk" } else { "hunks" };
-            let _ = write!(
-                out,
-                "  {decided} of {hunks} {noun} decided, {viewed} viewed"
-            );
+        let waiting = open.review.waiting();
+        if waiting > 0 {
+            part(format_args!("{waiting} to send"));
+        }
+        let (decided, viewed, _) = open.review.progress();
+        if decided > 0 {
+            part(format_args!("{decided} done"));
+        }
+        if viewed > 0 {
+            part(format_args!("{viewed} viewed"));
         }
     }
 }
