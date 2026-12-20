@@ -8,9 +8,9 @@ use std::time::{Duration, SystemTime};
 use oso_browser::extensions;
 use oso_browser::update::{AppReport, Report};
 
-use super::app::AppChecked;
+use super::app::{AppChecked, Failure};
 use super::extensions::ExtensionsChecked;
-use super::{Checked, DAILY, Looked, RETRY, due, said, until_ended};
+use super::{Checked, DAILY, DistRetry, Looked, RETRY, due, said, until_ended};
 
 fn at(hours: u64) -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000 + hours * 3600)
@@ -30,6 +30,41 @@ fn a_check_is_due_daily_and_retried_after_a_failure_only_later() {
     assert!(!due(Some(at(0)), Some(at(25)), at(26)));
     // A stamp ahead of the clock does not stop checks.
     assert!(due(Some(at(30)), None, at(1)));
+}
+
+#[test]
+fn a_dist_s_check_that_failed_is_tried_again_after_three_hours() {
+    let mut dist = DistRetry::default();
+    assert!(!dist.due(at(0)), "nothing failed");
+    dist.looked(true, Some(Failure::Index), at(0));
+    assert!(!dist.due(at(2)));
+    assert!(dist.due(at(3)));
+    // The index costs little: again and again, until it is read.
+    for look in 1..8 {
+        dist.looked(false, Some(Failure::Index), at(look * 3));
+        assert!(!dist.due(at(look * 3 + 2)));
+        assert!(dist.due(at(look * 3 + 3)));
+    }
+    dist.looked(false, None, at(24));
+    assert!(!dist.due(at(100)));
+    // The clock went back: due, as a daily look is.
+    dist.looked(true, Some(Failure::Index), at(30));
+    assert!(dist.due(at(1)));
+}
+
+#[test]
+fn a_dist_is_downloaded_at_most_twice_from_one_whole_look_to_the_next() {
+    let mut dist = DistRetry::default();
+    dist.looked(true, Some(Failure::Download), at(0));
+    assert!(dist.due(at(3)));
+    // A failure of the index between them starts no new count.
+    dist.looked(false, Some(Failure::Index), at(3));
+    assert!(dist.due(at(6)));
+    dist.looked(false, Some(Failure::Download), at(6));
+    assert!(!dist.due(at(23)));
+    // The next daily look counts anew.
+    dist.looked(true, Some(Failure::Download), at(24));
+    assert!(dist.due(at(27)));
 }
 
 fn checked(asked: bool, report: Report) -> Checked {
@@ -220,7 +255,7 @@ fn looked(asked: bool, dist: bool) -> Looked {
         ..Report::default()
     };
     Looked {
-        cef: checked(asked, report),
+        cef: Some(checked(asked, report)),
         extensions: Some(ExtensionsChecked {
             asked,
             result: Ok(extensions::Report {
@@ -258,7 +293,7 @@ fn an_ask_during_a_dist_s_daily_look_is_answered_by_it() {
     let (ask, asks) = mpsc::channel();
     let mut daily = looked(false, true);
     daily.answer(&asks);
-    assert!(!daily.cef.asked);
+    assert!(!daily.answers());
     assert!(daily.said().iter().all(|(loud, _)| !loud), "still quiet");
     ask.send(()).unwrap();
     daily.answer(&asks);
@@ -273,7 +308,17 @@ fn an_ask_that_a_look_does_not_answer_stays_for_the_next() {
     // Not a dist: the daily look may not read the token.
     let mut daily = looked(false, false);
     daily.answer(&asks);
-    assert!(!daily.cef.asked);
+    assert!(!daily.answers());
+    assert!(asks.try_recv().is_ok());
+    // A dist's check tried again looked for no CEF build.
+    ask.send(()).unwrap();
+    let mut again = Looked {
+        cef: None,
+        extensions: None,
+        ..looked(false, true)
+    };
+    again.answer(&asks);
+    assert!(!again.answers());
     assert!(asks.try_recv().is_ok());
     // A look that was itself asked for takes no other ask.
     ask.send(()).unwrap();

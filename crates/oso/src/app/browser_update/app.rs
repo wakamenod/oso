@@ -18,7 +18,27 @@ pub(super) struct AppChecked {
     pub(super) result: Result<AppReport, AppError>,
 }
 
+/// How a check failed that is worth trying again by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Failure {
+    /// Before a dist was chosen: the index was not read, or another oso held the lock.
+    Index,
+    /// The newer dist could not be downloaded, or was refused once it was.
+    Download,
+}
+
 impl AppChecked {
+    /// How it failed, if trying again by itself may help. Not where only the person can: an oso
+    /// that is not a dist that updates itself, or a keychain without the token or that does not
+    /// give it, which may also ask them each time it is read.
+    pub(super) fn failure(&self) -> Option<Failure> {
+        match &self.result {
+            Ok(report) => report.failed.is_some().then_some(Failure::Download),
+            Err(AppError::Busy | AppError::State(_) | AppError::Index(_)) => Some(Failure::Index),
+            Err(AppError::NotADist | AppError::NoToken | AppError::Keychain(_)) => None,
+        }
+    }
+
     /// The verified dist that waits, for the question to offer.
     pub(super) fn waiting(&self) -> Option<&AppBuild> {
         self.result.as_ref().ok()?.waiting.as_ref()
@@ -108,11 +128,86 @@ pub(super) fn said(checked: &AppChecked) -> Vec<(bool, String)> {
     said
 }
 
+/// What the UI says of a check tried again by itself: a dist it verified, and, in `*Messages*`
+/// only, one it refused, which happens at most once or twice a day. Not that the index failed
+/// again, nor that the token ends soon, as the look before it said both.
+pub(super) fn said_again(checked: &AppChecked) -> Vec<(bool, String)> {
+    let Ok(report) = &checked.result else {
+        return Vec::new();
+    };
+    let quiet = AppChecked {
+        asked: false,
+        result: Ok(AppReport {
+            token_days: None,
+            ..report.clone()
+        }),
+    };
+    let lines = said(&quiet).into_iter();
+    lines.map(|(_, text)| (report.fetched, text)).collect()
+}
+
 #[cfg(test)]
 mod tests {
+    use std::io;
+
     use oso_browser::update::{AppBuild, AppError, AppReport};
 
-    use super::{AppChecked, said};
+    use super::{AppChecked, Failure, said, said_again};
+
+    #[test]
+    fn only_a_failure_that_may_pass_by_itself_is_tried_again() {
+        let failure = |result| checked(false, result).failure();
+        let refused = AppReport {
+            failed: Some("dist-8: the zip's SHA-256 is not the index's".to_owned()),
+            ..AppReport::default()
+        };
+        assert_eq!(failure(Ok(AppReport::default())), None);
+        assert_eq!(failure(Ok(refused)), Some(Failure::Download));
+        for passes in [
+            AppError::Busy,
+            AppError::State(io::Error::other("full")),
+            AppError::Index("no answer".to_owned()),
+        ] {
+            assert_eq!(failure(Err(passes)), Some(Failure::Index));
+        }
+        for stays in [
+            AppError::NotADist,
+            AppError::NoToken,
+            AppError::Keychain("refused".to_owned()),
+        ] {
+            assert_eq!(failure(Err(stays)), None);
+        }
+    }
+
+    #[test]
+    fn a_check_tried_again_says_a_verified_dist_aloud_and_a_refused_one_quietly() {
+        let again = |report| said_again(&checked(false, Ok(report)));
+        let failed = AppReport {
+            own: 5,
+            token_days: Some(3),
+            failed: Some("dist-8: it is not notarized".to_owned()),
+            ..AppReport::default()
+        };
+        assert_eq!(
+            again(failed),
+            [(
+                false,
+                "oso: a newer dist was refused: dist-8: it is not notarized".to_owned()
+            )]
+        );
+        let error = checked(false, Err(AppError::Index("no answer".to_owned())));
+        assert!(said_again(&error).is_empty());
+        let fetched = AppReport {
+            own: 5,
+            token_days: Some(3),
+            waiting: Some(build(8)),
+            fetched: true,
+            ..AppReport::default()
+        };
+        let lines = again(fetched);
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].0 && lines[0].1.contains("dist-8"));
+    }
 
     fn build(number: u32) -> AppBuild {
         AppBuild {
