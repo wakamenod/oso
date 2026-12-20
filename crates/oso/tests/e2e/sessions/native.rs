@@ -690,6 +690,8 @@ mod quit;
 mod remote;
 mod request;
 mod restart;
+// Its check that a process has gone is `hosted`'s.
+#[cfg(target_os = "macos")]
 mod restart_unspoken;
 mod restart_wait;
 mod resume;
