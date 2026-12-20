@@ -307,8 +307,11 @@ pub(super) fn sound(tree: &Tree, shown: Range<usize>, last_row: usize) -> bool {
 /// Whether a capture of `node` from a small tree is dropped: one whose parent is an error that
 /// the cut made. What a node is often depends on its parent, a key on its pair, and the cut
 /// broke that parent; nodes further down have whole parents.
+///
+/// An empty node is dropped unasked: it colours nothing, and tree-sitter finds the parent of one
+/// by recursion, a stack frame for each level above it, in time that grows with their square.
 pub(super) fn dropped(node: tree_sitter::Node) -> bool {
-    node.parent().is_some_and(|parent| parent.is_error())
+    node.byte_range().is_empty() || node.parent().is_some_and(|parent| parent.is_error())
 }
 
 /// Where the Markdown fence open at `at`, a line's start, began: fenced code opened above and

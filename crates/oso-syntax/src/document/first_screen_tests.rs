@@ -12,7 +12,7 @@ use oso_core::rope::Rope;
 use oso_core::syntax::{Highlight, Splice};
 use proptest::prelude::*;
 
-use super::first_screen::{MOST_TRIES, open_fence};
+use super::first_screen::{MOST_TRIES, dropped, open_fence};
 use super::highlight_tests::highlighted;
 use super::tests::{LONG, cases};
 use super::{Document, Highlighted, Parsed, wall};
@@ -313,6 +313,36 @@ fn an_edit_after_the_first_screen_is_followed_and_painted_over() {
             .runs(all.clone())
             .eq(fresh.highlights().runs(all))
     );
+}
+
+/// An empty node colours nothing, and asking for its parent costs stack and time in a deep tree.
+#[test]
+fn an_empty_node_is_dropped_though_its_parent_is_whole() {
+    let mut parser = tree_sitter::Parser::new();
+    let bash = Language::Bash.grammar().unwrap();
+    parser.set_language(&bash).unwrap();
+    let tree = parser.parse("cat <<A\nA\n", None).unwrap();
+    assert!(!tree.root_node().has_error());
+    let mut cursor = tree.walk();
+    let (mut empty, mut others) = (0, 0);
+    loop {
+        let node = cursor.node();
+        assert_eq!(dropped(node), node.byte_range().is_empty(), "{node:?}");
+        if node.byte_range().is_empty() {
+            empty += 1;
+        } else {
+            others += 1;
+        }
+        if cursor.goto_first_child() {
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                assert!(empty > 0 && others > 0, "{empty} empty, {others} others");
+                return;
+            }
+        }
+    }
 }
 
 #[test]
