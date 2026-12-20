@@ -99,6 +99,9 @@ jobs:
         with:
           name: debug
           path: target/debug/ghostty-vt-cache
+      # On macOS, just e2e first checks how many Mach ports WindowServer holds and fails over a
+      # limit, as macOS would otherwise end every login on the Mac, the runners' too (ADR 0049).
+      # It says the count before and after the run, here and in the job's summary.
       - name: End-to-end tests
         env:
           # A failed flow copies its last screenshots here, named after the test (ADR 0049).
@@ -109,6 +112,10 @@ jobs:
           else
             just e2e
           fi
+      # The recipe says it as it ends, but not when the job is cancelled or runs out of time.
+      - name: WindowServer's Mach ports after a stopped run
+        if: cancelled() && runner.os == 'macOS'
+        run: sh .github/scripts/window-server-ports.sh show
       # They show only oso's own window, drawn from synthetic files.
       - name: Keep a failed flow's screenshots
         if: failure()

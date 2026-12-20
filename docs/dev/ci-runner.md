@@ -360,6 +360,13 @@ and `-`.
   pause: it runs as your own user over SSH and waits while `oso-mac` has a job
   ([testing.md](testing.md)). It finds that job by its worker, `actions-runner/bin/Runner.Worker`,
   so keep the first runner in `~/actions-runner`.
+- **WindowServer's Mach ports:** each e2e run leaves some behind, and at about 305,000 macOS
+  kills WindowServer and ends every login, the runners' too. `just e2e (macos)` fails with
+  "over the limit" once there are more than 200,000 ([ADR 0049](adr/0049-end-to-end-test-harness.md)).
+  Then restart the Mac, or log every user out, and log `ci` in again at the console; the
+  runners start with the login. The job's summary shows the count before and after each run. To
+  read it yourself, as any user and without sudo:
+  `top -l 1 -pid "$(pgrep -x WindowServer)" -stats pid,command,ports`.
 - **Changing the hooks:** edit them as an admin with `sudo`. They apply from the next job.
   After a change to a runner's `.env`, run `./svc.sh stop && ./svc.sh start` in its folder.
 

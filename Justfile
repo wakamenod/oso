@@ -31,6 +31,10 @@ session_host_build := "cargo build --locked --quiet -p oso-session-host"
 # `e2e-remote` builds here, apart from target/debug, which the hook's `just ci` rebuilds
 # without the dev feature, so builds may go on during a run.
 e2e_remote_target := "target/e2e-remote"
+# Says how many Mach ports macOS's WindowServer holds, and with `check` refuses a run that opens
+# windows when they are too many, as macOS would then kill it and end every login (ADR 0049).
+# It does nothing on other systems.
+window_server_ports := ".github/scripts/window-server-ports.sh"
 # The whole test run stays within this on the author's Mac (ADR 0037).
 test_budget_s := "30"
 # The design health report lists this many surviving mutants.
@@ -713,10 +717,11 @@ snapshots-pending:
 # temporary files, the one-command release runs against stand-in ssh, sudo, caffeinate, gh and
 # just and a temporary repository, the nightly CEF job runs against a stand-in host and loads
 # nothing into launchd, and the CEF lists' tests and a self-built CEF's choice fetch nothing
-# Test the bundle's signing, check and smoke run, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists and the nightly CEF job, a self-built CEF's choice, the pre-commit hook's match for git commit and its check of the work tree, and the page scripts' objects
+# Test the bundle's signing, check and smoke run, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists and the nightly CEF job, a self-built CEF's choice, the pre-commit hook's match for git commit and its check of the work tree, the check of WindowServer's Mach ports, and the page scripts' objects
 script-tests: page-scripts
     bash .claude/hooks/git-commit-test.sh
     bash .claude/hooks/pre-commit-test.sh
+    sh .github/scripts/window-server-ports-test.sh
     bash packaging/macos/app-bundle-test.sh
     bash packaging/macos/browser-bundle-test.sh
     python3 -I -B -m unittest discover -s packaging/cef
@@ -976,11 +981,15 @@ e2e runs="1":
     set -euo pipefail
     [[ "{{runs}}" =~ ^[0-9]+$ ]] || { echo "error: not a number of runs: {{runs}}"; exit 1; }
     export RUST_LOG=oso=debug,wgpu=warn
+    # Before the build too, so that a refused run ends at once.
+    sh {{window_server_ports}} check
+    trap 'sh {{window_server_ports}} show' EXIT
     # The flows that open pictures need the view helper beside the oso they run, and the hosted
     # flows the session host (ADR 0312, step 7a).
     {{view_helper_build}}
     {{session_host_build}}
     for run in $(seq 1 {{runs}}); do
+        [ "$run" = 1 ] || sh {{window_server_ports}} check
         cargo test --locked -p oso --features dev --test e2e -- --ignored --test-threads=1 \
             || { echo "e2e: run $run of {{runs}} failed"; exit 1; }
     done
@@ -1093,6 +1102,7 @@ e2e-remote tests ref="":
         sleep 30
         waited=$((waited + 30))
     done
+    sh "$dir/window-server-ports.sh" check
     mkdir -m 700 "$dir/home" "$dir/state" "$dir/tmp"
     # A job cannot be held off once this has started; say so if one ran meanwhile.
     (while sleep 10; do if ci_job; then touch "$dir/overlap"; break; fi; done) &
@@ -1101,6 +1111,7 @@ e2e-remote tests ref="":
     HOME="$dir/home" OSO_STATE_DIR="$dir/state" TMPDIR="$dir/tmp/" OSO_E2E_BIN_DIR="$dir/bin" \
         RUST_LOG=oso=debug,wgpu=warn \
         caffeinate -d "$dir/bin/e2e" --ignored --test-threads=1 "$@" || status=$?
+    sh "$dir/window-server-ports.sh" show
     if [ -e "$dir/overlap" ] || ci_job; then
         echo "e2e-remote: an e2e job of the CI runner ran during this run"
     fi
@@ -1108,7 +1119,7 @@ e2e-remote tests ref="":
     REMOTE
     trap 'ssh "$host" "rm -rf oso-e2e/$run" || true' EXIT
     ssh "$host" "mkdir -p -m 700 oso-e2e && [ ! -L oso-e2e ] && mkdir -m 700 oso-e2e/$run oso-e2e/$run/bin"
-    rsync -q "$out/run.sh" "$host:oso-e2e/$run/run.sh"
+    rsync -q "$out/run.sh" "{{window_server_ports}}" "$host:oso-e2e/$run/"
     rsync -q "$exe" "$host:oso-e2e/$run/bin/e2e"
     bins=("$target/debug/oso" "$target/debug/fake-lsp-server" "$target/debug/fake-typewhisper")
     # A ref from before ADR 0191's E1 has no fake-enghi, and one before J2 no fake-je.
@@ -1136,7 +1147,9 @@ pixel-tests:
 # Benchmark an optimized build with the dev feature; windows open and take the focus. `just perf OUT --quick` tries it out
 perf out="target/perf/perf.json" *args="":
     cargo build --locked --release --target-dir {{perf_target}} -p oso --features dev --bin oso --bin fake-lsp-server --example perf
+    sh {{window_server_ports}} check
     {{perf_target}}/release/examples/perf run --oso {{perf_target}}/release/oso --out "{{out}}" {{args}}
+    sh {{window_server_ports}} show
 
 # Benchmark the working tree against BASE on the ssh host OSO_PERF_HOST, in PAIRS alternating pairs, built with FEATURES, the base with BASE_FEATURES if given. It builds here and only runs there, so builds here may go on meanwhile
 perf-remote base="origin/main" pairs="3" features="dev" base_features="" *args="":
@@ -1162,6 +1175,7 @@ perf-remote base="origin/main" pairs="3" features="dev" base_features="" *args="
     cargo build --locked --release --manifest-path "$src/Cargo.toml" --target-dir "$PWD/{{perf_remote_target}}/base" -p oso --features "$base_features" --bin oso
     cargo build --locked --release --target-dir {{perf_remote_target}}/new -p oso --features "{{features}}" --bin oso --bin fake-lsp-server --example perf
     echo "base: {{base}} at ${rev:0:7} with $base_features; new: $new with {{features}}; host: $host" | tee "$out/what.txt"
+    ssh "$host" sh -s -- check < "{{window_server_ports}}"
     ssh "$host" "mkdir -p oso-perf/$run"
     rsync -q "{{perf_remote_target}}/base/release/oso" "$host:oso-perf/$run/oso-base"
     rsync -q "{{perf_remote_target}}/new/release/oso" "$host:oso-perf/$run/oso-new"
@@ -1184,6 +1198,7 @@ perf-remote base="origin/main" pairs="3" features="dev" base_features="" *args="
         done
     done
     REMOTE
+    ssh "$host" sh -s -- show < "{{window_server_ports}}" | tee -a "$out/what.txt"
     scp -q "$host:oso-perf/$run/*.json" "$host:oso-perf/$run/*.log" "$out/"
     ssh "$host" "rm -rf oso-perf/$run"
     status=0

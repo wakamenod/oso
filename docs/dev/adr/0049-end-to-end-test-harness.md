@@ -1,6 +1,6 @@
 # 0049. End-to-end test harness
 
-- Status: Accepted, amended by 0166, 0174 and 0188
+- Status: Accepted, amended by 0166, 0174 and 0188; "WindowServer's Mach ports, as amended" (2026-12-20)
 - Date: 2026-11-04
 
 ## Context
@@ -113,3 +113,26 @@ user has running, and what can be asserted where there is no text backend
 - **Tests in parallel:** the suite is short, and windows would overlap on the
   author's Mac.
 - **Linux only on CI, as ADR 0037 asks:** would leave text pixels to local runs.
+
+## WindowServer's Mach ports, as amended
+
+Amended on 2026-12-20. Twice in December, on the author's Mac and on the Mac that runs the
+macOS jobs, macOS killed WindowServer as it held 305,834 Mach ports. Every login on the Mac
+ended, and the CI runners with them. Each full run had left ports behind that only a new
+WindowServer gives back. How many differs by Mac: one run left about 14,800 on the author's,
+and on the CI Mac today's runs left at most about 2,500 each.
+
+- **A run that opens windows checks first.** `just e2e`, `e2e-remote`, `perf` and
+  `perf-remote` run `.github/scripts/window-server-ports.sh`, which reads the count with
+  `top` in about a second, without sudo. Over 200,000, or with no count, it opens no window
+  and fails. About seven of the largest runs measured fit between that and the kill.
+- **It fails, and does not skip.** A skipped job looks like a pass, and nobody would learn
+  that the Mac needs a new login. `ci-ok` does not wait for the Mac's e2e (ADR 0188), so the
+  failure holds nobody's merge up.
+- **The count is printed before and after each run**, and in the CI job's summary, so that a
+  slow leak shows long before the limit.
+- **A run is not stopped in the middle.** One run cannot use up what the limit leaves, and
+  `just e2e N` checks again before each repeat.
+- `cargo test --test e2e -- --ignored` run by hand checks nothing. It is for a few flows.
+
+The limit does not cure the leak; what sets it off is in `open-questions.md`.
