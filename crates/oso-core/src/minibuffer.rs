@@ -33,14 +33,14 @@ use crate::window::WindowId;
 
 mod candidates;
 mod completion;
-mod cut;
+pub(crate) mod cut;
 mod draft;
 pub(crate) mod echo_row;
 mod history;
 mod read;
 mod redacted;
 
-pub(crate) use draft::{MAX_DRAFT_ROWS, draft_layout, draft_rows};
+pub(crate) use draft::{MAX_DRAFT_ROWS, draft_layout, draft_rows, label_columns};
 pub(crate) use history::Histories;
 
 /// The most prompts open at once. One more is refused.

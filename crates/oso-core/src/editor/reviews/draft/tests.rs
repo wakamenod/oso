@@ -362,3 +362,39 @@ fn a_label_shows_what_the_display_map_boxes_as_a_question_mark() {
         "Comment on a?b?c??d.rs L1 (new)"
     );
 }
+
+#[test]
+fn a_label_keeps_to_one_row_with_the_files_name_and_the_place() {
+    let label = |columns: usize, path: &str, anchor: Anchor| {
+        let (mut editor, id) = editor_with_file();
+        editor.set_frame_size(FrameSize { rows: 40, columns });
+        let path = path.as_bytes().into();
+        let draft = DraftFor::Comment { path, anchor };
+        editor.open_draft(id, draft, "").unwrap();
+        let rows = editor.prompt_layout().unwrap().label.len();
+        (editor.prompt().unwrap().label().to_owned(), rows)
+    };
+    let long = "crates/oso/src/app/sessions/hosting/native/permissions/card/size.rs";
+    let (wide, rows) = label(200, long, line(102));
+    assert_eq!(rows, 1);
+    assert_eq!(
+        wide,
+        format!("Comment on {long} L102 (new)"),
+        "it fits whole"
+    );
+    let (cut, rows) = label(80, long, line(102));
+    assert_eq!(rows, 1);
+    assert!(cut.starts_with("Comment on \u{2026}/"), "{cut}");
+    assert!(cut.ends_with("/card/size.rs L102 (new)"), "{cut}");
+    let (hunk, rows) = label(80, long, Anchor::Hunk { index: 0 });
+    assert_eq!(rows, 1);
+    assert!(hunk.ends_with("/card/size.rs hunk 1"), "{hunk}");
+    // A name alone too long for the row is cut at its left, in cells: each of these takes two.
+    let (name, rows) = label(200, "\u{4e88}\u{7d04}".repeat(40).as_str(), line(1));
+    assert_eq!(rows, 1);
+    assert!(name.starts_with("Comment on \u{2026}"), "{name}");
+    assert!(name.ends_with("\u{4e88}\u{7d04} L1 (new)"), "{name}");
+    // In a frame with no room for it, the label wraps rather than lose the name.
+    let (narrow, _) = label(24, long, line(102));
+    assert!(narrow.contains("size.rs L102 (new)"), "{narrow}");
+}
