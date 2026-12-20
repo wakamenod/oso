@@ -2,7 +2,8 @@
 //! amended): below each kept picture's label line, a block exactly as tall as its picture (ADR
 //! 0246) in the widest tiled window that shows the transcript, at a size a person reads: a
 //! picture's pixel to a logical pixel, as a browser shows it, but at most as wide as that
-//! window's text past the label's column (Q1) and as tall as its text but two lines, to scale.
+//! window's text past the label's column (Q1) and as tall as its text above the composer but two
+//! lines, to scale (ADR 0200, "A picture above the composer, as amended").
 //! A picture taller than it is wide is held lower, by its width over its height, down to
 //! [`TALL_FLOOR`] of the window's text (ADR 0200, "A tall picture, as amended").
 //!

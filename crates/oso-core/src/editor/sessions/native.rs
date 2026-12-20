@@ -40,6 +40,8 @@ impl Editor {
         if let Some(buffer) = self.buffer_mut(id) {
             buffer.withhold_from_agents();
             buffer.set_text_width(width);
+            // Its pictures scroll out a row at a time (ADR 0246).
+            buffer.scroll_into_blocks();
         }
         id
     }

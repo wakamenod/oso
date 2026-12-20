@@ -46,6 +46,17 @@ impl fmt::Debug for Block {
     }
 }
 
+/// How a view goes past a block that fits its window (ADR 0246, "A picture that fits, as
+/// amended").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum PastBlocks {
+    /// All of it at once, as an Emacs image line goes (ADR 0250).
+    #[default]
+    Whole,
+    /// By rows, as past one taller than the window: a native session's transcript's.
+    ByRows,
+}
+
 /// A block in the tree: the bytes from the anchor before it, or from the buffer's start, to its
 /// own anchor, its height and its key.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -287,6 +298,12 @@ fn buffer_line_anchor(tab: &TabMap, line: usize) -> usize {
 }
 
 impl DisplayMap {
+    /// Lets a view start inside any block, not only in one taller than its window: a native
+    /// session's transcript's scroll so (ADR 0246, "A picture that fits, as amended").
+    pub(crate) fn scroll_into_blocks(&mut self) {
+        self.prefixes.past_blocks = PastBlocks::ByRows;
+    }
+
     /// Puts `blocks` below buffer lines `lines` in place of the blocks they had: each on a line
     /// among them, one a line, the last of several on one line, its height taken to
     /// [`MAX_BLOCK_HEIGHT`] and left out with none. Returns the offsets from the first line's start
@@ -325,6 +342,12 @@ impl DisplayMap {
 }
 
 impl DisplaySnapshot {
+    /// Whether a view may start inside a block that fits its window too (ADR 0246, "A picture
+    /// that fits, as amended").
+    pub(crate) fn blocks_scrolled_into(&self) -> bool {
+        self.prefixes.past_blocks == PastBlocks::ByRows
+    }
+
     /// Whether the buffer has blocks, shown or not (ADR 0250). O(1).
     pub fn has_blocks(&self) -> bool {
         self.blocks.count() > 0

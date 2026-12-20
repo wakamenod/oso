@@ -12,7 +12,7 @@ use std::ops::Range;
 
 use oso_core::buffer::{BufferId, PictureGrid};
 use oso_core::editor::Editor;
-use oso_core::frame::PixelGrid;
+use oso_core::frame::{CellRect, PixelGrid};
 use oso_core::window::WindowId;
 use oso_render::{Pane, PaneContent, PaneImage, PaneRows, RowPicture, RowTile};
 
@@ -41,7 +41,9 @@ pub(in crate::app) struct ThumbDrawn {
 }
 
 /// The text of a tiled window that shows a buffer, its width and height in device pixels, a
-/// cell's width and a line's height of its text, and the scale of logical pixels to them.
+/// cell's width and a line's height of its text, and the scale of logical pixels to them. A
+/// transcript's is as high as what its composer leaves while its draft is empty (ADR 0200, "A
+/// picture above the composer, as amended").
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::app) struct Room {
     pub(in crate::app) width: f32,
@@ -72,8 +74,12 @@ pub(in crate::app) fn rooms_of(
     let shows = |id| (editor.windows()).any(|each| each.id() == id && each.buffer() == buffer);
     (editor.frame().windows().iter())
         .filter(|(id, _)| shows(*id))
-        .map(|(_, regions)| {
-            let text = grid.rect(regions.text);
+        .map(|(id, regions)| {
+            let under = editor.empty_composer_rows(*id);
+            let text = grid.rect(CellRect {
+                rows: regions.text.rows.saturating_sub(under),
+                ..regions.text
+            });
             let room = Room {
                 width: text.width,
                 height: text.height,

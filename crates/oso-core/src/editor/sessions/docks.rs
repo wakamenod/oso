@@ -28,7 +28,7 @@ use super::super::Editor;
 use crate::buffer::{BufferId, Mode};
 use crate::display_map::wrap_map;
 use crate::frame::CellRect;
-use crate::frame::docks::DockAsk;
+use crate::frame::docks::{DockAsk, empty_float_rows};
 use crate::window::{DockSlot, ViewSize, Window, WindowId};
 
 /// The most rows the composer takes; past them it scrolls: as many as a review's draft takes
@@ -316,6 +316,31 @@ impl Editor {
         let composer = self.dock_index(host, DockSlot::Composer);
         let floated = composer.and_then(|at| self.frame.floated(self.windows[at].id()));
         floated.map_or(0, |cells| cells.rows)
+    }
+
+    /// How many of the rows of the text of tiled window `id` are under its transcript's last row as
+    /// it follows the end with an empty composer: its float's and [`ABOVE_END`], whatever the draft
+    /// is now, whether the person hid it and whichever window carries it. 0 where the buffer has no
+    /// composer that floats, or the window is too short for one. A picture of a transcript is
+    /// fitted above them (ADR 0200, "A picture above the composer, as amended"), so that its size
+    /// stays as the person types.
+    pub fn empty_composer_rows(&self, id: WindowId) -> usize {
+        let Some((index, regions)) = self.window_index(id).zip(self.frame.regions(id)) else {
+            return 0;
+        };
+        let host = self.windows[index].buffer();
+        let composer = self.dock_index(host, DockSlot::Composer);
+        if !composer.is_some_and(|at| self.shown(&self.windows[at]).mode() == Mode::Composer) {
+            return 0;
+        }
+        let footer = (self.buffer(host)).is_some_and(|host| host.beside_footer().is_some());
+        // With no float the footer has a row of its own under the text, which the text gave up.
+        let apart = self.frame.footer(id).is_some() && self.float_rows(index) == 0;
+        let text = regions.text.rows + usize::from(apart);
+        match empty_float_rows(text, footer) {
+            0 => 0,
+            rows => rows + ABOVE_END - usize::from(apart),
+        }
     }
 
     /// Runs `act` with the window at `index` as high as the rows above its composer's float,

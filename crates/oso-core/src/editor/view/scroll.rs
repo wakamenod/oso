@@ -1,7 +1,7 @@
 //! Scrolling a window on its own: the wheel and trackpad, `C-v` and `M-v` by screens or lines,
 //! and `C-l`, in the selected window or another tiled one (ADR 0040, ADR 0058, ADR 0112,
 //! ADR 0190), and the middle row a jump to a place out of view lands on (ADR 0317). Where a window's rows have blocks among them, by pixels, with a `vscroll` into a
-//! unit taller than the window (ADR 0246, PR 3; `window/vscroll.rs`).
+//! unit taller than the window, or into any of a transcript's (ADR 0246, PR 3; `window/vscroll.rs`).
 //!
 //! Must not depend on: `command` or `keymap`, or the host's window. The rules for scrolling
 //! are pure functions over a window's rows, and this applies them to the state.

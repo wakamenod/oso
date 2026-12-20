@@ -4908,6 +4908,7 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::dock_carrier(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::window::WindowId>
 pub fn oso_core::editor::Editor::dock_hidden(&self, oso_core::buffer::BufferId, oso_core::window::DockSlot) -> bool
 pub fn oso_core::editor::Editor::dock_window(&self, oso_core::buffer::BufferId, oso_core::window::DockSlot) -> core::option::Option<oso_core::window::WindowId>
+pub fn oso_core::editor::Editor::empty_composer_rows(&self, oso_core::window::WindowId) -> usize
 pub fn oso_core::editor::Editor::rows_seen(&self) -> usize
 pub fn oso_core::editor::Editor::set_dock(&mut self, oso_core::buffer::BufferId, oso_core::window::DockSlot, core::option::Option<oso_core::buffer::BufferId>)
 pub fn oso_core::editor::Editor::set_dock_hidden(&mut self, oso_core::buffer::BufferId, oso_core::window::DockSlot, bool)

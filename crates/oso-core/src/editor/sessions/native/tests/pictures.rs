@@ -1,10 +1,11 @@
 //! A native transcript's end stays in view past the pictures above it (ADR 0165, ADR 0246): one
 //! nearly as tall as the window with the composer's float over its last rows (ADR 0308), and ones
-//! whose height comes once their rows are in.
+//! whose height comes once their rows are in. And one that fits goes out of view a row at a time
+//! (ADR 0246, "A picture that fits, as amended").
 //!
 //! Must not depend on: the host's threads, files or processes.
 
-use crate::buffer::{BufferId, Mode};
+use crate::buffer::{Buffer, BufferId, Mode};
 use crate::display_map::Block;
 use crate::editor::Editor;
 use crate::frame::{FrameSize, PixelGrid, Way};
@@ -173,4 +174,101 @@ fn a_pictures_height_read_late_leaves_the_end_in_view() {
         );
         assert_eq!(editor.window_by_id(reading).unwrap().scroll(), start);
     }
+}
+
+/// How many pixels below the window's top the top and the bottom of the picture are, as a frame
+/// draws it, or `None` where it draws none of it.
+fn picture_px(editor: &Editor, window: WindowId) -> Option<(i64, i64)> {
+    let mut screen = Screen::default();
+    editor.drawn_screen_of(window, &mut screen);
+    let at = screen.rows().iter().position(|row| row.block.is_some())?;
+    let (top, height) = screen.span_px(at..at + 1)?;
+    Some((top, top + i64::from(height)))
+}
+
+/// Rows that come after a picture that fits above the composer move it up by their own height
+/// each, until it is gone, and the newest row stays right above the composer.
+#[test]
+fn a_picture_that_fits_goes_out_of_view_a_row_at_a_time() {
+    let (mut editor, host, window) = transcript("");
+    let (_, seen) = heights(&editor, host, window);
+    // Its label, and a blank row above the composer.
+    read(&mut editor, host, (seen - 4) * ROW);
+    let room = i64::from((seen - 1) * ROW);
+    let (mut before, mut moved) = (picture_px(&editor, window).unwrap(), 0);
+    for row in 0..seen + 8 {
+        add(&mut editor, host, &format!("after {row}\n"));
+        assert_eq!(end_px(&editor, host, window), Some(room), "row {row}");
+        let Some(now) = picture_px(&editor, window) else {
+            break;
+        };
+        assert_eq!(before.1 - now.1, i64::from(ROW), "row {row}");
+        (before, moved) = (now, moved + 1);
+    }
+    assert!(
+        before.1 <= i64::from(ROW),
+        "its last row was the last to go"
+    );
+    assert!(
+        moved > seen - 6,
+        "it went a row at a time: {moved} of {seen}"
+    );
+}
+
+/// The wheel goes through it by its own rows, down and up, and `C-p` to its label shows it whole.
+#[test]
+fn the_wheel_goes_through_a_picture_that_fits_and_c_p_shows_it_whole() {
+    let (mut editor, host, window) = transcript("");
+    let (_, seen) = heights(&editor, host, window);
+    let height = (seen - 4) * ROW;
+    read(&mut editor, host, height);
+    add(&mut editor, host, &"after\n".repeat(60));
+    editor.select_window(window);
+    let label = 4 * PICTURE;
+    editor.current_mut().0.selections = SelectionSet::new(label);
+    editor.recenter(Recenter::Line(0));
+    editor.follow_cursor();
+    let whole = (i64::from(ROW), i64::from(ROW + height));
+    assert_eq!(picture_px(&editor, window), Some(whole));
+    let mut at = whole;
+    for rows in [1, 3, 3, -2, 1, -4] {
+        editor.scroll_view(window, rows);
+        editor.follow_cursor();
+        let now = picture_px(&editor, window).unwrap();
+        assert_eq!(at.1 - now.1, rows as i64 * i64::from(ROW), "{rows}");
+        at = now;
+    }
+    let cursor = editor.window().selections.primary().cursor;
+    assert_eq!(cursor, label + "image\n".len(), "past its label");
+    editor.current_mut().0.selections = SelectionSet::new(label);
+    editor.follow_cursor();
+    assert_eq!(picture_px(&editor, window), Some(whole));
+}
+
+/// A transcript shown in a window that showed another buffer scrolls so at once, and the other
+/// buffer's blocks still go whole.
+#[test]
+fn another_buffers_block_that_fits_goes_whole() {
+    let (mut editor, host, window) = transcript("");
+    read(&mut editor, host, 8 * ROW);
+    add(&mut editor, host, &"after\n".repeat(60));
+    let other = editor.add_buffer(Buffer::from_text("notes.org", &"line\n".repeat(80)));
+    editor.select_window(window);
+    editor.show(other);
+    let block = Block {
+        line: 0,
+        height: 8 * ROW,
+        key: 1,
+    };
+    assert!(editor.set_blocks(other, 0..1, &[block]));
+    editor.current_mut().0.selections = SelectionSet::new(0);
+    editor.recenter(Recenter::Line(0));
+    editor.scroll_view(window, 2);
+    assert_eq!(editor.window().vscroll(), 0);
+    assert_eq!(picture_px(&editor, window), None, "all of it at once");
+    editor.show(host);
+    editor.current_mut().0.selections = SelectionSet::new(4 * PICTURE);
+    editor.recenter(Recenter::Line(0));
+    editor.scroll_view(window, 2);
+    assert_eq!(editor.window().vscroll(), 2 * ROW);
 }

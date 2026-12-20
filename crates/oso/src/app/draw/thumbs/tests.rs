@@ -6,11 +6,12 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use oso_core::buffer::{BufferId, PictureGrid, PictureTile};
+use oso_core::buffer::{BufferId, Mode, PictureGrid, PictureTile};
 use oso_core::display_map::Block;
 use oso_core::editor::Editor;
 use oso_core::frame::{FrameSize, PixelGrid};
 use oso_core::selection::SelectionSet;
+use oso_core::window::DockSlot;
 use oso_render::{PaneImage, RowTile};
 
 use super::super::tiled::WindowCells;
@@ -139,4 +140,22 @@ fn the_rooms_of_one_window_are_the_same() {
     let [widest, narrowest] = rooms.expect("a window shows it");
     assert_eq!(widest, narrowest);
     assert_eq!((widest.cell, widest.line, widest.scale), (10.0, 20.0, 2.0));
+}
+
+/// A transcript's rooms are as high as its text above its composer with an empty draft, whatever
+/// the draft (ADR 0200, "A picture above the composer, as amended").
+#[test]
+fn a_transcripts_room_ends_above_its_composer_and_stays_as_the_draft_grows() {
+    let (mut editor, id) = editor();
+    let height = |editor: &Editor| {
+        let rooms = rooms_of(editor, PixelGrid::new(10.0, 20.0), 2.0, id);
+        rooms.expect("a window shows it")[0].height
+    };
+    let alone = height(&editor);
+    let composer = editor.add_internal_buffer("*compose: x*".to_owned(), Mode::Composer);
+    editor.set_dock(id, DockSlot::Composer, Some(composer));
+    // Its row, its two edges and the blank row above it, of 20 pixels each.
+    assert_eq!(height(&editor), alone - 80.0);
+    editor.set_internal_text(composer, "one\ntwo\nthree");
+    assert_eq!(height(&editor), alone - 80.0);
 }

@@ -116,6 +116,12 @@ impl<'a> Rows<'a> {
         }
     }
 
+    /// Whether a view may start inside the block below a row that fits the window too, as a
+    /// transcript's may (ADR 0246, "A picture that fits, as amended").
+    pub(crate) fn blocks_scrolled_into(&self) -> bool {
+        self.display.blocks_scrolled_into()
+    }
+
     /// The row `n` rows of text past row `y`, the blocks' rows between them counted; the count
     /// of rows past the last. As each row of text is a base row tall, `n` of them past a
     /// window's top cover its pixels whatever its blocks (ADR 0246). O(1) with no blocks, else

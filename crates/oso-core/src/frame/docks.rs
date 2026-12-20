@@ -75,6 +75,17 @@ impl Around {
     }
 }
 
+/// How many of the `text` rows of a host, with its footer's row among them if it has a `footer`,
+/// the float of an empty composer takes: its one row, the footer's under it and its edges. None
+/// where the host is too short for one, as [`float_rows`] has it.
+pub(crate) fn empty_float_rows(text: usize, footer: bool) -> usize {
+    match text > ABOVE_FLOAT + EDGE_ROWS {
+        // The footer's row has none to spare in the shortest host with a float.
+        true => (1 + usize::from(footer) + EDGE_ROWS).min(text - ABOVE_FLOAT),
+        false => 0,
+    }
+}
+
 impl FrameLayout {
     /// Lays `asks` out, top to bottom, inside `host`'s text, from its bottom: each a window of
     /// this layout after `host`. Returns whether any has cells; `host` with too few rows hides

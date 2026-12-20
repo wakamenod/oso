@@ -9,8 +9,13 @@
 //!   window the person sees: all of them, or those above what its composer's float keeps
 //!   (ADR 0308, as amended), as a unit the float covers the end of scrolls like one that is too
 //!   tall.
-//! - A view's top is a row of text and a `vscroll` into its unit, non-zero only in a tall unit
-//!   and less than its pixels, so that the rows after it may show below its end.
+//! - A view's top is a row of text and a `vscroll` into its unit, non-zero only in a tall unit,
+//!   or one of a transcript's, and less than its pixels, so that the rows after it may show below
+//!   its end.
+//! - In a native session's transcript a view's top may rest inside any unit with a block, one
+//!   that fits too, so that a picture goes out of view a row at a time (ADR 0246, "A picture
+//!   that fits, as amended"). There a cursor on its row of text goes to the row after the block
+//!   once that row is scrolled into, as from any row the view leaves.
 //! - Every command makes a pixel the window's top should be at, and [`PxRows::resolve`] makes it
 //!   a top: in a tall unit exactly there; else a unit's top, whole, as Emacs scrolls a line with
 //!   `pixel-scroll` off, and a block the view would stop in goes past when the view moves down,
@@ -83,6 +88,24 @@ impl<'a> PxRows<'a> {
         px > self.seen.saturating_mul(self.base())
     }
 
+    /// Whether a view's top may rest inside the unit of row of text `row`, `px` pixels tall: a
+    /// tall one, or in a transcript any with a block.
+    fn holds_top(&self, row: usize, px: usize) -> bool {
+        self.is_tall(px) || self.rows.blocks_scrolled_into() && self.rows.block_below(row) > 0
+    }
+
+    /// The first row of text that shows from `at`, which a cursor above goes to: the top's, or
+    /// past a unit that fits and is scrolled into, the one after its block if that shows whole.
+    fn first_text(&self, at: TopPx) -> usize {
+        let (top, bottom) = self.unit(at.row);
+        if at.vscroll == 0 || self.is_tall(bottom - top) {
+            return at.row;
+        }
+        let after = at.row + 1 + self.rows.block_below(at.row);
+        let whole = after < self.rows.count() && self.bottom(after) <= self.px(at) + self.window();
+        if whole { after } else { at.row }
+    }
+
     /// The top of row `y`; past the last, their bottom.
     pub(crate) fn top(&self, y: usize) -> usize {
         self.rows.top(y, self.heights)
@@ -100,14 +123,15 @@ impl<'a> PxRows<'a> {
         (self.top(row), self.top(after))
     }
 
-    /// `at` as it may show: its `vscroll` only in a tall unit, and less than the unit's pixels.
+    /// `at` as it may show: its `vscroll` only in a unit that holds a top, and less than the
+    /// unit's pixels.
     pub(crate) fn valid(&self, at: TopPx) -> TopPx {
         if at.vscroll == 0 {
             return at;
         }
         let (top, bottom) = self.unit(at.row);
         let px = bottom - top;
-        let vscroll = match self.is_tall(px) {
+        let vscroll = match self.holds_top(at.row, px) {
             true => (at.vscroll as usize).min(px - 1),
             false => 0,
         };
@@ -122,15 +146,15 @@ impl<'a> PxRows<'a> {
         self.top(at.row) + self.valid(at).vscroll as usize
     }
 
-    /// The top that puts the window's top at pixel `target`, or near it: in a tall unit there;
-    /// else the top of the unit it is in, or of the next one when moving `down` and the target
-    /// is past the unit's top, and there is one.
+    /// The top that puts the window's top at pixel `target`, or near it: in a unit that holds a
+    /// top there; else the top of the unit it is in, or of the next one when moving `down` and
+    /// the target is past the unit's top, and there is one.
     pub(crate) fn resolve(&self, target: usize, down: bool) -> TopPx {
         let target = target.min(self.rows.px_count(self.heights).saturating_sub(1));
         let (y, _) = self.rows.at_px(target, self.heights);
         let row = self.rows.text_row(y, false);
         let (top, bottom) = self.unit(row);
-        if self.is_tall(bottom - top) {
+        if self.holds_top(row, bottom - top) {
             let vscroll = u32::try_from(target - top).unwrap_or(u32::MAX);
             return TopPx { row, vscroll };
         }
@@ -275,11 +299,12 @@ impl<'a> PxRows<'a> {
 
     /// The top that shows row of text `row`, from `at`, by as few pixels as possible, or `None`
     /// if it shows: all of it, or it is the top's row with a `vscroll` into its tall unit, as
-    /// point stays on an Emacs image line scrolled into.
+    /// point stays on an Emacs image line scrolled into. In a unit that fits, only where no row
+    /// of text below it shows: else a cursor moved there, and the row is shown.
     pub(crate) fn follow(&self, at: TopPx, row: usize) -> Option<TopPx> {
         let at = self.valid(at);
         if at.vscroll > 0 && row == at.row {
-            return None;
+            return (self.first_text(at) != row).then(|| TopPx::at(row));
         }
         let px = self.px(at);
         let (top, bottom) = (self.top(row), self.bottom(row));
@@ -294,17 +319,18 @@ impl<'a> PxRows<'a> {
     }
 
     /// The row a cursor on row of text `row` goes to so that it stays in the view from `at`, or
-    /// `None` if it shows: above, to the top's row; below, to the last row of text that shows
-    /// whole, or the top's row if none does.
+    /// `None` if it shows: above, to the first that does; below, to the last row of text that
+    /// shows whole, or the top's row if none does.
     pub(crate) fn in_view(&self, at: TopPx, row: usize) -> Option<usize> {
         let at = self.valid(at);
+        let first = self.first_text(at);
         if at.vscroll > 0 && row == at.row {
-            return None;
+            return (first != row).then_some(first);
         }
         let px = self.px(at);
         let end = px + self.window();
         if self.top(row) < px {
-            return Some(at.row);
+            return Some(first);
         }
         if self.bottom(row) <= end {
             return None;
