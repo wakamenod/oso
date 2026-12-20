@@ -1760,7 +1760,8 @@ step 3):
 - It runs from the cursor to the end of the buffer, or within the regions shown, with smart
   case, and the replacement takes the match's case while case folds.
 - The echo area says `Query replacing foo with bar: [3/17] (? for help)`, and the matches in
-  the scope are highlighted as isearch's are.
+  the scope are highlighted as isearch's are. Beside the line are its first keys, in the look of a
+  float's: `y replace  n skip  ! all the rest  q stop`. Those that do not fit go from the end.
 - At each match: `y`/`SPC` replace, `n`/`DEL` skip, `!` the rest, `.` this one and end, `,` this
   one and stay, `^` back, `u` undo the last replacement, `q`/`RET` end, `?` the keys. `C-g` ends
   it keeping what it replaced, and any other key, or text, ends it and runs.

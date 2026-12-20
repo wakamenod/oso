@@ -20,6 +20,7 @@ use super::super::Cells;
 use super::super::echo;
 use super::super::edges::Edges;
 use super::super::float::{self, Parts, Screens};
+use super::super::replace_keys::ReplaceKeys;
 use super::super::toast::{ask_line, takes_ask_line};
 
 /// The ask line over a page: its cells are its columns from its panel's left edge.
@@ -55,6 +56,11 @@ pub(super) fn page_ask(editor: &Editor, status: &Status, cells: &Cells) -> Optio
         let lines = echo::lines(&spans);
         let mut panes = Vec::new();
         echo::panes((editor, status), &lines, true, &mut panes);
+        let keys = ReplaceKeys::of(editor, status, &cells.edge_keys);
+        let key_lines = keys.as_ref().map(ReplaceKeys::lines);
+        if let (Some(keys), Some(lines)) = (&keys, &key_lines) {
+            keys.pane(lines, &mut panes);
+        }
         return Some(PageAsk::of(editor, line, &panes));
     }
     let mut answer = Screen::default();

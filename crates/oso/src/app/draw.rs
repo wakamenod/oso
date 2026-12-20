@@ -44,6 +44,7 @@ mod menu;
 mod origins;
 use origins::on_grid;
 mod pages;
+mod replace_keys;
 mod spaces;
 mod thumbs;
 mod tiled;
@@ -188,6 +189,8 @@ pub(super) fn with_frame<R>(
     let hidden = echo::prompt_hidden(editor, status);
     let edges = edges::Edges::of(editor, &cells.edge_keys, menu_shown).filter(|_| !hidden);
     let edge_lines = edges.as_ref().map(edges::Edges::lines);
+    let replace_keys = replace_keys::ReplaceKeys::of(editor, status, &cells.edge_keys);
+    let replace_lines = replace_keys.as_ref().map(replace_keys::ReplaceKeys::lines);
     let shown_keys = cells.key_list.clone();
     let keys = key_list::KeyList::of(editor, shown_keys.as_deref(), menu_shown);
     let key_words = keys.as_ref().map(key_list::KeyList::words);
@@ -254,6 +257,9 @@ pub(super) fn with_frame<R>(
     tiled::composer::below::panes(&belows, &below_lines, &mut list);
     // After the windows, so that no amount of text can take its place (ADR 0061).
     echo::panes((editor, status), &echo, as_text, &mut list);
+    if let (Some(keys), Some(lines)) = (&replace_keys, &replace_lines) {
+        keys.pane(lines, &mut list);
+    }
     let preview_fills = [
         (Face::SearchCurrent, &cells.preview_matches.current[..]),
         (Face::SearchMatch, &cells.preview_matches.others[..]),

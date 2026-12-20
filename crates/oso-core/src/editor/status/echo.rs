@@ -9,7 +9,7 @@ use std::ops::Range;
 
 use super::Status;
 use super::cut::text_cells;
-use crate::editor::Editor;
+use crate::editor::{Editor, Replace};
 use crate::frame::{CellRect, PixelGrid};
 
 /// Which kind of line the echo row's is, for where a toast shows it (ADR 0301, B2).
@@ -20,7 +20,9 @@ enum Kind {
     Tell,
     /// A jump's line: a message's toast's, as [`Status::echo_is_message`] says.
     Jump,
-    /// A message, isearch's or query-replace's line, or nothing.
+    /// query-replace's line.
+    Replace,
+    /// A message, isearch's line, or nothing.
     Other,
 }
 
@@ -36,10 +38,13 @@ impl Editor {
         // window's left (ADR 0301, B2a, as the author chose).
         status.echo_message = self.echo_line_is_message(&status.echo) || kind == Kind::Jump;
         status.echo_tell = kind == Kind::Tell;
+        let asks = self.replace().is_some_and(Replace::asks);
         // The search card keeps its line whatever the echo line says (ADR 0301, B2b).
         status.search.clear();
         status.search_composed = None;
-        if let Some(card) = self.search_card() {
+        let card = self.search_card();
+        status.replace_asks = asks && (card.is_some() || kind == Kind::Replace);
+        if let Some(card) = card {
             status.search_composed = self.write_isearch_card(card.columns, &mut status.search);
             self.write_replace_line(&mut status.search);
         }
@@ -69,8 +74,11 @@ impl Editor {
             return (None, Kind::Jump);
         }
         let composed = self.write_isearch_line(columns, out);
+        if !out.is_empty() {
+            return (composed, Kind::Other);
+        }
         self.write_replace_line(out);
-        (composed, Kind::Other)
+        (composed, Kind::Replace)
     }
 
     /// Whether the echo row has the frame's warnings for `window` in `regions`: where it has no

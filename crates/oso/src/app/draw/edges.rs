@@ -29,6 +29,8 @@ enum Owner {
     None,
     Prompt(PromptId),
     Float(BufferId),
+    /// No float: a query-replace, whose keys are beside its line ([`super::replace_keys`]).
+    Replace,
 }
 
 /// A key the edge names: its default binding, the command it runs, and what it does, in words.
@@ -115,8 +117,16 @@ const TERMINAL: &[Says] = &[
     ("C-M-p", "terminal-float-cycle-position", "move"),
 ];
 
+/// A query-replace, beside its line (ADR 0113): `?`, which the line names, shows the rest.
+const REPLACE: &[Says] = &[
+    ("y", "replace-this", "replace"),
+    ("n", "replace-skip", "skip"),
+    ("!", "replace-all", "all the rest"),
+    ("q", "replace-end", "stop"),
+];
+
 /// The most keys an edge names.
-const MAX_KEYS: usize = 3;
+const MAX_KEYS: usize = 4;
 
 /// The keys of the float that takes the keys, and what each does, kept from frame to frame.
 #[derive(Default)]
@@ -126,6 +136,14 @@ pub(super) struct EdgeKeys {
 }
 
 impl EdgeKeys {
+    /// The keys of a query-replace under way, and what each does; none otherwise.
+    pub(super) fn replace(&self) -> &[(String, &'static str)] {
+        match self.owner {
+            Owner::Replace => &self.keys,
+            _ => &[],
+        }
+    }
+
     /// Works the keys out again when the float that takes the keys changed, as `dispatcher`
     /// binds them where the person types now.
     pub(super) fn update(&mut self, editor: &Editor, dispatcher: &Dispatcher) {
@@ -158,6 +176,9 @@ fn owner(editor: &Editor) -> (Owner, &'static [Says]) {
             _ => ANSWER,
         };
         return (Owner::Prompt(prompt.id()), says);
+    }
+    if editor.replace().is_some() {
+        return (Owner::Replace, REPLACE);
     }
     match editor.buffer_float() {
         Some(id) if editor.buffer(id).is_some_and(|buffer| buffer.is_terminal()) => {
