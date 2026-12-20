@@ -140,6 +140,9 @@ pub enum Event {
     },
     /// The page's dialogs no longer stand, as it navigated: oso takes their prompts away (B4e).
     DialogsReset(PageId),
+    /// The page's file chooser no longer stands, as its main frame shows another document or its
+    /// renderer ended: oso takes it away (B4e).
+    ChooserReset(PageId),
     /// `ESC` was pressed in a field of the page, which left it unhandled: oso takes it as leaving
     /// the field (ADR 0313).
     Escaped(PageId),

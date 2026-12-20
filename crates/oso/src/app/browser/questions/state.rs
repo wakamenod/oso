@@ -6,6 +6,7 @@
 //! by pages of any id, CEF's in the app and plain numbers in tests.
 
 use std::path::PathBuf;
+use std::time::Instant;
 
 use oso_browser::Dialog;
 
@@ -83,12 +84,24 @@ pub(super) enum Then<P> {
     Files(Question<P>),
 }
 
+/// A typed path's check, off the UI thread.
+#[derive(Debug)]
+struct Check<P> {
+    /// Its own number, as one chooser may have several, the ones before given up.
+    number: u32,
+    /// When it is given up.
+    due: Instant,
+    question: Question<P>,
+}
+
 /// The pages' questions.
 #[derive(Debug)]
 pub(in crate::app::browser) struct Questions<P> {
     waiting: Vec<Question<P>>,
     /// Those whose typed path is being checked, off the UI thread.
-    checking: Vec<Question<P>>,
+    checking: Vec<Check<P>>,
+    /// How many checks began, the last one's number.
+    checks: u32,
     loads: Vec<(P, Load)>,
     /// The pages whose last question was answered no for lack of room, and oso said so. Kept
     /// while the page moves: a page changes its own address at will, so one that asks again and
@@ -101,6 +114,7 @@ impl<P> Default for Questions<P> {
         Self {
             waiting: Vec::new(),
             checking: Vec::new(),
+            checks: 0,
             loads: Vec::new(),
             no_room: Vec::new(),
         }
@@ -116,8 +130,7 @@ impl<P: Copy + PartialEq> Questions<P> {
         asked: Asked,
         open: Option<&Question<P>>,
     ) -> Arrival {
-        let busy = (self.waiting.iter().chain(&self.checking)).any(|q| q.page == page)
-            || open.is_some_and(|q| q.page == page);
+        let busy = self.all(open).any(|q| q.page == page);
         let quiet = self.no_room.contains(&page);
         let load = self.load(page);
         let spent = match asked {
@@ -141,6 +154,19 @@ impl<P: Copy + PartialEq> Questions<P> {
             chosen: Vec::new(),
         });
         Arrival::Waits
+    }
+
+    /// The questions that wait, are checked, or are `open`.
+    fn all<'q>(&'q self, open: Option<&'q Question<P>>) -> impl Iterator<Item = &'q Question<P>> {
+        let checking = self.checking.iter().map(|check| &check.question);
+        self.waiting.iter().chain(checking).chain(open)
+    }
+
+    /// Whether a file chooser of `page` has not ended: it waits, its path is checked, or it is
+    /// `open`, the question whose prompt was last opened, until what its prompt's close comes to
+    /// is done.
+    pub(super) fn choosing(&self, page: P, open: Option<&Question<P>>) -> bool {
+        (self.all(open)).any(|q| q.page == page && matches!(q.asked, Asked::Files { .. }))
     }
 
     /// The load of `page`, counted from nothing the first time.
@@ -192,15 +218,33 @@ impl<P: Copy + PartialEq> Questions<P> {
         self.waiting.insert(0, question);
     }
 
-    /// `question`'s typed path is being checked.
-    pub(super) fn check(&mut self, question: Question<P>) {
-        self.checking.push(question);
+    /// `question`'s typed path is being checked, until `due`. Returns the check's number.
+    pub(super) fn check(&mut self, question: Question<P>, due: Instant) -> u32 {
+        self.checks = self.checks.wrapping_add(1);
+        let number = self.checks;
+        self.checking.push(Check {
+            number,
+            due,
+            question,
+        });
+        number
     }
 
-    /// The question `id` whose path was checked, no longer checking.
-    pub(super) fn checked(&mut self, id: u32) -> Option<Question<P>> {
-        let at = self.checking.iter().position(|q| q.id == id)?;
-        Some(self.checking.remove(at))
+    /// The question whose check `number` ended, no longer checking; none if it was given up.
+    pub(super) fn checked(&mut self, number: u32) -> Option<Question<P>> {
+        let at = (self.checking.iter()).position(|check| check.number == number)?;
+        Some(self.checking.remove(at).question)
+    }
+
+    /// A question whose check takes too long at `now`, given up.
+    pub(super) fn late(&mut self, now: Instant) -> Option<Question<P>> {
+        let at = self.checking.iter().position(|check| check.due <= now)?;
+        Some(self.checking.remove(at).question)
+    }
+
+    /// When [`Self::late`] has the next question to give.
+    pub(super) fn check_due(&self) -> Option<Instant> {
+        self.checking.iter().map(|check| check.due).min()
     }
 
     /// `page`'s main frame shows another address: its counts start again.
@@ -214,10 +258,17 @@ impl<P: Copy + PartialEq> Questions<P> {
         self.waiting.retain(|q| !dialog(q));
     }
 
+    /// `page`'s chooser no longer stands: it goes; CEF gave it back.
+    pub(super) fn chooser_reset(&mut self, page: P) {
+        let chooser = |q: &Question<P>| q.page == page && matches!(q.asked, Asked::Files { .. });
+        self.waiting.retain(|q| !chooser(q));
+        self.checking.retain(|check| !chooser(&check.question));
+    }
+
     /// `page` closed: its questions go; CEF gave them back.
     pub(super) fn page_closed(&mut self, page: P) {
         self.waiting.retain(|q| q.page != page);
-        self.checking.retain(|q| q.page != page);
+        self.checking.retain(|check| check.question.page != page);
         self.shown(page);
         self.loads.retain(|(p, _)| *p != page);
     }

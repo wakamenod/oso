@@ -512,6 +512,7 @@ pub oso_browser::Event::BraveSite
 pub oso_browser::Event::BraveSite::address: alloc::string::String
 pub oso_browser::Event::BraveSite::gesture: bool
 pub oso_browser::Event::BraveSite::page: oso_browser::PageId
+pub oso_browser::Event::ChooserReset(oso_browser::PageId)
 pub oso_browser::Event::Closed(oso_browser::PageId)
 pub oso_browser::Event::ContextReady
 pub oso_browser::Event::Dialog

@@ -2045,7 +2045,14 @@ of several asks whether to choose another; an embedded page's dialog names its o
   another that comes meanwhile is answered no. A page's main frame load asks at most three
   dialogs and three authentications, answered or dismissed; the rest are answered no, and the
   echo area says "The page's further questions are refused" once. A question whose prompt cannot
-  open waits again.
+  open waits again, but a chooser ends.
+- **A page whose chooser is open has no keyboard** (added 2026-12-20), from the chooser's first
+  moment to its end, between its prompts and while a path is checked too. Before, the page had it
+  back for a moment after each answer; a page that takes that, with no file there, as a chooser
+  cancelled then ignored the files. A chooser ends by its files, by a no, by its page's close, by
+  its main frame's new document or its renderer's end (`Event::ChooserReset`), or by a prompt that
+  cannot open. A check of a path that takes longer than 5 s is given up and the path asked again,
+  so that no page is without the keyboard for good.
 - **How they read:** a dialog "Page HOST says: MESSAGE", or "An embedded page at FRAME on HOST
   says: MESSAGE" when the frame that asks is another site's; the hosts in ASCII, MESSAGE a
   site's text on one line, without control, bidi or invisible characters, at most 300
@@ -2063,7 +2070,7 @@ of several asks whether to choose another; an embedded page's dialog names its o
   its name nor the name it leads to one that may hold secrets (ADR 0044); else the echo area
   says why and the chooser asks again.
 - **New public items:** in oso-browser, `Dialog`, `Event::Dialog`, `Event::DialogsReset`,
-  `Event::Auth`, `Event::FileChooser`, `Refusal::FileChooser`, `Cef::answer_dialog`,
+  `Event::Auth`, `Event::FileChooser`, `Event::ChooserReset`, `Refusal::FileChooser`, `Cef::answer_dialog`,
   `Cef::answer_auth` and `Cef::choose_files`; in oso-core, `BrowserRequest::PageAnswer`.
 
 ### B5b-1. What an extension opens, and no files

@@ -242,6 +242,27 @@ unsafe extern "C" fn on_reset_dialog_state(
     (hooks.events)(Event::DialogsReset(page));
 }
 
+/// `page`'s file chooser no longer stands, as its document is gone: one held is given back, which
+/// cancels it, and oso is told. CEF's own reset, above, comes only after a JavaScript dialog.
+pub(super) fn reset_chooser(hooks: &Hooks, page: PageId) {
+    let gone: Vec<Held> = {
+        let mut pages = hooks.pages();
+        let (gone, kept) = std::mem::take(&mut pages.questions)
+            .into_iter()
+            .partition(|held| held.page == page && matches!(held.callback, Callback::Files(_)));
+        pages.questions = kept;
+        gone
+    };
+    if gone.is_empty() {
+        return;
+    }
+    for held in gone {
+        // SAFETY: the reference CEF gave with the callback, used no more: CEF cancels it.
+        unsafe { held.give_back() };
+    }
+    (hooks.events)(Event::ChooserReset(page));
+}
+
 /// A question before the page is left or reloaded (ADR 0313): held for oso's `y` or `n`, as a
 /// `confirm` is. One of a page lent to an agent just after the agent's act leaves at once.
 pub(super) unsafe extern "C" fn on_before_unload_dialog(

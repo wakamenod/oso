@@ -20,6 +20,10 @@
 //!   is asked all the same, `…` in the site's place.
 //! - A file is uploaded only once the person said yes to its real path, after `files` checked
 //!   it off the UI thread.
+//! - A page whose chooser is open, waits or has a path checked is kept from the keyboard until
+//!   the chooser ends (`keeps_keys_from`, which `input` asks): by its files, a no, its page's
+//!   close, new document or lost renderer, or a prompt that cannot open. A check that takes too
+//!   long asks for a path again, so none is kept for good.
 //! - An answer counts only from the question's own prompt.
 
 pub(super) mod files;
@@ -52,6 +56,14 @@ pub(super) struct PageQuestions {
     open: Option<Open>,
 }
 
+impl PageQuestions {
+    /// Whether `page` is kept from the keyboard, as its file chooser has not ended.
+    pub(super) fn keeps_keys_from(&self, page: PageId) -> bool {
+        let open = self.open.as_ref().map(|open| &open.question);
+        self.state.choosing(page, open)
+    }
+}
+
 /// A prompt opened, if it did, and where its label says a site.
 type Opened = (Option<PromptId>, Vec<std::ops::Range<usize>>);
 
@@ -67,6 +79,7 @@ impl App {
                 dialog,
             } => self.page_asked(page, id, Asked::Dialog { dialog, origin }),
             Event::DialogsReset(page) => self.questions_dialogs_reset(page),
+            Event::ChooserReset(page) => self.questions_chooser_reset(page),
             Event::Auth {
                 page,
                 id,
@@ -144,6 +157,18 @@ impl App {
         }
     }
 
+    /// `page`'s chooser no longer stands, as its document is gone; CEF gave it back.
+    fn questions_chooser_reset(&mut self, page: PageId) {
+        let questions = &mut self.browser.questions;
+        questions.state.chooser_reset(page);
+        let open_chooser = (questions.open.as_ref()).is_some_and(|open| {
+            open.question.page == page && matches!(open.question.asked, Asked::Files { .. })
+        });
+        if open_chooser {
+            self.close_open_question();
+        }
+    }
+
     /// `page` closed: its questions go; CEF gave them back.
     pub(super) fn questions_page_closed(&mut self, page: PageId) {
         self.browser.questions.state.page_closed(page);
@@ -171,7 +196,7 @@ impl App {
         if self.browser.questions.open.is_some() || !self.may_ask_now() {
             return;
         }
-        let Some(page) = self.page_wanting_keys() else {
+        let Some(page) = self.page_in_front() else {
             return;
         };
         if let Some(question) = self.browser.questions.state.take_for(page) {
@@ -188,7 +213,8 @@ impl App {
             && self.editor.preedit().is_none()
     }
 
-    /// Opens `question`'s prompt for its stage; if it cannot open, the question waits again.
+    /// Opens `question`'s prompt for its stage; if it cannot open, the question waits again, but
+    /// a chooser, which keeps its page from the keyboard, goes on as one dismissed.
     fn open_question(&mut self, question: Question<PageId>) {
         let page_host = self.page_host(question.page);
         let (prompt, sites) = match (&question.asked, &question.stage) {
@@ -261,6 +287,9 @@ impl App {
                     prompt,
                     at: std::time::Instant::now(),
                 });
+            }
+            None if matches!(question.asked, Asked::Files { .. }) => {
+                self.question_then(question.dismissed());
             }
             None => self.browser.questions.state.wait_first(question),
         }
@@ -365,8 +394,9 @@ impl App {
             (Asked::Files { .. }, Stage::Ask) => {
                 drop(engine);
                 let typed = text.unwrap_or_default();
-                files::check_off_thread(&self.waker, question.id, typed);
-                self.browser.questions.state.check(question);
+                let due = std::time::Instant::now() + files::CHECK_WAIT;
+                let check = self.browser.questions.state.check(question, due);
+                files::check_off_thread(&self.waker, check, typed);
             }
             _ => {
                 drop(engine);

@@ -26,6 +26,7 @@ pub(super) unsafe extern "C" fn on_render_process_terminated(
     let Some(page) = page else {
         return;
     };
+    super::dialogs::reset_chooser(hooks, page);
     (hooks.events)(Event::RendererGone {
         page,
         why: termination(status),

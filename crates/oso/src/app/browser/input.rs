@@ -8,7 +8,9 @@
 //!   (a prompt, a search, a menu); otherwise oso's view has it, whoever had it: a page's view
 //!   that had it and was hidden, as when its window was deleted, leaves it to the window
 //!   itself, which takes no key. CEF is told the same, so that a page's own wish to take it,
-//!   from a script or a load, is refused.
+//!   from a script or a load, is refused. A page whose file chooser is open does not have it
+//!   until the chooser ends, between oso's prompts and while a path is checked too: some pages
+//!   take the keyboard's return with no file there as a chooser cancelled (B4e).
 //! - **A click** in a page reaches oso first, as a click in oso's view would (the window layer),
 //!   and selects the page's window unless oso holds input; the keyboard follows after the event,
 //!   before the page sees the click (B3b).
@@ -125,8 +127,15 @@ impl App {
         }
     }
 
-    /// The page that should have the keyboard now, if any.
-    pub(super) fn page_wanting_keys(&self) -> Option<PageId> {
+    /// The page that should have the keyboard now, if any: the one in front, unless its file
+    /// chooser is open.
+    fn page_wanting_keys(&self) -> Option<PageId> {
+        (self.page_in_front()).filter(|page| !self.browser.questions.keeps_keys_from(*page))
+    }
+
+    /// The page the selected window shows, with nothing of oso's open that reads keys: the one
+    /// that may ask the person.
+    pub(super) fn page_in_front(&self) -> Option<PageId> {
         let (window, buffer) = self.editor.current();
         if !buffer.is_page() || self.dispatcher.page_kept_from_keys(&self.editor) {
             return None;
