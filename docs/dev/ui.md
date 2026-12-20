@@ -76,7 +76,7 @@ top rows take clicks as any other row does
   it. `oso-restart` and `oso dev`'s handoff carry every side's area as it was, but a file page's
   window (`W`), whose page is not carried; a quit forgets them, but their widths.
 - A frame splits into windows stacked (`C-x 2`) or side by side (`C-x 3`), and the new window
-  below or at the right is selected; `C-x 0` deletes the selected one, `C-x 1` the others, and `C-x o` selects the next. `C-x +` balances them, and
+  below or at the right is selected; `C-x 0` deletes the selected one, `C-x 1` the others, and `C-x o` selects the next: a session with what is docked in it is one, entered at the side used last, or gone through side by side where it is the only one (ADR 0308). `C-x +` balances them, and
   `C-x ^`, `C-x }` and `C-x {` resize ([ADR 0112](adr/0112-window-splits.md)).
 - Each window has its text area, its gutter and its modeline. Side by side windows are parted
   by a column with a thin line in its middle.
@@ -173,6 +173,9 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   cursors to its buffer's ends: they set the mark there first, and put the line in the window's
   middle. `C-M-S-l` recenters it as `C-l` does. Its cursors move into view, as `C-v` moves them,
   and the selected window stays selected. With one window they say "No other window to scroll".
+  Of a session it is the conversation, also from its composer, its card or its other docked lines. In a
+  composer that shows its whole draft, `C-v` and `M-v` scroll the conversation too (ADR 0308, "Between the
+  composer and the conversation, as amended").
 - `C-x <` scrolls the text left by the window's width less 2 columns, and `C-x >` scrolls it
   right; with N, N columns. Going left stops once the widest row in view shows its end. Cursors
   move into view. A cursor on a line too short to reach the view goes to the line's end, and the
@@ -2303,7 +2306,7 @@ a switch made with its command stands until that setting changes in the file
   read, `34 of 202 rows read`. In a narrow window it takes 2 or 3 rows, with every answer, and says
   `34/202 read`, the tool's name cut if it must be. What is under
   the float does not count as read. Point goes there by `C-c C-j` (in the
-  transcript and the composer), `C-x o` or a click, never by itself (ADR 0315): what the person
+  transcript and the composer), a click, or `C-x o` where the session is the only window or point was there last, never by itself (ADR 0315): what the person
   types meanwhile is theirs, and a letter in the composer is text.
   A block taller than its window shows its head
   first. `y` allows once all of it was read, half a second each view; before that it shows what was

@@ -13,7 +13,9 @@
   composer, as amended", below. Amended by 0326
   (the edge's accent and width while the composer has the keys) and by 0327 (2026-12-20: its width, and
   what the row above it and the mark of the rows below say). "A mark of the rows below the view, as
-  amended" amended by "The mark is an arrow alone, as amended" (2026-12-20), below.
+  amended" amended by "The mark is an arrow alone, as amended" (2026-12-20), below. `C-x o`, and what
+  `C-v` and `C-M-v` scroll from the composer, by "Between the composer and the conversation, as amended"
+  (2026-12-19), below.
 - Date: 2026-12-13
 
 ## Context
@@ -635,3 +637,40 @@ composer answered a plan's card (ADR 0180), so that the first letter of a messag
 - **`C-c y` approves a plan that was all read,** as `y` on the card
   ([ADR 0182](0182-a-native-sessions-requests-in-its-conversation.md), "Reading"). Before, it turns the card
   to what was not, and the row says `C-c y read on`.
+
+## Between the composer and the conversation, as amended
+
+The author's choices of 2026-12-19. To read back while writing, point had to leave the composer, and
+`C-x o` to a file beside a session and back went through each of the session's windows.
+
+- **`C-v` and `M-v` in the composer scroll the conversation** while the whole draft is in view, and so do
+  `<next>` and `<prior>`, which run the same commands, with the same arguments. Point stays in the draft.
+  A draft taller than its window scrolls itself, as before.
+- **`C-M-v` and the other `-other-window` commands** ([ADR 0190](0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md)),
+  from the composer, the card, a request's line or the to-do line, act on the conversation it is docked in,
+  whatever the draft's height. From another window, a session's is its conversation, also where its
+  composer was used last. From the conversation with no other window open, they act on what `C-x o` goes
+  to, as before.
+- **`C-x o` counts a session as one stop:** its conversation and all that is docked in it. It comes back to
+  the side used last. A side that went since, as a card answered or a composer hidden, gives way to the one
+  used before it, and at last to the conversation. A session shown in two windows is two stops: what is
+  docked is in the one selected last, so `C-x o` comes to the conversation in each.
+- **Where the session is the only stop,** `C-x o` goes through its sides as before: the conversation, the
+  to-do line, the card or the request's line, the composer.
+- **So with another window open, `C-x o` no longer walks onto a card, a request's line or the to-do line
+  where point was not last.** `C-c C-j`, a click and `windmove` go there, as before.
+- **`C-p` and `C-n` do not cross** between the two. `i` and `C-c C-o` are as they were.
+- **The other commands on windows are unchanged** ([ADR 0170](0170-docked-windows-under-a-sessions-transcript.md),
+  "Selecting and input"): `C-x 0`, `C-x 1`, the splits and what is shown in another window act on the
+  conversation's window, and `windmove` and a click go to each window.
+- **What counts as read is unchanged** ([ADR 0182](0182-a-native-sessions-requests-in-its-conversation.md),
+  "Reading"): a row scrolled into view from the composer is read by the same rule as one the wheel brought
+  there, with the composer selected.
+- **An agent's `other-window`** that comes to a composer used last is undone, as any of its moves into a
+  docked window is. While a request waits in the session in front, none of its commands runs, so it
+  scrolls no conversation with one.
+- **A keyboard macro** runs the same commands, so its `C-x o` goes by the side used last as it runs.
+
+`editor/windows/step.rs` in oso-core carries it out. `Editor::next_window` is the window the
+`-other-window` commands act on, no longer always the one `C-x o` selects, and
+`Editor::conversation_scrolled` is new.

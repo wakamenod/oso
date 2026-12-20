@@ -4671,8 +4671,6 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::balance_windows(&mut self) -> bool
 pub fn oso_core::editor::Editor::delete_other_windows(&mut self) -> bool
 pub fn oso_core::editor::Editor::delete_window(&mut self) -> core::result::Result<(), oso_core::editor::SoleWindow>
-pub fn oso_core::editor::Editor::next_window(&self) -> core::option::Option<oso_core::window::WindowId>
-pub fn oso_core::editor::Editor::other_window(&mut self, isize)
 pub fn oso_core::editor::Editor::resize_window(&mut self, oso_core::frame::Way, isize) -> core::result::Result<(), oso_core::editor::CannotResize>
 pub fn oso_core::editor::Editor::select_window(&mut self, oso_core::window::WindowId)
 pub fn oso_core::editor::Editor::selected_window(&self) -> usize
@@ -4844,6 +4842,10 @@ pub fn oso_core::editor::Editor::start_save(&mut self) -> core::result::Result<b
 pub fn oso_core::editor::Editor::start_save_of(&mut self, oso_core::buffer::BufferId) -> core::result::Result<bool, oso_core::editor::SaveRefused>
 pub fn oso_core::editor::Editor::start_save_over(&mut self) -> core::result::Result<bool, oso_core::editor::SaveRefused>
 pub fn oso_core::editor::Editor::take_save_jobs(&mut self) -> alloc::vec::Vec<oso_core::editor::SaveJob>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::conversation_scrolled(&self) -> core::option::Option<oso_core::window::WindowId>
+pub fn oso_core::editor::Editor::next_window(&self) -> core::option::Option<oso_core::window::WindowId>
+pub fn oso_core::editor::Editor::other_window(&mut self, isize)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::copy_to_register(&mut self, char, impl core::iter::traits::collect::IntoIterator<Item = core::ops::range::Range<usize>>, core::option::Option<oso_core::kill::Direction>, bool) -> core::result::Result<(), oso_core::editor::RegisterError>
 pub fn oso_core::editor::Editor::insert_register(&mut self, char, bool) -> core::result::Result<(), oso_core::editor::RegisterError>

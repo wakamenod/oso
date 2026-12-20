@@ -1,6 +1,6 @@
 # 0170. Docked windows under a session's transcript
 
-- Status: Accepted, amended by 0180, 0182, 0300, 0304, 0305, 0307 and 0308 (the composer floats over the transcript, reversing this ADR's choice of a dock over a float, by the author, 2026-12-13); "An empty composer's placeholder, as amended" (2026-11-24); "The composer's rules, as amended" (2026-11-24); "The composer's padding and the footer, as amended" (2026-11-24); a composer's draft is carried over a restart, by ADR 0165's "Drafts across `oso-restart`, as amended" (2026-12-15); an empty composer's placeholder names no key, and the footer is inside the composer's float while it shows, by ADR 0308's "One row under its text, as amended" (2026-12-19)
+- Status: Accepted, amended by 0180, 0182, 0300, 0304, 0305, 0307 and 0308 (the composer floats over the transcript, reversing this ADR's choice of a dock over a float, by the author, 2026-12-13); "An empty composer's placeholder, as amended" (2026-11-24); "The composer's rules, as amended" (2026-11-24); "The composer's padding and the footer, as amended" (2026-11-24); a composer's draft is carried over a restart, by ADR 0165's "Drafts across `oso-restart`, as amended" (2026-12-15); an empty composer's placeholder names no key, and the footer is inside the composer's float while it shows, by ADR 0308's "One row under its text, as amended" (2026-12-19); `C-x o` takes a host and its docks as one stop beside another window, by ADR 0308's "Between the composer and the conversation, as amended" (2026-12-19)
 - Date: 2026-11-22
 
 ## Context
@@ -112,7 +112,10 @@ The facts it builds on (`frame`, `window`, `draw`):
 
 - **`C-x o`** steps through the windows in the layout's order: a host, then its docks top to
   bottom, then the next tiled window. `C-x 1` keeps the selected window's host and that host's
-  docks.
+  docks. Amended on 2026-12-19: only where the host is the only stop. Beside another window, a host and
+  its docks are one stop, entered at the one used last
+  ([ADR 0308](0308-the-composer-floats-over-the-transcript.md), "Between the composer and the conversation,
+  as amended").
 - **The tree's commands act on the host,** as they act on the tree's window while the side
   window is selected (ADR 0121), and select it: from a docked window, a split splits its host,
   `C-x 1` keeps the host, `C-x 0` deletes the host (and, in the only window, changes nothing),

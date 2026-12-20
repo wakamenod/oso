@@ -404,6 +404,46 @@ fn the_composers_chords_answer_a_call_and_leave_the_draft() {
     let _ = app.exchange("exit", None);
 }
 
+/// What `M-v` and `C-v` in the composer bring into view of a call is read as what any scroll does, half a
+/// second a view, and `C-c y` then allows it (ADR 0182, "Reading"; ADR 0308).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_call_is_read_by_scrolling_from_the_composer() {
+    let (flow, mut app) = asking("native-request-scrolled");
+    app.send_keys("i");
+    app.wait_for("the composer", in_composer);
+    app.send_keys(&keys("a draft"));
+    let before = draft(&app.state());
+    asks(&flow, &mut app, "ask", Keyboard::Plain);
+    request(&mut app, "the edit's block");
+    assert_ne!(app.state()["request"]["allows"], true);
+    let started = Instant::now();
+    let pages = ["M-v"; 10].into_iter().chain(["C-v"; 10]).cycle();
+    for key in pages {
+        if app.state()["request"]["allows"] == true {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(90), "not read");
+        app.send_keys(key);
+        thread::sleep(Duration::from_millis(700));
+    }
+    assert_eq!(draft(&app.state()), before);
+    answer(&mut app, "C-c y");
+    let state = app.wait_for("the edit allowed", |state| !docked(state));
+    assert_eq!(draft(&state), before);
+    // The fake says what it was told once both calls are answered.
+    asks(&flow, &mut app, "ask2", Keyboard::Plain);
+    request(&mut app, "the command's block");
+    answer(&mut app, "C-c d");
+    app.wait_for("the command denied", |state| !docked(state));
+    assert_eq!(
+        answers(&flow)[0],
+        json!({"behavior": "allow", "updatedInput": edit()})
+    );
+    flow.scratch.write("go", b"0");
+    let _ = app.exchange("exit", None);
+}
+
 /// A chord begun on a call the CLI withdraws answers not the one that takes its place, with point in
 /// the composer all along (ADR 0308).
 #[test]

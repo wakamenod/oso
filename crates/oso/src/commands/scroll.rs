@@ -16,7 +16,7 @@ use oso_core::window::{Recenter, WindowId};
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "scroll-up-command",
-        doc: "Scroll the text up by a screen, keeping 2 lines of context.\n\nWith a numeric argument N, scroll N lines (down if N is negative), and with `C-u -` alone a screen down. Point moves to the top line if it would leave the window. When the end of the buffer cannot scroll further up, signal \"End of buffer\".",
+        doc: "Scroll the text up by a screen, keeping 2 lines of context.\n\nWith a numeric argument N, scroll N lines (down if N is negative), and with `C-u -` alone a screen down. Point moves to the top line if it would leave the window. When the end of the buffer cannot scroll further up, signal \"End of buffer\".\n\nIn a session's composer whose whole message is in view, scroll the conversation instead.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: scroll_up_command,
@@ -24,7 +24,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "scroll-down-command",
-        doc: "Scroll the text down by a screen, keeping 2 lines of context.\n\nWith a numeric argument N, scroll N lines (up if N is negative), and with `C-u -` alone a screen up. Point moves to the bottom line if it would leave the window. At the start of the buffer, signal \"Beginning of buffer\".",
+        doc: "Scroll the text down by a screen, keeping 2 lines of context.\n\nWith a numeric argument N, scroll N lines (up if N is negative), and with `C-u -` alone a screen up. Point moves to the bottom line if it would leave the window. At the start of the buffer, signal \"Beginning of buffer\".\n\nIn a session's composer whose whole message is in view, scroll the conversation instead.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: scroll_down_command,
@@ -56,7 +56,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "scroll-other-window",
-        doc: "Scroll the next window up by a screen, as `scroll-up-command` scrolls the selected one.\n\nThe next window is the one `other-window` would select. With a numeric argument N, scroll N lines (down if N is negative), and with `C-u -` alone a screen down. Its cursors move into view. With only one window, signal \"No other window to scroll\".",
+        doc: "Scroll the next window up by a screen, as `scroll-up-command` scrolls the selected one.\n\nThe next window is the one `other-window` would select; of a session, its conversation, and from what is docked under one, that conversation. With a numeric argument N, scroll N lines (down if N is negative), and with `C-u -` alone a screen down. Its cursors move into view. With only one window, signal \"No other window to scroll\".",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: scroll_other_window,
@@ -153,6 +153,13 @@ fn screen_or_count(args: Args) -> By {
     }
 }
 
+/// Scrolls the selected window by `by`, or, in a composer that shows all of its draft, the
+/// conversation it is docked in, which keeps point where the person writes (ADR 0308).
+fn scroll_here(ctx: &mut Ctx<'_>, by: By) -> Result<(), CommandError> {
+    let conversation = ctx.editor.conversation_scrolled();
+    scroll_by(ctx, conversation, by)
+}
+
 /// Scrolls the selected window, or `other`, by `by`, as [`scroll`] does; a screen is in pixels
 /// where its rows have blocks among them (ADR 0246).
 fn scroll_by(ctx: &mut Ctx<'_>, other: Option<WindowId>, by: By) -> Result<(), CommandError> {
@@ -173,11 +180,11 @@ fn scroll_by(ctx: &mut Ctx<'_>, other: Option<WindowId>, by: By) -> Result<(), C
 }
 
 fn scroll_up_command(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    scroll_by(ctx, None, screen_or_count(args))
+    scroll_here(ctx, screen_or_count(args))
 }
 
 fn scroll_down_command(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    scroll_by(ctx, None, screen_or_count(args).back())
+    scroll_here(ctx, screen_or_count(args).back())
 }
 
 /// Where `C-l` puts point's line: the middle, then the top and the bottom on repeats, or the
@@ -210,7 +217,8 @@ fn scroll_down_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     scroll(ctx, args.count().saturating_neg())
 }
 
-/// The window `C-x o` would select, which the `-other-window` commands act on.
+/// The window the `-other-window` commands act on: the next in `C-x o`'s order, a session's being its
+/// conversation, as it is from what is docked in one (ADR 0308).
 fn other_window(ctx: &Ctx<'_>) -> Result<WindowId, CommandError> {
     (ctx.editor.next_window()).ok_or_else(|| CommandError::new("No other window to scroll"))
 }
@@ -349,7 +357,9 @@ fn scroll_right(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 #[cfg(test)]
 mod tests {
     use crate::commands::tests::{cursor, editor, run};
-    use oso_core::command::{Args, Effects};
+    use oso_core::buffer::{Buffer, Mode};
+    use oso_core::command::{Args, Effects, Prefix};
+    use oso_core::window::DockSlot;
 
     #[test]
     fn screens_scroll_and_move_the_cursor_into_view() {
@@ -410,5 +420,70 @@ mod tests {
             run(&mut editor, "scroll-up-line", Args::NONE),
             (Err("End of buffer".into()), Effects::default())
         );
+    }
+
+    /// In a composer, the screen commands scroll the conversation while the whole draft is in view, and
+    /// point stays; a taller draft scrolls itself, and the other window's is the conversation still.
+    #[test]
+    fn a_composers_screens_scroll_the_conversation_while_its_draft_fits() {
+        let text: String = (0..200).map(|i| format!("{i:03}\n")).collect();
+        let mut editor = editor("");
+        editor.set_frame_size(oso_core::frame::FrameSize {
+            rows: 30,
+            columns: 80,
+        });
+        let host = editor.add_native_session_buffer("*claude: s*");
+        editor.set_internal_text(host, &text);
+        editor.show(host);
+        let mut draft = Buffer::from_text("*compose: s*", "a draft");
+        assert!(draft.set_mode(Mode::Composer));
+        let draft = editor.add_buffer(draft);
+        editor.set_dock(host, DockSlot::Composer, Some(draft));
+        let conversation = editor.window().id();
+        let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
+        let top =
+            |editor: &oso_core::editor::Editor, id| editor.window_by_id(id).unwrap().scroll().start;
+        while run(&mut editor, "scroll-down-command", Args::NONE)
+            .0
+            .is_ok()
+        {}
+        assert_eq!(top(&editor, conversation), 0);
+        editor.select_window(composer);
+
+        let mut last = top(&editor, conversation);
+        for (name, args, down) in [
+            ("scroll-up-command", Args::NONE, true),
+            ("scroll-up-command", Args::numeric(3), true),
+            ("scroll-other-window", Args::NONE, true),
+            ("scroll-down-command", Args::NONE, false),
+            (
+                "scroll-up-command",
+                Args::with_prefix(Some(Prefix::Negative)),
+                false,
+            ),
+            ("scroll-up-command", Args::NONE, true),
+            ("scroll-other-window-down", Args::NONE, false),
+        ] {
+            let (result, effects) = run(&mut editor, name, args);
+            assert!(result.is_ok() && effects.redraw, "{name}: {result:?}");
+            let now = top(&editor, conversation);
+            assert_eq!(now > last, down, "{name}: {last} to {now}");
+            assert_eq!((editor.window().id(), cursor(&editor)), (composer, 0));
+            assert_eq!(top(&editor, composer), 0, "{name}");
+            last = now;
+        }
+        // Taller than its window, it scrolls itself.
+        let long = "word\n".repeat(40);
+        let typed = oso_core::buffer::Replacement {
+            range: 0..0,
+            text: &long,
+        };
+        editor.apply_edits(draft, &[typed]).unwrap();
+        let last = top(&editor, conversation);
+        let _ = run(&mut editor, "scroll-up-command", Args::NONE);
+        assert!(top(&editor, composer) > 0);
+        assert_eq!(top(&editor, conversation), last);
+        let _ = run(&mut editor, "scroll-other-window", Args::NONE);
+        assert!(top(&editor, conversation) > last, "the conversation still");
     }
 }
