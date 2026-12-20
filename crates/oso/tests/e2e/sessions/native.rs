@@ -638,6 +638,8 @@ mod hosted_host_killed;
 #[cfg(target_os = "macos")]
 mod hosted_orphan_timeout;
 #[cfg(target_os = "macos")]
+mod hosted_replaced;
+#[cfg(target_os = "macos")]
 mod hosted_restart;
 #[cfg(target_os = "macos")]
 mod hosted_send_while_attaching;

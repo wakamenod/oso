@@ -244,6 +244,29 @@ impl Editor {
             .filter(|(_, buffer)| buffer.is_native_session() && buffer.has_background_work())
             .map(|(id, _)| *id)
     }
+
+    /// Notes whether the new oso of the last `oso-restart` could not attach the host of the
+    /// native session shown in buffer `id`: a restart then ends the session's process, and with
+    /// it the background work `oso-restart` asks about first (ADR 0312, "The hosts looked at
+    /// before a restart, as amended"). It holds until the process ends. Nothing happens to
+    /// another buffer.
+    pub fn set_session_unattachable(&mut self, id: BufferId, unattachable: bool) {
+        if let Some(buffer) = self
+            .buffer_mut(id)
+            .filter(|buffer| buffer.is_native_session())
+        {
+            buffer.set_unattachable(unattachable);
+        }
+    }
+
+    /// The native session buffers whose process runs and whose host the new oso of the last
+    /// `oso-restart` could not attach, in the order they were made.
+    pub fn unattachable_sessions(&self) -> impl Iterator<Item = BufferId> + '_ {
+        self.buffers
+            .iter()
+            .filter(|(_, buffer)| buffer.is_native_session() && buffer.is_unattachable())
+            .map(|(id, _)| *id)
+    }
 }
 
 /// Whether the session flags of a terminal (ADR 0121, 0132, 0133) apply to `buffer`: a

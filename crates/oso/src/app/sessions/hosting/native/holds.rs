@@ -16,7 +16,8 @@
 //! and ends by itself in seconds: a start, an interrupt, a switch, a stop, a send that waits,
 //! a side question (`/btw`) under way, and a control request oso sent that is not answered.
 //! A message queued holds it too, as no restart carries a queue: it goes once the turn ends
-//! (section 3, amended).
+//! (section 3, amended). One whose host the new oso cannot attach is ended first, alone: its own
+//! turn or card holds the restart (ADR 0312, "The hosts looked at before a restart, as amended").
 
 use std::collections::HashSet;
 
@@ -25,6 +26,7 @@ use oso_core::buffer::BufferId;
 use super::Native;
 use crate::app::App;
 use crate::sessions::native::control::Control;
+use crate::sessions::worker::SessionKey;
 
 /// What a native session is doing, as far as a restart is concerned.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -95,15 +97,33 @@ impl App {
     /// Whether any native session holds an `oso-restart` back, with nothing allocated: for
     /// the look before each wait of the loop, while a restart waits. O(buffers + sessions).
     pub(in crate::app) fn natives_hold_restart(&self) -> bool {
-        // A busy buffer runs (`Buffer::is_busy`), so it is a live session's.
         let switches = &self.hosting.natives.switches;
         let stopping = |key| self.watch.is_hung_up(key);
-        let carries = self.restart_carries_next();
         // A TUI being taken back natively holds it too (part 4d-2).
         (self.hosting.natives.map.iter()).any(|(key, native)| {
-            Doing::of(native, false, stopping(*key), switches.under_way(*key)).holds(carries)
+            // Read only where it holds: a session carried running goes on with its turn.
+            let carries = self.restart_carries(*key);
+            let busy = !carries && (self.editor.buffer(native.buffer)).is_some_and(|b| b.is_busy());
+            Doing::of(native, busy, stopping(*key), switches.under_way(*key)).holds(carries)
         }) || switches.any()
-            || (!carries && self.editor.busy_native_sessions().next().is_some())
+    }
+
+    /// The process ID of the host native session `key`'s process runs through, if it does.
+    pub(in crate::app) fn native_host(&self, key: SessionKey) -> Option<u32> {
+        #[cfg(unix)]
+        return (self.hosting.natives.map.get(&key)?.stream.as_ref()?).host_pid();
+        #[cfg(not(unix))]
+        {
+            let _ = key;
+            None
+        }
+    }
+
+    /// Native session `key`'s buffer, if its process runs.
+    pub(in crate::app) fn running_native_buffer(&self, key: SessionKey) -> Option<BufferId> {
+        (self.hosting.natives.map.get(&key))
+            .filter(|native| native.stream.is_some())
+            .map(|native| native.buffer)
     }
 
     /// The buffers of the native sessions an `oso-restart` waits for, in the order they were
@@ -114,12 +134,12 @@ impl App {
         }
         let busy: HashSet<BufferId> = self.editor.busy_native_sessions().collect();
         let switches = &self.hosting.natives.switches;
-        let carries = self.restart_carries_next();
         let mut holding: Vec<BufferId> = (self.hosting.natives.map.iter())
             .filter(|(key, native)| {
                 let (stopping, switching) =
                     (self.watch.is_hung_up(**key), switches.under_way(**key));
-                Doing::of(native, busy.contains(&native.buffer), stopping, switching).holds(carries)
+                Doing::of(native, busy.contains(&native.buffer), stopping, switching)
+                    .holds(self.restart_carries(**key))
             })
             .map(|(_, native)| native.buffer)
             .collect();

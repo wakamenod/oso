@@ -31,6 +31,9 @@ use crate::channel::wire::{MAX_LINE, read_line_within};
 /// terminal library it reads terminals with, and `native_pipes: 1` if it takes running native
 /// sessions over with their pipes (ADR 0281).
 pub const HELLO: &str = "hello";
+/// Asks whether the new instance could attach the hosts named with this line, before the export
+/// (ADR 0312, "The hosts looked at before a restart, as amended").
+pub const LOOK_HOSTS: &str = "look-hosts";
 /// A piece of a carried text, for the import that follows (ADR 0090).
 pub const STAGE_PIECE: &str = "stage-piece";
 /// The state to take over.

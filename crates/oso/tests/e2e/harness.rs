@@ -220,18 +220,18 @@ impl App {
     /// it, and never among the real ones, its clipboard is in memory, and it reads no
     /// configuration file.
     pub fn start(file: Option<&Path>, cwd: &Path) -> Self {
-        Self::launch(file, cwd, None, &[], None)
+        Self::launch(&oso(), file, cwd, None, &[], None)
     }
 
     /// [`App::start`], with the watchdog taking an event that runs for `hang_after` for a
     /// hang, not one of 5 s (ADR 0279).
     pub fn start_with_hang_after(cwd: &Path, hang_after: Duration) -> Self {
-        Self::launch(None, cwd, None, &[], Some(hang_after))
+        Self::launch(&oso(), None, cwd, None, &[], Some(hang_after))
     }
 
     /// [`App::start`], reading the configuration from `config` (ADR 0108).
     pub fn start_with_config(file: Option<&Path>, cwd: &Path, config: &Path) -> Self {
-        Self::launch(file, cwd, Some(config), &[], None)
+        Self::launch(&oso(), file, cwd, Some(config), &[], None)
     }
 
     /// [`App::start_with_config`], with the variables `set` set in the instance's
@@ -241,7 +241,7 @@ impl App {
         config: &Path,
         set: &[(&str, &std::ffi::OsStr)],
     ) -> Self {
-        Self::launch(None, cwd, Some(config), set, None)
+        Self::launch(&oso(), None, cwd, Some(config), set, None)
     }
 
     /// [`App::start_with_config_and_env`], visiting `file`.
@@ -251,10 +251,24 @@ impl App {
         config: &Path,
         set: &[(&str, &std::ffi::OsStr)],
     ) -> Self {
-        Self::launch(Some(file), cwd, Some(config), set, None)
+        Self::launch(&oso(), Some(file), cwd, Some(config), set, None)
+    }
+
+    /// [`App::start_with_config_and_env`], of the copy `oso` of the binary, whose host beside it
+    /// a flow replaces.
+    #[cfg(target_os = "macos")]
+    pub fn start_copy_with_config_and_env(
+        oso: &Path,
+        cwd: &Path,
+        config: &Path,
+        set: &[(&str, &std::ffi::OsStr)],
+    ) -> Self {
+        let oso = Executable::absolute(oso.to_owned()).expect("the copy is there");
+        Self::launch(&oso, None, cwd, Some(config), set, None)
     }
 
     fn launch(
+        oso: &Executable,
         file: Option<&Path>,
         cwd: &Path,
         config: Option<&Path>,
@@ -276,7 +290,7 @@ impl App {
             file.iter()
                 .flat_map(|file| [OsString::from("--"), file.into()]),
         );
-        let mut process = Process::start(&args, cwd, set);
+        let mut process = Process::start(oso, &args, cwd, set);
         let (dir, stream) = process.connect();
         stream
             .set_read_timeout(Some(TIMEOUT))
@@ -1076,7 +1090,12 @@ struct Process {
 }
 
 impl Process {
-    fn start(args: &[OsString], cwd: &Path, set: &[(&str, &std::ffi::OsStr)]) -> Self {
+    fn start(
+        oso: &Executable,
+        args: &[OsString],
+        cwd: &Path,
+        set: &[(&str, &std::ffi::OsStr)],
+    ) -> Self {
         compositor_is_there();
         // Its state in the flow's own directory, beside its emergency copies, never the
         // person's: the sessions it remembers, its spaces and its reviews' copies (ADR 0146).
@@ -1091,7 +1110,7 @@ impl Process {
             .find(|(name, _)| *name == RUNTIME_VARIABLE)
             .map(|(_, path)| PathBuf::from(path));
         let mut child = spawn(&Spawn {
-            executable: &oso(),
+            executable: oso,
             args,
             cwd: Some(cwd),
             project: None,
@@ -1755,7 +1774,7 @@ fn utc(now: Duration) -> String {
 }
 
 /// What `program`, found on `PATH`, prints with `args`, or why it could not be run.
-fn output_of(program: &str, args: &[&str]) -> Result<String, String> {
+pub fn output_of(program: &str, args: &[&str]) -> Result<String, String> {
     let executable = Executable::from_path(program, None).map_err(|e| e.to_string())?;
     let args: Vec<OsString> = args.iter().map(OsString::from).collect();
     let output = spawn(&Spawn {

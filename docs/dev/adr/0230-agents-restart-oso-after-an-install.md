@@ -1,6 +1,6 @@
 # 0230. Agents restart oso after an install
 
-- Status: Accepted
+- Status: Accepted, amended by 0312 (2026-12-19: what a restart would end)
 - Date: 2026-12-06
 
 ## Context
@@ -89,6 +89,12 @@ oso that runs it. A restart no one is asked about would end that guard.
   without asking, read as `agents_start_without_asking` is: from `config.toml` only, at oso's
   start only (a later change says "applies from the next start"), and never from a file other
   users in a group can change. At start with it on, `*Messages*` says so.
+- *Amended 2026-12-19 (built 2026-12-20):* the background work a restart would end includes that
+  of a session whose host an earlier restart's new oso could not attach ([ADR
+  0312](0312-a-host-per-native-session-that-outlives-oso.md), "The hosts looked at before a
+  restart, as amended"). A call that asks names it, and one that would go without asking is
+  refused, naming it. A restart that first finds it after its reply stays here, and says so in the
+  echo area only.
 - **Without asking only when every rule holds,** else the call asks:
   - the caller is a session the person started, by a key or a `y` (ADR 0135, Q3);
   - **(i)** a file other than the one this instance came from is in its binary's place, so

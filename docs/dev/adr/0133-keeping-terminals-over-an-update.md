@@ -449,3 +449,7 @@ to its program), and the busy state kept as a session's turn and a terminal's jo
   drops a draft, only a new instance that said `native_drafts: 1` in its hello, or in `oso dev`'s
   `version`, is sent the field; to any other, a composer that holds text refuses the restart, as
   before, the old instance keeping it.
+- **`host_looks` (2026-12-20), as amended.** A key of the new instance's hello, and an ask
+  of it, `look-hosts`, before the export (ADR 0312, "The hosts looked at before a restart, as
+  amended"). The state gains nothing, so its version stays. A new instance that does not say it is
+  not asked.

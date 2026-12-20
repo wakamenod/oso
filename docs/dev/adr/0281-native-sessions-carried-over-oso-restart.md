@@ -186,6 +186,13 @@ its background work go on. `--resume` stays only as the fallback.
   take a running session over: oso-restart waits for claude: NAME to be idle". Once idle, it
   restarts the way of today (part 4c): ends, carries `native_resumes`, and the new one resumes.
   With no native session running, it restarts at once.
+  - *Amended 2026-12-19 (the author's choice; built 2026-12-20):* a new oso that says
+    `host_looks` looks at each host before the export, and may find that it cannot attach some.
+    The fallback is then each such session's, not every session's: it alone is waited for, ended
+    and resumed, and the others go over as they run ([ADR
+    0312](0312-a-host-per-native-session-that-outlives-oso.md), "The hosts looked at before a
+    restart, as amended"). A new oso that does not say `native_pipes` or `session_hosts` still has
+    all of them ended, as above.
   - *Amended 2026-12-12 (`oso dev`'s order; the author's choice):* `oso dev`'s supervisor asks
     the new instance's `version` before the export, and a new instance that does not say
     `native_pipes` gets the sessions as today, without the wait for idle: the export carries

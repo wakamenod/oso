@@ -17,6 +17,16 @@ use super::{Buffer, Mode};
 use crate::diagnostic::Severity;
 use crate::secret::Verdict;
 
+/// What a restart would do to a native session's process.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Native {
+    /// It runs background work, such as a shell its tools left running, which ends with it
+    /// (ADR 0165, part 4b).
+    background: bool,
+    /// The new oso of the last `oso-restart` could not attach its host (ADR 0312).
+    unattachable: bool,
+}
+
 /// What a buffer's modeline says after its mode, as its host sets it.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Notes {
@@ -65,9 +75,11 @@ impl Buffer {
     }
 
     pub(crate) fn set_running(&mut self, running: bool) {
+        // What was found of its process's host says nothing of another process's.
+        self.native.unattachable &= running && self.running;
         self.running = running;
         if !running {
-            (self.job, self.turn, self.background) = (false, false, false);
+            (self.job, self.turn, self.native.background) = (false, false, false);
         }
     }
 
@@ -92,11 +104,21 @@ impl Buffer {
     /// Whether a native session's process runs background work, as the host last said: never
     /// once it ended.
     pub(crate) fn has_background_work(&self) -> bool {
-        self.running && self.background
+        self.running && self.native.background
     }
 
     pub(crate) fn set_background(&mut self, background: bool) {
-        self.background = background;
+        self.native.background = background;
+    }
+
+    /// Whether a native session's process runs through a host that the new oso of the last
+    /// restart could not attach, as the host last said: never once it ended.
+    pub(crate) fn is_unattachable(&self) -> bool {
+        self.running && self.native.unattachable
+    }
+
+    pub(crate) fn set_unattachable(&mut self, unattachable: bool) {
+        self.native.unattachable = unattachable;
     }
 
     pub(crate) fn set_mode_note(&mut self, note: String) {

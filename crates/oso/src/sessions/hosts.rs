@@ -34,6 +34,7 @@ use crate::sessions::registry::{self, Entry};
 use crate::sessions::spaces::stored::is_plain;
 
 pub mod cli;
+pub mod restart_look;
 #[cfg(test)]
 mod tests;
 

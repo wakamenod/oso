@@ -9,6 +9,9 @@
 //! The order, in [`hand_over`], can be tested without processes:
 //! 1. The new instance says [`HELLO`] within [`START_TIME`], naming the state versions it
 //!    reads, which must hold this one's; otherwise it is stopped.
+//!    If it said `host_looks`, it is then asked whether it could attach each host this one has
+//!    (ADR 0312, "The hosts looked at before a restart, as amended"). With one it could not, it
+//!    is stopped, and the UI thread ends that session and starts the restart again.
 //! 2. The UI thread exports the state, the terminals stopping their reads; its pieces go over
 //!    the pair, then the state, which the new instance answers once its files are judged.
 //!    Any failure until then stops the new instance, and this one reads its terminals again.
@@ -37,7 +40,8 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::fds::Fd;
-use super::pair::{SESSIONS_A_LINE, STAGE_PIECE, TAKE_MASTERS, TAKE_PIPES, TAKE_STATE};
+use super::host_looks::{self, Look};
+use super::pair::{LOOK_HOSTS, SESSIONS_A_LINE, STAGE_PIECE, TAKE_MASTERS, TAKE_PIPES, TAKE_STATE};
 use super::{Op, STATE_VERSION};
 
 /// How long the new instance may take to start and say [`HELLO`].
@@ -73,6 +77,10 @@ pub struct Hello {
     /// It takes the drafts of native sessions' composers: it said `native_drafts: 1` (ADR 0165,
     /// "Drafts across `oso-restart`"). Anything else, or nothing, is no.
     pub native_drafts: bool,
+    /// It says whether it could attach the hosts it is asked about: it said `host_looks: 1` (ADR
+    /// 0312, "The hosts looked at before a restart, as amended"). Anything else, or nothing, is
+    /// no.
+    pub host_looks: bool,
 }
 
 /// This instance's own UI thread, as the restart asks it.
@@ -85,6 +93,9 @@ pub trait Here {
     /// The restart is over and this instance stays: its terminals read again, the agent
     /// channel comes back if it was on, and `why` is said.
     fn stays(&mut self, why: String);
+    /// The new instance was stopped, with nothing exported, as it could not attach `hosts`:
+    /// their sessions end, and the restart starts again.
+    fn cannot_attach(&mut self, hosts: Vec<u32>);
 }
 
 /// The new instance, over the pair.
@@ -112,12 +123,15 @@ pub enum Ended {
     Replaced,
     /// The new instance was stopped before it took anything, and this one stays.
     Stopped(String),
+    /// The new instance was stopped before the export, as it could not attach these hosts. The
+    /// caller tells [`Here::cannot_attach`], once nothing of this start is left.
+    CannotAttach(Vec<u32>),
     /// The new instance took the state but this one stays, so it was told to [`STAY`].
     Stayed(String),
 }
 
 /// Hands this instance's state, texts and terminals to the new instance, in the order the
-/// module says, and tells `here` if it stays.
+/// module says, and tells `here` if it stays, but for [`Ended::CannotAttach`].
 pub fn hand_over(here: &mut impl Here, there: &mut impl There) -> Ended {
     let ended = order(here, there);
     match &ended {
@@ -126,6 +140,7 @@ pub fn hand_over(here: &mut impl Here, there: &mut impl There) -> Ended {
             there.stop();
             here.stays(why.clone());
         }
+        Ended::CannotAttach(_) => there.stop(),
         Ended::Stayed(why) => {
             there.stay();
             here.stays(why.clone());
@@ -134,18 +149,16 @@ pub fn hand_over(here: &mut impl Here, there: &mut impl There) -> Ended {
     ended
 }
 
+/// The new instance was stopped, nothing taken, as `why` says.
+fn stopped(why: String) -> Ended {
+    Ended::Stopped(format!("the new oso did not take over: {why}"))
+}
+
 fn order(here: &mut impl Here, there: &mut impl There) -> Ended {
-    let stopped = |why: String| Ended::Stopped(format!("the new oso did not take over: {why}"));
-    let hello = match there.hello() {
+    let hello = match greeted(here, there) {
         Ok(hello) => hello,
-        Err(why) => return stopped(why),
+        Err(ended) => return ended,
     };
-    if !(hello.versions.0..=hello.versions.1).contains(&STATE_VERSION) {
-        return stopped(format!(
-            "it reads states {} to {}, and this one writes {STATE_VERSION}",
-            hello.versions.0, hello.versions.1
-        ));
-    }
     let (state, _) = match here.ask(Op::ExportState {
         library: Some(hello.library.unwrap_or_default()),
         native_pipes: hello.native_pipes,
@@ -213,6 +226,49 @@ fn order(here: &mut impl Here, there: &mut impl There) -> Ended {
         Ok(()) => Ended::Replaced,
         Err(why) => Ended::Stayed(why),
     }
+}
+
+/// What the new instance said first, once it reads this one's state and can attach every host it
+/// is asked about; or how the restart ended, nothing exported.
+fn greeted(here: &mut impl Here, there: &mut impl There) -> Result<Hello, Ended> {
+    let hello = there.hello().map_err(stopped)?;
+    if !(hello.versions.0..=hello.versions.1).contains(&STATE_VERSION) {
+        return Err(stopped(format!(
+            "it reads states {} to {}, and this one writes {STATE_VERSION}",
+            hello.versions.0, hello.versions.1
+        )));
+    }
+    // One that attaches no host is given none: the export says what becomes of their sessions.
+    if hello.host_looks && hello.session_hosts {
+        let cannot = look_at_hosts(here, there).map_err(stopped)?;
+        if !cannot.is_empty() {
+            return Err(Ended::CannotAttach(cannot));
+        }
+    }
+    Ok(hello)
+}
+
+/// Asks the new instance whether it could attach each host this one has, and tells this one's UI
+/// thread what it said: the hosts it could not.
+fn look_at_hosts(here: &mut impl Here, there: &mut impl There) -> Result<Vec<u32>, String> {
+    let (asked, _) = here.ask(Op::NativeHosts)?;
+    let hosts = match &asked {
+        Value::Object(fields) => host_looks::asked(fields)?,
+        _ => return Err("this oso did not name its hosts".into()),
+    };
+    if hosts.is_empty() {
+        return Ok(Vec::new());
+    }
+    let looks = there
+        .ask(LOOK_HOSTS, asked, Vec::new(), ANSWER_TIME)
+        .and_then(|answer| host_looks::answered(&answer, &hosts))
+        .map_err(|why| format!("it did not look at the sessions' hosts: {why}"))?;
+    let cannot = (looks.iter())
+        .filter(|(_, look)| *look == Look::Cannot)
+        .map(|(pid, _)| *pid)
+        .collect();
+    here.ask(Op::HostsLooked(looks))?;
+    Ok(cannot)
 }
 
 /// Hands the pipes of the `carried` native sessions the export carries running to the new

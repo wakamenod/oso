@@ -36,18 +36,36 @@ impl App {
         holding.extend(self.file_operation_running());
         let named = crate::commands::session::names(&self.editor, &holding);
         let waits = waiting_for(&named, self.others_starting());
-        self.editor.message(match self.restart_skewed() {
-            true => format!("the new oso cannot take a running session over: {waits}"),
-            false => waits,
-        });
+        let said = match self.unattachable_wait(&holding, &waits) {
+            Some(said) => said,
+            None if self.restart_skewed() => {
+                format!("the new oso cannot take a running session over: {waits}")
+            }
+            None => waits,
+        };
+        self.editor.message(said);
         true
     }
 
     /// Says again what a restart that waits waits for, after something else took the echo area,
-    /// such as the agent channel's coming back on: nothing if none waits.
-    pub(in crate::app) fn say_restart_waits(&mut self) {
-        if self.editor.restart_when_idle() {
-            self.wait_to_restart();
+    /// such as the agent channel's coming back on: nothing if none waits. One that nothing
+    /// holds ends the sessions the new oso cannot attach next. `stayed` is what one that stopped
+    /// short said, if the channel came back on for it.
+    pub(in crate::app) fn say_restart_again(&mut self, stayed: Option<String>) {
+        if let Some(said) = stayed {
+            self.editor.message(said);
+        }
+        self.say_restart_waits();
+    }
+
+    /// As [`Self::say_restart_again`], for a restart that waits alone.
+    pub(super) fn say_restart_waits(&mut self) {
+        if self.editor.restart_when_idle()
+            && !self.wait_to_restart()
+            && self.restart.hosts.started_again()
+        {
+            let said = self.unattachable_end();
+            self.editor.message(said);
         }
     }
 
@@ -64,16 +82,17 @@ impl App {
     }
 
     /// The person or an agent asks for a restart: the new oso is asked afresh whether it takes
-    /// the sessions over.
+    /// the sessions over, and which of their hosts it can attach.
     pub(in crate::app) fn restart_asked_afresh(&mut self) {
         self.restart.skewed = false;
+        self.restart.hosts = super::hosts::HostLooks::default();
     }
 
-    /// `oso-restart` ran, its question answered: what has background work now is what the
-    /// person agreed to end (part 4b, amended 2026-11-29).
+    /// `oso-restart` ran, its question answered: the background work it would end now is what
+    /// the person agreed to end (part 4b, amended 2026-11-29).
     pub(in crate::app) fn restart_asked_for(&mut self) {
         self.restart_asked_afresh();
-        self.restart.agreed = self.editor.background_sessions().collect();
+        self.restart.agreed = crate::commands::restart::background_ended(&self.editor);
         // The person's own restart replaces an agent's that waits (ADR 0230).
         self.agent_restart_dropped();
         self.begin_restart();
@@ -108,6 +127,7 @@ impl App {
             // `C-g` or an exit cancelled an agent's that waited, or it was refused (ADR 0230).
             if !waits && !self.restart_holds() {
                 self.agent_restart_dropped();
+                self.restart.hosts = super::hosts::HostLooks::default();
             }
             return;
         }
@@ -151,7 +171,7 @@ impl App {
 
     /// Whether a session other than a native one, which is named, is being started or waits
     /// for the configuration's first look (ADR 0173).
-    fn others_starting(&self) -> bool {
+    pub(super) fn others_starting(&self) -> bool {
         self.starts_held()
             || (self.hosting.table().iter()).any(|session| {
                 session.run == Run::Starting && !self.hosting.natives.has(session.key)
@@ -162,7 +182,10 @@ impl App {
 /// The native sessions with background work `now` that had none when `oso-restart` ran, as
 /// `agreed` lists those, whose work its question named (ADR 0165, part 4b, amended
 /// 2026-11-29). O(agreed × now), both a handful.
-fn unagreed(agreed: &[BufferId], now: impl IntoIterator<Item = BufferId>) -> Vec<BufferId> {
+pub(super) fn unagreed(
+    agreed: &[BufferId],
+    now: impl IntoIterator<Item = BufferId>,
+) -> Vec<BufferId> {
     (now.into_iter())
         .filter(|id| !agreed.contains(id))
         .collect()

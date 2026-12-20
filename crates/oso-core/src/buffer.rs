@@ -231,9 +231,8 @@ pub struct Buffer {
     /// the host says (ADR 0133).
     job: bool,
     turn: bool,
-    /// A native session's process runs background work, such as a shell its tools left
-    /// running, as the host says (ADR 0165, part 4b).
-    background: bool,
+    /// What a restart would do to a native session's process, as the host says.
+    native: terminal::Native,
     /// What the modeline says after the mode, as the host sets it: a terminal's title.
     notes: terminal::Notes,
     /// Whether the person let the agent channel read this terminal (ADR 0120, Q16).
@@ -328,7 +327,7 @@ impl Buffer {
             running: false,
             job: false,
             turn: false,
-            background: false,
+            native: terminal::Native::default(),
             notes: terminal::Notes::default(),
             agent_reads: false,
             copy_marks: None,

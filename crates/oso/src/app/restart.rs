@@ -10,14 +10,16 @@
 
 mod agent;
 mod channel;
+mod ending;
+mod hosts;
 mod lingers;
 mod wait;
 
 pub(super) use agent::AgentRestart;
 pub use agent::Looked;
 
-use std::collections::HashSet;
-use std::time::{Duration, Instant};
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+use std::time::Instant;
 
 use super::idle_quit::IdleClock;
 use super::shell::Loop;
@@ -38,6 +40,9 @@ pub(super) struct Restart {
     /// How the agent channel was on when it began, if it was: it comes back so if the restart
     /// stops short.
     channel_was: Option<Wanted>,
+    /// What the echo area said as the restart stopped short, while the channel it turned on
+    /// again starts: said once more then, as the channel's coming on takes the echo area.
+    stayed: Option<String>,
     /// The restart ends the native sessions first, as the new oso cannot take them over
     /// running, or as this build never carries them (ADR 0281, section 6).
     old_way: bool,
@@ -65,14 +70,16 @@ pub(super) struct Restart {
     /// 0165, part 4b).
     pub(super) wait: IdleClock,
     /// The native sessions a restart ends before its thread starts, until each has (part 4c).
-    ending: Option<Ending>,
+    ending: Option<ending::Ending>,
     /// The native sessions this instance ended for the restart under way, which the state
     /// resumes in the new instance, or which resume here if it stays (part 4c).
     ended: Vec<(SessionKey, NativeResume)>,
     /// The native sessions that had background work when `oso-restart` ran, which its
     /// question named: work in another, once it waited, stops it (part 4b, amended
-    /// 2026-11-29).
+    /// 2026-11-29). Until the restart is over, its second start included.
     agreed: Vec<BufferId>,
+    /// What the new oso's looks at the sessions' hosts found (ADR 0312).
+    hosts: hosts::HostLooks,
     /// The restart's thread waits for CEF to end before it swaps a build in: by when the pages
     /// must have closed, and where the answer goes (ADR 0206, B2).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -81,25 +88,10 @@ pub(super) struct Restart {
     pub(super) agent: AgentRestart,
 }
 
-/// A restart that waits for the native sessions it ended to end, before its thread starts.
-struct Ending {
-    /// Those that have not ended yet.
-    waiting: HashSet<SessionKey>,
-    /// When the restart stays if one has still not ended.
-    by: Instant,
-    /// When they were stopped, for the log.
-    since: Instant,
-    /// What the restart's thread starts, once they have ended.
-    start: carry::going::Start,
-}
-
 /// Why an export under `oso-restart` refuses native sessions that run, when the new instance
 /// cannot take them over running: the restart starts again, ending them first.
 pub(in crate::app) const NATIVES_OLD_WAY: &str =
     "the new oso cannot take running claude sessions over";
-
-/// How long the native sessions a restart ends may take: past the stop's `SIGKILL` at 5 s.
-const ENDING_TIME: Duration = Duration::from_secs(10);
 
 /// Who asked for the agent channel while a restart held it off.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -176,11 +168,15 @@ impl App {
             std::process::exit(3);
         }
         let waker = self.waker.clone();
-        // Whether it attaches the hosts the instance going lets go (ADR 0312, step 5).
+        // Whether it attaches the hosts the instance going lets go, and looks at them first (ADR
+        // 0312, step 5).
         #[cfg(unix)]
-        let hosts = crate::sessions::stream::host::may_attach();
+        let hosts = crate::sessions::stream::host::may_attach().then(|| {
+            Box::new(crate::sessions::hosts::restart_look::look_before_restart)
+                as carry::host_looks::Looker
+        });
         #[cfg(not(unix))]
-        let hosts = false;
+        let hosts = None;
         match carry::coming::spawn(inherited, hosts, move |asked| {
             waker.send(UserEvent::Restart(asked))
         }) {
@@ -257,6 +253,7 @@ impl App {
                 .err()
                 .unwrap_or_else(|| "this instance cannot restart".into());
             self.agent_restart_dropped();
+            self.restart.hosts = hosts::HostLooks::default();
             self.editor.set_restart_when_idle(false);
             self.editor.message(format!("oso-restart: {why}"));
             self.request_redraw();
@@ -266,6 +263,14 @@ impl App {
         if self.editor.quit_when_idle() {
             self.editor.set_quit_when_idle(false);
             self.editor.reset_exit_guard();
+        }
+        // Nor does it end work no question named in a session whose host the new oso cannot
+        // attach, which may have started while the restart waited.
+        if let Some(why) = self.unattachable_work_unasked() {
+            self.editor.set_restart_when_idle(false);
+            self.restart_stays(why);
+            self.request_redraw();
+            return;
         }
         if self.wait_to_restart() {
             self.request_redraw();
@@ -281,124 +286,12 @@ impl App {
             return;
         }
         self.editor.set_restart_when_idle(false);
-        self.restart.agreed.clear();
         self.restart.channel_was = self.channel_mode_now();
         // An agent must not see or steer the restart (ADR 0133, T-agent). A call it made that
         // had not run is answered so, and its bridge holds it for the new instance (ADR 0281).
         self.stop_agent_channel_for_restart();
         self.restart.old_way = old_way;
         self.end_natives_then_start(start);
-    }
-
-    /// Starts the restart's thread, the native sessions that run ending first under the old
-    /// way, for the new instance to resume them (ADR 0165, part 4c). Else the export pauses
-    /// them, and the new instance takes them over running (ADR 0281).
-    fn end_natives_then_start(&mut self, start: carry::going::Start) {
-        if !self.restart.old_way {
-            self.start_the_restart(start);
-            self.request_redraw();
-            return;
-        }
-        self.restart.ended = self.end_natives_for_restart();
-        if !self.restart.ended.is_empty() {
-            self.restart.ending = Some(Ending {
-                waiting: self.restart.ended.iter().map(|(key, _)| *key).collect(),
-                by: Instant::now() + ENDING_TIME,
-                since: Instant::now(),
-                start,
-            });
-            self.editor
-                .message("Restarting: the native sessions stop, to resume in the new oso…");
-            self.request_redraw();
-            return;
-        }
-        self.start_the_restart(start);
-        self.request_redraw();
-    }
-
-    /// Native session `key` ended: once each the restart ends has, the restart's checks run
-    /// again, as the person may have written meanwhile, and its thread starts.
-    pub(in crate::app) fn native_ended_for_restart(&mut self, key: SessionKey) {
-        let Some(ending) = &mut self.restart.ending else {
-            return;
-        };
-        // An instance that is going starts no restart, and resumes nothing.
-        if self.leaving.is_under_way() {
-            self.restart.ending = None;
-            return;
-        }
-        ending.waiting.remove(&key);
-        if !ending.waiting.is_empty() {
-            return;
-        }
-        let Some(ending) = self.restart.ending.take() else {
-            return;
-        };
-        log::info!(
-            "oso-restart: the native sessions ended in {:?}",
-            ending.since.elapsed()
-        );
-        // A session started or resumed meanwhile would be a second writer once the new oso
-        // resumes it, or would be killed part way.
-        let checked = match self.native_runs_or_starts() {
-            true => Err("a session started while the native sessions ended".to_owned()),
-            false => self.check_handover(true, true).map(drop),
-        };
-        match checked {
-            Ok(()) => self.start_the_restart(ending.start),
-            Err(why) => self.restart_stays(why),
-        }
-        self.request_redraw();
-    }
-
-    /// Before the loop waits: a restart whose native sessions have not all ended in
-    /// [`ENDING_TIME`] stays here.
-    pub(in crate::app) fn restart_ending_due(&mut self) {
-        // Pages that have not closed in time keep a build from being swapped in: the restart's
-        // thread is told, the restart stays, and the browser runs on.
-        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        if self
-            .restart
-            .browser_ending
-            .as_ref()
-            .is_some_and(|(by, _)| Instant::now() >= *by)
-            && let Some((_, reply)) = self.restart.browser_ending.take()
-        {
-            let _ = reply.send(Err(format!(
-                "the browser's pages did not close in {} s",
-                super::browser::CLOSE_LIMIT.as_secs()
-            )));
-        }
-        let Some(ending) = &self.restart.ending else {
-            return;
-        };
-        if Instant::now() < ending.by {
-            return;
-        }
-        let Some(ending) = self.restart.ending.take() else {
-            return;
-        };
-        // Those still ending resume nothing: their end is a stop, and the person resumes them.
-        let waiting = ending.waiting;
-        self.restart.ended.retain(|(key, _)| !waiting.contains(key));
-        for key in waiting {
-            self.native_still_ending(key);
-        }
-        self.restart_stays(format!(
-            "a native session did not end in {} s",
-            ENDING_TIME.as_secs()
-        ));
-        self.request_redraw();
-    }
-
-    /// When the loop wakes for a restart's native sessions to have ended.
-    pub(in crate::app) fn restart_ending_deadline(&self) -> Option<Instant> {
-        let natives = self.restart.ending.as_ref().map(|ending| ending.by);
-        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        if let Some((browser, _)) = &self.restart.browser_ending {
-            return Some(natives.map_or(*browser, |natives| natives.min(*browser)));
-        }
-        natives
     }
 
     /// The restart's thread asks for CEF to end before it swaps a build into `oso.app` (ADR
@@ -517,6 +410,7 @@ impl App {
                 let _ = reply.send(self.exit_for_restart(event_loop, Some(generation)));
             }
             Asked::Stays(why) => self.restart_stays(why),
+            Asked::CannotAttach(hosts) => self.hosts_cannot_attach(&hosts),
             Asked::PreviousStays { generation } => {
                 self.left_by_the_one_before(event_loop, generation);
             }
@@ -543,7 +437,8 @@ impl App {
         // A new oso that cannot take the sessions over running: the restart waits for them to be
         // idle, ends them, and starts again (section 6). The channel is back meanwhile.
         let old_way = std::mem::take(&mut self.restart.old_way);
-        if why.contains(NATIVES_OLD_WAY) && !old_way && !self.restart.skewed {
+        let again = std::mem::take(&mut self.restart.hosts).started_again();
+        if why.contains(NATIVES_OLD_WAY) && !old_way && !self.restart.skewed && !again {
             log::info!("oso-restart: {why}; it waits for the native sessions to be idle");
             self.resume_terminals();
             self.forget_export();
@@ -554,6 +449,7 @@ impl App {
             return;
         }
         self.restart.skewed = false;
+        self.restart.agreed.clear();
         self.agent_restart_dropped();
         self.resume_terminals();
         self.forget_export();
@@ -562,8 +458,9 @@ impl App {
         self.resume_natives_ended(ended.into_iter().map(|(key, _)| key).collect());
         self.restore_the_channel();
         self.start_the_channel_held_off();
-        self.editor
-            .message(format!("oso-restart: {why}; everything stays here"));
+        let said = format!("oso-restart: {why}; everything stays here");
+        self.restart.stayed = self.agent_channel_starting().then(|| said.clone());
+        self.editor.message(said);
     }
 
     /// In a new instance: the one before stays. Its terminals are given up here, and this one

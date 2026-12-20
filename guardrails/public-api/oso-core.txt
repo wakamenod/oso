@@ -4427,6 +4427,8 @@ pub fn oso_core::editor::Editor::background_sessions(&self) -> impl core::iter::
 pub fn oso_core::editor::Editor::busy_native_sessions(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
 pub fn oso_core::editor::Editor::replace_native_rows(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>, &str, &[(usize, core::option::Option<oso_core::syntax::Highlight>)])
 pub fn oso_core::editor::Editor::set_session_background(&mut self, oso_core::buffer::BufferId, bool)
+pub fn oso_core::editor::Editor::set_session_unattachable(&mut self, oso_core::buffer::BufferId, bool)
+pub fn oso_core::editor::Editor::unattachable_sessions(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_page_buffer(&mut self, &str) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::add_page_text_buffer(&mut self, &str) -> oso_core::buffer::BufferId

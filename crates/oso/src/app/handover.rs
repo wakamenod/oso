@@ -169,6 +169,14 @@ impl App {
             op @ (Op::ExportText { .. } | Op::ImportText(_)) => {
                 return self.carry_text(op, reply, passed.parent);
             }
+            // Only the pair asks, as the parent: the hosts are the new instance's to look at (ADR
+            // 0312).
+            Op::NativeHosts if passed.parent => Ok(self.native_hosts()),
+            Op::HostsLooked(looks) if passed.parent => {
+                self.hosts_looked(&looks);
+                Ok(Value::Null)
+            }
+            Op::NativeHosts | Op::HostsLooked(_) => Err("only the parent asks of hosts".into()),
             Op::HandOverTerminals { generation } => self.hand_over_terminals(generation, &passed),
             Op::ImportTerminals { count } => self.before_gone(count, passed),
             // A session's pipes come only from the process that started this instance, as the

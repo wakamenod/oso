@@ -6,8 +6,12 @@
 //!
 //! - It speaks first, once its window is up: [`HELLO`], naming the state versions it reads, its
 //!   terminal library, and on Unix that it takes running native sessions over (`native_pipes`)
-//!   and attaches the hosts of those a host runs (`session_hosts`, ADR 0312, step 5), and that
-//!   it takes the drafts of native sessions' composers (`native_drafts`, ADR 0165).
+//!   and attaches the hosts of those a host runs (`session_hosts`, ADR 0312, step 5), that it
+//!   says which it could attach (`host_looks`), and that it takes the drafts of native
+//!   sessions' composers (`native_drafts`, ADR 0165).
+//! - Asked [`LOOK_HOSTS`], before any state comes, it looks at each host named and answers
+//!   within the looker's own time, whatever is still open (ADR 0312, "The hosts looked at before
+//!   a restart, as amended"): the UI thread is not asked, and nothing changes here or there.
 //! - Each ask of the instance going is answered. The masters that come with
 //!   [`TAKE_MASTERS`], and the pipes of the native sessions carried running that come with
 //!   [`TAKE_PIPES`] (ADR 0281), are held, not read: the terminals and the sessions take them
@@ -31,8 +35,10 @@ use serde_json::{Map, Value, json};
 
 use super::exit_record::Record;
 use super::fds::{Fd, Passing};
+use super::host_looks::{self, Looker};
 use super::pair::{
-    HELLO, Message, Pair, SESSIONS_A_LINE, STAGE_PIECE, STAY, TAKE_MASTERS, TAKE_PIPES, TAKE_STATE,
+    HELLO, LOOK_HOSTS, Message, Pair, SESSIONS_A_LINE, STAGE_PIECE, STAY, TAKE_MASTERS, TAKE_PIPES,
+    TAKE_STATE,
 };
 use super::pieces::CarriedPiece;
 use super::{Asked, Op, Passed, Reply, STATE_VERSION, parse};
@@ -70,7 +76,7 @@ const UI_TIME: Duration = Duration::from_secs(30);
 
 /// What this instance says first: its process id, the state versions it reads, its terminal
 /// library, whether it takes running native sessions over (ADR 0281), and whether it attaches
-/// the hosts of those a host runs, as `hosts` says (ADR 0312, step 5).
+/// the hosts of those a host runs, and says which it could, as `hosts` says (ADR 0312, step 5).
 pub(in crate::carry) fn hello(hosts: bool) -> Value {
     json!({
         "pid": std::process::id(),
@@ -79,13 +85,14 @@ pub(in crate::carry) fn hello(hosts: bool) -> Value {
         "native_pipes": super::native_carried::native_pipes(),
         "session_hosts": hosts.then_some(1),
         "native_drafts": super::native_drafts::native_drafts(),
+        "host_looks": hosts.then_some(1),
     })
 }
 
 /// Reads the pair from the instance going, `parent`, and asks the UI thread through `post`.
 /// Returns once the restart is over.
-fn serve(mut pair: Pair, (parent, hosts): (u32, bool), post: impl Fn(Asked) -> bool) {
-    if let Err(e) = pair.send(HELLO, hello(hosts), &[], ASK_TIME) {
+fn serve(mut pair: Pair, (parent, hosts): (u32, Option<Looker>), post: impl Fn(Asked) -> bool) {
+    if let Err(e) = pair.send(HELLO, hello(hosts.is_some()), &[], ASK_TIME) {
         log::warn!("oso-restart: cannot reach the instance before: {e}");
         return;
     }
@@ -131,8 +138,9 @@ struct Coming<P> {
     /// instance attaches the hosts that instance may have let go, once it has (ADR 0312, step
     /// 5).
     natives: bool,
-    /// This instance attaches the hosts of native sessions (ADR 0312, step 5).
-    hosts: bool,
+    /// This instance attaches the hosts of native sessions (ADR 0312, step 5), and looks at them
+    /// with this.
+    hosts: Option<Looker>,
     /// Their masters, held until the instance going has gone.
     masters: Vec<Fd>,
     /// The pipes of the native sessions the state carries running (ADR 0281).
@@ -154,6 +162,12 @@ impl<P: Fn(Asked) -> bool> Coming<P> {
     fn answer(&mut self, message: Message) -> Reply {
         let Message { say, fields, fds } = message;
         match say.as_str() {
+            LOOK_HOSTS => {
+                let looker = (self.hosts.as_ref())
+                    .filter(|_| self.generation.is_none())
+                    .ok_or("it looks at no hosts now")?;
+                Ok(host_looks::answer(&looker(host_looks::asked(&fields)?)))
+            }
             STAGE_PIECE => self.ask(Op::ImportText(piece(&fields)?), Vec::new()),
             TAKE_STATE => {
                 if self.generation.is_some() {
@@ -164,7 +178,8 @@ impl<P: Fn(Asked) -> bool> Coming<P> {
                 let carried = state.native_carried.len();
                 // A session left to its host is not in the state: this instance looks for
                 // the hosts once the instance going has gone, which only it can tell.
-                let natives = !state.native_resumes.is_empty() || carried > 0 || self.hosts;
+                let natives =
+                    !state.native_resumes.is_empty() || carried > 0 || self.hosts.is_some();
                 let reply = self.ask(Op::ImportState(Box::new(state)), Vec::new())?;
                 self.generation = reply["generation"].as_u64();
                 self.terminals = terminals;
@@ -384,10 +399,11 @@ pub fn inherited_pair() -> Result<Inherited, String> {
 
 /// Starts the thread that reads `inherited` and asks the UI thread through `post`, which
 /// returns false once the UI thread is gone. It asks [`Asked::Over`] last. With `hosts`, this
-/// instance says it attaches the hosts of native sessions (ADR 0312, step 5).
+/// instance says it attaches the hosts of native sessions (ADR 0312, step 5), and looks with it
+/// at those the instance going names.
 pub fn spawn(
     inherited: Inherited,
-    hosts: bool,
+    hosts: Option<Looker>,
     post: impl Fn(Asked) -> bool + Send + 'static,
 ) -> std::io::Result<()> {
     let pair = Pair::new(inherited.pair)?;

@@ -21,6 +21,12 @@ impl App {
             None => {}
         }
     }
+
+    /// What a restart that stopped short said, once: the channel it turned on again has started,
+    /// or could not.
+    pub(in crate::app) fn take_restart_stayed(&mut self) -> Option<String> {
+        self.restart.stayed.take()
+    }
 }
 
 /// How a channel that is `on`, and on only `for_sessions` if so, is on: as the person's, as
