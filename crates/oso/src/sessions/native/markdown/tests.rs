@@ -72,7 +72,8 @@ fn check(row: &Row, highlights: &Highlights, runs: &[(usize, Option<Highlight>)]
             for within in 0..piece.text.len() {
                 let found = on_row.at(byte + within);
                 let face = drawn_runs.at(byte + within);
-                let parsed = piece.from.and_then(|from| highlights.at(from + within));
+                let parsed = (piece.from.filter(|_| !piece.name))
+                    .and_then(|from| highlights.at(from + within));
                 if piece.code.is_some() {
                     assert!(found == parsed || (parsed.is_none() && found == face));
                 } else {
@@ -100,6 +101,29 @@ fn each_line_s_runs_go_past_its_mark() {
         &highlights,
         &project(&row, &highlights, WIDTH).expect("projected"),
     );
+}
+
+/// What is drawn at once and what is drawn with the parse agree on underscores: an emphasis is
+/// in its face in both, and a name, which the parse reads as one, in none.
+#[test]
+fn a_name_between_underscores_takes_no_emphasis_of_the_parse() {
+    let text = "a __init__ and _b_, __c d__";
+    let row = reply(text, 0);
+    let parsed = marked(text, &[2..10, 15..18, 20..27]);
+    let runs = project(&row, &parsed, WIDTH).expect("projected");
+    let drawn = tail(&row, LineStart::default(), WIDTH);
+    let (at_once, after) = (
+        laid(drawn.text.len(), &drawn.runs()),
+        laid(drawn.text.len(), &runs),
+    );
+    assert!(
+        drawn.text.contains("a __init__ and b, c d"),
+        "{}",
+        drawn.text
+    );
+    for byte in 0..drawn.text.len() {
+        assert_eq!(after.at(byte), at_once.at(byte), "byte {byte}");
+    }
 }
 
 #[test]

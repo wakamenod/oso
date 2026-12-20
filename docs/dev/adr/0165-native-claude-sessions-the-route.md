@@ -1120,13 +1120,18 @@ words. ECC is GPL: its look was read, and no code or colour of it is here. It am
   at with the lines drawn before it and what the lines before say of it (an open fence, a
   list), so that only what follows is drawn again and drawing from any of them gives the
   lines drawing whole does.
-- **As written:** HTML, indented code, `+ ` items, `_` and `~` emphasis, images, reference links,
+- **As written:** HTML, indented code, `+ ` items, `~` emphasis, images, reference links,
   backslash escapes, a setext heading's underline, a fence in a quote or right after a bullet, and
   a fence whose info string is not one word of at most 16 bytes, as it would hide words. A `*` that
   could be a wildcard, a pointer or arithmetic stays: one opens only after a space, a bracket,
   a quotation mark or a letter that is not ASCII, and before what a word starts with; one
   closes only after what a word ends with and before no ASCII letter or digit; none is read in
-  an address. (`rm *foo*`, not in code, is emphasis, in its colour, as in any Markdown.) Marks
+  an address. (`rm *foo*`, not in code, is emphasis, in its colour, as in any Markdown.) As amended
+  (the author, 2026-12-20): `_a_` and `__two words__` are drawn as `*a*` and `**two words**` are,
+  by the same rules, and an underscore with a letter or digit of any script on both sides is the
+  word's, so `snake_case` and `a_b_c` stay. One ASCII word between two pairs of underscores stays
+  too, as it is most often a name, and has no colour of emphasis: `__init__`, `__main__`,
+  `__FILE__`, and so `__Note__`, though CommonMark makes it strong. Marks
   are matched on one line only. Past 16 KiB of a line, 256 KiB of a reply, 64 rules or 8
   quote marks, text is as written, so that a crafted reply draws little more than it holds.
 - **What Claude writes cannot hide or pass for oso's:**

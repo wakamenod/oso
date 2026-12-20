@@ -195,7 +195,7 @@ fn put(
     let (Some(from), Some(highlights)) = (piece.from, highlights) else {
         return runs.push((len, own));
     };
-    if piece.code.is_none() && own.is_some() {
+    if piece.code.is_none() && (own.is_some() || piece.name) {
         return runs.push((len, own));
     }
     if let Some(fence) = piece.code
