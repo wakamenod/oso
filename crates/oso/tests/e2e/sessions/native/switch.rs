@@ -121,6 +121,10 @@ pub(super) fn answered(flow: &Flow) -> super::super::super::harness::App {
     app.wait_for("the reply", |state| {
         state["buffer"]["name"] == "*claude: proj*" && text(state).contains("reply 1.1")
     });
+    // The reply shows before the turn ends, and no session switches till then.
+    app.wait_for("the turn's end", |state| {
+        matches!(super::tracked(state).as_str(), "done" | "ready for review")
+    });
     app
 }
 

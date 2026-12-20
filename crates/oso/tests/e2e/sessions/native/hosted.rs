@@ -256,6 +256,14 @@ pub(super) fn shows(app: &mut App, row: &str) -> String {
     }
 }
 
+/// Waits until the row above `app`'s composer says that a turn of the fake's ended, and the time its
+/// result gave: the transcript of an answer without tools says neither (ADR 0327).
+pub(super) fn turn_ends(app: &mut App) {
+    app.wait_for("the turn's end and its time", |state| {
+        (state["composer"]["doing"].as_str()).is_some_and(|does| does.starts_with("done 900 ms"))
+    });
+}
+
 /// Waits until the echo area says something with `what`.
 pub(super) fn echo_says(app: &mut App, what: &str) {
     app.wait_for(&format!("the echo saying {what:?}"), |state| {

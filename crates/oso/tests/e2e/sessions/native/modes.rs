@@ -15,7 +15,7 @@ use super::super::super::harness::App;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::status::hide_the_side_list;
-use super::{Flow, in_composer, text};
+use super::{Flow, in_composer, text, tracked};
 
 /// The fake: run `N` from 1 writes its arguments to `run.N`, and starts in the mode its
 /// `--permission-mode` gives, else `default`. It answers `initialize` with that mode when
@@ -156,6 +156,10 @@ fn on_tier_one_s_tab_resumes_an_idle_session_in_the_mode_and_an_interrupt_keeps_
     send(&mut app, "one");
     assert_eq!(flow.wait_for_file("sent.1.1").trim(), "one");
     footer_says(&mut app, "⏸ manual mode on");
+    // The turn says its mode as it starts.
+    app.wait_for("the turn's end", |state| {
+        matches!(tracked(state).as_str(), "done" | "ready for review")
+    });
 
     // Idle: claude ends and resumes in the next mode, which its next turn says.
     app.send_keys("S-TAB");

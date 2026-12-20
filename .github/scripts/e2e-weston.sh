@@ -89,9 +89,10 @@ grep -iE "renderer|EGL version|GL version|GL vendor" "$dir/weston.log" | head -n
 ( while kill -0 "$weston_pid" 2> /dev/null; do sleep 0.2; done
   echo "weston gone by $(date -u +%T.%N)" >> "$probe" ) &
 
-# No X server, so winit can only take Wayland.
+# No X server, so winit can only take Wayland. The socket's whole path, as many flows give
+# their instances a runtime directory of their own, where a bare name would be looked for.
 status=0
-env -u DISPLAY WAYLAND_DISPLAY=wayland-oso "$@" || status=$?
+env -u DISPLAY WAYLAND_DISPLAY="$XDG_RUNTIME_DIR/wayland-oso" "$@" || status=$?
 
 # Weston runs, and is not a crash whose core the kernel is still writing: that takes a
 # while, and the process is there until it ends.
