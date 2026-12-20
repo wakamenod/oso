@@ -16,13 +16,19 @@ bytes (`.gitattributes`), never with its line breaks converted.
   index gives it), from upstream commit `10eb5ac119eec9cb4267a8e035066473983f5f3a`
   (`.cargo_vcs_info.json`, path `lib`). MIT, whose text in `LICENSE` is unchanged. The
   package's own `Cargo.lock` is kept as published; a path dependency's lock file is not read.
-- **oso's change** (ADR 0111), in `src/stack.c`, marked `oso:` there: `stack_node_release`
-  keeps the nodes of a node's links after the first in an array on the heap, where it released
-  each by a recursive call. A chain of nodes with two links each, as nesting that a grammar reads
-  two ways builds, took a stack frame per node: 512 KiB of `[{` lines in a Go file overflowed
-  the syntax worker's 8 MiB stack in a release build, and aborted oso.
+- **oso's changes** (ADR 0111), both in `src/stack.c`, marked `oso:` there:
+  - `stack_node_release` keeps the nodes of a node's links after the first in an array on the
+    heap, where it released each by a recursive call. A chain of nodes with two links each, as
+    nesting that a grammar reads two ways builds, took a stack frame per node: 512 KiB of `[{`
+    lines in a Go file overflowed the syntax worker's 8 MiB stack in a release build, and
+    aborted oso.
+  - `stack_node_add_link`, which merges two readings of the same text, keeps the merges it is in
+    the middle of in an array on the heap, where it merged the nodes before two others by a
+    recursive call, a stack frame per level. It adds the same links in the same order, so a text
+    parses to the same tree.
 - **At a bump:** as for tree-sitter-yaml below, after reading the new release's `stack.c` for
-  other recursion over the parse stack. Upstream has not made the change as of 2026-12-14.
+  other recursion over the parse stack, and for these two changes. Upstream had not made the
+  first as of 2026-12-14.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter` by hand, as
   for tree-sitter-yaml.
 

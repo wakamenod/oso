@@ -209,12 +209,28 @@ static bool stack__subtree_is_equivalent(Subtree left, Subtree right) {
   );
 }
 
+// oso: two nodes being merged: the links of `link.node` are added to `into`, the node that a link
+// of `self` like `link` leads to, one after the other, from `next` on.
+typedef struct {
+  StackNode *self;
+  StackLink link;
+  StackNode *into;
+  int next;
+} StackMerge;
+
 static void stack_node_add_link(
   StackNode *self,
   StackLink link,
   SubtreePool *subtree_pool
 ) {
-  if (link.node == self) return;
+  // oso: the merges begun wait here, on the heap, the innermost last, where each added its
+  // links by a recursive call; nesting that the grammar reads more than one way took a frame
+  // of the stack per level. Every step comes in the order it did.
+  Array(StackMerge) merges = array_new();
+  unsigned node_count;
+  int dynamic_precedence;
+recur:
+  if (link.node == self) goto next;
 
   for (int i = 0; i < self->link_count; i++) {
     StackLink *existing_link = &self->links[i];
@@ -234,7 +250,7 @@ static void stack_node_add_link(
           self->dynamic_precedence =
             link.node->dynamic_precedence + ts_subtree_dynamic_precedence(link.subtree);
         }
-        return;
+        goto next;
       }
 
       // If the previous nodes are mergeable, merge them recursively.
@@ -243,26 +259,23 @@ static void stack_node_add_link(
         existing_link->node->position.bytes == link.node->position.bytes &&
         existing_link->node->error_cost == link.node->error_cost
       ) {
-        for (int j = 0; j < link.node->link_count; j++) {
-          stack_node_add_link(existing_link->node, link.node->links[j], subtree_pool);
-        }
-        int32_t dynamic_precedence = link.node->dynamic_precedence;
-        if (link.subtree.ptr) {
-          dynamic_precedence += ts_subtree_dynamic_precedence(link.subtree);
-        }
-        if (dynamic_precedence > self->dynamic_precedence) {
-          self->dynamic_precedence = dynamic_precedence;
-        }
-        return;
+        StackMerge merge = {
+          .self = self,
+          .link = link,
+          .into = existing_link->node,
+          .next = 0,
+        };
+        array_push(&merges, merge);
+        goto next;
       }
     }
   }
 
-  if (self->link_count == MAX_LINK_COUNT) return;
+  if (self->link_count == MAX_LINK_COUNT) goto next;
 
   stack_node_retain(link.node);
-  unsigned node_count = link.node->node_count;
-  int dynamic_precedence = link.node->dynamic_precedence;
+  node_count = link.node->node_count;
+  dynamic_precedence = link.node->dynamic_precedence;
   self->links[self->link_count++] = link;
 
   if (link.subtree.ptr) {
@@ -273,6 +286,27 @@ static void stack_node_add_link(
 
   if (node_count > self->node_count) self->node_count = node_count;
   if (dynamic_precedence > self->dynamic_precedence) self->dynamic_precedence = dynamic_precedence;
+
+next:
+  while (merges.size > 0) {
+    StackMerge *merge = array_back(&merges);
+    if (merge->next < merge->link.node->link_count) {
+      self = merge->into;
+      link = merge->link.node->links[merge->next++];
+      goto recur;
+    }
+
+    // Its links are all added.
+    dynamic_precedence = merge->link.node->dynamic_precedence;
+    if (merge->link.subtree.ptr) {
+      dynamic_precedence += ts_subtree_dynamic_precedence(merge->link.subtree);
+    }
+    if (dynamic_precedence > merge->self->dynamic_precedence) {
+      merge->self->dynamic_precedence = dynamic_precedence;
+    }
+    merges.size--;
+  }
+  array_delete(&merges);
 }
 
 static void stack_head_delete(
