@@ -95,3 +95,6 @@ impl App {
         self.start_wraps();
     }
 }
+
+#[cfg(test)]
+mod tests;

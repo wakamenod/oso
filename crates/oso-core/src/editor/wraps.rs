@@ -229,9 +229,32 @@ impl Editor {
         }
     }
 
+    /// The tiled windows on buffer `id`, by position.
+    pub(super) fn tiled_on(&self, id: BufferId) -> impl Iterator<Item = usize> + '_ {
+        (0..self.tiled_count()).filter(move |&index| self.windows[index].buffer() == id)
+    }
+
+    /// Wraps the provisional rows in view of each tiled window on `id`, within what is left of the
+    /// command's wrap budget, which the selected one holds again after: for text the host wrote
+    /// into it with no command, whose end wraps them, so that no frame drawn before the job's
+    /// report shows them unwrapped. No view moves.
+    pub(super) fn wrap_views_on(&mut self, id: BufferId) {
+        for index in 0..self.tiled_count() {
+            if self.windows[index].buffer() != id {
+                continue;
+            }
+            self.pass_wrap_budget(index);
+            let (window, buffer) = self.window_mut(index);
+            let display = buffer.display();
+            while window.realize_view(&display) {}
+        }
+        self.pass_wrap_budget(self.tiled_index());
+    }
+
     /// The wraps and views of the windows showing `id` once a change is in, `display` showing
-    /// it then: each wrap follows `rewrap` on a clone, within its budget, and each top follows
-    /// `steps` as a marker. Nothing here changes the editor; [`Editor::commit_views`] puts
+    /// it then: each wrap follows `rewrap` on a clone, the one that holds the command's budget
+    /// first and the others within what it leaves (ADR 0112), and each top follows `steps` as a
+    /// marker. Nothing here changes the editor; [`Editor::commit_views`] puts
     /// them in.
     pub(super) fn moved_views(
         &self,
@@ -259,16 +282,23 @@ impl Editor {
     ) -> MovedViews {
         let mut moved = Vec::new();
         let revision = self.buffer(id).map_or(0, |buffer| buffer.revision());
-        for (index, window) in self.windows.iter().enumerate() {
-            if window.buffer() != id {
-                continue;
-            }
+        let mut showing: Vec<usize> = (0..self.windows.len())
+            .filter(|&index| self.windows[index].buffer() == id)
+            .collect();
+        showing.sort_by_key(|&index| {
+            let wrap = self.windows[index].wrap_map();
+            std::cmp::Reverse(wrap.map_or(0, WrapMap::budget_left))
+        });
+        let mut budget = 0;
+        for index in showing {
+            let window = &self.windows[index];
             // A wrap that missed a change since cannot follow this one's splices.
             let whole = window.wrap_revision() != revision;
             let mut scroll = window.scroll();
             scroll.start = top(window);
             let wrap = window.wrap_map().map(|wrap| {
                 let mut wrap = wrap.clone();
+                wrap.give_budget(std::mem::take(&mut budget));
                 match rewrap {
                     Rewrap::Splices(splices) if !whole => wrap.edit(splices),
                     _ => wrap.reset(display),
@@ -276,9 +306,14 @@ impl Editor {
                 // A provisional row at the top is wrapped, so that the view does not show
                 // from its logical line's start.
                 wrap.realize(display, scroll.start, 0);
+                budget = wrap.take_budget();
                 wrap
             });
             moved.push((index, wrap, scroll));
+        }
+        // What is left goes back to the one that held it.
+        if let Some((_, Some(wrap), _)) = moved.first_mut() {
+            wrap.give_budget(budget);
         }
         moved
     }

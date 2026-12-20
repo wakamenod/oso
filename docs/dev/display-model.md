@@ -281,7 +281,9 @@ prefix, as an Org line's under `org-indent-mode` is
   buffer ([ADR 0053](adr/0053-edit-core.md)). A width change, a load, a large
   edit or a stale tail wraps on a worker. Until it reports, the rows near the
   view are wrapped at once from an anchor, within what the command left of its
-  budget, and the rest count one row a logical line.
+  budget, and the rest count one row a logical line. Text that comes with no
+  command, as a transcript's rows or a message, is wrapped so in every tiled
+  window that shows it, whether or not the window follows it.
 - What a frame draws is a `window::Screen`, built once a frame: the rows in view,
   each part of a logical line from where it starts to where the next row starts.
   A row that continues draws its text, and its indent if it has one, in the wrap's width and `↩`

@@ -122,6 +122,7 @@ impl Editor {
         if self.window().buffer() == id {
             self.follow_cursor();
         }
+        self.wrap_views_on(id);
     }
 
     /// Puts `text`, built off the UI thread, in as the whole text of the internal buffer `id`,
