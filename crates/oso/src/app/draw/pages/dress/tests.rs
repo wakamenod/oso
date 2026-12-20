@@ -1,5 +1,5 @@
-//! Tests of what is drawn over a web page's view (ADR 0313, ADR 0323): the dim of a page in a
-//! window not in use, and the selected page's message, tell and one-row ask.
+//! Tests of what is drawn over a web page's view (ADR 0313, ADR 0323): the selected page's
+//! message, tell and one-row ask.
 //!
 //! Must not depend on: the browser or the window layer; a frame only reads the editor's state.
 
@@ -14,7 +14,7 @@ use oso_render::Face;
 use super::super::super::tiled::statuses_into;
 use super::super::super::toast::under_a_chip;
 use super::super::super::{Cells, with_panes};
-use super::{PageDress, page_dresses};
+use super::{PageDress, page_dress};
 
 /// A frame of 160 columns under `line`, a file's window on the left and a page's on the right,
 /// the page's selected if `page_selected`: the editor, and the page's window.
@@ -54,12 +54,11 @@ fn frame(line: WindowLine, page_selected: bool, security: PageSecurity) -> (Edit
     (editor, right)
 }
 
-fn dresses(editor: &Editor, dim: f32) -> Vec<PageDress> {
+/// What is over the selected page, if a page is selected.
+fn dress(editor: &Editor) -> Option<PageDress> {
     let mut statuses = Vec::new();
     statuses_into(editor, &mut statuses);
-    let mut out = Vec::new();
-    page_dresses(editor, (&statuses, &Cells::default()), dim, &mut out);
-    out
+    page_dress(editor, (&statuses, &Cells::default()))
 }
 
 fn text(spans: &[(String, Face)]) -> String {
@@ -67,31 +66,18 @@ fn text(spans: &[(String, Face)]) -> String {
 }
 
 #[test]
-fn a_page_in_a_window_not_in_use_is_dimmed_under_either_layout() {
+fn only_the_selected_page_has_anything_over_it() {
     for line in [WindowLine::Header, WindowLine::Modeline] {
-        let (editor, page) = frame(line, false, PageSecurity::Https);
-        let dress = &dresses(&editor, 0.12)[..];
-        assert_eq!(dress.len(), 1, "the file's window has none");
-        assert!(dress[0].window == page && dress[0].dimmed);
-        // `[ui] inactive_dim = 0` dims nothing.
-        assert!(!dresses(&editor, 0.0)[0].dimmed);
-        let (editor, _) = frame(line, true, PageSecurity::Https);
-        assert!(!dresses(&editor, 0.12)[0].dimmed, "in use");
+        let (mut editor, page) = frame(line, true, PageSecurity::Https);
+        editor.set_toasts(true);
+        editor.echo("Saved");
+        let over = dress(&editor).expect("the selected page's");
+        assert!(over.window == page && over.tell.is_some());
+        let (mut editor, _) = frame(line, false, PageSecurity::Https);
+        editor.set_toasts(true);
+        editor.echo("Saved");
+        assert_eq!(dress(&editor), None, "the file's window is selected");
     }
-}
-
-#[test]
-fn one_window_is_never_dimmed() {
-    let mut editor = Editor::default();
-    editor.set_window_line(WindowLine::Header);
-    editor.set_frame_size(FrameSize {
-        rows: 30,
-        columns: 160,
-    });
-    let page = editor.add_page_buffer("*web: example.com*");
-    editor.show(page);
-    let dresses = dresses(&editor, 0.3);
-    assert!(!dresses[0].dimmed);
 }
 
 /// Under toasts, a message over the selected page is a toast's chip at the top right of its
@@ -101,10 +87,10 @@ fn one_window_is_never_dimmed() {
 fn under_toasts_the_selected_pages_message_and_tell_are_a_toasts_chip() {
     let (mut editor, page) = frame(WindowLine::Header, true, PageSecurity::Https);
     editor.echo("Saved");
-    assert_eq!(dresses(&editor, 0.0)[0].tell, None, "not under echo");
+    assert_eq!(dress(&editor).unwrap().tell, None, "not under echo");
     editor.set_toasts(true);
     let area = editor.frame().regions(page).unwrap().text;
-    let tell = dresses(&editor, 0.0)[0].tell.clone().expect("a chip");
+    let tell = dress(&editor).unwrap().tell.clone().expect("a chip");
     let rows: Vec<String> = tell.rows.iter().map(|row| text(row)).collect();
     assert_eq!(rows, ["Saved"]);
     assert!(!tell.error);
@@ -118,12 +104,12 @@ fn under_toasts_the_selected_pages_message_and_tell_are_a_toasts_chip() {
     assert_eq!((at.rows, at.columns), (1, "Saved".len() + 2));
 
     editor.echo_error("C-x C-z is undefined");
-    let tell = dresses(&editor, 0.0)[0].tell.clone().unwrap();
+    let tell = dress(&editor).unwrap().tell.clone().unwrap();
     assert!(tell.error);
     assert_eq!(tell.rows[0][0], ("✕ ".to_owned(), Face::EchoError));
 
     editor.echo_as_tell("Hint: AB");
-    let tell = dresses(&editor, 0.0)[0].tell.clone().unwrap();
+    let tell = dress(&editor).unwrap().tell.clone().unwrap();
     assert_eq!(
         tell.cells,
         CellRect {
@@ -139,7 +125,7 @@ fn under_toasts_the_selected_pages_message_and_tell_are_a_toasts_chip() {
 /// The text of the ask line's chip over the selected page, with blanks where it shows none, and
 /// its cursor's box.
 fn asked(editor: &Editor) -> (String, Option<std::ops::Range<usize>>) {
-    let ask = dresses(editor, 0.0)[0].ask.clone().expect("an ask line");
+    let ask = dress(editor).unwrap().ask.clone().expect("an ask line");
     let mut line = String::new();
     let mut at = 0;
     for (column, text, _) in &ask.texts {
@@ -169,10 +155,10 @@ fn typed(editor: &mut Editor, text: &str) {
 fn under_toasts_a_one_row_ask_is_the_ask_line_s_chip() {
     let (mut editor, page) = frame(WindowLine::Header, true, PageSecurity::Https);
     editor.open_prompt("Find in page: ", TEXT).unwrap();
-    assert_eq!(dresses(&editor, 0.0)[0].ask, None, "not under echo");
+    assert_eq!(dress(&editor).unwrap().ask, None, "not under echo");
     editor.set_toasts(true);
     let area = editor.frame().regions(page).unwrap().text;
-    let ask = dresses(&editor, 0.0)[0].ask.clone().unwrap();
+    let ask = dress(&editor).unwrap().ask.clone().unwrap();
     let panel = CellRect {
         row: area.rows - 1,
         column: 1,
@@ -209,7 +195,7 @@ fn under_toasts_a_one_row_ask_is_the_ask_line_s_chip() {
     assert_eq!(input.x, grid.cell(0, (area.column + 1 + 19) as i64)[0]);
 
     editor.set_preedit(Some(Preedit::new("ほん".into(), Some(0..3))));
-    let ask = dresses(&editor, 0.0)[0].ask.clone().unwrap();
+    let ask = dress(&editor).unwrap().ask.clone().unwrap();
     assert!(asked(&editor).0.starts_with(" Find in page: ab日ほん"));
     assert_eq!(ask.composed.unwrap().0, 19..23);
 }
@@ -230,7 +216,7 @@ fn the_ask_line_masks_a_passphrase_and_fills_a_question_s_keys() {
     editor
         .ask("Lend the page? (y or n)", "keyboard-quit")
         .unwrap();
-    let ask = dresses(&editor, 0.0)[0].ask.clone().unwrap();
+    let ask = dress(&editor).unwrap().ask.clone().unwrap();
     assert!(asked(&editor).0.starts_with(" Lend the page?"));
     let keys: Vec<Face> = ask.fills.iter().map(|(_, face)| *face).collect();
     assert_eq!(keys, [Face::MenuKey, Face::MenuKey]);
@@ -249,12 +235,12 @@ fn under_toasts_an_ask_stays_while_a_message_or_a_tell_shows() {
     editor.open_prompt("Find in page: ", TEXT).unwrap();
     let rows = editor.frame().regions(page).unwrap().text.rows;
     editor.message("Zoom 125%");
-    let dress = dresses(&editor, 0.0).remove(0);
-    assert_eq!(dress.tell.unwrap().cells.row, 0);
-    assert!(dress.ask.is_some());
+    let over = dress(&editor).unwrap();
+    assert_eq!(over.tell.unwrap().cells.row, 0);
+    assert!(over.ask.is_some());
     editor.echo_as_tell("C-x-");
-    let dress = dresses(&editor, 0.0).remove(0);
-    assert_eq!(dress.tell.unwrap().cells.row, rows - 2, "above the line");
+    let over = dress(&editor).unwrap();
+    assert_eq!(over.tell.unwrap().cells.row, rows - 2, "above the line");
 }
 
 /// Whether the frame draws a panel on `row` that is no toast's.
@@ -304,17 +290,17 @@ fn a_search_over_a_page_is_on_its_ask_line() {
     assert_eq!(caret, None);
     let before = line.find("ab").unwrap() + 2;
     editor.set_preedit(Some(Preedit::new("ほん".into(), Some(0..3))));
-    let ask = dresses(&editor, 0.0)[0].ask.clone().unwrap();
+    let ask = dress(&editor).unwrap().ask.clone().unwrap();
     assert!(asked(&editor).0.contains("I-search: abほん"));
     let composed = ask.composed.expect("underlined");
     assert_eq!(composed, (before..before + 4, Some(before..before + 2)));
     editor.set_preedit(None);
     editor.message("Zoom 125%");
-    let dress = dresses(&editor, 0.0).remove(0);
-    assert!(dress.tell.is_some() && dress.ask.is_some());
+    let over = dress(&editor).unwrap();
+    assert!(over.tell.is_some() && over.ask.is_some());
     editor.isearch_exit();
     editor.clear_echo();
-    assert_eq!(dresses(&editor, 0.0)[0].ask, None);
+    assert_eq!(dress(&editor).unwrap().ask, None);
 }
 
 /// On a page of one row an ask has it: a message takes it until the next key, in the frame too, as it took the echo row (ADR 0323, B2e).
@@ -337,18 +323,18 @@ fn a_message_with_no_other_row_takes_the_ask_line() {
     ];
     for begin in begins {
         begin(&mut editor);
-        assert!(dresses(&editor, 0.0)[0].ask.is_some());
+        assert!(dress(&editor).unwrap().ask.is_some());
         assert!(panel_drawn(&editor, 1));
         editor.error("The page did not load");
-        let dress = dresses(&editor, 0.0).remove(0);
-        assert_eq!(dress.ask, None);
-        let tell = dress.tell.expect("the error");
+        let over = dress(&editor).unwrap();
+        assert_eq!(over.ask, None);
+        let tell = over.tell.expect("the error");
         assert!(tell.error);
         assert_eq!((tell.cells.row, tell.cells.rows), (0, 1));
         assert!(!panel_drawn(&editor, 1));
         editor.clear_echo();
         assert!(
-            dresses(&editor, 0.0)[0].ask.is_some(),
+            dress(&editor).unwrap().ask.is_some(),
             "back at the next key"
         );
         editor.quit();

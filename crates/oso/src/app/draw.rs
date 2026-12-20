@@ -56,7 +56,7 @@ pub(super) use capture::NotCaptured;
 pub(super) use images::{ImageDrawn, ImageShows};
 pub(super) use pages::PageDrawn;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-pub(super) use pages::{PageAsk, PageDress, PageShows, PageTell, page_dresses};
+pub(super) use pages::{PageAsk, PageShows, PageTell, page_dress};
 #[cfg(any(unix, windows))]
 pub(super) use thumbs::THUMB_IDS;
 pub(super) use thumbs::{Room, ThumbDrawn, block_key, grid_key, room_of, rooms_of};

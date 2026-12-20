@@ -230,11 +230,6 @@ impl ChildView {
         }
     }
 
-    /// Dims the view toward `rgb`, an sRGB colour, by `opacity`, from 0, none, to 1 (ADR 0313).
-    pub fn set_dim(&self, rgb: [u8; 3], opacity: f32) {
-        self.with_overlay(|overlay| overlay.set_dim(rgb, opacity));
-    }
-
     /// Shows `chips` over the view, in place of those before (ADR 0313).
     pub fn set_chips(&self, chips: &[OverlayChip<'_>]) {
         let scale = self.state.scale_factor();

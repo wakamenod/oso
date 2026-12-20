@@ -1249,7 +1249,6 @@ pub fn oso_platform::window::ChildView::focus(&self)
 pub fn oso_platform::window::ChildView::has_focus(&self) -> bool
 pub fn oso_platform::window::ChildView::remove(self)
 pub fn oso_platform::window::ChildView::set_chips(&self, &[oso_platform::window::OverlayChip<'_>])
-pub fn oso_platform::window::ChildView::set_dim(&self, [u8; 3], f32)
 pub fn oso_platform::window::ChildView::set_frame(&self, u32, u32, u32, u32)
 pub fn oso_platform::window::ChildView::set_hidden(&self, bool)
 pub fn oso_platform::window::ChildView::view_ptr(&self) -> core::ptr::non_null::NonNull<core::ffi::c_void>
