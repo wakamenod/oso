@@ -40,8 +40,9 @@ pub(super) struct Restart {
     /// How the agent channel was on when it began, if it was: it comes back so if the restart
     /// stops short.
     channel_was: Option<Wanted>,
-    /// What the echo area said as the restart stopped short, while the channel it turned on
-    /// again starts: said once more then, as the channel's coming on takes the echo area.
+    /// What the echo area said as the restart stopped short, or of what it carried, while the
+    /// channel it turned on starts: said once more then, as the channel's coming on takes the
+    /// echo area.
     stayed: Option<String>,
     /// The restart ends the native sessions first, as the new oso cannot take them over
     /// running, or as this build never carries them (ADR 0281, section 6).
@@ -237,6 +238,10 @@ impl App {
             Some(Wanted::Person) => self.start_agent_channel(),
             Some(Wanted::Session) => self.turn_agent_channel_on_for_a_session(),
             None => {}
+        }
+        // Nothing starts: no later start says again what was said of this restart.
+        if !self.agent_channel_starting() {
+            self.restart.stayed = None;
         }
     }
 
@@ -458,9 +463,7 @@ impl App {
         self.resume_natives_ended(ended.into_iter().map(|(key, _)| key).collect());
         self.restore_the_channel();
         self.start_the_channel_held_off();
-        let said = format!("oso-restart: {why}; everything stays here");
-        self.restart.stayed = self.agent_channel_starting().then(|| said.clone());
-        self.editor.message(said);
+        self.say_of_the_restart(format!("oso-restart: {why}; everything stays here"));
     }
 
     /// In a new instance: the one before stays. Its terminals are given up here, and this one

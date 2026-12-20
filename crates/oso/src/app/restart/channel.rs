@@ -22,8 +22,16 @@ impl App {
         }
     }
 
-    /// What a restart that stopped short said, once: the channel it turned on again has started,
-    /// or could not.
+    /// Says `said` of a restart that is over, and once more when the agent channel has started,
+    /// if it starts now or once the restart lets it: its coming on takes the echo area.
+    pub(in crate::app) fn say_of_the_restart(&mut self, said: String) {
+        let starts = self.agent_channel_starting() || self.restart.channel_wanted.is_some();
+        self.restart.stayed = starts.then(|| said.clone());
+        self.editor.message(said);
+    }
+
+    /// What a restart that is over said, once: the channel it turned on has started, or could
+    /// not.
     pub(in crate::app) fn take_restart_stayed(&mut self) -> Option<String> {
         self.restart.stayed.take()
     }

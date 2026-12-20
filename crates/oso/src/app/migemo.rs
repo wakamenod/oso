@@ -323,7 +323,7 @@ impl App {
 }
 
 /// `count` with a comma between each three digits: `137,025`.
-fn grouped(count: usize) -> String {
+pub(in crate::app) fn grouped(count: usize) -> String {
     let digits = count.to_string();
     let mut out = String::new();
     for (index, digit) in digits.chars().enumerate() {

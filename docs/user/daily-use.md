@@ -62,6 +62,10 @@ for until it is idle, then ended, and the new oso resumes it; the others go on a
 has background work, which would end, the restart stays here and says so, and the next `M-x
 oso-restart` asks you. `C-g` cancels the wait.
 
+Terminals go over with their scrollback, up to 64 MiB in all with your unsaved text. Past that,
+the terminals with the most go without their oldest lines, and the new oso says which in the echo
+area and `*Messages*`.
+
 ### The signing certificate (macOS, once)
 
 macOS remembers what you allow an app, such as access to your Documents folder, by the app's

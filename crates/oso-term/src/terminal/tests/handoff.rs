@@ -1,12 +1,12 @@
 //! A terminal over a restart (ADR 0120, step 11; ADR 0133), with `/bin/sh` in a real PTY: an
 //! export stops reading and the next terminal reads what came meanwhile, nothing twice; a
-//! full-screen program's screen comes across; a resume reads again; a state too large,
-//! an abandoned or a wrong master end as they should; a release hangs nothing up.
+//! full-screen program's screen comes across; a resume reads again; a measure says what an
+//! export writes, and stops reading as it does; a state too large, an abandoned or a wrong
+//! master end as they should; a release hangs nothing up.
 //!
 //! Must not depend on: the UI.
 
-use std::sync::atomic::AtomicUsize;
-use std::sync::{Arc, mpsc};
+use std::sync::mpsc;
 use std::time::Duration;
 
 use super::{Seen, sh};
@@ -14,13 +14,11 @@ use crate::engine::ghostty::tests::palette;
 use crate::event::End;
 use crate::terminal::{Adopt, Encoding, Exported, NotExported, Terminal};
 
-const BUDGET: usize = 64 << 20;
+const ROOM: usize = 64 << 20;
 
-/// What `seen`'s terminal exports for `library`.
-fn export(seen: &mut Seen, library: &str, budget: usize) -> Result<Exported, NotExported> {
-    let answer = seen
-        .terminal
-        .export(library, Arc::new(AtomicUsize::new(budget)));
+/// What `seen`'s terminal exports for `library` in `room` bytes.
+fn export(seen: &mut Seen, library: &str, room: usize) -> Result<Exported, NotExported> {
+    let answer = seen.terminal.export(library, room);
     let got = answer
         .recv_timeout(Duration::from_secs(10))
         .expect("an answer");
@@ -61,7 +59,7 @@ fn adopt(exported: &Exported) -> Seen {
 
 /// Hands `old`'s terminal over to a new one, as a restart does, and returns it reading.
 fn hand_over(mut old: Seen, library: &str) -> Seen {
-    let exported = export(&mut old, library, BUDGET).expect("exported");
+    let exported = export(&mut old, library, ROOM).expect("exported");
     let mut new = adopt(&exported);
     old.terminal.release();
     new.terminal.attach(exported.master);
@@ -76,7 +74,7 @@ fn the_next_terminal_shows_the_screen_at_once_and_reads_what_came_meanwhile() {
     ));
     old.until(|s| s.shows("one"));
     let pid = old.terminal.pid();
-    let exported = export(&mut old, &Terminal::library(), BUDGET).expect("exported");
+    let exported = export(&mut old, &Terminal::library(), ROOM).expect("exported");
     // Carried to the same library build, the terminal travels as its snapshot.
     assert_eq!(exported.encoding, Encoding::Snapshot);
     assert_eq!(exported.pid, pid);
@@ -129,7 +127,7 @@ fn a_full_screen_programs_screen_comes_across_and_it_reads_on() {
 fn another_library_gets_escape_sequences() {
     let mut old = Seen::start(sh("printf 'drawn\\n'; read x; printf 'later\\n'; read y"));
     old.until(|s| s.shows("drawn"));
-    let exported = export(&mut old, "another library", BUDGET).expect("exported");
+    let exported = export(&mut old, "another library", ROOM).expect("exported");
     assert_eq!(exported.encoding, Encoding::Escapes);
     let mut new = adopt(&exported);
     new.until(|s| s.shows("drawn"));
@@ -144,7 +142,7 @@ fn another_library_gets_escape_sequences() {
 fn a_resume_reads_again_and_is_counted() {
     let mut seen = Seen::start(sh("printf 'one\\n'; read x; printf 'two\\n'; read y"));
     seen.until(|s| s.shows("one"));
-    let exported = export(&mut seen, &Terminal::library(), BUDGET).expect("exported");
+    let exported = export(&mut seen, &Terminal::library(), ROOM).expect("exported");
     drop(exported);
     seen.terminal.send(b"\r".to_vec()).expect("queued");
     assert_eq!(seen.terminal.resumes(), 0);
@@ -178,7 +176,7 @@ fn a_snapshot_carries_the_screen_not_in_use() {
     old.until(|s| s.shows("on-the-alt"));
     std::thread::sleep(Duration::from_millis(100));
     old.take();
-    let exported = export(&mut old, &Terminal::library(), BUDGET).expect("exported");
+    let exported = export(&mut old, &Terminal::library(), ROOM).expect("exported");
     assert_eq!(exported.encoding, Encoding::Snapshot);
     let mut new = adopt(&exported);
     new.until(|s| s.shows("on-the-alt"));
@@ -194,7 +192,7 @@ fn a_snapshot_carries_the_screen_not_in_use() {
 fn an_abandoned_or_wrongly_attached_terminal_ends_failed() {
     let mut old = Seen::start(sh("printf 'one\\n'; read x"));
     old.until(|s| s.shows("one"));
-    let exported = export(&mut old, &Terminal::library(), BUDGET).expect("exported");
+    let exported = export(&mut old, &Terminal::library(), ROOM).expect("exported");
     let mut abandoned = adopt(&exported);
     abandoned.terminal.abandon();
     abandoned.until(|s| s.end().is_some());
@@ -234,43 +232,33 @@ fn a_released_terminal_hangs_nothing_up() {
 }
 
 #[test]
-fn terminals_share_one_budget_and_a_refusal_gives_back_what_it_took() {
-    let mut first = Seen::start(sh("printf 'one\\n'; read x"));
-    let mut second = Seen::start(sh("printf 'two\\n'; read x"));
-    first.until(|s| s.shows("one"));
-    second.until(|s| s.shows("two"));
-    // Room for one terminal's state, not two.
-    let size = export(&mut first, &Terminal::library(), BUDGET)
-        .expect("exported")
-        .state
-        .len();
-    first.terminal.resume();
-    let budget = Arc::new(AtomicUsize::new(size + size / 2));
-    let got = |seen: &mut Seen| {
-        let answer = seen
-            .terminal
-            .export(&Terminal::library(), Arc::clone(&budget));
-        answer
+fn a_measure_stops_the_reading_and_says_what_an_export_writes() {
+    let mut seen = Seen::start(sh("printf 'one\\n'; read x; printf 'two\\n'; read y"));
+    seen.until(|s| s.shows("one"));
+    for library in [Terminal::library(), "another library".to_owned()] {
+        let measured = (seen.terminal.measure(&library))
             .recv_timeout(Duration::from_secs(10))
             .expect("an answer")
-    };
-    assert!(got(&mut first).is_ok());
-    let left = budget.load(std::sync::atomic::Ordering::Acquire);
-    assert!(matches!(got(&mut second), Err(NotExported::TooLarge)));
-    assert_eq!(
-        budget.load(std::sync::atomic::Ordering::Acquire),
-        left,
-        "the refused one gave back what it took"
-    );
-    first.terminal.hang_up();
-    second.terminal.hang_up();
+            .expect("measured");
+        seen.terminal.send(b"\r".to_vec()).expect("queued");
+        std::thread::sleep(Duration::from_millis(300));
+        seen.take();
+        assert!(!seen.shows("two"), "nothing is read: {:?}", seen.screen);
+        let exported = export(&mut seen, &library, measured).expect("it fits");
+        assert_eq!(exported.state.len(), measured);
+        assert_eq!(exported.lines_dropped, 0);
+        assert_eq!(seen.terminal.resumes(), 0, "never read in between");
+    }
+    seen.terminal.resume();
+    seen.until(|s| s.shows("two"));
+    seen.terminal.hang_up();
 }
 
 #[test]
 fn a_password_prompt_opened_while_exported_is_seen() {
     let mut seen = Seen::start(sh("printf 'one\\n'; read x; stty -echo; read y"));
     seen.until(|s| s.shows("one"));
-    let exported = export(&mut seen, &Terminal::library(), BUDGET).expect("exported");
+    let exported = export(&mut seen, &Terminal::library(), ROOM).expect("exported");
     drop(exported);
     seen.terminal.send(b"\r".to_vec()).expect("queued");
     seen.until(|s| s.echo_off);

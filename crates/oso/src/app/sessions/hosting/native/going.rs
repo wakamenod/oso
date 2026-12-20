@@ -185,6 +185,18 @@ impl App {
         self.carry_terminals();
     }
 
+    /// The most the items of the native sessions the export paused take ([`Self::natives_to_carry`]),
+    /// which the terminals leave them.
+    pub(in crate::app) fn natives_len(&self) -> usize {
+        (self.hosting.natives.going.paused.iter())
+            .map(|(key, paused)| {
+                let sending: usize = (self.hosting.natives.map.get(key))
+                    .map_or(0, |n| n.rows.sending().map(|s| s.text.len()).sum());
+                paused.kept.len() + base64::base64_len(paused.rest.len()) + sending
+            })
+            .sum()
+    }
+
     /// Whether every stream the export paused has said so.
     pub(in crate::app) fn natives_paused(&self) -> bool {
         let going = &self.hosting.natives.going;

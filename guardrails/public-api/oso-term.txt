@@ -293,6 +293,7 @@ impl core::marker::StructuralPartialEq for oso_term::Cursor
 pub struct oso_term::Exported
 pub oso_term::Exported::echo_off: bool
 pub oso_term::Exported::encoding: oso_term::Encoding
+pub oso_term::Exported::lines_dropped: usize
 pub oso_term::Exported::master: std::os::fd::owned::OwnedFd
 pub oso_term::Exported::pid: core::option::Option<u32>
 pub oso_term::Exported::size: oso_platform::process::pty::Size
@@ -490,8 +491,9 @@ impl oso_term::Terminal
 pub fn oso_term::Terminal::abandon(&self)
 pub fn oso_term::Terminal::adopt(oso_term::Adopt, alloc::boxed::Box<(dyn core::ops::function::Fn() + core::marker::Send)>) -> std::io::error::Result<oso_term::Terminal>
 pub fn oso_term::Terminal::attach(&self, std::os::fd::owned::OwnedFd)
-pub fn oso_term::Terminal::export(&self, &str, alloc::sync::Arc<core::sync::atomic::AtomicUsize>) -> std::sync::mpsc::Receiver<core::result::Result<oso_term::Exported, oso_term::NotExported>>
+pub fn oso_term::Terminal::export(&self, &str, usize) -> std::sync::mpsc::Receiver<core::result::Result<oso_term::Exported, oso_term::NotExported>>
 pub fn oso_term::Terminal::library() -> alloc::string::String
+pub fn oso_term::Terminal::measure(&self, &str) -> std::sync::mpsc::Receiver<core::result::Result<usize, oso_term::NotExported>>
 pub fn oso_term::Terminal::release(self)
 pub fn oso_term::Terminal::resume(&self)
 pub fn oso_term::Terminal::resumes(&self) -> u64

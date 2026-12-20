@@ -18,7 +18,6 @@
 use std::env;
 use std::fs;
 use std::io::{Seek, SeekFrom, Write};
-use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
 use oso_platform::process::pty::Size;
@@ -217,8 +216,7 @@ impl Source {
         } else {
             Encoding::Snapshot
         };
-        let budget = AtomicUsize::new(usize::MAX / 2);
-        let Ok(bytes) = self.driver.engine.encode(encoding, &budget) else {
+        let Ok((bytes, _)) = self.driver.engine.encode(encoding, usize::MAX) else {
             return 0;
         };
         let kept = escapes || rng.chance(5) || !self.damages;
@@ -266,8 +264,7 @@ impl Source {
         }
         driver.run(input(seed ^ 0xAF7E_0000_AF7E, iteration, true));
         if rng.chance(20) {
-            let budget = AtomicUsize::new(usize::MAX / 2);
-            let _ = driver.engine.encode(Encoding::Snapshot, &budget);
+            let _ = driver.engine.encode(Encoding::Snapshot, usize::MAX);
         }
     }
 }
@@ -343,9 +340,8 @@ fn the_crc_is_castagnoli() {
 fn an_unchanged_snapshot_frames_back_to_itself() {
     let mut engine = Ghostty::new(sized(80, 24), 100, policy::XTVERSION).expect("an engine");
     engine.feed(b"\x1b[1;31mred\x1b[0m\r\nplain\x1b[?1049halt");
-    let budget = AtomicUsize::new(usize::MAX / 2);
-    let bytes = engine
-        .encode(Encoding::Snapshot, &budget)
+    let (bytes, _) = engine
+        .encode(Encoding::Snapshot, usize::MAX)
         .expect("a snapshot");
     let (envelope, records) = parse(&bytes).expect("framed");
     assert!(records.len() > 2);

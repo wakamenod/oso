@@ -11,7 +11,6 @@
 use std::ffi::{c_int, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The library's declarations, `snapshot.h`'s and `formatter.h`'s among them.
 mod ffi {
@@ -33,37 +32,47 @@ pub(crate) enum Encoding {
 /// Why a terminal could not be written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum NotEncoded {
-    /// It takes more than the bytes it was given.
+    /// It takes more than the room it was given.
     TooLarge,
     /// The library refused, with this result.
     Refused(c_int),
+    /// The library did not restore the snapshot it had just written, to cut it.
+    NotRestored,
 }
 
-/// What a write collects, taking each byte from `left`, the bytes left for every terminal
-/// written for the same restart.
-struct Collected<'a> {
+/// What a write collects, at most `room` bytes, or only how many bytes it wrote.
+struct Collected {
     bytes: Vec<u8>,
-    left: &'a AtomicUsize,
+    /// How many bytes came, kept or only counted.
+    taken: usize,
+    room: usize,
+    /// The bytes are kept, not only counted.
+    keeps: bool,
     over: bool,
 }
 
-/// The writer's callback: appends the bytes, or refuses them once they pass the budget. It
-/// never unwinds into the library.
+impl Collected {
+    /// Takes `len` more bytes if there is room for them.
+    fn fits(&mut self, len: usize) -> bool {
+        match self.taken.checked_add(len).filter(|&all| all <= self.room) {
+            Some(all) => self.taken = all,
+            None => self.over = true,
+        }
+        !self.over
+    }
+}
+
+/// The writer's callback: appends the bytes, or counts them, or refuses them once they pass
+/// the room. It never unwinds into the library.
 unsafe extern "C" fn collect(userdata: *mut c_void, data: *const u8, len: usize) -> bool {
     catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: `userdata` is the `Collected` that `Vt::encode` lent the writer for this
+        // SAFETY: `userdata` is the `Collected` that `Vt::write_once` lent the writer for this
         // call, alive and reached only through this callback meanwhile.
-        let collected = unsafe { &mut *userdata.cast::<Collected<'_>>() };
-        let took = collected
-            .left
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |left| {
-                left.checked_sub(len)
-            });
-        if took.is_err() {
-            collected.over = true;
+        let collected = unsafe { &mut *userdata.cast::<Collected>() };
+        if !collected.fits(len) {
             return false;
         }
-        if len == 0 {
+        if len == 0 || !collected.keeps {
             return true;
         }
         // SAFETY: the library passes `len` readable bytes at `data` for the call.
@@ -91,33 +100,45 @@ impl Vt {
         set == ffi::SUCCESS
     }
 
-    /// The terminal written as `encoding`, its bytes taken from `budget`, which other
-    /// terminals of the same restart share; a failed write gives back what it took. A snapshot of a
+    /// The terminal written as `encoding`, in at most `room` bytes. A snapshot of a
     /// terminal whose program left a sequence longer than the library kept unfinished ends
     /// that sequence first, with CAN, as a terminal does.
-    pub fn encode(
+    pub fn encode(&mut self, encoding: Encoding, room: usize) -> Result<Vec<u8>, NotEncoded> {
+        Ok(self.write_out(encoding, room, true)?.bytes)
+    }
+
+    /// How many bytes `encode` would write with room for them all.
+    pub fn encoded_len(&mut self, encoding: Encoding) -> Result<usize, NotEncoded> {
+        Ok(self.write_out(encoding, usize::MAX, false)?.taken)
+    }
+
+    fn write_out(
         &mut self,
         encoding: Encoding,
-        budget: &AtomicUsize,
-    ) -> Result<Vec<u8>, NotEncoded> {
-        match self.encode_once(encoding, budget) {
+        room: usize,
+        keeps: bool,
+    ) -> Result<Collected, NotEncoded> {
+        match self.write_once(encoding, room, keeps) {
             Err(NotEncoded::Refused(ffi::INVALID_VALUE)) if encoding == Encoding::Snapshot => {
                 self.write(b"\x18");
-                self.encode_once(encoding, budget)
+                self.write_once(encoding, room, keeps)
             }
             other => other,
         }
     }
 
-    fn encode_once(
+    fn write_once(
         &mut self,
         encoding: Encoding,
-        budget: &AtomicUsize,
-    ) -> Result<Vec<u8>, NotEncoded> {
+        room: usize,
+        keeps: bool,
+    ) -> Result<Collected, NotEncoded> {
         self.at = Rows::Unset;
         let mut collected = Collected {
             bytes: Vec::new(),
-            left: budget,
+            taken: 0,
+            room,
+            keeps,
             over: false,
         };
         let writer = ffi::Writer {
@@ -131,13 +152,10 @@ impl Vt {
             Encoding::Snapshot => unsafe { ffi::ghostty_snapshot_encode(self.terminal, writer) },
             Encoding::Escapes => self.format(writer),
         };
-        if done != ffi::SUCCESS || collected.over {
-            budget.fetch_add(collected.bytes.len(), Ordering::AcqRel);
-        }
         if collected.over {
             Err(NotEncoded::TooLarge)
         } else if done == ffi::SUCCESS {
-            Ok(collected.bytes)
+            Ok(collected)
         } else {
             Err(NotEncoded::Refused(done))
         }
@@ -203,7 +221,7 @@ impl Vt {
                     return None;
                 }
                 Vt::make(columns, rows, scrollback_lines, xtversion, |terminal| {
-                    decode(bytes, terminal)
+                    decode(bytes, terminal, false)
                 })
             }
             Encoding::Escapes => {
@@ -212,6 +230,26 @@ impl Vt {
                 Some(vt)
             }
         }
+    }
+
+    /// A second terminal, restored from `bytes`, the snapshot this process just wrote of one,
+    /// that keeps only its newest `scrollback_lines` lines, about: the library drops whole
+    /// pages. It keeps an unfinished sequence, to write it on. Nothing is fed to it, so it
+    /// answers nothing.
+    pub fn spare(bytes: &[u8], size: (u16, u16), scrollback_lines: usize) -> Option<Vt> {
+        Vt::make(size.0, size.1, scrollback_lines, "", |terminal| {
+            decode(bytes, terminal, true)
+        })
+    }
+
+    /// The lines of scrollback of a terminal that is not used after this: its primary
+    /// screen's, as a full-screen program's screen has none.
+    pub fn into_history(mut self) -> usize {
+        if self.state().alternate_screen {
+            // CAN first: a sequence may be unfinished.
+            self.write(b"\x18\x1b[?1049l");
+        }
+        self.state().history
     }
 }
 
@@ -233,8 +271,9 @@ fn snapshot_cap(columns: u16, rows: u16, scrollback: usize) -> usize {
         .saturating_add(OVERHEAD)
 }
 
-/// Decodes the snapshot `bytes` into `terminal`, a terminal the caller then owns.
-fn decode(bytes: &[u8], terminal: &mut ffi::Terminal) -> ffi::GResult {
+/// Decodes the snapshot `bytes` into `terminal`, a terminal the caller then owns, which keeps
+/// the sequence its program had not finished, for another snapshot, if `retains`.
+fn decode(bytes: &[u8], terminal: &mut ffi::Terminal, retains: bool) -> ffi::GResult {
     let mut decoder: ffi::SnapshotDecoder = ptr::null_mut();
     // SAFETY: a NULL allocator is the library's default. The decoder borrows `bytes`, which
     // stay readable and unchanged until it is freed below.
@@ -259,7 +298,7 @@ fn decode(bytes: &[u8], terminal: &mut ffi::Terminal) -> ffi::GResult {
         ),
         (
             ffi::SNAPSHOT_DECODER_OPT_RETAIN_CONTINUATION,
-            (&raw const off).cast(),
+            (&raw const retains).cast(),
         ),
         (
             ffi::SNAPSHOT_DECODER_OPT_COMPRESS_HISTORY,
@@ -300,8 +339,10 @@ mod tests {
         // so a damaged header cannot drive the decoder into unbounded work.
         let mut vt = Vt::new(80, 24, 100, XTVERSION).expect("a terminal");
         vt.write(b"\x1b[1;32mhello\x1b[0m\r\nworld");
-        let budget = std::sync::atomic::AtomicUsize::new(usize::MAX / 2);
-        let bytes = vt.encode(Encoding::Snapshot, &budget).expect("a snapshot");
+        let bytes = vt
+            .encode(Encoding::Snapshot, usize::MAX)
+            .expect("a snapshot");
+        assert_eq!(vt.encoded_len(Encoding::Snapshot), Ok(bytes.len()));
         let cap = snapshot_cap(80, 24, 100);
         assert!(
             bytes.len() <= cap,

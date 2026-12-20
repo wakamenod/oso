@@ -20,6 +20,7 @@ use oso_term::{Adopt, Encoding, Terminal};
 use serde_json::{Value, json};
 
 use super::carry::{CarryEvent, NOT_PARENT};
+use crate::app::migemo::grouped;
 use crate::app::{App, UserEvent};
 use crate::carry::terminals::{self, TerminalState};
 use crate::carry::{Passed, Reply};
@@ -33,6 +34,9 @@ pub(in crate::app) struct Coming {
     /// Each carried terminal's buffer, in the state's order, and its master once it came.
     terminals: Vec<(BufferId, Option<crate::carry::fds::Fd>)>,
     since: Option<Instant>,
+    /// The terminals that came without their oldest lines, and how many each lost, said once
+    /// they are this instance's.
+    dropped: Vec<(BufferId, usize)>,
 }
 
 impl App {
@@ -48,9 +52,13 @@ impl App {
         let palette = self.terminal_palette();
         let mut buffers = Vec::with_capacity(carried.len());
         let mut sessions = false;
+        let mut dropped = Vec::new();
         for (terminal, text) in carried.into_iter().zip(texts) {
             let buffer = self.carried_buffer(&terminal);
             sessions |= terminal.session.is_some();
+            if terminal.lines_dropped > 0 {
+                dropped.push((buffer, terminal.lines_dropped));
+            }
             self.editor.set_running(buffer, true);
             self.editor.set_agent_reads(buffer, terminal.agent_reads);
             if terminal.char_mode {
@@ -86,6 +94,7 @@ impl App {
         self.handover.coming = Coming {
             terminals: buffers.iter().map(|&buffer| (buffer, None)).collect(),
             since: (!buffers.is_empty()).then(Instant::now),
+            dropped,
         };
         if sessions {
             self.turn_agent_channel_on_for_a_session();
@@ -197,8 +206,21 @@ impl App {
             *master = Some(fd);
         }
         self.attach_masters();
+        self.say_lines_dropped();
         self.write_follows();
         Ok(json!({ "terminals": count }))
+    }
+
+    /// Says which terminals came without their oldest lines (ADR 0133, "Scrollback that does
+    /// not fit, as amended").
+    fn say_lines_dropped(&mut self) {
+        let dropped = std::mem::take(&mut self.handover.coming.dropped);
+        let named = (dropped.into_iter())
+            .filter_map(|(buffer, lines)| Some((self.editor.buffer(buffer)?.name(), lines)))
+            .collect();
+        if let Some(said) = dropped_said(named) {
+            self.say_of_the_restart(said);
+        }
     }
 
     /// Gives each carried terminal whose thread has started its master, once it came.
@@ -304,13 +326,36 @@ fn buffer_where_started(editor: &mut Editor, terminal: &TerminalState) -> Buffer
     buffer
 }
 
+/// The most terminals the notice of dropped lines names, those that lost the most.
+const NAMED: usize = 3;
+
+/// What the person is told of the terminals that came without their oldest lines, each by its
+/// name and how many it lost; nothing if none did.
+fn dropped_said(mut dropped: Vec<(&str, usize)>) -> Option<String> {
+    if dropped.is_empty() {
+        return None;
+    }
+    dropped.sort_by_key(|&(_, lines)| std::cmp::Reverse(lines));
+    let mut each: Vec<String> = (dropped.iter().take(NAMED))
+        .map(|(name, lines)| format!("{name} {}", grouped(*lines)))
+        .collect();
+    if dropped.len() > NAMED {
+        each.push(format!("and {} more", dropped.len() - NAMED));
+    }
+    Some(format!(
+        "oso-restart: dropped the oldest lines of {} to fit: {}",
+        crate::app::handover::counted(dropped.len(), "terminal"),
+        each.join(", ")
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
 
     use oso_core::editor::Editor;
 
-    use super::buffer_where_started;
+    use super::{buffer_where_started, dropped_said};
     use crate::carry::terminals::{SessionState, TerminalState};
 
     /// An absolute path on this system.
@@ -334,6 +379,7 @@ mod tests {
             float: true,
             float_side: None,
             directory,
+            lines_dropped: 0,
         }
     }
 
@@ -376,5 +422,26 @@ mod tests {
         };
         let id = buffer_where_started(&mut editor, &terminal);
         assert_eq!(editor.default_directory(id), at("oso"));
+    }
+
+    #[test]
+    fn the_notice_names_the_terminals_that_lost_the_most() {
+        assert_eq!(dropped_said(Vec::new()), None);
+        assert_eq!(
+            dropped_said(vec![("zsh", 900)]).unwrap(),
+            "oso-restart: dropped the oldest lines of 1 terminal to fit: zsh 900"
+        );
+        let many = vec![
+            ("zsh", 900),
+            ("docs", 3_400),
+            ("a", 12),
+            ("api", 13_500),
+            ("b", 7),
+        ];
+        assert_eq!(
+            dropped_said(many).unwrap(),
+            "oso-restart: dropped the oldest lines of 5 terminals to fit: api 13,500, \
+             docs 3,400, zsh 900, and 2 more"
+        );
     }
 }
