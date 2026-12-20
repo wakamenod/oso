@@ -76,7 +76,7 @@ mod recovery;
 mod registers;
 mod rename;
 pub(crate) mod replace;
-mod restart;
+pub(crate) mod restart;
 pub(crate) mod review;
 mod save;
 mod scroll;

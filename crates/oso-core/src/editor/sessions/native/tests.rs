@@ -148,3 +148,33 @@ fn a_running_native_session_with_background_work_is_listed_until_it_ends() {
     editor.set_running(first, true);
     assert_eq!(editor.background_sessions().count(), 0);
 }
+
+#[test]
+fn a_session_the_new_oso_cannot_attach_is_listed_until_its_process_ends_or_it_can() {
+    let mut editor = Editor::default();
+    let first = editor.add_native_session_buffer("*claude: a*");
+    let second = editor.add_native_session_buffer("*claude: b*");
+    let shell = editor.add_terminal_buffer("*terminal*");
+    for id in [first, second, shell] {
+        editor.set_running(id, true);
+        editor.set_session_unattachable(id, true);
+    }
+    let listed = |editor: &Editor| editor.unattachable_sessions().collect::<Vec<_>>();
+    assert_eq!(listed(&editor), [first, second], "never a terminal");
+    // Said again to run, it is the same process.
+    editor.set_running(first, true);
+    assert_eq!(listed(&editor), [first, second]);
+    // A later look found that its host can be attached.
+    editor.set_session_unattachable(second, false);
+    assert_eq!(listed(&editor), [first]);
+    // Its process ended: the next one is another.
+    editor.set_running(first, false);
+    assert_eq!(listed(&editor), []);
+    editor.set_running(first, true);
+    assert_eq!(listed(&editor), []);
+    // Noted while no process runs, it says nothing of the one that starts.
+    editor.set_running(first, false);
+    editor.set_session_unattachable(first, true);
+    editor.set_running(first, true);
+    assert_eq!(listed(&editor), []);
+}

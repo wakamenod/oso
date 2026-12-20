@@ -59,6 +59,7 @@ mod format;
 pub mod going;
 mod handed;
 pub mod host_blob;
+pub mod host_looks;
 mod internal;
 mod layout;
 mod op;

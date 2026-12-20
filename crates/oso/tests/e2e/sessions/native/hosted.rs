@@ -10,6 +10,7 @@
 
 use std::ffi::OsStr;
 use std::fs;
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -169,7 +170,18 @@ impl Hosted {
 
     /// As [`Hosted::transcript`], the person's message `message`.
     pub(super) fn transcript_of(&self, id: &str, message: &str, content: Option<&str>) {
-        let project = fs::canonicalize(&self.flow.project).unwrap();
+        self.transcript_in(&self.flow.project, id, message, content);
+    }
+
+    /// As [`Hosted::transcript_of`], of a session in `project`.
+    pub(super) fn transcript_in(
+        &self,
+        project: &Path,
+        id: &str,
+        message: &str,
+        content: Option<&str>,
+    ) {
+        let project = fs::canonicalize(project).unwrap();
         let slug: String = (project.to_string_lossy().chars())
             .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
             .collect();

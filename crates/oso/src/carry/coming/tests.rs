@@ -9,7 +9,8 @@ use serde_json::{Map, json};
 
 use super::{Coming, Held, Waits, piece};
 use crate::carry::exit_record::Record;
-use crate::carry::pair::{Message, STAGE_PIECE, TAKE_MASTERS, TAKE_PIPES};
+use crate::carry::host_looks::{self, HostAsked, Look};
+use crate::carry::pair::{LOOK_HOSTS, Message, STAGE_PIECE, TAKE_MASTERS, TAKE_PIPES};
 use crate::carry::{Asked, Op};
 
 /// What the fake UI thread was asked, and the generation its imports report.
@@ -88,7 +89,7 @@ fn pieces_go_to_the_ui_and_masters_before_a_state_are_refused() {
         generation: None,
         terminals: 0,
         natives: false,
-        hosts: false,
+        hosts: None,
         masters: Vec::new(),
         pipes: Held::default(),
     };
@@ -112,7 +113,7 @@ fn held_masters_are_taken_only_once_the_parent_has_gone() {
         generation: Some(4),
         terminals: 1,
         natives: false,
-        hosts: false,
+        hosts: None,
         masters: vec![writer.into()],
         pipes: Held::default(),
     };
@@ -136,7 +137,7 @@ fn masters_are_given_up_if_none_came_or_when_told_to_stay() {
         generation: Some(4),
         terminals: 2,
         natives: false,
-        hosts: false,
+        hosts: None,
         masters: Vec::new(),
         pipes: Held::default(),
     };
@@ -146,7 +147,7 @@ fn masters_are_given_up_if_none_came_or_when_told_to_stay() {
         generation: Some(4),
         terminals: 2,
         natives: false,
-        hosts: false,
+        hosts: None,
         masters: Vec::new(),
         pipes: Held::default(),
     };
@@ -165,7 +166,7 @@ fn named_native_sessions_resume_with_no_terminal_once_the_parent_has_gone() {
         generation: Some(4),
         terminals: 0,
         natives,
-        hosts: false,
+        hosts: None,
         masters: Vec::new(),
         pipes: Held::default(),
     };
@@ -216,7 +217,7 @@ fn carrying<P>(post: P, taken: bool, carried: usize) -> Coming<P> {
         generation: taken.then_some(4),
         terminals: 0,
         natives: carried > 0,
-        hosts: false,
+        hosts: None,
         masters: Vec::new(),
         pipes: Held {
             carried,
@@ -323,7 +324,7 @@ fn a_parent_that_lingers_past_the_notice_still_hands_everything_over() {
         generation: Some(4),
         terminals: 1,
         natives: true,
-        hosts: false,
+        hosts: None,
         masters: vec![writer.into()],
         pipes: Held::default(),
     };
@@ -366,7 +367,7 @@ fn a_short_wait_reads_no_record() {
         generation: Some(4),
         terminals: 1,
         natives: false,
-        hosts: false,
+        hosts: None,
         masters: vec![writer.into()],
         pipes: Held::default(),
     };
@@ -396,7 +397,7 @@ fn the_wait_ends_with_the_ui_thread() {
         generation: Some(4),
         terminals: 1,
         natives: false,
-        hosts: false,
+        hosts: None,
         masters: vec![writer.into()],
         pipes: Held::default(),
     };
@@ -407,4 +408,44 @@ fn the_wait_ends_with_the_ui_thread() {
         "the word that it lingers, then the given-up masters"
     );
     assert!(closed(vec![reader]));
+}
+
+/// Asked to look at hosts, it answers what its looker found, its UI thread asked nothing; not
+/// once it took a state, not without a looker, and not if the ask does not read.
+#[test]
+fn it_looks_at_the_hosts_named_before_any_state_comes() {
+    let ui = Ui::default();
+    let mut coming = Coming {
+        post: ui.post(),
+        generation: None,
+        terminals: 0,
+        natives: false,
+        hosts: Some(Box::new(|hosts: Vec<HostAsked>| {
+            (hosts.iter())
+                .map(|host| match host.session.as_str() {
+                    "a" => (host.pid, Look::Attaches),
+                    _ => (host.pid, Look::Cannot),
+                })
+                .collect()
+        })),
+        masters: Vec::new(),
+        pipes: Held::default(),
+    };
+    let hosts = [(1, "a"), (2, "b")].map(|(pid, session)| HostAsked {
+        pid,
+        session: session.into(),
+    });
+    let ask = || message(LOOK_HOSTS, host_looks::ask(&hosts));
+    let answer = coming.answer(ask()).unwrap();
+    assert_eq!(
+        host_looks::answered(&answer, &hosts).unwrap(),
+        [(1, Look::Attaches), (2, Look::Cannot)]
+    );
+    assert!(coming.answer(message(LOOK_HOSTS, json!({}))).is_err());
+    coming.generation = Some(1);
+    assert!(coming.answer(ask()).is_err());
+    coming.generation = None;
+    coming.hosts = None;
+    assert!(coming.answer(ask()).is_err());
+    assert!(ui.asked.borrow().is_empty());
 }

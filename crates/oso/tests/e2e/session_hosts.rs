@@ -39,6 +39,8 @@ const POLL: Duration = Duration::from_millis(50);
 /// Made before the flow's instances, so that it goes after them.
 pub struct Runtime {
     path: PathBuf,
+    /// The oso that proves the hosts in it: the one its instances run.
+    oso: PathBuf,
 }
 
 /// A session host in a flow's runtime directory, proven, and what `oso hosts` said of it.
@@ -76,7 +78,17 @@ impl Runtime {
             .expect("a name is free");
         fs::set_permissions(&path, fs::Permissions::from_mode(0o700))
             .expect("cannot set the runtime directory's mode");
-        Self { path }
+        Self {
+            path,
+            oso: bin(env!("CARGO_BIN_EXE_oso")),
+        }
+    }
+
+    /// The flow's instances run `oso`, a copy with a host of its own beside it, which proves the
+    /// hosts in this directory.
+    #[cfg(target_os = "macos")]
+    pub fn proven_by(&mut self, oso: PathBuf) {
+        self.oso = oso;
     }
 
     /// The variable an instance is started with to have it.
@@ -139,7 +151,7 @@ impl Runtime {
     /// What `oso hosts` prints of the hosts in it: each one's process ID and the rest of its
     /// row. Run with the directory, and no state directory of the person's.
     fn listed(&self) -> Vec<(u32, String)> {
-        let oso = Executable::absolute(bin(env!("CARGO_BIN_EXE_oso"))).expect("oso is built");
+        let oso = Executable::absolute(self.oso.clone()).expect("oso is built");
         let mut child = spawn(&Spawn {
             executable: &oso,
             args: &["hosts".into()],

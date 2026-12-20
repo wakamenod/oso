@@ -144,6 +144,7 @@ impl App {
         self.agent.starting = false;
         let started_by = self.agent.started_by.take();
         let for_a_session = std::mem::take(&mut self.agent.started_for_a_session);
+        let stayed = self.take_restart_stayed();
         if std::mem::take(&mut self.agent.stop_when_started) {
             return;
         }
@@ -165,8 +166,9 @@ impl App {
                     self.editor
                         .message(format!("{on}: each agent asks you first"));
                 }
-                // A restart that waits says so again: the echo area shows why it waits.
-                self.say_restart_waits();
+                // A restart that waits says so again, and one that stayed why: the echo area
+                // shows that, not the channel.
+                self.say_restart_again(stayed);
             }
             Err(e) => {
                 log::warn!("the agent channel did not start: {e}");

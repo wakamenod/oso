@@ -61,9 +61,17 @@ fn run(start: &Start, post: impl Fn(Asked) -> bool) {
             here.stays(format!("cannot restart: {why}"));
         }
         Ok(mut new) => {
-            if let Ended::Stayed(_) = hand_over(&mut here, &mut new) {
-                new.reap();
-                undo();
+            match hand_over(&mut here, &mut new) {
+                Ended::Stayed(_) => {
+                    new.reap();
+                    undo();
+                }
+                // Undone first: the second start takes the step again.
+                Ended::CannotAttach(hosts) => {
+                    undo();
+                    here.cannot_attach(hosts);
+                }
+                Ended::Replaced | Ended::Stopped(_) => {}
             }
         }
     }
@@ -123,6 +131,10 @@ impl<P: Fn(Asked) -> bool> Here for UiThread<P> {
 
     fn stays(&mut self, why: String) {
         let _ = (self.post)(Asked::Stays(why));
+    }
+
+    fn cannot_attach(&mut self, hosts: Vec<u32>) {
+        let _ = (self.post)(Asked::CannotAttach(hosts));
     }
 }
 
@@ -247,6 +259,7 @@ pub(super) fn read_hello(fields: &serde_json::Map<String, Value>) -> Result<Hell
         native_pipes: fields.get("native_pipes").and_then(Value::as_u64) == Some(1),
         session_hosts: fields.get("session_hosts").and_then(Value::as_u64) == Some(1),
         native_drafts: fields.get("native_drafts").and_then(Value::as_u64) == Some(1),
+        host_looks: fields.get("host_looks").and_then(Value::as_u64) == Some(1),
     })
 }
 

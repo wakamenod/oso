@@ -1738,6 +1738,12 @@ Full details are in [`security.md`](security.md).
     to be idle as part 4b does, and ends them first. A process that ended in the gap is resumed
     in the new instance; one whose output ends once it was taken over stops, saying it came over
     `oso-restart`. A restart that stays after the pause has every paused stream read on here.
+  - Over `oso-restart`, a new instance that says `host_looks` first looks at the host of each native
+    session that runs through one (`look-hosts`, `sessions/hosts/restart_look.rs`; [ADR
+    0312](adr/0312-a-host-per-native-session-that-outlives-oso.md), "The hosts looked at before a
+    restart, as amended"). With one it could not attach, it is stopped before the export; that
+    session alone is waited for and ended, and the restart starts once more
+    (`app/restart/hosts.rs`).
   - The same state and order carry the installed oso over `oso-restart`; see "Restarting the
     installed oso" above.
 - **Control socket:** agents can send keys, run commands, read state and take

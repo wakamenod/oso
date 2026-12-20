@@ -91,6 +91,12 @@ impl App {
         true
     }
 
+    /// Whether the browser ended for a restart that has not gone: it starts again only in the
+    /// next oso.
+    pub(in crate::app) fn browser_ended_for_restart(&self) -> bool {
+        matches!(self.browser.engine.borrow().phase, Phase::Ended)
+    }
+
     /// Whether every page has closed, so that CEF may end.
     pub(in crate::app) fn browser_pages_closed(&self) -> bool {
         let engine = self.browser.engine.borrow();

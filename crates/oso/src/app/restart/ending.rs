@@ -1,0 +1,151 @@
+//! The native sessions an `oso-restart` ends before its thread starts, for the new instance to
+//! resume them (ADR 0165, part 4c): every one under the old way, as the new oso cannot take them
+//! over running (ADR 0281, section 6), or only those whose host it could not attach (`hosts`).
+//!
+//! Must not depend on: processes; the sessions' streams stop them, and say when they ended.
+
+use std::collections::HashSet;
+use std::time::{Duration, Instant};
+
+use super::super::App;
+use crate::carry;
+use crate::sessions::worker::SessionKey;
+
+/// A restart that waits for the native sessions it ended to end, before its thread starts.
+pub(super) struct Ending {
+    /// Those that have not ended yet.
+    waiting: HashSet<SessionKey>,
+    /// When the restart stays if one has still not ended.
+    by: Instant,
+    /// When they were stopped, for the log.
+    since: Instant,
+    /// What the restart's thread starts, once they have ended.
+    start: carry::going::Start,
+}
+
+/// How long the native sessions a restart ends may take: past the stop's `SIGKILL` at 5 s.
+const ENDING_TIME: Duration = Duration::from_secs(10);
+
+impl App {
+    /// Starts the restart's thread, the native sessions it ends ending first, for the new
+    /// instance to resume them (ADR 0165, part 4c): every one that runs under the old way, else
+    /// those whose host the new oso cannot attach. The export pauses the others, and the new
+    /// instance takes them over running (ADR 0281).
+    pub(super) fn end_natives_then_start(&mut self, start: carry::going::Start) {
+        let (message, ended) = match self.restart.old_way {
+            true => (
+                "Restarting: the native sessions stop, to resume in the new oso…".to_owned(),
+                self.end_natives_for_restart(None),
+            ),
+            false => (
+                self.unattachable_end(),
+                self.end_natives_for_restart(Some(&self.unattachable_natives())),
+            ),
+        };
+        self.restart.ended = ended;
+        if self.restart.ended.is_empty() {
+            self.start_the_restart(start);
+        } else {
+            self.restart.ending = Some(Ending {
+                waiting: self.restart.ended.iter().map(|(key, _)| *key).collect(),
+                by: Instant::now() + ENDING_TIME,
+                since: Instant::now(),
+                start,
+            });
+            self.editor.message(message);
+        }
+        self.request_redraw();
+    }
+
+    /// Native session `key` ended: once each the restart ends has, the restart's checks run
+    /// again, as the person may have written meanwhile, and its thread starts.
+    pub(in crate::app) fn native_ended_for_restart(&mut self, key: SessionKey) {
+        let Some(ending) = &mut self.restart.ending else {
+            return;
+        };
+        // An instance that is going starts no restart, and resumes nothing.
+        if self.leaving.is_under_way() {
+            self.restart.ending = None;
+            return;
+        }
+        ending.waiting.remove(&key);
+        if !ending.waiting.is_empty() {
+            return;
+        }
+        let Some(ending) = self.restart.ending.take() else {
+            return;
+        };
+        log::info!(
+            "oso-restart: the native sessions ended in {:?}",
+            ending.since.elapsed()
+        );
+        // A session started or resumed meanwhile would be a second writer once the new oso
+        // resumes it, or would be killed part way. Those not ended here run on.
+        let started = match self.restart.old_way {
+            true => self.native_runs_or_starts(),
+            false => {
+                let ended = &self.restart.ended;
+                self.native_of_runs_or_starts(|key| ended.iter().any(|(ended, _)| *ended == key))
+            }
+        };
+        let checked = match started {
+            true => Err("a session started while the native sessions ended".to_owned()),
+            false => self.check_handover(true, true).map(drop),
+        };
+        match checked {
+            Ok(()) => self.start_the_restart(ending.start),
+            Err(why) => self.restart_stays(why),
+        }
+        self.request_redraw();
+    }
+
+    /// Before the loop waits: a restart whose native sessions have not all ended in
+    /// [`ENDING_TIME`] stays here.
+    pub(in crate::app) fn restart_ending_due(&mut self) {
+        // Pages that have not closed in time keep a build from being swapped in: the restart's
+        // thread is told, the restart stays, and the browser runs on.
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        if self
+            .restart
+            .browser_ending
+            .as_ref()
+            .is_some_and(|(by, _)| Instant::now() >= *by)
+            && let Some((_, reply)) = self.restart.browser_ending.take()
+        {
+            let _ = reply.send(Err(format!(
+                "the browser's pages did not close in {} s",
+                super::super::browser::CLOSE_LIMIT.as_secs()
+            )));
+        }
+        let Some(ending) = &self.restart.ending else {
+            return;
+        };
+        if Instant::now() < ending.by {
+            return;
+        }
+        let Some(ending) = self.restart.ending.take() else {
+            return;
+        };
+        // Those still ending resume nothing: their end is a stop, and the person resumes them.
+        let waiting = ending.waiting;
+        self.restart.ended.retain(|(key, _)| !waiting.contains(key));
+        for key in waiting {
+            self.native_still_ending(key);
+        }
+        self.restart_stays(format!(
+            "a native session did not end in {} s",
+            ENDING_TIME.as_secs()
+        ));
+        self.request_redraw();
+    }
+
+    /// When the loop wakes for a restart's native sessions to have ended.
+    pub(in crate::app) fn restart_ending_deadline(&self) -> Option<Instant> {
+        let natives = self.restart.ending.as_ref().map(|ending| ending.by);
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        if let Some((browser, _)) = &self.restart.browser_ending {
+            return Some(natives.map_or(*browser, |natives| natives.min(*browser)));
+        }
+        natives
+    }
+}

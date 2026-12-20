@@ -147,9 +147,10 @@ new oso could neither attach nor stop.
   - a dev build, whose host `cargo` writes over, and any other way the file goes, such as by hand;
   - another user's hosts, which `lsof` does not see.
 
-  `oso-restart` is to look at its hosts before it lets them go, and to end and resume a session
-  whose host the new oso could not attach. That is a change of its own, not built yet. It will
-  not help after a crash.
+  At an `oso-restart`, the new oso looks at the hosts before the old one lets them go, and a
+  session whose host it could not attach is ended and resumed ([ADR
+  0312](0312-a-host-per-native-session-that-outlives-oso.md), "The hosts looked at before a
+  restart, as amended"). It does not help after a crash.
 - **Not measured yet:** a host signed with a Developer ID whose file alone is renamed aside.
   Round B of ADR 0312 measured the whole bundle renamed.
 - `kept-host-test.sh` covers this with real processes, and the failures with stand-ins.

@@ -10,7 +10,8 @@
   "A send while a session is being attached, as amended" (2026-12-15); step 7b built: hosts on
   unless set (2026-12-15); "A send while a session is being attached" extended to a session a
   restart carries with its pipes or resumes (2026-12-15); "A reader on its own end, as amended"
-  (2026-12-18); "A host that cannot be verified, as amended" (2026-12-19)
+  (2026-12-18); "A host that cannot be verified, as amended" (2026-12-19); "The hosts looked at
+  before a restart, as amended" planned (2026-12-19) and built (2026-12-20)
 - Date: 2026-12-13
 
 ## Context
@@ -212,7 +213,9 @@ start, replays what it missed, and the session goes on as after `oso-restart`.
 - **The capability.** The new instance's hello says `session_hosts: 1`. An older new instance,
   which does not, cannot attach: the instance going then does as ADR 0281 section 6's skew does
   for its sessions (waits for idle, ends them, the new one resumes them), and never leaves a host
-  orphaned on purpose.
+  orphaned on purpose. *Amended 2026-12-19:* one that can attach hosts looks at each before this
+  one lets it go, and a session whose host it could not attach is ended and resumed, alone ("The
+  hosts looked at before a restart, as amended").
 - **A detach for a restart** starts the orphan timeout as any detach does. The restart's own
   failures (the new instance does not start) leave the instance going attached: it never
   detached.
@@ -1185,6 +1188,111 @@ nothing was said after the restart, `session-stop` said "That session does not r
     start time.
 - **An agent's `session_resume`** is refused with the words it had.
 
+## The hosts looked at before a restart, as amended
+
+Planned on 2026-12-19, the author's choices; built on 2026-12-20. `oso-restart` let every host go and the
+new oso then found that it could not attach some: their sessions ran on where no oso reached them.
+[ADR 0320](0320-the-updater-keeps-a-bundle-a-host-runs-from.md) keeps a replaced host's file where
+it can. This covers the rest at a restart: a host that is not proven, or that shares no version
+with the new oso, is found while this oso still has it.
+
+- **Who looks.** The new oso, as it is the one that must attach. Its hello says `host_looks: 1`;
+  only the number 1 counts. Before the export, the instance going sends it the process IDs of the
+  hosts it has, in `look-hosts`, and the new oso looks at each as `*Session Hosts*` does. A look
+  changes neither a host's owner nor its orphan timeout, and nothing is paused or handed over yet.
+  The check itself is unchanged, and so is the host's protocol. A browser build staged for the
+  restart is in place by then, so the look is at the files the new oso will have.
+- **What an answer means.**
+
+  | The look | The session |
+  |---|---|
+  | answered, by this session's host and state directory | goes over as it runs |
+  | refused as malformed: a host of version 1 | goes over, attached as before |
+  | not proven, or its program replaced | cannot go over |
+  | refused the new oso as not verified, or shares no version with it | cannot go over |
+  | answered as another session's, or another state directory's | cannot go over |
+  | unreachable, not read, or not answered in time | goes over, as before this |
+
+  Only a clear no ends a session. One that cannot be told goes over as it did before, and may be
+  left to its orphan timeout.
+- **The limits.** At most 64 hosts are asked about, as many as a state resumes, and 4 are looked at
+  at once. The new oso answers within 5 s, whatever is still open: it begins no look after that, and
+  one not answered by then cannot be told. Looks run on threads of their own, and each ends by its
+  own limits (`QUIET_PEER`). The instance going waits 10 s for the answer, as for any other, and its
+  UI thread never waits. A host past the 64th is not looked at and goes over as before.
+- **The new oso dies, or does not answer.** It ended, the pair closed, the 10 s passed, or the
+  answer cannot be read: the restart stops there, as when a new instance does not start. This oso
+  stops it and keeps everything: no terminal was paused, no host let go and no session ended. A
+  look open then closes, which the host takes as any look's end. The restart is not tried again by
+  itself. On the second start, below, the sessions ended for it resume here.
+- **A new oso that does not say `host_looks`,** an older build, is asked nothing, and the restart
+  goes on as before this.
+- **Some cannot go over.** The new oso is stopped, and this one keeps everything. Only those
+  sessions are then waited for, as [ADR 0165](0165-native-claude-sessions-the-route.md) part 4b
+  waits for a session it ends: a turn or a card of theirs holds the restart, and one of another
+  session does not. Once they are idle they are ended, as `session-stop` ends one, on hosts this
+  oso has. The new oso is started again, takes the others over as they run, and resumes the ended
+  ones with `--resume`, each in a new host.
+  - **An idle session** is not asked about. The echo area says "oso-restart: the new oso cannot
+    attach NAME, so it ends and resumes there".
+  - **One in a turn, or with a card open,** is never cut off: "oso-restart waits for NAME to be
+    idle, as the new oso cannot attach it; C-g cancels".
+  - **One with background work** is not ended unasked. The restart stays here at once, without
+    waiting for the turn, as that work may not end: "oso-restart: the new oso cannot attach NAME,
+    and ending it would end its background work; everything stays here". The next `oso-restart`
+    asks (ADR 0165, part 4b, as amended). Work that starts during the wait stops the restart too.
+- **No loop.** One `oso-restart` starts a new oso at most twice. The second start looks again, as
+  an install may have come between. If it finds another session that cannot go over, it does not
+  wait again, as those ended for it would stay stopped meanwhile: the restart stays here, they
+  resume here, and the echo area says "oso-restart: the new oso cannot attach NAME either;
+  everything stays here". The person or an agent asks again.
+- **`C-g` in the wait** cancels the restart, as in any wait of it, and so do `C-x C-c` and
+  `quit-when-idle`. Nothing was ended by then, so every session runs on here. While a new oso is
+  being asked, and while idle sessions end (10 s at most), `C-g` does not cancel, as now.
+- **A session that changes in the wait.** One that ends, or that the person stops, is waited for
+  no more. Once none is left, the restart goes on to its second start. A session started in the
+  wait is looked at there.
+- **What is kept of a look.** Which hosts could not go over, by process ID and start time, until
+  each ends, a later look says otherwise, or this oso ends. It only words the next question: a
+  session is ended only for what that restart's own look found.
+- **The browser.** A staged browser build is swapped in before the new oso starts, with the
+  browser ended ([ADR 0206](0206-a-browser-in-a-pane-through-cef.md), step B7b). If the first start then
+  stops for a host, the swap is undone, and the browser is off here until the restart is done, as
+  after any restart that stays. The echo area says so with the wait.
+- **What this does not cover:** a crash or a kill, where no oso is left to ask; an install between
+  the second look and the exit; and `oso dev`'s order, which ends and resumes these sessions
+  already.
+- **Trust.** The process IDs go only over the pair, from parent to child, and name only hosts this
+  oso has. The answer is a process ID and one of a few words for each. An ID not asked about is
+  passed over, and a word not known cannot be told. A new oso that answers falsely gains nothing,
+  as it is given every session next. No host is signalled that this oso does not have.
+- **As built (2026-12-20).** What the text above does not say, or says otherwise:
+  - The ask names each host's session too, by its id, as the new oso could not tell otherwise that
+    a host answered for another session. The ids are in the state that follows, over the same pair.
+  - The hosts asked about are those the export would leave to the new oso: of the sessions given a
+    message, and not being stopped or handed to the TUI.
+  - The second start comes through the wait in every case, so 2 s after nothing holds it: a prompt
+    opened meanwhile does not refuse it, and an agent's restart still waits for the person ([ADR
+    0230](0230-agents-restart-oso-after-an-install.md)).
+  - What is kept of a look is on the session's buffer, and goes when the session's process ends or
+    another starts, which says the same as a process ID and a start time. A look that could not
+    tell leaves it.
+  - A session that ended in the wait and runs again has another host: the second start looks at it.
+  - A new oso with no host beside it, or whose state directory cannot be read, can tell nothing of
+    any host: every session goes over as before this. The old oso says so in the echo area as the
+    restart goes on, as it does whenever the looks told nothing of any host.
+  - Any restart that stays says why once more when the agent channel it turned on again is on: the
+    channel's own message took the echo area, so the reason was not seen.
+  - While something else holds the wait too, the echo area says "the new oso cannot attach NAME:
+    oso-restart waits for OTHERS to be idle; C-g cancels".
+  - The second start is the last also when the new oso then cannot take the sessions over running
+    (ADR 0281, section 6).
+- **Tests.** What each answer means; the limits, with hosts that never answer; a new
+  oso that ends, is silent or answers badly; the second start's refusal; the holds and the end of
+  only those sessions; `C-g`. End to end, with oso and its host copied to a scratch directory, so
+  that the host's file is really replaced: two sessions, of which one goes over as it runs and one
+  is resumed; a turn under way; background work, stayed and then asked.
+
 ## Changes to accepted ADRs
 
 - **ADR 0133, "Alternatives considered", option B "Rejected for now":** lifted for native
@@ -1196,6 +1304,9 @@ nothing was said after the restart, `session-stop` said "That session does not r
   ends every session's reader" holds only for those.
 - **ADR 0165, Code and part 4c:** a native session's `claude` is the host's child, not oso's.
   Ending and resuming stays the fallback.
+- **ADR 0281, section 6, and ADR 0165, part 4b:** a session whose host the new oso cannot attach is
+  waited for and ended alone, and its background work is asked about ("The hosts looked at before
+  a restart, as amended").
 - **ADR 0165, step 2's "Pausing":** a send while a session's host is being attached, or while
   a restart takes it over with its pipes or resumes it, waits unpaused, as one while the
   process starts ("A send while a session is being attached, as amended").

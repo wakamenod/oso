@@ -7,7 +7,11 @@ use serde_json::{Value, json};
 
 use super::{ANSWER_TIME, Ended, Hello, Here, There, hand_over};
 use crate::carry::fds::Fd;
+use crate::carry::host_looks::{self, HostAsked};
+use crate::carry::pair::LOOK_HOSTS;
 use crate::carry::{Op, STATE_VERSION};
+
+mod looks;
 
 #[derive(Default)]
 struct FakeHere {
@@ -24,6 +28,8 @@ struct FakeHere {
     /// What the export was told of the new instance's pipes, and of its hosts.
     native_pipes: Option<bool>,
     session_hosts: Option<bool>,
+    /// The hosts it has.
+    hosts: Vec<HostAsked>,
 }
 
 impl Here for FakeHere {
@@ -46,6 +52,8 @@ impl Here for FakeHere {
                 json!({ "text": "ab", "end": offset as u64 + 2 }),
                 Vec::new(),
             )),
+            Op::NativeHosts => Ok((host_looks::ask(&self.hosts), Vec::new())),
+            Op::HostsLooked(_) => Ok((Value::Null, Vec::new())),
             Op::HandOverTerminals { .. } if self.refuse_hand_over => Err("edited".into()),
             Op::HandOverTerminals { .. } => Ok((json!({}), Vec::new())),
             Op::HandOverPipes { .. } if self.refuse_pipes => Err("a session ended".into()),
@@ -66,6 +74,10 @@ impl Here for FakeHere {
     fn stays(&mut self, why: String) {
         self.log.push(format!("here stays: {why}"));
     }
+
+    fn cannot_attach(&mut self, hosts: Vec<u32>) {
+        self.log.push(format!("here cannot attach {hosts:?}"));
+    }
 }
 
 #[derive(Default)]
@@ -73,6 +85,8 @@ struct FakeThere {
     log: Vec<String>,
     hello: Option<Hello>,
     refuse: Option<&'static str>,
+    /// What it answers of the hosts it looked at.
+    looks: Value,
 }
 
 impl There for FakeThere {
@@ -98,6 +112,9 @@ impl There for FakeThere {
         if self.refuse == Some(say) {
             return Err("no".into());
         }
+        if say == LOOK_HOSTS {
+            return Ok(self.looks.clone());
+        }
         Ok(json!({ "generation": 1 }))
     }
 
@@ -117,6 +134,7 @@ fn hello() -> Option<Hello> {
         native_pipes: false,
         session_hosts: false,
         native_drafts: false,
+        host_looks: false,
     })
 }
 
@@ -206,6 +224,7 @@ fn a_new_instance_that_says_nothing_or_reads_older_states_is_stopped() {
             native_pipes: false,
             session_hosts: false,
             native_drafts: false,
+            host_looks: false,
         }),
     ] {
         let mut here = FakeHere {

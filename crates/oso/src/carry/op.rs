@@ -10,6 +10,7 @@
 
 use super::State;
 use super::fds::{Fd, Passing};
+use super::host_looks::Look;
 use super::pieces::CarriedPiece;
 
 /// A request of a restart, answered on the UI thread.
@@ -34,6 +35,12 @@ pub enum Op {
         session_hosts: bool,
         native_drafts: bool,
     },
+    /// Report the hosts of the native sessions this instance would leave to them, for the new
+    /// instance to look at before the export (ADR 0312, "The hosts looked at before a restart, as
+    /// amended").
+    NativeHosts,
+    /// What the new instance's look said of each host [`Op::NativeHosts`] gave.
+    HostsLooked(Vec<(u32, Look)>),
     /// Give the masters of the terminals the latest export carries, if the generation is still
     /// this one; the exit that follows lets them go.
     HandOverTerminals { generation: u64 },
@@ -97,6 +104,10 @@ pub enum Asked {
     /// In the instance going: the restart is over and it stays. Its terminals read again, the
     /// agent channel comes back if it was on, and the reason is said.
     Stays(String),
+    /// In the instance going: the new one was stopped, nothing exported, as it could not attach
+    /// these hosts. Their sessions end here, and the restart starts again (ADR 0312, "The hosts
+    /// looked at before a restart, as amended").
+    CannotAttach(Vec<u32>),
     /// In the new instance: the one before stays after all. The terminals it carried are given
     /// up, and it closes if nothing changed since the import, whose generation this is.
     PreviousStays { generation: Option<u64> },

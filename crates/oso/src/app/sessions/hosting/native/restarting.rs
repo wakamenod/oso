@@ -112,7 +112,7 @@ impl App {
     /// restart ends and resumes. Not one oso is stopping already, or that the person is asked
     /// whether to stop, or an orchestrator being replaced: their stop wins; nor one being
     /// handed to the TUI (part 4d), which the restart's wait holds for.
-    pub(super) fn natives_to_resume(&self) -> impl Iterator<Item = SessionKey> + '_ {
+    pub(in crate::app) fn natives_to_resume(&self) -> impl Iterator<Item = SessionKey> + '_ {
         (self.hosting.natives.map.iter())
             .filter(|(_, native)| native.stream.is_some() && native.spoke)
             .map(|(key, _)| *key)
@@ -136,10 +136,15 @@ impl App {
     }
 
     /// The instance going: ends each native session that runs and was given a message, as
-    /// the session list's stop does, and returns each, with what the new instance resumes
-    /// it with.
-    pub(in crate::app) fn end_natives_for_restart(&mut self) -> Vec<(SessionKey, NativeResume)> {
-        let running: Vec<SessionKey> = self.natives_to_resume().collect();
+    /// the session list's stop does, only those of `only` if it names some, and returns each,
+    /// with what the new instance resumes it with.
+    pub(in crate::app) fn end_natives_for_restart(
+        &mut self,
+        only: Option<&[SessionKey]>,
+    ) -> Vec<(SessionKey, NativeResume)> {
+        let running: Vec<SessionKey> = (self.natives_to_resume())
+            .filter(|key| only.is_none_or(|only| only.contains(key)))
+            .collect();
         let mut ended = Vec::with_capacity(running.len());
         for key in running {
             let Some(resume) = self.native_resume_of(key) else {
@@ -159,7 +164,16 @@ impl App {
     /// restart has ended the native sessions, one started meanwhile keeps it here.
     pub(in crate::app) fn native_runs_or_starts(&self) -> bool {
         let going = &self.hosting.natives.going;
-        (self.natives_to_resume()).any(|key| !going.holds(key)) || self.sessions_starting()
+        self.native_of_runs_or_starts(|key| !going.holds(key))
+    }
+
+    /// Whether a native session given a message runs that is `one_of` those asked about, or any
+    /// session is starting.
+    pub(in crate::app) fn native_of_runs_or_starts(
+        &self,
+        one_of: impl Fn(SessionKey) -> bool,
+    ) -> bool {
+        self.natives_to_resume().any(one_of) || self.sessions_starting()
     }
 
     /// What the state says of each native session that runs and was given a message now,

@@ -57,6 +57,11 @@ state directory is on another volume than the app, the install stops before it r
 and says so: quit oso, which ends its sessions, then install again. An oso signed ad hoc cannot
 attach such a session, and the install says that too.
 
+`M-x oso-restart` asks the new oso first whether it can attach each session. One it cannot is waited
+for until it is idle, then ended, and the new oso resumes it; the others go on as they run. If it
+has background work, which would end, the restart stays here and says so, and the next `M-x
+oso-restart` asks you. `C-g` cancels the wait.
+
 ### The signing certificate (macOS, once)
 
 macOS remembers what you allow an app, such as access to your Documents folder, by the app's
