@@ -88,6 +88,7 @@ pub(super) fn tool_row(
         },
         cut: answered.is_some(),
         after,
+        faces: None,
     };
     let before = cells_of(&out.text[start..]);
     columns.put(out, before, width);

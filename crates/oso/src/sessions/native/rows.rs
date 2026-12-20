@@ -43,6 +43,7 @@ use std::path::{Path, PathBuf};
 
 use self::ends::Ends;
 use super::ending::{Ended, Spent};
+use super::render::first_line;
 use super::shown::{self, LineStart};
 use super::wire::images::Images;
 use super::wire::{
@@ -442,8 +443,14 @@ impl Rows {
             Kind::Thinking { text: shown, .. } => {
                 let start = shown.len();
                 grow(shown, text);
-                // Folded, it shows `Thinking…` whatever its text.
-                (!row.folded && shown.len() > start).then_some(RowChange::Changed(open.row))
+                // Folded, it shows its first line once that has ended, and is drawn again then
+                // alone.
+                let first = |text: &str| first_line(text, true).is_some();
+                let drawn = match row.folded {
+                    true => !first(&shown[..start]) && first(shown),
+                    false => shown.len() > start,
+                };
+                drawn.then_some(RowChange::Changed(open.row))
             }
             Kind::Tools(tools) => {
                 let tool = tools.get_mut(open.slot)?;

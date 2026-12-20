@@ -209,7 +209,7 @@ fn a_blank_line_sets_each_block_apart() {
         .collect();
     assert_eq!(
         text,
-        "〉Go\n\n  now\n\n▾ Worked 41 s · 2 tools\n\n· Thinking\n\n  One\n  ▸ $ Bash · two\n\n· $ Bash  unfinished\n· ✎ Edit  unfinished\n\n〉Next\n"
+        "〉Go\n\n  now\n\n▾ Worked 41 s · 2 tools\n\n·   Thinking\n\n  One\n  ▸ $ Bash · two\n\n· $ Bash  unfinished\n· ✎ Edit  unfinished\n\n〉Next\n"
     );
 }
 
@@ -245,8 +245,8 @@ fn no_text_but_osos_stands_in_the_first_columns() {
     }
 }
 
-/// What Claude thought has a style; the row's own line, its mark and its words' indent have
-/// none, folded or not.
+/// What Claude thought has a style; the row's own name, mark and time and its words' indent
+/// have none, folded or not: folded, its first line after them has it.
 #[test]
 fn only_the_words_of_a_thought_are_in_their_face() {
     let mut rows = Rows::new(PathBuf::from("/w"));
@@ -265,7 +265,7 @@ fn only_the_words_of_a_thought_are_in_their_face() {
             })
             .collect()
     };
-    assert_eq!(words(&rows), []);
+    assert_eq!(words(&rows), [(0, "One.".to_owned())]);
     rows.toggle(0, None);
     assert_eq!(
         words(&rows),

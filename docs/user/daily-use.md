@@ -1556,7 +1556,8 @@ under the conversation selected for your first message; a session you end before
 leaves nothing behind. Your messages have a bar at their left and a faint band behind them, what an agent started the session with a violet bar under
 `@ from`, Claude's replies two columns in, and
 each tool call one row: `▸` folded, `▾` open, `·` with nothing to open, `…` running (`waiting for you` while it
-asks), `✗` failed or denied. A subagent's rows, and the calls of an opened row of several, have
+asks), `✗` failed or denied. What Claude thought is one row too, with the first line of its
+summary after its time, in italic; `TAB` opens the whole. A subagent's rows, and the calls of an opened row of several, have
 a `│` at the left. Only oso's marks stand in the first two columns, so nothing Claude writes passes
 for one. An edit shows open, its first 40 lines numbered, and an open result its first
 12 lines. Once a turn ends, all it did between your message and its last reply folds to one line,

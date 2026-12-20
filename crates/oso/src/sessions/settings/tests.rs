@@ -72,6 +72,7 @@ fn settings_need_a_utf8_path() {
     let parts = Parts {
         steer_worktrees: true,
         remote_control: RemoteControl::Off,
+        thought_summaries: true,
     };
     assert_eq!(settings(path, &parts), Err(super::SettingsError::NotUtf8));
     assert_eq!(
@@ -122,4 +123,20 @@ fn quoted_text_reaches_the_shell_as_it_is() {
         assert!(output.status.success());
         assert_eq!(String::from_utf8(output.stdout).unwrap(), text, "{text:?}");
     }
+}
+
+/// A native session's thoughts come with their summaries' text, beside its other parts.
+#[test]
+fn settings_ask_for_thought_summaries() {
+    let parts = Parts {
+        remote_control: RemoteControl::Off,
+        thought_summaries: true,
+        ..Parts::default()
+    };
+    let text = settings(Path::new("/bin/oso"), &parts).unwrap().unwrap();
+    let value: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        value,
+        json!({"disableRemoteControl": true, "showThinkingSummaries": true})
+    );
 }

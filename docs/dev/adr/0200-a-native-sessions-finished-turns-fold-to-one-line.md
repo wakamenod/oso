@@ -1,6 +1,6 @@
 # 0200. A native session's finished turns fold to one line
 
-- Status: Accepted (the author, 2026-11-29), amended by 0302, 0303, 0309, 0318, 0325 (several pictures as a grid) and 0327 (its line's clock, and the row at its end); "A message from another session, as amended" (2026-11-30); "A folded turn's pictures, as amended" (2026-12-13); "Every reply stays, as amended" (2026-12-16); "A tall picture, as amended" (2026-12-16); "A picture above the composer, as amended" (2026-12-20)
+- Status: Accepted (the author, 2026-11-29), amended by 0302, 0303, 0309, 0318, 0325 (several pictures as a grid) and 0327 (its line's clock, and the row at its end); "A message from another session, as amended" (2026-11-30); "A folded turn's pictures, as amended" (2026-12-13); "Every reply stays, as amended" (2026-12-16); "A tall picture, as amended" (2026-12-16); "A picture above the composer, as amended" (2026-12-20); "Thinking with no text" by 0327's "A folded thought's first line, as amended" (2026-12-21)
 - Date: 2026-11-29
 
 ## Context
@@ -200,7 +200,9 @@ came just before that reply.
   writes, folded or not.
 - **Thinking with no text:** the CLI sends a signature and no text by default, so such a row has
   nothing to open. It is `· Thinking · 773 ms`, `·` as a call's with nothing to open, not `▸`,
-  and `TAB` on it says the row does not fold. Thinking with text is `▸`/`▾` as before.
+  and `TAB` on it says the row does not fold. Thinking with text is `▸`/`▾` as before. As amended
+  (2026-12-21, ADR 0327): every native start asks for thoughts' summaries, so a thought has text
+  unless the CLI sends none, and the row stands in the tool rows' columns: `·   Thinking  773 ms`.
 - **Cost:** a turn keeps the rows of its replies, sorted, and its fold and its opening walk its
   rows as before. No work per frame. A reply between folded rows ends their run, so each run is a
   change of the buffer of its own ("Drawing"). Measured (release, this Mac): `C-u TAB` over 500
