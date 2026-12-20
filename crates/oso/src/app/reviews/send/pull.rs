@@ -60,10 +60,6 @@ impl App {
             others: message.others,
             left_out: (message.left_out, message.logs_left_out),
         };
-        let to = match self.pull_session(&from) {
-            Some(key) => format!("to {}", self.review_session_name(key)),
-            None => "to no session yet".to_owned(),
-        };
         let left_out = match left_out_words(from.left_out) {
             Some(words) => format!("; {words} left out, C-c C-t takes them in"),
             None => String::new(),
@@ -72,14 +68,17 @@ impl App {
             0 => String::new(),
             n => format!("; {n} more cut, past 256 KiB"),
         };
+        let origin = Origin::Pull(from);
+        let to = self.message_target(&origin);
         self.reviews.sending.message = Some(Waiting {
             buffer,
-            origin: Origin::Pull(from),
+            origin,
             taken: Vec::new(),
             head: String::new(),
             worktree: None,
             checkpoint: None,
         });
+        self.note_message_target();
         self.editor.message(format!(
             "#{number}: {} {to}{left_out}{cut}. C-c C-c pastes it, C-u C-c C-c picks the \
              session, C-c C-k drops it",

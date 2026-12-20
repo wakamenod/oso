@@ -645,6 +645,18 @@ mod tests {
     }
 
     #[test]
+    fn a_reviews_message_says_whom_it_goes_to_in_place_of_its_encoding() {
+        let mut message = Buffer::from_text("*review message*", "one\n");
+        message.set_mode(crate::buffer::Mode::ReviewMessage);
+        let mut editor = Editor::with_buffer(message);
+        let id = editor.window().buffer();
+        editor.set_mode_note(id, "to fix-dates".to_owned());
+        let mut status = Status::default();
+        editor.status_into(editor.window().id(), &mut status);
+        assert_eq!(status.state.trim(), "1:0  Review Message to fix-dates");
+    }
+
+    #[test]
     fn a_terminal_says_its_mode_and_note_and_no_position_or_encoding() {
         let mut editor = Editor::default();
         let terminal = editor.add_terminal_buffer("*terminal*");
