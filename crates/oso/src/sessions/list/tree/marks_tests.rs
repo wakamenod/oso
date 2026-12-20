@@ -30,10 +30,10 @@ fn the_tree_names_its_marks_at_both_edges_and_not_one_in_a_name() {
     let name = text.find("ask ⚠ me").unwrap_or_else(|| panic!("{text}"));
     assert!(marks.contains(&text.find('⚠').unwrap()), "{text}");
     assert!(!marks.contains(&(name + "ask ".len())), "{text}");
-    // Folded, its space's roll-up, at the right edge.
+    // Folded, its space's, at the right edge: a mark a state.
     list.fold(&rendered.lines[1]);
     let folded = list.render(&entries, 44, Instant::now());
-    let edge = folded.text.find('⚠').unwrap_or_else(|| panic!("{text}"));
-    let fold = folded.text.find('▸').unwrap();
-    assert_eq!(folded.bands.marks, [fold, edge], "{}", folded.text);
+    let at = |mark: char| folded.text.find(mark).unwrap_or_else(|| panic!("{text}"));
+    let marks = ['▸', '⚠', '●'].map(at);
+    assert_eq!(folded.bands.marks, marks, "{}", folded.text);
 }

@@ -90,7 +90,7 @@ impl Page<'_> {
             right: &[],
             place: 0,
             right_face: quiet,
-            rolls: false,
+            rolled: &[],
             lit: false,
         });
     }

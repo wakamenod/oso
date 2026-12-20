@@ -5,6 +5,8 @@
 
 use std::time::Instant;
 
+use oso_core::syntax::Highlight;
+
 use super::tests::ASK;
 use super::tree::tests::session;
 use super::tree::tests::spaces::{main_at, project, space};
@@ -67,31 +69,98 @@ fn section(list: &List, entries: &[Entry]) -> Vec<String> {
 }
 
 #[test]
-fn a_space_behind_the_one_in_front_opens_by_itself_to_its_busy_sessions() {
+fn a_space_behind_the_one_in_front_opens_by_itself_to_what_waits_or_failed() {
     let list = list();
     let idle = [other(1, "x", State::Idle), other(2, "y", State::Stopped)];
     assert_eq!(section(&list, &idle), ["▸ other 2"]);
-    // One idle and one working: the working one, and how many more there are.
-    let working = [other(1, "x", State::Idle), other(2, "y", State::Working)];
-    let open = ["▾ other 1 more", "▶ y y-2 now"];
-    assert_eq!(section(&list, &working), open);
-    // What the person has not seen the end of is as good as busy; idle again, it folds.
-    for state in [ASK, State::Failed, State::Done, State::ReadyForReview] {
-        let rows = section(&list, &[other(2, "y", state)]);
-        assert!(rows[0] == "▾ other" && rows.len() >= 2, "{state}: {rows:?}");
+    // What works, is done or is to review does not open it: its row says so.
+    for (state, said) in [
+        (State::Working, "▸ other ▶ 1"),
+        (State::ReadyForReview, "▸ other ◆ 1"),
+        (State::Done, "▸ other ● 1"),
+    ] {
+        let entries = [other(1, "x", State::Idle), other(2, "y", state)];
+        assert_eq!(section(&list, &entries), [said], "{state}");
     }
+    // One that waits, or failed, does, and shows alone; idle again, it folds.
+    let waits = [other(1, "x", State::Idle), other(2, "y", ASK)];
+    let open = ["▾ other 1 more", "⚠ y y-2 now", "approval"];
+    assert_eq!(section(&list, &waits), open);
+    let failed = [other(1, "x", State::Idle), other(2, "y", State::Failed)];
+    let open = ["▾ other 1 more", "✗ y y-2 failed · now"];
+    assert_eq!(section(&list, &failed), open);
     assert_eq!(section(&list, &idle), ["▸ other 2"]);
     // The order never changes for it.
-    let rendered = list.render(&working, 44, Instant::now());
+    let rendered = list.render(&waits, 44, Instant::now());
     let spaces: Vec<&Line> = (rendered.lines.iter())
         .filter(|line| matches!(line, Line::Space(_)))
         .collect();
     assert_eq!(spaces, [1, 2, 3].map(|n| Line::Space(id(n))).each_ref());
 }
 
+/// A heading says at its right what it hides, each state with its count, the most urgent first:
+/// folded, of all it has; open by itself, of the sessions it does not show, idle ones only where
+/// nothing else is hidden.
+#[test]
+fn a_heading_says_each_state_it_hides_the_most_urgent_first() {
+    let mut list = list();
+    let entries = [
+        other(1, "x", State::Done),
+        other(2, "y", ASK),
+        other(3, "y", State::Working),
+        other(4, "x", State::Idle),
+        other(5, "y", State::Done),
+        other(6, "x", State::ReadyForReview),
+    ];
+    let rows = section(&list, &entries);
+    assert_eq!(rows, ["▾ other ▶ 1 ◆ 1 ● 2", "⚠ y y-2 now", "approval"]);
+    list.fold(&Line::Space(id(2)));
+    assert_eq!(section(&list, &entries)[0], "▾ other", "it hides none");
+    list.fold(&Line::Space(id(2)));
+    assert_eq!(section(&list, &entries), ["▸ other ⚠ 1 ▶ 1 ◆ 1 ● 2"]);
+}
+
+/// A narrow heading gives up the least urgent states first, then its name's cells; each state
+/// keeps its own face, and the first one's mark alone is lit.
+#[test]
+fn a_narrow_heading_gives_up_the_least_urgent_states() {
+    let mut list = list();
+    let entries = [
+        other(1, "x", State::Done),
+        other(2, "y", ASK),
+        other(3, "y", State::Failed),
+    ];
+    list.fold(&Line::Space(id(2)));
+    let _ = section(&list, &entries);
+    list.fold(&Line::Space(id(2)));
+    list.set_blink(Some(true), None);
+    let row = |width: usize| {
+        let rendered = list.render(&entries, width, Instant::now());
+        let at = (rendered.lines.iter()).position(|line| *line == Line::Space(id(2)));
+        (
+            rendered.text.lines().nth(at.unwrap()).unwrap().to_owned(),
+            rendered,
+        )
+    };
+    let (text, rendered) = row(44);
+    assert!(text.ends_with("⚠  1   ✗  1   ●  1"), "{text}");
+    let start = rendered.text.find(&text).unwrap();
+    let face = |needle: char| {
+        let at = start + text.find(needle).unwrap();
+        (rendered.highlights.iter())
+            .find(|(range, _)| range.contains(&at))
+            .map(|(_, face)| *face)
+    };
+    assert_eq!(face('⚠'), Some(Highlight::SessionAlertLit));
+    assert_eq!(face('✗'), Some(Highlight::SessionFailed));
+    assert_eq!(face('●'), None);
+    assert!(row(24).0.ends_with("⚠  1   ✗  1"), "{}", row(24).0);
+    assert!(row(15).0.ends_with("⚠  1"), "{}", row(15).0);
+}
+
 #[test]
 fn a_session_run_outside_oso_opens_no_space() {
-    let mut entry = other(1, "x", State::Working);
+    let mut entry = other(1, "x", State::Failed);
     entry.key = Key::External(7);
     assert_eq!(section(&list(), &[entry]), ["▸ other 1"]);
 }
@@ -228,8 +297,10 @@ fn while_the_pane_has_the_keys_nothing_opens_or_folds_by_itself() {
     // Answered, then idle: its row stays while the keys are there, and the space open.
     list.hold(true);
     assert_eq!(section(&list, &quiet), ["▾ other 1 more", "○ y y-2 now"]);
-    // Another that becomes busy in an open space comes in.
-    let both = [other(1, "x", State::Working), other(2, "y", State::Idle)];
+    // Another that comes to wait in an open space comes in, not one that works.
+    let works = [other(1, "x", State::Working), other(2, "y", State::Idle)];
+    assert_eq!(section(&list, &works), ["▾ other ▶ 1", "○ y y-2 now"]);
+    let both = [other(1, "x", State::Failed), other(2, "y", State::Idle)];
     assert_eq!(section(&list, &both).len(), 3);
     // The person's own fold is done at once.
     list.fold(&Line::Space(id(2)));
@@ -385,12 +456,12 @@ fn with_no_session_shown_the_group_of_the_last_one_folds_again() {
     assert!(open(&list));
 }
 
-/// In a busy space a worktree of several shows as one row with its busy session, and its nested
-/// ones under the session that started them only where that shows too.
+/// In a space that asks a worktree of several shows as one row with its session that does, and
+/// its nested ones under the session that started them only where that shows too.
 #[test]
-fn a_busy_space_shows_no_session_that_is_not_busy() {
+fn a_space_that_asks_shows_no_session_that_does_not() {
     let list = list();
-    let mut nested = other(2, "x", State::Working);
+    let mut nested = other(2, "x", State::Failed);
     nested.parent = Some(Key::Hosted(1));
     let entries = [
         other(1, "x", State::Idle),
@@ -398,7 +469,7 @@ fn a_busy_space_shows_no_session_that_is_not_busy() {
         other(3, "x", State::Idle),
     ];
     let rows = section(&list, &entries);
-    assert_eq!(rows, ["▾ other 2 more", "▶ x x-2 now"]);
+    assert_eq!(rows, ["▾ other 2 more", "✗ x x-2 failed · now"]);
     let rendered = list.render(&entries, 44, Instant::now());
     assert_eq!(rendered.merged.len(), 1, "{}", rendered.text);
 }

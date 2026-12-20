@@ -48,6 +48,7 @@ impl Look {
     pub(crate) fn of_face(face: Face) -> Self {
         let style = match face {
             Face::SessionHeading
+            | Face::SessionFront
             | Face::SessionStrong
             | Face::SessionStrongCode
             | Face::OrgStrong

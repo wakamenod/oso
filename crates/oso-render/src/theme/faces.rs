@@ -117,8 +117,9 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         | Face::SessionFailed
         | Face::SessionReview
         | Face::SessionIdle
-        | Face::SessionQuiet
-        | Face::SessionFront => (session(face), BgMain),
+        | Face::SessionQuiet => (session(face), BgMain),
+        // The space in front, by its name (ADR 0326, as amended).
+        Face::SessionFront => (Accent, BgMain),
         // The spaces pane's levels (ADR 0140): a space's name as a heading, a repository's in a
         // terminal's blue as a listing's directories; a space's row on a review's header band,
         // the front worktree's on the current line's, the session shown's on a purple of its own, and
@@ -309,7 +310,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
 /// A session's state's colour (ADR 0131, as amended), by what it means: amber for what needs
 /// the person, green for work under way, red for a failure, purple for work to review, blue for
 /// work done, brown for an idle session, and quiet in a prompt's dim colour, each on the text's
-/// background; the space in front's name in the hue of an agent's comment, which no state uses.
+/// background.
 fn session(face: Face) -> Name {
     match face {
         Face::SessionAlert => Name::Warning,
@@ -318,7 +319,6 @@ fn session(face: Face) -> Name {
         Face::SessionFailed => Name::Error,
         Face::SessionReview => Name::FgReview,
         Face::SessionIdle => Name::FgIdle,
-        Face::SessionFront => Name::FgCommentAgent,
         _ => Name::FgPrompt,
     }
 }

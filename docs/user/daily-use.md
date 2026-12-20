@@ -645,16 +645,17 @@ asking you, and `outside` for one run outside oso. `may be old` before an age sa
 session's terminal is scrolled back and oso could not read its screen. Worktrees with no session
 wait in a folded `N other worktrees`, but for those with a pull request.
 
-The space you are in shows all it has. Another opens by itself while a session in it works, needs
-you, failed or is done and not seen, and shows only those, with `2 more` at its right for the
-rest; then it folds again to one dim line with how many sessions it has. A folded row says at its
-right what is busy in it. What you fold or open by hand stays so, until `S-TAB`. While the pane
+The space you are in has its name in blue and bold, and shows all it has. Another opens by itself
+only while a session in it needs you or failed, and shows those sessions alone; then it folds again
+to one line. Each row says at its right what it hides, the most urgent first: `⚠  1   ▶  2   ●  3` is
+one session that needs you, two that work and three that are done and not seen. Where what it hides
+is idle or stopped, it says only how many, such as `2`, or `2 more` on an open one. What you fold or open by hand stays so, until `S-TAB`. While the pane
 has your keys, nothing opens or folds by itself, and the order of spaces never changes by what
 sessions do.
 
-Only a few things have a colour: the marks of sessions that need you (amber), failed (red) or work
-(green; the mark turns while it is in view), what a session waits for, and the row of the session
-your window shows, which has a faint fill and an accent bar at its left edge. Each time that
+Only a few things have a colour: the name of the space you are in, the marks of sessions that need
+you (amber), failed (red) or work (green; the mark turns while it is in view), what a session waits
+for, and the row of the session your window shows, which has a faint fill and an accent bar at its left edge. Each time that
 session changes, what holds it opens so that its row is in sight.
 
 Sessions run outside oso are listed too, under their worktree, or in a folded `Other projects`

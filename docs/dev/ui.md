@@ -2396,7 +2396,8 @@ a switch made with its command stands until that setting changes in the file
   grouped by state, pinned ones first. How it looks, what opens by itself and what a narrow row
   gives up are in [ADR 0140](adr/0140-a-spaces-pane-with-sections-and-guides.md), "A calm pane, as
   amended":
-  - Each space is `▾ name`, bold, a blank row between open ones, and under it its orchestrator, its
+  - Each space is `▾ name`, a blank row between open ones, the name of the one in front in the
+    accent and bold, no other bold; and under it its orchestrator, its
     worktrees' sessions, the main checkout's first, then the newest made, and those oso cannot
     place; in a space of several repositories, under `▾ name/`. A worktree and the one session of it
     that shows are one row, called by the worktree's name; one of several is a heading. A nested
@@ -2410,8 +2411,10 @@ a switch made with its command stands until that setting changes in the file
     oso's own words for a second at least (ADR 0306, "At the right edge, as amended"). One that needs
     input takes a second line, what it waits for and its recap, and a stopped native one whose last
     resume was refused, why.
-  - The space in front shows all it holds; another shows its busy sessions and `N more`, or, with
-    none, one dim row and its count. `TAB`'s folds win until `S-TAB`, and nothing opens or folds by
+  - The space in front shows all it holds; another is one row, or, while a
+    session in it needs input or failed, shows those sessions alone. A heading says at its right
+    each state it hides, its mark and count, the most urgent first, or, with none busy, how many it
+    hides. `TAB`'s folds win until `S-TAB`, and nothing opens or folds by
     itself while the pane has the keys.
   - A mark is amber for needs input, red for failed and green for working, and has no colour of
     its own in other states. A working mark of a session oso hosts turns through ten Braille
