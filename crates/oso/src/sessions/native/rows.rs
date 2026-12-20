@@ -548,20 +548,7 @@ impl Rows {
     /// A turn ended: what still streams or runs is closed, and the result is a row. The calls
     /// stay known by their ids, so a late result or task still finds its call.
     fn result(&mut self, result: TurnResult) -> Vec<RowChange> {
-        let mut changes = Vec::new();
-        for open in std::mem::take(&mut self.open) {
-            let kind = &mut self.rows[open.row].kind;
-            if let Kind::Reply {
-                text, streaming, ..
-            } = kind
-            {
-                *streaming = false;
-                changes.extend(ends(&open, text));
-            } else if close(kind) {
-                changes.push(RowChange::Changed(open.row));
-            }
-        }
-        changes.extend(self.unfinish_turn());
+        let mut changes = self.close_turn();
         self.goes_on = false;
         self.sending_turn_ended();
         // What the turn did folds to one line, before its result (ADR 0200).

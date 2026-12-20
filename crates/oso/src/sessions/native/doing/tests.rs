@@ -153,6 +153,24 @@ fn what_runs_is_the_sessions_own_tools_by_name_alone() {
     assert_eq!(runs(&[]), None);
 }
 
+/// A process that ended in the middle of a turn runs nothing, and no result says so: what it ran
+/// is not the next turn's, whose rows stand after its own.
+#[test]
+fn what_a_process_that_ended_ran_is_not_said_of_the_next_turn() {
+    let stream = r#"{"type":"stream_event","parent_tool_use_id":null,"event":{"type":"message_start","message":{"id":"m0"}}}"#;
+    let thinks = r#"{"type":"stream_event","parent_tool_use_id":null,"event":{"type":"content_block_start","index":0,"content_block":{"type":"thinking"}}}"#;
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    for line in [&calls("null", &[("a", "Bash")]), stream, thinks] {
+        let _ = rows.apply(parse(line.as_bytes()));
+    }
+    assert_eq!(what_runs(rows.under_way()).as_deref(), Some("Bash"));
+    let _ = rows.process_ended();
+    assert_eq!(what_runs(rows.under_way()), None);
+    let next = calls("null", &[("b", "Bash")]);
+    let _ = rows.apply(parse(next.as_bytes()));
+    assert_eq!(what_runs(rows.under_way()).as_deref(), Some("Bash"));
+}
+
 #[test]
 fn what_streams_is_said_while_no_tool_runs() {
     let start = |index: u32, kind: &str| {

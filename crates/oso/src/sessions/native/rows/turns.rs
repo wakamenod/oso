@@ -27,7 +27,7 @@
 
 use std::ops::Range;
 
-use super::{Kind, Row, RowChange, Rows, Tool, ToolState};
+use super::{Kind, Row, RowChange, Rows, Tool, ToolState, close, ends};
 use crate::sessions::native::when::When;
 use crate::sessions::native::wire::images::{AtPoint, Image};
 use crate::sessions::native::wire::peer::Peer;
@@ -228,6 +228,35 @@ impl Rows {
         self.rows[anchor].worked = Some(Box::new(worked));
         self.anchors.push(anchor);
         self.set_open(anchor, false)
+    }
+
+    /// The session's process ended. What it still streamed or ran is closed, as no result says so,
+    /// and is not the next turn's: the rows that changed, once each, in their order. Its turn stays
+    /// open, and a stream taken over that says a call again runs it again ([`Rows::run_again`]).
+    pub fn process_ended(&mut self) -> Vec<RowChange> {
+        let mut changes = self.close_turn();
+        changes.sort_by_key(|change| (change.row(), change.rank()));
+        changes.dedup_by_key(|change| change.row());
+        changes
+    }
+
+    /// Closes what still streams or runs, as its turn or its process ended: the rows that changed.
+    pub(super) fn close_turn(&mut self) -> Vec<RowChange> {
+        let mut changes = Vec::new();
+        for open in std::mem::take(&mut self.open) {
+            let kind = &mut self.rows[open.row].kind;
+            if let Kind::Reply {
+                text, streaming, ..
+            } = kind
+            {
+                *streaming = false;
+                changes.extend(ends(&open, text));
+            } else if close(kind) {
+                changes.push(RowChange::Changed(open.row));
+            }
+        }
+        changes.extend(self.unfinish_turn());
+        changes
     }
 
     /// The calls of the turn that still stream or run are unfinished now: their rows changed.
