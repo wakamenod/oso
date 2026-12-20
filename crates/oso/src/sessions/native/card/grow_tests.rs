@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: the app; the tests give what the call asks.
 
-use super::{Card, Key, Question, key_rows};
+use super::{Card, Question, key_rows};
 use crate::sessions::native::render::Face;
 
 #[test]
@@ -21,10 +21,11 @@ fn a_plan_grows_and_pages() {
     assert!(plan.turn(1));
 }
 
-/// The chords a row of `width` cells says, in the composer or not.
-fn says(chords: bool, width: usize) -> Vec<String> {
-    let ret: Key = ("RET", "all", "all");
-    (key_rows("", chords, ret, width).iter().flatten())
+/// The keys a card `width` cells wide says, in the composer or not, all of it read or not.
+fn says(chords: bool, read: bool, width: usize) -> Vec<String> {
+    let keys = key_rows("", (chords, false), width);
+    assert_eq!(keys.read.len(), keys.unread.len(), "{width}");
+    (if read { keys.read } else { keys.unread }.iter().flatten())
         .filter(|(_, face)| *face == Face::CardKey)
         .map(|(key, _)| key.trim().to_owned())
         .collect()
@@ -39,11 +40,21 @@ fn a_card_says_the_composers_chords_in_as_many_rows() {
         cut: false,
     };
     for width in super::NARROWEST..=130 {
-        assert_eq!(says(true, width), ["C-c y", "C-c d", "C-c D", "C-c C-j"]);
-        assert_eq!(says(false, width), ["y", "a", "A", "e", "n", "N", "RET"]);
+        for read in [false, true] {
+            let chords = ["C-c y", "C-c d", "C-c D", "C-c C-j"];
+            assert_eq!(says(true, read, width), chords);
+        }
+        assert_eq!(
+            says(false, true, width),
+            ["y", "a", "A", "e", "n", "N", "RET"]
+        );
+        // What grants a mode waits until all was read (ADR 0182, "Reading").
+        assert_eq!(
+            says(false, false, width),
+            ["y", "e", "n", "N", "C-u y", "RET"]
+        );
         for whole in [false, true] {
             let mut question = Question::new(plan.clone());
-            question.details = Some("a\nb".to_owned());
             question.whole = whole;
             let own = question.shown(width, 20);
             question.chords = true;

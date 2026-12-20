@@ -24,18 +24,4 @@ impl App {
                 .message("RET shows all of it or goes back; C-v and M-v scroll it");
         }
     }
-
-    /// After each sync: what each card in a window that shows all of its page says is on screen.
-    pub(super) fn note_cards_on_screen(&mut self) {
-        for at in 0..self.hosting.natives.permissions.drawn.len() {
-            let (key, _) = self.hosting.natives.permissions.drawn[at];
-            if !self.card_shows_all(key) {
-                continue;
-            }
-            let asks = &mut self.hosting.natives.permissions.asks;
-            if let Some(question) = asks.shown_mut(key).and_then(|ask| ask.question_mut()) {
-                question.on_screen();
-            }
-        }
-    }
 }

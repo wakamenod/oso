@@ -1,6 +1,6 @@
 //! What of a native session's call the person was shown (ADR 0182, "Reading"): what the window that
 //! carries its line shows of its block, looked at after each event, as each frame was presented,
-//! and before a key answers.
+//! and before a key answers. And what of a plan, its card's window's rows, by the same rule.
 //!
 //! Must not depend on: key presses. What is read of it is the reading's own to say.
 //!
@@ -25,8 +25,12 @@ use crate::app::App;
 use crate::app::draw::over::Over;
 use crate::app::sessions::hosting::native::NativeSessions;
 use crate::app::sessions::hosting::native::carrier::carrier;
+use crate::app::sessions::hosting::native::permissions::Permissions;
+use crate::app::sessions::hosting::native::permissions::card::card_shows_all;
+use crate::sessions::native::asks::Ask;
+use crate::sessions::native::card::Question;
 use crate::sessions::native::request::reading::rows::rows;
-use crate::sessions::native::request::reading::{Under, View};
+use crate::sessions::native::request::reading::{Reading, Row, Under, View};
 use crate::sessions::native::tail::Part;
 use crate::sessions::worker::SessionKey;
 
@@ -73,6 +77,9 @@ pub(super) fn view_of(
     if !view.attended {
         return None;
     }
+    if let Some(question) = (natives.permissions.asks.shown(key)).and_then(|ask| ask.question()) {
+        return card_view(editor, natives, (key, question), (screen, view));
+    }
     let (window, buffer) = (editor.window_by_id(id)?, editor.buffer(native.buffer)?);
     let display = buffer.display();
     editor.screen_of(id, screen);
@@ -92,6 +99,34 @@ pub(super) fn view_of(
         &mut view.rows,
     );
     Some(regions.text)
+}
+
+/// [`view_of`] of session `key`'s card, which asks `question`: its rows of the plan, in bytes of that.
+/// Each is as wide as the card, so that none wraps, while its window shows all of the card.
+fn card_view(
+    editor: &Editor,
+    natives: &NativeSessions,
+    (key, question): (SessionKey, &Question),
+    (screen, view): (&mut Screen, &mut View),
+) -> Option<CellRect> {
+    let host = natives.map.get(&key)?.buffer;
+    let id = editor.dock_window(host, DockSlot::Card)?;
+    let text = editor.regions(id)?.text;
+    (view.window, view.columns) = (Some(id), text.columns);
+    view.wraps = card_shows_all(editor, natives, key);
+    editor.screen_of(id, screen);
+    let rows = screen.rows().iter().take(text.rows).enumerate();
+    view.rows.extend(rows.filter_map(|(at, row)| {
+        let (bytes, cells) = question.line(row.line)?;
+        Some(Row {
+            start: bytes.start,
+            end: bytes.end,
+            at,
+            cells,
+            under: None,
+        })
+    }));
+    Some(text)
 }
 
 /// What of `over` lies over a row's text, which starts at the frame's cell `(row, column)` and is
@@ -159,6 +194,28 @@ pub(super) fn uncovered(
         .map_or(text.rows, |float| float.row - text.row)
 }
 
+/// What of the call or the plan `ask` shows was read.
+fn reading(ask: &Ask) -> Option<&Reading> {
+    let call = ask.request().map(|request| &request.reading);
+    call.or_else(|| ask.question().map(|question| &question.reading))
+}
+
+/// [`reading`], to look at more of it.
+fn reading_mut(ask: &mut Ask) -> Option<&mut Reading> {
+    if ask.request().is_some() {
+        return ask.request_mut().map(|request| &mut request.reading);
+    }
+    ask.question_mut().map(|question| &mut question.reading)
+}
+
+impl Permissions {
+    /// The sessions that show what is read before it is allowed: a call or questions, or a plan's card.
+    fn read_keys(&self) -> impl Iterator<Item = SessionKey> {
+        let cards = self.drawn.iter().map(|&(key, _)| key);
+        (self.requests.waiting.iter().map(|waiting| waiting.key)).chain(cards)
+    }
+}
+
 impl App {
     /// Whether the person is at oso's window with nothing open over its rows, a buffer float's own if
     /// `floating`, as a row read then was seen. What is drawn over them and takes no keys is
@@ -170,8 +227,12 @@ impl App {
             && !self.composing()
     }
 
-    /// Looks at what session `key`'s call's window shows, at `now`.
-    pub(super) fn look_at_request(&mut self, key: SessionKey, now: Instant) {
+    /// Looks at what session `key`'s call's window, or its plan's card's, shows, at `now`.
+    pub(in crate::app::sessions::hosting::native::permissions) fn look_at_request(
+        &mut self,
+        key: SessionKey,
+        now: Instant,
+    ) {
         let watched = self.rows_are_seen(false);
         let mut room = std::mem::take(&mut self.hosting.natives.permissions.requests.room);
         let text = view_of(
@@ -185,15 +246,20 @@ impl App {
         self.hosting.natives.permissions.requests.room = room;
     }
 
+    /// Looks at what each plan's card's window shows, at `now`.
+    pub(super) fn look_at_cards(&mut self, now: Instant) {
+        for at in 0..self.hosting.natives.permissions.drawn.len() {
+            let (key, _) = self.hosting.natives.permissions.drawn[at];
+            self.look_at_request(key, now);
+        }
+    }
+
     /// What session `key`'s call's window showed at `now` was `view`, a frame of it `presented` or
     /// not.
     fn looked(&mut self, key: SessionKey, view: &View, presented: bool, now: Instant) {
         let permissions = &mut self.hosting.natives.permissions;
-        let Some(request) = (permissions.asks.shown_mut(key)).and_then(|ask| ask.request_mut())
-        else {
-            return;
-        };
-        if !request.reading.look(view, presented, now) {
+        let reading = permissions.asks.shown_mut(key).and_then(reading_mut);
+        if !reading.is_some_and(|reading| reading.look(view, presented, now)) {
             return;
         }
         // What the line says of it may be another thing now; a question's choices say nothing of it.
@@ -208,26 +274,21 @@ impl App {
 
     /// A frame is about to be drawn: what it shows of each shown call is kept.
     pub(in crate::app) fn note_frame_of_requests(&mut self) {
-        let requests = &mut self.hosting.natives.permissions.requests;
-        requests.room.framed = 0;
-        if requests.waiting.is_empty() {
+        let NativeSessions { permissions, .. } = &mut self.hosting.natives;
+        permissions.requests.room.framed = 0;
+        if permissions.requests.waiting.is_empty() && permissions.drawn.is_empty() {
             return;
         }
-        let mut room = std::mem::take(&mut requests.room);
+        let mut room = std::mem::take(&mut permissions.requests.room);
         let watched = self.rows_are_seen(false);
-        for waiting in &self.hosting.natives.permissions.requests.waiting {
+        for key in self.hosting.natives.permissions.read_keys() {
             if room.framed == room.frame.len() {
-                (room.frame).push((waiting.key, None, View::default()));
+                (room.frame).push((key, None, View::default()));
             }
-            let (key, text, view) = &mut room.frame[room.framed];
-            *key = waiting.key;
+            let (of, text, view) = &mut room.frame[room.framed];
+            *of = key;
             let into = (&mut room.screen, view);
-            *text = view_of(
-                &self.editor,
-                &self.hosting.natives,
-                (waiting.key, watched),
-                into,
-            );
+            *text = view_of(&self.editor, &self.hosting.natives, (key, watched), into);
             room.framed += 1;
         }
         self.hosting.natives.permissions.requests.room = room;
@@ -256,15 +317,8 @@ impl App {
         &self,
     ) -> Option<Instant> {
         let permissions = &self.hosting.natives.permissions;
-        (permissions.requests.waiting.iter())
-            .filter_map(|waiting| {
-                permissions
-                    .asks
-                    .shown(waiting.key)?
-                    .request()?
-                    .reading
-                    .due()
-            })
+        (permissions.read_keys())
+            .filter_map(|key| reading(permissions.asks.shown(key)?)?.due())
             .min()
     }
 }

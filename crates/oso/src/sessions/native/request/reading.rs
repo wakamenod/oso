@@ -12,6 +12,7 @@
 //!   or uncovered, is another view.
 //! - What was read is never taken back, and is the block's: a new block has a new [`Reading`].
 //! - A block that does not show all of its call is never all read, whatever was.
+//! - A plan on its card is read by the same rule, its rows the card's (`card::Question::reading`).
 
 pub mod rows;
 
@@ -80,7 +81,22 @@ impl View {
     }
 }
 
-/// What of a block was read.
+/// What is left of a request before `y` allows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Left {
+    /// What was not read is in view, under a message, which goes with the key.
+    Message,
+    /// What was not read is in view, and is read in a moment.
+    Moment,
+    /// What was not read starts at this byte of the body.
+    Unread(usize),
+    /// It was all read, and its last row is not in view, or no frame of that was presented yet.
+    End,
+    /// All it shows was read, which is not all there is.
+    Hidden,
+}
+
+/// What of a block, or of a plan, was read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reading {
     /// Where each line of the body ends, past its break.
@@ -101,10 +117,24 @@ pub struct Reading {
 impl Reading {
     /// Nothing of `block` read.
     pub fn new(block: &Block) -> Self {
-        let text = &block.body.text;
+        let ends = (block.body.text.match_indices('\n')).map(|(at, _)| at + 1);
+        Self::of(ends.collect(), block.hidden)
+    }
+
+    /// Nothing of `plan` read, its last line ended or not.
+    pub fn plan(plan: &str) -> Self {
+        let mut ends: Vec<usize> = plan.match_indices('\n').map(|(at, _)| at + 1).collect();
+        // With nothing in it, it is one row, empty.
+        if ends.last().copied().unwrap_or(0) < plan.len().max(1) {
+            ends.push(plan.len().max(1));
+        }
+        Self::of(ends, Hidden::Nothing)
+    }
+
+    fn of(ends: Vec<usize>, hidden: Hidden) -> Self {
         Self {
-            ends: text.match_indices('\n').map(|(at, _)| at + 1).collect(),
-            hidden: block.hidden,
+            ends,
+            hidden,
             read: Vec::new(),
             view: View::default(),
             since: None,
@@ -249,6 +279,20 @@ impl Reading {
         self.all_read() && self.since.is_some() && self.last_in_view()
     }
 
+    /// What is left before `y` allows it, if anything is. Look first.
+    pub fn left(&self) -> Option<Left> {
+        if self.allows() {
+            return None;
+        }
+        Some(match self.unread() {
+            Some(_) if self.unread_in_view() && self.unread_under_a_message() => Left::Message,
+            Some(_) if self.unread_in_view() => Left::Moment,
+            Some(at) => Left::Unread(at),
+            None if self.all_read() => Left::End,
+            None => Left::Hidden,
+        })
+    }
+
     /// Whether `C-u y` may ask about the rest, the wait aside: some of the block was in view for
     /// long enough.
     pub fn may_ask(&self) -> bool {
@@ -267,9 +311,20 @@ impl Reading {
             .any(|(bytes, under)| under == Some(Under::Message) && !self.covers(&bytes))
     }
 
+    /// Whether all of it was read but what of `shown`, some of its bytes, was not.
+    pub fn read_but(&self, shown: Range<usize>) -> bool {
+        let rows = [(shown, None)];
+        self.read_with(rows.into_iter())
+    }
+
     /// Whether all that is left to read is in view, where it can be, or could once the message or
     /// the key list over it went.
     pub fn unread_in_view(&self) -> bool {
+        self.read_with(self.view.whole(self.len()))
+    }
+
+    /// Whether what was read and `rows`, in order, those under a float left out, are all of it.
+    fn read_with(&self, rows: impl Iterator<Item = (Range<usize>, Option<Under>)>) -> bool {
         // Where what was read, or will be, from the first byte on ends: rows are in order.
         let past = |at: usize| {
             let next = self.read.partition_point(|read| read.end <= at);
@@ -278,8 +333,7 @@ impl Reading {
                 .map_or(at, |read| read.end)
         };
         let mut at = past(0);
-        let rows = (self.view.whole(self.len())).filter(|(_, under)| *under != Some(Under::Float));
-        for (bytes, _) in rows {
+        for (bytes, _) in rows.filter(|(_, under)| *under != Some(Under::Float)) {
             if bytes.contains(&at) {
                 at = past(bytes.end);
             }

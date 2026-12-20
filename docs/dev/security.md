@@ -1424,7 +1424,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     it, the rows it goes on to fenced `┊ `, so that no text of Claude's runs off the card,
     stands as a key row or passes for oso's words; no agent command runs with the request in
     front, a look included (below); `RET` shows a plan whole in the
-    card. The frame, oso's words and the keys' chips are in faces that only oso's own spans take,
+    card. A plan is approved only once every row of it was read there, by the rule of a call's rows above, with
+    what lies over them counted; what was not, or a plan oso cut, only by `C-u y` or from its edit, after a
+    question that says how much that is (ADR 0182, "Reading"). The frame, oso's words and the keys' chips are in faces that only oso's own spans take,
     and what is drawn behind them comes from those, never from what a text holds; an option's
     number and mark are oso's too (ADR 0180). Its keys are `Person`, and answer only from the
     keyboard, after 500 ms with no key and

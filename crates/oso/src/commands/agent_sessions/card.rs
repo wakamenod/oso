@@ -28,8 +28,8 @@ pub const CARD_NOTE: &str = "native-card-note-text";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "native-card-allow",
-        doc: "Approve the plan a native session's card shows.",
-        args: ArgSpec::None,
+        doc: "Approve the plan a native session's card shows, if all of it was read.\n\nElse show what was not. With a prefix argument, approve it unread, after `y` to a question that says what was not read.",
+        args: ArgSpec::Count,
         reach: Reach::Person,
         run: allow,
         state: None,
@@ -143,8 +143,12 @@ pub const COMMANDS: &[Command] = &[
     },
 ];
 
-fn allow(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    at_point(ctx, NativeAction::Allow)
+fn allow(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let action = match args.raw() {
+        Some(_) => NativeAction::Unread,
+        None => NativeAction::Allow,
+    };
+    at_point(ctx, action)
 }
 
 fn deny(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

@@ -1,6 +1,6 @@
 # 0182. A native session's requests in its conversation
 
-- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27) and 0195 (a cancel closes a request, "The route", 2026-11-29), 0308 (the line under the composer's float), 0309 ("The line"'s words where point is not, 2026-12-13) and 0310 (a call's questions in one float, with free picks and one gated send, 2026-12-13) and 0315 (point no longer moves to the line by itself; digits pick a choice) and 0308, "A request in the row" (the line's place and words, and a question's block, 2026-12-19); "Reading" says each thing that can lie over a row (2026-12-20)
+- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27) and 0195 (a cancel closes a request, "The route", 2026-11-29), 0308 (the line under the composer's float), 0309 ("The line"'s words where point is not, 2026-12-13) and 0310 (a call's questions in one float, with free picks and one gated send, 2026-12-13) and 0315 (point no longer moves to the line by itself; digits pick a choice) and 0308, "A request in the row" (the line's place and words, and a question's block, 2026-12-19); "Reading" says each thing that can lie over a row, and holds for a plan on its card, ahead of R3 (2026-12-20)
 - Date: 2026-11-24
 
 ## Context
@@ -148,6 +148,19 @@ In place of "the card's window shows all of it":
   auto's is (part 3d). Where several apply to a plan (unread, edited, auto), one question says all of
   it. It opens only once the block was in view for 500 ms, and closes as oso's window
   loses the front. No option and no own answer has such a way.
+- **A plan on its card, ahead of R3** (2026-12-20). Until a plan has `*plan: NAME*` to be read in, the same
+  rule holds for its card:
+  - Its rows are the card's, on its pages or shown whole by `RET`, and what lies over them counts as over a
+    block's. They are kept as the plan's own bytes, so that neither a page, a width nor `RET` forgets one.
+  - `y`, `a`, `A`, and `C-c y` in the composer, approve once all of it was read, its last row in view.
+    Before, each turns the card to the first row not read, says so, and answers nothing.
+  - `C-u y` on the card asks first, saying how many of its lines were not read. It is the question before an
+    approval with auto and before an edit's, which says all that applies, as below.
+  - An approval in the plan's edit asks so too, if the plan was not all read on its card. What is read in the
+    edit does not count, as its text is the person's to change.
+  - While more is left than its page shows, the card's keys say `y read on` and `C-u y unread`, and not `a`
+    and `A`. Shown whole, `y approve once read`.
+  - A plan longer than oso keeps (64 KiB) is never all read. `n`, `N`, `e`, a page and `RET` need nothing read.
 - **The app measures it,** from the laid out rows of the window (`Window::shown_bytes`,
   `Editor::screen_of`); oso-core knows nothing of reading. R1 says if a row's width must become
   public.

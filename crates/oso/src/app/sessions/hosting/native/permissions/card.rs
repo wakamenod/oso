@@ -11,6 +11,7 @@
 //! - The card is the only place its call is asked (Q1 (a)): elsewhere the session's `needs
 //!   input` leads there, as a terminal's dialog does.
 //! - Point moves to it only as the person goes there (ADR 0315).
+//! - A plan is approved once all of it was read, by a call's rule, or asks first (`read`, ADR 0182).
 //! - Its answers (`y`, `n`, `N`, `RET`, and a plan's `a`, `A`, `e`) count only
 //!   after [`QUIET`] with no key and since the card became the selected buffer, however point
 //!   came; never from a macro, and never while the card's window shows less than all of it
@@ -25,9 +26,11 @@ mod front;
 mod gate;
 mod pages;
 mod plan;
+mod read;
 mod size;
 
 pub(in crate::app) use front::RequestWaits;
+pub(super) use gate::card_shows_all;
 pub(super) use plan::Plans;
 
 /// The width what is docked is drawn at while no window shows its session.
@@ -45,7 +48,7 @@ use crate::channel::protocol::permission;
 use crate::commands::agent_sessions::CARD_NOTE;
 use crate::git::printable;
 use crate::sessions::native::asks::Answerer;
-use crate::sessions::native::card::{self, Shown};
+use crate::sessions::native::card::Shown;
 use crate::sessions::native::rows::Answered;
 use crate::sessions::state::Target;
 use crate::sessions::worker::SessionKey;
@@ -166,7 +169,6 @@ impl App {
             log::debug!("native sessions: a card's size had not settled");
         }
         self.point_kept_for_none();
-        self.note_cards_on_screen();
         // A frame only for a card just drawn.
         if !shown.is_empty() || drawn_again > 0 {
             self.request_redraw();
@@ -293,6 +295,7 @@ impl App {
         let answers = matches!(
             action,
             NativeAction::Allow
+                | NativeAction::Unread
                 | NativeAction::Deny
                 | NativeAction::Note
                 | NativeAction::Page(_)
@@ -312,12 +315,13 @@ impl App {
             self.turn_card(key, pages);
             return true;
         }
-        if !self.card_admits_answer(key, from) {
+        let Some(pressed) = self.card_admits_answer(key, from) else {
             return true;
-        }
+        };
         match action {
-            NativeAction::Allow => self.approve_plan_card(key, Approval::Manual),
-            NativeAction::Approve(approval) => self.approve_plan_card(key, approval),
+            NativeAction::Allow => self.approve_plan_card(key, Approval::Manual, pressed),
+            NativeAction::Unread => self.approve_unread_plan(key, pressed),
+            NativeAction::Approve(approval) => self.approve_plan_card(key, approval, pressed),
             NativeAction::EditPlan => self.edit_plan(key),
             NativeAction::Deny => {
                 let why = "The person wants you to keep planning, in oso.";
@@ -432,27 +436,13 @@ impl App {
         self.show_asked();
     }
 
-    /// `RET` on a plan's card: it shows the whole plan, or goes back. What it shows is made the
-    /// first time.
+    /// `RET` on a plan's card: it shows the whole plan, or goes back.
     fn toggle_whole(&mut self, key: SessionKey) {
-        let name = self
-            .hosting
-            .table
-            .get(key)
-            .map_or_else(String::new, |s| s.name.clone());
         let asks = &mut self.hosting.natives.permissions.asks;
         let Some(ask) = asks.shown_mut(key) else {
             return;
         };
         if let Some(question) = ask.question_mut() {
-            if question.details.is_none() {
-                let details = card::call::details(&name, &question.card);
-                let shown: Vec<String> = details
-                    .lines()
-                    .map(|line| printable(line, details.len()))
-                    .collect();
-                question.details = Some(shown.join("\n"));
-            }
             question.whole = !question.whole;
         }
         self.draw_card(key);
