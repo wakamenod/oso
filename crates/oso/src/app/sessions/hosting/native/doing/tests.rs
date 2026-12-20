@@ -9,7 +9,9 @@ use oso_core::editor::Editor;
 use oso_core::frame::FrameSize;
 use oso_core::window::DockSlot;
 
+use super::super::NativeSessions;
 use super::super::markdown::tests::native;
+use super::super::status::status_event;
 use super::{Doing, Native, Place, Run, doing, next_of, working};
 use crate::sessions::native::doing::How;
 use crate::sessions::native::wire::parse;
@@ -113,4 +115,44 @@ fn it_is_said_where_the_composer_is() {
     assert_eq!(Place::of(&editor, host), Some(Place::Header));
     editor.show(before);
     assert_eq!(Place::of(&editor, host), None);
+}
+
+/// Each event a session's stream brings asks for its word of `*Spaces*`, a compaction's too; it is
+/// said when settled, and a session not native has none.
+#[test]
+fn a_native_sessions_word_is_what_its_stream_says_it_does() {
+    let mut editor = Editor::default();
+    let buffer = editor.add_native_session_buffer("*claude: s*");
+    let mut natives = NativeSessions::default();
+    natives.map.insert(1, native(buffer));
+    let event = |natives: &mut NativeSessions, line: &str| {
+        let native = natives.map.get_mut(&1).unwrap();
+        status_event(native, &parse(line.as_bytes()));
+        take(native, line);
+    };
+    let says = |natives: &NativeSessions| natives.word(1);
+    assert_eq!(natives.word(2), None, "not native");
+    assert_eq!(says(&natives).as_deref(), Some(""));
+    let now = Instant::now();
+    assert!(!natives.settle_words(now), "nothing to say");
+
+    event(
+        &mut natives,
+        r#"{"type":"system","subtype":"status","status":"compacting"}"#,
+    );
+    assert!(natives.settle_words(now));
+    assert_eq!(says(&natives).as_deref(), Some("compacting"));
+    assert_eq!(natives.words_due(), None);
+    event(&mut natives, CALL);
+    let second = now + Duration::from_secs(1);
+    assert_eq!(natives.words_due(), Some(second));
+    assert!(!natives.settle_words(now));
+    assert!(natives.settle_words(second));
+    assert_eq!(says(&natives).as_deref(), Some("Bash"));
+
+    // Its process ended in the middle of the call: the next one's begins with none.
+    let native = natives.map.get_mut(&1).unwrap();
+    native.status.new_process();
+    assert_eq!(says(&natives).as_deref(), Some(""));
+    assert_eq!(natives.words_due(), None);
 }

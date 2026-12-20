@@ -6,10 +6,12 @@
 //!
 //! - Of what the session runs, only a tool's name is said, never what it works on, and a name that
 //!   is not plain ASCII is `tool`: none of the stream's text stands beside oso's words.
+//! - `word`: the same in one short word of oso's, for the session's row of `*Spaces*` (ADR 0306).
 //! - Where they do not fit, parts drop from the end; the mark and a state's word never do.
 
 #[cfg(test)]
 mod tests;
+pub mod word;
 
 use oso_core::minibuffer::cells_of;
 
@@ -149,17 +151,29 @@ impl End {
     }
 }
 
-/// What runs in the turn whose rows are `turn`, of the session's own: its one tool, or how many,
-/// else what streams; none between events.
-pub fn what_runs(turn: &[Row]) -> Option<String> {
-    let mut names: Vec<(String, usize)> = Vec::new();
+/// What runs in a turn, its tools by the name `N` says.
+enum Runs<N> {
+    /// Nothing, as between two events.
+    Nothing,
+    /// So many calls of one name.
+    Tools(N, usize),
+    /// So many calls, of several names.
+    Several(usize),
+    /// No tool, but what streams: `thinking` or `writing`.
+    Streams(&'static str),
+}
+
+/// What runs in the turn whose rows are `turn`, of the session's own: its tools, each called as
+/// `name` says, else what streams.
+fn runs<N: PartialEq>(turn: &[Row], name: impl Fn(&str) -> N) -> Runs<N> {
+    let mut names: Vec<(N, usize)> = Vec::new();
     for row in turn.iter().filter(|row| row.depth == 0) {
         let Kind::Tools(tools) = &row.kind else {
             continue;
         };
         for tool in tools {
             if matches!(tool.state, ToolState::Streaming | ToolState::Running) {
-                let name = tool_name(&tool.name);
+                let name = name(&tool.name);
                 match names.iter_mut().find(|(known, _)| *known == name) {
                     Some((_, count)) => *count += 1,
                     None => names.push((name, 1)),
@@ -167,24 +181,35 @@ pub fn what_runs(turn: &[Row]) -> Option<String> {
             }
         }
     }
-    match names.as_slice() {
-        [] => (turn.iter().rev())
-            .filter(|row| row.depth == 0)
-            .find_map(|row| match &row.kind {
-                Kind::Thinking {
-                    streaming: true, ..
-                } => Some("thinking".to_owned()),
-                Kind::Reply {
-                    streaming: true, ..
-                } => Some("writing".to_owned()),
-                _ => None,
-            }),
-        [(name, 1)] => Some(name.clone()),
-        [(name, count)] => Some(format!("{name} ×{count}")),
-        names => {
-            let count: usize = names.iter().map(|(_, count)| count).sum();
-            Some(format!("{count} tools"))
-        }
+    if names.len() > 1 {
+        return Runs::Several(names.iter().map(|(_, count)| count).sum());
+    }
+    if let Some((name, count)) = names.pop() {
+        return Runs::Tools(name, count);
+    }
+    (turn.iter().rev())
+        .filter(|row| row.depth == 0)
+        .find_map(|row| match &row.kind {
+            Kind::Thinking {
+                streaming: true, ..
+            } => Some(Runs::Streams("thinking")),
+            Kind::Reply {
+                streaming: true, ..
+            } => Some(Runs::Streams("writing")),
+            _ => None,
+        })
+        .unwrap_or(Runs::Nothing)
+}
+
+/// What runs in the turn whose rows are `turn`, of the session's own: its one tool, or how many,
+/// else what streams; none between events.
+pub fn what_runs(turn: &[Row]) -> Option<String> {
+    match runs(turn, tool_name) {
+        Runs::Nothing => None,
+        Runs::Tools(name, 1) => Some(name),
+        Runs::Tools(name, count) => Some(format!("{name} ×{count}")),
+        Runs::Several(count) => Some(format!("{count} tools")),
+        Runs::Streams(word) => Some(word.to_owned()),
     }
 }
 

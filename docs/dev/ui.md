@@ -2405,7 +2405,9 @@ a switch made with its command stands until that setting changes in the file
   - Each session takes one line: its state's mark (⚠ needs input, ✗ failed, ▶ working, ◆ ready for
     review, ● done, ○ idle, ■ stopped), its name, cut in the middle when long so that its end
     shows, what else it says, dim, and at the right edge its age: the time since it last changed
-    state, `now` under a minute, after a word for a state its mark may not tell. One that needs
+    state, `now` under a minute, after a word for a state its mark may not tell. A native session
+    at work keeps 10 cells before its age for what it does, `Edit`, `Read ×3` or `thinking`, one of
+    oso's own words for a second at least (ADR 0306, "At the right edge, as amended"). One that needs
     input takes a second line, what it waits for and its recap, and a stopped native one whose last
     resume was refused, why.
   - The space in front shows all it holds; another shows its busy sessions and `N more`, or, with

@@ -9,6 +9,7 @@
 mod alerts;
 #[cfg(feature = "dev")]
 mod dev_state;
+mod doing;
 mod feeding;
 mod images;
 mod pane;
@@ -129,6 +130,7 @@ impl App {
             self.watch.asks.due(),
             self.watch.seen.due(),
             self.sessions_clock_due(),
+            self.doing_deadline(),
             self.natives_deadline(),
         ]
         .into_iter()
@@ -150,6 +152,7 @@ impl App {
         }
         self.blink_asks(now);
         self.tick_sessions(now);
+        self.tell_doing(now);
         self.natives_due(now);
         self.refresh_sessions();
     }
@@ -389,6 +392,7 @@ impl App {
                 remote: false,
                 not_resumed: None,
                 stale_screen: false,
+                doing: None,
                 parent: None,
                 dir: external.place.clone(),
                 repo: external.repo.clone(),
@@ -457,6 +461,7 @@ impl App {
                         .or_else(|| self.host_left_why(session.key))
                         .map(str::to_owned),
                     stale_screen: self.stale_screen(session),
+                    doing: self.hosting.natives.word(session.key),
                     parent,
                     dir: Some(session.directory.clone()),
                     repo: None,

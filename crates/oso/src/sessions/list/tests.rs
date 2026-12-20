@@ -29,6 +29,7 @@ pub(super) fn entry(key: u64, name: &str, state: State, since: Instant) -> Entry
         remote: false,
         not_resumed: None,
         stale_screen: false,
+        doing: None,
         parent: None,
         dir: Some(PathBuf::from("/w/oso")),
         repo: None,
@@ -262,6 +263,7 @@ fn two_hundred_fifty_six_sessions_render_within_the_budget() {
             let mut entry = entry(n as u64, &format!("session-{n}"), state, t);
             entry.parent = (n % 5 == 1).then(|| Key::Hosted(n as u64 - 1));
             entry.recap = "Do you want to make this edit to src/main.rs?".to_owned();
+            entry.doing = (state == State::Working).then(|| "Read ×3".to_owned());
             entry
         })
         .collect();
@@ -375,7 +377,10 @@ fn a_spinner_tick_with_twenty_spinning_rows_stays_within_its_budget() {
     let entries: Vec<Entry> = (0..40)
         .map(|n| {
             let state = if n < 20 { State::Working } else { State::Idle };
-            entry(n, &format!("m4-session-number-{n}"), state, t)
+            Entry {
+                doing: (n < 20).then(|| "Edit".to_owned()),
+                ..entry(n, &format!("m4-session-number-{n}"), state, t)
+            }
         })
         .collect();
     let mut editor = Editor::default();

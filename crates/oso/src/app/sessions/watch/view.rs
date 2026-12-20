@@ -269,17 +269,22 @@ impl App {
     /// When the spinner's next frame or the blink's next beat is due, while it runs and no
     /// jump holds it.
     pub(super) fn sessions_clock_due(&self) -> Option<Instant> {
-        if jump_holds_sessions(&self.editor) || self.sessions_region_shown() {
+        if self.sessions_clock_held() {
             return None;
         }
         self.watch.view.clock.due()
+    }
+
+    /// Whether a jump or the person's region holds the list's clock, and the words with it.
+    pub(super) fn sessions_clock_held(&self) -> bool {
+        jump_holds_sessions(&self.editor) || self.sessions_region_shown()
     }
 
     /// The spinner's next frame or the blink's next beat, if due at `now`: the list is drawn
     /// again with it, as its ages are, so that no candidate is made again. While a jump is
     /// under way, they wait for it to end (ADR 0116).
     pub(super) fn tick_sessions(&mut self, now: Instant) {
-        if jump_holds_sessions(&self.editor) || self.sessions_region_shown() {
+        if self.sessions_clock_held() {
             return;
         }
         if self.watch.view.clock.due().is_some_and(|due| now >= due) {

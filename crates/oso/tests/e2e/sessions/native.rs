@@ -640,6 +640,7 @@ mod carried_stays;
 mod carried_streaming;
 mod compose;
 mod composed;
+mod doing;
 mod follow;
 // Hosts run on macOS only for now (ADR 0312, step 8).
 mod front;

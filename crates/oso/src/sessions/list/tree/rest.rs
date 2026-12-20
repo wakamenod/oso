@@ -88,6 +88,7 @@ impl Page<'_> {
             name_face: quiet,
             tags: &tags,
             right: &[],
+            place: 0,
             right_face: quiet,
             rolls: false,
             lit: false,

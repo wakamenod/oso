@@ -633,14 +633,17 @@ name, which ends with `/`. `▾` marks what is open and `▸` what is folded.
 
 A session is one line: its mark, its name, and at the right how long since it last changed state
 (`now` under a minute). `done`, `failed`, `to review` or `stopped` comes before the age where the
-mark may not tell. A session that needs you takes a second line with what it waits for, such as
-`approval · Bash`, and a stopped one that could not resume takes one with the reason. A worktree
-and its only session are one row, called by the worktree's name; a worktree of several sessions is
-a heading over them. After a name, dim, come a pull request, a branch or a session's own name that
-says more than the row's name, `unasked` for a session an agent started without asking you, and
-`outside` for one run outside oso. `may be old` before an age says that the session's terminal is
-scrolled back and oso could not read its screen. Worktrees with no session wait in a folded
-`N other worktrees`, but for those with a pull request.
+mark may not tell. While a session in oso's own view works, what it does now comes before the age:
+the tool it runs, such as `Edit` or `Bash`, `Read ×3` for three at once, `3 tools` for different
+ones, or `thinking`, `writing` or `compacting`. An MCP server's tool is `tool`. A session in a
+terminal shows its age alone. A session that needs you takes a second line with what it waits for,
+such as `approval · Bash`, and a stopped one that could not resume takes one with the reason. A
+worktree and its only session are one row, called by the worktree's name; a worktree of several
+sessions is a heading over them. After a name, dim, come a pull request, a branch or a session's
+own name that says more than the row's name, `unasked` for a session an agent started without
+asking you, and `outside` for one run outside oso. `may be old` before an age says that the
+session's terminal is scrolled back and oso could not read its screen. Worktrees with no session
+wait in a folded `N other worktrees`, but for those with a pull request.
 
 The space you are in shows all it has. Another opens by itself while a session in it works, needs
 you, failed or is done and not seen, and shows only those, with `2 more` at its right for the

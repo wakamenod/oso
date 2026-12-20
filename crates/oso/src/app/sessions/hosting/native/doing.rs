@@ -7,6 +7,8 @@
 //! - One deadline drives the mark's frames and the seconds. A frame sets it, for what it shows, and
 //!   its coming clears it: nothing wakes oso while no window shows them, or while its own is
 //!   hidden.
+//! - The word each session's row of `*Spaces*` says (ADR 0306) is settled when `watch` asks, before
+//!   it draws the list, in a window or not (`watch::doing`).
 //! - The mark turns in step with `*Spaces*`', and stands still with it (`[sessions] spinner`).
 
 use std::time::{Duration, Instant};
@@ -52,6 +54,31 @@ impl NativeSessions {
         let cancel = (self.placeholder.as_ref()).and_then(|says| says.keys().cancel.as_deref());
         let stop = cancel.filter(|_| native.composing.queue().editing().is_none());
         Some(doing.words(&self.mark(), stop, width))
+    }
+
+    /// The word session `key`'s row of `*Spaces*` says of it, empty between two of them. `None` for
+    /// a session that is not native: oso does not know what it does.
+    pub(in crate::app) fn word(&self, key: SessionKey) -> Option<String> {
+        Some(self.map.get(&key)?.status.word.said().to_string())
+    }
+
+    /// Settles each session's word at `now`, where its last one has stayed its time. Whether any
+    /// changed.
+    pub(in crate::app) fn settle_words(&mut self, now: Instant) -> bool {
+        let mut changed = false;
+        for native in self.map.values_mut() {
+            let status = &mut native.status;
+            let compacting = status.compacting.state.under_way();
+            changed |= status.word.settle(now, &native.rows, compacting);
+        }
+        changed
+    }
+
+    /// When the first word that waits for the one before it may be said.
+    pub(in crate::app) fn words_due(&self) -> Option<Instant> {
+        (self.map.values())
+            .filter_map(|native| native.status.word.due())
+            .min()
     }
 
     fn mark(&self) -> String {

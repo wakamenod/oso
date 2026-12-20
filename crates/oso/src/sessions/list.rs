@@ -69,6 +69,9 @@ pub struct Entry {
     pub not_resumed: Option<String>,
     /// Its state may be old: scrolled back, its live screen unread (ADR 0121, Q6 as amended).
     pub stale_screen: bool,
+    /// What it does now, in oso's words (`native::doing::word`), empty between two of them; `None`
+    /// for a session that is not native (ADR 0306).
+    pub doing: Option<String>,
     /// The session that started it.
     pub parent: Option<Key>,
     /// The directory it runs in, as the tree places it (ADR 0131): a hosted session's own, an
