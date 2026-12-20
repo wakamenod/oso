@@ -27,6 +27,7 @@ use oso_core::editor::SessionMarks;
 use oso_core::minibuffer::PromptId;
 
 use super::feed::Feed;
+
 use crate::app::App;
 use crate::commands::agent_sessions::SPACES_LIST;
 use crate::sessions::attention::{AsksBlink, Attention};
@@ -37,6 +38,7 @@ use crate::sessions::spaces::Spaces;
 use crate::sessions::state::{Change, State};
 use crate::sessions::worker::SessionKey;
 use crate::sessions::worker::externals::External;
+pub(in crate::app) use pane::PullsRead;
 
 /// What the worker last told of a hosted session.
 #[derive(Debug, Clone)]

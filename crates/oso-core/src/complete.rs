@@ -32,6 +32,7 @@ pub use rows::ShownRow;
 
 use job::{match_over, order_of};
 
+mod choice;
 mod debug;
 mod folded;
 mod front;

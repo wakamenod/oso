@@ -28,6 +28,14 @@ use crate::sessions::worker::Job;
 use pulls::keep_checks;
 pub(super) use pulls::{PullAdds, PullsList};
 
+/// What the last read of a repository's pull requests is at.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::app) enum PullsRead {
+    Reading,
+    /// It gave nothing, and why.
+    Failed(String),
+}
+
 /// What the app keeps of the tree's projects.
 #[derive(Debug, Default)]
 pub(super) struct Pane {
@@ -424,6 +432,27 @@ impl App {
         let last = self.watch.view.pane.pulls_read.get(root);
         !self.gits.by_agent
             && last.is_none_or(|at| at.elapsed() >= std::time::Duration::from_secs(60))
+    }
+
+    /// What the last read of `root`'s pull requests is at, if it is on its way or gave nothing.
+    pub(in crate::app) fn pulls_read_of(&self, root: &Path) -> Option<PullsRead> {
+        let pane = &self.watch.view.pane;
+        if pane.pulls_reading.contains(root) {
+            return Some(PullsRead::Reading);
+        }
+        let (_, why) = pane.pulls_said.get(root)?;
+        why.clone().map(PullsRead::Failed)
+    }
+
+    /// Lists again each of `roots` whose pull requests are due, with them (ADR 0322, as amended).
+    pub(in crate::app) fn read_due_pulls(&mut self, roots: &[PathBuf]) {
+        let mut asked = false;
+        for root in roots {
+            asked |= self.pulls_ready(root) && self.relist(root, true);
+        }
+        if asked {
+            self.lay_out_pulls_lists();
+        }
     }
 
     /// The person entered the pane (`C-c a s`): each project whose pull requests are due is

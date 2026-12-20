@@ -3,8 +3,8 @@
 //! and last changed, read from the repository's own files without running anything more;
 //! then, when the person asked, the repository's open pull requests through `gh` (ADR 0127,
 //! step 5b-2), then the reviews and checks of those a row shows, and the state of those a
-//! space's record calls open that the list left out (ADR 0243); and whether its merged ones landed, after a fetch of the landing branches if one
-//! is due for the person (ADR 0275). And one pull request read by number, to add it to a
+//! space's record calls open that the list left out (ADR 0243); and whether its merged ones
+//! landed, after a fetch of the landing branches if one is due for the person (ADR 0275). And one pull request read by number, to add it to a
 //! space's record by hand (ADR 0275, step 6a), and the repository on GitHub a space's issue
 //! `#N` is read against (section 8).
 //!
@@ -131,8 +131,8 @@ fn view_pull(
     Ok((github.as_str().to_owned(), status?))
 }
 
-/// Reads the open pull requests of `repo`'s GitHub repository with `gh` and sends them, or why `gh` gave
-/// none; then the reviews and checks of those a row shows, with the worktrees `listed`; then the
+/// Reads the open pull requests of `repo`'s GitHub repository with `gh` and sends them, or why
+/// `gh` gave none; then the reviews and checks of those a row shows, with the worktrees `listed`; then the
 /// state of those `asked` follows up ([`ReadAsked::followed`]) and whether its merged ones landed.
 fn read_pulls(
     repo: &git::Repo,

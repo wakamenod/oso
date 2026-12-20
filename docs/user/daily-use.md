@@ -794,6 +794,7 @@ not in the last minute; its header says when they were read, and why `gh` gave n
 did. oso also reads them:
 
 - when you enter `*Spaces*`;
+- when you open the list of `C-c a v`'s `p`;
 - when `worktree-list` or a removal finds a branch merged;
 - after `N c` makes a pull request in one of the space's worktrees;
 - once a native session's `gh pr create` has its result, in the worktree it runs in.
@@ -998,7 +999,7 @@ repository, so picking it picks the repository:
 
 | Key | Reviews |
 |---|---|
-| `p` | A pull request of the space, as `C-c a p` lists them, open ones first: pick a row, or type a number (of the current file's repository) or `NAME #N`. It opens on the worktree its head is checked out in, so `RET` goes into that worktree's files; else on the repository's main checkout, and says why |
+| `p` | A pull request of the space, as `C-c a p` lists them, open ones first: pick a row, or type a number (of the current file's repository) or `NAME #N`. As it opens, oso reads them from GitHub again, at most once a minute, and says so; the rows it knows can be picked at once. It opens on the worktree its head is checked out in, so `RET` goes into that worktree's files; else on the repository's main checkout, and says why |
 | `w` | A worktree of any of the space's repositories, by completion, then the review menu above for it |
 | `.` | This checkout: the selected file's worktree, then the review menu; from elsewhere, the one repository's main checkout, or with several, `w`'s list |
 

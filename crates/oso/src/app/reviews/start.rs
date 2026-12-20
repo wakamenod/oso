@@ -7,13 +7,16 @@
 //!
 //! Must not depend on: key presses or how a frame is drawn. Nothing here runs git or looks at
 //! the disk: the projects are found on the detector's thread, a pull request's head on
-//! `oso-review-head` (`head`), and the rows are the record and the trees the host holds.
+//! `oso-review-head` (`head`), and the rows are the record and the trees the host holds. As
+//! `p`'s prompt opens, the record's reads that are due are asked for, on the worktree jobs'
+//! threads, and its rows follow them (`pulls`).
 //!
 //! - A repository's or worktree's project comes from the detector's own answer, which judged its
 //!   trust as for a buffer's file (ADR 0114), and is added with `Editor::add_project`.
 //! - Every step checks its answer against what the host listed: a row of a repository of the
 //!   space in front that oso still trusts, of the start that is still on.
 
+mod pulls;
 mod rows;
 
 use std::path::{Path, PathBuf};
@@ -33,6 +36,7 @@ use crate::project::RootAnswer;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::spaces::stored::{Member, is_plain};
 use oso_core::editor::ReviewStart;
+use pulls::Reads;
 use rows::{
     Named, PullRow, WorktreeRow, default_repository, named_pull, pull_rows, worktree_rows,
     worktrees_of,
@@ -53,6 +57,8 @@ pub(in crate::app) struct Starting {
     default: Option<usize>,
     /// The pull requests `review-space-pull-request` lists.
     pulls: Vec<PullRow>,
+    /// What `review-space-pull-request`'s prompt shows of the record's reads.
+    reads: Reads,
     /// The worktrees `review-worktree` lists.
     worktrees: Vec<WorktreeRow>,
     /// The repository picked.
@@ -111,6 +117,7 @@ impl App {
     /// prompt a head of theirs opened; it goes as another prompt opens or once none is, and
     /// the start ends once nothing it asked for is on its way.
     pub(super) fn sync_review_target(&mut self) {
+        self.sync_start_pulls();
         let starting = &mut self.reviews.starting;
         if !starting.begun && !starting.targeted {
             return;
@@ -207,9 +214,7 @@ impl App {
         pulls: &[PullRow],
         worktrees: &[WorktreeRow],
     ) {
-        let pulls: Arc<[Candidate]> = (pulls.iter())
-            .map(|row| Candidate::new(row.text.as_str(), "", row.annotation.as_str()))
-            .collect();
+        let pulls = pulls::candidates(pulls);
         let worktrees: Arc<[Candidate]> = (worktrees.iter())
             .filter_map(|row| {
                 let name = &named[row.member].0;

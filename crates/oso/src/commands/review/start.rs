@@ -14,6 +14,8 @@ use oso_core::editor::{ReviewRequest, ReviewStart};
 /// The list `review-space-pull-request` completes over: the space in front's pull requests, of
 /// its trusted repositories, as `NAME #N`.
 pub const REVIEW_SPACE_PULLS_LIST: &str = "review-space-pulls";
+/// The history of that prompt's answers, which tells the host that it is open.
+pub const REVIEW_SPACE_PULLS_HISTORY: &str = "review-space-pull-request";
 /// The built-in menu of what of a space's repository to review.
 pub const REVIEW_START_MENU: &str = "review-start";
 /// The list `review-worktree` completes over: the worktrees of the space's trusted
@@ -24,11 +26,11 @@ pub const REVIEW_WORKTREES_LIST: &str = "review-worktrees";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "review-space-pull-request",
-        doc: "Review a pull request of the space in front, read with completion: `review-start`'s `p`, in a space whose orchestrator is recorded.\n\nIt lists the space's pull requests, as `*pulls: SPACE*` keeps them, of its trusted repositories, open ones first, each as `NAME #N` with its state, branch and title. A number typed is taken too: `N` or `#N` of the selected buffer's repository, else the one `space-use-repo` chose, else the only one; `NAME #N` of the repository NAME. The review opens on the worktree its head is checked out in, else on the repository's main checkout, which the echo area says.",
+        doc: "Review a pull request of the space in front, read with completion: `review-start`'s `p`, in a space whose orchestrator is recorded.\n\nIt lists the space's pull requests, as `*pulls: SPACE*` keeps them, of its trusted repositories, open ones first, each as `NAME #N` with its state, branch and title. As it opens, it reads them from GitHub again, each repository at most once a minute, and says so meanwhile; the rows kept can be picked at once. A number typed is taken too: `N` or `#N` of the selected buffer's repository, else the one `space-use-repo` chose, else the only one; `NAME #N` of the repository NAME. The review opens on the worktree its head is checked out in, else on the repository's main checkout, which the echo area says.",
         args: ArgSpec::Listed {
             list: REVIEW_SPACE_PULLS_LIST,
             prompt: "Review pull request (a row, or #N):",
-            history: "review-space-pull-request",
+            history: REVIEW_SPACE_PULLS_HISTORY,
         },
         reach: Reach::Person,
         run: review_space_pull_request,

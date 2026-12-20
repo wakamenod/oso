@@ -118,7 +118,8 @@ pub use saved::COMMANDS as SAVED_COMMANDS;
 pub(crate) use saved::{SAVED_LIST, lost};
 pub use send::{COMMANDS as SEND_COMMANDS, MESSAGE_KEYS};
 pub use start::{
-    COMMANDS as START_COMMANDS, REVIEW_SPACE_PULLS_LIST, REVIEW_START_MENU, REVIEW_WORKTREES_LIST,
+    COMMANDS as START_COMMANDS, REVIEW_SPACE_PULLS_HISTORY, REVIEW_SPACE_PULLS_LIST,
+    REVIEW_START_MENU, REVIEW_WORKTREES_LIST,
 };
 pub(crate) use start::{listed_in_given_order, listed_takes_input};
 pub use visit::COMMANDS as VISIT_COMMANDS;

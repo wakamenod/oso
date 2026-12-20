@@ -28,8 +28,8 @@ pub(crate) use hosting::{Probed, PromptHistoryEvent, RemoteLooked, VisitDone};
 #[cfg(unix)]
 pub(crate) use hosts::Listed as HostsListed;
 pub(super) use spaces::Orchestrator;
-pub(super) use watch::Watch;
 pub(in crate::app) use watch::sending::{Outgoing, Shown};
+pub(super) use watch::{PullsRead, Watch};
 
 use super::{App, UserEvent, Waker};
 use crate::config::RulesReport;

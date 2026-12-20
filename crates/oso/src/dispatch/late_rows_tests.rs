@@ -127,3 +127,29 @@ fn rows_past_the_worker_s_threshold_are_matched_there_before_ret_runs() {
     assert!(editor.prompt().is_none());
     assert_eq!(prepared(&mut editor), ["Contest 4300  [c4300]"]);
 }
+
+#[test]
+fn newer_rows_keep_what_is_typed_and_moved_to_and_take_away_what_the_prompt_said() {
+    let (mut d, mut editor, prompt) = waiting();
+    let selected = |editor: &Editor| {
+        let rows = editor.prompt().and_then(|p| p.candidates()).unwrap();
+        rows.selected_candidate()
+            .map(|row| row.text().to_owned())
+            .unwrap()
+    };
+    let newer: Arc<[Candidate]> = std::iter::once(Candidate::new("ABC 432  [abc432]", "", ""))
+        .chain(
+            contests()
+                .iter()
+                .map(|row| Candidate::new(row.text(), "", "")),
+        )
+        .collect();
+    editor.give_rows(prompt, contests(), false);
+    send(&mut d, &mut editor, "a b c C-n");
+    let moved_to = selected(&editor);
+    editor.prompt_says("Reading");
+    editor.give_rows(prompt, newer, false);
+    assert_eq!(typed(&editor), "abc");
+    assert_eq!(selected(&editor), moved_to);
+    assert_eq!(editor.prompt().unwrap().message(), None);
+}

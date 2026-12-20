@@ -105,6 +105,9 @@ which `*pr: #N*` already runs.
 - as today, when the tree first shows a repository and on `g` in `*Spaces*`;
 - when the person opens the list (`space-pulls`) or presses `g` there, and when the person
   enters the pane (`C-c a s`);
+- since 2026-12-20, when the person opens `review-start`'s `p`
+  ([ADR 0322](0322-a-spaces-review-starts-from-its-lists.md), "`p` reads as it opens, as
+  amended");
 - **after a hosted session's `gh pr create`** (Q1 (b)): once a native session's `Bash` tool
   call whose command runs `gh pr create` has its result, whatever the result, the repository of
   the session's worktree is read. "Runs" is: a part of the command, split at `&&`, `||`, `;`,

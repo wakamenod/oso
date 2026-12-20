@@ -1,6 +1,7 @@
 # 0322. A space's review starts from its lists
 
-- Status: Accepted (the author, 2026-12-18, through the space's orchestrator)
+- Status: Accepted (the author, 2026-12-18, through the space's orchestrator); "`p` reads as it
+  opens, as amended" (2026-12-20)
 - Date: 2026-12-18
 
 ## Context
@@ -50,7 +51,8 @@ as well.
   - The open ones come first, then the others, each newest first, across the repositories.
   - A pull request added by hand (ADR 0275) is listed as any other.
 - **The list is the record as it is when the menu opens.** Opening the menu runs no `gh` and
-  starts no read; the record's own reads keep it fresh (ADR 0243, "When 1 and 2 run").
+  starts no read; the record's own reads keep it fresh (ADR 0243, "When 1 and 2 run"). Since
+  2026-12-20 `p`'s prompt starts the reads that are due; see "`p` reads as it opens, as amended".
 - **Typed input is taken.** `N` or `#N` names pull request N of the default repository: the
   selected buffer's, else `space-use-repo`'s, else the only trusted one; with none of these it
   says "Which repository's #N? Pick a row, or type NAME #N". `NAME #N` names it in the trusted
@@ -163,3 +165,34 @@ record's rows (`sessions/spaces/pulls.rs`).
   read the same.
 - **Open pull requests only:** the author chose every state, the open ones first, so a merged
   one can be reviewed after its worktree is gone.
+
+## `p` reads as it opens, as amended (2026-12-20)
+
+`p` listed only what earlier reads had kept, so it was often empty. The author, 2026-12-20, asked
+that it read the space's pull requests from GitHub as it opens, and say so meanwhile.
+
+- **As `p`'s prompt opens,** the trusted repositories it lists are read as `C-c a p` reads them
+  (ADR 0243, reads 1 and 2): each at most once a minute, only in a trusted project, never for an
+  agent's doing. The menu itself still starts no read.
+- **The rows kept show at once** and can be picked at once, as a typed number can. Nothing waits
+  on `gh`.
+- **While a read is on its way** the prompt says "Reading from GitHub…", also while the person
+  types.
+- **As an answer comes,** the open list takes the record's rows as they are now. What is typed
+  stays. So does the row moved to, or the first row while nothing is typed, if it is still
+  listed. With something typed and no row moved to, the best match is selected, as on any key.
+- **A read that gave nothing** says why until the next key, in the words `*pulls: SPACE*` has:
+  "Not read: gh took more than 10 s", with the repository's name when the space has several. It is
+  said as the prompt opens too, when the last read failed less than a minute ago.
+- **Not added:** the repository's other open pull requests, and more words for an empty list.
+- **Public items:** none new. `Editor::give_rows` (ADR 0191) now also gives newer rows to a prompt
+  that has some: it keeps what was selected and takes away what the prompt said. So the contest
+  prompt's "Fetching JUDGE's contests…" goes as the contests come, not at the next key.
+- **Alternatives:**
+  - The menu starts the reads, a key earlier: `w` and `.` would run `gh` for nothing.
+  - `RET` waits for the read, as in the contest prompt: the kept rows could not be picked at once.
+- **Consequences, as amended:** "Neither the menu nor the list waits on `gh`" holds. "A pull
+  request made since the record's last read is missing from the list until the next one": opening
+  `p` is now such a read. Within a minute of the last one, typing the number still reaches it.
+- **Tests:** what the prompt says, through typing, an answer and a failure; the selection kept
+  over newer rows; and the flow `in_a_space_p_reads_its_pull_requests_as_it_opens`.
