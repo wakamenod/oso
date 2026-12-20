@@ -4,13 +4,13 @@
 //!
 //! Must not depend on: how a frame is drawn.
 
-use std::sync::Arc;
+use std::time::SystemTime;
 
 use oso_core::buffer::BufferId;
-use oso_core::complete::Candidate;
 use oso_core::minibuffer::PromptId;
 
 use super::Shows;
+use super::rows::{Facts, rows};
 use crate::app::App;
 use crate::commands::terminal::float as commands_float;
 
@@ -88,9 +88,26 @@ impl App {
         }
     }
 
+    /// Makes the rows of `terminal-float-find`'s prompt again as it opens, as it opened with
+    /// those of the last change: `M-x` and a key of the person's open it without asking here.
+    pub(in crate::app) fn renew_floats_listed(&mut self) {
+        let asks = (self.editor.prompt())
+            .filter(|prompt| prompt.kind().history() == Some(commands_float::HISTORY))
+            .map(oso_core::minibuffer::Prompt::id);
+        if asks == self.terminals.float_listed {
+            return;
+        }
+        self.terminals.float_listed = asks;
+        if let Some(prompt) = asks {
+            self.list_floats();
+            let rows = self.editor.listed_candidates(commands_float::LIST);
+            self.editor.give_rows(prompt, rows, false);
+        }
+    }
+
     /// Lists the side in front's floating terminals for `terminal-float-find`'s prompt, by
     /// their names, the last one shown first and the rest in the order they were made, each
-    /// with the directory it stands in.
+    /// with what it does, its directory and its program's title ([`rows`]).
     pub(in crate::app) fn list_floats(&mut self) {
         let mut floats = self.side_floats();
         let side = self.float_side();
@@ -101,15 +118,22 @@ impl App {
             floats.insert(0, last);
         }
         let home = self.editor.home();
-        let items: Arc<[Candidate]> = (floats.iter())
-            .filter_map(|id| self.editor.buffer(*id))
-            .map(|buffer| {
-                let place = (buffer.directory())
-                    .map(|place| crate::commands::shown_place(place, home, PLACE_CELLS))
-                    .unwrap_or_default();
-                Candidate::new(commands_float::short_name(buffer.name()), "", place)
+        let facts: Vec<Facts<'_>> = (floats.iter())
+            .filter_map(|id| Some((*id, self.editor.buffer(*id)?)))
+            .map(|(id, buffer)| {
+                let hosted = self.terminals.map.get(id);
+                // Where a prompt for a path from it starts (ADR 0141).
+                let place = self.editor.default_directory(id);
+                Facts {
+                    name: commands_float::short_name(buffer.name()),
+                    busy: buffer.is_busy(),
+                    used: hosted.and_then(|hosted| hosted.used),
+                    place: crate::commands::shown_place(&place, home, PLACE_CELLS),
+                    title: hosted.map_or("", |hosted| &hosted.title),
+                }
             })
             .collect();
-        self.editor.set_listed(commands_float::LIST, items);
+        let items = rows(&facts, SystemTime::now());
+        self.editor.set_listed(commands_float::LIST, items.into());
     }
 }

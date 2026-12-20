@@ -31,6 +31,7 @@ const LEAST_COLUMNS: usize = 100;
 /// The share of the tiled area's rows its split window takes, as popterm's `popterm-size`.
 const WINDOW_SHARE: Percent = Percent::new(30);
 
+mod rows;
 mod several;
 mod sides;
 mod turns;

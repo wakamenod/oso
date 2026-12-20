@@ -22,6 +22,8 @@ pub(crate) const NAME: &str = "*float-terminal*";
 /// The list the host keeps of the floating terminals by their names, the last one shown first,
 /// for `terminal-float-find`.
 pub(crate) const LIST: &str = "float-terminals";
+/// The history of that prompt's answers, which no other prompt has.
+pub(crate) const HISTORY: &str = "float-terminal";
 
 /// The name `C-u`'s prompt reads, and its history.
 const NEW_PROMPT: &str = "New floating terminal: ";
@@ -72,11 +74,11 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "terminal-float-find",
-        doc: "Show the floating terminal named, asking which one.\n\nThe prompt lists this space's floating terminals, or those of spaces off, by their names, `1` for `*float-terminal*` and `build` for `*float-terminal*<build>`, the last one shown first, each with the directory it stands in. The one picked shows in the float, or where the key that asked showed it.",
+        doc: "Show the floating terminal named, asking which one.\n\nThe prompt lists this space's floating terminals, or those of spaces off, by their names, `1` for `*float-terminal*` and `build` for `*float-terminal*<build>`, the last one shown first, each with whether something runs in it or when it was last used, its directory and, while something runs, the title its program set. The one picked shows in the float, or where the key that asked showed it.",
         args: ArgSpec::Listed {
             list: LIST,
             prompt: "Floating terminal: ",
-            history: "float-terminal",
+            history: HISTORY,
         },
         reach: Reach::Person,
         run: float_find,

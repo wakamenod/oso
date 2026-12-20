@@ -187,6 +187,12 @@ As the answers above.
   makes the carried terminals again in the order they ran, so it keeps the order. The state's
   `float_last` is the buffer's name of the one shown last.
 - **Each prompt row** shows the directory the terminal stands in (ADR 0141), as an annotation.
+  As amended (the author, 2026-12-20, from pictures): after its name a row says, in columns,
+  `running` while a job runs or when the person last used it (`used 3 min ago`, nothing if not
+  since oso started), its directory, and, while a job runs, the title its program set. The title
+  is the program's word, so it is last, in quotes it cannot close, and cut at 28 cells. The name of
+  the program itself is left out: it needs new work on each system, and a script's is only `node`
+  or `python`. The rows are made as the prompt opens.
 - **Public items:** `FloatAsk::Toggle`, `ToggleCd` and `WindowToggle` take an
   `Option<String>`, the name `C-u` gave. `FloatAsk::Show(String)` is added. `FloatAsk` is no
   longer `Copy`.
