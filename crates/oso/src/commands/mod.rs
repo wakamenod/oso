@@ -916,6 +916,7 @@ mod tests {
         "git-fix-with-agent",
         "git-remove-stale-lock",
         "git-restore-discarded",
+        "git-review",
         "git-show-log",
         "git-stop",
         // Fixup and squash at point, and pushes, pulls and fetches, which talk to a remote

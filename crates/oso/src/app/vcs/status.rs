@@ -41,6 +41,7 @@ impl App {
                 line,
                 column,
             } => self.visit_git_line(buffer, line, column),
+            GitRequest::Review { buffer, line } => self.review_git_line(buffer, line),
             // The others are not the status's own (`requests::concern`).
             _ => {}
         }
@@ -77,6 +78,18 @@ impl App {
             Ok(target) => self.git_ask(index, Ask::Stage(vec![target], stage)),
             Err(why) => self.editor.message(why),
         }
+    }
+
+    /// Opens the review of what `line` is in, as [`Built::reviewed`] says.
+    ///
+    /// [`Built::reviewed`]: crate::vcs::layout::Built::reviewed
+    fn review_git_line(&mut self, buffer: BufferId, line: usize) {
+        let Some(index) = self.git_index(buffer) else {
+            return;
+        };
+        let open = &self.gits.open[index];
+        let (scope, revision) = open.built.reviewed(line);
+        self.open_review(open.project, scope, revision);
     }
 
     /// Visits the file `line` is about, at the line of it a hunk's line shows.

@@ -324,6 +324,9 @@ pub enum GitRequest {
         line: usize,
         column: usize,
     },
+    /// Review what `line` of the status `buffer` is in (`d`): its commit, the unstaged or the
+    /// staged changes, else every uncommitted one.
+    Review { buffer: BufferId, line: usize },
     /// Make the commit `kind` in the repository of the status `buffer`, with `switches` (the
     /// commit menu's heads); a fixup or a squash is for the commit on `line`, point's.
     Commit {

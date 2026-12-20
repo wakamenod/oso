@@ -1184,6 +1184,7 @@ It runs git, so the project must be trusted.
 | `N` | The pull request menu, through `gh`: `v` the branch's pull request, `k` its checks, `o` open it in the browser, `c` create one (`- d` a draft, `- b` into a base you name), `m` merge it, `l` the open ones, `i` the open issues (`C-x v i` from anywhere; there `w` starts a worktree session from one); `r` in a pull request's buffer, or on one in the list, reviews its changes |
 | `f u` / `f a` | Fetch the upstream's remote, or every remote |
 | `RET` | Visit the file, or review the commit at point |
+| `d` / `=` | Review what point is in: the unstaged changes, the staged ones or the commit; elsewhere every uncommitted change |
 | `$` | Show what git's runs wrote; `C-g` stops one |
 | `g` / `q` / `?` | Read it again, leave it, list the keys |
 

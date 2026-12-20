@@ -15,6 +15,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
+use oso_core::editor::ScopeKind;
+
 use super::history::{Commit, Log};
 use super::patch::Patch;
 use super::sequence::Stop;
@@ -409,6 +411,21 @@ impl Built {
         Some((section, log.commits.get(commit)?))
     }
 
+    /// What a review opened on `line` is of, and its revision: the commit there, a stash too; the
+    /// unstaged or the staged changes in their section, its heading, files and hunks alike; else
+    /// every uncommitted change.
+    pub(crate) fn reviewed(&self, line: usize) -> (ScopeKind, Option<String>) {
+        if let Some((_, commit)) = self.commit_at(line) {
+            return (ScopeKind::Commit, Some(commit.id.clone()));
+        }
+        let scope = match self.rows.get(line).and_then(|row| row.section()) {
+            Some(Section::Unstaged) => ScopeKind::Unstaged,
+            Some(Section::Staged) => ScopeKind::Staged,
+            _ => ScopeKind::Uncommitted,
+        };
+        (scope, None)
+    }
+
     /// The commits the section `section` shows: a commit section's, or the stashes.
     pub(crate) fn commits(&self, section: Section) -> &[Commit] {
         (self.logs.iter())
@@ -520,5 +537,7 @@ pub(crate) mod write;
 pub(crate) use write::lay_out;
 pub(crate) use write::{HunkColours, Laid, lay_out_coloured};
 
+#[cfg(test)]
+mod reviewed_tests;
 #[cfg(test)]
 mod tests;

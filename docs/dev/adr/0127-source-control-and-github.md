@@ -524,6 +524,12 @@ agent, after ADR 0122's step 12. The plan's questions were answered (a) each:
   files and `U` to unstage every staged one (magit's), `RET` to visit the file at the line a
   hunk's line shows (a removed line, where it was), `q` (`quit-window`) and `?` (`*Git keys*`).
   `TAB` on a hunk hides its file's hunks; hunks do not fold one by one.
+- **`d` and `=` review what point is in** (`git-review`, `Person`; the author, 2026-12-20): on a
+  commit or a stash that commit, in the unstaged section the unstaged changes, in the staged section
+  the staged ones, whether on its heading, a file or a hunk, and anywhere else every uncommitted
+  change. They are the keys that review from an annotation ([ADR
+  0209](0209-annotating-a-file-with-git-blame.md)). The review opens as the review menu's heads open
+  it, and only in a trusted project.
 - **Reading:** on the status's thread, `oso-vcs`, through ADR 0122's runner, which tells git an
   empty private directory (`vcs/hooks` in oso's state directory) holds the hooks, so that step 1a
   runs none: every index write would run `post-index-change`, the person's own one too. Every
