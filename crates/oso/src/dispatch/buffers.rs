@@ -42,9 +42,8 @@ pub(super) fn candidates(editor: &Editor, purpose: BufferPurpose) -> Arc<[Candid
     let files = (editor.recent_files().iter())
         .filter(|path| !visited.contains(path.as_path()))
         .map(|path| {
-            let row = editor.recent_file_row(path);
-            let picked = Picked::place(places.start_in(&row, path)).with_word(NOT_OPEN);
-            Candidate::picked(row, "", picked)
+            let picked = recent_place(editor, &places, path).with_word(NOT_OPEN);
+            Candidate::picked(editor.recent_file_row(path), "", picked)
         });
     buffers.chain(files).collect()
 }
@@ -88,6 +87,11 @@ const NOT_OPEN: &str = "not open";
 /// What a recent file's row in `C-x C-r` says when a buffer visits it.
 const OPEN: &str = "open";
 
+/// What the row of the recent file `path` says: its place.
+fn recent_place(editor: &Editor, places: &Places<'_>, path: &Path) -> Picked {
+    Picked::place(places.start_in(&editor.recent_file_row(path), path))
+}
+
 /// The files the buffers visit, but those the agent channel is still opening, which a visit
 /// does not take either (`Editor::request_visit`).
 fn visited(editor: &Editor) -> HashSet<&Path> {
@@ -104,16 +108,15 @@ pub(super) fn recent_candidates(editor: &Editor) -> Arc<[Candidate]> {
     let (others, last): (Vec<&PathBuf>, Vec<&PathBuf>) =
         (editor.recent_files().iter()).partition(|path| Some(path.as_path()) != current);
     let visited = visited(editor);
+    let places = Places::of(editor);
     others
         .into_iter()
         .chain(last)
         .map(|path| {
-            let annotation = if visited.contains(path.as_path()) {
-                OPEN
-            } else {
-                ""
-            };
-            Candidate::new(editor.recent_file_row(path), "", annotation)
+            let open = visited.contains(path.as_path());
+            let picked = recent_place(editor, &places, path);
+            let picked = picked.with_word_giving_way(if open { OPEN } else { "" });
+            Candidate::picked(editor.recent_file_row(path), "", picked)
         })
         .collect()
 }

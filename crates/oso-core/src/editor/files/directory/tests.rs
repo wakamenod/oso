@@ -169,7 +169,7 @@ fn a_directory_prompt_takes_a_link_a_look_found_leads_to_a_directory() {
     assert!(editor.directory_answer_waits());
     editor.file_looked(
         Path::new("/home/me"),
-        vec![("ln".to_owned(), looked("l", 0, false))],
+        vec![("ln".to_owned(), looked("", 0, false))],
     );
     assert!(!editor.directory_answer_waits());
     assert!(editor.submit_prompt().is_err());
@@ -181,7 +181,7 @@ fn a_directory_prompt_takes_a_link_a_look_found_leads_to_a_directory() {
     editor.take_file_looks();
     editor.file_looked(
         Path::new("/home/me"),
-        vec![("ln".to_owned(), looked("l", 0, true))],
+        vec![("ln".to_owned(), looked("", 0, true))],
     );
     editor.submit_typed().unwrap();
     assert!(editor.prompt().is_none());
@@ -195,7 +195,7 @@ fn a_name_a_look_in_its_directory_left_out_is_asked_for_again() {
     assert!(!editor.take_file_looks().is_empty());
     editor.file_looked(
         Path::new("/home/me"),
-        vec![("notes".to_owned(), looked("d", 0, true))],
+        vec![("notes".to_owned(), looked("", 0, true))],
     );
     assert!(editor.directory_answer_waits());
     let again = editor.take_file_looks();
@@ -205,7 +205,7 @@ fn a_name_a_look_in_its_directory_left_out_is_asked_for_again() {
     );
     editor.file_looked(
         Path::new("/home/me"),
-        vec![("ln".to_owned(), looked("l", 0, true))],
+        vec![("ln".to_owned(), looked("", 0, true))],
     );
     assert!(!editor.directory_answer_waits());
 }
@@ -231,7 +231,7 @@ fn the_row_selected_is_looked_at_though_the_float_shows_no_rows() {
     assert_eq!(looks, [(PathBuf::from("/home/me"), vec!["ln".to_owned()])]);
     editor.file_looked(
         Path::new("/home/me"),
-        vec![("ln".to_owned(), looked("l", 0, true))],
+        vec![("ln".to_owned(), looked("", 0, true))],
     );
     assert!(!editor.directory_answer_waits());
 }
@@ -254,7 +254,7 @@ fn a_link_typed_whole_waits_for_a_look_of_its_own() {
     assert!(editor.take_file_looks().is_empty(), "asked once");
     editor.file_looked(
         Path::new("/home/me"),
-        vec![("ln".to_owned(), looked("l", 0, false))],
+        vec![("ln".to_owned(), looked("", 0, false))],
     );
     assert!(!editor.directory_answer_waits());
     assert!(editor.submit_typed().is_err());

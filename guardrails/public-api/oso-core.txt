@@ -1070,7 +1070,9 @@ pub struct oso_core::complete::Picked
 impl oso_core::complete::Picked
 pub fn oso_core::complete::Picked::fact(impl core::convert::Into<alloc::boxed::Box<str>>) -> Self
 pub fn oso_core::complete::Picked::place(usize) -> Self
+pub fn oso_core::complete::Picked::whole(self) -> Self
 pub fn oso_core::complete::Picked::with_state(self, &'static str) -> Self
+pub fn oso_core::complete::Picked::with_third(self, impl core::convert::Into<alloc::boxed::Box<str>>) -> Self
 pub fn oso_core::complete::Picked::with_word(self, impl core::convert::Into<alloc::boxed::Box<str>>) -> Self
 pub fn oso_core::complete::Picked::with_word_giving_way(self, impl core::convert::Into<alloc::boxed::Box<str>>) -> Self
 impl core::clone::Clone for oso_core::complete::Picked
@@ -5637,14 +5639,20 @@ pub oso_core::editor::ListingShown::resolved: core::option::Option<alloc::vec::V
 impl core::fmt::Debug for oso_core::editor::ListingShown
 pub fn oso_core::editor::ListingShown::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::Looked
-pub oso_core::editor::Looked::annotation: alloc::string::String
+pub oso_core::editor::Looked::age: alloc::string::String
 pub oso_core::editor::Looked::bytes: u64
 pub oso_core::editor::Looked::directory: bool
+pub oso_core::editor::Looked::leads: alloc::string::String
+pub oso_core::editor::Looked::locked: bool
+pub oso_core::editor::Looked::size: alloc::string::String
+pub oso_core::editor::Looked::word: alloc::string::String
 impl core::clone::Clone for oso_core::editor::Looked
 pub fn oso_core::editor::Looked::clone(&self) -> oso_core::editor::Looked
 impl core::cmp::Eq for oso_core::editor::Looked
 impl core::cmp::PartialEq for oso_core::editor::Looked
 pub fn oso_core::editor::Looked::eq(&self, &oso_core::editor::Looked) -> bool
+impl core::default::Default for oso_core::editor::Looked
+pub fn oso_core::editor::Looked::default() -> oso_core::editor::Looked
 impl core::fmt::Debug for oso_core::editor::Looked
 pub fn oso_core::editor::Looked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::Looked
@@ -7643,6 +7651,7 @@ pub enum oso_core::minibuffer::Tone
 pub oso_core::minibuffer::Tone::Fact
 pub oso_core::minibuffer::Tone::Match
 pub oso_core::minibuffer::Tone::Name
+pub oso_core::minibuffer::Tone::State
 impl core::clone::Clone for oso_core::minibuffer::Tone
 pub fn oso_core::minibuffer::Tone::clone(&self) -> oso_core::minibuffer::Tone
 impl core::cmp::Eq for oso_core::minibuffer::Tone

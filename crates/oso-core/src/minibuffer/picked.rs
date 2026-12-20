@@ -4,7 +4,8 @@
 //!
 //! Must not depend on: `editor`, `command` or `keymap`; it places text in cells.
 //!
-//! The fact and the name are cut in their middle, the fact first, each down to [`LEAST`] cells.
+//! The third column goes first, where the fact would have fewer than [`BESIDE_THIRD`] cells for
+//! it. The fact and the name are cut in their middle, the fact first, each down to [`LEAST`] cells.
 //! Then the fact goes on to a `…` alone, which stays so that a match under it can be told. The
 //! name's state and its word stay, but for a word that gives way.
 
@@ -16,15 +17,20 @@ use crate::complete::{Candidate, Candidates, Query};
 /// The cells a name and a fact keep while the other can give some.
 const LEAST: usize = 16;
 
-/// The fewest cells between a name and its fact.
+/// The cells a fact keeps beside a third column, or all of a shorter one.
+const BESIDE_THIRD: usize = 20;
+
+/// The fewest cells between a name and its fact, and between the fact and a third column.
 const GAP: usize = 2;
 
 /// What a piece of a row is, for its face.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
-    /// The name, or the state after it.
+    /// The name.
     Name,
-    /// The fact and the word after it.
+    /// The state after a name, as a lock's `%`, which may be drawn as an image.
+    State,
+    /// The fact, the word after it, and the third column.
     Fact,
     /// What matched, or a `…` with a match under it.
     Match,
@@ -46,21 +52,36 @@ pub struct Piece<'a> {
 pub struct PickedRows {
     columns: usize,
     fact: usize,
+    /// Where the third column starts and its cells, if it has room.
+    third: Option<(usize, usize)>,
 }
 
 impl PickedRows {
     /// The columns of the first `rows` rows shown of `candidates`, each of `columns` cells, or
     /// `None` if none of them picks a file or a buffer. The facts start after the longest name,
-    /// at most halfway across.
+    /// at most halfway across, and the third column after the longest row that has room for it.
     pub fn of(candidates: &Candidates, rows: usize, columns: usize) -> Option<Self> {
         let nothing = Query::default();
-        let longest = (candidates.shown(rows))
+        let shown: Vec<Parts<'_>> = (candidates.shown(rows))
             .filter_map(|(_, candidate)| Parts::of(candidate, &nothing))
-            .map(|parts| cells_of(parts.name.text) + state_cells(&parts))
-            .max()?;
+            .collect();
+        let named = |parts: &Parts<'_>| cells_of(parts.name.text) + state_cells(parts) + GAP;
+        let fact = shown.iter().map(named).max()?.min(columns / 2);
+        let with_third = || shown.iter().filter(|parts| !parts.third.is_empty());
+        let width = with_third().map(|parts| cells_of(parts.third)).max();
+        let third = width.and_then(|width| {
+            let last = columns.checked_sub(width)?;
+            let said = |parts: &Parts<'_>| cells_of(parts.fact.text) + word_cells(parts) + GAP;
+            let longest = with_third().map(said).max()?;
+            let past = with_third().map(|parts| fact.max(named(parts)) + said(parts));
+            let at = past.filter(|at| *at <= last).max().unwrap_or(0);
+            let at = at.max(fact + longest).min(last);
+            (at >= fact + longest.min(BESIDE_THIRD + GAP)).then_some((at, width))
+        });
         Some(Self {
             columns,
-            fact: (longest + GAP).min(columns / 2),
+            fact,
+            third,
         })
     }
 
@@ -68,7 +89,9 @@ impl PickedRows {
     /// `None` if its row is another kind.
     pub fn pieces<'a>(&self, candidate: &'a Candidate, query: &Query) -> Option<Vec<Piece<'a>>> {
         let mut parts = Parts::of(candidate, query)?;
-        let cells = self.cells(&mut parts);
+        let third = self.third_of(&parts);
+        let columns = third.map_or(self.columns, |(at, _)| at - GAP);
+        let cells = self.cells(&mut parts, columns);
         let mut row = Row {
             columns: self.columns,
             used: 0,
@@ -81,44 +104,66 @@ impl PickedRows {
         );
         if !parts.state.is_empty() {
             row.used += 1;
-            row.push(parts.state, Tone::Name);
+            row.push(parts.state, Tone::State);
         }
-        if parts.fact.text.is_empty() && parts.word.text.is_empty() {
-            return Some(row.pieces);
+        if !(parts.fact.text.is_empty() && parts.word.text.is_empty()) {
+            row.used = cells.fact_at.max(row.used + GAP);
+            row.cut(
+                &parts.fact,
+                cut_halves(parts.fact.text, cells.fact),
+                Tone::Fact,
+            );
+            if !parts.fact.text.is_empty() && !parts.word.text.is_empty() {
+                row.push(WORD_GAP, Tone::Fact);
+            }
+            let room = columns.saturating_sub(row.used);
+            let (shown, cut) = cut_to(parts.word.text, room);
+            let cut = (!cut.is_empty()).then_some((shown, ""));
+            row.cut(&parts.word, cut, Tone::Fact);
         }
-        row.used = cells.fact_at.max(row.used + GAP);
-        row.cut(
-            &parts.fact,
-            cut_halves(parts.fact.text, cells.fact),
-            Tone::Fact,
-        );
-        if !parts.fact.text.is_empty() && !parts.word.text.is_empty() {
-            row.push(WORD_GAP, Tone::Fact);
+        if let Some((at, width)) = third {
+            row.used = at + width.saturating_sub(cells_of(parts.third));
+            row.push(parts.third, Tone::Fact);
         }
-        let room = self.columns.saturating_sub(row.used);
-        let (shown, cut) = cut_to(parts.word.text, room);
-        let cut = (!cut.is_empty()).then_some((shown, ""));
-        row.cut(&parts.word, cut, Tone::Fact);
         Some(row.pieces)
     }
 
-    /// The cells the name and the fact of `parts` have, and where the fact starts. A word that
-    /// gives way is taken out where the fact would be cut for it.
-    fn cells(&self, parts: &mut Parts<'_>) -> Cells {
-        let (name, fact) = (cells_of(parts.name.text), cells_of(parts.fact.text));
+    /// Where the third column is and its cells, if the row of `parts` has a text for it and it
+    /// leaves the name whole and the fact enough.
+    fn third_of(&self, parts: &Parts<'_>) -> Option<(usize, usize)> {
+        let name = cells_of(parts.name.text) + state_cells(parts);
+        let fact = cells_of(parts.fact.text).min(BESIDE_THIRD) + word_cells(parts);
+        let needed = self.fact.max(name + GAP) + fact + GAP;
+        (self.third).filter(|(at, _)| !parts.third.is_empty() && needed <= *at)
+    }
+
+    /// The cells the name and the fact of `parts` have in `columns`, and where the fact starts.
+    /// A word that gives way is taken out where the fact would be cut for it, and a fact that is
+    /// whole or not there where the name would be.
+    fn cells(&self, parts: &mut Parts<'_>, columns: usize) -> Cells {
         let state = state_cells(parts);
+        let name = cells_of(parts.name.text);
         let at = self.fact.max(name + state + GAP);
-        if parts.gives_way && at + fact + word_cells(parts) > self.columns {
+        if parts.gives_way && at + cells_of(parts.fact.text) + word_cells(parts) > columns {
             parts.word = Part::default();
         }
+        let beside = cells_of(parts.fact.text) + word_cells(parts);
+        if parts.whole && name + state + GAP + beside > columns {
+            parts.fact = Part::default();
+        }
+        let fact = cells_of(parts.fact.text);
+        let gap = if fact + word_cells(parts) == 0 {
+            0
+        } else {
+            GAP
+        };
         // A word is cut only where not even a `…` each for the name and the fact would be left.
-        let word = word_cells(parts).min(self.columns.saturating_sub(state + GAP + 2));
-        // What is left to the fact in its column, and to both.
-        let beside = self.columns.saturating_sub(at + word);
-        let both = self.columns.saturating_sub(state + GAP + word);
+        let word = word_cells(parts).min(columns.saturating_sub(state + gap + 2));
+        // What is left to both.
+        let both = columns.saturating_sub(state + gap + word);
         let (least_name, least_fact) = (name.min(LEAST), fact.min(LEAST));
-        let (name, fact) = if beside >= least_fact {
-            (name, fact.min(beside))
+        let (name, fact) = if at + least_fact + word <= columns {
+            (name, fact.min(columns - at - word))
         } else if name + least_fact <= both {
             (name, least_fact)
         } else if least_name + least_fact <= both {
@@ -128,11 +173,11 @@ impl PickedRows {
         } else {
             (both.saturating_sub(fact.min(1)), fact.min(1))
         };
-        let last = self.columns.saturating_sub(fact + word);
+        let last = columns.saturating_sub(fact + word);
         Cells {
             name,
             fact,
-            fact_at: at.min(last).max(name + state + GAP),
+            fact_at: at.min(last).max(name + state + gap),
         }
     }
 }

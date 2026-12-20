@@ -5,17 +5,17 @@
 //! Must not depend on: key presses or how a frame is drawn. The file system is looked at on the
 //! scanning thread, never here, and nothing here logs what it found.
 //!
-//! A row is a root's path from the home directory as `~/`, annotated `open` when a buffer's
-//! project is that root. A root whose path is not UTF-8 or holds a control or invisible
-//! character is left out, as a row's text is the answer, read back as the root's path, and shows
-//! as it is. The rows a scan found by its end are what
-//! the next list opens with, until its own scan comes.
+//! A row is a root's path from the home directory as `~/`, drawn name first (ADR 0330), and says
+//! `open` when a buffer's project is that root. A root whose path is not UTF-8 or holds a control
+//! or invisible character is left out, as a row's text is the answer, read back as the root's
+//! path, and shows as it is. The rows a scan found by its end are what the next list opens with,
+//! until its own scan comes.
 
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
-use oso_core::complete::Candidate;
+use oso_core::complete::{Candidate, Picked};
 
 use super::{App, UserEvent, Waker};
 use crate::commands::PROJECTS_LIST;
@@ -89,18 +89,23 @@ impl App {
             })
             .collect();
         let candidates = (rows.iter())
-            .map(|(text, note)| Candidate::new(&**text, "", *note))
+            .map(|(text, note)| candidate(text, note))
             .collect();
         self.project_rows.rows.extend(rows);
         if scanned.end.is_some() {
             let kept: Vec<Candidate> = (self.project_rows.rows.iter())
-                .map(|(text, note)| Candidate::new(&**text, "", *note))
+                .map(|(text, note)| candidate(text, note))
                 .collect();
             self.editor.set_listed(PROJECTS_LIST, kept.into());
         }
         (self.editor).projects_scanned(scanned.generation, candidates, scanned.end);
         self.request_redraw();
     }
+}
+
+/// The candidate whose row is `text`, saying `note` after its directory while there is room.
+fn candidate(text: &str, note: &str) -> Candidate {
+    Candidate::picked(text, "", Picked::place(0).with_word_giving_way(note))
 }
 
 /// The row of `root`: its path from the home directory as `~/`, if it is UTF-8 with no control

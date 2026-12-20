@@ -2174,6 +2174,10 @@ A row of `C-x b` is the buffer's name, then where it is: `weather/src` in the op
 secure. What you type matches a recent file's whole path, and after `&` a buffer's mode and whole
 path: `&rust` leaves Rust's buffers.
 
+The rows of `C-x C-r`, `C-x p f` and `C-c p p` read the same way, name first. `C-x C-f` says when
+each file was last written and its size, with a lock after the name of one no one may write to, and
+where a link leads. A file's permissions are in dired, `C-x d`.
+
 oso keeps the last 100 files you opened or looked at, by their paths. It never keeps a file
 whose name may hold secrets, such as `.env` or anything under `~/.ssh`, and it never keeps a
 file's text. A file you choose that is gone leaves the list. An agent cannot read the list.

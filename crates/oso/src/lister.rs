@@ -58,7 +58,7 @@ pub struct Entry {
     pub kind: Kind,
 }
 
-/// What a look at one name found, for its annotation (ADR 0087).
+/// What a look at one name found, for its row (ADR 0087, ADR 0330).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Look {
     pub name: OsString,

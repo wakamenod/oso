@@ -13,6 +13,18 @@ use super::{Candidate, Query};
 /// What goes between a fact and the word after it, and between two words.
 pub const WORD_GAP: &str = " · ";
 
+/// How a candidate's row is drawn where it has no [`Picked`], which costs no allocation, as a
+/// project's files may be 100,000.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Drawn {
+    /// Its text, its binding and its annotation.
+    Plain,
+    /// Its text is a path: the file's name, then the whole place before it.
+    Path,
+    /// Its text is a name, and its annotation the fact.
+    Named,
+}
+
 /// What the fact beside a name is.
 #[derive(Clone)]
 enum Fact {
@@ -31,6 +43,10 @@ pub struct Picked {
     word: Box<str>,
     /// The word goes where a narrow row would cut the fact for it.
     gives_way: bool,
+    /// The third column's text, which goes first on a narrow row.
+    third: Box<str>,
+    /// The fact is whole or not there.
+    whole: bool,
 }
 
 impl Picked {
@@ -45,12 +61,33 @@ impl Picked {
         Self::of(Fact::Place(from))
     }
 
+    /// The same, whose fact a narrow row never cuts: it goes where it does not fit whole beside
+    /// the name, as a file's age does.
+    #[must_use]
+    pub fn whole(self) -> Self {
+        Self {
+            whole: true,
+            ..self
+        }
+    }
+
+    /// The same, with `third` in a third column, at its end, as a file's size is.
+    #[must_use]
+    pub fn with_third(self, third: impl Into<Box<str>>) -> Self {
+        Self {
+            third: third.into(),
+            ..self
+        }
+    }
+
     fn of(fact: Fact) -> Self {
         Self {
             fact,
             state: "",
             word: "".into(),
             gives_way: false,
+            third: "".into(),
+            whole: false,
         }
     }
 
@@ -101,27 +138,99 @@ impl Candidate {
         candidate.with_picked(picked)
     }
 
+    /// A candidate that reads `path`, a path whose row shows the file's name, then its place.
+    pub(crate) fn path(path: impl Into<Box<str>>) -> Self {
+        Self {
+            drawn: Drawn::Path,
+            ..Self::new(path, "", "")
+        }
+    }
+
+    /// A candidate that reads `name`, whose row says `fact` beside it, which an `&` matches.
+    pub(crate) fn named(name: impl Into<Box<str>>, fact: impl Into<Box<str>>) -> Self {
+        Self {
+            drawn: Drawn::Named,
+            ..Self::new(name, "", fact)
+        }
+    }
+
+    /// What its row says beside its name, if it picks a file or a buffer.
+    fn says(&self) -> Option<Says<'_>> {
+        let plain = |fact| Says {
+            fact,
+            state: "",
+            word: "",
+            third: "",
+            gives_way: false,
+            whole: false,
+        };
+        match (self.picks(), self.drawn) {
+            (Some(picked), _) => Some(picked.says()),
+            (None, Drawn::Path) => Some(plain(Beside::Place(0))),
+            (None, Drawn::Named) => Some(plain(Beside::Said(&self.annotation))),
+            (None, Drawn::Plain) => None,
+        }
+    }
+
     /// The same, saying `word` too: after the fact and the word its row has, if it picks a file
     /// or a buffer, else in place of its annotation.
     pub fn saying(&self, word: &str) -> Self {
-        let Some(picked) = self.picks() else {
+        let picked = self.picks().cloned().or(match self.drawn {
+            Drawn::Path => Some(Picked::place(0)),
+            Drawn::Named => Some(Picked::fact(self.annotation.clone())),
+            Drawn::Plain => None,
+        });
+        let Some(picked) = picked else {
             let said = Self::new(self.text(), self.binding(), word);
             return match self.mark() {
                 Some(mark) => said.with_mark(mark),
                 None => said,
             };
         };
-        let picked = picked.clone();
         let both = matched(&picked.word, word);
-        let (said, _) = self.said(&picked);
+        let (said, _) = self.said(&picked.word);
         Self::picked(self.text(), said, picked.with_word(both))
     }
 
-    /// The annotation without the word that ends it, and where the word starts in it.
-    fn said(&self, picked: &Picked) -> (&str, usize) {
-        let word = self.annotation().len() - picked.word.len();
+    /// The annotation without `word`, which ends it, and where the word starts in it.
+    fn said(&self, word: &str) -> (&str, usize) {
+        let word = self.annotation().len() - word.len();
         let said = &self.annotation()[..word];
         (said.strip_suffix(WORD_GAP).unwrap_or(said), word)
+    }
+}
+
+/// [`Fact`], as a row reads it.
+#[derive(Clone, Copy)]
+enum Beside<'a> {
+    Said(&'a str),
+    Place(usize),
+}
+
+/// [`Picked`], as a row reads it.
+#[derive(Clone, Copy)]
+struct Says<'a> {
+    fact: Beside<'a>,
+    state: &'static str,
+    word: &'a str,
+    third: &'a str,
+    gives_way: bool,
+    whole: bool,
+}
+
+impl Picked {
+    fn says(&self) -> Says<'_> {
+        Says {
+            fact: match &self.fact {
+                Fact::Said(fact) => Beside::Said(fact),
+                Fact::Place(from) => Beside::Place(*from),
+            },
+            state: self.state,
+            word: &self.word,
+            third: &self.third,
+            gives_way: self.gives_way,
+            whole: self.whole,
+        }
     }
 }
 
@@ -152,8 +261,12 @@ pub(crate) struct Parts<'a> {
     pub(crate) state: &'static str,
     pub(crate) fact: Part<'a>,
     pub(crate) word: Part<'a>,
+    /// The third column's, which nothing matches.
+    pub(crate) third: &'a str,
     /// The word goes first on a narrow row: it may, and nothing matched it.
     pub(crate) gives_way: bool,
+    /// The fact is whole or not there.
+    pub(crate) whole: bool,
 }
 
 impl<'a> Parts<'a> {
@@ -161,29 +274,33 @@ impl<'a> Parts<'a> {
     /// matched is in them: a place with a match before the part it shows is whole, and while an
     /// `&` is typed, the fact is what `&` is matched against.
     pub(crate) fn of(candidate: &'a Candidate, query: &Query) -> Option<Self> {
-        let picked = candidate.picks()?;
+        let says = candidate.says()?;
         let (text, annotation) = (candidate.text(), candidate.annotation());
         let mut found = Vec::new();
         query.highlights(candidate, &mut found);
         let mut noted = Vec::new();
         query.annotation_highlights(candidate, &mut noted);
-        let (name, mut fact) = match &picked.fact {
-            Fact::Said(fact) => (0..text.len(), Part::of(fact, 0..fact.len(), &[])),
-            Fact::Place(from) => {
-                let (name, place) = split(text, *from, &found);
+        let (name, mut fact) = match says.fact {
+            Beside::Said(fact) => (0..text.len(), Part::of(fact, 0..fact.len(), &[])),
+            Beside::Place(from) => {
+                let (name, place) = split(text, from, &found);
                 (name, Part::of(text, place, &found))
             }
         };
-        let (said, word) = candidate.said(picked);
-        if query.reads_annotation() && !said.is_empty() {
+        let (said, word) = candidate.said(says.word);
+        // What `&` is matched against is no age, to be whole or gone.
+        let matches_said = query.reads_annotation() && !said.is_empty();
+        if matches_said {
             fact = Part::of(annotation, 0..said.len(), &noted);
         }
         let word = Part::of(annotation, word..annotation.len(), &noted);
         Some(Self {
             name: Part::of(text, name, &found),
-            state: picked.state,
+            state: says.state,
             fact,
-            gives_way: picked.gives_way && word.found.is_empty(),
+            third: says.third,
+            gives_way: says.gives_way && word.found.is_empty(),
+            whole: says.whole && !matches_said,
             word,
         })
     }

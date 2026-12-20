@@ -225,9 +225,9 @@ fn a_look_patches_its_row_without_a_job() {
     let asked = editor.take_file_looks();
     assert_eq!(asked[0].0, PathBuf::from("/big"));
     let looked = Looked {
-        annotation: "-rw-r--r--  12".to_owned(),
+        word: "another user's".to_owned(),
         bytes: 12,
-        directory: false,
+        ..Looked::default()
     };
     editor.file_looked(
         std::path::Path::new("/big"),
@@ -235,7 +235,7 @@ fn a_look_patches_its_row_without_a_job() {
     );
     assert!(editor.take_completion_job().is_none(), "no build again");
     let candidates = editor.prompt().unwrap().candidates().unwrap();
-    assert_eq!(candidates.get(0).unwrap().annotation(), "-rw-r--r--  12");
+    assert_eq!(candidates.get(0).unwrap().annotation(), "another user's");
     assert_eq!(candidates.len(), 6000);
 }
 

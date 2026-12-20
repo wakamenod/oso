@@ -220,9 +220,8 @@ fn ret_on_a_link_in_a_directory_prompt_waits_for_its_look_past_other_results() {
     assert!(d.holds_for_completion(), "the look has not come");
     editor.take_file_looks();
     let looked = Looked {
-        annotation: String::new(),
-        bytes: 0,
         directory: true,
+        ..Looked::default()
     };
     editor.file_looked(
         std::path::Path::new("/home/me/src/oso"),
@@ -252,9 +251,8 @@ fn a_link_named_whole_in_a_directory_prompt_waits_for_its_look_then_is_given() {
     assert!(d.holds_for_completion());
     editor.take_file_looks();
     let looked = Looked {
-        annotation: String::new(),
-        bytes: 0,
         directory: true,
+        ..Looked::default()
     };
     editor.file_looked(
         std::path::Path::new("/home/me/src/oso"),

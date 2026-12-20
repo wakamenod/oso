@@ -10,6 +10,8 @@ use crate::complete::path::{Name, NameKind};
 use crate::editor::Editor;
 use crate::minibuffer::Outcome;
 
+mod rows;
+
 pub(super) fn names(entries: &[(&str, NameKind)]) -> Option<Arc<[Name]>> {
     Some(
         entries
@@ -236,11 +238,12 @@ fn a_listing_cut_short_shows_in_the_count() {
     assert!(editor.files_cut());
 }
 
-pub(super) fn looked(annotation: &str, bytes: u64, directory: bool) -> crate::editor::Looked {
+pub(super) fn looked(word: &str, bytes: u64, directory: bool) -> crate::editor::Looked {
     crate::editor::Looked {
-        annotation: annotation.to_owned(),
+        word: word.to_owned(),
         bytes,
         directory,
+        ..crate::editor::Looked::default()
     }
 }
 
@@ -260,11 +263,11 @@ fn the_rows_shown_are_looked_at_once_and_their_annotations_fill_in() {
     let home = Path::new("/home/me");
     editor.file_looked(
         home,
-        vec![("todo.md".to_owned(), looked("-rw-r--r--  12", 12, false))],
+        vec![("todo.md".to_owned(), looked("another user's", 12, false))],
     );
     let candidates = editor.prompt().unwrap().candidates().unwrap();
     let todo = candidates.get(1).unwrap();
-    assert_eq!(todo.annotation(), "-rw-r--r--  12");
+    assert_eq!(todo.annotation(), "another user's");
     assert_eq!(
         candidates.selected_candidate().map(|c| c.text()),
         Some("todo.md"),
@@ -286,7 +289,7 @@ fn a_link_looked_at_as_a_directory_is_gone_into() {
     );
     editor.file_looked(
         Path::new("/r"),
-        vec![("to-dir".to_owned(), looked("l", 0, true))],
+        vec![("to-dir".to_owned(), looked("", 0, true))],
     );
     assert_eq!(
         rows(&editor),

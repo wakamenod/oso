@@ -21,6 +21,24 @@ fn editor(columns: usize) -> Editor {
     editor
 }
 
+/// `path` as an absolute path of this system, as Windows has none without a drive.
+fn at(path: &str) -> String {
+    if cfg!(windows) {
+        format!("C:{}", path.replace('/', r"\"))
+    } else {
+        path.to_owned()
+    }
+}
+
+/// [`editor`], with its home directory and its recent `files` as absolute paths of this system:
+/// the list keeps no other.
+fn remembering(columns: usize, files: &[&str]) -> Editor {
+    let mut editor = editor(columns);
+    editor.set_home(Some(PathBuf::from(at("/home/me"))));
+    editor.remember_recent_files(files.iter().map(|path| PathBuf::from(at(path))));
+    editor
+}
+
 /// Opens the file `path`, in the project at `root` if one is given.
 fn open(editor: &mut Editor, path: &str, root: Option<&str>) -> BufferId {
     let mut buffer = Buffer::visiting(PathBuf::from(path));
@@ -274,6 +292,20 @@ fn a_recent_file_is_drawn_name_first_and_a_match_before_its_place_shows_it_whole
     send(&mut dispatcher, &mut editor, "RET");
     let asked = editor.take_asked_visits();
     assert_eq!(asked[0].path, Path::new(recent));
+}
+
+#[test]
+fn c_x_c_r_says_the_place_and_open_which_goes_first_on_a_narrow_row() {
+    let path = "/home/me/work/weather/src/forecast/projection/rain.rs";
+    let place = "weather/src/forecast/projection";
+    for (columns, said) in [(140, format!("{place} · open")), (48, place.to_owned())] {
+        let mut editor = remembering(columns, &[path, "/home/me/notes/todo.md"]);
+        open(&mut editor, &at(path), Some(&at("/home/me/work/weather")));
+        let rows = drawn(&mut editor, "C-x C-r");
+        let row = |name: &str| rows.iter().find(|(row, _)| row.starts_with(name)).unwrap();
+        assert_eq!(row("rain.rs").0["rain.rs".len()..].trim(), said);
+        assert!(row("todo.md").0.ends_with("  ~/notes"), "{rows:?}");
+    }
 }
 
 #[test]

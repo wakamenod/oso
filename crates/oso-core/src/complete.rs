@@ -65,6 +65,7 @@ pub struct Candidate {
     /// It shows only while nothing is typed, as a secret kill does (ADR 0091).
     hidden_by_input: bool,
     mark: Option<char>,
+    drawn: picked::Drawn,
 }
 
 impl Candidate {
@@ -85,6 +86,7 @@ impl Candidate {
             annotation,
             hidden_by_input: false,
             mark: None,
+            drawn: picked::Drawn::Plain,
         }
     }
 
@@ -105,6 +107,7 @@ impl Candidate {
             rare: None,
             hidden_by_input: false,
             mark: None,
+            drawn: picked::Drawn::Plain,
         }
     }
 
@@ -135,6 +138,7 @@ impl Candidate {
             rare: self.rare.as_ref().map(|rare| Box::new(rare.duplicate())),
             hidden_by_input: self.hidden_by_input,
             mark: self.mark,
+            drawn: self.drawn,
         }
     }
 

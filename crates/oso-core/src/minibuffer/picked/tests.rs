@@ -168,6 +168,111 @@ fn open_goes_before_the_place_is_cut_unless_it_is_what_matched() {
     );
 }
 
+/// A file's row: its age, and its size in the third column.
+fn file(name: &str, age: &str, size: &str) -> Candidate {
+    Candidate::picked(name, "", Picked::fact(age).whole().with_third(size))
+}
+
+/// The rows of `candidates` in one list of `columns` cells.
+fn rows(candidates: Vec<Candidate>, columns: usize) -> Vec<String> {
+    let candidates = Candidates::in_given_order(candidates.into());
+    let rows = PickedRows::of(&candidates, 18, columns).unwrap();
+    (candidates.shown(18))
+        .map(|(_, candidate)| {
+            let mut text = String::new();
+            for piece in rows.pieces(candidate, &Query::default()).unwrap() {
+                text.push_str(&" ".repeat(piece.column - cells_of(&text)));
+                text.push_str(piece.text);
+            }
+            assert!(cells_of(&text) <= columns, "{text:?} in {columns}");
+            text
+        })
+        .collect()
+}
+
+#[test]
+fn sizes_end_in_a_third_column_which_a_row_without_one_runs_past() {
+    let leads = "→ ../../shared/stations/of/the/north";
+    let list = || {
+        vec![
+            Candidate::named("src/", ""),
+            Candidate::picked(
+                "LICENSE",
+                "",
+                Picked::fact("1 year ago")
+                    .whole()
+                    .with_state("%")
+                    .with_third("1.0k"),
+            ),
+            file("build.sh", "2 months ago", "10"),
+            Candidate::picked("stations/", "", Picked::fact(leads)),
+        ]
+    };
+    assert_eq!(
+        rows(list(), 60),
+        [
+            "src/",
+            "LICENSE %  1 year ago    1.0k",
+            "build.sh   2 months ago    10",
+            "stations/  → ../../shared/stations/of/the/north",
+        ]
+    );
+    // The column goes from every row where it would cut the ages, and not before.
+    assert_eq!(rows(list(), 29)[1..3], rows(list(), 60)[1..3]);
+    assert_eq!(rows(list(), 28)[2], "build.sh   2 months ago");
+}
+
+#[test]
+fn a_long_name_loses_its_size_then_its_age_before_it_is_cut() {
+    let list = || {
+        vec![
+            file("the-minutes-of-the-meeting.md", "3 days ago", "1.5k"),
+            file("a.md", "now", "12"),
+        ]
+    };
+    let at = |columns| rows(list(), columns).swap_remove(0);
+    assert_eq!(at(60), "the-minutes-of-the-meeting.md  3 days ago  1.5k");
+    assert_eq!(at(46), "the-minutes-of-the-meeting.md  3 days ago");
+    assert_eq!(at(40), "the-minutes-of-the-meeting.md");
+    assert_eq!(at(29), "the-minutes-of-the-meeting.md");
+    assert_eq!(at(24), "the-minutes-…-meeting.md");
+    // What the age and the size say is not given up for a directory that tells rows apart.
+    let found = Picked::fact("Desktop/notes/").with_third("3 days ago  1.5k");
+    let found = || {
+        vec![Candidate::picked(
+            "todo.md",
+            "Desktop/notes/",
+            found.clone(),
+        )]
+    };
+    assert_eq!(
+        rows(found(), 60),
+        ["todo.md  Desktop/notes/  3 days ago  1.5k"]
+    );
+    assert_eq!(rows(found(), 30), ["todo.md  Desktop/notes/"]);
+}
+
+#[test]
+fn a_path_and_a_name_with_a_fact_need_no_parts_of_their_own() {
+    let path = || Candidate::path("src/forecast/mod.rs");
+    assert_eq!(drawn(path(), 60), "mod.rs  src/forecast");
+    assert_eq!(drawn(Candidate::path("LICENSE"), 60), "LICENSE");
+    assert_eq!(
+        drawn(Candidate::path("LICENSE-of-the-fonts.txt"), 12),
+        "LICENS…s.txt"
+    );
+    assert_eq!(
+        row(path(), "cast/mod", 60),
+        ("mod.rs  src/forecast/".into(), "modcast/".into())
+    );
+    let named = || Candidate::named("a.txt", "Desktop/");
+    assert_eq!(drawn(named(), 60), "a.txt  Desktop/");
+    assert_eq!(row(named(), "&desk", 60).1, "Desk");
+    // Each still says what it is told to as well.
+    let secret = path().saying("may hold secrets");
+    assert_eq!(drawn(secret, 60), "mod.rs  src/forecast · may hold secrets");
+}
+
 #[test]
 fn a_cut_with_a_match_under_it_is_in_the_matchs_tone() {
     let place = "atlas/crates/renderer/src/tiles/projection/web_mercator/tests";
@@ -200,10 +305,13 @@ proptest::proptest! {
         ]),
         gives_way: bool,
         names: bool,
+        third in proptest::sample::select(vec!["", "12", "3 days ago  1.5k"]),
+        whole: bool,
         columns in 0usize..130,
     ) {
         let picked = if names { Picked::fact("weather/src") } else { Picked::place(from) };
-        let picked = picked.with_state(state);
+        let picked = picked.with_state(state).with_third(third);
+        let picked = if whole && names { picked.whole() } else { picked };
         let picked = if gives_way {
             picked.with_word_giving_way(word)
         } else {

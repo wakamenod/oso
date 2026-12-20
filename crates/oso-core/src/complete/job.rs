@@ -228,9 +228,8 @@ impl Build {
             if index % STOP_EVERY == STOP_EVERY - 1 && stop() {
                 return None;
             }
-            items.push(Candidate::new(
+            items.push(Candidate::named(
                 found.name.as_str(),
-                "",
                 found.context.as_str(),
             ));
         }
@@ -305,7 +304,7 @@ impl Merge {
             if index % STOP_EVERY == STOP_EVERY - 1 && stop() {
                 return None;
             }
-            items.push(Candidate::new(&**path, "", ""));
+            items.push(Candidate::path(&**path));
         }
         let items: Arc<[Candidate]> = items.into();
         // The list before, over the input now: its indexes are the same in the list grown.

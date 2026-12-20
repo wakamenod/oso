@@ -315,7 +315,7 @@ impl Editor {
                 None => batch.to_vec(),
             });
         let history = self.project_files.history.iter().map(String::as_str);
-        candidates.merge(paths.map(|path| Candidate::new(path, "", "")), history);
+        candidates.merge(paths.map(Candidate::path), history);
         self.relayout_prompt();
     }
 
