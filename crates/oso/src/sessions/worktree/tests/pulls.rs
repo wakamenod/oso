@@ -197,7 +197,7 @@ fn the_space_in_front_s_checks_are_read_first_and_at_most_so_many() {
             .to_vec(),
         // #4's worktree is gone; #1 is open in the record only, so it is followed up instead.
         open: vec![1, 4, 3],
-        merged: Vec::new(),
+        ..ReadAsked::default()
     };
     assert_eq!(to_check(&asked, &pulls, &[], &listed), [5, 3, 4, 2]);
     let many: Vec<OpenPull> = (1..=40).map(|n| open(n, &format!("b{n}"))).collect();

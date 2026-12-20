@@ -2,7 +2,8 @@
 
 - Status: Accepted, amended by 0275 and 0284; "The open list read in two steps, as amended"
   (2026-12-20); "The list by state, as amended" (2026-12-20); "Tied without the name, as amended"
-  (2026-12-20); "Adding by a name or an address, as amended" (2026-12-20)
+  (2026-12-20); "Adding by a name or an address, as amended" (2026-12-20);
+  "Past the newest 100, as amended" (2026-12-20)
 - Date: 2026-12-06
 
 ## Context
@@ -623,3 +624,26 @@ then says "or more" after its number: "96 or more are open in its repositories".
 - **Tests:** what the prompt takes, and which of four repositories it means; names that differ in
   letter case alone, two checkouts of one, another owner's and another host's; the list's words; and
   a flow with a space of four repositories, three trusted and none open.
+
+## Past the newest 100, as amended (2026-12-20)
+
+`gh pr list` is asked for the newest 100 open pull requests. In a repository with more, an older one
+of a space's worktree was never seen. The author, 2026-12-20, decided that the person's own are then
+asked for too.
+
+- **When:** the list came back full, and a worktree an open space holds has no open pull request:
+  none in the record, and none in that list by its branch's name or by a tie. One on no branch, or on
+  a main line, is not counted.
+- **What:** one more `gh pr list` with `--author @me`, the same fields and limit, in the same read, so
+  at most once a minute for a repository. `@me` is the login `gh` uses: oso neither reads nor keeps it.
+- **Order:** the list is reported first. What the second run adds is joined to it, tied by the same
+  rules and reported again; the checks are read after it, so that such a one has its own at once.
+- **If it fails,** the list stays as it came, and the log says why.
+- **Missed:** one opened by another account, and the person's own past their newest 100. `+` adds it.
+  The empty list still says "or more".
+- **Alternatives:**
+  - One `gh pr list --head BRANCH` for each branch pushed: exact whoever opened it, but as many runs
+    as there are such worktrees.
+  - A higher limit: more requests at every read, and the same fault further on.
+- **Tests:** a full list with a worktree that lacks one asks once more and ties what it finds; a
+  failure leaves the list; none lacking, or only one on a main line, asks no more.

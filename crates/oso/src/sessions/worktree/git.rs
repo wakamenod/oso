@@ -264,19 +264,20 @@ impl OpenPull {
 ///
 /// Why `gh` gave no answer.
 pub fn open_pulls(gh: &Gh, repo: &GhRepo, cwd: &Path) -> Result<Vec<OpenPull>, String> {
-    Ok(list_open(gh, repo, cwd, crate::vcs::pr::LIST_FIELDS)?.0)
+    Ok(list_open(gh, repo, cwd, (crate::vcs::pr::LIST_FIELDS, false))?.0)
 }
 
-/// As [`open_pulls`], with the fields `fields` of each asked for; and whether `gh` gave as many
+/// As [`open_pulls`], with the fields `fields` of each asked for, and only those the login `gh`
+/// uses opened if `mine`; and whether `gh` gave as many
 /// as it was asked for.
 pub(super) fn list_open(
     gh: &Gh,
     repo: &GhRepo,
     cwd: &Path,
-    fields: &str,
+    (fields, mine): (&str, bool),
 ) -> Result<(Vec<OpenPull>, bool), String> {
     use crate::vcs::pr::{LIST_LIMIT, MAX_LIST, read_list};
-    let args = [
+    let mut args = vec![
         "pr",
         "list",
         "--repo",
@@ -288,6 +289,9 @@ pub(super) fn list_open(
         "--json",
         fields,
     ];
+    if mine {
+        args.extend(["--author", "@me"]);
+    }
     let out = answered(gh.run(repo, &args, cwd, MAX_LIST, RUN_LIMIT)?)?;
     let items = read_list(&out).ok_or("gh gave an unexpected answer")?;
     let full = LIST_LIMIT.parse() == Ok(items.len());

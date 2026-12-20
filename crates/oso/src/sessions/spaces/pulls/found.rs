@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 use oso_core::project::same_place;
 
-use super::{Found, HeldWorktree, PullState, SpacePulls, cut_title};
+use super::{Found, HeldWorktree, PullState, SpacePull, SpacePulls, cut_title};
 
 impl SpacePulls {
     /// Open pull request `found` of `repo`, as a read listed it at `now` (ms), with the linked
@@ -35,6 +35,15 @@ impl SpacePulls {
         if let Some(worktree) = only_space_s_first(held, may_be) {
             self.take(repo, found, worktree, now);
         }
+    }
+
+    /// Those of `held`, worktrees spaces hold, that the record knows no open pull request of.
+    pub fn lacking(&self, held: &[PathBuf]) -> Vec<PathBuf> {
+        let open: Vec<&SpacePull> = (self.items.iter())
+            .filter(|pull| pull.state.is_open())
+            .collect();
+        let has = |path: &PathBuf| open.iter().any(|pull| same_place(&pull.worktree, path));
+        held.iter().filter(|path| !has(path)).cloned().collect()
     }
 
     /// Brings what the record keeps of `found`, open, up to date where it is: whether the record

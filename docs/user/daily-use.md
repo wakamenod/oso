@@ -804,7 +804,9 @@ The list shows what oso kept at once and reads the space's repositories again wi
 not in the last minute. Its header says when they were read, and under it, for each repository
 that gave nothing, why: `gh` runs only in a repository oso trusts, whether or not a file of it is
 open. An empty list says how many pull requests are open in the space's repositories, which `+`
-adds by number; "or more" follows the number where `gh` gave its newest 100 only.
+adds by number; "or more" follows the number where `gh` gave its newest 100 only. Then oso also asks
+for the ones you opened yourself, if a worktree of a space has none; another account's older one is
+missed, and `+` adds it.
 oso also reads them:
 
 - when you enter `*Spaces*`;
