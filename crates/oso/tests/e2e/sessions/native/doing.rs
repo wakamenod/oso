@@ -1,7 +1,7 @@
 //! What a native session does, at the right edge of its row of `*Spaces*` (ADR 0306, "At the
 //! right edge, as amended"), with a fake `claude -p` whose stream calls a tool and waits: the
 //! row says the tool in oso's word while it runs, then the next two, an MCP server's as `tool`,
-//! and its age alone once the turn ended. It says so with the spinner off too, when no tick
+//! and none of them once the turn ended. It says so with the spinner off too, when no tick
 //! draws the list.
 //!
 //! Must not depend on: the app's internals; the words, their hold and the row's layout have
@@ -100,8 +100,9 @@ fn a_row_says_what_runs(test: &str, setting: &str) {
     let both = app.wait_for("two calls under two words", |state| says(state, "2 tools"));
     assert!(!list(&both).contains("server"), "{}", list(&both));
     flow.scratch.write("three", b"");
-    app.wait_for("its age alone", |state| {
-        !says_a_word(state) && list(state).contains(['●', '○'])
+    // `done` becomes `to review` once git finds changes: a read may come too late to see it.
+    app.wait_for("no word of what ran, the turn ended", |state| {
+        !says_a_word(state) && list(state).contains(['●', '◆', '○'])
     });
 
     flow.scratch.write("go", b"0");
