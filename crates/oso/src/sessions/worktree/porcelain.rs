@@ -134,6 +134,80 @@ pub fn ref_pairs(bytes: &[u8], max: usize) -> Vec<(String, Option<String>)> {
         .collect()
 }
 
+/// The lines of `git for-each-ref --format=%(refname)%00%(upstream)%00%(push)%00`: each ref's
+/// full name and the refs it names after it, the empty ones left out. Lines without a name or
+/// not in UTF-8 are dropped. At most `max`.
+pub fn ref_targets(bytes: &[u8], max: usize) -> Vec<(String, Vec<String>)> {
+    bytes
+        .split(|&b| b == b'\n')
+        .filter_map(|line| {
+            let line = std::str::from_utf8(line).ok()?;
+            let mut fields = line.split('\0');
+            let name = fields.next().filter(|name| !name.is_empty())?;
+            let targets = fields.filter(|to| !to.is_empty()).map(str::to_owned);
+            Some((name.to_owned(), targets.collect()))
+        })
+        .take(max)
+        .collect()
+}
+
+/// An entry of a branch's reflog.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogEntry {
+    /// The branch's full name.
+    pub branch: String,
+    /// What it was moved to.
+    pub commit: String,
+    /// What moved it, in git's words.
+    pub subject: String,
+}
+
+impl LogEntry {
+    /// What the branch was made from, as it was named then, if this entry made it.
+    pub fn made_from(&self) -> Option<&str> {
+        self.subject.strip_prefix("branch: Created from ")
+    }
+
+    /// Whether the entry's commit was made on the branch: a commit, a cherry-pick, a revert, an
+    /// applied patch, a merge that made one, or a rebase that left work on what it was onto. A
+    /// fast-forward, a reset and the branch's own making only move it to another's.
+    pub fn is_work(&self) -> bool {
+        let subject = self.subject.as_str();
+        let starts = ["commit", "cherry-pick", "revert", "am:"];
+        if subject == "cherry-pick: fast-forward" {
+            return false;
+        }
+        if starts.iter().any(|start| subject.starts_with(start)) {
+            return true;
+        }
+        match subject.rsplit_once(" onto ") {
+            Some((what, onto)) => {
+                let finished = what.contains("(finish):") || what.starts_with("rebase finished:");
+                finished && onto != self.commit
+            }
+            None => subject.contains(": Merge made by "),
+        }
+    }
+}
+
+/// The entries of `git log -g --format=%gD%x00%H%x00%gs -z BRANCH...`, newest first for each
+/// branch; one not in UTF-8, or of no branch, is dropped.
+pub fn reflog(bytes: &[u8]) -> Vec<LogEntry> {
+    let fields: Vec<&[u8]> = bytes.split(|&b| b == 0).collect();
+    (fields.chunks_exact(3))
+        .filter_map(|entry| {
+            let text = |at: usize| std::str::from_utf8(entry[at]).ok();
+            // `refs/heads/B@{0}`, or a date between the braces.
+            let (branch, _) = text(0)?.trim_start_matches('\n').rsplit_once("@{")?;
+            Some(LogEntry {
+                branch: branch.to_owned(),
+                commit: text(1)?.to_owned(),
+                subject: text(2)?.to_owned(),
+            })
+        })
+        .collect()
+}
+
 /// Whether `git log -g --format=%gs -z refs/heads/B` shows a commit made on the branch: an
 /// entry whose subject starts with `commit` (`commit:`, `commit (amend):`, `commit (merge):`,
 /// `commit (initial):`), `cherry-pick` or `revert`.

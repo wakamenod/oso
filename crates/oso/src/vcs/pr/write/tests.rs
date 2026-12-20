@@ -126,6 +126,7 @@ fn a_list_names_each_pull_request() {
         number: 3,
         title: "t".into(),
         branch: "b".into(),
+        head: None,
         author: "e".into(),
         draft: true,
         review: None,

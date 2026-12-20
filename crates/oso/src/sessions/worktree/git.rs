@@ -235,6 +235,8 @@ pub(super) fn answered(answer: crate::git::GhAnswer) -> Result<Vec<u8>, String> 
 pub struct OpenPull {
     pub number: u64,
     pub branch: String,
+    /// Its head commit, when the list asked for it: the tree's does.
+    pub head: Option<String>,
     /// Its title, anyone's words, for a space's record (ADR 0243).
     pub title: String,
     pub draft: bool,
@@ -328,6 +330,7 @@ fn own_pulls(items: &[crate::vcs::pr::Listed]) -> Vec<OpenPull> {
         .map(|item| OpenPull {
             number: item.number,
             branch: item.branch.clone(),
+            head: item.head.clone(),
             title: item.title.clone(),
             draft: item.draft,
             review: item.review,
@@ -402,6 +405,7 @@ mod tests {
             number,
             title: "t".into(),
             branch: branch.into(),
+            head: None,
             author: "e".into(),
             draft: false,
             review: None,
@@ -425,6 +429,7 @@ mod tests {
             [OpenPull {
                 number: 7,
                 branch: "feature".into(),
+                head: None,
                 title: "t".into(),
                 draft: false,
                 review: None,

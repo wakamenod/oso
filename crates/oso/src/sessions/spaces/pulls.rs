@@ -1,7 +1,7 @@
 //! A space's pull requests (ADR 0243): those whose head branch is the branch of a linked
-//! worktree the space holds, kept with their last known state past the worktree's removal, so
-//! that the person finds them again. The record is the cache every view draws from; a read only
-//! updates it.
+//! worktree the space holds, or that were pushed from one under another name (`found`), kept
+//! with their last known state past the worktree's removal, so that the person finds them again.
+//! The record is the cache every view draws from; a read only updates it.
 //!
 //! Must not depend on: threads, the UI, `app` or processes; pure functions over what the
 //! worktree jobs read and what the record file (`record`) holds.
@@ -20,6 +20,7 @@
 //!   are kept for the judgment, and when it was last judged, so that a row says how old the
 //!   judgment is.
 
+mod found;
 mod hand;
 pub mod record;
 pub mod view;
@@ -319,6 +320,15 @@ impl SpacePulls {
         if !found.state.is_open() && !made_after(found.created, held.made) {
             return false;
         }
+        self.take(repo, found, held, now);
+        true
+    }
+
+    /// `found` is `held`'s: added, or what is kept of it brought up to date.
+    fn take(&mut self, repo: &str, found: &Found, held: &HeldWorktree, now: u64) {
+        if found.branch.len() > MAX_BRANCH {
+            return;
+        }
         let pull = SpacePull {
             space: held.space.clone(),
             repo: repo.to_owned(),
@@ -383,7 +393,6 @@ impl SpacePulls {
         }
         self.unsaved = true;
         self.bound();
-        true
     }
 
     /// What `gh` said of `repo`'s pull request by number, at `now` (ms): its state, title and

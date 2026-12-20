@@ -106,6 +106,7 @@ fn open(number: u64, branch: &str) -> OpenPull {
     OpenPull {
         number,
         branch: branch.to_owned(),
+        head: None,
         title: String::new(),
         draft: false,
         review: None,
@@ -198,11 +199,11 @@ fn the_space_in_front_s_checks_are_read_first_and_at_most_so_many() {
         open: vec![1, 4, 3],
         merged: Vec::new(),
     };
-    assert_eq!(to_check(&asked, &pulls, &listed), [5, 3, 4, 2]);
+    assert_eq!(to_check(&asked, &pulls, &[], &listed), [5, 3, 4, 2]);
     let many: Vec<OpenPull> = (1..=40).map(|n| open(n, &format!("b{n}"))).collect();
     let asked = ReadAsked {
         open: (1..=40).collect(),
         ..ReadAsked::default()
     };
-    assert_eq!(to_check(&asked, &many, &[]).len(), MAX_CHECKED);
+    assert_eq!(to_check(&asked, &many, &[], &[]).len(), MAX_CHECKED);
 }

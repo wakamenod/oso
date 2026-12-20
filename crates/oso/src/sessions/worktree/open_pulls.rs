@@ -9,6 +9,8 @@
 //! - The second step has at most [`MAX_CHECKED`] runs, [`AT_ONCE`] at once, and one time for all
 //!   of them: what it does not reach has none, and what the list found stays.
 
+pub mod tie;
+
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -22,6 +24,7 @@ use crate::sessions::list::Worktree;
 use crate::sessions::spaces::pulls::ReadAsked;
 use crate::vcs::pr::LIGHT_LIST_FIELDS;
 use crate::vcs::pr::status::{CHECKS_FIELDS, PullChecks, read_checks};
+use tie::{Tie, short};
 
 /// The most pull requests whose review and checks one read asks for.
 pub const MAX_CHECKED: usize = 16;
@@ -45,13 +48,18 @@ pub fn light_list(gh: &Gh, repo: &GhRepo, cwd: &Path) -> Result<Vec<OpenPull>, S
 /// The numbers of `open` whose review and checks are read, at most [`MAX_CHECKED`]: those of the
 /// worktrees the open spaces hold, in the order `asked` gives them, the space in front's first;
 /// then the others the record calls open, as one whose worktree is gone; then those of the other
-/// worktrees `listed`.
-pub fn to_check(asked: &ReadAsked, open: &[OpenPull], listed: &[Worktree]) -> Vec<u64> {
+/// worktrees `listed`. A worktree's is its branch's, else the one `ties` gives it.
+pub fn to_check(
+    asked: &ReadAsked,
+    open: &[OpenPull],
+    ties: &[Tie],
+    listed: &[Worktree],
+) -> Vec<u64> {
     let of = |worktree: &Worktree| {
-        let branch = worktree.branch.as_deref()?;
-        let branch = branch.strip_prefix("refs/heads/").unwrap_or(branch);
-        let pull = open.iter().find(|pull| pull.branch == branch)?;
-        Some(pull.number)
+        let branch = short(worktree.branch.as_deref()?);
+        let named = open.iter().find(|pull| pull.branch == branch);
+        let tied = |tie: &&Tie| tie.worktrees.iter().any(|p| same_place(p, &worktree.path));
+        (named.map(|pull| pull.number)).or_else(|| ties.iter().find(tied).map(|tie| tie.number))
     };
     let held = (asked.held.iter())
         .filter_map(|path| listed.iter().find(|w| same_place(&w.path, path)))

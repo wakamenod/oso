@@ -56,6 +56,7 @@ fn worktree(path: &str, branch: &str, made_days_ago: Option<u64>) -> Worktree {
     Worktree {
         path: PathBuf::from(path),
         branch: Some(branch.to_owned()),
+        commit: None,
         primary: false,
         made: made_days_ago.map(|days| wall() - DAY * u32::try_from(days).unwrap()),
         active: made_days_ago.map(|days| wall() - DAY * u32::try_from(days).unwrap()),

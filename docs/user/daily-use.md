@@ -795,10 +795,16 @@ more than one; the worst of its checks (`✗ 2` failed, else `● 1` still run, 
 passed); its title; its review, the branch it was merged into, or when it ended; the session that
 worked there; and its branch. oso keeps them after the worktree is removed, so the list still
 finds them; the session's name then says `(gone)`. A pull request counts as the space's when
-its head branch is the branch of a linked worktree the space holds; a fork's never does. The
-list shows what oso kept at once and reads the space's repositories again with `gh` if it did
-not in the last minute; its header says when they were read, and under it, for each repository
-`gh` gave nothing of, why. oso also reads them:
+its head branch is the branch of a linked worktree the space holds. An open one also does when that
+worktree's branch was pushed under another name, as `git push origin fix:fix-v2` does: oso knows it
+by the branch's upstream or push target, or by a commit made on the branch. A fork's never does,
+nor the main checkout's. Once found, it stays the space's, whatever you commit later.
+
+The list shows what oso kept at once and reads the space's repositories again with `gh` if it did
+not in the last minute. Its header says when they were read, and under it, for each repository
+that gave nothing, why: `gh` runs only where a trusted project of the repository is open. An empty
+list says how many pull requests are open in the space's repositories, which `+` adds by number.
+oso also reads them:
 
 - when you enter `*Spaces*`;
 - when you open the list of `C-c a v`'s `p`;

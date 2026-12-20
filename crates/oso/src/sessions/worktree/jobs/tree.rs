@@ -21,7 +21,7 @@ use crate::sessions::spaces::pulls::{Judged, ReadAsked, ToJudge};
 use crate::sessions::worktree::git::{self, MergedPr};
 use crate::sessions::worktree::landing::Due;
 use crate::sessions::worktree::merged::PullJudge;
-use crate::sessions::worktree::open_pulls;
+use crate::sessions::worktree::open_pulls::{self, tie};
 
 impl Jobs {
     /// Lists the worktrees of the repository at `root`, under `trust`, for the tree; then, if
@@ -142,7 +142,12 @@ fn read_pulls(
     send: &dyn Fn(Report),
 ) {
     let root = || root.to_owned();
-    let (gh, github, open) = match list_pulls(repo, reading, gh) {
+    let Listed {
+        gh,
+        remote,
+        github,
+        open,
+    } = match list_pulls(repo, reading, gh) {
         Ok(read) => read,
         Err(why) => {
             return send(Report::TreePulls {
@@ -152,13 +157,16 @@ fn read_pulls(
         }
     };
     let numbers: Vec<u64> = open.iter().map(|pull| pull.number).collect();
-    let check = open_pulls::to_check(asked, &open, listed);
+    let landing = reading.landing_of(repo);
+    let ties = tie::read(repo, (&remote, landing.as_deref()), asked, &open, listed);
+    let check = open_pulls::to_check(asked, &open, &ties, listed);
     let name = github.as_str().to_owned();
     send(Report::TreePulls {
         root: root(),
         read: Ok(TreeRead {
             repo: name.clone(),
             open,
+            ties,
         }),
     });
     let cwd = repo.hooks();
@@ -179,19 +187,29 @@ fn read_pulls(
     });
 }
 
+/// A repository's open pull requests as they were listed, and what to ask further with: the
+/// `gh`, the remote that names the repository on GitHub, and that repository.
+struct Listed {
+    gh: Gh,
+    remote: String,
+    github: GhRepo,
+    open: Vec<git::OpenPull>,
+}
+
 /// The open pull requests of `repo`'s GitHub repository, without their reviews and checks, with
-/// the `gh` and the repository to ask further; or why `gh` gave none.
-fn list_pulls(
-    repo: &git::Repo,
-    reading: &Reading,
-    gh: Option<Gh>,
-) -> Result<(Gh, GhRepo, Vec<git::OpenPull>), String> {
+/// the `gh`, the repository to ask further and the remote that names it; or why `gh` gave none.
+fn list_pulls(repo: &git::Repo, reading: &Reading, gh: Option<Gh>) -> Result<Listed, String> {
     let gh = gh.ok_or("gh is not found")?;
     let gh_host = reading.gh_host.as_deref();
-    let (_, github) =
+    let (remote, github) =
         git::github_of(repo, &repo.remotes(), gh_host).ok_or("no remote on GitHub")?;
     let open = open_pulls::light_list(&gh, &github, repo.hooks())?;
-    Ok((gh, github, open))
+    Ok(Listed {
+        gh,
+        remote,
+        github,
+        open,
+    })
 }
 
 /// Whether each of `merged` landed, after a fetch of `repo`'s landing branches if one is due
@@ -259,6 +277,7 @@ fn worktree(main: &Path, listed: ListedWorktree, primary: bool) -> Worktree {
     Worktree {
         path,
         branch: listed.branch,
+        commit: listed.head,
         primary,
         made,
         active,

@@ -78,6 +78,9 @@ fn section(pulls: &[SpacePull]) -> Section<'_> {
         read: Some(NOW - 60_000),
         unread: Vec::new(),
         reading: false,
+        whole: true,
+        open: 0,
+        adds: true,
     }
 }
 
@@ -260,6 +263,7 @@ fn the_header_says_what_is_under_way_and_each_repository_not_read() {
     let mut second = two_repositories(&[]);
     second.name = "other";
     second.read = Some(NOW - 2 * 86_400_000);
+    second.whole = false;
     second.unread = vec![
         (&r, "gh took more than 10 s"),
         (&web, "gh is not logged in\n(gh auth login)"),
@@ -278,7 +282,8 @@ other   read 12-04 23:02
 \u{2717} r not read: gh took more than 10 s
 \u{2717} web not read: gh is not logged in\\u{a}(gh auth login)
 
-  No pull request known yet
+  No pull request of this space's worktrees
+  None is open from a branch of the repositories read
 
 third
 \u{2717} Not read: gh took more than 10 s
@@ -287,6 +292,43 @@ third
 ";
     assert_eq!(laid.text, expected);
     assert!(laid.targets.is_empty());
+}
+
+#[test]
+fn an_empty_list_says_what_is_open_and_what_adds_it() {
+    let said = |open: usize, whole: bool, adds: bool, several: bool| {
+        let mut section = if several {
+            two_repositories(&[])
+        } else {
+            section(&[])
+        };
+        (section.open, section.whole, section.adds) = (open, whole, adds);
+        let laid = lay_out(&[section], &seen(&|_| None, &|_| false));
+        let body = laid.text.split_once("\n\n").unwrap().1.to_owned();
+        assert!(body.lines().all(|line| cells_of(line) <= 60), "{body}");
+        (body.strip_prefix("  No pull request of this space's worktrees\n  "))
+            .unwrap()
+            .trim_end()
+            .to_owned()
+    };
+    assert_eq!(
+        said(5, true, true, true),
+        "5 are open in its repositories: + adds one by number"
+    );
+    assert_eq!(
+        said(1, true, true, false),
+        "1 is open in its repository: + adds it by number"
+    );
+    assert_eq!(
+        said(0, true, true, true),
+        "None is open from a branch of its repositories"
+    );
+    assert_eq!(
+        said(2, false, true, true),
+        "2 are open in the repositories read: + adds one by number"
+    );
+    // Every space's list, where `+` adds none.
+    assert_eq!(said(2, true, false, true), "2 are open in its repositories");
 }
 
 #[test]

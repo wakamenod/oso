@@ -134,7 +134,7 @@ pub(crate) fn read_checks(json: &[u8]) -> Option<PullChecks> {
 }
 
 /// A full commit id, as `gh` writes one.
-fn oid(value: &Value) -> Option<String> {
+pub(super) fn oid(value: &Value) -> Option<String> {
     let id = value.as_str()?;
     (id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit())).then(|| id.to_owned())
 }

@@ -7,7 +7,8 @@
 //! adds a pull request by hand with `space_pull_add`, read once with `gh pr view`, which
 //! `space_status` then gives with no title; the person's `+` adds another and `D` forgets one
 //! (ADR 0275). And `review-start`'s `p` reads the space's pull requests as it opens, says so,
-//! and takes what came into the open list, what is typed staying (ADR 0322, as amended).
+//! and takes what came into the open list, what is typed staying (ADR 0322, as amended). And a
+//! pull request pushed from the worktree under another name is listed (ADR 0243, as amended).
 //!
 //! Must not depend on: the app's internals, a real `gh` or the network. The record, its file,
 //! the reads' bounds and the list's text have their own tests.
@@ -79,7 +80,13 @@ fn list_until(app: &mut App, what: &str, part: &str) -> Vec<String> {
 /// an earlier oso's session `side-work` in it, so that a space holds it; and the stand-in `gh`.
 /// Returns the flow, the worktree and the stand-in's directory.
 fn space_with_a_worktree() -> (Flow, PathBuf, PathBuf) {
-    let flow = Flow::new("space-pulls", "");
+    // Pushed, so that only a merged pull request can say it is merged.
+    space_with_a_worktree_pushed("space-pulls", &["-u", "origin", "side"])
+}
+
+/// [`space_with_a_worktree`] in the scratch `name`, its branch pushed with `push`.
+fn space_with_a_worktree_pushed(name: &str, push: &[&str]) -> (Flow, PathBuf, PathBuf) {
+    let flow = Flow::new(name, "");
     // A worktree with work of its own, a commit main does not hold.
     let side = flow.repo.join(".claude/worktrees/side");
     fs::create_dir_all(side.parent().unwrap()).unwrap();
@@ -99,8 +106,7 @@ fn space_with_a_worktree() -> (Flow, PathBuf, PathBuf) {
     flow.git(&side, &["add", "work.txt"]);
     flow.git(&side, &["commit", "-q", "--no-gpg-sign", "-m", "work"]);
     let tip = flow.git(&side, &["rev-parse", "HEAD"]);
-    // Pushed, so that only a merged pull request can say it is merged.
-    flow.git(&side, &["push", "-q", "-u", "origin", "side"]);
+    flow.git(&side, &[&["push", "-q"], push].concat());
     // The repository is on GitHub, for `gh`; nothing is fetched or pushed from here on.
     flow.git(
         &flow.repo,
@@ -236,6 +242,52 @@ fn a_space_s_pull_request_is_listed_open_then_merged_and_past_its_worktree() {
         }),
         "{asked}"
     );
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_pull_request_pushed_under_another_name_is_listed() {
+    let (flow, side, bin) =
+        space_with_a_worktree_pushed("space-pulls-name", &["origin", "side:side-v2"]);
+    // Its pull request's head is `side-v2` at what was pushed; #8 is another's.
+    let tip = fs::read_to_string(bin.join("tip")).unwrap();
+    let pull = |number: u32, branch: &str, head: &str| {
+        json!({ "number": number, "title": format!("Pull {number}"), "headRefName": branch,
+            "headRefOid": head, "isDraft": false, "isCrossRepository": false })
+    };
+    let open = json!([pull(8, "other", &"8".repeat(40)), pull(7, "side-v2", &tip)]);
+    fs::write(bin.join("open.json"), open.to_string()).unwrap();
+    let script = format!(
+        "#!/bin/sh\ncase \"$*\" in\n'pr list'*'--state open'*) cat '{}' ;;\n*) exit 1 ;;\nesac\n",
+        bin.join("open.json").display()
+    );
+    let gh = bin.join("gh");
+    fs::write(&gh, script).unwrap();
+    // Committed to since: the worktree no longer stands at the pull request's head.
+    flow.git(
+        &side,
+        &[
+            "commit",
+            "-q",
+            "--no-gpg-sign",
+            "--allow-empty",
+            "-m",
+            "more",
+        ],
+    );
+
+    let (mut app, _) = flow.start_with(&[("OSO_DEV_GH", gh.as_os_str())]);
+    app.send_keys(&format!("C-c a j {} RET", keys("repo")));
+    app.wait_for("the space in front", |state| {
+        state["sessions"]["space"] == "repo"
+    });
+    let lines = list_until(&mut app, "the pull request", "#7");
+    let row = lines.iter().find(|line| line.contains("#7")).unwrap();
+    assert!(
+        row.contains("side-work") && row.contains("side-v2"),
+        "{lines:?}"
+    );
+    assert!(!lines.iter().any(|line| line.contains("#8")), "{lines:?}");
 }
 
 /// A space of the flow's repository, on GitHub for the stand-in `gh`, made with `C-c a O`,
