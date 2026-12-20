@@ -124,8 +124,9 @@ top rows take clicks as any other row does
 - A window that shows a page's picture, as another window has its view, has "Shown in another
   window." on its first row and the picture below.
 - What is over a live page is on an overlay view just above the page's view, which takes no event
-  (`oso-platform`'s `window/appkit/overlay.rs`): the dim of a page not in use, by `[ui]
-  inactive_dim`, and under `[ui] messages = "toast"` the selected page's message, tell and ask line.
+  (`oso-platform`'s `window/appkit/overlay.rs`): under `[ui] messages = "toast"` the selected page's
+  message, tell and ask line. A page is dimmed in no window, as its pale text would be hard to read
+  (ADR 0328).
   After each frame, `app/draw/pages/dress.rs` reads them from the frame's statuses, and
   `app/browser/pages/dress.rs` draws the chips in oso's font (`dress/chips.rs`) and gives them to
   the page's `ChildView`.

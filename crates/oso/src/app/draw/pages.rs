@@ -29,7 +29,7 @@ mod dress;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 pub(in crate::app) use ask::PageAsk;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-pub(in crate::app) use dress::{PageDress, PageTell, page_dresses};
+pub(in crate::app) use dress::{PageTell, page_dress};
 
 /// A window whose text a page's view covers.
 pub(in crate::app) struct PageDrawn {
@@ -128,11 +128,9 @@ pub(super) fn show_shots<'a>(editor: &Editor, pages: &'a [PageDrawn], list: &mut
         };
         let region = pane.region;
         pane.content = content;
-        // The snapshot under a float of a page in a window not in use is dimmed as the page
-        // itself is (ADR 0313, section 2); one shown in another window is dimmed already.
-        if line {
-            pane.dim = 0.0;
-        }
+        // A page is not dimmed, in use or not, and its snapshot under a float neither (ADR 0328);
+        // one shown in another window is dimmed already.
+        pane.dim = 0.0;
         if line && region.rows > 0 {
             // The picture starts under the line, so that it loses no row.
             pane.region.row += ELSEWHERE.len();
@@ -308,8 +306,8 @@ mod tests {
             shows: PageShows::Shot(Some(image)),
         }];
         let text_id = pane_id(window, Part::Text);
-        // As a window not in use's text would be (ADR 0298): its page's snapshot is dimmed as its
-        // page is (ADR 0313, section 2).
+        // As a window not in use's text would be (ADR 0298): its page's snapshot is not, as its
+        // page is not (ADR 0328).
         let dimmed = Pane {
             dim: 0.12,
             ..pane(text_id, text, Layer::TILED)
@@ -317,7 +315,7 @@ mod tests {
         let mut list = vec![dimmed];
         show_shots(&editor, &pages, &mut list);
         assert!(matches!(list[0].content, PaneContent::Image(_)));
-        assert!((list[0].dim - 0.12).abs() < f32::EPSILON);
+        assert!(list[0].dim.abs() < f32::EPSILON);
         let mut found = Vec::new();
         covered(&editor, &pages, &list, &mut found);
         assert!(found.is_empty(), "no float");

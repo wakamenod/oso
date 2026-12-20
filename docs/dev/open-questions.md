@@ -506,7 +506,7 @@ item notes when it must be settled.
   and whether split mode gives each context an instance of its own, with its storage in
   memory. If E1 does not hold, the author is asked again.
 - The UI polish ADRs' loose ends:
-  - a page is neither dimmed nor rounded while it is a native view
+  - a page is not rounded while it is a native view
     ([ADR 0298](adr/0298-panes-as-cards.md)); ADR 0206's options B or C would change that;
   - two Lucide SVGs to add, each after the author's yes: `circle-x` for errors
     ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md)) and a lock for

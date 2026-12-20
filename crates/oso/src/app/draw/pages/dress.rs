@@ -1,13 +1,11 @@
-//! What is drawn over a web page's view (ADR 0313, ADR 0323): the dim of a page in a window not
-//! in use, and under `[ui] messages = "toast"` the selected page's message or tell, and its
-//! one-row ask. The host turns them into the window layer's overlay. What a page's header says is
-//! in its header, not over the page (ADR 0328).
+//! What is drawn over a selected web page's view under `[ui] messages = "toast"` (ADR 0313, ADR
+//! 0323): its message or tell, and its one-row ask. The host turns them into the window layer's
+//! overlay. What a page's header says is in its header, not over the page, and a page is dimmed
+//! nowhere (ADR 0328).
 //!
 //! Must not depend on: the browser, CEF or the window layer; a frame only reads the editor's
 //! state.
 //!
-//! - A page in a window not in use is dimmed by `[ui] inactive_dim`, as the other windows'
-//!   panes are (ADR 0298), under either layout.
 //! - A message or a tell shows in a toast's chip, at the cells its toast takes in the page's
 //!   window, and a one-row ask on the ask line's (ADR 0323).
 
@@ -20,17 +18,13 @@ use super::super::Cells;
 use super::super::toast::Toast;
 use super::ask::{PageAsk, page_ask};
 
-use super::super::tiled::in_use::is_in_use;
-
-/// What is drawn over the page a tiled window shows.
+/// What is drawn over the page the selected window shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app) struct PageDress {
     pub(in crate::app) window: WindowId,
-    /// Dimmed as a window not in use (ADR 0298).
-    pub(in crate::app) dimmed: bool,
-    /// A toast's chip, the selected page's under toasts (ADR 0323).
+    /// A toast's chip (ADR 0323).
     pub(in crate::app) tell: Option<PageTell>,
-    /// The ask line, the selected page's while a one-row ask reads there (ADR 0323).
+    /// The ask line, while a one-row ask reads there (ADR 0323).
     pub(in crate::app) ask: Option<PageAsk>,
 }
 
@@ -70,38 +64,19 @@ impl super::super::View {
     }
 }
 
-/// What is drawn over each tiled window's page, of `statuses` and `cells`, the frame's, into
-/// `out`; a page in a window not in use is dimmed while `dim` is over 0.
-pub(in crate::app) fn page_dresses(
+/// What is drawn over the page the selected tiled window shows, if it shows one, of `statuses`
+/// and `cells`, the frame's.
+pub(in crate::app) fn page_dress(
     editor: &Editor,
     (statuses, cells): (&[(WindowId, Status)], &Cells),
-    dim: f32,
-    out: &mut Vec<PageDress>,
-) {
-    out.clear();
-    let windows = editor.frame().windows();
-    let undocked = (windows.iter())
-        .filter(|(id, _)| (editor.window_by_id(*id)).is_some_and(|w| w.docked().is_none()))
-        .count();
-    let in_use = editor.tiled().0;
-    for (id, status) in statuses {
-        if !shows_page(editor, *id) {
-            continue;
-        }
-        let selected = editor.tiled().0.id() == *id;
-        out.push(PageDress {
-            window: *id,
-            dimmed: dim > 0.0 && undocked >= 2 && !is_in_use(editor, in_use, *id),
-            tell: selected.then(|| page_tell(editor, status)).flatten(),
-            ask: selected.then(|| page_ask(editor, status, cells)).flatten(),
-        });
-    }
-}
-
-/// Whether tiled window `id` shows a page.
-fn shows_page(editor: &Editor, id: WindowId) -> bool {
-    let buffer = (editor.window_by_id(id)).and_then(|window| editor.buffer(window.buffer()));
-    buffer.is_some_and(oso_core::buffer::Buffer::is_page)
+) -> Option<PageDress> {
+    let (window, buffer) = editor.tiled();
+    let (_, status) = statuses.iter().find(|(id, _)| *id == window.id())?;
+    buffer.is_page().then(|| PageDress {
+        window: window.id(),
+        tell: page_tell(editor, status),
+        ask: page_ask(editor, status, cells),
+    })
 }
 
 #[cfg(test)]

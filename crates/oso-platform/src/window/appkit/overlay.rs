@@ -1,7 +1,6 @@
-//! What the app draws over a child view (ADR 0313, sections 1 and 2): a dim toward a colour,
-//! and chips, pictures the app made, each at its place. A child view's native contents draw
-//! over oso's own view, so these cannot be in oso's frame: they are layers in a view of their
-//! own, a sibling just above the child view, which follows its place and whether it shows.
+//! What the app draws over a child view (ADR 0313, ADR 0323): chips, pictures the app made,
+//! each at its place. A child view's native contents draw over oso's own view, so these cannot
+//! be in oso's frame: they are layers in a view of their own, a sibling just above the child view, which follows its place and whether it shows.
 //!
 //! Must not depend on: the run loop's hooks, the delegates or the handler; it holds layers and
 //! nothing else.
@@ -62,10 +61,9 @@ define_class!(
     }
 );
 
-/// The overlay of one child view: its view, the dim's view in it, and a view a chip.
+/// The overlay of one child view: its view, and a view in it for each chip.
 pub(super) struct Overlay {
     view: Retained<OverlayView>,
-    dim: Retained<NSView>,
     chips: Vec<Retained<NSView>>,
 }
 
@@ -80,14 +78,9 @@ impl Overlay {
         };
         view.setWantsLayer(true);
         view.setHidden(child.isHidden());
-        let dim = NSView::initWithFrame(NSView::alloc(mtm), bounds(frame.size));
-        dim.setWantsLayer(true);
-        dim.setHidden(true);
-        view.addSubview(&dim);
         parent.addSubview_positioned_relativeTo(&view, NSWindowOrderingMode::Above, Some(child));
         Self {
             view,
-            dim,
             chips: Vec::new(),
         }
     }
@@ -95,30 +88,10 @@ impl Overlay {
     /// Follows the child view's place, in points.
     pub(super) fn set_frame(&self, frame: NSRect) {
         self.view.setFrame(frame);
-        self.dim.setFrame(bounds(frame.size));
     }
 
     pub(super) fn set_hidden(&self, hidden: bool) {
         self.view.setHidden(hidden);
-    }
-
-    /// Dims the child view toward `rgb` by `opacity`, from 0, none, to 1, all `rgb`.
-    pub(super) fn set_dim(&self, rgb: [u8; 3], opacity: f32) {
-        let opacity = opacity.clamp(0.0, 1.0);
-        if opacity == 0.0 {
-            self.dim.setHidden(true);
-            return;
-        }
-        let [red, green, blue] = rgb;
-        let Some(image) = image(1, 1, &[red, green, blue, 255]) else {
-            return;
-        };
-        let Some(layer) = self.dim.layer() else {
-            return;
-        };
-        set_contents(&self.dim, &image);
-        layer.setOpacity(opacity);
-        self.dim.setHidden(false);
     }
 
     /// Shows `chips`, in place of those before, at `scale` pixels per point.
@@ -162,11 +135,6 @@ impl Overlay {
     pub(super) fn remove(&self) {
         self.view.removeFromSuperview();
     }
-}
-
-/// A rectangle of `size` at the origin.
-fn bounds(size: NSSize) -> NSRect {
-    NSRect::new(NSPoint::new(0.0, 0.0), size)
 }
 
 /// `rgba`, `width` x `height` pixels of premultiplied sRGB, as an image, if it holds as many.

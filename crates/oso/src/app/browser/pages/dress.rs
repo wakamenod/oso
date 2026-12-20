@@ -1,14 +1,14 @@
 //! What is drawn over each shown page's view (ADR 0313, ADR 0323): after each frame, the frame's
-//! dress of each page (`draw::page_dresses`) is turned into the window layer's overlay over its
-//! view, a dim of the theme's paper and chips in its faces, drawn in oso's own font (`chips`). The window layer is asked only for what changed.
+//! dress of the selected page (`draw::page_dress`) is turned into the window layer's overlay over
+//! its view, chips in the theme's faces, drawn in oso's own font (`chips`). The window layer is asked only for what changed.
 //!
 //! Must not depend on: how a frame is drawn, beyond its statuses and the pixels of a window's
 //! text; CEF's own types.
 //!
 //! - The chips' font is the window's, at its size, line height and scale (ADR 0324): loaded once,
 //!   and again when one of them changes.
-//! - A page's overlay is made only while the window has the focus, and kept from then on: a
-//!   page opened while oso is in the background gets its dim and chips when oso is in front.
+//! - A page's overlay is made the first time it has something to show while the window has the
+//!   focus, and kept from then on.
 //! - Under `[ui] messages = "toast"`, a toast's chip, a panel with an edge, goes at the pixels of
 //!   the cells its toast takes in the page's window, and the ask line's at its (ADR 0323).
 
@@ -17,7 +17,7 @@ use oso_platform::window::OverlayChip;
 use oso_render::Face;
 
 use super::super::super::App;
-use super::super::super::draw::{PageAsk, PageDress, PageTell, page_dresses};
+use super::super::super::draw::{PageAsk, PageTell, page_dress};
 use crate::text::Font;
 use chips::{Line, Picture, Run, paint_line, paint_panel};
 
@@ -26,8 +26,6 @@ mod chips;
 /// What a page's overlay was last asked to show.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(in crate::app::browser) struct Dressed {
-    /// The dim's colour and how far, or none.
-    dim: Option<([u8; 3], f32)>,
     tell: Option<TellChip>,
     ask: Option<AskChip>,
 }
@@ -65,11 +63,10 @@ struct TellChip {
     font: Font,
 }
 
-/// What is drawn over the pages' views beyond each page's own: the last frame's dresses, kept
-/// for their room, and the chips' font, once a chip was drawn.
+/// What is drawn over the pages' views beyond each page's own: the chips' font, once a chip was
+/// drawn.
 #[derive(Default)]
 pub(in crate::app::browser) struct Dress {
-    dresses: Vec<PageDress>,
     font: Option<ChipFont>,
 }
 
@@ -80,23 +77,16 @@ struct ChipFont {
 }
 
 impl App {
-    /// After each frame: each shown page's dim and chips, where they changed (ADR 0313).
+    /// After each frame: each shown page's chips, where they changed (ADR 0313).
     pub(in crate::app) fn dress_pages(&mut self) {
         let Some(view) = &self.view else {
             return;
         };
         let font = view.font;
-        let dim = self.configuration.inactive_dim();
         let focused = self.terminals.focused;
         let mut engine = self.browser.engine.borrow_mut();
         let super::super::Engine { pages, dress, .. } = &mut *engine;
-        let mut dresses = std::mem::take(&mut dress.dresses);
-        page_dresses(
-            &self.editor,
-            (&self.statuses, view.frame_cells()),
-            dim,
-            &mut dresses,
-        );
+        let dressed = page_dress(&self.editor, (&self.statuses, view.frame_cells()));
         let Some(theme) = oso_render::theme::themes()
             .get(self.editor.drawn_theme())
             .copied()
@@ -104,7 +94,6 @@ impl App {
             return;
         };
         let grid = view.render_state.pixel_grid();
-        let paper = theme.face_srgb(Face::Text).1;
         let fill = theme.face_srgb(Face::Float).1;
         let ink = |face: Face| theme.face_srgb(face).0;
         for page in pages.iter_mut() {
@@ -112,15 +101,14 @@ impl App {
             else {
                 continue;
             };
-            let shown = dresses.iter().find(|dress| dress.window == window);
+            let shown = dressed.as_ref().filter(|dress| dress.window == window);
             let wanted = Dressed {
-                dim: shown.filter(|dress| dress.dimmed).map(|_| (paper, dim)),
                 tell: (shown.and_then(|dress| dress.tell.as_ref()))
                     .map(|tell| tell_chip(tell, grid, (fill, &ink), font)),
                 ask: (shown.and_then(|dress| dress.ask.as_ref()))
                     .and_then(|ask| ask_chip(ask, grid, &theme, font)),
             };
-            if page.dressed.as_ref() == Some(&wanted) {
+            if *page.dressed.as_ref().unwrap_or(&Dressed::default()) == wanted {
                 continue;
             }
             // A page's overlay is made only while the window has the focus: made while it had
@@ -129,8 +117,6 @@ impl App {
             if page.dressed.is_none() && !focused {
                 continue;
             }
-            let (rgb, opacity) = wanted.dim.unwrap_or((paper, 0.0));
-            child.set_dim(rgb, opacity);
             let loaded = dress.font.get_or_insert_with(|| ChipFont {
                 font,
                 system: crate::text::load(font),
@@ -155,7 +141,6 @@ impl App {
             child.set_chips(&chips);
             page.dressed = Some(wanted);
         }
-        dress.dresses = dresses;
     }
 }
 
