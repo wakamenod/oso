@@ -76,6 +76,24 @@ fn a_review_and_source_controls_buffers_trust_the_project_they_are_of() {
     }
 }
 
+/// A review's list of files is of the review's project too.
+#[test]
+fn a_reviews_list_of_files_trusts_the_reviews_project() {
+    let (mut d, mut editor) = in_oso(Some(""));
+    let other = add_other(&mut editor);
+    let (id, review) = editor.add_review(other, "*review*".into());
+    editor.show(review);
+    let window = editor.window().id();
+    let pane = editor.show_review_files(id, window).unwrap();
+    editor.select_window(pane);
+    assert_eq!(Some(editor.tiled().0.buffer()), editor.review_files(id));
+    m_x(&mut d, &mut editor, "trust-project", "");
+    let question = editor.prompt().unwrap().label().to_owned();
+    assert!(question.starts_with("Trust ~/src/other?"), "{question}");
+    send(&mut d, &mut editor, "y");
+    assert!(editor.project_trusted(other));
+}
+
 /// A `y` given after the window came to show a buffer of another project asks about that one,
 /// and the first is not trusted; nor is one at the same path in another directory.
 #[test]

@@ -27,6 +27,7 @@ use oso_core::editor::{BlameAct, BlameTarget, GitRequest, GitShown};
 use oso_core::project::ProjectId;
 
 use super::super::{App, UserEvent};
+use super::let_go::Annotated;
 use crate::commands::vcs::blame::RESTRICTED;
 use crate::git::TrustedRoot;
 use crate::vcs::blame::MAX_LINES;
@@ -146,6 +147,9 @@ impl App {
             GitRequest::Blame { buffer, target } => self.annotate(buffer, target),
             GitRequest::BlameAct { buffer, act, line } => {
                 let Some(index) = self.blame_index(buffer) else {
+                    if act == BlameAct::Refresh {
+                        self.blame_again(buffer);
+                    }
                     return;
                 };
                 match act {
@@ -203,9 +207,11 @@ impl App {
         let kept = (self.gits.blames.open.iter()).position(|open| open.path == path);
         let index = kept.unwrap_or_else(|| {
             let shown = self.editor.buffer(source).map_or("", |file| file.name());
-            let buffer = self
-                .editor
-                .add_git_blame(project, format!("*annotate: {shown}*"));
+            let buffer = match self.gits.let_go.blame_of(&path) {
+                Some(buffer) => buffer,
+                None => (self.editor).add_git_blame(project, format!("*annotate: {shown}*")),
+            };
+            self.gits.let_go.take_blame(buffer);
             let annotation = Annotation::new(buffer, project, root.clone(), path.clone(), source);
             self.gits.blames.open.push(annotation);
             self.gits.blames.open.len() - 1
@@ -513,6 +519,15 @@ impl App {
             open.root.revoke();
             self.editor.set_mode_note(open.buffer, String::new());
             self.freer.free((open.waiting, open.built));
+            let shown = Annotated {
+                path: open.path,
+                head: open.head,
+                name: open.name,
+                source: open.source,
+                target: open.target,
+                columns: open.columns,
+            };
+            (self.gits.let_go).blame(open.buffer, open.project, shown);
             // Its files at a revision go with it.
             for file in open.files {
                 if let Some(gone) = self.editor.remove_internal_buffer(file) {

@@ -12,6 +12,7 @@
 //!   thread.
 //! - A revision is annotated in the same buffer, with point on the same line, as Emacs keeps
 //!   it; `g` then reads that revision again.
+//! - An annotation let go with its project's trust starts anew on `g`, as it was.
 //! - A line no commit has offers no commit to `j`, `l`, `L`, `d`, `D` and `f`; one whose commit has
 //!   no earlier revision that held it offers none to `a`.
 //! - While a read is under way, the keys of a line's commit wait for it: the line's commit is
@@ -22,13 +23,18 @@
 
 use std::path::Path;
 
-use oso_core::buffer::Mode;
+use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{BlameAct, BlameTarget, GitRequest, GraphScope};
 use oso_core::load::Reloaded;
+use oso_core::project::ProjectId;
 use oso_core::selection::SelectionSet;
 
 use super::super::super::App;
 use super::super::graph::Shows;
+use super::super::let_go::Annotated;
+use super::Annotation;
+use crate::commands::vcs::blame::RESTRICTED;
+use crate::git::TrustedRoot;
 use crate::vcs::blame::work::{BlameRequest, Input};
 
 /// What an annotation says of a line no commit has.
@@ -46,6 +52,29 @@ struct Line {
 }
 
 impl App {
+    /// Reads the annotation let go in `buffer` again, as `shown` was, with point on the line it is
+    /// on, if its project is trusted.
+    pub(in crate::app::vcs) fn annotated_again(
+        &mut self,
+        buffer: BufferId,
+        project: ProjectId,
+        shown: Annotated,
+    ) {
+        let Some(root) = TrustedRoot::of(&self.editor, project) else {
+            return self.editor.message(RESTRICTED);
+        };
+        let mut open = Annotation::new(buffer, project, root, shown.path, shown.source);
+        (open.head, open.name) = (shown.head, shown.name);
+        (open.target, open.columns) = (shown.target, shown.columns);
+        let window = self.editor.window().id();
+        open.fresh = (self.editor.git_points(buffer).iter())
+            .find(|(shown, _)| *shown == window)
+            .map(|(_, line)| *line);
+        self.gits.blames.open.push(open);
+        self.read_blame(self.gits.blames.open.len() - 1);
+        self.request_redraw();
+    }
+
     /// What `act` asks of the line `line` of the annotation at `index`.
     pub(super) fn blame_act(&mut self, index: usize, act: BlameAct, line: usize) {
         let open = &self.gits.blames.open[index];

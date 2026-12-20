@@ -12,7 +12,7 @@
 //!   of the person's in the graph, never an agent's command (ADR 0085), while git has more, up
 //!   to the graph's most (Q4). A page that fails ends the paging until the graph is read again.
 //! - A project no longer trusted has its graph's root revoked at once, so that no read queued
-//!   on its thread runs git.
+//!   on its thread runs git; `let_go` keeps what it showed, for `g` once it is trusted again.
 //! - A text waits while the editor's text must not change, as a status's does; one that comes
 //!   for an older request, or for a graph gone, is freed off the UI thread.
 //! - It is read again after each run oso does in its repository while it is shown, and on `g`.
@@ -209,6 +209,7 @@ impl App {
         }
         graph.shows = shows;
         let buffer = graph.buffer;
+        self.gits.let_go.forget_graph(buffer);
         self.editor.show(buffer);
         self.read_graph(index);
         self.request_redraw();
@@ -356,6 +357,9 @@ impl App {
     /// What `act` asks of the commit on `line` of the graph `buffer`.
     fn graph_act(&mut self, buffer: BufferId, act: GraphAct, line: usize) {
         let Some(index) = self.graph_index(buffer) else {
+            if act == GraphAct::Refresh {
+                self.graph_again(buffer);
+            }
             return;
         };
         match act {
@@ -401,7 +405,11 @@ impl App {
             let graph = self.gits.graphs.open.remove(index);
             // What is queued on its thread finds the root revoked, and runs no git.
             graph.root.revoke();
-            self.editor.set_mode_note(graph.buffer, String::new());
+            let Graph {
+                buffer, project, ..
+            } = graph;
+            self.gits.let_go.graph(buffer, project, graph.shows);
+            self.editor.set_mode_note(buffer, String::new());
             self.freer.free((graph.built, graph.waiting));
         }
         if !self.editor.reload_waits() {

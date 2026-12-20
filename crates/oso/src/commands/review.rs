@@ -282,18 +282,17 @@ pub(crate) fn selected_project(editor: &Editor) -> Option<ProjectId> {
     project_of(editor, editor.tiled().0.buffer())
 }
 
-/// The project `buffer` shows: the review's for a review buffer, which has no project of its own,
-/// else the one source control takes there ([`git_project_of`]): a git status's, a graph's, an
-/// annotation's or a pull request's, else the buffer's own.
+/// The project `buffer` shows: the review's for a review buffer or its list of files, which have
+/// no project of their own, else the one source control takes there ([`git_project_of`]): a git
+/// status's, a graph's, an annotation's or a pull request's, else the buffer's own.
 ///
 /// [`git_project_of`]: super::vcs::git_project_of
 pub(crate) fn project_of(editor: &Editor, buffer: BufferId) -> Option<ProjectId> {
-    match editor.review_of(buffer) {
-        Some(review) => editor
-            .reviews()
-            .find_map(|(id, project)| (id == review).then_some(project)),
-        None => super::vcs::git_project_of(editor, buffer),
-    }
+    let review = editor.review_of(buffer);
+    (editor.reviews())
+        .find(|(id, _)| review == Some(*id) || editor.review_files(*id) == Some(buffer))
+        .map(|(_, project)| project)
+        .or_else(|| super::vcs::git_project_of(editor, buffer))
 }
 
 /// The project reviews start from ([`review_project`]), refused in a prompt or outside a
