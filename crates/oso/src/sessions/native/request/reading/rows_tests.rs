@@ -2,8 +2,9 @@
 //!
 //! Must not depend on: the app; the tests give the window's size and its text.
 
+use oso_core::display_map::Block;
 use oso_core::editor::Editor;
-use oso_core::frame::FrameSize;
+use oso_core::frame::{FrameSize, PixelGrid};
 use oso_core::window::Screen;
 
 use super::*;
@@ -22,7 +23,7 @@ fn rows_in(body: &str, columns: usize, height: usize) -> Vec<Row> {
     rows::rows(
         &screen,
         &buffer.display(),
-        height,
+        (height, 1),
         &(6..6 + body.len()),
         &mut out,
     );
@@ -85,6 +86,48 @@ fn a_row_wider_than_its_window_says_so() {
     let (mut screen, mut out) = (Screen::default(), Vec::new());
     editor.screen_of(editor.window().id(), &mut screen);
     let buffer = editor.buffer(id).unwrap();
-    rows::rows(&screen, &buffer.display(), 40, &(0..body.len()), &mut out);
+    rows::rows(
+        &screen,
+        &buffer.display(),
+        (40, 1),
+        &(0..body.len()),
+        &mut out,
+    );
     assert_eq!(out.iter().map(|row| row.cells).collect::<Vec<_>>(), [102]);
+}
+
+/// With a picture above it in the window, a row is where its pixels are: those the picture pushes past
+/// the cells in view are not among them, nor is one they show in part.
+#[test]
+fn rows_below_a_picture_are_where_they_are_drawn() {
+    let body = "row\n".repeat(60);
+    for (picture, last) in [(100, 20), (105, 19)] {
+        let mut editor = Editor::default();
+        editor.set_frame_size(FrameSize {
+            rows: 40,
+            columns: 40,
+        });
+        editor.set_pixel_grid(PixelGrid::new(8.0, 10.0));
+        let id = editor.add_native_session_buffer("*claude: s*");
+        editor.show(id);
+        editor.set_wraps(id, true);
+        let above = "title\nimage\n";
+        editor.replace_native_rows(id, 0..0, &format!("{above}{body}"), &[]);
+        let block = Block {
+            line: 1,
+            height: picture,
+            key: 1,
+        };
+        assert!(editor.set_blocks(id, 1..2, &[block]));
+        let window = editor.window().id();
+        editor.scroll_view(window, -100);
+        let (mut screen, mut out) = (Screen::default(), Vec::new());
+        editor.screen_of(window, &mut screen);
+        let buffer = editor.buffer(id).unwrap();
+        let body = above.len()..above.len() + body.len();
+        rows::rows(&screen, &buffer.display(), (20, 10), &body, &mut out);
+        let at: Vec<usize> = out.iter().map(|row| row.at).collect();
+        assert_eq!(at, (12..last).collect::<Vec<_>>(), "{picture}");
+        assert_eq!(out[0].start, 0);
+    }
 }

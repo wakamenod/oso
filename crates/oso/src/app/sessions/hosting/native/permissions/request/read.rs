@@ -84,7 +84,10 @@ pub(super) fn view_of(
     rows(
         screen,
         &display,
-        uncovered(editor, native.buffer, regions),
+        (
+            uncovered(editor, native.buffer, regions),
+            editor.frame().cell_height(),
+        ),
         &body,
         &mut view.rows,
     );

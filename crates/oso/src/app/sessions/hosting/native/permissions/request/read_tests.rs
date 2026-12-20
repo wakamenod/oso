@@ -6,8 +6,9 @@
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::display_map::Block as Picture;
 use oso_core::editor::Editor;
-use oso_core::frame::{FrameSize, Way};
+use oso_core::frame::{FrameSize, PixelGrid, Way};
 use oso_core::window::{DockSlot, Screen, WindowId};
 use serde_json::json;
 
@@ -375,4 +376,60 @@ fn what_was_read_stays_read_as_the_draft_grows_and_shrinks() {
         assert_eq!(setup.reading.lines(), (2, 2), "{draft:?}");
     }
     assert!(setup.reading.allows());
+}
+
+/// With a picture of the turn's above a waiting call, as the person scrolled up to see it, the call's
+/// last rows are under the composer's float: they are not read, and nothing is allowed, until they were
+/// in view.
+#[test]
+fn rows_a_picture_above_puts_under_the_composer_are_not_read() {
+    let call: String = (0..7).map(|n| format!("echo {n}\n")).collect();
+    // Of whole rows of cells, and of some and a part of one.
+    for picture in [160, 165] {
+        let mut setup = Setup::new((30, 80), call.trim_end());
+        setup.editor.set_pixel_grid(PixelGrid::new(8.0, 10.0));
+        let its = setup.natives.map.get_mut(&KEY).unwrap();
+        let end = its.placed.end();
+        let row = "▸ Read · shot.png\n  image · shot.png\n";
+        (setup.editor).replace_native_rows(setup.transcript, end..end, row, &[(row.len(), None)]);
+        its.placed.put(0, end..end, row.len());
+        let text = setup.editor.buffer(setup.transcript).unwrap().text();
+        let label = text
+            .offset_to_point(text.to_string().find("  image").unwrap())
+            .row;
+        let block = Picture {
+            line: label,
+            height: picture,
+            key: 1,
+        };
+        assert!((setup.editor).set_blocks(setup.transcript, label..label + 1, &[block]));
+        let window = setup.carrier().unwrap();
+        setup.editor.scroll_view(window, -200);
+
+        // The call's rows that are drawn whole above the float.
+        let (id, regions) = carrier(&setup.editor, setup.transcript, DockSlot::Card).unwrap();
+        let above = super::uncovered(&setup.editor, setup.transcript, regions);
+        let mut screen = Screen::default();
+        setup.editor.screen_of(id, &mut screen);
+        let body = setup.natives.map[&KEY].part_place(Part::Body);
+        let drawn = (screen.rows().iter().enumerate())
+            .filter(|(_, row)| row.block.is_none() && body.contains(&row.start))
+            .filter(|(at, _)| {
+                let (top, height) = screen.span_px(*at..at + 1).unwrap();
+                top + i64::from(height) <= above as i64 * 10
+            })
+            .count();
+        assert!(drawn > 0 && drawn < 7, "{picture}: {drawn} of 7");
+
+        setup.seen();
+        assert!(!setup.reading.allows(), "{picture}: {drawn} of 7 drawn");
+        assert_eq!(setup.reading.lines(), (drawn, 7), "{picture}");
+        // Row by row to its end, its last row in view.
+        let allowed = (0..40).any(|_| {
+            setup.editor.scroll_view(window, 1);
+            setup.seen();
+            setup.reading.allows()
+        });
+        assert!(allowed, "{picture}: {:?}", setup.reading.lines());
+    }
 }
