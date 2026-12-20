@@ -1,6 +1,6 @@
 //! A pull request as a review compares it (ADR 0122, step 12b): what `gh` says its base and
-//! head are, their commits fetched when this clone lacks them, and the worktree its head
-//! branch is checked out in.
+//! head are, their commits fetched when this clone lacks them, and the worktree its head is
+//! checked out in.
 //!
 //! Must not depend on: `app`, `dispatch`, winit or the UI thread; this runs `gh` and git on the
 //! review's thread, and for a start in a space (ADR 0163) on `oso-review-head`, which finds
@@ -21,10 +21,10 @@
 //!   only git's own last line is shown, never a server's own error or `remote:` line.
 //! - The old side is where the head left the base (`git merge-base`), as GitHub's "Files
 //!   changed" shows it, not the base itself, which also holds the base's later changes. When
-//!   the head branch is checked out here, not a fork's, and `HEAD` holds the pull request's
-//!   head commit, the new side is the work tree, so the person's changes show; a branch behind
-//!   the pull request shows its head commit instead, so no pushed commit is hidden. Comments
-//!   go to a worktree only under the same rule, looked at no more than [`MAX_CANDIDATES`].
+//!   the head is checked out here, not a fork's, the new side is the work tree, so the person's
+//!   changes show; a branch behind the pull request shows its head commit instead, so no pushed
+//!   commit is hidden. Comments go to the worktree the same rule finds ([`pull_place`], ADR
+//!   0321, A).
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -35,7 +35,8 @@ use serde_json::Value;
 
 use super::scope::{New, ScopeError, Sides, merge_base};
 use crate::git::{GH_LIMIT, Gh, Git, GitError, Id, MAX_GH};
-use crate::git::{PullTarget, empty_hooks, list_worktrees, own_line, plain_branch, printable};
+use crate::git::{PullHead, PullPlace, PullTarget, pull_place};
+use crate::git::{empty_hooks, own_line, plain_branch, printable};
 
 /// The fields of `gh pr view --json` a review of a pull request reads.
 const SIDES_FIELDS: &str =
@@ -46,8 +47,6 @@ const MAX_TEXT: usize = 4 * 1024;
 const POLL: Duration = Duration::from_millis(50);
 /// The most bytes of a fetch's last output kept, to find git's own words in.
 const MAX_SAID: usize = 16 * 1024;
-/// The most worktrees of the head branch's name looked at, as git checks a branch out once.
-const MAX_CANDIDATES: usize = 4;
 
 /// A run of `gh` asked about pull request `number`, whose answer comes on `answer`.
 pub(super) struct Asking {
@@ -100,12 +99,12 @@ pub(crate) struct PrFound {
     pub(crate) title: String,
     /// Its head branch, anyone's words.
     pub(crate) head_branch: String,
-    /// The worktree its head branch is checked out in, holding its head commit, if one is and
-    /// it is not a fork's.
+    /// The worktree its head is checked out in, if one is and it is not a fork's.
     pub(crate) worktree: Option<PathBuf>,
-    /// Its head branch is the one checked out here, holding its head commit, so the new side
-    /// is the work tree.
+    /// That is the one the review is of, so the new side is the work tree.
     pub(crate) head_checked_out: bool,
+    /// Only the worktree's commit says so, not its branch.
+    pub(crate) by_commit: bool,
     /// Its head commit (ADR 0167).
     pub(crate) head: Id,
 }
@@ -184,15 +183,18 @@ pub(crate) enum HeadPlace {
     At(PathBuf),
     /// Its head branch is a fork's.
     Fork,
-    /// No worktree has its head branch checked out, or this clone lacks the head commit.
+    /// No worktree has it checked out, or this clone lacks the head commit.
     Nowhere,
-    /// A worktree has its head branch checked out, but none of them holds the head commit.
+    /// A worktree is on its head branch, or on one that goes there, but none of them holds the
+    /// head commit.
     NotHeld,
+    /// More than one worktree fits, and nothing says which it is.
+    Several,
 }
 
 /// Where pull request `number`'s head is checked out, holding its head commit, for a review of
-/// it to open on (ADR 0163, ADR 0321): the top of `git` itself, another worktree git lists on
-/// the head branch, or why none is. Asked of `gh` as [`resolve`] asks it, from an empty private
+/// it to open on (ADR 0163, ADR 0321): the top of `git` itself, another worktree git lists, or
+/// why none is. Asked of `gh` as [`resolve`] asks it, from an empty private
 /// directory under `state`, on the caller's thread. Nothing is fetched: a clone that lacks the
 /// head commit has no worktree holding it.
 pub(crate) fn head_worktree(
@@ -225,27 +227,32 @@ pub(super) fn head_worktree_with(
         return Ok(HeadPlace::Nowhere);
     }
     waits.go_on()?;
-    if checked_out_here(git, from, &sides)? {
-        return Ok(HeadPlace::At(git.top().to_path_buf()));
-    }
-    let here = from.target.branch.as_deref() == Some(sides.head_branch.as_str());
-    match worktree_of(git, &sides, waits)? {
-        (Some(path), _) => Ok(HeadPlace::At(path)),
-        (None, there) if here || there => Ok(HeadPlace::NotHeld),
-        (None, _) => Ok(HeadPlace::Nowhere),
-    }
+    Ok(match place(git, from, &sides, waits)? {
+        PullPlace::At { path, .. } => HeadPlace::At(path),
+        PullPlace::Nowhere => HeadPlace::Nowhere,
+        PullPlace::NotHeld => HeadPlace::NotHeld,
+        PullPlace::Several => HeadPlace::Several,
+    })
 }
 
-/// Whether the pull request's head branch, not a fork's, is the one checked out at the top of
-/// `git`, and `HEAD` holds its head commit, which this clone has: then the new side is the work
-/// tree, and comments and questions go there.
-fn checked_out_here(git: &Git, from: &PullFrom<'_>, sides: &PrSides) -> Result<bool, ScopeError> {
-    if sides.fork || from.target.branch.as_deref() != Some(sides.head_branch.as_str()) {
-        return Ok(false);
-    }
-    match git.resolve("HEAD", "commit")? {
-        Some(head_here) => holds(git, &head_here, &sides.head),
-        None => Ok(false),
+/// Where the head of `sides`, not a fork's and a commit this clone has, is checked out: the one
+/// answer a review opens by, shows its new side by and sends its comments by (ADR 0321, A).
+fn place(
+    git: &Git,
+    from: &PullFrom<'_>,
+    sides: &PrSides,
+    waits: &mut Waits<'_>,
+) -> Result<PullPlace, ScopeError> {
+    let head = PullHead {
+        branch: &sides.head_branch,
+        commit: &sides.head,
+        base: &sides.base_branch,
+    };
+    let target = from.target;
+    let asked = (target.remote.as_str(), target.branch.as_deref());
+    match pull_place(git, asked, &head, &mut || waits.go_on().is_err()) {
+        Err(GitError::Stopped) => Err(ScopeError::Stopped),
+        place => Ok(place?),
     }
 }
 
@@ -286,7 +293,18 @@ pub(super) fn resolve_with(
         }
     }
     waits.go_on()?;
-    let here = checked_out_here(git, from, &sides)?;
+    let place = match sides.fork {
+        true => PullPlace::Nowhere,
+        false => place(git, from, &sides, waits)?,
+    };
+    let (worktree, here, by_commit) = match place {
+        PullPlace::At {
+            path,
+            here,
+            by_commit,
+        } => (Some(path), here, by_commit),
+        _ => (None, false, false),
+    };
     let new = if here {
         New::WorkTree { untracked: true }
     } else {
@@ -294,20 +312,13 @@ pub(super) fn resolve_with(
     };
     let old = merge_base(git, &sides.base, &sides.head)?;
     waits.go_on()?;
-    let worktree = if sides.fork {
-        None
-    } else if here {
-        Some(git.top().to_path_buf())
-    } else {
-        // The root's own branch was looked at for `here` already.
-        worktree_of(git, &sides, waits)?.0
-    };
     let found = PrFound {
         number,
         title: sides.title,
         head_branch: sides.head_branch,
         worktree,
         head_checked_out: here,
+        by_commit,
         head: sides.head.clone(),
     };
     Ok((
@@ -388,11 +399,6 @@ fn start_gh(
 /// Whether this clone holds commit `id`.
 fn has(git: &Git, id: &Id) -> Result<bool, ScopeError> {
     Ok(git.resolve(id.as_str(), "commit")?.is_some())
-}
-
-/// Whether commit `tip` holds commit `id`: `id` is `tip` or one of its ancestors.
-fn holds(git: &Git, tip: &Id, id: &Id) -> Result<bool, ScopeError> {
-    Ok(git.is_ancestor(id.as_str(), tip.as_str())?)
 }
 
 /// The refs to fetch for the sides this clone lacks: the pull request's head, its base branch.
@@ -484,39 +490,6 @@ fn fetch_failure(said: &[u8]) -> String {
         Some(line) => printable(line, 300),
         None => "git said why only in the server's words, which oso does not show".into(),
     }
-}
-
-/// The worktree `sides`' head branch is checked out in, if git lists one that is still there
-/// and holds the pull request's head commit, at most [`MAX_CANDIDATES`] of them looked at, and
-/// none once the review stops; and whether any listed has that branch. The root is not one:
-/// whether it holds the head was asked.
-fn worktree_of(
-    git: &Git,
-    sides: &PrSides,
-    waits: &mut Waits<'_>,
-) -> Result<(Option<PathBuf>, bool), ScopeError> {
-    let listed = match list_worktrees(git) {
-        Ok(listed) => listed,
-        Err(e) => {
-            log::debug!("a review cannot list the worktrees: {e}");
-            return Ok((None, false));
-        }
-    };
-    let top = git.top();
-    let candidates: Vec<_> = (listed.into_iter())
-        .filter(|listed| !listed.bare && !listed.prunable && listed.path != top)
-        .filter(|listed| listed.branch.as_deref() == Some(sides.head_branch.as_str()))
-        .take(MAX_CANDIDATES)
-        .collect();
-    let on_branch = !candidates.is_empty();
-    for listed in candidates {
-        waits.go_on()?;
-        let tip = (listed.head.as_deref()).and_then(|head| Id::parse(head.as_bytes()));
-        if tip.is_some_and(|tip| holds(git, &tip, &sides.head).unwrap_or(false)) {
-            return Ok((Some(listed.path), true));
-        }
-    }
-    Ok((None, on_branch))
 }
 
 #[cfg(test)]

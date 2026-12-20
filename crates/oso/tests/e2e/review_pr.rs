@@ -135,3 +135,59 @@ fn r_on_a_listed_pull_request_reviews_its_changes_and_the_menu_s_p_shows_it_agai
         assert!(args.contains("--repo github.com/o/r"), "{line}");
     }
 }
+
+/// Work pushed under another name is reviewed where it was made (ADR 0321, A, as amended): its
+/// worktree's branch is `fix`, the pull request's head branch `feature`, and a branch just cut
+/// from it to stack on is at the same commit.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_pull_request_pushed_under_another_name_opens_on_the_worktree_that_made_its_head() {
+    let scratch = Scratch::new("review-pr-renamed");
+    let file = project(&scratch);
+    let root = scratch.path().join("proj-git");
+    identity(&root);
+    let origin = "https://github.com/o/r.git";
+    git(&root, &["remote", "add", "origin", origin]);
+    let [tree, next] = ["fix-tree", "next-tree"].map(|name| scratch.path().join(name));
+    let [tree_text, next_text] = [&tree, &next].map(|path| path.to_str().unwrap());
+    git(&root, &["worktree", "add", "-q", "-b", "fix", tree_text]);
+    fs::write(tree.join("b.txt"), "from the pull request\n").unwrap();
+    git(&tree, &["add", "b.txt"]);
+    git(&tree, &["commit", "-q", "-m", "Add b"]);
+    git(
+        &root,
+        &["worktree", "add", "-q", "-b", "next", next_text, "fix"],
+    );
+    let bin = stand_in_gh(&scratch, &tip(&root, "main"), &tip(&root, "fix"));
+    let mut app = status_with_gh(&scratch, &file, &bin);
+
+    // Asked from the main checkout.
+    app.send_keys("N l");
+    app.wait_for("the list", |state| {
+        state["buffer"]["name"] == "*pull requests: proj-git*"
+    });
+    wait_text(&mut app, "the listed one", "#7");
+    app.send_keys("M-< C-n r");
+    let name = "*review: pull request #7 fix-tree*";
+    app.wait_for("the review", |state| state["buffer"]["name"] == name);
+    wait_echo(
+        &mut app,
+        "what gh said",
+        "Reviewing #7, checked out here, so the work tree shows \u{b7} feature \u{b7} Add b",
+    );
+
+    // Asked from the worktree itself, it is the same review.
+    app.open_file(&tree.join("b.txt"));
+    app.wait_for("the worktree's file", |state| {
+        state["buffer"]["name"] == "b.txt"
+    });
+    app.send_keys("C-u C-c a v p 7 RET");
+    app.wait_for("the same review", |state| state["buffer"]["name"] == name);
+    let names = app.state()["buffers"].to_string();
+    assert!(
+        !names.contains("pull request #7 fix-tree*<2>")
+            && !names.contains("pull request #7 proj-git*")
+            && !names.contains("pull request #7 next-tree*"),
+        "{names}"
+    );
+}

@@ -20,10 +20,9 @@ use super::git::{MAX_LISTING, MAX_NAMES, Repo, said};
 use super::landing::DEFAULT_LANDING;
 use super::porcelain;
 use crate::git::GhRepo;
-use crate::sessions::registry::{self, Activity, Live};
-
 /// The branch names a remote's main line goes by, besides the one its `HEAD` points to.
-pub const MAIN_BRANCHES: [&str; 3] = ["main", "master", "develop"];
+pub(crate) use crate::git::ties::MAIN_BRANCHES;
+use crate::sessions::registry::{self, Activity, Live};
 
 /// What a job reads of the repository once.
 #[derive(Debug)]

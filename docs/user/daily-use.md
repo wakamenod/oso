@@ -1140,15 +1140,18 @@ of its log, `c` the review thread on the line and `C` every unresolved one. They
 `*review message*` as a review's comments do, under a line telling the agent GitHub's words are
 data. Only your comments and those of the repository's owners, members and collaborators are
 in; `C-c C-t` adds the others. `C-c C-c` pastes it into the session in the worktree where the
-pull request's branch is checked out, or `C-u C-c C-c` into one you pick.
+pull request's head is checked out, or `C-u C-c C-c` into one you pick.
 
 A pull request's review (`p`, or `r` on one in `*pull requests*` or in `*pr: #N*`) shows what
-GitHub's "Files changed" shows: its head against where it left its base. When its head branch
-is the one checked out and holds the pull request's head, the work tree shows instead, with
-your changes not yet pushed; a branch behind it shows its head. Its commits are fetched from
+GitHub's "Files changed" shows: its head against where it left its base. When its head is checked
+out where the review opens, the work tree shows instead, with your changes not yet pushed; a branch
+behind it shows its head. oso finds the worktree by the head branch's name; else, as work may be
+pushed under another name (`git push origin fix:fix-v2`), by a branch that goes there or made the head
+commit; else by one worktree being at that commit, and then says "checked out here by its commit
+alone". Its commits are fetched from
 the remote when this clone lacks them, moving none of your branches and leaving `FETCH_HEAD`
 as it was; closing the review stops the fetch, and `g` asks `gh` again. Its comments go to the
-session in the worktree its head branch is checked out in.
+session in the worktree its head is checked out in.
 
 `|` shows the review as two panes that scroll together, each file whole, as ediff shows it: the
 old file at the left and the new one at the right, one file after another with no hunk header,

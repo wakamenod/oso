@@ -21,6 +21,8 @@ use crate::git::{Gh, GhRepo, Git, Id, PullTarget};
 use crate::review::scope::{New, ScopeError, Sides};
 use crate::review::tests::{Repo, SH_CAT, StandIns, Template};
 
+mod place;
+
 /// A repository, a stand-in `gh` that answers `pr view` with `view.json`, and the empty
 /// directories it and git run with. While `view.hold` is there, for at most 30 s, `gh` holds
 /// its answer; it marks `answered` as it gives it.
@@ -196,6 +198,13 @@ fn tip(repo: &Repo, revision: &str) -> String {
         .to_owned()
 }
 
+/// A commit past `revision` that no branch made nor holds, as one only fetched is.
+fn past(repo: &Repo, revision: &str) -> String {
+    let tree = format!("{revision}^{{tree}}");
+    let made = repo.git(&["commit-tree", &tree, "-p", revision, "-m", "pushed"]);
+    String::from_utf8(made).unwrap().trim().to_owned()
+}
+
 fn id(text: &str) -> Id {
     Id::parse(text.as_bytes()).unwrap()
 }
@@ -270,7 +279,7 @@ fn comments_go_to_the_worktree_the_head_branch_is_checked_out_in_holding_its_hea
     assert_eq!(found.worktree, None);
     // A branch of that name at a commit that does not hold the pull request's head is
     // another branch too.
-    bench.answer(7, &base, &base, "feature", false);
+    bench.answer(7, &base, &past(&bench.repo, "feature"), "feature", false);
     let (_, found) = bench.resolve(7, "origin").unwrap();
     assert_eq!(found.worktree, None);
 }
@@ -564,7 +573,7 @@ fn a_start_in_a_space_finds_the_worktree_holding_the_head_before_opening() {
     bench.answer(7, &base, &head, "feature", true);
     assert_eq!(bench.head_worktree(7), HeadPlace::Fork);
     // The worktree of that branch does not hold a head past it.
-    bench.answer(7, &base, &base, "feature", false);
+    bench.answer(7, &base, &past(&bench.repo, "feature"), "feature", false);
     assert_eq!(bench.head_worktree(7), HeadPlace::NotHeld);
     // A head this clone lacks is checked out nowhere.
     bench.answer(7, &base, &"f".repeat(40), "feature", false);

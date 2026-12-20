@@ -250,6 +250,7 @@ fn what_is_said_of_a_pull_request_puts_its_escaped_title_last() {
         head_branch: branch.into(),
         worktree: None,
         head_checked_out,
+        by_commit: false,
         head: crate::git::Id::parse(&[b'a'; 40]).unwrap(),
     };
     assert_eq!(
@@ -284,6 +285,15 @@ fn what_is_said_of_a_pull_request_puts_its_escaped_title_last() {
     assert!(
         found_said(&found("Add b", "feature", true), why)
             .starts_with("Reviewing #7, checked out here, so the work tree shows \u{b7} ")
+    );
+    // Told by its commit alone, it says so.
+    let by_commit = crate::review::pr::PrFound {
+        by_commit: true,
+        ..found("Add b", "feature", true)
+    };
+    assert_eq!(
+        found_said(&by_commit, None),
+        "Reviewing #7, checked out here by its commit alone, so the work tree shows \u{b7} feature \u{b7} Add b"
     );
     let said = fetching_said(7, "up\u{1b}[31mstream");
     assert!(!said.contains('\u{1b}'), "{said:?}");

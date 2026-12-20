@@ -1,6 +1,7 @@
 # 0321. A review's source is its root
 
-- Status: Accepted (the author, 2026-12-18, through the space's orchestrator)
+- Status: Accepted (the author, 2026-12-18, through the space's orchestrator); "The head's worktree by
+  its commit, as amended" (2026-12-20)
 - Date: 2026-12-18
 
 ## Context
@@ -86,7 +87,8 @@ under review shows, read-only.
 ### A: a pull request's review opens on its head's worktree
 
 - **Every person's open of a pull request's review** looks first for the worktree its head is
-  checked out in, as review-start's `p` does (ADR 0163, `oso-review-head`): the review menu's `p`,
+  checked out in (which one that is: "The head's worktree by its commit, as amended"), as
+  review-start's `p` does (ADR 0163, `oso-review-head`): the review menu's `p`,
   `r` in a pull request's buffer and in `*pull requests*`, and review-start's `p` as before. Found
   and trusted, the review opens on that worktree's project, so its new side is that work tree and
   `RET` goes into it.
@@ -189,3 +191,46 @@ thread), the jump's choice (`app/reviews/visit.rs`), the slot's first buffer and
   open): it would also fix reviews saved on the main checkout, but changes a review's identity
   (its saved file is named by root and scope) and its thread mid-life. Left for later.
 - **`.` in a space start offering the worktrees when none is selected:** not chosen.
+
+## The head's worktree by its commit, as amended (2026-12-20)
+
+A worktree counted as the head's only if its branch had the name of the pull request's head branch.
+Work pushed under another name, as `git push origin fix:fix-v2` does, was then found in no worktree
+though its `HEAD` was the head commit: the review opened on the main checkout, and the language server
+there knew nothing the pull request adds. The author, 2026-12-20, asked that the review open on the
+worktree that holds the head.
+
+**Which worktree it is**, the first of these that one fits. The main checkout counts as any other:
+
+1. **By name**, as before: it is on the pull request's head branch, and its `HEAD` holds the head commit.
+2. **By its branch, at the head:** its branch goes to the head branch, as its upstream or its push
+   target, and was not cut from it; or the head commit was made on it, as its reflog says. Its `HEAD` is
+   the head commit. This is how a space's pull request is tied to a worktree
+   ([ADR 0243](0243-a-spaces-pull-requests.md), "Tied without the name, as amended").
+3. **By its branch, past the head:** the same, and its `HEAD` holds the head commit, with commits not
+   pushed yet.
+4. **By its commit alone:** its `HEAD` is the head commit. Only where exactly one worktree's is, and that
+   is not on the branch the pull request merges into. The echo area then says so: "Reviewing #N, checked
+   out here by its commit alone, so the work tree shows".
+
+- **Where several fit 2, or 3:** the root the review is asked on, if it is one of them; else the one whose
+  branch goes to the head branch; else none.
+- **A branch on the head branch's name that does not hold the head** gives way to one that fits 2 to 4.
+  With none, "head is not in the worktree of its branch", also for a branch that goes to the head branch.
+- **A head that is a main line,** as in a pull request of `develop` into `main`, is found by name only:
+  every worktree just cut from it is at its commit. Main lines are `main`, `master`, `develop` and what
+  the remote's `HEAD` names; the landing branches set in `config.toml` are not asked here.
+- **A fork's** is found in no worktree, as before.
+- **Where git cannot say** what the branches go to or made, 1 and 4 alone are asked.
+- **One answer for all:** the look before an open, the review's own new side, where its comments and
+  questions go, and where a pull request's checks and threads are sent from `*pr: #N*` (ADR 0127, step
+  6b) use the same function, so a review opened on the worktree found shows that work tree.
+- **Alternatives:**
+  - Any worktree whose `HEAD` holds the head commit: a branch stacked on the pull request's holds it too,
+    and the review would show that branch's work as the pull request's.
+  - The bare commit before the branch: a branch just cut from the head to stack on it is at the same
+    commit, and comments would go to its session.
+- **Tests:** each of the four; a stacked branch at the head and past it; two that fit; a detached `HEAD`;
+  the base branch at the head; a main line as the head; a fork; a named branch behind; the same place
+  from the main checkout and from the worktree; `*pr: #N*`'s message; and a flow where `r` opens on a
+  worktree whose branch has another name.

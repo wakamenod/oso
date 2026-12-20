@@ -91,6 +91,9 @@ pub(super) fn found_said(found: &PrFound, why: Option<&str>) -> String {
     let title = one_line(&row_text(&found.title), MAX_NAME);
     let branch = one_line(&row_text(&found.head_branch), MAX_NAME);
     let shown = match why {
+        _ if found.head_checked_out && found.by_commit => {
+            "checked out here by its commit alone, so the work tree shows".to_owned()
+        }
         _ if found.head_checked_out => "checked out here, so the work tree shows".to_owned(),
         Some(why) => format!("its head commit shows, as its {why}"),
         None => "its head commit shows".to_owned(),

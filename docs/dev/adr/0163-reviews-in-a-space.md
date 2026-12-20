@@ -209,7 +209,8 @@ Reviewing several repositories at once is out of scope: one repository at a time
 - Only `review-start`'s `p` finds the head's worktree; the review menu's `p` opens as before.
 - `p`: before the review opens, `oso-review-head` asks `gh` for the pull request as the review's
   thread does (`review::pr::head_worktree`), and git for the worktree on its head branch holding
-  its head commit, or the root itself; nothing is fetched. The echo area says "Finding #N's
+  its head commit, or the root itself (since 2026-12-20 also one whose branch has another name, ADR
+  0321, "The head's worktree by its commit, as amended"); nothing is fetched. The echo area says "Finding #N's
   worktree…" meanwhile. The review opens on that worktree's project, else, as on any failure, on
   the main checkout's, where its own reading says why. `gh` runs twice, once here and once in
   the review. A new start stops a look still running, and its root is revoked as its project
