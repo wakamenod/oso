@@ -276,10 +276,14 @@ fn an_ampersand_still_narrows_by_mode_and_shows_why() {
 
 #[test]
 fn a_recent_file_is_drawn_name_first_and_a_match_before_its_place_shows_it_whole() {
-    let mut editor = editor(140);
-    open(&mut editor, "/home/me/work/weather/src/rain.rs", WEATHER);
     let recent = "/home/me/work/weather/docs/design.md";
-    editor.remember_recent_files([PathBuf::from(recent)]);
+    let mut editor = remembering(140, &[recent]);
+    let root = at("/home/me/work/weather");
+    open(
+        &mut editor,
+        &at("/home/me/work/weather/src/rain.rs"),
+        Some(&root),
+    );
     assert_eq!(said(&mut editor, "design.md"), "weather/docs · not open");
     let mut dispatcher = Dispatcher::new();
     send(&mut dispatcher, &mut editor, "C-x b w o r k");
@@ -292,7 +296,7 @@ fn a_recent_file_is_drawn_name_first_and_a_match_before_its_place_shows_it_whole
     assert_eq!(text, "~/work/weather/docs/design.md");
     send(&mut dispatcher, &mut editor, "RET");
     let asked = editor.take_asked_visits();
-    assert_eq!(asked[0].path, Path::new(recent));
+    assert_eq!(asked[0].path, Path::new(&at(recent)));
 }
 
 #[test]
