@@ -64,7 +64,8 @@ pub(crate) struct Hosted {
     pub float: bool,
     /// What OSC 133's marks say of its prompt, for the floating terminal's `cd` (ADR 0202).
     pub prompt: PromptMarks,
-    /// The floating terminal's `cd` was asked of it: where it started counts no more.
+    /// The floating terminal's `cd` was asked of it, or it was carried over a restart, where its
+    /// shell may have moved: where it started counts no more.
     pub cd_asked: bool,
     /// The shell it started, once it did; none for one carried over a restart.
     pub shell: Option<PathBuf>,

@@ -385,6 +385,11 @@ impl App {
 
     /// What the state says of the carried terminal `buffer`.
     fn terminal_state(&self, buffer: BufferId, exported: &Exported, item: usize) -> TerminalState {
+        let session = self.carried_session_state(buffer);
+        // A session says its own directory, which its terminal stands in (ADR 0141).
+        let directory = (self.editor.buffer(buffer))
+            .filter(|_| session.is_none())
+            .and_then(|b| b.directory().map(std::path::Path::to_path_buf));
         TerminalState {
             item,
             snapshot: exported.encoding == oso_term::Encoding::Snapshot,
@@ -396,7 +401,7 @@ impl App {
             agent_reads: self.editor.buffer(buffer).is_some_and(|b| b.agent_reads()),
             char_mode: self.dispatcher.terminal_input(buffer)
                 == crate::terminal::route::Input::Char,
-            session: self.carried_session_state(buffer),
+            session,
             shell: Some(
                 self.terminals
                     .map
@@ -405,6 +410,7 @@ impl App {
             ),
             float: (self.terminals.map.get(buffer)).is_some_and(|hosted| hosted.float),
             float_side: self.float_side_key(buffer),
+            directory,
         }
     }
 

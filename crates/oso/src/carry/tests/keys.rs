@@ -255,6 +255,7 @@ fn add_terminal(state: &mut Value) {
         shell: Some(false),
         float: true,
         float_side: Some("plain".to_owned()),
+        directory: Some(PathBuf::from(absolute("/fixture/notes"))),
     })
     .unwrap();
     terminals::add(state, vec![entry], 4300, &[4000]);

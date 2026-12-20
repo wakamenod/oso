@@ -169,7 +169,13 @@ Each passage stays in its ADR as written; what holds now follows it.
   own terminal's prompts.
 - A buffer's own directory is not carried over a restart. A terminal carried back stands where
   the buffer shown when it came back stands, and its program's next OSC 7 gives its prompts
-  their place again; files, listings and sessions work theirs out anew.
+  their place again; files, listings and sessions work theirs out anew. As amended (the author,
+  2026-12-20): a restart carries the directory oso started a terminal in, so the terminal stands
+  there again, and a process started from it starts there. What its program said is not carried,
+  and still never chooses where a process starts. A state from before, or one whose directory is
+  no absolute path, leaves the terminal as above. The first `C-~`
+  ([ADR 0202](0202-the-floating-terminal-as-the-authors-popterm.md)) after a restart types its `cd`
+  even to where the terminal started, as its shell may have moved since.
 - `oso-platform` gains a small module and one `unsafe` call.
 - The tests: oso-core's for each kind of buffer, inheritance, moves and the selection; the
   dispatcher's for `C-x C-f RET` listing the directory, a terminal and `*scratch*`; the host's for

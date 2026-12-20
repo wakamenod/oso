@@ -106,10 +106,16 @@ fn the_floating_terminal_shows_hides_moves_and_its_buffer_goes_when_its_shell_ex
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn the_floating_terminal_and_its_place_go_on_over_oso_restart() {
-    let (_scratch, mut old) = start("terminal-float-restart");
+    let scratch = Scratch::new("terminal-float-restart");
+    let config = scratch.write("config.toml", CONFIG.as_bytes());
+    // Its shell starts in a directory oso does not start in.
+    let file = scratch.write("work/notes.txt", b"notes\n");
+    let mut old = App::start_with_config(Some(&file), scratch.path(), &config);
+    old.wait_until_ready();
     show_float(&mut old);
     old.send_keys("C-M-p");
     assert_eq!(terminal(&old.state())["float"], "bottom");
+    type_line(&mut old, "cd /");
     type_line(&mut old, "echo before-restart");
     wait_for_row(&mut old, "before-restart");
     let before = sockets();
@@ -131,6 +137,27 @@ fn the_floating_terminal_and_its_place_go_on_over_oso_restart() {
     assert!(shows_row(&state, "before-restart"));
     type_line(&mut new, "echo after-restart");
     wait_for_row(&mut new, "after-restart");
+    // It stands where it started, not where oso did (ADR 0141), as a prompt for a path says.
+    new.send_keys("C-`");
+    new.send_keys("C-M-`");
+    assert_eq!(new.state()["buffer"]["name"], NAME);
+    new.send_keys("C-x C-f");
+    let state = new.wait_for("the prompt", |state| {
+        state["prompts"][0]["text"].is_string()
+    });
+    let work = scratch.path().join("work");
+    assert_eq!(
+        state["prompts"][0]["text"],
+        format!("{}/", work.display()).as_str()
+    );
+    new.send_keys("C-g");
+    new.send_keys("C-M-`");
+    // Its shell moved before the restart, so C-~ types the cd even to where it started.
+    assert_eq!(new.state()["buffer"]["name"], "notes.txt");
+    new.send_keys("C-~");
+    assert_eq!(new.state()["float"]["shown"], true);
+    type_line(&mut new, "echo \"in:${PWD##*/}\"");
+    wait_for_row(&mut new, "in:work");
 }
 
 #[test]
