@@ -190,8 +190,7 @@ impl Editor {
     }
 
     /// Lays the frame out again if the gutter's width changed, as when the line count gains
-    /// a digit by an edit, a load or another buffer shown, or line numbers were turned on, or a
-    /// window came to show a page or stopped (ADR 0314).
+    /// a digit by an edit, a load or another buffer shown, or line numbers were turned on.
     /// Returns whether it did, so a frame is drawn.
     pub fn fit_gutter(&mut self) -> bool {
         // As the layout gives it: none in a window too narrow for it and a column of text.
@@ -205,7 +204,7 @@ impl Editor {
                 columns: regions.area().columns,
             };
             frame::fitting_gutter(room, self.gutter_columns(window)) != regions.gutter.columns
-        }) || self.headers_changed();
+        });
         if !changed {
             return false;
         }
@@ -214,27 +213,6 @@ impl Editor {
         // and the rest waits for the job (ADR 0103).
         self.lay_out(size);
         self.frame != before
-    }
-
-    /// Whether a tiled window shows a page and has a header row, or shows none and has no header
-    /// row though it has room for one, under the header layout (ADR 0314).
-    fn headers_changed(&self) -> bool {
-        if self.frame.line() != frame::WindowLine::Header {
-            return false;
-        }
-        let pages = self.page_windows();
-        (self.windows[..self.tiled_count()].iter()).any(|window| {
-            let Some(regions) = self.frame.regions(window.id()) else {
-                return false;
-            };
-            let headed = regions.header.rows > 0;
-            if pages.contains(&window.id()) {
-                headed
-            } else {
-                let room = regions.outer().rows >= 2 && window.docked().is_none();
-                room && !headed
-            }
-        })
     }
 
     /// Fills in the gutter's rows in view of the tiled window `id`, as `screen` shows them

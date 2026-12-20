@@ -66,17 +66,6 @@ impl Editor {
         self.frame.cards().is_some() && self.set_frame_size(self.frame.size())
     }
 
-    /// The tiled windows that show a page, which have no header (ADR 0314); none under the
-    /// modeline layout.
-    pub(super) fn page_windows(&self) -> Vec<WindowId> {
-        if self.frame.line() != WindowLine::Header {
-            return Vec::new();
-        }
-        let tiled = self.windows[..self.tiled_count()].iter();
-        let pages = tiled.filter(|window| self.shown(window).is_page());
-        pages.map(Window::id).collect()
-    }
-
     /// Takes where the frame's cells are on the surface, `grid`, from the host, which draws
     /// them: a window's rows are placed in its cell's height (ADR 0246). Cheap, so the host
     /// gives it with each frame. Where a cell's width or a scaled cell's changed, the windows
@@ -117,8 +106,6 @@ impl Editor {
                 .find_map(|&(other, gutter, _)| (other == id).then_some(gutter))
                 .unwrap_or(0)
         });
-        // A page fills its window, with no header above it (ADR 0314).
-        self.frame.drop_headers(&self.page_windows());
         // Docked windows take their rows from the windows they are docked in (ADR 0170).
         self.lay_out_docks();
         // The selected window always has cells: the side window gives them up first.

@@ -56,7 +56,7 @@ pub(super) use capture::NotCaptured;
 pub(super) use images::{ImageDrawn, ImageShows};
 pub(super) use pages::PageDrawn;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-pub(super) use pages::{Corner, PageAsk, PageDress, PageShows, PageTell, page_dresses};
+pub(super) use pages::{PageAsk, PageDress, PageShows, PageTell, page_dresses};
 #[cfg(any(unix, windows))]
 pub(super) use thumbs::THUMB_IDS;
 pub(super) use thumbs::{Room, ThumbDrawn, block_key, grid_key, room_of, rooms_of};
@@ -202,7 +202,7 @@ pub(super) fn with_frame<R>(
     let feet = tiled::footer::rows(editor, natives, &mut room.feet);
     let foot_lines = tiled::footer::lines(&feet, &mut room.feet);
     let windows = editor.frame().windows();
-    let mut spans = tiled::spans_of(windows, statuses, &cells.windows, &empty, &mut room);
+    let mut spans = tiled::spans_of(editor, windows, statuses, &cells.windows, &empty, &mut room);
     tiled::composer::said::mark(editor, natives, &cells.windows, &mut spans.1);
     let said = tiled::composer::said::rows(editor, natives);
     let said_lines = tiled::composer::said::lines(&said);
@@ -313,7 +313,7 @@ pub(super) fn with_frame<R>(
     });
     tiled::composer::give_way(&mut list);
     let pages = (&cells.pages[..], &mut cells.covered);
-    let (result, panes) = pages::then_draw((editor, statuses), pages, list, draw);
+    let (result, panes) = pages::then_draw(editor, pages, list, draw);
     cells.panes = panes;
     cells.copy_labels = reuse(copy_labels);
     (cells.grid_rows, cells.grids) = (reuse(grid_rows), grids);

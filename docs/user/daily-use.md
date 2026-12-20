@@ -1999,20 +1999,30 @@ window_line = "modeline"  # "header", at the top, by default
   warning counts.
 
 The modeline says the same in one row at the bottom, in its own order, cut at its end when the
-window is narrow. A window that shows a web page has no
-header: the page fills it. Floats and the minibuffer's completion stay clear of the headers on
+window is narrow. Floats and the minibuffer's completion stay clear of the headers on
 the top row. A change applies at once.
 
-What a web page's header would say is drawn over the page, in a chip. While you are in its
-window, the chip at its top right says oso's own marks (`Agent`, `● REC`, the sessions that need
-you, `⚠ Agent asks · C-c C-j`), then the page's state: whether it is secure, its site, its path
-and its title, how far it has loaded, where your keys go, its zoom and its downloads, then the
-space. On a narrow page it leaves out what there is no room for, and whether the page is secure
-last of all. A site is never cut, as a part of its name could read as another site: `…` in its
-place says that it had no room. The modeline does the same. A page in a window you are not in
-shows its name at its top left, or `…` where that has no room, and is dimmed as other windows are. Clicks, the wheel and typing go through the chips to the page. When you show
-one page in two windows, one has the page and the other a dimmed picture of it, with the same
-chip, "Shown in another window." below it, and the picture below that.
+A window that shows a web page has a header too, which says other things:
+
+```
+ https  github.com /org/repo/pull/12  Fix the parser ──────  loading 40% · page  120%  oso
+```
+
+- **In the pill,** what oso vouches for: whose page it is when an agent has to do with it (`agent`,
+  `lent` or `read`), whether it is secure (`https`, or in the warning colour `not secure`,
+  `certificate refused`, `failed` or `ended`), and its site.
+- **After it, dimmed,** what the page wrote: its path and its title.
+- **At the right,** for the window you are in: oso's own marks, how far the page has loaded, where
+  your keys go and the downloads; the zoom; and the space.
+- **A narrow window** drops the space, the path, the title, the downloads' percent and the zoom,
+  then the site, and the rest after that. Whether the page is secure always stays. A site is never
+  cut, as a part of its name could read as another site: `…` in its place says that it had no room.
+  The modeline does the same.
+- **A page in a window you are not in** keeps its pill, its path and its title.
+
+A page cannot draw on its header. It can draw one that looks like it at its own top, so look at
+the row above. When you show one page in two windows, one has the page and the other a dimmed
+picture of it, under the line "Shown in another window.".
 
 ## Messages as toasts
 
@@ -2041,11 +2051,10 @@ bottom of the window, or at its top while the cursor is on its last row, and wha
 method composes shows there too.
 
 While the window you type in shows a web page, a message or the keys you are typing show in the
-same small toasts over the page, which keeps working, and the frame's warnings start the chip at
-its top right; find in page, and any other question of one row, reads in a card at the page's
-bottom. On a narrow page the card cuts its label and leaves the keys out; a yes or no question
-that does not fit there whole opens as a float, and the page stays still until you answer. A
-change applies at once.
+same small toasts over the page, which keeps working; find in page, and any other question of
+one row, reads in a card at the page's bottom. On a narrow page the card cuts its label and
+leaves the keys out; a yes or no question that does not fit there whole opens as a float, and
+the page stays still until you answer. A change applies at once.
 
 ## The keys after a prefix
 
@@ -2310,12 +2319,12 @@ that scrolls on its own, or the whole page. A site's own keys on these letters, 
 GitHub's `j` and `k`, reach it after `C-q`. `C-x`, `M-x`, `C-c`, `C-g`, `C-u`, `C-h` and the keys of
 [the size of the text](#the-size-of-the-text) are always oso's.
 
-A page has no header: its state shows in the chip at its top right, or on its modeline with
-`[ui] window_line = "modeline"` (see [The header at the top](#the-header-at-the-top)). The
-selected page's state ends with where your keys go: `field` while you type in a field of
-the page, `page` while the keys above work, `oso` while a prompt, link hints, a menu or a key
-sequence of oso's takes them, and `C-q` after `C-q`. To leave a field, press `ESC`; if the page
-uses `ESC` itself there, as to close its own menu, press `C-g`.
+A page's state shows in its window's header, or on its modeline with `[ui] window_line =
+"modeline"` (see [The header at the top](#the-header-at-the-top)). In the window you are in, it
+says where your keys go: `field` while you type in a field of the page, `page` while the keys
+above work, `oso` while a prompt, link hints, a menu or a key sequence of oso's takes them, and
+`C-q` after `C-q`. To leave a field, press `ESC`; if the page uses `ESC` itself there, as to
+close its own menu, press `C-g`.
 
 A find marks every match and scrolls to the current one as you type. `C-s` and `C-r` go to the
 next match and the one before, `RET` stops there with the match selected, and `C-g` scrolls back

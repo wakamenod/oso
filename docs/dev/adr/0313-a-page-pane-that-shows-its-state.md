@@ -5,7 +5,9 @@
   "The chip over a page's picture, as amended" (2026-12-19);
   "A site is never cut, as amended" (2026-12-20);
   amended by 0323 (under `[ui] messages = "toast"`, a selected
-  page's messages, tells and one-row asks are chips over it, and its warnings start its chip)
+  page's messages, tells and one-row asks are chips over it, and its warnings start its chip) and
+  0328 (a header row in place of the status chip, the name pill and the picture's chip; a page is
+  not dimmed)
 - Date: 2026-12-13
 
 ## Context

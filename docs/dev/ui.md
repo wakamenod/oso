@@ -107,27 +107,28 @@ top rows take clicks as any other row does
   modeline between stacked windows. Tests without a surface keep the one grid.
 - With `[ui] window_line = "header"`, the default since ADR 0300's PR 3, each window's status
   row is its first row, `WindowRegions::header`, above its gutter and text, and docked windows
-  lie under the host's text. Stacked windows are parted by the lower one's header. A window
-  that shows a page has none, its text taking the row (ADR 0314). `FrameLayout::tiled`, where
-  floats go, then leaves the top row's headers out instead of the bottom row's modelines.
+  lie under the host's text. Stacked windows are parted by the lower one's header.
+  `FrameLayout::tiled`, where floats go, then leaves the top row's headers out instead of the
+  bottom row's modelines.
   `"modeline"` keeps the row at the bottom. The config's default is the header; oso-core's
   `WindowLine::default()` stays the modeline, so a test lays windows out as before unless it
-  asks for headers, as the text-grid snapshots do. What a page's header would say is drawn
-  over the page instead (ADR 0313, L3, as amended): the selected page's status chip, at its top
-  right, says the frame's marks (`Agent` or `⚠ Agent asks · C-c C-j`, `● REC`, the sessions'
-  `⚠`/`●`), the whole page line and the space; a page not selected has its name pill at its top
-  left, and is dimmed by `[ui] inactive_dim`. The warnings are on the echo row, or under
-  `[ui] messages = "toast"` first in the selected page's chip. On a narrow page the chip's parts
-  give way whole, whether the page is secure last of all. The site there and in the modeline, and
-  the name in the pill, show whole or as `…`, never in part, which could be another site's name
-  (ADR 0313, "A site is never cut, as amended"). A window that shows the page's picture,
-  as another has its view, has the same chip, which oso draws itself (`app/draw/pages/elsewhere.rs`),
-  then "Shown in another window." on its second row and the picture below. After each
-  frame, `app/draw/pages/dress.rs` reads them from the frame's statuses, and
-  `app/browser/pages/dress.rs` draws the chips in oso's font (`dress/chips.rs`) and gives
-  them, and the dim, to the page's `ChildView`, whose overlay view, just above the page's view,
-  takes no event (`oso-platform`'s `window/appkit/overlay.rs`). Under `"modeline"` a page keeps
-  its modeline and has no chip.
+  asks for headers, as the text-grid snapshots do.
+- A window that shows a page has a header as any other, selected or not, so a page is never laid
+  out again at a selection (ADR 0328). `app/draw/tiled/header/page.rs` fits it: the security and
+  the site in the pill, the path and the title after it, and at the right the frame's marks, how
+  far it has loaded, where the keys go, the downloads, the zoom and the space. On a narrow page the
+  parts give way whole, but for the path and the title, which are cut first; whether the page is
+  secure never goes. The site there and in the modeline shows whole or as `…`, never in part, which
+  could be another site's name (ADR 0313, "A site is never cut, as amended"). `Status` holds the
+  whole page line under a header, and the line fitted to the row under a modeline.
+- A window that shows a page's picture, as another window has its view, has "Shown in another
+  window." on its first row and the picture below.
+- What is over a live page is on an overlay view just above the page's view, which takes no event
+  (`oso-platform`'s `window/appkit/overlay.rs`): the dim of a page not in use, by `[ui]
+  inactive_dim`, and under `[ui] messages = "toast"` the selected page's message, tell and ask line.
+  After each frame, `app/draw/pages/dress.rs` reads them from the frame's statuses, and
+  `app/browser/pages/dress.rs` draws the chips in oso's font (`dress/chips.rs`) and gives them to
+  the page's `ChildView`.
 - With two windows or more, each window not in use has its text, gutter, sign column,
   placeholder, footer, pictures and modeline dimmed `[ui] inactive_dim` of the way toward their
   paper, 0.12 by default (ADR 0298). In use are the selected window, or the one beneath a
@@ -1218,10 +1219,10 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
   - isearch and query-replace read in the search card, one row at the window's bottom, or at its
     top while the primary cursor is on the last row; an input method composes there, and a
     message leaves it. In a narrow window isearch's label gives way to what was typed.
-  - Over a selected web page the toasts are native chips on the live page, and the frame's
-    warnings start its status chip. An ask of one row, as find in page, and a search read on the
-    ask line, a chip at the page's bottom. On a page under 48 columns the line cuts a label and
-    names no keys, and a question it does not hold whole is a float
+  - Over a selected web page the toasts are native chips on the live page. An ask of one row, as
+    find in page, and a search read on the ask line, a chip at the page's bottom. On a page
+    under 48 columns the line cuts a label and names no keys, and a question it does not hold
+    whole is a float
     ([ADR 0323](adr/0323-a-selected-pages-tells-and-asks-on-its-overlay.md)).
   - `get-state`'s `echo`, the agent channel and what is withheld around a secret buffer are as
     with the line. Below, "the echo area" is also what stands for it under toasts.
@@ -1297,8 +1298,8 @@ plan.txt        2 days ago  exit      420 B  not open         /home/me/notes/pla
     end first), the mode, the server's state, the region's size and the position, in that
     order, then cuts the name in its middle, keeping its extension (`minibuffer::cut_middle`).
   - A window not selected keeps its warnings, its pill and its error and warning counts.
-  - A window that shows a page has no header (ADR 0314): its chip over the page says what the
-    header would; see "Windows" above.
+  - A window that shows a page has a header of its own parts and order (ADR 0328); see "Windows"
+    above.
 - The region's size, `2L 7c`, while the selected window's region shows: the primary region's
   lines touched and characters, from the rope in logarithmic time (`Status::region`). It
   follows the position in the header and the state in the modeline, so a narrow row loses it

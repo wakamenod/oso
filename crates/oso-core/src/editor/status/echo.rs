@@ -73,17 +73,13 @@ impl Editor {
         (composed, Kind::Other)
     }
 
-    /// Whether the echo row has the frame's warnings for `window`, showing `buffer` in
-    /// `regions`: where it has no status row of its own and is not docked, but for a page under
-    /// toasts, whose status chip starts with them (ADR 0323, Q1).
+    /// Whether the echo row has the frame's warnings for `window` in `regions`: where it has no
+    /// status row of its own and is not docked.
     pub(in crate::editor) fn warnings_on_echo_row(
-        &self,
         window: &crate::window::Window,
-        buffer: &crate::buffer::Buffer,
         regions: &crate::frame::WindowRegions,
     ) -> bool {
-        let on_chip = self.toasts && buffer.is_page();
-        regions.header.rows == 0 && window.docked().is_none() && !on_chip
+        regions.header.rows == 0 && window.docked().is_none()
     }
 
     /// The cell where text is composed in isearch, after the search string, or the line's last

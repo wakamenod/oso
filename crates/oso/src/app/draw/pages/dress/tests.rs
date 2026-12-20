@@ -1,12 +1,11 @@
-//! Tests of what is drawn over a web page's view (ADR 0313, as amended): the selected page's
-//! chip, its page line after the frame's marks, a page not selected with its name pill and its
-//! dim, oso's words on a page that is not secure, and nothing under the modeline layout.
+//! Tests of what is drawn over a web page's view (ADR 0313, ADR 0323): the dim of a page in a
+//! window not in use, and the selected page's message, tell and one-row ask.
 //!
 //! Must not depend on: the browser or the window layer; a frame only reads the editor's state.
 
 use oso_core::buffer::{PageKeys, PageLine, PageSecurity, Replacement};
 use oso_core::display_map::Preedit;
-use oso_core::editor::{AgentChannel, DictationMark, Editor};
+use oso_core::editor::Editor;
 use oso_core::frame::{Cards, CellRect, FrameSize, PixelGrid, Way, WindowLine};
 use oso_core::minibuffer::Kind;
 use oso_core::window::WindowId;
@@ -15,7 +14,7 @@ use oso_render::Face;
 use super::super::super::tiled::statuses_into;
 use super::super::super::toast::under_a_chip;
 use super::super::super::{Cells, with_panes};
-use super::{Corner, PageDress, name_pill, page_dresses};
+use super::{PageDress, page_dresses};
 
 /// A frame of 160 columns under `line`, a file's window on the left and a page's on the right,
 /// the page's selected if `page_selected`: the editor, and the page's window.
@@ -68,91 +67,17 @@ fn text(spans: &[(String, Face)]) -> String {
 }
 
 #[test]
-fn the_selected_page_s_chip_says_its_whole_line_at_its_top_right() {
-    let (editor, page) = frame(WindowLine::Header, true, PageSecurity::Https);
-    let dresses = dresses(&editor, 0.12);
-    assert_eq!(dresses.len(), 1, "the file's window has none");
-    let dress = &dresses[0];
-    assert_eq!(dress.window, page);
-    assert!(!dress.dimmed, "in use");
-    let (corner, spans) = dress.chip.as_ref().unwrap();
-    assert_eq!(*corner, Corner::TopRight);
-    assert_eq!(text(spans), "https  example.com/a/b  A title  page  120%");
-    // The path and the title dim, as the modeline draws them.
-    let face_of = |part: &str| {
-        spans
-            .iter()
-            .find(|(text, _)| text.contains(part))
-            .unwrap()
-            .1
-    };
-    assert_eq!(face_of("example.com"), Face::Float);
-    assert_eq!(face_of("/a/b"), Face::Prompt);
-    assert_eq!(face_of("A title"), Face::Prompt);
-    assert_eq!(face_of("https"), Face::Float);
-}
-
-#[test]
-fn the_selected_page_s_chip_carries_the_frame_s_marks_first() {
-    let (mut editor, _) = frame(WindowLine::Header, true, PageSecurity::Https);
-    editor.set_agent_channel(AgentChannel::Connected);
-    editor.set_dictation_mark(DictationMark::Recording);
-    let dresses = dresses(&editor, 0.0);
-    let (_, spans) = dresses[0].chip.as_ref().unwrap();
-    let said = text(spans);
-    assert!(
-        said.starts_with("Agent  ● REC  https  example.com"),
-        "{said:?}"
-    );
-    assert!(said.contains("● REC"), "{said:?}");
-    assert!(said.ends_with("120%"), "{said:?}");
-    let agent = spans
-        .iter()
-        .find(|(text, _)| text.contains("Agent"))
-        .unwrap();
-    assert_eq!(agent.1, Face::Warning, "bright while an agent is connected");
-    let rec = spans.iter().find(|(text, _)| text.contains("REC")).unwrap();
-    assert_eq!(rec.1, Face::Dictation);
-}
-
-#[test]
-fn a_page_not_selected_has_its_name_pill_at_its_top_left_and_is_dimmed() {
-    let (editor, page) = frame(WindowLine::Header, false, PageSecurity::Https);
-    let dresses = dresses(&editor, 0.12);
-    let dress = &dresses[0];
-    assert_eq!(dress.window, page);
-    assert!(dress.dimmed);
-    let (corner, spans) = dress.chip.as_ref().unwrap();
-    assert_eq!(*corner, Corner::TopLeft);
-    assert_eq!(spans, &[("*web: example.com*".to_owned(), Face::Float)]);
-    // `[ui] inactive_dim = 0` dims nothing.
-    assert!(!self::dresses(&editor, 0.0)[0].dimmed);
-}
-
-#[test]
-fn a_page_that_is_not_plain_https_says_so_in_the_warning_face() {
-    for security in [
-        PageSecurity::NotSecure,
-        PageSecurity::CertificateRefused,
-        PageSecurity::Failed,
-        PageSecurity::Ended,
-    ] {
-        let (editor, _) = frame(WindowLine::Header, false, security);
-        let (_, pill) = dresses(&editor, 0.12)[0].chip.clone().unwrap();
-        assert_eq!(pill.len(), 2, "{security:?}");
-        assert_eq!(pill[1].1, Face::Warning, "{security:?}");
-        let (editor, _) = frame(WindowLine::Header, true, security);
-        let (_, chip) = dresses(&editor, 0.12)[0].chip.clone().unwrap();
-        assert_eq!(chip[0].1, Face::Warning, "{security:?}");
+fn a_page_in_a_window_not_in_use_is_dimmed_under_either_layout() {
+    for line in [WindowLine::Header, WindowLine::Modeline] {
+        let (editor, page) = frame(line, false, PageSecurity::Https);
+        let dress = &dresses(&editor, 0.12)[..];
+        assert_eq!(dress.len(), 1, "the file's window has none");
+        assert!(dress[0].window == page && dress[0].dimmed);
+        // `[ui] inactive_dim = 0` dims nothing.
+        assert!(!dresses(&editor, 0.0)[0].dimmed);
+        let (editor, _) = frame(line, true, PageSecurity::Https);
+        assert!(!dresses(&editor, 0.12)[0].dimmed, "in use");
     }
-}
-
-#[test]
-fn under_the_modeline_layout_a_page_has_no_chip_and_is_still_dimmed() {
-    let (editor, _) = frame(WindowLine::Modeline, false, PageSecurity::Https);
-    let dresses = dresses(&editor, 0.12);
-    assert_eq!(dresses[0].chip, None);
-    assert!(dresses[0].dimmed);
 }
 
 #[test]
@@ -170,7 +95,7 @@ fn one_window_is_never_dimmed() {
 }
 
 /// Under toasts, a message over the selected page is a toast's chip at the top right of its
-/// text, below the status chip's row; an error has its edge and the text `✕`; a tell, as the
+/// text, on its first row; an error has its edge and the text `✕`; a tell, as the
 /// hint letters, is at the bottom left; and nothing under `"echo"` (ADR 0323).
 #[test]
 fn under_toasts_the_selected_pages_message_and_tell_are_a_toasts_chip() {
@@ -184,7 +109,7 @@ fn under_toasts_the_selected_pages_message_and_tell_are_a_toasts_chip() {
     assert_eq!(rows, ["Saved"]);
     assert!(!tell.error);
     let at = tell.cells;
-    assert_eq!(at.row, 1, "below the status chip's row");
+    assert_eq!(at.row, 0, "the header is above the page");
     assert_eq!(
         at.column + at.columns,
         area.columns - 1,
@@ -325,7 +250,7 @@ fn under_toasts_an_ask_stays_while_a_message_or_a_tell_shows() {
     let rows = editor.frame().regions(page).unwrap().text.rows;
     editor.message("Zoom 125%");
     let dress = dresses(&editor, 0.0).remove(0);
-    assert_eq!(dress.tell.unwrap().cells.row, 1);
+    assert_eq!(dress.tell.unwrap().cells.row, 0);
     assert!(dress.ask.is_some());
     editor.echo_as_tell("C-x-");
     let dress = dresses(&editor, 0.0).remove(0);
@@ -392,8 +317,7 @@ fn a_search_over_a_page_is_on_its_ask_line() {
     assert_eq!(dresses(&editor, 0.0)[0].ask, None);
 }
 
-/// On a page of two rows the status chip has one and an ask the other: a message takes the
-/// ask's until the next key, in the frame too, as it took the echo row (ADR 0323, B2e).
+/// On a page of one row an ask has it: a message takes it until the next key, in the frame too, as it took the echo row (ADR 0323, B2e).
 #[test]
 fn a_message_with_no_other_row_takes_the_ask_line() {
     let (mut editor, page) = frame(WindowLine::Header, true, PageSecurity::Https);
@@ -402,7 +326,7 @@ fn a_message_with_no_other_row_takes_the_ask_line() {
         rows: 2,
         columns: 160,
     });
-    assert_eq!(editor.frame().regions(page).unwrap().text.rows, 2);
+    assert_eq!(editor.frame().regions(page).unwrap().text.rows, 1);
     let begins: [fn(&mut Editor); 2] = [
         |editor| {
             editor.open_prompt("Find in page: ", TEXT).unwrap();
@@ -420,7 +344,7 @@ fn a_message_with_no_other_row_takes_the_ask_line() {
         assert_eq!(dress.ask, None);
         let tell = dress.tell.expect("the error");
         assert!(tell.error);
-        assert_eq!((tell.cells.row, tell.cells.rows), (1, 1));
+        assert_eq!((tell.cells.row, tell.cells.rows), (0, 1));
         assert!(!panel_drawn(&editor, 1));
         editor.clear_echo();
         assert!(
@@ -430,57 +354,6 @@ fn a_message_with_no_other_row_takes_the_ask_line() {
         editor.quit();
         editor.isearch_exit();
         editor.clear_echo();
-    }
-}
-
-/// On a page too narrow for both, a pill's name gives way and the security words stay whole;
-/// where they have no room alone, their cut is marked (ADR 0313, section 1).
-#[test]
-fn a_narrow_page_s_pill_keeps_its_security_words() {
-    let (editor, _) = frame(WindowLine::Header, false, PageSecurity::NotSecure);
-    let mut statuses = Vec::new();
-    statuses_into(&editor, &mut statuses);
-    let status = statuses
-        .iter()
-        .map(|(_, status)| status)
-        .find(|status| !status.page_parts()[0].0.is_empty())
-        .expect("the page's");
-    let pill = |columns| text(&name_pill("*web: 127.0.0.1*", status, true, columns - 4));
-    for (columns, shown) in [
-        (32, "*web: 127.0.0.1*  not secure"),
-        (31, "…  not secure"),
-        (17, "…  not secure"),
-        (16, "not secure"),
-        (14, "not secure"),
-        (10, "not s…"),
-    ] {
-        let shown_now = pill(columns);
-        assert_eq!(shown_now, shown, "{columns}");
-        assert!(oso_core::minibuffer::cells_of(&shown_now) <= columns - 4);
-    }
-    let https = text(&name_pill("*web: 127.0.0.1*", status, false, 10));
-    assert_eq!(https, "…", "no part of it");
-}
-
-/// A pill has its page's name whole, or `…` in its place: cut at its start,
-/// `*web: evilexample.com*` would show as `…example.com*`, another site's.
-#[test]
-fn a_pill_s_name_never_shows_as_another_site_s() {
-    let (editor, _) = frame(WindowLine::Header, false, PageSecurity::NotSecure);
-    let mut statuses = Vec::new();
-    statuses_into(&editor, &mut statuses);
-    let status = (statuses.iter().map(|(_, status)| status))
-        .find(|status| !status.page_parts()[0].0.is_empty())
-        .expect("the page's");
-    let name = "*web: evilexample.com*";
-    for insecure in [true, false] {
-        let words = if insecure { "  not secure" } else { "" };
-        for room in 13..60 {
-            let shown = text(&name_pill(name, status, insecure, room));
-            let whole = [name, words].concat();
-            let missing = ["…", words].concat();
-            assert!([whole, missing].contains(&shown), "{room}: {shown}");
-        }
     }
 }
 

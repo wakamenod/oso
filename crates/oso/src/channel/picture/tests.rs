@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::editor::Editor;
-use oso_core::frame::{CellRect, FrameSize, PixelGrid, Way};
+use oso_core::frame::{CellRect, FrameSize, PixelGrid, Way, WindowLine};
 use oso_render::{Bands, Image, Layer, Pane, PaneContent, PaneId, PaneRows, Rules};
 
 use super::{
@@ -159,6 +159,21 @@ fn the_modelines_and_the_echo_area_are_never_drawn() {
             .all(|shown| shown.intersection(echo).is_none())
     );
     assert!(plan.copy.intersection(echo).is_none());
+}
+
+/// A web page's header says its site and its title, and no more of the window is drawn for it than
+/// before (ADR 0328).
+#[test]
+fn a_page_s_header_is_never_drawn() {
+    let mut editor = beside(|editor| editor.add_page_buffer("page"));
+    editor.set_window_line(WindowLine::Header);
+    let plan = plan(&editor, grid(), SURFACE, None).unwrap();
+    assert_eq!(plan.shown, [left_area(&editor)]);
+    let page = editor.frame().windows()[1].1;
+    assert_eq!(page.header.rows, 1);
+    for cells in [page.header, page.text] {
+        assert!(plan.copy.intersection(on_surface(cells)).is_none());
+    }
 }
 
 #[test]

@@ -20,14 +20,13 @@ impl Editor {
     }
 
     /// The cells of the selected page's ask line, its panel a column wider at each side: the
-    /// bottom row of the page, under toasts and while no buffer float is open. `None` on a page
-    /// of one row, whose status chip is there.
+    /// bottom row of the page, under toasts and while no buffer float is open.
     pub(super) fn ask_line(&self) -> Option<CellRect> {
         if !self.toasts || self.buffer_float.is_some() || !self.tiled().1.is_page() {
             return None;
         }
         let text = self.tiled_regions().text;
-        (text.rows > 1 && text.columns > 2 * SIDE).then(|| CellRect {
+        (text.rows > 0 && text.columns > 2 * SIDE).then(|| CellRect {
             row: text.row + text.rows - 1,
             column: text.column + SIDE,
             rows: 1,
