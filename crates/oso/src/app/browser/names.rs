@@ -413,6 +413,23 @@ mod tests {
         without_userinfo,
     };
 
+    /// The core cuts a name of this shape around its site (ADR 0313, "A site is never cut, as
+    /// amended"): the two keep one shape.
+    #[test]
+    fn a_page_s_name_is_cut_around_its_site() {
+        for address in [
+            "https://bank.example.evil.example/a",
+            "http://[2001:db8::1]:80/",
+        ] {
+            let name = page_name(address, false, None);
+            assert_eq!(
+                oso_core::minibuffer::cut_middle(&name, 12),
+                Some(("*web: ", "*")),
+                "{name}"
+            );
+        }
+    }
+
     #[test]
     fn a_withheld_page_s_name_says_nothing_of_where_it_is() {
         assert_eq!(

@@ -18,13 +18,16 @@ pub fn cells_of(text: &str) -> usize {
 /// one of them [`CUT`]'s, which goes between them, or `None` if it fits: half the rest each, or
 /// more for the end so that an extension, from the last `.` past the first character that is
 /// not a blank, stays whole where it fits, as a buffer's name is cut (ADR 0300). A cluster
-/// stays whole.
+/// stays whole. A name that says a web page's site loses that whole, as [`site_in_name`] says.
 pub fn cut_middle(text: &str, cells: usize) -> Option<(&str, &str)> {
     let all = cells_of(text);
     if all <= cells {
         return None;
     }
     let room = cells.saturating_sub(1);
+    if let Some(site) = site_in_name(text) {
+        return Some(around_a_site(text, &site, room));
+    }
     let first = text.len() - text.trim_start_matches(' ').len();
     let extension = (text.rfind('.'))
         .filter(|&dot| dot > first)
@@ -142,5 +145,103 @@ pub fn cut_to(text: &str, cells: usize) -> (&str, &'static str) {
         }
         end = cluster.offset + cluster.text.len();
     }
+    if let Some(site) = site_in_name(text)
+        && (site.start..site.end).contains(&end)
+    {
+        end = site.start;
+    }
     (&text[..end], CUT)
+}
+
+/// Where `text`, a buffer's name after any blanks, says the site of a web page: `example.com` in
+/// `*web: example.com*<2>` and in `*Page: example.com*`, as the browser names a page's buffer and
+/// its text's. A part of a site can read as another site, so a name cut to its cells shows it
+/// whole or not at all (ADR 0313, "A site is never cut, as amended"). A name after a title of
+/// more than one word, as an extension's page has, says no site.
+fn site_in_name(text: &str) -> Option<Range<usize>> {
+    let name = text.trim_start_matches(' ');
+    let rest = (name.strip_prefix("*web: ")).or_else(|| name.strip_prefix("*Page: "))?;
+    let start = text.len() - rest.len();
+    let site = &rest[..rest.rfind('*')?];
+    let plain =
+        |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':' | '[' | ']');
+    (!site.is_empty() && site.chars().all(plain)).then(|| start..start + site.len())
+}
+
+/// What shows of `text` in `room` cells beside the cut's own: what is around `site`, or only
+/// what of its start fits.
+fn around_a_site<'a>(text: &'a str, site: &Range<usize>, room: usize) -> (&'a str, &'a str) {
+    let (before, after) = (&text[..site.start], &text[site.end..]);
+    if cells_of(before) + cells_of(after) <= room {
+        return (before, after);
+    }
+    let mut end = 0;
+    for cluster in text_clusters(before, 0) {
+        if cluster.column + cluster.cells <= room {
+            end = cluster.offset + cluster.text.len();
+        }
+    }
+    (&before[..end], "")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{cells_of, cut_middle, cut_to};
+
+    const SITE: &str = "bank.example.evil.example";
+
+    /// A page's buffer and its text's, each beside another of its name, and after the blank a
+    /// modeline has before a name.
+    const NAMES: [&str; 5] = [
+        "*web: bank.example.evil.example*",
+        "*web: bank.example.evil.example*<12>",
+        "*Page: bank.example.evil.example*",
+        "*Page: bank.example.evil.example*<2>",
+        " *web: bank.example.evil.example*",
+    ];
+
+    #[test]
+    fn a_page_s_name_says_its_site_whole_or_not_at_all_at_every_width() {
+        for name in NAMES {
+            for cells in 0..cells_of(name) + 3 {
+                let middle = cut_middle(name, cells)
+                    .map_or_else(|| name.to_owned(), |(head, tail)| format!("{head}…{tail}"));
+                let (start, mark) = cut_to(name, cells);
+                let start = format!("{start}{mark}");
+                for shown in [middle, start] {
+                    assert!(cells_of(&shown) <= cells.max(1), "{cells}: {shown}");
+                    assert!(
+                        shown.contains(SITE) || !shown.contains("ba") && !shown.contains("le"),
+                        "{cells}: {shown}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_page_s_cut_name_keeps_what_it_is_and_its_number() {
+        let name = NAMES[1];
+        let (head, tail) = cut_middle(name, 20).unwrap();
+        assert_eq!((head, tail), ("*web: ", "*<12>"));
+        let (head, tail) = cut_middle(name, 9).unwrap();
+        assert_eq!((head, tail), ("*web: ", ""), "the number has no room");
+        assert_eq!(cut_middle(name, 4).unwrap(), ("*we", ""));
+        assert_eq!(cut_to(name, 20).0, "*web: ");
+        // With room for the site, only what is after it goes.
+        let room = "*web: ".len() + SITE.len() + 1;
+        assert_eq!(cut_to(name, room).0, &name[..room - 1]);
+    }
+
+    /// Other names are cut as they were: a file's, and one after a title.
+    #[test]
+    fn a_name_that_says_no_site_is_cut_as_any_other() {
+        assert_eq!(cut_middle("a-long-name.rs", 9), Some(("a-lo", "e.rs")));
+        assert_eq!(
+            cut_middle("*web: an extension's page*", 11),
+            Some(("*web:", "page*"))
+        );
+        assert_eq!(cut_to("*web: an extension's page*", 12).0, "*web: an ex");
+        assert_eq!(cut_middle("*web*", 4), Some(("*w", "*")));
+    }
 }

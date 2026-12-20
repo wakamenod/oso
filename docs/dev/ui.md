@@ -304,6 +304,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
     (`app/browser/sites.rs`). A notice is fitted as it is said, to the echo row or to the
     narrowest toast it may get; an address in a list or a completion is cut after its site, or is
     `https://…`; the key card's line keeps the path and gives up the site.
+    A buffer named after a site, `*web: example.com*` or `*Page: example.com*`, is cut around it,
+    `*Page: …*<2>`, wherever a buffer's name is cut (`site_in_name` in `minibuffer/cut.rs`).
   - **Where they go:** only on an edge with a row of padding along it and room past it in the
     float's anchor. A small frame gives that padding up first, and the words with it. Menus
     keep their `q quit` row, and the popup and hover at point say no keys.
