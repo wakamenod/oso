@@ -1,6 +1,6 @@
 //! What a native session's rows draw for their window's width (ADR 0165, "The rows' look" and
-//! "The look: tables"): its turns' results at the right edge, spaces before each, the box of
-//! each reply's table, and an answered question's line, cut (ADR 0182), for the narrowest window
+//! "The look: tables"): the tools its turns' lines name (ADR 0200), the box of each reply's table,
+//! and an answered question's line, cut (ADR 0182), for the narrowest window
 //! that shows the session, and for no more than its text is wide (ADR 0327), so that none wraps in
 //! any.
 //!
@@ -62,16 +62,9 @@ struct Width {
 }
 
 impl Widths {
-    /// Row `row`, at `at`, was drawn for `width`, as `drawn` says, from where it `grew`, or whole.
-    pub(super) fn drawn(
-        &mut self,
-        at: usize,
-        row: &Row,
-        drawn: &Rendered,
-        grew: bool,
-        width: usize,
-    ) {
-        if drawn.tables.is_empty() && !drawn.fitted && !matches!(row.kind, Kind::Result(_)) {
+    /// The row at `at` was drawn for `width`, as `drawn` says, from where it `grew`, or whole.
+    pub(super) fn drawn(&mut self, at: usize, drawn: &Rendered, grew: bool, width: usize) {
+        if drawn.tables.is_empty() && !drawn.fitted {
             if !grew {
                 self.rows.remove(&at);
             }

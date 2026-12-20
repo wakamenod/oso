@@ -233,6 +233,16 @@ fn joined(state: &Value) -> String {
         .collect()
 }
 
+/// `text` without the time each turn ended, between two ` · `, which a flow cannot know.
+fn untimed(text: &str) -> String {
+    let time = |part: &&str| {
+        let part = part.rsplit(' ').next().unwrap_or_default().as_bytes();
+        matches!(part, [h, i, b':', m, n] if [h, i, m, n].iter().all(|c| c.is_ascii_digit()))
+    };
+    let parts: Vec<&str> = (text.split(" · ")).filter(|part| !time(part)).collect();
+    parts.join(" · ")
+}
+
 fn text(state: &Value) -> String {
     state["text"]["rows"]
         .as_array()
@@ -308,14 +318,15 @@ fn a_native_session_starts_with_its_first_message_and_shows_its_stream() {
     // replies stay (ADR 0200, as amended).
     let state = app.wait_for("the session's rows", |state| {
         state["buffer"]["name"] == "*claude: proj*"
-            && text(state).contains("▸ Worked 1.5 s · 1 tool (Bash 1)")
+            && untimed(&text(state)).contains("▸ Worked 1.5 s · 1 tool (Bash 1)")
     });
     let shown = text(&state);
     assert!(shown.contains(&format!("〉{MESSAGE}")), "{shown}");
     assert!(shown.contains("There is one file."), "{shown}");
     assert!(shown.contains("Reading it."), "{shown}");
     assert!(!shown.contains("$ Bash"), "{shown}");
-    assert!(shown.contains("1.5 s · $0.0100"), "{shown}");
+    // What the turn cost is on the row above the composer alone (ADR 0327).
+    assert!(!shown.contains("$0.01"), "{shown}");
 
     walk_the_keys(&mut app);
 

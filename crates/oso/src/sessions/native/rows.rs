@@ -41,6 +41,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
+use self::ends::Ends;
 use super::ending::{Ended, Spent};
 use super::shown::{self, LineStart};
 use super::wire::images::Images;
@@ -50,6 +51,7 @@ use super::wire::{
 
 mod calls;
 mod changes;
+mod ends;
 mod past;
 mod sent;
 mod turns;
@@ -125,7 +127,7 @@ pub enum Kind {
     /// The conversation was compacted, from and to so many tokens.
     Compacted { pre: Option<u64>, post: Option<u64> },
     /// A turn ended.
-    Result(Ended),
+    Result(Box<Ended>),
     /// A line that did not read: its length.
     Unreadable(usize),
 }
@@ -209,6 +211,8 @@ pub struct Rows {
     goes_on: bool,
     /// What the session cost so far, which each turn's own cost is worked out from.
     spent: Spent,
+    /// When its turns ended, and the newest end, whose time waits for the next message.
+    ends: Ends,
 }
 
 /// A block that started: its message's id, its index, its row and its place in the row; for
@@ -240,6 +244,7 @@ impl Rows {
             splits: Vec::new(),
             goes_on: false,
             spent: Spent::default(),
+            ends: Ends::default(),
         }
     }
 
@@ -342,6 +347,7 @@ impl Rows {
             | Event::Suggestion(_)
             | Event::Other(_) => Vec::new(),
         };
+        changes.extend(self.time_of_end());
         changes.sort_by_key(|change| (change.row(), change.rank()));
         changes.dedup_by_key(|change| change.row());
         changes
@@ -559,10 +565,7 @@ impl Rows {
         self.goes_on = false;
         self.sending_turn_ended();
         // What the turn did folds to one line, before its result (ADR 0200).
-        let from = std::mem::replace(&mut self.turn_from, self.rows.len() + 1);
-        changes.extend(self.fold_split_turn(from, self.rows.len(), result.millis));
-        let cost_usd = self.spent.turn(&result);
-        changes.push(self.push(Kind::Result(Ended { result, cost_usd }), 0, false));
+        changes.extend(self.end_turn(result));
         changes
     }
 }

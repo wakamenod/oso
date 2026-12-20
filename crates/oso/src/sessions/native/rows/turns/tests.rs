@@ -15,18 +15,21 @@ use crate::sessions::native::wire::parse;
 use crate::sessions::native::wire::peer::Peer;
 use crate::sessions::native::wire::transcript::Said;
 
-fn read(rows: &mut Rows, line: &serde_json::Value) -> Vec<RowChange> {
+pub(in crate::sessions::native::rows) fn read(
+    rows: &mut Rows,
+    line: &serde_json::Value,
+) -> Vec<RowChange> {
     rows.apply(parse(line.to_string().as_bytes()))
 }
 
 /// Every row rendered, as the buffer would hold it.
-fn shown(rows: &Rows) -> String {
+pub(in crate::sessions::native::rows) fn shown(rows: &Rows) -> String {
     (rows.rows().iter())
         .map(|row| render(row, rows.directory(), 100).text)
         .collect()
 }
 
-fn said(rows: &mut Rows, text: &str) {
+pub(in crate::sessions::native::rows) fn said(rows: &mut Rows, text: &str) {
     let _ = rows.sent(text);
     read(
         rows,
@@ -34,28 +37,28 @@ fn said(rows: &mut Rows, text: &str) {
     );
 }
 
-fn text(id: &str, text: &str) -> serde_json::Value {
+pub(in crate::sessions::native::rows) fn text(id: &str, text: &str) -> serde_json::Value {
     json!({"type": "assistant", "message": {"id": id, "content": [{"type": "text", "text": text}]}})
 }
 
-fn call(id: &str, name: &str) -> serde_json::Value {
+pub(in crate::sessions::native::rows) fn call(id: &str, name: &str) -> serde_json::Value {
     json!({"type": "assistant", "message": {"id": format!("m-{id}"), "content": [
         {"type": "tool_use", "id": id, "name": name, "input": {"command": "ls"}},
     ]}})
 }
 
-fn answer(id: &str) -> serde_json::Value {
+pub(in crate::sessions::native::rows) fn answer(id: &str) -> serde_json::Value {
     json!({"type": "user", "message": {"content": [
         {"type": "tool_result", "tool_use_id": id, "content": "ok"},
     ]}})
 }
 
-fn result(millis: u64) -> serde_json::Value {
+pub(in crate::sessions::native::rows) fn result(millis: u64) -> serde_json::Value {
     json!({"type": "result", "subtype": "success", "duration_ms": millis})
 }
 
 /// A turn: the person's message, thinking, a word, three calls, then the reply.
-fn worked(rows: &mut Rows) {
+pub(in crate::sessions::native::rows) fn worked(rows: &mut Rows) {
     said(rows, "Go");
     read(
         rows,
@@ -84,10 +87,7 @@ fn a_turn_folds_to_one_line_once_it_ends_and_its_replies_stay() {
     let changes = read(&mut rows, &result(134_000));
     assert_eq!(
         shown(&rows),
-        format!(
-            "〉Go\n\n▸ Worked 2 min 14 s · 3 tools (Bash 2, worktree_remove 1)\n\n  Looking first.\n\n  Done.\n{}2 min 14 s\n\n",
-            " ".repeat(90)
-        ),
+        "〉Go\n\n▸ Worked 2 min 14 s · 3 tools (Bash 2, worktree_remove 1)\n\n  Looking first.\n\n  Done.\n\n",
     );
     // The message's row ends with the line, each folded row, the thinking and the calls, is drawn
     // as nothing, and the result is added.
@@ -522,7 +522,7 @@ fn a_reply_before_a_call_stays_in_sight_and_empty_thinking_opens_nothing() {
     read(&mut rows, &answer("a"));
     read(&mut rows, &text("m1", "Plan noted."));
     read(&mut rows, &result(7_300));
-    let tail = format!("  Plan noted.\n{}7.3 s\n\n", " ".repeat(95));
+    let tail = "  Plan noted.\n\n";
     assert_eq!(
         shown(&rows),
         format!(

@@ -12,6 +12,8 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use oso_core::editor::Editor;
+
 use crate::app::App;
 use crate::sessions::hosted::Run;
 use crate::sessions::native::footer::{Footer, Said};
@@ -38,6 +40,21 @@ impl NativeState {
             Self::Stopped => "stopped",
             Self::Failed => "failed",
         }
+    }
+}
+
+/// The time now, and in the local time zone, once that is known.
+pub(super) fn clock(editor: &Editor) -> Option<Clock> {
+    editor.utc_offset().map(now)
+}
+
+fn now(offset: i32) -> Clock {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    Clock {
+        now: since.map_or(0, |since| {
+            i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+        }),
+        offset,
     }
 }
 
@@ -100,12 +117,7 @@ impl App {
         let in_mark = native.remote.mark().is_some_and(|alone| alone != mark);
         let mode = native.mode.in_force();
         let line = &native.status.line;
-        let clock = Clock {
-            now: (SystemTime::now().duration_since(UNIX_EPOCH)).map_or(0, |since| {
-                i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
-            }),
-            offset: self.editor.utc_offset().unwrap_or(0),
-        };
+        let clock = clock(&self.editor).unwrap_or_else(|| now(0));
         let ([note, beside], tone) = line.notes(&front, (mode.filter(|_| !in_mark), effort), clock);
         let mut model = String::new();
         line.write_model(effort, &mut model);

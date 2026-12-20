@@ -149,7 +149,6 @@ pub fn whole(tool: &Tool, directory: &Path) -> Option<String> {
 mod tests {
     use std::path::Path;
 
-    use super::super::ending::Ended;
     use super::super::placed::Placed;
     use super::super::rows::{Kind, Row, Tool, ToolState, TurnPictures, Worked};
     use super::super::wire::{Hunk, ToolInput, ToolResult};
@@ -203,7 +202,7 @@ mod tests {
             row(Kind::Tools(vec![tool("Bash", "x")])),
             row(Kind::Prompt("two".to_owned())),
             row(Kind::Tools(vec![tool("Read", "a"), tool("Read", "b")])),
-            row(Kind::Result(Ended::default())),
+            row(Kind::Result(Box::default())),
         ]
     }
 
@@ -294,6 +293,7 @@ mod tests {
             replies: Vec::new(),
             open: false,
             millis: None,
+            when: None,
             calls: 1,
             tools: vec![("Bash".to_owned(), 1)],
             pictures: TurnPictures::default(),

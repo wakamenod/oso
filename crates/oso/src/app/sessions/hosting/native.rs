@@ -506,6 +506,7 @@ impl App {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
+        native.rows.set_clock(note::clock(&self.editor));
         let mut changes = Changes::default();
         let mut targets = Vec::new();
         let mut todo = false;

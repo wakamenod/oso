@@ -23,7 +23,7 @@ use super::super::super::png::Png;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::image::kept;
-use super::{FAKE, Flow, MESSAGE, in_composer, text};
+use super::{FAKE, Flow, MESSAGE, in_composer, text, untimed};
 
 /// What the fake waits for after the stream, then prints `after.jsonl`, the turn's end.
 pub(super) const FOLD: &str = "fold";
@@ -281,7 +281,7 @@ fn the_folded_turn_keeps_its_picture(flow: &Flow, app: &mut App, size: &str) {
         let shown = text(state);
         shown.contains("Here it is.") && shown.contains("▸ Worked")
     });
-    let shown = text(&state);
+    let shown = untimed(&text(&state));
     assert!(
         shown.contains(&format!(
             "▸ Worked 1.0 s · 1 tool (Read 1)\n  image · shot.png · {size}\n\n  Here it is."

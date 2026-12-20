@@ -10,7 +10,8 @@
 //!   a note that says so (ADR 0181).
 //! - Replies, thinking and tool calls are rows as they are live, folded and grouped by the
 //!   same rules. A call whose result the transcript does not hold is unfinished.
-//! - No turn has a result row: the transcript keeps none.
+//! - No turn has a result row: the transcript keeps none. A turn's line says when its newest line
+//!   was written as when it ended (ADR 0327).
 //! - The ids of the session's own newest messages, live or read, are kept, at most
 //!   [`MAX_KEPT`]: a later start reads only what its transcript holds after them (part 5b).
 
@@ -76,7 +77,7 @@ impl Rows {
             ) {
                 let from = std::mem::replace(&mut self.turn_from, self.rows.len());
                 let took = took(started, newest);
-                for change in self.fold_turn(from, self.rows.len(), took) {
+                for change in self.fold_turn(from, self.rows.len(), (took, seconds(newest))) {
                     changes.add(change);
                 }
                 // A message from another session says when it was sent, which may be before
@@ -137,7 +138,8 @@ impl Rows {
             changes.add(change);
         }
         let from = std::mem::replace(&mut self.turn_from, self.rows.len());
-        for change in self.fold_turn(from, self.rows.len(), took(started, newest)) {
+        let end = (took(started, newest), seconds(newest));
+        for change in self.fold_turn(from, self.rows.len(), end) {
             changes.add(change);
         }
         changes.into_iter().collect()
@@ -185,6 +187,11 @@ impl Rows {
         };
         Some(self.push(kind, 0, false))
     }
+}
+
+/// `millis` since the epoch, in seconds.
+fn seconds(millis: Option<u64>) -> Option<i64> {
+    i64::try_from(millis? / 1000).ok()
 }
 
 /// How long a turn took, from when its first line was written to its newest: none unless both

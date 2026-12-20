@@ -138,8 +138,7 @@ fn kept_drawn(native: &mut Native, at: usize, rendered: &render::Rendered, grew:
     if !grew {
         keep_places(native, at, rendered);
     }
-    let row = &native.rows.rows()[at];
-    (native.widths).drawn(at, row, rendered, grew, native.rows.width());
+    (native.widths).drawn(at, rendered, grew, native.rows.width());
     native.markdown.drawn(at);
 }
 
