@@ -205,7 +205,8 @@ pub(super) fn with_frame<R>(
     let feet = tiled::footer::rows(editor, natives, &mut room.feet);
     let foot_lines = tiled::footer::lines(&feet, &mut room.feet);
     let windows = editor.frame().windows();
-    let mut spans = tiled::spans_of(editor, windows, statuses, &cells.windows, &empty, &mut room);
+    let stated = (statuses, cells.edge_keys.help());
+    let mut spans = tiled::spans_of(editor, windows, stated, &cells.windows, &empty, &mut room);
     tiled::composer::said::mark(editor, natives, &cells.windows, &mut spans.1);
     let said = tiled::composer::said::rows(editor, natives);
     let said_lines = tiled::composer::said::lines(&said);
