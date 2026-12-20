@@ -4706,6 +4706,7 @@ pub fn oso_core::editor::Editor::float_origin(&self, oso_core::frame::FloatFamil
 pub fn oso_core::editor::Editor::preview_screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::prompt_screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::reaches(&self, oso_core::window::WindowId, usize) -> bool
+pub fn oso_core::editor::Editor::rows_past(&self, oso_core::window::WindowId, usize) -> usize
 pub fn oso_core::editor::Editor::screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::screen_of(&self, oso_core::window::WindowId, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::selected_origin(&self) -> [u32; 2]

@@ -69,11 +69,8 @@ fn cells(editor: &Editor, id: WindowId) -> Option<CellRect> {
     let float = editor.frame().floated(composer)?;
     let area = editor.regions(id)?.text;
     let row = float.row.checked_sub(1).filter(|row| *row >= area.row)?;
-    let buffer = editor.buffer(host)?;
-    let display = buffer.display();
     // The text's last row is the empty one after its last line.
-    let text = window.row_count(&display).saturating_sub(1);
-    if window.top_row(&display) + (row - area.row) < text {
+    if editor.rows_past(id, row - area.row) > 1 {
         return None;
     }
     // As wide as the composer, which is as wide as the text.

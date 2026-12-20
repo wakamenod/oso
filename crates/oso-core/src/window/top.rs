@@ -143,6 +143,28 @@ impl Window {
         (first, count)
     }
 
+    /// How many of its rows, a block's among them, are past the first `rows` rows of its size, by
+    /// the pixels those take: one they show in part is past them.
+    pub(crate) fn rows_past(
+        &self,
+        display: &DisplaySnapshot,
+        heights: RowHeights,
+        rows: usize,
+    ) -> usize {
+        let all = self.rows(display);
+        let past = if all.has_tall_rows() {
+            let px = self.px_rows(display, heights);
+            let end = px.px(self.top_px(display, heights)) + rows * heights.base() as usize;
+            if end >= all.px_count(heights) {
+                return 0;
+            }
+            all.at_px(end, heights).0
+        } else {
+            all.row_of(self.scroll.start) + rows
+        };
+        all.count().saturating_sub(past)
+    }
+
     /// Shows from `at` and leaves every cursor where it is. Returns whether the view moved.
     pub(crate) fn set_view_px(&mut self, at: TopPx, display: &DisplaySnapshot) -> bool {
         let before = (self.scroll, self.vscroll());

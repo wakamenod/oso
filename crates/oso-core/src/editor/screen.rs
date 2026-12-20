@@ -47,6 +47,17 @@ impl Editor {
         top.saturating_add(shown) > row
     }
 
+    /// How many rows of the text of window `id`, a block's among them, are past the first `rows`
+    /// rows of its text area, by the frame's row heights (ADR 0246): a picture takes the room of
+    /// many rows, and one those show in part is past them. 0 for a window it does not have.
+    pub fn rows_past(&self, id: WindowId, rows: usize) -> usize {
+        (self.windows.iter())
+            .find(|window| window.id() == id)
+            .map_or(0, |window| {
+                window.rows_past(&self.shown(window).display(), self.row_heights(), rows)
+            })
+    }
+
     /// The rows a frame shows of the tiled window, also beneath a prompt, into `out`: with the
     /// preedit laid out in its line while no prompt is open, as only then does it show there
     /// (ADR 0069, ADR 0072).

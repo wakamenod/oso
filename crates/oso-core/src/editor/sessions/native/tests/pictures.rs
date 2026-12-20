@@ -75,6 +75,33 @@ fn end_px(editor: &Editor, host: BufferId, window: WindowId) -> Option<i64> {
     Some(top + i64::from(height))
 }
 
+/// The rows past a window's first ones are counted by the pixels those take, so a picture's row
+/// takes as many as it is tall, and is past them while they show it in part.
+#[test]
+fn the_rows_past_a_windows_first_ones_are_told_by_their_pixels() {
+    let (mut editor, host, window) = transcript("");
+    read(&mut editor, host, 20 * ROW);
+    add(&mut editor, host, &"after\n".repeat(60));
+    let top = |editor: &Editor| {
+        let window = editor.window_by_id(window).unwrap();
+        let display = editor.buffer(host).unwrap().display();
+        (window.top_row(&display), window.vscroll())
+    };
+    for _ in 0..100 {
+        if top(&editor) != (PICTURE, 0) {
+            editor.scroll_view(window, -1);
+        }
+    }
+    assert_eq!(top(&editor), (PICTURE, 0), "its label is the first row");
+    // The label, the picture, the rows after it and the empty one at the end.
+    let past = |editor: &Editor| [0, 1, 20, 21, 22].map(|rows| editor.rows_past(window, rows));
+    assert_eq!(past(&editor), [63, 62, 62, 61, 60]);
+    editor.scroll_view(window, 1);
+    assert_eq!(top(&editor), (PICTURE, ROW));
+    assert_eq!(past(&editor), [62, 62, 61, 60, 59]);
+    assert_eq!(editor.rows_past(window, 1000), 0);
+}
+
 /// However many rows come after a picture nearly as tall as the window, the newest is drawn above
 /// the composer, with or without a draft, and `M->`, the wheel and `C-l` keep it there.
 #[test]

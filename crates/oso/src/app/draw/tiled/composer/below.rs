@@ -105,11 +105,8 @@ fn rows_below(editor: &Editor, id: WindowId) -> Option<(usize, usize)> {
         .buffer(host)
         .filter(|buffer| buffer.is_native_session())?;
     let area = editor.regions(id)?.text;
-    let display = buffer.display();
     let seen = area.rows.saturating_sub(covered(editor, host, id, area));
-    let rows = window
-        .row_count(&display)
-        .saturating_sub(window.top_row(&display) + seen);
+    let rows = editor.rows_past(id, seen);
     (rows > 0).then(|| (rows, buffer.text().len()))
 }
 

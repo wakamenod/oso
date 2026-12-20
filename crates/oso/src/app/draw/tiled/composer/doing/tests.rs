@@ -4,9 +4,10 @@
 //! Must not depend on: the window or the renderer; a frame's panes are read.
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::display_map::Block;
 use oso_core::editor::Editor;
-use oso_core::frame::FrameSize;
-use oso_core::window::{DockSlot, WindowId};
+use oso_core::frame::{FrameSize, PixelGrid};
+use oso_core::window::{DockSlot, Screen, WindowId};
 use oso_render::{Face, PaneContent};
 
 use super::super::below::{Seen, marks};
@@ -151,6 +152,44 @@ fn text_of_the_transcript_is_never_under_it() {
     assert_eq!(shown, [false, true, true, true]);
     editor.scroll_view(window, 4);
     assert!(said(&editor, &natives, window).is_some());
+}
+
+/// Nor is it with a picture in view, whose row is as tall as many: the pixels say where text is.
+#[test]
+fn text_below_a_picture_is_never_under_it() {
+    const ROW: u32 = 20;
+    let (mut editor, window, host, natives) = transcript(80, 100, running());
+    editor.set_pixel_grid(PixelGrid::new(10.0, 20.0));
+    // Twelve rows and a half.
+    let picture = Block {
+        line: 70,
+        height: 250,
+        key: 1,
+    };
+    assert!(editor.set_blocks(host, 70..71, &[picture]));
+    editor.scroll_view(window, 100);
+    assert!(said(&editor, &natives, window).is_some(), "at the end");
+    let area = editor.regions(window).unwrap().text;
+    let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
+    let above = editor.frame().floated(composer).unwrap().row - 1 - area.row;
+    let words = i64::from(above as u32 * ROW);
+    let mut said_it = [0, 0];
+    for step in 0..30 {
+        let mut screen = Screen::default();
+        editor.drawn_screen_of(window, &mut screen);
+        let text = (screen.rows().iter().enumerate()).any(|(at, row)| {
+            let (top, height) = screen.span_px(at..at + 1).unwrap();
+            let on_it = top < words + i64::from(ROW) && top + i64::from(height) > words;
+            on_it && row.line < 80
+        });
+        let says = said(&editor, &natives, window).is_some();
+        assert_eq!(says, !text, "{step} rows up");
+        let marked = !marks(&editor, Some(&natives), &[], &mut Seen::new()).is_empty();
+        assert_ne!(says, marked, "{step} rows up");
+        said_it[usize::from(says)] += 1;
+        editor.scroll_view(window, -1);
+    }
+    assert!(said_it[0] > 20 && said_it[1] > 0, "{said_it:?}");
 }
 
 /// With its composer hidden there is no such row: the header says it.
