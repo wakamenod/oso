@@ -9,7 +9,7 @@
 //! records and the text have their own tests.
 
 use super::git_remote::identity;
-use super::git_status::{project, rows_until, trusted_status};
+use super::git_status::{project, rows_until, trusted_status, untrusted_then_trusted};
 use super::harness::{App, Scratch};
 use super::review::{git, rows};
 use super::typing;
@@ -256,4 +256,35 @@ fn a_graph_filters_by_message_ignores_case_searches_changes_and_clears() {
         shown.iter().any(|row| row.contains("add the needle")),
         "{shown:?}"
     );
+}
+
+/// A graph whose project's trust was taken back is read again on `g`, with what it showed, once the
+/// project is trusted again from it (ADR 0114, as amended).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_graph_reads_again_on_g_once_its_project_is_trusted_again() {
+    let scratch = Scratch::new("git-graph-trusted-again");
+    let file = project(&scratch);
+    let root = scratch.path().join("proj-git");
+    identity(&root);
+    let mut app = trusted_status(&scratch, &file);
+    app.send_keys("l l");
+    rows_until(&mut app, |rows| {
+        rows.iter().any(|row| row.contains(" base "))
+    });
+    app.send_keys("a");
+    let every = |rows: &[String], commit: &str| {
+        rows.first()
+            .is_some_and(|row| row.starts_with("Commits of every branch"))
+            && rows.iter().any(|row| row.contains(commit))
+    };
+    let shown = rows_until(&mut app, |rows| every(rows, " base "));
+    assert!(every(&shown, " base "), "{shown:?}");
+    let refused = "The graph runs git, which this project is not trusted to run: M-x trust-project";
+    untrusted_then_trusted(&mut app, refused, || {
+        git(&root, &["commit", "-q", "--allow-empty", "-m", "later's"]);
+    });
+    app.send_keys("g");
+    let shown = rows_until(&mut app, |rows| every(rows, " later's "));
+    assert!(every(&shown, " later's "), "{shown:?}");
 }

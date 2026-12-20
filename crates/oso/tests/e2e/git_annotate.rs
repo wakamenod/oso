@@ -11,7 +11,7 @@
 
 use super::cursor;
 use super::git_remote::identity;
-use super::git_status::{project, rows_until, trusted_status};
+use super::git_status::{project, rows_until, trusted_status, untrusted_then_trusted};
 use super::harness::{App, Scratch};
 use super::review::git;
 
@@ -239,4 +239,33 @@ fn f_shows_the_file_as_a_lines_commit_holds_it_at_that_line() {
     // It is read-only.
     app.send_keys("x");
     rows_until(&mut app, |rows| rows.get(1).is_some_and(|row| row == "two"));
+}
+
+/// An annotation whose project's trust was taken back is read again on `g`, on the line point is
+/// on, once the project is trusted again from it; annotating the file again takes the same buffer
+/// (ADR 0114, as amended).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_annotation_reads_again_on_g_once_its_project_is_trusted_again() {
+    let scratch = Scratch::new("git-annotate-trusted-again");
+    let file = project(&scratch);
+    let root = scratch.path().join("proj-git");
+    identity(&root);
+    let mut app = trusted_status(&scratch, &file);
+    app.send_keys("q");
+    app.wait_for("the file", |state| state["buffer"]["name"] == "a.txt");
+    app.send_keys("M-< C-n C-n C-x v g");
+    let second = |rows: &[String], by: fn(&str) -> bool| rows.len() >= 15 && by(&rows[1]);
+    let shown = rows_until(&mut app, |rows| second(rows, uncommitted));
+    assert!(second(&shown, uncommitted), "{shown:?}");
+    let refused =
+        "An annotation runs git, which this project is not trusted to run: M-x trust-project";
+    untrusted_then_trusted(&mut app, refused, || {
+        git(&root, &["commit", "-q", "-a", "-m", "later's"]);
+    });
+    app.send_keys("g");
+    let shown = rows_until(&mut app, |rows| second(rows, committed));
+    assert!(second(&shown, committed), "{shown:?}");
+    assert_eq!(cursor(&app.state()).0, 2);
+    assert_eq!(app.state()["buffer"]["name"], "*annotate: a.txt*");
 }

@@ -128,6 +128,24 @@ pub(super) fn trusted_status(scratch: &Scratch, file: &Path) -> App {
     app
 }
 
+/// Takes the trust of the project the window shows back there, does `meanwhile`, sees `g` say
+/// `refused`, and trusts the project again, from the same buffer.
+pub(super) fn untrusted_then_trusted(app: &mut App, refused: &str, meanwhile: impl Fn()) {
+    let buffer = app.state()["buffer"]["name"].clone();
+    app.send_keys(&format!("M-x {} RET", typing("untrust-project")));
+    app.wait_for("the trust taken back", |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.ends_with(" is restricted again"))
+    });
+    meanwhile();
+    app.send_keys("g");
+    assert_eq!(app.state()["echo"], refused);
+    app.send_keys(&format!("M-x {} RET y", typing("trust-project")));
+    let state = app.wait_for("the trust", |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.starts_with("Trusted "))
+    });
+    assert_eq!(state["buffer"]["name"], buffer);
+}
+
 /// A status whose project's trust was taken back runs no git, and says so; once the project is
 /// trusted again, from the status itself, `g` reads it (ADR 0114, as amended).
 #[test]
@@ -141,20 +159,10 @@ fn a_status_reads_again_on_g_once_its_project_is_trusted_again() {
         |rows: &[String]| has(rows, "Unstaged changes (1)") && has(rows, "Untracked files (1)");
     let shown = rows_until(&mut app, whole);
     assert!(whole(&shown), "{shown:?}");
-    app.send_keys(&format!("M-x {} RET", typing("untrust-project")));
-    app.wait_for("the trust taken back", |state| {
-        (state["echo"].as_str()).is_some_and(|echo| echo.ends_with(" is restricted again"))
-    });
-    std::fs::write(file.with_file_name("later.txt"), "later\n").unwrap();
-    app.send_keys("g");
-    assert_eq!(
-        app.state()["echo"],
-        "The status runs git, which this project is not trusted to run: M-x trust-project"
-    );
-
-    app.send_keys(&format!("M-x {} RET y", typing("trust-project")));
-    app.wait_for("the trust", |state| {
-        (state["echo"].as_str()).is_some_and(|echo| echo.starts_with("Trusted "))
+    let refused =
+        "The status runs git, which this project is not trusted to run: M-x trust-project";
+    untrusted_then_trusted(&mut app, refused, || {
+        std::fs::write(file.with_file_name("later.txt"), "later\n").unwrap();
     });
     app.send_keys("g");
     let later = |rows: &[String]| rows.iter().any(|row| row.contains("later.txt"));

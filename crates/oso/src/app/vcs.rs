@@ -39,6 +39,7 @@ mod commit;
 mod discard;
 mod draft;
 mod graph;
+mod let_go;
 mod lock;
 mod pr;
 mod prompt;
@@ -91,6 +92,8 @@ pub(super) struct GitStatuses {
     graphs: graph::Graphs,
     /// The annotations of files (ADR 0209).
     blames: blame::Blames,
+    /// The graphs and annotations of projects no longer trusted.
+    let_go: let_go::LetGo,
     /// The repositories `gh` is asked about, and the pull requests' buffers (step 5a).
     prs: pr::Prs,
     /// Room for what windows show, read for the statuses' colours (step 1d).
@@ -154,6 +157,7 @@ impl App {
         let keyed_graph = (key && !agent).then_some(typed_in).flatten();
         self.sync_graphs(keyed_graph);
         self.sync_blames();
+        self.gits.let_go.forget_killed(&self.editor);
         self.sync_prs();
         for index in 0..self.gits.open.len() {
             let buffer = self.gits.open[index].buffer;
