@@ -44,6 +44,9 @@ pub(crate) const CHECK_FIELDS: &str =
 /// The fields of `gh pr list --json`.
 pub(crate) const LIST_FIELDS: &str = "number,title,headRefName,author,isDraft,reviewDecision,\
 statusCheckRollup,url,isCrossRepository";
+/// The fields of `gh pr list --json` a space's pull requests are first found with: none that
+/// makes a large repository's answer slow (ADR 0243, as amended).
+pub(crate) const LIGHT_LIST_FIELDS: &str = "number,title,headRefName,isDraft,isCrossRepository";
 /// How many open pull requests a list asks for.
 pub(crate) const LIST_LIMIT: &str = "100";
 /// The most bytes of a list of pull requests read.
@@ -298,7 +301,8 @@ pub(crate) fn read_threads(json: &[u8]) -> Option<(Vec<Thread>, usize)> {
     Some((read, more))
 }
 
-/// The pull requests in `gh pr list --json` [`LIST_FIELDS`]'s answer.
+/// The pull requests in `gh pr list --json`'s answer, with [`LIST_FIELDS`] or
+/// [`LIGHT_LIST_FIELDS`], whose reviews and checks read as none.
 pub(crate) fn read_list(json: &[u8]) -> Option<Vec<Listed>> {
     let Value::Array(items) = serde_json::from_slice::<Value>(json).ok()? else {
         return None;

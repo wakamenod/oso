@@ -113,12 +113,20 @@ pub enum Report {
         token: u64,
         pulls: Vec<super::git::OpenPull>,
     },
-    /// The open pull requests of the tree's repository at `root`, after its worktrees, with
-    /// the state of those a space's record followed up; or why `gh` gave none (ADR 0243).
+    /// The open pull requests of the tree's repository at `root`, after its worktrees, without
+    /// their reviews and checks; or why `gh` gave none (ADR 0243).
     TreePulls {
         root: PathBuf,
         read: Result<TreeRead, String>,
     },
+    /// The lines of the pull requests `TreePulls` gave whose reviews and checks were read, by
+    /// number: the others show none (ADR 0243, as amended).
+    TreeChecks {
+        root: PathBuf,
+        lines: Vec<(u64, String)>,
+    },
+    /// The state of the pull requests a space's record followed up, after those (ADR 0243).
+    TreeFollowed { read: TreeFollowed },
     /// What `gh pr view` said of the pull request `asked` reads to add it by hand, with its
     /// repository on GitHub, or why it said nothing (ADR 0275, step 6a).
     PullViewed {
@@ -195,12 +203,18 @@ pub enum Report {
     },
 }
 
-/// What a tree's read of pull requests found (ADR 0243): the repository asked about,
-/// `HOST/OWNER/NAME`, its open pull requests, and the state of each followed up by number.
+/// What a tree's read of pull requests first found (ADR 0243): the repository asked about,
+/// `HOST/OWNER/NAME`, and its open pull requests.
 #[derive(Clone, Debug)]
 pub struct TreeRead {
     pub repo: String,
     pub open: Vec<super::git::OpenPull>,
+}
+
+/// What it then found of those a space's record knows: the state of each followed up by number.
+#[derive(Clone, Debug)]
+pub struct TreeFollowed {
+    pub repo: String,
     pub statuses: Vec<(u64, Result<crate::vcs::pr::status::PullStatus, String>)>,
     /// What the merged ones were judged, landed or not, and why a fetch first failed (ADR 0275).
     pub judged: Vec<crate::sessions::spaces::pulls::Judged>,

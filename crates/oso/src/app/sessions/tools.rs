@@ -516,6 +516,8 @@ impl App {
             | Report::Clear { .. }
             | Report::Tree { .. }
             | Report::TreePulls { .. }
+            | Report::TreeChecks { .. }
+            | Report::TreeFollowed { .. }
             | Report::PullViewed { .. }
             | Report::GithubOf { .. }
             | Report::MergedPull { .. }

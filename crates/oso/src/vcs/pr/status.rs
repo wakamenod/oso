@@ -1,14 +1,14 @@
 //! A pull request's state by its number, as `gh pr view N --json` [`STATUS_FIELDS`] gives it,
 //! for a space's pull requests (ADR 0243): whether it is open, a draft, merged or closed, and
 //! when it was made and ended, and of a merged one its base, head and merge commit, which tell
-//! whether it landed (ADR 0275).
+//! whether it landed (ADR 0275); and an open one's review and checks ([`CHECKS_FIELDS`]).
 //!
 //! Must not depend on: `app`, `dispatch`, processes or the file system; a pure reader of what
 //! `gh` wrote. Its title is anyone's words (ADR 0127, Q13), kept as text.
 
 use serde_json::Value;
 
-use super::{cross_of, seconds, text};
+use super::{Counts, Review, counts_of, cross_of, review_of, seconds, text};
 
 /// The fields of `gh pr view --json` a space's pull request is read again with.
 pub(crate) const STATUS_FIELDS: &str = "number,state,isDraft,title,headRefName,isCrossRepository,createdAt,mergedAt,closedAt,\
@@ -109,6 +109,30 @@ pub(crate) fn read_status(json: &[u8]) -> Option<PullStatus> {
     })
 }
 
+/// The fields of `gh pr view --json` an open pull request's review and checks are read with.
+pub(crate) const CHECKS_FIELDS: &str = "number,isDraft,reviewDecision,statusCheckRollup";
+
+/// An open pull request's review and checks as `gh` read them by number.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PullChecks {
+    pub(crate) number: u64,
+    pub(crate) draft: bool,
+    pub(crate) review: Option<Review>,
+    pub(crate) counts: Counts,
+}
+
+/// The review and checks in `gh pr view --json` [`CHECKS_FIELDS`]'s answer; `None` for an answer
+/// of another shape.
+pub(crate) fn read_checks(json: &[u8]) -> Option<PullChecks> {
+    let value = serde_json::from_slice::<Value>(json).ok()?;
+    Some(PullChecks {
+        number: value.get("number")?.as_u64()?,
+        draft: value.get("isDraft")?.as_bool()?,
+        review: review_of(value.get("reviewDecision")),
+        counts: counts_of(value.get("statusCheckRollup")),
+    })
+}
+
 /// A full commit id, as `gh` writes one.
 fn oid(value: &Value) -> Option<String> {
     let id = value.as_str()?;
@@ -117,7 +141,26 @@ fn oid(value: &Value) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PullState, read_status};
+    use super::super::{Counts, Review};
+    use super::{PullState, read_checks, read_status};
+
+    #[test]
+    fn an_open_one_s_review_and_checks_are_read() {
+        let answer =
+            br#"{"number":7,"isDraft":false,"reviewDecision":"APPROVED","statusCheckRollup":[
+            {"status":"COMPLETED","conclusion":"SUCCESS"},{"status":"IN_PROGRESS"}]}"#;
+        let read = read_checks(answer).unwrap();
+        assert_eq!((read.number, read.draft), (7, false));
+        assert_eq!(read.review, Some(Review::Approved));
+        let counts = Counts {
+            pass: 1,
+            fail: 0,
+            pending: 1,
+        };
+        assert_eq!(read.counts, counts);
+        assert_eq!(read_checks(b"[]"), None);
+        assert_eq!(read_checks(br#"{"isDraft":false}"#), None);
+    }
 
     #[test]
     fn reads_each_state() {

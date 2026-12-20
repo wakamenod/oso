@@ -16,6 +16,7 @@
 //! - `include`: `.worktreeinclude`'s files, matched and copied.
 //! - `steer`: `oso hook deny-worktree`, which `sessions::settings` installs for a session.
 //! - `git`: git and `gh` for a repository and its linked worktrees.
+//! - `open_pulls`: the tree's read of a repository's open pull requests, their checks after.
 //! - `facts`: what a job reads of a repository once, for every worktree it looks at.
 //! - `landing`: the branches work lands in, and the fetch that keeps their refs fresh.
 //! - `leftovers`: what a worktree holds on this machine only (ADR 0275, section 3).
@@ -41,6 +42,7 @@ pub mod landing;
 pub mod leftovers;
 pub mod list;
 pub mod merged;
+pub mod open_pulls;
 pub mod pool;
 pub mod porcelain;
 pub mod prepare;

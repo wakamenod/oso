@@ -25,6 +25,7 @@ use oso_core::project::ProjectId;
 use crate::app::App;
 use crate::sessions::list::{ClosedSpace, SpaceInput, SpaceRows, Tree, Worktree, space_rows};
 use crate::sessions::worker::Job;
+use pulls::keep_checks;
 pub(super) use pulls::{PullAdds, PullsList};
 
 /// What the app keeps of the tree's projects.
@@ -363,16 +364,19 @@ impl App {
         self.watch.stale = true;
     }
 
-    /// The open pull requests of the tree's repository at `root` came, with the state of those
-    /// a space's record followed up (ADR 0243); or why `gh` gave none, which keeps what the
-    /// rows showed.
+    /// The open pull requests of the tree's repository at `root` came (ADR 0243), each showing
+    /// the review and checks it showed until theirs come; or why `gh` gave none, which keeps
+    /// what the rows showed.
     pub(in crate::app) fn tree_pulls(&mut self, root: PathBuf, read: Result<TreeRead, String>) {
         let now = crate::sessions::spaces::stored::now_ms();
         let pane = &mut self.watch.view.pane;
         pane.pulls_reading.remove(&root);
         match read {
-            Ok(read) => {
+            Ok(mut read) => {
                 pane.pulls_said.insert(root.clone(), (now, None));
+                if let Some(kept) = pane.pulls.get(&root) {
+                    keep_checks(&mut read.open, kept);
+                }
                 self.record_tree_read(&root, &read);
                 self.watch.view.pane.pulls.insert(root, read.open);
             }
@@ -387,9 +391,10 @@ impl App {
 
     /// What `root`'s read of pull requests asks for with its worktrees now, if one is due: the
     /// numbers a space's record calls open there, to follow up (ADR 0243), and its merged ones
-    /// not known to have landed, to judge (ADR 0275).
+    /// not known to have landed, to judge (ADR 0275); and whose checks to read first.
     fn pulls_asked(&mut self, root: &Path) -> Option<ReadAsked> {
         let asked = self.pulls_due(root).then(|| ReadAsked {
+            held: self.held_front_first(),
             open: self.watch.pulls().open_numbers(root),
             merged: self.watch.pulls().to_judge(root),
         });

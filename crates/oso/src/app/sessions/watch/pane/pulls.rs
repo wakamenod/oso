@@ -9,7 +9,7 @@
 mod list;
 mod row;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use oso_core::project::same_place;
 
@@ -20,9 +20,10 @@ use crate::sessions::spaces::pulls::{
     Found, HeldWorktree, Judged, PullState, SpacePull, SpacePulls,
 };
 use crate::sessions::spaces::stored::now_ms;
-use crate::sessions::worktree::git::MergedPr;
-use crate::sessions::worktree::jobs::TreeRead;
+use crate::sessions::worktree::git::{MergedPr, OpenPull};
+use crate::sessions::worktree::jobs::{TreeFollowed, TreeRead};
 
+use crate::sessions::worktree::open_pulls::plain_line;
 pub(in crate::app) use list::{PullAdds, PullsList};
 
 impl Watch {
@@ -43,9 +44,9 @@ impl App {
         self.watch.pulls = SpacePulls::recalled(items);
     }
 
-    /// What a tree's read of the repository at `root` found: each open pull request of a
-    /// worktree a space holds goes into the record, each followed up takes its state, and the
-    /// sessions' names there are brought up to date.
+    /// What a tree's read of the repository at `root` first found: each open pull request of a
+    /// worktree a space holds goes into the record, and the sessions' names there are brought
+    /// up to date.
     pub(super) fn record_tree_read(&mut self, root: &Path, read: &TreeRead) {
         let now = now_ms();
         let held = self.held_in_spaces(root);
@@ -67,6 +68,26 @@ impl App {
                 self.watch.pulls.seen(&read.repo, &found, worktree, now);
             }
         }
+        for worktree in &held {
+            (self.watch.pulls).name_sessions(&worktree.path, &worktree.sessions);
+        }
+    }
+
+    /// The reviews and checks of the open pull requests of the repository at `root` came: each
+    /// of `lines` shows on its row, and the others show none (ADR 0243, as amended).
+    pub(in crate::app) fn tree_checks(&mut self, root: &Path, lines: &[(u64, String)]) {
+        let Some(open) = self.watch.view.pane.pulls.get_mut(root) else {
+            return;
+        };
+        take_checks(open, lines);
+        self.lay_out_pulls_lists();
+        self.watch.stale = true;
+    }
+
+    /// What a tree's read then found of the pull requests the record knows: each followed up
+    /// takes its state, and each merged one judged whether it landed.
+    pub(in crate::app) fn tree_followed(&mut self, read: &TreeFollowed) {
+        let now = now_ms();
         for (number, status) in &read.statuses {
             match status {
                 Ok(status) => self.watch.pulls.status(&read.repo, status, now),
@@ -79,9 +100,20 @@ impl App {
         if let Some(why) = &read.fetch_failed {
             log::info!("the landing branches were not fetched: {why}");
         }
-        for worktree in &held {
-            (self.watch.pulls).name_sessions(&worktree.path, &worktree.sessions);
-        }
+        self.lay_out_pulls_lists();
+        self.watch.stale = true;
+    }
+
+    /// The worktrees the open spaces hold, the space in front's first: whose pull requests'
+    /// checks a read asks for first.
+    pub(super) fn held_front_first(&self) -> Vec<PathBuf> {
+        let front = (self.watch.spaces.current()).and_then(|at| self.watch.spaces.get(at));
+        let others = (self.watch.spaces.iter())
+            .filter(|space| space.is_open())
+            .filter(|space| front.is_none_or(|front| front.id() != space.id()));
+        (front.into_iter().chain(others))
+            .flat_map(|space| space.stored.worktrees.iter().cloned())
+            .collect()
     }
 
     /// A listing's or a removal's merged test found that `pull`, of `repo`, merged `branch`, the
@@ -198,8 +230,71 @@ impl App {
     }
 }
 
+/// `open`, just listed without reviews and checks, shows those `kept` showed of the same pull
+/// requests until theirs are read: a row does not lose and gain them at each read.
+pub(super) fn keep_checks(open: &mut [OpenPull], kept: &[OpenPull]) {
+    for pull in open {
+        let same = |old: &&OpenPull| (old.number, old.draft) == (pull.number, pull.draft);
+        if let Some(old) = kept.iter().find(same) {
+            pull.line.clone_from(&old.line);
+        }
+    }
+}
+
+/// Each of `open` takes its line of `lines`, with its review and checks, or one with none.
+fn take_checks(open: &mut [OpenPull], lines: &[(u64, String)]) {
+    for pull in open {
+        let read = lines.iter().find(|(number, _)| *number == pull.number);
+        pull.line = read.map_or_else(|| plain_line(pull), |(_, line)| line.clone());
+    }
+}
+
 /// A branch as git lists a worktree's, without `refs/heads/`; none for an empty one.
 fn branch_name(branch: &str) -> Option<String> {
     let branch = branch.strip_prefix("refs/heads/").unwrap_or(branch);
     (!branch.is_empty()).then(|| branch.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{keep_checks, take_checks};
+    use crate::sessions::worktree::git::OpenPull;
+
+    fn pull(number: u64, draft: bool, line: &str) -> OpenPull {
+        OpenPull {
+            number,
+            branch: "b".into(),
+            line: line.into(),
+            title: "t".into(),
+            draft,
+        }
+    }
+
+    fn lines(open: &[OpenPull]) -> Vec<&str> {
+        open.iter().map(|pull| pull.line.as_str()).collect()
+    }
+
+    #[test]
+    fn a_row_keeps_its_checks_until_theirs_are_read_and_shows_none_if_they_were_not() {
+        let kept = [
+            pull(1, false, "PR #1 open, approved"),
+            pull(2, true, "PR #2 draft  old"),
+        ];
+        let mut open = [
+            pull(1, false, "PR #1 open"),
+            pull(2, false, "PR #2 open"),
+            pull(3, false, "PR #3 open"),
+        ];
+        keep_checks(&mut open, &kept);
+        // #2 is no longer a draft: its old line is wrong.
+        assert_eq!(
+            lines(&open),
+            ["PR #1 open, approved", "PR #2 open", "PR #3 open"]
+        );
+        take_checks(&mut open, &[(3, "PR #3 open, approved".into())]);
+        assert_eq!(
+            lines(&open),
+            ["PR #1 open", "PR #2 open", "PR #3 open, approved"]
+        );
+    }
 }
