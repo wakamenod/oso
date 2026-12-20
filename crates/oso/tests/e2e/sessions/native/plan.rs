@@ -268,6 +268,16 @@ fn read(state: &Value) -> u64 {
     state["card"]["read"][0].as_u64().unwrap_or(0)
 }
 
+/// How many of the plan's lines there are down to the last one in view on its card, each `Step N.` from 0
+/// on: as many as were read, if none before it was turned past unread.
+fn down_to(state: &Value) -> Option<u64> {
+    let card = text(state);
+    let mut steps =
+        (card.lines().rev()).filter_map(|row| row.split_once("Step ")?.1.split_once('.'));
+    let last: u64 = steps.next()?.0.parse().ok()?;
+    Some(last + 1)
+}
+
 /// The composer's chord turns a plan's card to the first row not read and answers nothing, and the card's
 /// keys row says the chords while point is there.
 fn the_composers_chord_shows_what_is_left(app: &mut App) {
@@ -349,15 +359,16 @@ fn a_plan_is_read_to_its_end_before_it_is_approved() {
     app.send_keys("n");
     app.wait_for("the question closed", |state| state["prompts"][0].is_null());
 
-    // Read to its end, page by page, `a` approves it.
+    // Read to its end, page by page, `a` approves it. Each page is read before the next is turned to, the
+    // one the question was asked over too: one turned past sooner stays unread, as it should.
     for _ in 0..20 {
-        let state = app.state();
+        let state = until(&mut app, "the page in view read", |state| {
+            down_to(state).is_some_and(|lines| read(state) == lines)
+        });
         if read(&state) == 120 {
             break;
         }
-        let before = read(&state);
         app.send_keys("SPC");
-        until(&mut app, "another page read", |state| read(state) > before);
     }
     assert_eq!(read(&app.state()), 120);
     answer_after_quiet(&mut app, "a");
