@@ -1743,8 +1743,10 @@ A plan opens a framed card between the conversation and the composer, under the 
 line if there is one, and you stay where you are: `C-c C-j` goes to it (`C-x o` from the
 conversation does too, past the to-do line): Claude's own
 words are inside the frame, on rows that start with `│`, and the keys on its last row. The card
-takes the same half second. A plan is approved with `y`. A plan too long for the window shows a
-page and how many rows there are; `SPC` goes on and `DEL` back. From the composer, with or without a
+takes the same half second. A plan is approved with `y`, once all of it was on
+screen, half a second each page. A plan too long for the window shows a page and how many rows there are;
+`SPC` goes on and `DEL` back, and `y` before its end shows what is left. `C-u y` approves it unread, after a
+question that says how much that is. From the composer, with or without a
 draft, `C-c y` approves it, `C-c d` keeps Claude planning and `C-c D` does so with a note; the card shows
 these keys while you are there, and a letter alone is text. Elsewhere, the session shows that it needs you, as a terminal
 session does.

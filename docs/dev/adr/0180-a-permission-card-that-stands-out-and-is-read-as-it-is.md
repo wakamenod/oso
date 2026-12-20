@@ -107,7 +107,8 @@ composer, as amended": no letter typed in the composer answers a card, with a dr
   that gives fewer cuts the card, which takes no answer, as before.
 - **A digit chooses only an option that has been on screen,** each of its rows, since the card
   showed. Another turns the card to that option and says so. `n`, `o` and a plan's keys answer on any
-  page.
+  page. (Since 2026-12-20 a plan is approved only once all of its pages were read:
+  [ADR 0182](0182-a-native-sessions-requests-in-its-conversation.md), "Reading".)
 - **`RET`** stays "done" for a question that takes several, and a plan's whole view. On a
   question that takes one it opens no view, as the card shows all of it, and says to choose.
 - **The title** is `Claude asks 1/2`; the questions of a call are asked one at a time, as before.

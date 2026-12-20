@@ -21,18 +21,21 @@
 //! - A card grows to what it says, up to the rows the caller has, and pages past that (`body`,
 //!   ADR 0180). `RET` shows a whole plan in it, at most [`MAX_WHOLE`] rows, with the keys on its
 //!   title row.
+//! - What of a plan was read is kept in its own bytes, by a call's rule (`request::reading`, ADR 0182),
+//!   whichever rows a width or `RET` breaks it into.
 
 mod body;
 pub mod call;
 mod frame;
 mod rows;
 
-use self::body::{Body, Page};
+use std::ops::Range;
+
+use self::body::{Body, Keys, Page};
 pub use self::call::question;
 pub use self::frame::Shown;
-use self::frame::{BOTTOM, Key, MIN_WIDTH, Pieces, chips, room_in};
-use self::rows::{Break, Row, rows_of};
-use super::render::Face;
+use self::frame::{Key, MIN_WIDTH, Pieces, chips};
+use super::request::reading::{Left, Reading};
 
 /// The rows a card is drawn in while no window shows it.
 pub const UNSHOWN_ROWS: usize = 12;
@@ -41,25 +44,27 @@ pub const MAX_WHOLE: usize = 2000;
 /// The narrowest window a card is read in, in cells: a narrower one cuts each of its rows.
 pub const NARROWEST: usize = MIN_WIDTH;
 
-/// What a card asks the person: what `RET` shows of it whole, once
-/// asked, whether the card shows that now, and where its page is.
+/// What a card asks the person: whether it shows that whole now, as `RET` asks, where its page is, and
+/// what of it was read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Question {
     pub card: Card,
-    pub details: Option<String>,
     pub whole: bool,
     /// Whether the card says the chords that answer it from its session's composer, as point is there,
     /// and not its own keys (ADR 0308).
     pub chords: bool,
+    /// What of a plan's bytes was read.
+    pub reading: Reading,
     page: Box<Page>,
 }
 
 impl Question {
     /// What `card` asks, shown from its start.
     pub fn new(card: Card) -> Self {
+        let Card::Plan { plan, .. } = &card;
         Self {
+            reading: Reading::plan(plan),
             card,
-            details: None,
             whole: false,
             chords: false,
             page: Box::default(),
@@ -75,22 +80,57 @@ impl Question {
     /// The card as text `width` cells wide and, if it [grows](Self::grows), at most `room` rows
     /// tall.
     pub fn shown(&mut self, width: usize, room: usize) -> Shown {
-        if let (true, Some(details)) = (self.whole, &self.details) {
-            return whole(self.chords, details, width);
-        }
-        let keys = key_rows("", self.chords, ("RET", "all", "all"), width);
         let Card::Plan { plan, cut } = &self.card;
-        (self.page).shown((width, room), &keys, || Body::plan(plan, *cut, width))
+        let body = || Body::plan(plan, *cut, width);
+        if self.whole {
+            let read = !*cut && self.reading.all_read();
+            let keys = key_rows("All of it:", (self.chords, true), width);
+            return (self.page).whole(width, if read { &keys.read } else { &keys.unread }, body);
+        }
+        let mut keys = key_rows("", (self.chords, false), width);
+        if *cut {
+            keys.read.clone_from(&keys.unread);
+        }
+        (self.page).shown((width, room), (&keys, &self.reading), body)
+    }
+
+    /// What is left before an approval takes it, if anything is: as of a call, and all of a plan that
+    /// was cut is never read (ADR 0182, "Reading").
+    pub fn left(&self) -> Option<Left> {
+        match self.reading.left() {
+            None | Some(Left::End) if self.cut() => Some(Left::Hidden),
+            left => left,
+        }
+    }
+
+    /// The card's line `line`, as drawn last: the bytes of the plan it holds, and the cells up to their
+    /// end.
+    pub fn line(&self, line: usize) -> Option<(Range<usize>, usize)> {
+        self.page.line(line)
+    }
+
+    /// The card drawn next shows the plan from byte `at` on, on its page. Whether it has a row of it.
+    pub fn go(&mut self, at: usize) -> bool {
+        let there = self.page.go(at);
+        self.whole &= !there;
+        there
+    }
+
+    /// As [`Self::go`], to its end.
+    pub fn go_to_end(&mut self) -> bool {
+        self.whole = false;
+        self.page.go_to_end()
+    }
+
+    /// Whether the plan is longer than oso keeps.
+    pub fn cut(&self) -> bool {
+        let Card::Plan { cut, .. } = self.card;
+        cut
     }
 
     /// Turns `pages` pages on, back if negative. Whether the page changed.
     pub fn turn(&mut self, pages: isize) -> bool {
         self.grows() && self.page.turn(pages)
-    }
-
-    /// The card as drawn last is on screen.
-    pub fn on_screen(&mut self) {
-        self.page.on_screen();
     }
 }
 
@@ -111,6 +151,15 @@ const ANSWERS: [Key; 6] = [
     ("N", "note", "note"),
 ];
 
+/// Those while more is left to read than its page shows: `y` turns to it, and `C-u y` asks (ADR 0182).
+const UNREAD: [Key; 5] = [
+    ("y", "read on", "read on"),
+    ("e", "edit", "edit"),
+    ("n", "no", "no"),
+    ("N", "note", "note"),
+    ("C-u y", "unread", "unread"),
+];
+
 /// The chords that answer it from its session's composer, and the key that goes to the others.
 const CHORDS: [Key; 4] = [
     ("C-c y", "approve", "approve"),
@@ -119,38 +168,43 @@ const CHORDS: [Key; 4] = [
     ("C-c C-j", "more", "more"),
 ];
 
-/// The rows of a card's keys, `width` cells wide, after `said`: the composer's `chords`, or its own with
-/// `ret`, what `RET` does. As many rows whichever it says, so that a move of point moves no row.
-fn key_rows(said: &str, chords: bool, ret: Key, width: usize) -> Vec<Pieces> {
-    let own: Vec<Key> = ANSWERS.into_iter().chain([ret]).collect();
-    let own = chips(said, &own, width);
-    let there = chips(said, &CHORDS, width);
-    let rows = own.len().max(there.len());
-    let mut says = if chords { there } else { own };
-    says.resize_with(rows, Pieces::new);
-    says
-}
-
-/// A card shown whole, `details`, as `RET` asks, `width` cells wide: its keys, or the composer's
-/// `chords`, on the title row, as the rows below may be many, then every row of it fenced, at most
-/// [`MAX_WHOLE`], scrolled as any buffer is, and the frame's bottom; `RET` goes back to the card.
-fn whole(chords: bool, details: &str, width: usize) -> Shown {
-    let mut shown = Shown::default();
-    let keys = key_rows("All of it:", chords, ("RET", "back", "back"), width);
-    shown.top(&keys, width);
-    let (rows, more) = rows_of(details, room_in(width), Break::Exact, MAX_WHOLE);
-    for row in &rows {
-        shown.fenced_row(row, Face::Target, width);
-    }
-    if more {
-        let said = Row::said("… the rest is not shown here", room_in(width));
-        shown.fenced_row(&said, Face::Dim, width);
-    }
-    shown.edge(BOTTOM, &[], width);
-    shown
+/// The rows of a card's keys, `width` cells wide, after `said`, with all read that it does not show, and
+/// before: the composer's `chords`, or its own, with `RET`, which goes back from the `whole` view. As
+/// many rows whichever it says, so that neither a move of point nor a page moves a row.
+fn key_rows(said: &str, (chords, whole): (bool, bool), width: usize) -> Keys {
+    let ret = if whole { "back" } else { "all" };
+    // The whole view is scrolled, and not drawn again as it was read.
+    let once = |key| match whole {
+        true => (key, "approve once read", "once read"),
+        false => (key, "read on", "read on"),
+    };
+    let rows = |keys: &[Key], own: bool, first: Option<Key>| {
+        let mut keys = keys.to_vec();
+        keys.extend(own.then_some(("RET", ret, ret)));
+        if let (Some(key), Some(at)) = (first, keys.first_mut()) {
+            *at = key;
+        }
+        chips(said, &keys, width)
+    };
+    let own = [
+        rows(&ANSWERS, true, None),
+        rows(&UNREAD, true, Some(once("y"))),
+    ];
+    let there = [
+        rows(&CHORDS, false, None),
+        rows(&CHORDS, false, Some(once("C-c y"))),
+    ];
+    let most = own.iter().chain(&there).map(Vec::len).max().unwrap_or(0);
+    let [read, unread] = if chords { there } else { own }.map(|mut rows| {
+        rows.resize_with(most, Pieces::new);
+        rows
+    });
+    Keys { read, unread }
 }
 
 #[cfg(test)]
 mod grow_tests;
+#[cfg(test)]
+mod read_tests;
 #[cfg(test)]
 mod tests;

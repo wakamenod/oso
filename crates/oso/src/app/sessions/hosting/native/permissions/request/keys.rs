@@ -22,6 +22,7 @@ use crate::app::sessions::hosting::native::permissions::card::{
 };
 use crate::sessions::native::asks::Ask;
 use crate::sessions::native::request::input::input;
+use crate::sessions::native::request::reading::Left;
 use crate::sessions::native::tail::Part;
 use crate::sessions::worker::SessionKey;
 
@@ -30,7 +31,7 @@ const HIDDEN: &str = "The request is hidden: the window is too short for it";
 
 /// What a chord of the composer's, or an answer's command run by name there, says where it answers
 /// nothing: of a call or a plan, only where `unread`, an argument, asks to allow it unread, which a
-/// call's line alone does.
+/// call's line and a plan's card alone do.
 fn elsewhere(shown: Option<&Ask>, unread: bool) -> Option<&'static str> {
     let Some(ask) = shown else {
         return Some("Nothing waits for an answer");
@@ -41,9 +42,13 @@ fn elsewhere(shown: Option<&Ask>, unread: bool) -> Option<&'static str> {
     match ask.request() {
         _ if !unread => None,
         Some(_) => Some("Not from here: C-c C-j goes to the request, where C-u y allows it unread"),
-        None => Some("Not approved: C-c y approves the plan, with no C-u before it"),
+        None => Some("Not from here: C-c C-j goes to the plan, where C-u y approves it unread"),
     }
 }
+
+/// What `y` says while what was not read is in view.
+pub(in crate::app::sessions::hosting::native::permissions) const NOT_YET: &str =
+    "Not read yet: wait a moment, then answer";
 
 /// What an answer says of questions, pressed outside their float.
 const IN_FLOAT: &str = "Questions are answered in their float: C-c C-j opens it";
@@ -157,31 +162,23 @@ impl App {
             Some(_) => ("C-c y", "C-c C-j, then C-u y, allows it unread"),
             None => ("y", "C-u y allows it unread"),
         };
-        let reading = &request.reading;
-        let (unread, in_view, whole) = (
-            reading.unread(),
-            reading.unread_in_view(),
-            reading.all_read(),
-        );
-        match unread {
+        match request.reading.left() {
             // The message that lay over it went with this key, and no other takes its place: what
             // it lay over is read next.
-            Some(_) if in_view && reading.unread_under_a_message() => {}
-            Some(_) if in_view => self
-                .editor
-                .message("Not read yet: wait a moment, then answer"),
-            Some(at) => {
+            None | Some(Left::Message) => {}
+            Some(Left::Moment) => self.editor.message(NOT_YET),
+            Some(Left::Unread(at)) => {
                 self.show_in_block(key, At::Body(at));
                 self.editor.message(format!(
                     "Not allowed: here is what was not read. {unread_by}"
                 ));
             }
-            None if whole => {
+            Some(Left::End) => {
                 self.read_on(key, isize::MAX);
                 self.editor
                     .message(format!("Not allowed: here is its end. {by} allows it now"));
             }
-            None => {
+            Some(Left::Hidden) => {
                 self.editor
                     .message(format!("Not all of it is shown: {unread_by}"));
             }
@@ -376,7 +373,7 @@ mod tests {
             Block::questions(&which).unwrap(),
         ))));
         assert_eq!(elsewhere(Some(&plan), false), None);
-        assert!(elsewhere(Some(&plan), true).is_some_and(|said| said.starts_with("Not approved")));
+        assert!(elsewhere(Some(&plan), true).is_some_and(|said| said.contains("C-c C-j")));
         for unread in [false, true] {
             assert_eq!(elsewhere(Some(&questions), unread), Some(IN_FLOAT));
             assert_eq!(elsewhere(None, unread), Some("Nothing waits for an answer"));

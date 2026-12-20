@@ -618,7 +618,12 @@ fn answer_after_quiet(app: &mut App, key: &str) {
     for _ in 0..3 {
         wait_for_answers(app);
         app.send_keys(key);
-        if app.state()["echo"] != "Wait a moment, then answer the card" {
+        // Or it was not on screen for long enough yet, however quiet the keys were (ADR 0182).
+        let waits = [
+            "Wait a moment, then answer the card",
+            "Not read yet: wait a moment, then answer",
+        ];
+        if !waits.iter().any(|said| app.state()["echo"] == *said) {
             return;
         }
     }

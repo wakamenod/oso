@@ -9,27 +9,72 @@
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
+use oso_core::editor::Editor;
 use oso_core::window::DockSlot;
 
 use super::Current;
 use super::plan::answered_in_time;
 use crate::app::App;
+use crate::app::sessions::hosting::native::NativeSessions;
 use crate::app::sessions::hosting::native::permissions::request::gate::{
     Pressed, answer_since, waited,
 };
 use crate::sessions::native::card::NARROWEST;
 use crate::sessions::worker::SessionKey;
 
+/// Whether session `key`'s card's window shows every row of it, from its start, at the
+/// width it was drawn at, with no row wrapped.
+pub(in crate::app::sessions::hosting::native::permissions) fn card_shows_all(
+    editor: &Editor,
+    natives: &NativeSessions,
+    key: SessionKey,
+) -> bool {
+    let Some(native) = natives.map.get(&key) else {
+        return false;
+    };
+    let Some(buffer) = native.card.and_then(|card| editor.buffer(card)) else {
+        return false;
+    };
+    let Some(id) = editor.dock_window(native.buffer, DockSlot::Card) else {
+        return false;
+    };
+    let (Some(window), Some(regions)) = (editor.window_by_id(id), editor.regions(id)) else {
+        return false;
+    };
+    let drawn = (natives.permissions.drawn.iter())
+        .find_map(|&(drawn, (width, _))| (drawn == key).then_some(width));
+    let columns = regions.text.columns;
+    if columns < NARROWEST || drawn.is_none_or(|width| columns < width) || buffer.wraps() {
+        return false;
+    }
+    let whole = (natives.permissions.asks.shown(key))
+        .and_then(|ask| ask.question())
+        .is_some_and(|question| question.whole);
+    // The whole view scrolls, its keys on its title row; the card shows from its start.
+    let scroll = window.scroll();
+    match whole {
+        true => regions.text.rows > 0 && scroll.left == 0,
+        false => {
+            scroll.start == 0 && scroll.left == 0 && buffer.text().line_count() <= regions.text.rows
+        }
+    }
+}
+
 impl App {
     /// The gate of session `key`'s card's answers: whether it takes one from buffer `from`, the
-    /// card or the session's composer (ADR 0308), now; else the echo area says why.
-    pub(super) fn card_admits_answer(&mut self, key: SessionKey, from: BufferId) -> bool {
+    /// card or the session's composer (ADR 0308), now, and when its key was pressed; else the echo area
+    /// says why.
+    pub(super) fn card_admits_answer(
+        &mut self,
+        key: SessionKey,
+        from: BufferId,
+    ) -> Option<Pressed> {
         // The quiet moment is since the key before the answer's first one, up to when the person
         // pressed that, also where it was held back and comes later.
         let now = Instant::now();
         let pressed = Pressed::last(self.person_typed_at(), now);
         let Some(refusal) = self.card_refusal(key, from, pressed) else {
-            return true;
+            return Some(pressed);
         };
         // Which check refused, and how long since what it measures, so that an end-to-end
         // flow's refused answer can be traced. Only times, never the card's text.
@@ -52,7 +97,7 @@ impl App {
             self.note_current_card();
         }
         self.editor.message(refusal.message());
-        false
+        None
     }
 
     /// The gate of session `key`'s plan's edit's approvals: whether the edit, in `buffer`, takes
@@ -125,41 +170,9 @@ impl App {
         None
     }
 
-    /// Whether session `key`'s card's window shows every row of it, from its start, at the
-    /// width it was drawn at, with no row wrapped.
+    /// [`card_shows_all`], of this editor's.
     pub(super) fn card_shows_all(&self, key: SessionKey) -> bool {
-        let Some(native) = self.hosting.natives.map.get(&key) else {
-            return false;
-        };
-        let Some(buffer) = native.card.and_then(|card| self.editor.buffer(card)) else {
-            return false;
-        };
-        let Some(id) = self.editor.dock_window(native.buffer, DockSlot::Card) else {
-            return false;
-        };
-        let (Some(window), Some(regions)) = (self.editor.window_by_id(id), self.editor.regions(id))
-        else {
-            return false;
-        };
-        let drawn = (self.hosting.natives.permissions.drawn.iter())
-            .find_map(|&(drawn, (width, _))| (drawn == key).then_some(width));
-        let columns = regions.text.columns;
-        if columns < NARROWEST || drawn.is_none_or(|width| columns < width) || buffer.wraps() {
-            return false;
-        }
-        let whole = (self.hosting.natives.permissions.asks.shown(key))
-            .and_then(|ask| ask.question())
-            .is_some_and(|question| question.whole);
-        // The whole view scrolls, its keys on its title row; the card shows from its start.
-        let scroll = window.scroll();
-        match whole {
-            true => regions.text.rows > 0 && scroll.left == 0,
-            false => {
-                scroll.start == 0
-                    && scroll.left == 0
-                    && buffer.text().line_count() <= regions.text.rows
-            }
-        }
+        card_shows_all(&self.editor, &self.hosting.natives, key)
     }
 
     /// What the card of the selected composer's session says, if one shows. For end-to-end flows.

@@ -22,7 +22,7 @@
 //!   changed with it; a changed one stays, stale, for the person to copy, and says so once. A
 //!   later plan's `e` is refused until `C-c C-k` gave the stale one up: it is never lost
 //!   unasked.
-//! - Auto, and an edit that differs, ask y or n first (`ask`).
+//! - Auto, an edit that differs, and a plan not all read on its card ask y or n first (`ask`).
 
 mod ask;
 
@@ -35,6 +35,7 @@ use oso_core::window::DockSlot;
 use super::{Answer, Mark};
 use crate::app::App;
 use crate::app::agent::QUIET;
+use crate::app::sessions::hosting::native::permissions::request::gate::Pressed;
 use crate::app::sessions::withheld_draft;
 use crate::channel::protocol::mode::PermissionMode;
 use crate::channel::protocol::permission;
@@ -123,12 +124,19 @@ pub(super) fn answered(
 
 impl App {
     /// `y`, `a` or `A` on session `key`'s plan card: the plan approved as Claude wrote it,
-    /// unless an edit of it that differs waits; with auto, once `y` answered the question.
-    pub(super) fn approve_plan_card(&mut self, key: SessionKey, approval: Approval) {
-        self.approve_card_plan(key, approval, false);
+    /// once all of it was read, unless an edit of it that differs waits; with auto, once `y`
+    /// answered the question.
+    pub(super) fn approve_plan_card(
+        &mut self,
+        key: SessionKey,
+        approval: Approval,
+        pressed: Pressed,
+    ) {
+        self.approve_card_plan(key, approval, Some(pressed));
     }
 
-    fn approve_card_plan(&mut self, key: SessionKey, approval: Approval, confirmed: bool) {
+    /// As [`Self::approve_plan_card`], or, with no key `pressed`, as `y` confirmed.
+    fn approve_card_plan(&mut self, key: SessionKey, approval: Approval, pressed: Option<Pressed>) {
         if self.plan_edited(key) {
             let name = self.plan_name(key);
             return self.editor.message(format!(
@@ -136,8 +144,13 @@ impl App {
                  C-c C-c there approves it, C-c C-k gives it up"
             ));
         }
-        if !confirmed && ask::asks(false, approval) {
-            return self.ask_approval(key, approval, None);
+        if let Some(pressed) = pressed {
+            if !self.plan_was_read(key, pressed) {
+                return;
+            }
+            if ask::asks(false, false, approval) {
+                return self.ask_approval(key, approval, None);
+            }
         }
         self.answer_card(key, Answer::Plan(None, approval));
     }
@@ -279,7 +292,8 @@ impl App {
                 .message("The plan is empty: write it, or C-c C-k gives the edit up");
         }
         let edited = (text != edit.plan).then_some(text);
-        if !confirmed && ask::asks(edited.is_some(), approval) {
+        let unread = self.plan_unread(key).is_some();
+        if !confirmed && ask::asks(edited.is_some(), unread, approval) {
             let asked = ask::EditToApprove {
                 lines: edited.map(|text| ask::changed_lines(&edit.plan, &text)),
                 revision: buffer.revision(),
@@ -354,7 +368,7 @@ impl App {
 
     /// Whether session `key`'s plan has an edit, for the call its card asks about, that
     /// differs from Claude's.
-    fn plan_edited(&self, key: SessionKey) -> bool {
+    pub(super) fn plan_edited(&self, key: SessionKey) -> bool {
         let Some(edit) = self.hosting.natives.permissions.plans.of(key) else {
             return false;
         };

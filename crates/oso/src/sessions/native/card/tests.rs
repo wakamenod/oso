@@ -6,9 +6,8 @@
 use oso_core::minibuffer::cells_of;
 use serde_json::json;
 
-use super::call::details;
 use super::frame::{FENCE, FENCE_ON, SIDE, Shown};
-use super::{Card, Question, question, whole};
+use super::{Card, Question, question};
 use crate::sessions::native::render::Face;
 use crate::sessions::native::wire::card;
 
@@ -102,7 +101,6 @@ fn questions_and_a_call_have_no_card_and_a_plan_is_the_requests() {
         "{:?}",
         asked.card
     );
-    assert!(details("s", &asked.card).contains("Do it."));
     // A call is no card.
     let input = json!({"command": "ls"});
     assert!(question("Bash", Some(&input)).is_none());
@@ -111,21 +109,25 @@ fn questions_and_a_call_have_no_card_and_a_plan_is_the_requests() {
 
 #[test]
 fn the_whole_view_has_its_keys_first_and_is_bounded() {
-    let text = "line\n".repeat(super::MAX_WHOLE + 10);
-    let shown = whole(false, &text, 80);
+    let mut question = Question::new(Card::Plan {
+        plan: "line\n".repeat(super::MAX_WHOLE + 10),
+        cut: false,
+    });
+    question.whole = true;
+    let shown = question.shown(80, 40);
     let rows: Vec<&str> = shown.text.lines().collect();
     assert!(
-        said(rows[0]).starts_with("All of it:  y  approve"),
+        said(rows[0]).starts_with("All of it:  y  once read"),
         "{}",
         rows[0]
     );
-    assert!(rows[1].contains(" RET  back"), "{}", rows[1]);
+    assert!(rows[0].contains(" RET  back"), "{}", rows[0]);
     assert_eq!(
         rows.len(),
         super::MAX_WHOLE + 4,
-        "the keys, the rows, the cut and the frame's bottom"
+        "the keys, as many rows of them as once read, the rows, the cut and the frame's bottom"
     );
-    assert!(rows[rows.len() - 2].contains("not shown here"));
+    assert!(rows[rows.len() - 2].contains("the rest is cut"));
     assert!(rows[rows.len() - 1].starts_with("╰──"));
 }
 
@@ -162,6 +164,6 @@ fn a_plans_card_offers_its_modes_and_its_edit_in_one_row() {
         }
         assert!(rows[1..].iter().all(|row| !row.contains('…')), "{text}");
         assert!(rows.iter().any(|row| row.starts_with("├─ ")), "{text}");
-        assert!(rows.last().unwrap().starts_with("╰─ "), "{text}");
+        assert!(rows.last().unwrap().starts_with("╰─"), "{text}");
     }
 }

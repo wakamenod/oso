@@ -2338,13 +2338,16 @@ a switch made with its command stands until that setting changes in the file
   `C-c C-j more` while point is there. A plan's card
   grows to what it says, up to the window less 4 rows of transcript, and pages past that with `SPC`
   and `DEL`.
-  On a plan's card (part 3d) `y` approves it, `a` approves it and leaves the session in accept
+  On a plan's card (part 3d) `y` approves it once all of it was on screen, half a second each page, by a
+  call's rule (ADR 0182, "Reading"), and shows what was not before; `C-u y` approves it unread, after a
+  question. `a`, once all was read too, approves it and leaves the session in accept
   edits, `A` in auto, after a y-or-n question, as Claude Code's own dialog offers; `e` edits it
   in `*plan: NAME*`, in the session's window in place of the transcript, Markdown, withheld
   from agents, where `C-c C-c` approves the plan as edited, `C-c C-a` with accept edits and
   `C-c C-A` with auto, and `C-c C-k` gives the edit up, back to the card, which waits. The
   approvals there wait half a second from when the edit came in front; an edit that differs
-  from Claude's plan asks first, `(+2 −1 lines)`, and an unchanged one only for auto.
+  from Claude's plan asks first, `(+2 −1 lines)`, and an unchanged one only for auto, or
+  where the plan was not all read on its card.
   While an edit that differs waits, the card's approvals say to use `C-c C-c` there. A plan
   holding secret text a yank brought, over 64 KiB, or empty is not approved, and a restart is
   refused while an edit the person changed waits. The plan's row then says `approved`,

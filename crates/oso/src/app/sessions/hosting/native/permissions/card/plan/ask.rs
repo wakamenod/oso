@@ -1,7 +1,8 @@
 //! The y-or-n question before a plan's approval (ADR 0165, part 3d): before one with auto, `A`
 //! on the card or `C-c C-A` in the edit, as `A` is the first letter of many a sentence typed
 //! where point came to the card, and before one of an edit that differs from Claude's plan, with
-//! whatever mode after it, which says how many lines differ.
+//! whatever mode after it, which says how many lines differ; and before one of a plan not all read on
+//! its card (ADR 0182, "Reading"), which says how many lines were not. One question says all of it.
 //!
 //! Must not depend on: key presses; `plan` asks it before it approves, and it has `plan` approve
 //! on its `y`.
@@ -21,6 +22,7 @@ use oso_core::minibuffer::PromptId;
 use similar::Algorithm;
 use similar::algorithms::{DiffHook, diff_slices_deadline};
 
+use super::super::read::Unread;
 use super::{Plans, answered_in_time};
 use crate::app::App;
 use crate::commands::agent_sessions::PLAN_CONFIRMED;
@@ -46,7 +48,7 @@ pub(super) struct Asked {
 /// The edit a question is about: the lines it adds and takes out, if it differs from Claude's
 /// plan, and its buffer's revision.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct EditToApprove {
+pub(in super::super) struct EditToApprove {
     pub(super) lines: Option<(usize, usize)>,
     pub(super) revision: u64,
 }
@@ -61,9 +63,10 @@ impl Plans {
     }
 }
 
-/// Whether an approval with `approval` after it asks first, of an edit that differs if `edited`.
-pub(super) fn asks(edited: bool, approval: Approval) -> bool {
-    edited || approval == Approval::Auto
+/// Whether an approval with `approval` after it asks first, of an edit that differs if `edited`, of a
+/// plan not all read if `unread`.
+pub(super) fn asks(edited: bool, unread: bool, approval: Approval) -> bool {
+    edited || unread || approval == Approval::Auto
 }
 
 impl Asked {
@@ -123,8 +126,27 @@ impl DiffHook for Changed {
 }
 
 /// The question before session `name`'s plan is approved with `approval` after it, as edited if
-/// `lines` says the lines that differ.
-fn question(name: &str, lines: Option<(usize, usize)>, approval: Approval) -> String {
+/// `lines` says the lines that differ, with what was not `unread` first.
+fn question(
+    name: &str,
+    unread: Option<Unread>,
+    lines: Option<(usize, usize)>,
+    approval: Approval,
+) -> String {
+    let mut not_read: Vec<String> = Vec::new();
+    if let Some(Unread { lines, of, cut }) = unread {
+        if lines > 0 {
+            not_read.push(format!("{lines} of its {of} lines not read on its card"));
+        }
+        if cut {
+            not_read.push("longer than oso keeps and shows".to_owned());
+        }
+    }
+    let not_read = match not_read.join(" and ") {
+        said if said.is_empty() => said,
+        said if lines.is_none() && approval == Approval::Manual => format!(", {said}"),
+        said => format!(", {said},"),
+    };
     let edited = lines.map_or_else(String::new, |(added, removed)| {
         format!(" as you edited it (+{added} −{removed} lines)")
     });
@@ -135,13 +157,13 @@ fn question(name: &str, lines: Option<(usize, usize)>, approval: Approval) -> St
             " and leave it in auto mode, where calls its classifier judges safe run unasked"
         }
     };
-    format!("Approve {name}'s plan{edited}{after}? (y or n)")
+    format!("Approve {name}'s plan{not_read}{edited}{after}? (y or n)")
 }
 
 impl App {
     /// Asks whether to approve session `key`'s plan, from its edit if there is one, with
     /// `approval` after it; the question asked anew replaces the one before.
-    pub(super) fn ask_approval(
+    pub(in super::super) fn ask_approval(
         &mut self,
         key: SessionKey,
         approval: Approval,
@@ -153,7 +175,7 @@ impl App {
             return;
         };
         let lines = edit.and_then(|edit| edit.lines);
-        let question = question(&self.plan_name(key), lines, approval);
+        let question = question(&self.plan_name(key), self.plan_unread(key), lines, approval);
         self.hosting.natives.permissions.plans.asked = None;
         self.close_unread_question();
         match self.editor.ask(question, PLAN_CONFIRMED) {
@@ -211,7 +233,7 @@ impl App {
         }
         match asked.revision {
             Some(_) => self.approve_edit(key, asked.approval, true),
-            None => self.approve_card_plan(key, asked.approval, true),
+            None => self.approve_card_plan(key, asked.approval, None),
         }
     }
 
@@ -248,7 +270,7 @@ mod tests {
     use oso_core::editor::Approval;
 
     use super::super::QUIET;
-    use super::{Asked, Plans, answered_in_time, asks, changed_lines_by, question};
+    use super::{Asked, Plans, Unread, answered_in_time, asks, changed_lines_by, question};
 
     #[test]
     fn the_question_waits_again_as_the_person_comes_back() {
@@ -277,10 +299,10 @@ mod tests {
     }
 
     #[test]
-    fn an_edit_that_differs_and_auto_ask_first_and_nothing_else_does() {
+    fn an_edit_that_differs_an_unread_plan_and_auto_ask_first_and_nothing_else_does() {
         for approval in [Approval::Manual, Approval::AcceptEdits, Approval::Auto] {
-            assert!(asks(true, approval));
-            assert_eq!(asks(false, approval), approval == Approval::Auto);
+            assert!(asks(true, false, approval) && asks(false, true, approval));
+            assert_eq!(asks(false, false, approval), approval == Approval::Auto);
         }
     }
 
@@ -314,24 +336,52 @@ mod tests {
     #[test]
     fn the_question_says_how_many_lines_differ_and_the_mode_after_it() {
         assert_eq!(
-            question("proj", Some((2, 1)), Approval::Manual),
+            question("proj", None, Some((2, 1)), Approval::Manual),
             "Approve proj's plan as you edited it (+2 −1 lines)? (y or n)"
         );
         assert_eq!(
-            question("proj", Some((2, 1)), Approval::AcceptEdits),
+            question("proj", None, Some((2, 1)), Approval::AcceptEdits),
             "Approve proj's plan as you edited it (+2 −1 lines) and leave it in accept edits? \
              (y or n)"
         );
-        let unedited = question("proj", None, Approval::Auto);
+        let unedited = question("proj", None, None, Approval::Auto);
         assert!(
             unedited.starts_with("Approve proj's plan and leave it in auto mode, where"),
             "{unedited}"
         );
         assert!(unedited.ends_with("run unasked? (y or n)"), "{unedited}");
-        let edited = question("proj", Some((0, 3)), Approval::Auto);
+        let edited = question("proj", None, Some((0, 3)), Approval::Auto);
         assert!(
             edited.starts_with("Approve proj's plan as you edited it (+0 −3 lines) and leave it"),
             "{edited}"
+        );
+    }
+
+    #[test]
+    fn the_question_says_what_was_not_read_before_the_rest() {
+        let unread = |lines, cut| Some(Unread { lines, of: 41, cut });
+        assert_eq!(
+            question("proj", unread(23, false), None, Approval::Manual),
+            "Approve proj's plan, 23 of its 41 lines not read on its card? (y or n)"
+        );
+        assert_eq!(
+            question("proj", unread(1, true), None, Approval::Manual),
+            "Approve proj's plan, 1 of its 41 lines not read on its card and longer than oso keeps \
+             and shows? (y or n)"
+        );
+        assert_eq!(
+            question("proj", unread(0, true), None, Approval::Manual),
+            "Approve proj's plan, longer than oso keeps and shows? (y or n)"
+        );
+        assert_eq!(
+            question(
+                "proj",
+                unread(2, false),
+                Some((2, 1)),
+                Approval::AcceptEdits
+            ),
+            "Approve proj's plan, 2 of its 41 lines not read on its card, as you edited it (+2 −1 \
+             lines) and leave it in accept edits? (y or n)"
         );
     }
 

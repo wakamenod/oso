@@ -620,7 +620,8 @@ composer answered a plan's card (ADR 0180), so that the first letter of a messag
 
 - **No letter typed in the composer answers a plan,** with a draft or with none. It is text.
 - **The three chords do,** whatever is written there: `C-c y` approves, `C-c d` keeps Claude planning, and
-  `C-c D` does with a note. The draft and point stay as they are. `C-u C-c y` approves nothing, and says so.
+  `C-c D` does with a note. The draft and point stay as they are. `C-u C-c y` approves nothing, and says
+  that `C-u y` on the card does.
 - **Not the card's `a`, `A` and `e`,** which grant a mode beyond the plan or open its edit, nor `RET`, `SPC`
   and `DEL`, which show more of it: they are keys of the card, and `C-c C-j` goes there.
 - **The gate is the card's** (ADR 0180), with the composer as the place: its window shows all of the card, or
@@ -631,4 +632,6 @@ composer answered a plan's card (ADR 0180), so that the first letter of a messag
 - **The card's keys row says the chords** while point is in the composer, `C-c y approve  C-c d no  C-c D note
   C-c C-j more`, and its own keys elsewhere. At a width it has as many rows whichever it says, so that a move
   of point moves nothing on screen.
-- **What has to be seen of a plan is as before.** A plan of several pages is approved on the page it shows.
+- **`C-c y` approves a plan that was all read,** as `y` on the card
+  ([ADR 0182](0182-a-native-sessions-requests-in-its-conversation.md), "Reading"). Before, it turns the card
+  to what was not, and the row says `C-c y read on`.

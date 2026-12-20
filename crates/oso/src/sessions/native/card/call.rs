@@ -1,5 +1,5 @@
-//! The card of an `ExitPlanMode` (ADR 0165, step 2e-2), from what the request carries, and what
-//! `RET` shows of a plan whole. A call and questions have no card (ADR 0182).
+//! The card of an `ExitPlanMode` (ADR 0165, step 2e-2), from what the request carries. A
+//! call and questions have no card (ADR 0182).
 //!
 //! Must not depend on: the app or the UI; plain functions over a call's input.
 
@@ -19,11 +19,4 @@ pub fn question(tool: &str, input: Option<&Value>) -> Option<Question> {
         _ => return None,
     };
     Some(Question::new(card))
-}
-
-/// What `RET` shows of `card` of session `name` whole: a plan, as the request gives it. Made when it
-/// is asked for.
-pub fn details(name: &str, card: &Card) -> String {
-    let Card::Plan { plan, .. } = card;
-    format!("Session {name}'s plan, as its request gives it:\n\n{plan}\n")
 }

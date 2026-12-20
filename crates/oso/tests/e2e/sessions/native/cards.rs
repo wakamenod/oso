@@ -138,12 +138,15 @@ fn note_from_the_composer(app: &mut App) {
         says.contains(" C-c D ") && !says.contains(" RET "),
         "{says}"
     );
-    // An argument approves nothing.
+    // Unread, its card alone asks.
     wait_for_answers(app);
     app.send_keys("C-u C-c y");
     let state = app.state();
     let echo = state["echo"].as_str().unwrap_or_default();
-    assert!(echo.starts_with("Not approved"), "{state}");
+    assert!(
+        echo.starts_with("Not from here: C-c C-j goes to the plan"),
+        "{state}"
+    );
     answer_after_quiet(app, "C-c D");
 }
 

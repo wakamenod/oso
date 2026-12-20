@@ -5,8 +5,8 @@
 //! Must not depend on: the app or the UI; plain functions over text.
 //!
 //! - Each line feed starts a row of its own, and a row longer than the card goes on in the next,
-//!   marked so. What runs, a command or a diff, is broken exactly at the width; what is read, a
-//!   question or a plan, at a space or beside a wide character where there is one.
+//!   marked so, broken to be read: at a space or beside a wide character where there is one, else at the
+//!   width.
 //! - A mark that would start a row goes on `◌`, as it would join the fence.
 //! - A line's clusters are measured once, and each row once more as it is drawn, so that any
 //!   text, crafted or not, costs its length.
@@ -19,13 +19,15 @@ use oso_core::minibuffer::{cells_of, cut_to};
 use crate::sessions::native::render::Face;
 
 /// A row of a card between the frame's sides: what oso says before the text, the text, with no
-/// line break, its cells, and whether it goes on with the row above.
+/// line break, its cells, whether it goes on with the row above, and the bytes of Claude's text from
+/// its first to the next row's, none for what oso says.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Row {
     pub(super) lead: Vec<(String, Face)>,
     pub(super) text: String,
     pub(super) cells: usize,
     pub(super) on: bool,
+    pub(super) bytes: Range<usize>,
 }
 
 impl Row {
@@ -42,22 +44,16 @@ impl Row {
     }
 }
 
-/// Where a row longer than the card is broken.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Break {
-    /// At the width.
-    Exact,
-    /// After the last space, or beside the last wide character, that fits; else at the width.
-    Words,
-}
-
 /// Claude's `text` as rows of at most `room` cells: a row at each line feed, a tab as a space, and
-/// a longer row broken as `breaks` says, measured as the display draws it (a mark past what one
+/// a longer row broken to be read, measured as the display draws it (a mark past what one
 /// cluster holds is drawn boxed, wider). At most `most` rows, and whether more were left out.
-pub(super) fn rows_of(text: &str, room: usize, breaks: Break, most: usize) -> (Vec<Row>, bool) {
+pub(super) fn rows_of(text: &str, room: usize, most: usize) -> (Vec<Row>, bool) {
     let room = room.max(1);
     let mut rows = Vec::new();
+    let mut ended = 0;
     for line in text.split('\n') {
+        let start = ended;
+        ended += line.len() + 1;
         let line = line.strip_suffix('\r').unwrap_or(line).replace('\t', " ");
         // Each display cluster's bytes and cells, measured once.
         let clusters: Vec<(Range<usize>, usize)> = text_clusters(&line, 0)
@@ -71,9 +67,12 @@ pub(super) fn rows_of(text: &str, room: usize, breaks: Break, most: usize) -> (V
             if rows.len() >= most {
                 return (rows, true);
             }
-            let (row, next) = row_from(&line, &clusters, from, (room, breaks));
+            let (row, next) = row_from(&line, &clusters, from, room);
+            // A tab's space is as long as it is: the line's bytes are the text's.
+            let at = |cluster: usize| clusters.get(cluster).map(|(bytes, _)| start + bytes.start);
             rows.push(Row {
                 on: from > 0,
+                bytes: at(from).unwrap_or(start)..at(next).unwrap_or(ended),
                 ..row
             });
             from = next;
@@ -90,7 +89,7 @@ fn row_from(
     line: &str,
     clusters: &[(Range<usize>, usize)],
     from: usize,
-    (room, breaks): (usize, Break),
+    room: usize,
 ) -> (Row, usize) {
     let Some((first, _)) = clusters.get(from) else {
         return (Row::default(), from);
@@ -106,7 +105,7 @@ fn row_from(
         end += 1;
     }
     let of = |at: usize| &line[clusters[at].0.clone()];
-    if breaks == Break::Words && end < clusters.len() && of(end) != " " {
+    if end < clusters.len() && of(end) != " " {
         let word = (from + 1..=end)
             .rev()
             .find(|&at| splits(of(at - 1), of(at)));
@@ -128,7 +127,7 @@ fn row_from(
     }
     // What is read starts no row with the space it broke at.
     let next = match clusters.get(end) {
-        Some(_) if breaks == Break::Words && of(end) == " " => end + 1,
+        Some(_) if of(end) == " " => end + 1,
         _ => end,
     };
     let row = Row {
@@ -189,8 +188,8 @@ fn joins(c: char) -> bool {
 mod tests {
     use super::*;
 
-    fn texts(text: &str, room: usize, breaks: Break) -> Vec<String> {
-        let (rows, _) = rows_of(text, room, breaks, 100);
+    fn texts(text: &str, room: usize) -> Vec<String> {
+        let (rows, _) = rows_of(text, room, 100);
         for row in &rows {
             assert_eq!(cells_of(&row.text), row.cells, "{row:?}");
             assert!(row.cells <= room, "{row:?}");
@@ -199,27 +198,23 @@ mod tests {
     }
 
     #[test]
-    fn what_is_read_breaks_at_spaces_and_wide_characters_and_what_runs_at_the_width() {
+    fn a_row_breaks_at_spaces_and_wide_characters_else_at_the_width() {
         let text = "one two three";
-        assert_eq!(texts(text, 9, Break::Words), ["one two ", "three"]);
-        assert_eq!(texts(text, 9, Break::Exact), ["one two t", "hree"]);
-        assert_eq!(texts(text, 7, Break::Words), ["one two", "three"]);
+        assert_eq!(texts(text, 9), ["one two ", "three"]);
+        assert_eq!(texts(text, 7), ["one two", "three"]);
         // A word longer than the row is broken at the width.
-        assert_eq!(
-            texts("ab cdefghij", 5, Break::Words),
-            ["ab ", "cdefg", "hij"]
-        );
+        assert_eq!(texts("ab cdefghij", 5), ["ab ", "cdefg", "hij"]);
         // Wide characters break anywhere, and beside a word.
-        assert_eq!(texts("あいう", 4, Break::Words), ["あい", "う"]);
-        assert_eq!(texts("あい word", 8, Break::Words), ["あい ", "word"]);
-        assert_eq!(texts("ab あい", 5, Break::Words), ["ab あ", "い"]);
+        assert_eq!(texts("あいう", 4), ["あい", "う"]);
+        assert_eq!(texts("あい word", 8), ["あい ", "word"]);
+        assert_eq!(texts("ab あい", 5), ["ab あ", "い"]);
         // A stop starts no row, and an opening mark ends none.
-        assert_eq!(texts("あいう。", 6, Break::Words), ["あい", "う。"]);
-        assert_eq!(texts("あい（う", 6, Break::Words), ["あい", "（う"]);
+        assert_eq!(texts("あいう。", 6), ["あい", "う。"]);
+        assert_eq!(texts("あい（う", 6), ["あい", "（う"]);
         // Nothing is lost.
         let long = "The 再起動 of it, すべて, is_a_very_long_word_past_the_room end";
         for room in 4..40 {
-            let shown = texts(long, room, Break::Words).concat().replace(' ', "");
+            let shown = texts(long, room).concat().replace(' ', "");
             assert_eq!(shown, long.replace(' ', ""), "{room}");
         }
     }
@@ -227,10 +222,8 @@ mod tests {
     #[test]
     fn a_row_never_starts_with_a_mark_that_would_join_the_fence() {
         for text in ["ab \u{301}cdef", "\u{301}ab", "\u{20e3}", "x\n\u{336}y"] {
-            for breaks in [Break::Words, Break::Exact] {
-                for row in texts(text, 4, breaks) {
-                    assert!(!row.chars().next().is_some_and(joins), "{text:?} {row:?}");
-                }
+            for row in texts(text, 4) {
+                assert!(!row.chars().next().is_some_and(joins), "{text:?} {row:?}");
             }
         }
     }
@@ -265,11 +258,16 @@ mod tests {
                 text += pieces[usize::try_from(seed >> 33).unwrap() % pieces.len()];
             }
             for room in [16, 23, 76] {
-                let shown = texts(&text, room, Break::Exact).concat();
                 let plain = |text: &str| text.replace([' ', '\t'], "").replace(BASE, "");
+                let shown = texts(&text, room).concat();
                 assert_eq!(plain(&shown), plain(&text));
-                let shown = texts(&text, room, Break::Words).concat();
-                assert_eq!(plain(&shown), plain(&text));
+                // Each row's bytes follow the last one's.
+                let mut past = 0;
+                for row in rows_of(&text, room, 100).0 {
+                    assert_eq!(row.bytes.start, past);
+                    past = row.bytes.end;
+                }
+                assert_eq!(past, text.len() + 1);
             }
         }
     }
@@ -292,7 +290,7 @@ mod tests {
             let text = piece.repeat((64 << 10) / piece.len());
             for room in [76, 196, 346] {
                 let started = std::time::Instant::now();
-                let (rows, _) = rows_of(&text, room, Break::Words, 2000);
+                let (rows, _) = rows_of(&text, room, 2000);
                 eprintln!(
                     "{piece:?} {room}: {} rows in {:?}",
                     rows.len(),

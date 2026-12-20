@@ -19,7 +19,7 @@ mod ask;
 mod float;
 pub(in crate::app::sessions::hosting::native) mod gate;
 mod head;
-mod keys;
+pub(super) mod keys;
 mod next;
 mod picking;
 mod point;
@@ -212,6 +212,10 @@ impl App {
         let requests = &mut self.hosting.natives.permissions.requests;
         // A frame just drawn was looked at as it was.
         let drawn_now = std::mem::take(&mut requests.drawn_now);
+        if !drawn_now {
+            self.look_at_cards(Instant::now());
+        }
+        let requests = &self.hosting.natives.permissions.requests;
         if requests.waiting.is_empty() {
             return;
         }
