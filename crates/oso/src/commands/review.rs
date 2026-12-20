@@ -16,6 +16,7 @@ mod menu;
 
 use motion::{review_next_file, review_next_hunk, review_previous_file, review_previous_hunk};
 pub(crate) use motion::{seek, seek_in};
+use oso_core::buffer::BufferId;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::{DraftFor, Editor, ReviewChoice, ReviewId, ReviewRequest, ScopeKind};
 use oso_core::project::ProjectId;
@@ -269,18 +270,23 @@ pub(crate) fn review_project(editor: &Editor) -> Option<ProjectId> {
     editor.review_target().or_else(|| selected_project(editor))
 }
 
-/// The selected window's project: the review's when it shows a review buffer, which has no
-/// project of its own, else the one source control takes there ([`status_project`]): a git
-/// status's, a graph's, an annotation's or a pull request's, else the shown buffer's.
-///
-/// [`status_project`]: super::vcs::status_project
+/// The selected tiled window's project, the one beneath a buffer float and the prompts
+/// ([`project_of`]).
 pub(crate) fn selected_project(editor: &Editor) -> Option<ProjectId> {
-    let buffer = editor.tiled().0.buffer();
+    project_of(editor, editor.tiled().0.buffer())
+}
+
+/// The project `buffer` shows: the review's for a review buffer, which has no project of its own,
+/// else the one source control takes there ([`git_project_of`]): a git status's, a graph's, an
+/// annotation's or a pull request's, else the buffer's own.
+///
+/// [`git_project_of`]: super::vcs::git_project_of
+pub(crate) fn project_of(editor: &Editor, buffer: BufferId) -> Option<ProjectId> {
     match editor.review_of(buffer) {
         Some(review) => editor
             .reviews()
             .find_map(|(id, project)| (id == review).then_some(project)),
-        None => super::vcs::status_project(editor),
+        None => super::vcs::git_project_of(editor, buffer),
     }
 }
 

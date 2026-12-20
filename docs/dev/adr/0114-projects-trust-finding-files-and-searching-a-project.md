@@ -1,6 +1,7 @@
 # 0114. Projects, their trust, finding their files and searching them
 
-- Status: Accepted, amended by 0116, 0138, 0141, 0163, 0165, 0204, 0207, 0233 and 0285
+- Status: Accepted, amended by 0116, 0138, 0141, 0163, 0165, 0204, 0207, 0233 and 0285; amended by
+  "Trusting from a review and from source control" (2026-12-20)
 - Date: 2026-11-12
 
 ## Context
@@ -124,7 +125,8 @@ each part answers.
   `*Messages*` says why. A line it cannot read is skipped and counted.
 - **`trust-project` (`Person`)** asks, from the keyboard only, "Trust ~/src/oso? Its code may run
   through language servers, formatters and git hooks (y or n)", naming the root of the selected
-  window's buffer, and on `y` writes the file on a worker by the saver's safe save, mode 0600.
+  window's project (as amended, see "Trusting from a review and from source control"), and on `y`
+  writes the file on a worker by the saver's safe save, mode 0600.
   **`untrust-project` (`Person`)** removes the line without asking. Both refuse in a buffer with
   no project. Neither is ever run by the channel (ADR 0085); its save guard already covers the
   configuration directory.
@@ -702,8 +704,37 @@ project with a `.git` directory, besides the modeline's project name in `files.r
   buffer's project changed and the refusals stay with the `Dispatcher`'s tests
   (`dispatch/project_tests.rs`), and worktrees with the editor's.
 
+### Trusting from a review and from source control, as amended
+
+The author, 2026-12-20. A review whose project stopped being trusted says
+`M-x trust-project, then g`, and a git status says `M-x trust-project`. Run there, the command said
+"Not in a project", since the buffers oso writes for a review and for source control have no
+project of their own.
+
+- **`trust-project` and `untrust-project` act on the project the selected window shows:** a
+  review's, the one a git status, a graph, an annotation, a pull request or the list of them is
+  of, else the buffer's own, as before. A buffer with none of these still refuses.
+- **The question does not change.** It names the root, and only the person's `y` to it trusts. On
+  `y`, the root the selected window shows then, by path and identity, must still be the one the
+  question named; if it is not, the command asks again about the one there now.
+- **The review menu has one more head, `T`, "trust this project…",** which closes the menu and
+  runs `trust-project`. `T` itself trusts nothing: it asks the same question. It is left out of
+  the menu while the project is trusted, while there is none, and while the menu is open for a
+  repository a space chose (ADR 0163), since `trust-project` would ask about another one.
+- **What trust does not do stays so:** after `y` no review opens and no git runs by itself. The
+  person presses `g` or opens the review.
+- **Both commands stay `Person`,** and the agent channel runs neither. No message, toast or
+  refusal takes a key that trusts.
+- **Tests:** each kind of buffer asks about its own project's root; a `y` after the window came to
+  show another project asks again and records nothing; a buffer of no project refuses; `T` only
+  asks, and is absent in the three cases above.
+
 ## Alternatives considered
 
+- **A key in the message that says a project is restricted (amendment of 2026-12-20):** one step
+  fewer, but a message takes no keys. The key would have to be taken from the buffer, and one
+  typed at the wrong moment would trust a project. ADR 0009 turned down a prompt on opening for
+  the same habit.
 - **`rg` through the process module (Q1 (b)):** what the roadmap named, and `rg`'s handling of
   encodings and compressed files. It would have needed:
 

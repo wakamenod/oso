@@ -176,7 +176,11 @@ pub const KEYS: &[(&str, &str)] = &[
 /// The project `C-x v l` shows, and `C-x g` outside a review: the status's or the graph's when
 /// the selected window shows one, else the project of the buffer it shows.
 pub(crate) fn status_project(editor: &Editor) -> Option<ProjectId> {
-    let buffer = editor.tiled().0.buffer();
+    git_project_of(editor, editor.tiled().0.buffer())
+}
+
+/// The project of `buffer`, one of source control's, or else the buffer's own.
+pub(crate) fn git_project_of(editor: &Editor, buffer: BufferId) -> Option<ProjectId> {
     (editor.git_status_of(buffer))
         .or_else(|| editor.git_graph_of(buffer))
         .or_else(|| editor.git_blame_of(buffer))

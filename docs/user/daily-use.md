@@ -262,8 +262,11 @@ there, so they wait until you trust the project. A session itself runs in a rest
 too, and Claude Code asks its own trust question.
 
 Visit a file of the project, then run `M-x trust-project` and answer `y`. It works on the project
-of the current buffer's file, or of a session's own buffer, so run it from one of those, not from
-a plain terminal or `*Spaces*`.
+of the current buffer's file, or of a session's own buffer, a review, a git status, a graph, an
+annotation, a pull request or the list of them, so run it from one of those, not from a plain
+terminal or `*Spaces*`. In the review menu, `T` asks the same question while the project is not
+trusted. Your `y` opens no review and runs no git: press `g` in the review or the status, or open
+one, after it. The language servers of the project's open files may start.
 A git worktree is trusted while its main repository is. `M-x untrust-project` takes it back.
 
 ## Editing keys as in Emacs
@@ -1012,6 +1015,7 @@ removed; once git may be deleting, it asks first, as the worktree is then left h
 | `r` | A range of commits, `FROM..TO` |
 | `p` | A pull request, by its number, through `gh`: it opens on the worktree its head is checked out in, else here, and says why |
 | `B` | Take a new baseline now |
+| `T` | Trust this project: shown only while it is not trusted, and it asks first |
 
 Each is a command too, such as `M-x review-uncommitted`. Reviews run git, so the project must
 be trusted. `C-c a c` takes a baseline when it starts a session at the root of a trusted

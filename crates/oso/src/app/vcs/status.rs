@@ -9,7 +9,7 @@ use oso_core::editor::{GitLines, GitRequest};
 
 use super::super::App;
 use super::Ask;
-use crate::git::os_path;
+use crate::git::{TrustedRoot, os_path};
 use crate::vcs::stage;
 
 impl App {
@@ -25,6 +25,10 @@ impl App {
             }
             GitRequest::Refresh { buffer } => {
                 if let Some(index) = self.git_index(buffer) {
+                    if let Some(root) = TrustedRoot::of(&self.editor, self.gits.open[index].project)
+                    {
+                        self.renew_git(index, root);
+                    }
                     self.git_ask(index, Ask::Read);
                     if !self.gits.by_agent {
                         self.ask_pr_head(self.gits.open[index].project, false);

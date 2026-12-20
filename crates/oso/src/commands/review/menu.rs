@@ -1,6 +1,7 @@
 //! What the review menu says of each head as it opens and as its counts come (ADR 0117 "Live
 //! content", ADR 0122): each scope's count of files, the last scope reviewed, the branch's
-//! base, the line under the title, and the heads that cannot run here and why.
+//! base, the line under the title, the heads that cannot run here and why, and whether there is
+//! a project to trust.
 //!
 //! Must not depend on: `bindings`, `dispatch`, winit or the host's threads; this reads only the
 //! editor's state, and never a buffer's text.
@@ -18,7 +19,7 @@ use oso_core::editor::{Count, Editor, ScopeKind};
 use oso_core::key::KeySequence;
 use oso_core::menu::{Note, Notes, Open};
 
-use super::{MAX_NAME, one_line, review_project};
+use super::{MAX_NAME, one_line, project_of, review_project};
 
 /// The cells a count takes, the widest being `>10000 files`.
 const COUNT_CELLS: usize = 12;
@@ -35,10 +36,12 @@ const RESTRICTED: &str =
 enum Head {
     Scope(ScopeKind),
     Baseline,
+    /// Asks to trust the project (ADR 0114).
+    Trust,
 }
 
 /// The heads of the built-in review menu, by their keys, and their commands.
-const HEADS: [(&str, &str, Head); 9] = [
+const HEADS: [(&str, &str, Head); 10] = [
     ("D", "review-session", Head::Scope(ScopeKind::Session)),
     (
         "w",
@@ -56,6 +59,7 @@ const HEADS: [(&str, &str, Head); 9] = [
         Head::Scope(ScopeKind::PullRequest),
     ),
     ("B", "review-mark-baseline", Head::Baseline),
+    ("T", "trust-project", Head::Trust),
 ];
 
 /// The keys and command of each head [`HEADS`] knows, for the test that keeps it in step with
@@ -154,6 +158,16 @@ pub fn review_menu(editor: &Editor, open: &Open) -> Notes {
                 }
             }
             Head::Baseline => {}
+            // Only where `trust-project` asks about the menu's project: not for one a start in a
+            // space chose, nor over a float of another (ADR 0114, as amended).
+            Head::Trust => {
+                note.hidden = project.is_none()
+                    || trusted
+                    || editor.review_target().is_some()
+                    || project_of(editor, editor.window().buffer()) != project;
+                notes.heads.push((index, note));
+                continue;
+            }
         }
         if project.is_none() {
             note.unavailable = Some(NO_REPOSITORY.into());

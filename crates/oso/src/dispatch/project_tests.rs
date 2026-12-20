@@ -48,7 +48,7 @@ pub(super) fn in_oso(record: Option<&str>) -> (Dispatcher, Editor) {
 }
 
 /// Runs `command` by name, from `M-x`, then sends `then`.
-fn m_x(d: &mut Dispatcher, editor: &mut Editor, command: &str, then: &str) {
+pub(super) fn m_x(d: &mut Dispatcher, editor: &mut Editor, command: &str, then: &str) {
     let typed: Vec<String> = command.chars().map(String::from).collect();
     send(d, editor, &format!("M-x {} RET {then}", typed.join(" ")));
 }
@@ -72,7 +72,7 @@ pub(super) fn list_directories(editor: &mut Editor) {
     }
 }
 
-fn echo(editor: &Editor) -> String {
+pub(super) fn echo(editor: &Editor) -> String {
     let mut status = Status::default();
     editor.status_into(editor.tiled().0.id(), &mut status);
     status.echo

@@ -238,7 +238,7 @@ const SEARCH: BuiltInMenu = BuiltInMenu {
 };
 
 /// Reviews (ADR 0122): a review of each scope, and the session's baseline, with the counts and
-/// the reasons its describe function says.
+/// the reasons its describe function says; and, in a project not trusted, its trust (ADR 0114).
 const REVIEW: BuiltInMenu = BuiltInMenu {
     name: "review",
     title: "Review",
@@ -264,6 +264,10 @@ const REVIEW: BuiltInMenu = BuiltInMenu {
         (
             "Session",
             &[stay("B", "review-mark-baseline", "take a baseline")],
+        ),
+        (
+            "Project",
+            &[exit("T", "trust-project", "trust this project\u{2026}")],
         ),
     ],
     describe: Some(crate::commands::review::review_menu),

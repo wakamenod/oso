@@ -220,11 +220,7 @@ impl App {
         {
             let buffer = self.gits.open[index].buffer;
             self.editor.show(buffer);
-            if self.gits.open[index].revoked {
-                self.gits.open[index].root = root;
-                self.gits.open[index].revoked = false;
-                self.start_git_worker(index);
-            }
+            self.renew_git(index, root);
             self.gits.open[index].shown = true;
             self.git_ask(index, Ask::Read);
             return self.request_redraw();
@@ -260,6 +256,18 @@ impl App {
         self.start_git_worker(index);
         self.git_ask(index, Ask::Read);
         self.request_redraw();
+    }
+
+    /// Gives a status whose project's trust was taken back `root`, that of the project trusted
+    /// again, and a thread of its own; the root it had stays revoked. Only as the person opens the
+    /// status or types `g` in it: trust alone runs no git (ADR 0114).
+    fn renew_git(&mut self, index: usize, root: TrustedRoot) {
+        let open = &mut self.gits.open[index];
+        if open.revoked {
+            open.root = root;
+            open.revoked = false;
+            self.start_git_worker(index);
+        }
     }
 
     fn start_git_worker(&mut self, index: usize) {

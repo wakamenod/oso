@@ -3,7 +3,8 @@
 //! file's hunks; `s` stages one hunk alone, `U` unstages it, `s` on a section stages its
 //! files; `RET` visits a hunk's line; `q` goes back. And an agent's save in the repository
 //! runs no git: the status is only marked stale until the person's next key in it, while a
-//! save of the person's reads it again.
+//! save of the person's reads it again. Once its project's trust was taken back and given again,
+//! `g` reads it.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The layout, the
 //! staging and the keys have their own tests.
@@ -125,6 +126,40 @@ pub(super) fn trusted_status(scratch: &Scratch, file: &Path) -> App {
             .is_some_and(|echo| echo.starts_with("PR: "))
     });
     app
+}
+
+/// A status whose project's trust was taken back runs no git, and says so; once the project is
+/// trusted again, from the status itself, `g` reads it (ADR 0114, as amended).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_status_reads_again_on_g_once_its_project_is_trusted_again() {
+    let scratch = Scratch::new("git-status-trusted-again");
+    let file = project(&scratch);
+    let mut app = trusted_status(&scratch, &file);
+    // Read whole first: a read under way as the trust goes says so late, over what comes next.
+    let whole =
+        |rows: &[String]| has(rows, "Unstaged changes (1)") && has(rows, "Untracked files (1)");
+    let shown = rows_until(&mut app, whole);
+    assert!(whole(&shown), "{shown:?}");
+    app.send_keys(&format!("M-x {} RET", typing("untrust-project")));
+    app.wait_for("the trust taken back", |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.ends_with(" is restricted again"))
+    });
+    std::fs::write(file.with_file_name("later.txt"), "later\n").unwrap();
+    app.send_keys("g");
+    assert_eq!(
+        app.state()["echo"],
+        "The status runs git, which this project is not trusted to run: M-x trust-project"
+    );
+
+    app.send_keys(&format!("M-x {} RET y", typing("trust-project")));
+    app.wait_for("the trust", |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.starts_with("Trusted "))
+    });
+    app.send_keys("g");
+    let later = |rows: &[String]| rows.iter().any(|row| row.contains("later.txt"));
+    let shown = rows_until(&mut app, later);
+    assert!(later(&shown), "{shown:?}");
 }
 
 /// From a hunk's header, `RET` on its line `+fourteen` visits the file at line 14, and `C-x g`
