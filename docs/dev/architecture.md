@@ -521,8 +521,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   inside that span a message around a secret buffer reaches only the echo area. `Editor::echo` reaches the
   echo area alone. `Editor::buffers` leaves internal buffers out, so whatever goes through
   a user's work does too ([ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md)).
-  The one internal buffer highlighted is a server's description at point, which the syntax
-  host adds while it shows ([ADR 0138](adr/0138-language-servers.md)).
+  A server's description at point is drawn by the host as a conversation's reply is, and its
+  highlights put in with it ([ADR 0138](adr/0138-language-servers.md)).
 
 ### Command registry
 

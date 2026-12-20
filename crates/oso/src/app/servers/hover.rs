@@ -5,14 +5,31 @@
 //!
 //! - An answer shows only while nothing moved since the ask, as a definition goes only then
 //!   (`places`); a later one is dropped and says nothing. Nothing shows while it waits.
+//! - A Markdown one is drawn as a reply in a conversation is ([`Description`]): at once as its
+//!   marks say, then with its code's colours once a syntax thread parsed it, if it still shows.
 //! - What is said names the server first, so that none passes as oso, and never reaches the
 //!   log: a server's text may quote what it read.
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{BufferId, Verdict};
+use oso_core::editor::AskAt;
+use oso_core::rope::Rope;
+use oso_core::syntax::Highlights;
 use oso_lsp::server::{Answered, AskFailure, AskKind};
+use oso_syntax::{Language, Outcome, Report};
 
 use super::super::App;
+use super::super::syntax::SyntaxKey;
 use super::asks::Asker;
+use crate::sessions::native::described::{Description, Run};
+
+/// The Markdown description at point while a syntax thread parses it.
+#[derive(Default)]
+pub(in crate::app) struct Described {
+    /// The number of the last one parsed.
+    key: u64,
+    /// It, until its report comes.
+    parsing: Option<Description>,
+}
 
 impl App {
     /// Takes the answer to the description asked of server `index`, by `taken`, who asked and
@@ -34,10 +51,7 @@ impl App {
             Ok(Answered::Hover(Some(hover))) => {
                 // The person's only: the command is `Person`.
                 let at = asker.at(asked);
-                if self
-                    .editor
-                    .show_hover(at, &name, &hover.text, hover.markdown)
-                {
+                if self.show_description(at, &name, &hover.text, hover.markdown) {
                     self.request_redraw();
                     return;
                 }
@@ -48,6 +62,81 @@ impl App {
         };
         self.editor.message_unlogged(said);
         self.request_redraw();
+    }
+
+    /// Shows `text`, `server`'s description of `at`, drawn if it is Markdown, whose code a
+    /// syntax thread then parses. Whether it shows.
+    fn show_description(&mut self, at: AskAt, server: &str, text: &str, markdown: bool) -> bool {
+        // A report still to come is another description's.
+        self.described.parsing = None;
+        if !markdown {
+            return self.editor.show_hover(at, server, text);
+        }
+        let description = Description::new(text);
+        let (drawn, runs) = description.drawn();
+        if !self.editor.show_hover(at, server, &drawn) {
+            return false;
+        }
+        self.put_description_runs(&runs);
+        let Some(documents) = self.unowned_documents() else {
+            return true;
+        };
+        self.described.key += 1;
+        let key = SyntaxKey::Described(self.described.key);
+        // The buffer asked about holds no secrets, or there would be no answer here.
+        let whole = std::iter::once(0..text.len()).collect();
+        let source = Rope::from(text);
+        // Refused, it stays as its marks say.
+        if (documents.open(key, Language::Markdown, Verdict::Ordinary, source, whole)).is_ok() {
+            self.described.parsing = Some(description);
+        }
+        true
+    }
+
+    /// Puts `runs`, over the description's text as drawn, in its buffer, below the row that
+    /// names the server.
+    fn put_description_runs(&mut self, runs: &[Run]) {
+        if !self.editor.font_lock() {
+            return;
+        }
+        let Some(id) = self.editor.hover().map(|shown| shown.buffer()) else {
+            return;
+        };
+        let Some(len) = self.editor.buffer(id).map(|buffer| buffer.text().len()) else {
+            return;
+        };
+        let drawn: usize = runs.iter().map(|(len, _)| len).sum();
+        // The text ends in what was drawn; runs longer than it are another text's.
+        let Some(start) = len.checked_sub(drawn) else {
+            return;
+        };
+        let mut highlights = Highlights::new(len);
+        highlights.replace(start..len, runs.iter().copied());
+        if let Some(old) = self.editor.set_internal_highlights(id, highlights) {
+            self.freer.free(old);
+        }
+    }
+
+    /// Takes the report on a description's Markdown: its code's colours, if it still shows.
+    pub(in crate::app) fn described_reported(&mut self, report: Report<u64>) {
+        if !report.done && matches!(report.outcome, Outcome::Highlights(_)) {
+            return;
+        }
+        if let Some(documents) = self.unowned_documents() {
+            documents.close(SyntaxKey::Described(report.buffer));
+        }
+        if report.buffer != self.described.key {
+            return;
+        }
+        let Some(description) = self.described.parsing.take() else {
+            return;
+        };
+        if let Outcome::Highlights(highlights) = &report.outcome
+            && let Some(runs) = description.highlighted(highlights)
+        {
+            self.put_description_runs(&runs);
+            self.request_redraw();
+        }
     }
 }
 

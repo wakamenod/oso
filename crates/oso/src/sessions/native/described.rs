@@ -1,0 +1,181 @@
+//! A language server's Markdown description (ADR 0138, Hover), drawn as a reply of a native
+//! session's conversation is, by the same code: its marks hidden, its fences' code in their
+//! languages' colours. Here only what a float wants otherwise is done: no indent, as there is
+//! no row's mark before it, and a rule in a table's dim colour (ADR 0138, as amended).
+//!
+//! Must not depend on: the editor, the syntax threads or the theme; the host shows the text,
+//! has the Markdown parsed and puts the runs in the buffer.
+
+use std::ops::Range;
+use std::path::Path;
+
+use oso_core::syntax::{Highlight, Highlights};
+
+use super::markdown::{plain, project};
+use super::render::render;
+use super::rows::{Kind, Row};
+
+/// The cells it is drawn for, its tables and its indent among them: the float's most.
+const CELLS: usize = 80;
+/// The indent of every line of a reply's that holds anything.
+const INDENT: &str = "  ";
+
+/// A run: a length in bytes and what those bytes are.
+pub type Run = (usize, Option<Highlight>);
+
+/// A description, as the reply it is drawn as.
+pub struct Description {
+    row: Row,
+}
+
+impl Description {
+    /// The description `markdown` holds.
+    pub fn new(markdown: &str) -> Self {
+        Self {
+            row: Row {
+                kind: Kind::Reply {
+                    text: markdown.to_owned(),
+                    streaming: false,
+                    cut: false,
+                },
+                depth: 0,
+                folded: false,
+                gap: false,
+                hidden: false,
+                worked: None,
+            },
+        }
+    }
+
+    /// Its text as drawn, and the runs over it before its Markdown is parsed.
+    pub fn drawn(&self) -> (String, Vec<Run>) {
+        self.outdented(&plain(&self.row, CELLS).unwrap_or_default())
+    }
+
+    /// The runs over its text as drawn with `highlights`, its Markdown's; `None` when they are
+    /// not this text's, or too many ([`project`]).
+    pub fn highlighted(&self, highlights: &Highlights) -> Option<Vec<Run>> {
+        let runs = project(&self.row, highlights, CELLS)?;
+        Some(self.outdented(&runs).1)
+    }
+
+    /// The reply's text without its indent and the break at its end, and `runs`, which are over
+    /// the reply as drawn, over that text.
+    fn outdented(&self, runs: &[Run]) -> (String, Vec<Run>) {
+        // Nothing of it is a path of a tool's, which alone reads the directory.
+        let reply = render(&self.row, Path::new(""), CELLS).text;
+        let lines = kept(reply.trim_end_matches('\n'));
+        let text = lines.iter().map(|line| &reply[line.clone()]).collect();
+        let (mut out, mut lines, mut at) = (Vec::with_capacity(runs.len()), lines.iter(), 0);
+        let mut line = lines.next();
+        for &(len, highlight) in runs {
+            let end = at + len;
+            while let Some(kept) = line.filter(|kept| kept.start < end) {
+                let part = kept.start.max(at)..kept.end.min(end);
+                if !part.is_empty() {
+                    out.push((part.len(), dim_rule(&reply[part], highlight)));
+                }
+                if kept.end > end {
+                    break;
+                }
+                line = lines.next();
+            }
+            at = end;
+        }
+        (text, out)
+    }
+}
+
+/// What stays of each line of `reply`, its break with it: all past its indent.
+fn kept(reply: &str) -> Vec<Range<usize>> {
+    let mut at = 0;
+    (reply.split_inclusive('\n'))
+        .map(|line| {
+            let indent = line.strip_prefix(INDENT).map_or(0, |_| INDENT.len());
+            let kept = at + indent..at + line.len();
+            at += line.len();
+            kept
+        })
+        .collect()
+}
+
+/// What `text`, drawn as `highlight`, is here: a rule is dim, as a table's are, where a
+/// conversation draws it as its bullets.
+fn dim_rule(text: &str, highlight: Option<Highlight>) -> Option<Highlight> {
+    let rule = highlight == Some(Highlight::SessionBullet) && text.chars().all(|c| c == '─');
+    if rule {
+        Some(Highlight::SessionTable)
+    } else {
+        highlight
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MARKDOWN: &str = "```rust\nfn push()\n```\n\n---\n\nAppends to *it*.\n\n# Panics\n\n- never\n  - nor `here`\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
+
+    /// Each part of `text` a run covers, with what it is.
+    fn parts<'a>(text: &'a str, runs: &[Run]) -> Vec<(&'a str, Option<Highlight>)> {
+        let mut at = 0;
+        let parts = (runs.iter())
+            .map(|&(len, highlight)| {
+                let part = &text[at..at + len];
+                at += len;
+                (part, highlight)
+            })
+            .collect();
+        assert_eq!(at, text.len(), "the runs cover the text");
+        parts
+    }
+
+    #[test]
+    fn it_is_drawn_as_a_reply_with_no_indent_and_no_marks() {
+        let description = Description::new(MARKDOWN);
+        let (text, runs) = description.drawn();
+        assert!(text.starts_with("fn push()\n"), "{text}");
+        assert!(!text.contains("```") && !text.contains('#'), "{text}");
+        assert!(text.contains("\nAppends to it.\n"), "{text}");
+        assert!(!text.ends_with('\n'));
+        // What a nested item is indented by stays.
+        assert!(text.contains("\n• never\n  "), "{text}");
+        let parts = parts(&text, &runs);
+        let of = |wanted: &str| {
+            (parts.iter())
+                .find(|(part, _)| *part == wanted)
+                .unwrap_or_else(|| panic!("{wanted} in {parts:?}"))
+                .1
+        };
+        assert_eq!(of("Panics"), Some(Highlight::SessionHeading));
+        assert_eq!(of("it"), Some(Highlight::SessionEmphasis));
+        assert_eq!(of("here"), Some(Highlight::SessionCode));
+    }
+
+    #[test]
+    fn a_rule_is_dim_and_a_bullet_is_a_conversations() {
+        let (text, runs) = Description::new(MARKDOWN).drawn();
+        let parts = parts(&text, &runs);
+        let rule = (parts.iter()).find(|(part, _)| part.starts_with("───") && !part.contains('┬'));
+        assert_eq!(rule.unwrap().1, Some(Highlight::SessionTable));
+        let bullet = parts.iter().find(|(part, _)| part.contains('•'));
+        assert_eq!(bullet.unwrap().1, Some(Highlight::SessionBullet));
+    }
+
+    #[test]
+    fn its_code_takes_the_parses_colours_where_they_are_drawn() {
+        let description = Description::new(MARKDOWN);
+        let mut highlights = Highlights::new(MARKDOWN.len());
+        let at = MARKDOWN.find("fn").unwrap();
+        highlights.replace(at..at + 2, [(2, Some(Highlight::Keyword))]);
+        let runs = description.highlighted(&highlights).unwrap();
+        let (text, _) = description.drawn();
+        assert_eq!(
+            parts(&text, &runs)[0],
+            ("fn", Some(Highlight::Keyword)),
+            "with no indent before it"
+        );
+        // Another text's are refused.
+        assert!(description.highlighted(&Highlights::new(3)).is_none());
+    }
+}

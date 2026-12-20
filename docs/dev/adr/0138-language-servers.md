@@ -494,6 +494,14 @@ Every bound lives in `oso-lsp`'s `limits`:
   80 columns. It closes on the next key, and `C-v` and `M-v` scroll it. Markdown is highlighted
   with oso's Markdown grammar, Rust code in it with Rust's (ADR 0111). This is cheap, as both
   exist.
+  - As amended (the author, 2026-12-20, from pictures): Markdown is drawn as a reply in a
+    conversation is, by the same code (ADR 0165): its marks are hidden, its headings, emphasis,
+    lists, tables and inline code drawn, and its fenced code in its language's colours. It has no
+    indent, and a rule is in a table's dim colour, where a conversation's is in its bullets'. It
+    shows at once, and its code's colours come when a syntax thread has parsed it.
+    So its buffer holds the text as drawn, and the syntax host no longer gives that buffer a job
+    (step 10): the answer is parsed as a reply is. `Editor::show_hover` takes the drawn text, and
+    no longer whether it is Markdown.
 - Nothing opens by itself on idle. The echo area at point belongs to diagnostics (Q14).
 
 ### Keys in buffers a server follows (Q15, Q17, Q20, Q23)

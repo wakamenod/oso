@@ -1,6 +1,6 @@
 //! A server's description of what is at point, in a float there (ADR 0138, Hover, step 10):
-//! `C-c C-d` and `C-h .` show it, highlighted as Markdown with Rust in its fenced code, wrapped
-//! to the float's width and scrolled by `C-v` and `M-v`.
+//! `C-c C-d` and `C-h .` show it, as the host drew it, wrapped to the float's width and scrolled
+//! by `C-v` and `M-v`.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's servers, threads or I/O; the host
 //! asks the server, and hands over the text the answer held.
@@ -8,8 +8,8 @@
 //! - Its first row names the server, which the host draws dim, so that no server's text passes
 //!   as oso's; it scrolls away with the rest.
 //! - The text goes in an internal buffer of its own, which no list shows and the agent channel
-//!   never reads, in Markdown mode, or none for plain text, so the syntax worker highlights it
-//!   and the display model boxes its controls, as any buffer's.
+//!   never reads; the host puts the highlights of a Markdown one in it, and the display model
+//!   boxes its controls, as any buffer's.
 //! - The float is as wide as the text's longest line and as tall as its rows, at most
 //!   [`COLUMNS_MAX`] by [`ROWS_MAX`], right below the cursor's row, or above it with more
 //!   room there ([`frame::at_point`]).
@@ -20,7 +20,7 @@
 use std::fmt;
 
 use super::jumps::AskAt;
-use crate::buffer::{Buffer, BufferId, Mode, Replacement};
+use crate::buffer::{Buffer, BufferId, Replacement};
 use crate::display_map::wrap_map::{WrapMap, WrapRule};
 use crate::editor::Editor;
 use crate::frame::{self, Anchor, FloatRegions};
@@ -93,10 +93,10 @@ impl fmt::Debug for Hover {
 }
 
 impl Editor {
-    /// Shows `text`, the server `server`'s description of `at`, Markdown if `markdown`, in a
-    /// float at point, below a row naming the server, in place of any shown. Returns false,
-    /// showing nothing, if anything moved since the ask, or the text is empty.
-    pub fn show_hover(&mut self, at: AskAt, server: &str, text: &str, markdown: bool) -> bool {
+    /// Shows `text`, the server `server`'s description of `at` as the host drew it, in a float
+    /// at point, below a row naming the server, in place of any shown. Returns false, showing
+    /// nothing, if anything moved since the ask, or the text is empty.
+    pub fn show_hover(&mut self, at: AskAt, server: &str, text: &str) -> bool {
         let (window, buffer) = self.current();
         // A buffer that came to may hold secrets since the ask shows none of what it was asked.
         let still = window.buffer() == at.buffer
@@ -121,15 +121,10 @@ impl Editor {
                 id
             }
         };
-        let mode = if markdown {
-            Mode::Markdown
-        } else {
-            Mode::Fundamental
-        };
         // The server's name on a line of its own, no control in it, as a label shows one.
         let server = crate::editor::row_text(server);
         let label = server.chars().count();
-        if !self.put_description(id, &format!("{server}\n{text}"), mode) {
+        if !self.put_description(id, &format!("{server}\n{text}")) {
             return false;
         }
         let columns = self.buffer(id).map_or(1, widest_line).clamp(1, COLUMNS_MAX);
@@ -147,12 +142,11 @@ impl Editor {
         true
     }
 
-    /// Puts `text` in the description's buffer `id`, in `mode`, in place of what it held.
-    fn put_description(&mut self, id: BufferId, text: &str, mode: Mode) -> bool {
+    /// Puts `text` in the description's buffer `id`, in place of what it held.
+    fn put_description(&mut self, id: BufferId, text: &str) -> bool {
         let Some(buffer) = self.buffer_mut(id) else {
             return false;
         };
-        buffer.set_internal_mode(mode);
         let edits = [Replacement {
             range: 0..buffer.text().len(),
             text,
@@ -169,7 +163,7 @@ impl Editor {
             return;
         };
         self.servers.hover.wrap = None;
-        self.put_description(shown.buffer, "", Mode::Fundamental);
+        self.put_description(shown.buffer, "");
     }
 
     /// The description shown, while nothing moved since it was asked for.

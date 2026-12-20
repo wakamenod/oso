@@ -22,11 +22,9 @@ keys: none
 "                                                  "
 description at row 2, column 0: 13 x 50
 ┊fake                                            ┊
-┊```rust                                         ┊
 ┊fn main()                                       ┊
-┊```                                             ┊
 ┊                                                ┊
-┊The program's *entry*, which runs first and a   ┊
+┊The program's entry, which runs first and a     ┊
 ┊little more than fits.                          ┊
 ┊                                                ┊
 ┊Line 1.                                         ┊
@@ -34,6 +32,8 @@ description at row 2, column 0: 13 x 50
 ┊Line 3.                                         ┊
 ┊Line 4.                                         ┊
 ┊Line 5.                                         ┊
+┊Line 6.                                         ┊
+┊Line 7.                                         ┊
 
 keys: C-v
 =-- t.rs  lsp  1:0  Fundamental  UTF-8 LF          =
