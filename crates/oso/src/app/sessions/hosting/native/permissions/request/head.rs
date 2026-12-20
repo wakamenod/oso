@@ -13,8 +13,10 @@
 use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
 use oso_core::selection::MarkActive;
+use oso_core::sum_tree::Bias;
 use oso_core::window::{Scroll, Window, WindowId};
 
+use super::read::uncovered;
 use crate::app::App;
 use crate::app::sessions::hosting::native::Native;
 use crate::sessions::native::tail::Part;
@@ -42,6 +44,44 @@ pub(super) fn put(editor: &mut Editor, id: WindowId, offset: usize, top: Scroll)
     selections.keep_primary();
     selections.move_primary(offset);
     editor.restore_positions_in(id, selections, top);
+}
+
+/// Puts window `id` at `offset`, at its top, or its transcript's end at its bottom if fewer rows are
+/// below than it has in view: those above its composer's float, so that no row stays under what lies
+/// on the last of them.
+pub(super) fn show_at(editor: &mut Editor, id: WindowId, offset: usize) {
+    let top = Scroll {
+        start: offset,
+        left: 0,
+    };
+    put(editor, id, offset, top);
+    let blank = editor.window_by_id(id).and_then(|window| {
+        let display = editor.buffer(window.buffer())?.display();
+        let below = (window.row_count(&display)).saturating_sub(window.top_row(&display));
+        let rows = uncovered(editor, window.buffer(), editor.regions(id)?);
+        isize::try_from(rows.saturating_sub(below)).ok()
+    });
+    if let Some(rows) = blank.filter(|rows| *rows > 0) {
+        editor.scroll_view(id, -rows);
+    }
+}
+
+/// Puts window `id` at the end of `native`'s transcript, the block's last row in view: which it
+/// follows, unless the rows kept free under its end (ADR 0308) are all a low window has.
+pub(super) fn end(editor: &mut Editor, native: &Native, id: WindowId) {
+    let (Some(window), Some(buffer)) = (editor.window_by_id(id), editor.buffer(native.buffer))
+    else {
+        return;
+    };
+    let (text, top) = (buffer.text(), window.scroll());
+    let body = native.part_place(Part::Body);
+    let last = text.clip_offset(body.end.saturating_sub(1), Bias::Left);
+    let end = text.len();
+    put(editor, id, end, top);
+    let past = |window: &Window| window.scroll().start >= body.end;
+    if editor.window_by_id(id).is_some_and(past) {
+        put(editor, id, last, top);
+    }
 }
 
 /// Whether window `id` may be taken to a block's head: no region is marked in it, and no search runs

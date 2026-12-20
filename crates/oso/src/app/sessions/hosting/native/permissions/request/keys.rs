@@ -10,7 +10,7 @@
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::NativeAction;
-use oso_core::window::{DockSlot, Scroll, WindowId, screen_lines};
+use oso_core::window::{DockSlot, WindowId, screen_lines};
 
 use super::gate::Pressed;
 use crate::app::App;
@@ -110,6 +110,9 @@ impl App {
             reading.all_read(),
         );
         match unread {
+            // The message that lay over it went with this key, and no other takes its place: what
+            // it lay over is read next.
+            Some(_) if in_view && reading.unread_under_a_message() => {}
             Some(_) if in_view => self
                 .editor
                 .message("Not read yet: wait a moment, then answer"),
@@ -190,21 +193,8 @@ impl App {
         let Some((id, offset)) = self.place_in_block(key, at) else {
             return;
         };
-        let top = Scroll {
-            start: offset,
-            left: 0,
-        };
         self.editor.refill_wraps();
-        super::head::put(&mut self.editor, id, offset, top);
-        // The rows below it may be fewer than the window's.
-        let blank = self.editor.window_by_id(id).and_then(|window| {
-            let display = self.editor.buffer(window.buffer())?.display();
-            let below = (window.row_count(&display)).saturating_sub(window.top_row(&display));
-            isize::try_from(window.size().rows.saturating_sub(below)).ok()
-        });
-        if let Some(rows) = blank.filter(|rows| *rows > 0) {
-            self.editor.scroll_view(id, -rows);
-        }
+        super::head::show_at(&mut self.editor, id, offset);
     }
 
     /// The window that carries session `key`'s line, and the byte of its transcript at `at` of its
@@ -225,13 +215,9 @@ impl App {
         let Some((id, _)) = self.place_in_block(key, At::Title) else {
             return;
         };
-        let end = (self.hosting.natives.map.get(&key))
-            .and_then(|native| self.editor.buffer(native.buffer))
-            .map(|buffer| buffer.text().len());
-        let scroll = self.editor.window_by_id(id).map(|window| window.scroll());
-        if let (Some(end), Some(scroll)) = (end, scroll) {
+        if let Some(native) = self.hosting.natives.map.get(&key) {
             self.editor.refill_wraps();
-            super::head::put(&mut self.editor, id, end, scroll);
+            super::head::end(&mut self.editor, native, id);
         }
     }
 

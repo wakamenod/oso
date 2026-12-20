@@ -61,12 +61,14 @@ fn rows_cover_the_body_and_none_is_wider_than_its_window() {
             end: 5,
             at: 1,
             cells: 4,
+            under: None,
         },
         Row {
             start: 5,
             end: 6,
             at: 2,
             cells: 0,
+            under: None,
         },
     ];
     assert_eq!(rows, expected);
@@ -101,7 +103,7 @@ fn a_row_wider_than_its_window_says_so() {
 #[test]
 fn rows_below_a_picture_are_where_they_are_drawn() {
     let body = "row\n".repeat(60);
-    for (picture, last) in [(100, 20), (105, 19)] {
+    for (picture, last, across) in [(100, 20, false), (105, 19, true)] {
         let mut editor = Editor::default();
         editor.set_frame_size(FrameSize {
             rows: 40,
@@ -125,7 +127,8 @@ fn rows_below_a_picture_are_where_they_are_drawn() {
         editor.screen_of(window, &mut screen);
         let buffer = editor.buffer(id).unwrap();
         let body = above.len()..above.len() + body.len();
-        rows::rows(&screen, &buffer.display(), (20, 10), &body, &mut out);
+        let lie = rows::rows(&screen, &buffer.display(), (20, 10), &body, &mut out);
+        assert_eq!(lie, across, "{picture}");
         let at: Vec<usize> = out.iter().map(|row| row.at).collect();
         assert_eq!(at, (12..last).collect::<Vec<_>>(), "{picture}");
         assert_eq!(out[0].start, 0);

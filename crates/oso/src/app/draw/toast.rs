@@ -287,6 +287,11 @@ impl Toast {
 }
 
 impl<'a> ToastSpans<'a> {
+    /// The cells its panel covers.
+    pub(super) fn outer(&self) -> CellRect {
+        self.toast.outer
+    }
+
     /// Its lines, one per row it shows.
     pub(super) fn lines(&'a self) -> [&'a [Span<'a>]; ROWS] {
         self.rows.each_ref().map(|row| &row[..])

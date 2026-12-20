@@ -44,6 +44,7 @@ fn view(block: &Block, from: usize) -> View {
         window: None,
         columns: 100,
         wraps: true,
+        across: false,
         attended: true,
         rows: (rows.skip(from).take(62))
             .map(|(at, bytes)| Row {
@@ -51,6 +52,7 @@ fn view(block: &Block, from: usize) -> View {
                 end: bytes.end,
                 at,
                 cells: 40,
+                under: None,
             })
             .collect(),
     }

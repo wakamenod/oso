@@ -13,7 +13,8 @@ use oso_core::window::{DockSlot, Screen, WindowId};
 use serde_json::json;
 
 use super::super::{head, put_title, runs};
-use super::{View, view_of};
+use super::{View, is_open_over, lie_over, view_of};
+use crate::app::draw::over::Over;
 use crate::app::sessions::hosting::native::carrier::carrier;
 use crate::app::sessions::hosting::native::markdown::tests::native;
 use crate::app::sessions::hosting::native::{NativeSessions, put_tail};
@@ -21,6 +22,9 @@ use crate::sessions::native::request::reading::{READ_AFTER, Reading};
 use crate::sessions::native::request::{Block, Request};
 use crate::sessions::native::tail::Part;
 use crate::sessions::worker::SessionKey;
+
+#[path = "over_tests.rs"]
+mod over;
 
 const KEY: SessionKey = 7;
 
@@ -33,6 +37,8 @@ struct Setup {
     /// What of the block was read.
     reading: Reading,
     now: Instant,
+    /// What the last frame drew over the windows' text.
+    over: Vec<Over>,
 }
 
 impl Setup {
@@ -73,18 +79,21 @@ impl Setup {
             transcript,
             reading: Request::new(block).reading,
             now: Instant::now(),
+            over: Vec::new(),
         }
     }
 
     fn view(&self, watched: bool) -> View {
         let mut view = View::default();
         let mut screen = Screen::default();
-        view_of(
+        let watched = watched && !is_open_over(&self.editor, false);
+        let text = view_of(
             &self.editor,
             &self.natives,
             (KEY, watched),
             (&mut screen, &mut view),
         );
+        lie_over(&mut view, text, &self.over);
         view
     }
 

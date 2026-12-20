@@ -1,6 +1,6 @@
 # 0182. A native session's requests in its conversation
 
-- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27) and 0195 (a cancel closes a request, "The route", 2026-11-29), 0308 (the line under the composer's float), 0309 ("The line"'s words where point is not, 2026-12-13) and 0310 (a call's questions in one float, with free picks and one gated send, 2026-12-13) and 0315 (point no longer moves to the line by itself; digits pick a choice) and 0308, "A request in the row" (the line's place and words, and a question's block, 2026-12-19)
+- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27) and 0195 (a cancel closes a request, "The route", 2026-11-29), 0308 (the line under the composer's float), 0309 ("The line"'s words where point is not, 2026-12-13) and 0310 (a call's questions in one float, with free picks and one gated send, 2026-12-13) and 0315 (point no longer moves to the line by itself; digits pick a choice) and 0308, "A request in the row" (the line's place and words, and a question's block, 2026-12-19); "Reading" says each thing that can lie over a row (2026-12-20)
 - Date: 2026-11-24
 
 ## Context
@@ -121,9 +121,18 @@ In place of "the card's window shows all of it":
 - **A row of the block is read** when the window that carries the session's docks showed it, whole,
   in frames that were presented, for 500 ms without its view moving, while:
   - that window or one of its docks was selected, oso's window in front and in sight;
-  - no prompt, menu or float was open;
+  - no prompt, menu or float was open, a buffer float or the floating terminal among them, and the key
+    list after a prefix did not show;
+  - nothing the frame drew over the windows' text reached the row's: the mark of the rows below, a
+    hidden draft's pill (ADR 0308), a message, a tell of keys or the search card (ADR 0301);
   - the row was wrapped, not scrolled sideways, with no cluster clipped, and laid out at the
     window's width: a row of a provisional wrap is not read.
+- **What covered a row starts the wait again** once it is gone: the time before does not count on. What
+  was read stays read, so a call read to its end is allowed under the key list and under a message.
+- **Every row can be read.** `y` brings the first row not read to the top of the view, its last rows to
+  the rows above the composer's float, so that no row stays under what lies on the last of them. Where
+  only a message lies over what is left, `y` takes the message away and puts no other in its place. Where
+  a low window's rows free under the end leave none of the block, `y` shows its last row.
 - **It is kept as ranges of the block's bytes,** so a resize forgets nothing, and is the request's:
   a new block starts unread.
 - **What an answer needs:**

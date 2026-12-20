@@ -24,6 +24,7 @@ fn view(lines: Range<usize>) -> View {
         window: None,
         columns: 80,
         wraps: true,
+        across: false,
         attended: true,
         rows: (lines.enumerate())
             .map(|(at, line)| Row {
@@ -31,6 +32,7 @@ fn view(lines: Range<usize>) -> View {
                 end: 4 * line + 4,
                 at,
                 cells: 3,
+                under: None,
             })
             .collect(),
     }
@@ -209,7 +211,7 @@ mod any {
                     let start = (from + at * bytes).min(len);
                     let end = (start + bytes).min(len);
                     if start < end {
-                        shown.rows.push(Row { start, end, at, cells: 3 });
+                        shown.rows.push(Row { start, end, at, cells: 3, under: None });
                     }
                 }
                 reading.look(&shown, presented, now);
