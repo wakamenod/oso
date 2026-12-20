@@ -145,6 +145,11 @@ impl Replace {
         self.around_secret
     }
 
+    /// Whether it asks about a match now: neither `!` runs nor `?` shows the keys.
+    pub(in crate::editor) fn asks(&self) -> bool {
+        self.all_from.is_none() && !self.help
+    }
+
     /// The echo line: `Query replacing foo with bar: [3/17] (? for help)`.
     pub(super) fn write_line(&self, out: &mut String) {
         if self.all_from.is_some() {

@@ -509,6 +509,8 @@ impl Editor {
 }
 
 #[cfg(test)]
+mod asks_tests;
+#[cfg(test)]
 mod checked_tests;
 #[cfg(test)]
 mod tests;

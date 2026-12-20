@@ -16,15 +16,15 @@
 //! ([`Status::state`]). It stays out of `get-state` while one is shown, as screenshots
 //! do (ADR 0051), and the warnings remain for the person at the screen.
 
-use std::fmt::Write;
 use std::ops::Range;
 
 pub(super) use self::cut::{keep_end, keep_end_from, keep_start_from};
 use self::cut::{keep_middle_from, push_cut, text_cells};
 pub use self::parts::StateSplit;
+use self::server::push_server;
 use self::state::{StateAt, push_copy_state, push_state};
 use super::Editor;
-use crate::buffer::{Buffer, Mode, ServerMark};
+use crate::buffer::{Buffer, Mode};
 use crate::diagnostic::{Counts, Severity};
 use crate::frame::CellRect;
 use crate::window::WindowId;
@@ -161,6 +161,11 @@ pub struct Status {
     pub search: String,
     /// Where in [`Self::search`] text is composed, as [`Self::composed`] is in the echo line.
     pub search_composed: Option<Range<usize>>,
+    /// A query-replace asks about a match, and its line is the one the echo row, or the search
+    /// card, shows, so the host draws its keys beside it (ADR 0113): not while a message has the
+    /// echo row, `!` runs or `?` shows every key. The control socket and the agent channel are not
+    /// told.
+    pub replace_asks: bool,
     /// Its modeline is drawn active (ADR 0112): the window is the selected one, or the host of
     /// the docked one that is (ADR 0170), and no prompt is open.
     pub selected: bool,
@@ -235,55 +240,6 @@ impl Status {
     pub fn echo_is_tell(&self) -> bool {
         self.echo_tell
     }
-}
-
-/// `lsp`, `lsp 34%` or `lsp!` for the server that follows the buffer into `status.lsp`, and
-/// the counts that are not zero and the gap after them into `status.lsp_counts` (` E2 W5  `),
-/// or nothing in both, with how the state is drawn and the counts (ADR 0138).
-fn push_server(status: &mut Status, buffer: &Buffer) {
-    let (out, text) = (&mut status.lsp, &mut status.lsp_counts);
-    out.clear();
-    text.clear();
-    let counts = buffer
-        .diagnostics()
-        .map(crate::diagnostic::Diagnostics::counts)
-        .unwrap_or_default();
-    status.counts = counts;
-    let Some(mark) = buffer.server() else {
-        (status.lsp_face, status.count_starts) = (ServerFace::Dim, [0, 0]);
-        return;
-    };
-    match mark {
-        ServerMark::Starting => out.push_str("lsp"),
-        ServerMark::Ready | ServerMark::Working(None) => out.push_str("lsp"),
-        ServerMark::Working(Some(percent)) => {
-            let _ = write!(out, "lsp {percent}%");
-        }
-        ServerMark::Stopped => out.push_str("lsp!"),
-    }
-    let mut starts = [0; 2];
-    for (index, (letter, count)) in [
-        ('E', counts.errors),
-        ('W', counts.warnings),
-        ('I', counts.information),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        if let Some(start) = index.checked_sub(1).and_then(|at| starts.get_mut(at)) {
-            *start = text.len();
-        }
-        if count > 0 {
-            let _ = write!(text, " {letter}{count}");
-        }
-    }
-    text.push_str(GAP);
-    status.lsp_face = match mark {
-        ServerMark::Starting => ServerFace::Dim,
-        ServerMark::Ready | ServerMark::Working(_) => ServerFace::Plain,
-        ServerMark::Stopped => ServerFace::Warning,
-    };
-    status.count_starts = starts;
 }
 
 /// `waits: server  ` while something waits in `buffer` for the person (ADR 0118), each name
@@ -596,6 +552,7 @@ mod echo;
 mod note;
 mod page;
 mod parts;
+mod server;
 mod state;
 
 #[cfg(test)]
@@ -1209,6 +1166,7 @@ mod tests {
 
     #[test]
     fn the_server_s_segment_has_the_counts_that_are_not_zero_and_no_hints() {
+        use crate::buffer::ServerMark;
         use crate::diagnostic::{Diagnostics, New, Severity, Tags};
         let mut editor = editor("let x = 1;\n");
         let id = editor.window().buffer();
