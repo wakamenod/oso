@@ -31,6 +31,7 @@ use crate::sessions::spaces::SpaceId;
 /// echo area says it once its reading names the pull request.
 pub(super) const NOWHERE: &str = "head is checked out in no worktree here";
 pub(super) const NOT_HELD: &str = "head is not in the worktree of its branch";
+pub(super) const SEVERAL: &str = "head is in more than one worktree here";
 pub(super) const FORK: &str = "head is a fork's";
 pub(super) const NOT_TRUSTED: &str = "worktree is not trusted";
 pub(super) const NOT_FOUND: &str = "worktree is no project oso finds";
@@ -164,6 +165,7 @@ impl App {
             Some(HeadPlace::Fork) => FORK,
             Some(HeadPlace::Nowhere) => NOWHERE,
             Some(HeadPlace::NotHeld) => NOT_HELD,
+            Some(HeadPlace::Several) => SEVERAL,
             None => NOT_LOOKED,
         };
         self.open_pull_request_asked(asked, why);

@@ -19,12 +19,13 @@ use std::time::{Duration, Instant};
 use oso_core::project::same_place;
 
 use super::git::{OpenPull, answered, list_open};
+use crate::git::ties::short;
 use crate::git::{Gh, GhRepo, RUN_LIMIT};
 use crate::sessions::list::Worktree;
 use crate::sessions::spaces::pulls::ReadAsked;
 use crate::vcs::pr::LIGHT_LIST_FIELDS;
 use crate::vcs::pr::status::{CHECKS_FIELDS, PullChecks, read_checks};
-use tie::{Tie, short};
+use tie::Tie;
 
 /// The most pull requests whose review and checks one read asks for.
 pub const MAX_CHECKED: usize = 16;

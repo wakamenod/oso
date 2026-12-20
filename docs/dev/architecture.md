@@ -1279,7 +1279,9 @@ The UI thread never blocks on I/O or parsing:
   composed from the review's model by `review/message.rs` and shown in `*review message*`
   first (`app/reviews/send.rs`, step 12). A pull request's review resolves its sides
   through `gh` and a fetch on the review's own thread (`review/pr.rs`, step 12b), and its
-  comments go to the session of the worktree its head branch is checked out in. ADR 0127's
+  comments go to the session of the worktree its head is checked out in, which `git/pull_head.rs`
+  finds, by name, by what `git/ties.rs` reads of the branches, or by its commit (ADR 0321, A), for the
+  review, the look before it opens and the messages of `*pr: #N*`. ADR 0127's
   drafts take the same path, and so does `session-yank-image` (`C-c C-y`, ADR 0142), which
   checks the same refusals first (`paste_target`, or a native composer's `composer_takes`), has the clipboard's worker read the image, and keeps it on
   `sessions::images`' one `oso-images` thread, after `sessions::images::strip` walked its container

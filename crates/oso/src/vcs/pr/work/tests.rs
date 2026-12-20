@@ -382,6 +382,22 @@ mod with_gh {
         let elsewhere = "1111111111111111111111111111111111111111";
         bench.answer("pr-view", &pull_at(elsewhere, false), 0, "");
         assert_eq!(send(&found).unwrap().worktree, None);
+        // Pushed under another name, it goes where its branch made it, not to the main checkout.
+        let tree = bench.repo.dir.join("fix");
+        let text = tree.to_str().unwrap();
+        (bench.repo).git(&["worktree", "add", "-q", "-b", "fix", text]);
+        std::fs::write(tree.join("b.txt"), "b").unwrap();
+        bench.repo.git(&["-C", text, "add", "b.txt"]);
+        bench.repo.git(&["-C", text, "commit", "-q", "-m", "b"]);
+        let fix = String::from_utf8(bench.repo.git(&["-C", text, "rev-parse", "HEAD"])).unwrap();
+        let renamed = pull_at(fix.trim(), false)
+            .replace(r#""headRefName":"main""#, r#""headRefName":"pushed""#);
+        bench.answer("pr-view", &renamed, 0, "");
+        let worktree = send(&found).unwrap().worktree.expect("a worktree");
+        assert_eq!(
+            std::fs::canonicalize(worktree).unwrap(),
+            std::fs::canonicalize(&tree).unwrap()
+        );
         // An answer of another repository's pull request is refused.
         let other = pull_at(head, false).replace("o/r/pull", "x/y/pull");
         bench.answer("pr-view", &other, 0, "");

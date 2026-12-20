@@ -1591,7 +1591,8 @@ the fork's code, and their logs are left out like a stranger's comments. It buil
     its buffer is shown.
   - Else it goes to the hosted session in the worktree its head branch is checked out in, as
     12b finds it: at most 4 worktrees on the branch looked at, a whole id that holds the pull
-    request's head. A fork's pull request has none.
+    request's head (since 2026-12-20 also one whose branch has another name, ADR 0321, "The head's
+    worktree by its commit, as amended"). A fork's pull request has none.
   - With none, the message stays.
   - Nothing on GitHub is marked sent; dropping it shows `*pr: #N*` again.
 - **Library items** (approved): `PrAct::{SendCheck, SendFailing, SendThread, SendUnresolved}`

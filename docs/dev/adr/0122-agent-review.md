@@ -2189,7 +2189,8 @@ the plan said, with `ScopeKind::PullRequest`, which step 3 had left refused.
   again.
 - **Where comments go (Q11):** the thread lists the worktrees and reports the one the head
   branch is checked out in whose `HEAD` holds the head commit (none for a fork's; at most four
-  looked at, as git checks a branch out once), and the
+  looked at, as git checks a branch out once; since 2026-12-20 also one whose branch has another name,
+  ADR 0321, "The head's worktree by its commit, as amended"), and the
   review's message goes to the session there, else to the review's own as in step 12a; the
   session `C-u C-c C-c` picked still comes first, and a failed refresh forgets the worktree, so
   comments then go to the review's own. The echo area says `Reviewing #N, its head commit shows

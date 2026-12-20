@@ -7,9 +7,8 @@
 //!   request, its checks or its threads, the login `gh` is logged in as, and the failed logs of
 //!   at most [`MAX_LOGS`] GitHub Actions jobs of the repository itself, each within
 //!   [`LOG_LIMIT`].
-//! - The session it goes to is the one in the worktree its head branch is checked out in, as
-//!   ADR 0122's step 12b finds it: git lists the worktree on that branch, and its commit holds
-//!   the pull request's head. A fork's pull request has none.
+//! - The session it goes to is the one in the worktree its head is checked out in, as a review
+//!   of it finds it ([`pull_place`], ADR 0321, A). A fork's pull request has none.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -21,15 +20,12 @@ use super::super::send::{
     read_send,
 };
 use super::{Found, checks_of, run, threads_of, unexpected};
-use crate::git::{GhAnswer, Git, Id, PullTarget, list_worktrees, may_hold_secrets};
+use crate::git::{GhAnswer, Git, PullHead, PullPlace, PullTarget, may_hold_secrets, pull_place};
 
 /// How long one job's log may take to read.
 const LOG_LIMIT: Duration = Duration::from_secs(10);
 /// The most bytes of a job's failed log read: one past it is not read, and says so.
 const MAX_LOG_ANSWER: usize = 4 * 1024 * 1024;
-/// The most worktrees on the head branch looked at, as ADR 0122's step 12b looks: git checks a
-/// branch out in one worktree.
-const MAX_CANDIDATES: usize = 4;
 
 /// A message made for an agent session, and where it goes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -106,7 +102,7 @@ pub(super) fn send(
         threads: &picked_threads,
     };
     let message = compose(&target.github, &pull, &picked, &person, &secret, limit);
-    let worktree = worktree_of(&found.git, &pull);
+    let worktree = worktree_of(&found.git, target, &pull);
     Ok(PrSent {
         number,
         message,
@@ -154,24 +150,24 @@ fn log_of(found: &Found, target: &PullTarget, run_id: u64, job: u64) -> Log {
     }
 }
 
-/// The worktree `pull`'s head branch is checked out in, if git lists one still there whose
-/// commit, a whole id, holds the pull request's head; none for a fork's. As ADR 0122's step 12b
-/// finds it.
-fn worktree_of(git: &Git, pull: &SendPull) -> Option<PathBuf> {
+/// The worktree `pull`'s head is checked out in, as a review of it finds it; none for a fork's, nor
+/// where git cannot say.
+fn worktree_of(git: &Git, target: &PullTarget, pull: &SendPull) -> Option<PathBuf> {
     if pull.cross {
         return None;
     }
-    let listed = list_worktrees(git).ok()?;
-    (listed.into_iter())
-        .filter(|listed| !listed.bare && !listed.prunable)
-        .filter(|listed| listed.branch.as_deref() == Some(pull.branch.as_str()))
-        .take(MAX_CANDIDATES)
-        .find(|listed| {
-            let tip = (listed.head.as_deref()).and_then(|head| Id::parse(head.as_bytes()));
-            tip.is_some_and(|tip| {
-                git.is_ancestor(pull.head.as_str(), tip.as_str())
-                    .unwrap_or(false)
-            })
-        })
-        .map(|listed| listed.path)
+    let head = PullHead {
+        branch: &pull.branch,
+        commit: &pull.head,
+        base: &pull.base,
+    };
+    let asked = (target.remote.as_str(), target.branch.as_deref());
+    match pull_place(git, asked, &head, &mut || false) {
+        Ok(PullPlace::At { path, .. }) => Some(path),
+        Ok(_) => None,
+        Err(e) => {
+            log::debug!("a pull request's worktree was not found: {e}");
+            None
+        }
+    }
 }

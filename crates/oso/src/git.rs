@@ -6,7 +6,9 @@
 //! is told holds the hooks (`hooks`); runs with no time limit, which the person stops
 //! (`long`); `gh`, about the
 //! repository a remote names, and which remote pull requests are asked about (`gh`); the
-//! worktrees git lists (`worktrees`); and text from a run made safe to show (`said`). A review (ADR
+//! worktrees git lists (`worktrees`); what ties a local branch to a remote's (`ties`) and which
+//! worktree a pull request's head is checked out in (`pull_head`, ADR 0321); and text from a run made
+//! safe to show (`said`). A review (ADR
 //! 0122), the worktree jobs (ADR 0121), and a git status and its commits (ADR 0127) use it; a
 //! space's naming run reads `claude`'s answer with `read_at_most` too (ADR 0159).
 //!
@@ -21,8 +23,10 @@ mod hooks;
 mod id;
 mod long;
 mod path;
+mod pull_head;
 mod run;
 mod said;
+pub(crate) mod ties;
 mod trust;
 mod worktrees;
 
@@ -35,6 +39,7 @@ pub(crate) use path::{
     identity, may_hold_secrets, name_of, os as os_path, os_lossy, plain_branch,
     verdict as path_verdict,
 };
+pub(crate) use pull_head::{PullHead, PullPlace, pull_place};
 pub(crate) use run::{
     Git, GitError, MAX_SHORT, MAX_STDERR, Output, RUN_LIMIT, check_revision, collect, for_git,
     read_at_most, stop,
