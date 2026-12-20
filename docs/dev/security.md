@@ -2382,9 +2382,10 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   authentication become oso prompts marked as the page's, and a file chooser is a prompt the
   person answers (B4e): they open only while the page is selected and oso has the keyboard,
   their first 500 ms of keys dropped and no macro replay answering them; a dialog names the
-  frame's site, and an embedded one says so; an authentication over `http:` says "(not
-  encrypted)" before the site's text; a load asks at most three dialogs and three
-  authentications; a file is uploaded only after the person said yes to its real path, never
+  frame's site, and an embedded one says so; the site shows whole, on the float's chip or in its
+  words, or the question is answered no (ADR 0315, "Where an asker has no room, as amended"); an
+  authentication over `http:` says "(not encrypted)" before the site's text; a load asks at most
+  three dialogs and three authentications; a file is uploaded only after the person said yes to its real path, never
   one whose name, or the name it leads to, may hold secrets (ADR 0044), and never a folder; a
   save chooser is refused. CEF shows none of its own dialogs. A pop-up becomes a page buffer,
   never a native window (B4e-2): CEF makes it in a hidden view of oso's, with oso's client and

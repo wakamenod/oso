@@ -448,34 +448,33 @@ impl Editor {
     pub(super) fn relayout_prompt(&mut self) {
         let cut = self.files_cut();
         let rows = self.list_rows();
-        self.prompt_layout = self.prompts.last().map(|prompt| {
+        let placed = self.prompts.last().map(|prompt| {
             let message = prompt.message.as_deref();
             // Over a selected page, an ask of one row reads on the echo row (ADR 0315, Q7).
             if let Some(layout) = self.echo_row_layout(prompt, message) {
-                return layout;
+                return (layout, None);
             }
             let anchor = self.float_anchor(super::screen::family_of(prompt));
-            match prompt.candidates() {
+            self.place_with_source(prompt, |label| match prompt.candidates() {
                 // A prompt that completes floats at the center (ADR 0076).
                 Some(candidates) => minibuffer::completion_layout(
                     anchor,
-                    self.shown_label(prompt),
+                    label,
                     message,
                     (candidates.total(), cut),
                     candidates.previews(),
                     rows,
                 ),
                 // A draft's answer grows with its text (ADR 0122).
-                None if prompt.kind == Kind::Draft => {
-                    self.draft_prompt_layout(self.shown_label(prompt), message)
-                }
+                None if prompt.kind == Kind::Draft => self.draft_prompt_layout(label, message),
                 // A date prompt floats at a completion's place, its calendar below (ADR 0193).
                 None if matches!(prompt.kind, Kind::Date { .. }) => {
-                    minibuffer::date_layout(anchor, self.shown_label(prompt), message)
+                    minibuffer::date_layout(anchor, label, message)
                 }
-                None => self.text_prompt_layout(prompt, message),
-            }
+                None => self.text_prompt_layout(prompt, label, message),
+            })
         });
+        self.prompt_layout = placed.map(|(layout, shown)| self.note_shown(layout, shown));
         if let Some(layout) = &self.prompt_layout {
             let rows = self.draft_window_rows(layout);
             let size = ViewSize::new(rows, layout.input.columns);

@@ -293,7 +293,12 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
     chip at the right of the top edge, `◆ Agent fix-ci` (the hosted session, when the
     connection is one's) or `◆ Page example.com`, and a call's questions' float `◆ Claude asks`
     (ADR 0310), in the accent of `⚠ waits on you`, and the whole edge takes that accent. The label drawn leaves out the `Agent:` or `Page … says:`
-    it starts with; `get-state`, `screen` and the agent channel keep it whole.
+    it starts with, and keeps it where the chip has no room: the prompt's layout decides which,
+    and the chip is drawn where it says (`Editor::prompt_source_chip`). An agent's chip gives its
+    name up first. `get-state`, `screen` and the agent channel keep the label whole.
+  - **A site in a page's question:** shows whole, or `…` in its place. A question that would not
+    show its site whole is answered no, and oso says so, but for the one before a page is left
+    (ADR 0315, "Where an asker has no room, as amended").
   - **Where they go:** only on an edge with a row of padding along it and room past it in the
     float's anchor. A small frame gives that padding up first, and the words with it. Menus
     keep their `q quit` row, and the popup and hover at point say no keys.

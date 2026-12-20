@@ -90,6 +90,10 @@ pub(in crate::app::browser) struct Questions<P> {
     /// Those whose typed path is being checked, off the UI thread.
     checking: Vec<Question<P>>,
     loads: Vec<(P, Load)>,
+    /// The pages whose last question was answered no for lack of room, and oso said so. Kept
+    /// while the page moves: a page changes its own address at will, so one that asks again and
+    /// again would have oso say so without end.
+    no_room: Vec<P>,
 }
 
 impl<P> Default for Questions<P> {
@@ -98,6 +102,7 @@ impl<P> Default for Questions<P> {
             waiting: Vec::new(),
             checking: Vec::new(),
             loads: Vec::new(),
+            no_room: Vec::new(),
         }
     }
 }
@@ -113,6 +118,7 @@ impl<P: Copy + PartialEq> Questions<P> {
     ) -> Arrival {
         let busy = (self.waiting.iter().chain(&self.checking)).any(|q| q.page == page)
             || open.is_some_and(|q| q.page == page);
+        let quiet = self.no_room.contains(&page);
         let load = self.load(page);
         let spent = match asked {
             Asked::Dialog { .. } => load.dialogs >= MOST_A_LOAD,
@@ -120,7 +126,7 @@ impl<P: Copy + PartialEq> Questions<P> {
             Asked::Files { .. } => false,
         };
         if spent {
-            let say = !load.said;
+            let say = !load.said && !quiet;
             load.said = true;
             return Arrival::No { say };
         }
@@ -147,6 +153,22 @@ impl<P: Copy + PartialEq> Questions<P> {
             }
         };
         &mut self.loads[at].1
+    }
+
+    /// `question` is answered no, as its float has no room to show its site whole. Returns
+    /// whether oso should say so: the first time since a question of the page showed, and each
+    /// time the person answered the prompt before it.
+    pub(super) fn no_room(&mut self, question: &Question<P>) -> bool {
+        let first = !self.no_room.contains(&question.page);
+        if first {
+            self.no_room.push(question.page);
+        }
+        first || question.stage != Stage::Ask
+    }
+
+    /// A question of `page` shows, its site whole.
+    pub(super) fn shown(&mut self, page: P) {
+        self.no_room.retain(|p| *p != page);
     }
 
     /// Counts a dialog or an authentication of `question`'s page as asked, answered or not.
@@ -196,6 +218,7 @@ impl<P: Copy + PartialEq> Questions<P> {
     pub(super) fn page_closed(&mut self, page: P) {
         self.waiting.retain(|q| q.page != page);
         self.checking.retain(|q| q.page != page);
+        self.shown(page);
         self.loads.retain(|(p, _)| *p != page);
     }
 }

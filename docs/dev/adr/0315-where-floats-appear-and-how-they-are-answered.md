@@ -18,7 +18,9 @@
   amended", below; (the same day, the author's choice, from pictures) a float opened from a
   composer is placed on the whole conversation, in "From a docked window, as amended", below.
   Amended 2026-12-20 (the author's choice, from pictures): an edge with more keys, in "A list with more
-  keys, as amended", below
+  keys, as amended", below.
+  Amended 2026-12-20: a request names its asker in every window, in "Where an asker has no room,
+  as amended", below
 - Date: 2026-12-13
 
 ## Context
@@ -601,6 +603,30 @@ not all fit, the last left first.
 - **That list's keys that do nothing now are dim,** by what is chosen in it, in the line numbers' grey.
 - **On that list, the key that closes it stays** where the keys do not all fit: the others leave from the
   end. The other floats drop their last key first, as before.
+
+## Where an asker has no room, as amended
+
+Amended on 2026-12-20. As first decided ("Content", **Source**), a request's chip replaces the words
+that name the asker in the label drawn.
+
+What holds now:
+
+- **A request names its asker in every window.** Where the chip has no room, in a narrow or a low
+  one, the label drawn keeps the words the chip stands for. The float's layout decides it once, and
+  both the label and the chip are drawn from that.
+- **An agent's chip** gives up the agent's name first, and says `◆ Agent`.
+- **A site shows whole, or `…` in its place,** in a page's question too, as in the modeline and the
+  chips ([ADR 0313](0313-a-page-pane-that-shows-its-state.md), "A site is never cut, as amended").
+  A sign-in's "(not encrypted)" goes with its site, and an upload's path with its.
+- **A page's question whose site would not show whole is not asked.** It is answered no, as if
+  dismissed, and oso says so, with the site where that fits. It says so once for a page, until a
+  question of the page shows, even if the page changes its address. The question before a page is
+  left is asked all the same, as the person's own act. One already open whose window gets too
+  small shows `…`.
+- **The prompt for a file to upload** is a list's float, which has no room for a chip, and says
+  "The page in this window". The question that follows, before anything is sent, names the site.
+- **Public API:** `Editor::set_prompt_sites`, `Editor::prompt_sites_shown` and
+  `Editor::prompt_source_chip` are new.
 
 ## Open questions
 

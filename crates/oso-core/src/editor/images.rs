@@ -295,17 +295,18 @@ impl Editor {
         }
     }
 
-    /// Where `prompt`, a prompt of text with no candidates, floats with `message`: low if its
-    /// owner asked.
+    /// Where `prompt`, a prompt of text with no candidates, floats with `message`, saying
+    /// `label`: low if its owner asked.
     pub(super) fn text_prompt_layout(
         &self,
         prompt: &Prompt,
+        label: &str,
         message: Option<&str>,
     ) -> PromptLayout {
         let place = (0, prompt.low);
         minibuffer::layout_for(
             self.float_anchor(FloatFamily::Ask),
-            self.shown_label(prompt),
+            label,
             prompt.kind,
             message,
             place,
