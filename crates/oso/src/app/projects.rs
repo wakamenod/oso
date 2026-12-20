@@ -142,8 +142,10 @@ impl App {
     }
 
     /// The record of trusted projects' thread found something: gives the record to the editor,
-    /// says what it said, and asks for a frame, as the modeline may say `restricted`.
+    /// says what it said, and asks for a frame, as the modeline may say `restricted`. What a
+    /// person changed since goes to the thread first, so that an older record never undoes it.
     pub(super) fn trust_reported(&mut self) {
+        self.write_trust();
         let Some(look) = self.trust_file.as_ref().and_then(TrustFile::take) else {
             return;
         };
