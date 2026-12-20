@@ -300,14 +300,17 @@ fn rows(state: &Value) -> Vec<String> {
         .collect()
 }
 
-/// Whether process `pid` has gone within `within`.
+/// Whether process `pid` has gone within `within`: looked at once at least, so that none is
+/// whether it has gone now.
 pub(super) fn gone_within(pid: u32, within: Duration) -> bool {
     let since = Instant::now();
-    while since.elapsed() < within {
+    loop {
         if matches!(oso_platform::process::start_time(pid), Ok(None)) {
             return true;
         }
+        if since.elapsed() >= within {
+            return false;
+        }
         std::thread::sleep(Duration::from_millis(100));
     }
-    false
 }

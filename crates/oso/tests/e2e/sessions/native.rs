@@ -690,6 +690,7 @@ mod quit;
 mod remote;
 mod request;
 mod restart;
+mod restart_unspoken;
 mod restart_wait;
 mod resume;
 mod sending;

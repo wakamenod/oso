@@ -22,6 +22,7 @@ use super::{MAX_ERR_SHOWN, Native, draw, remote};
 use crate::app::App;
 use crate::app::sessions::hosting::now_ms;
 use crate::app::sessions::hosting::resume::How;
+use crate::sessions::identity::SessionId;
 use crate::sessions::native::interrupt::Interrupt;
 use crate::sessions::native::remote::Remote;
 use crate::sessions::start::connect::Connect;
@@ -314,6 +315,15 @@ impl App {
     /// end it, but those a restart carries or lets their hosts keep; and the record keeps none
     /// given no message.
     pub(in crate::app) fn kill_native_sessions(&mut self) {
+        let left_out = self.natives_left_out();
+        // As a restart starts, the new instance is to read a record without them. As it exits,
+        // the record has none of them, and this instance's spaces are not to bring one back.
+        if !left_out.is_empty() {
+            match self.restart_carries_natives() {
+                false => self.write_natives_again(),
+                true => self.watch.spaces_mut().drop_orchestrators(&left_out),
+            }
+        }
         let mut unspoken = Vec::new();
         for (key, native) in &mut self.hosting.natives.map {
             // One handed over runs on in the new instance, which reads it, as does every one
@@ -341,8 +351,36 @@ impl App {
             }
         }
         for key in unspoken {
+            // A space's place goes back to the orchestrator before it (ADR 0176); but the new
+            // instance of a restart has the spaces now, with one whose draft it was given.
+            if !self.restart_carries_natives() {
+                self.unspoken_orchestrator_forgotten(key);
+            }
             self.forget_started_session(key);
         }
+    }
+
+    /// The native sessions the record leaves out, as a restart starts and while it goes on: each
+    /// was given no message and has nothing written for one, so this instance's exit forgets it,
+    /// after the new one has read the record. They run on here, for a restart that stays.
+    pub(in crate::app) fn natives_left_out(&self) -> Vec<SessionId> {
+        let natives = &self.hosting.natives;
+        (natives.map.iter())
+            .filter(|(key, native)| {
+                (self.restart_carries_natives() || natives.going.lets_go(**key))
+                    && !native.spoke
+                    && native.composing.queued() == 0
+                    && self.composer_empty(**key)
+            })
+            .filter_map(|(key, _)| self.hosting.table.get(*key))
+            .map(|session| session.id.clone())
+            .collect()
+    }
+
+    /// Has the sessions and the spaces written with the next event, as who is left out changed.
+    pub(super) fn write_natives_again(&mut self) {
+        self.hosting.unsaved = true;
+        self.watch.spaces_mut().write_again();
     }
 
     /// Whether native session `key` was given a message, or had its conversation already.
