@@ -25,6 +25,8 @@ use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use oso_platform::keychain::Item;
+#[cfg(test)]
 use oso_platform::keychain::Secret;
 use oso_platform::signature::{self, Signer};
 
@@ -179,26 +181,24 @@ impl Verify for Signed {
 
 /// Checks the private repository for a dist newer than the bundle `app`, this process's, with
 /// `browser/` under the state directory, at `now`. Reads the keychain, which may ask the
-/// person, and waits for the network for half an hour at most: never on the UI thread.
+/// person, and waits for the network for half an hour at most: never on the UI thread. `found` is
+/// told of a newer dist the index lists, before it is downloaded; not of one that already waits.
 ///
 /// # Errors
 ///
 /// Why the index could not be read, as an [`AppError`]; a newer dist that fails to fetch or
 /// verify is said in [`AppReport::failed`].
-pub fn check_app(browser: &Path, app: &Path, now: SystemTime) -> Result<AppReport, AppError> {
+pub fn check_app(
+    browser: &Path,
+    app: &Path,
+    now: SystemTime,
+    found: &dyn Fn(&AppBuild),
+) -> Result<AppReport, AppError> {
     let own = own(app)?;
     let item = repository::token_item()
         .map_err(|e| AppError::Keychain(e.to_string()))?
         .ok_or(AppError::NoToken)?;
-    check_with(
-        &Curl,
-        &Signed,
-        browser,
-        &own,
-        &item.account,
-        &item.secret,
-        now,
-    )
+    check_telling(&Curl, &Signed, browser, &own, &item, now, found)
 }
 
 /// The dist waiting in `browser` to be installed into the bundle `app`, this process's: one a
@@ -257,8 +257,9 @@ pub(super) fn own(app: &Path) -> Result<Own, AppError> {
     Ok(Own { number, team, cef })
 }
 
-/// The check, with `get` fetching and `verify` checking signatures.
-pub(super) fn check_with(
+/// [`check_telling`], telling no one, with `repository` and `token` as the keychain's item.
+#[cfg(test)]
+fn check_with(
     get: &dyn Get,
     verify: &dyn Verify,
     browser: &Path,
@@ -267,7 +268,26 @@ pub(super) fn check_with(
     token: &Secret,
     now: SystemTime,
 ) -> Result<AppReport, AppError> {
-    let token = repository::access(repository, token).map_err(AppError::Keychain)?;
+    let item = Item {
+        account: repository.to_owned(),
+        secret: Secret::from(token.expose().to_vec()),
+    };
+    check_telling(get, verify, browser, own, &item, now, &|_| {})
+}
+
+/// [`check_app`] for `own`, with `get` fetching, `verify` checking signatures, and the keychain's
+/// `item`.
+fn check_telling(
+    get: &dyn Get,
+    verify: &dyn Verify,
+    browser: &Path,
+    own: &Own,
+    item: &Item,
+    now: SystemTime,
+    found: &dyn Fn(&AppBuild),
+) -> Result<AppReport, AppError> {
+    let repository = item.account.as_str();
+    let token = repository::access(repository, &item.secret).map_err(AppError::Keychain)?;
     let store = Store::open(browser).map_err(AppError::State)?;
     let _lock = store
         .lock()
@@ -311,6 +331,7 @@ pub(super) fn check_with(
         report.waiting = Some(waiting);
         return Ok(report);
     }
+    found(&AppBuild::from(line));
     let run = || -> Result<(), String> {
         let app = fetch(get, work.path(), repository, token, line)?;
         check_app_bundle(verify, &app, own, &Expected::of(line), work.path())?;

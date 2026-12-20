@@ -88,9 +88,7 @@ use oso_core::editor::BrowserRequest;
 use oso_platform::window::Pump;
 
 use super::App;
-use super::browser_update::{
-    AppChecked, BrowserInstall, BrowserUpdates, Checked, ExtensionsChecked, InstallEvent,
-};
+use super::browser_update::{BrowserInstall, BrowserUpdates, InstallEvent, Looked};
 
 pub(super) use ending::CLOSE_LIMIT;
 use pages::Page;
@@ -111,12 +109,13 @@ pub enum Echo {
 /// What a thread tells the UI thread of the browser.
 #[derive(Debug)]
 pub enum Told {
-    /// The updater looked for a new CEF build (ADR 0206, step B7).
-    Update(Checked),
-    /// The updater looked for new versions of the extensions (B5).
-    Extensions(ExtensionsChecked),
-    /// The updater looked for a newer dist, in a dist (ADR 0212).
-    App(AppChecked),
+    /// The updater looked for a new CEF build (ADR 0206, step B7), new versions of the extensions
+    /// (B5) and, in a dist, a newer dist (ADR 0212).
+    Update(Box<Looked>),
+    /// The updater found a newer dist, this number, and downloads it now (ADR 0212).
+    DistFound(u32),
+    /// The updater's thread ended.
+    UpdaterEnded,
     /// An install moved, or what the updater found asks about one (step B7b).
     Install(InstallEvent),
     /// The loading thread checked and loaded CEF's framework, or could not, and why.
@@ -343,9 +342,9 @@ impl App {
     /// What a thread told of the browser.
     pub(super) fn browser_told(&mut self, told: Told) {
         match told {
-            Told::Update(checked) => self.browser_update_checked(&checked),
-            Told::App(checked) => self.browser_app_checked(&checked),
-            Told::Extensions(checked) => self.browser_extensions_checked(&checked),
+            Told::Update(looked) => self.browser_update_checked(&looked),
+            Told::DistFound(number) => self.browser_dist_found(number),
+            Told::UpdaterEnded => self.browser_updater_ended(),
             Told::Install(event) => self.browser_install_event(event),
             Told::Loaded(loaded) => self.browser_loaded(*loaded),
             Told::WaitsForBefore(pid) => self.browser.engine.borrow_mut().before_waited = Some(pid),

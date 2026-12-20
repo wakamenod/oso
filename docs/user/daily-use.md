@@ -156,6 +156,11 @@ A dist looks once a day for a newer dist in the private repository the author pu
 ([dist-build.md](../dev/dist-build.md), step 6), and `dist-update-check` looks at once
 (ADR 0212). Keep it in `~/Applications`, which you can write without admin rights.
 
+One `dist-update-check` is enough: it says at once that it looks for a newer oso and a new CEF
+build, says when it found a newer dist and downloads and verifies it, which can take minutes, and
+ends with what came of it, the dist's answer last. Asked again meanwhile, it starts no second
+check and says that one is running. The daily look says only what it found.
+
 It reads the repository with a read-only token you keep in your keychain. Make the token as
 dist-build.md says, then add it once, in Terminal, with `OWNER/DISTS` the repository and the
 path your `oso.app`'s:

@@ -182,7 +182,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "dist-update-check",
-        doc: "In a dist, look for a newer dist in the private repository of dists now.\n\nReads the token from the keychain (the item docs/user/daily-use.md says how to add), the index of dists with /usr/bin/curl, and, if a newer dist is listed, fetches it, checks its size and SHA-256 against the index, unpacks it, and checks that it is signed by this oso's team, notarized, and what the index says it is. It then waits, and oso asks whether to install it (dist-update-install). *Messages* says what it found, also when there is nothing new. It looks for a new CEF build too, as browser-update-check does; oso also looks about once a day unless [browser] update is \"off\" in config.toml.",
+        doc: "In a dist, look for a newer dist in the private repository of dists now.\n\nReads the token from the keychain (the item docs/user/daily-use.md says how to add), the index of dists with /usr/bin/curl, and, if a newer dist is listed, fetches it, checks its size and SHA-256 against the index, unpacks it, and checks that it is signed by this oso's team, notarized, and what the index says it is. It then waits, and oso asks whether to install it (dist-update-install). *Messages* says when a newer dist is being downloaded, and at the end what came of it, also when there is nothing new. Asked again while a check runs, it starts no second one. It looks for a new CEF build too, as browser-update-check does; oso also looks about once a day unless [browser] update is \"off\" in config.toml.",
         args: ArgSpec::None,
         // It reads the keychain and starts curl, tar, codesign and spctl.
         reach: Reach::Person,
@@ -370,9 +370,10 @@ fn clear_history_confirmed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandErro
     Ok(())
 }
 
+/// The host says what it looks for, as only it knows whether this oso is a dist, and whether a
+/// check already runs.
 fn update_check(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor.request_browser(BrowserRequest::UpdateCheck);
-    ctx.editor.echo("Looking for a new CEF build…");
     ctx.request_redraw();
     Ok(())
 }

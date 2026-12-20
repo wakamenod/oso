@@ -5,16 +5,17 @@
 //!
 //! Must not depend on: the network, the person's keychain or their `oso.app`.
 
+use std::cell::RefCell;
 use std::fs;
 use std::path::PathBuf;
 
-use oso_platform::keychain::Secret;
+use oso_platform::keychain::{Item, Secret};
 
 use super::stand_ins::{
     CEF, LOCATION, OLDER_CEF, Passes, REPO, Server, build, index_line, now, own, scratch, token,
     zipped,
 };
-use super::{AppError, Verify, check_with, dist_number, plist_string};
+use super::{AppError, Verify, check_telling, check_with, dist_number, plist_string};
 use crate::update::repository::{day_of, is_assets_address, is_repository, parse_headers};
 
 #[test]
@@ -112,6 +113,50 @@ fn a_newer_dist_is_fetched_verified_and_kept_waiting_once() {
     .unwrap();
     assert_eq!(installed.waiting, None);
     assert!(!browser.join("dist/8").exists());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_dist_to_fetch_is_told_once_after_the_index_and_before_its_download() {
+    let dir = scratch("told");
+    let browser = dir.join("browser");
+    let (zip, size, sha) = zipped(&dir, "8", "0.1.0", CEF);
+    let index = format!("oso-dists 1\n{}\n", index_line(8, size, &sha));
+    let server = Server::new(&index, zip);
+    let item = Item {
+        account: REPO.to_owned(),
+        secret: token(),
+    };
+    // The dist told of, and how many addresses were asked by then.
+    let told = RefCell::new(Vec::new());
+    let check = |verify: &Passes, number: u32| {
+        server.asked.borrow_mut().clear();
+        let found = |dist: &super::AppBuild| {
+            let asked = server.asked.borrow().len();
+            told.borrow_mut().push((dist.clone(), asked));
+        };
+        check_telling(
+            &server,
+            verify,
+            &browser,
+            &own(number),
+            &item,
+            now(),
+            &found,
+        )
+        .unwrap()
+    };
+    // Not newer: nothing to tell.
+    assert_eq!(check(&Passes(true), 8).waiting, None);
+    assert!(told.take().is_empty());
+    // Told before the download, also of one that is then refused.
+    assert!(check(&Passes(false), 5).failed.is_some());
+    assert_eq!(told.take(), [(build(8, &sha), 1)]);
+    assert!(check(&Passes(true), 5).fetched);
+    assert_eq!(told.take(), [(build(8, &sha), 1)]);
+    // It already waits: nothing is downloaded, nor told.
+    assert!(!check(&Passes(true), 5).fetched);
+    assert!(told.take().is_empty());
     fs::remove_dir_all(&dir).unwrap();
 }
 

@@ -109,9 +109,14 @@ fn browser_dir() -> Option<PathBuf> {
 
 impl BrowserInstall {
     /// A check verified `build`, a newer dist: it is what the question asks about (ADR 0212).
-    pub(in crate::app) fn offer_app(&mut self, build: AppBuild) {
+    pub(super) fn offer_app(&mut self, build: AppBuild) {
         self.offered = Some(Offer::App(build));
         self.unreachable = false;
+    }
+
+    /// Whether this oso is a distribution, as the updater's thread found at start.
+    pub(super) fn in_dist(&self) -> bool {
+        self.whole_app
     }
 
     /// This process's executable as read at start, before any swap: what the browser's loader
