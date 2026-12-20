@@ -26,7 +26,7 @@ pub const WAKE_LIST: &str = "session-wake-rules";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "session-wake",
-        doc: "Give the session on this row of `*Spaces*`, or the session whose buffer this is, the rule by which its turn ends wake its space's orchestrator (ADR 0302).\n\n`end` wakes on each end, failed or not; `failure` only on a failed one; `all` once every worker with `all` has ended; `quiet` wakes no one, but each end is listed in the next wake; `none` keeps nothing. A session given none follows `[sessions] wake` in `config.toml`, else `failure`. Only a worker of a space's orchestrator takes one; it is kept in the sessions record.",
+        doc: "Give the session on this row of `*Spaces*`, or the session whose buffer this is, the rule by which its turn ends wake its space's orchestrator (ADR 0302).\n\n`end` wakes on each end, failed or not; `failure` only on a failed one, and keeps no other; `all` once every worker with `all` has ended; `quiet` wakes no one, but each end is listed in the next wake; `none` keeps nothing. A session given none follows `[sessions] wake` in `config.toml`, else `failure`. Only a worker of a space's orchestrator takes one; it is kept in the sessions record.",
         args: ArgSpec::Listed {
             list: WAKE_LIST,
             prompt: "Wake its orchestrator on:",
