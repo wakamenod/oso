@@ -46,7 +46,8 @@ pub(crate) const LIST_FIELDS: &str = "number,title,headRefName,author,isDraft,re
 statusCheckRollup,url,isCrossRepository";
 /// The fields of `gh pr list --json` a space's pull requests are first found with: none that
 /// makes a large repository's answer slow (ADR 0243, as amended).
-pub(crate) const LIGHT_LIST_FIELDS: &str = "number,title,headRefName,isDraft,isCrossRepository";
+pub(crate) const LIGHT_LIST_FIELDS: &str =
+    "number,title,headRefName,headRefOid,isDraft,isCrossRepository";
 /// How many open pull requests a list asks for.
 pub(crate) const LIST_LIMIT: &str = "100";
 /// The most bytes of a list of pull requests read.
@@ -204,6 +205,8 @@ pub(crate) struct Listed {
     pub(crate) number: u64,
     pub(crate) title: String,
     pub(crate) branch: String,
+    /// Its head commit, if it was asked for and `gh` gave a full id.
+    pub(crate) head: Option<String>,
     pub(crate) author: String,
     pub(crate) draft: bool,
     pub(crate) review: Option<Review>,
@@ -312,6 +315,7 @@ pub(crate) fn read_list(json: &[u8]) -> Option<Vec<Listed>> {
             number: item.get("number")?.as_u64()?,
             title: text(item.get("title")?)?,
             branch: text(item.get("headRefName")?)?,
+            head: item.get("headRefOid").and_then(status::oid),
             author: login(item.get("author")),
             draft: item.get("isDraft").and_then(Value::as_bool) == Some(true),
             review: review_of(item.get("reviewDecision")),

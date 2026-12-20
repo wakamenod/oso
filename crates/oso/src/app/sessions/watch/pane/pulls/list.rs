@@ -188,14 +188,18 @@ impl App {
                 let unread = said()
                     .filter_map(|(root, (_, why))| Some((root.as_path(), why.as_deref()?)))
                     .collect();
-                let given = said().filter(|(_, (_, why))| why.is_none());
+                let given = || said().filter(|(_, (_, why))| why.is_none());
+                let open = |(root, _): (&PathBuf, _)| pane.pulls.get(root).map_or(0, Vec::len);
                 Section {
                     name,
                     pulls,
-                    read: given.map(|(_, (read, _))| *read).max(),
+                    read: given().map(|(_, (read, _))| *read).max(),
                     unread,
                     reading: (repositories.iter())
                         .any(|(_, root)| pane.pulls_reading.contains(root)),
+                    whole: given().count() == repositories.len(),
+                    open: given().map(open).sum(),
+                    adds: wanted.is_some(),
                     repositories,
                 }
             })
@@ -233,8 +237,9 @@ impl App {
         named
     }
 
-    /// Asks for the reads of list `at`'s repositories that are due; with `said`, the person's
-    /// `g`, says what could not be read yet and why.
+    /// Asks for the reads of list `at`'s repositories that are due, and notes those `gh` may not
+    /// run in, which the list names; with `said`, the person's `g`, says what could not be read
+    /// yet and why.
     fn read_listed_pulls(&mut self, at: usize, said: bool) {
         let wanted = self.watch.pulls_lists[at].space.clone();
         let ids: Vec<SpaceId> = (self.watch.spaces.iter())
@@ -269,6 +274,10 @@ impl App {
             if !self.relist(&root, true) && self.trusted_project_of(&root).is_none() {
                 untrusted.push(root);
             }
+        }
+        for root in &untrusted {
+            let why = "no trusted project of it is open".to_owned();
+            (self.watch.view.pane.pulls_said).insert(root.clone(), (now_ms(), Some(why)));
         }
         if !said {
             return;
@@ -379,6 +388,9 @@ mod tests {
             read: None,
             unread: Vec::new(),
             reading: false,
+            whole: false,
+            open: 0,
+            adds: true,
         };
         let seen = Seen {
             now: 0,

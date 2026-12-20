@@ -60,6 +60,12 @@ pub struct Section<'a> {
     pub unread: Vec<(&'a Path, &'a str)>,
     /// Whether a read is under way.
     pub reading: bool,
+    /// Whether each of them gave its pull requests, and how many are open from a branch of those
+    /// that did, whosever they are.
+    pub whole: bool,
+    pub open: usize,
+    /// Whether `+` adds one here: in one space's own list.
+    pub adds: bool,
 }
 
 /// The pull request a line names.
@@ -167,8 +173,10 @@ fn lay_out_section(laid: &mut Laid, section: &Section<'_>, seen: &Seen<'_>) {
     header(laid, section, &groups, seen);
     if pulls.is_empty() {
         laid.end_line();
-        laid.part("  No pull request known yet", None);
-        laid.end_line();
+        for line in why_none(section) {
+            laid.part(&format!("  {line}"), None);
+            laid.end_line();
+        }
         return;
     }
     // The columns line up over the groups.
@@ -195,6 +203,30 @@ fn lay_out_section(laid: &mut Laid, section: &Section<'_>, seen: &Seen<'_>) {
             write_row(laid, &row.columns, &widths);
         }
     }
+}
+
+/// Why a space's list is empty: not read yet; or what was read holds none of the space's, with
+/// how many others are open there, which `+` adds (ADR 0243, as amended).
+fn why_none(section: &Section<'_>) -> Vec<String> {
+    if section.read.is_none() {
+        return vec!["No pull request known yet".to_owned()];
+    }
+    let there = match (section.whole, section.repositories.len()) {
+        (true, 0 | 1) => "its repository",
+        (true, _) => "its repositories",
+        (false, _) => "the repositories read",
+    };
+    let (open, one) = match section.open {
+        0 => (format!("None is open from a branch of {there}"), None),
+        1 => (format!("1 is open in {there}"), Some("it")),
+        open => (format!("{open} are open in {there}"), Some("one")),
+    };
+    let adds = one.filter(|_| section.adds);
+    let adds = adds.map_or_else(String::new, |one| format!(": + adds {one} by number"));
+    vec![
+        "No pull request of this space's worktrees".to_owned(),
+        format!("{open}{adds}"),
+    ]
 }
 
 /// One line's pull request, and its columns with their faces.

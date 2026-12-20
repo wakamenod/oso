@@ -1318,7 +1318,8 @@ The UI thread never blocks on I/O or parsing:
     listing only, the repository's open pull requests (`Report::Pulls`, ADR 0127 step 5b-2),
     then what `gh` says of the rows that need it (`Report::Merged`); a newer listing stops an
     older one. The tree's listing sends its worktrees, then, when asked, the open pull requests
-    (`Report::TreePulls`), which the pane keeps apart from the listing, then the reviews and
+    (`Report::TreePulls`), which the pane keeps apart from the listing, with the worktrees that
+    those no branch's name says may be of (`open_pulls/tie.rs`), then the reviews and
     checks of those a row shows (`open_pulls.rs`, `Report::TreeChecks`) and what `gh` says of
     those the record follows up (`Report::TreeFollowed`, ADR 0243, as amended).
   - What only the UI thread knows (unsaved buffers, unsent briefs, hosted sessions) goes with

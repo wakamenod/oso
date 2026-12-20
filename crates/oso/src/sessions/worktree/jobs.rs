@@ -204,11 +204,13 @@ pub enum Report {
 }
 
 /// What a tree's read of pull requests first found (ADR 0243): the repository asked about,
-/// `HOST/OWNER/NAME`, and its open pull requests.
+/// `HOST/OWNER/NAME`, its open pull requests, and the worktrees that those whose head branch is
+/// no worktree's by name may be of.
 #[derive(Clone, Debug)]
 pub struct TreeRead {
     pub repo: String,
     pub open: Vec<super::git::OpenPull>,
+    pub ties: Vec<super::open_pulls::tie::Tie>,
 }
 
 /// What it then found of those a space's record knows: the state of each followed up by number.

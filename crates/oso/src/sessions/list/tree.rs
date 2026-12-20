@@ -42,6 +42,8 @@ pub struct Worktree {
     pub path: PathBuf,
     /// Its branch, from git, untrusted text.
     pub branch: Option<String>,
+    /// The commit checked out, when git named one.
+    pub commit: Option<String>,
     /// The main checkout.
     pub primary: bool,
     /// When it was made: the newest come first after the main checkout.

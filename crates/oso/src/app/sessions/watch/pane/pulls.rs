@@ -46,8 +46,8 @@ impl App {
     }
 
     /// What a tree's read of the repository at `root` first found: each open pull request of a
-    /// worktree a space holds goes into the record, and the sessions' names there are brought
-    /// up to date.
+    /// worktree a space holds, by its branch's name or by what git says was pushed, goes into the
+    /// record, and the sessions' names there are brought up to date.
     pub(super) fn record_tree_read(&mut self, root: &Path, read: &TreeRead) {
         let now = now_ms();
         let held = self.held_in_spaces(root);
@@ -65,9 +65,9 @@ impl App {
                 ended: None,
                 judged: None,
             };
-            for worktree in held.iter().filter(|w| w.branch == open.branch) {
-                self.watch.pulls.seen(&read.repo, &found, worktree, now);
-            }
+            let tie = read.ties.iter().find(|tie| tie.number == open.number);
+            let may_be = tie.map_or(&[][..], |tie| &tie.worktrees);
+            (self.watch.pulls).listed((&read.repo, &found), &held, may_be, now);
         }
         for worktree in &held {
             (self.watch.pulls).name_sessions(&worktree.path, &worktree.sessions);
@@ -268,6 +268,7 @@ mod tests {
         OpenPull {
             number,
             branch: "b".into(),
+            head: None,
             title: "t".into(),
             draft,
             review,

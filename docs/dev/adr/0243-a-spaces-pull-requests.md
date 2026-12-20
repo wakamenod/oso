@@ -1,7 +1,8 @@
 # 0243. A space's pull requests
 
 - Status: Accepted, amended by 0275 and 0284; "The open list read in two steps, as amended"
-  (2026-12-20); "The list by state, as amended" (2026-12-20)
+  (2026-12-20); "The list by state, as amended" (2026-12-20); "Tied without the name, as amended"
+  (2026-12-20)
 - Date: 2026-12-06
 
 ## Context
@@ -63,6 +64,8 @@ are unchanged (proposal 3 is not taken; the author, Q7).
   head branch is the branch of a linked worktree in the space's `worktrees` (each worktree is in
   one space only, ADR 0136), in one of the space's member repositories, and its head is in that
   repository (a fork's is left out, as in step 5b-2).
+- **Since 2026-12-20 an open one is also tied without the name,** by its number, by where a branch
+  goes and by its commit: see "Tied without the name, as amended".
 - **Not the main checkout** (Q4 (a)). A member's main checkout is shared by every space of that
   repository, so its branch's pull request belongs to none.
 - **Branch names are reused.** A merged or closed pull request counts only if it was made
@@ -280,8 +283,8 @@ Each PR updates `docs/user/daily-use.md` where it changes what the person sees, 
   for as long as the space is kept, with no question to the orchestrator.
 - A native session's new pull request shows within a minute; a TUI session's at the person's
   next read.
-- A pull request opened from a main checkout, or from a branch pushed under another name, is
-  not found.
+- A pull request opened from a main checkout is not found. One from a branch pushed under another
+  name is, while it is open, since "Tied without the name, as amended".
 - Orchestrators still answer "where is the PR" with `gh` or their transcript.
 - One more file in the state directory; no new dependency, process kind or host.
 
@@ -508,3 +511,60 @@ Landed or closed
   - By repository: shorter rows, but what is open is spread over the sections.
   - Two lines for each that is not done: all of it shows at 60 columns, at twice the height.
 - **Tests:** the groups, the columns and their faces; the header; words of any kind and width.
+
+## Tied without the name, as amended (2026-12-20)
+
+In a space of four repositories the list was empty though each had an open pull request of the
+space's work: the worktrees' branches had one name and were pushed under another, with `git push
+origin fix:fix-v2` and no upstream. The author, 2026-12-20, asked that such a pull request be tied
+too, and that an empty list say why it is.
+
+**An open pull request is tied to a space** by the first of these that holds. A fork's never is, as
+before.
+
+1. **By name,** as decided above. It takes over one tied by 3 or 4. One whose head branch is checked
+   out in the main checkout, or in a worktree no space holds, is that one's: 3 and 4 are not tried.
+2. **By number:** the record has it. It keeps its space and its worktree, and takes the title and
+   the state read. So a later commit, or the worktree's removal, does not lose it.
+3. **By where a branch goes:** exactly one local branch has the pull request's head branch, on the
+   remote `gh` is asked about, as its upstream or its push target, and a worktree is on it. Not
+   where that branch was made from the head branch, as git then sets the same upstream; nor where an
+   open pull request has that branch's own name.
+4. **By commit:** a worktree's branch made the pull request's head commit, as its reflog says: by a
+   commit, a cherry-pick, a revert, a patch, a merge or a rebase. Or it stands at that
+   commit, moved since it was made, and was not made from the head branch; with no reflog, standing
+   there is enough. So commits made after the push do not hide it, and a branch just cut from
+   another's work, or brought up to date with it, does not take it.
+
+- **Only worktrees the open spaces hold,** each on a branch, count in 3 and 4: never the main
+  checkout (Q4), nor one on no branch. Of several in one space, the one made first has it, as a
+  later one was cut from its work. Of several spaces, none has it.
+- **A main line's pull request,** as from `develop` into `main`, is tied by name only: `main`,
+  `master`, `develop`, what the remote's `HEAD` names, and the landing branches set (ADR 0275).
+- **The record keeps the pull request's head branch,** not the worktree's, so the follow-up by number
+  still drops only one whose head moved to another branch. Its file does not change.
+- **In numbers:** no new `gh` call; the light list asks for one more field, `headRefOid`. Only when
+  an open pull request is neither named nor known, three local git runs follow: the branches'
+  upstreams and push targets, the remote branches, and the reflogs of the held worktrees' branches.
+  Should one fail, names and numbers alone tie, and the log says so. Nothing is fetched.
+- **Left over:** one merged before any read is not found, and `+` adds it. A branch cut from
+  another's by its commit's id, whose upstream was then set to it, takes that one's; `D` forgets
+  it until the next read.
+- **Not changed:** the merged test of a removal, and the lines of the worktrees' rows in `*Spaces*`
+  and `*Worktrees*`, still ask by the branch's name. The first decides a deletion, so widening it is
+  a decision of its own.
+
+**An empty list** says, once a repository was read, "No pull request of this space's worktrees",
+and how many are open in its repositories, which `+` adds by number; or that none is open from a
+branch of them. A repository in which no trusted project is open, where `gh` does not run, has its
+line under the header, as one whose read failed: "✗ api not read: no trusted project of it is open".
+
+- **Alternatives:**
+  - Any pull request whose head commit the worktree contains: a stacked branch contains the one
+    below it, and would take its pull request.
+  - Only the commit the worktree stands at: one commit after the push would hide it.
+  - Only an upstream: `git push origin fix:fix-v2` sets none.
+- **Tests,** against real git: work pushed under another name, committed to, rewritten and rebased
+  since; an upstream, a push target, and two branches that go to one; a branch cut from the head
+  branch, idle, brought up to date, or pushed there; a main line's; the main checkout's; a worktree
+  on no branch, or no space's; the record's order of the rules; and the words of an empty list.

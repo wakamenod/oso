@@ -68,6 +68,7 @@ mod tests {
         Worktree {
             path: PathBuf::from(path),
             branch: None,
+            commit: None,
             primary,
             made: Some(SystemTime::UNIX_EPOCH + Duration::from_secs(made)),
             active: None,
