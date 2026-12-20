@@ -88,6 +88,7 @@ impl Page<'_> {
             name_face: quiet,
             tags: &self.worktree_tags(space, worktree, None, &[&name]),
             right: self.changed(worktree).as_slice(),
+            place: 0,
             right_face: quiet,
             rolls: false,
             lit: false,

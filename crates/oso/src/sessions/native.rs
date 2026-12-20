@@ -15,7 +15,8 @@
 //!   reply's Markdown and a call's whole result.
 //! - `turns`: what an event says of the session's state; `compacting`: a compaction under way,
 //!   since when, and its line.
-//! - `doing`: what the session does now, in the words of the row above its composer (ADR 0327).
+//! - `doing`: what the session does now, in the words of the row above its composer (ADR 0327)
+//!   and in the one its row of `*Spaces*` says (ADR 0306).
 //! - `card`: a permission card's text and an `AskUserQuestion`'s answers (step 2e-2).
 //! - `request`: a request's block, the line of its keys and what of it was read (ADR 0182); a
 //!   change in it is compared until the time the caller gives.

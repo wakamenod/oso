@@ -1,7 +1,8 @@
 # 0307. A workers strip under an orchestrator's transcript
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
-  recommended.
+  recommended. "ADR 0306's detail" is a worker's word, by ADR 0306's "At the right edge, as
+  amended" (2026-12-20).
 - Date: 2026-12-13
 
 ## Context

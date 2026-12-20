@@ -23,6 +23,7 @@ use oso_core::buffer::BufferId;
 
 use super::{Native, NativeSessions};
 use crate::app::App;
+use crate::sessions::native::doing::word::Word;
 use crate::sessions::native::footer::Footer;
 use crate::sessions::native::status::{StatusLine, Tone};
 use crate::sessions::native::usage::GetUsage;
@@ -49,12 +50,16 @@ pub(super) struct StatusState {
     pub(super) compacting: super::compacting::Shown,
     /// The minutes its header says its turn has run, while no row above its composer does (`doing`).
     pub(super) working: Option<u64>,
+    /// The word its row of `*Spaces*` says of it (`doing`).
+    pub(super) word: Word,
 }
 
 impl StatusState {
-    /// A new process: its `get_usage` is asked once its `initialize` is answered.
+    /// A new process: its `get_usage` is asked once its `initialize` is answered, and it
+    /// does nothing yet.
     pub(super) fn new_process(&mut self) {
         self.usage = GetUsage::default();
+        self.word = Word::default();
     }
 }
 
@@ -99,6 +104,7 @@ pub(super) fn usage_noted(native: &mut Native, usage: Usage) {
 /// read it: whether the line may read differently, and the id of a `get_usage` to write now.
 pub(super) fn status_event(native: &mut Native, event: &Event) -> (bool, Option<u64>) {
     let status = &mut native.status;
+    status.word.event(event);
     let changed = status.line.event(event) | std::mem::take(&mut status.answered);
     // A `/effort` the CLI took changes the effort shown (part 3c).
     let changed = native.choice.event(event) | changed;

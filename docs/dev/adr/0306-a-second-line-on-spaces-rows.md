@@ -1,7 +1,7 @@
 # 0306. A second line on `*Spaces*` rows: what runs, the model and the context
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
-  recommended.
+  recommended; "At the right edge, as amended" (2026-12-20)
 - Date: 2026-12-13
 
 ## Context
@@ -164,3 +164,84 @@ as today.
 - **Right-aligned on the first row:** a 44-column pane has no room after the label and the age.
 - **The recap as the line** (the CLI's own spinner text from a TUI session's screen): it is the
   program's text, and native sessions have none.
+
+## At the right edge, as amended
+
+Amended on 2026-12-20, the author's choices. Nothing of this ADR was built before. Since
+[ADR 0140](0140-a-spaces-pane-with-sections-and-guides.md), "A calm pane, as amended", a session is
+one line, and only one that waits for the person, or did not resume, takes a second. So what a
+session does goes on its one line, before its age:
+
+```text
+ ▾ shop front
+   ⠧  fix-login                   Edit · 3m
+   ⠧  search-index            Read ×3 · 12m
+   ⠧  ⇄ refund-window             Bash · 2m
+   ⠧  release-notes          thinking · now
+   ⠧  nightly-import                    11m
+   ○  dark-mode                          1h
+```
+
+(`nightly-import` is a TUI session, so its age is alone.)
+
+What holds now, in place of "The line", "When it shows" and "When it is drawn again":
+
+- **Which rows.** A native session oso hosts, while its state is working. Every other row is as it
+  was: a TUI session's and one run outside oso's say their age alone, as oso does not know their
+  tools.
+- **What it says** is one of oso's own words, never text of Claude's, of a tool or of its server:
+  - a tool that runs, from its input's first byte to its result: `Bash`, `Read`, `Edit` (also
+    `MultiEdit` and `NotebookEdit`), `Write`, `Grep`, `Glob`, `Web` (`WebFetch` and `WebSearch`),
+    `Agent` (also `Task`), `Skill`, and `tool` for any other, an MCP server's among them;
+  - `Read ×3` for several under one word, `3 tools` for several words;
+  - with no tool running, `thinking` while a thinking block streams, `writing` while a reply does,
+    and `compacting` while the conversation is compacted;
+  - nothing between two of these.
+
+  Only the session's own calls count. A subagent's are its call's, `Agent`.
+
+  The row above the composer says what runs too
+  ([ADR 0327](0327-how-a-conversation-reads.md)), by the tool's own name in up to 24 cells, so an
+  MCP server's tool is `server:tool` there. In the pane it is `tool`, as the place is 10 cells wide
+  and such a name would be cut to a few letters.
+- **It never moves the row.** A working native row keeps a place of 10 cells for the word, full or
+  empty, and lays out its name and what follows it beside that place. So a word that comes, goes or
+  grows changes nothing to its left. No word is longer than 10 cells (`compacting`, `Agent ×99+`).
+  The cost: in a pane of 44 columns a worktree's name of more than about 20 cells is cut in the
+  middle while its session works, and a branch beside a name seldom fits.
+- **It does not flicker.** A word stays for a second at least, and then the newest takes its place,
+  or none; the turn's end ends it at once. A tool that ran for less than that may never be said.
+- **A narrow row** gives the place up, whole, where it gives up a state's word today (ADR 0140):
+  after the session's own name and the branch, before a pull request, `space X?` and the age.
+  Grouped by state, it goes before the space's name too, as only that says where a session runs: at
+  44 columns most rows there say their age alone.
+  Whether the place fits depends on the row, not on the word: beside a long name it takes a pane of
+  about 38 columns, and more where the row is further in, so at 30 most rows say their age alone.
+- **The model and the context's share are not in the pane.** The session's own header and footer say
+  them.
+- **No setting and no key:** `pane_details` and `i` (Q1) are not built, as the words cost no line.
+
+**When it is drawn.** The spinner makes the list again 8 times a second while a working row is in
+view, and the words come with it, so they wake nothing more. With `[sessions] spinner = false`, a
+changed word makes the list again, at most once a second for each session, and only while the pane
+is in sight. No timer runs while nothing works.
+
+**Built in:**
+
+- `sessions/native/doing/word.rs`, a private module in the tip crate: `Word` says the word now due.
+  What runs it reads from the turn's rows, by the same code as the row above the composer, and only
+  once an event came that may change it.
+- `Entry.doing` in `sessions/list.rs`, set beside the recap; its place in `sessions/list/page.rs`.
+- No new crate, crate edge, public item or dependency.
+
+A session that came over `oso-restart` in the middle of a call says nothing until its next event.
+
+**What agents see:** nothing new. `*Spaces*` stays withheld, and no tool's reply changes.
+
+### Changes to accepted ADRs
+
+Each passage stays as written; what holds now is above.
+
+- This ADR, Q1 (the line, the setting and `i`) and Q2 (the model and the context).
+- [ADR 0307](0307-a-workers-strip-under-an-orchestrators-transcript.md), "ADR 0306's detail": a
+  worker's word.

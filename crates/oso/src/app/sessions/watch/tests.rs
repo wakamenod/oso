@@ -27,6 +27,7 @@ pub(super) fn entry(key: u64, state: State, archived: bool) -> Entry {
         remote: false,
         not_resumed: None,
         stale_screen: false,
+        doing: None,
         parent: None,
         dir: None,
         repo: None,

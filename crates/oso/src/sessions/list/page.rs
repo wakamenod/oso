@@ -5,6 +5,9 @@
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 //!
+//! A native session at work keeps a place of fixed width for what it does (ADR 0306), so that
+//! its name and what follows it never move as that changes.
+//!
 //! A narrow row gives up, in turn, the words at its right edge, what it says after its name,
 //! and its age. A warning goes after all of these: the name is shortened for it first.
 
@@ -18,6 +21,7 @@ use super::{
     Entry, Fold, Key, LEAD, Line, List, Rendered, SPINNER, age, cells, cut, cut_middle, mark, rank,
     unmarked,
 };
+use crate::sessions::native::doing::word as doing;
 use crate::sessions::recap::clean;
 use crate::sessions::state::{Reason, State};
 
@@ -132,6 +136,9 @@ pub(super) struct Row<'a> {
     pub(super) tags: &'a [Tag<'a>],
     /// What its right edge may say, the longest first.
     pub(super) right: &'a [String],
+    /// The cells the first of `right` is given, if it takes fewer: what it says may change, and
+    /// moves nothing to its left (ADR 0306).
+    pub(super) place: usize,
     pub(super) right_face: Option<Highlight>,
     /// Its right edge begins with a mark of the list's own.
     pub(super) rolls: bool,
@@ -153,10 +160,10 @@ pub(super) struct Page<'l> {
     open: bool,
 }
 
-/// Where a session runs, for one whose heading does not say: its space, its branch where its
-/// name does not say it, and whether it is pinned.
+/// Where a session runs, for one whose heading does not say: its space, which nothing else on
+/// the row tells, its branch where its name does not say it, and whether it is pinned.
 pub(super) fn placed(entry: &Entry) -> Vec<Tag<'_>> {
-    let mut tags = vec![Tag::new(entry.space.as_str())];
+    let mut tags = vec![Tag::telling(entry.space.as_str())];
     let branch = entry.branch.as_deref();
     tags.extend(
         branch
@@ -257,6 +264,7 @@ impl<'l> Page<'l> {
             name_face,
             tags: heading.tags,
             right: right.as_slice(),
+            place: 0,
             right_face,
             rolls,
             lit: blink == Some(true),
@@ -329,6 +337,7 @@ impl<'l> Page<'l> {
         if !ours && self.in_space {
             tags.insert(0, Tag::warning("outside"));
         }
+        let (right, place) = self.says(entry);
         let first = self.out.lines.len();
         if spin.is_some() {
             self.out.spinning.push(first);
@@ -346,7 +355,8 @@ impl<'l> Page<'l> {
             name: label.unwrap_or(&entry.name),
             name_face: (!busy(entry)).then_some(QUIET),
             tags: &tags,
-            right: &self.says(entry),
+            right: &right,
+            place,
             right_face: Some(QUIET),
             rolls: false,
             lit: blink == Some(true),
@@ -358,23 +368,25 @@ impl<'l> Page<'l> {
     }
 
     /// What the right edge of `entry`'s row may say, the longest first: its age, after a word
-    /// for a state that its mark alone may not tell.
-    fn says(&self, entry: &Entry) -> Vec<String> {
+    /// for a state that its mark alone may not tell, or for what it does; and the cells the first
+    /// of them keeps, whatever it says.
+    fn says(&self, entry: &Entry) -> (Vec<String>, usize) {
         let ago = age(entry.since, self.now);
-        let word = match entry.state {
+        let word = match (entry.state, &entry.doing) {
             _ if entry.stale_screen => "may be old",
-            State::Failed if self.in_space => "failed",
-            State::Done if self.in_space => "done",
-            State::ReadyForReview if self.in_space => "to review",
-            State::Stopped if self.in_space => "stopped",
-            _ => return vec![ago],
+            (State::Working, Some(doing)) => return at_work(doing, ago),
+            (State::Failed, _) if self.in_space => "failed",
+            (State::Done, _) if self.in_space => "done",
+            (State::ReadyForReview, _) if self.in_space => "to review",
+            (State::Stopped, _) if self.in_space => "stopped",
+            _ => return (vec![ago], 0),
         };
         let mut says = vec![format!("{word} · {ago}")];
         if entry.stale_screen {
             says.extend([format!("old? · {ago}"), "old?".to_owned()]);
         }
         says.push(ago);
-        says
+        (says, 0)
     }
 
     /// What a session that waits for the person waits for, under its name; or why a stopped one
@@ -408,9 +420,8 @@ impl<'l> Page<'l> {
         let room = width.saturating_sub(head);
         let name = first_line(unmarked(row.name));
         let named = cells(name);
-        let (right, right_cells, name_room) = fit(row, named, room, width);
+        let (right, edge, name_room) = fit(row, named, room, width);
         let (name, mut used) = cut_to(name, named, name_room);
-        let edge = if right.is_empty() { 0 } else { right_cells + 2 };
         let mut left = room.saturating_sub(edge + used + 2);
 
         let mut text = String::with_capacity(self.width + 16);
@@ -457,7 +468,7 @@ impl<'l> Page<'l> {
             }
             return (self.out).push_marked(&text, row.line.clone(), &spans, &[own]);
         }
-        let from = width - right_cells;
+        let from = width - cells(right);
         text.extend(std::iter::repeat_n(' ', from.saturating_sub(head + used)));
         let start = text.len();
         text.push_str(right);
@@ -496,8 +507,22 @@ fn cut_to(text: &str, takes: usize, room: usize) -> (Cow<'_, str>, usize) {
     (Cow::Owned(cut), takes)
 }
 
-/// What `row`'s right edge says, its cells, and the cells its name gets, in the `room` past its
-/// head in a page of `width`: `named` is what the name would take.
+/// What the right edge of a native session at work may say, `does` in oso's words, and the cells
+/// the first of it keeps: a place for the longest word, full or empty.
+fn at_work(does: &str, ago: String) -> (Vec<String>, usize) {
+    const DOT: &str = " · ";
+    let place = doing::CELLS + cells(DOT) + cells(&ago);
+    let says = if does.is_empty() {
+        ago.clone()
+    } else {
+        format!("{does}{DOT}{ago}")
+    };
+    (vec![says, ago], place)
+}
+
+/// What `row`'s right edge says, the cells it is given with the blanks before it, and the cells
+/// its name gets, in the `room` past its head in a page of `width`: `named` is what the name
+/// would take.
 fn fit<'r>(row: &'r Row<'_>, named: usize, room: usize, width: usize) -> (&'r str, usize, usize) {
     let least = |weight: Weight| -> usize {
         let tags = row.tags.iter().filter(|tag| tag.weight == weight);
@@ -505,8 +530,9 @@ fn fit<'r>(row: &'r Row<'_>, named: usize, room: usize, width: usize) -> (&'r st
     };
     let (warned, told) = (least(Weight::Warns), least(Weight::Tells));
     let find = |wanted: usize| {
-        (row.right.iter())
-            .map(|right| (right.as_str(), cells(right)))
+        (row.right.iter().enumerate())
+            .map(|(at, right)| (right, cells(right).max(if at == 0 { row.place } else { 0 })))
+            .map(|(right, takes)| (right.as_str(), takes))
             .find(|(_, takes)| takes + 2 + wanted <= room)
     };
     let wanted = named.min(NAME_KEPT.max(width * 2 / 5));
@@ -518,5 +544,5 @@ fn fit<'r>(row: &'r Row<'_>, named: usize, room: usize, width: usize) -> (&'r st
         .or_else(|| find(floor).filter(|_| kept > 0));
     let (right, takes) = right.unwrap_or_default();
     let edge = if right.is_empty() { 0 } else { takes + 2 };
-    (right, takes, room.saturating_sub(edge + kept))
+    (right, edge, room.saturating_sub(edge + kept))
 }

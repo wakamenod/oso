@@ -320,3 +320,138 @@ fn a_name_with_a_line_break_stays_on_its_row() {
     );
     assert!(shown.text.contains("○  one  three  main"), "{}", shown.text);
 }
+
+/// The words oso says of a native session at work, the longest of each kind.
+const DOES: [&str; 6] = [
+    "Edit",
+    "Read ×3",
+    "thinking",
+    "compacting",
+    "Agent ×99+",
+    "99+ tools",
+];
+
+/// A native session at work that does `does`.
+fn at_work(does: &str) -> Entry {
+    Entry {
+        doing: Some(does.to_owned()),
+        ..pane(State::Working)
+    }
+}
+
+#[test]
+fn a_native_session_at_work_says_what_it_does_before_its_age() {
+    for in_space in [true, false] {
+        for does in DOES {
+            let row = &rows(&at_work(does), 44, in_space)[0];
+            assert!(row.ends_with(&format!("  {does} · 5m")), "{row:?}");
+            assert_eq!(cells(row), 43, "one cell free at the edge");
+        }
+        // Nothing between two words, and a session whose tools oso does not know: its age.
+        for doing in [Some(String::new()), None] {
+            let quiet = Entry {
+                doing,
+                ..pane(State::Working)
+            };
+            let row = &rows(&quiet, 44, in_space)[0];
+            assert!(row.ends_with("  5m") && !row.contains('·'), "{row:?}");
+        }
+    }
+    // Only at work, and not where its state may be old.
+    for state in [State::Idle, State::Done, State::Failed, State::Stopped, ASK] {
+        let mut other = at_work("Edit");
+        other.state = state;
+        let said = rows(&other, 44, true);
+        assert!(!said[0].contains("Edit"), "{said:?}");
+    }
+    let mut stale = at_work("Edit");
+    stale.stale_screen = true;
+    assert!(rows(&stale, 44, true)[0].ends_with("  may be old · 5m"));
+}
+
+/// Whatever it does, or nothing, what is left of the word's place is the same at every width:
+/// its name, its own name, its branch and a pull request, whole or cut, or the place is given up.
+#[test]
+fn what_a_session_does_moves_nothing_on_its_row() {
+    let mut tree = super::tree::tests::tree();
+    tree.spaces[0].projects[0].worktrees[2].path = "/w/oso/wt/chore-survey-lifecycle-hook".into();
+    tree.spaces[0].projects[0].worktrees[2].pull = Some("PR #7 ✓".into());
+    let mut list = List::default();
+    list.set_tree(tree);
+    let mut given_up = 0;
+    for unasked in [false, true] {
+        for width in 24..90 {
+            let row = |does: &str| {
+                let mut entry = at_work(does);
+                entry.name = "survey".into();
+                entry.unasked = unasked;
+                entry.dir = Some("/w/oso/wt/chore-survey-lifecycle-hook".into());
+                let now = entry.since + Duration::from_secs(300);
+                let rendered = list.render(std::slice::from_ref(&entry), width, now);
+                let at = (rendered.lines.iter()).position(|l| *l == Line::Session(entry.key));
+                rendered.text.lines().nth(at.unwrap()).unwrap().to_owned()
+            };
+            let none = row("");
+            let left = none
+                .strip_suffix("5m")
+                .unwrap_or(&none)
+                .trim_end()
+                .to_owned();
+            for does in DOES {
+                let row = row(does);
+                if row == none {
+                    given_up += 1;
+                    continue;
+                }
+                let rest = row.strip_suffix(&format!("{does} · 5m"));
+                let rest = rest.unwrap_or_else(|| panic!("{width}: {row:?}"));
+                assert_eq!(rest.trim_end(), left, "{width}: {row:?}");
+            }
+            // The place goes whole: for one word or for all.
+            let said = DOES.iter().filter(|does| row(does) != none).count();
+            assert!([0, DOES.len()].contains(&said), "{width}: {said}");
+        }
+    }
+    assert!(given_up > 0, "no width is too narrow for the place");
+}
+
+/// A pull request outlasts the word, as its mark says the session works; the session's own name
+/// does not.
+#[test]
+fn a_pull_request_outlasts_what_the_session_does() {
+    let mut working = at_work("Edit");
+    working.name = "pane-work".into();
+    let mut tree = super::tree::tests::tree();
+    tree.spaces[0].projects[0].worktrees[2].pull = Some("PR #7 landed".into());
+    let mut list = List::default();
+    list.set_tree(tree);
+    let now = working.since + Duration::from_secs(300);
+    let said = |width| {
+        let rendered = list.render(std::slice::from_ref(&working), width, now);
+        let row = (rendered.text.lines())
+            .find(|row| row.contains("pane"))
+            .unwrap();
+        row.split_whitespace().skip(1).collect::<Vec<_>>().join(" ")
+    };
+    assert_eq!(
+        said(80),
+        "pane PR #7 landed pane-work feature/pane Edit · 5m"
+    );
+    assert_eq!(said(44), "pane PR #7 landed Edit · 5m");
+    assert_eq!(said(38), "pane PR #7 landed 5m");
+}
+
+/// By state only the space's name says where a session runs: what it does gives way to it.
+#[test]
+fn by_state_a_space_outlasts_what_the_session_does() {
+    let mut working = at_work("Edit");
+    working.space = "shop front".into();
+    let said = |width| {
+        let row = rows(&working, width, false)[0].clone();
+        row.split_whitespace().skip(1).collect::<Vec<_>>().join(" ")
+    };
+    assert_eq!(said(60), "pane shop front Edit · 5m");
+    assert_eq!(said(40), "pane shop front Edit · 5m", "room for both");
+    assert_eq!(said(36), "pane shop front 5m");
+    assert_eq!(said(24), "pane 5m");
+}
