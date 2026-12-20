@@ -8,7 +8,7 @@
 //! only the editor changes them, with no undo history. A prompt's buffer takes typing
 //! and undo like any other, and goes when its prompt closes (ADR 0072).
 
-use super::{Buffer, Replacement, StagedEdit, normalized};
+use super::{Buffer, Mode, Replacement, StagedEdit, normalized};
 use crate::secret::Verdict;
 
 impl Buffer {
@@ -80,6 +80,13 @@ impl Buffer {
     /// it is not handed over, saved or counted at an exit.
     pub fn is_internal(&self) -> bool {
         self.internal
+    }
+
+    /// Whether oso writes what the buffer shows, such as a list, a directory, a conversation or
+    /// help, so that its rows are no lines anyone counts (ADR 0097): not what the person types in
+    /// a buffer of oso's, nor a file's own lines, beside their commits or from an emergency copy.
+    pub(crate) fn written_by_oso(&self) -> bool {
+        self.internal && !self.takes_typing && !matches!(self.mode, Mode::GitBlame | Mode::CopyView)
     }
 
     /// Makes `edits` on clones, whatever [`Buffer::read_only`] says. `None` if all

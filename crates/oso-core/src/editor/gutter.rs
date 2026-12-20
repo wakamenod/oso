@@ -161,9 +161,9 @@ impl Editor {
         usize::from(buffer.server().is_some() && !buffer.is_terminal())
     }
 
-    /// The columns of `window`'s line numbers: none with line numbers off or in a terminal,
-    /// and otherwise as its own buffer's line count needs (ADR 0112). They never narrow while
-    /// it shows one buffer, so that a line count crossing a digit boundary back and forth, as a
+    /// The columns of `window`'s line numbers: none with line numbers off, in a terminal or in
+    /// what oso writes, and otherwise as its own buffer's line count needs (ADR 0112). They never
+    /// narrow while it shows one buffer, so that a line count crossing a digit boundary back and forth, as a
     /// newline typed and deleted at 1000 lines, does not change the text area's width at each
     /// key, which would wrap its rows again (ADR 0104, ADR 0105).
     pub(super) fn number_columns(&self, window: &Window) -> usize {
@@ -172,12 +172,14 @@ impl Editor {
             review_columns(numbering, most)
         } else {
             // A terminal's grid has no lines of the buffer's to number (ADR 0120), nor its copy
-            // (ADR 0268), a web page (ADR 0206) or a picture (ADR 0231).
+            // (ADR 0268), a web page (ADR 0206) or a picture (ADR 0231); what oso writes has rows,
+            // no lines anyone counts (ADR 0097, as amended).
             let shown = self.shown(window);
             if !self.aids.line_numbers
                 || shown.drawn_as_terminal()
                 || shown.is_page()
                 || shown.is_viewed()
+                || shown.written_by_oso()
             {
                 return 0;
             }
@@ -525,6 +527,27 @@ mod tests {
         ));
         editor.fit_gutter();
         assert_eq!(editor.tiled_regions().gutter.columns, 0);
+    }
+
+    #[test]
+    fn what_oso_writes_has_no_line_numbers_and_files_keep_theirs() {
+        let mut editor = numbered("a\nb", 10);
+        let file = editor.window().buffer();
+        let help = editor.add_internal_buffer("*Help*", crate::buffer::Mode::Fundamental);
+        let directory = editor.add_listing(std::env::temp_dir());
+        for written in [help, directory] {
+            editor.show(written);
+            assert_eq!(editor.tiled_regions().gutter.columns, 0);
+            assert!(rows(&editor).is_empty());
+            // `goto-line` counts its lines while it reads, so it shows them there too (ADR 0233).
+            assert!(editor.numbered_gutter_columns(editor.window()) > 0);
+        }
+        editor.show(file);
+        assert_eq!(editor.tiled_regions().gutter.columns, 4);
+        // A file's own lines beside their commits are still a file's.
+        let blame = editor.add_internal_buffer("*Blame*", crate::buffer::Mode::GitBlame);
+        editor.show(blame);
+        assert_eq!(editor.tiled_regions().gutter.columns, 4);
     }
 
     #[test]
