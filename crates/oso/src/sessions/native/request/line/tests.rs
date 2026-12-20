@@ -115,8 +115,20 @@ fn a_line_says_what_asks_the_keys_and_what_was_read() {
             "  n deny  N why  C-u y unread"
         )
     );
-    // The tool before what was read.
-    assert!(text(&some, HERE, 28).starts_with("  ⚠ Edit\n"));
+    // What was read before the tool: in fewer words, then the tool's name cut to what is left.
+    let first = |set_up: &(Block, Reading), width| {
+        let text = text(set_up, HERE, width);
+        text.lines().next().unwrap().to_owned()
+    };
+    assert_eq!(first(&some, 33), "  ⚠ Edit     34 of 202 rows read");
+    assert_eq!(first(&some, 28), "  ⚠ Edit        34/202 read");
+    assert_eq!(
+        first(&some, 20),
+        "  ⚠ E…  34/202 read",
+        "its room is 202/202's"
+    );
+    let long = set_up("mcp__notes__search_pages", 201, 0, 34);
+    assert_eq!(first(&long, 40), "  ⚠ mcp__notes__search_pa…   0/203 read");
     assert_eq!(text(&all, HERE, 19), "Bash asks to run");
 }
 
@@ -233,9 +245,10 @@ fn a_line_fits_any_width_and_leaves_no_key_out() {
                         "{width}: {key} in {text:?}"
                     );
                 }
-                // The tool's name is there, as far as it fits a narrow row.
+                // The tool's name is there, as far as what was read leaves it room.
                 let name: String = block.tool.chars().take(4).collect();
-                assert!(rows[0].contains(&name), "{width}: {text:?}");
+                let cut = width < 32 && rows[0].contains('…');
+                assert!(cut || rows[0].contains(&name), "{width}: {text:?}");
                 // Every byte is oso's, and in one of its faces.
                 let mut at = 0;
                 for (range, face) in &line.shown.faces {
@@ -248,6 +261,34 @@ fn a_line_fits_any_width_and_leaves_no_key_out() {
                     text.chars().all(|c| c.is_ascii() || "⚠·…\n".contains(c)),
                     "{text:?}"
                 );
+            }
+        }
+    }
+}
+
+/// As the keys allow nothing before all of it was read, how much was is said at every width that
+/// shows the keys, in full or in fewer words, whatever the tool's name.
+#[test]
+fn what_was_read_is_said_whole_at_every_width() {
+    for tool in ["Bash", "mcp__notes__search_pages_by_their_title"] {
+        for lines in [1, 12, 201, 2001] {
+            for read in [0, 1, lines / 2] {
+                let set_up = set_up(tool, lines, read, read);
+                let (read, of) = set_up.1.lines();
+                if set_up.1.all_read() {
+                    continue;
+                }
+                for width in NARROWEST..130 {
+                    let text = text(&set_up, HERE, width);
+                    let first = text.lines().next().unwrap();
+                    let says = [
+                        format!(" {read} of {of} rows read"),
+                        format!(" {read}/{of} read"),
+                    ];
+                    let said = says.iter().any(|says| first.ends_with(says.as_str()));
+                    assert!(said, "{width}: {text}");
+                    assert!(cells_of(first) < width, "{width}: {text}");
+                }
             }
         }
     }
