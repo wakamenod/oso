@@ -161,8 +161,11 @@ pub struct Buffer {
     /// The only parts that take typing, if only some do: a listing's names while they are
     /// edited (ADR 0134).
     fields: Option<Box<fields::Fields>>,
-    /// An internal buffer highlighted as its mode says: a server's description (ADR 0138).
+    /// An internal buffer highlighted as its mode says: a side of a file a review shows
+    /// (ADR 0122).
     highlights_as_mode: bool,
+    /// A server's description, whose text and highlights the host draws (ADR 0138).
+    described: bool,
     /// Edits keep no undo record, so that no copy of the text stays in one.
     no_history: bool,
     /// Which keys it takes.
@@ -295,6 +298,7 @@ impl Buffer {
             takes_typing: false,
             fields: None,
             highlights_as_mode: false,
+            described: false,
             no_history: false,
             mode: Mode::Fundamental,
             indent: Settings::default(),

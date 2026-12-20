@@ -48,6 +48,8 @@ pub(crate) enum SyntaxKey {
     /// A side of a hunk a status's thread opened, by the start of that thread and a number of
     /// its own (ADR 0127, step 1d).
     Hunk(u64, u64),
+    /// A server's description, under a number of its own (ADR 0138).
+    Described(u64),
 }
 
 /// What the UI keeps of highlighting.
@@ -74,31 +76,19 @@ pub(super) struct Syntax {
     views: Vec<View>,
     /// Each buffer's mode and whether the worker may have it, reused between calls.
     present: HashMap<BufferId, (Mode, bool)>,
-    /// The description shown at point when `shown` was built, and its revision.
-    described: Option<(BufferId, u64)>,
     /// The epoch and revision each buffer was last reported highlighted whole at (ADR 0122,
     /// step 9): a new start at the same revision, as a mode set again or highlighting turned
     /// off and on, is not whole until its own done report.
     whole: HashMap<BufferId, (u64, u64)>,
 }
 
-/// The buffers the worker may have: every buffer of the user's, and a server's description
-/// at point while it shows (ADR 0138) and a review's sides windows show (ADR 0122), the only
-/// internal buffers highlighted.
+/// The buffers the worker may have: every buffer of the user's, and a review's sides windows
+/// show (ADR 0122), the only internal buffers highlighted.
 fn highlightable(editor: &Editor) -> impl Iterator<Item = (BufferId, &Buffer)> {
-    let described = editor
-        .hover()
-        .and_then(|shown| Some((shown.buffer(), editor.buffer(shown.buffer())?)));
     let sides = (editor.windows())
         .filter_map(|window| Some((window.buffer(), editor.buffer(window.buffer())?)))
         .filter(|(_, buffer)| buffer.is_internal() && buffer.can_highlight());
-    editor.buffers().chain(described).chain(sides)
-}
-
-/// The description shown at point and its revision, as `shown` follows it.
-fn described(editor: &Editor) -> Option<(BufferId, u64)> {
-    let id = editor.hover()?.buffer();
-    Some((id, editor.buffer(id)?.revision()))
+    editor.buffers().chain(sides)
 }
 
 /// How long a buffer whose highlighting stopped waits before a mode set again tries again, so
@@ -293,8 +283,7 @@ impl Syntax {
                 window.wrap().is_some(),
             )
         };
-        let same = self.described == described(editor)
-            && editor.windows().len() == self.views.len()
+        let same = editor.windows().len() == self.views.len()
             && editor
                 .windows()
                 .map(key)
@@ -305,7 +294,6 @@ impl Syntax {
         }
         self.views.clear();
         self.views.extend(editor.windows().map(key));
-        self.described = described(editor);
         editor.shown_ranges(&mut self.shown);
     }
 
@@ -322,11 +310,8 @@ impl Syntax {
         sent.stamp = report.stamp;
         // Two seeks a window, with no row laid out.
         editor.shown_ranges(&mut self.drawn);
-        // So does a server's description at point (ADR 0138).
-        let previewed = matches!(editor.preview(), Some(Preview::Buffer { id, .. }) if id == report.buffer)
-            || editor
-                .hover()
-                .is_some_and(|shown| shown.buffer() == report.buffer);
+        let previewed =
+            matches!(editor.preview(), Some(Preview::Buffer { id, .. }) if id == report.buffer);
         let Some(buffer) = editor.buffer_mut(report.buffer) else {
             return Taken::default();
         };
@@ -560,6 +545,7 @@ impl App {
                 return self.review_side_reported(review, rekeyed(report, key));
             }
             SyntaxKey::Reply(key) => return self.native_reply_reported(rekeyed(report, key)),
+            SyntaxKey::Described(key) => return self.described_reported(rekeyed(report, key)),
             SyntaxKey::Hunk(status, key) => {
                 return self.git_hunk_reported(status, rekeyed(report, key));
             }

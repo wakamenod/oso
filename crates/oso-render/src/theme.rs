@@ -1060,11 +1060,10 @@ pub(crate) mod tests {
             Face::SessionPromptMark => &[(Face::SessionPrompt, LABEL), (Face::CurrentLine, LABEL)],
             Face::SessionPrompt => &[(Face::SessionPrompt, READ), (Face::CurrentLine, READ)],
             Face::SessionBriefMark => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
-            Face::SessionBrief | Face::SessionCode => {
-                &[(Face::Text, READ), (Face::CurrentLine, READ)]
-            }
-            // A preview's too.
-            Face::SessionHeading
+            Face::SessionBrief => &[(Face::Text, READ), (Face::CurrentLine, READ)],
+            // A preview's too, and a server's description's (ADR 0138).
+            Face::SessionCode
+            | Face::SessionHeading
             | Face::SessionStrong
             | Face::SessionStrongCode
             | Face::SessionEmphasis
@@ -1079,12 +1078,17 @@ pub(crate) mod tests {
                 (Face::CurrentLine, LABEL),
                 (Face::Float, LABEL),
             ],
-            Face::SessionTool | Face::SessionBullet | Face::SessionRunning => {
+            Face::SessionTool | Face::SessionRunning => {
                 &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)]
             }
+            Face::SessionBullet => &[
+                (Face::Text, LABEL),
+                (Face::CurrentLine, LABEL),
+                (Face::Float, LABEL),
+            ],
             // A table's rules are no text, and on the line at point they are seen at 3:1, as a
             // test of their own says.
-            Face::SessionTable => &[(Face::Text, LABEL)],
+            Face::SessionTable => &[(Face::Text, LABEL), (Face::Float, MARK)],
             Face::SessionIconRead => &[(Face::SessionIconRead, LABEL)],
             Face::SessionIconWrite => &[(Face::SessionIconWrite, LABEL)],
             Face::SessionIconShell => &[(Face::SessionIconShell, LABEL)],

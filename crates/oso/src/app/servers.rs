@@ -17,7 +17,7 @@ mod documents;
 mod find;
 mod format;
 mod gate;
-mod hover;
+pub(in crate::app) mod hover;
 mod places;
 mod rename;
 

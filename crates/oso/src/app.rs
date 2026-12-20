@@ -241,6 +241,8 @@ pub struct App {
     terminals: terminals::Host,
     /// The language servers running (ADR 0138).
     servers: servers::Servers,
+    /// The description at point whose Markdown is being parsed (ADR 0138).
+    described: servers::hover::Described,
     /// When a jump reading its string shows its labels (ADR 0116).
     jump_timer: jumps::JumpTimer,
     key_list_timer: key_list::KeyListTimer,
@@ -380,6 +382,7 @@ impl App {
             flash: flash::Flash::default(),
             terminals: terminals::Host::new(),
             servers: servers::Servers::default(),
+            described: servers::hover::Described::default(),
             jump_timer: jumps::JumpTimer::default(),
             key_list_timer: key_list::KeyListTimer::default(),
             #[cfg(feature = "dev")]

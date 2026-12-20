@@ -4748,7 +4748,7 @@ pub fn oso_core::editor::Editor::hover_layout(&self) -> core::option::Option<oso
 pub fn oso_core::editor::Editor::hover_page(&self) -> usize
 pub fn oso_core::editor::Editor::hover_screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::scroll_hover(&mut self, isize) -> bool
-pub fn oso_core::editor::Editor::show_hover(&mut self, oso_core::editor::AskAt, &str, &str, bool) -> bool
+pub fn oso_core::editor::Editor::show_hover(&mut self, oso_core::editor::AskAt, &str, &str) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::close_pop_up(&mut self, oso_core::editor::PopUp)
 pub fn oso_core::editor::Editor::pop_up_below(&mut self, oso_core::buffer::BufferId, usize) -> core::result::Result<oso_core::editor::PopUp, oso_core::frame::TooSmall>

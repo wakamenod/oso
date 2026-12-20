@@ -27,11 +27,11 @@ impl Buffer {
     }
 
     /// An empty internal buffer for a server's description (ADR 0138, Hover): read-only, never
-    /// read by the agent channel, and highlighted as the mode it is given says.
+    /// read by the agent channel, and with the highlights the host draws it with.
     pub(crate) fn described(name: impl Into<String>) -> Self {
         Self {
             internal: true,
-            highlights_as_mode: true,
+            described: true,
             withheld_from_agents: true,
             ..Self::new(name)
         }

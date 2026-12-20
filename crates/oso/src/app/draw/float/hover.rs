@@ -18,7 +18,7 @@ use oso_render::{
 const HOVER_PANES: u32 = 1 << 23;
 
 /// Adds the description's panes to `list`, if one shows: its panel over the tiled panes, and
-/// its text as `screen` holds it, with `named`, the cells of the server's name, faded.
+/// its text as `screen` holds it, bold and italic as a conversation's, with `named`, the cells of the server's name, faded.
 pub(in crate::app::draw) fn hover_panes<'a>(
     editor: &'a Editor,
     (screen, named): (&'a Screen, &'a [CellRect]),
@@ -69,7 +69,7 @@ pub(in crate::app::draw) fn hover_panes<'a>(
         whitespace: false,
         flash: None,
         highlights: buffer.highlights(),
-        styled: false,
+        styled: true,
         marks: TextMarks {
             faded: named,
             ..TextMarks::NONE
