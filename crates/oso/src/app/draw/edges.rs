@@ -4,7 +4,8 @@
 //! (ADR 0300); a request's source is the request accent's pill, and its whole edge is in that
 //! accent; the keys sit in a tab of the float's own fill, which its edge goes around. Words go
 //! only where the float has a row of padding along the edge, which they half cover. A prompt on
-//! the echo row says its keys at the row's end (ADR 0315, Q7).
+//! the echo row says its keys at the row's end (ADR 0315, Q7). With them is the key a review's
+//! header names for the list of its keys (ADR 0314, as amended).
 //!
 //! Must not depend on: key presses or commands. The keys' words are worked out before a frame,
 //! when the float that takes the keys changes; a frame only reads them.
@@ -133,6 +134,8 @@ const MAX_KEYS: usize = 4;
 pub(super) struct EdgeKeys {
     owner: Owner,
     keys: Vec<(String, &'static str)>,
+    /// The review the person types in, and its key for the list of its keys.
+    review: Option<(BufferId, Option<String>)>,
 }
 
 impl EdgeKeys {
@@ -147,6 +150,13 @@ impl EdgeKeys {
     /// Works the keys out again when the float that takes the keys changed, as `dispatcher`
     /// binds them where the person types now.
     pub(super) fn update(&mut self, editor: &Editor, dispatcher: &Dispatcher) {
+        let typed_in = editor.current().0.buffer();
+        if editor.review_of(typed_in).is_none() {
+            self.review = None;
+        } else if !matches!(self.review, Some((of, _)) if of == typed_in) {
+            let (key, command) = REVIEW_HELP;
+            self.review = Some((typed_in, dispatcher.edge_key(editor, key, command)));
+        }
         let (owner, mut says) = owner(editor);
         if owner == self.owner {
             return;
@@ -162,7 +172,15 @@ impl EdgeKeys {
             }
         }
     }
+
+    /// The key the header of the review the person types in names for the list of its keys.
+    pub(super) fn help(&self) -> Option<&str> {
+        self.review.as_ref().and_then(|(_, key)| key.as_deref())
+    }
 }
+
+/// A review's default key for the list of its keys, and the command it runs.
+const REVIEW_HELP: (&str, &str) = ("?", "describe-mode");
 
 /// The float that takes the keys, and the keys its edge names.
 fn owner(editor: &Editor) -> (Owner, &'static [Says]) {

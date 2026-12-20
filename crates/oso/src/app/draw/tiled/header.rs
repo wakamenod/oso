@@ -8,26 +8,33 @@
 //! - **Right:** the frame's marks, then groups two blanks apart, a dot between the parts of one
 //!   (ADR 0326): the state (the language server and its counts, a terminal's title or a session's
 //!   usage, what waits for the person); the position and the region's size while one shows; the
-//!   project and the space; the encoding unless it is `UTF-8 LF`; and `Def`.
+//!   project and the space; the encoding unless it is `UTF-8 LF`; `Def`; and a review's key for
+//!   its keys.
 //! - **Between:** a hairline, over the blanks the two groups leave.
-//! - **A narrow row** drops the encoding, what waits, the space, the project, the note (cut at
-//!   its end first), the mode, the server's state, the region's size and the position, in that
-//!   order. The warnings, the pill's name and mark, the counts and the frame's marks stay.
+//! - **A narrow row** drops the encoding or a review's key, what waits, the space, the project,
+//!   the note (cut at its end first), the mode, the server's state, the region's size and the
+//!   position, in that order. The warnings, the pill's name and mark, the counts and the frame's
+//!   marks stay.
 //! - **A window not selected** keeps its warnings, its pill and its error and warning counts.
 //! - **`*Spaces*`** has no name of its own: its note's first part is its name, and the rest, its
 //!   keys, is at the right whether it is selected or not (ADR 0140).
 //! - **A web page's** header says other things in these places: [`page`].
 
-use oso_core::display_map::text_clusters;
 use oso_core::editor::{ServerFace, Status};
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::minibuffer::{cells_of, cut_middle};
 use oso_core::window::WindowId;
 use oso_render::{Bands, Face, Layer, MarkedLines, Pane, PaneContent, PaneRows, Rules, Span};
 
+use help::help_key;
+use note::cut_note;
+
 use super::Looks;
 use super::ids::{Part, pane_id};
 use super::modeline::{MODELINE_SPANS, modeline_spans};
+
+mod help;
+mod note;
 
 /// The header's text, over its pill and its hairline.
 const OVER_TILED: Layer = Layer(Layer::TILED.0 + 1);
@@ -44,17 +51,18 @@ pub(in crate::app::draw) enum StatusRow<'a> {
 }
 
 impl<'a> StatusRow<'a> {
-    /// `status`' row in a window's `regions`; `page` is the web page the window
-    /// shows, if it shows one.
+    /// `status`' row in a window's `regions`, with `help`, the key that lists a review's keys;
+    /// `page` is the web page the window shows, if it shows one.
     pub(super) fn of(
         status: &'a Status,
+        help: Option<&'a str>,
         page: Option<PageShown<'a>>,
         regions: &WindowRegions,
     ) -> Self {
         if regions.header.rows > 0 && regions.header.row < regions.text.row {
             Self::Header(match page {
                 Some(page) => page::header(status, page, regions.header.columns),
-                None => header(status, regions.header.columns),
+                None => header(status, help, regions.header.columns),
             })
         } else {
             Self::Modeline(modeline_spans(status))
@@ -186,18 +194,20 @@ const PER_SEGMENT: usize = SEGMENT_SPANS + 1;
 const SEGMENT_SPANS: usize = 4;
 
 /// The right group's segments.
-const SEGMENTS: usize = 11;
+const SEGMENTS: usize = 12;
 /// Where the note is among them.
 const NOTE_AT: usize = 2;
 /// Where the error and warning counts are among them, which a window not selected keeps.
 const COUNTS_AT: usize = 1;
 /// The group each is in (ADR 0326): the state, the position, where the window belongs, the
-/// encoding, and what comes after.
-const GROUPS: [u8; SEGMENTS] = [0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 4];
+/// encoding, what comes after, and a review's key.
+const GROUPS: [u8; SEGMENTS] = [0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 5];
 
 /// The ranks of the segments in the order a narrow row drops them, from the first (ADR 0300);
 /// 0 never drops.
 const ENCODING: u8 = 1;
+/// A review has no encoding: its key for its keys goes in the encoding's turn.
+const HELP: u8 = ENCODING;
 const WAITS: u8 = 2;
 const SPACE: u8 = 3;
 const PROJECT: u8 = 4;
@@ -248,8 +258,9 @@ pub(in crate::app::draw) struct Header<'a> {
     pub(super) hairline: Option<(usize, usize)>,
 }
 
-/// `status`'s header in a row of `columns` cells.
-pub(super) fn header(status: &Status, columns: usize) -> Header<'_> {
+/// `status`'s header in a row of `columns` cells, with `help`, the key that lists a review's
+/// keys, while it is selected.
+pub(super) fn header<'a>(status: &'a Status, help: Option<&'a str>, columns: usize) -> Header<'a> {
     let span = |text, face| Span { text, face };
     // A window not selected has its name as quiet as the rest of its header (ADR 0326).
     let (pill_face, name_face, plain) = if status.selected {
@@ -262,7 +273,7 @@ pub(super) fn header(status: &Status, columns: usize) -> Header<'_> {
     let mark = mark_of(marker);
     let frame = frame_marks(status);
     let frame_cells: usize = frame.iter().map(|span| cells_of(span.text)).sum();
-    let mut segments = right_group(status, plain);
+    let mut segments = right_group(status, help, plain);
     let name = match name {
         "" => name_in_note(status, &mut segments[NOTE_AT], plain),
         name => name,
@@ -404,62 +415,6 @@ fn right_cells(segments: &[Segment<'_>]) -> usize {
         .sum()
 }
 
-/// Cuts the note among `segments` to its room, or drops it with room for less than a cell of it and
-/// the cut. `free` says the cells a row with the segments it is given leaves.
-fn cut_note<'a>(
-    segments: &mut [Segment<'a>; SEGMENTS],
-    plain: Face,
-    free: impl Fn(&[Segment<'a>]) -> usize,
-) {
-    let note = std::mem::replace(&mut segments[NOTE_AT].spans, blank(plain));
-    if note.iter().all(|span| span.text.is_empty()) {
-        return;
-    }
-    // With a cell in its place, so that what parts it from the others counts.
-    segments[NOTE_AT].spans[0] = Span {
-        text: CUT,
-        face: plain,
-    };
-    let room = free(segments) + cells_of(CUT);
-    segments[NOTE_AT].spans = if room >= 2 {
-        cut(&note, room, plain)
-    } else {
-        blank(plain)
-    };
-}
-
-/// `note`'s spans cut at their end to `room` cells, [`CUT`] last, a cluster whole.
-fn cut<'a>(
-    note: &[Span<'a>; SEGMENT_SPANS],
-    room: usize,
-    plain: Face,
-) -> [Span<'a>; SEGMENT_SPANS] {
-    let mut left = room - 1;
-    let mut spans = blank(plain);
-    for (at, span) in note.iter().enumerate() {
-        let cells = cells_of(span.text);
-        if cells <= left {
-            spans[at] = again(span);
-            left -= cells;
-            continue;
-        }
-        let end = (text_clusters(span.text, 0))
-            .take_while(|cluster| cluster.column + cluster.cells <= left)
-            .last()
-            .map_or(0, |cluster| cluster.offset + cluster.text.len());
-        spans[at] = Span {
-            text: &span.text[..end],
-            face: span.face,
-        };
-        spans[(at + 1).min(SEGMENT_SPANS - 1)] = Span {
-            text: CUT,
-            face: plain,
-        };
-        break;
-    }
-    spans
-}
-
 /// Puts `segments` into their places in `spans`, each with what is after it.
 fn place<'a>(spans: &mut [Span<'a>; HEADER_SPANS], segments: &[Segment<'a>], plain: Face) {
     for (at, segment) in segments.iter().enumerate() {
@@ -508,7 +463,11 @@ fn frame_marks(status: &Status) -> [Span<'_>; 4] {
 /// either end: the state, the position, then where the window belongs, quiet, its project and space
 /// said once when they have one name. A window not selected keeps only its error and warning counts
 /// (ADR 0314).
-fn right_group<'a>(status: &'a Status, plain: Face) -> [Segment<'a>; SEGMENTS] {
+fn right_group<'a>(
+    status: &'a Status,
+    help: Option<&'a str>,
+    plain: Face,
+) -> [Segment<'a>; SEGMENTS] {
     let none = || Span {
         text: "",
         face: plain,
@@ -571,6 +530,7 @@ fn right_group<'a>(status: &'a Status, plain: Face) -> [Segment<'a>; SEGMENTS] {
         one(space, Face::Prompt, SPACE),
         one(encoding, plain, ENCODING),
         one(split.after, plain, 0),
+        help_key(help, plain),
     ]
 }
 

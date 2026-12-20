@@ -6,10 +6,11 @@
 use oso_core::buffer::{Buffer, Mode, Replacement};
 use oso_core::editor::{Editor, Status};
 use oso_core::frame::{FrameSize, Way, WindowLine};
+use oso_core::project::{Found, RootIdentity};
 use oso_core::selection::{MarkActive, Selection, SelectionSet};
 use oso_render::{Face, Layer, PaneContent};
 
-use super::{AT_DONE, AT_MARK, AT_WAITING, Header, header};
+use super::{AT_DONE, AT_MARK, AT_WAITING, Header};
 use crate::app::draw::tiled::modeline::statuses_into;
 use crate::app::draw::{Cells, with_panes};
 
@@ -23,6 +24,11 @@ fn status_of(editor: &Editor) -> Status {
     let mut status = Status::default();
     editor.drawn_status_into(editor.window().id(), &mut status);
     status
+}
+
+/// `status`'s header in `columns` cells, with no review's key.
+fn header(status: &Status, columns: usize) -> Header<'_> {
+    super::header(status, None, columns)
 }
 
 /// The header's text, and its spans' that are not blank, with their faces.
@@ -393,4 +399,52 @@ fn a_read_only_buffer_s_pill_marks_its_lock() {
         Some(vec![(0, AT_WAITING), (0, AT_DONE)])
     );
     assert_eq!(marks(locked(), true), Some(vec![]));
+}
+
+/// Shows a review of a project of `editor`'s in its window.
+fn show_review(editor: &mut Editor) {
+    let path = std::path::PathBuf::from("/home/me/src/p");
+    let project = editor.add_project(Found {
+        root: RootIdentity {
+            path,
+            identity: None,
+        },
+        worktree_of: None,
+        checked_main: None,
+    });
+    let (_, buffer) = editor.add_review(project, "*review: staged p*".into());
+    editor.show(buffer);
+}
+
+/// A review's key for its keys is last, goes first, and only a selected review has it.
+#[test]
+fn a_reviews_header_names_the_key_that_lists_its_keys() {
+    let mut editor = editor(Buffer::from_text("main.txt", "text\n"), 80);
+    show_review(&mut editor);
+    let status = status_of(&editor);
+    let shown = |columns| text(&super::header(&status, Some("?"), columns));
+    assert!(shown(80).ends_with("  ? keys "), "{:?}", shown(80));
+    let laid = super::header(&status, Some("?"), 80);
+    let key = (faces(&laid).into_iter()).find(|(text, _)| *text == "?");
+    assert_eq!(key, Some(("?", Face::MenuKeyStay)));
+    let narrow = shown(30);
+    assert!(!narrow.contains("keys"), "{narrow:?}");
+    assert!(narrow.contains("*review: staged p*"), "{narrow:?}");
+    assert!(!text(&header(&status, 80)).contains("keys"));
+    let mut quiet = status_of(&editor);
+    quiet.selected = false;
+    assert!(!text(&super::header(&quiet, Some("?"), 80)).contains("keys"));
+}
+
+#[test]
+fn the_key_is_the_one_bound_where_the_person_types() {
+    use crate::app::draw::edges::EdgeKeys;
+    let dispatcher = crate::dispatch::Dispatcher::new();
+    let mut keys = EdgeKeys::default();
+    let mut editor = editor(Buffer::from_text("main.txt", "text\n"), 80);
+    keys.update(&editor, &dispatcher);
+    assert_eq!(keys.help(), None, "no review");
+    show_review(&mut editor);
+    keys.update(&editor, &dispatcher);
+    assert_eq!(keys.help(), Some("?"));
 }

@@ -216,6 +216,17 @@ one not selected has its name pill and is dimmed. Both are ADR 0313's overlay (A
 selected page's chip, as amended"). §2's "Until L3 lands" and the Consequences' "until ADR
 0313's L3, an unselected page has no name on it" no longer hold: L3 is built.
 
+## A review's key for its keys, as amended
+
+The author, 2026-12-20. The header of the review the person types in ends with `? keys`: the key
+that lists the review's keys, in the menu keys' face, and the word quiet. The key is the one bound
+there, read as a float's edge reads its keys ([ADR
+0315](0315-where-floats-appear-and-how-they-are-answered.md)), when the review is selected and not
+at each frame. It goes first in a narrow header, in the turn of the encoding, which a review has
+none of. The keys themselves (`n/p`, `c`, `A`, `x`, `C-c C-c`) are not named there: beside the state
+they need more columns than one stream ever has, as from 104 it is two panes. A row of keys under
+the review was the alternative, at a row of text in each pane.
+
 ## Alternatives considered
 
 - **A band across every header:** see Q4.

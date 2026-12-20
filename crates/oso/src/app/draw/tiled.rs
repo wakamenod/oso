@@ -208,11 +208,12 @@ pub(super) struct Room {
 }
 
 /// The spans of every window's modeline and gutter, and the fills behind its text, in
-/// `room`'s allocations. A window with no status has `empty`'s modeline.
+/// `room`'s allocations. A window with no status has `empty`'s modeline; a review's header, the
+/// key `help`.
 pub(super) fn spans_of<'a>(
     editor: &'a Editor,
     windows: &[(WindowId, WindowRegions)],
-    statuses: &'a [(WindowId, Status)],
+    (statuses, help): (&'a [(WindowId, Status)], Option<&'a str>),
     cells: &'a [WindowCells],
     empty: &'a Status,
     room: &mut Room,
@@ -220,7 +221,7 @@ pub(super) fn spans_of<'a>(
     let mut modelines: Vec<StatusRow<'a>> = super::reuse(std::mem::take(&mut room.modelines));
     modelines.extend(windows.iter().enumerate().map(|(index, (id, regions))| {
         let status = status_of(statuses, (index, *id), empty);
-        StatusRow::of(status, PageShown::in_window(editor, *id), regions)
+        StatusRow::of(status, help, PageShown::in_window(editor, *id), regions)
     }));
     let mut numbers: Vec<[Span<'a>; 2]> = super::reuse(std::mem::take(&mut room.numbers));
     for window in cells {
