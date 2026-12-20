@@ -3,6 +3,7 @@
 //! Must not depend on: the app or CEF; pages are plain numbers here.
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use oso_browser::Dialog;
 
@@ -167,4 +168,153 @@ fn a_chooser_of_one_uploads_the_file_confirmed() {
         .path_checked(Some(PathBuf::from("/a")));
     assert!(matches!(upload.clone().answered(None), Then::Files(q) if q.chosen.len() == 1));
     assert!(matches!(upload.dismissed(), Then::No(_)));
+}
+
+const FILES: Asked = Asked::Files { multiple: true };
+const FILE: Asked = Asked::Files { multiple: false };
+
+/// Page 1's chooser as it comes, taken to open its first prompt.
+fn opened(questions: &mut Questions<u32>, asked: Asked) -> Question<u32> {
+    assert!(!questions.choosing(1, None));
+    assert_eq!(questions.arrive(1, 1, asked, None), Arrival::Waits);
+    assert!(questions.choosing(1, None), "from the moment it comes");
+    let open = questions.take_for(1).unwrap();
+    assert!(questions.choosing(1, Some(&open)));
+    open
+}
+
+/// `open`'s path is checked and found: the chooser asks whether to upload it.
+fn found(questions: &mut Questions<u32>, open: Question<u32>) -> Question<u32> {
+    let check = questions.check(open, Instant::now());
+    assert!(questions.choosing(1, None), "while its path is checked");
+    let upload = questions.checked(check).unwrap();
+    next(questions, upload.path_checked(Some(PathBuf::from("/a"))))
+}
+
+/// `question` waits for its next prompt, and opens it.
+fn next(questions: &mut Questions<u32>, question: Question<u32>) -> Question<u32> {
+    questions.wait_first(question);
+    assert!(questions.choosing(1, None), "between its prompts");
+    let open = questions.take_for(1).unwrap();
+    assert!(questions.choosing(1, Some(&open)));
+    open
+}
+
+fn then_next(then: Then<u32>) -> Question<u32> {
+    let Then::Next(question) = then else {
+        panic!("ended: {then:?}");
+    };
+    question
+}
+
+/// Page 1 is kept from the keyboard from its chooser's first moment to its end, however the
+/// person ends it: nothing of the chooser is left in `questions` then.
+#[test]
+fn a_page_is_kept_from_the_keyboard_until_the_person_ends_its_chooser() {
+    // `y` to the one file of a chooser of one.
+    let mut questions = Questions::default();
+    let open = opened(&mut questions, FILE);
+    let upload = found(&mut questions, open);
+    assert!(matches!(upload.answered(None), Then::Files(_)));
+    assert!(!questions.choosing(1, None));
+
+    // `n` to it.
+    let open = opened(&mut questions, FILE);
+    let upload = found(&mut questions, open);
+    assert!(matches!(upload.dismissed(), Then::No(_)));
+    assert!(!questions.choosing(1, None));
+
+    // `C-g` at the path.
+    let open = opened(&mut questions, FILES);
+    assert!(matches!(open.dismissed(), Then::No(_)));
+    assert!(!questions.choosing(1, None));
+
+    // `n` or `C-g` to another, one file said yes to.
+    let open = opened(&mut questions, FILES);
+    let upload = found(&mut questions, open);
+    let another = next(&mut questions, then_next(upload.answered(None)));
+    assert!(matches!(another.clone().dismissed(), Then::Files(_)));
+    assert!(!questions.choosing(1, None));
+
+    // `C-g` at the path of a second.
+    let second = next(&mut questions, then_next(another.answered(None)));
+    assert!(matches!(second.dismissed(), Then::Files(q) if q.chosen.len() == 1));
+    assert!(!questions.choosing(1, None));
+
+    // `n` to the file, then to another.
+    let open = opened(&mut questions, FILES);
+    let upload = found(&mut questions, open);
+    let another = next(&mut questions, then_next(upload.dismissed()));
+    assert!(matches!(another.dismissed(), Then::No(_)));
+    assert!(!questions.choosing(1, None));
+}
+
+/// A prompt that does not open dismisses a chooser's question, at whatever stage: it ends.
+#[test]
+fn a_chooser_whose_prompts_cannot_open_ends() {
+    let upload = Stage::Upload {
+        path: PathBuf::from("/a"),
+    };
+    for asked in [FILE, FILES] {
+        for stage in [Stage::Ask, upload.clone(), Stage::Another] {
+            for chosen in [Vec::new(), vec![PathBuf::from("/b")]] {
+                let mut question = Question {
+                    chosen,
+                    ..question(asked.clone(), stage.clone())
+                };
+                let mut asks = 0;
+                while let Then::Next(next) = question.dismissed() {
+                    question = next;
+                    asks += 1;
+                    assert!(asks < 2, "{asked:?} {stage:?} goes on");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_chooser_ends_with_its_page_s_document_or_its_page_wherever_it_is() {
+    for reset in [Questions::<u32>::chooser_reset, Questions::page_closed] {
+        let mut questions = Questions::default();
+        assert_eq!(questions.arrive(1, 1, FILES, None), Arrival::Waits);
+        assert_eq!(questions.arrive(2, 2, FILES, None), Arrival::Waits);
+        reset(&mut questions, 1);
+        assert!(!questions.choosing(1, None));
+        assert!(questions.choosing(2, None), "another page's stands");
+
+        let open = opened(&mut questions, FILES);
+        let check = questions.check(open, Instant::now());
+        reset(&mut questions, 1);
+        assert!(!questions.choosing(1, None));
+        assert!(questions.checked(check).is_none());
+        assert_eq!(questions.check_due(), None);
+    }
+    // A dialog, and an authentication, are no chooser's.
+    let mut questions = Questions::<u32>::default();
+    assert_eq!(questions.arrive(1, 1, auth(), None), Arrival::Waits);
+    assert!(!questions.choosing(1, None));
+    questions.chooser_reset(1);
+    assert!(questions.take_for(1).is_some());
+}
+
+/// A disk that does not answer keeps no page from the keyboard for good: the path is asked
+/// again, and what the late check says then is not heard.
+#[test]
+fn a_check_that_takes_too_long_is_given_up() {
+    let mut questions = Questions::default();
+    let now = Instant::now();
+    let due = now + Duration::from_secs(5);
+    let open = opened(&mut questions, FILES);
+    let first = questions.check(open, due);
+    assert_eq!(questions.check_due(), Some(due));
+    assert!(questions.late(now).is_none());
+    let again = questions.late(due).unwrap().path_checked(None);
+    assert!(questions.late(due).is_none());
+    let open = next(&mut questions, again);
+    assert_eq!(open.stage, Stage::Ask);
+    let second = questions.check(open, due);
+    assert!(questions.checked(first).is_none());
+    assert!(questions.choosing(1, None));
+    assert!(questions.checked(second).is_some());
 }

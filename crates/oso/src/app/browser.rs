@@ -546,7 +546,9 @@ impl App {
                 self.favicon_told(event);
             }
             event @ Event::Dialog { .. } => self.page_question_told(event),
-            event @ Event::DialogsReset(_) => self.page_question_told(event),
+            event @ (Event::DialogsReset(_) | Event::ChooserReset(_)) => {
+                self.page_question_told(event);
+            }
             event @ Event::Auth { .. } => self.page_question_told(event),
             event @ Event::FileChooser { .. } => self.page_question_told(event),
             Event::Download { page, id, state } => self.page_download(page, id, state),
