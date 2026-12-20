@@ -189,7 +189,7 @@ pub enum Face {
     /// What `*Spaces*` says quietly: stopped marks, places, reasons, and the rows of sessions
     /// run outside oso.
     SessionQuiet,
-    /// The name of the worktree whose space is in front, in an accent of its own.
+    /// The name of the space in front in `*Spaces*` (ADR 0140): the accent, and bold.
     SessionFront,
     /// A space's name in `*Spaces*` (ADR 0140), as a heading.
     SessionSpace,

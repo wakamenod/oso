@@ -1,11 +1,11 @@
 //! The space level of `*Spaces*`' tree (ADR 0136, step 2; ADR 0140, "A calm pane, as amended"):
 //! a space's row, its orchestrator's, its repositories' rows when it has several, and the
-//! worktrees of each. A busy space behind the one in front shows its busy sessions, and how
-//! many more it has.
+//! worktrees of each. A space behind the one in front shows its sessions that wait for the
+//! person or failed, and says what else it has.
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 
-use super::super::page::{Edge, Heading, Page, Tag, busy, says_more, under};
+use super::super::page::{Edge, Heading, Page, Tag, asks, busy, says_more, under};
 use super::super::{Entry, Extent, Fold, Group, Line};
 use super::{Project, SpaceRows, Worktree};
 use crate::sessions::recap::clean;
@@ -52,7 +52,7 @@ fn space_tags(space: &SpaceRows) -> Vec<Tag<'static>> {
 
 impl Page<'_> {
     /// A space's row, then what it shows: all it holds while it is in front, or no space is;
-    /// else its busy sessions, if any; and whatever the person chose before either. A space of
+    /// else its sessions that ask for them, if any; and whatever the person chose before either. A space of
     /// one repository shows that repository's worktrees right under its row (Q1).
     pub(super) fn space(
         &mut self,
@@ -66,20 +66,25 @@ impl Page<'_> {
         let front = list.tree.front_space.as_ref();
         let auto = if front.is_none_or(|id| *id == space.id) || list.folds.reveals(&space.id) {
             Extent::Whole
-        } else if all.iter().any(|e| busy(e)) {
-            Extent::Busy
+        } else if all.iter().any(|e| asks(e)) {
+            Extent::Asking
         } else {
             Extent::Folded
         };
         let extent = list.folds.space(&space.id, auto);
-        let shows = |e: &&Entry| extent == Extent::Whole || list.folds.shows(e.key, busy(e));
+        let shows = |e: &&Entry| extent == Extent::Whole || list.folds.shows(e.key, asks(e));
         let edge = match extent {
             Extent::Folded => self.roll(&all),
             Extent::Whole => Edge::Nothing,
-            Extent::Busy => match all.iter().filter(|e| !shows(e)).count() {
-                0 => Edge::Nothing,
-                n => Edge::Says(format!("{n} more")),
-            },
+            Extent::Asking => {
+                let hidden: Vec<&Entry> = all.iter().copied().filter(|e| !shows(e)).collect();
+                match hidden.len() {
+                    n if n > 0 && !hidden.iter().any(|e| busy(e)) => {
+                        Edge::Says(format!("{n} more"))
+                    }
+                    _ => self.roll(&hidden),
+                }
+            }
         };
         let folded = extent == Extent::Folded;
         self.heading(Heading {
@@ -169,7 +174,7 @@ impl Page<'_> {
             if !rows.placed[w].is_empty() {
                 self.worktree(rows, w, depth);
             } else if !rows.whole || !without_a_session(worktree) {
-                // Only a busy one shows; and the main checkout's is its repository's row.
+                // Only one that asks shows; and the main checkout's is its repository's row.
             } else if worktree.pull.is_some() || elsewhere(worktree) {
                 self.bare(rows.space, worktree, depth);
             } else {
@@ -209,7 +214,7 @@ pub(super) struct Rows<'r, 'e> {
     /// Its sessions by worktree, and those of them that show.
     pub(super) placed: &'r [Vec<&'e Entry>],
     pub(super) shown: &'r [Vec<&'e Entry>],
-    /// All it holds shows, not its busy sessions alone.
+    /// All it holds shows, not its sessions that ask alone.
     whole: bool,
 }
 

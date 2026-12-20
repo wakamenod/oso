@@ -1,6 +1,6 @@
 //! What `*Spaces*` shows open and what it folds (ADR 0140, "A calm pane, as amended"): a space
-//! opens by itself while it is in front or a session in it is busy, and folds again after; what
-//! the person folds or opens by hand stays as they left it; `S-TAB` folds every space, opens
+//! opens by itself while it is in front, or a session in it waits for the person or failed, and
+//! folds again after; what the person folds or opens by hand stays as they left it; `S-TAB` folds every space, opens
 //! everything, then leaves all of it to the list again. While the pane has the person's keys,
 //! nothing opens or folds by itself.
 //!
@@ -44,8 +44,8 @@ pub(super) enum Extent {
     /// Its row alone.
     #[default]
     Folded,
-    /// Its busy sessions, and how many more it has.
-    Busy,
+    /// Its sessions that wait for the person or failed, and what else it has.
+    Asking,
     /// All it holds.
     Whole,
 }
@@ -95,8 +95,8 @@ struct Drawn {
     spaces: HashMap<SpaceId, (Extent, Extent)>,
     /// Whether the list would fold each repository and worktree by itself.
     folds: HashMap<Fold, bool>,
-    /// The sessions shown in spaces that show their busy ones.
-    busy: HashSet<Key>,
+    /// The sessions shown in spaces that show those that ask.
+    asking: HashSet<Key>,
 }
 
 impl Folds {
@@ -104,7 +104,7 @@ impl Folds {
     pub(super) fn hold(&mut self, held: bool) {
         self.held = held;
         if !held {
-            self.drawn.get_mut().busy.clear();
+            self.drawn.get_mut().asking.clear();
             if std::mem::take(&mut self.left) {
                 self.revealed = (None, Vec::new());
             }
@@ -140,13 +140,13 @@ impl Folds {
         self.revealed.0.as_ref() == Some(id)
     }
 
-    /// Whether session `key`, `busy` or not, shows in a space that shows its busy ones. One
+    /// Whether session `key`, which `asks` or not, shows in a space that shows those that do. One
     /// that has shown stays while the pane has the person's keys.
-    pub(super) fn shows(&self, key: Key, busy: bool) -> bool {
+    pub(super) fn shows(&self, key: Key, asks: bool) -> bool {
         let mut drawn = self.drawn.borrow_mut();
-        let shows = busy || (self.held && drawn.busy.contains(&key));
+        let shows = asks || (self.held && drawn.asking.contains(&key));
         if shows {
-            drawn.busy.insert(key);
+            drawn.asking.insert(key);
         }
         shows
     }
@@ -189,7 +189,9 @@ impl Folds {
         let drawn = self.drawn.get_mut().spaces.entry(id.clone()).or_default();
         let (choice, shows) = match *drawn {
             (_, Extent::Whole) => (Choice::Folded, Extent::Folded),
-            (Extent::Folded, Extent::Folded) | (_, Extent::Busy) => (Choice::Whole, Extent::Whole),
+            (Extent::Folded, Extent::Folded) | (_, Extent::Asking) => {
+                (Choice::Whole, Extent::Whole)
+            }
             (auto, Extent::Folded) => (Choice::Automatic, auto),
         };
         // Another `TAB` may come before the list is drawn again.

@@ -1242,8 +1242,9 @@ pub(crate) mod tests {
         }
     }
 
-    /// Of every face, only a session's own six (ADR 0165), Org's five (ADR 0228) and
-    /// Markdown's bold headings (ADR 0246) have a font style or a line.
+    /// Of every face, only a session's own six (ADR 0165), Org's five (ADR 0228), Markdown's
+    /// bold headings (ADR 0246) and the space in front's name (ADR 0140) have a font style or a
+    /// line.
     #[test]
     fn only_a_replys_classes_a_thoughts_and_orgs_have_a_look() {
         use crate::pane::Look;
@@ -1256,6 +1257,7 @@ pub(crate) mod tests {
         assert_eq!(
             looks,
             [
+                (Face::SessionFront, Bold, false, false),
                 (Face::SessionHeading, Bold, false, false),
                 (Face::SessionStrong, Bold, false, false),
                 (Face::SessionStrongCode, Bold, false, false),

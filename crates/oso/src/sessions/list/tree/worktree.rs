@@ -30,7 +30,7 @@ impl Page<'_> {
         if let [(only, nested)] = families.as_slice() {
             let row = (space.id.clone(), worktree.path.clone());
             (self.out.merged).push((self.out.lines.len(), row.0, row.1));
-            // The only one of several in a busy space is not called by a title, as it is one
+            // The only one of several in a space that asks is not called by a title, as it is one
             // row with its worktree here.
             let own = self.own_name(rows, worktree, only);
             let mut tags = self.worktree_tags(space, worktree, own, &[&name, &only.name]);
@@ -90,7 +90,7 @@ impl Page<'_> {
             right: self.changed(worktree).as_slice(),
             place: 0,
             right_face: quiet,
-            rolls: false,
+            rolled: &[],
             lit: false,
         });
     }

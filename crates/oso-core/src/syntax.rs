@@ -122,7 +122,7 @@ pub enum Highlight {
     /// What is said quietly in `*Spaces*`: a stopped session's mark, a place, a reason, and a
     /// whole row of a session run outside oso.
     SessionQuiet,
-    /// The name of the worktree whose space is in front.
+    /// The name of the space in front in `*Spaces*` (ADR 0140).
     SessionFront,
     /// A space's name in `*Spaces*` (ADR 0140).
     SessionSpace,

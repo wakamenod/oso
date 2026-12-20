@@ -192,7 +192,7 @@ fn names_are_bold_or_plain_or_quiet_and_only_three_states_have_a_colour() {
     ];
     let rendered = list.render(&entries, 44, Instant::now());
     let face = |needle: &str| face_of(&rendered, needle);
-    assert_eq!(face("oso"), Some(Highlight::SessionHeading));
+    assert_eq!(face("oso"), Some(Highlight::SessionFront));
     assert_eq!(face("main"), None);
     let quiet = Some(Highlight::SessionQuiet);
     let expected = [
@@ -273,11 +273,12 @@ fn a_waiting_session_s_mark_blinks_and_so_does_that_of_the_space_folded_over_it(
     list.set_blink(Some(true), None);
     let folded = list.render(&entries, 44, now);
     let rows: Vec<&str> = folded.text.lines().collect();
-    assert_eq!(rows, ["", &edges(" ▸ oso", "⚠  1")]);
+    assert_eq!(rows, ["", &edges(" ▸ oso", "⚠  1   ▶  1")]);
     assert_eq!(folded.blinking, [1]);
-    assert_eq!(folded.bands.lit, [(1, 39..41)]);
+    assert_eq!(folded.bands.lit, [(1, 32..34)]);
     assert_eq!(inverse(&folded), ["⚠"]);
     assert_eq!(face_of(&folded, "  1"), Some(Highlight::SessionAlert));
+    assert_eq!(face_of(&folded, "▶"), Some(Highlight::SessionWorking));
     // On the other beat it still counts as blinking, so that the clock goes on.
     list.set_blink(Some(false), None);
     let folded = list.render(&entries, 44, now);

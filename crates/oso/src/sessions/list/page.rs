@@ -18,8 +18,8 @@ use oso_core::syntax::Highlight;
 
 use super::marks::loud;
 use super::{
-    Entry, Fold, Key, LEAD, Line, List, Rendered, SPINNER, age, cells, cut, cut_middle, mark, rank,
-    unmarked,
+    Entry, Fold, Group, Key, LEAD, Line, List, Rendered, SPINNER, age, cells, cut, cut_middle,
+    mark, rank, unmarked,
 };
 use crate::sessions::native::doing::word as doing;
 use crate::sessions::recap::clean;
@@ -104,9 +104,35 @@ pub(super) enum Edge {
     Nothing,
     /// Words, quiet.
     Says(String),
-    /// The most urgent state of what it holds, with how many are in it: its mark, the count, its
-    /// face, if it has one, and the beat it blinks on, if it does.
-    Rolls(char, usize, Option<Highlight>, Option<bool>),
+    /// Each busy state of what it hides, the most urgent first, and the beat the first blinks on,
+    /// if it does.
+    Rolls(Vec<Rolled>, Option<bool>),
+}
+
+/// A state of what a heading hides: its mark, how many are in it, and its face, if it has one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Rolled {
+    mark: char,
+    count: usize,
+    face: Option<Highlight>,
+}
+
+/// What parts two states at a heading's right edge.
+const APART: &str = "   ";
+
+impl Rolled {
+    fn text(self) -> String {
+        format!("{}  {}", self.mark, self.count)
+    }
+}
+
+/// What a right edge of `rolled` may say, the longest first: the least urgent go first.
+fn rolls(rolled: &[Rolled]) -> Vec<String> {
+    let words: Vec<String> = rolled.iter().map(|state| state.text()).collect();
+    (1..=words.len())
+        .rev()
+        .map(|n| words[..n].join(APART))
+        .collect()
 }
 
 /// A heading: a space's row, a repository's, a worktree's of several sessions, or a group's.
@@ -140,8 +166,8 @@ pub(super) struct Row<'a> {
     /// moves nothing to its left (ADR 0306).
     pub(super) place: usize,
     pub(super) right_face: Option<Highlight>,
-    /// Its right edge begins with a mark of the list's own.
-    pub(super) rolls: bool,
+    /// The states its right edge says, if it says any, in place of `right_face`.
+    pub(super) rolled: &'a [Rolled],
     /// The blink's lit beat: the mark of its right edge, if that has one, else its own, is drawn
     /// inverse.
     pub(super) lit: bool,
@@ -194,6 +220,12 @@ pub(super) fn busy(entry: &Entry) -> bool {
     matches!(entry.key, Key::Hosted(_)) && !matches!(entry.state, State::Idle | State::Stopped)
 }
 
+/// Whether `entry`, busy, asks for the person: it waits for an answer, or failed. Its space opens
+/// by itself for it.
+pub(super) fn asks(entry: &Entry) -> bool {
+    busy(entry) && matches!(entry.state, State::NeedsInput(_) | State::Failed)
+}
+
 /// The column of the marks of what is under a heading at `depth`.
 pub(super) const fn under(depth: usize) -> usize {
     LEAD.len() + 2 * (depth + 1)
@@ -238,16 +270,19 @@ impl<'l> Page<'l> {
             self.open = !folded;
         }
         let counts = matches!(heading.line, Line::Header(_)) && depth > 0;
-        let name_face = match (depth, heading.quiet) {
-            (_, true) => Some(QUIET),
-            (0, false) => Some(Highlight::SessionHeading),
-            (_, false) => None,
+        let name_face = match &heading.line {
+            // The space in front, open or folded; and no other is bold.
+            Line::Space(id) if self.list.tree.front_space.as_ref() == Some(id) => {
+                Some(Highlight::SessionFront)
+            }
+            _ if heading.quiet => Some(QUIET),
+            Line::Header(Group::State(_)) => Some(Highlight::SessionHeading),
+            _ => None,
         };
-        let rolls = matches!(heading.edge, Edge::Rolls(..));
-        let (right, right_face, blink) = match heading.edge {
-            Edge::Nothing => (None, None, None),
-            Edge::Says(words) => (Some(words), Some(QUIET), None),
-            Edge::Rolls(mark, n, face, blink) => (Some(format!("{mark}  {n}")), face, blink),
+        let (right, rolled, blink) = match heading.edge {
+            Edge::Nothing => (Vec::new(), Vec::new(), None),
+            Edge::Says(words) => (vec![words], Vec::new(), None),
+            Edge::Rolls(rolled, blink) => (rolls(&rolled), rolled, blink),
         };
         if blink.is_some() {
             self.out.blinking.push(self.out.lines.len());
@@ -263,28 +298,36 @@ impl<'l> Page<'l> {
             name: heading.name,
             name_face,
             tags: heading.tags,
-            right: right.as_slice(),
+            right: &right,
             place: 0,
-            right_face,
-            rolls,
+            right_face: Some(QUIET),
+            rolled: &rolled,
             lit: blink == Some(true),
         });
     }
 
-    /// The right edge of a folded heading of `sessions`: what is busy in it, in its colour, else
-    /// how many there are.
+    /// The right edge of a heading that hides `sessions`: each state of those that are busy, the
+    /// most urgent first, in its colour with how many are in it; else how many there are.
     pub(super) fn roll(&self, sessions: &[&Entry]) -> Edge {
-        let top = (sessions.iter().filter(|e| busy(e))).min_by_key(|e| rank(e.state));
-        let Some(top) = top else {
-            return match sessions.len() {
-                0 => Edge::Nothing,
-                n => Edge::Says(n.to_string()),
-            };
-        };
-        let alike = |e: &&&Entry| busy(e) && rank(e.state) == rank(top.state);
-        let n = sessions.iter().filter(alike).count();
-        let blink = sessions.iter().find_map(|e| self.list.beat.blinks(e));
-        Edge::Rolls(mark(top.state), n, loud(top.state), blink)
+        let mut states: Vec<State> = (sessions.iter().filter(|e| busy(e)))
+            .map(|e| e.state)
+            .collect();
+        states.sort_by_key(|state| rank(*state));
+        let rolled: Vec<Rolled> = (states.chunk_by(|a, b| rank(*a) == rank(*b)))
+            .map(|alike| Rolled {
+                mark: mark(alike[0]),
+                count: alike.len(),
+                face: loud(alike[0]),
+            })
+            .collect();
+        match (rolled.is_empty(), sessions.len()) {
+            (true, 0) => Edge::Nothing,
+            (true, n) => Edge::Says(n.to_string()),
+            (false, _) => {
+                let blink = sessions.iter().find_map(|e| self.list.beat.blinks(e));
+                Edge::Rolls(rolled, blink)
+            }
+        }
     }
 
     /// The row of session `top` with its mark at column `at`, then those of the sessions
@@ -358,7 +401,7 @@ impl<'l> Page<'l> {
             right: &right,
             place,
             right_face: Some(QUIET),
-            rolls: false,
+            rolled: &[],
             lit: blink == Some(true),
         });
         self.second(entry, at + NESTED);
@@ -436,7 +479,7 @@ impl<'l> Page<'l> {
             text.push_str(REMOTE);
         }
         text.push_str(&name);
-        let lit_own = row.lit && !row.rolls && row.at + 2 <= self.width;
+        let lit_own = row.lit && row.rolled.is_empty() && row.at + 2 <= self.width;
         let mark_face = if lit_own {
             Some(Highlight::SessionAlertLit)
         } else {
@@ -472,20 +515,29 @@ impl<'l> Page<'l> {
         text.extend(std::iter::repeat_n(' ', from.saturating_sub(head + used)));
         let start = text.len();
         text.push_str(right);
-        let ours = if row.rolls {
-            start..text.len()
-        } else {
-            own.end..own.end
-        };
-        // Its mark alone, on the fill it is drawn over.
-        let lit = row.lit && row.rolls;
-        let first = right.chars().next().map_or(0, char::len_utf8);
-        let turned = if lit { first } else { 0 };
-        if lit {
-            spans.push((start..start + first, Highlight::SessionAlertLit));
-            self.out.bands.lit.push((line, from..from + 2));
+        if row.rolled.is_empty() {
+            spans.extend((row.right_face).map(|face| (start..text.len(), face)));
+            let none = own.end..own.end;
+            return (self.out).push_marked(&text, row.line.clone(), &spans, &[own, none]);
         }
-        spans.extend((row.right_face).map(|face| (start + turned..text.len(), face)));
+        let ours = start..text.len();
+        let mut at = start;
+        for (n, state) in row.rolled.iter().enumerate() {
+            // Those it has no room for come last.
+            let end = at + state.text().len();
+            if end > text.len() {
+                break;
+            }
+            // The first one's mark alone, on the fill it is drawn over.
+            if row.lit && n == 0 {
+                let mark = at..at + state.mark.len_utf8();
+                at = mark.end;
+                spans.push((mark, Highlight::SessionAlertLit));
+                self.out.bands.lit.push((line, from..from + 2));
+            }
+            spans.extend(state.face.map(|face| (at..end, face)));
+            at = end + APART.len();
+        }
         self.out
             .push_marked(&text, row.line.clone(), &spans, &[own, ours]);
     }

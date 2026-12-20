@@ -1,7 +1,8 @@
 # 0326. Colours by role, and a clearer edge for the selected window
 
 - Status: Accepted (the author, 2026-12-20, from pictures of a draft, through the orchestrator):
-  every choice as recommended
+  every choice as recommended; the name of the space in front takes the accent (the author,
+  2026-12-20)
 - Date: 2026-12-20
 
 ## Context
@@ -31,7 +32,7 @@ keys, and the marks of a list's or a review's current row.
 
 | Role | Colour | What has it |
 |---|---|---|
-| Accent | blue | the selected window's edge, the bar at the current row or hunk, a key to press |
+| Accent | blue | the selected window's edge, the bar at the current row or hunk, a key to press, the name of the space in front in *Spaces* |
 | Attention | amber, as today | what waits for the person, and a warning |
 | Error | red | what failed |
 | Success | green, as today | what runs, and what went well |
@@ -123,6 +124,13 @@ is 0.009 from the band of a question's title; their shapes and words differ, and
 The bar at point in *Spaces*, and the line around the picture at point in a grid, which share a
 face, take the accent.
 
+### The space in front, in *Spaces*
+
+Its name takes the accent, and is bold; no other space's is (the author, 2026-12-20, from pictures;
+[ADR 0140](0140-a-spaces-pane-with-sections-and-guides.md), "A calm pane, as amended"). As the
+accent marks the window the person is in, it marks the space they are in. It says nothing alone:
+the name is bold too.
+
 ## Changes to accepted ADRs
 
 - **[ADR 0298](0298-panes-as-cards.md), "Sizes, colours and settings":** the focused edge's width
@@ -143,7 +151,7 @@ face, take the accent.
 - **[ADR 0076](0076-completion-and-m-x.md), "A row":** a binding's light blue is the accent.
 - **[ADR 0201](0201-a-reviews-two-panes-show-whole-files.md):** `diff.current-mark` is the accent.
 - **[ADR 0140](0140-a-spaces-pane-with-sections-and-guides.md), "The bar at point":** the accent,
-  not the palette's azure.
+  not the palette's azure. The name of the space in front has it too.
 - **ADR 0131, "Each state its own colour, as amended", [ADR 0138](0138-language-servers.md),
   "Faces", and [ADR 0208](0208-a-usage-view.md):** the red is the error's, not a terminal's
   colour 9.
