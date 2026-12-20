@@ -149,7 +149,7 @@ mod tests {
 
     #[test]
     fn a_requests_line_is_a_band_on_every_row_with_a_chip_on_its_main_key() {
-        use crate::sessions::native::request::line::{Says, line};
+        use crate::sessions::native::request::line::{Point, Says, line};
         use crate::sessions::native::request::{Block, Request};
         let mut editor = Editor::default();
         editor.set_frame_size(FrameSize {
@@ -164,7 +164,7 @@ mod tests {
         let request = Request::new(block);
         let mut fill = |answers, width| {
             let says = Says {
-                here: true,
+                point: Point::Line,
                 answers,
             };
             let line = line(&request.block, &request.reading, says, width);

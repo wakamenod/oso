@@ -97,6 +97,11 @@ impl HeldKey {
         once || self.once == Some(key)
     }
 
+    /// The key pressed last did what its chord asks: its repeats, which alone are text, do nothing.
+    pub(super) fn chord_done(&mut self) {
+        self.once = self.pressed;
+    }
+
     /// oso moved point: the key held down is not meant for where point is now.
     pub(super) fn point_moved(&mut self) {
         self.once = self.pressed;
@@ -143,7 +148,7 @@ impl App {
             self.dispatcher.set_key_answers_card(answers);
             self.handle_key(event_loop, key);
             // A key that answered a card from the composer answers once too (ADR 0180).
-            if self.dispatcher.take_key_answered_card() {
+            if self.note_card_letter() {
                 self.held_key.answered(key);
             }
         } else if let Some(text) = keys::typed_text(input, self.modifiers) {
@@ -623,6 +628,12 @@ mod tests {
         held.pressed(key("A"), false);
         held.point_moved();
         assert!(held.drops(key("A"), false));
+        // `C-c y` in a composer, held: no `y` goes into the draft, until it is pressed again.
+        held.pressed(key("y"), false);
+        held.chord_done();
+        assert!(held.drops(key("y"), false));
+        held.pressed(key("y"), false);
+        assert!(!held.drops(key("y"), false));
         held.pressed(key("C-n"), false);
         held.answered(key("C-n"));
         assert!(held.drops(key("C-n"), false));

@@ -84,7 +84,7 @@ impl App {
                             };
                             timings.key_handled(received, key);
                         });
-                self.dispatcher.take_key_answered_card();
+                self.note_card_letter();
                 log::trace!("key handled in {:?}", started.elapsed());
                 let redraw = effects.redraw;
                 self.apply(event_loop, effects);

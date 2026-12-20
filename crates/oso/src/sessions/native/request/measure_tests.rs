@@ -5,7 +5,7 @@
 
 use serde_json::json;
 
-use super::line::{Says, line};
+use super::line::{Point, Says, line};
 use super::reading::{READ_AFTER, Reading, Row, View};
 use super::tests::block;
 use super::*;
@@ -152,7 +152,7 @@ fn what_a_block_costs() {
         );
         for width in [20, 60, 100, 120] {
             let says = Says {
-                here: true,
+                point: Point::Line,
                 answers: true,
             };
             let made = times(|| drop(line(&shown, &reading, says, width)));

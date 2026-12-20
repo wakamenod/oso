@@ -8,7 +8,8 @@
   amended" (2026-12-15), below. "A mark of the rows below the view, as amended" (2026-12-15),
   below. "Point stays above the float, as amended" (2026-12-15), below. Q2, Q3 and the footer's
   and the words' places amended by "One row under its text, as amended" (2026-12-19), below. A
-  waiting request's line by "A request in the row, as amended" (2026-12-19), below. Amended by 0326
+  waiting request's line by "A request in the row, as amended" (2026-12-19), below, and answered
+  from the composer by "An approval answered from the composer, as amended", below. Amended by 0326
   (the edge's accent and width while the composer has the keys) and by 0327 (2026-12-20: its width, and
   what the row above it and the mark of the rows below say). "A mark of the rows below the view, as
   amended" amended by "The mark is an arrow alone, as amended" (2026-12-20), below.
@@ -557,8 +558,7 @@ What holds now:
   point on the line.
 - **No public item.**
 
-Answering an approval from the composer itself, by chords of its own, is the author's choice too and
-a change of its own.
+Answering an approval from the composer itself, by chords of its own, is below.
 
 ## The mark is an arrow alone, as amended
 
@@ -579,3 +579,36 @@ amended":
   its end, and in the float's face before that, as before.
 - **When it shows, and a click:** as before. The whole pill takes the click.
 - In dev builds, `get-state`'s `below` has the rows below the view and its cells, and no text.
+
+## An approval answered from the composer, as amended
+
+The author's choices of 2026-12-19 and, for the keys, 2026-12-20. An approval
+took `C-c C-j` and a letter, also from the composer, whose row says the answers.
+
+- **`C-c y` allows, `C-c d` denies, and `C-c D` denies with a note,** with point in the session's
+  composer, when a call waits there. The draft and point stay as they are. A letter alone is text, with
+  a draft and with none. Not `C-c n`, which begins the notes' keys (ADR 0191): they work in the composer
+  as everywhere. The line keeps `y`, `n` and `N`.
+- **The gate is the line's, with the composer as the place** (ADR 0182, "Reading" and "Point" 5). Each
+  of these must hold:
+  - the whole call was read, and its last row is in view above the float; a deny needs neither;
+  - 500 ms passed, up to the chord's first key, since point came to the composer, since the call showed,
+    since oso came in front, and since the key before, longer after a prompt an agent opened;
+  - 500 ms passed since a composition was committed and since a dictated text settled, and neither is
+    under way, as for a questions' send (ADR 0310);
+  - no macro runs, the key is pressed now, and it is not the repeat of a held key;
+  - the row that says the keys shows whole.
+- **It is refused in words,** and the keys do nothing else: they are never typed, nor are the repeats of
+  one held down.
+- **What was not read is not allowed from the composer.** `C-c y` then shows the first row not read, as
+  `y` does, and `C-u C-c y` says to go to the line. `C-u y` there asks, as before.
+- **No agent:** the commands are the line's, of reach `Person`.
+- **The chords are always the composer's,** so that none changes what it means as a call comes. With
+  nothing waiting they say `Nothing waits for an answer`. One pressed as a call comes answers nothing:
+  the call showed less than 500 ms before the chord's first key, or after it. In the composer they hide
+  a person's own `[keys.global]` keys of the same chord, as any key of a mode does (ADR 0108).
+- **The row says the chords** while point is in the composer, `C-c y allow  C-c d deny  C-c D deny, saying
+  why`, dim while one would be refused. Elsewhere it is as it was.
+- **Questions and plans are not answered so:** while one of them shows, the chords and their commands run
+  by name answer nothing, and say where it is answered. A plan's card still takes `y`, `n` and `N` typed
+  in an empty composer (ADR 0180).

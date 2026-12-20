@@ -316,6 +316,127 @@ fn a_call_is_read_in_the_conversation_and_allowed_from_its_line() {
     app.wait_for_exit();
 }
 
+/// What the composer holds and where point is in it.
+fn draft(state: &Value) -> (String, Value) {
+    assert!(in_composer(state), "{state}");
+    (text(state), state["cursor"]["offset"].clone())
+}
+
+/// The composer's chords answer a call, with a draft there, which stays as it is with point in it
+/// (ADR 0308): `C-c y` allows once all of it was read, and shows what was not before; `C-c d` denies.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_composers_chords_answer_a_call_and_leave_the_draft() {
+    let (flow, mut app) = asking("native-request-chords");
+    app.send_keys("i");
+    app.wait_for("the composer", in_composer);
+    app.send_keys(&keys("a draft"));
+    app.send_keys("C-b C-b");
+    let before = draft(&app.state());
+    assert_eq!(before.0, "a draft");
+    for chord in ["C-c y", "C-c d", "C-c D"] {
+        app.send_keys(chord);
+        let state = app.state();
+        assert_eq!(state["echo"], "Nothing waits for an answer", "{chord}");
+        assert_eq!(draft(&state), before, "{chord}");
+    }
+
+    asks(&flow, &mut app, "ask", Keyboard::Plain);
+    request(&mut app, "the edit's block");
+    let line = app.state()["request"]["line"].to_string();
+    for said in ["C-c y", "C-c d", "C-c D"] {
+        assert!(line.contains(said), "{said}: {line}");
+    }
+    until(&mut app, "its end to be read", |state| read(state) > 10);
+    assert_ne!(app.state()["request"]["allows"], true);
+    answer(&mut app, "C-c y");
+    let state = app.state();
+    assert!(docked(&state), "{state}");
+    assert!(
+        (state["echo"].as_str()).is_some_and(|echo| echo.starts_with("Not allowed: here is")),
+        "{state}"
+    );
+    assert_eq!(draft(&state), before);
+    // With an argument it asks nothing: the line alone does.
+    answer(&mut app, "C-u C-c y");
+    let state = app.state();
+    assert!(
+        state["prompts"].as_array().is_some_and(Vec::is_empty),
+        "{state}"
+    );
+    assert!(docked(&state), "{state}");
+    // Each press shows the next rows not read; once all were, one allows.
+    let started = Instant::now();
+    while docked(&app.state()) {
+        assert!(started.elapsed() < Duration::from_secs(60), "not read");
+        thread::sleep(Duration::from_millis(900));
+        answer(&mut app, "C-c y");
+        thread::sleep(Duration::from_millis(100));
+    }
+    assert_eq!(draft(&app.state()), before);
+
+    // A chord begun before the next call came answers it not, however late it ends.
+    app.send_keys("C-c");
+    asks(&flow, &mut app, "ask2", Keyboard::Plain);
+    request(&mut app, "the command's block");
+    thread::sleep(Duration::from_millis(900));
+    app.send_keys("d");
+    let state = app.state();
+    assert!(docked(&state), "{state}");
+    assert_eq!(state["echo"], "Wait a moment, then answer the request");
+    assert_eq!(draft(&state), before);
+
+    // A letter is text, and the call is denied.
+    app.send_keys("y");
+    let typed = draft(&app.state());
+    assert_eq!(typed.0, "a drayft");
+    answer(&mut app, "C-c d");
+    let state = app.wait_for("the command denied", |state| !docked(state));
+    assert_eq!(draft(&state), typed);
+
+    let said = answers(&flow);
+    assert_eq!(
+        said[0],
+        json!({"behavior": "allow", "updatedInput": edit()})
+    );
+    assert_eq!(said[1]["behavior"], "deny", "{said:?}");
+    flow.scratch.write("go", b"0");
+    let _ = app.exchange("exit", None);
+}
+
+/// A chord begun on a call the CLI withdraws answers not the one that takes its place, with point in
+/// the composer all along (ADR 0308).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_composers_chord_answers_no_call_that_took_anothers_place() {
+    let (flow, mut app) = asking("native-request-next");
+    app.send_keys("i");
+    app.wait_for("the composer", in_composer);
+    asks(&flow, &mut app, "ask", Keyboard::Plain);
+    flow.scratch.write("ask2", b"");
+    let shows = |state: &Value, tool: &str| {
+        (state["request"]["line"].as_str()).is_some_and(|line| line.contains(tool))
+    };
+    until(&mut app, "the edit, the command behind it", |state| {
+        shows(state, "Edit") && state["sessions"].to_string().contains("needs input")
+    });
+    thread::sleep(Duration::from_millis(900));
+    app.send_keys("C-c");
+    flow.scratch.write("cancel", b"req-2");
+    until(&mut app, "the command in its place", |state| {
+        shows(state, "Bash")
+    });
+    thread::sleep(Duration::from_millis(900));
+    app.send_keys("d");
+    let state = app.state();
+    assert_eq!(state["echo"], "Wait a moment, then answer the request");
+    assert!(docked(&state) && shows(&state, "Bash"), "{state}");
+    answer(&mut app, "C-c d");
+    app.wait_for("the command denied", |state| !docked(state));
+    flow.scratch.write("go", b"0");
+    let _ = app.exchange("exit", None);
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_call_not_read_is_allowed_after_a_question_and_one_that_goes_takes_its_block() {

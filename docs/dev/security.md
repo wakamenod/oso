@@ -1352,7 +1352,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     What is not shown, or was not read, is allowed by `C-u y` alone, after a question bound to the call,
     which closes as oso loses the front. The wait is 500 ms since the line was selected, the call
     shown, oso came in front and the key before, to a chord's or an argument's first key, longer after a
-    prompt an agent opened. No letter in the composer answers it. Point goes to the line only as the
+    prompt an agent opened. No letter in the composer answers it. `C-c y`, `C-c d` and `C-c D` there do
+    (ADR 0308, "An approval answered from the composer"), under the same checks, with the composer as the
+    selected place, and also not within 500 ms of a composition or a dictated text, nor during one;
+    none allows a call not all read, and none comes from a macro, a held key's repeat, input held back or
+    an agent. They answer no question and no plan. Point goes to the line only as the
     person goes there (`C-c C-j`, `C-x o`, a click; ADR 0315), never by itself, so that no key meant
     for the composer or the transcript answers it. The line then takes no key before 500 ms since a
     frame that shows point there was presented. An `ExitPlanMode` whose plan cannot be read is denied unasked, and said.

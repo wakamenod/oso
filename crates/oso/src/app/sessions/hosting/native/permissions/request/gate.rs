@@ -16,7 +16,7 @@ use super::super::card::Current;
 use crate::app::App;
 use crate::app::agent::{QUIET, Typed};
 use crate::app::sessions::hosting::native::carrier::carrier;
-use crate::sessions::native::request::line::{NARROWEST, Says};
+use crate::sessions::native::request::line::{NARROWEST, Point, Says};
 use crate::sessions::worker::SessionKey;
 
 /// The columns of a host that the composer's float and its edges keep from a line inside it
@@ -133,6 +133,21 @@ fn send_since(
         .fold(since, Instant::max))
 }
 
+/// Since when a call could be answered, `since` being so for its line: in the `composer`, where the
+/// person writes, also not since a composition or a dictated text, as a send (ADR 0308).
+fn answer_since(
+    composer: bool,
+    since: Instant,
+    committed: Option<Instant>,
+    dictated: Result<Option<Instant>, ()>,
+) -> Result<Instant, Refusal> {
+    if composer {
+        send_since(since, committed, dictated)
+    } else {
+        Ok(since)
+    }
+}
+
 /// Why a digit `pressed` picks nothing in a float that showed at `opened`, if it picks nothing.
 fn pick_refusal(opened: Instant, pressed: Pressed) -> Option<Refusal> {
     (pressed.at < opened + QUIET).then_some(Refusal::Soon)
@@ -160,7 +175,9 @@ fn lit_at(since: Instant, last: Option<Instant>) -> Instant {
 }
 
 impl App {
-    /// Why session `key`'s line, `line`, takes no answer from a key `pressed` so, if it takes none.
+    /// Why session `key`'s call takes no answer from a key `pressed` so at `line`, its line or the
+    /// session's composer, if it takes none. The one check for both; from the composer, where the
+    /// person writes, also not since a composition or a dictated text (ADR 0308).
     pub(super) fn request_refusal(
         &self,
         key: SessionKey,
@@ -175,14 +192,26 @@ impl App {
         let Some(current) = current else {
             return Some(Refusal::NotCurrent);
         };
-        let Some(since) = self.line_since(key) else {
-            return Some(Refusal::NotCurrent);
+        let since = match self.place_since(key, current) {
+            Ok(since) => since,
+            Err(refusal) => return Some(refusal),
         };
         if !waited(since, pressed) {
             return Some(Refusal::Wait);
         }
         // Whole only since it was last looked at: the person has not seen it.
         (!current.whole || !self.line_shows_all(key)).then_some(Refusal::Cut)
+    }
+
+    /// Since when session `key`'s call could be answered where point is, `current`, its line or the
+    /// session's composer; or why it could not, whatever the time.
+    fn place_since(&self, key: SessionKey, current: Current) -> Result<Instant, Refusal> {
+        let since = self
+            .request_since(key, current)
+            .ok_or(Refusal::NotCurrent)?;
+        let composer = self.composer_session(current.place).is_some();
+        let dictated = self.dictation_quiet_since();
+        answer_since(composer, since, self.composition_committed(), dictated)
     }
 
     /// Since when session `key`'s line, with point on it, waits to take a key: what its keys are judged
@@ -328,10 +357,15 @@ impl App {
     /// What session `key`'s line, `line`, says now.
     pub(super) fn line_says(&self, key: SessionKey, line: BufferId) -> Says {
         let pressed = Pressed::next(self.person_typed_at(), Instant::now());
-        Says {
-            here: self.editor.tiled().0.buffer() == line,
-            answers: self.request_refusal(key, line, pressed).is_none(),
-        }
+        let selected = self.editor.tiled().0.buffer();
+        let point = match () {
+            () if selected == line => Point::Line,
+            () if self.composer_session(selected) == Some(key) => Point::Composer,
+            () => Point::Elsewhere,
+        };
+        let answers =
+            point != Point::Elsewhere && self.request_refusal(key, selected, pressed).is_none();
+        Says { point, answers }
     }
 
     /// When the line in front is lit, its wait alone keeping it dim.
@@ -340,8 +374,8 @@ impl App {
         let current = permissions.current?;
         let waiting = permissions.requests.of(current.key)?;
         let (says, ..) = waiting.drawn.line.as_ref()?;
-        let dim = says.here && !says.answers;
-        let since = self.request_since(current.key, current)?;
+        let dim = says.point != Point::Elsewhere && !says.answers;
+        let since = self.place_since(current.key, current).ok()?;
         let last = self.agent_person_typed();
         // Past it, what keeps it dim is no wait.
         dim.then(|| lit_at(since, last))
@@ -440,8 +474,8 @@ mod tests {
 
     use super::super::float::Floated;
     use super::{
-        Pressed, QUIET, Refusal, Typed, in_float, lit_at, pick_refusal, send_refusal, send_since,
-        since, waited,
+        Pressed, QUIET, Refusal, Typed, answer_since, in_float, lit_at, pick_refusal, send_refusal,
+        send_since, since, waited,
     };
     use crate::sessions::native::request::float::{Says, float};
     use crate::sessions::native::request::picks::Picks;
@@ -591,6 +625,46 @@ mod tests {
         // The next key is one of its own.
         assert!(!waited(since, Pressed::next(typed, at(1100))));
         assert!(waited(since, Pressed::next(typed, at(1160))));
+    }
+
+    /// From the composer, a chord answers no call sooner than the quiet wait after a composition was
+    /// committed or a dictated text settled, and none while a dictation is under way; on the line, as
+    /// ever (ADR 0308).
+    #[test]
+    fn a_chord_in_the_composer_waits_for_what_was_written_there() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        for (committed, dictated) in [(Some(at(900)), None), (None, Some(at(900)))] {
+            let composer = answer_since(true, at(0), committed, Ok(dictated));
+            assert_eq!(composer, Ok(at(900)));
+            assert_eq!(
+                answer_since(false, at(0), committed, Ok(dictated)),
+                Ok(at(0))
+            );
+        }
+        assert_eq!(
+            answer_since(true, at(0), None, Err(())),
+            Err(Refusal::Dictation)
+        );
+        assert_eq!(answer_since(false, at(0), None, Err(())), Ok(at(0)));
+    }
+
+    /// A call that shows just before a chord, or between its keys, is not answered by it, however long
+    /// point has been in the composer.
+    #[test]
+    fn a_chord_answers_no_call_that_just_came() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let chord = |first, last| {
+            let mut typed = Typed::default();
+            typed.key(at(first), false);
+            typed.key(at(last), true);
+            Pressed::last(typed, at(last))
+        };
+        let came = since(at(0), at(10_000), at(0));
+        assert!(!waited(came, chord(9_900, 10_600)), "between its keys");
+        assert!(!waited(came, chord(10_499, 11_200)), "just before it");
+        assert!(waited(came, chord(10_500, 10_600)));
     }
 
     /// A digit picks nothing in the float's first quiet wait, whatever came before (ADR 0310).

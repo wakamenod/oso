@@ -93,6 +93,11 @@ pub const COMPOSER: &[(&str, &str)] = &[
     // The thumbnails of its pictures, off and on, as Org's inline images (ADR 0231, step 8).
     ("C-c C-x C-v", "native-session-toggle-images"),
     ("C-c C-j", "native-session-request"),
+    // The answers to a call that waits, always bound, so that none means another thing as a call comes
+    // (ADR 0308). `C-c n` begins the notes' keys.
+    ("C-c y", "native-request-allow"),
+    ("C-c d", "native-request-deny"),
+    ("C-c D", "native-request-note"),
 ];
 
 /// The keys of a native session's request's line (ADR 0182), above the global ones in it.

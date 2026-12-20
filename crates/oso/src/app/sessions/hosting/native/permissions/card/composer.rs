@@ -16,7 +16,7 @@
 
 use std::time::Instant;
 
-use oso_core::buffer::Mode;
+use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::NativeAction;
 use oso_core::key::KeyPress;
 
@@ -38,6 +38,30 @@ pub(super) fn takes_action(action: NativeAction) -> bool {
 }
 
 impl App {
+    /// After a key was handled: whether it answered a card in place of being typed, which is kept until
+    /// what it asked is taken, once the event was handled.
+    pub(in crate::app) fn note_card_letter(&mut self) -> bool {
+        let answered = self.dispatcher.take_key_answered_card();
+        if answered {
+            self.hosting.natives.permissions.letter = Some(self.editor.window().buffer());
+        }
+        answered
+    }
+
+    /// Whether an answer asked in composer `buffer` came from a letter noted for its plan's card. It
+    /// is for one answer alone.
+    pub(in crate::app::sessions::hosting::native) fn take_card_letter(
+        &mut self,
+        buffer: BufferId,
+    ) -> bool {
+        self.hosting.natives.permissions.letter.take() == Some(buffer)
+    }
+
+    /// Once all that was asked of sessions was taken, no letter is kept for a later answer.
+    pub(in crate::app) fn forget_card_letter(&mut self) {
+        self.hosting.natives.permissions.letter = None;
+    }
+
     /// Whether `key`, the person's next, answers the card of the session whose empty composer
     /// is selected, in place of being typed there.
     pub(in crate::app) fn composer_key_answers(&self, key: KeyPress) -> bool {
