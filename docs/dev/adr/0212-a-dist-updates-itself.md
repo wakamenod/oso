@@ -322,6 +322,21 @@ Each its own pull request:
   token (ADR 0271).
 - The daily look says what it said before, and no progress.
 
+#### As built (trying a failed check again, 2026-12-20)
+
+- A dist's check that failed counted as that day's look, as only CEF's check sets the times. Now
+  it is tried again three hours later, as "Checking" says, alone: CEF's list and the extensions
+  keep their own times. The time is kept in memory, so an oso started again waits for the next
+  daily look.
+- Tried again: an index that was not read, a state directory that failed, another oso holding the
+  lock, and a dist that could not be downloaded or was refused. Not tried again: an oso that is no
+  dist that updates itself, no token, and a keychain that does not give it, as reading it again
+  may ask the person again.
+- A dist that was downloaded and failed is downloaded at most once more before the next daily or
+  asked look, as it is some hundreds of megabytes and one refused would be refused again.
+- A check tried again says a dist it verified, as the daily look does, and one it refused in
+  `*Messages*` only. It says nothing of an index not read again, nor of the token's last days.
+
 ## Changes to accepted ADRs
 
 - [ADR 0205](0205-developer-id-signing-and-notarization.md), "`just dist` with the browser":

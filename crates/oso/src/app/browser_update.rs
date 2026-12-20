@@ -5,6 +5,7 @@
 //! them found at once, at the end, to the UI thread, which says it in `*Messages*`, a dist's
 //! answer last, as the echo area keeps the last line; only a dist about to be downloaded is sent
 //! before. `asks` holds what the person asked and is not answered yet.
+//! A dist's check that failed is tried again by itself, quietly ([`DistRetry`]).
 //! Never on the UI thread: a check waits for curl and tar for minutes. At its start, and after each
 //! check, it also sends what `install` asks the person about.
 //!
@@ -29,7 +30,7 @@ mod extensions;
 mod install;
 pub(super) use install::drops;
 
-use app::AppChecked;
+use app::{AppChecked, Failure};
 use asks::Asks;
 use extensions::ExtensionsChecked;
 pub(super) use install::{BrowserInstall, Event as InstallEvent};
@@ -42,6 +43,9 @@ const WAKE: Duration = Duration::from_secs(3600);
 const DAILY: Duration = Duration::from_secs(24 * 3600);
 /// How long after a check that failed the next one is due.
 const RETRY: Duration = Duration::from_secs(3 * 3600);
+/// How many times a dist is downloaded, some hundreds of megabytes, from one look to the next: one
+/// that is refused would be refused again.
+const MOST_DOWNLOADS: u32 = 2;
 /// After how many days a build left behind is said louder (ADR 0206).
 const LOUDER_AFTER_DAYS: u64 = 7;
 /// The file whose time says when a check last read the list, in `browser/`.
@@ -58,8 +62,9 @@ struct Checked {
 /// What one look found, all of it, sent to the UI thread once it ended.
 #[derive(Debug)]
 pub struct Looked {
-    cef: Checked,
-    /// `None` without a state directory.
+    /// `None` when only the dist's check was tried again.
+    cef: Option<Checked>,
+    /// `None` then, too, and without a state directory.
     extensions: Option<ExtensionsChecked>,
     /// `None` when this oso is not a dist.
     app: Option<AppChecked>,
@@ -137,6 +142,7 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>
     // Before anything can swap another executable to the path this process came from.
     let own = update::own_identity();
     let mut failed_at = None;
+    let mut dist = DistRetry::default();
     let mut wait = FIRST_WAIT;
     // At start: a build that never started is rolled back, and one waiting is asked about.
     if let Some(browser) = &browser
@@ -156,24 +162,34 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>
         wait = WAKE;
         let now = SystemTime::now();
         let checked_at = browser.as_deref().and_then(stamp);
-        let wanted = daily.load(Ordering::Relaxed) && due(checked_at, failed_at, now);
-        if !(asked || wanted) {
+        let daily = daily.load(Ordering::Relaxed);
+        let whole = asked || (daily && due(checked_at, failed_at, now));
+        if !(whole || (daily && dist.due(now))) {
             continue;
         }
-        let result = check(browser.as_deref(), now, asked);
-        failed_at = result.is_err().then_some(now);
-        let fetched = result.as_ref().is_ok_and(|r| r.fetched.is_some());
         let mut looked = Looked {
-            cef: Checked { asked, result },
+            cef: whole.then(|| Checked {
+                asked,
+                result: check(browser.as_deref(), now, asked),
+            }),
             extensions: None,
             app: None,
         };
         if let Some(browser) = &browser {
-            let names = names.lock().unwrap_or_else(PoisonError::into_inner).clone();
-            looked.extensions = Some(extensions::check(browser, &names, asked, now));
+            if whole {
+                let names = names.lock().unwrap_or_else(PoisonError::into_inner).clone();
+                looked.extensions = Some(extensions::check(browser, &names, asked, now));
+            }
             looked.app = app::check(browser, asked, now, &|build| {
                 waker.send(UserEvent::Browser(Told::DistFound(build.number)));
             });
+        }
+        let failure = looked.app.as_ref().and_then(AppChecked::failure);
+        dist.looked(whole, failure, now);
+        let mut fetched = false;
+        if let Some(cef) = &looked.cef {
+            failed_at = cef.result.is_err().then_some(now);
+            fetched = cef.result.as_ref().is_ok_and(|r| r.fetched.is_some());
         }
         looked.answer(asks);
         if !waker.send(UserEvent::Browser(Told::Update(Box::new(looked)))) {
@@ -193,12 +209,16 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>
 impl Looked {
     /// Makes a daily look in a dist the answer to an ask that came during it: there it looks as
     /// an asked one does. Elsewhere the ask stays in `asks` and gets a look of its own, as the
-    /// daily one may not read the token (ADR 0271, decision 7).
+    /// daily one may not read the token (ADR 0271, decision 7), and a dist's check tried again
+    /// looked for no CEF build.
     fn answer(&mut self, asks: &mpsc::Receiver<()>) {
-        if self.cef.asked || self.app.is_none() || asks.try_recv().is_err() {
+        let Some(cef) = &mut self.cef else {
+            return;
+        };
+        if cef.asked || self.app.is_none() || asks.try_recv().is_err() {
             return;
         }
-        self.cef.asked = true;
+        cef.asked = true;
         if let Some(extensions) = &mut self.extensions {
             extensions.asked = true;
         }
@@ -207,11 +227,19 @@ impl Looked {
         }
     }
 
+    /// Whether it answers an ask.
+    fn answers(&self) -> bool {
+        self.cef.as_ref().is_some_and(|cef| cef.asked)
+    }
+
     /// What the UI says of it: each line, and whether it goes to the echo area as well as
     /// `*Messages*`. A dist's answer comes last, as the echo area keeps the last: before CEF's,
     /// it would be covered by "CEF … is the newest", which reads as the answer.
     fn said(&self) -> Vec<(bool, String)> {
-        let mut lines = said(&self.cef);
+        let Some(cef) = &self.cef else {
+            return self.app.iter().flat_map(app::said_again).collect();
+        };
+        let mut lines = said(cef);
         lines.extend(self.extensions.iter().flat_map(extensions::said));
         lines.extend(self.app.iter().flat_map(app::said));
         lines
@@ -239,10 +267,40 @@ fn stamp(browser: &Path) -> Option<SystemTime> {
 /// [`RETRY`] of one that failed. A time ahead of `now`, as after the clock went back, makes
 /// one due.
 fn due(checked_at: Option<SystemTime>, failed_at: Option<SystemTime>, now: SystemTime) -> bool {
-    let since = |at: Option<SystemTime>| at.map(|at| now.duration_since(at).unwrap_or(DAILY));
-    let retry_waits = since(failed_at).is_some_and(|since| since < RETRY);
-    let daily_due = since(checked_at).is_none_or(|since| since >= DAILY);
+    let retry_waits = failed_at.is_some_and(|at| since(at, now) < RETRY);
+    let daily_due = checked_at.is_none_or(|at| since(at, now) >= DAILY);
     !retry_waits && daily_due
+}
+
+/// How long ago `at` was at `now`: [`DAILY`] for a time ahead of it.
+fn since(at: SystemTime, now: SystemTime) -> Duration {
+    now.duration_since(at).unwrap_or(DAILY)
+}
+
+/// When a dist's check that failed is tried again, without CEF's and the extensions': [`RETRY`]
+/// after it, as long as this process runs. One that downloaded a dist and failed is tried again
+/// only until [`MOST_DOWNLOADS`], then the next whole look tries it.
+#[derive(Debug, Default)]
+struct DistRetry {
+    failed_at: Option<SystemTime>,
+    /// How many downloads failed since the last whole look began.
+    downloads: u32,
+}
+
+impl DistRetry {
+    /// A look at `now`, a `whole` one or the dist's check alone, ended with `failure`, if any.
+    fn looked(&mut self, whole: bool, failure: Option<Failure>, now: SystemTime) {
+        if whole {
+            self.downloads = 0;
+        }
+        self.downloads += u32::from(failure == Some(Failure::Download));
+        let again = failure.is_some() && self.downloads < MOST_DOWNLOADS;
+        self.failed_at = again.then_some(now);
+    }
+
+    fn due(&self, now: SystemTime) -> bool {
+        self.failed_at.is_some_and(|at| since(at, now) >= RETRY)
+    }
 }
 
 /// What the UI says of the self-built build a dev install did not fetch, of the expired line of
@@ -409,7 +467,7 @@ impl App {
     /// The updater's thread ended a look.
     pub(super) fn browser_update_checked(&mut self, looked: &Looked) {
         if let Some(updates) = &mut self.browser.updates {
-            updates.asked.ended(looked.cef.asked);
+            updates.asked.ended(looked.answers());
         }
         if let Some(build) = looked.app.as_ref().and_then(AppChecked::waiting) {
             self.browser.install.offer_app(build.clone());

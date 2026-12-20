@@ -387,7 +387,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   and spctl, and kept waiting in `browser/dist/<N>/`. What a look found goes to the UI thread in
   one message at its end, which says it in `*Messages*`, the dist's answer last; only a dist about
   to be downloaded is sent before. The UI thread holds whether an ask waits for its answer
-  (`app/browser_update/asks.rs`), so that a second one starts no second check. B7b's question then
+  (`app/browser_update/asks.rs`), so that a second one starts no second check. A dist's check
+  that failed is tried again by itself after three hours (`DistRetry`). B7b's question then
   offers the dist (`app/browser_update/install/offer.rs`), `update::stage_app` moves it to `oso.app.new`, and
   B7b's swap, trial and rollback install it, the note naming it `dist-N`.
   Where an install or the start after a rollback would remove a bundle that a process still
