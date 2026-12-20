@@ -1,6 +1,7 @@
 # 0089. Built-in themes, switched at run time
 
-- Status: Accepted, amended by 0097, 0108, 0111, 0165, 0201, 0260 and 0291
+- Status: Accepted, amended by 0097, 0108, 0111, 0165, 0201, 0260, 0291
+  and 0329 (the app looks dark or light as the theme is)
 - Date: 2026-11-08
 
 ## Context

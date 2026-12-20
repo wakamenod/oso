@@ -182,6 +182,13 @@ impl Window {
             .push(Request::Translucent(translucent));
     }
 
+    /// Makes the app look dark or light, whatever the system's setting is: every window of it,
+    /// the menus the system draws for it, and what its web pages are told of the colours the
+    /// person wants (ADR 0329). Until it is called, the app looks as the system does.
+    pub fn set_dark(&self, dark: bool) {
+        self.state.requests.borrow_mut().push(Request::Dark(dark));
+    }
+
     /// Asks for the person's attention, without taking the keyboard from another app.
     pub fn request_attention(&self) {
         self.state.requests.borrow_mut().push(Request::Attention);

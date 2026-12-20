@@ -2389,6 +2389,11 @@ after a quit. `C-0` forgets it. While a page is not at 100%, its state says how 
 `125%`. A page with no site, such as a `data:` page, zooms alone until it loads another address.
 An agent's page is always at 100%; a page you lend keeps your zoom.
 
+A page that has dark colours of its own uses them while your theme is a dark one (`dark` or
+`dusk`), and its light ones with `light`, whatever your Mac is set to. Open pages follow when you
+switch with `<f5>` or `M-x load-theme`, without loading again. A page with only light colours
+stays as it is. The page can tell which of the two it is asked for, and so can a page an agent opened.
+
 A download goes to `~/Downloads`, under the name the site suggests, with a number if that name
 is taken; oso opens nothing it downloads. While some run, the selected page's state ends with
 how many and how far they have come together, `↓2 45%`, or only `↓2` while a size is unknown.

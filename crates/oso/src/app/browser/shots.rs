@@ -18,11 +18,12 @@
 //! - **Another window** that shows the page while one has its view shows the snapshot dimmed
 //!   (B3d), taken when such a window first shows it, after each load, and with each float's.
 //! - **Again** while hidden, when oso changed the page under the float: a find's marks and
-//!   scroll ("Find in a page") show in a snapshot taken after each of its answers.
+//!   scroll ("Find in a page") show in a snapshot taken after each of its answers, and the
+//!   page's other colours, as the theme turns dark or light (ADR 0329), in one taken after.
 //! - **Kept** only while a window shows the page: a page shown nowhere, or closed, drops it.
 //! - **Warm** (ADR 0313, L4): a page shown, its view not hidden, is snapshot once it has been
 //!   still for [`IDLE`] after a change oso can see: a load's end, the person's key, click or
-//!   wheel on it, a scroll or edit by oso's command, an agent's act, or a new size. A float that covers a page whose snapshot is warm, nothing
+//!   wheel on it, a scroll or edit by oso's command, an agent's act, a theme that turns dark or light, or a new size. A float that covers a page whose snapshot is warm, nothing
 //!   changed since it was asked, hides the view at once over it, with no wait and no
 //!   background; a fresh one is still asked, for what the page changed on its own, and
 //!   replaces it when it comes.
@@ -77,8 +78,10 @@ pub(super) struct Shot {
     /// The page changed under the float, as a find marks and scrolls it: the snapshot is taken
     /// again while the view is hidden.
     again: bool,
+    /// Whether the theme was dark, as the last frame had it: what the page was told (ADR 0329).
+    dark: Option<bool>,
     /// When oso last saw the page change: a load ended, the person's input reached it, its
-    /// view took another size, or a find marked or scrolled it.
+    /// view took another size, a find marked or scrolled it, or the theme turned dark or light.
     touched: Option<Instant>,
     /// The view's size, as the last frame had it.
     size: Option<[u32; 2]>,
@@ -135,6 +138,18 @@ impl Shot {
             self.size = Some(size);
             self.touch();
         }
+    }
+
+    /// The frame was drawn in a `dark` theme, or a light one. True if the last one was not: the
+    /// page takes its other colours once this event is handled, so its snapshot is taken again
+    /// from the next frame on, a covered page's and one shown elsewhere too (ADR 0329).
+    fn themed(&mut self, dark: bool) -> bool {
+        let turned = self.dark.replace(dark).is_some_and(|was| was != dark);
+        if turned {
+            self.changed();
+            self.stale = true;
+        }
+        turned
     }
 
     /// Asks CEF for a snapshot of the page `id`, at the view's `size`; false if none can come.
@@ -217,6 +232,7 @@ impl App {
     /// covered shows its view again.
     pub(in crate::app) fn pages_covered(&mut self, covered: &[WindowId]) {
         let wheeled = self.page_wheeled();
+        let dark = self.view.as_ref().is_some_and(|view| view.dark);
         let mut redraw = false;
         {
             let mut engine = self.browser.engine.borrow_mut();
@@ -269,6 +285,8 @@ impl App {
                         redraw = true;
                     }
                 }
+                // After this frame's own asks, which show the page in the colours before.
+                redraw |= shot.themed(dark);
             }
         }
         if redraw {
@@ -540,6 +558,29 @@ mod tests {
         shot.touched = Some(now + Duration::from_millis(1));
         assert!(!shot.is_warm(SIZE, None));
         assert!(!Shot::default().is_warm(SIZE, None));
+    }
+
+    #[test]
+    fn a_theme_that_turns_dark_or_light_makes_a_snapshot_old_and_another_of_its_kind_does_not() {
+        let now = Instant::now();
+        let mut shot = taken_at(now);
+        // The first frame's theme is the one the page opened in.
+        assert!(!shot.themed(true));
+        assert!(!shot.themed(true));
+        assert!(shot.is_warm(SIZE, None));
+        assert!(!shot.stale && !shot.again);
+        assert!(shot.themed(false));
+        assert!(!shot.is_warm(SIZE, None));
+        assert!(
+            shot.stale,
+            "another window's picture of the page is old too"
+        );
+        assert!(!shot.again, "nothing covers the view");
+        // Under a float, as `load-theme`'s list, it is taken again while the view is hidden.
+        shot.covered = true;
+        shot.hidden = true;
+        assert!(shot.themed(true));
+        assert!(shot.again);
     }
 
     #[test]

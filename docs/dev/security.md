@@ -2399,6 +2399,9 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   another site: in a page's header and modeline, in questions, messages, lists and completions
   (ADR 0313, "A site is never cut, as amended"). Residual: a window made smaller while a message
   shows cuts the message where it ends, and a page's title is the page's own text, whatever it says.
+- **What a page learns of oso's look:** whether the theme is dark or light, and when that changes, as
+  it did of the Mac's setting before; a site that asks gets it with each request. An agent's page is
+  told the same. The theme's name is not told (ADR 0329).
 - **A page's text in oso** is untrusted: bidi and invisible characters show as elsewhere (T3),
   it is cut at 4 MiB, and nothing is saved unless the person saves it. The modeline shows a
   host whose name mixes scripts in its ASCII form.

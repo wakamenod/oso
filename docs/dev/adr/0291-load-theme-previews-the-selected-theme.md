@@ -1,6 +1,6 @@
 # 0291. `load-theme` previews the selected theme
 
-- Status: Accepted
+- Status: Accepted, amended by 0329 (web pages are drawn for the theme selected too)
 - Date: 2026-12-13
 
 ## Context

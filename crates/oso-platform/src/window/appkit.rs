@@ -13,6 +13,7 @@
 
 #[cfg(feature = "browser")]
 mod app;
+mod appearance;
 mod delegates;
 mod diverted;
 #[cfg(feature = "browser")]
@@ -49,7 +50,7 @@ use std::time::Instant;
 use objc2::exception;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2_app_kit::{NSApplication, NSColor, NSRequestUserAttentionType, NSWindow};
+use objc2_app_kit::{NSApplication, NSRequestUserAttentionType, NSWindow};
 use objc2_foundation::{
     MainThreadMarker, NSDictionary, NSNumber, NSPoint, NSSize, NSString, NSUserDefaults,
 };
@@ -203,6 +204,8 @@ enum Request {
     /// Whether the window shows what is behind it where oso draws a translucent background:
     /// while unfocused, with `[ui] unfocused_translucency` above 0 (ADR 0257).
     Translucent(bool),
+    /// Whether the app looks dark or light, whatever the system is (ADR 0329).
+    Dark(bool),
 }
 
 /// An event that came while the handler ran. Only those that keep what the app knows of the
@@ -492,20 +495,8 @@ impl State {
                 *self.pointer_areas.borrow_mut() = areas;
                 window.invalidateCursorRectsForView(view);
             }
-            Request::Translucent(translucent) => {
-                // All three go together: a window composites what is behind it only when it
-                // is not opaque and its background is clear, or the frame paints grey under
-                // the layer. The layer's own opacity follows the surface's alpha mode.
-                window.setOpaque(!translucent);
-                let color = if translucent {
-                    NSColor::clearColor()
-                } else {
-                    NSColor::windowBackgroundColor()
-                };
-                window.setBackgroundColor(Some(&color));
-                // The shadow follows the new alpha.
-                window.invalidateShadow();
-            }
+            Request::Translucent(translucent) => appearance::set_translucent(window, translucent),
+            Request::Dark(dark) => appearance::set_dark(self.mtm, dark),
             // Answered above, with or without a window.
             Request::AnswerQuit(_) | Request::AsciiInput(_) => {}
         }

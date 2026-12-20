@@ -4,6 +4,9 @@
 //!
 //! Must not depend on: the GPU or the window; the writer's thread touches the file.
 
+use oso_core::editor::Editor;
+use oso_render::theme::{Kind, themes};
+
 use super::{App, ThemeRead, theme_file};
 
 /// A theme shown, by its index among the renderer's, and the configuration's default theme
@@ -21,6 +24,13 @@ impl ShownTheme {
             default: default.to_owned(),
         }
     }
+}
+
+/// Whether the theme `editor` is drawn in now is a dark one (ADR 0329).
+pub(super) fn is_dark(editor: &Editor) -> bool {
+    let themes = themes();
+    let drawn = themes.get(editor.drawn_theme());
+    drawn.is_none_or(|theme| theme.kind() == Kind::Dark)
 }
 
 impl App {
@@ -69,5 +79,25 @@ impl App {
             }
             None => log::warn!("no theme named {name}, as remembered; drawing the default"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use oso_core::buffer::Buffer;
+
+    use super::*;
+
+    #[test]
+    fn a_theme_is_dark_by_its_kind_not_its_name() {
+        let names = super::super::configuration::theme_names();
+        let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", ""));
+        let drawn: Vec<_> = (0..names.len())
+            .map(|index| {
+                editor.set_themes(names.clone(), index);
+                (names[index].0, is_dark(&editor))
+            })
+            .collect();
+        assert_eq!(drawn, [("dark", true), ("light", false), ("dusk", true)]);
     }
 }

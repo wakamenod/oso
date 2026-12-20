@@ -366,6 +366,8 @@ pub(super) struct View {
     cells: Cells,
     /// The theme the renderer draws in, by name (ADR 0089).
     theme: Option<&'static str>,
+    /// Whether that theme is a dark one, as the window was told (ADR 0329).
+    pub(super) dark: bool,
 }
 
 impl View {
@@ -388,6 +390,7 @@ impl View {
             started: Some(started),
             cells: Cells::default(),
             theme: None,
+            dark: true,
         }
     }
 
