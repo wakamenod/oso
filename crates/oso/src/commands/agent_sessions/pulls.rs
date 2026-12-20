@@ -1,21 +1,22 @@
 //! A space's pull requests (ADR 0243): `space-pulls` lists those the space in front's worktrees
-//! opened in `*pulls: SPACE*`, every open space's with `C-u`, and the list's own keys open the
-//! one at point in the browser area, copy its address, show it in `*pr: #N*` and read them
-//! again. The host keeps the record and runs `gh`, on the worktree jobs' threads.
+//! opened in `*pulls: SPACE*`, a float, every open space's with `C-u`, and the list's own keys
+//! open the one its bar is on in the browser area, copy its address, show it in `*pr: #N*`, read
+//! them again and switch to every space's. The host keeps the record and runs `gh`, on the worktree jobs' threads.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
 //! and asks the host.
 //!
 //! Every one is `Person`: listing, `g` and `+` run `gh`, opening shows a page, copying writes
-//! the clipboard, and `D` forgets what the space waits on. An agent reads the list's buffer through `text`, as data.
+//! the clipboard, and `D` forgets what the space waits on. An agent reads none of the list, as
+//! any float's buffer is withheld from it; `space_status` gives an orchestrator its space's.
 
 use oso_core::buffer::Mode;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::complete::Candidate;
 use oso_core::editor::{Editor, PullAct, SessionRequest, SpaceRequest};
 
-/// Key sequences and the commands they run in `*pulls: SPACE*`, as `*pull requests: NAME*` has
-/// them.
+/// Key sequences and the commands they run in `*pulls: SPACE*`, above the float's, whose `q`,
+/// `C-g` and scrolling keys it keeps. The motions go from pull request to pull request.
 pub const KEYS: &[(&str, &str)] = &[
     ("RET", "space-pull-open"),
     ("o", "space-pull-open"),
@@ -25,9 +26,13 @@ pub const KEYS: &[(&str, &str)] = &[
     ("+", "space-pull-add"),
     ("D", "space-pull-remove"),
     ("g", "space-pulls-refresh"),
+    ("a", "space-pulls-all"),
     ("n", "next-line"),
     ("p", "previous-line"),
-    ("q", "quit-window"),
+    ("C-n", "next-line"),
+    ("C-p", "previous-line"),
+    ("<down>", "next-line"),
+    ("<up>", "previous-line"),
     ("?", "describe-mode"),
 ];
 
@@ -43,7 +48,7 @@ pub(crate) fn prompt_label(editor: &Editor, name: &str) -> Option<String> {
     if name != "space-pull-add" {
         return None;
     }
-    let list = editor.buffer(editor.tiled().0.buffer())?.name();
+    let list = editor.buffer(editor.buffer_float()?)?.name();
     let offered = editor.listed_candidates(PULL_REPOSITORIES);
     let names: Vec<&str> = (offered.iter())
         .filter(|repository| repository.annotation() == list)
@@ -59,9 +64,9 @@ pub(crate) fn prompt_label(editor: &Editor, name: &str) -> Option<String> {
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "space-pulls",
-        doc: "List the pull requests the space in front's worktrees opened, in `*pulls: SPACE*`.
+        doc: "List the pull requests the space in front's worktrees opened, in `*pulls: SPACE*`, a float.
 
-In groups: the open ones, the merged ones that have not landed, and those that landed or were closed, newest first, each with the worst of its checks, its title, its state, the session that worked there (or its worktree's directory, `(gone)` once removed) and its branch. What oso kept shows at once; the space's repositories are read again with `gh` if they were not in the last minute. With `C-u`, every open space's, grouped by space. In the list, `RET` and `o` open the pull request at point in the browser area, `w` and `y` copy its address, `v` shows it in `*pr: #N*`, and `g` reads them again.",
+In groups: the open ones, the merged ones that have not landed, and those that landed or were closed, newest first, each with the worst of its checks, its title, its state, the session that worked there (or its worktree's directory, `(gone)` once removed) and its branch. What oso kept shows at once; the space's repositories are read again with `gh` if they were not in the last minute. With `C-u`, every open space's, grouped by space. In the list, `n` and `p` go to the next pull request and the previous one, `RET` and `o` open it in the browser area, `w` and `y` copy its address, `v` shows it in `*pr: #N*`, `D` forgets it, `+` adds one, `g` reads them again, `a` switches to every open space's and back, and `q` closes the list. So do `RET` and `v`, and any key the list does not have, which then does what it does in the window beneath.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: space_pulls,
@@ -78,10 +83,18 @@ At most once a minute for a repository: sooner, it says when it may. It has a na
         state: None,
     },
     Command {
+        name: "space-pulls-all",
+        doc: "In `*pulls: SPACE*`, list every open space's pull requests, or from there the space in front's again (`a`).",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: space_pulls_all,
+        state: None,
+    },
+    Command {
         name: "space-pull-open",
         doc: "In `*pulls: SPACE*`, open the pull request at point (`RET`, `o`).
 
-It opens in the browser area, the selection staying in the list; in a build without oso's browser, with the system's browser. The address is oso's own, built from the repository and the number, never one `gh` gave.",
+The list closes, and it opens in the browser area, the selection staying where it was before the list; in a build without oso's browser, with the system's browser. The address is oso's own, built from the repository and the number, never one `gh` gave.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: space_pull_open,
@@ -97,7 +110,7 @@ It opens in the browser area, the selection staying in the list; in a build with
     },
     Command {
         name: "space-pull-view",
-        doc: "In `*pulls: SPACE*`, show the pull request at point in `*pr: #N*` (`v`), with its checks and threads.
+        doc: "In `*pulls: SPACE*`, show the pull request at point in `*pr: #N*` (`v`), with its checks and threads, and close the list.
 
 It needs a trusted project of its repository, as `*pr: #N*` runs `gh` there.",
         args: ArgSpec::None,
@@ -151,6 +164,11 @@ fn space_pulls(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 
 fn space_pulls_refresh(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     in_list(ctx, SpaceRequest::PullsRefresh)
+}
+
+/// Asked in every space's list, the host goes back to the space in front's.
+fn space_pulls_all(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    in_list(ctx, SpaceRequest::Pulls { all: true })
 }
 
 fn space_pull_open(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

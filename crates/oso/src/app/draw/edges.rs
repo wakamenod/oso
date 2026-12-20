@@ -72,6 +72,20 @@ const FIND: &[Says] = &[
     ("RET", "exit-minibuffer", "stop"),
     ("C-g", "keyboard-quit", "leave"),
 ];
+/// A space's pull requests (ADR 0243): the keys that act on one first, those on the list after
+/// them, and the one that closes it, which a narrow edge keeps.
+const PULLS: &[Says] = &[
+    ("RET", "space-pull-open", "open"),
+    ("v", "space-pull-view", "view"),
+    ("w", "space-pull-copy-link", "copy"),
+    ("D", "space-pull-remove", "forget"),
+    ("+", "space-pull-add", "add"),
+    ("g", "space-pulls-refresh", "read"),
+    ("a", "space-pulls-all", "all spaces"),
+    ("q", "buffer-float-close", "close"),
+];
+/// What its keys that need a chosen pull request do.
+const ON_ONE: [&str; 4] = ["open", "view", "copy", "forget"];
 /// A float that shows a buffer (ADR 0193).
 const VIEW: &[Says] = &[("q", "buffer-float-close", "close")];
 /// The names of the browser's lists, by which their floats' edges name their keys.
@@ -127,7 +141,7 @@ const REPLACE: &[Says] = &[
 ];
 
 /// The most keys an edge names.
-const MAX_KEYS: usize = 4;
+const MAX_KEYS: usize = 8;
 
 /// The keys of the float that takes the keys, and what each does, kept from frame to frame.
 #[derive(Default)]
@@ -136,6 +150,25 @@ pub(super) struct EdgeKeys {
     keys: Vec<(String, &'static str)>,
     /// The review the person types in, and its key for the list of its keys.
     review: Option<(BufferId, Option<String>)>,
+    /// What the list of pull requests shows, which the host gives before a frame.
+    pulls: Option<PullsShown>,
+}
+
+/// What a space's list of pull requests shows (ADR 0243), by which its edge's keys are dim and
+/// its bar is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) struct PullsShown {
+    /// Every open space's, not one's.
+    pub(in crate::app) all: bool,
+    /// Whether one is chosen: there is none in an empty list.
+    pub(in crate::app) on_one: bool,
+}
+
+impl PullsShown {
+    /// Whether the key that does `verb` does nothing now.
+    fn dims(self, verb: &str) -> bool {
+        (!self.on_one && ON_ONE.contains(&verb)) || (self.all && verb == "add")
+    }
 }
 
 impl EdgeKeys {
@@ -145,6 +178,14 @@ impl EdgeKeys {
             Owner::Replace => &self.keys,
             _ => &[],
         }
+    }
+
+    /// Takes what the list of pull requests shows, if one is open, before [`Self::update`].
+    pub(super) fn take_pulls(&mut self, pulls: Option<PullsShown>) {
+        if pulls.map(|pulls| pulls.all) != self.pulls.map(|pulls| pulls.all) {
+            self.owner = Owner::None;
+        }
+        self.pulls = pulls;
     }
 
     /// Works the keys out again when the float that takes the keys changed, as `dispatcher`
@@ -168,7 +209,9 @@ impl EdgeKeys {
         self.keys.clear();
         for &(key, command, verb) in says.iter().take(MAX_KEYS) {
             if let Some(key) = dispatcher.edge_key(editor, key, command) {
-                self.keys.push((key, verb));
+                let back = command == "space-pulls-all" && self.pulls.is_some_and(|on| on.all);
+                self.keys
+                    .push((key, if back { "this space" } else { verb }));
             }
         }
     }
@@ -203,6 +246,13 @@ fn owner(editor: &Editor) -> (Owner, &'static [Says]) {
             (Owner::Float(id), TERMINAL)
         }
         Some(id) if questions(editor, id) => (Owner::Float(id), QUESTIONS),
+        Some(id)
+            if editor
+                .buffer(id)
+                .is_some_and(|b| b.mode() == Mode::SpacePulls) =>
+        {
+            (Owner::Float(id), PULLS)
+        }
         Some(id) => (Owner::Float(id), list(editor, id).unwrap_or(VIEW)),
         None => (Owner::None, &[]),
     }
@@ -237,6 +287,8 @@ pub(super) struct Edges<'a> {
     source: [Span<'a>; 2],
     keys: [Span<'a>; 4 * MAX_KEYS],
     key_spans: usize,
+    /// Whether the last key stays where not all fit, and those before it leave first.
+    keeps_last: bool,
     /// Where the keys go on the one row a prompt reads on, the echo row (ADR 0315, Q7) or a
     /// page's ask line (ADR 0323), if they do.
     on_row: Option<CellRect>,
@@ -295,6 +347,7 @@ impl<'a> Edges<'a> {
             source: [blank(), blank()],
             keys: std::array::from_fn(|_| blank()),
             key_spans: 0,
+            keeps_last: false,
             on_row: None,
         };
         let mut on_row = None;
@@ -323,32 +376,36 @@ impl<'a> Edges<'a> {
             (regions, anchor, Owner::Float(id))
         };
         if keys.owner == owner {
-            for (key, verb) in &keys.keys {
-                let at = edges.key_spans;
-                edges.keys[at] = Span {
-                    text: key,
-                    face: Face::Key,
-                };
-                edges.keys[at + 1] = Span {
-                    text: " ",
-                    face: Face::Prompt,
-                };
-                edges.keys[at + 2] = Span {
-                    text: verb,
-                    face: Face::Prompt,
-                };
-                edges.keys[at + 3] = Span {
-                    text: "  ",
-                    face: Face::Prompt,
-                };
-                edges.key_spans += 4;
-            }
+            edges.name_keys(keys);
         }
         match on_row {
             Some(layout) => edges.place_on_row(layout),
             None => edges.place(&regions, anchor),
         }
         Some(edges)
+    }
+
+    /// Puts `keys`' keys and what each does in its words, dim where one does nothing now.
+    fn name_keys(&mut self, keys: &'a EdgeKeys) {
+        let pulls = keys.pulls.filter(|_| !self.prompt);
+        self.keeps_last = pulls.is_some();
+        for (key, verb) in &keys.keys {
+            let faces = if pulls.is_some_and(|pulls| pulls.dims(verb)) {
+                [Face::LineNumber; 2]
+            } else {
+                [Face::Key, Face::Prompt]
+            };
+            let words = [
+                (key.as_str(), faces[0]),
+                (" ", Face::Prompt),
+                (verb, faces[1]),
+                ("  ", Face::Prompt),
+            ];
+            for (at, (text, face)) in words.into_iter().enumerate() {
+                self.keys[self.key_spans + at] = Span { text, face };
+            }
+            self.key_spans += words.len();
+        }
     }
 
     /// Places the keys at the end of the one row `layout` reads on, past all it shows, as many
@@ -404,6 +461,11 @@ impl<'a> Edges<'a> {
         }
         // The last key's gap after it is no part of the chip.
         while self.key_spans > 0 && cells(&self.keys[..self.key_spans - 1]) > room {
+            if self.keeps_last && self.key_spans > 4 {
+                for at in self.key_spans - 4..self.key_spans {
+                    self.keys.swap(at - 4, at);
+                }
+            }
             self.key_spans -= 4;
         }
         if bottom && self.key_spans > 0 {
@@ -530,7 +592,7 @@ mod tests {
 
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     use super::{BOOKMARKS, DOWNLOADS, PAGES};
-    use super::{EdgeKeys, Edges};
+    use super::{EdgeKeys, Edges, PullsShown};
     use crate::dispatch::Dispatcher;
 
     fn editor() -> Editor {
@@ -691,6 +753,61 @@ mod tests {
             let bottom = chips.last().unwrap();
             assert_eq!((bottom.0.as_str(), bottom.1), (keys, Edge::Bottom));
         }
+    }
+
+    /// The edge of a space's list of pull requests: what its keys do, and which of them do
+    /// nothing now, as `shown` says, in a frame of `columns`.
+    fn pulls(columns: usize, shown: PullsShown) -> (String, Vec<String>) {
+        let mut editor = Editor::default();
+        editor.set_frame_size(FrameSize { rows: 42, columns });
+        let id = editor.add_internal_buffer("*pulls: s*", Mode::SpacePulls);
+        let place = FloatPlace::Centred {
+            columns: Bound {
+                max: 150,
+                share: Percent::new(90),
+                least: 0,
+            },
+            rows: Bound {
+                max: 24,
+                share: Percent::new(60),
+                least: 0,
+            },
+        };
+        editor.open_buffer_float(id, place).unwrap();
+        let mut keys = EdgeKeys::default();
+        keys.take_pulls(Some(shown));
+        keys.update(&editor, &Dispatcher::new());
+        let edges = Edges::of(&editor, &keys, false).unwrap();
+        let row = edges.lines().rows[1][0];
+        let dim = (row.chunks(4))
+            .filter(|key| key[0].face == Face::LineNumber && key[2].face == Face::LineNumber)
+            .map(|key| key[2].text.to_owned())
+            .collect();
+        (row.iter().map(|span| span.text).collect(), dim)
+    }
+
+    /// Every action of the list of pull requests is on its edge, those that do nothing dim; on
+    /// a narrow one keys leave from the end, but the one that closes it stays (ADR 0243).
+    #[test]
+    fn a_list_of_pull_requests_names_its_keys_and_dims_those_that_do_nothing() {
+        let shown = |all, on_one| PullsShown { all, on_one };
+        let all = "RET open  v view  w copy  D forget  + add  g read  a all spaces  q close";
+        assert_eq!(pulls(200, shown(false, true)), (all.to_owned(), Vec::new()));
+        let on_one = ["open", "view", "copy", "forget"].map(str::to_owned);
+        assert_eq!(
+            pulls(200, shown(false, false)),
+            (all.to_owned(), on_one.to_vec())
+        );
+        let (every, dim) = pulls(200, shown(true, true));
+        assert_eq!(every, all.replace("all spaces", "this space"));
+        assert_eq!(dim, ["add"]);
+        let (narrow, _) = pulls(78, shown(false, true));
+        assert_eq!(
+            narrow,
+            "RET open  v view  w copy  D forget  + add  g read  q close"
+        );
+        let (narrower, _) = pulls(40, shown(false, true));
+        assert_eq!(narrower, "RET open  v view  q close");
     }
 
     /// A prompt on the echo row over a selected page has no edges: its keys end the row, as

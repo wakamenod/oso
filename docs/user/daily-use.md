@@ -525,7 +525,7 @@ it oso's own tools through `oso mcp`.
 | `q` | `side-question` | Show the side questions asked of this native session and their answers in a float; with none yet, ask one. From any other buffer, pick the running native session first. |
 | `j` | `space-switch` | Switch to another space. |
 | `z` | `space-zoom` | Show the selected window alone, and back. |
-| `p` | `space-pulls` | List the pull requests the space in front's worktrees opened, removed worktrees' too; `C-u` lists every open space's. |
+| `p` | `space-pulls` | List the pull requests the space in front's worktrees opened, removed worktrees' too, in a float; `C-u` lists every open space's. |
 | `O` | `space-new` | Make a space for what you describe and start its orchestrator. Its repository is read with completion over the repositories oso knows, the selected buffer's first, so `RET` keeps it; type any repository's path, or pick `Another directory…` to complete one with `TAB`. One oso does not trust is asked about first: `y` trusts it, `n` makes no space. |
 | `S` | the space menu | Add or remove a repository, instructions, directory, rename, close, reopen. |
 | `K` | `session-stop` | Stop this session. It asks first while the session works or needs input. |
@@ -788,7 +788,7 @@ read a space:
 | `o` | `space-orchestrator-start` | Start the space's orchestrator again, the session you talk to about the work, in the space's directory, with each trusted repository as a working directory. `C-u` makes a space directory that is gone again at its place. |
 | `O` | `space-orchestrator-replace` | Replace the orchestrator by a new one that takes over from it, once it is idle: the old one is stopped and kept as `NAME-was-N`, and the new one is told to read `handoff.md` first. Asks first when there is no `handoff.md`. |
 
-`C-c a p` lists the pull requests the space's worktrees opened, in `*pulls: SPACE*`, in three
+`C-c a p` lists the pull requests the space's worktrees opened, in the float `*pulls: SPACE*`, in three
 groups: the open ones, the merged ones that have not landed, and those that landed or were closed,
 the newest first in each. A line has its number, with the repository's name when the space has
 more than one; the worst of its checks (`✗ 2` failed, else `● 1` still run, else `✓ 13`
@@ -816,17 +816,25 @@ oso also reads them:
 - once a native session's `gh pr create` has its result, in the worktree it runs in.
 
 These reads too happen at most once a minute per repository. A terminal session's
-`gh pr create` is not seen: the next read finds its pull request. In the list:
+`gh pr create` is not seen: the next read finds its pull request.
+
+The bar is on one pull request, which the keys act on. The float's bottom edge names its keys, dim
+where one does nothing now; a narrow float names fewer, and cuts the last columns off. Any key not below closes the list and does
+what it does in the window beneath, and so does a click outside it:
 
 | Key | What it does |
 |---|---|
-| `RET`, `o` | Open the pull request at point in the browser area, the selection staying in the list; with the system's browser where oso has none. |
+| `RET`, `o` | Open the pull request in the browser area, or with the system's browser where oso has none, and close the list. |
 | `w`, `y` | Copy its address. |
-| `v` | Show it in `*pr: #N*`, with its checks and threads; it needs a trusted project of its repository. |
+| `v` | Show it in `*pr: #N*`, with its checks and threads, and close the list; it needs a trusted project of its repository. |
 | `+` | Add a pull request the space waits on that oso did not find from its worktrees, such as the one that carries `develop` into `main`: type its number, or `REPO#NUMBER` when the space has more than one repository, or paste its address on GitHub. `REPO` is the repository's name in the space, which the prompt lists, its name on GitHub or `OWNER/REPO`; letter case counts only between two names that differ in nothing else. oso reads it once with `gh pr view` in that repository, which it must trust, and keeps it with the others; its row says `added by hand`. If it is not added, the reason stands under the header until the next `+` or `g`. |
-| `D` | Forget the pull request at point. One added with `+` is gone; one a worktree's branch opened comes back at a read while the worktree is there. GitHub is not touched. |
+| `D` | Forget it. One added with `+` is gone; one a worktree's branch opened comes back at a read while the worktree is there. GitHub is not touched. |
 | `g` | Read them again, at most once a minute. |
-| `n`, `p`, `q`, `?` | The next and previous line, quit, and the keys. |
+| `a` | List every open space's, or from there the space in front's again. `+` adds only in one space's list. |
+| `n`, `p`, `C-n`, `C-p`, `<down>`, `<up>` | The next and the previous pull request. |
+| `C-v`, `SPC`, `M-v`, `DEL` | Scroll. |
+| `q`, `C-g` | Close the list. |
+| `?` | Close it and list its keys in `*Help*`. |
 
 The orchestrator is told the space's repositories, its description and its instructions, and to
 keep a `handoff.md` in its directory for whoever takes over. Its row is right under its

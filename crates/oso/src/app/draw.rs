@@ -124,6 +124,15 @@ impl Cells {
     }
 }
 
+impl Cells {
+    /// What a space's list of pull requests shows, if one is open, which the host gives before a
+    /// frame (ADR 0243).
+    pub(super) fn take_pulls(&mut self, pulls: Option<edges::PullsShown>) {
+        self.beneath.no_row = pulls.is_some_and(|pulls| !pulls.on_one);
+        self.edge_keys.take_pulls(pulls);
+    }
+}
+
 /// The cells a list's icon takes at the start of its line, in a buffer float (ADR 0206).
 pub(super) const LIST_ICON_CELLS: usize = 2;
 
@@ -470,6 +479,7 @@ impl App {
             return;
         };
         take_theme(view, &self.editor, &self.terminals);
+        view.cells.take_pulls(self.watch.pulls_shown());
         view.cells.edge_keys.update(&self.editor, &self.dispatcher);
         let window_size = || view.window.inner_size();
         statuses_into(&self.editor, &mut self.statuses);

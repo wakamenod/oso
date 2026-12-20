@@ -105,6 +105,7 @@ fn seen<'a>(
         offset: 9 * 3600,
         checks,
         gone,
+        columns: 58,
     }
 }
 
@@ -172,10 +173,9 @@ Landed or closed
   r #1         Title 1   landed 12-06 18:40  s1 (gone)  b1
 ";
     assert_eq!(laid.text, expected);
-    let numbers: Vec<u64> = laid.targets.iter().map(|(_, t)| t.number).collect();
-    assert_eq!(numbers, [30, 4, 5, 2, 1]);
-    assert_eq!(laid.at(3).map(|t| t.number), Some(30));
-    assert_eq!(laid.at(2), None, "a heading names none");
+    let named = laid.targets.iter().map(|(line, t)| (*line, t.number));
+    let named: Vec<(usize, u64)> = named.collect();
+    assert_eq!(named, [(3, 30), (4, 4), (7, 5), (10, 2), (11, 1)]);
 }
 
 /// With one repository no line names it, and no checks at all leave their column out.
@@ -353,7 +353,7 @@ fn a_failed_add_stands_under_the_header_with_what_can_be_typed() {
     };
     let mut section = two_repositories(&[]);
     section.not_added = Some(&failed);
-    let laid = lay_out(&[section], &seen(&|_| None, &|_| false));
+    let laid = lay_out(std::slice::from_ref(&section), &seen(&|_| None, &|_| false));
     let expected = "\
 oso-2   read 23:01
 \u{2717} wbe#3\\u{202e} not added: no repository of the space is
@@ -364,6 +364,19 @@ oso-2   read 23:01
   No pull request of this space's worktrees
 ";
     assert!(laid.text.starts_with(expected), "{}", laid.text);
+    // A wider list has it on fewer lines.
+    let seen = Seen {
+        columns: 120,
+        ..seen(&|_| None, &|_| false)
+    };
+    let wide = lay_out(std::slice::from_ref(&section), &seen);
+    let expected = "\
+oso-2   read 23:01
+\u{2717} wbe#3\\u{202e} not added: no repository of the space is called wbe
+  Its repositories: api (o/api-server), docs, site (o/web-site), tools
+
+";
+    assert!(wide.text.starts_with(expected), "{}", wide.text);
     assert_eq!(face(&laid, "\u{2717} "), Some(FAILED));
     assert_eq!(face(&laid, "wbe#3\\u{202e} not added:"), Some(FAILED));
     assert_eq!(face(&laid, " no repository of"), None);

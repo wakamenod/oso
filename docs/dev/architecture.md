@@ -1219,7 +1219,8 @@ The UI thread never blocks on I/O or parsing:
   requests their worktrees' branches opened in `space-pulls-2` (`sessions/spaces/pulls.rs`, fed by
   the tree's reads and the merged tests in `app/sessions/watch/pane/pulls.rs`, ADR 0243, with
   whether each merged one landed, judged by `sessions/worktree/merged/promotion.rs`, ADR 0275; the
-  `*pulls: SPACE*` list is laid out by `sessions/spaces/pulls/view.rs`, and what `+` names is told by
+  `*pulls: SPACE*` list is a buffer float, `app/sessions/watch/pane/pulls/list/float.rs`, laid out by
+  `list/laid.rs` and `sessions/spaces/pulls/view.rs`, and what `+` names is told by
   `sessions/spaces/pulls/named.rs`), and
   `app/sessions/watch/placing.rs` puts each session in one; a new space's names come from the
   person's `claude`, run on an `oso-space-naming` thread (`sessions/spaces/summary.rs`, ADR

@@ -3,7 +3,7 @@
 - Status: Accepted, amended by 0275 and 0284; "The open list read in two steps, as amended"
   (2026-12-20); "The list by state, as amended" (2026-12-20); "Tied without the name, as amended"
   (2026-12-20); "Adding by a name or an address, as amended" (2026-12-20);
-  "Past the newest 100, as amended" (2026-12-20)
+  "Past the newest 100, as amended" (2026-12-20); "The list in a float, as amended" (2026-12-20)
 - Date: 2026-12-06
 
 ## Context
@@ -161,7 +161,7 @@ Real use is a few reads an hour.
   it cannot cause more, and sees nothing back.
 - **The new commands are `Person`:** opening the list and `g` run `gh`; `o` opens a page; `w`
   and `y` write the clipboard. An agent may read the list's buffer through `text`, as data, as
-  it reads `*pull requests: NAME*`.
+  it reads `*pull requests: NAME*`. (Since "The list in a float, as amended", it may not.)
 - **An agent wanting the person to see a pull request** uses `browser_show`, which asks first,
   as today.
 
@@ -188,7 +188,8 @@ Real use is a few reads an hour.
 ### The list: `*pulls: SPACE*`
 
 Its header, its order and its columns are, since 2026-12-20, those of "The list by state, as
-amended". The rest of this section holds.
+amended", and where it shows and its keys those of "The list in a float, as amended". The rest of
+this section holds.
 
 `space-pulls` (`C-c a p`, the space menu's `p`) shows the space in front's record, newest first,
 open ones on top:
@@ -647,3 +648,36 @@ asked for too.
   - A higher limit: more requests at every read, and the same fault further on.
 - **Tests:** a full list with a worktree that lacks one asks once more and ties what it finds; a
   failure leaves the list; none lacking, or only one on a main line, asks no more.
+
+## The list in a float, as amended (2026-12-20)
+
+The list took a window, and said its keys nowhere. The author, 2026-12-20, from pictures, chose that
+it show in a buffer float ([ADR 0193](0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)), as the
+lists of pages, downloads and bookmarks do, with their panel, title, bar and keys on the edge
+([ADR 0315](0315-where-floats-appear-and-how-they-are-answered.md)).
+
+- **Its place:** centred on the editing area, at most 150 columns and 90% wide, at most 24 rows and 60%
+  high, so that a row's every column shows in a wide window. In a narrow one the last columns go past
+  its edge: the branch, the session, then the review. (Not chosen: the other lists' 62%, which cut the
+  branch off in a window of 185 columns.)
+- **Its keys on the edge:** `RET open  v view  w copy  D forget  + add  g read  a all spaces  q close`.
+  The first four are dim while the list has no pull request, and `+` in every space's list. Where
+  they do not all fit, they leave from the end, but `q close` stays. `o`, `y` and `?` work and are not
+  named.
+- **`a`** is new: it lists every open space's, and from there, as `this space`, the space in front's
+  again. `C-u C-c a p` still lists every space's.
+- **The bar** is always on a pull request, never on a heading: `n`, `p`, `C-n`, `C-p` and the arrows go
+  from one to the next. It stays on its own as the text changes, or goes to the next once that is gone.
+- **What closes it:** `RET`, `o` and `v`, which show the pull request where they did before, as from the
+  window beneath; `?`, as the float would cover `*Help*`; `q` and `C-g`; and any key it lacks, which then
+  acts beneath, as in any buffer float. A `v` that has no trusted project leaves it open and says why.
+  Closed, its buffer is gone.
+- **`+`:** its prompt hides the list, which then comes back. Why one was not added stands in the list,
+  wrapped to its width, and no longer in the echo area too; that says it once the list is closed.
+- **Lost, and accepted by the author:** the list does not stay open beside the work, opening several
+  takes `C-c a p` for each, and it has no isearch. There is no key back to a plain buffer.
+- **Agents** no longer read it with `text`: a float's buffer is withheld from them (ADR 0193).
+  `space_status` still gives an orchestrator its space's, with no title.
+- **Tests:** the dev socket gives none of a float's text either, so the flows check that it opens, what
+  `gh` was asked, the address `w` copies for each row, and that a failed `+` leaves it open. The words,
+  the bar, the edge and what the record and the reads make of the list have unit tests.

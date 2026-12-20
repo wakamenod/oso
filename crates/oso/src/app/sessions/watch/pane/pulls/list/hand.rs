@@ -16,7 +16,6 @@ use crate::app::sessions::tools::Pending;
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::spaces::pulls::named::{Named, Typed, at_once, parse_added, which};
-use crate::sessions::spaces::pulls::view::NotAdded;
 use crate::sessions::spaces::pulls::{AddRate, Added, for_agent};
 use crate::sessions::spaces::stored::now_ms;
 use crate::sessions::worktree::jobs::Trust;
@@ -59,29 +58,56 @@ struct Naming {
     members: Vec<(String, PathBuf)>,
 }
 
+/// What the echo area says while the remotes' names are read, and while pull request `number` is.
+const NAMING: &str = "Reading what the repositories' remotes name\u{2026}";
+fn reading(number: u64) -> String {
+    format!("Reading PR #{number}\u{2026}")
+}
+
+/// What the echo area may say is under way for an add of `typed`.
+fn under_way(typed: &str) -> Vec<String> {
+    let number = parse_added(typed).map(|wanted| reading(wanted.number));
+    number.into_iter().chain([NAMING.to_owned()]).collect()
+}
+
+/// What `typed` names, or that it names none.
+fn wanted(typed: &str) -> Result<Typed, Vec<String>> {
+    let none = || vec!["type a number, REPO#NUMBER or the pull request's address".to_owned()];
+    parse_added(typed).ok_or_else(none)
+}
+
+/// Why none of the repository at `root` is read.
+fn not_trusted(root: &Path) -> String {
+    let root = root.display();
+    format!("oso does not trust {root}, and gh runs only in a trusted repository")
+}
+
+/// That `gh` gave no pull request `number`, and `why`.
+fn not_read(number: u64, why: &str) -> String {
+    format!("PR #{number} was not read: {why}")
+}
+
 impl App {
     /// `+` in a list: the pull request `typed` names, by its number, `REPO#NUMBER` or its
     /// address, read to be added to the list's space. Why it was not stands in the list.
     pub(in crate::app) fn add_space_pull(&mut self, typed: &str) {
-        let Some(at) = self.list_here() else {
+        let Some(list) = &mut self.watch.pulls_list else {
             return self.editor.message("Not in a *pulls* buffer");
         };
-        let Some(space) = self.watch.pulls_lists[at].space.clone() else {
+        let Some(space) = list.space.clone() else {
             return (self.editor).message("This list is every space's: + adds in one space's list");
         };
-        self.watch.pulls_lists[at].not_added = None;
+        list.ask_again();
         if let Err(why) = self.start_add(&space, typed) {
             self.say_not_added(&space, typed, why);
         }
-        self.lay_out_pulls_lists();
+        self.lay_out_pulls_list();
     }
 
     /// Reads the pull request `typed` names in `space`, at once where the space's own names say
     /// in which repository it is, else once git said what their remotes name.
     fn start_add(&mut self, space: &SpaceId, typed: &str) -> Result<(), Vec<String>> {
-        let wanted = parse_added(typed).ok_or_else(|| {
-            vec!["type a number, REPO#NUMBER or the pull request's address".to_owned()]
-        })?;
+        let wanted = wanted(typed)?;
         let spot = self.watch.spaces.find(space);
         let spot = spot.ok_or_else(|| vec!["that space is gone".to_owned()])?;
         let members = self.watch.spaces.member_names(spot);
@@ -105,8 +131,7 @@ impl App {
         let token = self.worktree_token();
         self.watch.pull_adds.naming.insert(token, naming);
         self.worktree_jobs().remotes_named(token, trusted);
-        self.editor
-            .message("Reading what the repositories' remotes name\u{2026}");
+        self.editor.message(NAMING);
         Ok(())
     }
 
@@ -122,7 +147,7 @@ impl App {
         if let Err(why) = self.add_named(&naming, found) {
             self.say_not_added(&naming.space, &naming.typed, why);
         }
-        self.lay_out_pulls_lists();
+        self.lay_out_pulls_list();
         self.request_redraw();
     }
 
@@ -151,30 +176,16 @@ impl App {
         (root, number): (&Path, u64),
     ) -> Result<(), Vec<String>> {
         let trust = self.trust_to_read(std::slice::from_ref(space), root);
-        let trust = trust.ok_or_else(|| {
-            let root = root.display();
-            vec![format!(
-                "oso does not trust {root}, and gh runs only in a trusted repository"
-            )]
-        })?;
-        self.editor.message(format!("Reading PR #{number}\u{2026}"));
+        let trust = trust.ok_or_else(|| vec![not_trusted(root)])?;
+        self.editor.message(reading(number));
         let asker = Asker::Person(typed.to_owned());
         self.read_pull_to_add(space.clone(), (root.to_owned(), trust), number, asker);
         Ok(())
     }
 
-    /// Says why `typed` was not added to `space`, in the echo area and in the space's list,
-    /// where it stands until the next `+`, `g` or opening.
+    /// Says why `typed` was not added to `space`.
     fn say_not_added(&mut self, space: &SpaceId, typed: &str, why: Vec<String>) {
-        let not_added = NotAdded {
-            typed: typed.trim().to_owned(),
-            why,
-        };
-        self.editor.message(not_added.said());
-        let mut lists = self.watch.pulls_lists.iter_mut();
-        if let Some(list) = lists.find(|list| list.space.as_ref() == Some(space)) {
-            list.not_added = Some(not_added);
-        }
+        (self.watch).say_not_added(&mut self.editor, (space, typed, why), &under_way(typed));
     }
 
     /// Reads pull request `number` of the repository at `root`, under `trust`, to add it to
@@ -225,7 +236,7 @@ impl App {
         };
         let number = adding.number;
         let added = read
-            .map_err(|why| format!("PR #{number} was not read: {why}"))
+            .map_err(|why| not_read(number, &why))
             .and_then(|(repo, status)| {
                 let at = (repo.as_str(), adding.root.as_path());
                 let added = (self.watch.pulls).add_by_hand(&adding.space, at, &status, now_ms())?;
@@ -257,7 +268,7 @@ impl App {
                 self.say_not_added(&adding.space, &typed, vec![why]);
             }
         }
-        self.lay_out_pulls_lists();
+        self.lay_out_pulls_list();
         self.watch.stale = true;
         self.request_redraw();
     }
@@ -292,7 +303,10 @@ impl App {
                  the worktree is there"
             )
         });
-        self.lay_out_pulls_lists();
+        self.lay_out_pulls_list();
         self.watch.stale = true;
     }
 }
+
+#[cfg(test)]
+mod tests;

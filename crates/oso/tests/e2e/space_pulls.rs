@@ -11,11 +11,14 @@
 //! pull request pushed from the worktree under another name is listed (ADR 0243, as amended).
 //!
 //! Must not depend on: the app's internals, a real `gh` or the network. The record, its file,
-//! the reads' bounds and the list's text have their own tests.
+//! the reads' bounds and the list's text have their own tests: the list is a float, whose text
+//! the dev socket never gives (ADR 0193), so its rows are told by the addresses `w` copies.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde_json::json;
 
@@ -23,7 +26,7 @@ use super::harness::{App, emergency_dir};
 use super::session_tools::{Bridge, FAKE, run_in};
 use super::sessions_tree::point_at;
 use super::spaces::{PrivateRoot, answer as reply_with, space};
-use super::worktrees::{Flow, asks, keys, text_until};
+use super::worktrees::{DEADLINE, Flow, asks, keys, text_until};
 
 mod add;
 
@@ -67,15 +70,62 @@ fn state_dir(cwd: &Path) -> PathBuf {
         .to_path_buf()
 }
 
-/// `C-c a p`, then the list's lines once one holds `part`.
-fn list_until(app: &mut App, what: &str, part: &str) -> Vec<String> {
+/// The name of the list whose float shows, if one does.
+pub(super) fn list_shown(state: &serde_json::Value) -> Option<&str> {
+    let float = &state["float"];
+    (float["buffer"].as_str()).filter(|name| name.starts_with("*pulls: ") && float["shown"] == true)
+}
+
+/// `C-c a p`: the list of the space in front opens in its float.
+fn open_list(app: &mut App) {
     app.send_keys("C-c a p");
-    app.wait_for("*pulls: repo*", |state| {
-        state["buffer"]["name"] == "*pulls: repo*"
-    });
-    text_until(app, what, |lines| {
-        lines.iter().any(|line| line.contains(part))
-    })
+    app.wait_for("the list's float", |state| list_shown(state).is_some());
+}
+
+/// The list's pull requests as `REPOSITORY#NUMBER` on GitHub, by the address `w` copies of each
+/// from the first one down, the list staying open.
+fn rows(app: &mut App) -> Vec<String> {
+    let copied = |app: &mut App| {
+        app.send_keys("w");
+        let state = app.wait_for("what w copied", |state| {
+            (state["echo"].as_str()).is_some_and(|echo| {
+                echo.starts_with("Copied ") || echo == "No pull request in this list"
+            })
+        });
+        assert!(list_shown(&state).is_some(), "{state}");
+        let address = state["echo"]
+            .as_str()?
+            .strip_prefix("Copied https://github.com/")?;
+        Some(address.replace("/pull/", "#"))
+    };
+    for _ in 0..4 {
+        app.send_keys("p");
+    }
+    let mut rows = Vec::new();
+    while let Some(row) = copied(app).filter(|row| !rows.contains(row)) {
+        rows.push(row);
+        app.send_keys("n");
+    }
+    rows
+}
+
+/// [`rows`] once they are `wanted`.
+fn rows_until(app: &mut App, what: &str, wanted: &[&str]) {
+    let deadline = Instant::now() + DEADLINE;
+    loop {
+        let rows = rows(app);
+        if rows == wanted {
+            return;
+        }
+        assert!(Instant::now() < deadline, "no {what}: {rows:?}");
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// [`open_list`], then [`rows_until`].
+fn list_until(app: &mut App, what: &str, wanted: &[&str]) {
+    open_list(app);
+    rows_until(app, what, wanted);
 }
 
 /// A repository on GitHub, for `gh`, with a worktree `side` holding a commit main does not, and
@@ -189,20 +239,19 @@ fn a_space_s_pull_request_is_listed_open_then_merged_and_past_its_worktree() {
     });
 
     // The list reads the repository, and shows the worktree's open pull request.
-    let lines = list_until(&mut app, "the open pull request", "#7");
-    let at = lines.iter().position(|line| line.contains("#7")).unwrap();
-    assert_eq!(lines[at - 1], "Open", "{lines:?}");
-    let row = &lines[at];
-    assert!(
-        row.contains("  Add side  ") && row.contains("side-work"),
-        "{lines:?}"
-    );
-    assert!(lines[0].starts_with("repo   1 open   read "), "{lines:?}");
+    list_until(&mut app, "the open pull request", &["o/r#7"]);
+    let asked = fs::read_to_string(bin.join("asked")).unwrap();
+    assert!(asked.contains("| pr list "), "{asked}");
+    let state = app.state();
+    assert_eq!(list_shown(&state), Some("*pulls: repo*"));
+    app.send_keys("q");
+    app.wait_for("the list closed", |state| state["float"].is_null());
 
     // Merged on GitHub: the worktrees' merged test finds it, and the list says so.
     fs::write(bin.join("merged"), "").unwrap();
     worktrees_until(&mut app, &readme, "the merge", "merged (pull request #7)");
-    list_until(&mut app, "the merged pull request", "  landed ");
+    list_until(&mut app, "the merged pull request", &["o/r#7"]);
+    app.send_keys("q");
     row_copies(&mut app);
 
     // Its worktree removed, it stays listed, its session's name saying so.
@@ -219,17 +268,12 @@ fn a_space_s_pull_request_is_listed_open_then_merged_and_past_its_worktree() {
                 .as_str()
                 .is_some_and(|echo| echo.starts_with("Removed worktree "))
     });
-    let lines = list_until(&mut app, "the gone worktree", "side-work (gone)");
-    assert!(
-        (lines.iter()).any(|line| line.contains("#7") && line.contains("  landed ")),
-        "{lines:?}"
-    );
+    list_until(&mut app, "the gone worktree", &["o/r#7"]);
 
-    // `w` copies the address oso builds.
-    let at = lines.iter().position(|line| line.contains("#7")).unwrap();
-    app.send_keys(&format!("M-< {}w", "C-n ".repeat(at)));
-    app.wait_for("the copy", |state| {
-        state["echo"] == "Copied https://github.com/o/r/pull/7"
+    // `v` closes the list, and the pull request shows in the window beneath.
+    app.send_keys("v");
+    app.wait_for("the pull request's buffer", |state| {
+        state["float"].is_null() && state["buffer"]["name"] == "*pr: #7*"
     });
 
     // `gh` ran in oso's own directory, never in the repository or its worktree; here the
@@ -283,13 +327,8 @@ fn a_pull_request_pushed_under_another_name_is_listed() {
     app.wait_for("the space in front", |state| {
         state["sessions"]["space"] == "repo"
     });
-    let lines = list_until(&mut app, "the pull request", "#7");
-    let row = lines.iter().find(|line| line.contains("#7")).unwrap();
-    assert!(
-        row.contains("side-work") && row.contains("side-v2"),
-        "{lines:?}"
-    );
-    assert!(!lines.iter().any(|line| line.contains("#8")), "{lines:?}");
+    // #7 alone: #8 is in no list.
+    list_until(&mut app, "the pull request", &["o/r#7"]);
 }
 
 /// A space of the flow's repository, on GitHub for the stand-in `gh`, made with `C-c a O`,
@@ -321,8 +360,9 @@ fn orchestrated_on_github(flow: &Flow, spaces: &PrivateRoot, pane: bool) -> (App
     (app, bridge, bin)
 }
 
-/// The numbers of the pull requests `space_status` gives, each checked to have no title.
-fn status_numbers(bridge: &mut Bridge) -> Vec<u64> {
+/// The numbers and the states of the pull requests `space_status` gives, each checked to have no
+/// title.
+fn status_numbers(bridge: &mut Bridge) -> Vec<(u64, String)> {
     let (status, error) = bridge.tool_when_free("space_status", &json!({}));
     assert!(!error, "{status}");
     let pulls = status["pull_requests"].as_array().unwrap();
@@ -332,7 +372,10 @@ fn status_numbers(bridge: &mut Bridge) -> Vec<u64> {
     );
     pulls
         .iter()
-        .map(|pull| pull["number"].as_u64().unwrap())
+        .map(|pull| {
+            let state = pull["state"].as_str().unwrap();
+            (pull["number"].as_u64().unwrap(), state.to_owned())
+        })
         .collect()
 }
 
@@ -360,18 +403,7 @@ fn orchestrator_adds(bridge: &mut Bridge) {
     let (other, error) =
         bridge.tool_when_free("space_pull_add", &json!({ "repo": "web", "number": 30 }));
     assert!(error, "{other}");
-    assert_eq!(status_numbers(bridge), [30]);
-}
-
-/// `C-c a p`'s lines once one holds `part`, whatever the space's list is called.
-fn space_list_until(app: &mut App, what: &str, part: &str) -> Vec<String> {
-    app.send_keys("C-c a p");
-    app.wait_for("*pulls* of the space", |state| {
-        (state["buffer"]["name"].as_str()).is_some_and(|name| name.starts_with("*pulls: "))
-    });
-    text_until(app, what, |lines| {
-        lines.iter().any(|line| line.contains(part))
-    })
+    assert_eq!(status_numbers(bridge), [(30, "open".to_owned())]);
 }
 
 #[test]
@@ -384,12 +416,7 @@ fn a_pull_request_is_added_by_hand_and_forgotten() {
     orchestrator_adds(&mut bridge);
 
     // The person's list shows it, added by hand, and `+` adds #32 as `gh` says it is: merged.
-    let lines = space_list_until(&mut app, "#30 in the list", "#30");
-    let row = lines.iter().find(|line| line.contains("#30")).unwrap();
-    assert!(
-        row.contains("added by hand") && !row.contains("(gone)"),
-        "{lines:?}"
-    );
+    list_until(&mut app, "#30 in the list", &["o/r#30"]);
     app.send_keys("+");
     reply_with(
         &mut app,
@@ -399,20 +426,18 @@ fn a_pull_request_is_added_by_hand_and_forgotten() {
     app.wait_for("the add", |state| {
         state["echo"] == "Added PR #32: the space waits on it too"
     });
-    let lines = text_until(&mut app, "#32 in the list", |lines| {
-        lines
-            .iter()
-            .any(|line| line.contains("#32") && line.contains("merged"))
-    });
+    rows_until(&mut app, "#32 in the list", &["o/r#30", "o/r#32"]);
+    let both = [(30, "open".to_owned()), (32, "merged".to_owned())];
+    let mut kept = status_numbers(&mut bridge);
+    kept.sort_unstable();
+    assert_eq!(kept, both);
 
     // `D` forgets #30, which no read brings back.
-    let at = lines.iter().position(|line| line.contains("#30")).unwrap();
-    app.send_keys(&format!("M-< {}D", "C-n ".repeat(at)));
+    app.send_keys("p");
+    app.send_keys("D");
     app.wait_for("the forget", |state| state["echo"] == "Forgot PR #30");
-    text_until(&mut app, "#30 gone", |lines| {
-        !lines.iter().any(|line| line.contains("#30"))
-    });
-    assert_eq!(status_numbers(&mut bridge), [32]);
+    rows_until(&mut app, "#30 gone", &["o/r#32"]);
+    assert_eq!(status_numbers(&mut bridge), both[1..]);
 
     // Each was read once, by number, in the repository on GitHub.
     let asked = fs::read_to_string(bin.join("asked")).unwrap();

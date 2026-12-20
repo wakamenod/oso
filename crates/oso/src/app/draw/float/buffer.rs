@@ -37,11 +37,16 @@ const BUFFER_FLOAT_PANES: u32 = 1 << 25;
 
 /// Adds the buffer float's panes to `list`, if it shows and `menu_shown` is false: its panel
 /// over the tiled panes, and its window's rows as `screen` holds them, or a terminal's grid
-/// from `grids`; a terminal's copy with what `copy` draws behind and over it; an agent's
+/// from `grids`; a list's bar on its point's row, unless `no_row` says it has none; a terminal's
+/// copy with what `copy` draws behind and over it; an agent's
 /// questions with `boxes` as images (ADR 0310, as amended).
 pub(in crate::app::draw) fn buffer_float_panes<'a>(
     editor: &'a Editor,
-    (screen, grids, (menu_shown, frame)): (&'a Screen, &Grids<'a>, (bool, EdgeFrame<'a>)),
+    (screen, grids, (menu_shown, no_row, frame)): (
+        &'a Screen,
+        &Grids<'a>,
+        (bool, bool, EdgeFrame<'a>),
+    ),
     (icons, boxes, copy): (&'a [Option<PaneImage>], &'a [usize], CopyDrawn<'a>),
     list: &mut Vec<Pane<'a>>,
 ) {
@@ -54,8 +59,8 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
     };
     // While it shows, its window is the selected one.
     let (window, buffer) = editor.current();
-    let listed = buffer.mode() == Mode::PageList;
-    let bar = listed
+    let listed = matches!(buffer.mode(), Mode::PageList | Mode::SpacePulls);
+    let bar = (listed && !no_row)
         .then(|| point_bar(window, buffer, screen, &regions))
         .flatten();
     list.push(panel_pane(editor, &regions, bar, frame));
@@ -121,7 +126,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         content: PaneContent::Text(view),
         dim: 0.0,
     });
-    if listed {
+    if buffer.mode() == Mode::PageList {
         icon_pane(
             &regions,
             icons.get(screen.top()..).unwrap_or_default(),
@@ -321,6 +326,27 @@ mod tests {
         );
         let (other, _) = float_in(Mode::Fundamental);
         assert_eq!(drawn(&other, vec![icon()]), (None, None));
+    }
+
+    /// A space's list of pull requests has a bar on its point's row and no icons, and no bar
+    /// while it has none to choose (ADR 0243).
+    #[test]
+    fn the_list_of_pull_requests_has_its_bar_while_one_is_chosen() {
+        let (editor, _) = float_in(Mode::SpacePulls);
+        let inner = editor.buffer_float_layout().unwrap().inner;
+        let (icons, bar) = drawn(&editor, vec![icon()]);
+        assert_eq!(icons, None);
+        assert_eq!(bar.map(|bar| bar.row), Some(inner.row));
+        let mut cells = Cells::default();
+        cells.take_pulls(Some(crate::app::draw::edges::PullsShown {
+            all: false,
+            on_one: false,
+        }));
+        let bar = with_panes(&editor, &[], &mut cells, |panes| {
+            (panes.iter())
+                .any(|pane| (pane.panel.as_ref()).is_some_and(|panel| panel.selected.is_some()))
+        });
+        assert!(!bar);
     }
 
     /// The panel's pane, which its shadow is cut to, is the anchor the float was placed in: the
