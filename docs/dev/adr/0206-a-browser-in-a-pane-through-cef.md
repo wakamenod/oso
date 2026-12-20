@@ -2063,7 +2063,8 @@ of several asks whether to choose another; an embedded page's dialog names its o
   at either cancels it. A chooser reads a path as `C-x C-f` does, from `~/`, RET giving what is
   typed unless a row was moved to; once checked, it asks "Upload REALPATH to HOST?", and a
   chooser of several then "Choose another file to upload to HOST?", `n` or `C-g` giving the files
-  said yes to. Each answer runs a `Person` command, `browser-page-answer`, `-confirmed`,
+  said yes to. One the person ends with no file says "No file was given to HOST" in the echo area,
+  kept from agents for a page withheld from them (added 2026-12-20). Each answer runs a `Person` command, `browser-page-answer`, `-confirmed`,
   `-password` or `-file`, which asks the host (`BrowserRequest::PageAnswer`); only an answer from
   the question's own prompt counts, and one that a secret was yanked into is refused.
 - **A file given** is checked on `oso-page-file`: an absolute path to a regular file, neither

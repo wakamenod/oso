@@ -24,6 +24,7 @@
 //!   the chooser ends (`keeps_keys_from`, which `input` asks): by its files, a no, its page's
 //!   close, new document or lost renderer, or a prompt that cannot open. A check that takes too
 //!   long asks for a path again, so none is kept for good.
+//! - A chooser the person ends with no file says so in the echo area.
 //! - An answer counts only from the question's own prompt.
 
 pub(super) mod files;
@@ -35,6 +36,7 @@ use oso_core::editor::BrowserRequest;
 use oso_core::minibuffer::{Kind as PromptKind, PromptId};
 
 use super::super::App;
+use super::Echo;
 use super::names::{host_of, one_line};
 use super::sites::Label;
 use crate::commands::browser::answers::{ANSWER, CONFIRMED, FILE, PASSWORD};
@@ -302,10 +304,26 @@ impl App {
         while self.editor.prompt().is_some_and(|p| p.id() == prompt) {
             self.editor.quit();
         }
-        if self.browser.questions.state.no_room(&question) {
+        let says = self.browser.questions.state.no_room(&question);
+        self.question_then(question.dismissed());
+        // After what the question comes to, as why says more than that no file was given.
+        if says {
             self.editor.echo(label::no_room(who, self.notice_room()));
         }
-        self.question_then(question.dismissed());
+    }
+
+    /// Says that `page`'s chooser ended with no file, as the page may show nothing of it; out of
+    /// what the channel reads for a page withheld from agents.
+    fn say_no_file(&mut self, page: PageId) {
+        let withheld = (self.browser.engine.borrow().pages.iter())
+            .any(|shown| shown.id == Some(page) && shown.withheld);
+        let echo = if withheld {
+            Echo::Withheld
+        } else {
+            Echo::Shown
+        };
+        let said = label::no_file(&self.page_host(page));
+        self.echo_as(echo, self.noticed(&said));
     }
 
     /// Opens a dialog's prompt, its label starting with what [`label::says`] makes of the frame at
@@ -413,6 +431,9 @@ impl App {
             Then::Next(question) => self.browser.questions.state.wait_first(question),
             Then::No(question) => {
                 self.answer_no(&question);
+                if matches!(question.asked, Asked::Files { .. }) {
+                    self.say_no_file(question.page);
+                }
                 self.browser.questions.state.count(&question);
             }
             Then::Files(question) => {

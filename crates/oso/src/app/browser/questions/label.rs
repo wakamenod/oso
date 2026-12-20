@@ -94,10 +94,17 @@ pub(super) fn another(page_host: &str) -> Label {
     label.site(page_host).say("?")
 }
 
+/// What oso says when the chooser of `page_host` ended with no file.
+pub(super) fn no_file(page_host: &str) -> Label {
+    Label::default()
+        .say("No file was given to ")
+        .site(page_host)
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::super::sites::{Label, Room};
-    use super::{another, choose, leave, no_room};
+    use super::{another, choose, leave, no_file, no_room};
     use super::{password, says, source, upload, user_name};
 
     /// The words `label` says are sites.
@@ -192,5 +199,19 @@ mod tests {
         let more = another("bank.example");
         assert_eq!(more.text, "Choose another file to upload to bank.example?");
         assert_eq!(sites(&more), ["bank.example"]);
+    }
+
+    #[test]
+    fn a_chooser_that_ends_with_no_file_names_its_site_whole_or_not_at_all() {
+        let said = no_file("bank.example");
+        let whole = "No file was given to bank.example";
+        assert_eq!(said.text, whole);
+        let row = |columns| Room {
+            columns,
+            wraps: false,
+        };
+        assert_eq!(said.fitted(row(whole.len())), whole);
+        let cut = said.fitted(row(whole.len() - 1));
+        assert_eq!(cut, "No file was given to …");
     }
 }
