@@ -26,7 +26,7 @@ pub(crate) use job::{
 };
 pub use job::{CompletionJob, CompletionReport};
 pub use path::{Name, NameKind, typed_form};
-pub use picked::{Picked, WORD_GAP};
+pub use picked::{Picked, PickedKind, WORD_GAP};
 pub(crate) use query::MAX_INPUT_BYTES;
 pub use query::Query;
 pub use rows::ShownRow;
@@ -86,7 +86,7 @@ impl Candidate {
             annotation,
             hidden_by_input: false,
             mark: None,
-            drawn: picked::Drawn::Plain,
+            drawn: picked::Drawn::default(),
         }
     }
 
@@ -107,7 +107,7 @@ impl Candidate {
             rare: None,
             hidden_by_input: false,
             mark: None,
-            drawn: picked::Drawn::Plain,
+            drawn: picked::Drawn::default(),
         }
     }
 

@@ -291,12 +291,51 @@ fn a_cut_with_a_match_under_it_is_in_the_matchs_tone() {
     assert_eq!(row(""), "");
 }
 
+#[test]
+fn control_and_bidi_characters_take_the_cells_of_the_escapes_drawn() {
+    // The renderer draws each as an escape or a boxed label, so what follows starts past those
+    // cells, and nothing moves or turns round (security.md, T3).
+    let (name, to) = ("a\u{202e}b\n.md", "../\u{2066}c\r\u{1b}");
+    let link = || {
+        Candidate::picked(
+            name,
+            "",
+            Picked::fact(format!("→ {to}")).with_word("missing"),
+        )
+    };
+    let candidates = Candidates::in_given_order(vec![link()].into());
+    assert!(cells_of(name) > name.chars().count() && cells_of(to) > to.chars().count());
+    for columns in 0..100 {
+        let rows = PickedRows::of(&candidates, 18, columns).unwrap();
+        let link = link();
+        let pieces = rows.pieces(&link, &Query::default()).unwrap();
+        let mut end = 0;
+        for piece in &pieces {
+            assert!(piece.column >= end, "{columns}: {pieces:?}");
+            end = piece.column + cells_of(piece.text);
+        }
+        assert!(end <= columns, "{columns}: {pieces:?}");
+        if columns == 99 {
+            assert_eq!(pieces[1].column, cells_of(name) + 2);
+            assert_eq!(
+                pieces
+                    .iter()
+                    .map(|piece| piece.text)
+                    .collect::<String>()
+                    .matches(to)
+                    .count(),
+                1
+            );
+        }
+    }
+}
+
 proptest::proptest! {
     /// A row fits its cells at any width, and in 40 cells or more a match shows on it: what
     /// matched, or the `…` that stands for it (ADR 0330).
     #[test]
     fn prop_a_row_fits_and_shows_that_it_matched(
-        path in "~/([a-z日 ]{1,14}/){0,6}[a-z日·]{1,40}(\\.[a-z]{1,4})?",
+        path in "~/([a-z日 \u{202e}\n]{1,14}/){0,6}[a-z日·\u{202e}\u{200b}\r\t]{1,40}(\\.[a-z]{1,4})?",
         from in 0usize..30,
         input in "&?[a-z日/]{1,3}( &?[a-z]{1,2})?",
         state in proptest::sample::select(vec!["", "●", "%"]),

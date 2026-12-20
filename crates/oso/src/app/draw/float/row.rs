@@ -7,7 +7,7 @@
 
 use std::ops::Range;
 
-use oso_core::complete::{Candidate, ShownRow};
+use oso_core::complete::{Candidate, PickedKind, ShownRow};
 use oso_core::minibuffer::{self, PickedRows, Piece, Tone, cells_of};
 use oso_render::{Face, Span};
 
@@ -159,15 +159,60 @@ pub(super) fn candidate_spans<'a>(
 /// A lock's mark after a file's name, which draws as the image a header's does (ADR 0231).
 const LOCK: &str = "%";
 
-/// The spans of the row of `pieces`, with the spaces between them, and which of them is a lock's
-/// mark (ADR 0330).
-fn piece_spans<'a>(pieces: &[Piece<'a>]) -> (Vec<Span<'a>>, Option<usize>) {
-    let mut spans = Vec::with_capacity(2 * pieces.len());
-    let (mut used, mut lock) = (0, None);
+/// The cells before the names of a list whose rows may have a kind's mark: the mark, which spills
+/// into the cell after it, and a space (ADR 0330).
+const KIND_CELLS: usize = 3;
+
+/// The mark of `kind`, none for a plain file. Its character is never read, as only the image is
+/// drawn: with marks as text, there is none.
+fn kind_mark(kind: PickedKind) -> Option<&'static str> {
+    Some(match kind {
+        PickedKind::File => return None,
+        PickedKind::Directory => "▣",
+        PickedKind::Page => "◍",
+        PickedKind::Terminal => "▥",
+        PickedKind::Session => "▢",
+        PickedKind::List => "▤",
+    })
+}
+
+/// The cells the rows of `candidates` take before their names in `columns` cells: a kind's mark's
+/// where the list has such marks, whichever of its rows show, and not `marks_as_text`.
+fn kind_lead<'c>(
+    mut candidates: impl Iterator<Item = &'c Candidate>,
+    columns: usize,
+    marks_as_text: bool,
+) -> usize {
+    let marked = !marks_as_text && candidates.any(|candidate| candidate.kind().is_some());
+    if marked && columns > KIND_CELLS {
+        KIND_CELLS
+    } else {
+        0
+    }
+}
+
+/// The spans of the row of `pieces` after `lead` cells, where its `mark` is if it has one, with
+/// the spaces between them, and which of them are drawn as images: the mark, and a lock's
+/// (ADR 0330).
+fn piece_spans<'a>(
+    pieces: &[Piece<'a>],
+    (lead, mark): (usize, Option<&'static str>),
+) -> (Vec<Span<'a>>, Vec<usize>) {
+    let mut spans = Vec::with_capacity(2 * pieces.len() + 2);
+    let (mut used, mut images) = (0, Vec::new());
+    let mark = mark.filter(|_| lead > 0);
+    if let Some(text) = mark {
+        images.push(spans.len());
+        spans.push(Span {
+            text,
+            face: Face::CompletionAnnotation,
+        });
+    }
+    push_spaces(&mut spans, lead - mark.map_or(0, cells_of));
     for piece in pieces {
         push_spaces(&mut spans, piece.column.saturating_sub(used));
         if piece.tone == Tone::State && piece.text == LOCK {
-            lock = Some(spans.len());
+            images.push(spans.len());
         }
         spans.push(Span {
             text: piece.text,
@@ -179,7 +224,7 @@ fn piece_spans<'a>(pieces: &[Piece<'a>]) -> (Vec<Span<'a>>, Option<usize>) {
         });
         used = piece.column + cells_of(piece.text);
     }
-    (spans, lock)
+    (spans, images)
 }
 
 /// A float's candidate rows shown, as spans; the marks among them drawn as images, each its row
@@ -206,7 +251,9 @@ impl Parts<'_> {
             .map(|(_, candidate)| (candidate.text(), candidate.binding()));
         let lead = lead_of(candidates.shown(shown.rows).map(|(_, candidate)| candidate));
         let column = annotation_column(named, shown.columns, lead);
-        let picks = PickedRows::of(candidates, shown.rows, shown.columns);
+        let listed = candidates.shown(shown.rows).map(|(_, candidate)| candidate);
+        let before = kind_lead(listed, shown.columns, marks_as_text);
+        let picks = PickedRows::of(candidates, shown.rows, shown.columns - before);
         let mut highlights = Vec::new();
         let mut marks = Vec::new();
         // The candidates' own count, for the search's rows, which a group's title does not take.
@@ -225,8 +272,11 @@ impl Parts<'_> {
                 let pieces =
                     (picks.as_ref()).and_then(|picks| picks.pieces(candidate, candidates.query()));
                 if let Some(pieces) = pieces {
-                    let (spans, lock) = piece_spans(&pieces);
-                    marks.extend(lock.filter(|_| !marks_as_text).map(|span| (row, span)));
+                    let mark = candidate.kind().and_then(kind_mark);
+                    let (spans, images) = piece_spans(&pieces, (before, mark));
+                    if !marks_as_text {
+                        marks.extend(images.into_iter().map(|span| (row, span)));
+                    }
                     return spans;
                 }
                 if !marks_as_text && state_mark(candidate, shown.columns, lead) {
@@ -293,11 +343,13 @@ fn push_text<'a>(spans: &mut Vec<Span<'a>>, text: &'a str, breaks: bool) {
 
 #[cfg(test)]
 mod tests {
-    use oso_core::complete::Candidate;
+    use oso_core::complete::{Candidate, PickedKind};
     use oso_core::minibuffer::{Piece, Tone, cells_of};
     use oso_render::Face;
 
-    use super::{annotation_column, candidate_spans, lead_of, piece_spans};
+    use super::{
+        KIND_CELLS, annotation_column, candidate_spans, kind_lead, kind_mark, lead_of, piece_spans,
+    };
 
     /// The row's text, as its spans draw it.
     fn drawn(candidate: &Candidate, columns: usize, column: usize, lead: usize) -> String {
@@ -361,15 +413,58 @@ mod tests {
             piece(2, "%", Tone::State),
             piece(5, "%", Tone::Fact),
         ];
-        let (spans, lock) = piece_spans(&locked);
+        let (spans, images) = piece_spans(&locked, (0, None));
         let drawn: String = spans.iter().map(|span| span.text).collect();
         assert_eq!(drawn, "% %  %");
-        let before: usize = (spans[..lock.unwrap()].iter())
-            .map(|span| span.text.len())
-            .sum();
-        assert_eq!((before, spans[lock.unwrap()].face), (2, Face::Float));
+        let [lock] = images[..] else {
+            panic!("{images:?}");
+        };
+        let before: usize = spans[..lock].iter().map(|span| span.text.len()).sum();
+        assert_eq!((before, spans[lock].face), (2, Face::Float));
         let modified = [piece(0, "a", Tone::Name), piece(2, "●", Tone::State)];
-        assert_eq!(piece_spans(&modified).1, None);
+        assert!(piece_spans(&modified, (0, None)).1.is_empty());
+    }
+
+    #[test]
+    fn a_kinds_mark_is_an_image_before_names_that_start_in_one_column() {
+        let name = [Piece {
+            column: 0,
+            text: "src/",
+            tone: Tone::Name,
+        }];
+        for (kind, start) in [(PickedKind::Directory, "▣  "), (PickedKind::File, "   ")] {
+            let mark = kind_mark(kind);
+            let (spans, images) = piece_spans(&name, (KIND_CELLS, mark));
+            let drawn: String = spans.iter().map(|span| span.text).collect();
+            assert_eq!(drawn, format!("{start}src/"));
+            assert_eq!(images, mark.map_or(vec![], |_| vec![0]));
+            if mark.is_some() {
+                assert_eq!(spans[0].face, Face::CompletionAnnotation);
+            }
+            // A renderer's mark spills only where the cell after it is a plain space.
+            assert!(spans[1].text.starts_with(' ') || mark.is_none());
+        }
+        use PickedKind::{Directory, List, Page, Session, Terminal};
+        for kind in [Directory, Page, Terminal, Session, List] {
+            let mark = kind_mark(kind).unwrap();
+            let image = oso_render::Sprite::of(mark.chars().next().unwrap());
+            assert!(image.is_some() && cells_of(mark) == 1, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn a_list_has_room_for_marks_whichever_rows_show_and_none_with_marks_as_text() {
+        let file = Candidate::new("a.rs", "", "").of_kind(PickedKind::File);
+        let lead = |columns, text| kind_lead([&file].into_iter(), columns, text);
+        assert_eq!(
+            lead(60, false),
+            KIND_CELLS,
+            "none of the rows shown has a mark"
+        );
+        assert_eq!(lead(60, true), 0);
+        assert_eq!(lead(KIND_CELLS, false), 0);
+        let other = Candidate::new("save-buffer", "C-x C-s", "Save");
+        assert_eq!(kind_lead([&other].into_iter(), 60, false), 0);
     }
 
     #[test]

@@ -14,7 +14,9 @@ use super::completion::CompletionStyle;
 use super::visits::file_identity;
 use crate::buffer::{BufferId, Replacement};
 use crate::complete::path::{self, Found, Name, Plan, Reach, Reached};
-use crate::complete::{Build, Built, Candidate, Picked, WORKER_PAST, listed, matched_part};
+use crate::complete::{
+    Build, Built, Candidate, Picked, PickedKind, WORKER_PAST, listed, matched_part,
+};
 use crate::minibuffer::{PromptError, PromptId};
 
 /// What the host found of a path a row shows, as the row says it (ADR 0330).
@@ -377,7 +379,11 @@ impl Editor {
                 continue;
             };
             if let Some(looked) = list.looks.get(&found.path) {
-                candidates.patch(index, row(found, looked));
+                let row = row(found, looked);
+                // A list of directories alone has no marks, as it holds one kind.
+                let kind = PickedKind::of_name(row.text());
+                let marked = !list.wants_directory;
+                candidates.patch(index, if marked { row.of_kind(kind) } else { row });
             }
         }
     }

@@ -397,7 +397,9 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - A row is the name, then a file's age and, in a third column, its size; a lock after the name of
   one no one may write to; `→ target` for a link, with `· missing` where it leads nowhere; and for
   a directory its name and `/` alone. Where earlier segments match several directories, a row says
-  which one it is in ([ADR 0330](adr/0330-rows-that-pick-a-file-or-a-buffer.md)).
+  which one it is in ([ADR 0330](adr/0330-rows-that-pick-a-file-or-a-buffer.md)). A directory has
+  a folder's mark before its name, and every name starts after the room for one; a prompt that
+  reads a directory has no marks.
 - While what is typed names a directory (nothing after its last `/`), it is selected, as vertico's
   default does: `RET` lists that directory, as dired does, so `C-x C-f RET` lists the buffer's.
   `C-n` goes to the first name, `TAB` puts it in, and typing a name selects the first match.
@@ -612,6 +614,9 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   its open project on, or from `~/`. One with no file says what it is, as `terminal · weather` or
   `web page · not secure`. `&` matches the mode and the whole path, which the row then shows. A
   narrow row cuts the place, then the name, each in its middle, and a page's site never.
+- What is not a plain file has a mark before its name, drawn as an image in the annotation's
+  colour: a listing, a web page, a terminal, a session, or a list or log of oso's. With
+  `[ui] marks = "text"` there is none, and no room kept for one.
 - The list takes the float's width, and the window behind the float shows the selected buffer
   where `RET` would leave it, as consult-buffer does, until `RET` or `C-g`; nothing of that window
   changes before `RET` ([ADR 0232](adr/0232-c-x-b-previews-in-the-window-behind.md)). A buffer

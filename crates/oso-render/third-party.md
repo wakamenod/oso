@@ -44,3 +44,8 @@ Tarball `lucide-static-1.88.0.tgz`, npm integrity
 | `square-check` | ISC | `☑` an option taken where several may be, in an agent's questions float |
 | `arrow-down` | MIT (Feather) | `↓` the rows below a transcript's view |
 | `circle-x` | MIT (Feather's `x-circle`) | `✕` a message that says something failed, on the echo row or in a toast |
+| `folder` | ISC | `▣` a directory, before its name in a list of files or buffers |
+| `globe` | ISC | `◍` a web page, in a list of buffers |
+| `square-terminal` | ISC | `▥` a terminal, in a list of buffers |
+| `message-square` | ISC | `▢` a session, in a list of buffers |
+| `list` | ISC | `▤` a list or a log of oso's, in a list of buffers |

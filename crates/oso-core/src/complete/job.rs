@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::merge::{exact_in, merge_in};
 use super::path::{self, Found, Name, Reached};
-use super::{Candidate, MAX_INPUT_BYTES, Query, offset_u32};
+use super::{Candidate, MAX_INPUT_BYTES, PickedKind, Query, offset_u32};
 use crate::migemo::Table;
 
 /// The most candidates a list builds and matches on the UI thread; a longer one is a job for
@@ -228,10 +228,12 @@ impl Build {
             if index % STOP_EVERY == STOP_EVERY - 1 && stop() {
                 return None;
             }
-            items.push(Candidate::named(
-                found.name.as_str(),
-                found.context.as_str(),
-            ));
+            let item = Candidate::named(found.name.as_str(), found.context.as_str());
+            items.push(if self.directories_only {
+                item
+            } else {
+                item.of_kind(PickedKind::of_name(&found.name))
+            });
         }
         let items: Arc<[Candidate]> = items.into();
         let order = order_of(&items, self.history.iter().map(String::as_str), stop)?;
