@@ -1,10 +1,10 @@
 //! The settings that widen what agents may do, applied at oso's start only (ADR 0135, ADR
-//! 0230, ADR 0293): what a look's changes come to for them, and what is said of it.
+//! 0230, ADR 0293, ADR 0331): what a look's changes come to for them, and what is said of it.
 //!
 //! Must not depend on: winit or the GPU; this only carries out what a look found.
 
 use super::super::App;
-use crate::config::Look;
+use crate::config::{Changes, Look};
 
 impl App {
     /// `[browser] agent_read_sites` on this look, if the launch's or changed: what an agent's
@@ -28,14 +28,16 @@ impl App {
     }
 
     /// What agents may do without asking, applied at oso's start only, so that a session that
-    /// writes the file gains nothing now (ADR 0135, ADR 0230), and what an agent's restart
-    /// compares the file with; and what to say of it.
-    pub(super) fn apply_agents_launch(
-        &mut self,
-        channel_start: bool,
-        (agent_starts, starts_later): (Option<crate::config::AgentStarts>, Option<String>),
-        (agent_restarts, restarts_later): (Option<bool>, Option<String>),
-    ) -> Vec<String> {
+    /// writes the file gains nothing now (ADR 0135, ADR 0230, ADR 0331), and what an agent's
+    /// restart compares the file with; and what to say of it, taken from `changes`.
+    pub(super) fn apply_agents_launch(&mut self, changes: &mut Changes) -> Vec<String> {
+        let channel_start = changes.start_channel;
+        let (agent_starts, starts_later) =
+            (changes.agent_starts, changes.agent_starts_later.take());
+        let (agent_restarts, restarts_later) =
+            (changes.agent_restarts, changes.agent_restarts_later.take());
+        let (removals, removals_later) =
+            (changes.agent_removals, changes.agent_removals_later.take());
         let name = self.configuration.name.clone();
         let mut said = Vec::new();
         if let Some(starts) = agent_starts {
@@ -58,11 +60,19 @@ impl App {
             }
         }
         said.extend(restarts_later);
+        if removals == Some(true) {
+            said.push(format!(
+                "A space's orchestrator removes its space's worktrees not landed without asking, \
+                 saving their uncommitted and untracked files as a patch first, as {name} says"
+            ));
+        }
+        said.extend(removals_later);
         if let Some(starts) = agent_starts {
             self.configuration.launched = crate::config::LaunchOnly {
                 channel_start,
                 starts,
                 restarts: agent_restarts.unwrap_or(false),
+                removes: removals.unwrap_or(false),
                 read_sites: Vec::new(),
             };
         }

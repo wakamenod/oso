@@ -19,6 +19,13 @@
 //! way, its text quoted in a label agents cannot read (ADR 0248); after `y`, a box that holds
 //! other text than the question showed calls the removal off. The agent hears only that the
 //! person was asked, how many drafts they were shown, and their answer.
+//!
+//! With `[sessions] orchestrators_remove_worktrees_without_asking`, as the launch applied it, a
+//! space's orchestrator the person started removes a worktree its own open space holds with no
+//! question, landed or not, uncommitted and untracked files too, which the job saves as a patch
+//! under oso's state directory first (ADR 0331). What asks or refuses above still does; any
+//! other caller is judged as before. The reply and the echo area name the branch kept and the
+//! patch, with its size.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -27,7 +34,6 @@ use serde_json::json;
 
 use super::super::super::App;
 use super::asks::Plan;
-use super::question::details;
 use super::reads::JOB_WITHIN;
 use super::{Caller, Job, Pending, QUESTION_WAITS, shown};
 use crate::channel::{Connection, Reply};
@@ -35,17 +41,19 @@ use crate::git::{TrustedRoot, printable};
 use crate::sessions::hosted::Run;
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
+use crate::sessions::tools::Tool;
 use crate::sessions::tools::close::{SCROLLED_BACK, Standing};
-use crate::sessions::tools::remove::{
-    Drafted, Fate, OTHER_UNNAMED, OTHERS_DETAILS, Other, drafts_details, drafts_said, other_refuses,
-};
-use crate::sessions::tools::{self as rules, Tool};
+use crate::sessions::tools::remove::{Drafted, Fate, OTHER_UNNAMED, Other, other_refuses};
 use crate::sessions::worktree::checks::{self, Check};
 use crate::sessions::worktree::jobs::{self, Asked, Checked, Go, Report};
 
 mod drafts;
+mod saving;
+mod words;
 
 use drafts::{Shown, shown as drafts_shown, still_drafted};
+use saving::{patch_json, saved_said};
+use words::asked_words;
 
 /// The most names of what git ignored a reply gives.
 const NAMES: usize = 20;
@@ -117,10 +125,12 @@ impl App {
         };
         // A session of a space other than the caller's in it, or text in a session's input
         // box: the person is asked, merged or not.
-        let asked = if others.is_empty() && drafts.is_empty() {
-            Asked::Unasked
-        } else {
+        let asked = if !(others.is_empty() && drafts.is_empty()) {
             Asked::Asking
+        } else if self.saves_unasked(caller, &path) {
+            Asked::Saving
+        } else {
+            Asked::Unasked
         };
         let scope = caller.own_space().cloned();
         let acting = caller.acting_at.clone();
@@ -209,7 +219,7 @@ impl App {
         let snapshot = self.worktree_snapshot();
         let unmerged = match &asked {
             Asked::Named { unmerged, .. } => unmerged.clone(),
-            Asked::Unasked | Asked::Asking => None,
+            Asked::Unasked | Asked::Asking | Asked::Saving => None,
         };
         self.worktree_jobs()
             .remove(token, trust, path.clone(), snapshot, asked);
@@ -439,7 +449,7 @@ impl App {
                 pending.answer(reply);
             }
         };
-        let Report::Removed { result, .. } = report else {
+        let Report::Removed { result, saved, .. } = report else {
             return answer(Err("the removal ended unexpectedly".into()));
         };
         // The echo area says how it went.
@@ -454,7 +464,8 @@ impl App {
             Ok(ignored) => {
                 let archived = self.forget_removed_worktree(path);
                 self.editor.message(format!(
-                    "Session {who} removed worktree {place}; its branch is kept{}",
+                    "Session {who} removed worktree {place}; {}{}",
+                    saved_said(saved.as_ref()),
                     super::super::worktrees::archived_note(archived)
                 ));
                 self.agent_log("worktree_remove: removed");
@@ -463,7 +474,7 @@ impl App {
                     .take(NAMES)
                     .map(|name| name.display().to_string())
                     .collect();
-                answer(Ok(json!({
+                let mut reply = json!({
                     "removed": shown(path),
                     "branch_kept": true,
                     "deleted_ignored": names,
@@ -471,58 +482,29 @@ impl App {
                     "archived": archived,
                     "asked": asked,
                     "drafts": drafts,
-                })));
+                });
+                if let Some(saved) = &saved {
+                    reply["branch"] = json!(saved.branch);
+                    reply["patch"] = patch_json(saved);
+                }
+                answer(Ok(reply));
             }
             Err(why) => {
                 self.agent_log("worktree_remove: kept");
-                self.editor.error(format!("Worktree {place} kept: {why}"));
+                let also = saved.as_ref().map_or_else(String::new, |saved| {
+                    format!(
+                        "; its files were saved in {} too",
+                        printable(&shown(&saved.path), 400)
+                    )
+                });
+                self.editor
+                    .error(format!("Worktree {place} kept: {why}{also}"));
                 // A stop's words for the person are not the agent's to act on.
-                answer(Err(format!("kept: {}", jobs::for_agent(&why))));
+                answer(Err(format!("kept: {}{also}", jobs::for_agent(&why))));
             }
         }
         self.relist_if_shown();
     }
-}
-
-/// The question of `caller`'s removal of the worktree at `path`, which `checked` found, with
-/// the sessions of other spaces in it and its sessions' drafts: its label; what the frame
-/// shows if it would cut a label that names sessions of other spaces or drafts, what goes
-/// first and the names last, so that a cut loses names, never a consequence (ADR 0221; ADR
-/// 0220's question alone already puts what `y` does before its names); and what `?` shows.
-fn asked_words(
-    caller: &str,
-    path: &Path,
-    (others, drafted): (&[Other], &[Drafted]),
-    checked: &Checked,
-) -> (String, Option<String>, String) {
-    let place = shown(path);
-    let said = [
-        rules::remove::others_said(others),
-        drafts_said(drafted),
-        (checked.unmerged.as_ref()).map_or_else(String::new, checks::Unmerged::said),
-    ];
-    let label = rules::remove_question(caller, &place, &said);
-    let of_others = if others.is_empty() {
-        ""
-    } else {
-        OTHERS_DETAILS
-    };
-    let of_drafts = drafts_details(drafted);
-    let more = deleted_details(&checked.ignored);
-    let details = details(
-        caller,
-        &label,
-        &format!("{}{of_others}{of_drafts}{more}", rules::REMOVE_DETAILS),
-    );
-    let short = (!others.is_empty() || !drafted.is_empty()).then(|| {
-        rules::remove::remove_question_short(
-            caller,
-            &place,
-            (others, drafted.len()),
-            (checked.unmerged.as_ref()).map(|u| (&*u.words, u.review.len())),
-        )
-    });
-    (label, short, details)
 }
 
 /// The agent's call on the worktree at `path`, by the path's parts, so that `/r/w/` and `/r/w`
@@ -573,27 +555,6 @@ fn still_named(named: &[(SessionId, Fate)], now: &[(SessionId, Other)]) -> Resul
     } else {
         Err(OTHER_UNNAMED.into())
     }
-}
-
-/// What `?` adds of what git ignores in the worktree, which goes with it.
-fn deleted_details(ignored: &[PathBuf]) -> String {
-    if ignored.is_empty() {
-        return String::new();
-    }
-    let names: Vec<String> = (ignored.iter())
-        .take(NAMES)
-        .map(|name| printable(&name.display().to_string(), 80))
-        .collect();
-    let more = ignored.len().saturating_sub(NAMES);
-    let more = if more > 0 {
-        format!(" and {more} more")
-    } else {
-        String::new()
-    };
-    format!(
-        "\n\nWhat git ignores there is deleted with it: {}{more}.",
-        names.join(", ")
-    )
 }
 
 #[cfg(test)]

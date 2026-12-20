@@ -355,7 +355,7 @@ fn a_merged_branch_is_removed_and_kept() {
         merged::merged(&repo, None, &s.facts(), "done", &tip),
         Merged::Ancestor("origin/main".into())
     );
-    checks::remove(&repo, &made.path, &AtomicBool::new(false)).unwrap();
+    checks::remove(&repo, &made.path, &AtomicBool::new(false), false).unwrap();
     assert!(!made.path.exists());
     assert!(
         !s.git(&["branch", "--list", "done"]).is_empty(),
@@ -436,6 +436,7 @@ fn a_removal_past_the_time_limit_is_not_cut_short() {
         &s.repo().with_limit(limit),
         &made.path,
         &AtomicBool::new(false),
+        false,
     )
     .unwrap();
     assert!(started.elapsed() > limit);
@@ -452,7 +453,7 @@ fn git_refuses_a_worktree_that_changed_after_its_checks() {
     let s = Scratch::new("late");
     let made = s.create("late").unwrap();
     fs::write(made.path.join("a.txt"), "changed\n").unwrap();
-    assert!(checks::remove(&s.repo(), &made.path, &AtomicBool::new(false)).is_err());
+    assert!(checks::remove(&s.repo(), &made.path, &AtomicBool::new(false), false).is_err());
     assert!(made.path.join("a.txt").is_file(), "nothing was removed");
 }
 
@@ -542,6 +543,7 @@ mod leftovers;
 mod prepare;
 mod pulls;
 mod registry;
+mod saving;
 mod stop;
 mod ties;
 mod unmerged;

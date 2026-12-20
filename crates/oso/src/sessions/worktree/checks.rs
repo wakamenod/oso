@@ -305,6 +305,22 @@ pub enum Depth {
     Local,
     /// In ADR 0121's order, stopping at the first check that fails, for a removal.
     UntilRefused,
+    /// As [`Depth::UntilRefused`], but uncommitted and untracked files do not refuse (check
+    /// 2): an orchestrator's removal the person's configuration lets go unasked saves them as a
+    /// patch first (ADR 0331).
+    Saving,
+}
+
+impl Depth {
+    /// Whether it stops at the first check that fails: a removal's.
+    fn until_refused(self) -> bool {
+        self != Depth::Local
+    }
+
+    /// Whether uncommitted and untracked files let the removal go on, as it saves them.
+    fn saves(self) -> bool {
+        self == Depth::Saving
+    }
 }
 
 /// Looks at the linked worktree `listed` of `repo`, with what the job read of the repository
@@ -336,12 +352,13 @@ pub fn look(
         forecast: None,
     };
     let git = repo.in_worktree(&looked.listed.path);
-    let stop = |looked: &Looked| depth == Depth::UntilRefused && first(looked, held).is_some();
+    let stop =
+        |looked: &Looked| depth.until_refused() && first_at(looked, held, depth.saves()).is_some();
     if looked.linked.is_ok() && git.is_none() {
         looked.linked = Err("its .git does not name this repository back".to_owned());
     }
     // Check 1 first: what only the UI thread holds is checks 3 and 4, after check 2.
-    if depth == Depth::UntilRefused && looked.linked.is_err() {
+    if depth.until_refused() && looked.linked.is_err() {
         return looked;
     }
     if let Some(git) = &git {
@@ -387,7 +404,7 @@ pub fn look(
     // A removal's judgment is noted where it is made, before its question's words.
     looked.merged = Some(match depth {
         Depth::Local => merged.noted(facts.fetch_failed.as_deref()),
-        Depth::UntilRefused => merged,
+        Depth::UntilRefused | Depth::Saving => merged,
     });
     looked
 }
@@ -425,6 +442,12 @@ fn linked(repo: &Repo, listed: &ListedWorktree) -> Result<(), String> {
 /// The first check that does not hold, in ADR 0121's order, from what is known so far: a fact
 /// not looked at yet does not refuse here, so a removal asks for every fact first.
 pub fn first(looked: &Looked, held: &Held) -> Option<Check> {
+    first_at(looked, held, false)
+}
+
+/// [`first`], where uncommitted and untracked files do not refuse if `saves`: the removal saves
+/// them as a patch first (ADR 0331).
+fn first_at(looked: &Looked, held: &Held, saves: bool) -> Option<Check> {
     if looked.removing {
         return Some(Check::Removing);
     }
@@ -433,6 +456,7 @@ pub fn first(looked: &Looked, held: &Held) -> Option<Check> {
     }
     if let Some(status) = looked.status
         && (status.changed > 0 || status.untracked > 0)
+        && !saves
     {
         return Some(Check::Dirty(status));
     }
@@ -483,7 +507,17 @@ pub fn held_refusal(held: &Held) -> Option<Check> {
 /// Whether every check holds: each fact was read, and none refuses. A branch not known to have
 /// landed is [`Removal::Unmerged`], naming the sessions ready for review that `held` holds.
 pub fn removable(looked: &Looked, held: &Held) -> Result<Removal, Check> {
-    if let Some(check) = first(looked, held) {
+    removable_at(looked, held, Depth::UntilRefused)
+}
+
+/// [`removable`], at `depth`: a [`Depth::Saving`] removal takes uncommitted and untracked
+/// files, which it saves first (ADR 0331).
+///
+/// # Errors
+///
+/// The first check that does not hold.
+pub fn removable_at(looked: &Looked, held: &Held, depth: Depth) -> Result<Removal, Check> {
+    if let Some(check) = first_at(looked, held, depth.saves()) {
         return Err(check);
     }
     if looked.status.is_none() {
@@ -500,8 +534,11 @@ pub fn removable(looked: &Looked, held: &Held) -> Result<Removal, Check> {
         .ok_or_else(|| Check::NotMerged("not known to be merged".to_owned()))
 }
 
-/// Removes the linked worktree at `path` with `git worktree remove`, never `--force`: git
-/// itself refuses one that has changes by then. Its branch is kept.
+/// Removes the linked worktree at `path` with `git worktree remove`, without `--force` unless
+/// `force`: git itself then refuses one that has changes by then. Only a removal that saved
+/// the worktree's uncommitted and untracked files as a patch just before passes `force` (ADR
+/// 0331); one `--force` still refuses a locked worktree, which check 1 refuses first anyway.
+/// Its branch is kept.
 ///
 /// git runs with no time limit, in a session of its own with no controlling terminal, so a
 /// filter that opens the terminal fails instead of stopping. Once it runs, every check has held
@@ -513,11 +550,16 @@ pub fn removable(looked: &Looked, held: &Held) -> Result<Removal, Check> {
 /// # Errors
 ///
 /// What git said.
-pub fn remove(repo: &Repo, path: &Path, stop: &AtomicBool) -> Result<(), String> {
+pub fn remove(repo: &Repo, path: &Path, stop: &AtomicBool, force: bool) -> Result<(), String> {
     let Some(path) = path.to_str() else {
         return Err("its path is not UTF-8".to_owned());
     };
-    let args = ["worktree", "remove", "--", path].map(OsStr::new);
+    let args: &[&str] = if force {
+        &["worktree", "remove", "--force", "--", path]
+    } else {
+        &["worktree", "remove", "--", path]
+    };
+    let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
     let git = repo.git().detached();
     let out = (git.run_long(&args, &[], None, stop)).map_err(|e| said(&e))?;
     if out.status.success() {

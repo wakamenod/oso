@@ -24,6 +24,13 @@ pub struct Status {
     pub untracked: usize,
 }
 
+impl Status {
+    /// Whether any file is uncommitted or untracked.
+    pub fn dirty(self) -> bool {
+        self.changed > 0 || self.untracked > 0
+    }
+}
+
 /// One entry of `git status --porcelain -z`.
 struct Entry<'a> {
     code: [u8; 2],

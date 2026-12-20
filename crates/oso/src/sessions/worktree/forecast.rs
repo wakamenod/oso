@@ -274,13 +274,7 @@ pub fn merge_tree(
     landed: &str,
     tip: &str,
 ) -> Result<Conflicts, String> {
-    let ours = repo.main().join(".git").join("objects");
-    let ours = for_git(&ours).into_os_string();
-    let separator = if cfg!(windows) { ';' } else { ':' };
-    let text = ours.to_string_lossy();
-    if text.contains(separator) || text.starts_with('"') {
-        return Err("its repository's path cannot be given to git as an alternate".to_owned());
-    }
+    let ours = alternate(repo)?;
     std::fs::create_dir(objects)
         .map_err(|e| format!("cannot make oso's directory for git's objects: {e}"))?;
     let own: OsString = for_git(objects).into_os_string();
@@ -317,6 +311,23 @@ pub fn merge_tree(
     }
 }
 
+/// The repository's own objects, as `GIT_ALTERNATE_OBJECT_DIRECTORIES` takes them, for a run
+/// whose objects go to a directory of oso's: a path git would split or unquote is refused.
+///
+/// # Errors
+///
+/// Why it cannot be given to git.
+pub(super) fn alternate(repo: &Repo) -> Result<OsString, String> {
+    let ours = repo.main().join(".git").join("objects");
+    let ours = for_git(&ours).into_os_string();
+    let separator = if cfg!(windows) { ';' } else { ':' };
+    let text = ours.to_string_lossy();
+    if text.contains(separator) || text.starts_with('"') {
+        return Err("its repository's path cannot be given to git as an alternate".to_owned());
+    }
+    Ok(ours)
+}
+
 /// The conflicted files of what `merge-tree --write-tree --name-only -z --no-messages` wrote:
 /// the tree's id, then each conflicted file's name, each ended by a NUL.
 fn conflicted(out: &[u8]) -> Conflicts {
@@ -340,7 +351,7 @@ fn conflicted(out: &[u8]) -> Conflicts {
 
 /// Removes what an earlier oso left in `scratch`: its runs' directories, which another process
 /// id names.
-fn clear_left(scratch: &Path) {
+pub(super) fn clear_left(scratch: &Path) {
     let ours = format!("{}-", std::process::id());
     let Ok(entries) = std::fs::read_dir(scratch) else {
         return;

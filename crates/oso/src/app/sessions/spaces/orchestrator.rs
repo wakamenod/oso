@@ -8,7 +8,7 @@ use std::path::Path;
 
 use crate::app::App;
 use crate::app::sessions::hosting::{Begin, Then};
-use crate::sessions::spaces::orchestrator::{Repository, TEXT, header};
+use crate::sessions::spaces::orchestrator::{REMOVES_UNASKED, Repository, TEXT, header};
 use crate::sessions::spaces::stored::{now_ms, same};
 use crate::sessions::spaces::{Member, SpaceId};
 use crate::sessions::start::SpaceStart;
@@ -290,7 +290,13 @@ impl App {
             .filter(|member| self.trusts(member))
             .cloned()
             .collect();
-        let prompt = format!("{TEXT}{}", header(stored, &repositories));
+        // Applied at oso's start only, as the removal itself judges it (ADR 0331).
+        let removes = if self.configuration.launched.removes {
+            REMOVES_UNASKED
+        } else {
+            ""
+        };
+        let prompt = format!("{TEXT}{}{removes}", header(stored, &repositories));
         let instructions = self.hosting.state_directory().map(|state| {
             crate::sessions::spaces::probe::instructions_path(&state, stored.id.as_str())
         });

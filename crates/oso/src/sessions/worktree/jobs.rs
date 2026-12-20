@@ -29,7 +29,9 @@ use super::forecast::{self, Forecast};
 use super::git::{Repo, said};
 use super::landing::{Due, Fetches, Landing};
 use super::merged::Merged;
+use super::patch::Saved;
 use super::pool::Pool;
+use super::porcelain::Status;
 use super::prepare::{self, Prepare, Prepared};
 use crate::git::Gh;
 use crate::git::MAX_SHORT;
@@ -191,6 +193,8 @@ pub enum Report {
         token: u64,
         path: PathBuf,
         result: Result<Vec<PathBuf>, String>,
+        /// The patch a [`Asked::Saving`] removal saved its files in, if any (ADR 0331).
+        saved: Option<Saved>,
     },
     /// A listing ended: every row and every answer of `gh` came. It follows every listing
     /// job that reached its repository, a stopped one too; one that could not open the
@@ -238,6 +242,10 @@ pub struct Checked {
     pub ignored: Vec<PathBuf>,
     /// Its branch, if it is not known to be merged: only the person's `y` removes it.
     pub unmerged: Option<Unmerged>,
+    /// Its uncommitted and untracked files: none but for a [`Asked::Saving`] one (ADR 0331).
+    pub status: Status,
+    /// Its branch, as git lists it.
+    pub branch: Option<String>,
 }
 
 /// How a removal was asked for.
@@ -259,6 +267,9 @@ pub enum Asked {
     /// ends with [`Report::Checked`] once every check holds, unlike [`Asked::Unasked`], which
     /// ends so only for a branch not merged.
     Asking,
+    /// An orchestrator's unasked removal of its space's worktree (ADR 0331): landed or not, its
+    /// uncommitted and untracked files saved as a patch first, or refused as check 2 refuses.
+    Saving,
 }
 
 /// The jobs, run on a pool of their own.
@@ -448,7 +459,7 @@ impl Jobs {
                         repo,
                         &reading,
                         registry.as_deref(),
-                        (&path, &snapshot),
+                        (&path, &snapshot, Depth::UntilRefused),
                         send,
                     )
                 };
@@ -519,7 +530,7 @@ fn check(
     repo: &Repo,
     reading: &Reading,
     registry: Option<&Path>,
-    (path, snapshot): (&Path, &Snapshot),
+    (path, snapshot, depth): (&Path, &Snapshot, Depth),
     send: &dyn Fn(Report),
 ) -> Result<Checked, Check> {
     let listed = repo.worktrees().map_err(Check::Unknown)?;
@@ -537,7 +548,7 @@ fn check(
     let held = snapshot.held(&listed.path, (&facts.hosted_idle, &facts.hosted_shell));
     let look = |facts: &RepoFacts| {
         let listed = listed.clone();
-        checks::look(repo, gh.as_ref(), facts, listed, &held, Depth::UntilRefused)
+        checks::look(repo, gh.as_ref(), facts, listed, &held, depth)
     };
     let mut looked = look(&facts);
     let hosted = (&snapshot.hosted[..], registry);
@@ -547,7 +558,7 @@ fn check(
         facts = fresh;
         looked = look(&facts);
     }
-    let unmerged = match checks::removable(&looked, &held)? {
+    let unmerged = match checks::removable_at(&looked, &held, depth)? {
         Removal::Merged => None,
         Removal::Unmerged(unmerged) => Some(unmerged),
     };
@@ -567,6 +578,9 @@ fn check(
     Ok(Checked {
         ignored: looked.ignored,
         unmerged,
+        // Only a saving removal gets past check 2 with any.
+        status: looked.status.unwrap_or_default(),
+        branch: looked.listed.branch,
     })
 }
 

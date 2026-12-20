@@ -57,6 +57,12 @@ pub struct Changes {
     /// What to say of `[sessions] agents_restart_without_asking`: not applied, or applying
     /// from the next start.
     pub agent_restarts_later: Option<String>,
+    /// Whether a space's orchestrator removes its space's worktrees not landed without asking,
+    /// from the launch's look only (ADR 0331).
+    pub agent_removals: Option<bool>,
+    /// What to say of `[sessions] orchestrators_remove_worktrees_without_asking`: not applied,
+    /// or applying from the next start.
+    pub agent_removals_later: Option<String>,
     /// Whether oso starts with spaces off, from the launch's look only (ADR 0194).
     pub spaces_off: bool,
     /// What to say of a changed `[spaces] enabled`, which applies from the next start.
@@ -394,7 +400,26 @@ impl InForce {
             })
         };
         let (agent_starts, agent_starts_later) = self.agent_starts(before, look, name);
-        let (agent_restarts, agent_restarts_later) = self.agent_restarts(before, look, name);
+        let (agent_restarts, agent_restarts_later) = launch_switch(
+            "[sessions] agents_restart_without_asking",
+            (
+                self.sessions.agents_restart_without_asking,
+                before.sessions.agents_restart_without_asking,
+            ),
+            look,
+            name,
+        );
+        let (agent_removals, agent_removals_later) = launch_switch(
+            "[sessions] orchestrators_remove_worktrees_without_asking",
+            (
+                self.sessions.orchestrators_remove_worktrees_without_asking,
+                before
+                    .sessions
+                    .orchestrators_remove_worktrees_without_asking,
+            ),
+            look,
+            name,
+        );
         let (read_sites, read_sites_refused) = self.read_sites(before, look, name);
         // The state at oso's start; a later change never switches the frame under the person,
         // and a restart's state carries its own (ADR 0194).
@@ -418,6 +443,8 @@ impl InForce {
             agent_starts_later,
             agent_restarts,
             agent_restarts_later,
+            agent_removals,
+            agent_removals_later,
             spaces_off,
             spaces_later,
             read_sites,
@@ -446,32 +473,6 @@ impl InForce {
             return (Some(now.clone()), None);
         }
         ((*now != before.agent_read_sites).then(|| now.clone()), None)
-    }
-
-    /// Whether agents restart oso without asking, decided at the launch's look only and never
-    /// from a file a group can change, as [`InForce::agent_starts`] decides starts (ADR 0230).
-    fn agent_restarts(
-        &self,
-        before: &Self,
-        look: Look,
-        name: &str,
-    ) -> (Option<bool>, Option<String>) {
-        let key = "[sessions] agents_restart_without_asking";
-        let (now, then) = (
-            self.sessions.agents_restart_without_asking,
-            before.sessions.agents_restart_without_asking,
-        );
-        if look.launch {
-            if now && look.group_writes {
-                let refused =
-                    format!("{name}: {key} not applied: other users in a group can change it");
-                return (Some(false), Some(refused));
-            }
-            return (Some(now), None);
-        }
-        let later =
-            (now != then).then(|| format!("{name}: {key} = {now} applies from the next start"));
-        (None, later)
     }
 
     /// Whether agents start sessions without asking, decided at the launch's look only and
@@ -525,6 +526,28 @@ impl InForce {
             line_numbers: pick(now.line_numbers, then.line_numbers, current.line_numbers),
         }
     }
+}
+
+/// A switch that widens what agents may do, `key` as `config.toml` spells it, `now` and `then`
+/// before: decided at the launch's look only and never from a file a group can change, as
+/// [`InForce::agent_starts`] decides starts; a later change says it applies from the next start
+/// (ADR 0230, ADR 0331). `name` is the file's.
+fn launch_switch(
+    key: &str,
+    (now, then): (bool, bool),
+    look: Look,
+    name: &str,
+) -> (Option<bool>, Option<String>) {
+    if look.launch {
+        if now && look.group_writes {
+            let refused =
+                format!("{name}: {key} not applied: other users in a group can change it");
+            return (Some(false), Some(refused));
+        }
+        return (Some(now), None);
+    }
+    let later = (now != then).then(|| format!("{name}: {key} = {now} applies from the next start"));
+    (None, later)
 }
 
 #[cfg(test)]
@@ -760,6 +783,8 @@ mod tests {
             agent_starts_later: None,
             agent_restarts: None,
             agent_restarts_later: None,
+            agent_removals: None,
+            agent_removals_later: None,
             spaces_off: false,
             spaces_later: None,
             read_sites: None,
@@ -775,6 +800,7 @@ mod tests {
             Changes {
                 agent_starts: off,
                 agent_restarts: Some(false),
+                agent_removals: Some(false),
                 read_sites: Some(Vec::new()),
                 ..none
             }
@@ -923,6 +949,42 @@ mod tests {
             Some(
                 "config.toml: [sessions] agents_restart_without_asking not applied: other \
                  users in a group can change it"
+            )
+        );
+    }
+
+    #[test]
+    fn orchestrator_removals_only_from_the_launch_and_never_from_a_group_s_file() {
+        let off = InForce::compiled(THEMES);
+        let mut on = off.clone();
+        on.sessions.orchestrators_remove_worktrees_without_asking = true;
+        let launch = changes(&on, &off, LAUNCH);
+        assert_eq!(
+            (launch.agent_removals, launch.agent_removals_later),
+            (Some(true), None)
+        );
+        // A later look changes nothing in this oso, and says when it will.
+        let later = changes(&on, &off, LATER);
+        assert_eq!(later.agent_removals, None);
+        assert_eq!(
+            later.agent_removals_later.as_deref(),
+            Some(
+                "config.toml: [sessions] orchestrators_remove_worktrees_without_asking = true \
+                 applies from the next start"
+            )
+        );
+        assert_eq!(changes(&on, &on, LATER).agent_removals_later, None);
+        let group = Look {
+            group_writes: true,
+            ..LAUNCH
+        };
+        let group = changes(&on, &off, group);
+        assert_eq!(group.agent_removals, Some(false), "a group's file");
+        assert_eq!(
+            group.agent_removals_later.as_deref(),
+            Some(
+                "config.toml: [sessions] orchestrators_remove_worktrees_without_asking not \
+                 applied: other users in a group can change it"
             )
         );
     }

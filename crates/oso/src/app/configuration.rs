@@ -451,7 +451,7 @@ impl App {
     fn apply_settings(&mut self, settings: &Settings, look: Look) -> Vec<String> {
         let configuration = &mut self.configuration;
         let now = InForce::of(settings, &configuration.names);
-        let changes = now.changes(
+        let mut changes = now.changes(
             &configuration.in_force,
             self.editor.visual_aids(),
             look,
@@ -501,6 +501,7 @@ impl App {
         // configured pair is set after it, on every look.
         if let Some(index) = changes
             .theme
+            .take()
             .and_then(|name| configuration.theme_index(&name))
         {
             self.editor.set_themes(self.themes.clone(), index);
@@ -526,13 +527,10 @@ impl App {
             let name = self.configuration.name.clone();
             self.start_agent_channel_as_configured(&name);
         }
+        let agents = self.apply_agents_launch(&mut changes);
         let mut said: Vec<String> = changes.later.into_iter().collect();
         said.extend(stand_in_refused);
-        said.extend(self.apply_agents_launch(
-            changes.start_channel,
-            (changes.agent_starts, changes.agent_starts_later),
-            (changes.agent_restarts, changes.agent_restarts_later),
-        ));
+        said.extend(agents);
         // Only at oso's start: a reload never switches the frame under the person (ADR 0194).
         if changes.spaces_off {
             self.start_spaces_off();

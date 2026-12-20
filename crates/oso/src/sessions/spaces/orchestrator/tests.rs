@@ -8,9 +8,9 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use super::{
-    MAX_BRIEF_SESSIONS, MAX_INSTRUCTIONS, MAX_TAKEOVER, Repository, TEXT, check_before_start,
-    earlier_name, header, instructions_section, is_earlier_name, next_earlier, read_instructions,
-    still_there, takeover_brief,
+    MAX_BRIEF_SESSIONS, MAX_INSTRUCTIONS, MAX_TAKEOVER, REMOVES_UNASKED, Repository, TEXT,
+    check_before_start, earlier_name, header, instructions_section, is_earlier_name, next_earlier,
+    read_instructions, still_there, takeover_brief,
 };
 use crate::sessions::spaces::dir::{self, Refusal};
 use crate::sessions::spaces::{Member, SpaceId, Stored};
@@ -138,6 +138,16 @@ fn the_text_lets_the_orchestrator_push_and_remove_an_unmerged_worktree_only_when
     assert!(!TEXT.contains("Never approve"));
     // Reviewers still must not push.
     assert!(TEXT.contains("must not edit, commit or push"));
+}
+
+#[test]
+fn the_header_s_line_for_unasked_removals_says_what_is_kept_and_when_to_remove() {
+    // ADR 0331: added only when the person's setting is on; the text points to it.
+    assert!(TEXT.contains("unless this space's header says otherwise"));
+    assert!(REMOVES_UNASKED.contains("without asking them"));
+    assert!(REMOVES_UNASKED.contains("as a patch first and keeps the branch"));
+    assert!(REMOVES_UNASKED.contains("never one a worker still needs"));
+    assert!(REMOVES_UNASKED.contains("where its patch is"));
 }
 
 #[test]

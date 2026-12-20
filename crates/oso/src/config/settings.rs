@@ -108,6 +108,9 @@ pub struct Sessions {
     /// newly installed build with no question (ADR 0230). Off unless set; applies from oso's
     /// start.
     pub agents_restart_without_asking: bool,
+    /// `orchestrators_remove_worktrees_without_asking` (ADR 0331): an orchestrator the person
+    /// started removes its space's unlanded worktrees unasked, after a patch. Off; from start.
+    pub orchestrators_remove_worktrees_without_asking: bool,
     /// `mode = "tui"`: a new session hosts Claude Code's TUI in a terminal; unless set, or
     /// `"native"`, a new session in a trusted project runs `claude -p`, shown in oso's own rows
     /// (ADR 0165, part 4e).
@@ -373,6 +376,11 @@ pub(super) fn sessions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Sessi
                 let key = "agents_restart_without_asking";
                 if let Some(on) = switch(value, "[sessions]", key, found) {
                     sessions.agents_restart_without_asking = on;
+                }
+            }
+            key @ "orchestrators_remove_worktrees_without_asking" => {
+                if let Some(on) = switch(value, "[sessions]", key, found) {
+                    sessions.orchestrators_remove_worktrees_without_asking = on;
                 }
             }
             "mode" => sessions.tui = super::session_mode::tui(value, found),
