@@ -141,6 +141,10 @@ fn a_space_of_four_repositories_is_read_and_one_not_added_leaves_the_list_open()
 
     // An address adds it, its repository called otherwise in the space.
     add(&mut app, "https://github.com/O/api-server/pull/30/files");
+    // Before any key: what is said of an add takes the place of what `w` answered.
+    app.wait_for("#30 added", |state| {
+        state["echo"] == "Added PR #30: the space waits on it too"
+    });
     rows_until(&mut app, "#30", &["o/api-server#30"]);
     let views = asked_until(&bin, "| pr view 30 ", 1);
     assert!(
