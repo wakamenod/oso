@@ -13,6 +13,7 @@ use std::io;
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
+use oso_core::editor::Editor;
 use oso_core::rope::Rope;
 use oso_platform::process::pty::Size;
 use oso_term::{Adopt, Encoding, Terminal};
@@ -99,7 +100,7 @@ impl App {
         if let Some(buffer) = self.host_carried_session(terminal) {
             return buffer;
         }
-        let buffer = self.editor.add_terminal_buffer(&terminal.name);
+        let buffer = buffer_where_started(&mut self.editor, terminal);
         // One whose session did not come back still runs its `claude`: `terminal` never
         // switches to it (ADR 0156).
         // A floating terminal's comes back as one, each of them (ADR 0202, ADR 0297); its side
@@ -111,6 +112,11 @@ impl App {
             self.terminals.map.add_shell(buffer);
         } else {
             self.terminals.map.add(buffer);
+        }
+        // Its shell may have moved since it started, so `C-~` always types its `cd`, even to
+        // where it started (ADR 0202).
+        if let Some(hosted) = self.terminals.map.get_mut(buffer) {
+            hosted.cd_asked = true;
         }
         buffer
     }
@@ -282,5 +288,93 @@ impl App {
     /// pinned to one of them (ADR 0121; the author's choice).
     fn write_follows(&self) {
         crate::channel::mcp::write_follows(&self.handover.follows);
+    }
+}
+
+/// The buffer a carried `terminal` comes back in, unless a session took it back, standing where
+/// it started, or where the session that did not come back ran, as before the restart (ADR 0141): a
+/// new buffer takes the directory of the one in front here, which says nothing of it, so only a
+/// state from before leaves it that.
+fn buffer_where_started(editor: &mut Editor, terminal: &TerminalState) -> BufferId {
+    let buffer = editor.add_terminal_buffer(&terminal.name);
+    let session = (terminal.session.as_ref()).map(|session| &session.directory);
+    if let Some(directory) = terminal.directory.as_ref().or(session) {
+        editor.set_buffer_directory(buffer, directory.clone());
+    }
+    buffer
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::{Path, PathBuf};
+
+    use oso_core::editor::Editor;
+
+    use super::buffer_where_started;
+    use crate::carry::terminals::{SessionState, TerminalState};
+
+    /// An absolute path on this system.
+    fn at(name: &str) -> PathBuf {
+        Path::new(if cfg!(windows) { r"C:\w" } else { "/w" }).join(name)
+    }
+
+    fn carried(directory: Option<PathBuf>) -> TerminalState {
+        TerminalState {
+            item: 0,
+            snapshot: true,
+            name: "*float-terminal*".to_owned(),
+            rows: 24,
+            columns: 80,
+            pid: Some(4200),
+            started: None,
+            agent_reads: false,
+            char_mode: false,
+            session: None,
+            shell: Some(true),
+            float: true,
+            float_side: None,
+            directory,
+        }
+    }
+
+    #[test]
+    fn a_carried_terminal_stands_where_it_started_and_not_where_the_buffer_in_front_does() {
+        let mut editor = Editor::default();
+        let front = editor.add_listing(at("notes"));
+        editor.show(front);
+        let id = buffer_where_started(&mut editor, &carried(Some(at("oso/src"))));
+        assert_eq!(
+            editor.buffer(id).unwrap().directory(),
+            Some(&*at("oso/src"))
+        );
+        assert_eq!(editor.default_directory(id), at("oso/src"));
+        // A state from before says none: it stands where the buffer in front does, as ever.
+        let old = buffer_where_started(&mut editor, &carried(None));
+        assert_eq!(editor.default_directory(old), at("notes"));
+    }
+
+    #[test]
+    fn a_terminal_whose_session_did_not_come_back_stands_where_the_session_ran() {
+        let mut editor = Editor::default();
+        let front = editor.add_listing(at("notes"));
+        editor.show(front);
+        let terminal = TerminalState {
+            session: Some(SessionState {
+                id: "0123abcd-0123-4567-89ab-0123456789ab".to_owned(),
+                name: "work".to_owned(),
+                directory: at("oso"),
+                root: None,
+                parent: None,
+                origin: None,
+                baseline: None,
+                pinned: false,
+                changed: 0,
+                launched_as: None,
+                bridge: None,
+            }),
+            ..carried(None)
+        };
+        let id = buffer_where_started(&mut editor, &terminal);
+        assert_eq!(editor.default_directory(id), at("oso"));
     }
 }

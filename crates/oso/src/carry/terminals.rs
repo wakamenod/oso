@@ -51,6 +51,9 @@ pub struct TerminalState {
     /// The side a floating terminal belongs to, by its key (ADR 0297): a space's id, `plain`
     /// or `none`. None in a state from before, or one too long to be a side's key.
     pub float_side: Option<String>,
+    /// Where it started (ADR 0141), for one that hosts no session, which says its own: never
+    /// what its program said. None in a state from before.
+    pub directory: Option<PathBuf>,
 }
 
 impl TerminalState {
@@ -128,6 +131,8 @@ pub fn entry(terminal: &TerminalState) -> Result<Value, String> {
         "shell": terminal.shell,
         "float": terminal.float,
         "float_side": terminal.float_side,
+        // One that is not UTF-8 goes as none, as a hint does: it never keeps a restart back.
+        "directory": terminal.directory.as_deref().and_then(std::path::Path::to_str),
     }))
 }
 
@@ -227,6 +232,12 @@ fn parse_entry(entry: &Map<String, Value>, items: &mut Items) -> Result<Terminal
         float_side: (entry.get("float_side").and_then(Value::as_str))
             .filter(|key| key.len() <= MAX_SIDE_KEY)
             .map(str::to_owned),
+        // Nor this: a terminal with none stands where the buffer in front does, as before it was
+        // carried.
+        directory: (entry.get("directory").and_then(Value::as_str))
+            .filter(|path| path.len() <= MAX_TEXT)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute()),
     })
 }
 
@@ -409,6 +420,7 @@ mod tests {
             shell,
             float: false,
             float_side: None,
+            directory: (!session).then(|| absolute("/work/notes").into()),
         }
     }
 
@@ -507,6 +519,26 @@ mod tests {
             entry["float_side"] = odd;
             assert_eq!(parsed(json!([entry.clone()])).unwrap()[0].float_side, None);
         }
+    }
+
+    /// Where a terminal started reads back (ADR 0141); a state from before gives none, and so
+    /// does one that is no absolute path, or too long, which refuses nothing.
+    #[test]
+    fn where_a_terminal_started_reads_back_and_refuses_nothing() {
+        let written = terminal(false);
+        let mut entry = entry(&written).unwrap();
+        assert_eq!(parsed(json!([entry.clone()])).unwrap(), vec![written]);
+        for odd in [
+            json!(3),
+            json!("work/notes"),
+            json!(absolute(&format!("/{}", "x".repeat(5000)))),
+            json!(null),
+        ] {
+            entry["directory"] = odd;
+            assert_eq!(parsed(json!([entry.clone()])).unwrap()[0].directory, None);
+        }
+        entry.as_object_mut().unwrap().remove("directory");
+        assert_eq!(parsed(json!([entry])).unwrap()[0].directory, None);
     }
 
     #[test]

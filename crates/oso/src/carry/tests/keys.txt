@@ -43,7 +43,9 @@ reviews[].scope: base baseline from kind number revision to
 # text_size, the size zoomed to, with no bump: it is how the text looks and guards nothing. An
 # older build draws the configured size instead (ADR 0324).
 state: agent_restarts area areas buffers electric_indent electric_pair export float_at float_last follows font_lock frame generation histories icons items kills layout native_carried native_drafts native_remote_off native_resumes native_windows order pending_keys pid reviews selected spaces terminals text_size theme version visual_aids wakes windows
-terminals[]: agent_reads char_mode columns encoding float float_side item name pid rows session shell started
+# terminals[].directory, where a terminal with no session started, with no bump: it guards nothing
+# agents may see, and an older build that ignores it has the terminal stand where it did before.
+terminals[]: agent_reads char_mode columns directory encoding float float_side item name pid rows session shell started
 terminals[].session: baseline bridge changed directory id launched_as name origin parent pinned root
 terminals[].session.bridge: pid started
 visual_aids: current_line flash line_numbers whitespace
