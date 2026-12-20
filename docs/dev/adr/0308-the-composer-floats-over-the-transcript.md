@@ -538,7 +538,8 @@ What holds now:
   point is.
 - **In a narrow window no answer key is left out:** the words get fewer, then the line takes two or
   three rows, what asks in the first. At a width it has as many rows whatever it says, so that
-  reading a call never moves the rows read.
+  reading a call never moves the rows read. What was read stays at every width, as `y` allows nothing
+  before all of it was: it gets fewer words, `34/202 read`, then takes cells of the tool's name.
 - **What is under the float is not read.** The line's rows are the float's, so a call's rows under
   them, or under a draft of any height, do not count until they were in view above it.
 - **With no room for the float and the whole line,** the float hides and the line is carved from the

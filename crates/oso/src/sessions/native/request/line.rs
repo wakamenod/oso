@@ -11,6 +11,8 @@
 //!   [`Reading::allows`] and [`Reading::may_ask`], as this does.
 //! - Where they do not fit a row they take fewer words, then more rows: none is left out. A line has as
 //!   many rows at a width whatever it says, so that what it says never moves what it is said of.
+//! - What was read is never left out, as `y` allows nothing before all of it was: where it does not fit
+//!   beside the tool's name it takes fewer words, then cells of the name.
 
 use oso_core::minibuffer::cells_of;
 
@@ -160,16 +162,18 @@ pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line 
         Key::Unread => reading.may_ask(),
         _ => true,
     };
-    let widest = widest(block, reading.count(), room);
+    let of = reading.count();
+    let short = cells_of(&few(block)) + GAP + widest(block, of, false) > room;
+    let widest = widest(block, of, short).min(room);
     let most = STATES.map(|keys| rows(block, keys, (widest, &|_| true), (room, 1)).len());
     let most = most.into_iter().max().unwrap_or(1);
     let mut rows = rows(block, keys, (widest, &lit), (room, most));
     rows.resize(rows.len().max(most), Pieces::new());
     // Beside what asks, where its room was kept.
     if let Some(first) = rows.first_mut() {
-        let right = right(block, reading, widest);
+        let right = cut(&right(block, reading, short), widest);
         let before = room.saturating_sub(cells(first) + cells_of(&right));
-        if !right.is_empty() && before >= GAP {
+        if !right.is_empty() {
             first.push((format!("{}{right}", " ".repeat(before)), Face::Dim));
         }
     }
@@ -193,17 +197,40 @@ pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line 
 }
 
 /// The cells of the widest of what the line of `block`, of `of` lines, says at its right: none of
-/// questions, which are read in their float.
-fn widest(block: &Block, of: usize, width: usize) -> usize {
+/// questions, which are read in their float. In fewer words if `short`.
+fn widest(block: &Block, of: usize, short: bool) -> usize {
     if block.questions_asked().is_some() {
         return 0;
     }
-    let most = cells_of(&format!("{of} of {of} rows read"));
-    most.max(cells_of(NOT_SHOWN)).min(width)
+    cells_of(&rows_read((of, of), short)).max(cells_of(not_shown(short)))
 }
 
-/// What a line says at its right of a call its block shows nothing of.
-const NOT_SHOWN: &str = "not shown at all";
+/// What a line says at its right of a call its block shows nothing of, in fewer words if `short`.
+fn not_shown(short: bool) -> &'static str {
+    if short {
+        "not shown"
+    } else {
+        "not shown at all"
+    }
+}
+
+/// How many rows of how many were read, in fewer words if `short`.
+fn rows_read((read, of): (usize, usize), short: bool) -> String {
+    if short {
+        format!("{read}/{of} read")
+    } else {
+        format!("{read} of {of} rows read")
+    }
+}
+
+/// What asks, in the fewest words: the tool's name, or how many questions.
+fn few(block: &Block) -> String {
+    match block.questions_asked() {
+        Some(1) => format!("{MARK}1 question"),
+        Some(of) => format!("{MARK}{of} questions"),
+        None => format!("{MARK}{}", cut(&block.tool, MAX_NAME)),
+    }
+}
 
 /// What `block`'s line says but for its right, in rows at most `width` cells wide, the first with room
 /// at its right for `right` cells, each key dim unless it is `lit`: what asks and `keys` in a row, in
@@ -216,12 +243,12 @@ fn rows(
     (width, least): (usize, usize),
 ) -> Vec<Pieces> {
     let keys = keys.keys(block);
-    let right = if right == 0 { 0 } else { right + GAP };
     let asks = said(block, MARK, width);
-    let few = match block.questions_asked() {
-        Some(1) => format!("{MARK}1 question"),
-        Some(of) => format!("{MARK}{of} questions"),
-        None => format!("{MARK}{}", cut(&block.tool, MAX_NAME)),
+    let few = few(block);
+    let right = match right {
+        0 => 0,
+        right if cells_of(&few) + GAP + right <= width => right + GAP,
+        right => right + 1,
     };
     let its = |short| {
         let keys = keys.iter().enumerate();
@@ -236,8 +263,8 @@ fn rows(
             return vec![row];
         }
     }
-    // The tool's name before what was read, which is left out where both do not fit.
-    let of_asks = width.saturating_sub(right).max(cells_of(&few).min(width));
+    // What was read before the tool's name, which is cut where both do not fit.
+    let of_asks = width.saturating_sub(right);
     // What asks in full, if it has the room, else the tool's name alone.
     let whole = said(block, MARK, usize::MAX);
     let asks = if cells_of(&whole) <= of_asks {
@@ -311,25 +338,22 @@ pub(super) fn cells(row: &[(String, Face)]) -> usize {
     row.iter().map(|(text, _)| cells_of(text)).sum()
 }
 
-/// What the line says at its right: what of its call was read.
-fn right(block: &Block, reading: &Reading, width: usize) -> String {
+/// What the line says at its right: what of its call was read, in fewer words if `short`.
+fn right(block: &Block, reading: &Reading, short: bool) -> String {
     if block.questions_asked().is_some() {
         return String::new();
     }
-    let words = match reading.hidden() {
-        Hidden::All => NOT_SHOWN.to_owned(),
+    match reading.hidden() {
+        Hidden::All => not_shown(short).to_owned(),
         _ if reading.all_read() => "all read".to_owned(),
+        Hidden::Lines(lines) if reading.shown_read() && short => format!("{lines} not shown"),
         Hidden::Lines(lines) if reading.shown_read() => {
             format!("{} not shown", super::body::lines(lines))
         }
         // What is in view is about to be read.
         Hidden::Nothing if reading.unread_in_view() => String::new(),
-        Hidden::Nothing | Hidden::Lines(_) => {
-            let (read, of) = reading.lines();
-            format!("{read} of {of} rows read")
-        }
-    };
-    cut(&words, width)
+        Hidden::Nothing | Hidden::Lines(_) => rows_read(reading.lines(), short),
+    }
 }
 
 #[cfg(test)]

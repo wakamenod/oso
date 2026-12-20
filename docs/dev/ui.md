@@ -2284,7 +2284,8 @@ a switch made with its command stands until that setting changes in the file
   place of the mode and the model (ADR 0308, "A request in the row"), or carved from the window's rows where the float has no room: while point is
   elsewhere, `⚠ Bash asks to run   C-c C-j  then  y allow  n deny  N deny, saying why`, the answers
   dim; on it, the key that answers on a chip, dim while it would be refused; and at the right what was
-  read, `34 of 202 rows read`. In a narrow window it takes 2 or 3 rows, with every answer. What is under
+  read, `34 of 202 rows read`. In a narrow window it takes 2 or 3 rows, with every answer, and says
+  `34/202 read`, the tool's name cut if it must be. What is under
   the float does not count as read. Point goes there by `C-c C-j` (in the
   transcript and the composer), `C-x o` or a click, never by itself (ADR 0315): what the person
   types meanwhile is theirs, and a letter in the composer is text.
