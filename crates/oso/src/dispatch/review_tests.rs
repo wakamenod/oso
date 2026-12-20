@@ -102,6 +102,7 @@ fn in_a_review_buffer_the_menu_is_the_reviews_projects() {
 }
 
 /// Whether the review menu shows its `T`, the last of its heads.
+#[cfg(unix)]
 fn shows_trust(editor: &Editor) -> bool {
     let notes = notes(editor);
     let (head, _) = *notes.heads.last().unwrap();
