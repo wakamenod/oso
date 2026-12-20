@@ -244,12 +244,13 @@ impl Dispatcher {
         effects
     }
 
-    /// Where input is held now: behind a yank that waits for the clipboard, else behind an
-    /// `M-v` being checked.
+    /// Where input is held now: behind a yank that waits for the clipboard, else behind the
+    /// review menu's keys that wait for a repository, else behind an `M-v` being checked.
     fn held_queue(&mut self) -> Option<&mut VecDeque<Held>> {
-        match &mut self.waiting {
-            Some(waiting) => Some(&mut waiting.held),
-            None => self.paste_guard.held(),
+        match (&mut self.waiting, &mut self.project_wait) {
+            (Some(waiting), _) => Some(&mut waiting.held),
+            (None, Some(wait)) => Some(&mut wait.held),
+            (None, None) => self.paste_guard.held(),
         }
     }
 

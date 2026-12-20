@@ -113,4 +113,14 @@ impl App {
         let effects = self.dispatcher.run_held_completion(&mut self.editor);
         self.apply(event_loop, effects);
     }
+
+    /// Runs the review menu's keys held until its file's repository was known (ADR 0117), once
+    /// it is, or is known to be none. Never once the app is leaving.
+    pub(super) fn run_held_for_project(&mut self, event_loop: &Loop<'_>) {
+        if !self.dispatcher.holds_for_project() || self.is_leaving(event_loop) {
+            return;
+        }
+        let effects = self.dispatcher.run_held_for_project(&mut self.editor);
+        self.apply(event_loop, effects);
+    }
 }

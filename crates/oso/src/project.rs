@@ -93,9 +93,10 @@ impl Detector {
     }
 
     /// Finds the project of `request`'s file, on the thread, checking a worktree's claim
-    /// only against the roots `trusted`.
-    pub fn find(&mut self, request: ProjectRequest, trusted: Trusted) {
-        self.ask(Asked::File(request), trusted);
+    /// only against the roots `trusted`. Returns whether an answer comes: none does where the
+    /// thread could not start or has gone.
+    pub fn find(&mut self, request: ProjectRequest, trusted: Trusted) -> bool {
+        self.ask(Asked::File(request), trusted)
     }
 
     /// Finds the project whose root is `root`, a repository or worktree no buffer may be in,
@@ -105,15 +106,16 @@ impl Detector {
         self.ask(Asked::Root(root), trusted);
     }
 
-    fn ask(&mut self, asked: Asked, trusted: Trusted) {
+    fn ask(&mut self, asked: Asked, trusted: Trusted) -> bool {
         if self.requests.is_none() {
             self.requests = self.start();
         }
-        if let Some(requests) = &self.requests
-            && requests.send((asked, trusted)).is_err()
-        {
+        let sent = (self.requests.as_ref())
+            .is_some_and(|requests| requests.send((asked, trusted)).is_ok());
+        if !sent {
             self.requests = None;
         }
+        sent
     }
 
     /// The answers about files and about roots that came since the last call, both taken at

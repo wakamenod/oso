@@ -241,6 +241,13 @@ impl Dispatcher {
             || top.is_some_and(|menu| !matches!(menu.lookup(&[key]), Lookup::Unbound))
     }
 
+    /// Whether `key` closes the open menu on top, as `q` does in most.
+    pub(super) fn menu_quits_on(&self, key: KeyPress) -> bool {
+        let stack = self.menus.open.as_ref().filter(|s| s.pending.is_empty());
+        let top = stack.and_then(|stack| stack.set.get(stack.levels.last()?.id));
+        top.is_some_and(|menu| menu.lookup(&[key]) == Lookup::Quit)
+    }
+
     fn in_menu(&mut self, editor: &mut Editor, key: KeyPress) -> InMenu {
         if is_cancel(key) {
             return InMenu::Done(self.menu_cancel(editor));

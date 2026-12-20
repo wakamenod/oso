@@ -307,6 +307,7 @@ impl App {
         self.start_preview_read();
         // A list built here after a listing ends a wait with no report.
         self.run_held_completion(event_loop);
+        self.run_held_for_project(event_loop);
         // CEF starts here, when no event waits and input has paused (ADR 0206, E9, B5c).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.start_browser_when_idle(event_loop);

@@ -9,6 +9,8 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use oso_core::editor::{Editor, ProjectRequest};
+
 use super::{App, UserEvent, Waker};
 use crate::config::{Record, TrustFile};
 use crate::loader::{EditorConfigReader, Home};
@@ -38,6 +40,21 @@ pub(super) fn editorconfig_reader(waker: &Waker) -> (Home, EditorConfigReader) {
             .send(UserEvent::EditorConfig)
     });
     (home, reader)
+}
+
+/// Hands `requests` to the thread that finds projects. A file it cannot take is in no project
+/// then, so that nothing waits for an answer that never comes.
+fn hand_over(
+    editor: &mut Editor,
+    detector: &mut Detector,
+    requests: Vec<ProjectRequest>,
+    trusted: &Trusted,
+) {
+    for request in requests {
+        if !detector.find(request.clone(), Arc::clone(trusted)) {
+            editor.project_found(&request, None);
+        }
+    }
 }
 
 impl App {
@@ -87,9 +104,7 @@ impl App {
             return;
         }
         let trusted = self.trusted_list();
-        for request in requests {
-            self.projects.find(request, Arc::clone(&trusted));
-        }
+        hand_over(&mut self.editor, &mut self.projects, requests, &trusted);
     }
 
     /// Hands the files whose EditorConfig is wanted again, after `C-x C-w` or a dev restart, to
@@ -169,5 +184,44 @@ impl App {
             self.release_held_starts();
         }
         self.request_redraw();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    use oso_core::buffer::{Baseline, Buffer};
+    use oso_core::editor::Editor;
+
+    use super::{Detector, hand_over};
+
+    /// Once the thread has gone, a file's project is known to be none rather than looked for
+    /// for good (ADR 0117): the review menu's keys and a macro's replay wait for it.
+    #[test]
+    fn a_file_the_thread_cannot_take_is_looked_for_no_more() {
+        // It ends at its first answer, as once the UI has gone.
+        let mut detector = Detector::new(None, || false);
+        let mut buffer = Buffer::visiting("/nowhere/a.rs".into());
+        buffer.finish_empty();
+        buffer.set_baseline(Baseline {
+            location: "/nowhere/a.rs".into(),
+            file: None,
+        });
+        let mut editor = Editor::with_buffer(buffer);
+        let id = editor.tiled().0.buffer();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            editor.request_project(id);
+            assert!(editor.project_looked_for(id));
+            let requests = editor.take_project_requests();
+            hand_over(&mut editor, &mut detector, requests, &Arc::from([]));
+            if !editor.project_looked_for(id) {
+                break;
+            }
+            assert!(Instant::now() < deadline, "the thread never went");
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 }

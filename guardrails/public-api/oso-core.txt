@@ -4446,6 +4446,7 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_project(&mut self, oso_core::project::Found) -> oso_core::project::ProjectId
 pub fn oso_core::editor::Editor::project(&self, oso_core::project::ProjectId) -> core::option::Option<&oso_core::project::Project>
 pub fn oso_core::editor::Editor::project_found(&mut self, &oso_core::editor::ProjectRequest, core::option::Option<oso_core::project::Found>)
+pub fn oso_core::editor::Editor::project_looked_for(&self, oso_core::buffer::BufferId) -> bool
 pub fn oso_core::editor::Editor::project_trusted(&self, oso_core::project::ProjectId) -> bool
 pub fn oso_core::editor::Editor::request_directory_project(&mut self, oso_core::buffer::BufferId, &std::path::Path)
 pub fn oso_core::editor::Editor::request_project(&mut self, oso_core::buffer::BufferId)

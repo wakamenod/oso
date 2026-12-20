@@ -14,7 +14,7 @@ use oso_core::project::ProjectId;
 
 use super::super::{App, UserEvent, Waker};
 use super::{RESTRICTED, ReviewEvent, state};
-use crate::commands::review::review_project;
+use crate::commands::review::{project_looked_for, review_project};
 use crate::git::TrustedRoot;
 use crate::review::Scope;
 use crate::review::count::{Counted, Counter, Counting, Job};
@@ -34,6 +34,8 @@ impl App {
             return;
         }
         let Some(project) = review_project(&self.editor) else {
+            // Looked at again once the repository of a file just opened is known.
+            self.reviews.menu_open = !project_looked_for(&self.editor);
             return;
         };
         let Some(root) = TrustedRoot::of(&self.editor, project) else {

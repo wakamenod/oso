@@ -455,6 +455,7 @@ impl Editor {
         self.forget_org_state(id);
         self.forget_git_status(id);
         self.forget_dictation_spans(id);
+        self.projects_sought.retain(|sought| sought.buffer != id);
         let shown = self.windows.iter().any(|window| window.buffer() == id);
         if shown {
             self.isearch_abandon();

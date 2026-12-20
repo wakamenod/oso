@@ -244,6 +244,7 @@ impl Editor {
         if !hosts {
             buffer.set_project(None);
             self.project_requests.retain(|request| request.buffer != id);
+            self.projects_sought.retain(|request| request.buffer != id);
         }
     }
 

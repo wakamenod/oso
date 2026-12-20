@@ -371,6 +371,8 @@ pub struct Editor {
     projects: Vec<Project>,
     /// Files whose project the host should find.
     project_requests: Vec<ProjectRequest>,
+    /// Those the host has yet to answer, taken or not: each buffer's newest.
+    projects_sought: Vec<ProjectRequest>,
     /// The record of trusted projects, and what of it waits to be written.
     trust: projects::Trust,
     themes: themes::Themes,
@@ -519,6 +521,7 @@ impl Editor {
             reverts: Vec::new(),
             projects: Vec::new(),
             project_requests: Vec::new(),
+            projects_sought: Vec::new(),
             trust: projects::Trust::default(),
             themes: themes::Themes::default(),
             aids: VisualAids::default(),

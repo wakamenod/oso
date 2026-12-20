@@ -754,7 +754,8 @@ project…", closes the menu and asks `trust-project`'s question ([ADR
 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md)); it is left out in no
 project, and for a worktree a space's start chose.
 Each head's note counts the files it would show, as they come; the line under the title names the
-project and how long ago the baseline was taken. Only a trusted project runs git.
+project and how long ago the baseline was taken. Only a trusted project runs git. For a file just
+opened, whose repository is still being found, the line says so and the menu's keys wait for it.
 
 - The buffer is one stream: a title, then each file's header (status, path, `+n −m`), its notes
   and its hunks, `-` and `+` lines on bands of their own. Files read later show `reading…`, and
