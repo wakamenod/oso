@@ -1311,7 +1311,12 @@ through the coordinator:
   buffer.
 - **Q-D:** a file reject opened stays open, unshown, so its undo is in the buffer too.
 - **Q-E:** accept and reject refuse an added, deleted, renamed or binary file, saying why.
-- **Q-F:** decisions are words on the headers, and progress is in the modeline.
+- **Q-F:** decisions are words on the headers, and progress is in the header. **As amended** (the
+  author, 2026-12-20): a done hunk's header starts with `✓` too, in the added lines' green when
+  accepted and quiet when only viewed, and its lines have no bands and no marked words, so that what
+  is left to do is what has colour behind it. Its signs, line numbers and syntax colours stay, so no
+  text gets harder to read. In the two panes, which show no header, the current hunk keeps its
+  bands, done or not, and the header says what was decided.
 - **Q-G:** a hunk that leaves the review by its own decision is not counted as changed.
 
 What it built:

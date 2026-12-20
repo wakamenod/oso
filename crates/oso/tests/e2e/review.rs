@@ -506,7 +506,7 @@ fn a_hunk_is_viewed_accepted_rejected_and_each_undone() {
     seen(&mut app, "@@ -2 +2 @@");
     // The first hunk's header: viewed, then staged, then each undone.
     app.send_keys("n v");
-    seen(&mut app, "@@ -2 +2 @@  \u{b7} viewed");
+    seen(&mut app, "\u{2713} @@ -2 +2 @@  \u{b7} viewed");
     let modeline = app.state()["modeline"]
         .as_str()
         .unwrap_or_default()
@@ -524,7 +524,10 @@ fn a_hunk_is_viewed_accepted_rejected_and_each_undone() {
         !git_ran(&root, &["diff", "--cached", "--quiet"]),
         "a.rs is staged"
     );
-    seen(&mut app, "@@ -2 +2 @@  \u{b7} accepted \u{b7} viewed");
+    seen(
+        &mut app,
+        "\u{2713} @@ -2 +2 @@  \u{b7} accepted \u{b7} viewed",
+    );
     app.send_keys("u");
     assert_eq!(
         echo_until(&mut app, "Unstaged 1 hunk of a.rs"),
@@ -556,7 +559,7 @@ fn a_hunk_is_viewed_accepted_rejected_and_each_undone() {
     app.wait_for("the review again", |state| {
         state["buffer"]["name"] == "*review: uncommitted proj-review*"
     });
-    seen(&mut app, "@@ -2 +2 @@  \u{b7} viewed");
+    seen(&mut app, "\u{2713} @@ -2 +2 @@  \u{b7} viewed");
     app.send_keys("M-< n x");
     assert_eq!(
         prompt_label(&mut app).as_deref(),

@@ -107,3 +107,44 @@ fn the_current_hunk_takes_its_own_bands_in_the_panes_and_none_in_the_stream() {
         assert!(!pane.current_removed.is_empty() || !pane.current_added.is_empty());
     }
 }
+
+#[test]
+fn a_done_hunk_has_no_bands_and_gets_them_back_once_undone() {
+    use crate::editor::reviews::panes::tests::switch;
+    use crate::frame::Way;
+    let (mut editor, id, window) = editor_with_review(200);
+    let cells = |editor: &Editor, window| {
+        let mut screen = crate::window::Screen::default();
+        editor.screen_of(window, &mut screen);
+        let mut cells = crate::editor::ReviewCells::default();
+        editor.review_cells(window, &screen, &mut cells);
+        cells
+    };
+    // The model reads the file the text shows, one hunk of it.
+    let path = b"a.rs";
+    let hunk = crate::review::Hunk {
+        old_start: 1,
+        new_start: 1,
+        removed: vec![b"a".as_slice().into()],
+        added: vec![b"b".as_slice().into()],
+    };
+    let shape = crate::review::Shape::new(crate::review::Base::Unknown, vec![hunk]).unwrap();
+    let review = editor.review_mut(id).unwrap();
+    let carried = review
+        .carry(path, std::sync::Arc::new(shape))
+        .run(|_, _| None, |_, _| Vec::new());
+    review.apply(carried);
+    let before = cells(&editor, window);
+    assert!(!before.removed.is_empty());
+    assert!(editor.review_mut(id).unwrap().set_viewed(path, 0, true));
+    let done = cells(&editor, window);
+    assert!(done.added.is_empty() && done.removed.is_empty() && done.changed.is_empty());
+    assert!(done.refine_added.is_empty() && done.refine_removed.is_empty());
+    assert_eq!(done.headers, before.headers, "its header keeps its band");
+    // In the two panes it is the current hunk, which keeps its own bands.
+    switch(&mut editor, id, window, Way::Across).unwrap();
+    let pane = cells(&editor, window);
+    assert!(!pane.current_removed.is_empty() || !pane.current_added.is_empty());
+    assert!(editor.review_mut(id).unwrap().set_viewed(path, 0, false));
+    assert_eq!(editor.review(id).unwrap().progress().1, 0);
+}

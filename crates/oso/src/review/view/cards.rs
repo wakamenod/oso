@@ -61,15 +61,35 @@ pub(crate) struct HunkMark {
     pub(crate) changed: bool,
 }
 
+/// What a done hunk's header starts with.
+const TICK: &[u8] = "\u{2713} ".as_bytes();
+
 impl Cards {
+    /// The marks of hunk `index` of `shape`, when the model's reading is `shape`.
+    fn mark_of(&self, shape: &Arc<Shape>, index: usize) -> Option<&HunkMark> {
+        let reading = self.reading.as_ref()?;
+        Arc::ptr_eq(reading, shape).then(|| self.marks.hunks.get(index))?
+    }
+
+    /// What goes before hunk `index`'s header: a tick once it is done, in the added lines' green
+    /// when accepted and quiet when only viewed. Its words say which, so no colour says it
+    /// alone.
+    pub(crate) fn tick(
+        &self,
+        shape: &Arc<Shape>,
+        index: usize,
+    ) -> (&'static [u8], Option<Highlight>) {
+        match self.mark_of(shape, index) {
+            Some(mark) if mark.decision.is_some() => (TICK, Some(Highlight::DiffAdded)),
+            Some(mark) if mark.viewed => (TICK, Some(Highlight::GitDetail)),
+            _ => (b"", None),
+        }
+    }
+
     /// What hunk `index` of `shape` says of its marks, `  · accepted · viewed · changed`, when
     /// the model's reading is `shape`; empty otherwise.
     pub(crate) fn decided(&self, shape: &Arc<Shape>, index: usize) -> String {
-        let same = self
-            .reading
-            .as_ref()
-            .is_some_and(|reading| Arc::ptr_eq(reading, shape));
-        let Some(mark) = self.marks.hunks.get(index).filter(|_| same) else {
+        let Some(mark) = self.mark_of(shape, index) else {
             return String::new();
         };
         let decided = match mark.decision {
