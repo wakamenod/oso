@@ -394,7 +394,7 @@ fn move_to_marked(ctx: &mut Ctx<'_>, count: isize) -> Result<(), CommandError> {
         return Err(CommandError::new("No next marked file"));
     }
     if wrapped {
-        ctx.editor.message("(Wraparound for next marked file)");
+        ctx.editor.done("(Wraparound for next marked file)");
     }
     if update.changed || wrapped {
         ctx.request_redraw();

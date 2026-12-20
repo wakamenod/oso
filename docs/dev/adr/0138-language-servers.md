@@ -1,6 +1,6 @@
 # 0138. Language servers
 
-- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316 and 0326 (the error's red); "A trigger character asks again, as amended" (2026-12-13)
+- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316 and 0326 (the error's red); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21)
 - Date: 2026-11-15
 
 ## Context
@@ -2387,3 +2387,16 @@ read against the text with the character. An ask `C-M-i` makes, and the ask of t
 rested, do not ask again. The second ask, as the first, says nothing of no answer or of a
 failure (`app/servers/complete.rs`). Tested by the end-to-end flow
 `a_trigger_characters_empty_or_failed_answer_asks_once_more`.
+
+## A jump that wraps says the line, as amended
+
+Amended by the author, 2026-12-21, from pictures. A jump that wrapped said only `Wrapped` (Q15),
+and the diagnostic's line came after 300 ms only where the echo area was empty (Q14), so
+`Wrapped` kept it out until the next key. What holds now: a jump that wraps says, at once,
+`Wrapped · ` and the line Q14 would say, as one echo: `Wrapped · rust-analyzer: unused import`.
+The wrap comes first, so a cut never takes it. It is echoed as Q14's line is, never logged, and
+the same under `[ui] messages = "echo"` and `"toast"`; under toasts its toast keeps to 40% of the
+window, as what is at point does ([ADR
+0301](0301-errors-that-look-like-errors-and-messages-as-toasts.md), "Done words and a toast's
+width, as amended"). Where the cursor is on no diagnostic's line after the jump, it says
+`Wrapped` alone, as before. A jump that does not wrap leaves the line to Q14's wait, as before.

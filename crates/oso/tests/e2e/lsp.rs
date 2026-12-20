@@ -770,10 +770,11 @@ fn diagnostics_are_counted_moved_to_and_said_at_point() {
         state["echo"].as_str() == Some("rust-analyzer: mismatched types")
             && state["cursor"]["column"] == 3
     });
-    // Past the last it wraps to the first, the hint skipped.
+    // Past the last it wraps to the first, the hint skipped, and says so before its line.
     app.send_keys("M-g M-n");
     app.wait_for("the wrap", |state| {
-        state["echo"].as_str() == Some("Wrapped") && state["cursor"]["column"] == 0
+        state["echo"].as_str() == Some("Wrapped \u{b7} rust-analyzer: unused")
+            && state["cursor"]["column"] == 0
     });
     // Before the first it wraps to the last.
     app.send_keys("M-g p");

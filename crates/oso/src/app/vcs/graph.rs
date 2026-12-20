@@ -383,7 +383,7 @@ impl App {
             GraphAct::CopyId => {
                 self.editor.kill_new(&commit.id, false);
                 self.write_clipboard();
-                self.editor.message(format!("Copied {}", commit.id));
+                self.editor.done(format!("Copied {}", commit.id));
             }
             act => self.graph_commit_act(index, act, commit),
         }

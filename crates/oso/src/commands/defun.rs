@@ -77,7 +77,7 @@ fn move_by_defuns(ctx: &mut Ctx<'_>, n: isize, motion: Motion) -> Result<(), Com
     let selections = &mut ctx.editor.current_mut().0.selections;
     if !repeated && !selections.mark_active().is_active() {
         selections.push_marks();
-        ctx.editor.message("Mark set");
+        ctx.editor.done("Mark set");
     }
     let (window, buffer) = ctx.editor.current_mut();
     let display = buffer.display();

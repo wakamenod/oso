@@ -319,7 +319,7 @@ impl Dispatcher {
         if !stack.pending.is_empty() || self.prefix.is_some() {
             stack.pending.clear();
             log::debug!("Quit");
-            editor.echo("Quit");
+            editor.echo_done("Quit");
             self.forget_keys(editor);
             return redraw();
         }

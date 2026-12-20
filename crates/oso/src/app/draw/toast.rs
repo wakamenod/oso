@@ -23,6 +23,9 @@ use oso_render::{
 
 use super::Cells;
 use super::echo::error_mark;
+use width::{Width, width_of};
+
+mod width;
 
 /// The base of the toast's panes, a range of its own past the floats' edges'.
 const TOAST_PANES: u32 = 1 << 27;
@@ -110,6 +113,15 @@ impl Toast {
         if over_page(editor) {
             return Self::on_page(editor, status);
         }
+        // A done word shows in the header, or nowhere once its while is over (ADR 0301, as
+        // amended).
+        let help = cells.edge_keys.help();
+        let looks = cells.looks;
+        if status.echo_is_done()
+            && (looks.done_over || super::tiled::says_done(editor, status, help, looks))
+        {
+            return None;
+        }
         let anchor = beside_card(editor.float_anchor(FloatFamily::Tell), editor.search_card());
         let tiled = super::tiled::selected_screen(editor, &cells.windows);
         let cursor = cursor_cell(editor, (tiled, &cells.beneath.buffer_float));
@@ -121,7 +133,8 @@ impl Toast {
         } else {
             ""
         };
-        Self::placed(anchor, (&status.echo, cells_of(mark)), cursor).map(|toast| Self {
+        let width = width_of(status);
+        Self::placed(anchor, (&status.echo, cells_of(mark), width), cursor).map(|toast| Self {
             error: status.echo_error,
             mark,
             ..toast
@@ -146,12 +159,13 @@ impl Toast {
             ..text
         };
         let error = message && status.echo_error;
-        let (mark, place) = match (message, error) {
-            (true, true) => (error_mark(true), Place::TopRight),
-            (true, false) => ("", Place::TopRight),
-            (false, _) => ("", Place::BottomLeft),
+        let (mark, place, width) = match (message, error) {
+            (true, true) => (error_mark(true), Place::TopRight, Width::Half),
+            (true, false) => ("", Place::TopRight, width_of(status)),
+            (false, _) => ("", Place::BottomLeft, Width::Half),
         };
-        let toast = Self::placed_at(anchor, (&status.echo, cells_of(mark)), None, place)?;
+        let text = (&status.echo[..], cells_of(mark), width);
+        let toast = Self::placed_in(anchor, text, None, place)?;
         Some(Self {
             error,
             mark,
@@ -179,28 +193,37 @@ impl Toast {
     }
 
     /// The toast of `text`, after a mark of `taken` cells, in `anchor`: as wide as it needs, at
-    /// most half the anchor's columns or [`LEAST`], whichever is more, at its top right, or its
+    /// most what `width` lets it take or [`LEAST`], whichever is more, at its top right, or its
     /// bottom right where `cursor` is under that. `None` where the anchor has no room.
     fn placed(
         anchor: CellRect,
-        (text, taken): (&str, usize),
+        text: (&str, usize, Width),
         cursor: Option<CellRect>,
     ) -> Option<Self> {
-        Self::placed_at(anchor, (text, taken), cursor, Place::TopRight)
+        Self::placed_in(anchor, text, cursor, Place::TopRight)
     }
 
-    /// As [`Self::placed`], at `place`.
+    /// As [`Self::placed`], at `place`, at most half the anchor's columns.
     fn placed_at(
         anchor: CellRect,
         (text, taken): (&str, usize),
         cursor: Option<CellRect>,
         place: Place,
     ) -> Option<Self> {
-        let (room, most) = room(anchor);
-        if room <= taken {
+        Self::placed_in(anchor, (text, taken, Width::Half), cursor, place)
+    }
+
+    /// As [`Self::placed`], at `place`.
+    fn placed_in(
+        anchor: CellRect,
+        (text, taken, width): (&str, usize, Width),
+        cursor: Option<CellRect>,
+        place: Place,
+    ) -> Option<Self> {
+        if room(anchor).0 <= taken {
             return None;
         }
-        let (rows, count, cut, widest) = wrap(text, (room, most), taken);
+        let (rows, count, cut, widest) = width::rows(text, taken, anchor, width);
         if count == 0 {
             return None;
         }

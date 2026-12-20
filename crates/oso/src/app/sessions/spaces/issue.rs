@@ -200,7 +200,7 @@ impl App {
             PullAct::CopyLink => {
                 self.editor.kill_new(&address, false);
                 self.write_clipboard();
-                self.editor.message(format!("Copied {address}"));
+                self.editor.done(format!("Copied {address}"));
             }
             PullAct::Open => {
                 let said = format!("Opening {}", printable(&typed, 80));

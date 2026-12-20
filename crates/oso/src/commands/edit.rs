@@ -113,7 +113,7 @@ fn electric_pair_mode(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError>
     let now = super::minor_mode_on(args, ctx.editor.electric_pair());
     ctx.editor.set_electric_pair(now);
     ctx.editor
-        .message(super::minor_mode_said("Electric-Pair", now));
+        .done(super::minor_mode_said("Electric-Pair", now));
     Ok(())
 }
 

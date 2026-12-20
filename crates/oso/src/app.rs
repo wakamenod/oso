@@ -27,6 +27,7 @@ mod control;
 mod copies;
 mod dictation;
 mod dired;
+mod done_word;
 mod draw;
 mod enghi;
 mod events;
@@ -237,6 +238,8 @@ pub struct App {
     starting: starts::Starting,
     /// The cursor flash fading after a large jump (ADR 0097).
     flash: flash::Flash,
+    /// How long a done word shows under toasts (ADR 0301, as amended).
+    done_word: done_word::DoneWord,
     /// The terminals, by their buffers, and what they share (ADR 0120).
     terminals: terminals::Host,
     /// The language servers running (ADR 0138).
@@ -384,6 +387,7 @@ impl App {
             agent: agent::Agent::default(),
             starting: starts::Starting::new(),
             flash: flash::Flash::default(),
+            done_word: done_word::DoneWord::default(),
             terminals: terminals::Host::new(),
             servers: servers::Servers::default(),
             described: servers::hover::Described::default(),

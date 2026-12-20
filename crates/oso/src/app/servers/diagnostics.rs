@@ -280,7 +280,7 @@ impl App {
             return;
         };
         let before = std::mem::replace(&mut at_point.said, text.clone());
-        self.editor.echo_unless_news(&before, text);
+        self.editor.echo_at_point_unless_news(&before, text);
         self.request_redraw();
     }
 

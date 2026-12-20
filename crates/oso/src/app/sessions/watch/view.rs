@@ -185,7 +185,7 @@ impl App {
         }
         self.watch.view.columns = Some(to);
         self.refit_sessions_side();
-        self.editor.message(format!("*Spaces*: {to} columns"));
+        self.editor.done(format!("*Spaces*: {to} columns"));
     }
 
     /// The side window at the width in force while it shows `*Spaces*`, rendered again.

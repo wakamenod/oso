@@ -405,6 +405,8 @@ fn laid<'a>(
         pill_face,
         // The hairline keeps a blank from each group, as any header's.
         hairline: (between >= 3).then(|| (left + 1, between - 2)),
+        // A done word over a page shows as a toast (ADR 0301, as amended).
+        says_done: false,
     }
 }
 

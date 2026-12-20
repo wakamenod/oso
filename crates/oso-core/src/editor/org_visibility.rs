@@ -300,7 +300,7 @@ impl Editor {
             }
             (OrgCommand::ShiftTab, Some(OrgPrefix::Universal(4))) => {
                 self.org_startup(&doc, false)?;
-                self.message_unlogged("Startup visibility, plus VISIBILITY properties.");
+                self.done_unlogged("Startup visibility, plus VISIBILITY properties.");
                 Ok(OrgDone::Done)
             }
             (OrgCommand::ShiftTab, _) => {
@@ -309,12 +309,12 @@ impl Editor {
             }
             (_, Some(OrgPrefix::Universal(n))) if n >= 64 => {
                 self.refold(id, 0..text.len(), |_| false, &[], ELLIPSIS);
-                self.message_unlogged("Entire buffer visible, including drawers");
+                self.done_unlogged("Entire buffer visible, including drawers");
                 Ok(OrgDone::Done)
             }
             (_, Some(OrgPrefix::Universal(n))) if n >= 16 => {
                 self.org_startup(&doc, false)?;
-                self.message_unlogged("Startup visibility, plus VISIBILITY properties");
+                self.done_unlogged("Startup visibility, plus VISIBILITY properties");
                 Ok(OrgDone::Done)
             }
             (_, Some(OrgPrefix::Universal(_))) => {
@@ -378,7 +378,7 @@ impl Editor {
         };
         self.refold(doc.id, cycled.range, keep, &cycled.folds, ELLIPSIS);
         self.org_state(doc.id).subtree = cycled.cycle;
-        self.message_unlogged(match cycled.cycle {
+        self.done_unlogged(match cycled.cycle {
             None => "EMPTY ENTRY",
             Some(Cycle::Folded) => "FOLDED",
             Some(Cycle::Children) => "CHILDREN",
@@ -411,7 +411,7 @@ impl Editor {
             ELLIPSIS,
         );
         self.org_state(doc.id).subtree = cycled.cycle;
-        self.message_unlogged(match cycled.cycle {
+        self.done_unlogged(match cycled.cycle {
             None => "EMPTY ENTRY",
             Some(Cycle::Folded) => "FOLDED",
             Some(Cycle::Children) => "CHILDREN",
@@ -475,7 +475,7 @@ impl Editor {
                     .is_ok())
         });
         self.org_state(doc.id).global = Some(next);
-        self.message_unlogged(said);
+        self.done_unlogged(said);
     }
 
     /// `C-u N S-TAB`: the headings of level `n` and above, as `org-shifttab` shows them, and
@@ -486,7 +486,7 @@ impl Editor {
         let hidden = doc.hidden(self);
         self.org_replace(doc, &hidden, &folds, |_| true);
         self.org_state(doc.id).global = Some(Global::Overview);
-        self.message_unlogged(format!("Content view to level: {n}"));
+        self.done_unlogged(format!("Content view to level: {n}"));
     }
 
     /// The visibility at open, as `org-cycle-set-startup-visibility` sets it, with `content`

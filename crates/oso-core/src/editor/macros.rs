@@ -124,7 +124,7 @@ impl Editor {
             return Err(MacroError::AlreadyRecording);
         }
         self.macros.recording = Some(Macro::default());
-        self.echo("Defining keyboard macro...");
+        self.echo_done("Defining keyboard macro...");
         Ok(())
     }
 
@@ -140,7 +140,7 @@ impl Editor {
             .take()
             .ok_or(MacroError::NotRecording)?;
         self.macros.last = Some(recorded);
-        self.echo("Keyboard macro defined");
+        self.echo_done("Keyboard macro defined");
         Ok(())
     }
 

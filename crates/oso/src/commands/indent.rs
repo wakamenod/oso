@@ -328,7 +328,7 @@ fn electric_indent_mode(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandErro
     let now = super::minor_mode_on(args, ctx.editor.electric_indent());
     ctx.editor.set_electric_indent(now);
     ctx.editor
-        .message(super::minor_mode_said("Electric-Indent", now));
+        .done(super::minor_mode_said("Electric-Indent", now));
     Ok(())
 }
 

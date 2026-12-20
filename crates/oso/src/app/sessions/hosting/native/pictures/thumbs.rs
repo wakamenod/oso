@@ -283,7 +283,7 @@ impl App {
         for at in rows {
             set_row_blocks(&mut self.editor, native, at);
         }
-        self.editor.message(match off {
+        self.editor.done(match off {
             true => "Pictures' thumbnails off",
             false => "Pictures' thumbnails on",
         });

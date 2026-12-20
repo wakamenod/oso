@@ -47,7 +47,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "lsp-next-diagnostic",
-        doc: "Move to the start of the next diagnostic the language server reported, as Flycheck's `flycheck-next-error`.\n\nPast the last it wraps to the first, and says `Wrapped`. Hints are skipped. One cursor is left, from the primary, and no mark is pushed.",
+        doc: "Move to the start of the next diagnostic the language server reported, as Flycheck's `flycheck-next-error`.\n\nPast the last it wraps to the first, and says `Wrapped` before the diagnostic's line. Hints are skipped. One cursor is left, from the primary, and no mark is pushed.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: next_diagnostic,
@@ -55,7 +55,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "lsp-previous-diagnostic",
-        doc: "Move to the start of the previous diagnostic the language server reported, as Flycheck's `flycheck-previous-error`.\n\nBefore the first it wraps to the last, and says `Wrapped`. Hints are skipped. One cursor is left, from the primary, and no mark is pushed.",
+        doc: "Move to the start of the previous diagnostic the language server reported, as Flycheck's `flycheck-previous-error`.\n\nBefore the first it wraps to the last, and says `Wrapped` before the diagnostic's line. Hints are skipped. One cursor is left, from the primary, and no mark is pushed.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: previous_diagnostic,
@@ -206,7 +206,9 @@ fn previous_diagnostic(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 }
 
 /// Moves the primary cursor, alone, to the next diagnostic or the previous one, wrapping past
-/// the end (ADR 0138, Q15); the editor works out where.
+/// the end (ADR 0138, Q15); the editor works out where. A jump that wrapped says so at once,
+/// before the diagnostic's line, in one message, so the wrap is never what a cut takes (ADR
+/// 0138, as amended); one that did not leaves the line to the wait at point (Q14).
 fn to_diagnostic(ctx: &mut Ctx<'_>, forward: bool) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     let wrapped = ctx
@@ -214,11 +216,17 @@ fn to_diagnostic(ctx: &mut Ctx<'_>, forward: bool) -> Result<(), CommandError> {
         .to_diagnostic(forward)
         .map_err(CommandError::new)?;
     if wrapped {
-        ctx.editor.echo("Wrapped");
+        match ctx.editor.diagnostic_at_point() {
+            Some(line) => ctx.editor.echo_at_point(format!("{WRAPPED} \u{b7} {line}")),
+            None => ctx.editor.echo(WRAPPED),
+        }
     }
     ctx.request_redraw();
     Ok(())
 }
+
+/// What a jump to a diagnostic that wrapped past the end says first.
+const WRAPPED: &str = "Wrapped";
 
 /// Goes to the diagnostic the list's prompt gave: in its open buffer, or in its file once
 /// visited, through the loader's verdict, with the place before on the mark ring.
@@ -526,7 +534,11 @@ mod tests {
         assert_eq!(cursors(&editor), [4]);
         let mut status = oso_core::editor::Status::default();
         editor.status_into(editor.tiled().0.id(), &mut status);
-        assert_eq!(status.echo, "Wrapped");
+        assert_eq!(
+            status.echo, "Wrapped \u{b7} fake: m",
+            "the wrap, then the line"
+        );
+        assert!(status.echo_is_at_point(), "kept to a diagnostic's width");
         run(&mut editor, "lsp-previous-diagnostic").unwrap();
         assert_eq!(cursors(&editor), [20], "wrapped back");
         run(&mut editor, "lsp-previous-diagnostic").unwrap();

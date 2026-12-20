@@ -259,7 +259,7 @@ fn mark_sexp(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     selections.set_mark_active(MarkActive::Active);
     ctx.request_redraw();
     if !extend {
-        ctx.editor.message("Mark set");
+        ctx.editor.done("Mark set");
     }
     signal(first_error)
 }

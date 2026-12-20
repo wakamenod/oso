@@ -9,6 +9,7 @@ use std::ops::Range;
 
 use super::Status;
 use super::cut::text_cells;
+use crate::editor::messages::Said;
 use crate::editor::{Editor, Replace};
 use crate::frame::{CellRect, PixelGrid};
 
@@ -38,6 +39,9 @@ impl Editor {
         // window's left (ADR 0301, B2a, as the author chose).
         status.echo_message = self.echo_line_is_message(&status.echo) || kind == Kind::Jump;
         status.echo_tell = kind == Kind::Tell;
+        let said = self.echo_line_said(&status.echo);
+        status.echo_done = said == Some(Said::Done);
+        status.echo_at_point = said == Some(Said::AtPoint);
         let asks = self.replace().is_some_and(Replace::asks);
         // The search card keeps its line whatever the echo line says (ADR 0301, B2b).
         status.search.clear();

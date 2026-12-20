@@ -31,7 +31,7 @@ fn toggle_truncate_lines(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandErr
     if ctx.editor.set_wraps(id, wrap) {
         ctx.request_redraw();
     }
-    ctx.editor.message(if wrap {
+    ctx.editor.done(if wrap {
         "Truncate long lines disabled"
     } else {
         "Truncate long lines enabled"

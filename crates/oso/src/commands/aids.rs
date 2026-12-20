@@ -76,7 +76,7 @@ fn switch(ctx: &mut Ctx<'_>, args: Args, mode: &str, field: fn(&mut VisualAids) 
     *on = super::minor_mode_on(args, was);
     let now = *on;
     ctx.editor.set_visual_aids(aids);
-    ctx.editor.message(super::minor_mode_said(mode, now));
+    ctx.editor.done(super::minor_mode_said(mode, now));
     if now != was {
         ctx.request_redraw();
     }

@@ -560,7 +560,7 @@ impl Dispatcher {
             Resolution::Cancelled => {
                 log::debug!("Quit");
                 editor.drop_cursor_search();
-                editor.echo("Quit");
+                editor.echo_done("Quit");
                 self.forget_keys(editor);
                 return Effects::default();
             }

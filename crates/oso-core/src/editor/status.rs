@@ -178,6 +178,11 @@ pub struct Status {
     /// [`Self::echo`] is keys in progress, an undo's progress or a message said as a tell,
     /// which the keys tell may show (ADR 0301, B2; ADR 0323).
     echo_tell: bool,
+    /// [`Self::echo`] is a done word (ADR 0301, as amended).
+    echo_done: bool,
+    /// [`Self::echo`] is what is at point, a diagnostic or a link's target (ADR 0301, as
+    /// amended).
+    echo_at_point: bool,
     /// `*Messages*` is in view at this revision, so that a message repeated there asks
     /// for a frame though the echo area stays the same.
     messages_in_view: Option<u64>,
@@ -239,6 +244,21 @@ impl Status {
     /// isearch's and query-replace's lines are neither this nor a message.
     pub fn echo_is_tell(&self) -> bool {
         self.echo_tell
+    }
+
+    /// Whether [`Self::echo`] is a done word, said by
+    /// [`Editor::done`](crate::editor::Editor::done) or
+    /// [`Editor::echo_done`](crate::editor::Editor::echo_done): under `[ui] messages = "toast"`
+    /// it shows dim in the selected window's header, and not for long (ADR 0301, as amended).
+    pub fn echo_is_done(&self) -> bool {
+        self.echo_done
+    }
+
+    /// Whether [`Self::echo`] is what is at point, a diagnostic or a link's target, said by
+    /// [`Editor::echo_at_point`](crate::editor::Editor::echo_at_point): a toast of it keeps to
+    /// the narrower width, as it is not oso's own words (ADR 0301, as amended).
+    pub fn echo_is_at_point(&self) -> bool {
+        self.echo_at_point
     }
 }
 

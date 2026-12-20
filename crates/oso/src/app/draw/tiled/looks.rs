@@ -24,6 +24,9 @@ pub(in crate::app) struct Looks {
     /// Whether oso's window has the keyboard's focus: while it has not, every edge is the
     /// inactive one (ADR 0298).
     pub(in crate::app) focused: bool,
+    /// The echo line's done word has shown its while, so it is drawn nowhere until the next
+    /// (ADR 0301, as amended).
+    pub(in crate::app) done_over: bool,
 }
 
 impl Looks {
@@ -43,6 +46,7 @@ impl Looks {
             pane_cards: configuration.pane_cards(),
             toasts: configuration.toasts(),
             focused,
+            done_over: false,
         }
     }
 }

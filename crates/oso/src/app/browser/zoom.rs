@@ -234,7 +234,7 @@ impl App {
             None => vec![(id, percent)],
         };
         self.set_zooms(&sets);
-        self.editor.echo(format!("Zoom {percent}%"));
+        self.editor.echo_done(format!("Zoom {percent}%"));
     }
 
     /// `id`'s main frame shows `address`: a page of the person's shows its host's zoom.

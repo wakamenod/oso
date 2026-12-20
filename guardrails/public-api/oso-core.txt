@@ -4951,6 +4951,13 @@ pub fn oso_core::editor::Editor::set_dock(&mut self, oso_core::buffer::BufferId,
 pub fn oso_core::editor::Editor::set_dock_hidden(&mut self, oso_core::buffer::BufferId, oso_core::window::DockSlot, bool)
 pub fn oso_core::editor::Editor::set_footer(&mut self, oso_core::buffer::BufferId, core::option::Option<alloc::string::String>)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::done(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn oso_core::editor::Editor::done_said(&self) -> core::option::Option<u64>
+pub fn oso_core::editor::Editor::done_unlogged(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn oso_core::editor::Editor::echo_at_point(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn oso_core::editor::Editor::echo_at_point_unless_news(&mut self, &str, impl core::convert::Into<alloc::string::String>)
+pub fn oso_core::editor::Editor::echo_done(&mut self, impl core::convert::Into<alloc::string::String>)
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::draft(&self) -> core::option::Option<(oso_core::editor::ReviewId, &oso_core::editor::DraftFor)>
 pub fn oso_core::editor::Editor::kill_review_comment(&mut self, oso_core::editor::ReviewId, oso_core::review::CommentId) -> core::result::Result<usize, oso_core::review::CommentError>
 pub fn oso_core::editor::Editor::open_draft(&mut self, oso_core::editor::ReviewId, oso_core::editor::DraftFor, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
@@ -6120,6 +6127,8 @@ pub oso_core::editor::Status::waits: alloc::string::String
 pub oso_core::editor::Status::warnings: alloc::string::String
 impl oso_core::editor::Status
 pub fn oso_core::editor::Status::agent_drawn(&self) -> &'static str
+pub fn oso_core::editor::Status::echo_is_at_point(&self) -> bool
+pub fn oso_core::editor::Status::echo_is_done(&self) -> bool
 pub fn oso_core::editor::Status::echo_is_message(&self) -> bool
 pub fn oso_core::editor::Status::echo_is_tell(&self) -> bool
 pub fn oso_core::editor::Status::echo_warnings(&self) -> &str
