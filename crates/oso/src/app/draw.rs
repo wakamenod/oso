@@ -42,6 +42,7 @@ mod images;
 mod key_list;
 mod menu;
 mod origins;
+pub(super) mod over;
 use origins::on_grid;
 mod pages;
 mod replace_keys;
@@ -117,6 +118,8 @@ pub(super) struct Cells {
     /// What the frames keep of the marks of rows below a transcript's view (ADR 0308, as
     /// amended).
     below: tiled::composer::below::Seen,
+    /// What the last frame drew over the windows' text (ADR 0182, "Reading").
+    pub(super) over: Vec<over::Over>,
 }
 
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -268,6 +271,7 @@ pub(super) fn with_frame<R>(
     tiled::composer::doing::panes(&doing, &doing_lines, &mut list);
     tiled::composer::pill::panes(&pills, &pill_lines, &mut list);
     tiled::composer::below::panes(&belows, &below_lines, as_text, &mut list);
+    over::note(editor, (&belows, &pills), (&toast, &keys), &mut cells.over);
     // After the windows, so that no amount of text can take its place (ADR 0061).
     echo::panes((editor, status), &echo, as_text, &mut list);
     if let (Some(keys), Some(lines)) = (&replace_keys, &replace_lines) {

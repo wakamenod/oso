@@ -8,6 +8,8 @@
 //!   attended and did not change meanwhile: a look that finds another view starts the wait again.
 //! - A row is in view as [`rows::rows`] gives it from what is laid out: whole, and not clipped, as
 //!   one of a wrap not made yet is, wider than its window.
+//! - A row under a float is not read while it is (ADR 0182, "Reading"). A view that came to be covered,
+//!   or uncovered, is another view.
 //! - What was read is never taken back, and is the block's: a new block has a new [`Reading`].
 //! - A block that does not show all of its call is never all read, whatever was.
 
@@ -24,6 +26,17 @@ use super::body::Hidden;
 /// How long a row is in view until it is read.
 pub const READ_AFTER: Duration = Duration::from_millis(500);
 
+/// What lies over a row in view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Under {
+    /// A float that stays until the view or a search changes.
+    Float,
+    /// The key list after a prefix, which goes with the key that ends it.
+    KeyList,
+    /// A message, which goes with the next key.
+    Message,
+}
+
 /// A row of the body in view, as it is laid out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Row {
@@ -34,6 +47,8 @@ pub struct Row {
     pub at: usize,
     /// The cells it takes from the window's left edge, its indent among them.
     pub cells: usize,
+    /// What lies over some of its text, if anything does.
+    pub under: Option<Under>,
 }
 
 /// What the window that carries the session's docks shows of the body.
@@ -49,17 +64,19 @@ pub struct View {
     /// The window or one of its docks is selected, oso's window is in front and in sight, and no
     /// prompt, menu or float is open.
     pub attended: bool,
+    /// Its rows lie across two rows of cells each, the one they say and the next.
+    pub across: bool,
     /// The body's rows in view, whole, in order.
     pub rows: Vec<Row>,
 }
 
 impl View {
-    /// The bytes, of a body of `len`, of its rows that can be read where it shows them.
-    fn readable(&self, len: usize) -> impl Iterator<Item = Range<usize>> {
+    /// The bytes, of a body of `len`, of its rows shown whole, and what lies over each.
+    fn whole(&self, len: usize) -> impl Iterator<Item = (Range<usize>, Option<Under>)> {
         (self.rows.iter())
             .filter(|row| self.wraps && row.cells <= self.columns)
-            .map(move |row| row.start..row.end.min(len))
-            .filter(|bytes| !bytes.is_empty())
+            .map(move |row| (row.start..row.end.min(len), row.under))
+            .filter(|(bytes, _)| !bytes.is_empty())
     }
 }
 
@@ -106,6 +123,7 @@ impl Reading {
             self.view.window = view.window;
             self.view.columns = view.columns;
             self.view.wraps = view.wraps;
+            self.view.across = view.across;
             self.view.attended = view.attended;
             // What it showed is gone, whether or not a frame of what it shows was presented.
             self.since = None;
@@ -137,7 +155,7 @@ impl Reading {
 
     /// The bytes of the rows in view that can be read.
     fn readable(&self) -> impl Iterator<Item = Range<usize>> {
-        self.view.readable(self.len())
+        (self.view.whole(self.len())).filter_map(|(bytes, under)| under.is_none().then_some(bytes))
     }
 
     /// The rows in view that can be read are.
@@ -237,13 +255,20 @@ impl Reading {
         self.seen
     }
 
-    /// Whether the body's last row is in view, where it can be read.
+    /// Whether the body's last row is in view, shown whole.
     pub fn last_in_view(&self) -> bool {
         let len = self.len();
-        self.readable().any(|bytes| bytes.end >= len)
+        self.view.whole(len).any(|(bytes, _)| bytes.end >= len)
     }
 
-    /// Whether all that is left to read is in view, where it can be.
+    /// Whether a message lies over a row in view that was not read: it is once the message went.
+    pub fn unread_under_a_message(&self) -> bool {
+        (self.view.whole(self.len()))
+            .any(|(bytes, under)| under == Some(Under::Message) && !self.covers(&bytes))
+    }
+
+    /// Whether all that is left to read is in view, where it can be, or could once the message or
+    /// the key list over it went.
     pub fn unread_in_view(&self) -> bool {
         // Where what was read, or will be, from the first byte on ends: rows are in order.
         let past = |at: usize| {
@@ -253,7 +278,8 @@ impl Reading {
                 .map_or(at, |read| read.end)
         };
         let mut at = past(0);
-        for bytes in self.readable() {
+        let rows = (self.view.whole(self.len())).filter(|(_, under)| *under != Some(Under::Float));
+        for (bytes, _) in rows {
             if bytes.contains(&at) {
                 at = past(bytes.end);
             }

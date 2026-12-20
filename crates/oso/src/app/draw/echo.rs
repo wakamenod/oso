@@ -225,14 +225,19 @@ fn line_panes<'a>(
     }
 }
 
-/// The search card's panel around its line's cells `line`, a column wider at each side, as the
-/// key list's is, on the grid at `origin`.
-fn card_panel(line: CellRect, origin: Option<[u32; 2]>, list: &mut Vec<Pane<'_>>) {
-    let outer = CellRect {
+/// The cells the search card's panel covers around its line's cells `line`.
+pub(super) fn card_cells(line: CellRect) -> CellRect {
+    CellRect {
         column: line.column - 1,
         columns: line.columns + 2,
         ..line
-    };
+    }
+}
+
+/// The search card's panel around its line's cells `line`, a column wider at each side, as the
+/// key list's is, on the grid at `origin`.
+fn card_panel(line: CellRect, origin: Option<[u32; 2]>, list: &mut Vec<Pane<'_>>) {
+    let outer = card_cells(line);
     list.push(Pane {
         id: PaneId(CARD_PANES),
         region: outer,

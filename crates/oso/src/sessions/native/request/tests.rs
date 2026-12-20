@@ -348,12 +348,14 @@ fn questions_are_allowed_by_no_y() {
             window: None,
             columns: 80,
             wraps: true,
+            across: false,
             attended: true,
             rows: vec![Row {
                 start: 0,
                 end: request.block.body().text.len(),
                 at: 0,
                 cells: 10,
+                under: None,
             }],
         };
         request.reading.look(&view, true, now);

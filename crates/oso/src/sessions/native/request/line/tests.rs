@@ -27,6 +27,7 @@ fn set_up(tool: &str, lines: usize, read: usize, shown: usize) -> (Block, Readin
         window: None,
         columns: 80,
         wraps: true,
+        across: false,
         attended: true,
         rows: (0..lines.min(ends.len()))
             .map(|at| Row {
@@ -34,6 +35,7 @@ fn set_up(tool: &str, lines: usize, read: usize, shown: usize) -> (Block, Readin
                 end: ends[at],
                 at,
                 cells: 3,
+                under: None,
             })
             .collect(),
     };
@@ -153,6 +155,7 @@ fn what_a_line_shows_is_what_a_key_does_now() {
         end: 12,
         at: 2,
         cells: 3,
+        under: None,
     }];
     away.1.look(&unattended, false, Instant::now());
     assert_eq!(shown(&away, waits).0, Keys::Allow);

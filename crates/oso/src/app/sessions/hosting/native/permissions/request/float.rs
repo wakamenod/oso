@@ -10,17 +10,19 @@
 //!   by itself as they come.
 //! - Its buffer is internal, read-only, withheld from agents, and does not wrap: its rows are the
 //!   float's text's, written at the float's width, which is fixed as it opens.
-//! - A question is read once each of its rows was in the float's view, oso's window in front.
+//! - A question is read once each of its rows was in the float's view, oso's window in front, with
+//!   nothing open over the float and nothing drawn over the row's text ([`read::under`]).
 //! - Hidden, by `q` or `C-g`, it keeps the picks; the request going closes it.
 
 use std::time::Instant;
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::frame::{Bound, FloatPlace, Percent};
+use oso_core::minibuffer::cells_of;
 use oso_core::syntax::Highlights;
 use oso_core::window::DockSlot;
 
-use super::runs;
+use super::{read, runs};
 use crate::app::App;
 use crate::app::sessions::hosting::native::NativeSessions;
 use crate::app::sessions::hosting::native::carrier::carrier;
@@ -75,12 +77,24 @@ impl Floated {
         self.drawn = Some((says, width, written));
     }
 
-    /// Rows `top..top + rows` of the float as written last are in view, oso's window in front: each
-    /// of `count` questions all of whose rows have been in view is read. Whether one came to be.
-    pub(super) fn look(&mut self, top: usize, rows: usize, count: usize) -> bool {
-        let end = (top + rows).min(self.seen.len());
-        for seen in self.seen.get_mut(top..end).into_iter().flatten() {
-            *seen = true;
+    /// Rows `top..top + rows` of the float as written last are in view, oso's window in front, but
+    /// those `under` something, given which in view and how many cells its text takes: each of
+    /// `count` questions all of whose rows have been in view is read. Whether one came to be.
+    pub(super) fn look(
+        &mut self,
+        (top, rows): (usize, usize),
+        count: usize,
+        under: impl Fn(usize, usize) -> bool,
+    ) -> bool {
+        if let Some((_, _, drawn)) = &self.drawn {
+            let shown = drawn.shown.text.split('\n').skip(top).take(rows);
+            for (at, row) in shown.enumerate() {
+                if let Some(seen) = self.seen.get_mut(top + at)
+                    && !*seen
+                {
+                    *seen = !under(at, cells_of(row));
+                }
+            }
         }
         self.read.resize(count, false);
         let mut came = false;
@@ -305,13 +319,22 @@ impl App {
         }
     }
 
+    /// A frame was drawn: what it showed of session `key`'s questions' float is seen, and the float
+    /// is written again if it says another thing.
+    pub(super) fn look_again_at_questions(&mut self, key: SessionKey) {
+        if self.look_at_questions(key) {
+            self.write_questions(key, false);
+        }
+    }
+
     /// The rows of session `key`'s questions' float in view are seen, while oso's window is in
-    /// front: each question whose rows all were is read. Whether one came to be read.
+    /// front with nothing open over the float, but those the last frame drew something over: each
+    /// question whose rows all were is read. Whether one came to be read.
     fn look_at_questions(&mut self, key: SessionKey) -> bool {
-        if !self.questions_shown(key) || self.window_seen_since().is_none() {
+        if !self.questions_shown(key) || !self.rows_are_seen(true) {
             return false;
         }
-        let Some(rows) = self.editor.buffer_float_layout().map(|l| l.inner.rows) else {
+        let Some(inner) = self.editor.buffer_float_layout().map(|l| l.inner) else {
             return false;
         };
         let window = self.editor.window();
@@ -319,10 +342,14 @@ impl App {
         let count = (self.hosting.natives.permissions.asks.shown(key))
             .and_then(|ask| Some(ask.asking()?.picks().asked().len()))
             .unwrap_or(0);
+        // Those of the last frame, which what is said of the float now is compared with.
+        let over = self.drawn_over().to_vec();
         let Some(floated) = self.hosting.natives.permissions.requests.floated(key) else {
             return false;
         };
-        let came = floated.look(top, rows, count);
+        let came = floated.look((top, inner.rows), count, |at, cells| {
+            read::under(&over, (inner.row + at, inner.column, cells), true).is_some()
+        });
         // Its Send row says so: it is written again.
         if came {
             floated.drawn = None;

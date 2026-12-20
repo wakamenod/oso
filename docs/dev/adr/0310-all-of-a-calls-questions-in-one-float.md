@@ -274,7 +274,8 @@ What differs from the decision above, or says more:
   that turned them secret. In a call of one single-choice question there is no Send row, so
   own words are sent by `C-c C-c`, and the echo area says so.
 - **"Read"** is each question's rows all having been in the float's view while oso's window was
-  in front; a row half in view is not. Until then, a send, or a pick that sends, says
+  in front; a row half in view is not, nor is one under a prompt, a menu or the key list, or whose
+  text a message or the search card reaches (ADR 0182, "Reading"). Until then, a send, or a pick that sends, says
   `Not sent: scroll to read every question first` and moves the mark to the first question not
   read. A send with a question unanswered says `Not sent: "Platforms" has no answer yet` and
   moves the mark there.

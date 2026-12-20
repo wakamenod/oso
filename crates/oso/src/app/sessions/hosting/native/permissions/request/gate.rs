@@ -499,15 +499,18 @@ mod tests {
         floated.wrote(says, 60, written);
         assert_eq!(floated.unread(2), Some(0), "nothing in view yet");
         // In view down to the second question's last row but one: only the first is read.
-        assert!(floated.look(0, two.end - 1, 2));
+        assert!(floated.look((0, two.end - 1), 2, |_, _| false));
         assert!(floated.read(0) && !floated.read(1));
         assert_eq!(floated.unread(2), Some(1));
         assert!(!floated.all_read(2));
         // Scrolled on to the last row: both are read, and stay read.
-        assert!(floated.look(two.end - 1, 1, 2));
+        assert!(floated.look((two.end - 1, 1), 2, |_, _| false));
         assert_eq!(floated.unread(2), None);
         assert!(floated.all_read(2));
-        assert!(!floated.look(0, 1, 2), "nothing new came to be read");
+        assert!(
+            !floated.look((0, 1), 2, |_, _| false),
+            "nothing new came to be read"
+        );
         // A call of one single-choice question: its pick sends, and waits for the same.
         let written = float(
             &Picks::new(vec![asked("Which name?", &["Ann", "Bob"], false)]),
@@ -517,9 +520,9 @@ mod tests {
         let rows = written.rows_of(0);
         let mut floated = Floated::default();
         floated.wrote(says, 60, written);
-        assert!(!floated.look(rows.start, rows.len() - 1, 1));
+        assert!(!floated.look((rows.start, rows.len() - 1), 1, |_, _| false));
         assert_eq!(floated.unread(1), Some(0));
-        assert!(floated.look(rows.start, rows.len(), 1));
+        assert!(floated.look((rows.start, rows.len()), 1, |_, _| false));
         assert_eq!(floated.unread(1), None);
     }
 

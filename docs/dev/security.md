@@ -1346,7 +1346,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     allows only once every row of it was read: shown whole, none of it under the composer's float or the
     line in it, wrapped, in presented frames, for 500 ms
     with the view unmoved, in the window that carries the line, while it or its docks are selected, oso's
-    window is in front and in sight, and nothing is open over it; with its last row in view at the key.
+    window is in front and in sight, and nothing is open over it nor drawn over its text: no prompt, menu,
+    float or key list, and no mark of the rows below, draft's pill, message or search card. What was covered
+    waits the whole 500 ms again. Its last row is in view at the key.
     What is not shown, or was not read, is allowed by `C-u y` alone, after a question bound to the call,
     which closes as oso loses the front. The wait is 500 ms since the line was selected, the call
     shown, oso came in front and the key before, to a chord's or an argument's first key, longer after a
@@ -1398,8 +1400,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     Picks are free: `RET`, `SPC` and a digit take or toggle an option and send nothing, though a
     digit picks nothing in the float's first 500 ms. The send is the one gated act, and so is
     declining: `C-c C-c`, or `RET` on `Send`, sends every answer in the call's one reply only once
-    each question has one and was read, all its rows in the float's view while oso's window was
-    in front, 500 ms since point came to the float, since it showed, since the block came, since
+    each question has one and was read, all its rows in the float's view, under nothing open or drawn
+    over them, while oso's window was in front, 500 ms since point came to the float, since it showed, since the block came, since
     oso came in front, since the picks last changed, since a composition was committed and since a
     dictated text settled, never while a dictation or its fix is under way, nor since the key
     before. In a call of one single-choice question, which has no Send, a pick sends, and is
