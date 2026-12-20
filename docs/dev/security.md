@@ -324,8 +324,8 @@ features beyond the browser (T11).
   submodules or upkeep. The review's stop ends the fetch and the wait for `gh`; a fetch still
   running as oso quits goes on, with no bound, until it ends or fails. A failed fetch shows
   git's own last line, never a server's own error or `remote:` text. The work tree stands for the pull request only when
-  the head branch checked out holds its head commit, so a branch behind it hides no pushed
-  commit, and comments go to a worktree only under the same rule, and to the review's own
+  the commit checked out is or holds its head commit, whatever its branch is called (ADR 0321), so a
+  branch behind it hides no pushed commit, and comments go to a worktree only under the same rule, and to the review's own
   session after a failed refresh. The branch and title are escaped in the echo area, after the
   fixed words.
 - Pull requests (ADR 0127, step 5a) are read through `gh`, the person's: in a trusted project

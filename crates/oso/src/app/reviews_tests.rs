@@ -295,6 +295,26 @@ fn what_is_said_of_a_pull_request_puts_its_escaped_title_last() {
         found_said(&by_commit, None),
         "Reviewing #7, checked out here by its commit alone, so the work tree shows \u{b7} feature \u{b7} Add b"
     );
+    // Checked out elsewhere, as where a saved review reopens on the main checkout: which worktree,
+    // by its directory's name, escaped, and the key that opens the review there; a reason it has
+    // already comes first.
+    let elsewhere = |tree: &str| crate::review::pr::PrFound {
+        worktree: Some(tree.into()),
+        ..found("Add b", "feature", false)
+    };
+    assert_eq!(
+        found_said(&elsewhere("/trees/fix-tree"), None),
+        "Reviewing #7, its head commit shows; p in the review menu opens it in fix-tree \u{b7} feature \u{b7} Add b"
+    );
+    let said = found_said(&elsewhere("/trees/x\n\u{1b}[2J\u{202e}y"), None);
+    assert!(!said.contains(['\n', '\u{1b}', '\u{202e}']), "{said:?}");
+    assert_eq!(
+        found_said(
+            &elsewhere("/trees/fix-tree"),
+            Some(super::head::NOT_TRUSTED)
+        ),
+        "Reviewing #7, its head commit shows, as its worktree is not trusted \u{b7} feature \u{b7} Add b"
+    );
     let said = fetching_said(7, "up\u{1b}[31mstream");
     assert!(!said.contains('\u{1b}'), "{said:?}");
 }

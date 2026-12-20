@@ -1159,7 +1159,8 @@ commit; else by one worktree being at that commit, and then says "checked out he
 alone". Its commits are fetched from
 the remote when this clone lacks them, moving none of your branches and leaving `FETCH_HEAD`
 as it was; closing the review stops the fetch, and `g` asks `gh` again. Its comments go to the
-session in the worktree its head is checked out in.
+session in the worktree its head is checked out in. A review you left before its head was in a worktree
+reopens where it was; the echo area then names the worktree, and the review menu's `p` opens it there.
 
 `|` shows the review as two panes that scroll together, each file whole, as ediff shows it: the
 old file at the left and the new one at the right, one file after another with no hunk header,
