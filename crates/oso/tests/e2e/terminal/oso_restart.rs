@@ -89,8 +89,12 @@ const FILL: &str = r#"awk 'BEGIN {
 
 /// The rows of the terminal opened last.
 fn last_rows(state: &serde_json::Value) -> Vec<String> {
-    let terminals = state["terminals"].as_array();
-    (terminals.and_then(|all| all.last()?["rows"].as_array()))
+    (state["terminals"].as_array().and_then(|all| all.last())).map_or_else(Vec::new, rows_of)
+}
+
+/// The rows of `terminal`, one of the state's.
+fn rows_of(terminal: &serde_json::Value) -> Vec<String> {
+    (terminal["rows"].as_array())
         .into_iter()
         .flatten()
         .filter_map(|row| row.as_str().map(str::to_owned))
@@ -135,9 +139,11 @@ fn terminals_past_what_a_restart_carries_go_without_their_oldest_lines() {
         &mut new,
         "oso-restart: dropped the oldest lines of 3 terminals to fit: ",
     );
-    // The newest lines are there, and the same shell reads on.
-    let state = new.wait_for("the newest lines", |state| {
-        (last_rows(state).iter()).any(|row| row.ends_with("0010999"))
+    // The newest lines are there, and the same shell reads on. Each terminal comes back on a
+    // thread of its own, its rows and its history at once.
+    let state = new.wait_for("the newest lines of all three", |state| {
+        (1..=3)
+            .all(|at| (rows_of(&state["terminals"][at]).iter()).any(|row| row.ends_with("0010999")))
     });
     let history = |at: usize| state["terminals"][at]["history"].as_u64().unwrap_or(0);
     for at in 1..=3 {
