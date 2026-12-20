@@ -512,7 +512,7 @@ fn a_hunk_is_viewed_accepted_rejected_and_each_undone() {
         .unwrap_or_default()
         .to_owned();
     assert!(
-        modeline.contains("0 of 2 hunks decided, 1 viewed"),
+        modeline.contains("diff 1/2 viewed \u{b7} 1 viewed"),
         "{modeline}"
     );
     app.send_keys("A");

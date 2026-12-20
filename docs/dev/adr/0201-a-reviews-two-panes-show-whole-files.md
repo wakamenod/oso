@@ -51,8 +51,8 @@ hunk. A review's new text may give a hunk's index to another hunk, so the curren
 again by its first changed line, as a cursor is carried, and forgotten if that line is in no hunk
 now; the selected window's cursor, in a hunk, then takes it as after a command.
 
-- The modeline says which it is among the hunks shown, `diff 3 of 8`, before how far the person
-  is, as a narrow modeline cuts what comes last.
+- The header says which it is among the hunks shown, `diff 3/8` (first built as `diff 3 of 8`; the
+  author, 2026-12-20), before how far the person is, as a narrow one cuts what comes last.
 - `n` and `p` show the hunk gone to a quarter of the window down, as `C-l` places a line, also
   when they stop short of the hunks asked for.
 - A section keeps each hunk's lines as its rows are built, from its header, or from its first
@@ -154,8 +154,8 @@ Steps 1 and 2 add none.
 - **`|` from a hunk's header**, where `n` leaves the cursor in the stream, goes to the hunk's first
   row in the panes, which show no header, in the pane that has a line there; not to the file's
   header, which the place fell back to at first.
-- **The modeline** says what was decided of the current hunk after its count, `diff 3 of 8 ·
-  accepted · viewed`, in the stream as in the panes.
+- **The header** says what was decided of the current hunk after its count, `diff 3/8 accepted`, or
+  `diff 3/8 viewed` when it is only viewed, in the stream as in the panes.
 
 ## Step 3, as built
 
@@ -187,8 +187,10 @@ Steps 1 and 2 add none.
   too, so that the bar and the bands run on beside them. Its filler rows are those that touch its
   lines, as an unchanged line is always between two hunks. The unified stream's gutter is
   unchanged.
-- **A review's modeline says no encoding,** as a listing's and a git status's do not: its text is
-  oso's own. So `diff 3 of 8` and what was decided fit a pane's narrow modeline beside the slot.
+- **A review's header says no encoding,** as a listing's and a git status's do not: its text is
+  oso's own. Nor does it say the cursor's line and column, which count the review's own rows, not a
+  file's lines, which the gutter has (the author, 2026-12-20). So `diff 3/8` and what was decided
+  fit a pane's narrow header beside the slot.
 
 ### Public items (step 3, as built)
 

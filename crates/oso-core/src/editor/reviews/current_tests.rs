@@ -38,17 +38,17 @@ fn the_first_hunk_is_current_as_the_review_opens_and_the_cursors_after() {
     let (mut editor, id, _) = editor_with_review(100);
     three_hunks(&mut editor, id);
     assert!(
-        modeline(&editor).ends_with("diff 1 of 3"),
+        modeline(&editor).ends_with("diff 1/3"),
         "{}",
         modeline(&editor)
     );
     go(&mut editor, 5);
-    assert!(modeline(&editor).ends_with("diff 2 of 3"));
+    assert!(modeline(&editor).ends_with("diff 2/3"));
     // On the file's header, between hunks: the hunk stays current.
     go(&mut editor, 0);
-    assert!(modeline(&editor).ends_with("diff 2 of 3"));
+    assert!(modeline(&editor).ends_with("diff 2/3"));
     go(&mut editor, 8);
-    assert!(modeline(&editor).ends_with("diff 3 of 3"));
+    assert!(modeline(&editor).ends_with("diff 3/3"));
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn a_new_text_that_puts_a_hunk_above_keeps_the_current_one_by_its_first_line() {
     three_hunks(&mut editor, id);
     go(&mut editor, 5);
     go(&mut editor, 0);
-    assert!(modeline(&editor).ends_with("diff 2 of 3"));
+    assert!(modeline(&editor).ends_with("diff 2/3"));
     // A hunk comes above them all: the one the person was on is the third now.
     let text = "modified  a.rs\n@@ -0,0 +1 @@\n+z\n@@ -1 +2 @@\n-a\n+A\n@@ -5 +6 @@\n-e\n+E\n@@ -8,0 +10 @@\n+i\n";
     let rows = rows(&[
@@ -76,7 +76,7 @@ fn a_new_text_that_puts_a_hunk_above_keeps_the_current_one_by_its_first_line() {
     let (text, rows, highlights) = text_of(text, rows);
     let _ = editor.set_review_text(id, text, rows, highlights, &|_, _, number| Some(number));
     assert!(
-        modeline(&editor).ends_with("diff 3 of 4"),
+        modeline(&editor).ends_with("diff 3/4"),
         "{}",
         modeline(&editor)
     );

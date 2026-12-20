@@ -301,7 +301,11 @@ previous setup measured 25 ms for 206 files once the index's stat cache is copie
 - **Undo:** `u` in the review undoes the last decision: unstage what was staged (`git apply
   --cached -R` with the same patch), put back what was reverted (the reverse edit, checked the
   same way), clear a viewed mark. The review keeps its own list of decisions, at most 1,000.
-- **Progress** shows in the modeline: "7 of 12 hunks decided, 3 viewed".
+- **Progress** shows in the header, after the current hunk's place ([ADR
+  0201](0201-a-reviews-two-panes-show-whole-files.md)), in place of "7 of 12 hunks decided, 3
+  viewed" (the author, 2026-12-20): `diff 3/8 accepted · 1 to send · 2 done · 1 viewed`. A part
+  that is none is left out, and the order is that of need, as a narrow header cuts what comes last.
+  `to send` counts the review's comments of the person's not sent, outside resolved threads.
 - **Reach:** accept, reject, unstage and their undo spawn git or write files at the person's
   word, so they are `Person`. Viewed is the person's record of what they read, so it is `Person`
   too. No agent tool decides.
@@ -1362,7 +1366,7 @@ What it built:
   model's marks are of, in the unified text and in both panes, and are told again with every
   reading of a file that has any. A hunk staged where the scope stops showing it, unstaged, or
   reverted loses its whole mark, so it leaves uncounted (Q-G): a rejected hunk always leaves,
-  so no header says "rejected". The modeline says `7 of 12 hunks decided, 3 viewed`.
+  so no header says "rejected". The header says `2 done · 1 viewed` (see "Progress").
 - **Reach:** every decision key is `Person`; no agent tool decides.
 - **Tests:** the patch's context, counts, fragments, last line and quoting, and a hunk that
   moved; against a temporary repository, a hunk staged by its context below one staged before,

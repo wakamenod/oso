@@ -6,9 +6,9 @@
 
 use std::sync::Arc;
 
-use super::Review;
 use super::decision::{Decision, Mark};
 use super::shape::Shape;
+use super::{Author, Comment, Review};
 
 /// How many hunks of the current readings hold a decision, a viewed mark, and in all.
 #[derive(Clone, Copy, Debug, Default)]
@@ -83,6 +83,27 @@ impl Review {
     /// large one's hunks take time to drop.
     pub fn take_released(&mut self) -> Vec<Arc<Shape>> {
         std::mem::take(&mut self.released)
+    }
+
+    /// How many of the person's comments wait to be sent: not sent, and in no thread someone
+    /// resolved. Costs a look at each comment, and at those each waiting one replies to.
+    pub(crate) fn waiting(&self) -> usize {
+        let waits = |comment: &&Comment| {
+            if comment.author() != Author::Person || comment.is_sent() {
+                return false;
+            }
+            let mut at = Some(*comment);
+            while let Some(one) = at {
+                if one.is_resolved() {
+                    return false;
+                }
+                // A parent comes before its replies, so this ends.
+                let parent = one.reply_to().filter(|parent| *parent < one.id());
+                at = parent.and_then(|parent| self.comment(parent));
+            }
+            true
+        };
+        self.comments().filter(waits).count()
     }
 
     /// How far the person is through the review: the hunks of every current reading that hold a
