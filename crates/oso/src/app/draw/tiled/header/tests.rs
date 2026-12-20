@@ -125,6 +125,28 @@ fn a_modified_buffer_has_its_mark_in_the_pill() {
     assert_eq!(laid.pill, (1, "● main.txt  Fundamental".chars().count()));
 }
 
+/// A page's text has the page's site in its name, which the pill shows whole or not at all, as a
+/// part of it can read as another site (ADR 0313, "A site is never cut, as amended").
+#[test]
+fn the_pill_of_a_page_s_text_names_its_site_whole_or_not_at_all() {
+    const SITE: &str = "bank.example.evil.example";
+    let mut without = 0;
+    for columns in 12..80 {
+        let mut editor = Editor::default();
+        editor.set_frame_size(FrameSize { rows: 10, columns });
+        let id = editor.add_page_text_buffer(&format!("*Page: {SITE}*"));
+        editor.show(id);
+        let status = status_of(&editor);
+        let said = text(&header(&status, columns));
+        assert!(
+            said.contains(SITE) || !said.contains("example"),
+            "{columns}: {said:?}"
+        );
+        without += usize::from(said.contains("*Page: …*"));
+    }
+    assert!(without > 0, "a narrow row says a page's text is there");
+}
+
 /// The right group's parts go first, then the mode, then the position; the name never.
 #[test]
 fn a_narrow_row_drops_the_mode_then_the_position_and_keeps_the_name() {
