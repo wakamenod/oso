@@ -169,15 +169,17 @@ fn worktree(repo: &Path) -> PathBuf {
 /// Waits until the current buffer has the call's row that says fix-login allowed it. The whole
 /// buffer is read, not the window's rows: the transcript follows its end, and where the brief's
 /// paths are long, as under macOS's temporary directory, they wrap onto enough rows that the
-/// call's row is above the rows the window shows over the composer.
+/// call's row is above the rows the window shows over the composer. Its rows are the window's, so
+/// the words are looked for wherever a narrow one wraps them.
 fn allowed_row(app: &mut crate::harness::App) {
     let deadline = Instant::now() + DEADLINE;
     loop {
         let read = app.call("get-text", Some(json!({ "start_row": 0, "rows": 500 })));
         let rows = read["rows"].as_array().map_or(&[][..], Vec::as_slice);
-        let found =
-            (rows.iter().filter_map(Value::as_str)).any(|row| row.contains("allowed by fix-login"));
-        if found {
+        let bare: String = (rows.iter().filter_map(Value::as_str))
+            .flat_map(str::split_whitespace)
+            .collect();
+        if bare.contains("·allowedbyfix-login") {
             return;
         }
         assert!(

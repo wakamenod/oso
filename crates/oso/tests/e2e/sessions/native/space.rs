@@ -24,7 +24,6 @@ use std::path::{Path, PathBuf};
 
 use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 
-use super::super::super::git_agent::echo;
 use super::super::super::git_status::{has, rows_until};
 use super::super::super::harness::{App, emergency_dir, ignore_state};
 use super::super::super::spaces::{PrivateRoot, list, switch_space, trust_restricted};
@@ -339,11 +338,24 @@ fn a_reviews_question_resumes_a_stopped_native_orchestrator_and_goes_once_it_run
     assert!(native_in_space(&native), "{native:?}");
 
     // Once it runs, the question goes, and the fake answers it.
-    app.wait_for("the question sent", |state| {
-        echo(state).starts_with("Asked fix-login, sent")
-    });
+    let sent = flow.wait_for_file("sent.1.1");
+    assert!(sent.contains("Why"), "{sent}");
     select(&mut app, "*claude: fix-login*");
     app.wait_for("its answer", |state| text(state).contains("reply 1.1"));
+    // The echo area may say it for no time at all: that the session is done, or that no language
+    // server is installed for the file, comes when it comes. `*Messages*` keeps it.
+    select(&mut app, "*Messages*");
+    let read = app.call(
+        "get-text",
+        Some(serde_json::json!({ "start_row": 0, "rows": 500 })),
+    );
+    let said: String = (read["rows"].as_array().into_iter().flatten())
+        .filter_map(serde_json::Value::as_str)
+        .collect();
+    assert!(
+        said.contains("Asked fix-login, sent: its answer shows beside the review"),
+        "{said}"
+    );
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }

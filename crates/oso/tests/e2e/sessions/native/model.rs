@@ -14,14 +14,14 @@ use serde_json::Value;
 use super::super::super::harness::App;
 use super::super::super::spaces::trust_restricted;
 use super::modes::footer;
-use super::{Flow, in_composer, text};
+use super::{Flow, end_turn, in_composer, text};
 
 /// The fake: run `N` from 1 writes its arguments to `run.N`, and answers with the model its
 /// `--model` names, else Sonnet. It answers `initialize` with `/model` and `/effort` and two
 /// models, Sonnet's levels `low` and `high`, Haiku's `low` and `max`. Each message `M` it writes
 /// to `sent.N.M`, and starts a turn whose `system/init` names the model. `/model X` and
 /// `/effort X` it answers as the CLI does, with no replay, a synthetic reply and a `result`
-/// naming the local command; any other message it replays and answers `reply N.M`.
+/// naming the local command, once `release.N.M` is there; any other message it replays and answers `reply N.M`.
 const MODEL_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 n=$(ls "$dir" | grep -c '^run\.')
@@ -51,10 +51,12 @@ while IFS= read -r line; do
     "/model "*)
       chosen=${said#/model }
       case "$chosen" in haiku) model=claude-haiku-5-5 ;; esac
+      while [ ! -f "$dir/release.$n.$m" ]; do sleep 0.05; done
       reply="Set model to $chosen for this session only"
       printf '{"type":"assistant","message":{"id":"m%s%s","model":"<synthetic>","content":[{"type":"text","text":"%s"}]}}\n' "$n" "$m" "$reply"
       printf "$local" model "$reply" ;;
     "/effort "*)
+      while [ ! -f "$dir/release.$n.$m" ]; do sleep 0.05; done
       reply="Set effort level to ${said#/effort } (this session only): made up"
       printf '{"type":"assistant","message":{"id":"m%s%s","model":"<synthetic>","content":[{"type":"text","text":"%s"}]}}\n' "$n" "$m" "$reply"
       printf "$local" effort "$reply" ;;
@@ -133,6 +135,7 @@ fn model_and_effort_complete_their_argument_are_noted_and_a_resume_and_fork_keep
     assert!(!flow.scratch.path().join("sent.1.1").exists());
     app.send_keys("C-c C-c");
     assert_eq!(flow.wait_for_file("sent.1.1").trim(), "/model haiku");
+    end_turn(&flow, &mut app, "release.1.1");
     transcript_until(&mut app, "the model set", |state| {
         text(state).contains("Set model to haiku")
     });
@@ -144,6 +147,8 @@ fn model_and_effort_complete_their_argument_are_noted_and_a_resume_and_fork_keep
     app.wait_for("the level chosen", |state| text(state) == "/effort max");
     app.send_keys("C-c C-c");
     assert_eq!(flow.wait_for_file("sent.1.2").trim(), "/effort max");
+    // Its end is told the tracker before the stop below, which asks while that says working.
+    end_turn(&flow, &mut app, "release.1.2");
     // Noted from the result: the effort follows the model, which the turn's init names.
     transcript_until(&mut app, "the effort shown", |state| {
         footer(state).ends_with("Haiku 5.5 max")
