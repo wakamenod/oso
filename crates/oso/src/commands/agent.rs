@@ -137,7 +137,10 @@ pub(super) fn request_go(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError>
         Err(oso_core::minibuffer::PromptError::TooDeep) => Err(CommandError::new(
             "Too many prompts are open: close one first",
         )),
-        Err(_) => Err(CommandError::new("Nothing waits for you")),
+        // A request beneath an open prompt may wait, which only its own keys go to.
+        Err(_) => {
+            super::not_in_prompt(ctx).and_then(|()| Err(CommandError::new("Nothing waits for you")))
+        }
     }
 }
 
@@ -168,6 +171,7 @@ mod tests {
     use super::super::tests::{editor, run};
     use oso_core::command::Args;
     use oso_core::editor::SessionRequest;
+    use oso_core::minibuffer::Kind;
 
     #[test]
     fn start_and_stop_ask_the_host() {
@@ -229,6 +233,20 @@ mod tests {
         assert_eq!(editor.waiting_prompts().len(), 1);
         assert_eq!(run(&mut editor, "request-go", Args::NONE).0, Ok(()));
         assert!(editor.prompt().is_some());
+    }
+
+    #[test]
+    fn request_go_says_nothing_waits_only_with_no_prompt_open() {
+        let mut editor = editor("");
+        let said = |editor: &mut oso_core::editor::Editor| run(editor, "request-go", Args::NONE).0;
+        let nothing = Err("Nothing waits for you".to_owned());
+        assert_eq!(said(&mut editor), nothing);
+        // What waits in the buffer beneath has keys of its own, which the prompt's stand in for.
+        (editor.open_prompt("Deny with a note: ", Kind::Text { history: None })).unwrap();
+        assert_eq!(said(&mut editor), Err("Not in the minibuffer".to_owned()));
+        // An agent's question that waits still opens over it.
+        (editor.for_agent(|editor| editor.ask("Save over notes.md?", "save-buffer"))).unwrap();
+        assert_eq!(said(&mut editor), Ok(()));
     }
 
     #[test]
