@@ -335,6 +335,7 @@ impl App {
                 token,
                 path,
                 result,
+                ..
             } if ours(token) => {
                 match result {
                     Ok(_) => {

@@ -24,6 +24,8 @@
 //! - `forecast`: whether a branch not landed would merge into its landing branch cleanly
 //!   (ADR 0287).
 //! - `checks`: what is known of a worktree, and the five checks of a removal.
+//! - `patch`: a worktree's uncommitted work saved before an orchestrator's unasked removal (ADR
+//!   0331).
 //! - `create`: making a worktree for a session.
 //! - `prepare`: what an agent's session tool needs to know before the person is asked.
 //! - `pool`: the `oso-sessions-git` threads, and `jobs`: the jobs the app asks for on them,
@@ -43,6 +45,7 @@ pub mod leftovers;
 pub mod list;
 pub mod merged;
 pub mod open_pulls;
+pub mod patch;
 pub mod pool;
 pub mod porcelain;
 pub mod prepare;

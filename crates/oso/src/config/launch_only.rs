@@ -86,6 +86,9 @@ pub struct LaunchOnly {
     pub starts: AgentStarts,
     /// `[sessions] agents_restart_without_asking`, from a file no group can change.
     pub restarts: bool,
+    /// `[sessions] orchestrators_remove_worktrees_without_asking`, from a file no group can
+    /// change (ADR 0331).
+    pub removes: bool,
     /// `[browser] agent_read_sites`, from a file no group can change (ADR 0293): what the
     /// person is asked about at the start, if it is wider than what they said `y` to.
     pub read_sites: Vec<String>,
@@ -102,6 +105,10 @@ impl LaunchOnly {
                 ..starts
             },
             restarts: in_force.sessions.agents_restart_without_asking && !group_writes,
+            removes: in_force
+                .sessions
+                .orchestrators_remove_worktrees_without_asking
+                && !group_writes,
             read_sites: if group_writes {
                 Vec::new()
             } else {
@@ -127,6 +134,12 @@ impl LaunchOnly {
         if self.restarts != next.restarts {
             let on = next.restarts;
             changed.push(format!("[sessions] agents_restart_without_asking = {on}"));
+        }
+        if self.removes != next.removes {
+            let on = next.removes;
+            changed.push(format!(
+                "[sessions] orchestrators_remove_worktrees_without_asking = {on}"
+            ));
         }
         if self.read_sites != next.read_sites {
             let sites: Vec<String> = (next.read_sites.iter())
@@ -203,6 +216,29 @@ mod tests {
         );
         assert!(all.channel_start && all.starts.on && all.restarts);
         assert_eq!(all.starts.limit, StartLimit::Most(2));
+    }
+
+    #[test]
+    fn a_group_s_file_never_lets_orchestrators_remove_worktrees_unasked() {
+        let text = "[sessions]\norchestrators_remove_worktrees_without_asking = true\n";
+        for group_writes in [false, true] {
+            assert_eq!(
+                of_text(text, group_writes),
+                as_launched(text, group_writes),
+                "{group_writes}"
+            );
+        }
+        assert!(of_text(text, false).removes);
+        assert!(
+            !of_text(text, true).removes,
+            "other users in a group can change it"
+        );
+        assert!(!of_text("", false).removes, "off by default");
+        assert_eq!(
+            LaunchOnly::default().changed(&of_text(text, false)),
+            vec!["[sessions] orchestrators_remove_worktrees_without_asking = true".to_owned()],
+            "a restart that would turn it on asks"
+        );
     }
 
     #[test]

@@ -72,7 +72,7 @@ pub use checked::read_checked;
 pub use dictation::Dictation;
 pub use enghi::Enghi;
 pub use git::GitSettings;
-pub use in_force::{InForce, JUMP_TIMEOUT, Look};
+pub use in_force::{Changes, InForce, JUMP_TIMEOUT, Look};
 pub(crate) use jejeje::typed_run;
 pub use jejeje::{Jejeje, RunCommand};
 pub use key_list::{DELAY as KEY_LIST_DELAY, KeyList};

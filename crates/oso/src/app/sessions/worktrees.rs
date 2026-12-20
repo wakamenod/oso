@@ -297,6 +297,7 @@ impl App {
                 token,
                 path,
                 result,
+                ..
             } => self.worktree_removed(token, &path, result),
             // The person's listing ends as its rows come; only an agent's waits for the end.
             Report::ListEnded { .. } | Report::Prepared { .. } | Report::WorkMerged { .. } => {}

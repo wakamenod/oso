@@ -1445,6 +1445,7 @@ blink = false                        # keep waiting sessions in *Spaces* still (
 agents_start_without_asking = true   # let your sessions start sessions, and add known repositories, with no question (off by default)
 agents_start_limit = 4               # how many such sessions each may run at once, 1 to 8, or "none"
 agents_restart_without_asking = true # let your sessions restart oso into a new build with no question (off by default)
+orchestrators_remove_worktrees_without_asking = true # let a space's orchestrator remove its space's worktrees not landed with no question, saving what is not committed (off by default)
 prompt_history = false               # keep what you send native sessions in no file (kept by default)
 archive_closes_buffers = false       # keep an archived session's buffers open (closed by default)
 pane_width = 52                      # the *Spaces* pane's columns, 24 to 80 (44 by default)
@@ -1534,6 +1535,27 @@ still asks. Either way the restart waits while you type, and `C-g` cancels it wh
 `M-x agent-restarts-allow`. The setting is read when oso starts, as
 `agents_start_without_asking` is. Nothing outside oso restarts it: there is no command that pokes
 a running oso.
+
+A worktree whose branch has not landed is removed by an agent's `worktree_remove` only after
+you say `y` to oso's question, and one with uncommitted or untracked files is not removed at
+all. `orchestrators_remove_worktrees_without_asking` lets a space's orchestrator that you
+started remove a worktree its own space holds with no question, landed or not, and with
+uncommitted and untracked files too. Before it removes one, oso saves those files, never what
+git ignores, as a patch in oso's state directory (`~/Library/Application Support/oso` on macOS,
+`$XDG_STATE_HOME/oso` or `~/.local/state/oso` on Linux, or `$OSO_STATE_DIR`), under
+`worktree-patches/REPOSITORY/WORKTREE-TIME.patch`, readable by you alone. The
+branch is kept, so its commits are too. The reply and `*Messages*` name the branch, the patch
+and its size; `git apply --binary PATCH` in a checkout of the commit named at the patch's top
+brings the files back. oso never deletes a patch: delete them yourself when you no longer need
+them. What git ignores, such as build output, is deleted with the worktree, as always.
+Nothing is removed, and the call is refused, when the patch cannot be written whole: when it
+would pass 64 MiB, when a file in it looks secret by the names that make a buffer secret (such as
+`.env` or `id_rsa`, so no secret is copied), or when a repository of its own is inside the
+worktree. It still asks you, as before, when a session of another space is in the worktree or a
+session's input box holds text; and it still refuses a session that works or needs input, or
+a buffer with unsaved changes there. Every other session asks as before. The setting is read
+when oso starts, as `agents_start_without_asking` is, and never from a file other users in a
+group can change.
 
 `[keys.session]` changes the keys of a session's own buffer, as `[keys.global]` does elsewhere:
 

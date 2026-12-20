@@ -399,3 +399,38 @@ fn sessions_start_through_a_host_unless_host_is_false() {
             .any(|said| said.ends_with("[sessions] host takes true or false, not a string"))
     );
 }
+
+#[test]
+fn orchestrators_remove_worktrees_without_asking_is_off_unless_set_true() {
+    let f = Fixture::new();
+    let key = "orchestrators_remove_worktrees_without_asking";
+    let loaded = f.parse("[sessions]\n");
+    assert!(
+        !loaded
+            .settings
+            .sessions
+            .orchestrators_remove_worktrees_without_asking
+    );
+    let loaded = f.parse(&format!("[sessions]\n{key} = true\n"));
+    assert_eq!(messages(&loaded), Vec::<String>::new());
+    assert!(
+        loaded
+            .settings
+            .sessions
+            .orchestrators_remove_worktrees_without_asking
+    );
+    let loaded = f.parse(&format!("[sessions]\n{key} = 1\n"));
+    let messages = messages(&loaded);
+    assert_eq!(messages.len(), 1);
+    assert!(
+        messages[0].contains(&format!("[sessions] {key} takes true or false")),
+        "{}",
+        messages[0]
+    );
+    assert!(
+        !loaded
+            .settings
+            .sessions
+            .orchestrators_remove_worktrees_without_asking
+    );
+}

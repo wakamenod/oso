@@ -1760,6 +1760,24 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     the one asked about, and a session ready for review the question did not name. The question
     quotes the names in it and says what `y` does before them ([ADR
     0220](adr/0220-removing-an-unmerged-worktree-asks-the-person.md)).
+  - The one exception, off by default: `[sessions] orchestrators_remove_worktrees_without_asking`,
+    applied at oso's start only and never from a file a group can change, lets a space's
+    orchestrator the person started remove a worktree its own open space holds with no
+    question, landed or not, with uncommitted and untracked files too ([ADR
+    0331](adr/0331-an-orchestrator-removes-its-spaces-worktrees-with-a-patch.md)). Every other
+    caller asks as above; another space's session or a draft in the worktree still asks, and a
+    busy session or an unsaved buffer still refuses. Before git runs, oso writes those files,
+    never what git ignores, as one patch: built with git alone in an index and object directory
+    of its own under the state directory (the repository's objects as the alternate, nothing of
+    the repository written), at most 64 MiB, created new with mode `0600` in a private
+    directory, `worktree-patches/REPOSITORY/WORKTREE-TIME.patch`, synced and its length read
+    back. A file whose path matches the secret patterns, or a repository inside the worktree,
+    refuses the removal, so no secret is copied there. Only after the patch is written does
+    `git worktree remove --force` run, the one forced removal; a patch not written whole removes
+    nothing, as check 2 refuses. The branch is kept, and oso never deletes a patch. The worst a
+    prompt injection that reaches such an orchestrator does is remove its space's worktrees,
+    whose commits stay on their branches and whose uncommitted files stay in patches; what git
+    ignores goes, as with every removal.
   - A listing's merge forecast of a branch not merged (`git merge-tree --write-tree`, ADR
     [0287](adr/0287-a-merge-forecast-for-worktrees.md)) writes no ref, index or work tree, and
     its objects go to a fresh directory under oso's state directory, with the repository's

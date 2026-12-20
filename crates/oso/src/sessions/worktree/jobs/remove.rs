@@ -22,9 +22,13 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use super::{Asked, Checked, Go, Jobs, Report, Snapshot, Trust, check};
+use super::reading::Reading;
+use super::{Asked, Checked, Go, Jobs, Report, Snapshot, Trust};
 use crate::sessions::worktree::checks::{self, Check, Unmerged};
 use crate::sessions::worktree::git::Repo;
+use crate::sessions::worktree::patch::Saved;
+
+mod ready;
 
 /// How long a removal whose checks hold waits for the app's word to go on.
 const CLEAR_WAIT: Duration = Duration::from_secs(10);
@@ -333,6 +337,12 @@ impl Jobs {
     /// asked about nothing ends at a branch not merged with [`Report::Checked`], removing
     /// nothing, so that the person is asked, and an [`Asked::Asking`] one ends so whatever its
     /// branch (ADR 0221).
+    ///
+    /// An [`Asked::Saving`] one takes a branch not landed and uncommitted and untracked files
+    /// (ADR 0331): it builds their patch before the app clears the worktree, so that one that
+    /// cannot be saved stops no session, and builds and writes it again after, just before git
+    /// runs, then removes the worktree with `--force`. A patch not written whole removes
+    /// nothing.
     pub fn remove(
         &self,
         token: u64,
@@ -342,91 +352,71 @@ impl Jobs {
         asked: Asked,
     ) {
         let failed_path = path.clone();
-        let reading = self.reading();
-        let registry = self.registry.clone();
         let report_later = Arc::clone(&self.send);
+        let job = Removal {
+            token,
+            path,
+            snapshot,
+            asked,
+            reading: self.reading(),
+            registry: self.registry.clone(),
+            state: self.state.clone(),
+        };
         // Entered now, so that a stop finds it while it waits for a thread.
-        let held = self.removals.enter(token, &path);
+        let held = self.removals.enter(token, &job.path);
         self.on_repo(
             trust,
             false,
-            move |_, repo, send| {
-                let resolved = held.resolve(&path).and_then(|()| {
-                    // Stopped while it waited for a thread: nothing is checked or cleared.
-                    if held.stopped() {
-                        Err(STOPPED_BEFORE_GIT.to_owned())
-                    } else {
-                        Ok(())
-                    }
-                });
-                let ready = resolved.and_then(|()| {
-                    let checked = check(
-                        repo,
-                        &reading,
-                        registry.as_deref(),
-                        (&path, &snapshot),
-                        send,
-                    )
-                    .map_err(|check| check.why())?;
-                    match (checked, &asked) {
-                        // The person is asked first: nothing is cleared.
-                        (
-                            checked @ Checked {
-                                unmerged: Some(_), ..
-                            },
-                            Asked::Unasked,
-                        ) => Ok(Err(checked)),
-                        (checked, Asked::Named { ignored, unmerged }) => {
-                            agreed(&checked, *ignored, unmerged.as_ref())?;
-                            Ok(Ok(checked.ignored))
-                        }
-                        (checked, Asked::Unasked) => Ok(Ok(checked.ignored)),
-                        // Another space's session is in it: the person is asked, merged or not.
-                        (checked, Asked::Asking) => Ok(Err(checked)),
-                    }
-                });
-                let ready = match ready {
-                    // A removal stopped during its checks clears nothing.
-                    Ok(Ok(_)) if held.stopped() => Err(STOPPED_BEFORE_GIT.to_owned()),
-                    // One stopped while the app was to clear it is called off there.
-                    Ok(Ok(ignored)) => match cleared(token, &path, send) {
-                        Err(_) if held.stopped() => Err(STOPPED_BEFORE_GIT.to_owned()),
-                        cleared => cleared.map(|()| Ok(ignored)),
-                    },
-                    Ok(Err(checked)) => Ok(Err(checked)),
-                    Err(why) => Err(why),
-                };
-                match ready {
-                    Ok(Ok(ignored)) => {
-                        removing(repo.clone(), token, path, ignored, held, report_later);
-                    }
-                    Ok(Err(checked)) => {
-                        drop(held);
-                        send(Report::Checked {
-                            token,
-                            path,
-                            result: Ok(checked),
-                        });
-                    }
-                    Err(why) => {
-                        // Let go of the entry first, as `removing` does, so that what the app
-                        // does on the report sees the removal ended.
-                        drop(held);
-                        send(Report::Removed {
-                            token,
-                            path,
-                            result: Err(why),
-                        });
-                    }
+            move |_, repo, send| match job.ready(repo, &held, send) {
+                Ok(Ready::Remove(removed)) => removing(repo.clone(), removed, held, report_later),
+                Ok(Ready::Ask(checked)) => {
+                    drop(held);
+                    send(Report::Checked {
+                        token,
+                        path: job.path,
+                        result: Ok(*checked),
+                    });
+                }
+                Err(why) => {
+                    // Let go of the entry first, as `removing` does, so that what the app
+                    // does on the report sees the removal ended.
+                    drop(held);
+                    send(Report::Removed {
+                        token,
+                        path: job.path,
+                        result: Err(why),
+                        saved: None,
+                    });
                 }
             },
             move |why| Report::Removed {
                 token,
                 path: failed_path,
                 result: Err(why),
+                saved: None,
             },
         );
     }
+}
+
+/// A removal's job, as the app asked for it.
+struct Removal {
+    token: u64,
+    path: PathBuf,
+    snapshot: Snapshot,
+    asked: Asked,
+    reading: Reading,
+    registry: Option<PathBuf>,
+    /// oso's state directory, where a saving removal's patch goes (ADR 0331).
+    state: Option<PathBuf>,
+}
+
+/// What a removal goes on with once its checks ran.
+enum Ready {
+    /// git removes it.
+    Remove(Removed),
+    /// The person is asked first: nothing was cleared.
+    Ask(Box<Checked>),
 }
 
 /// Whether what a removal's checks found after the person's `y` is what the question named:
@@ -447,25 +437,35 @@ fn agreed(checked: &Checked, ignored: usize, unmerged: Option<&Unmerged>) -> Res
     }
 }
 
-/// Removes the worktree at `path` of `repo`, whose checks held and which the app cleared, with
-/// `ignored` what git ignores there, and says how it went, on a thread of its own: git runs
-/// with no time limit there. `held` goes once git has ended. If no thread can start, nothing is
-/// removed: git has not run yet.
-fn removing(
-    repo: Repo,
+/// A removal whose checks held and which the app cleared: the worktree at `path`, with `ignored`
+/// what git ignores there, and `saved` the patch its uncommitted and untracked files were saved
+/// in, if it held any.
+struct Removed {
     token: u64,
     path: PathBuf,
     ignored: Vec<PathBuf>,
-    held: Hold,
-    send: Arc<dyn Fn(Report) + Send + Sync>,
-) {
-    let (failed_path, failed_send) = (path.clone(), Arc::clone(&send));
+    saved: Option<Saved>,
+}
+
+/// Removes the worktree `removed` of `repo`, and says how it went, on a thread of its own: git
+/// runs with no time limit there, with `--force` only once its files were saved. `held` goes
+/// once git has ended. If no thread can start, nothing is removed: git has not run yet.
+fn removing(repo: Repo, removed: Removed, held: Hold, send: Arc<dyn Fn(Report) + Send + Sync>) {
+    let Removed {
+        token,
+        path,
+        ignored,
+        saved,
+    } = removed;
+    let (failed_path, failed_send, failed_saved) = (path.clone(), Arc::clone(&send), saved.clone());
+    let force = saved.is_some();
     let started = std::thread::Builder::new()
         .name("oso-sessions-remove".into())
         .spawn(move || {
             let result = if held.state.start_git() {
                 let kill = &held.state.kill;
-                let run = std::panic::AssertUnwindSafe(|| checks::remove(&repo, &path, kill));
+                let run =
+                    std::panic::AssertUnwindSafe(|| checks::remove(&repo, &path, kill, force));
                 match std::panic::catch_unwind(run) {
                     Ok(Err(_)) if kill.load(Ordering::SeqCst) => left_after_stop(&path),
                     Ok(result) => result,
@@ -481,6 +481,7 @@ fn removing(
                 token,
                 path,
                 result: result.map(|()| ignored),
+                saved,
             });
         });
     if let Err(e) = started {
@@ -489,6 +490,7 @@ fn removing(
             token,
             path: failed_path,
             result: Err("no thread could start, so nothing was removed".to_owned()),
+            saved: failed_saved,
         });
     }
 }
