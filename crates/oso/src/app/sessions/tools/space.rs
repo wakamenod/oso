@@ -304,7 +304,7 @@ impl App {
 
     /// `caller`, an orchestrator, acting at its space's repository `root`, which oso must
     /// trust now by path and identity.
-    fn at_member(&self, caller: Caller, root: &Path) -> Result<Caller, String> {
+    pub(super) fn at_member(&self, caller: Caller, root: &Path) -> Result<Caller, String> {
         let spaces = self.watch.spaces();
         let member = (caller.space.as_ref())
             .and_then(|space| spaces.stored(spaces.find(&space.id)?))

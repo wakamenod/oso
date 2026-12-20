@@ -1654,10 +1654,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     transcript among them (ADR 0132; ADR 0165, "Transcripts count as open"); with none, a job
     runs under what the session started under while that holds, and nothing goes unasked.
   - A space's orchestrator's `session_resume` ([ADR 0153](adr/0153-agents-resume-sessions.md))
-    takes only a stopped session of its space that is no orchestrator and not archived. It asks
+    takes only a stopped session of its space that is no orchestrator. It asks
     as a start does, or goes without asking under ADR 0135's rules, counted toward the limit
     while it runs. A conversation a live process runs is refused, and the agent never forks
-    one.
+    one. An archived session is brought back under the same rules, whoever archived it, as
+    oso's record does not say; the echo area always says so, and one that does not start is
+    archived again. With no buffer of its project open, it goes without asking only in a
+    repository of the space, or a worktree the space holds, that oso trusts by path and
+    identity and whose directory git confirms, as `session_start` has it looked at.
   - A space's orchestrator's `space_add_repo`
     ([ADR 0161](adr/0161-an-orchestrator-adds-a-repository-to-its-space.md)) adds a
     repository's main checkout to its own space, under every check of `space-add-repo`, the

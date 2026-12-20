@@ -1207,7 +1207,7 @@ tools besides oso's editing ones:
 | `session_list`, `session_state` | Read the sessions oso hosts and their states. |
 | `session_start` | Start a session in the repository or one of its worktrees. Asks you first. |
 | `start_worktree_session` | Start a session in a new worktree, with a brief. Asks you first. |
-| `session_resume` | For a space's orchestrator: resume a stopped session of its space with its conversation, as `C-c a r` does. Asks you first. |
+| `session_resume` | For a space's orchestrator: resume a stopped session of its space with its conversation, as `C-c a r` does, bringing it back first if it is archived. Asks you first. |
 | `session_rename` | Rename its own session or one it started; a space's orchestrator also its space's sessions. Asks nothing, and the echo area says it. |
 | `session_archive` | Archive a session it started; a space's orchestrator also its space's sessions, never an orchestrator or a pinned one. Its buffers close, as `archive_closes_buffers` says. A stopped session is archived with no question. One that runs is stopped first only when it is idle, done or ready for review and Claude Code says its process is idle, with no shell left running in the background; that stop asks you first. Its worktree is kept, and `A` under `Archived` brings the row back. |
 | `session_wake` | For a space's orchestrator: choose which turn ends of a worker of its space wake it, as `session-wake` does. Asks nothing, and the echo area says it. The start tools take the same as `wake`. No agent turns wakes off or back on: `session-wakes-toggle` and `[sessions] wakes` are yours. |
@@ -1416,7 +1416,8 @@ An archived session's buffers close once it no longer runs: its terminal, or a n
 transcript and composer. They stay while one is in the selected window, and close once you
 leave it; they stay while its input box, composer or answer holds a draft, until you go to
 it and leave it empty. The conversation stays: on its row under `Archived`, `A` brings the
-session back in new buffers, stopped, and `r` resumes it there at once.
+session back in new buffers, stopped, and `r` resumes it there at once. A space's orchestrator
+brings one back by resuming it, and the echo area says so.
 `archive_closes_buffers = false` keeps them open, as before.
 `pane_width` is where the pane starts; `<` and `>` in it change it for this oso only.
 `text_width` holds the lines of a native session's conversation to so many cells, at the left of
@@ -1451,7 +1452,7 @@ failed. An end you caused wakes no one: Esc or C-c in its terminal while it work
 
 `agents_start_without_asking` lets a session you started, with a key or a `y`, start sessions
 through `start_worktree_session` and `session_start`, and a space's orchestrator resume a stopped
-session of its space through `session_resume`, without asking you, in a trusted project
+session of its space, an archived one too, through `session_resume`, without asking you, in a trusted project
 only, up to `agents_start_limit` running sessions each; past that it asks again. It also lets a
 space's orchestrator add a trusted repository oso already knows (one `space-add-repo` would
 offer) to its space through `space_add_repo`, with no start limit; any other

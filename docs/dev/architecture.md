@@ -1341,7 +1341,9 @@ The UI thread never blocks on I/O or parsing:
   a call's `repo` names, and `app/sessions/tools/space.rs` gives a caller its part in its space
   and scopes an orchestrator's calls to the space's sessions and repositories. An
   orchestrator's `session_resume` ([ADR 0153](adr/0153-agents-resume-sessions.md)) is
-  `app/sessions/tools/resume.rs`: `sessions::tools::resumable` says which session it takes, and
+  `app/sessions/tools/resume.rs`: `sessions::tools::resumable` says which session it takes, an
+  archived one brought back first (`App::bring_back_closed`) and archived again if it does not
+  start, and
   `App::resume_hosted` (`app/sessions/hosting/resume.rs`), the body of `session-resume`, resumes it; the start thread's live check
   refuses it, with no fork offered (`App::session_tool_live`). `session_rename` and the
   person's `session-rename` ([ADR 0155](adr/0155-renaming-sessions.md)) are

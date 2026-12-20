@@ -1,6 +1,6 @@
 # 0153. Agents resume sessions
 
-- Status: Accepted, amended by 0177 and 0181
+- Status: Accepted, amended by 0177 and 0181; "Archived sessions, as amended" (2026-12-20)
 - Date: 2026-11-17
 
 ## Context
@@ -100,6 +100,38 @@ for each.
   (`App::session_tool_live`). `App::resume_session` and `App::resume_hosted` are in
   `app/sessions/hosting/resume.rs`, beside `fork.rs`.
 - e2e: `space_tools::an_orchestrator_resumes_the_stopped_sessions_of_its_space`.
+
+## Archived sessions, as amended
+
+Amended 2026-12-20 (the author, 2026-12-20): an orchestrator's `session_resume` takes an
+archived session of its space too. It brings the session back, as `A` on its row does, and
+resumes it. Until then only the person could, so an orchestrator that needed an archived worker
+again had to ask the person to press a key, or start a new session without the conversation.
+
+- **One call, one question.** No tool brings a session back without resuming it: a stopped row
+  back in the list helps no agent.
+- **Which sessions:** a stopped or failed one, archived by whoever. The other refusals above
+  hold: the caller itself, one that runs, an orchestrator of the space, current or earlier, a
+  session of another space, and a conversation that runs elsewhere, which is never forked. One
+  more: while a session that is not archived has its name, it is refused, as a name is shared
+  only with an archived session (ADR 0275) and the orchestrator messages sessions by name.
+- **Asking:** the rule of "Asking" above, the same for every archived session. oso's record
+  does not say who archived one: the person's `A`, a tidy, a space's close, a worktree's removal
+  and `session_archive` leave the same mark. Asking always for those the person archived would
+  need a new field in the record.
+- **Its project's trust:** an archived session's own buffer closed, so often no buffer has its
+  project open. An open one still decides, trusted or not. With none, the check is the one
+  `session_start` has for a directory in a space's repository: the session's directory is a
+  repository of the space or a worktree the space holds, oso trusts that repository by path and
+  identity, and a job has git confirm that the directory is its main checkout or a worktree of
+  it. Anything else asks.
+- **The question** says it: `let session "fix-login" bring back archived session "api" and
+  resume it in "…"?`.
+- **What the person sees:** once the resume is under way, asked or not, the echo area and
+  `*Messages*` say `Agent: session "fix-login" brought back archived session "api" and is
+  resuming it in "…"`, with `, without asking` when it went so. The reply's `asked` says which
+  happened, and its `note` that the session was archived.
+- **One that does not start is archived again,** as it was, and the echo area says so.
 
 ## Questions
 

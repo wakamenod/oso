@@ -1760,7 +1760,9 @@ had worked on main.
 - **The echo area says how many:** "Removed worktree PATH; its branch is kept; N sessions in it
   archived", with nothing added for none. An agent's reply gains `"archived": N`. An agent's
   `session_resume` of an archived session is refused with "that session is archived; only the
-  person resumes it", as oso, not only the person, archives now.
+  person resumes it", as oso, not only the person, archives now. *As amended (the author,
+  2026-12-20): an orchestrator's `session_resume` brings it back and resumes it
+  ([ADR 0153](0153-agents-resume-sessions.md), "Archived sessions, as amended").*
 - **As oso starts, the sessions worker finds the records already stranded** (the author chose
   this over a command the person runs). A record is stranded when it is not archived, its
   directory is not found, and it is under one of the spaces' repositories, but not at it, whose

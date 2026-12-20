@@ -2,15 +2,16 @@
 //! as the person's `session-resume` does, in the session's own buffer, under its name and in
 //! its directory. It asks the person, or goes without asking by ADR 0135's rules, the session
 //! then counting toward the caller's limit while it runs. A conversation that runs in another
-//! process is refused, never forked.
+//! process is refused, never forked. An archived session is brought back first, as the person's
+//! `A` does, and is archived again if it does not start.
 //!
 //! Must not depend on: key presses or how a frame is drawn. The resume itself is the hosting
 //! code's, on the session's start thread.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::super::super::App;
-use super::asks::{Plan, Words};
+use super::asks::{Plan, Then, Words};
 use super::question::details;
 use super::space::in_place;
 use super::{Caller, Pending, shown};
@@ -19,6 +20,7 @@ use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::tools::{self as rules, Resumable, Tool};
 use crate::sessions::worker::SessionKey;
+use crate::sessions::worktree::prepare::Prepare;
 
 /// What `?` shows of a resume, after the question.
 const RESUME_DETAILS: &str =
@@ -28,7 +30,7 @@ const RESUME_DETAILS: &str =
 #[derive(Debug)]
 pub(in crate::app) struct Resuming {
     /// The session to resume.
-    key: SessionKey,
+    pub(super) key: SessionKey,
     /// The orchestrator that asked.
     caller: SessionKey,
     caller_id: SessionId,
@@ -51,34 +53,17 @@ impl App {
             ));
         };
         let space = space.id.clone();
-        let (key, id, name, directory, trusted) = match self.find_session(Some(caller), session) {
+        let (key, id, trusted, look) = match self.find_session(Some(caller), session) {
             Ok(found) => {
                 let trusted = self.trusted_where_it_runs(found);
-                let (key, id) = (found.key, found.id.clone());
-                (
-                    key,
-                    id,
-                    found.name.clone(),
-                    found.directory.clone(),
-                    trusted,
-                )
+                let look = self.looked_at_in(caller, found, &space);
+                (found.key, found.id.clone(), trusted, look)
             }
             Err(why) => return pending.answer(Err(why)),
         };
         if let Err(why) = self.resumable(caller.key, key) {
             return pending.answer(Err(why.into()));
         }
-        if let Err(why) = self.admit_tool(tool, caller, id.as_str()) {
-            return pending.answer(Err(why));
-        }
-        let place = shown(&directory);
-        let label = rules::resume_question(&caller.name, &name, &place);
-        let said = rules::resume_started(&caller.name, &name, &place);
-        let words = Words(
-            label.clone(),
-            details(&caller.name, &label, RESUME_DETAILS),
-            said,
-        );
         let resuming = Resuming {
             key,
             caller: caller.key,
@@ -86,6 +71,48 @@ impl App {
             space,
         };
         let target = id.as_str().to_owned();
+        if let Some((acting, directory)) = look {
+            let looked = (
+                Then::Resume(resuming),
+                Prepare::Directory(directory),
+                Vec::new(),
+            );
+            return self.tool_prepare(pending, tool, &acting, target, looked);
+        }
+        if let Err(why) = self.admit_tool(tool, caller, &target) {
+            return pending.answer(Err(why));
+        }
+        self.queue_resume(pending, caller, trusted, resuming);
+    }
+
+    /// Puts the question of `resuming`, or carries it out by ADR 0135's rules, its directory
+    /// in a project `trusted` now or not.
+    pub(super) fn queue_resume(
+        &mut self,
+        pending: Pending,
+        caller: &Caller,
+        trusted: bool,
+        resuming: Resuming,
+    ) {
+        // It may have changed while a job looked at its directory.
+        if let Err(why) = self.still_resumable(&resuming) {
+            return pending.answer(Err(why.into()));
+        }
+        let Some(session) = self.hosting.table.get(resuming.key) else {
+            return pending.answer(Err("that session is gone".into()));
+        };
+        let (name, place) = (&session.name, shown(&session.directory));
+        let label = match session.archived {
+            true => rules::bring_back_question(&caller.name, name, &place),
+            false => rules::resume_question(&caller.name, name, &place),
+        };
+        let said = rules::resume_started(&caller.name, name, &place);
+        let words = Words(
+            label.clone(),
+            details(&caller.name, &label, RESUME_DETAILS),
+            said,
+        );
+        let target = session.id.as_str().to_owned();
         self.ask_or_start(
             pending,
             caller,
@@ -93,6 +120,36 @@ impl App {
             words,
             Plan::Resume(resuming),
         );
+    }
+
+    /// The caller and the directory for a job to look at before archived `session` of `space` is
+    /// resumed, as `session_start` in a repository of the space has it looked at: `caller`
+    /// acting at the repository whose root, or whose worktree the space holds, the session's
+    /// directory is, if oso trusts that repository by path and identity. `None` when a buffer
+    /// has the session's project open, which then says whether it is trusted, and when nothing
+    /// is found: the call asks.
+    fn looked_at_in(
+        &self,
+        caller: &Caller,
+        session: &Hosted,
+        space: &SpaceId,
+    ) -> Option<(Caller, PathBuf)> {
+        let open = (session.root.as_deref()).and_then(|root| self.open_trust_at(root));
+        if !session.archived || open.is_some() {
+            return None;
+        }
+        let spaces = self.watch.spaces();
+        let stored = spaces.stored(spaces.find(space)?)?;
+        let root = stored.read_root(&session.directory)?;
+        let acting = self.at_member(caller.clone(), root).ok()?;
+        Some((acting, session.directory.clone()))
+    }
+
+    /// Whether a buffer has session `key`'s project open, not trusted.
+    pub(super) fn open_untrusted(&self, key: SessionKey) -> bool {
+        let root = (self.hosting.table().get(key)).and_then(|session| session.root.as_deref());
+        root.and_then(|root| self.open_trust_at(root))
+            .is_some_and(|trusted| trusted.is_none())
     }
 
     /// Whether `session`'s project is trusted now, by an open buffer of it, its own among them,
@@ -112,10 +169,14 @@ impl App {
             .table()
             .get(key)
             .ok_or("that session is gone")?;
+        let name_taken = (self.hosting.table().iter()).any(|other| {
+            other.key != key && !other.archived && other.name.eq_ignore_ascii_case(&session.name)
+        });
         rules::resumable(Resumable {
             caller: key == caller,
             runs: session.runs(),
             archived: session.archived,
+            name_taken,
             // An orchestrator of the space, current or earlier, sees its space only.
             orchestrator: self.caller_of(session).scoped(),
             buffer: (session.buffer).is_some_and(|id| self.editor.buffer(id).is_some()),
@@ -140,7 +201,7 @@ impl App {
     /// a resume without asking, is said once it is under way.
     pub(super) fn carry_out_resume(
         &mut self,
-        pending: Pending,
+        mut pending: Pending,
         resuming: Resuming,
         said: Option<String>,
     ) {
@@ -148,6 +209,13 @@ impl App {
             return pending.answer(Err(why.into()));
         }
         let key = resuming.key;
+        let said = match self.bring_back_for(key, resuming.caller, pending.unasked) {
+            Some(back) => {
+                pending.brought_back = true;
+                Some(back)
+            }
+            None => said,
+        };
         match self.resume_hosted(key, false) {
             Ok(()) => {
                 let tools = &mut self.hosting.tools;
@@ -166,8 +234,45 @@ impl App {
                     self.editor.message(format!("Agent: {said}"));
                 }
             }
-            Err(why) => pending.answer(Err(why)),
+            Err(why) => {
+                if pending.brought_back {
+                    self.archive_again(key, &why);
+                }
+                pending.answer(Err(why));
+            }
         }
+    }
+
+    /// Brings session `key` back for the agent `caller`, as the person's `A` does, if it is
+    /// archived: what the echo area says of it once its resume is under way, `unasked` or not.
+    fn bring_back_for(
+        &mut self,
+        key: SessionKey,
+        caller: SessionKey,
+        unasked: bool,
+    ) -> Option<String> {
+        let by = self.hosting.table.get(caller)?.name.clone();
+        let session = (self.hosting.table.get_mut(key)).filter(|session| session.archived)?;
+        session.archived = false;
+        let place = shown(&session.directory);
+        let said = rules::brought_back(&by, &session.name, &place, unasked);
+        self.bring_back_closed(key);
+        Some(said)
+    }
+
+    /// Session `key`, which an agent's resume brought back, did not start, and `why`: archived
+    /// again, as it was, its buffers to close, which the echo area says.
+    pub(super) fn archive_again(&mut self, key: SessionKey, why: &str) {
+        let Some(session) = self.hosting.table.get_mut(key) else {
+            return;
+        };
+        session.archived = true;
+        let name = rules::quoted(&session.name);
+        self.archived_buffers_close(key);
+        self.remember_sessions();
+        (self.editor).message(format!(
+            "Agent: session {name} is archived again, as it did not start: {why}"
+        ));
     }
 
     /// The start thread found the conversation of session `key` live in another process while
@@ -196,10 +301,14 @@ impl App {
              conversation only for the person"
         );
         self.agent_log(&format!("{}: not started", pending.tool));
-        let name = (self.hosting.table.get(key))
-            .map_or_else(|| "a session".to_owned(), |s| rules::quoted(&s.name));
-        self.editor
-            .message(format!("Agent: session {name} not resumed: {why}"));
+        if pending.brought_back {
+            self.archive_again(key, &why);
+        } else {
+            let name = (self.hosting.table.get(key))
+                .map_or_else(|| "a session".to_owned(), |s| rules::quoted(&s.name));
+            self.editor
+                .message(format!("Agent: session {name} not resumed: {why}"));
+        }
         pending.answer(Err(why));
         true
     }

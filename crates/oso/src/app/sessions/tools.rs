@@ -120,6 +120,8 @@ pub(in crate::app) struct Pending {
     mode: Option<RunMode>,
     /// The wake rule it asked for, set on its session as it starts (ADR 0302).
     wake: Option<crate::sessions::wake::Rule>,
+    /// Its resume brought an archived session back, which is archived again if it does not start.
+    brought_back: bool,
 }
 
 impl Tools {
@@ -255,6 +257,7 @@ impl App {
             unasked: false,
             mode: None,
             wake: None,
+            brought_back: false,
         };
         if caller.is_none() && !tool.outside {
             return pending.answer(Err(format!(

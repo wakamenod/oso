@@ -1,6 +1,6 @@
 # 0179. Agents archive sessions
 
-- Status: Accepted, amended by 0181 and 0275
+- Status: Accepted, amended by 0153 (2026-12-20), 0181 and 0275
 - Date: 2026-11-23
 
 ## Context
@@ -90,7 +90,10 @@ The author accepted this ADR on 2026-11-23, through the orchestrator session.
   without asking". `*Agent*` logs `session_archive: from X`, then `archived` or `kept running`.
   The reply: `id`, `name`, `archived: true`, `stopped`, `asked`, and a note for a stop without
   asking.
-- **No agent unarchives.** Only the person brings a row back.
+- **No agent unarchives.** Only the person brings a row back. *As amended (the author,
+  2026-12-20): a space's orchestrator brings back a session of its space by resuming it with
+  `session_resume` ([ADR 0153](0153-agents-resume-sessions.md), "Archived sessions, as
+  amended"); no other tool does.*
 - **Check 4 says when a background shell keeps a session busy.** A worktree's removal and
   listing name a session settled on screen whose registry entry says `shell` apart from the busy
   ones (`RepoFacts::hosted_shell`, `Held::shell`, `Check::Shell`): "session X in it still runs a

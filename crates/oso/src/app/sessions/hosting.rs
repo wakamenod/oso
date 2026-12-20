@@ -414,11 +414,12 @@ impl App {
                 self.hosting.parents.remove(&token);
                 self.hosting.origins.remove(&token);
                 self.hosting.models.remove(&token);
-                self.session_tool_started(token, Err(why.clone()));
                 // Said once for all of a restart's resumes (ADR 0165).
                 if !self.restart_resumes(token) {
-                    self.editor.message(why);
+                    self.editor.message(why.clone());
                 }
+                // Last, as an agent's resume may say that its session is archived again.
+                self.session_tool_started(token, Err(why));
             }
             Report::Live {
                 token,
