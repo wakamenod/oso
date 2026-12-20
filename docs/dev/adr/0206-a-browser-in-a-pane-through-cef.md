@@ -7,8 +7,9 @@
   pages zoom; a second window alone keeps a snapshot once floats draw over the live page;
   a site in the modeline is never cut),
   0314 (a page's window has no header row, its segments in 0313's overlay),
-  0324 (oso keeps `M-=`, `M-+`, `M--` and `M-0`, which zoom the frame) and
-  0328 (a page's window has a header row; its picture in a second window starts below its line); Q4's
+  0324 (oso keeps `M-=`, `M-+`, `M--` and `M-0`, which zoom the frame),
+  0328 (a page's window has a header row; its picture in a second window starts below its line) and
+  0329 (a page is asked for dark or light colours as oso's theme is); Q4's
   list amended (2026-12-02, "An agent asks for a site off its list"); Q11's keys amended (2026-12-02,
   "Vimium's keys"); "Browsing"'s usage texts amended (2026-12-03, "Bluetooth"); a find in a
   page added (2026-12-03, "Find in a page"); a fixed script in a page's main world for jejeje's

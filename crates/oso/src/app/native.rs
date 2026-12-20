@@ -275,6 +275,11 @@ impl Window {
         self.0.set_translucent(translucent);
     }
 
+    /// Makes the app look dark or light, and tells its web pages so (ADR 0329).
+    pub(super) fn set_dark(&self, dark: bool) {
+        self.0.set_dark(dark);
+    }
+
     /// Whether the app wants secure input (ADR 0073).
     pub(super) fn set_secure_input(&self, wanted: bool) {
         self.0.set_secure_input(wanted);

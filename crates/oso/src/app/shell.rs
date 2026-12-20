@@ -28,6 +28,7 @@ use oso_platform::window::{
 
 use super::{App, UserEvent};
 
+mod appearance;
 mod frames;
 mod pointer;
 use pointer::{Place, Shapes};
@@ -234,10 +235,6 @@ impl Window {
     pub(super) fn set_pointer_areas(&self, areas: Vec<PointerArea>) {
         self.shapes.set(areas);
     }
-
-    /// Whether the window shows what is behind its translucent background (ADR 0257). Nothing
-    /// here: no Linux or Windows build has been checked, so the background stays opaque.
-    pub(super) fn set_translucent(&self, _translucent: bool) {}
 
     pub(super) fn set_ime_allowed(&self, allowed: bool) {
         self.window.set_ime_allowed(allowed);

@@ -285,7 +285,9 @@ item notes when it must be settled.
   ([ADR 0052](adr/0052-glyphs-stay-in-their-cells.md)).
 - Following the OS's dark or light appearance, as an opt-in entry of `load-theme` that picks
   the pair's dark or light theme. It needs appearance events on both window layers
-  ([ADR 0089](adr/0089-built-in-themes-switched-at-run-time.md)).
+  ([ADR 0089](adr/0089-built-in-themes-switched-at-run-time.md)), and the system's setting read
+  apart from the app's appearance, which oso sets
+  ([ADR 0329](adr/0329-web-pages-follow-osos-dark-or-light-theme.md)).
 - Remove `Editor::set_view_size` and `FrameSize::holding` from the public API once
   M2-9 has merged. Production uses only `set_frame_size`, and the rest are test helpers
   ([ADR 0057](adr/0057-frame-layout.md)).

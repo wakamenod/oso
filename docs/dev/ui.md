@@ -1414,6 +1414,9 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - The choice is remembered across starts, and wins over `[theme] default` until that name
   changes ([ADR 0108](adr/0108-the-user-configuration-file.md)). oso does not follow the OS's
   dark or light appearance.
+- The app's own appearance is the theme's kind, dark or light, so web pages with dark colours use
+  them in a dark theme, and open ones follow a switch
+  ([ADR 0329](adr/0329-web-pages-follow-osos-dark-or-light-theme.md)).
 - A switch redraws once. In every theme, text that is read keeps 7:1 contrast and secondary
   labels 4.5:1, and a question's label has a colour no buffer text has.
 
