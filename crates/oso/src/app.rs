@@ -251,6 +251,10 @@ pub struct App {
     /// Key latency, startup and load times, for benchmarks (ADR 0025).
     #[cfg(feature = "dev")]
     timings: dev::Timings,
+    /// Whether the window system brought any input, for flows, whose input is the dev socket's.
+    /// Neither what nor how much, as a password may have been typed here by mistake.
+    #[cfg(feature = "dev")]
+    window_input: bool,
     /// Questions a control socket request opened, which keys from the window do not answer.
     #[cfg(feature = "dev")]
     remote_questions: Vec<oso_core::minibuffer::PromptId>,
@@ -389,6 +393,8 @@ impl App {
             dev: None,
             #[cfg(feature = "dev")]
             timings: dev::Timings::new(started),
+            #[cfg(feature = "dev")]
+            window_input: false,
             #[cfg(feature = "dev")]
             remote_questions: Vec::new(),
             handover: handover::Handover::default(),
