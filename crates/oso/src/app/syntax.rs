@@ -569,6 +569,8 @@ impl App {
 }
 
 #[cfg(test)]
+mod deep_tests;
+#[cfg(test)]
 mod side_tests;
 #[cfg(test)]
 mod tests;

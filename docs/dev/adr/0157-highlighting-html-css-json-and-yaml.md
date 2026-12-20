@@ -152,6 +152,7 @@ By ADR 0147's rule (the info string's first word, ignoring ASCII case, at most 1
 - **tree-sitter itself is patched the same way** since 2026-12-14: a copy of 0.27.1 in
   `patches/tree-sitter/`, whose `src/stack.c` releases a parse stack's nodes in a loop, where
   deeply nested text that a grammar reads two ways overflowed the stack (`patches/README.md`).
+  Since 2026-12-20 it merges two readings of a text in a loop too, for the same reason.
 
 ### Tests and measuring (Q7 of ADR 0147)
 
