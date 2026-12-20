@@ -519,6 +519,7 @@ impl App {
             | Report::TreeChecks { .. }
             | Report::TreeFollowed { .. }
             | Report::PullViewed { .. }
+            | Report::RemotesNamed { .. }
             | Report::GithubOf { .. }
             | Report::MergedPull { .. }
             | Report::Pulls { .. }

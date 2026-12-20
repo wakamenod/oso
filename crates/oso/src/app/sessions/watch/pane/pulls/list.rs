@@ -12,20 +12,23 @@
 
 mod hand;
 
-pub(in crate::app) use hand::PullAdds;
+pub(in crate::app) use hand::{Asker, PullAdds};
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use oso_core::buffer::{BufferId, Mode};
+use oso_core::complete::Candidate;
 use oso_core::editor::{Editor, PullAct};
 use oso_core::selection::SelectionSet;
 use oso_core::syntax::Highlights;
 
 use crate::app::App;
+use crate::commands::agent_sessions::PULL_REPOSITORIES;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::spaces::pulls::SpacePull;
-use crate::sessions::spaces::pulls::view::{Laid, Section, Seen, Target, lay_out};
+use crate::sessions::spaces::pulls::view::{Laid, NotAdded, Section, Seen, Target, lay_out};
 use crate::sessions::spaces::stored::now_ms;
+use crate::sessions::worktree::jobs::Trust;
 
 /// How often a repository's pull requests may be read, as the tree reads them (ADR 0127, step
 /// 5b-2).
@@ -38,6 +41,8 @@ pub(in crate::app) struct PullsList {
     /// The space it shows, or every open one.
     space: Option<SpaceId>,
     laid: Laid,
+    /// What `+` last added none for, until the next `+`, `g` or opening.
+    not_added: Option<NotAdded>,
 }
 
 impl App {
@@ -72,10 +77,12 @@ impl App {
                 buffer,
                 space,
                 laid: Laid::default(),
+                not_added: None,
             });
             self.watch.pulls_lists.len() - 1
         });
         let buffer = self.watch.pulls_lists[at].buffer;
+        self.watch.pulls_lists[at].not_added = None;
         self.read_listed_pulls(at, false);
         self.lay_out_pulls_lists();
         self.editor.show(buffer);
@@ -87,6 +94,7 @@ impl App {
         let Some(at) = self.list_here() else {
             return self.editor.message("Not in a *pulls* buffer");
         };
+        self.watch.pulls_lists[at].not_added = None;
         self.read_listed_pulls(at, true);
         self.lay_out_pulls_lists();
     }
@@ -131,6 +139,7 @@ impl App {
     pub(in crate::app) fn lay_out_pulls_lists(&mut self) {
         self.start_pulls_moved();
         self.forget_killed_lists();
+        self.offer_pull_repositories();
         for at in 0..self.watch.pulls_lists.len() {
             let laid = self.laid_list(at);
             let list = &mut self.watch.pulls_lists[at];
@@ -199,7 +208,9 @@ impl App {
                         .any(|(_, root)| pane.pulls_reading.contains(root)),
                     whole: given().count() == repositories.len(),
                     open: given().map(open).sum(),
+                    full: given().any(|(root, _)| pane.pulls_full.contains(root)),
                     adds: wanted.is_some(),
+                    not_added: self.watch.pulls_lists[at].not_added.as_ref(),
                     repositories,
                 }
             })
@@ -237,9 +248,9 @@ impl App {
         named
     }
 
-    /// Asks for the reads of list `at`'s repositories that are due, and notes those `gh` may not
-    /// run in, which the list names; with `said`, the person's `g`, says what could not be read
-    /// yet and why.
+    /// Asks for the reads of list `at`'s repositories that are due, the person's key alone, and
+    /// notes those `gh` may not run in, which the list names; with `said`, the person's `g`, says
+    /// what could not be read yet and why.
     fn read_listed_pulls(&mut self, at: usize, said: bool) {
         let wanted = self.watch.pulls_lists[at].space.clone();
         let ids: Vec<SpaceId> = (self.watch.spaces.iter())
@@ -271,12 +282,16 @@ impl App {
             if self.gits.by_agent {
                 continue;
             }
-            if !self.relist(&root, true) && self.trusted_project_of(&root).is_none() {
-                untrusted.push(root);
+            if self.relist(&root, true) || self.trusted_project_of(&root).is_some() {
+                continue;
+            }
+            match self.trust_to_read(&ids, &root) {
+                Some(trust) => self.read_aside(root, trust),
+                None => untrusted.push(root),
             }
         }
         for root in &untrusted {
-            let why = "no trusted project of it is open".to_owned();
+            let why = "oso does not trust it".to_owned();
             (self.watch.view.pane.pulls_said).insert(root.clone(), (now_ms(), Some(why)));
         }
         if !said {
@@ -284,7 +299,7 @@ impl App {
         }
         if let Some(root) = untrusted.first() {
             self.editor.message(format!(
-                "Not read: no trusted project of {} is open, and gh runs only in one",
+                "Not read: oso does not trust {}, and gh runs only in a trusted repository",
                 root.display()
             ));
         } else if let Some(wait) = waits.iter().max() {
@@ -292,6 +307,54 @@ impl App {
                 "Read less than a minute ago: g reads again in {wait} s"
             ));
         }
+    }
+
+    /// The trust the person's key in a list reads the repository at `root` under, one of spaces
+    /// `ids`: that of an open project of it, else the spaces' member's, if the stored list trusts
+    /// it by its path and its identity, with no buffer of it open (ADR 0243, as amended).
+    fn trust_to_read(&self, ids: &[SpaceId], root: &Path) -> Option<Trust> {
+        self.trusted_project(root).or_else(|| {
+            let member = (self.watch.spaces.iter())
+                .filter(|space| ids.contains(space.id()))
+                .flat_map(|space| &space.stored.members)
+                .find(|member| member.root == root)?;
+            Some(Trust {
+                root: self.member_trust(member)?,
+                trusted: self.trusted_list(),
+            })
+        })
+    }
+
+    /// Reads the pull requests of the repository at `root`, no trusted project of which is open,
+    /// under `trust`: as the tree reads one, but the tree shows nothing of it.
+    fn read_aside(&mut self, root: PathBuf, trust: Trust) {
+        if self.watch.view.pane.asked.contains(&root) {
+            return;
+        }
+        let Some(pulls) = self.pulls_asked(&root) else {
+            return;
+        };
+        let pane = &mut self.watch.view.pane;
+        pane.asked.insert(root.clone());
+        pane.asked_aside.insert(root.clone());
+        self.worktree_jobs()
+            .tree_worktrees(trust, root, Some(pulls));
+    }
+
+    /// Tells `+`'s prompt the repositories of each list, by its buffer's name.
+    fn offer_pull_repositories(&mut self) {
+        let mut offered = Vec::new();
+        for list in &self.watch.pulls_lists {
+            let at = (list.space.as_ref()).and_then(|space| self.watch.spaces.find(space));
+            let Some((at, buffer)) = at.zip(self.editor.buffer(list.buffer)) else {
+                continue;
+            };
+            let names = self.watch.spaces.member_names(at);
+            offered.extend(
+                (names.iter()).map(|(name, _)| Candidate::new(name.as_str(), "", buffer.name())),
+            );
+        }
+        self.editor.set_listed(PULL_REPOSITORIES, offered.into());
     }
 
     /// The list the selected window shows, if it shows one.
@@ -390,7 +453,9 @@ mod tests {
             reading: false,
             whole: false,
             open: 0,
+            full: false,
             adds: true,
+            not_added: None,
         };
         let seen = Seen {
             now: 0,

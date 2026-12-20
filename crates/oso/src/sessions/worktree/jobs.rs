@@ -127,6 +127,12 @@ pub enum Report {
     },
     /// The state of the pull requests a space's record followed up, after those (ADR 0243).
     TreeFollowed { read: TreeFollowed },
+    /// The repositories on GitHub that the remotes of a space's repositories name,
+    /// `HOST/OWNER/NAME`, by their roots, for `+`'s prompt: none where no remote names one.
+    RemotesNamed {
+        token: u64,
+        found: Vec<(PathBuf, Option<String>)>,
+    },
     /// What `gh pr view` said of the pull request `asked` reads to add it by hand, with its
     /// repository on GitHub, or why it said nothing (ADR 0275, step 6a).
     PullViewed {
@@ -210,6 +216,8 @@ pub enum Report {
 pub struct TreeRead {
     pub repo: String,
     pub open: Vec<super::git::OpenPull>,
+    /// Whether `gh` gave as many as it was asked for, so that there may be more.
+    pub full: bool,
     pub ties: Vec<super::open_pulls::tie::Tie>,
 }
 

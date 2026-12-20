@@ -25,6 +25,7 @@ use oso_core::project::ProjectId;
 use crate::app::App;
 use crate::sessions::list::{ClosedSpace, SpaceInput, SpaceRows, Tree, Worktree, space_rows};
 use crate::sessions::worker::Job;
+pub(in crate::app) use pulls::Asker as PullAsker;
 use pulls::keep_checks;
 pub(super) use pulls::{PullAdds, PullsList};
 
@@ -49,8 +50,15 @@ pub(super) struct Pane {
     /// gave nothing if it did; and those whose read is under way (ADR 0243).
     pulls_said: HashMap<PathBuf, (u64, Option<String>)>,
     pulls_reading: HashSet<PathBuf>,
+    /// Those that gave as many open ones as `gh` was asked for, so that there may be more.
+    pulls_full: HashSet<PathBuf>,
     /// Projects whose listing was asked for and has not come.
     asked: HashSet<PathBuf>,
+    /// Those of them read for a `*pulls*` list with no trusted project of theirs open, and the
+    /// worktrees that such a read listed: they tie pull requests, and the tree shows none of them
+    /// (ADR 0243, as amended).
+    asked_aside: HashSet<PathBuf>,
+    aside: HashMap<PathBuf, Vec<Worktree>>,
     /// The `worktrees` directories the worker watches, as last told.
     watched: Vec<(PathBuf, PathBuf)>,
 }
@@ -346,8 +354,13 @@ impl App {
     ) {
         let pane = &mut self.watch.view.pane;
         pane.asked.remove(&root);
+        let aside = pane.asked_aside.remove(&root);
         match result {
+            Ok(worktrees) if aside => {
+                pane.aside.insert(root, worktrees);
+            }
             Ok(worktrees) => {
+                pane.aside.remove(&root);
                 pane.listed.insert(root, worktrees);
             }
             Err(why) => {
@@ -382,6 +395,11 @@ impl App {
         match read {
             Ok(mut read) => {
                 pane.pulls_said.insert(root.clone(), (now, None));
+                if read.full {
+                    pane.pulls_full.insert(root.clone());
+                } else {
+                    pane.pulls_full.remove(&root);
+                }
                 if let Some(kept) = pane.pulls.get(&root) {
                     keep_checks(&mut read.open, kept);
                 }

@@ -6,8 +6,10 @@
 
 use oso_core::buffer::{Buffer, Mode};
 use oso_core::command::{Args, Ctx, ExecuteError, Invocation, Prefix};
+use oso_core::complete::Candidate;
 use oso_core::editor::{Editor, PullAct, SessionRequest, SpaceRequest};
 
+use super::{PULL_REPOSITORIES, prompt_label};
 use crate::commands::registry;
 
 fn run(editor: &mut Editor, name: &str, args: Args) -> Result<(), String> {
@@ -96,4 +98,25 @@ fn plus_asks_to_add_what_was_typed_in_a_list_only() {
     assert!(asked(&mut editor).is_empty());
     assert_eq!(answered(&mut editor, "space-pull-add", " api#12 "), Ok(()));
     assert_eq!(asked(&mut editor), [SpaceRequest::PullAdd("api#12".into())]);
+}
+
+#[test]
+fn plus_names_the_repositories_of_the_list_in_front() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", "a\n"));
+    let label = |editor: &Editor| prompt_label(editor, "space-pull-add");
+    let (one, four) = ("*pulls: one*", "*pulls: four*");
+    let mut offered = vec![Candidate::new("solo", "", one)];
+    offered.extend(["api", "docs", "site", "tools"].map(|name| Candidate::new(name, "", four)));
+    editor.set_listed(PULL_REPOSITORIES, offered.into());
+    assert_eq!(label(&editor), None);
+    let list = editor.add_internal_buffer(one, Mode::SpacePulls);
+    editor.show(list);
+    assert_eq!(label(&editor), None, "one repository needs no name");
+    let list = editor.add_internal_buffer(four, Mode::SpacePulls);
+    editor.show(list);
+    assert_eq!(
+        label(&editor).as_deref(),
+        Some("Add pull request (REPO#NUMBER or its URL; REPO: api, docs, site, tools): ")
+    );
+    assert_eq!(prompt_label(&editor, "space-pull-open"), None);
 }

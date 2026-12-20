@@ -36,12 +36,13 @@ pub const CHECKS_LIMIT: Duration = RUN_LIMIT;
 const MAX_CHECKS: usize = 1024 * 1024;
 
 /// The open pull requests of `repo` whose heads are in it, not in a fork, without their reviews
-/// and checks, `gh` run in `cwd`, an empty private directory.
+/// and checks, `gh` run in `cwd`, an empty private directory; and whether `gh` gave as many as it
+/// was asked for, forks' among them, so that there may be more.
 ///
 /// # Errors
 ///
 /// Why `gh` gave no answer.
-pub fn light_list(gh: &Gh, repo: &GhRepo, cwd: &Path) -> Result<Vec<OpenPull>, String> {
+pub fn light_list(gh: &Gh, repo: &GhRepo, cwd: &Path) -> Result<(Vec<OpenPull>, bool), String> {
     list_open(gh, repo, cwd, LIGHT_LIST_FIELDS)
 }
 

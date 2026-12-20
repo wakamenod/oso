@@ -10,7 +10,7 @@ use proptest::prelude::*;
 use oso_core::minibuffer::cells_of;
 use oso_core::syntax::Highlight;
 
-use super::{Laid, Section, Seen, Target, ago, lay_out, stamp};
+use super::{FAILED, Laid, NotAdded, Section, Seen, Target, ago, lay_out, stamp};
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::spaces::pulls::{PullState, SpacePull};
@@ -80,7 +80,9 @@ fn section(pulls: &[SpacePull]) -> Section<'_> {
         reading: false,
         whole: true,
         open: 0,
+        full: false,
         adds: true,
+        not_added: None,
     }
 }
 
@@ -329,6 +331,47 @@ fn an_empty_list_says_what_is_open_and_what_adds_it() {
     );
     // Every space's list, where `+` adds none.
     assert_eq!(said(2, true, false, true), "2 are open in its repositories");
+}
+
+#[test]
+fn a_list_gh_cut_short_says_there_may_be_more() {
+    let mut section = two_repositories(&[]);
+    (section.open, section.full) = (104, true);
+    let laid = lay_out(&[section], &seen(&|_| None, &|_| false));
+    let said = "  104 or more are open in its repositories: + adds one by number\n";
+    assert!(laid.text.ends_with(said), "{}", laid.text);
+}
+
+#[test]
+fn a_failed_add_stands_under_the_header_with_what_can_be_typed() {
+    let failed = NotAdded {
+        typed: "wbe#3\u{202e}".to_owned(),
+        why: vec![
+            "no repository of the space is called wbe".to_owned(),
+            "Its repositories: api (o/api-server), docs, site (o/web-site), tools".to_owned(),
+        ],
+    };
+    let mut section = two_repositories(&[]);
+    section.not_added = Some(&failed);
+    let laid = lay_out(&[section], &seen(&|_| None, &|_| false));
+    let expected = "\
+oso-2   read 23:01
+\u{2717} wbe#3\\u{202e} not added: no repository of the space is
+  called wbe
+  Its repositories: api (o/api-server), docs, site
+  (o/web-site), tools
+
+  No pull request of this space's worktrees
+";
+    assert!(laid.text.starts_with(expected), "{}", laid.text);
+    assert_eq!(face(&laid, "\u{2717} "), Some(FAILED));
+    assert_eq!(face(&laid, "wbe#3\\u{202e} not added:"), Some(FAILED));
+    assert_eq!(face(&laid, " no repository of"), None);
+    assert!(
+        !failed.said().contains(['\n', '\u{202e}']),
+        "{}",
+        failed.said()
+    );
 }
 
 #[test]

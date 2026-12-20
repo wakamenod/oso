@@ -38,7 +38,7 @@ use crate::sessions::spaces::Spaces;
 use crate::sessions::state::{Change, State};
 use crate::sessions::worker::SessionKey;
 use crate::sessions::worker::externals::External;
-pub(in crate::app) use pane::PullsRead;
+pub(in crate::app) use pane::{PullAsker, PullsRead};
 
 /// What the worker last told of a hosted session.
 #[derive(Debug, Clone)]

@@ -2,7 +2,7 @@
 
 - Status: Accepted, amended by 0275 and 0284; "The open list read in two steps, as amended"
   (2026-12-20); "The list by state, as amended" (2026-12-20); "Tied without the name, as amended"
-  (2026-12-20)
+  (2026-12-20); "Adding by a name or an address, as amended" (2026-12-20)
 - Date: 2026-12-06
 
 ## Context
@@ -568,3 +568,58 @@ line under the header, as one whose read failed: "✗ api not read: no trusted p
   since; an upstream, a push target, and two branches that go to one; a branch cut from the head
   branch, idle, brought up to date, or pushed there; a main line's; the main checkout's; a worktree
   on no branch, or no space's; the record's order of the rules; and the words of an empty list.
+
+## Adding by a name or an address, as amended (2026-12-20)
+
+In a space of four repositories `+` seemed to do nothing: it refused a name that was not the
+repository's in the space, and said so only in the echo area. The author, 2026-12-20, asked that the
+reason stand in the list, that the prompt name the repositories, that `+` take a repository's name on
+GitHub and a pasted address, and that a repository oso trusts be read with no buffer of it open.
+
+**What `+` takes:** `NUMBER`, where the space has one repository; `REPO#NUMBER`; or the pull
+request's address, `https://HOST/OWNER/REPO/pull/N`, with or without a tail. `REPO` is the first of
+these that names one repository of the space:
+
+1. its name in the space, as written;
+2. its name on GitHub, as written: the last part of the address of the remote `gh` is asked about;
+3. either of them, letter case ignored.
+
+`OWNER/REPO`, `HOST/OWNER/REPO` and an address mean the repository whose remote names exactly that,
+letter case ignored, never one that shares the last part alone.
+
+- One that names none is refused with the names that do, each with its owner and name on GitHub where
+  that calls it otherwise. One that could mean several is refused with those, unless they are
+  checkouts of one repository.
+- The remotes are read with `git` on the worktree jobs' pool, nothing fetched, only when the name in
+  the space does not say, and only in repositories oso trusts. Nothing is asked of GitHub about a
+  repository the space does not have.
+- The prompt names the space's repositories where it has several.
+- An agent's `space_pull_add` is unchanged: it names a repository as `space_status` does.
+
+**Why one was not added** stands under the list's header, with what was typed, until the next `+`,
+`g` or opening of the list. It is broken into short lines, as the list is not wrapped. An agent's
+failed add is told to the agent alone.
+
+**Read with no buffer open.** Opening the list, `g` and `+` also read a repository of the space that
+no trusted project is open in, if the stored list of trusted projects trusts it by its path and by
+the identity the space kept, as `space_pull_add` and a worker's start do (ADR 0136, step 4).
+
+- Only on the person's key in the list. `*Spaces*` still reads only what is open, and shows nothing
+  of what such a read listed; `v` and `review-start` still need an open project.
+- It is the whole read: `git` and `gh`, and the fetch of the landing branches when one is due (ADR
+  0275).
+- The trust is made anew for each read, and the directory's identity is looked at again before git
+  runs, so one made again at a trusted path is refused.
+- A repository that is not trusted is not read: "✗ api not read: oso does not trust it", in place
+  of "no trusted project of it is open".
+
+**An open list that came back full** holds the newest 100 alone, forks' among them, so the empty list
+then says "or more" after its number: "96 or more are open in its repositories".
+
+- **Alternatives:**
+  - The last part of an address alone: it would take another owner's repository for the space's.
+  - Trust by the path alone: another directory put at that path would be read.
+  - The reason in the echo area alone: the next message takes it away, which is how it was missed.
+- **Tests:** what the prompt takes, and which of four repositories it means; names that differ in
+  letter case alone, two checkouts of one, another owner's and another host's; the list's words; and
+  a flow with a space of four repositories, three trusted and none open.

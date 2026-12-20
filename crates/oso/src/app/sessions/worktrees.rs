@@ -278,6 +278,7 @@ impl App {
             Report::TreeChecks { root, checks } => self.tree_checks(&root, &checks),
             Report::TreeFollowed { read } => self.tree_followed(&read),
             Report::PullViewed { token, read } => self.pull_viewed(token, read),
+            Report::RemotesNamed { token, found } => self.remotes_named(token, &found),
             Report::GithubOf { token, repo } => self.issue_remote_read(token, repo.as_deref()),
             Report::MergedPull {
                 path,

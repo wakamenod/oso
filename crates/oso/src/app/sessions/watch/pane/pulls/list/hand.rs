@@ -8,21 +8,25 @@
 //! threads, in the trusted repository, and its answer comes back as a report.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::app::App;
 use crate::app::sessions::tools::Pending;
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
-use crate::sessions::spaces::pulls::{AddRate, Added, for_agent, parse_added};
+use crate::sessions::spaces::pulls::named::{Named, Typed, at_once, parse_added, which};
+use crate::sessions::spaces::pulls::view::NotAdded;
+use crate::sessions::spaces::pulls::{AddRate, Added, for_agent};
 use crate::sessions::spaces::stored::now_ms;
 use crate::sessions::worktree::jobs::Trust;
 use crate::vcs::pr::status::PullStatus;
 
-/// The adds whose `gh pr view` runs, by the job's token, and the agents' rate.
+/// The adds whose repository is looked for and those whose `gh pr view` runs, by the job's
+/// token, and the agents' rate.
 #[derive(Debug, Default)]
 pub(in crate::app) struct PullAdds {
+    naming: HashMap<u64, Naming>,
     waiting: HashMap<u64, Adding>,
     rate: AddRate,
 }
@@ -33,13 +37,31 @@ struct Adding {
     space: SpaceId,
     root: PathBuf,
     number: u64,
-    /// The agent's call that waits for it; `None` for the person's `+`.
-    call: Option<Pending>,
+    asker: Asker,
+}
+
+/// Who asked for an add.
+#[derive(Debug)]
+pub(in crate::app) enum Asker {
+    /// The person's `+`, with what they typed.
+    Person(String),
+    /// An agent's call, which waits for it.
+    Agent(Pending),
+}
+
+/// One `+` that waits for what its repositories' remotes name.
+#[derive(Debug)]
+struct Naming {
+    space: SpaceId,
+    typed: String,
+    wanted: Typed,
+    /// The space's repositories, by their names in it and their roots.
+    members: Vec<(String, PathBuf)>,
 }
 
 impl App {
-    /// `+` in a list: the pull request `typed` names, `NUMBER` or `REPO#NUMBER`, read to be
-    /// added to the list's space.
+    /// `+` in a list: the pull request `typed` names, by its number, `REPO#NUMBER` or its
+    /// address, read to be added to the list's space. Why it was not stands in the list.
     pub(in crate::app) fn add_space_pull(&mut self, typed: &str) {
         let Some(at) = self.list_here() else {
             return self.editor.message("Not in a *pulls* buffer");
@@ -47,63 +69,136 @@ impl App {
         let Some(space) = self.watch.pulls_lists[at].space.clone() else {
             return (self.editor).message("This list is every space's: + adds in one space's list");
         };
-        let Some((repo, number)) = parse_added(typed) else {
-            return self.editor.message("Type a number, or REPO#NUMBER");
-        };
-        let Some(spot) = self.watch.spaces.find(&space) else {
-            return self.editor.message("That space is gone");
-        };
+        self.watch.pulls_lists[at].not_added = None;
+        if let Err(why) = self.start_add(&space, typed) {
+            self.say_not_added(&space, typed, why);
+        }
+        self.lay_out_pulls_lists();
+    }
+
+    /// Reads the pull request `typed` names in `space`, at once where the space's own names say
+    /// in which repository it is, else once git said what their remotes name.
+    fn start_add(&mut self, space: &SpaceId, typed: &str) -> Result<(), Vec<String>> {
+        let wanted = parse_added(typed).ok_or_else(|| {
+            vec!["type a number, REPO#NUMBER or the pull request's address".to_owned()]
+        })?;
+        let spot = self.watch.spaces.find(space);
+        let spot = spot.ok_or_else(|| vec!["that space is gone".to_owned()])?;
         let members = self.watch.spaces.member_names(spot);
-        let root = match (repo, members.as_slice()) {
-            (None, [(_, root)]) => root.clone(),
-            (None, _) => {
-                let names: Vec<&str> = members.iter().map(|(name, _)| name.as_str()).collect();
-                return self.editor.message(format!(
-                    "The space has {} repositories: type REPO#NUMBER, REPO one of {}",
-                    names.len(),
-                    names.join(", ")
-                ));
-            }
-            (Some(repo), _) => match members.iter().find(|(name, _)| name == repo) {
-                Some((_, root)) => root.clone(),
-                None => {
-                    return self.editor.message(format!(
-                        "No repository of the space is called {}",
-                        crate::git::printable(repo, 60)
-                    ));
-                }
-            },
+        let names: Vec<String> = members.iter().map(|(name, _)| name.clone()).collect();
+        if let Some(at) = at_once(wanted.repo.as_ref(), &names) {
+            return self.add_from(space, typed, (&members[at].1, wanted.number));
+        }
+        let ids = [space.clone()];
+        let trusted: Vec<(PathBuf, Trust)> = (members.iter())
+            .filter_map(|(_, root)| Some((root.clone(), self.trust_to_read(&ids, root)?)))
+            .collect();
+        let naming = Naming {
+            space: space.clone(),
+            typed: typed.to_owned(),
+            wanted,
+            members,
         };
-        let Some(trust) = self.trusted_project(&root) else {
-            return self.editor.message(format!(
-                "Not added: no trusted project of {} is open, and gh runs only in one",
-                root.display()
-            ));
+        if naming.wanted.repo.is_none() || trusted.is_empty() {
+            return self.add_named(&naming, &[]);
+        }
+        let token = self.worktree_token();
+        self.watch.pull_adds.naming.insert(token, naming);
+        self.worktree_jobs().remotes_named(token, trusted);
+        self.editor
+            .message("Reading what the repositories' remotes name\u{2026}");
+        Ok(())
+    }
+
+    /// What the remotes of an add's repositories name on GitHub came, by their roots.
+    pub(in crate::app) fn remotes_named(
+        &mut self,
+        token: u64,
+        found: &[(PathBuf, Option<String>)],
+    ) {
+        let Some(naming) = self.watch.pull_adds.naming.remove(&token) else {
+            return;
         };
+        if let Err(why) = self.add_named(&naming, found) {
+            self.say_not_added(&naming.space, &naming.typed, why);
+        }
+        self.lay_out_pulls_lists();
+        self.request_redraw();
+    }
+
+    /// Reads `naming`'s pull request in the repository it means, as `found` names them.
+    fn add_named(
+        &mut self,
+        naming: &Naming,
+        found: &[(PathBuf, Option<String>)],
+    ) -> Result<(), Vec<String>> {
+        let repos: Vec<Named> = (naming.members.iter())
+            .map(|(name, root)| Named {
+                name: name.clone(),
+                github: (found.iter().find(|(at, _)| at == root)).and_then(|(_, g)| g.clone()),
+            })
+            .collect();
+        let at = which(naming.wanted.repo.as_ref(), &repos)?;
+        let root = &naming.members[at].1;
+        self.add_from(&naming.space, &naming.typed, (root, naming.wanted.number))
+    }
+
+    /// Reads pull request `number` of `space`'s repository at `root`, which `typed` named.
+    fn add_from(
+        &mut self,
+        space: &SpaceId,
+        typed: &str,
+        (root, number): (&Path, u64),
+    ) -> Result<(), Vec<String>> {
+        let trust = self.trust_to_read(std::slice::from_ref(space), root);
+        let trust = trust.ok_or_else(|| {
+            let root = root.display();
+            vec![format!(
+                "oso does not trust {root}, and gh runs only in a trusted repository"
+            )]
+        })?;
         self.editor.message(format!("Reading PR #{number}\u{2026}"));
-        self.read_pull_to_add(space, (root, trust), number, None);
+        let asker = Asker::Person(typed.to_owned());
+        self.read_pull_to_add(space.clone(), (root.to_owned(), trust), number, asker);
+        Ok(())
+    }
+
+    /// Says why `typed` was not added to `space`, in the echo area and in the space's list,
+    /// where it stands until the next `+`, `g` or opening.
+    fn say_not_added(&mut self, space: &SpaceId, typed: &str, why: Vec<String>) {
+        let not_added = NotAdded {
+            typed: typed.trim().to_owned(),
+            why,
+        };
+        self.editor.message(not_added.said());
+        let mut lists = self.watch.pulls_lists.iter_mut();
+        if let Some(list) = lists.find(|list| list.space.as_ref() == Some(space)) {
+            list.not_added = Some(not_added);
+        }
     }
 
     /// Reads pull request `number` of the repository at `root`, under `trust`, to add it to
-    /// `space`'s record; `call`, an agent's, is answered once it is.
+    /// `space`'s record; `asker` is told once it is, or why not.
     pub(in crate::app) fn read_pull_to_add(
         &mut self,
         space: SpaceId,
         (root, trust): (PathBuf, Trust),
         number: u64,
-        call: Option<Pending>,
+        asker: Asker,
     ) {
         // One the space keeps already is said so from the record, with no `gh`.
         let kept = (self.watch.pulls.of_space(&space))
             .find(|pull| pull.root == root && pull.number == number);
         if let Some(pull) = kept {
-            match call {
-                Some(call) => {
+            match asker {
+                Asker::Agent(call) => {
                     let mut reply = for_agent(pull);
                     reply["added"] = serde_json::json!(false);
                     call.answer(Ok(reply));
                 }
-                None => (self.editor).message(format!("PR #{number} is the space's already")),
+                Asker::Person(_) => {
+                    (self.editor).message(format!("PR #{number} is the space's already"));
+                }
             }
             return;
         }
@@ -112,7 +207,7 @@ impl App {
             space,
             root,
             number,
-            call,
+            asker,
         };
         self.watch.pull_adds.waiting.insert(token, adding);
         self.worktree_jobs().pull_view(token, trust, number);
@@ -150,15 +245,17 @@ impl App {
             (Err(why), _) => Err(why.clone()),
             (Ok(_), None) => Err(format!("PR #{number} was not kept")),
         };
-        if let Some(call) = adding.call {
-            call.answer(reply);
-        } else {
-            let said = match &added {
-                Ok((_, Added::New)) => format!("Added PR #{number}: the space waits on it too"),
-                Ok((_, Added::Already)) => format!("PR #{number} is the space's already"),
-                Err(why) => why.clone(),
-            };
-            self.editor.message(said);
+        match (adding.asker, added) {
+            (Asker::Agent(call), _) => call.answer(reply),
+            (Asker::Person(_), Ok((_, Added::New))) => {
+                (self.editor).message(format!("Added PR #{number}: the space waits on it too"))
+            }
+            (Asker::Person(_), Ok((_, Added::Already))) => {
+                (self.editor).message(format!("PR #{number} is the space's already"));
+            }
+            (Asker::Person(typed), Err(why)) => {
+                self.say_not_added(&adding.space, &typed, vec![why]);
+            }
         }
         self.lay_out_pulls_lists();
         self.watch.stale = true;

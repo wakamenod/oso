@@ -15,6 +15,7 @@ use std::time::Instant;
 
 use super::{Caller, Pending};
 use crate::app::App;
+use crate::app::sessions::watch::PullAsker;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::tools::Tool;
 use crate::sessions::worktree::jobs::Trust;
@@ -32,7 +33,7 @@ impl App {
         (repo, number): (&str, u64),
     ) {
         match self.admit_pull_add(tool, caller, (repo, number)) {
-            Ok((space, at)) => self.read_pull_to_add(space, at, number, Some(pending)),
+            Ok((space, at)) => self.read_pull_to_add(space, at, number, PullAsker::Agent(pending)),
             Err(why) => pending.answer(Err(why)),
         }
     }

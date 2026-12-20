@@ -11,7 +11,8 @@
 
 use oso_core::buffer::Mode;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::{PullAct, SessionRequest, SpaceRequest};
+use oso_core::complete::Candidate;
+use oso_core::editor::{Editor, PullAct, SessionRequest, SpaceRequest};
 
 /// Key sequences and the commands they run in `*pulls: SPACE*`, as `*pull requests: NAME*` has
 /// them.
@@ -29,6 +30,30 @@ pub const KEYS: &[(&str, &str)] = &[
     ("q", "quit-window"),
     ("?", "describe-mode"),
 ];
+
+/// The host's list of the repositories `+` adds from: each by its name, with the name of the
+/// `*pulls*` buffer of its space.
+pub const PULL_REPOSITORIES: &str = "space-pull-repositories";
+/// The most characters of the repositories' names that `+`'s prompt says.
+const NAMES_SAID: usize = 60;
+
+/// The label of `space-pull-add`'s prompt, if the list in front is of a space of several
+/// repositories: it names them.
+pub(crate) fn prompt_label(editor: &Editor, name: &str) -> Option<String> {
+    if name != "space-pull-add" {
+        return None;
+    }
+    let list = editor.buffer(editor.tiled().0.buffer())?.name();
+    let offered = editor.listed_candidates(PULL_REPOSITORIES);
+    let names: Vec<&str> = (offered.iter())
+        .filter(|repository| repository.annotation() == list)
+        .map(Candidate::text)
+        .collect();
+    (names.len() > 1).then(|| {
+        let names = crate::git::printable(&names.join(", "), NAMES_SAID);
+        format!("Add pull request (REPO#NUMBER or its URL; REPO: {names}): ")
+    })
+}
 
 /// The pull request commands of spaces.
 pub const COMMANDS: &[Command] = &[
@@ -84,7 +109,7 @@ It needs a trusted project of its repository, as `*pr: #N*` runs `gh` there.",
         name: "space-pull-add",
         doc: "In `*pulls: SPACE*`, add a pull request the space waits on that oso did not find from its worktrees' branches (`+`).
 
-Such as the one that carries develop into main, or one in a repository of the space where it holds no worktree. Type its number, or `REPO#NUMBER` where the space has more than one repository, `REPO` its name as `*Spaces*` shows it. oso reads it once with `gh pr view` in that repository, which must be trusted, and keeps it with the others: read again while open, judged landed once merged, and counted toward the space's finish.",
+Such as the one that carries develop into main, or one in a repository of the space where it holds no worktree. Type its number, or `REPO#NUMBER` where the space has more than one repository, `REPO` its name as `*Spaces*` shows it, its name on GitHub or `OWNER/REPO`; or paste the pull request's address. The prompt names the repositories. oso reads it once with `gh pr view` in that repository, which must be trusted, and keeps it with the others: read again while open, judged landed once merged, and counted toward the space's finish. Why one was not added stands in the list until the next `+` or `g`.",
         args: ArgSpec::Text {
             prompt: "Add pull request (NUMBER or REPO#NUMBER):",
             history: "space-pull-add",
