@@ -1,6 +1,6 @@
 //! A native session's queue in its transcript (ADR 0165, step 2): its rows, grey at the
-//! transcript's end after its rows, which new rows go in above, and what the keys on a queued
-//! row do: `RET` takes the message back, `e` edits it in its place, `d` drops it and
+//! transcript's end after its rows, which new rows go in above, their heading naming the keys
+//! that work where point is, and what the keys on a queued row do: `RET` takes the message back, `e` edits it in its place, `d` drops it and
 //! `M-<up>`/`M-<down>` move it, point with it. The first of an idle session's queue goes from
 //! here, after each event; oso's waiting wake stands under the rows, and `d` on it drops it
 //! (ADR 0302).
@@ -86,10 +86,17 @@ impl App {
     /// changed, and says how many wait in its modeline.
     pub(in crate::app::sessions::hosting::native) fn draw_queue(&mut self, key: SessionKey) {
         let wake = self.wake_row(key);
+        let on_rows = self.point_on_queue(key);
+        self.note_placeholder();
+        let keys = (self.hosting.natives.placeholder())
+            .map(|placeholder| placeholder.queue.clone())
+            .unwrap_or_default();
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
-        let mut rows = queue_rows(&native.composing.queue);
+        let width = native.rows.width();
+        native.composing.looked = Some((width, on_rows));
+        let mut rows = queue_rows(&native.composing.queue, &keys, on_rows, width);
         // oso's wake waits after the person's messages (ADR 0302).
         if let Some(wake) = wake {
             if rows.is_empty() {
@@ -121,6 +128,36 @@ impl App {
             }
         }
         self.write_native_note(key);
+    }
+
+    /// After each event: each queue is drawn again whose heading would name other keys, as point
+    /// came onto its rows or left them, or that was drawn for another width or other keys. O(the
+    /// sessions with a queue).
+    pub(in crate::app::sessions::hosting::native) fn sync_queue_looks(&mut self) {
+        let waiting: Vec<SessionKey> = (self.hosting.natives.map.iter())
+            .filter(|(_, native)| !native.composing.queue.is_empty())
+            .map(|(key, _)| *key)
+            .collect();
+        for key in waiting {
+            let on_rows = self.point_on_queue(key);
+            let Some(native) = self.hosting.natives.map.get(&key) else {
+                continue;
+            };
+            if native.composing.looked != Some((native.rows.width(), on_rows)) {
+                self.draw_queue(key);
+            }
+        }
+    }
+
+    /// Whether the selected window shows native session `key`'s transcript with point on its
+    /// queue's heading or a queued message's row, where the keys on a queued row work.
+    fn point_on_queue(&self, key: SessionKey) -> bool {
+        let (window, _) = self.editor.current();
+        let on = self.hosting.natives.map.get(&key);
+        on.is_some_and(|native| window.buffer() == native.buffer)
+            && self
+                .queued_at(key, window.selections.primary().cursor)
+                .is_some()
     }
 
     /// After each event: each native session that is idle, with messages waiting the rules let

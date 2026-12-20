@@ -84,11 +84,13 @@ fn a_message_sent_while_a_turn_runs_waits_in_the_queue_and_goes_when_it_ends() {
         does(state).ends_with(" · C-c C-k stops")
     });
 
-    // While that turn runs, a message waits in the queue, grey at the transcript's end.
+    // While that turn runs, a message waits in the queue, grey at the transcript's end, under a
+    // heading that names the key that works in the composer.
     app.send_keys(&keys("third"));
     app.send_keys("C-c C-c");
     let shown = transcript(&mut app);
-    assert!(shown.contains("Queued (1)\n  1. third"), "{shown}");
+    let queued = "Queued (1) · C-c C-q goes there\n  1. third";
+    assert!(shown.contains(queued), "{shown}");
     let modeline = app.state()["modeline"]
         .as_str()
         .unwrap_or_default()

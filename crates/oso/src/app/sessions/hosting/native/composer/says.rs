@@ -207,6 +207,7 @@ mod tests {
                 ..SendKeys::default()
             },
             compose: None,
+            queue: crate::sessions::native::render::QueueKeys::default(),
         };
         let mut kept = None;
         refresh(&mut kept, (Outcome::Sends, false), &placeholder);

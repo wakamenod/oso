@@ -1644,7 +1644,8 @@ composer puts it in too. When you come back to a session that finished
 while you were elsewhere, the echo area says the first sentence of its last reply, as `NAME (last reply): …`. A message you send while Claude is working waits in a queue, grey at the end of the
 conversation, and goes when the turn ends. On a queued message, `RET` takes it back into the
 composer, `e` edits it where it is (`C-c C-c` puts it back, `C-c C-k` leaves it as it was), `d`
-drops it, and `M-<up>` and `M-<down>` move it; `C-c C-q` goes to the queue. `C-c C-k`, in the
+drops it, and `M-<up>` and `M-<down>` move it; `C-c C-q` goes to the queue. The queue's
+heading names the keys that work where you are. `C-c C-k`, in the
 composer or the conversation, interrupts the turn under way; what is queued then waits until
 you send again (`C-c C-c` with an empty composer sends the next). `C-u C-c C-c` interrupts the
 turn and sends your message first, ahead of the queue. `/btw QUESTION` is a side question:

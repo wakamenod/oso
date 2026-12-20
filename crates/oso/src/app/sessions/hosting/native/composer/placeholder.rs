@@ -11,6 +11,7 @@ use super::super::NativeSessions;
 use super::says::send_keys;
 use crate::app::App;
 use crate::dispatch::Dispatcher;
+use crate::sessions::native::render::QueueKeys;
 use crate::sessions::native::sends::SendKeys;
 
 /// What an empty composer with no suggestion says it is for.
@@ -27,6 +28,8 @@ pub(in crate::app) struct Placeholder {
     pub(super) keys: SendKeys,
     /// The transcript's key to its composer, which its hidden draft's pill names (ADR 0308).
     pub(in crate::app) compose: Option<String>,
+    /// The keys a queue's heading names (ADR 0165, step 2).
+    pub(super) queue: QueueKeys,
 }
 
 impl Placeholder {
@@ -60,6 +63,7 @@ impl NativeSessions {
         self.placeholder = None;
         for native in self.map.values_mut() {
             native.composing.says = None;
+            native.composing.looked = None;
         }
     }
 }
@@ -85,6 +89,24 @@ fn texts(dispatcher: &Dispatcher) -> Placeholder {
         keys: send_keys(|name| dispatcher.where_is_in_composer(name)),
         compose: Some(dispatcher.where_is_in_transcript("native-session-compose"))
             .filter(|key| !key.starts_with("M-x ")),
+        queue: queue_keys(dispatcher),
+    }
+}
+
+/// The keys a queue's heading names, as `dispatcher` binds them: the way to it and the send from
+/// the composer, the rest in the transcript, where its rows are. One reached only by `M-x` is left
+/// out.
+fn queue_keys(dispatcher: &Dispatcher) -> QueueKeys {
+    let bound = |key: String| Some(key).filter(|key| !key.starts_with("M-x "));
+    let row = |name| bound(dispatcher.where_is_in_transcript(name));
+    QueueKeys {
+        go: bound(dispatcher.where_is_in_composer("native-session-queue")),
+        send: bound(dispatcher.where_is_in_composer("native-composer-send")),
+        take_back: row("native-session-visit"),
+        edit: row("native-queued-edit"),
+        drop: row("native-queued-drop"),
+        up: row("native-queued-up"),
+        down: row("native-queued-down"),
     }
 }
 
@@ -99,6 +121,7 @@ impl NativeSessions {
                 cycles: " (S-TAB to cycle)".to_owned(),
                 keys: SendKeys::default(),
                 compose: Some("i".to_owned()),
+                queue: QueueKeys::shipped(),
             }),
             ..Self::default()
         };
@@ -116,8 +139,9 @@ impl NativeSessions {
 mod tests {
     use oso_core::keymap::Keymap;
 
-    use super::texts;
+    use super::{queue_keys, texts};
     use crate::dispatch::Dispatcher;
+    use crate::sessions::native::render::QueueKeys;
 
     #[test]
     fn the_placeholder_names_the_keys_as_bound() {
@@ -141,5 +165,17 @@ mod tests {
         let texts = texts(&dispatcher);
         assert_eq!(texts.keys.send.as_deref(), Some("C-RET"));
         assert_eq!(texts.takes, "   (M-RET takes it)");
+    }
+
+    #[test]
+    fn a_queues_heading_names_its_keys_as_bound() {
+        assert_eq!(queue_keys(&Dispatcher::new()), QueueKeys::shipped());
+        let mut dispatcher = Dispatcher::new();
+        let keymap = Keymap::from_table(
+            &crate::commands::registry(),
+            &[("C-q", "native-session-queue")],
+        );
+        dispatcher.set_user_keymap(keymap.unwrap());
+        assert_eq!(queue_keys(&dispatcher).go.as_deref(), Some("C-q"));
     }
 }
