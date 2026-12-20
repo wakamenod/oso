@@ -100,7 +100,7 @@ pub(in crate::app) struct Preparing {
 
 /// What the call does once looked at.
 #[derive(Debug)]
-enum Then {
+pub(super) enum Then {
     Worktree {
         brief: String,
         name: Option<String>,
@@ -114,6 +114,8 @@ enum Then {
         model: Option<String>,
         mode: Option<RunMode>,
     },
+    /// An archived session brought back and resumed in its own directory (ADR 0153).
+    Resume(super::resume::Resuming),
 }
 
 /// `start_worktree_session`'s arguments.
@@ -268,7 +270,7 @@ impl App {
 
     /// Admits `pending`'s call on `target`, and starts the job that looks at what `prepare`
     /// names before the person is asked.
-    fn tool_prepare(
+    pub(super) fn tool_prepare(
         &mut self,
         pending: Pending,
         tool: &Tool,
@@ -301,6 +303,9 @@ impl App {
 
     /// The job looked at what `preparing`'s call would do: its question waits for the person.
     pub(super) fn tool_prepared(&mut self, preparing: Preparing, report: Report) {
+        if matches!(preparing.then, Then::Resume(_)) {
+            return self.resume_prepared(preparing, &report);
+        }
         let Report::Prepared { result, .. } = report else {
             let why = "the call's check ended unexpectedly";
             return preparing.pending.answer(Err(why.into()));
@@ -350,6 +355,31 @@ impl App {
             }
             _ => (preparing.pending).answer(Err("the call's check found something else".into())),
         }
+    }
+
+    /// The job looked at the directory of the archived session `preparing` resumes: a checkout
+    /// of its space's repository, which oso still trusts, is trusted as a start there is, unless
+    /// a buffer opened since has its project untrusted. Anything else asks.
+    fn resume_prepared(&mut self, preparing: Preparing, report: &Report) {
+        let Preparing {
+            pending,
+            caller,
+            then: Then::Resume(resuming),
+            ..
+        } = preparing
+        else {
+            return;
+        };
+        let checked = matches!(
+            report,
+            Report::Prepared {
+                result: Ok((Prepared::Directory(_), Some(_), _)),
+                ..
+            }
+        );
+        let repository = (caller.acting_at.as_ref()).is_some_and(|at| self.still_trusted(at));
+        let trusted = checked && repository && !self.open_untrusted(resuming.key);
+        self.queue_resume(pending, &caller, trusted, resuming);
     }
 
     /// The job found where `preparing`'s worktree would go, `prepared`: its question waits for

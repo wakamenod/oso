@@ -286,6 +286,11 @@ impl App {
             session.wake.rule = Some(rule);
             self.remember_sessions();
         }
+        if let Err(why) = &started
+            && pending.brought_back
+        {
+            self.archive_again(key, why);
+        }
         let session = self.hosting.table.get(key);
         let reply = match (started, session) {
             (Ok(()), Some(session)) => {
@@ -302,6 +307,7 @@ impl App {
                         .unasked
                         .then_some("started without asking, as the person's config.toml allows"),
                     rules::mode_note(pending.mode, session.native),
+                    (pending.brought_back).then_some("it was archived, and is brought back"),
                 ]
                 .into_iter()
                 .flatten()

@@ -38,7 +38,7 @@ pub use archive::{
 pub use guard::{Guard, Refusal};
 pub use remove::{REMOVE_DETAILS, remove_question};
 pub use rename::{Renamable, renamable, rename_clash, rename_note, renamed_said};
-pub use resume::{Resumable, resumable};
+pub use resume::{Resumable, bring_back_question, brought_back, resumable};
 
 use super::identity::Origin;
 use crate::channel::protocol::sessions::RunMode;

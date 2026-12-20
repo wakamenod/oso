@@ -8,9 +8,10 @@ use oso_core::command::Reach;
 use super::guard::{CALLS_A_MINUTE, RATE_WINDOW};
 use super::{
     Asks, Branch, CallerStanding, Renamable, Resumable, StartLimit, TOOLS, Unasked,
-    add_repo_question, add_repo_said, addable, quoted, renamable, rename_clash, rename_note,
-    renamed_said, resumable, resume_question, resume_started, start_question, start_started,
-    starts_without_asking, tool, worktree_question, worktree_started,
+    add_repo_question, add_repo_said, addable, bring_back_question, brought_back, quoted,
+    renamable, rename_clash, rename_note, renamed_said, resumable, resume_question, resume_started,
+    start_question, start_started, starts_without_asking, tool, worktree_question,
+    worktree_started,
 };
 use crate::sessions::identity::Origin;
 
@@ -333,6 +334,17 @@ fn only_a_stopped_session_with_its_buffer_is_resumed() {
         },
         Resumable {
             archived: true,
+            name_taken: true,
+            ..stopped
+        },
+        Resumable {
+            archived: true,
+            runs: true,
+            ..stopped
+        },
+        Resumable {
+            archived: true,
+            orchestrator: true,
             ..stopped
         },
         Resumable {
@@ -347,6 +359,38 @@ fn only_a_stopped_session_with_its_buffer_is_resumed() {
     for session in refused {
         assert!(resumable(session).is_err(), "{session:?}");
     }
+    // Archived, it is brought back, its buffer closed or not. A name is shared only with an
+    // archived one, so one not archived is never refused for it.
+    for buffer in [true, false] {
+        let archived = Resumable {
+            archived: true,
+            buffer,
+            ..stopped
+        };
+        assert_eq!(resumable(archived), Ok(()));
+    }
+    let named = Resumable {
+        name_taken: true,
+        ..stopped
+    };
+    assert_eq!(resumable(named), Ok(()));
+}
+
+/// Bringing an archived session back says so, in the question and after it.
+#[test]
+fn bringing_back_an_archived_session_is_said_and_quoted() {
+    assert_eq!(
+        bring_back_question("fix-login", "api", "/r/.claude/worktrees/api"),
+        "let session \"fix-login\" bring back archived session \"api\" and resume it in \
+         \"/r/.claude/worktrees/api\"?"
+    );
+    let asked = brought_back("fix-login", "a\u{202e}b", "/r", false);
+    assert!(
+        asked.contains("archived session \"a\\u{202e}b\""),
+        "{asked}"
+    );
+    assert!(!asked.contains("without asking"), "{asked}");
+    assert!(brought_back("fix-login", "api", "/r", true).ends_with(", without asking"));
 }
 
 /// The resume's question and its line quote what an agent or a repository named.
