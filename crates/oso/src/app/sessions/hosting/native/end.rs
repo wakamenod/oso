@@ -69,6 +69,9 @@ impl App {
         // Interrupted with a signal, or stopped to resume in another mode (part 3b), it ended
         // as asked, and resumes (step 2c): unless the person stopped it, or a resume is held.
         native.control_gone();
+        // What it ran ends with it, which no result says.
+        let closed = native.rows.process_ended();
+        draw(&mut self.editor, native, closed);
         // Only its process's end clears Remote Control's mark (ADR 0181), and what it was stopped
         // for holds for this end alone.
         let marked = native.remote.marked();
