@@ -214,6 +214,65 @@ fn a_send_beside_a_reader_moves_the_carrier_alone_and_point_keeps_its_queued_mes
     app.wait_for_exit();
 }
 
+/// Whether point is in the conversation.
+fn in_conversation(state: &Value) -> bool {
+    state["buffer"]["name"] == "*claude: proj*"
+}
+
+/// `C-v` and `M-v` in the composer scroll the conversation, and a draft taller than its window itself;
+/// `C-x o` goes between the two while the session is alone, and beside a file comes back to the one
+/// used last (ADR 0308).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_composer_scrolls_its_conversation_and_c_x_o_comes_back_to_it() {
+    let (flow, mut app) = started("native-between");
+    say(&flow, &mut app, 1, "one");
+    super::end_turn(&flow, &mut app, "release.1");
+    shown_past(&mut app, 0);
+    app.send_keys(&keys("a draft"));
+    let end = top(&app.state());
+    app.send_keys("M-v");
+    let state = app.wait_for("the conversation back", |state| top(state) < end);
+    assert!(in_composer(&state) && text(&state) == "a draft", "{state}");
+    assert_eq!(state["cursor"]["offset"], 7, "{state}");
+    app.send_keys("C-v");
+    app.wait_for("its end again", |state| top(state) == end);
+
+    app.send_keys("C-x o");
+    app.wait_for("the conversation", in_conversation);
+    app.send_keys("C-x o");
+    app.wait_for("the composer", in_composer);
+    // The file beside the session, and back to the side used last.
+    app.send_keys("C-x 3");
+    app.open_file(&flow.project.join("notes.md"));
+    let in_file = |state: &Value| state["buffer"]["name"] == "notes.md";
+    app.wait_for("the file", in_file);
+    app.send_keys("C-x o");
+    app.wait_for("the conversation, split from", in_conversation);
+    app.send_keys("i");
+    app.wait_for("the composer", in_composer);
+    for _ in 0..2 {
+        app.send_keys("C-x o");
+        app.wait_for("the file", in_file);
+        app.send_keys("C-x o");
+        app.wait_for("the composer again", in_composer);
+    }
+
+    // Taller than its window, the draft scrolls itself, and `C-M-v`'s is the conversation still.
+    for _ in 0..30 {
+        app.send_keys("C-j");
+    }
+    let state = app.state();
+    let (before, draft) = (top(&state), state["scroll"]["top"].clone());
+    app.send_keys("M-v");
+    let state = app.wait_for("the draft back", |state| state["scroll"]["top"] != draft);
+    assert_eq!(top(&state), before, "{state}");
+    app.send_keys("C-M-S-v");
+    let state = app.wait_for("the conversation back", |state| top(state) < before);
+    assert!(in_composer(&state), "{state}");
+    let _ = app.exchange("exit", None);
+}
+
 /// The composer floats over its transcript and says what its send key does: that it sends while
 /// the session is idle and queues while a turn runs, in its mark and in the row under its text.
 /// `C-u C-c C-o` hides it with its draft, which leaves a pill over the transcript; a click on the

@@ -443,7 +443,9 @@ Each holds from the step that builds it.
   between the block and what is above. Until R1c only the queue has text. Since ADR 0165's "Being
   sent, as built", a part before the queue's holds the messages being sent.
 - **The order of docks** is the strip, the card, the composer, and so is that of `C-x o` and of
-  `windmove`. Public: `DockSlot::Card` is declared
+  `windmove`. Since 2026-12-19, `C-x o` goes to a card or a request's line so only where the session is the
+  only stop: beside another window it comes back to the side used last (ADR 0308, "Between the composer and
+  the conversation, as amended"), and `C-c C-j`, a click and `windmove` go there. Public: `DockSlot::Card` is declared
   after `DockSlot::Strip`.
 - **"Open", read in the code and not run:** `Event::InputSource` is told as oso first comes in
   front, and each change after, so the app keeps the last and oso-platform needs nothing. oso's own

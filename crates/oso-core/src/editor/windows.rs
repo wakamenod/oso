@@ -25,6 +25,7 @@ mod display;
 mod edge;
 mod pop_up;
 mod quit_restore;
+mod step;
 mod swap;
 mod winner;
 
@@ -423,41 +424,6 @@ impl Editor {
         if hidden || self.docks_elsewhere(id) {
             self.lay_out(self.frame.size());
         }
-    }
-
-    /// Selects the window `count` after the selected one in the tree's order, wrapping
-    /// around, or before it if negative, as `C-x o` does. Windows the frame has no room for
-    /// are skipped, and so is the side window, as Emacs's `no-other-window` has it (ADR 0121):
-    /// from it, the tree's window selected last is selected.
-    pub fn other_window(&mut self, count: isize) {
-        if let Some(id) = self.window_after(count) {
-            self.select_window(id);
-        }
-    }
-
-    /// The window `C-x o` would select, which `scroll-other-window` scrolls (ADR 0190): none
-    /// while the selected one is the only window with room in the frame.
-    pub fn next_window(&self) -> Option<WindowId> {
-        self.window_after(1).filter(|&id| id != self.tiled_id())
-    }
-
-    /// The window [`Editor::other_window`] selects for `count`, if any.
-    fn window_after(&self, count: isize) -> Option<WindowId> {
-        if self.side_selected() {
-            return Some(self.tree_id());
-        }
-        let me = self.tiled_id();
-        let side = self.side_window();
-        let shown = |(id, regions): &&(WindowId, crate::frame::WindowRegions)| {
-            regions.has_cells() && Some(*id) != side
-        };
-        let windows = self.frame.windows();
-        let len = windows.iter().filter(shown).count();
-        let at = windows.iter().filter(shown).position(|(id, _)| *id == me)?;
-        let signed = isize::try_from(len).ok()?;
-        let step = usize::try_from(count.rem_euclid(signed.max(1))).unwrap_or(0);
-        let next = (at + step) % len.max(1);
-        windows.iter().filter(shown).nth(next).map(|(id, _)| *id)
     }
 
     /// Selects the window that touches the selected one on `side`, at the row or column of

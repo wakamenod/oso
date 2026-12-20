@@ -1,6 +1,6 @@
 # 0190. Emacs's motion by expressions, defuns, paragraphs and sentences
 
-- Status: Accepted, amended by 0192 and 0233
+- Status: Accepted, amended by 0192, 0233 and 0308 (the other window of a session is its conversation, 2026-12-19)
 - Date: 2026-11-29
 
 ## Context
@@ -151,7 +151,10 @@ The author answered Q1 to Q4 below on 2026-11-29, through the space's orchestrat
   buffer-local `goal-column`; `C-n` and `C-p` then go to it. `C-u C-x C-n` clears it. It says
   "Goal column N (use C-u C-x C-n to unset it)". A restart drops it.
 - **Scrolling another window** scrolls the next one in `C-x o`'s order, and moves its cursors
-  into view, as `C-v` does. With one window it says "No other window to scroll".
+  into view, as `C-v` does. With one window it says "No other window to scroll". Since 2026-12-19, of a
+  session it is the conversation, also from what is docked in it
+  ([ADR 0308](0308-the-composer-floats-over-the-transcript.md), "Between the composer and the conversation,
+  as amended").
   `scroll-left` and `scroll-right` do the same by columns, and nothing while the buffer wraps.
 
 ### The region and the marks ([ADR 0071](0071-mark-and-region.md))

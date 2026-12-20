@@ -1620,6 +1620,13 @@ session cost before that turn, as on the first one after a resume. While you are
 the composer hidden, the header says how long the turn runs (`working 3m`), and a small pill with an
 arrow down in the middle of the last row above the composer goes to the end when you click it. Its
 arrow is blue once something new came.
+
+You can read back without leaving the composer: `C-v` and `M-v` there scroll the conversation, as long as all
+of your message is in view; a message too long for the composer scrolls itself, and `C-M-v` and `C-M-S-v`
+scroll the conversation even then. With a file beside the session, `C-x o` goes between the two and comes
+back to where you last were in the session, the conversation or the composer. With no other window, it goes
+from the conversation to the composer and back, past a to-do line or a card if there is one.
+
 While the composer is empty it says in grey what it is and its keys. `i` goes there and `C-c C-o` back, `C-c C-c` sends, and `M-p` and `M-n` bring back what you
 sent, from any native session, also before a restart; past the newest, what you were writing comes
 back. `C-c C-r` lists it all (`Past prompt:`), with the whole message beside, and `RET` puts the one
@@ -1707,7 +1714,7 @@ When Claude asks to run something or to change a file, it asks at the end of the
 amber title (`⚠ Bash asks to run`) over all of it, the whole command, or the change as a diff, with its
 tabs and full-width spaces marked. A line under the conversation says
 `Bash asks to run   C-c C-j  answers it`, and you stay where you are, so that what you type stays
-yours: `C-c C-j` goes there (`C-x o` and a click do too). A long one shows its first rows. There `y`
+yours: `C-c C-j` goes there (a click does too, and `C-x o` while no other window is open). A long one shows its first rows. There `y`
 allows it once, but only once all of it was on screen, half a second each page: `SPC` goes on, and `y`
 before that shows what is left. `C-u y` allows it unread, after a question that says how much that is. `n` denies it, `N` denies it with a note Claude is told, `RET`
 shows its input, and `C-c C-o` leaves it waiting. The line takes keys once you have typed none for half a
@@ -1740,8 +1747,8 @@ once, but never in the first half second. `C-c C-k` declines, and `q` or `C-g` h
 keeping your picks, until `C-c C-j` brings it back.
 
 A plan opens a framed card between the conversation and the composer, under the to-do
-line if there is one, and you stay where you are: `C-c C-j` goes to it (`C-x o` from the
-conversation does too, past the to-do line): Claude's own
+line if there is one, and you stay where you are: `C-c C-j` goes to it (a click does too,
+and `C-x o` from the conversation, past the to-do line, while no other window is open): Claude's own
 words are inside the frame, on rows that start with `│`, and the keys on its last row. The card
 takes the same half second. A plan is approved with `y`, once all of it was on
 screen, half a second each page. A plan too long for the window shows a page and how many rows there are;

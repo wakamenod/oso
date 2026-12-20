@@ -63,7 +63,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "other-window",
-        doc: "Select another window, N windows on in cyclic order.\n\nWindows are ordered left to right, top to bottom. A negative N goes back.",
+        doc: "Select another window, N windows on in cyclic order.\n\nWindows are ordered left to right, top to bottom. A negative N goes back. A session's conversation and what is docked under it, such as its composer, are one window here, entered at the side used last; where it is the only window, these are what is gone through.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: other_window,
