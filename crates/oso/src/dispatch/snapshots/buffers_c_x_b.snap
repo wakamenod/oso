@@ -31,8 +31,8 @@ keys: C-x b
 float at row 2, column 2: 4 x 96
 │ 1/2 Switch to buffer:                                                                          │
 :                       ^                                                                        :
-│>*Messages*          0  Fundamental                                                             │
-│ test                6  Fundamental                                                             │
+│>*Messages*  log                                                                                │
+│ test        no file                                                                            │
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 keys: t e
@@ -64,7 +64,7 @@ keys: t e
 float at row 2, column 2: 3 x 96
 │ 1/1 Switch to buffer: te                                                                       │
 :                         ^                                                                      :
-│>test          6  Fundamental                                                                   │
+│>test  no file                                                                                  │
 : **                                                                                             :
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
 
@@ -97,7 +97,7 @@ keys: C-p
 float at row 2, column 2: 3 x 96
 │ 0/1 Switch to buffer: te                                                                       │
 :                         ^                                                                      :
-│ test          6  Fundamental                                                                   │
+│ test  no file                                                                                  │
 : **                                                                                             :
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
 

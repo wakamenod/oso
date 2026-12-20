@@ -1,6 +1,6 @@
 # 0232. `C-x b` previews in the window behind
 
-- Status: Accepted, amended by 0233
+- Status: Accepted, amended by 0233 and 0330
 - Date: 2026-12-06
 
 ## Context

@@ -21,8 +21,8 @@ use super::{Lines, Parts, Screens};
 use crate::app::draw::transcript::styled;
 
 /// With no preview beside the list, as `C-x b`'s, which previews behind the float (ADR 0232):
-/// where the selected row is, and the row with [`WITHHELD`] for its annotation while what it
-/// names may hold secrets, as the preview said.
+/// where the selected row is, and the row saying [`WITHHELD`] too while what it names may hold
+/// secrets, as the preview said (ADR 0330).
 pub(super) fn withheld_row(
     editor: &Editor,
     layout: &PromptLayout,
@@ -35,12 +35,7 @@ pub(super) fn withheld_row(
     }
     let place = candidates.selected()?;
     let candidate = candidates.selected_candidate()?;
-    let said = complete::Candidate::new(candidate.text(), candidate.binding(), WITHHELD);
-    let said = match candidate.mark() {
-        Some(mark) => said.with_mark(mark),
-        None => said,
-    };
-    Some((place, said))
+    Some((place, candidate.saying(WITHHELD)))
 }
 
 /// The column between the candidates and a preview, one cell a row.

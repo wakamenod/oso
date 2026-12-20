@@ -1,5 +1,5 @@
-//! What `C-x b` and `C-x k` complete over: the buffers, most recent first, each with what
-//! marginalia says of a buffer (ADR 0088, ADR 0171). `C-x b` lists after them the recent files no buffer
+//! What `C-x b` and `C-x k` complete over: the buffers, most recent first, each with its place or
+//! what it is (ADR 0088, ADR 0171, ADR 0330). `C-x b` lists after them the recent files no buffer
 //! visits, as consult-buffer does, and `C-x C-r` lists the recent files (ADR 0148).
 //!
 //! Must not depend on: `app` or winit; key sequences stay testable without a window.
@@ -8,11 +8,15 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use oso_core::buffer::{Buffer, BufferId};
+use oso_core::buffer::{Buffer, BufferId, Mode, PageSecurity};
 use oso_core::command::BufferPurpose;
-use oso_core::complete::Candidate;
+use oso_core::complete::{Candidate, Picked};
 use oso_core::editor::Editor;
 use oso_core::window::Window;
+
+use places::Places;
+
+mod places;
 
 /// The buffers a prompt read for `purpose` lists, in its order: for showing, as consult-buffer
 /// has them (ADR 0171), those no window shows, the most recent first, then those other windows
@@ -26,17 +30,22 @@ pub(super) fn candidates(editor: &Editor, purpose: BufferPurpose) -> Arc<[Candid
     // The user's by id, so that a thousand buffers are not each looked for through the list;
     // the few internal ones listed are looked for so.
     let users: HashMap<BufferId, &Buffer> = editor.buffers().collect();
-    let buffers = order
-        .into_iter()
-        .filter_map(|id| users.get(&id).copied().or_else(|| editor.buffer(id)))
-        .map(|buffer| Candidate::new(buffer.name(), "", annotation(buffer, editor.home())));
+    let places = Places::of(editor);
+    let buffers = order.into_iter().filter_map(|id| {
+        let buffer = users.get(&id).copied().or_else(|| editor.buffer(id))?;
+        Some(row(editor, &places, id, buffer))
+    });
     if purpose == BufferPurpose::Kill {
         return buffers.collect();
     }
     let visited = visited(editor);
     let files = (editor.recent_files().iter())
         .filter(|path| !visited.contains(path.as_path()))
-        .map(|path| Candidate::new(editor.recent_file_row(path), "", FILE));
+        .map(|path| {
+            let row = editor.recent_file_row(path);
+            let picked = Picked::place(places.start_in(&row, path)).with_word(NOT_OPEN);
+            Candidate::picked(row, "", picked)
+        });
     buffers.chain(files).collect()
 }
 
@@ -73,8 +82,8 @@ fn by_window(editor: &Editor) -> Vec<BufferId> {
         .collect()
 }
 
-/// What a recent file's row in `C-x b` says, in the annotation's face (ADR 0148).
-const FILE: &str = "file";
+/// What a recent file's row in `C-x b` says after its place (ADR 0148, ADR 0330).
+const NOT_OPEN: &str = "not open";
 
 /// What a recent file's row in `C-x C-r` says when a buffer visits it.
 const OPEN: &str = "open";
@@ -109,18 +118,74 @@ pub(super) fn recent_candidates(editor: &Editor) -> Arc<[Candidate]> {
         .collect()
 }
 
-/// `*` when modified, the size, the mode, and the file's path with the home directory as `~`.
-fn annotation(buffer: &Buffer, home: Option<&Path>) -> String {
-    let modified = if buffer.is_modified() { "*" } else { " " };
-    let size = match buffer.loading() {
-        Some(_) => "loading".to_owned(),
-        None => size(buffer.text().len()),
-    };
+/// What a modified buffer's row says right after its name, as its header does.
+const MODIFIED: &str = "●";
+
+/// The row of `buffer`: its name, `●` if it is modified, then its place, or what it is if it
+/// visits no file, and a word where there is more to know. An `&` is matched against its mode
+/// and its file's whole path, after a `*` if it is modified (ADR 0330).
+fn row(editor: &Editor, places: &Places<'_>, id: BufferId, buffer: &Buffer) -> Candidate {
     let mode = buffer.mode().name();
-    let path = buffer.path().map(|path| abbreviated(path, home));
-    match path {
-        Some(path) => format!("{modified} {size:>7}  {mode}  {path}"),
-        None => format!("{modified} {size:>7}  {mode}"),
+    let fact = match buffer.path() {
+        Some(path) => places.of_directory(path.parent().unwrap_or(path)),
+        None => kind(editor, places, id, buffer),
+    };
+    let said = match buffer.path() {
+        Some(path) => format!("{mode}  {}", abbreviated(path, editor.home())),
+        None if fact == mode => mode.to_owned(),
+        None => format!("{mode}  {fact}"),
+    };
+    let picked = Picked::fact(fact).with_word(word(buffer));
+    if buffer.is_modified() {
+        let picked = picked.with_state(MODIFIED);
+        Candidate::picked(buffer.name(), &format!("*  {said}"), picked)
+    } else {
+        Candidate::picked(buffer.name(), &said, picked)
+    }
+}
+
+/// What a buffer that visits no file is: a terminal or a session and the place of its directory,
+/// the place a listing lists, a web page, one of oso's logs, a buffer of the person's with no
+/// file, or its mode's name.
+fn kind(editor: &Editor, places: &Places<'_>, id: BufferId, buffer: &Buffer) -> String {
+    let directory = || places.of_directory(&editor.default_directory(id));
+    match buffer.mode() {
+        Mode::NativeSession => format!("session · {}", directory()),
+        Mode::Terminal if buffer.hosts_session() => format!("session · {}", directory()),
+        Mode::Terminal => format!("terminal · {}", directory()),
+        Mode::Directory => directory(),
+        Mode::Page => PAGE.to_owned(),
+        Mode::Fundamental if !buffer.is_internal() => "no file".to_owned(),
+        // Of oso's own, the person goes between its logs alone.
+        Mode::Fundamental if editor.buffer_named(buffer.name()) == Some(id) => "log".to_owned(),
+        mode => mode.name().to_owned(),
+    }
+}
+
+/// What a web page's row says it is, before the word of its security: no other row says it, as a
+/// place starts with `~/`, `/` or the name of a project, which is never taken where it could read
+/// as this and its word.
+const PAGE: &str = "web page";
+
+/// What there is to know of `buffer` past its place: that it is loading, or whether a page is
+/// secure, which is said for every page, so that none reads as secure by a word left out.
+fn word(buffer: &Buffer) -> &'static str {
+    if buffer.loading().is_some() {
+        return "loading";
+    }
+    if !buffer.is_page() {
+        return "";
+    }
+    let said = buffer
+        .page_line()
+        .map_or(PageSecurity::Unsaid, |line| line.security);
+    match said {
+        PageSecurity::Unsaid => "security not known",
+        PageSecurity::Https => "https",
+        PageSecurity::NotSecure => "not secure",
+        PageSecurity::CertificateRefused => "certificate refused",
+        PageSecurity::Failed => "failed",
+        PageSecurity::Ended => "ended",
     }
 }
 

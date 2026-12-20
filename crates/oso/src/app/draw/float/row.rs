@@ -1,13 +1,14 @@
 //! The spans of a row of a float's list: a candidate's text with what matched, its binding and
 //! its annotation in their columns, a search's path and line in the annotation's face, and the
-//! spaces between them (ADR 0076, ADR 0091, ADR 0114).
+//! spaces between them (ADR 0076, ADR 0091, ADR 0114), or the pieces of a row that picks a file
+//! or a buffer (ADR 0330).
 //!
 //! Must not depend on: key presses or commands; a row only reads what it shows.
 
 use std::ops::Range;
 
 use oso_core::complete::{Candidate, ShownRow};
-use oso_core::minibuffer::{self, cells_of};
+use oso_core::minibuffer::{self, PickedRows, Piece, Tone, cells_of};
 use oso_render::{Face, Span};
 
 use super::{Parts, blank, preview};
@@ -155,6 +156,25 @@ pub(super) fn candidate_spans<'a>(
     spans
 }
 
+/// The spans of the row of `pieces`, with the spaces between them (ADR 0330).
+fn piece_spans<'a>(pieces: &[Piece<'a>]) -> Vec<Span<'a>> {
+    let mut spans = Vec::with_capacity(2 * pieces.len());
+    let mut used = 0;
+    for piece in pieces {
+        push_spaces(&mut spans, piece.column.saturating_sub(used));
+        spans.push(Span {
+            text: piece.text,
+            face: match piece.tone {
+                Tone::Name => Face::Float,
+                Tone::Fact => Face::CompletionAnnotation,
+                Tone::Match => Face::CompletionMatch,
+            },
+        });
+        used = piece.column + cells_of(piece.text);
+    }
+    spans
+}
+
 /// A float's candidate rows shown, as spans; the marks among them drawn as images, each its row
 /// and span; and the count's spans.
 type ListSpans<'s> = (Vec<Vec<Span<'s>>>, Vec<(usize, usize)>, [Span<'s>; 2]);
@@ -179,6 +199,7 @@ impl Parts<'_> {
             .map(|(_, candidate)| (candidate.text(), candidate.binding()));
         let lead = lead_of(candidates.shown(shown.rows).map(|(_, candidate)| candidate));
         let column = annotation_column(named, shown.columns, lead);
+        let picks = PickedRows::of(candidates, shown.rows, shown.columns);
         let mut highlights = Vec::new();
         let mut marks = Vec::new();
         // The candidates' own count, for the search's rows, which a group's title does not take.
@@ -194,6 +215,11 @@ impl Parts<'_> {
                 nth += 1;
                 let at = (shown.columns, column, lead);
                 let candidate = preview::row_shown(self.withheld_row.as_ref(), (place, candidate));
+                let pieces =
+                    (picks.as_ref()).and_then(|picks| picks.pieces(candidate, candidates.query()));
+                if let Some(pieces) = pieces {
+                    return piece_spans(&pieces);
+                }
                 if !marks_as_text && state_mark(candidate, shown.columns, lead) {
                     marks.push((row, 0));
                 }

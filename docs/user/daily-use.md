@@ -2167,7 +2167,12 @@ whole window is unfocused, both dims add up. A change applies at once.
 
 `C-x C-r` opens a file you visited recently, the most recent first, as Emacs's `recentf-open`
 does. The file you are in comes last, so `C-x C-r RET` opens the one before. `C-x b` lists the
-same files after the buffers, marked `file`, as consult-buffer does.
+same files after the buffers, marked `not open`.
+
+A row of `C-x b` is the buffer's name, then where it is: `weather/src` in the open project
+`weather`, or `~/notes`. `●` marks unsaved changes, and a web page's row says whether the page is
+secure. What you type matches a recent file's whole path, and after `&` a buffer's mode and whole
+path: `&rust` leaves Rust's buffers.
 
 oso keeps the last 100 files you opened or looked at, by their paths. It never keeps a file
 whose name may hold secrets, such as `.env` or anything under `~/.ssh`, and it never keeps a

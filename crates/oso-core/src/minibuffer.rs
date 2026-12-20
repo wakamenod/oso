@@ -21,14 +21,14 @@ pub use candidates::{BINDING_CLOSE, BINDING_OPEN, CandidateRow, annotation_colum
 pub(crate) use completion::CALENDAR_ROWS;
 pub(crate) use completion::{completion_layout, date_layout};
 use cut::rows_of;
-pub use cut::{cells_of, cut_middle, cut_to, fit_message};
+pub use cut::{cells_of, cut_middle, cut_to, fit_message, mask};
+pub use picked::{PickedRows, Piece, Tone};
 pub(crate) use read::{DateRead, Offer, OfferedBy};
 
 use crate::buffer::BufferId;
 use crate::complete::Candidates;
 use crate::date::Date;
 use crate::frame::{CellRect, FloatRegions, float_regions, float_regions_for};
-use crate::rope::Rope;
 use crate::window::WindowId;
 
 mod candidates;
@@ -37,6 +37,7 @@ pub(crate) mod cut;
 mod draft;
 pub(crate) mod echo_row;
 mod history;
+mod picked;
 mod read;
 mod redacted;
 
@@ -177,17 +178,6 @@ pub struct PromptId(pub(crate) u64);
 /// The whole number `text` holds, as a prompt for a number reads it, with spaces around it.
 pub fn parse_number(text: &str) -> Option<i64> {
     text.trim().parse().ok()
-}
-
-/// How many `*` a passphrase of `text` shows in `columns` cells with its cursor at `cursor`,
-/// and the cursor's column among them: one per character, with the cursor in view, at the
-/// last column at most. O(log n), from the rope's summaries.
-pub fn mask(text: &Rope, cursor: usize, columns: usize) -> (usize, usize) {
-    let shown = columns.max(1);
-    let typed = text.char_count();
-    let before = text.slice(0..cursor).char_count();
-    let start = before.saturating_sub(shown - 1);
-    (typed.saturating_sub(start).min(shown), before - start)
 }
 
 /// One open prompt.
@@ -604,6 +594,7 @@ pub(crate) fn question_end(third: bool) -> &'static str {
 mod tests {
     use super::*;
     use crate::frame::{FrameLayout, FrameSize, single as frame_layout};
+    use crate::rope::Rope;
 
     /// A frame whose floats are `columns` wide, as 60% of it gives, or, under their least
     /// width, as the frame's edges leave.
