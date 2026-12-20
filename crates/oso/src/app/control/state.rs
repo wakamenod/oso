@@ -21,6 +21,8 @@ impl App {
             area: self.ime_area(),
         };
         state["ime"] = dev::ime_state(&self.editor, &facts);
+        // Only that some came, never what or how much.
+        state["window_input"] = json!(self.window_input);
         state["clipboard"] = json!({ "waiting": self.dispatcher.waits_for_clipboard() });
         let base = self.view.as_ref().map(|v| v.render_state.pixel_grid());
         // Under cards, the selected window's own grid, which flows click its cells by (ADR 0298).

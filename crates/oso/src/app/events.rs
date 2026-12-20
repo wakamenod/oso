@@ -10,6 +10,8 @@
 use std::time::Instant;
 
 use oso_platform::window::Event;
+#[cfg(feature = "dev")]
+use oso_platform::window::{ImeEvent, MouseAction};
 
 use super::shell::Loop;
 use super::{App, UserEvent};
@@ -34,6 +36,18 @@ fn phase_of(event: &Event<'_>) -> Phase {
         Event::Mouse(_) | Event::Wheel { .. } => Phase::Mouse,
         Event::RedrawRequested => Phase::Frame,
         _ => Phase::Window,
+    }
+}
+
+/// Whether `event` is a person's input: a key, text, a composition, a mouse button or the wheel.
+/// A move of the pointer is none, as a window may open under one at rest.
+#[cfg(feature = "dev")]
+fn is_input(event: &Event<'_>) -> bool {
+    match event {
+        Event::Key(_) | Event::Wheel { .. } => true,
+        Event::Mouse(mouse) => mouse.action != MouseAction::Moved,
+        Event::Ime(ImeEvent::Preedit(text, _) | ImeEvent::Commit(text)) => !text.is_empty(),
+        _ => false,
     }
 }
 
@@ -353,6 +367,10 @@ impl App {
             return;
         }
 
+        #[cfg(feature = "dev")]
+        {
+            self.window_input |= is_input(&event);
+        }
         // A key, the input method, the wheel or the mouse holds CEF's start back (ADR 0206,
         // B5c); a move of the pointer that did nothing returns before it counts, and oso's own
         // turning the IME off is no input of the person's.
@@ -496,6 +514,42 @@ impl App {
 mod tests {
     use super::{earliest, focus_after, keeps_state_true};
     use oso_platform::window::{Event, Held};
+
+    /// What a flow fails by: anything that types, clicks or scrolls, and nothing a window gets
+    /// with nobody at it.
+    #[cfg(feature = "dev")]
+    #[test]
+    fn input_is_a_key_text_a_button_or_the_wheel() {
+        use super::is_input;
+        use oso_platform::window::{
+            ImeEvent, KeyInput, Mouse, MouseAction, MouseButton, Position, SystemKey, Wheel,
+        };
+        let mouse = |action| {
+            let at = Position { x: 1.0, y: 1.0 };
+            let held = Held::NONE;
+            Event::Mouse(Mouse { action, at, held })
+        };
+        let preedit = |text: &str| Event::Ime(ImeEvent::Preedit(text.to_owned(), None));
+        let (key, base) = (SystemKey::Character("x"), SystemKey::Character("x"));
+        let key = KeyInput {
+            key,
+            base,
+            repeat: false,
+        };
+        assert!(is_input(&Event::Key(key)));
+        assert!(is_input(&preedit("か")));
+        assert!(is_input(&Event::Ime(ImeEvent::Commit("か".to_owned()))));
+        assert!(is_input(&mouse(MouseAction::Press(MouseButton::Left))));
+        let delta = Wheel::Lines { x: 0.0, y: 1.0 };
+        assert!(is_input(&Event::Wheel { delta, at: None }));
+        // A window that opens under the pointer, and oso's own end of a composition.
+        assert!(!is_input(&mouse(MouseAction::Moved)));
+        assert!(!is_input(&preedit("")));
+        assert!(!is_input(&Event::Ime(ImeEvent::Disabled)));
+        assert!(!is_input(&Event::ModifiersChanged(Held::NONE)));
+        assert!(!is_input(&Event::Focused));
+        assert!(!is_input(&Event::RedrawRequested));
+    }
 
     #[test]
     fn only_what_keeps_the_windows_state_true_passes_while_leaving() {

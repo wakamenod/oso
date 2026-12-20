@@ -484,6 +484,12 @@ the dev control socket ([ADR 0023](adr/0023-control-socket-protocol-and-restart.
   ([ADR 0058](adr/0058-word-motion-prefix-argument-and-secret-positions.md)). While one is
   shown, `modeline` and `echo` are left out
   ([ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md)).
+- `get-state`'s `window_input` says whether the window system ever brought the instance a key,
+  text, a click or a turn of the wheel, never what or how much. A flow's input goes through the dev
+  socket, so the harness fails a flow at once when it is true: `a key from outside the test
+  reached the window`. As a password may have been typed, that flow then shows neither its log nor
+  its screenshots. What `post-native-keys` and `post-native-click` post comes the same way,
+  and counts.
 - `get-state` also gives `kill_ring`: the number of entries and the newest one's pieces,
   at most 16 of 1 KiB each, leaving out entries killed from a buffer that may hold secrets,
   and null while one is shown; and `clipboard.waiting`, while a yank waits for the
