@@ -19,7 +19,7 @@ use super::super::super::worktrees::keys;
 use super::{Flow, MESSAGE, in_composer, remote_control_off, text};
 
 /// The fake: run `N` from 1 logs its arguments to `run.N`. With `-p`, it prints `stream.jsonl`,
-/// then replays each message and replies `reply N.M` at once, its line's id `aNM`; once its input ends it takes 2 s
+/// then writes each message's line to `sent.N.M`, replays it and replies `reply N.M` at once, its line's id `aNM`; once its input ends it takes 2 s
 /// more, `SIGTERM` ignored, and writes `ended.N` as it exits; it writes `exits.N` first, how
 /// many TUIs had exited by its start. Else it is the TUI: it writes `order.N`, `after` if
 /// `ended.1` was there as it started, and shows `idle.txt` until it is hung up, or the flow
@@ -41,6 +41,7 @@ if [ "$1" = -p ]; then
     case "$line" in *'"control_request"'*) continue ;; esac
     m=$((m+1))
     said=$(printf '%s\n' "$line" | sed 's/.*"content":"\([^"]*\)".*/\1/')
+    printf '%s\n' "$line" > "$dir/sent.$n.$m"
     printf '{"type":"user","isReplay":true,"message":{"content":"%s"}}\n' "$said"
     printf '{"type":"assistant","uuid":"a%s%s","message":{"id":"m%s%s","content":[{"type":"text","text":"reply %s.%s"}]}}\n' "$n" "$m" "$n" "$m" "$n" "$m"
     printf '{"type":"result","subtype":"success","duration_ms":10}\n'

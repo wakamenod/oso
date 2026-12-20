@@ -16,12 +16,13 @@ use super::super::super::harness::App;
 use super::super::super::spaces::trust_restricted;
 use super::modes::{footer, modeline, send};
 use super::restart::{show_transcript, transcript_shown_again};
-use super::{Flow, git_init, in_composer, remote_control_off, text, tracked};
+use super::{Flow, end_turn, git_init, in_composer, remote_control_off, text};
 
 /// The fake: run `N` from 1 writes its arguments to `run.N`, and answers `initialize` with
 /// `remote_control_available` as its `--settings` allow. `remote_control` on it writes to `on.N`,
 /// answers with the session id in `there`, and says that it connected; off it writes to `off.N`.
-/// Each message `M` it writes to `sent.N.M`, and, unless it starts with `long`, ends its turn. What
+/// Each message `M` it writes to `sent.N.M`, and, unless it starts with `long`, ends its turn, with
+/// `hold.N.M` there only once `release.N.M` is. What
 /// the flow puts in `say.N` it prints, as if the phone had caused it. With `slow` there, it takes
 /// 2 s to end.
 const REMOTE_FAKE: &str = r#"#!/bin/sh
@@ -80,6 +81,7 @@ while IFS= read -r line; do
   case "$said" in
     long*) ;;
     *)
+      while [ -f "$dir/hold.$n.$m" ] && [ ! -f "$dir/release.$n.$m" ]; do sleep 0.05; done
       printf '{"type":"assistant","message":{"id":"m%s%s","content":[{"type":"text","text":"reply %s.%s"}]}}\n' "$n" "$m" "$n" "$m"
       printf '{"type":"result","subtype":"success","duration_ms":10}\n' ;;
   esac
@@ -108,15 +110,14 @@ fn idle_of(flow: Flow) -> (Flow, App) {
     });
     app.run_command("claude", None).unwrap();
     app.wait_for("the composer", in_composer);
+    // The tracker hears of a turn from the sessions' worker, after the transcript shows it, and
+    // `session-stop` asks while it says working: the turn is held until it does, so that its end
+    // is told too, not only the `idle` the session starts with.
+    flow.scratch.write("hold.1.1", b"");
     send(&mut app, "one");
     assert_eq!(flow.wait_for_file("sent.1.1").trim(), "one");
+    end_turn(&flow, &mut app, "release.1.1");
     transcript_says(&mut app, "reply 1.1");
-    // The tracker hears of the turn's end after the transcript shows it, from the sessions'
-    // worker: `session-stop` asks while it still says working.
-    app.wait_for("the turn's end tracked", |state| {
-        let tracked = tracked(state);
-        !tracked.is_empty() && tracked != "working"
-    });
     app.send_keys("i");
     app.wait_for("the composer", in_composer);
     app.try_call("focus", Some(json!({ "focused": true })))

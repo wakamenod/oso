@@ -24,7 +24,7 @@ use super::super::super::harness::App;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::modes::{MODES_FAKE, footer_says, modeline, send};
-use super::{Flow, composer_docked, in_composer, text};
+use super::{Flow, composer_docked, end_turn, in_composer, text};
 
 /// A flow on tier 2 whose session switched to `acceptEdits` and ended a turn, idle, with the
 /// composer selected, through its host. Its instance's restart stops short at `fail`, if any.
@@ -58,8 +58,12 @@ fn idle_in_accept_edits_of(flow: Flow, fail: Option<&str>) -> (Flow, App) {
     });
     app.run_command("claude", None).unwrap();
     app.wait_for("the composer", in_composer);
+    // Its end is told the tracker before the session is called idle: `session-stop` asks while
+    // the tracker says working.
+    flow.scratch.write("hold.1.1", b"");
     send(&mut app, "one");
     assert_eq!(flow.wait_for_file("sent.1.1").trim(), "one");
+    end_turn(&flow, &mut app, "release.1.1");
     app.send_keys("S-TAB");
     assert_eq!(flow.wait_for_file("asked.1").trim(), "acceptEdits");
     footer_says(&mut app, "▶▶ accept edits on");

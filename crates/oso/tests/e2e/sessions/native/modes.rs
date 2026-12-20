@@ -22,7 +22,8 @@ use super::{Flow, in_composer, text, tracked};
 /// `tier` says 2, and refuses it otherwise. A `set_permission_mode` it notes in `asked.N`,
 /// answers at once, and says the new mode in a `system/status` only once `say.MODE` is there.
 /// Each message `M` it writes to `sent.N.M`, starts a turn whose `system/init` says the mode,
-/// and, unless it starts with `long`, answers `reply N.M` and ends the turn. `SIGINT` ends the turn and the process, as the CLI's does,
+/// and, unless it starts with `long`, answers `reply N.M` and ends the turn, with `hold.N.M` there
+/// only once `release.N.M` is. `SIGINT` ends the turn and the process, as the CLI's does,
 /// noting `signalled.N`.
 pub(super) const MODES_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
@@ -67,6 +68,7 @@ while IFS= read -r line; do
   case "$said" in
     long*) ;;
     *)
+      while [ -f "$dir/hold.$n.$m" ] && [ ! -f "$dir/release.$n.$m" ]; do sleep 0.05; done
       printf '{"type":"assistant","message":{"id":"m%s%s","content":[{"type":"text","text":"reply %s.%s"}]}}\n' "$n" "$m" "$n" "$m"
       printf '{"type":"result","subtype":"success","duration_ms":10}\n' ;;
   esac
