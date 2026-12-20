@@ -2,8 +2,8 @@
 //! of a trusted repository on the pool, each worktree's path resolved, and when it was made
 //! and last changed, read from the repository's own files without running anything more;
 //! then, when the person asked, the repository's open pull requests through `gh` (ADR 0127,
-//! step 5b-2), and the state of those a space's record calls open that the list left out
-//! (ADR 0243); and whether its merged ones landed, after a fetch of the landing branches if one
+//! step 5b-2), then the reviews and checks of those a row shows, and the state of those a
+//! space's record calls open that the list left out (ADR 0243); and whether its merged ones landed, after a fetch of the landing branches if one
 //! is due for the person (ADR 0275). And one pull request read by number, to add it to a
 //! space's record by hand (ADR 0275, step 6a), and the repository on GitHub a space's issue
 //! `#N` is read against (section 8).
@@ -14,19 +14,21 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use super::reading::Reading;
-use super::{Jobs, Report, TreeRead, Trust};
-use crate::git::{Gh, ListedWorktree};
+use super::{Jobs, Report, TreeFollowed, TreeRead, Trust};
+use crate::git::{Gh, GhRepo, ListedWorktree};
 use crate::sessions::list::Worktree;
 use crate::sessions::spaces::pulls::{Judged, ReadAsked, ToJudge};
 use crate::sessions::worktree::git::{self, MergedPr};
 use crate::sessions::worktree::landing::Due;
 use crate::sessions::worktree::merged::PullJudge;
+use crate::sessions::worktree::open_pulls;
 
 impl Jobs {
     /// Lists the worktrees of the repository at `root`, under `trust`, for the tree; then, if
     /// `pulls` are asked for, its open pull requests (ADR 0127, step 5b-2), so that `gh` never
-    /// holds the rows back, what `pulls` asks of those a space's record knows (ADR 0243), and
-    /// whether its merged ones landed (ADR 0275).
+    /// holds the rows back, the reviews and checks of those a row shows, what `pulls` asks of
+    /// those a space's record knows (ADR 0243), and whether its merged ones landed (ADR 0275).
+    /// Each part is reported as it comes.
     pub fn tree_worktrees(&self, trust: Trust, root: PathBuf, pulls: Option<ReadAsked>) {
         let failed = root.clone();
         let reading = self.reading();
@@ -35,21 +37,20 @@ impl Jobs {
             false,
             move |_, repo, send| {
                 let result = repo.worktrees().map(|listed| {
-                    listed
-                        .into_iter()
+                    (listed.into_iter())
                         .filter(|w| !w.prunable && !w.bare)
                         .enumerate()
                         .map(|(at, listed)| worktree(repo.main(), listed, at == 0))
-                        .collect()
+                        .collect::<Vec<_>>()
                 });
-                let listed = result.is_ok();
+                let asked = pulls.zip(result.as_ref().ok().cloned());
                 send(Report::Tree {
                     root: root.clone(),
                     result,
                 });
-                if let Some(asked) = pulls.filter(|_| listed) {
-                    let read = read_pulls(repo, &reading, &asked);
-                    send(Report::TreePulls { root, read });
+                if let Some((asked, listed)) = asked {
+                    let gh = Gh::find(repo.main());
+                    read_pulls(repo, &reading, gh, (&root, &asked, &listed), send);
                 }
             },
             move |why| Report::Tree {
@@ -57,6 +58,18 @@ impl Jobs {
                 result: Err(why),
             },
         );
+    }
+
+    /// What [`Jobs::tree_worktrees`] reads of `repo`'s pull requests, with `gh`, on this thread.
+    #[cfg(all(test, unix))]
+    pub(in crate::sessions::worktree) fn read_pulls_with(
+        &self,
+        repo: &git::Repo,
+        gh: Gh,
+        asked: (&Path, &ReadAsked, &[Worktree]),
+        send: &dyn Fn(Report),
+    ) {
+        read_pulls(repo, &self.reading(), Some(gh), asked, send);
     }
 
     /// Reads pull request `number` of the repository `trust` names, by number, to add it to a
@@ -118,26 +131,67 @@ fn view_pull(
     Ok((github.as_str().to_owned(), status?))
 }
 
-/// The open pull requests of `repo`'s GitHub repository, then the state of those `asked`
-/// follows up ([`ReadAsked::followed`]), then whether its merged ones landed; or why `gh` gave
-/// none.
-fn read_pulls(repo: &git::Repo, reading: &Reading, asked: &ReadAsked) -> Result<TreeRead, String> {
-    let gh = Gh::find(repo.main()).ok_or("gh is not found")?;
+/// Reads the open pull requests of `repo`'s GitHub repository with `gh` and sends them, or why `gh` gave
+/// none; then the reviews and checks of those a row shows, with the worktrees `listed`; then the
+/// state of those `asked` follows up ([`ReadAsked::followed`]) and whether its merged ones landed.
+fn read_pulls(
+    repo: &git::Repo,
+    reading: &Reading,
+    gh: Option<Gh>,
+    (root, asked, listed): (&Path, &ReadAsked, &[Worktree]),
+    send: &dyn Fn(Report),
+) {
+    let root = || root.to_owned();
+    let (gh, github, open) = match list_pulls(repo, reading, gh) {
+        Ok(read) => read,
+        Err(why) => {
+            return send(Report::TreePulls {
+                root: root(),
+                read: Err(why),
+            });
+        }
+    };
+    let numbers: Vec<u64> = open.iter().map(|pull| pull.number).collect();
+    let check = open_pulls::to_check(asked, &open, listed);
+    let name = github.as_str().to_owned();
+    send(Report::TreePulls {
+        root: root(),
+        read: Ok(TreeRead {
+            repo: name.clone(),
+            open,
+        }),
+    });
+    let cwd = repo.hooks();
+    let lines = open_pulls::checked_lines(&gh, &github, &check, cwd, open_pulls::CHECKS_LIMIT);
+    send(Report::TreeChecks {
+        root: root(),
+        lines,
+    });
+    let statuses = git::pull_statuses(&gh, &github, &asked.followed(&numbers), cwd);
+    let (judged, fetch_failed) = judge(repo, reading, &gh, &asked.to_judge(&statuses));
+    send(Report::TreeFollowed {
+        read: TreeFollowed {
+            repo: name,
+            statuses,
+            judged,
+            fetch_failed,
+        },
+    });
+}
+
+/// The open pull requests of `repo`'s GitHub repository, without their reviews and checks, with
+/// the `gh` and the repository to ask further; or why `gh` gave none.
+fn list_pulls(
+    repo: &git::Repo,
+    reading: &Reading,
+    gh: Option<Gh>,
+) -> Result<(Gh, GhRepo, Vec<git::OpenPull>), String> {
+    let gh = gh.ok_or("gh is not found")?;
     let gh_host = reading.gh_host.as_deref();
     let (_, github) =
         git::github_of(repo, &repo.remotes(), gh_host).ok_or("no remote on GitHub")?;
-    let listed = git::open_pulls(&gh, &github, repo.hooks())?;
-    let numbers: Vec<u64> = listed.iter().map(|pull| pull.number).collect();
-    let follow = asked.followed(&numbers);
-    let statuses = git::pull_statuses(&gh, &github, &follow, repo.hooks());
-    let (judged, fetch_failed) = judge(repo, reading, &gh, &asked.to_judge(&statuses));
-    Ok(TreeRead {
-        repo: github.as_str().to_owned(),
-        statuses,
-        open: listed,
-        judged,
-        fetch_failed,
-    })
+    let open = open_pulls::light_list(&gh, &github, repo.hooks())?;
+    Ok((gh, github, open))
 }
 
 /// Whether each of `merged` landed, after a fetch of `repo`'s landing branches if one is due

@@ -220,7 +220,7 @@ pub fn merged_pulls(
 
 /// What `gh` wrote, if it succeeded; else why not, a `gh` that is not logged in said as such
 /// (its exit code 4).
-fn answered(answer: crate::git::GhAnswer) -> Result<Vec<u8>, String> {
+pub(super) fn answered(answer: crate::git::GhAnswer) -> Result<Vec<u8>, String> {
     if answer.code == Some(GH_NOT_LOGGED_IN) {
         return Err(NOT_LOGGED_IN.to_owned());
     }
@@ -239,14 +239,24 @@ pub struct OpenPull {
     pub draft: bool,
 }
 
-/// The open pull requests of `repo` whose heads are in it, not in a fork, `gh` run in `cwd`, an
-/// empty private directory.
+/// The open pull requests of `repo` whose heads are in it, not in a fork, with their reviews
+/// and checks, `gh` run in `cwd`, an empty private directory.
 ///
 /// # Errors
 ///
 /// Why `gh` gave no answer.
 pub fn open_pulls(gh: &Gh, repo: &GhRepo, cwd: &Path) -> Result<Vec<OpenPull>, String> {
-    use crate::vcs::pr::{LIST_FIELDS, LIST_LIMIT, MAX_LIST, read_list};
+    list_open(gh, repo, cwd, crate::vcs::pr::LIST_FIELDS)
+}
+
+/// As [`open_pulls`], with the fields `fields` of each asked for.
+pub(super) fn list_open(
+    gh: &Gh,
+    repo: &GhRepo,
+    cwd: &Path,
+    fields: &str,
+) -> Result<Vec<OpenPull>, String> {
+    use crate::vcs::pr::{LIST_LIMIT, MAX_LIST, read_list};
     let args = [
         "pr",
         "list",
@@ -257,7 +267,7 @@ pub fn open_pulls(gh: &Gh, repo: &GhRepo, cwd: &Path) -> Result<Vec<OpenPull>, S
         "--limit",
         LIST_LIMIT,
         "--json",
-        LIST_FIELDS,
+        fields,
     ];
     let out = answered(gh.run(repo, &args, cwd, MAX_LIST, RUN_LIMIT)?)?;
     let items = read_list(&out).ok_or("gh gave an unexpected answer")?;

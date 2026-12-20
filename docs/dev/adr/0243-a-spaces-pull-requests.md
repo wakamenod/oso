@@ -1,6 +1,7 @@
 # 0243. A space's pull requests
 
-- Status: Accepted, amended by 0275 and 0284
+- Status: Accepted, amended by 0275 and 0284; "The open list read in two steps, as amended"
+  (2026-12-20)
 - Date: 2026-12-06
 
 ## Context
@@ -80,9 +81,11 @@ are unchanged (proposal 3 is not taken; the author, Q7).
 No new kind of `gh` call is made. Every read is one of today's, or `gh pr view` by number,
 which `*pr: #N*` already runs.
 
-1. **The open list** (step 5b-2's read, unchanged: `gh pr list --repo R --state open --limit
+1. **The open list** (step 5b-2's read: `gh pr list --repo R --state open --limit
    100 --json …,isCrossRepository`). Each open pull request that matches a space's worktree is
-   added to, or updated in, that space's record.
+   added to, or updated in, that space's record. Since 2026-12-20 the tree reads it without the
+   reviews and the checks, which follow by number; see "The open list read in two steps, as
+   amended".
 2. **A state follow-up,** right after 1 in the same job: each of the record's pull requests of
    that repository that the record calls open and that is no longer in 1's answer is read by
    number, `gh pr view N --repo R --json
@@ -403,3 +406,44 @@ Each PR updates `docs/user/daily-use.md` where it changes what the person sees, 
   that went: a failed `N c` made nothing.
 - A TUI session's `gh pr create` is still found by the next read the person causes, as the
   decision says.
+
+## The open list read in two steps, as amended (2026-12-20)
+
+In a large repository the author's list gave nothing: "gh took more than 10 s". The list asks for
+every check of up to 100 pull requests. Measured on two large public repositories, 100 pull
+requests took 5 to 6 s with the checks, and about 0.6 s without the authors, the reviews, the
+addresses and the checks. That the checks caused the author's timeout is inferred from this: the
+author's own repository was not measured. The author, 2026-12-20, asked for a read that gives its
+answer there too. The tree's read is now:
+
+1. **The open list, light:** `gh pr list --repo R --state open --limit 100 --json
+   number,title,headRefName,isDraft,isCrossRepository`. It is reported as soon as it comes, so the
+   record, `*pulls: SPACE*` and the rows have the pull requests before anything else is read.
+2. **The reviews and the checks, by number:** `gh pr view N --repo R --json
+   number,isDraft,reviewDecision,statusCheckRollup`, one run for each open pull request of the
+   list that a row shows, at most 16 a read, 4 at once, and 10 s for all of them together. Their
+   order: those of the worktrees the space in front holds, then the other open spaces'; then the
+   others the record calls open, as one whose worktree is gone; then those of the repository's
+   other worktrees.
+   - A row keeps the review and the checks it showed until this read ends.
+   - A pull request whose run failed, or that the 16 or the 10 s left out, then shows none.
+   - A failure here is only logged. It takes back nothing the list found, and the header of
+     `*pulls: SPACE*` does not say it.
+3. **Then the follow-up by number and the judgment of the merged ones** (ADR 0275), as before, in
+   a report of their own.
+
+- **The limits stay:** once a minute a repository, 10 s a run, for the person's doing only, and
+  the one read after a hosted session's `gh pr create`. "At most 2 `git` and `gh` jobs at once"
+  holds for the jobs; one of them may now run 4 `gh`.
+- **In numbers,** this adds at most 16 requests a read. With a read every minute all hour, that is
+  at most 960 points more of the 5,000.
+- Every run is still `gh pr list` or `gh pr view` by number, in the same empty directory.
+- `*Worktrees*` (`worktree-list`) and `*pull requests: NAME*` still read the whole list.
+- **Alternatives:**
+  - A longer limit than 10 s: the rows would wait for all the checks, and a larger repository
+    would pass that limit too.
+  - One GraphQL query for the checks of several pull requests: one run in place of up to 16, but
+    a new kind of `gh` call.
+- **Tests,** with a stand-in `gh`: the list asks for no check and is reported before one is
+  answered; a check read that fails or runs out of time leaves what the list found; a row keeps
+  its checks until theirs are read; the order, and the 16.

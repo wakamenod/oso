@@ -473,6 +473,7 @@ fn a_read_judges_what_it_knows_the_base_and_head_of() {
     );
 
     let read = ReadAsked {
+        held: Vec::new(),
         open: vec![1],
         merged: vec![
             ToJudge {

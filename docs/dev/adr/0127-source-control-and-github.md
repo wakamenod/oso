@@ -1,6 +1,6 @@
 # 0127. Source control and GitHub
 
-- Status: Accepted, amended by 0168, 0177, 0191, 0225, 0243 and 0284; "A message that a secret was yanked into, as
+- Status: Accepted, amended by 0168, 0177, 0191, 0225, 0243 (step 5b-2 again on 2026-12-20) and 0284; "A message that a secret was yanked into, as
   amended" (2026-11-28); step 1d, syntax colours in hunks, amends step 1c (2026-12-12); step 4c,
   the graph's filters (2026-12-12); extended by [ADR 0209](0209-annotating-a-file-with-git-blame.md), a
   file's annotation (`C-x v g`)
@@ -1505,6 +1505,10 @@ minute, never on a timer; (4) `w` through `session-worktree`'s flow until ADR 01
   - It is matched to the worktrees by head branch (`sessions/worktree/git.rs`'s `pull_line`); a
     worktree on no branch has none.
   - Each is shown as `PR #12 open, approved ✓ 3 ✗ 0 ● 1`, escaped.
+  - Since 2026-12-20 the tree's read asks for the list without the authors, the reviews, the
+    addresses and the checks, then for the reviews and the checks of at most 16 of its pull
+    requests by number ([ADR 0243](0243-a-spaces-pull-requests.md), "The open list read in two
+    steps, as amended"). `*Worktrees*` reads the one list above.
 - **Forks (as built, from the review):** a pull request whose head is in another repository is
   left out. A fork's head branch is named as a local one may be: a stranger's `main`, or a fork
   branch named after an issue's `issue-N-slug`, would otherwise show on the person's row.
