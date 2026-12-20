@@ -2332,8 +2332,10 @@ a switch made with its command stands until that setting changes in the file
   person is in that session, its composer holds no draft and they are in the middle of nothing
   (else once that holds, after 500 ms with no key), and a key answers only after a quiet
   moment since the last key and since the card came in front. `n` keeps planning, `N`
-  with a note, `RET` shows the whole plan in the card. In the session's empty composer, `y`, `n`
-  and `N` answer it too, under the same quiet wait; a key that would not is typed. A plan's card
+  with a note, `RET` shows the whole plan in the card. In the session's composer, whatever is written
+  there, `C-c y`, `C-c d` and `C-c D` do what `y`, `n` and `N` do here, under the same quiet wait, and a
+  letter is text (ADR 0308, "A plan answered from the composer"); the keys row says those chords and
+  `C-c C-j more` while point is there. A plan's card
   grows to what it says, up to the window less 4 rows of transcript, and pages past that with `SPC`
   and `DEL`.
   On a plan's card (part 3d) `y` approves it, `a` approves it and leaves the session in accept

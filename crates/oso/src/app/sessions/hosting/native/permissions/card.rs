@@ -10,18 +10,16 @@
 //!
 //! - The card is the only place its call is asked (Q1 (a)): elsewhere the session's `needs
 //!   input` leads there, as a terminal's dialog does.
-//! - Point moves to it as it appears, while the person is in that session's transcript or its
-//!   empty composer and in the middle of nothing, or after [`QUIET`] with no key once that
-//!   holds (`focus`, ADR 0180).
+//! - Point moves to it only as the person goes there (ADR 0315).
 //! - Its answers (`y`, `n`, `N`, `RET`, and a plan's `a`, `A`, `e`) count only
 //!   after [`QUIET`] with no key and since the card became the selected buffer, however point
 //!   came; never from a macro, and never while the card's window shows less than all of it
 //!   (`gate`). Other keys, as `C-c C-o` or `C-x o` to leave it, are any buffer's.
-//! - Some of them answer from the session's empty composer too (`composer`, ADR 0180).
+//! - `y`, `n` and `N` have chords in the session's composer, whatever is written there, under the same
+//!   gate (ADR 0308); its key row says them while point is there.
 //! - It is drawn again when its window's width changes, as its rows are broken at it.
 //! - A plan's card approves with a mode after it, or edits the plan first: `plan` (part 3d).
 
-mod composer;
 mod focus;
 mod front;
 mod gate;
@@ -105,8 +103,8 @@ enum Mark {
     Answered(Vec<Answered>),
 }
 
-/// Where an answer to a request may come from now, and since when: the card, its session's empty
-/// composer (ADR 0180), its plan's edit (part 3d), a call's line or a question's answer input (ADR
+/// Where an answer to a request may come from now, and since when: the card, its session's
+/// composer (ADR 0308), its plan's edit (part 3d), a call's line or a question's answer input (ADR
 /// 0182), whichever is the selected buffer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::app::sessions::hosting::native) struct Current {
@@ -150,7 +148,9 @@ impl App {
         let mut drawn_again = 0;
         while drawn_again < SETTLES {
             let sized: Vec<SessionKey> = (self.hosting.natives.permissions.drawn.iter())
-                .filter(|&&(key, size)| self.card_size(key).is_some_and(|now| now != size))
+                .filter(|&&(key, size)| {
+                    self.card_size(key).is_some_and(|now| now != size) || self.says_others(key)
+                })
                 .map(|&(key, _)| key)
                 .collect();
             if sized.is_empty() {
@@ -180,10 +180,14 @@ impl App {
             .iter()
             .find_map(|&(of, size)| (of == key).then_some(size));
         let size = (self.card_size(key).or(before)).unwrap_or(size::UNSHOWN);
+        let chords = self.point_in_composer(key);
         let permissions = &mut self.hosting.natives.permissions;
         let Some(shown) = (permissions.asks.shown_mut(key))
             .and_then(|ask| ask.question_mut())
-            .map(|question| question.shown(size.0, size.1))
+            .map(|question| {
+                question.chords = chords;
+                question.shown(size.0, size.1)
+            })
         else {
             return;
         };
@@ -197,6 +201,18 @@ impl App {
             self.editor
                 .set_dock(native.buffer, DockSlot::Card, Some(id));
         }
+    }
+
+    /// Whether point is in session `key`'s composer, whose chords its card then says.
+    fn point_in_composer(&self, key: SessionKey) -> bool {
+        self.composer_session(self.editor.tiled().0.buffer()) == Some(key)
+    }
+
+    /// Whether session `key`'s card says the keys of where point is not.
+    fn says_others(&self, key: SessionKey) -> bool {
+        (self.hosting.natives.permissions.asks.shown(key))
+            .and_then(|ask| ask.question())
+            .is_some_and(|question| question.chords != self.point_in_composer(key))
     }
 
     /// Session `key`'s card's buffer, made the first time.
@@ -269,10 +285,9 @@ impl App {
         from: BufferId,
         action: NativeAction,
     ) -> bool {
-        // From the composer, only what its keys may ask (ADR 0180).
-        if Some(from) != (self.hosting.natives.map.get(&key)).and_then(|native| native.card)
-            && !composer::takes_action(action)
-        {
+        // From the composer, only what its chords ask: never a mode, an edit or a page (ADR 0308).
+        let there = Some(from) != (self.hosting.natives.map.get(&key)).and_then(|n| n.card);
+        if there && !from_composer(action) {
             return false;
         }
         let answers = matches!(
@@ -454,6 +469,14 @@ impl App {
     }
 }
 
+/// Whether a card takes `action` from its session's composer.
+fn from_composer(action: NativeAction) -> bool {
+    matches!(
+        action,
+        NativeAction::Allow | NativeAction::Deny | NativeAction::Note
+    )
+}
+
 /// Who gave `answer`, as the queue keeps it.
 fn answerer(answer: &Answer) -> Answerer {
     match answer {
@@ -490,11 +513,22 @@ fn replied(answer: Answer) -> (serde_json::Value, Option<Mark>, &'static str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Answer, By, Mark, answerer, replied};
+    use super::{Answer, Approval, By, Mark, NativeAction, answerer, from_composer, replied};
     use crate::channel::protocol::permission;
     use crate::sessions::native::asks::Answerer;
     use crate::sessions::native::rows::Answered;
     use crate::sessions::tools::answer::{denial, denied_row};
+
+    /// A plan takes `y`, `n` and `N`'s answers from the composer, and nothing that grants a mode, opens its
+    /// edit or turns it (ADR 0308).
+    #[test]
+    fn a_card_takes_three_answers_from_the_composer() {
+        use NativeAction::{Allow, Approve, Deny, EditPlan, Note, Open, Page, Unread};
+        assert!([Allow, Deny, Note].into_iter().all(from_composer));
+        let (edits, auto) = (Approve(Approval::AcceptEdits), Approve(Approval::Auto));
+        let others = [Unread, Open, EditPlan, Page(1), edits, auto];
+        assert!(!others.into_iter().any(from_composer));
+    }
 
     #[test]
     fn the_orchestrators_allow_is_exactly_the_one_allow_and_marks_its_row() {

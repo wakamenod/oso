@@ -29,7 +29,8 @@ use crate::sessions::worker::SessionKey;
 const HIDDEN: &str = "The request is hidden: the window is too short for it";
 
 /// What a chord of the composer's, or an answer's command run by name there, says where it answers
-/// nothing: of a call, only where `unread` asks to allow it unread, which its line alone does.
+/// nothing: of a call or a plan, only where `unread`, an argument, asks to allow it unread, which a
+/// call's line alone does.
 fn elsewhere(shown: Option<&Ask>, unread: bool) -> Option<&'static str> {
     let Some(ask) = shown else {
         return Some("Nothing waits for an answer");
@@ -37,10 +38,11 @@ fn elsewhere(shown: Option<&Ask>, unread: bool) -> Option<&'static str> {
     if ask.asking().is_some() {
         return Some(IN_FLOAT);
     }
-    if ask.request().is_none() {
-        return Some("A plan is answered on its card: C-c C-j goes there");
+    match ask.request() {
+        _ if !unread => None,
+        Some(_) => Some("Not from here: C-c C-j goes to the request, where C-u y allows it unread"),
+        None => Some("Not approved: C-c y approves the plan, with no C-u before it"),
     }
-    unread.then_some("Not from here: C-c C-j goes to the request, where C-u y allows it unread")
 }
 
 /// What an answer says of questions, pressed outside their float.
@@ -95,8 +97,9 @@ impl App {
     }
 
     /// An answer, `action`, asked in session `key`'s composer, `composer`, by one of its chords or by a
-    /// command's name: a call that waits is answered as its line's keys answer it, through the same
-    /// gate; anything else is answered where it is, which the echo area says.
+    /// command's name: a call that waits is answered as its line's keys answer it, and a plan as its
+    /// card's, each through the same gate; questions are answered in their float, which the echo area
+    /// says.
     pub(in crate::app::sessions::hosting::native) fn composer_answers(
         &mut self,
         key: SessionKey,
@@ -113,6 +116,8 @@ impl App {
         let shown = self.hosting.natives.permissions.asks.shown(key);
         if let Some(said) = elsewhere(shown, action == NativeAction::Unread) {
             self.editor.message(said);
+        } else if shown.is_some_and(|ask| ask.request().is_none()) {
+            self.card_key(key, composer, action);
         } else if let Some(pressed) = self.request_admits(key, composer) {
             self.answer_request(key, action, pressed);
         }
@@ -349,10 +354,10 @@ mod tests {
         ask
     }
 
-    /// From the composer only a call is answered; of anything else, and of nothing, the echo area says
-    /// where it is answered.
+    /// From the composer a call and a plan are answered, neither with an argument; of questions, and of
+    /// nothing, the echo area says so.
     #[test]
-    fn the_composer_answers_a_call_alone() {
+    fn the_composer_answers_a_call_and_a_plan() {
         let call = shows(Asked::Request(Box::new(Request::new(Block::call(
             "Bash",
             None,
@@ -370,9 +375,9 @@ mod tests {
             Picks::new(which.clone()),
             Block::questions(&which).unwrap(),
         ))));
+        assert_eq!(elsewhere(Some(&plan), false), None);
+        assert!(elsewhere(Some(&plan), true).is_some_and(|said| said.starts_with("Not approved")));
         for unread in [false, true] {
-            let said = elsewhere(Some(&plan), unread).unwrap();
-            assert!(said.starts_with("A plan is answered on its card"));
             assert_eq!(elsewhere(Some(&questions), unread), Some(IN_FLOAT));
             assert_eq!(elsewhere(None, unread), Some("Nothing waits for an answer"));
         }

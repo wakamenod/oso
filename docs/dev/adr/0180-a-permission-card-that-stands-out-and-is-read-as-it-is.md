@@ -1,6 +1,7 @@
 # 0180. A permission card that stands out and is read as it is
 
-- Status: Accepted, amended by 0182 and 0315 (point no longer goes to the card by itself)
+- Status: Accepted, amended by 0182, 0315 (point no longer goes to the card by itself) and 0308 (no letter
+  answers from the composer, chords do)
 - Date: 2026-11-24
 
 ## Context
@@ -68,6 +69,10 @@ and the move at once; then that questions and plans grow and page, and the publi
 - **A window narrower than 20 cells** cuts each row of a card, which then takes no answer.
 
 ### The composer's keys
+
+Amended 2026-12-20 by [ADR 0308](0308-the-composer-floats-over-the-transcript.md), "A plan answered from the
+composer, as amended": no letter typed in the composer answers a card, with a draft or with none. `C-c y`,
+`C-c d` and `C-c D` do.
 
 - **In an empty composer, the card's keys answer it.** On a call's or a plan's card `y`, `n` and
   `N`; on a question's `n`, `N`, `o` and the digit of an option that has been on screen. Not a

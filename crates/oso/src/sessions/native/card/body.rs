@@ -7,7 +7,7 @@
 use std::ops::Range;
 
 use super::MAX_WHOLE;
-use super::frame::{ACROSS, Key, Shown, TOP, chips, room_in};
+use super::frame::{ACROSS, Key, Pieces, Shown, TOP, chips, room_in};
 use super::rows::{Break, Row, rows_of};
 use crate::sessions::native::render::Face;
 
@@ -89,7 +89,7 @@ impl Page {
     pub(super) fn shown(
         &mut self,
         (width, room): (usize, usize),
-        keys: &[Key],
+        keys: &[Pieces],
         body: impl FnOnce() -> Body,
     ) -> Shown {
         let body = match self.body.take() {
@@ -105,7 +105,6 @@ impl Page {
         let mut shown = Shown::default();
         let title = [(body.title.clone(), Face::CardTitle)];
         shown.edge(TOP, &title, width);
-        let keys = chips("", keys, width);
         let fits = room.saturating_sub(1 + keys.len());
         let page = if count <= fits {
             count
@@ -136,7 +135,7 @@ impl Page {
             };
             shown.edge(ACROSS, row.first().map_or(&[], Vec::as_slice), width);
         }
-        shown.bottom(&keys, width);
+        shown.bottom(keys, width);
         self.body = Some(body);
         shown
     }

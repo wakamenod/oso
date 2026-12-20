@@ -434,11 +434,6 @@ impl Keymaps {
         (free && self.zooms.contains(&id)).then_some(id)
     }
 
-    /// A native session's permission card's keys, some of which its composer takes (ADR 0180).
-    pub(super) fn card(&self) -> &Keymap {
-        self.modes.card()
-    }
-
     /// A web page buffer's own keymap (ADR 0206, B3a).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     pub(super) fn page(&self) -> &Keymap {

@@ -30,7 +30,7 @@ mod rows;
 use self::body::{Body, Page};
 pub use self::call::question;
 pub use self::frame::Shown;
-use self::frame::{BOTTOM, Key, MIN_WIDTH, chips, room_in};
+use self::frame::{BOTTOM, Key, MIN_WIDTH, Pieces, chips, room_in};
 use self::rows::{Break, Row, rows_of};
 use super::render::Face;
 
@@ -48,6 +48,9 @@ pub struct Question {
     pub card: Card,
     pub details: Option<String>,
     pub whole: bool,
+    /// Whether the card says the chords that answer it from its session's composer, as point is there,
+    /// and not its own keys (ADR 0308).
+    pub chords: bool,
     page: Box<Page>,
 }
 
@@ -58,6 +61,7 @@ impl Question {
             card,
             details: None,
             whole: false,
+            chords: false,
             page: Box::default(),
         }
     }
@@ -72,11 +76,11 @@ impl Question {
     /// tall.
     pub fn shown(&mut self, width: usize, room: usize) -> Shown {
         if let (true, Some(details)) = (self.whole, &self.details) {
-            return whole(&self.card, details, width);
+            return whole(self.chords, details, width);
         }
-        let keys = self.card.keys();
+        let keys = key_rows("", self.chords, ("RET", "all", "all"), width);
         let Card::Plan { plan, cut } = &self.card;
-        (self.page).shown((width, room), keys, || Body::plan(plan, *cut, width))
+        (self.page).shown((width, room), &keys, || Body::plan(plan, *cut, width))
     }
 
     /// Turns `pages` pages on, back if negative. Whether the page changed.
@@ -97,32 +101,43 @@ pub enum Card {
     Plan { plan: String, cut: bool },
 }
 
-impl Card {
-    /// Its keys, the card's last row.
-    fn keys(&self) -> &'static [Key] {
-        match self {
-            // `a` and `A` approve too, with that mode after it (part 3d).
-            Self::Plan { .. } => &[
-                ("y", "approve", "approve"),
-                ("a", "accept edits", "edits"),
-                ("A", "auto", "auto"),
-                ("e", "edit", "edit"),
-                ("n", "no", "no"),
-                ("N", "note", "note"),
-                ("RET", "all", "all"),
-            ],
-        }
-    }
+/// The keys of a plan's card that answer it. `a` and `A` approve too, with that mode after it (part 3d).
+const ANSWERS: [Key; 6] = [
+    ("y", "approve", "approve"),
+    ("a", "accept edits", "edits"),
+    ("A", "auto", "auto"),
+    ("e", "edit", "edit"),
+    ("n", "no", "no"),
+    ("N", "note", "note"),
+];
+
+/// The chords that answer it from its session's composer, and the key that goes to the others.
+const CHORDS: [Key; 4] = [
+    ("C-c y", "approve", "approve"),
+    ("C-c d", "no", "no"),
+    ("C-c D", "note", "note"),
+    ("C-c C-j", "more", "more"),
+];
+
+/// The rows of a card's keys, `width` cells wide, after `said`: the composer's `chords`, or its own with
+/// `ret`, what `RET` does. As many rows whichever it says, so that a move of point moves no row.
+fn key_rows(said: &str, chords: bool, ret: Key, width: usize) -> Vec<Pieces> {
+    let own: Vec<Key> = ANSWERS.into_iter().chain([ret]).collect();
+    let own = chips(said, &own, width);
+    let there = chips(said, &CHORDS, width);
+    let rows = own.len().max(there.len());
+    let mut says = if chords { there } else { own };
+    says.resize_with(rows, Pieces::new);
+    says
 }
 
-/// `card` shown whole, `details`, as `RET` asks, `width` cells wide: its keys on the title row,
-/// as the rows below may be many, then every row of it fenced, at most [`MAX_WHOLE`], scrolled
-/// as any buffer is, and the frame's bottom; `RET` goes back to the card.
-fn whole(card: &Card, details: &str, width: usize) -> Shown {
+/// A card shown whole, `details`, as `RET` asks, `width` cells wide: its keys, or the composer's
+/// `chords`, on the title row, as the rows below may be many, then every row of it fenced, at most
+/// [`MAX_WHOLE`], scrolled as any buffer is, and the frame's bottom; `RET` goes back to the card.
+fn whole(chords: bool, details: &str, width: usize) -> Shown {
     let mut shown = Shown::default();
-    let before_ret = (card.keys().iter().copied()).take_while(|(key, ..)| *key != "RET");
-    let keys: Vec<Key> = before_ret.chain([("RET", "back", "back")]).collect();
-    shown.top(&chips("All of it:", &keys, width), width);
+    let keys = key_rows("All of it:", chords, ("RET", "back", "back"), width);
+    shown.top(&keys, width);
     let (rows, more) = rows_of(details, room_in(width), Break::Exact, MAX_WHOLE);
     for row in &rows {
         shown.fenced_row(row, Face::Target, width);

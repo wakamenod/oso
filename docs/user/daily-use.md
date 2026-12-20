@@ -1744,9 +1744,9 @@ line if there is one, and you stay where you are: `C-c C-j` goes to it (`C-x o` 
 conversation does too, past the to-do line): Claude's own
 words are inside the frame, on rows that start with `│`, and the keys on its last row. The card
 takes the same half second. A plan is approved with `y`. A plan too long for the window shows a
-page and how many rows there are; `SPC` goes on and `DEL` back. In the composer, while it is empty,
-`y`, `n` and `N` answer the card too, but not a call or a question; once you have written
-something, every key is text. Elsewhere, the session shows that it needs you, as a terminal
+page and how many rows there are; `SPC` goes on and `DEL` back. From the composer, with or without a
+draft, `C-c y` approves it, `C-c d` keeps Claude planning and `C-c D` does so with a note; the card shows
+these keys while you are there, and a letter alone is text. Elsewhere, the session shows that it needs you, as a terminal
 session does.
 
 When Claude keeps a to-do list, it shows as one line above the composer and what asks you something, `▸ Tasks (2/5)` and the

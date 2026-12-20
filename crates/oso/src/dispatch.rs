@@ -24,7 +24,6 @@ mod answers;
 mod args;
 mod branches;
 mod buffers;
-mod card;
 pub use crate::terminal::route::ToProgram as TerminalSend;
 pub use agent::{Unshowable, unshowable};
 pub use args::Given;
@@ -156,9 +155,6 @@ pub struct Dispatcher {
     /// A rename or a format waits for its server, or a rename for its preview: `C-g` stops it.
     rename_waits: bool,
     format_waits: bool,
-    /// The key being handled answers a native session's card from its composer (ADR 0180).
-    key_answers_card: bool,
-    key_answered_card: bool,
     /// What runs now was held until now, and answers no request (ADR 0182).
     runs_held: bool,
     /// The key being handled is the repeat of one held down.
@@ -237,8 +233,6 @@ impl Dispatcher {
             not_input: false,
             rename_waits: false,
             format_waits: false,
-            key_answers_card: false,
-            key_answered_card: false,
             runs_held: false,
             key_repeats: false,
             ran_for_agent: false,
@@ -571,7 +565,6 @@ impl Dispatcher {
                 return Effects::default();
             }
         };
-        let id = self.card_in_place_of(editor, id, key);
         self.drop_branch_wait(editor);
         // The text comes from the key, so keys from the window and from the socket
         // type the same. `KeyEvent.text` would type `q` for an unbound `C-q` (ADR 0051).

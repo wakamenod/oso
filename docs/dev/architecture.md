@@ -1853,10 +1853,10 @@ Full details are in [`security.md`](security.md).
     `permissions/request/float.rs`, its keys in `request/picking.rs` and its send's gate in
     `request/gate.rs`. Plans are asked on the session's docked card
     (`permissions/card.rs`), whose text is `sessions::native::card`'s, from what
-    `sessions::native::wire::card` reads of the call. What answers runs only as the person's key is pressed (`dispatch/answers.rs`). A key typed
-    in the session's empty composer may answer it: the app judges it just before the dispatcher
-    (`card/composer.rs`), which runs the card's command in place of typing it (`dispatch/card.rs`)
-    ([ADR 0180](adr/0180-a-permission-card-that-stands-out-and-is-read-as-it-is.md)). A plan's
+    `sessions::native::wire::card` reads of the call. What answers runs only as the person's key is pressed (`dispatch/answers.rs`). The
+    composer's chords answer a call and a plan (`composer_answers` in `permissions/request/keys.rs`), each
+    through its own gate with the composer as the place
+    ([ADR 0308](adr/0308-the-composer-floats-over-the-transcript.md)). A plan's
     approval asks in `card/plan/ask.rs`, and `card/front.rs` tells the agent channel
     (`app/agent/requests.rs`) where a request waits. What stands after a transcript's rows, the
     messages being sent (`sessions::native::render::sending_rows`), the queue's and the block, is

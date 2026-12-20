@@ -111,12 +111,8 @@ fn questions_and_a_call_have_no_card_and_a_plan_is_the_requests() {
 
 #[test]
 fn the_whole_view_has_its_keys_first_and_is_bounded() {
-    let card = Card::Plan {
-        plan: String::new(),
-        cut: false,
-    };
     let text = "line\n".repeat(super::MAX_WHOLE + 10);
-    let shown = whole(&card, &text, 80);
+    let shown = whole(false, &text, 80);
     let rows: Vec<&str> = shown.text.lines().collect();
     assert!(
         said(rows[0]).starts_with("All of it:  y  approve"),

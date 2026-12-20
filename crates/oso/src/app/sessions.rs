@@ -120,7 +120,6 @@ impl App {
                     .message("Sessions are not available: see the log"),
             }
         }
-        self.forget_card_letter();
         self.drop_unanswered_fork_offer();
         self.show_waiting_adoptable();
         // After the requests, so that a `session-stop` that a question's yes ran finds its

@@ -1,8 +1,8 @@
 //! A native session's plan card (ADR 0165, step 2e-2), with a fake `claude -p` that asks on its own
 //! stream (ADR 0195) about an `AskUserQuestion` and an `ExitPlanMode` its stream shows: the
 //! questions, in the conversation (ADR 0182), are declined from their answer input, and the plan,
-//! which waited behind them on its card, is denied with a note, from the composer (ADR 0180). The
-//! questions' own flow is `questions`.
+//! which waited behind them on its card, is denied with a note, from the composer (ADR 0308). The
+//! questions' own flow is `questions`. And two plans are answered from the composer, over a draft.
 //!
 //! Must not depend on: the app's internals; the card's rules have their own tests.
 
@@ -15,7 +15,9 @@ use serde_json::{Value, json};
 use super::super::super::harness::App;
 use super::super::super::worktrees::keys;
 use super::request::until;
-use super::{Flow, MESSAGE, card_saying, in_composer, sent, text, wait_for_answers};
+use super::{
+    Flow, MESSAGE, answer_after_quiet, card_saying, in_composer, sent, text, wait_for_answers,
+};
 
 /// The fake: as the asking fake, but asks about the requests `asks.jsonl` holds, the first once
 /// the flow writes `ask` and the rest once it writes `ask2`, and writes oso's first `wanted=2`
@@ -91,8 +93,8 @@ pub(super) fn ask(n: u64, name: &str, id: &str, input: &Value) -> String {
     super::can_use_tool(n, name, id, input)
 }
 
-/// The composer's chords, which answer a call alone (ADR 0308), answer nothing of what waits, and say
-/// where it is answered, in words with `says`.
+/// The composer's chords answer nothing of the questions that wait, and say where they are answered, in
+/// words with `says` (ADR 0308).
 fn chords_answer_nothing(app: &mut App, says: &str) {
     for chord in ["C-c y", "C-c d", "C-c D"] {
         let before = app.state();
@@ -109,34 +111,40 @@ fn chords_answer_nothing(app: &mut App, says: &str) {
     }
 }
 
-/// Leaves the card for the composer, where its keys answer only while it holds nothing (ADR
-/// 0180): letters typed after one another are text, and `N` alone asks for the note.
+/// What the card that holds `plan` says, with point in the composer, which it leaves there.
+fn said_of(app: &mut App, plan: &str) -> String {
+    let says =
+        |state: &Value| (state["card"]["in_composer"].as_str().unwrap_or_default()).to_owned();
+    let state = app.wait_for("the card over the composer", |state| {
+        says(state).contains(plan)
+    });
+    says(&state)
+}
+
+/// Leaves the card for the composer, where a letter is text, also where it was an answer with nothing
+/// written (ADR 0180), and the chords answer over the draft (ADR 0308).
 fn note_from_the_composer(app: &mut App) {
     app.send_keys("C-x o");
     app.wait_for("the composer", in_composer);
-    app.send_keys("x");
-    app.send_keys("N");
-    app.wait_for("the letters typed", |state| text(state) == "xN");
-    chords_answer_nothing(app, "A plan is answered on its card");
-    app.send_keys("DEL");
-    app.send_keys("DEL");
-    // Nor where a letter alone would answer.
-    wait_for_answers(app);
-    thread::sleep(Duration::from_millis(600));
-    chords_answer_nothing(app, "A plan is answered on its card");
-    // A key the composer's card does not take yet is typed, not refused: where the quiet moment
-    // started again between the look and the key (see `answer_after_quiet`), again.
-    for _ in 0..3 {
+    for (key, typed) in [("y", "y"), ("N", "yN"), ("n", "yNn")] {
         wait_for_answers(app);
-        app.send_keys("N");
+        app.send_keys(key);
         let state = app.state();
-        if state["prompts"][0]["prompt"] == "Deny with a note: " {
-            return;
-        }
-        assert_eq!(text(&state), "N", "typed, or the note's prompt");
-        app.send_keys("DEL");
+        assert_eq!(text(&state), typed, "{state}");
+        assert_eq!(state["prompts"], json!([]), "{state}");
     }
-    panic!("the composer's card took no N, typed three times as it took answers");
+    let says = said_of(app, "Then test it.");
+    assert!(
+        says.contains(" C-c D ") && !says.contains(" RET "),
+        "{says}"
+    );
+    // An argument approves nothing.
+    wait_for_answers(app);
+    app.send_keys("C-u C-c y");
+    let state = app.state();
+    let echo = state["echo"].as_str().unwrap_or_default();
+    assert!(echo.starts_with("Not approved"), "{state}");
+    answer_after_quiet(app, "C-c D");
 }
 
 #[test]
@@ -195,6 +203,8 @@ fn questions_are_declined_and_a_plan_waiting_behind_them_is_denied_with_a_note()
     });
     app.send_keys(&keys("not yet"));
     app.send_keys("RET");
+    let state = app.wait_for("the draft, as it was", in_composer);
+    assert_eq!(text(&state), "yNn");
 
     let answers: Vec<Value> = flow
         .wait_for_file("answers")
@@ -218,4 +228,73 @@ fn questions_are_declined_and_a_plan_waiting_behind_them_is_denied_with_a_note()
     flow.scratch.write("go", b"0");
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
+}
+
+/// `C-c y` approves a plan from the composer, over a draft that stays with point in it, and not as the
+/// plan shows; `C-c d` declines the next (ADR 0308).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_plan_is_approved_from_the_composer_over_a_draft() {
+    let plans = ["p1", "p2"].map(|id| {
+        let plan = json!({"plan": format!("Do {id}."), "planFilePath": "/plans/p.md"});
+        (id, plan)
+    });
+    let calls = (plans.iter())
+        .map(|(id, _)| json!({"type": "tool_use", "id": id, "name": "ExitPlanMode", "input": {}}));
+    let lines = [
+        json!({"type": "system", "subtype": "init", "cwd": "/w", "session_id": "s", "model": "m"}),
+        json!({"type": "user", "isReplay": true, "message": {"content": MESSAGE}}),
+        json!({"type": "assistant", "message": {"id": "m1", "content": calls.collect::<Vec<_>>()}}),
+    ];
+    let stream: Vec<String> = lines.iter().map(Value::to_string).collect();
+    let flow = Flow::with(
+        "native-plan-chords",
+        CARDS_FAKE,
+        &format!("{}\n", stream.join("\n")),
+    );
+    let asks: Vec<String> = (plans.iter().zip(2..))
+        .map(|((id, plan), n)| ask(n, "ExitPlanMode", id, plan))
+        .collect();
+    flow.scratch
+        .write("asks.jsonl", format!("{}\n", asks.join("\n")).as_bytes());
+    let mut app = sent(&flow);
+    app.wait_for("the calls", |state| {
+        state["buffer"]["name"] == "*claude: proj*" && text(state).contains("ExitPlanMode")
+    });
+    super::request::keyboard(&mut app, super::request::Keyboard::Plain);
+    app.send_keys("i");
+    app.wait_for("the composer", in_composer);
+    app.send_keys(&keys("a draft"));
+    app.send_keys("C-b C-b");
+    let draft = |state: &Value| (text(state), state["cursor"]["offset"].clone());
+    let before = draft(&app.state());
+
+    // A chord begun before the plan showed approves it not, however late it ends.
+    app.send_keys("C-c");
+    flow.scratch.write("ask", b"");
+    said_of(&mut app, "│ Do p1.");
+    thread::sleep(Duration::from_millis(900));
+    app.send_keys("y");
+    let state = app.state();
+    assert_eq!(
+        state["echo"], "Wait a moment, then answer the card",
+        "{state}"
+    );
+    assert_eq!(draft(&state), before);
+    answer_after_quiet(&mut app, "C-c y");
+    flow.scratch.write("ask2", b"");
+    said_of(&mut app, "│ Do p2.");
+    assert_eq!(draft(&app.state()), before);
+    answer_after_quiet(&mut app, "C-c d");
+
+    let answers: Vec<Value> = (flow.wait_for_file("answers").lines())
+        .map(super::said)
+        .collect();
+    assert_eq!(answers[0]["behavior"], "allow", "{answers:?}");
+    assert_eq!(answers[1]["behavior"], "deny", "{answers:?}");
+    let state = app.state();
+    assert!(in_composer(&state), "{state}");
+    assert_eq!(draft(&state), before);
+    flow.scratch.write("go", b"0");
+    let _ = app.exchange("exit", None);
 }

@@ -61,6 +61,7 @@ impl App {
         state["agent_question"] = self.agent_question_state();
         state["card"] = json!({
             "takes_answer": self.card_takes_answer(),
+            "in_composer": self.card_said_in_composer(),
             "plan_takes_answer": self.plan_takes_answer(),
             "question_takes_answer": (self.plan_question_takes_answer())
                 .or_else(|| self.unread_question_takes_answer())
