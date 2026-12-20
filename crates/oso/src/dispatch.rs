@@ -742,6 +742,8 @@ mod picture_float_tests;
 mod prefix_tests;
 #[cfg(test)]
 mod project_tests;
+#[cfg(all(test, unix))]
+mod project_trust_tests;
 #[cfg(test)]
 mod prompt_tests;
 #[cfg(test)]

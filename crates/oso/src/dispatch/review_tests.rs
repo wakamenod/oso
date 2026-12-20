@@ -101,6 +101,73 @@ fn in_a_review_buffer_the_menu_is_the_reviews_projects() {
     );
 }
 
+/// Whether the review menu shows its `T`, the last of its heads.
+fn shows_trust(editor: &Editor) -> bool {
+    let notes = notes(editor);
+    let (head, _) = *notes.heads.last().unwrap();
+    assert_eq!(head, 9);
+    let note = notes.get(head).unwrap();
+    assert_eq!(note.unavailable, None, "it is left out, never dim");
+    !note.hidden
+}
+
+/// `T` is in the menu only for the selected window's own project, not trusted (ADR 0114, as
+/// amended): `trust-project` would ask about another one than a start in a space chose.
+#[cfg(unix)]
+#[test]
+fn the_menu_has_t_only_in_a_project_not_trusted_that_no_space_chose() {
+    let (mut editor, project) = in_project(false);
+    assert!(shows_trust(&editor));
+    let (_, review) = editor.add_review(project, "*review: uncommitted oso*".into());
+    editor.show(review);
+    assert!(shows_trust(&editor), "a review's project");
+    editor.set_review_target(Some(project));
+    assert!(!shows_trust(&editor), "a start in a space chose it");
+    editor.set_review_target(None);
+    assert!(!shows_trust(&Editor::default()), "no project");
+    assert!(!shows_trust(&in_project(true).0), "trusted");
+}
+
+/// `T` closes the menu and asks `trust-project`'s question; it trusts nothing, and where it is
+/// left out its key does nothing.
+#[cfg(unix)]
+#[test]
+fn t_in_the_menu_only_asks() {
+    use super::motion_tests::send;
+
+    let (mut editor, project) = in_project(false);
+    let (_, review) = editor.add_review(project, "*review: uncommitted oso*".into());
+    editor.show(review);
+    let mut d = super::Dispatcher::new();
+    send(&mut d, &mut editor, "C-c a V T");
+    assert_eq!(d.menu_name(), None, "the menu closed");
+    assert_eq!(
+        editor.prompt().unwrap().label(),
+        "Trust ~/src/oso? Its code may run through language servers, formatters and git hooks \
+         (y or n)"
+    );
+    assert!(!editor.project_trusted(project));
+    assert_eq!(editor.take_trust_changes(), []);
+    send(&mut d, &mut editor, "n");
+    assert!(!editor.project_trusted(project), "n keeps it restricted");
+    // Chosen by a start in a space: no `T`, so no question.
+    editor.set_review_target(Some(project));
+    send(&mut d, &mut editor, "C-c a V T");
+    assert_eq!(d.menu_name(), Some("review"));
+    assert!(editor.prompt().is_none());
+    // The agents menu is under it.
+    send(&mut d, &mut editor, "C-g C-g");
+    assert_eq!(d.menu_name(), None);
+    editor.set_review_target(None);
+    send(&mut d, &mut editor, "C-c a V T y");
+    assert!(editor.project_trusted(project), "the person's y trusts it");
+    assert_eq!(editor.take_review_requests(), [], "no review opens");
+    // Trusted: `T` is gone.
+    send(&mut d, &mut editor, "C-c a V T");
+    assert_eq!(d.menu_name(), Some("review"));
+    assert!(editor.prompt().is_none());
+}
+
 #[test]
 fn every_head_of_the_built_in_menu_is_known_by_its_keys_and_command() {
     let registry = crate::commands::registry();

@@ -749,7 +749,10 @@ An agent's changes are reviewed in a review buffer ([ADR 0122](adr/0122-agent-re
 `C-u C-c a v`) in the review layout (below): `D` since the session's
 baseline, `w` uncommitted, `u` unstaged, `s` staged, `b` the branch against its base (`C-u b`
 names it), `c` a commit, `r` a range `FROM..TO`, `p` a pull request by its number (step 12b),
-and `B` takes a baseline, keeping the menu open.
+and `B` takes a baseline, keeping the menu open. While the project is not trusted, `T`, "trust this
+project…", closes the menu and asks `trust-project`'s question ([ADR
+0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md)); it is left out in no
+project, and for a worktree a space's start chose.
 Each head's note counts the files it would show, as they come; the line under the title names the
 project and how long ago the baseline was taken. Only a trusted project runs git.
 
@@ -828,7 +831,8 @@ project and how long ago the baseline was taken. Only a trusted project runs git
   head moves, reviews what changed since, its commits marked `new` (after a rebase by patch-id);
   a mark and `RET` there review a range of commits.
 - In a restricted project the commands and the menu's heads say "Reviewing runs git, which this
-  project is not trusted to run: M-x trust-project".
+  project is not trusted to run: M-x trust-project", and `M-x trust-project` in a review asks about
+  the review's project.
 
 ## Directory listings
 
@@ -1336,7 +1340,8 @@ plan.txt        2 days ago  exit      420 B  not open         /home/me/notes/pla
   `M-x trust-project` asks "Trust ~/src/oso? Its code may run through language servers,
   formatters and git hooks (y or n)", with the verbs `trust` and `keep restricted`. `y` records
   the root in `trusted-projects`, beside `config.toml`, says `Trusted ~/src/oso` and drops
-  `restricted`. `M-x untrust-project` takes the line out without asking and says
+  `restricted`. A review, a git status, a graph, an annotation, a pull request and the list of them
+  take the project they are of. `M-x untrust-project` takes the line out without asking and says
   `~/src/oso is restricted again`.
 - The space in front, after the project, in the selected window's alone: its display name,
   cut to 20 cells, in the dim face, as `restricted` is

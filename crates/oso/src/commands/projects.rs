@@ -4,12 +4,18 @@
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
+//!
+//! - Trust is of the project the selected window shows ([`project_of`]): a review and source
+//!   control's buffers have none of their own, but are of one. That is the window the person
+//!   types in, a buffer float too, never the one beneath it.
 
 use std::path::PathBuf;
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::{ListingRequest, TrustRefused};
 use oso_core::project::ProjectId;
+
+use super::review::project_of;
 
 /// How many characters of a root's path a question or a message shows, its end, so that its
 /// own words always do.
@@ -53,7 +59,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "trust-project",
-        doc: "Trust the project of the current buffer's file to run its code.\n\nIt asks first, naming the project's root, and trusts it on `y`, if the buffer's project is still the one asked about. A trusted project's code may run through language servers, formatters and git hooks; a restricted one's never does. The record is `trusted-projects` in oso's configuration directory, by the root's path and its device and inode, so a directory made again at the same path is restricted again. A git worktree is trusted while its main repository is.",
+        doc: "Trust the project the selected window shows to run its code: the one its buffer's file is in, or the one a review, a git status, a graph, an annotation, a pull request or the list of them is of.\n\nIt asks first, naming the project's root, and trusts it on `y`, if the window's project is still the one asked about. A trusted project's code may run through language servers, formatters and git hooks; a restricted one's never does. The record is `trusted-projects` in oso's configuration directory, by the root's path and its device and inode, so a directory made again at the same path is restricted again. A git worktree is trusted while its main repository is.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: trust_project,
@@ -61,7 +67,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "untrust-project",
-        doc: "Stop trusting the project of the current buffer's file, without asking.\n\nIts line goes from `trusted-projects`, and the project is restricted again. A worktree trusted through its main repository stays trusted until that one is untrusted.",
+        doc: "Stop trusting the project the selected window shows, as `trust-project` takes it, without asking.\n\nIts line goes from `trusted-projects`, and the project is restricted again. A worktree trusted through its main repository stays trusted until that one is untrusted.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: untrust_project,
@@ -110,11 +116,11 @@ fn project_search(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// Trusts the current buffer's project once the person said `y` to a question about it, which
+/// Trusts the selected window's project once the person said `y` to a question about it, which
 /// this command asks and its `y` runs again. Only that `y` confirms (ADR 0072): run by a key,
 /// `M-x` or anything else, it asks.
 fn trust_project(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    let id = current_project(ctx)?;
+    let id = shown_project(ctx)?;
     let root = shown_root(ctx, id);
     match ctx.editor.trust_project(id, ctx.confirmed()) {
         Ok(()) => {
@@ -133,7 +139,7 @@ fn trust_project(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 }
 
 fn untrust_project(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    let id = current_project(ctx)?;
+    let id = shown_project(ctx)?;
     let root = shown_root(ctx, id);
     ctx.editor
         .untrust_project(id)
@@ -149,13 +155,10 @@ fn untrust_project(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// The project of the current buffer's file.
-fn current_project(ctx: &Ctx<'_>) -> Result<ProjectId, CommandError> {
+/// The project the selected window shows.
+fn shown_project(ctx: &Ctx<'_>) -> Result<ProjectId, CommandError> {
     super::not_in_prompt(ctx)?;
-    ctx.editor
-        .current()
-        .1
-        .project()
+    project_of(ctx.editor, ctx.editor.window().buffer())
         .ok_or_else(|| CommandError::new("Not in a project"))
 }
 
@@ -184,4 +187,51 @@ fn refusal(ctx: &Ctx<'_>, root: &str, refused: TrustRefused) -> CommandError {
         // Asked about above.
         TrustRefused::Unconfirmed => format!("{root} was not trusted"),
     })
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use oso_core::buffer::Mode;
+    use oso_core::command::Args;
+    use oso_core::frame::{Bound, FloatPlace, FrameSize, Percent};
+
+    use crate::commands::review::tests::in_project;
+    use crate::commands::tests::run;
+
+    /// Over a buffer float the window typed in is the float's, so its buffer's project is meant,
+    /// and never the one of the status beneath it.
+    #[test]
+    fn in_a_buffer_float_neither_takes_the_project_beneath_it() {
+        let (mut editor, project) = in_project(true);
+        editor.set_frame_size(FrameSize {
+            rows: 42,
+            columns: 200,
+        });
+        let status = editor.add_git_status(project, "*git: oso*");
+        editor.show(status);
+        let results = editor.add_internal_buffer("*results*", Mode::Fundamental);
+        let bound = Bound {
+            max: 30,
+            share: Percent::new(60),
+            least: 0,
+        };
+        let place = FloatPlace::Centred {
+            columns: bound,
+            rows: bound,
+        };
+        editor.open_buffer_float(results, place).unwrap();
+        assert_eq!(editor.window().buffer(), results);
+        assert_eq!(editor.tiled().0.buffer(), status);
+        for command in ["trust-project", "untrust-project"] {
+            let (said, _) = run(&mut editor, command, Args::NONE);
+            assert_eq!(
+                said.unwrap_err().to_string(),
+                "Not in a project",
+                "{command}"
+            );
+            assert!(editor.prompt().is_none(), "{command}");
+        }
+        assert!(editor.project_trusted(project));
+        assert_eq!(editor.take_trust_changes(), []);
+    }
 }
