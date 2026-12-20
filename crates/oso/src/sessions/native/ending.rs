@@ -18,6 +18,7 @@ mod tests;
 use std::time::Duration;
 
 use super::turns;
+use super::when::When;
 use super::wire::{Block, Event, TurnResult};
 use crate::sessions::wake::{Failure, State};
 
@@ -39,6 +40,11 @@ pub struct TurnEnd {
 pub struct Ended {
     pub result: TurnResult,
     pub cost_usd: Option<f64>,
+    /// When it ended, by the local clock, where its row is to say it.
+    pub when: Option<When>,
+    /// Its row says how long it took and when it ended: nothing else does, as its line does where
+    /// it folded to one, or the row above the composer until the next message (ADR 0327).
+    pub says_time: bool,
 }
 
 /// What a session cost so far, by its last `result` that said so: none while that is not known.

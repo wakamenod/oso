@@ -27,7 +27,8 @@
 
 use std::ops::Range;
 
-use super::{Ended, Kind, Row, RowChange, Rows, Tool, ToolState};
+use super::{Kind, Row, RowChange, Rows, Tool, ToolState};
+use crate::sessions::native::when::When;
 use crate::sessions::native::wire::images::{AtPoint, Image};
 use crate::sessions::native::wire::peer::Peer;
 
@@ -46,8 +47,9 @@ pub struct Worked {
     pub replies: Vec<usize>,
     /// The person opened it: its rows show as they are.
     pub open: bool,
-    /// How long the turn took.
+    /// How long the turn took, and when it ended.
     pub millis: Option<u64>,
+    pub when: Option<When>,
     /// Its own calls, in all.
     pub calls: usize,
     /// Its own calls by their tool's name, the most first, of as many the first called first.
@@ -131,17 +133,6 @@ impl Rows {
         self.rows.get(self.turn_from..).unwrap_or_default()
     }
 
-    /// How the newest turn ended, unless a message came after it: none of a command the CLI ran
-    /// itself, such as `/model`.
-    pub fn newest_end(&self) -> Option<&Ended> {
-        let ended = (self.rows.iter().rev())
-            .find(|row| !matches!(row.kind, Kind::Note(_) | Kind::Compacted { .. }))?;
-        match &ended.kind {
-            Kind::Result(ended) => Some(ended).filter(|end| end.result.local_command.is_none()),
-            _ => None,
-        }
-    }
-
     /// Adds the row of `peer`, a message from another session, which starts a turn: if one runs,
     /// a part of it of its own (ADR 0200).
     pub(super) fn peer(&mut self, peer: Peer) -> RowChange {
@@ -156,15 +147,15 @@ impl Rows {
         self.push(kind, 0, true)
     }
 
-    /// Folds the turn whose rows are `from..to`, which ended after `millis`, each part that a
-    /// message from another session started on its own, and says which rows changed. The line
-    /// of a part says `millis` only when no other part folds.
+    /// Folds the turn whose rows are `from..to`, which took `millis` and ended at `at`, each part
+    /// that a message from another session started on its own, and says which rows changed, and
+    /// whether a line says when it ended: that of a part does only when no other part folds.
     pub(super) fn fold_split_turn(
         &mut self,
         from: usize,
         to: usize,
-        millis: Option<u64>,
-    ) -> Vec<RowChange> {
+        (millis, at): (Option<u64>, Option<i64>),
+    ) -> (Vec<RowChange>, bool) {
         let splits = std::mem::take(&mut self.splits);
         let mut starts = std::iter::once(from)
             .chain(splits.into_iter().filter(|at| (from + 1..to).contains(at)))
@@ -172,23 +163,24 @@ impl Rows {
         let (mut changes, folded) = (Vec::new(), self.anchors.len());
         while let Some(start) = starts.next() {
             let end = starts.peek().copied().unwrap_or(to);
-            changes.extend(self.fold_turn(start, end, None));
+            changes.extend(self.fold_turn(start, end, (None, None)));
         }
-        if let [anchor] = self.anchors[folded..]
-            && let Some(worked) = self.rows[anchor].worked.as_mut()
-        {
-            worked.millis = millis;
+        let [anchor] = self.anchors[folded..] else {
+            return (changes, false);
+        };
+        if let Some(worked) = self.rows[anchor].worked.as_mut() {
+            (worked.millis, worked.when) = (millis, self.ends.days.show(at));
         }
-        changes
+        (changes, true)
     }
 
-    /// Folds the turn whose rows are `from..to`, which ended after `millis`, and says which rows
-    /// changed: none if it does not fold.
+    /// Folds the turn whose rows are `from..to`, which took `millis` and ended at `at`, in seconds
+    /// since the epoch, and says which rows changed: none if it does not fold.
     pub(super) fn fold_turn(
         &mut self,
         from: usize,
         to: usize,
-        millis: Option<u64>,
+        (millis, at): (Option<u64>, Option<i64>),
     ) -> Vec<RowChange> {
         let to = to.min(self.rows.len());
         if from >= to {
@@ -228,6 +220,7 @@ impl Rows {
             replies,
             open: true,
             millis,
+            when: at.and_then(|at| self.ends.days.show(Some(at))),
             calls,
             tools,
             pictures: TurnPictures::of(&self.rows[start..to]),
@@ -403,4 +396,4 @@ pub(crate) fn short_name(name: &str) -> &str {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::super::super::harness::App;
 use super::super::super::png::{PICTURE_LEVELS, Png, near};
 use super::pictures::{FOLD, after, base64, blocks, folding_fake, png, started};
-use super::{Flow, MESSAGE, text};
+use super::{Flow, MESSAGE, text, untimed};
 
 /// The pictures' size, and the colour of each.
 const SIZE: (u32, u32) = (90, 60);
@@ -157,7 +157,7 @@ fn several_pictures_show_as_tiles_under_one_label_and_keys_and_a_press_go_among_
         let shown = text(state);
         shown.contains("Here it is.") && shown.contains("▸ Worked")
     });
-    assert!(text(&state).contains(&folded), "{state}");
+    assert!(untimed(&text(&state)).contains(&folded), "{state}");
     if crate::images::PICTURES {
         app.wait_for("the folded turn's block", |state| blocks(state).len() == 1);
     }

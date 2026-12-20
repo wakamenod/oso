@@ -83,6 +83,7 @@ fn a_result_gives_the_end() {
         End::of(&Ended {
             result,
             cost_usd: Some(0.5),
+            ..Ended::default()
         })
     };
     assert_eq!(of(false, "completed").how, How::Done);

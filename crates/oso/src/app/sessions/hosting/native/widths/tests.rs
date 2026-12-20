@@ -10,54 +10,81 @@ use super::super::markdown::tests::native;
 use super::*;
 use crate::sessions::native::wire::parse;
 
-const RESULT: &[u8] = br#"{"type":"result","subtype":"success","duration_ms":1500}"#;
-
 fn sync(editor: &mut Editor, native: &mut Native) -> bool {
     let mut shown = Vec::new();
     editor.shown_ranges(&mut shown);
     lay(editor, native, &shown, &mut { SLICE_BYTES })
 }
 
-/// How wide each result is drawn, in columns.
-fn widths(editor: &Editor, native: &Native) -> Vec<usize> {
+/// A turn started elsewhere that calls ten tools and ends: its line names as many as fit.
+fn turn(editor: &mut Editor, native: &mut Native) {
+    feed(
+        editor,
+        native,
+        &serde_json::json!({"type": "user", "isReplay": true, "message": {"content": "Go"}}),
+    );
+    let calls: Vec<_> = (0..10)
+        .map(|tool| {
+            serde_json::json!({"type": "tool_use", "id": format!("t{tool}"),
+                "name": format!("Tool{tool}"), "input": {}})
+        })
+        .collect();
+    feed(
+        editor,
+        native,
+        &serde_json::json!({"type": "assistant", "message": {"id": "m", "content": calls}}),
+    );
+    feed(
+        editor,
+        native,
+        &serde_json::json!({"type": "result", "subtype": "success", "duration_ms": 1500}),
+    );
+}
+
+/// How wide each turn's line is drawn, in columns.
+fn lines(editor: &Editor, native: &Native) -> Vec<usize> {
     let text = editor.buffer(native.buffer).unwrap().text().to_string();
-    (text.lines().filter(|line| !line.is_empty()))
-        .map(|line| line.chars().count())
+    (text.lines().filter(|line| line.starts_with('▸')))
+        .map(cells_of)
         .collect()
 }
 
 #[test]
-fn results_in_view_stand_at_the_edge_of_the_narrowest_window() {
+fn turns_lines_in_view_fit_the_narrowest_window() {
     let mut editor = Editor::default();
     let size = |rows, columns| FrameSize { rows, columns };
-    editor.set_frame_size(size(12, 60));
+    editor.set_frame_size(size(12, 90));
     let id = editor.add_native_session_buffer("*claude: s*");
     editor.show(id);
     let mut native = native(id);
     assert!(!sync(&mut editor, &mut native), "nothing is drawn yet");
     for _ in 0..40 {
-        let changes = native.rows.apply(parse(RESULT));
-        draw(&mut editor, &mut native, changes);
+        turn(&mut editor, &mut native);
     }
     let columns = |editor: &Editor| {
         let window = editor.window().id();
         editor.regions(window).unwrap().text.columns - 1
     };
-    assert_eq!(widths(&editor, &native), vec![columns(&editor); 40]);
+    // Another tool's name would not fit.
+    let fits = |width: usize, columns: usize| (columns - 9..=columns).contains(&width);
+    let wide = columns(&editor);
+    let drawn = lines(&editor, &native);
+    assert_eq!(drawn.len(), 40);
+    assert!(drawn.iter().all(|line| fits(*line, wide)), "{drawn:?}");
     assert!(!sync(&mut editor, &mut native), "laid out already");
 
     // Only what is in view is drawn again.
-    editor.set_frame_size(size(12, 40));
+    editor.set_frame_size(size(12, 60));
     assert!(sync(&mut editor, &mut native));
     let narrow = columns(&editor);
-    let drawn = widths(&editor, &native);
-    let again = drawn.iter().filter(|width| **width == narrow).count();
+    let drawn = lines(&editor, &native);
+    let again = drawn.iter().filter(|line| fits(**line, narrow)).count();
     assert!((1..12).contains(&again), "{drawn:?}");
     assert!(!sync(&mut editor, &mut native), "once");
     // A new one takes the new width.
-    let changes = native.rows.apply(parse(RESULT));
-    draw(&mut editor, &mut native, changes);
-    assert_eq!(widths(&editor, &native).last(), Some(&narrow));
+    turn(&mut editor, &mut native);
+    let last = *lines(&editor, &native).last().unwrap();
+    assert!(fits(last, narrow), "{last}");
 }
 
 const TABLE: &str =

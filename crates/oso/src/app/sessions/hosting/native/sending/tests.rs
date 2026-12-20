@@ -82,7 +82,7 @@ fn it_says_once_its_turn_ended() {
     feed(&mut editor, &mut native, &[RESULT]);
     let shown = text(&editor, id);
     assert!(
-        shown.contains("\n\n✗ Fix it\n  claude did not say"),
+        shown.contains("\n✗ Fix it\n  claude did not say"),
         "{shown}"
     );
 }

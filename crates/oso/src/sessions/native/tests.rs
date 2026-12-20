@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use oso_core::editor::Approval;
 
-use super::render::{Face, render, seconds, tail, tokens};
+use super::render::{Face, render, tail, tokens};
 use super::rows::{Kind, RowChange, Rows, ToolState};
 use super::shown::LineStart;
 use super::turns::target;
@@ -225,10 +225,7 @@ fn an_interrupted_turn_ends_it_and_says_so() {
     );
     let mut rows = Rows::new(PathBuf::from("/w"));
     read(&mut rows, line);
-    assert_eq!(
-        shown(&rows).trim_start_matches(' '),
-        "✗ interrupted · 1.2 s\n\n"
-    );
+    assert_eq!(shown(&rows).trim_start_matches(' '), "✗ interrupted\n\n");
     let failed = "{\"type\":\"result\",\"is_error\":true,\"subtype\":\"x\\ny\",\"terminal_reason\":\"\\u001b\"}";
     let mut rows = Rows::new(PathBuf::from("/w"));
     read(&mut rows, failed);
@@ -535,9 +532,6 @@ fn a_note_that_no_longer_holds_is_hidden() {
 fn counts_and_durations_read_as_the_cli_says_them() {
     assert_eq!(tokens(999), "999");
     assert_eq!(tokens(20_215), "20.2k");
-    assert_eq!(seconds(850), "850 ms");
-    assert_eq!(seconds(4730), "4.7 s");
-    assert_eq!(seconds(125_000), "2 min 5 s");
 }
 
 #[test]

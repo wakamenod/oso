@@ -1,5 +1,6 @@
-//! A finished turn's one line (ADR 0200): `▸ Worked 2 min 14 s · 7 tools (Bash 3, SendMessage 2,
-//! …)`, `▾` once the person opened it, at the end of the row before the turn's rows.
+//! A finished turn's one line (ADR 0200, ADR 0327):
+//! `▸ Worked 2 min 14 s · 18:15 · 7 tools (Bash 3, SendMessage 2, …)`, how long it took and when it
+//! ended, `▾` once the person opened it, at the end of the row before the turn's rows.
 //!
 //! Must not depend on: the theme, the UI or files; a plain function over what the turn counted.
 //!
@@ -10,7 +11,7 @@
 
 use oso_core::minibuffer::cells_of;
 
-use super::{Face, Rendered, one_line, seconds};
+use super::{Face, Rendered, one_line, took};
 use crate::sessions::native::rows::Worked;
 
 /// Puts `worked`'s line at the end of `out`, after a blank line unless `after_blank`, for a
@@ -26,7 +27,10 @@ pub(super) fn worked_line(out: &mut Rendered, worked: &Worked, after_blank: bool
     });
     if let Some(millis) = worked.millis {
         line.push(' ');
-        line.push_str(&seconds(millis));
+        line.push_str(&took(millis));
+    }
+    if let Some(when) = worked.when {
+        line.push_str(&format!(" · {}", when.said()));
     }
     if worked.calls > 0 {
         let noun = if worked.calls == 1 { "tool" } else { "tools" };
@@ -86,6 +90,7 @@ mod tests {
             replies: Vec::new(),
             open: false,
             millis,
+            when: None,
             calls: tools.iter().map(|(_, count)| count).sum(),
             tools: (tools.iter())
                 .map(|(name, count)| ((*name).to_owned(), *count))

@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
-use super::{Flow, MESSAGE, in_composer, text};
+use super::{Flow, MESSAGE, in_composer, text, untimed};
 
 /// The fake: the stream the flow wrote, then the exit the flow writes to `go`.
 const PEER_FAKE: &str = r#"#!/bin/sh
@@ -79,7 +79,7 @@ fn a_message_from_another_session_is_one_line_that_starts_its_turn() {
     let state = app.wait_for("the second turn's end", |state| {
         in_transcript(state) && text(state).contains("▸ Worked 4.2 s")
     });
-    let shown = text(&state);
+    let shown = untimed(&text(&state));
     assert!(
         shown.contains("▸ Message from probe · Please look at it.…\n\n▸ Worked 4.2 s · 1 tool (Bash 1)\n\n  Looked."),
         "{shown}"

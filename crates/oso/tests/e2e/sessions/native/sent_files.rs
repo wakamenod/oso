@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use super::image::kept;
 use super::pictures::{FOLD, after, blocks, folding_fake, png, side_shown, started};
-use super::{Flow, MESSAGE, text};
+use super::{Flow, MESSAGE, text, untimed};
 
 /// The picture's size and colour.
 const SIZE: (u32, u32) = (48, 29);
@@ -142,10 +142,11 @@ fn a_sent_picture_shows_kept_privately_and_a_sent_files_card_opens() {
         let shown = text(state);
         shown.contains("Here it is.") && shown.contains("▸ Worked")
     });
-    let shown = text(&state);
+    // The call's name is there where the window is wide enough.
+    let shown = untimed(&text(&state)).replace(" (SendUserFile 1)", "");
     assert!(
         shown.contains(&format!(
-            "▸ Worked 1.0 s · 1 tool (SendUserFile 1)\n  sent · {CAPTION}\n  image · \
+            "▸ Worked 1.0 s · 1 tool\n  sent · {CAPTION}\n  image · \
              render.png · {size}\n  file · {} · {} B\n\n  Here it is.",
             REPORT.0,
             REPORT.1.len()

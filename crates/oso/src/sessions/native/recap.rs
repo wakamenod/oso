@@ -93,7 +93,6 @@ pub fn recap(name: &str, reply: &str, cells: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sessions::native::ending::Ended;
 
     fn row(kind: Kind, depth: u8) -> Row {
         Row {
@@ -115,7 +114,7 @@ mod tests {
     }
 
     fn ended() -> Kind {
-        Kind::Result(Ended::default())
+        Kind::Result(Box::default())
     }
 
     #[test]

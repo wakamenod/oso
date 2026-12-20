@@ -1510,9 +1510,10 @@ each tool call one row: `▸` folded, `▾` open, `·` with nothing to open, `�
 asks), `✗` failed or denied. A subagent's rows, and the calls of an opened row of several, have
 a `│` at the left. Only oso's marks stand in the first two columns, so nothing Claude writes passes
 for one. An edit shows open, its first 40 lines numbered, and an open result its first
-12 lines; each turn's time and its own cost are at the right, the cost left out where oso does not
-know what the session cost before that turn, as on the first one after a resume. Once a turn ends, all it did between your
-message and its last reply folds to one line, `▸ Worked 2 min 14 s · 7 tools (Bash 3, Read 2, …)`:
+12 lines. Once a turn ends, all it did between your message and its last reply folds to one line,
+`▸ Worked 2 min 14 s · 18:15 · 7 tools (Bash 3, Read 2, …)`, how long it took and when it ended, with the
+day before the time (`12-19 18:15`) where that is not the day of the turn before. An answer without
+tools has both under it, once you send the next message:
 `TAB` on that line opens the turn, and `C-u TAB` opens every turn, or folds them all again; a
 search does not look into a folded turn. Questions you answered are one row, each
 question's header and your answer (`Scope → The whole workspace · Lang → Rust`), cut at the
@@ -1562,7 +1563,8 @@ The row under it says the permission mode, with the key that changes it, and the
 once `claude` says that it did. In a window too short for the row, the header says both.
 The row above the composer says what the session does: `⠹ 1m 32s · Bash · C-c C-k stops` while a
 turn runs, with the tool that runs, and `done 42 s · $0.23` once it ended, how long it took and what
-it alone cost, until your next message. While you are scrolled up, the mark of the rows below says
+it alone cost, until your next message; the cost is left out where oso does not know what the
+session cost before that turn, as on the first one after a resume. While you are scrolled up, the mark of the rows below says
 how long the turn runs; with the composer hidden, the header does (`working 3m`).
 While the composer is empty it says in grey what it is and its keys. `i` goes there and `C-c C-o` back, `C-c C-c` sends, and `M-p` and `M-n` bring back what you
 sent, from any native session, also before a restart; past the newest, what you were writing comes

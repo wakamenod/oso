@@ -90,6 +90,7 @@ pub mod tail;
 pub mod todo;
 pub mod turns;
 pub mod usage;
+pub mod when;
 pub mod wire;
 
 #[cfg(test)]

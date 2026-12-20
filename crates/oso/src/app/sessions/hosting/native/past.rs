@@ -28,6 +28,7 @@ use std::ops::Range;
 
 use oso_core::editor::Editor;
 
+use super::note::clock;
 use super::{App, Native, draw};
 use crate::sessions::identity::SessionId;
 use crate::sessions::native::past::{Past, PastAsk, Since};
@@ -140,6 +141,7 @@ impl App {
         let notes = past.after();
         // Whether the conversation's first message is among them.
         let first = !past.cut && !matches!(past.since, Since::After { .. });
+        native.rows.set_clock(clock(&self.editor));
         let changes = native.rows.past_at(past.said, &past.at, first);
         for note in notes.iter().chain(&waiting) {
             native.rows.note(note);
@@ -396,8 +398,7 @@ fn put_rendered(
     for (at, rendered, width) in drawn {
         let at = *at;
         super::drawing::keep_places(native, at, rendered);
-        let row = &native.rows.rows()[at];
-        (native.widths).drawn(at, row, rendered, false, *width);
+        (native.widths).drawn(at, rendered, false, *width);
         let row_runs = rendered.runs();
         // Each row's runs end at its last face: the rest of it is plain.
         let covered: usize = row_runs.iter().map(|(length, _)| length).sum();

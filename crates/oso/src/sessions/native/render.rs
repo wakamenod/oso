@@ -25,11 +25,8 @@
 //!   in beside a brief's bar (`peer`, ADR 0200); oso's wake, folded to one line, open its words
 //!   two columns in, in oso's dim face (`wake`, ADR 0302).
 
-use std::fmt::Write as _;
 use std::ops::Range;
 use std::path::Path;
-
-use oso_core::minibuffer::cells_of;
 
 mod peer;
 mod pictures;
@@ -52,10 +49,12 @@ pub(super) use tools::{
 };
 
 use super::capped;
+use super::doing::took;
 use super::ending::Ended;
 use super::rows::{Kind, Row, Tool};
 use super::shown::{LineStart, Style};
 use super::turns::interrupted;
+use super::when::When;
 
 /// What stands in the first two columns of a nested row, a subagent's or an open row's call.
 pub(super) const GUIDE: &str = "│ ";
@@ -243,11 +242,11 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
                 (false, false, true) => ("▸", Face::Dim),
                 (false, false, false) => ("▾", Face::Dim),
             };
-            let took = millis.filter(|_| !streaming);
-            let took = took.map_or(String::new(), |millis| format!(" · {}", seconds(millis)));
+            let time = (millis.filter(|_| !streaming))
+                .map_or(String::new(), |millis| format!(" · {}", took(millis)));
             out.put(&indent, Some(Face::Dim));
             out.put(mark, Some(face));
-            out.put(&format!(" Thinking{took}\n"), Some(Face::Dim));
+            out.put(&format!(" Thinking{time}\n"), Some(Face::Dim));
             if !row.folded && !text.is_empty() {
                 out.lines(
                     text,
@@ -268,11 +267,11 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
         Kind::Result(ended) => {
             let failed = ended.result.error && !interrupted(&ended.result);
             let face = if failed { Face::Error } else { Face::Dim };
-            let footer = footer(ended);
-            let before = width.saturating_sub(cells_of(&footer)).max(2);
-            out.put(&" ".repeat(before), None);
-            out.put(&footer, Some(face));
-            out.put("\n\n", None);
+            let end = end_row(ended);
+            if !end.is_empty() {
+                out.put(&format!("  {end}\n"), Some(face));
+            }
+            out.put("\n", None);
         }
         Kind::Unreadable(bytes) => {
             let line = format!("⚠ unreadable event ({bytes} bytes)\n");
@@ -300,47 +299,31 @@ fn compacted(out: &mut Rendered, pre: Option<u64>, post: Option<u64>) {
     out.put(&format!("── compacted{counts} ──\n"), Some(Face::Dim));
 }
 
-/// A turn's result line: how long it took and what it alone cost, where that is known, or how it
-/// failed.
-fn footer(Ended { result, cost_usd }: &Ended) -> String {
-    let mut line = String::new();
+/// What the row at a turn's end says, which no other place does (ADR 0327): how it failed, how long
+/// it took and when it ended where its line does not say so, and how many of its calls were denied.
+fn end_row(ended: &Ended) -> String {
+    let result = &ended.result;
+    let mut parts = Vec::new();
     if interrupted(result) {
-        line.push_str("✗ interrupted");
+        parts.push("✗ interrupted".to_owned());
     } else if result.error {
-        let subtype = if result.subtype.is_empty() {
-            "error"
-        } else {
-            &result.subtype
+        let subtype = match result.subtype.as_str() {
+            "" => "error",
+            subtype => subtype,
         };
-        let _ = write!(line, "✗ {}", one_line(subtype));
-        if let Some(reason) = result
-            .reason
-            .as_deref()
+        let reason = (result.reason.as_deref())
             .filter(|reason| *reason != "completed")
-        {
-            let _ = write!(line, " ({})", one_line(reason));
-        }
+            .map_or(String::new(), |reason| format!(" ({})", one_line(reason)));
+        parts.push(format!("✗ {}{reason}", one_line(subtype)));
     }
-    let mut add = |part: String| {
-        if !line.is_empty() {
-            line.push_str(" · ");
-        }
-        line.push_str(&part);
-    };
-    if let Some(millis) = result.millis {
-        add(seconds(millis));
-    }
-    if let Some(cost) = *cost_usd {
-        add(if cost < 1.0 {
-            format!("${cost:.4}")
-        } else {
-            format!("${cost:.2}")
-        });
+    if ended.says_time {
+        parts.extend(result.millis.map(took));
+        parts.extend(ended.when.map(When::said));
     }
     if result.denials > 0 {
-        add(format!("{} denied", result.denials));
+        parts.push(format!("{} denied", result.denials));
     }
-    line
+    parts.join(" · ")
 }
 
 /// What a call works on, on one line: a path relative to `directory`, a command, a pattern.
@@ -403,13 +386,4 @@ pub fn tokens(count: u64) -> String {
     #[expect(clippy::cast_precision_loss, reason = "a count shown to one decimal")]
     let thousands = count as f64 / 1000.0;
     format!("{thousands:.1}k")
-}
-
-/// Milliseconds as the CLI says them: `850 ms`, `4.7 s`, `2 min 5 s`.
-pub fn seconds(millis: u64) -> String {
-    match millis {
-        0..1000 => format!("{millis} ms"),
-        1000..60_000 => format!("{}.{} s", millis / 1000, millis % 1000 / 100),
-        _ => format!("{} min {} s", millis / 60_000, millis % 60_000 / 1000),
-    }
 }
