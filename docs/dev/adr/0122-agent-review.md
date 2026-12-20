@@ -1068,7 +1068,10 @@ on 2026-11-14, through the coordinator, and answered its questions Q-A to Q-F (a
   is kept, as a comment removed, leaves the draft open, saying that `C-g` keeps its text in the
   kill ring. Its label says what it is for:
   `Comment on <path> L42 (new)`, `Comment on <path> hunk 3`, `Reply to #7` or `Edit #7`, the
-  path on one line, what the display map boxes shown as `?`, and cut to 80 characters. Its text wraps, and its answer grows with it up to 10 rows, then scrolls
+  path on one line, what the display map boxes shown as `?`, and cut at its left, with `…`, so
+  that the label takes one row of the float as it opens and its file's name stays (the author,
+  2026-12-20; first it was cut to 80 characters, and took up to three rows). Its text wraps, and
+  its answer grows with it up to 10 rows, then scrolls
   (Q-D (a)); it is the only prompt whose window wraps. `RET` breaks a line, `C-c C-c` keeps it
   (`review-keep-draft`) and `C-g` drops it, copying a draft that holds text to the kill ring as
   an entry of its own, never appended to a kill before it, that goes to no OS clipboard, secret

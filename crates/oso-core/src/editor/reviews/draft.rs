@@ -18,13 +18,15 @@ use crate::buffer::{BufferId, Replacement};
 use crate::display_map::cell::is_invisible;
 use crate::frame::FloatFamily;
 use crate::kill::Piece;
-use crate::minibuffer::{self, CUT, Kind, PromptError, PromptId, PromptLayout};
+use crate::minibuffer::cut::cut_path;
+use crate::minibuffer::{self, Kind, PromptError, PromptId, PromptLayout, cells_of};
 use crate::review::{Anchor, Author, CommentError, CommentId, Side};
 use crate::rope::Rope;
 use crate::window::WindowId;
 
-/// The most characters of a path a draft's label shows.
-const LABEL_PATH_CHARS: usize = 80;
+/// The fewest cells of a path a draft's label keeps, in a float too narrow for the label on one
+/// row, which then takes another.
+const MIN_PATH_CELLS: usize = 12;
 
 /// The most bytes of text a removed thread puts in the kill ring; the comments past it are
 /// counted, not copied (ADR 0122, Q-H).
@@ -73,7 +75,8 @@ impl Editor {
         if self.reviews.get(review).is_none() {
             return Err(PromptError::Invalid);
         }
-        let label = draft_label(&draft);
+        let area = self.float_anchor(FloatFamily::Ask);
+        let label = draft_label(&draft, minibuffer::label_columns(area));
         let prompt = self.open_prompt(label, Kind::Draft)?;
         let window = self.current().0.id();
         let buffer = self.current().0.buffer();
@@ -250,42 +253,39 @@ impl Editor {
     }
 }
 
-/// What a draft's prompt says: what it is for, its path on one line and cut.
-fn draft_label(draft: &DraftFor) -> String {
+/// What a draft's prompt says: what it is for, on one row of `columns` cells, its path cut at
+/// its left to fit.
+fn draft_label(draft: &DraftFor, columns: usize) -> String {
     match draft {
         DraftFor::Comment { path, anchor } => {
-            let mut label = String::from("Comment on ");
-            push_path(&mut label, path);
-            match anchor {
+            let place = match anchor {
                 Anchor::Line { side, number } => {
                     let side = match side {
                         Side::Old => "old",
                         Side::New => "new",
                     };
-                    label.push_str(&format!(" L{number} ({side})"));
+                    format!("L{number} ({side})")
                 }
-                Anchor::Hunk { index } => label.push_str(&format!(" hunk {}", index + 1)),
-            }
-            label
+                Anchor::Hunk { index } => format!("hunk {}", index + 1),
+            };
+            let others = cells_of("Comment on  ") + cells_of(&place);
+            let room = columns.saturating_sub(others).max(MIN_PATH_CELLS);
+            let path = one_line_path(path);
+            format!("Comment on {} {place}", cut_path(&path, room))
         }
         DraftFor::Reply { to } => format!("Reply to #{}", to.get()),
         DraftFor::Edit { comment } => format!("Edit #{}", comment.get()),
     }
 }
 
-/// Puts `path` on `label` as one line: a control character, or one the display map draws as
-/// a boxed code point (a bidi control or a default-ignorable one), as `?`, past
-/// [`LABEL_PATH_CHARS`] cut with `…`.
-fn push_path(label: &mut String, path: &[u8]) {
-    let text = String::from_utf8_lossy(path);
-    let mut chars = text.chars();
-    for c in chars.by_ref().take(LABEL_PATH_CHARS) {
+/// `path` as one line: a control character, or one the display map draws as a boxed code point
+/// (a bidi control or a default-ignorable one), as `?`.
+fn one_line_path(path: &[u8]) -> String {
+    let shown = |c: char| {
         let hidden = c.is_control() || is_invisible(c);
-        label.push(if hidden { '?' } else { c });
-    }
-    if chars.next().is_some() {
-        label.push_str(CUT);
-    }
+        if hidden { '?' } else { c }
+    };
+    String::from_utf8_lossy(path).chars().map(shown).collect()
 }
 
 #[cfg(test)]

@@ -3,6 +3,7 @@
 //!
 //! Must not depend on: `editor`, `command` or `keymap`; it measures text in cells.
 
+use std::borrow::Cow;
 use std::ops::Range;
 
 use super::CUT;
@@ -41,6 +42,23 @@ pub fn cut_middle(text: &str, cells: usize) -> Option<(&str, &str)> {
         }
     }
     Some((&text[..head_end], &text[tail_start..]))
+}
+
+/// `path` cut at its left to `cells` cells, with [`CUT`] in place of what went, so that its file's
+/// name stays: at a `/` where the name fits, else in the name, a cluster whole. All of it when it
+/// fits.
+pub(crate) fn cut_path(path: &str, cells: usize) -> Cow<'_, str> {
+    let all = cells_of(path);
+    if all <= cells {
+        return Cow::Borrowed(path);
+    }
+    // What must go, and a cell more for what stands for it.
+    let over = all - cells.saturating_sub(1);
+    let start = text_clusters(path, 0)
+        .find(|cluster| cluster.column >= over)
+        .map_or(path.len(), |cluster| cluster.offset);
+    let start = path[start..].find('/').map_or(start, |slash| start + slash);
+    Cow::Owned(format!("{CUT}{}", &path[start..]))
 }
 
 /// `text` cut into rows of at most `width` cells, after the last space that fits, or at a

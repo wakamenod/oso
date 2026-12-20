@@ -6,10 +6,15 @@
 use super::{Kind, PromptLayout, layout_for};
 use crate::display_map::DisplaySnapshot;
 use crate::display_map::wrap_map;
-use crate::frame::CellRect;
+use crate::frame::{CellRect, float_regions};
 
 /// The most rows a draft's answer takes; past them it scrolls.
 pub(crate) const MAX_DRAFT_ROWS: usize = 10;
+
+/// The cells a row of a label takes at most over an answer of its own rows, in a float at `area`.
+pub(crate) fn label_columns(area: CellRect) -> usize {
+    float_regions(area, 1).inner.columns
+}
 
 /// Where a draft's parts go: as a prompt that reads text, its answer `rows` rows tall where
 /// its anchor has room below, the field and its room with it. The float goes up as far as that
