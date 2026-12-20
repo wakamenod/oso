@@ -17,7 +17,8 @@ use super::{Flow, in_composer, text};
 /// `tier` says 2, and each `interrupt` with a success and the turn's aborted end, noting
 /// `interrupted.N.M`. Each message `M` it writes to `sent.N.M`, replays and, unless it starts
 /// with `long`, answers `reply N.M` and ends the turn. `SIGINT` ends the turn and the process,
-/// as the CLI's does, noting `signalled.N`. Every line it reads goes to `lines.N`.
+/// as the CLI's does, noting `signalled.N`. At `dies` it starts a call and exits with no result.
+/// Every line it reads goes to `lines.N`.
 ///
 /// Only the paths a person meets are flows here: a refused `initialize`, a missing receipt, a
 /// request unanswered and a stop after the signal are the rules' own tests.
@@ -56,6 +57,9 @@ while IFS= read -r line; do
   printf '{"type":"user","isReplay":true,"message":{"content":"%s"}}\n' "$said"
   case "$said" in
     long*) ;;
+    dies)
+      printf '%s\n' '{"type":"assistant","message":{"id":"d","content":[{"type":"tool_use","id":"d","name":"Bash","input":{"command":"ls"}}]}}'
+      exit 3 ;;
     *)
       printf '{"type":"assistant","message":{"id":"m%s%s","content":[{"type":"text","text":"reply %s.%s"}]}}\n' "$n" "$m" "$n" "$m"
       printf '{"type":"result","subtype":"success","duration_ms":10}\n' ;;
@@ -182,6 +186,10 @@ fn on_tier_one_an_interrupt_signals_the_process_and_resumes_it() {
     // It takes messages again.
     send(&mut app, "after", "C-c C-c");
     assert_eq!(flow.wait_for_file("sent.2.1").trim(), "after");
+
+    // It dies while a call runs: no result says so, and the call is unfinished at once.
+    send(&mut app, "dies", "C-c C-c");
+    transcript(&mut app, "unfinished");
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }

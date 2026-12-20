@@ -10,7 +10,7 @@ use std::fs;
 use std::time::Duration;
 
 use super::super::super::harness::App;
-use super::hosted::{Hosted, gone_within, show_session, shows};
+use super::hosted::{Hosted, gone_within, show_session, shows, turn_ends};
 use super::in_composer;
 use super::modes::send;
 
@@ -26,7 +26,7 @@ fn a_send_while_its_host_is_attached_goes_once_the_attach_is_done() {
     let pid = hosted.start_turn(&mut old);
     hosted.go();
     shows(&mut old, "Second half.");
-    shows(&mut old, "900 ms");
+    turn_ends(&mut old);
 
     let before = hosted.flow.runtime.instances();
     old.run_command("oso-restart", None)
