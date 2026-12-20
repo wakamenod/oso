@@ -24,11 +24,13 @@
 //!   of a line, [`MAX_TEXT`] of a reply, [`MAX_RULES`] rules, [`MAX_QUOTES`] quote marks,
 //!   [`place::MAX_TABLES`] tables or what [`table::Budget`] gives them, text is drawn as written, so that a crafted reply draws little more than it holds.
 
+mod blocks;
 mod inline;
 mod place;
 mod signs;
 mod table;
 
+use blocks::{heading, html, is_rule, item};
 pub use inline::link_target;
 use place::{Fence, Open, State};
 pub use place::{LineStart, again};
@@ -85,6 +87,8 @@ pub struct Piece<'a> {
     pub style: Option<Style>,
     /// A fence's code, which takes its language's highlights: the byte its fence starts at.
     pub code: Option<usize>,
+    /// A name, as `__init__`, which a parse reads as emphasis and is drawn as written.
+    pub name: bool,
 }
 
 /// Draws `text` from `at` on, its tables at most `width` cells wide: gives `line` each line drawn,
@@ -234,6 +238,7 @@ impl<'a> Line<'a> {
                 from,
                 style,
                 code,
+                name: false,
             });
         }
     }
@@ -279,6 +284,7 @@ impl<'a> Line<'a> {
                         from: None,
                         style: *style,
                         code: None,
+                        name: false,
                     }));
                     line(&pieces, Some(mark.from));
                 });
@@ -480,12 +486,14 @@ impl<'a> Line<'a> {
 
     /// Draws what the inline marks left; as written, a line that would start as a row does.
     fn inline_pieces(&mut self, line: &'a str, from: usize) {
-        for (range, text, style) in self.inline.pieces() {
+        for drawn in self.inline.pieces() {
+            let start = drawn.range.start;
             let piece = Piece {
-                text: text.unwrap_or(&line[range.clone()]),
-                from: text.is_none().then_some(from + range.start),
-                style,
+                text: drawn.put.unwrap_or(&line[drawn.range]),
+                from: drawn.put.is_none().then_some(from + start),
+                style: drawn.style,
                 code: None,
+                name: drawn.name,
             };
             if !piece.text.is_empty() {
                 self.pieces.push(piece);
@@ -548,51 +556,6 @@ fn hidden_info(info: &str) -> bool {
     info.len() <= MAX_INFO
         && (info.bytes())
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'#' | b'-' | b'_'))
-}
-
-/// The bytes of an ATX heading's `#`s and spaces, `None` for no heading or an empty one.
-fn heading(body: &str) -> Option<usize> {
-    let rest = body.trim_start_matches('#');
-    let level = body.len() - rest.len();
-    let text = rest.trim_start_matches(' ');
-    ((1..=6).contains(&level) && text.len() < rest.len() && !text.trim().is_empty())
-        .then(|| body.len() - text.len())
-}
-
-/// The bytes of a list item's mark and spaces, 0 if `body` starts none or is an empty one.
-fn item(body: &str) -> usize {
-    let digits = body.bytes().take_while(u8::is_ascii_digit).count();
-    let rest = match digits {
-        0 => body.strip_prefix(['-', '*', '+']),
-        1..=9 => body[digits..].strip_prefix(['.', ')']),
-        _ => None,
-    };
-    let Some(rest) = rest else {
-        return 0;
-    };
-    let text = rest.trim_start_matches(' ');
-    if text.len() == rest.len() || text.trim().is_empty() {
-        return 0;
-    }
-    body.len() - text.len()
-}
-
-/// Whether `body` is a rule: three or more of one of `-`, `*` and `_`, and spaces.
-fn is_rule(body: &str) -> bool {
-    let Some(mark) = body.chars().next().filter(|c| matches!(c, '-' | '*' | '_')) else {
-        return false;
-    };
-    body.chars().all(|c| c == mark || c == ' ') && body.chars().filter(|c| *c == mark).count() >= 3
-}
-
-/// Whether `body` starts an HTML tag or a comment.
-fn html(body: &str) -> bool {
-    let mut chars = body.chars();
-    chars.next() == Some('<')
-        && chars
-            .next()
-            .is_some_and(|c| c.is_ascii_alphabetic() || matches!(c, '/' | '!' | '?'))
-        && !body.starts_with("<http")
 }
 
 #[cfg(test)]

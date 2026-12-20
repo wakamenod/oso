@@ -144,6 +144,65 @@ fn fences_go_and_code_is_kept_as_it_is() {
 }
 
 #[test]
+fn underscores_are_marks_as_asterisks_are() {
+    assert_eq!(
+        faces("_a_ __b c__ ___d___ _e `f`_, (_g_) __Note:__"),
+        [
+            ("a", Style::Emphasis),
+            ("b c", Style::Strong),
+            ("d", Style::Strong),
+            ("e ", Style::Emphasis),
+            ("f", Style::Code),
+            ("g", Style::Emphasis),
+            ("Note:", Style::Strong),
+        ]
+        .map(|(text, style)| (text.to_owned(), style))
+    );
+    assert_eq!(
+        shown("_a_ __b c__ ___d___ _e `f`_, (_g_) __Note:__"),
+        "a b c d e f, (g) Note:\n"
+    );
+    // Each kind inside the other.
+    assert_eq!(
+        shown("**_a_** _**b**_ _*c*_ __*d*__ *e _f_ g*"),
+        "a b c d e f g\n"
+    );
+    assert_eq!(shown("- _a_\n> _b_\n# _c_ d"), "• a\n│ b\nc d\n");
+    assert_eq!(shown("「_強調_」と _b_。"), "「強調」と b。\n");
+    // In a table's cells.
+    let table = shown("| _a_ | b_c_d |\n|---|---|\n| __e f__ | __init__ |\n");
+    assert!(table.contains("│ a   │ b_c_d    │"), "{table}");
+    assert!(table.contains("│ e f │ __init__ │"), "{table}");
+    // One opened inside another that ends first has no partner.
+    assert_eq!(shown("*a _b* c_"), "a _b c_\n");
+}
+
+/// An underscore inside a word is the word's, as CommonMark reads it, and a word between two
+/// pairs is a name.
+#[test]
+fn an_underscore_of_a_name_stays() {
+    stays(&[
+        "snake_case a_b_c foo_bar_ x_y_",
+        "a__b__c __init__ __main__.py __FILE__, __a_b__",
+        "_private and _other, (_a, _b)",
+        "a _ b _ c, __ and ____",
+        "字_a_ _a_字 1_000_000",
+        "https://a.b/_c_ https://a.b?x=_y_ /a/_b_/c _d_/e",
+        r"\_a\_",
+        "```x y\n_a_\n```",
+    ]);
+    assert_eq!(shown("`_a_` `__b c__`"), "_a_ __b c__\n", "in code");
+    assert_eq!(shown("```\n_a_ __b c__"), "_a_ __b c__\n");
+    // A link that is its own target is shown as that, whatever its underscores.
+    assert_eq!(
+        shown("[https://a.b/c_d](https://a.b/c_d)"),
+        "https://a.b/c_d\n"
+    );
+    assert_eq!(shown("[_a_](_a_)"), "a (_a_)\n");
+    assert_eq!(shown("[a_b](c_d_)"), "a_b (c_d_)\n");
+}
+
+#[test]
 fn what_could_be_something_else_stays() {
     stays(&[
         "2 * 3 * 4, 2*3*4, a*b",
@@ -161,7 +220,7 @@ fn what_could_be_something_else_stays() {
         "e`\u{301}` a",
         "字*\u{180b}a*",
         "👩\u{200d}*👧*",
-        "snake_case_name __init__ _a_ ~~not~~",
+        "snake_case_name a_b_c __init__ ~~not~~",
         r"\*a\* \`b\` \[c](d)",
         "an `open tick and **open",
         "a **** b",

@@ -1,5 +1,5 @@
-//! The marks inside one line of a reply (ADR 0165, "The look: Markdown"): code spans, `*`
-//! emphasis and links, matched on the line, and the pieces left once they are hidden.
+//! The marks inside one line of a reply (ADR 0165, "The look: Markdown"): code spans, `*` and
+//! `_` emphasis and links, matched on the line, and the pieces left once they are hidden.
 //!
 //! Must not depend on: anything but the line's text.
 //!
@@ -8,6 +8,8 @@
 //!   arithmetic: one opens only after a space, a bracket, a quotation mark or a letter that is
 //!   not ASCII, and before what a word starts with; one closes only after what a word ends
 //!   with, and before no ASCII letter or digit.
+//! - A `_` is as a `*`, but for names: none inside a word is a mark, of any letters, and one
+//!   word between two pairs, as `__init__`, stays.
 //! - A link's target is hidden only when the link's text is plain words, which no address can
 //!   be written in, the target is a web address with no title and the only address of its
 //!   line, and nothing next to the link or after it could read as a target; else it follows
@@ -20,7 +22,7 @@ use std::ops::Range;
 use super::Style;
 use super::signs::{around_link, plain};
 
-/// The longest run of backticks or asterisks read as a mark.
+/// The longest run of backticks, and of asterisks or underscores, read as a mark.
 const MAX_TICKS: usize = 8;
 const MAX_STARS: usize = 3;
 
@@ -41,10 +43,17 @@ pub(super) struct Marks<'a> {
     /// A link's target may be hidden.
     may_hide: bool,
     cuts: Vec<Cut>,
-    open: Vec<(usize, usize)>,
+    /// The emphasis opened and not closed: where, how many of its character, and which.
+    open: Vec<(usize, usize, u8)>,
     /// Each link read: its words and its target, in the line.
     links: Vec<(Range<usize>, Range<usize>)>,
 }
+
+/// How many emphases are open of each length: of asterisks, and of underscores.
+type Counts<'a> = (
+    &'a mut [usize; MAX_STARS + 1],
+    &'a mut [usize; MAX_STARS + 1],
+);
 
 /// Bytes of the line not drawn, or drawn as `put`, and the styles that start or end there.
 #[derive(Clone, Debug)]
@@ -55,7 +64,7 @@ struct Cut {
 }
 
 /// How many kinds of [`Span`] there are.
-const SPANS: usize = 5;
+const SPANS: usize = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Span {
@@ -64,6 +73,17 @@ enum Span {
     Emphasis,
     Link,
     Target,
+    /// One word between two pairs of underscores, drawn as written.
+    Name,
+}
+
+/// A stretch of a line drawn: its bytes, what is drawn instead of them if not they, and its
+/// style; `name` for a name's, which no parse's emphasis is of.
+pub(super) struct Stretch {
+    pub(super) range: Range<usize>,
+    pub(super) put: Option<&'static str>,
+    pub(super) style: Option<Style>,
+    pub(super) name: bool,
 }
 
 impl<'a> Marks<'a> {
@@ -83,16 +103,16 @@ impl<'a> Marks<'a> {
         let bytes = line.as_bytes();
         // The runs of backticks of each length with none after them on the line.
         let mut alone = [false; MAX_TICKS + 1];
-        let mut stars = [0usize; MAX_STARS + 1];
+        let (mut stars, mut underscores) = ([0usize; MAX_STARS + 1], [0usize; MAX_STARS + 1]);
         let mut link = None;
         let mut at = from;
         while at < bytes.len() {
             match bytes[at] {
                 b'\\' if bytes.get(at + 1).is_some_and(u8::is_ascii_punctuation) => at += 2,
                 b'`' => at = self.code(at, &mut alone),
-                b'*' => {
+                mark @ (b'*' | b'_') => {
                     let len = run(bytes, at);
-                    self.stars(at, len, &mut stars);
+                    self.emphasis(at, len, (&mut stars, &mut underscores), mark);
                     at += len;
                 }
                 b'[' => {
@@ -110,7 +130,8 @@ impl<'a> Marks<'a> {
                 _ => at += 1,
             }
         }
-        self.cuts.sort_unstable_by_key(|cut| cut.range.start);
+        // One of no bytes, where a name starts or ends, goes before one that starts there.
+        (self.cuts).sort_unstable_by_key(|cut| (cut.range.start, cut.range.end));
     }
 
     fn cut(&mut self, range: Range<usize>, put: &'static str, span: Option<(Span, bool)>) {
@@ -150,21 +171,26 @@ impl<'a> Marks<'a> {
         start
     }
 
-    /// A run of `len` asterisks at `at`: the end of an emphasis opened with as many, the start
-    /// of one, or neither.
-    fn stars(&mut self, at: usize, len: usize, count: &mut [usize; MAX_STARS + 1]) {
+    /// A run of `len` asterisks or underscores, as `mark` says, at `at`: the end of an emphasis
+    /// opened with as many, the start of one, or neither. The counts are of those open.
+    fn emphasis(&mut self, at: usize, len: usize, (stars, underscores): Counts<'_>, mark: u8) {
         if len > MAX_STARS {
             return;
         }
+        let name = mark == b'_';
         let before = self.line[self.from..at].chars().next_back().unwrap_or(' ');
         let after = self.line[at + len..].chars().next().unwrap_or(' ');
         // What a word starts with; for `**`, what a name in bold may.
         let starts = after.is_ascii_alphanumeric()
             || (!after.is_ascii() && !after.is_whitespace())
             || matches!(after, '`' | '[')
+            || (name && after == '*')
+            || (!name && len > 1 && after == '_')
             || (len > 1 && matches!(after, '"' | '\'' | '(' | '.' | '-' | '$' | '@' | '#' | '<'));
+        let apart = matches!(before, ' ' | '\t' | '(' | '[' | '"' | '\'' | '_' | '*')
+            && (name || before != '*');
         let opens = starts
-            && (matches!(before, ' ' | '\t' | '(' | '[' | '"' | '\'' | '_') || !before.is_ascii())
+            && (apart || !(before.is_ascii() || name && before.is_alphanumeric()))
             && !(is_quote(before) && is_quote(after));
         // What a word ends with, a stop among them; for `**`, also a name such as C++ or C#.
         let ends = before.is_ascii_alphanumeric()
@@ -173,16 +199,30 @@ impl<'a> Marks<'a> {
                 before,
                 '`' | ']' | ')' | '.' | ',' | ';' | '!' | '?' | ':' | '%' | '>'
             )
+            || (name && before == '*')
+            || (!name && len > 1 && before == '_')
             || (len > 1 && (is_quote(before) || matches!(before, '+' | '#')));
         let goes_on = after.is_ascii_alphanumeric()
+            || (name && after.is_alphanumeric())
             || matches!(after, '/' | '(' | '[')
             || (is_quote(before) && is_quote(after));
         let closes = ends && !goes_on;
-        if closes && count[len] > 0 {
+        let open = if name { &*underscores } else { &*stars };
+        if closes && open[len] > 0 {
             // What opened since has no partner. Each is taken off once.
-            while let Some((start, opened)) = self.open.pop() {
-                count[opened] -= 1;
-                if opened == len {
+            while let Some((start, opened, by)) = self.open.pop() {
+                let open = if by == b'_' {
+                    &mut *underscores
+                } else {
+                    &mut *stars
+                };
+                open[opened] -= 1;
+                if (opened, by) == (len, mark) {
+                    if name && len == 2 && is_name(&self.line[start + len..at]) {
+                        self.cut(start..start, "", Some((Span::Name, true)));
+                        self.cut(at + len..at + len, "", Some((Span::Name, false)));
+                        return;
+                    }
                     let span = if len == 1 {
                         Span::Emphasis
                     } else {
@@ -195,8 +235,9 @@ impl<'a> Marks<'a> {
             }
         }
         if opens {
-            self.open.push((at, len));
-            count[len] += 1;
+            self.open.push((at, len, mark));
+            let open = if name { underscores } else { stars };
+            open[len] += 1;
         }
     }
 
@@ -214,7 +255,10 @@ impl<'a> Marks<'a> {
         let target = close + 2..close + 2 + len;
         let end = target.end + 1;
         self.links.push((open + 1..close, target.clone()));
-        let words = if self.same(text, target.clone()) {
+        // A mark in the text is not drawn, or may not be once its partner is read.
+        let marked = (self.cuts.last()).is_some_and(|cut| cut.range.start > open)
+            || (self.open.last()).is_some_and(|(at, ..)| *at > open);
+        let words = if !marked && self.same(text, target.clone()) {
             Span::Target
         } else {
             Span::Link
@@ -255,31 +299,39 @@ impl<'a> Marks<'a> {
             && around_link(&self.line[..open], &self.line[target.end + 1..])
     }
 
-    /// The line's pieces, in order: bytes of the line, what is drawn instead of them if not
-    /// they, and the style.
-    pub(super) fn pieces(
-        &self,
-    ) -> impl Iterator<Item = (Range<usize>, Option<&'static str>, Option<Style>)> + use<'_, 'a>
-    {
+    /// The line's pieces, in order.
+    pub(super) fn pieces(&self) -> impl Iterator<Item = Stretch> + use<'_, 'a> {
         let mut at = self.from;
         let mut next = 0;
         let mut depth = [0usize; SPANS];
-        let mut pending: Option<(Range<usize>, &'static str, Option<Style>)> = None;
+        let mut pending: Option<Stretch> = None;
         std::iter::from_fn(move || {
-            if let Some((range, put, style)) = pending.take() {
-                return Some((range, Some(put), style));
+            if let Some(put) = pending.take() {
+                return Some(put);
             }
             let style = style_of(&depth, self.style);
+            let name = depth[Span::Name as usize] > 0;
+            let drawn = |range| Stretch {
+                range,
+                put: None,
+                style,
+                name,
+            };
             let Some(cut) = self.cuts.get(next) else {
                 let rest = at..self.line.len();
                 at = self.line.len();
-                return (!rest.is_empty()).then_some((rest, None, style));
+                return (!rest.is_empty()).then(|| drawn(rest));
             };
             let piece = at..cut.range.start;
             at = cut.range.end;
             next += 1;
             if !cut.put.is_empty() {
-                pending = Some((cut.range.clone(), cut.put, self.style));
+                pending = Some(Stretch {
+                    range: cut.range.clone(),
+                    put: Some(cut.put),
+                    style: self.style,
+                    name: false,
+                });
             }
             if let Some((span, starts)) = cut.span {
                 let depth = &mut depth[span as usize];
@@ -289,7 +341,7 @@ impl<'a> Marks<'a> {
                     depth.saturating_sub(1)
                 };
             }
-            Some((piece, None, style))
+            Some(drawn(piece))
         })
     }
 }
@@ -337,4 +389,9 @@ fn is_quote(c: char) -> bool {
 /// How many of the byte at `at` are there in a row.
 fn run(bytes: &[u8], at: usize) -> usize {
     bytes[at..].iter().take_while(|b| **b == bytes[at]).count()
+}
+
+/// Whether `text`, between two pairs of underscores, is one word, as of `__init__`, a name.
+fn is_name(text: &str) -> bool {
+    text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }

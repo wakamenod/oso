@@ -74,7 +74,7 @@ impl Grid {
     /// characters that could join would go.
     fn cell(&mut self, source: &str, style: Option<Style>, hides: bool) -> Cell {
         let (text, spans) = (self.text.len(), self.spans.len());
-        if !source.contains(['*', '`', '[']) {
+        if !source.contains(['*', '_', '`', '[']) {
             self.text.push_str(source);
             self.spans.push((self.text.len(), style));
             return Cell {
@@ -87,8 +87,8 @@ impl Grid {
         marks.read(source, 0, style, hides);
         let mut before: Option<char> = None;
         let mut joined = false;
-        for (range, put, style) in marks.pieces() {
-            let piece = put.unwrap_or(&source[range]);
+        for drawn in marks.pieces() {
+            let piece = drawn.put.unwrap_or(&source[drawn.range]);
             if piece.is_empty() {
                 continue;
             }
@@ -97,7 +97,7 @@ impl Grid {
             }
             before = piece.chars().next_back();
             self.text.push_str(piece);
-            self.spans.push((self.text.len(), style));
+            self.spans.push((self.text.len(), drawn.style));
         }
         if joined {
             self.text.truncate(text);
