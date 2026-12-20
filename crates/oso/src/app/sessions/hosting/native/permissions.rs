@@ -39,6 +39,7 @@ mod stdio;
 
 pub(in crate::app) use card::RequestWaits;
 pub(super) use card::Writing;
+use oso_core::buffer::BufferId;
 use oso_platform::control::Peer;
 use serde_json::Value;
 use stdio::Gone;
@@ -91,6 +92,9 @@ pub(in crate::app) struct Permissions {
     /// What the person writes in the minibuffer for a request, once `N` asked, and the
     /// call it is of.
     writing: Option<(Writing, String)>,
+    /// The composer a letter was typed in that answers a plan's card, until what it asked is taken: a
+    /// chord there asks the same, and answers no plan (ADR 0308).
+    letter: Option<BufferId>,
     /// The plans being edited before they are approved (part 3d).
     plans: card::Plans,
 }

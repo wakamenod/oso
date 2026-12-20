@@ -1,6 +1,7 @@
 //! The keys of a request's line carried out (ADR 0182, "The line"): `y` allows the call once all of
 //! it was read, `n` and `N` deny it, `C-u y` asks about what was not read, and the others show more of
-//! it or leave it. And `C-c C-j`, which goes to it, or opens a call's questions' float (ADR 0310).
+//! it or leave it. `C-c y`, `C-c d` and `C-c D` in the session's composer answer as `y`, `n` and `N`
+//! do (ADR 0308). And `C-c C-j`, which goes to it, or opens a call's questions' float (ADR 0310).
 //!
 //! Must not depend on: key presses or how a frame is drawn; the commands ask, and this carries out.
 //!
@@ -19,12 +20,31 @@ use crate::app::sessions::hosting::native::permissions::DENIED;
 use crate::app::sessions::hosting::native::permissions::card::{
     Answer, BY_THE_PERSON, By, Writing,
 };
+use crate::sessions::native::asks::Ask;
 use crate::sessions::native::request::input::input;
 use crate::sessions::native::tail::Part;
 use crate::sessions::worker::SessionKey;
 
 /// What `C-c C-j` says where the request does not show.
 const HIDDEN: &str = "The request is hidden: the window is too short for it";
+
+/// What a chord of the composer's, or an answer's command run by name there, says where it answers
+/// nothing: of a call, only where `unread` asks to allow it unread, which its line alone does.
+fn elsewhere(shown: Option<&Ask>, unread: bool) -> Option<&'static str> {
+    let Some(ask) = shown else {
+        return Some("Nothing waits for an answer");
+    };
+    if ask.asking().is_some() {
+        return Some(IN_FLOAT);
+    }
+    if ask.request().is_none() {
+        return Some("A plan is answered on its card: C-c C-j goes there");
+    }
+    unread.then_some("Not from here: C-c C-j goes to the request, where C-u y allows it unread")
+}
+
+/// What an answer says of questions, pressed outside their float.
+const IN_FLOAT: &str = "Questions are answered in their float: C-c C-j opens it";
 
 /// Which place of a block is shown.
 #[derive(Clone, Copy)]
@@ -58,8 +78,7 @@ impl App {
         }
         // Questions are answered in their float, which only `C-c C-j` opens.
         if answers && self.asks_question(key) {
-            self.editor
-                .message("Questions are answered in their float: C-c C-j opens it");
+            self.editor.message(IN_FLOAT);
             return true;
         }
         match action {
@@ -75,7 +94,32 @@ impl App {
         true
     }
 
-    /// Session `key`'s line takes an answer of the key `pressed`, `action`.
+    /// An answer, `action`, asked in session `key`'s composer, `composer`, by one of its chords or by a
+    /// command's name: a call that waits is answered as its line's keys answer it, through the same
+    /// gate; anything else is answered where it is, which the echo area says.
+    pub(in crate::app::sessions::hosting::native) fn composer_answers(
+        &mut self,
+        key: SessionKey,
+        composer: BufferId,
+        action: NativeAction,
+    ) {
+        if !matches!(
+            action,
+            NativeAction::Allow | NativeAction::Unread | NativeAction::Deny | NativeAction::Note
+        ) {
+            return;
+        }
+        self.held_key.chord_done();
+        let shown = self.hosting.natives.permissions.asks.shown(key);
+        if let Some(said) = elsewhere(shown, action == NativeAction::Unread) {
+            self.editor.message(said);
+        } else if let Some(pressed) = self.request_admits(key, composer) {
+            self.answer_request(key, action, pressed);
+        }
+        self.request_redraw();
+    }
+
+    /// Session `key`'s call takes an answer of the key `pressed`, `action`.
     fn answer_request(&mut self, key: SessionKey, action: NativeAction, pressed: Pressed) {
         match action {
             NativeAction::Allow => self.allow_request(key, pressed),
@@ -103,6 +147,11 @@ impl App {
         if request.allows_call() {
             return self.answer_card(key, Answer::Allow(By::Person));
         }
+        let selected = self.editor.tiled().0.buffer();
+        let (by, unread_by) = match self.composer_session(selected) {
+            Some(_) => ("C-c y", "C-c C-j, then C-u y, allows it unread"),
+            None => ("y", "C-u y allows it unread"),
+        };
         let reading = &request.reading;
         let (unread, in_view, whole) = (
             reading.unread(),
@@ -118,17 +167,18 @@ impl App {
                 .message("Not read yet: wait a moment, then answer"),
             Some(at) => {
                 self.show_in_block(key, At::Body(at));
-                self.editor
-                    .message("Not allowed: here is what was not read. C-u y allows it unread");
+                self.editor.message(format!(
+                    "Not allowed: here is what was not read. {unread_by}"
+                ));
             }
             None if whole => {
                 self.read_on(key, isize::MAX);
                 self.editor
-                    .message("Not allowed: here is its end. y allows it now");
+                    .message(format!("Not allowed: here is its end. {by} allows it now"));
             }
             None => {
                 self.editor
-                    .message("Not all of it is shown: C-u y allows it unread");
+                    .message(format!("Not all of it is shown: {unread_by}"));
             }
         }
     }
@@ -277,5 +327,54 @@ impl App {
             return id;
         };
         carrier(&self.editor, host, slot).map_or(id, |(carrier, _)| carrier)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use super::{Ask, IN_FLOAT, elsewhere};
+    use crate::sessions::native::asks::Asked;
+    use crate::sessions::native::asks::tests::ask;
+    use crate::sessions::native::card::{Card, Question};
+    use crate::sessions::native::request::picks::Picks;
+    use crate::sessions::native::request::questions::{Asking, tests::asked};
+    use crate::sessions::native::request::{Block, Request};
+
+    fn shows(what: Asked) -> Ask {
+        let mut ask = ask(1, 7, "t1", Instant::now());
+        ask.asked = Some(what);
+        ask.shown = Some(Instant::now());
+        ask
+    }
+
+    /// From the composer only a call is answered; of anything else, and of nothing, the echo area says
+    /// where it is answered.
+    #[test]
+    fn the_composer_answers_a_call_alone() {
+        let call = shows(Asked::Request(Box::new(Request::new(Block::call(
+            "Bash",
+            None,
+            Instant::now(),
+        )))));
+        assert_eq!(elsewhere(Some(&call), false), None);
+        // Unread, its line alone asks.
+        assert!(elsewhere(Some(&call), true).is_some_and(|said| said.contains("C-c C-j")));
+        let plan = shows(Asked::Card(Question::new(Card::Plan {
+            plan: String::new(),
+            cut: false,
+        })));
+        let which = vec![asked("Which?", &["a"], false)];
+        let questions = shows(Asked::Questions(Box::new(Asking::new(
+            Picks::new(which.clone()),
+            Block::questions(&which).unwrap(),
+        ))));
+        for unread in [false, true] {
+            let said = elsewhere(Some(&plan), unread).unwrap();
+            assert!(said.starts_with("A plan is answered on its card"));
+            assert_eq!(elsewhere(Some(&questions), unread), Some(IN_FLOAT));
+            assert_eq!(elsewhere(None, unread), Some("Nothing waits for an answer"));
+        }
     }
 }

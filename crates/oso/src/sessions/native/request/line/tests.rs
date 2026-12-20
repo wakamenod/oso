@@ -11,9 +11,16 @@ use super::*;
 use crate::sessions::native::request::reading::{READ_AFTER, Row, View};
 
 const HERE: Says = Says {
-    here: true,
+    point: Point::Line,
     answers: true,
 };
+
+const COMPOSER: Says = Says {
+    point: Point::Composer,
+    answers: true,
+};
+
+const POINTS: [Point; 3] = [Point::Line, Point::Composer, Point::Elsewhere];
 
 /// A block of `tool` whose body has `lines` lines, and what of it was read: its first `read` lines,
 /// while its first `shown` are in view.
@@ -62,6 +69,9 @@ fn lit(line: &Line) -> String {
         Key::Deny,
         Key::Why,
         Key::Go,
+        Key::AllowChord,
+        Key::DenyChord,
+        Key::WhyChord,
     ];
     let keys = its.map(|key| key.words().0);
     let faces = line.shown.faces.iter();
@@ -79,7 +89,7 @@ fn lit(line: &Line) -> String {
 #[test]
 fn a_line_says_what_asks_the_keys_and_what_was_read() {
     let elsewhere = Says {
-        here: false,
+        point: Point::Elsewhere,
         ..HERE
     };
     let all = set_up("Bash", 3, 3, 3);
@@ -196,7 +206,7 @@ fn what_a_line_shows_is_what_a_key_does_now() {
     assert!(shown(&none, HERE).2.ends_with("not shown at all"));
     // Elsewhere, only the way there, whatever waits.
     let elsewhere = Says {
-        here: false,
+        point: Point::Elsewhere,
         answers: false,
     };
     assert_eq!(shown(&all, elsewhere).1, "[C-c C-j]");
@@ -222,9 +232,10 @@ fn a_line_fits_any_width_and_leaves_no_key_out() {
                     ..HERE
                 },
                 Says {
-                    here: false,
+                    point: Point::Elsewhere,
                     ..HERE
                 },
+                COMPOSER,
             ] {
                 let line = line(&block, &reading, says, width);
                 let text = &line.shown.text;
@@ -307,7 +318,7 @@ fn a_calls_line_keeps_its_rows_as_it_is_read() {
     let mut most = 0;
     for width in NARROWEST..=160 {
         let mut rows = states.iter().flat_map(|its| {
-            [true, false].map(|here| line(&its.0, &its.1, Says { here, ..HERE }, width).rows)
+            POINTS.map(|point| line(&its.0, &its.1, Says { point, ..HERE }, width).rows)
         });
         let first = rows.next().unwrap();
         assert!(rows.all(|rows| rows == first), "{width}");
@@ -322,6 +333,41 @@ fn a_calls_line_keeps_its_rows_as_it_is_read() {
     assert!(most <= 5);
 }
 
+/// From the composer the line says its chords, the one that allows lit once all of the call was read;
+/// and how to go to it, of a call not all shown, which its line alone allows (ADR 0308).
+#[test]
+fn from_the_composer_a_line_says_its_chords() {
+    let all = set_up("Bash", 3, 3, 3);
+    assert_eq!(
+        text(&all, COMPOSER, 100),
+        concat!(
+            "  ⚠ Bash asks to run   C-c y  allow  C-c d deny  C-c D deny, saying why",
+            "                    all read"
+        )
+    );
+    assert_eq!(
+        text(&all, COMPOSER, 36),
+        concat!(
+            "  ⚠ Bash                   all read\n",
+            "   C-c y  allow\n",
+            "  C-c d deny  C-c D why"
+        )
+    );
+    let lit = |its: &(Block, Reading), says| lit(&line(&its.0, &its.1, says, 100));
+    assert_eq!(lit(&all, COMPOSER), "[C-c y] C-c d C-c D");
+    let waits = Says {
+        answers: false,
+        ..COMPOSER
+    };
+    assert_eq!(lit(&all, waits), "");
+    // Some of it not read: it denies, and allows nothing.
+    let some = set_up("Edit", 201, 34, 34);
+    assert_eq!(lit(&some, COMPOSER), "C-c d C-c D");
+    // Not all of it is shown.
+    let cut = set_up("Bash", 40 << 10, 1, 1);
+    assert!(text(&cut, COMPOSER, 100).contains("   C-c C-j  answers it  C-c d deny"));
+}
+
 /// Questions' line says how to go to their float, wherever point is (ADR 0310).
 #[test]
 fn a_questions_line_says_how_to_go_to_their_float() {
@@ -329,10 +375,10 @@ fn a_questions_line_says_how_to_go_to_their_float() {
     let two = [asked("Which?", &["a"], false), asked("And?", &["b"], false)];
     let block = Block::questions(&two).unwrap();
     let reading = Reading::new(&block);
-    for here in [false, true] {
+    for point in POINTS {
         let says = Says {
-            here,
-            answers: here,
+            point,
+            answers: point != Point::Elsewhere,
         };
         let line = line(&block, &reading, says, 62);
         assert_eq!((line.keys, line.rows), (Keys::Go, 1));

@@ -18,7 +18,7 @@ use proptest::prelude::*;
 use serde_json::{Map, json};
 
 use super::body::{BASE, NO_BREAK, SPACE};
-use super::line::{Says, line};
+use super::line::{Point, Says, line};
 use super::reading::Reading;
 use super::tests::{block, later};
 use super::*;
@@ -411,7 +411,7 @@ proptest! {
         prop_assert!(title.text.chars().all(|c| c.is_ascii() || "⚠·…".contains(c)));
         prop_assert!(title.faces.iter().all(|(_, face)| *face == Face::CardTitle));
         prop_assert_eq!(title.runs().iter().map(|run| run.0).sum::<usize>(), title.text.len());
-        let says = Says { here: late, answers: shown };
+        let says = Says { point: if late { Point::Line } else { Point::Composer }, answers: shown };
         let line = line(&block, &Reading::new(&block), says, width);
         prop_assert_eq!(line.shown.text.split('\n').count(), line.rows);
         prop_assert!(line.shown.text.chars().all(|c| c.is_ascii() || "⚠·…".contains(c)));

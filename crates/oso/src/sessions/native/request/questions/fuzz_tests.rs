@@ -92,7 +92,7 @@ proptest! {
         prop_assert_eq!(title.text.matches('\n').count(), 1);
         prop_assert!(cells_of(title.text.trim_end_matches('\n')) <= width.max(1));
         prop_assert!(title.text.chars().all(|c| c.is_ascii() || "⚠·…".contains(c)));
-        let says = line::Says { here: place.0 == 1, answers: true };
+        let says = line::Says { point: [line::Point::Elsewhere, line::Point::Line, line::Point::Composer][place.0 % 3], answers: true };
         let line = line(&block, &Reading::new(&block), says, width);
         prop_assert!(matches!(line.keys, Keys::Go | Keys::Narrow));
         prop_assert!(line.shown.text.chars().all(|c| c.is_ascii() || "⚠·…".contains(c)));

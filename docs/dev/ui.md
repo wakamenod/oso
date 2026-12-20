@@ -2283,7 +2283,9 @@ a switch made with its command stands until that setting changes in the file
   oso's, white space marked. Its line, `*request: NAME*`, is the row under the composer's text, inside its float, in the
   place of the mode and the model (ADR 0308, "A request in the row"), or carved from the window's rows where the float has no room: while point is
   elsewhere, `⚠ Bash asks to run   C-c C-j  then  y allow  n deny  N deny, saying why`, the answers
-  dim; on it, the key that answers on a chip, dim while it would be refused; and at the right what was
+  dim; on it, the key that answers on a chip, dim while it would be refused; in the composer, whatever
+  is written there, its chords, `C-c y  allow  C-c d deny  C-c D deny, saying why`, as dim (ADR 0308,
+  "An approval answered from the composer"); and at the right what was
   read, `34 of 202 rows read`. In a narrow window it takes 2 or 3 rows, with every answer, and says
   `34/202 read`, the tool's name cut if it must be. What is under
   the float does not count as read. Point goes there by `C-c C-j` (in the

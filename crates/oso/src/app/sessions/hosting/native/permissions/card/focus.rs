@@ -149,8 +149,9 @@ impl App {
     }
 
     /// The selected tiled buffer, or the one beneath the prompts, if a request may be answered from
-    /// it, and its session: a card, the empty composer of a session whose card shows, the
-    /// edit of a plan that waits, or a call's line; or a call's questions' float, while it shows.
+    /// it, and its session: a card, the composer of a session whose call shows, with any draft, or
+    /// whose card shows, while it is empty, the edit of a plan that waits, or a call's line; or a
+    /// call's questions' float, while it shows.
     fn answering_place(&self) -> Option<(SessionKey, BufferId)> {
         let float = self
             .editor
@@ -170,10 +171,11 @@ impl App {
             Mode::Plan => Some((self.waiting_edit(selected)?, selected)),
             Mode::Composer => {
                 let key = self.composer_session(selected)?;
-                let shown = (self.hosting.natives.permissions.asks.shown(key))
-                    .is_some_and(|ask| ask.question().is_some());
+                let shown = self.hosting.natives.permissions.asks.shown(key)?;
+                let call = shown.request().is_some() && shown.asking().is_none();
                 let empty = self.composer_empty(key) && window.selections.len() == 1;
-                (shown && empty && !self.composing()).then_some((key, selected))
+                let card = shown.question().is_some() && empty;
+                ((call || card) && !self.composing()).then_some((key, selected))
             }
             _ => None,
         }

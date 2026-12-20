@@ -7,6 +7,8 @@
 //! Must not depend on: the app's internals; the card's rules have their own tests.
 
 use std::fs;
+use std::thread;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -89,6 +91,24 @@ pub(super) fn ask(n: u64, name: &str, id: &str, input: &Value) -> String {
     super::can_use_tool(n, name, id, input)
 }
 
+/// The composer's chords, which answer a call alone (ADR 0308), answer nothing of what waits, and say
+/// where it is answered, in words with `says`.
+fn chords_answer_nothing(app: &mut App, says: &str) {
+    for chord in ["C-c y", "C-c d", "C-c D"] {
+        let before = app.state();
+        assert!(in_composer(&before), "{before}");
+        app.send_keys(chord);
+        let state = app.state();
+        let echo = state["echo"].as_str().unwrap_or_default();
+        assert!(echo.contains(says), "{chord}: {state}");
+        assert_eq!(text(&state), text(&before), "{chord}");
+        assert_eq!(state["prompts"], json!([]), "{chord}");
+        for shown in ["card", "request"] {
+            assert_eq!(state[shown].is_null(), before[shown].is_null(), "{chord}");
+        }
+    }
+}
+
 /// Leaves the card for the composer, where its keys answer only while it holds nothing (ADR
 /// 0180): letters typed after one another are text, and `N` alone asks for the note.
 fn note_from_the_composer(app: &mut App) {
@@ -97,8 +117,13 @@ fn note_from_the_composer(app: &mut App) {
     app.send_keys("x");
     app.send_keys("N");
     app.wait_for("the letters typed", |state| text(state) == "xN");
+    chords_answer_nothing(app, "A plan is answered on its card");
     app.send_keys("DEL");
     app.send_keys("DEL");
+    // Nor where a letter alone would answer.
+    wait_for_answers(app);
+    thread::sleep(Duration::from_millis(600));
+    chords_answer_nothing(app, "A plan is answered on its card");
     // A key the composer's card does not take yet is typed, not refused: where the quiet moment
     // started again between the look and the key (see `answer_after_quiet`), again.
     for _ in 0..3 {
@@ -138,6 +163,11 @@ fn questions_are_declined_and_a_plan_waiting_behind_them_is_denied_with_a_note()
     app.wait_for("the questions' line", |state| {
         (state["request"]["line"].as_str()).is_some_and(|line| line.contains("2 questions"))
     });
+    app.send_keys("i");
+    app.wait_for("the composer", in_composer);
+    thread::sleep(Duration::from_millis(600));
+    chords_answer_nothing(&mut app, "Questions are answered in their float");
+    app.send_keys("C-c C-o");
     flow.scratch.write("ask2", b"");
     app.send_keys("C-c C-j");
     app.wait_for("the float", super::questions::in_float);

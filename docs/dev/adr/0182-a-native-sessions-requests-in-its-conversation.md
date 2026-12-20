@@ -87,7 +87,8 @@ written.
 Its place and its words amended 2026-12-19 by
 [ADR 0308](0308-the-composer-floats-over-the-transcript.md), "A request in the row, as amended": it
 is the row under the composer's text, inside its float, wherever point is, and never takes the
-composer's place. Its keys, "Reading" and the gate are as here.
+composer's place. Its keys, "Reading" and the gate are as here. "An approval answered from the composer,
+as amended", there, has three chords answer a call from the composer, under the same gate.
 
 - **A dock of one row,** `*request: NAME*`, read-only and withheld, for a call or a plan. The
   order of docks is the to-do strip, the line, the composer.

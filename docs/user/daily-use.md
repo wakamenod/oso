@@ -1707,12 +1707,16 @@ When Claude asks to run something or to change a file, it asks at the end of the
 amber title (`⚠ Bash asks to run`) over all of it, the whole command, or the change as a diff, with its
 tabs and full-width spaces marked. A line under the conversation says
 `Bash asks to run   C-c C-j  answers it`, and you stay where you are, so that what you type stays
-yours: `C-c C-j` goes there (`C-x o` and a click do too), and an empty composer gives the line its
-place. A long one shows its first rows. There `y` allows it once, but only once all of it was on screen, half a second
-each page: `SPC` goes on, and `y` before that shows what is left. `C-u y` allows it unread, after a
-question that says how much that is. `n` denies it, `N` denies it with a note Claude is told, `RET`
+yours: `C-c C-j` goes there (`C-x o` and a click do too). A long one shows its first rows. There `y`
+allows it once, but only once all of it was on screen, half a second each page: `SPC` goes on, and `y`
+before that shows what is left. `C-u y` allows it unread, after a question that says how much that is. `n` denies it, `N` denies it with a note Claude is told, `RET`
 shows its input, and `C-c C-o` leaves it waiting. The line takes keys once you have typed none for half a
 second, so that what you were typing never answers it; its keys are dim until then.
+
+From the composer, you can answer such a request without leaving your draft: `C-c y` allows it, `C-c d`
+denies it, and `C-c D` denies it with a note. `C-c y` too allows it only once all of it was on screen, and
+before that shows what is left; to allow it unread, go to the line. A letter alone never answers it
+there. With nothing waiting, the three keys say so and do nothing.
 
 When Claude asks you questions, they come at the end of the conversation too, all of a call's
 questions together: an amber title (`⚠ Claude asks`, or `⚠ Claude asks 2 questions`), then each

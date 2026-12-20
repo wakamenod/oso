@@ -7,8 +7,8 @@
 //! - Oso's words and the tool's name only, never a target, a path or a reason of Claude's.
 //! - What it shows is what a key does now: the keys are dim while an answer would be refused, `y` and
 //!   `C-u y` while what they need was not read, and every key but the one that goes to the line while
-//!   point is not there. Whether one answers is not read from here: the gate asks
-//!   [`Reading::allows`] and [`Reading::may_ask`], as this does.
+//!   point is neither there nor in the composer, whose chords answer too. Whether one answers is not
+//!   read from here: the gate asks [`Reading::allows`] and [`Reading::may_ask`], as this does.
 //! - Where they do not fit a row they take fewer words, then more rows: none is left out. A line has as
 //!   many rows at a width whatever it says, so that what it says never moves what it is said of.
 //! - What was read is never left out, as `y` allows nothing before all of it was: where it does not fit
@@ -35,11 +35,20 @@ const MAX_NAME: usize = 24;
 /// What a line says, beside its block and what of it was read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Says {
-    /// Point is on the line.
-    pub here: bool,
+    pub point: Point,
     /// An answer would be taken now, but for what was not read: the wait is over, no macro runs,
     /// and oso's window is in front.
     pub answers: bool,
+}
+
+/// Where point is, as a line's keys go by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Point {
+    /// On the line, whose letters answer.
+    Line,
+    /// In the session's composer, whose chords answer a call.
+    Composer,
+    Elsewhere,
 }
 
 /// Which keys a line shows, by what they do now.
@@ -55,6 +64,10 @@ pub enum Keys {
     ReadOn,
     /// What was not read is not shown.
     Unread,
+    /// The composer's chords: `C-c y` allows, or shows what was not read.
+    Chords,
+    /// The composer's chords, of a call not all shown, which the line alone allows.
+    ChordsUnread,
     /// None: the window is too narrow.
     Narrow,
 }
@@ -75,6 +88,10 @@ enum Key {
     ReadOn,
     Deny,
     Why,
+    /// The composer's three.
+    AllowChord,
+    DenyChord,
+    WhyChord,
     /// `C-c C-j`, to the line.
     Go,
     /// `C-c C-j`, to a question's float, or several questions' (ADR 0310).
@@ -90,6 +107,9 @@ impl Key {
             Self::ReadOn => ("SPC", "read on", "read on"),
             Self::Deny => ("n", "deny", "deny"),
             Self::Why => ("N", "deny, saying why", "why"),
+            Self::AllowChord => ("C-c y", "allow", "allow"),
+            Self::DenyChord => ("C-c d", "deny", "deny"),
+            Self::WhyChord => ("C-c D", "deny, saying why", "why"),
             Self::Go => ("C-c C-j", "then", "then"),
             Self::GoIt => ("C-c C-j", "answers it", "answers"),
             Self::GoThem => ("C-c C-j", "answers them", "answers"),
@@ -98,12 +118,14 @@ impl Key {
 }
 
 /// The states a call's line can be in.
-const STATES: [Keys; 5] = [
+const STATES: [Keys; 7] = [
     Keys::Go,
     Keys::Allow,
     Keys::ToEnd,
     Keys::ReadOn,
     Keys::Unread,
+    Keys::Chords,
+    Keys::ChordsUnread,
 ];
 
 impl Keys {
@@ -113,8 +135,12 @@ impl Keys {
             return Self::Narrow;
         }
         // Questions are answered in their float (ADR 0310).
-        if !says.here || block.questions_asked().is_some() {
-            return Self::Go;
+        match (says.point, reading.hidden()) {
+            _ if block.questions_asked().is_some() => return Self::Go,
+            (Point::Elsewhere, _) => return Self::Go,
+            (Point::Composer, Hidden::Nothing) => return Self::Chords,
+            (Point::Composer, _) => return Self::ChordsUnread,
+            (Point::Line, _) => {}
         }
         let soon = reading.shown_read() || reading.unread_in_view();
         match (reading.hidden(), soon) {
@@ -136,6 +162,8 @@ impl Keys {
             (Self::ToEnd, None) => &[Key::ReadOn, Key::Deny, Key::Why],
             (Self::ReadOn, None) => &[Key::ReadOn, Key::Deny, Key::Why, Key::Unread],
             (Self::Unread, None) => &[Key::Unread, Key::Deny, Key::Why],
+            (Self::Chords, None) => &[Key::AllowChord, Key::DenyChord, Key::WhyChord],
+            (Self::ChordsUnread, None) => &[Key::GoIt, Key::DenyChord, Key::WhyChord],
         }
     }
 }
@@ -153,12 +181,12 @@ pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line 
         };
     }
     let room = width.saturating_sub(BEFORE + AFTER);
-    // What a key needs: point on the line, but for going there, an answer taken now, and what its
+    // What a key needs: point where it answers, but for going there, an answer taken now, and what its
     // answer needs to have been read.
     let lit = |key| match key {
         Key::Go | Key::GoIt | Key::GoThem => true,
         _ if keys == Keys::Go || !says.answers => false,
-        Key::Allow => reading.allows(),
+        Key::Allow | Key::AllowChord => reading.allows(),
         Key::Unread => reading.may_ask(),
         _ => true,
     };

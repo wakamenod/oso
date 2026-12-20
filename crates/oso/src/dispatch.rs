@@ -620,6 +620,8 @@ mod buffer_float_tests;
 #[cfg(test)]
 mod buffer_tests;
 #[cfg(test)]
+mod card_tests;
+#[cfg(test)]
 mod case_tests;
 #[cfg(test)]
 mod comment_tests;

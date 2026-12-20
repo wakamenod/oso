@@ -88,13 +88,14 @@ fn point_stays_in_the_empty_composer_whatever_the_source_and_the_person_goes_to_
     app.send_keys("DEL");
     stays(&mut app, "the letter gone", "");
 
-    // `C-c C-j` goes to the line, in the composer's float, which stays: its row says the keys.
+    // `C-c C-j` goes to the line, in the composer's float, which stays: its row says the keys that
+    // answer where point is, the composer's chords (ADR 0308), then the line's.
     let state = app.state();
-    assert!(line(&state).contains(" C-c C-j "), "{state}");
+    assert!(line(&state).contains(" C-c y "), "{state}");
     go(&mut app);
     let state = app.state();
     assert_eq!(slots(&state), ["card", "composer"], "{state}");
-    assert!(!line(&state).contains("C-c C-j"), "{state}");
+    assert!(!line(&state).contains("C-c "), "{state}");
     let (float, its) = (&state["composer"]["rect"], place(&state, "card"));
     assert_eq!(
         its["row"].as_u64().unwrap() + its["rows"].as_u64().unwrap() + 1,

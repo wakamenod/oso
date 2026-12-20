@@ -106,9 +106,15 @@ impl App {
         }
         // From the composer, the session it is docked under (step 2).
         if let Some(key) = self.composer_session(buffer) {
-            // Or a card's answer typed there with nothing written (ADR 0180).
-            if !self.composer_key(key, None, action) {
+            if self.composer_key(key, None, action) {
+                return;
+            }
+            // A letter typed there with nothing written answers a plan's card (ADR 0180); a chord, or
+            // a command by name, answers a call alone (ADR 0308).
+            if self.take_card_letter(buffer) {
                 self.card_key(key, buffer, action);
+            } else {
+                self.composer_answers(key, buffer, action);
             }
             return;
         }

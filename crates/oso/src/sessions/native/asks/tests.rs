@@ -16,7 +16,7 @@ use crate::sessions::native::request::questions::{self, Unasked};
 
 /// Process `from`'s request of session `key` about the call `id`, which the CLI names by all
 /// three.
-fn ask(from: u32, key: u64, id: &str, came: Instant) -> Ask {
+pub(crate) fn ask(from: u32, key: u64, id: &str, came: Instant) -> Ask {
     Ask {
         id: RequestId::default(),
         request_id: format!("q{from}-{key}-{id}"),
