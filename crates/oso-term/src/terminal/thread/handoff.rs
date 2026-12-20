@@ -1,5 +1,6 @@
 //! A terminal's thread over a restart (ADR 0120, step 11; ADR 0133). Exporting stops reading
-//! the PTY at a chunk's end, writes the engine's state and hands back a second descriptor for
+//! the PTY at a chunk's end, writes the engine's state, without the oldest lines if it does
+//! not fit its room, and hands back a second descriptor for
 //! the master; until a resume or a release the thread still writes input and serves the UI,
 //! but reads nothing and applies no resize, so the state stays the terminal's; it reads the
 //! PTY's flags still, so that a password prompt opened meanwhile is seen. A release ends
@@ -65,12 +66,18 @@ impl Running<'_> {
     /// Serves a restart's request; returns whether nothing more may be served after it.
     pub(super) fn serve_handoff(&mut self, request: Asked) -> bool {
         match request {
+            Asked::Measure { library, reply } => {
+                let answer = self.measure(&library);
+                if reply.send(answer).is_ok() {
+                    (self.channels.wake)();
+                }
+            }
             Asked::Export {
                 library,
-                budget,
+                room,
                 reply,
             } => {
-                let answer = self.export(&library, &budget);
+                let answer = self.export(&library, room);
                 if reply.send(answer).is_ok() {
                     (self.channels.wake)();
                 }
@@ -86,28 +93,17 @@ impl Running<'_> {
         false
     }
 
-    /// Writes the terminal's state and stops reading.
-    fn export(
-        &mut self,
-        library: &str,
-        budget: &std::sync::atomic::AtomicUsize,
-    ) -> Result<Exported, NotExported> {
-        // A terminal carried to an instance of the same library travels as its snapshot; one
-        // carried to a different library travels as escape sequences (ADR 0120, step 11 as built).
-        let written = if carry::SNAPSHOTS && library == carry::library() {
-            Written::Snapshot
-        } else {
-            Written::Escapes
-        };
-        let state = self
-            .engine
-            .encode(written, budget)
-            .map_err(|why| match why {
-                NotEncoded::TooLarge => NotExported::TooLarge,
-                NotEncoded::Refused(code) => NotExported::Failed(io::Error::other(format!(
-                    "the terminal library could not write the terminal ({code})"
-                ))),
-            })?;
+    /// Says how many bytes the terminal's state takes whole, and stops reading.
+    fn measure(&mut self, library: &str) -> Result<usize, NotExported> {
+        let len = (self.engine.encoded_len(written_for(library))).map_err(not_exported)?;
+        self.handoff.paused = Some(Instant::now());
+        Ok(len)
+    }
+
+    /// Writes the terminal's state in at most `room` bytes and stops reading.
+    fn export(&mut self, library: &str, room: usize) -> Result<Exported, NotExported> {
+        let written = written_for(library);
+        let (state, lines_dropped) = (self.engine.encode(written, room)).map_err(not_exported)?;
         let master = self.master.try_clone_fd().map_err(NotExported::Failed)?;
         let pid = match self.channels.shared.pid.load(Ordering::Acquire) {
             0 => None,
@@ -130,6 +126,7 @@ impl Running<'_> {
             started,
             size: self.next.size,
             echo_off: self.echo.echo_off(),
+            lines_dropped,
         })
     }
 
@@ -181,6 +178,29 @@ impl Running<'_> {
         }
         !self.handoff.released
     }
+}
+
+/// How a terminal is written for an instance with `library`: as its snapshot for the same one,
+/// as escape sequences for another (ADR 0120, step 11 as built).
+fn written_for(library: &str) -> Written {
+    if carry::SNAPSHOTS && library == carry::library() {
+        Written::Snapshot
+    } else {
+        Written::Escapes
+    }
+}
+
+fn not_exported(why: NotEncoded) -> NotExported {
+    let said = match why {
+        NotEncoded::TooLarge => return NotExported::TooLarge,
+        NotEncoded::Refused(code) => {
+            format!("the terminal library could not write the terminal ({code})")
+        }
+        NotEncoded::NotRestored => {
+            "the terminal library could not cut the terminal's scrollback".to_owned()
+        }
+    };
+    NotExported::Failed(io::Error::other(said))
 }
 
 /// Runs a terminal the instance before exported, from its restored engine to its end, and

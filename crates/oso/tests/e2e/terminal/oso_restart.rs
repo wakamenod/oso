@@ -1,6 +1,7 @@
 //! Terminals over `oso-restart` (ADR 0133, step 2): the instance going starts its own binary
 //! with one end of a socket pair, and the shell goes on in the new instance, the same process
-//! with its screen; a password prompt holds the restart; a new instance that ends before it
+//! with its screen; terminals past what a restart carries go without their oldest lines, and
+//! that is said; a password prompt holds the restart; a new instance that ends before it
 //! speaks, or an exit refused once the new one holds everything, leaves the terminals with the
 //! instance going, reading again, and the new one closes.
 //!
@@ -75,6 +76,78 @@ fn a_shell_goes_on_in_the_instance_oso_restart_starts() {
     // The same shell, with what it was told before, reads on.
     type_line(&mut new, "echo $KEPT-$$");
     wait_for_row(&mut new, &format!("kept-across-{pid}"));
+}
+
+/// Fills a scrollback of 10,000 lines with the widest cells, which take 8 bytes each in the
+/// terminal's state: some 3 MB.
+const FILL: &str = r#"awk 'BEGIN {
+  wide = "\347\253\257"
+  for (i = 0; i < 4; i++) wide = wide wide
+  for (n = 0; n < 11000; n++) printf "\033[44m%s%07d\033[0m\n", wide, n
+}'
+"#;
+
+/// The rows of the terminal opened last.
+fn last_rows(state: &serde_json::Value) -> Vec<String> {
+    let terminals = state["terminals"].as_array();
+    (terminals.and_then(|all| all.last()?["rows"].as_array()))
+        .into_iter()
+        .flatten()
+        .filter_map(|row| row.as_str().map(str::to_owned))
+        .collect()
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn terminals_past_what_a_restart_carries_go_without_their_oldest_lines() {
+    // About 1 MB for each terminal that does not fit; a person's restart has 64 MiB.
+    let room = [("OSO_DEV_CARRIED_ROOM", std::ffi::OsStr::new("4194304"))];
+    let scratch = Scratch::new("oso-restart-too-much");
+    let config = CONFIG.replace("scrollback = 100", "scrollback = 10000");
+    let config = scratch.write("config.toml", config.as_bytes());
+    let fill = scratch.write("fill.sh", FILL.as_bytes());
+    let mut old = App::start_with_config_and_env(scratch.path(), &config, &room);
+    old.wait_until_ready();
+    // A small one, which keeps everything, then three that do not fit.
+    open_terminal(&mut old);
+    for count in 2..=4 {
+        old.run_command("terminal", Some(4))
+            .expect("another terminal");
+        old.wait_for("another shell", |state| {
+            (state["terminals"].as_array()).is_some_and(|all| all.len() == count)
+                && last_rows(state).iter().any(|row| !row.is_empty())
+        });
+        type_line(&mut old, &format!("sh {}; echo pid=$$", fill.display()));
+        old.wait_for("the terminal filled", |state| {
+            last_rows(state)
+                .iter()
+                .any(|row| printed_pid(row).is_some())
+        });
+    }
+    let pid = (last_rows(&old.state()).iter())
+        .find_map(|row| printed_pid(row))
+        .expect("a pid");
+    let before = restart(&mut old);
+    let mut new = App::started_by_a_restart(&before);
+    assert!(old.wait_for_exit().success(), "the instance going exits");
+    new.wait_until_ready();
+    wait_for_echo(
+        &mut new,
+        "oso-restart: dropped the oldest lines of 3 terminals to fit: ",
+    );
+    // The newest lines are there, and the same shell reads on.
+    let state = new.wait_for("the newest lines", |state| {
+        (last_rows(state).iter()).any(|row| row.ends_with("0010999"))
+    });
+    let history = |at: usize| state["terminals"][at]["history"].as_u64().unwrap_or(0);
+    for at in 1..=3 {
+        assert!((1_500..8_000).contains(&history(at)), "{}", history(at));
+    }
+    type_line(&mut new, "echo on-$$");
+    new.wait_for("the shell reading on", |state| {
+        let wanted = format!("on-{pid}");
+        last_rows(state).iter().any(|row| row.ends_with(&wanted))
+    });
 }
 
 #[test]

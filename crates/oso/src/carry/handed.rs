@@ -142,8 +142,10 @@ pub(super) fn carried_bytes(
     }
     match largest {
         Some(largest) if total > MAX_CARRIED => Err(format!(
-            "cannot hand over: the unsaved text takes {total} bytes, more than the \
-             {MAX_CARRIED} a restart carries; save {}",
+            "cannot hand over: the unsaved text takes {} MiB, more than the {} MiB a restart \
+             carries; save {}",
+            total.div_ceil(1 << 20),
+            MAX_CARRIED >> 20,
             largest.name()
         )),
         _ => Ok(total),

@@ -1,5 +1,7 @@
 //! Terminals going over a restart, `oso dev`'s or `oso-restart`'s, in the instance being
-//! replaced (ADR 0120, step 11; ADR 0133): the export asks each running terminal's thread to stop reading and write its state,
+//! replaced (ADR 0120, step 11; ADR 0133): the export asks each running terminal's thread to
+//! stop reading and say how long its state is, shares the room between them (`carry::shares`),
+//! and has each write its state in its share, without its oldest lines if it must;
 //! a thread puts each state in base64 for the items, the hand-over gives a second descriptor
 //! for each master, to `oso dev`'s supervisor or over `oso-restart`'s pair, and the `exit` that follows lets the
 //! terminals go, nothing hung up. A restart that does not come to that has every terminal
@@ -20,6 +22,7 @@ use serde_json::{Value, json};
 use crate::app::{App, UserEvent};
 use crate::carry::Reply;
 use crate::carry::pieces::{self, Item, MAX_CARRIED};
+use crate::carry::shares::shares;
 use crate::carry::terminals::{self, MAX_TERMINALS, TerminalState};
 
 mod release;
@@ -47,13 +50,70 @@ struct Exporting {
     reply: mpsc::Sender<Reply>,
     /// The running terminals it carries, in the state's order.
     carried: Vec<BufferId>,
-    /// The bytes the texts leave for the terminals' states, in base64, before kills.
+    /// The terminal library the new instance reads them with.
+    library: String,
+    /// The bytes the texts leave for the terminals' states, in base64, and the native
+    /// sessions' items, before kills.
     room: usize,
-    asked: Vec<(BufferId, mpsc::Receiver<Result<Exported, NotExported>>)>,
+    /// The terminals asked how long their states are, and what they answered.
+    measuring: Asked<usize>,
+    measured: Vec<(BufferId, usize)>,
+    /// Each was given its share and asked for its state.
+    shared: bool,
+    asked: Asked<Exported>,
     done: Vec<(BufferId, Exported)>,
     /// The thread that puts the states in base64, once every one came.
     encoding: Option<mpsc::Receiver<Vec<Item>>>,
     since: Instant,
+}
+
+/// What terminals' threads were asked, until each answers.
+type Asked<T> = Vec<(BufferId, mpsc::Receiver<Result<T, NotExported>>)>;
+
+/// Moves the answers that came from `asked` to `done`. The first terminal that cannot go, and
+/// why, if any.
+fn answered<T>(
+    asked: &mut Asked<T>,
+    done: &mut Vec<(BufferId, T)>,
+) -> Option<(BufferId, NotExported)> {
+    let mut failed = None;
+    asked.retain(|(buffer, answer)| {
+        let why = match answer.try_recv() {
+            Ok(Ok(answer)) => {
+                done.push((*buffer, answer));
+                return false;
+            }
+            Ok(Err(why)) => why,
+            Err(mpsc::TryRecvError::Empty) => return true,
+            Err(mpsc::TryRecvError::Disconnected) => NotExported::Ended,
+        };
+        failed.get_or_insert((*buffer, why));
+        false
+    });
+    failed
+}
+
+/// The bytes the items `state` names take.
+fn items_len(state: &Value) -> usize {
+    (state["items"].as_array().into_iter().flatten())
+        .filter_map(Value::as_u64)
+        .map(|len| usize::try_from(len).unwrap_or(usize::MAX))
+        .fold(0, usize::saturating_add)
+}
+
+/// The room the terminals and the native sessions' items get of `left`, the bytes the texts
+/// leave: all of it, or in a dev build what `OSO_DEV_CARRIED_ROOM` says if that is less, so
+/// that an end-to-end flow need not fill 64 MiB.
+fn terminals_room(left: usize) -> usize {
+    #[cfg(feature = "dev")]
+    let left = lowered(left, std::env::var("OSO_DEV_CARRIED_ROOM").ok().as_deref());
+    left
+}
+
+/// `left`, or the bytes `asked` says if those are fewer.
+#[cfg(feature = "dev")]
+fn lowered(left: usize, asked: Option<&str>) -> usize {
+    (asked.and_then(|asked| asked.parse().ok())).map_or(left, |asked: usize| asked.min(left))
 }
 
 /// The terminals an export carries, with their masters.
@@ -116,32 +176,23 @@ impl App {
             }
             Err(why) => return Some((reply, Err(why))),
         };
-        let used: usize = state["items"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_u64)
-            .map(|len| usize::try_from(len).unwrap_or(usize::MAX))
-            .sum();
-        let room = MAX_CARRIED.saturating_sub(used);
-        // A state in base64 takes 4 bytes for 3. The terminals share the room: the one that
-        // passes it stops writing at once.
-        let budget = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(room / 4 * 3));
-        let asked = carried
+        let room = terminals_room(MAX_CARRIED.saturating_sub(items_len(&state)));
+        let measuring = carried
             .iter()
             .filter_map(|&buffer| {
                 let terminal = self.terminals.map.get(buffer)?.terminal.as_ref()?;
-                Some((
-                    buffer,
-                    terminal.export(library, std::sync::Arc::clone(&budget)),
-                ))
+                Some((buffer, terminal.measure(library)))
             })
             .collect();
         self.handover.going.exporting = Some(Exporting {
             reply,
             carried,
+            library: library.to_owned(),
             room,
-            asked,
+            measuring,
+            measured: Vec::new(),
+            shared: false,
+            asked: Vec::new(),
             done: Vec::new(),
             encoding: None,
             since: Instant::now(),
@@ -188,37 +239,19 @@ impl App {
         let Some(exporting) = self.handover.going.exporting.as_mut() else {
             return;
         };
-        let mut failed = None;
-        exporting
-            .asked
-            .retain(|(buffer, answer)| match answer.try_recv() {
-                Ok(Ok(exported)) => {
-                    exporting.done.push((*buffer, exported));
-                    false
-                }
-                Ok(Err(why)) => {
-                    failed.get_or_insert((*buffer, Some(why)));
-                    false
-                }
-                Err(mpsc::TryRecvError::Empty) => true,
-                Err(mpsc::TryRecvError::Disconnected) => {
-                    failed.get_or_insert((*buffer, Some(NotExported::Ended)));
-                    false
-                }
-            });
+        let failed = answered(&mut exporting.measuring, &mut exporting.measured)
+            .or_else(|| answered(&mut exporting.asked, &mut exporting.done));
         if let Some((buffer, why)) = failed {
-            let name = self.buffer_name(buffer);
-            let why = match why {
-                Some(NotExported::TooLarge) => format!(
-                    "cannot hand over {name}: the terminals' scrollback and the unsaved text \
-                     take more than the 64 MiB a restart carries; clear some or end a terminal"
-                ),
-                Some(NotExported::Ended) | None => format!("cannot hand over {name}: it ended"),
-                Some(NotExported::Failed(error)) => format!("cannot hand over {name}: {error}"),
-            };
-            return self.export_failed(why);
+            return self.export_failed(not_handed_over(&self.buffer_name(buffer), &why));
         }
-        if !exporting.asked.is_empty() || !natives_paused {
+        // The native sessions' items are known once they paused, and take their room first.
+        if !exporting.measuring.is_empty() || !natives_paused {
+            return;
+        }
+        if !exporting.shared {
+            return self.share_the_room();
+        }
+        if !exporting.asked.is_empty() {
             return;
         }
         if let Some(why) = self.exported_fault() {
@@ -236,6 +269,37 @@ impl App {
                     self.export_failed("cannot hand over the terminals: no thread".into());
                 }
             },
+        }
+    }
+
+    /// Asks each terminal of the export waiting for its state, in its share of the room the
+    /// texts and the native sessions leave.
+    fn share_the_room(&mut self) {
+        let natives = self.natives_len();
+        let Some(exporting) = self.handover.going.exporting.as_mut() else {
+            return;
+        };
+        exporting.shared = true;
+        let lens: Vec<usize> = exporting.measured.iter().map(|&(_, len)| len).collect();
+        let shares = shares(&lens, exporting.room.saturating_sub(natives));
+        let mut gone = None;
+        for (&(buffer, _), share) in exporting.measured.iter().zip(shares) {
+            let hosted = self.terminals.map.get(buffer);
+            match hosted.and_then(|hosted| hosted.terminal.as_ref()) {
+                Some(terminal) => {
+                    let answer = terminal.export(&exporting.library, share);
+                    exporting.asked.push((buffer, answer));
+                }
+                None => gone = Some(buffer),
+            }
+        }
+        if let Some(buffer) = gone {
+            let name = self.buffer_name(buffer);
+            return self.export_failed(not_handed_over(&name, &NotExported::Ended));
+        }
+        // With no terminal, nothing else wakes the export.
+        if lens.is_empty() {
+            self.carry_terminals();
         }
     }
 
@@ -278,34 +342,15 @@ impl App {
         }
     }
 
-    /// What is wrong with the states that came, if anything: a program that started reading
-    /// a password, or states past the room left.
+    /// What is wrong with the states that came, if anything: a program that started reading a
+    /// password.
     fn exported_fault(&self) -> Option<String> {
         let exporting = self.handover.going.exporting.as_ref()?;
-        if let Some((buffer, _)) = exporting.done.iter().find(|(_, e)| e.echo_off) {
-            let name = self.buffer_name(*buffer);
-            return Some(format!(
-                "cannot hand over {name}: its program reads a password"
-            ));
-        }
-        let total: usize = exporting
-            .done
-            .iter()
-            .map(|(_, e)| terminals::base64_len(e.state.len()))
-            .sum();
-        if total > exporting.room {
-            let largest = exporting
-                .done
-                .iter()
-                .max_by_key(|(_, e)| e.state.len())
-                .map(|(buffer, _)| self.buffer_name(*buffer))
-                .unwrap_or_default();
-            return Some(format!(
-                "cannot hand over the terminals: with the unsaved text they take more than \
-                 the 64 MiB a restart carries; {largest} takes the most"
-            ));
-        }
-        None
+        let (buffer, _) = exporting.done.iter().find(|(_, e)| e.echo_off)?;
+        Some(format!(
+            "cannot hand over {}: its program reads a password",
+            self.buffer_name(*buffer)
+        ))
     }
 
     /// Replies to the export waiting with the state and its terminals.
@@ -324,6 +369,11 @@ impl App {
             Ok(exported) => exported,
             Err(why) => return self.export_given_up(exporting, items, why),
         };
+        // A text may have grown since the room was shared; the new instance would refuse it.
+        if items_len(&state).saturating_add(taken) > MAX_CARRIED {
+            pieces::drop_later(texts);
+            return self.export_given_up(exporting, items, GREW.into());
+        }
         let first = state["items"].as_array().map_or(0, Vec::len);
         let done = std::mem::take(&mut exporting.done);
         let mut entries = Vec::with_capacity(done.len());
@@ -411,6 +461,7 @@ impl App {
             float: (self.terminals.map.get(buffer)).is_some_and(|hosted| hosted.float),
             float_side: self.float_side_key(buffer),
             directory,
+            lines_dropped: exported.lines_dropped,
         }
     }
 
@@ -441,7 +492,37 @@ impl App {
     }
 }
 
+/// Why an export whose texts grew past what a restart carries is refused.
+const GREW: &str = "cannot hand over: the unsaved text grew past the 64 MiB a restart carries; \
+                    save some of it";
+
+/// Why the terminal `name` cannot be handed over.
+fn not_handed_over(name: &str, why: &NotExported) -> String {
+    match why {
+        NotExported::TooLarge => format!(
+            "cannot hand over {name}: the unsaved text leaves its screen too little of the \
+             64 MiB a restart carries; save some of it"
+        ),
+        NotExported::Ended => format!("cannot hand over {name}: it ended"),
+        NotExported::Failed(error) => format!("cannot hand over {name}: {error}"),
+    }
+}
+
 /// Why a client that is not this instance's parent gets no terminals: their states and
 /// masters go only to `oso dev` (ADR 0120, step 11; the author's choice).
 pub(in crate::app) const NOT_PARENT: &str =
     "terminals go only to the process that started this instance, oso dev";
+
+#[cfg(all(test, feature = "dev"))]
+mod tests {
+    use super::lowered;
+
+    #[test]
+    fn the_dev_room_only_lowers_what_is_left() {
+        assert_eq!(lowered(100, None), 100);
+        assert_eq!(lowered(100, Some("40")), 40);
+        assert_eq!(lowered(100, Some("101")), 100);
+        assert_eq!(lowered(100, Some("-1")), 100);
+        assert_eq!(lowered(100, Some("all")), 100);
+    }
+}

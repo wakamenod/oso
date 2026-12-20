@@ -3,7 +3,8 @@
 - Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173, 0183, 0202, 0203, 0302,
   0261 and 0324 (semi-char mode keeps `M-=`, `M-+`, `M--` and `M-0`);
   0121's "A scrolled-back terminal's state, as amended" (2026-11-29); "The archive's CPU, as
-  amended" (2026-12-06); "OSC 52 writes and links, as amended" (2026-12-12)
+  amended" (2026-12-06); "OSC 52 writes and links, as amended" (2026-12-12);
+  0133's "Scrollback that does not fit, as amended" (2026-12-20)
 - Date: 2026-11-12
 
 ## Context
@@ -1502,6 +1503,8 @@ public items.
 - **What holds the restart now:** a terminal whose program reads a password (Q2, ADR 0079's
   rule), one still starting, more than 64 terminals, states past 64 MiB with the texts (naming the
   largest), and terminals carried in that still wait for their masters.
+  Since 2026-12-20, states that do not fit go without their oldest lines instead (ADR 0133,
+  "Scrollback that does not fit, as amended").
 - **The agent channel's reads (Q3)** carry: `terminal-allow-agent-read` holds in the new
   instance. **The channel (Q4)** is turned on in the new instance when a carried hosted session
   runs, as `claude` turns it on.

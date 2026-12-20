@@ -3,7 +3,7 @@
 - Status: Accepted, amended by 0137, 0165, 0206, 0230, 0281, 0296 and 0312; a carried session's bridge binding, by ADR
   0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); "Versions":
   `native_drafts` at version 6, by ADR 0165's "Drafts across `oso-restart`, as amended"
-  (2026-12-15)
+  (2026-12-15); "Scrollback that does not fit, as amended" (2026-12-20)
 - Date: 2026-11-15
 
 ## Context
@@ -429,6 +429,41 @@ to its program), and the busy state kept as a session's turn and a terminal's jo
   by the turn alone, and not once its process ended (`oso-core`); the turn named apart from
   the terminals that end, and `w` (`commands::session`); end to end, `C-x C-c` asks while a
   native turn runs and exits once it ended (`tests/e2e/sessions/native/quit.rs`).
+
+## Scrollback that does not fit, as amended
+
+Amended on 2026-12-20 (the author). A restart was refused when the terminals' states and the
+unsaved text passed 64 MiB ([ADR 0120](0120-the-terminal.md), step 11 as built, "What holds the
+restart now"). A session that runs for days fills its scrollback, 10,000 lines by default, which
+takes 2 to 4 MB in agents' output, so some 12 to 18 such terminals reached the limit, and the only
+way out was to end some.
+
+- **The terminals share the room; the largest lose lines first.** Each terminal stops reading and
+  says how many bytes its state takes (`Terminal::measure`). They share what the unsaved text, the
+  histories and the native sessions' lines leave of the 64 MiB: a terminal that needs less than an
+  equal share gets what it needs, and the others share what it leaves (`carry::shares`). With room
+  for all, nothing is dropped.
+- **A terminal over its share carries its newest lines.** Its thread restores its state into a
+  second engine with a lower line limit and writes that one, as a snapshot or as escape sequences.
+  What each form carries beside the lines is unchanged. The live terminal is not cut, so a restart
+  that stops short loses nothing. The library drops whole pages, so a cut keeps up to about 400
+  lines fewer than would fit.
+- **The new instance says it,** once the instance before has gone, in the echo area and
+  `*Messages*`: how many terminals lost lines, and the three that lost the most with how many.
+  Each entry carries `lines_dropped`, at version 6 with no bump: it guards nothing, and an older
+  reader ignores it and says nothing.
+- **The native sessions' lines take their room before the terminals.** They were added after the
+  terminals had been given all of it, so that the new instance could refuse the total.
+- **What still holds a restart:** unsaved text past 64 MiB, or so near it that a terminal's share
+  does not hold the page its screen is in, at most about 0.6 MB; and more than 64 terminals.
+- In a dev build, `OSO_DEV_CARRIED_ROOM` gives the terminals fewer bytes, never more, so that an
+  end-to-end flow need not fill 64 MiB. No release build reads it (`just release-safety`).
+- The instance going makes the cut, so the first restart into a build with this rule still follows
+  the old one.
+
+Rejected: a higher limit alone, which only moves the refusal and takes memory in both instances;
+and a file, as no buffer's text is written to disk outside a save. Compressing the states, so that
+lines are rarely dropped, is to follow as its own change.
 
 ## Versions
 

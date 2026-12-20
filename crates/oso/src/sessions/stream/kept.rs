@@ -61,6 +61,14 @@ impl Kept {
         (self.asks.iter()).find_map(|(asked, line, _)| (asked == id).then_some(line.as_str()))
     }
 
+    /// How many bytes its lines take, those no restart carries among them.
+    pub fn len(&self) -> usize {
+        let lines = [&self.init, &self.control, &self.todo];
+        (lines.into_iter().flatten().map(String::len))
+            .chain(self.asks.iter().map(|(_, line, _)| line.len()))
+            .sum()
+    }
+
     /// The numbers in a host's log of every line kept, at most [`KEPT_LINES`].
     #[cfg_attr(not(unix), allow(dead_code, reason = "hosts run on Unix only"))]
     pub(super) fn pins(&self) -> Vec<u64> {

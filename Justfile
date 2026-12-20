@@ -816,10 +816,12 @@ release-safety:
     # `oso-restart`, whose pair has names of its own (ADR 0133).
     markers="oso-dev-control-socket oso-dev-supervisor send-keys export-state"
     markers="$markers export-text import-state hand-over-terminals import-terminals"
-    # The dev hooks that stop an `oso-restart` short, name a stand-in `gh`, delay the
-    # configuration's first look, make dictation's watches quick and hide stand-in commands,
-    # for end-to-end flows; and the stand-in judge page jejeje's submit fills (ADR 0227).
-    markers="$markers OSO_DEV_RESTART_FAIL OSO_DEV_GH OSO_DEV_CONFIG_DELAY_MS"
+    # The dev hooks that stop an `oso-restart` short, give its terminals less room (ADR 0133),
+    # name a stand-in `gh`, delay the configuration's first look, make dictation's watches
+    # quick and hide stand-in commands, for end-to-end flows; and the stand-in judge page
+    # jejeje's submit fills (ADR 0227).
+    markers="$markers OSO_DEV_RESTART_FAIL OSO_DEV_CARRIED_ROOM OSO_DEV_GH"
+    markers="$markers OSO_DEV_CONFIG_DELAY_MS"
     markers="$markers OSO_DEV_DICTATION_QUICK OSO_DEV_HIDDEN_COMMANDS OSO_DEV_JUDGE_ORIGIN"
     # The dev hooks that have an instance, or only the ones a restart starts, say no
     # `native_pipes`, and the one that ends a carried `claude -p` in the gap (ADR 0281).

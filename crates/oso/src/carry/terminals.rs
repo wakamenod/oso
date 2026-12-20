@@ -54,6 +54,10 @@ pub struct TerminalState {
     /// Where it started (ADR 0141), for one that hosts no session, which says its own: never
     /// what its program said. None in a state from before.
     pub directory: Option<PathBuf>,
+    /// How many lines of its scrollback, the oldest, were left out to fit what a restart
+    /// carries (ADR 0133, "Scrollback that does not fit, as amended"), which the new instance
+    /// says; 0 in a state from before.
+    pub lines_dropped: usize,
 }
 
 impl TerminalState {
@@ -133,6 +137,7 @@ pub fn entry(terminal: &TerminalState) -> Result<Value, String> {
         "float_side": terminal.float_side,
         // One that is not UTF-8 goes as none, as a hint does: it never keeps a restart back.
         "directory": terminal.directory.as_deref().and_then(std::path::Path::to_str),
+        "lines_dropped": terminal.lines_dropped,
     }))
 }
 
@@ -238,6 +243,10 @@ fn parse_entry(entry: &Map<String, Value>, items: &mut Items) -> Result<Terminal
             .filter(|path| path.len() <= MAX_TEXT)
             .map(PathBuf::from)
             .filter(|path| path.is_absolute()),
+        // Never refused either: it is only said.
+        lines_dropped: (entry.get("lines_dropped").and_then(Value::as_u64))
+            .and_then(|lines| usize::try_from(lines).ok())
+            .unwrap_or(0),
     })
 }
 
@@ -374,7 +383,7 @@ pub fn count(params: &Map<String, Value>) -> Result<Option<usize>, String> {
     Ok(Some(count))
 }
 
-pub use super::base64::{base64, base64_len, unbase64};
+pub use super::base64::{base64, unbase64};
 
 #[cfg(test)]
 mod tests {
@@ -421,6 +430,7 @@ mod tests {
             float: false,
             float_side: None,
             directory: (!session).then(|| absolute("/work/notes").into()),
+            lines_dropped: 0,
         }
     }
 

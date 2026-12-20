@@ -11,9 +11,8 @@ use std::fmt;
 use std::io;
 #[cfg(unix)]
 use std::os::fd::OwnedFd;
-use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, mpsc};
+use std::sync::mpsc;
 use std::time::SystemTime;
 
 use oso_platform::process::pty::Size;
@@ -51,6 +50,8 @@ pub struct Exported {
     pub size: Size,
     /// The program reads a password (ADR 0120, Q17).
     pub echo_off: bool,
+    /// How many lines of its scrollback, the oldest, the state leaves out to fit its room.
+    pub lines_dropped: usize,
 }
 
 impl fmt::Debug for Exported {
@@ -61,14 +62,16 @@ impl fmt::Debug for Exported {
             .field("encoding", &self.encoding)
             .field("pid", &self.pid)
             .field("size", &self.size)
+            .field("lines_dropped", &self.lines_dropped)
             .finish_non_exhaustive()
     }
 }
 
-/// Why a terminal was not exported. It reads on as before.
+/// Why a terminal was not exported. It reads on as before, or, once measured, at
+/// [`Terminal::resume`].
 #[derive(Debug)]
 pub enum NotExported {
-    /// Its state takes more than the bytes it was given.
+    /// Its state takes more than the room it was given, even with as little scrollback as goes.
     TooLarge,
     /// The terminal has ended.
     Ended,
@@ -101,9 +104,13 @@ impl fmt::Debug for Adopt {
 
 /// What the host asks of a terminal's thread for a restart.
 pub(super) enum Request {
+    Measure {
+        library: String,
+        reply: mpsc::Sender<Result<usize, NotExported>>,
+    },
     Export {
         library: String,
-        budget: Arc<AtomicUsize>,
+        room: usize,
         reply: mpsc::Sender<Result<Exported, NotExported>>,
     },
     Resume,
@@ -124,22 +131,36 @@ impl Terminal {
         library
     }
 
-    /// Stops reading the PTY and writes the terminal's state for the next instance, taking its
-    /// bytes from `budget`, which the terminals exported for the same restart share, as escape
-    /// sequences: the library's snapshot, for an instance with the same [`Terminal::library`],
-    /// is off until a patch to the library. Input still goes to the program, and what it writes waits in the kernel.
+    /// Stops reading the PTY, as [`Terminal::export`] does, and says how many bytes the
+    /// terminal's state takes whole: what `export` writes with room for it, as nothing changes
+    /// it until the terminal reads again.
+    pub fn measure(&self, library: &str) -> mpsc::Receiver<Result<usize, NotExported>> {
+        let (reply, answer) = mpsc::channel();
+        let request = Request::Measure {
+            library: library.to_owned(),
+            reply,
+        };
+        self.request(super::Request::Handoff(request));
+        answer
+    }
+
+    /// Stops reading the PTY and writes the terminal's state for the next instance, in at most
+    /// `room` bytes: as the library's snapshot for an instance with the same
+    /// [`Terminal::library`], else as escape sequences. If it does not fit, the oldest lines of
+    /// the scrollback are left out of it; the terminal keeps them. Input still goes to the
+    /// program, and what it writes waits in the kernel.
     /// The answer comes on the receiver, and the thread's `wake` is called. Reading starts
     /// again at [`Terminal::resume`], or by itself after `limits::PAUSE_MAX`; either counts
     /// in [`Terminal::resumes`].
     pub fn export(
         &self,
         library: &str,
-        budget: Arc<AtomicUsize>,
+        room: usize,
     ) -> mpsc::Receiver<Result<Exported, NotExported>> {
         let (reply, answer) = mpsc::channel();
         let request = Request::Export {
             library: library.to_owned(),
-            budget,
+            room,
             reply,
         };
         self.request(super::Request::Handoff(request));

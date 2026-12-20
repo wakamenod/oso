@@ -1717,6 +1717,7 @@ Full details are in [`security.md`](security.md).
   - Running terminals go too, on Unix
     ([ADR 0120](adr/0120-the-terminal.md), step 11): each terminal's thread stops reading
     its PTY and writes libghostty-vt's snapshot of it, which travels as an item in base64.
+    Past 64 MiB in all, the largest go without their oldest lines (`carry/shares.rs`, ADR 0133).
     After the import, the old instance hands the supervisor each PTY's master with
     `SCM_RIGHTS` (`hand-over-terminals`), the `exit` that follows lets the terminals go,
     nothing hung up, and only once it has gone does the new instance get the masters
