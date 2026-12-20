@@ -1,6 +1,7 @@
 //! The list of the open pages as text (ADR 0206, "The list of pages"): a row a page, with its
-//! icon's letter, or blank cells for its picture, its title, its address and its marks, then
-//! the keys, written out for `*Pages*` at its float's size.
+//! icon's letter, or blank cells for its picture, its title, its address and its marks,
+//! written out for `*Pages*` at its float's size. Its keys are on the float's edge
+//! (`draw::edges`, ADR 0315).
 //!
 //! Must not depend on: the editor, the pages or CEF; rows in, text and its looks out.
 //!
@@ -19,21 +20,12 @@ use oso_render::PaneImage;
 
 use super::super::names::{host_of, one_line};
 
-/// The rows besides the pages'.
-pub(super) const FIXED: usize = 2;
 /// The cells of a page's icon, its letter or its picture.
 const ICON: usize = crate::app::draw::LIST_ICON_CELLS;
 /// The cells between two columns.
 const GAP: usize = 2;
 /// The share of the room a title takes at least, in percent, when the addresses would take it.
 const TITLE_SHARE: usize = 45;
-/// The keys the last line names.
-const KEYS: &[(&str, &str)] = &[
-    ("RET", "Go"),
-    ("k", "Close"),
-    ("g", "Refresh"),
-    ("q", "Quit"),
-];
 
 /// The float's text area, in cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,12 +104,12 @@ impl std::fmt::Debug for Icon {
 /// under the text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Look {
-    /// An address, a mark, and the keys' words.
+    /// An address and a mark.
     Quiet,
     /// A page's icon's stand-in.
     Icon,
-    /// A key.
-    Key,
+    /// The name of a group of rows.
+    Group,
 }
 
 /// The list written out.
@@ -130,12 +122,12 @@ pub(super) struct Drawn {
     pub(super) cursor: usize,
 }
 
-/// How many page rows a float of `size` shows of `rows`: its rows but the fixed ones and a
-/// line for each group's name.
+/// How many page rows a float of `size` shows of `rows`: its rows but a line
+/// for each group's name.
 pub(super) fn rows_shown(rows: &[Row], size: Size) -> usize {
     let mut groups: Vec<&str> = rows.iter().filter_map(|row| row.group.as_deref()).collect();
     groups.dedup();
-    size.rows.saturating_sub(FIXED + groups.len()).max(1)
+    size.rows.saturating_sub(groups.len()).max(1)
 }
 
 /// The lines `shown` rows of `rows` from `top` take: each a row's index, or none for a line
@@ -168,7 +160,7 @@ pub(super) fn draw(rows: &[Row], chosen: usize, top: usize, size: Size) -> Drawn
                 .and_then(|row| row.group.as_deref());
             out.piece(
                 &padded(&one_line(name.unwrap_or("")), size.columns),
-                Some(Look::Key),
+                Some(Look::Group),
             );
             let kept = out.text.trim_end().len();
             out.text.truncate(kept);
@@ -208,15 +200,6 @@ pub(super) fn draw(rows: &[Row], chosen: usize, top: usize, size: Size) -> Drawn
         if let Some((range, _)) = out.looks.last_mut() {
             range.end = range.end.min(kept);
         }
-    }
-    out.text.push_str("\n\n");
-    for (at, (key, does)) in KEYS.iter().enumerate() {
-        if at > 0 {
-            out.piece("  ", None);
-        }
-        out.piece(key, Some(Look::Key));
-        out.piece(" ", None);
-        out.piece(does, Some(Look::Quiet));
     }
     out.into_drawn()
 }

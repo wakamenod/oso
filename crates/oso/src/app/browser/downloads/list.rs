@@ -3,7 +3,7 @@
 //! download, the newest first: its name, its state, its size and percent, and its host. It
 //! shares `*Pages*`' mode and keys: `k` cancels a running download, `RET` on a finished one
 //! opens its directory in Dired with point on the file, `g` writes the list again, `n` and `p`
-//! choose, and `q` closes the float.
+//! choose, and `q` closes the float, whose edge names the keys (`draw::edges`).
 //!
 //! Must not depend on: CEF or the threads; the downloads and the editor in, the buffer's text
 //! out.
@@ -30,22 +30,13 @@ use super::super::page_list::rows::{cells, padded, scrolled};
 use super::{Download, Run, size};
 
 /// `*Downloads*`' name.
-const NAME: &str = "*Downloads*";
-/// The float's rows: the downloads' rows, a blank line and the keys.
+const NAME: &str = crate::app::draw::edges::DOWNLOADS;
+/// The float's rows.
 const ROWS: usize = 14;
-/// The rows besides the downloads'.
-const FIXED: usize = 2;
 /// The cells between two columns.
 const GAP: usize = 2;
 /// The share of the room a name takes at least, in percent, when the hosts would take it.
 const NAME_SHARE: usize = 70;
-/// The keys the last line names.
-const KEYS: &[(&str, &str)] = &[
-    ("RET", "Show in Dired"),
-    ("k", "Cancel"),
-    ("g", "Refresh"),
-    ("q", "Quit"),
-];
 
 /// The list while its float is open.
 #[derive(Debug)]
@@ -63,7 +54,7 @@ pub(in crate::app::browser) struct DownloadList {
 /// How a piece of the text looks: in the faces of `*Pages*`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Look {
-    /// A host and the keys' words.
+    /// A host.
     Quiet,
     /// A state, and a key.
     Strong,
@@ -229,7 +220,7 @@ impl App {
         };
         let at = chosen_index(rows, list.chosen).unwrap_or(0);
         list.chosen = rows.get(at).map(|row| row.id);
-        let shown = height.saturating_sub(FIXED).max(1);
+        let shown = height.max(1);
         list.top = scrolled(list.top.min(rows.len().saturating_sub(1)), at, shown);
         let drawn = draw(rows, at, list.top, (columns, shown));
         let buffer = list.buffer;
@@ -297,7 +288,7 @@ fn chosen_index(rows: &[Row], chosen: Option<u32>) -> Option<usize> {
     )
 }
 
-/// `rows`, `shown` of them from `top`, with `chosen` marked, in `columns`, then the keys.
+/// `rows`, `shown` of them from `top`, with `chosen` marked, in `columns`.
 fn draw(rows: &[Row], chosen: usize, top: usize, (columns, shown): (usize, usize)) -> Drawn {
     let mut out = Drawn::default();
     let widths = widths(rows, columns);
@@ -328,15 +319,6 @@ fn draw(rows: &[Row], chosen: usize, top: usize, (columns, shown): (usize, usize
         if let Some((range, _)) = out.looks.last_mut() {
             range.end = range.end.min(kept);
         }
-    }
-    out.text.push_str("\n\n");
-    for (at, (key, does)) in KEYS.iter().enumerate() {
-        if at > 0 {
-            piece(&mut out, "  ", None);
-        }
-        piece(&mut out, key, Some(Look::Strong));
-        piece(&mut out, " ", None);
-        piece(&mut out, does, Some(Look::Quiet));
     }
     out
 }

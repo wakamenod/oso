@@ -1,7 +1,8 @@
 # 0206. A browser in a pane, through CEF
 
 - Status: Accepted (the author, 2026-11-30, through the orchestrator), amended by 0234, 0253, 0259, 0266, 0271, 0276, 0293 (agents read the person's pages on listed sites, Q4), 0294, 0296, 0311 (the person's own
-  extension, signed with their key, Q12), 0315 (a page's question shows its host as a source chip),
+  extension, signed with their key, Q12), 0315 (a page's question shows its host as a source chip;
+  the lists of pages and downloads name their keys on their float's edge, not on a last line),
   0313 (a page that cannot show is hidden; `onbeforeunload` asks; refusals name the host;
   pages zoom; a second window alone keeps a snapshot once floats draw over the live page;
   a site in the modeline is never cut),

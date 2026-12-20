@@ -3,7 +3,7 @@
 //! stand-in for its icon, its title and its address, the newest first. It shares `*Pages*`'s
 //! mode and keys: `RET` opens the chosen bookmark in the side in front's area, or goes to a page
 //! of that side that shows its address already; `k` asks, then deletes it; `g` writes the list
-//! again, `n` and `p` choose, and `q` closes the float.
+//! again, `n` and `p` choose, and `q` closes the float, whose edge names the keys (`draw::edges`).
 //!
 //! Must not depend on: CEF or the threads; the bookmarks and the editor in, the buffer's text
 //! out.
@@ -33,24 +33,15 @@ use super::{Bookmark, NOT_KEPT};
 use crate::commands::browser::bookmarks::DELETE_YES;
 
 /// `*Bookmarks*`'s name.
-const NAME: &str = "*Bookmarks*";
-/// The float's rows: the bookmarks' rows, a blank line and the keys.
+const NAME: &str = crate::app::draw::edges::BOOKMARKS;
+/// The float's rows.
 const ROWS: usize = 20;
-/// The rows besides the bookmarks'.
-const FIXED: usize = 2;
 /// The cells of a row's icon.
 const ICON: usize = crate::app::draw::LIST_ICON_CELLS;
 /// The cells between two columns.
 const GAP: usize = 2;
 /// The share of the room a title takes at least, in percent, when the addresses would take it.
 const TITLE_SHARE: usize = 45;
-/// The keys the last line names.
-const KEYS: &[(&str, &str)] = &[
-    ("RET", "Open"),
-    ("k", "Delete"),
-    ("g", "Refresh"),
-    ("q", "Quit"),
-];
 
 /// The list while its float is open.
 #[derive(Debug)]
@@ -80,7 +71,7 @@ pub(super) struct Asked {
 /// How a piece of the text looks: in the faces of `*Pages*`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Look {
-    /// An address and the keys' words.
+    /// An address.
     Quiet,
     /// A row's icon's stand-in, and a key.
     Strong,
@@ -316,7 +307,7 @@ impl App {
         };
         let at = chosen_index(rows, list.chosen.as_deref()).unwrap_or(0);
         list.chosen = rows.get(at).map(|row| row.address.clone());
-        let shown = height.saturating_sub(FIXED).max(1);
+        let shown = height.max(1);
         list.top = scrolled(list.top.min(rows.len().saturating_sub(1)), at, shown);
         let top = list.top;
         let icons: Vec<Option<Icon>> = (rows[top.min(rows.len())..].iter().take(shown))
@@ -378,7 +369,7 @@ fn scrolled(top: usize, chosen: usize, shown: usize) -> usize {
     }
 }
 
-/// `rows`, `shown` of them from `top`, with `chosen` marked, in `columns`, then the keys; a
+/// `rows`, `shown` of them from `top`, with `chosen` marked, in `columns`; a
 /// row whose line has a picture in `icons` leaves its icon's cells blank for it.
 fn draw(
     rows: &[Bookmark],
@@ -421,15 +412,6 @@ fn draw(
         if let Some((range, _)) = out.looks.last_mut() {
             range.end = range.end.min(kept);
         }
-    }
-    out.text.push_str("\n\n");
-    for (at, (key, does)) in KEYS.iter().enumerate() {
-        if at > 0 {
-            piece(&mut out, "  ", None);
-        }
-        piece(&mut out, key, Some(Look::Strong));
-        piece(&mut out, " ", None);
-        piece(&mut out, does, Some(Look::Quiet));
     }
     out
 }

@@ -1,5 +1,5 @@
 //! `*Bookmarks*` as text, and which page `RET` goes to: a row a bookmark with its host's
-//! letter, its title and its address, cut to its column, only the rows that fit, the keys; a
+//! letter, its title and its address, cut to its column, only the rows that fit; a
 //! page of the side's that shows the address already.
 //!
 //! Must not depend on: the app or CEF; rows and pages in, text and a buffer out.
@@ -17,7 +17,7 @@ fn row(title: &str, address: &str) -> Bookmark {
 }
 
 #[test]
-fn a_row_shows_its_host_s_letter_its_title_and_its_address_then_the_keys() {
+fn a_row_shows_its_host_s_letter_its_title_and_its_address() {
     let rows = [
         row("Docs", "https://docs.rs/regex"),
         row("Local", "http://127.0.0.1:8765/a"),
@@ -26,8 +26,7 @@ fn a_row_shows_its_host_s_letter_its_title_and_its_address_then_the_keys() {
     let lines: Vec<&str> = drawn.text.split('\n').collect();
     assert_eq!(lines[0], "D  Docs   https://docs.rs/regex");
     assert_eq!(lines[1], "1  Local  http://127.0.0.1:8765/a");
-    assert_eq!(lines[2], "");
-    assert_eq!(lines[3], "RET Open  k Delete  g Refresh  q Quit");
+    assert_eq!(lines.len(), 2, "no line of keys: the float's edge has them");
     let second = drawn.text.find("1  Local").unwrap();
     assert_eq!(drawn.cursor, second);
     assert!(drawn.looks.contains(&(second..second + 1, Look::Strong)));
@@ -54,7 +53,7 @@ fn only_the_rows_that_fit_are_written_and_the_chosen_one_stays_in_view() {
         .collect();
     let drawn = draw(&rows, 12, 10, (60, 3), &[]);
     let lines: Vec<&str> = drawn.text.split('\n').collect();
-    assert_eq!(lines.len(), 5, "three rows, a blank and the keys");
+    assert_eq!(lines.len(), 3);
     assert!(lines[0].contains("T10") && lines[2].contains("T12"));
     assert_eq!(scrolled(10, 12, 3), 10);
     assert_eq!(scrolled(10, 13, 3), 11);

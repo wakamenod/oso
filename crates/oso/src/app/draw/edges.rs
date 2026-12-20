@@ -9,7 +9,7 @@
 //! Must not depend on: key presses or commands. The keys' words are worked out before a frame,
 //! when the float that takes the keys changes; a frame only reads them.
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatRegions};
 use oso_core::minibuffer::{Kind, PromptId, PromptLayout, cells_of};
@@ -71,6 +71,38 @@ const FIND: &[Says] = &[
 ];
 /// A float that shows a buffer (ADR 0193).
 const VIEW: &[Says] = &[("q", "buffer-float-close", "close")];
+/// The names of the browser's lists, by which their floats' edges name their keys.
+pub(in crate::app) const PAGES: &str = "*Pages*";
+pub(in crate::app) const DOWNLOADS: &str = "*Downloads*";
+pub(in crate::app) const BOOKMARKS: &str = "*Bookmarks*";
+/// The lists of web pages, of this run's downloads and of the bookmarks, which share a mode and
+/// its commands (ADR 0206, ADR 0253, ADR 0313), by their buffers' names.
+const LISTS: [(&str, &[Says]); 3] = [
+    (
+        PAGES,
+        &[
+            ("RET", "browser-pages-go", "go"),
+            ("k", "browser-pages-close", "close"),
+            ("q", "buffer-float-close", "quit"),
+        ],
+    ),
+    (
+        DOWNLOADS,
+        &[
+            ("RET", "browser-pages-go", "show in Dired"),
+            ("k", "browser-pages-close", "cancel"),
+            ("q", "buffer-float-close", "quit"),
+        ],
+    ),
+    (
+        BOOKMARKS,
+        &[
+            ("RET", "browser-pages-go", "open"),
+            ("k", "browser-pages-close", "delete"),
+            ("q", "buffer-float-close", "quit"),
+        ],
+    ),
+];
 /// A call's questions' float (ADR 0310).
 const QUESTIONS: &[Says] = &[
     ("RET", "native-request-take", "take"),
@@ -132,9 +164,17 @@ fn owner(editor: &Editor) -> (Owner, &'static [Says]) {
             (Owner::Float(id), TERMINAL)
         }
         Some(id) if questions(editor, id) => (Owner::Float(id), QUESTIONS),
-        Some(id) => (Owner::Float(id), VIEW),
+        Some(id) => (Owner::Float(id), list(editor, id).unwrap_or(VIEW)),
         None => (Owner::None, &[]),
     }
+}
+
+/// The keys of buffer `id`'s list, if it is one of [`LISTS`].
+fn list(editor: &Editor, id: BufferId) -> Option<&'static [Says]> {
+    let buffer = editor.buffer(id).filter(|b| b.mode() == Mode::PageList)?;
+    (LISTS.iter())
+        .find(|(name, _)| *name == buffer.name())
+        .map(|(_, says)| *says)
 }
 
 /// Which words a chip holds.
@@ -182,7 +222,7 @@ const QUESTIONS_SOURCE: &str = "Claude asks";
 fn questions(editor: &Editor, id: BufferId) -> bool {
     editor
         .buffer(id)
-        .is_some_and(|buffer| buffer.mode() == oso_core::buffer::Mode::Questions)
+        .is_some_and(|buffer| buffer.mode() == Mode::Questions)
 }
 
 /// The columns words keep from the float's corners.
@@ -449,6 +489,8 @@ mod tests {
     use oso_core::frame::{Bound, FloatPlace, FrameSize, Percent};
     use oso_render::{Edge, Face};
 
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    use super::{BOOKMARKS, DOWNLOADS, PAGES};
     use super::{EdgeKeys, Edges};
     use crate::dispatch::Dispatcher;
 
@@ -590,6 +632,26 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    /// The lists of pages, downloads and bookmarks name the keys they share by what each does
+    /// there, and no list writes them again in its text (ADR 0315).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    #[test]
+    fn a_list_of_the_browser_s_names_its_own_keys_on_its_bottom_edge() {
+        for (name, keys) in [
+            (PAGES, "RET go  k close  q quit"),
+            (DOWNLOADS, "RET show in Dired  k cancel  q quit"),
+            (BOOKMARKS, "RET open  k delete  q quit"),
+        ] {
+            let mut editor = editor();
+            let id = editor.add_internal_buffer(name, Mode::PageList);
+            let place = FloatPlace::CompletionPlace { rows: 14 };
+            editor.open_buffer_float(id, place).unwrap();
+            let (chips, _) = said(&editor);
+            let bottom = chips.last().unwrap();
+            assert_eq!((bottom.0.as_str(), bottom.1), (keys, Edge::Bottom));
+        }
     }
 
     /// A prompt on the echo row over a selected page has no edges: its keys end the row, as
