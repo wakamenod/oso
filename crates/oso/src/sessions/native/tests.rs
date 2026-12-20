@@ -336,10 +336,10 @@ fn a_target_is_one_short_line() {
         .iter()
         .map(|row| render(row, Path::new("/w"), 80).text)
         .collect();
-    assert_eq!(lines[0], "… $ Bash · echo a [31m rm -rf ~\n");
-    assert!(lines[1].starts_with("… $ Bash · echo hi "));
+    assert_eq!(lines[0], "… $ Bash                echo a [31m rm -rf ~\n");
+    assert!(lines[1].starts_with("… $ Bash                echo hi "));
     assert!(lines[1].ends_with("… · input cut\n"));
-    assert_eq!(lines[2], "… * x › forged · /w/src/a.rs\n");
+    assert_eq!(lines[2], "… * x › forged          /w/src/a.rs\n");
 }
 
 #[test]
@@ -362,20 +362,18 @@ fn reads_one_after_another_share_a_row() {
     assert_eq!(read(&mut rows, result), vec![RowChange::Changed(0)]);
     assert_eq!(
         render(&rows.rows()[0], rows.directory(), 80).text,
-        "… ≡ Read ×3 · a.rs, b.rs, c.rs · 1 failed\n"
+        "… ≡ Read ×3             a.rs, b.rs, c.rs · 1 failed\n"
     );
     rows.toggle(0, None);
     rows.toggle(0, Some(1));
     let unfolded = render(&rows.rows()[0], rows.directory(), 80);
-    assert!(
-        unfolded
-            .text
-            .contains("\n│ … ≡ Read · a.rs\n│ ✗ ≡ Read · b.rs · error\n│     gone\n")
-    );
+    assert!(unfolded.text.contains(
+        "\n│ … ≡ Read                a.rs\n│ ✗ ≡ Read     error      b.rs\n│     gone\n"
+    ));
     let (slot, range) = &unfolded.calls[1];
     assert_eq!(
         (*slot, &unfolded.text[range.clone()]),
-        (1, "│ ✗ ≡ Read · b.rs · error\n│     gone\n")
+        (1, "│ ✗ ≡ Read     error      b.rs\n│     gone\n")
     );
 }
 
@@ -423,7 +421,7 @@ fn a_streamed_read_that_may_not_share_leaves_its_row() {
     assert_eq!(read(&mut rows, result), vec![RowChange::Changed(1)]);
     assert_eq!(
         render(&rows.rows()[1], rows.directory(), 80).text,
-        "▸ ≡ Read · /etc/passwd  1 line\n"
+        "▸ ≡ Read     1 line     /etc/passwd\n"
     );
 }
 
@@ -566,14 +564,14 @@ fn an_approved_plan_says_how_on_its_row() {
         Some(RowChange::Changed(0))
     );
     assert!(
-        shown(&rows).contains("ExitPlanMode · approved, edited, auto"),
+        shown(&rows).contains("ExitPlanMode        approved, edited, auto"),
         "{}",
         shown(&rows)
     );
     let done = r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"p","content":"User has approved your plan."}]}}"#;
     read(&mut rows, done);
     assert!(
-        shown(&rows).contains("· approved, edited, auto"),
+        shown(&rows).contains("ExitPlanMode        approved, edited, auto"),
         "{}",
         shown(&rows)
     );
@@ -584,10 +582,10 @@ fn an_approved_plan_says_how_on_its_row() {
     rows.approved("q", false, Approval::AcceptEdits);
     read(&mut rows, failed);
     assert!(
-        shown(&rows).contains("ExitPlanMode · error"),
+        shown(&rows).contains("ExitPlanMode  error\n"),
         "{}",
         shown(&rows)
     );
     rows.approved("p", false, Approval::AcceptEdits);
-    assert!(shown(&rows).contains("· approved, accept edits"));
+    assert!(shown(&rows).contains("ExitPlanMode        approved, accept edits"));
 }

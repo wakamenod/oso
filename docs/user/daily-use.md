@@ -556,11 +556,11 @@ list `Bash` only if you trust the orchestrator's judgment with any command. A ba
 either key is said in `*Messages*`, and the orchestrator answers nothing until you fix it.
 
 It answers with `session_answer`, once per request, and you see each answer: the call's row in
-the worker's buffer reads `allowed by` or `denied: by` and the orchestrator's name, and the echo
-area says it too. An allow lets that one call run and changes no permission for later ones. You
-can still answer first: a request you answered, or whose `C-u y` question or note you have
-open, is refused to the orchestrator. It may deny a request it may not allow, but never answers
-questions or plans.
+the worker's buffer reads `allowed by` and the orchestrator's name, or `denied` and, at its end, `by`
+and the name, and the echo area says it too. An allow lets that one call run and changes no
+permission for later ones. You can still answer first: a request you answered, or whose `C-u y`
+question or note you have open, is refused to the orchestrator. It may deny a request it may not
+allow, but never answers questions or plans.
 
 Inside a session's own buffer, the header says `Session`, and the most used heads are `C-c` and
 the head's letter with Control, `C-c C-n` for `n`:

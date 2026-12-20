@@ -2140,7 +2140,8 @@ a switch made with its command stands until that setting changes in the file
   Unless `mode = "tui"` (ADR 0165, step 1; the default since part 4e), a new session in a
   trusted project runs `claude -p` and shows its conversation in `*claude: NAME*` as oso's own rows instead of a terminal: the
   person's messages beside a bar, drawn in the place of their `〉` (ADR 0327), replies two columns in with their Markdown's marks hidden, in bold, italic and underlines, and their tables in boxes for the window's width, thinking as `▸ Thinking · N s` (`·` with no text to open, ADR 0200, as amended), each tool
-  call as one line (`▸ ≡ Read · a.rs  48 lines`) with its badge on a chip, a change as a numbered diff, open, with a blank line between them (ADR 0165, "The rows' look, as built").
+  call as one line in columns, its name, what came of it and what it works on (`▸ ≡ Read     48 lines   a.rs`,
+  two cells apart in a window under 60 cells, ADR 0327), with its badge on a chip, a change as a numbered diff, open, with a blank line between them (ADR 0165, "The rows' look, as built").
   A finished turn is `▸ Worked 42 s · 18:15 · 7 tools (…)`, its day before the time where that changes;
   under its last reply stands only what no other place says, such as `✗ interrupted`, `1 denied`, and,
   from the next message on, `42 s · 18:15` of an answer without tools (ADR 0327). A plan that
@@ -2312,8 +2313,8 @@ a switch made with its command stands until that setting changes in the file
   from Claude's plan asks first, `(+2 −1 lines)`, and an unchanged one only for auto.
   While an edit that differs waits, the card's approvals say to use `C-c C-c` there. A plan
   holding secret text a yank brought, over 64 KiB, or empty is not approved, and a restart is
-  refused while an edit the person changed waits. The plan's row then says ` · approved`,
-  ` · approved, edited` or with the mode after it.
+  refused while an edit the person changed waits. The plan's row then says `approved`,
+  `approved, edited` or with the mode after it.
   The transcript's modeline says, after the run's state, the session's status (part 3a):
   `Sonnet 5.5 · acceptEdits · ctx 25% · $1.20 · 7d 28% · resets Fri 14:00`, the model that
   answered last (and its effort level once noted), the permission mode, the context used, what

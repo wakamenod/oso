@@ -47,7 +47,7 @@ fn a_read_of_a_picture_opens_on_its_label_and_keeps_no_bytes() {
     let drawn = render(row, rows.directory(), 80);
     assert_eq!(
         drawn.text,
-        "▾ ≡ Read · shot.png\n    image · shot.png · 10 B\n"
+        "▾ ≡ Read                shot.png\n    image · shot.png · 10 B\n"
     );
     let label = drawn.text.find("    image").unwrap();
     assert_eq!(

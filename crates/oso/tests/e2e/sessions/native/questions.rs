@@ -21,7 +21,7 @@ use super::super::super::harness::App;
 use super::super::super::worktrees::keys;
 use super::cards::{CARDS_FAKE, ask, questions};
 use super::request::{Keyboard, asks, until};
-use super::{Flow, MESSAGE, in_composer, sent, text};
+use super::{Flow, MESSAGE, in_composer, sent, squeezed, text};
 
 /// What the echo area says of a key the gate refused for now: it is pressed again.
 const REFUSED_FOR_NOW: [&str; 3] = [
@@ -249,7 +249,7 @@ fn questions_are_answered_in_their_float_and_in_own_words_over_a_draft() {
     app.send_keys("C-c C-o");
     app.wait_for("the answered row", |state| {
         state["buffer"]["name"] == "*claude: proj*"
-            && text(state).contains("? AskUserQuestion · Size → Large · Hue → Red")
+            && squeezed(&text(state)).contains("? AskUserQuestion Size → Large · Hue → Red")
     });
     let _ = fs::remove_file(flow.scratch.path().join("go"));
     flow.scratch.write("go", b"0");

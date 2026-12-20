@@ -91,7 +91,7 @@ fn an_edit_opens_on_its_numbered_lines() {
     let rendered = render(&row, Path::new("/w"), 80);
     assert_eq!(
         rendered.text,
-        "▾ ✎ Edit · a.rs\n    Added 2 lines, removed 2 lines\n      12   a\n      13 - b\n      13 + c\n      14 +\n      15   d\n       ⋮\n      40 - e\n           \\ No newline at end of file\n"
+        "▾ ✎ Edit     +2 −2      a.rs\n      12   a\n      13 - b\n      13 + c\n      14 +\n      15   d\n       ⋮\n      40 - e\n           \\ No newline at end of file\n"
     );
     // A changed line's face is from its first column on, and no other line's is.
     let starts: Vec<(usize, Face)> = (rendered.faces.iter())
@@ -108,7 +108,7 @@ fn an_edit_opens_on_its_numbered_lines() {
     row.folded = true;
     assert_eq!(
         render(&row, Path::new("/w"), 80).text,
-        "▸ ✎ Edit · a.rs  +2 −2\n"
+        "▸ ✎ Edit     +2 −2      a.rs\n"
     );
 }
 
@@ -117,7 +117,7 @@ fn a_long_change_shows_its_first_lines_each_cut() {
     let lines = vec!["+x"; MAX_DIFF_SHOWN + 1];
     let row = edit(vec![hunk(1, 1, &lines), hunk(90, 90, &["+y"])]);
     let text = render(&row, Path::new("/w"), 80).text;
-    assert_eq!(text.lines().count(), MAX_DIFF_SHOWN + 3);
+    assert_eq!(text.lines().count(), MAX_DIFF_SHOWN + 2);
     assert!(
         text.ends_with("… 2 lines more: RET shows all …\n"),
         "{text}"
@@ -126,14 +126,14 @@ fn a_long_change_shows_its_first_lines_each_cut() {
     let long = format!("+{}", "x".repeat(MAX_DIFF_LINE + 1));
     let row = edit(vec![hunk(1, 1, &vec![long.as_str(); MAX_DIFF_SHOWN])]);
     let text = render(&row, Path::new("/w"), 80).text;
-    assert!(text.lines().nth(2).unwrap().ends_with("x…"));
+    assert!(text.lines().nth(1).unwrap().ends_with("x…"));
     assert!(text.len() < MAX_SHOWN_RESULT + 1024, "{}", text.len());
     assert!(text.ends_with(" lines more: RET shows all …\n"), "{text}");
     // Many hunks, the empty ones dropped, show no more lines.
     let mut hunks = vec![hunk(u64::MAX, u64::MAX, &[]); 1000];
     hunks.extend(vec![hunk(u64::MAX, 1, &["-a"]); 1000]);
     let text = render(&edit(hunks), Path::new("/w"), 80).text;
-    assert!(text.lines().count() <= 2 * MAX_DIFF_SHOWN + 3);
+    assert!(text.lines().count() <= 2 * MAX_DIFF_SHOWN + 2);
 }
 
 /// A call that waits has its block under its row, which says so itself; a plan's card is apart from
@@ -143,26 +143,26 @@ fn only_a_plan_that_waits_says_so_on_its_row() {
     let mut rows = Rows::new(PathBuf::from("/w"));
     let input = serde_json::json!({"command": "ls"});
     read(&mut rows, &call("m", "t", "Bash", &input));
-    assert_eq!(shown(&rows), "… $ Bash · ls\n");
+    assert_eq!(shown(&rows), "… $ Bash                ls\n");
     assert_eq!(rows.waits("t", true), [RowChange::Changed(0)]);
     assert_eq!(rows.waits("t", true), [], "said already");
-    assert_eq!(shown(&rows), "… $ Bash · ls\n");
+    assert_eq!(shown(&rows), "… $ Bash                ls\n");
     let mark = |rows: &Rows| render(&rows.rows()[0], Path::new("/w"), 80).faces[0].1;
     assert_eq!(mark(&rows), Face::Dim, "its turn is the person's");
     assert_eq!(rows.waits("t", false), [RowChange::Changed(0)]);
     assert_eq!(mark(&rows), Face::Running);
-    assert_eq!(shown(&rows), "… $ Bash · ls\n");
+    assert_eq!(shown(&rows), "… $ Bash                ls\n");
     assert_eq!(rows.waits("none", true), []);
     rows.waits("t", true);
     rows.denied("t", "no");
-    assert_eq!(shown(&rows), "✗ $ Bash · ls · denied: no\n");
+    assert_eq!(shown(&rows), "✗ $ Bash     denied     ls · no\n");
     let mut rows = Rows::new(PathBuf::from("/w"));
     read(
         &mut rows,
         &call("m", "p", "ExitPlanMode", &serde_json::json!({})),
     );
     rows.waits("p", true);
-    assert!(shown(&rows).ends_with(" · waiting for you\n"));
+    assert!(shown(&rows).ends_with("ExitPlanMode        waiting for you\n"));
 }
 
 #[test]
@@ -171,7 +171,7 @@ fn a_question_s_row_shows_what_it_asks() {
     let input = serde_json::json!({"questions": [{"question": "Which one?", "header": "Pick"}]});
     read(&mut rows, &call("m", "q", "AskUserQuestion", &input));
     rows.toggle(0, None);
-    assert_eq!(shown(&rows), "… ? AskUserQuestion · Which one?\n");
+    assert_eq!(shown(&rows), "… ? AskUserQuestion     Which one?\n");
     let odd = serde_json::json!({"questions": "x"});
     read(&mut rows, &call("n", "r", "AskUserQuestion", &odd));
     assert!(shown(&rows).ends_with("… ? AskUserQuestion\n"));
@@ -209,7 +209,7 @@ fn a_blank_line_sets_each_block_apart() {
         .collect();
     assert_eq!(
         text,
-        "〉Go\n\n  now\n\n▾ Worked 41 s · 2 tools\n\n· Thinking\n\n  One\n  ▸ $ Bash · two\n\n· $ Bash · unfinished\n· ✎ Edit · unfinished\n\n〉Next\n"
+        "〉Go\n\n  now\n\n▾ Worked 41 s · 2 tools\n\n· Thinking\n\n  One\n  ▸ $ Bash · two\n\n· $ Bash  unfinished\n· ✎ Edit  unfinished\n\n〉Next\n"
     );
 }
 
@@ -284,8 +284,10 @@ fn a_command_cannot_spell_an_outcome_in_osos_face() {
     let progress = serde_json::json!({"type": "system", "subtype": "task_progress", "tool_use_id": "t", "description": forged});
     read(&mut rows, &progress.to_string());
     let faces_of = |rows: &Rows, what: &str| -> Vec<Option<Face>> {
-        let rendered = render(&rows.rows()[0], Path::new("/w"), 80);
-        assert!(!rendered.text.contains("  "), "{}", rendered.text);
+        // Two cells before what it works on, which has no two blank ones.
+        let rendered = render(&rows.rows()[0], Path::new("/w"), 40);
+        let words = rendered.text.split_once("Bash  ").expect("its name").1;
+        assert!(!words.contains("  "), "{}", rendered.text);
         (rendered.text.match_indices(what))
             .map(|(at, _)| {
                 let runs = rendered.faces.iter();
@@ -367,4 +369,21 @@ fn a_turns_end_has_what_that_turn_cost() {
     let mut rows = Rows::new(PathBuf::from("/w"));
     rows.starts_new();
     assert_eq!(ended(&mut rows, r#","total_cost_usd":0.25"#), says("0.25"));
+}
+
+/// A tool of an MCP server is named with its server, on one line.
+#[test]
+fn a_servers_tool_says_whose_it_is() {
+    for (name, said) in [
+        ("mcp__issues__comment", "▸ * issues:comment      /w/a.rs\n"),
+        ("mcp__issues__", "▸ * mcp__issues__       /w/a.rs\n"),
+        ("mcp__a  b__c\nd", "▸ * a b:c d             /w/a.rs\n"),
+    ] {
+        let mut rows = Rows::new(PathBuf::from("/w"));
+        let input = serde_json::json!({"file_path": "/w/a.rs"});
+        read(&mut rows, &call("m", "t", name, &input));
+        let result = r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t","content":"ok"}]}}"#;
+        read(&mut rows, result);
+        assert_eq!(shown(&rows), said);
+    }
 }

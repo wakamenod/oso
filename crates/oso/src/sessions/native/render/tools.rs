@@ -8,7 +8,8 @@
 //!   stands: what an unfolded call shows is four columns further in, and a nested row, a
 //!   subagent's or an open row's call, has oso's [`GUIDE`] there.
 //! - On a row and in what it shows, what Claude or a tool says is dim, and oso's own words are
-//!   not, so that neither a command nor a result can spell an outcome as oso says it.
+//!   not, so that neither a command nor a result can spell an outcome as oso says it. An outcome
+//!   has a column of its own between the two (`columns`, ADR 0327).
 //! - A change shows at most [`MAX_DIFF_SHOWN`] lines, each cut at [`MAX_DIFF_LINE`] bytes, and
 //!   a result at most [`RESULT_LINES`]; either at most [`MAX_SHOWN_RESULT`] bytes of text.
 //!   `RET` shows it whole. Only what is shown is walked, and a change's hunks counted.
@@ -19,8 +20,9 @@ use std::path::Path;
 
 use oso_core::editor::Approval;
 
-use oso_core::minibuffer::{cells_of, cut_to as cut_to_cells};
+use oso_core::minibuffer::cells_of;
 
+use super::columns::Columns;
 use super::{
     Face, GUIDE, Icon, MAX_TARGET, Rendered, blank_mark, capped, one_line, pictures, target,
 };
@@ -66,44 +68,29 @@ pub(super) fn tool_row(
     head(out, indent, (mark, face), &tool.name);
     let mut after: Vec<(String, Option<Face>)> = Vec::new();
     if tool.input.cut {
-        after.push((" · input cut".to_owned(), Some(Face::Error)));
+        after.push(("input cut".to_owned(), Some(Face::Error)));
     }
     if tool.apart {
-        after.push((" · outside the project".to_owned(), Some(Face::Error)));
+        after.push(("outside the project".to_owned(), Some(Face::Error)));
     }
     let progress = tool
         .progress
         .as_deref()
         .filter(|_| tool.state == ToolState::Running && !tool.waiting && tool.approved.is_none());
-    if let Some(progress) = progress {
-        after.push((" · ".to_owned(), Some(Face::Dim)));
-        after.push((squeezed(&one_line(progress)), Some(Face::Dim)));
-    }
-    after.push(suffix(tool, folded));
-    if let Some(answered) = answered {
-        let taken = cells_of(&out.text[start..])
-            + (after.iter())
-                .map(|(text, _)| cells_of(text))
-                .sum::<usize>();
-        // ` · ` and at least a character and `…`.
-        let room = width.saturating_sub(taken + 3);
-        if room >= 2 {
-            let said = folded_answers(answered);
-            let (kept, cut) = cut_to_cells(&said, room);
-            out.put(" · ", Some(Face::Dim));
-            out.put(&format!("{kept}{cut}"), Some(Face::Dim));
-        }
-        out.fitted = true;
-    } else {
-        let target = target(tool, directory);
-        if !target.is_empty() {
-            out.put(" · ", Some(Face::Dim));
-            out.put(&squeezed(&target), Some(Face::Dim));
-        }
-    }
-    for (text, face) in &after {
-        out.put(text, *face);
-    }
+    after.extend(progress.map(|progress| (squeezed(&one_line(progress)), Some(Face::Dim))));
+    after.extend(more_said(tool));
+    let columns = Columns {
+        name: shown_name(&tool.name),
+        result: came_of(tool),
+        target: match answered {
+            Some(answered) => folded_answers(answered),
+            None => squeezed(&target(tool, directory)),
+        },
+        cut: answered.is_some(),
+        after,
+    };
+    let before = cells_of(&out.text[start..]);
+    columns.put(out, before, width);
     out.put("\n", None);
     if !folded {
         call_body(out, tool, &format!("{indent}    "));
@@ -164,13 +151,21 @@ fn marked(out: &mut Rendered, (body, mark): (&str, &str), text: &str, words: &st
     }
 }
 
-/// How a tool row starts: its mark in its first column, its badge and its name.
+/// How a tool row starts: its mark in its first column, and the badge of the tool `name`.
 fn head(out: &mut Rendered, indent: &str, (mark, face): (&str, Face), name: &str) {
     out.put(indent, Some(Face::Dim));
     out.put(mark, Some(face));
     let (badge, icon) = badge(name);
     out.put(badge, Some(Face::Icon(icon)));
-    out.put(&one_line(name), Some(Face::Tool));
+}
+
+/// The tool `name` as its row has it: `server:tool` of an MCP server's (ADR 0327).
+fn shown_name(name: &str) -> String {
+    let parts = (name.strip_prefix("mcp__")).and_then(|rest| rest.split_once("__"));
+    match parts.filter(|(server, tool)| !server.is_empty() && !tool.is_empty()) {
+        Some((server, tool)) => squeezed(&one_line(&format!("{server}:{tool}"))),
+        None => squeezed(&one_line(name)),
+    }
 }
 
 /// The badge of the tool `name`, one plain character, one cell wide, with the
@@ -225,7 +220,7 @@ fn call_body(out: &mut Rendered, tool: &Tool, body: &str) {
     }
 }
 
-/// Calls of one tool that share a row: `Read ×3 · a.rs, b.rs, c.rs`, then, unfolded, each
+/// Calls of one tool that share a row: `Read ×3             a.rs, b.rs, c.rs`, then, unfolded, each
 /// call as its own line under it, folded or not on its own.
 pub(super) fn group_row(
     out: &mut Rendered,
@@ -247,8 +242,8 @@ pub(super) fn group_row(
         (_, _, false) => ("▾ ", Face::Dim),
     };
     let name = tools.first().map_or("", |tool| tool.name.as_str());
+    let start = out.text.len();
     head(out, indent, mark, name);
-    out.put(&format!(" ×{}", tools.len()), Some(Face::Tool));
     let mut targets = String::new();
     for target in tools.iter().map(|tool| target(tool, directory)) {
         if target.is_empty() {
@@ -262,24 +257,24 @@ pub(super) fn group_row(
             break;
         }
     }
-    if !targets.is_empty() {
-        out.put(" · ", Some(Face::Dim));
-        out.put(&squeezed(&one_line(&targets)), Some(Face::Dim));
-    }
-    for (n, what, face) in [
+    let unfinished = count(|t| t.state == ToolState::Unfinished);
+    let counts = [
         (count(|t| t.apart), "outside the project", Some(Face::Error)),
         (denied, "denied", Some(Face::Error)),
         (failed, "failed", Some(Face::Error)),
-        (
-            count(|t| t.state == ToolState::Unfinished),
-            "unfinished",
-            None,
-        ),
-    ] {
-        if n > 0 {
-            out.put(&format!(" · {n} {what}"), face);
-        }
-    }
+        (unfinished, "unfinished", None),
+    ];
+    let columns = Columns {
+        name: format!("{} ×{}", shown_name(name), tools.len()),
+        target: squeezed(&one_line(&targets)),
+        after: (counts.into_iter())
+            .filter(|(n, ..)| *n > 0)
+            .map(|(n, what, face)| (format!("{n} {what}"), face))
+            .collect(),
+        ..Columns::default()
+    };
+    let before = cells_of(&out.text[start..]);
+    columns.put(out, before, width);
     out.put("\n", None);
     if folded {
         return;
@@ -292,53 +287,55 @@ pub(super) fn group_row(
     }
 }
 
-/// What follows a tool's line: what came of it. An unfolded change says its counts above its
-/// lines instead.
-fn suffix(tool: &Tool, folded: bool) -> (String, Option<Face>) {
+/// What came of a call, in the column for it: oso's words alone.
+fn came_of(tool: &Tool) -> Option<(String, Option<Face>)> {
+    let said = |text: &str, face| Some((text.to_owned(), face));
+    match &tool.state {
+        ToolState::Streaming | ToolState::Running => None,
+        ToolState::Denied(_) => said("denied", Some(Face::Error)),
+        ToolState::Failed => said("error", Some(Face::Error)),
+        ToolState::Unfinished => said("unfinished", None),
+        ToolState::Done => {
+            let result = tool.result.as_ref()?;
+            if !result.patch.is_empty() {
+                let (added, removed) = result.changed;
+                return Some((format!("+{added} −{removed}"), None));
+            }
+            // A picture's label says what it read (ADR 0231, step 8).
+            let pictures = result.text.is_empty() && !result.images.is_empty();
+            (tool.name == "Read" && !pictures).then(|| (counted(result.lines), None))
+        }
+    }
+}
+
+/// What more is said of a call, after what it works on: that it waits for the person, how it was
+/// approved or allowed, how much of it came, or why it was denied.
+fn more_said(tool: &Tool) -> Option<(String, Option<Face>)> {
+    let under_way = matches!(tool.state, ToolState::Running | ToolState::Done);
     // A plan's card is apart from its row; any other's block is under it, and says so itself
     // (ADR 0308, as amended).
     if tool.waiting && tool.state == ToolState::Running && tool.name == PLAN {
-        return (" · waiting for you".to_owned(), Some(Face::Waiting));
+        return Some(("waiting for you".to_owned(), Some(Face::Waiting)));
     }
     // The person's approval, on its card (part 3d), until it fails.
-    if let Some((edited, after)) = tool.approved
-        && matches!(tool.state, ToolState::Running | ToolState::Done)
-    {
+    if let Some((edited, after)) = tool.approved.filter(|_| under_way) {
         let edited = if edited { ", edited" } else { "" };
         let after = match after {
             Approval::Manual => "",
             Approval::AcceptEdits => ", accept edits",
             Approval::Auto => ", auto",
         };
-        return (format!(" · approved{edited}{after}"), None);
+        return Some((format!("approved{edited}{after}"), None));
     }
     // The space's orchestrator's allow (ADR 0186), until it fails.
-    if let Some(allowed) = &tool.allowed
-        && matches!(tool.state, ToolState::Running | ToolState::Done)
-    {
-        return (format!(" · {}", one_line(allowed)), None);
+    if let Some(allowed) = tool.allowed.as_ref().filter(|_| under_way) {
+        return Some((one_line(allowed), None));
     }
     match &tool.state {
-        ToolState::Streaming => (format!(" · {} bytes", tool.streamed), None),
-        ToolState::Running => (String::new(), None),
-        ToolState::Denied(message) => (
-            format!(" · denied: {}", one_line(message)),
-            Some(Face::Error),
-        ),
-        ToolState::Failed => (" · error".to_owned(), Some(Face::Error)),
-        ToolState::Unfinished => (" · unfinished".to_owned(), None),
-        ToolState::Done => match &tool.result {
-            Some(result) if !result.patch.is_empty() && folded => {
-                let (added, removed) = result.changed;
-                (format!("  +{added} −{removed}"), None)
-            }
-            // A picture's label says what it read (ADR 0231, step 8).
-            Some(result) if result.text.is_empty() && !result.images.is_empty() => {
-                (String::new(), None)
-            }
-            Some(result) if tool.name == "Read" => (format!("  {}", counted(result.lines)), None),
-            _ => (String::new(), None),
-        },
+        ToolState::Streaming => Some((format!("{} bytes", tool.streamed), None)),
+        ToolState::Denied(why) => Some((squeezed(&one_line(why)), Some(Face::Error)))
+            .filter(|(why, _)| !why.trim().is_empty()),
+        _ => None,
     }
 }
 
@@ -368,14 +365,9 @@ fn shown_input(tool: &Tool) -> Option<String> {
     tool.input.detail.clone()
 }
 
-/// A change: how many lines it adds and removes, then its first lines, each after its number:
+/// A change's first lines, each after its number:
 /// an added or a kept line's in the file as it is now, a removed one's as it was.
 fn diff(out: &mut Rendered, result: &ToolResult, body: &str) {
-    let (added, removed) = result.changed;
-    out.put(body, Some(Face::Dim));
-    let counts = format!("Added {}, removed {}", counted(added), counted(removed));
-    out.put(&counts, None);
-    out.put("\n", None);
     // At most this many hunks show a line.
     let hunks = result.patch.iter().take(MAX_DIFF_SHOWN);
     let digits = hunks.clone().map(last_number).max().unwrap_or(0);

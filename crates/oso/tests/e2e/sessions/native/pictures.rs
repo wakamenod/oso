@@ -23,7 +23,7 @@ use super::super::super::png::Png;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::image::kept;
-use super::{FAKE, Flow, MESSAGE, in_composer, text, untimed};
+use super::{FAKE, Flow, MESSAGE, in_composer, squeezed, text, untimed};
 
 /// What the fake waits for after the stream, then prints `after.jsonl`, the turn's end.
 pub(super) const FOLD: &str = "fold";
@@ -334,8 +334,8 @@ fn a_pictures_label_shows_its_file_is_kept_private_and_ret_opens_it() {
         "{shown}"
     );
     assert!(
-        shown.contains(&format!(
-            "▾ ≡ Read · /w/shot.png\n    image · shot.png · {size}\n"
+        squeezed(&shown).contains(&format!(
+            "▾ ≡ Read /w/shot.png\n image · shot.png · {size}\n"
         )),
         "{shown}"
     );

@@ -233,6 +233,14 @@ fn joined(state: &Value) -> String {
         .collect()
 }
 
+/// `text` with each run of spaces as one, so that a tool's row reads the same in columns and in a
+/// window too narrow for them.
+fn squeezed(text: &str) -> String {
+    let mut chars: Vec<char> = text.chars().collect();
+    chars.dedup_by(|after, before| *after == ' ' && *before == ' ');
+    chars.into_iter().collect()
+}
+
 /// `text` without the time each turn ended, between two ` · `, which a flow cannot know.
 fn untimed(text: &str) -> String {
     let time = |part: &&str| {
@@ -359,7 +367,7 @@ fn walk_the_keys(app: &mut App) {
     app.wait_for("point on the call", |state| state["cursor"]["row"] == 6);
     app.send_keys("TAB");
     app.wait_for("the call open", |state| {
-        text(state).contains("▾ $ Bash · ls\n    notes.md")
+        squeezed(&text(state)).contains("▾ $ Bash ls\n notes.md")
     });
     app.send_keys("RET");
     let state = app.wait_for("the result", |state| {
@@ -499,7 +507,8 @@ fn a_native_sessions_calls_are_asked_of_the_person_with_the_agent_channel_off() 
     );
     assert!(run.contains(r#""--claim"]"#), "{run}");
     app.wait_for("the calls", |state| {
-        state["buffer"]["name"] == "*claude: proj*" && text(state).contains("$ Bash · make")
+        state["buffer"]["name"] == "*claude: proj*"
+            && squeezed(&text(state)).contains("$ Bash make")
     });
 
     // The agent channel goes off; the session still asks.

@@ -11,7 +11,7 @@ use serde_json::json;
 
 use super::super::super::harness::App;
 use super::cards::{ask, questions, stream};
-use super::{Flow, in_composer, joined, sent, text};
+use super::{Flow, in_composer, joined, sent, squeezed, text};
 
 /// The fake: as the cards' fake, but asks about the first call `asks.jsonl` holds, and prints
 /// `cancel.jsonl` once the flow writes `cancel`, or `result.jsonl` once it writes `result`; what
@@ -35,7 +35,7 @@ exit "$(cat "$dir/go")"
 "#;
 
 /// What the call's row says once the CLI stopped waiting for the person's answer.
-const STOPPED: &str = "denied: Claude Code stopped waiting before you answered";
+const STOPPED: &str = "Claude Code stopped waiting before you answered";
 
 /// A flow whose fake asks about the questions' call `q1` once the flow writes `ask`.
 fn flow(test: &str) -> Flow {
@@ -106,7 +106,8 @@ fn closed_with_its_row(app: &mut App) {
     // Read joined, as the row wraps in the window.
     app.wait_for("the call's row", |state| {
         state["buffer"]["name"] == "*claude: proj*"
-            && joined(state).contains(&format!("AskUserQuestion · Which size? · {STOPPED}"))
+            && squeezed(&joined(state))
+                .contains(&format!("AskUserQuestion denied Which size? · {STOPPED}"))
     });
     // Said as the questions went, while the prompt was open.
     let keys = super::super::super::worktrees::keys("*Messages*");

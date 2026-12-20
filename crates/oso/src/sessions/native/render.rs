@@ -28,6 +28,7 @@
 use std::ops::Range;
 use std::path::Path;
 
+mod columns;
 mod peer;
 mod pictures;
 mod queued;
