@@ -36,7 +36,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "global-display-line-numbers-mode",
-        doc: "Toggle line numbers in every buffer.\n\nAbsolute numbers in a gutter at the window's left, the current line's brighter. A positive prefix argument turns them on, zero or a negative one off.",
+        doc: "Toggle line numbers in every buffer but those oso writes.\n\nAbsolute numbers in a gutter at the window's left, the current line's brighter. Lists, directories, conversations and help have none. A positive prefix argument turns them on, zero or a negative one off.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: global_display_line_numbers_mode,

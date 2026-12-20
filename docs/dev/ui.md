@@ -1965,7 +1965,8 @@ the mode.
 
 Off by default: **line numbers** (`global-display-line-numbers-mode`). They are absolute, the
 current one brighter, in a gutter as wide as the line count's digits plus one, at least
-3 digits. Floats keep their place when it appears.
+3 digits. Floats keep their place when it appears. Buffers oso writes, such as lists, directories,
+conversations and help, have none; a file's lines in git blame or an emergency copy do.
 
 In a buffer a language server follows, the gutter's first cell is a **sign column**, there with
 line numbers off too and before the first report, so the text does not move. A line a diagnostic

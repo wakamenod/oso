@@ -190,6 +190,11 @@ and nothing remembered. The rest is settled here.
 
 - **Tiled windows only:** every buffer shown there, internal buffers too. Floats (prompts,
   completion, questions) have none, as their rows are not a buffer the person edits.
+  - As amended (the author, 2026-12-20, from pictures): line numbers are not shown in a buffer oso
+    writes, such as a list, a directory's listing, a conversation or help, whose rows are no lines
+    anyone counts. What the person types in a buffer of oso's keeps them, and so do a file's own
+    lines, beside their commits or from an emergency copy. `goto-line` still shows them while it
+    reads (ADR 0233). There is no command for one buffer.
 - **Floats keep their place:** they centre on the window's whole area, gutter and text,
   not on its text area. So turning line numbers on, or a load that adds a digit, does not
   move or narrow a prompt or the completion list.
