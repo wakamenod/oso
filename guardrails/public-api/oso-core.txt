@@ -2280,6 +2280,9 @@ pub oso_core::editor::GitRequest::RestoreDiscarded
 pub oso_core::editor::GitRequest::RestoreDiscarded::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::GitRequest::RestoreDiscarded::confirmed: bool
 pub oso_core::editor::GitRequest::RestoreDiscarded::line: usize
+pub oso_core::editor::GitRequest::Review
+pub oso_core::editor::GitRequest::Review::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::GitRequest::Review::line: usize
 pub oso_core::editor::GitRequest::ShowDiscarded
 pub oso_core::editor::GitRequest::ShowDiscarded::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::GitRequest::ShowLog

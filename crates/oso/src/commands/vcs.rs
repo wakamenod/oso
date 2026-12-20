@@ -104,6 +104,13 @@ pub const COMMANDS: &[Command] = &[
         visit
     ),
     command!(
+        "git-review",
+        "In a git status, review what the primary cursor is in (`d`): the commit there, the unstaged or the staged changes, else every uncommitted change.",
+        Person,
+        ArgSpec::None,
+        review
+    ),
+    command!(
         "git-next-section",
         "In a git status, move to the next heading: a section's, a file's or a hunk's (`n`).",
         Look,
@@ -154,6 +161,8 @@ pub const KEYS: &[(&str, &str)] = &[
     ("C-c C-s", "git-skip"),
     ("C-c C-k", "git-abort"),
     ("RET", "git-visit"),
+    ("d", "git-review"),
+    ("=", "git-review"),
     ("g", "git-refresh"),
     ("n", "git-next-section"),
     ("p", "git-previous-section"),
@@ -333,6 +342,16 @@ fn visit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         line: point.row,
         column: point.column,
     });
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn review(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let buffer = status(ctx)?;
+    let (window, shown) = ctx.editor.current();
+    let cursor = window.selections.primary().cursor;
+    let line = shown.text().offset_to_point(cursor).row;
+    ctx.editor.request_git(GitRequest::Review { buffer, line });
     ctx.request_redraw();
     Ok(())
 }

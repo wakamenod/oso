@@ -44,7 +44,8 @@ pub(super) fn concern(request: &GitRequest) -> Concern {
         | GitRequest::Unstage { .. }
         | GitRequest::StageAll { .. }
         | GitRequest::UnstageAll { .. }
-        | GitRequest::Visit { .. } => Concern::Status,
+        | GitRequest::Visit { .. }
+        | GitRequest::Review { .. } => Concern::Status,
         GitRequest::Commit { .. }
         | GitRequest::CommitFinish { .. }
         | GitRequest::CommitCancel { .. }

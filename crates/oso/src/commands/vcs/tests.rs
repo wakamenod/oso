@@ -316,3 +316,19 @@ fn each_command_has_the_reach_it_needs() {
         assert_eq!(command.reach, want, "{}", command.name);
     }
 }
+
+#[test]
+fn d_and_equals_review_what_the_primary_cursor_is_in() {
+    for key in ["d", "="] {
+        assert!(super::KEYS.contains(&(key, "git-review")), "{key}");
+    }
+    let (mut editor, id) = shown(6);
+    assert_eq!(run(&mut editor, "git-review", Args::NONE).0, Ok(()));
+    let asked = GitRequest::Review {
+        buffer: id,
+        line: 6,
+    };
+    assert_eq!(editor.take_git_requests(), [asked]);
+    let mut elsewhere = self::editor("text");
+    assert!(run(&mut elsewhere, "git-review", Args::NONE).0.is_err());
+}

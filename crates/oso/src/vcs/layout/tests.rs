@@ -76,7 +76,7 @@ fn counts() -> HashMap<Vec<u8>, status::Counts> {
     ])
 }
 
-fn laid(view: &View) -> Laid {
+pub(super) fn laid(view: &View) -> Laid {
     let secret = |path: &[u8]| path == b".env";
     let sections = sections(&status(), &counts(), &counts(), &secret);
     let hunks = HashMap::from([(
