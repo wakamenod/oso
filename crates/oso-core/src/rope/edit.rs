@@ -150,7 +150,10 @@ impl Rope {
         };
         let before = self.tree.clone();
         let (start, _) = self.clip_range(range.clone());
-        // The two ends go in as an edit, then the middle's chunks between them.
+        // The two ends go in as an edit, then the middle's chunks between them. Side by side,
+        // the ends may make clusters that the result does not have: one longer than a chunk,
+        // which is split between characters, or flags paired another way. The check below may
+        // then fail and `text` is copied. Only odd text does this, so it is not avoided.
         let mut edges = String::with_capacity(head.len() + tail.len());
         edges.push_str(head);
         edges.push_str(tail);
@@ -333,6 +336,7 @@ mod tests {
     use std::collections::HashSet;
 
     use proptest::prelude::*;
+    use unicode_segmentation::UnicodeSegmentation;
 
     use super::super::tests::{
         cases, check_against, floor_boundary, has_long_cluster, text_strategy,
@@ -355,6 +359,22 @@ mod tests {
         rope.delete(range.clone());
         let edit = rope.graft(range.start..range.start, &killed);
         (rope, killed, edit)
+    }
+
+    /// Whether grafting `killed`, which is `range` of `text`, back may split a cluster of
+    /// `text`. Before the middle goes in, the killed text's first and last chunks are side by
+    /// side where the kill was. That may make a cluster longer than a chunk, which is split
+    /// between characters, or pair a run of flags another way than `text` does.
+    fn ends_may_split_a_cluster(text: &str, range: Range<usize>, killed: &Rope) -> bool {
+        let (head, middle, tail) = killed.ends().expect("three chunks or more");
+        let joined = [&text[..range.start], head, tail, &text[range.end..]].concat();
+        let seam = range.start + head.len();
+        let starts: HashSet<usize> = text.grapheme_indices(true).map(|(at, _)| at).collect();
+        has_long_cluster(&joined)
+            || joined.grapheme_indices(true).any(|(at, _)| {
+                let shift = if at < seam { 0 } else { middle.summary().bytes };
+                !starts.contains(&(at + shift))
+            })
     }
 
     #[test]
@@ -431,6 +451,43 @@ mod tests {
         assert!(addresses(&killed).is_disjoint(&addresses(&rope)));
     }
 
+    #[test]
+    fn a_kill_whose_ends_make_a_long_cluster_side_by_side_is_copied_back() {
+        // The input proptest shrank to. The killed text's first chunk ends in a family emoji
+        // with a tag character, and its last chunk is two more tags. No cluster of the text is
+        // longer than a chunk, but the two ends joined have one.
+        let text = concat!(
+            "の👍🏽a日本語aのの👨\u{200d}👩\u{200d}👧\u{200b}a🇯🇵a\r\n日本語日本語\u{7f}aaaaaaaa",
+            "日本語❤\u{fe0f}日本語のa日本語aa\u{200b}\r\nの日本語",
+            "\u{200b}👨\u{200d}👩\u{200d}👧\u{200c}\u{e0041}",
+            "\u{200b}aのaのa日本語a\r\na\u{202e}の\u{7f}aの日本語aの日本語🇯🇵のaa\u{200b}a\u{7f}",
+            "\u{e0041}aの\u{7f}\r\n❤\u{fe0f}\r\nの\r\n\r\n❤\u{fe0f}❤\u{fe0f}a\u{7f}",
+            "\u{e0041}\u{e0041}",
+        );
+        let range = 144..296;
+        let (rope, killed, edit) = kill_and_graft(text, range.clone());
+        assert!(!has_long_cluster(text));
+        assert!(ends_may_split_a_cluster(text, range.clone(), &killed));
+        check_against(&rope, text);
+        assert!(edit.new.start <= range.start && range.end <= edit.new.end);
+        assert!(addresses(&killed).is_disjoint(&addresses(&rope)));
+    }
+
+    #[test]
+    fn a_kill_whose_ends_pair_flags_another_way_side_by_side_is_copied_back() {
+        // The killed text's first chunk ends in half a flag, and its last chunk is all flags.
+        // Side by side the pairs move by one, and the split between two of those pairs is in
+        // the middle of a flag of the text.
+        let text = format!("{}🇯{}{}", "a".repeat(28), "b".repeat(96), "🇯🇵".repeat(4));
+        let range = 0..text.len();
+        let (rope, killed, edit) = kill_and_graft(&text, range.clone());
+        assert!(!has_long_cluster(&text));
+        assert!(ends_may_split_a_cluster(&text, range.clone(), &killed));
+        check_against(&rope, &text);
+        assert_eq!(edit.new, range);
+        assert!(addresses(&killed).is_disjoint(&addresses(&rope)));
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig { cases: cases(), ..ProptestConfig::default() })]
 
@@ -472,9 +529,13 @@ mod tests {
             let chunks = killed.tree().iter().count();
             let shared = addresses(&killed).intersection(&addresses(&rope)).count();
             // A cluster longer than a chunk is split between characters, and a seam there is
-            // no cluster boundary, so such a kill may be copied back instead.
-            if range.len() >= GRAFT_BYTES && chunks >= 3 && !has_long_cluster(&text) {
-                prop_assert_eq!(shared, chunks - 2);
+            // no cluster boundary, so such a kill may be copied back whole instead. So may one
+            // whose two ends make other clusters side by side than the text has.
+            if range.len() >= GRAFT_BYTES && chunks >= 3 && shared != chunks - 2 {
+                prop_assert_eq!(shared, 0);
+                prop_assert!(
+                    has_long_cluster(&text) || ends_may_split_a_cluster(&text, range, &killed)
+                );
             }
         }
     }
