@@ -60,11 +60,11 @@ fn only_end_and_all_wake_on_a_good_end() {
         .filter(|rule| rule.wakes_on_a_good_end())
         .collect();
     assert_eq!(waking, [Rule::End, Rule::All]);
-    // As the rules keep it: the default keeps a good end quiet.
+    // As the rules keep it: the default keeps no good end.
     let mut wakes = Wakes::default();
     assert_eq!(
         wakes.ended(ended(1, "a"), Rule::DEFAULT, false),
-        Kept::Listed
+        Kept::Ignored
     );
     assert!(!wakes.due());
 }
@@ -83,10 +83,9 @@ fn failure_wakes_only_on_a_failed_end() {
     let mut wakes = Wakes::default();
     assert_eq!(
         wakes.ended(ended(1, "a"), Rule::Failure, false),
-        Kept::Listed
+        Kept::Ignored
     );
-    assert!(!wakes.due());
-    assert_eq!(wakes.len(), 1, "kept as quiet");
+    assert!(wakes.is_empty() && !wakes.due(), "a good end is not kept");
     assert_eq!(
         wakes.ended(
             end(2, "b", State::Failed(Failure::ApiError)),
@@ -165,7 +164,7 @@ fn a_workers_ends_join_into_its_latest() {
     let notice = wakes.take(Instant::now()).expect("due");
     assert_eq!(notice.summary(), "a failed");
     assert!(
-        notice.text().contains("2 ends since oso's last note"),
+        notice.text().contains("the last of 2 ends this note tells"),
         "{}",
         notice.text()
     );
@@ -174,10 +173,29 @@ fn a_workers_ends_join_into_its_latest() {
 #[test]
 fn a_quiet_end_then_a_waking_one_of_the_same_worker_wakes() {
     let mut wakes = Wakes::default();
-    wakes.ended(ended(1, "a"), Rule::Failure, false);
+    wakes.ended(ended(1, "a"), Rule::Quiet, false);
     assert!(!wakes.due());
     wakes.ended(failed(1, "a"), Rule::Failure, false);
     assert!(wakes.due());
+}
+
+/// By `failure` a wake tells failed ends alone: a good one before or after a failed one, of the
+/// same worker or another, is not in it, and does not take the failed one's place.
+#[test]
+fn a_wake_for_a_failed_end_tells_no_good_one() {
+    let mut wakes = Wakes::default();
+    wakes.ended(ended(1, "a"), Rule::Failure, false);
+    wakes.ended(failed(1, "a"), Rule::Failure, false);
+    assert_eq!(
+        wakes.ended(ended(1, "a"), Rule::Failure, false),
+        Kept::Ignored
+    );
+    wakes.ended(ended(2, "b"), Rule::Failure, false);
+    wakes.ended(ended(3, "c"), Rule::Quiet, false);
+    let notice = wakes.take(Instant::now()).expect("due");
+    assert_eq!(notice.summary(), "a failed, c ended");
+    assert!(!notice.text().contains("ends this note"), "one end of each");
+    assert!(wakes.is_empty());
 }
 
 #[test]

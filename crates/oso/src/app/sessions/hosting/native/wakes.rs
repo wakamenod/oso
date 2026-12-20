@@ -402,13 +402,14 @@ impl App {
         let id = self.wake_space_for(key)?;
         let waking = &self.hosting.natives.waking;
         let wakes = waking.spaces.get(&id).filter(|wakes| !wakes.is_empty())?;
-        let why = match waking.why.get(&id) {
-            Some(why) => format!(" · {}", why_said(*why)),
-            None if !wakes.due() => " · with the next wake".to_owned(),
-            None => String::new(),
+        let (what, why) = match waking.why.get(&id) {
+            Some(why) => ("Woken by oso", format!(" · {}", why_said(*why))),
+            // Ends that wake no one yet.
+            None if !wakes.due() => ("To tell with the next wake", String::new()),
+            None => ("Woken by oso", String::new()),
         };
         Some(format!(
-            "  ▸ Woken by oso · {}{why} · d drops it\n",
+            "  ▸ {what} · {}{why} · d drops it\n",
             wakes.summary()
         ))
     }

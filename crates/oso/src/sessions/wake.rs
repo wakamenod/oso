@@ -5,7 +5,7 @@
 //! Must not depend on: threads, the stream, the UI or the app; the caller gives the instants.
 //!
 //! - Each worker has a [`Rule`]. `end` wakes on each end; `failure` only on a failed one, its
-//!   others kept as `quiet`; `all` once no worker of the orchestrator with that rule is
+//!   others not kept; `all` once no worker of the orchestrator with that rule is
 //!   still working; `quiet` wakes no one but is listed in the next wake that goes; `none` is not
 //!   kept at all. A worker given none follows `[sessions] wake`, else `failure`.
 //! - Ends join one waiting wake per orchestrator: one entry a worker, its latest end, at most
@@ -65,7 +65,7 @@ pub enum Rule {
 
 impl Rule {
     /// The rule of a worker that was given none: the person's default, else this, so a turn
-    /// that ended well wakes no one and is listed in the next wake (ADR 0302, as amended).
+    /// that ended well wakes no one and is not kept (ADR 0302, as amended).
     pub const DEFAULT: Self = Self::Failure;
 
     /// Every rule, in the order completion offers them.
@@ -190,7 +190,7 @@ pub enum Why {
 /// What an end came to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kept {
-    /// Its rule is `none`.
+    /// Its rule is `none`, or `failure` and it ended well.
     Ignored,
     /// Kept, to be listed in the next wake.
     Listed,
@@ -226,8 +226,9 @@ impl Wakes {
     pub fn ended(&mut self, ending: Ending, rule: Rule, all_still_working: bool) -> Kept {
         let (wakes, barrier) = match rule {
             Rule::None => return Kept::Ignored,
-            Rule::End => (true, false),
-            Rule::Failure => (ending.state.failed(), false),
+            // What went well is told to no one, and leaves a failed end that waits as it is.
+            Rule::Failure if !ending.state.failed() => return Kept::Ignored,
+            Rule::End | Rule::Failure => (true, false),
             Rule::Quiet => (false, false),
             Rule::All => (!all_still_working, all_still_working),
         };

@@ -1444,7 +1444,7 @@ you, the queue is not paused, and you have not typed into its composer for 20 se
 holds text; and it goes at most once a minute and 20 times an hour. It shows in the transcript as
 `▸ Woken by oso`, never as your message; while it waits it stands under the queue, and `d` on it
 drops it. `wake` chooses which ends wake it: `end`, each one; `failure`, only a failed one, the
-default, with the others listed in the next note; `all`, once every worker with `all` has ended;
+default, and the others are told to no one; `all`, once every worker with `all` has ended;
 `quiet`, none, but each is listed in the next note; `none`, nothing. `wakes = false` turns it off, and drops a note that waits. For one worker, `M-x
 session-wake` on its row of `*Spaces*` or in its buffer gives it its own rule, one of the five;
 for one orchestrator, `M-x session-wakes-toggle` turns its wakes off, dropping a note that waits,

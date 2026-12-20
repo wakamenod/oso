@@ -5,7 +5,8 @@
   waiting wake shows in the workers strip) and by 0140 (how its row says it, 2026-12-19). Step 1 built (2026-12-13); step 2 split in two, 2a
   built (2026-12-13), 2b built (2026-12-13). Step 3 built (2026-12-13). Step 4 built
   (2026-12-13), with the author's answers of that day that a clean exit and a failed start wake
-  no one (sections 1 and 2). "The default rule is `failure`, as amended" (2026-12-15).
+  no one (sections 1 and 2). "The default rule is `failure`, as amended" (2026-12-15). "An end
+  that went well under `failure`, as amended" (the author, 2026-12-20).
 - Date: 2026-12-13
 
 ## Context
@@ -138,7 +139,7 @@ Only oso's own words and facts, never a word the worker wrote:
 | Rule | A turn's end … |
 |---|---|
 | `end` (the default until 2026-12-15) | wakes on each end, failed or not |
-| `failure` (the default since, as amended) | wakes only on a failed end; others are kept as `quiet` |
+| `failure` (the default since, as amended) | wakes only on a failed end; others were kept as `quiet`, and are not kept since 2026-12-20, as amended |
 | `all` | wakes once every live worker of the orchestrator with rule `all` has ended its turn; one wake lists them all |
 | `quiet` | wakes no one; it is kept and listed in the next wake that goes for another reason, and shown to the person |
 | `none` | nothing: no wake, no listing |
@@ -529,8 +530,8 @@ What holds now:
 
 - **The built-in default is `failure`** (`Rule::DEFAULT`): a failed end wakes the orchestrator,
   and an end that went well is kept as `quiet`, listed in the next wake that goes and shown to the
-  person. The five rules, `[sessions] wake`, `session_wake`, a start's `wake` and `session-wake`
-  stay as they were, so the person or an orchestrator can still choose `end`.
+  person (not kept since 2026-12-20, below). The five rules, `[sessions] wake`, `session_wake`, a
+  start's `wake` and `session-wake` stay as they were, so the person or an orchestrator can still choose `end`.
 - **The brief's report-back line** (section 7) counts on a wake only from a worker whose rule
   wakes on an end that went well, `end` or `all`; with `failure` or `quiet`, as with `none`, it
   keeps the retry sentence ("If SendMessage finds no NAME, oso may be restarting it: send again
@@ -544,3 +545,22 @@ What holds now:
 rules and the configuration. The e2e flows `sessions/native/wakes.rs` and
 `space_wake_tui.rs` start their worker with `"wake": "end"`, as they check a wake on an end that
 went well.
+
+## An end that went well under `failure`, as amended
+
+The author, 2026-12-20: under `failure` most ends go well, so a note of them stood under the
+orchestrator's queue nearly all the time, as `▸ Woken by oso · docs-pass ended · with the next wake`.
+It asked for nothing, and said "woken" of a wake that had not gone.
+
+- **Under `failure` an end that went well is not kept:** it is not shown in the queue and is in no
+  later wake. A failed end wakes as before. An end that went well does not take the place of the same
+  worker's failed one that waits, so the wake still tells the failure.
+- **The other rules do not change.** `quiet` still keeps each end and lists it in the next wake, for
+  whoever chooses it. An orchestrator that wants each end gives a worker `end`, `all` or `quiet`; it
+  can always read a worker's state with `session_state`.
+- **The count in a line** is of the ends the note tells, as those that went well are not counted under
+  `failure`: `the last of 3 ends this note tells`, in place of `3 ends since oso's last note`.
+- **A waiting note that wakes no one yet** reads `▸ To tell with the next wake · docs-pass ended`. One
+  that wakes keeps `▸ Woken by oso`.
+- **No migration:** an end that an older oso kept and carried over `oso-restart` is told once with the
+  next wake, or `d` drops it. What is carried does not say by which rule an end was kept.

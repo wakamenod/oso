@@ -123,7 +123,7 @@ fn item(ending: &Ending, ends: u32, sep: &str) -> String {
         let _ = write!(text, " ({})", dollars(cost));
     }
     if ends > 1 {
-        let _ = write!(text, "{sep}{ends} ends since oso's last note");
+        let _ = write!(text, "{sep}the last of {ends} ends this note tells");
     }
     match ending.reported {
         Some(true) => {
