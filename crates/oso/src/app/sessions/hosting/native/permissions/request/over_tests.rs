@@ -564,7 +564,8 @@ fn every_float_of_the_drawing_is_known_to_the_reading() {
             );
             continue;
         }
-        let text = fs::read_to_string(&path).unwrap();
+        // Git may check it out with CRLF on Windows.
+        let text = fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
         let code = text.split("\n#[cfg(test)]\nmod tests {").next().unwrap();
         let panels = code.matches("Panel {").count();
         let layers = ["Layer::FLOAT", "Layer(", "PANEL"];
