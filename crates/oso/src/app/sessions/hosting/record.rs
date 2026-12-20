@@ -88,19 +88,29 @@ impl App {
     }
 
     /// After an event: hands the sessions to the worker to remember, keeping another
-    /// instance's, if they changed, and the spaces to keep, if they did (ADR 0136).
+    /// instance's, if they changed, and the spaces to keep, if they did (ADR 0136). Neither names
+    /// a session a restart leaves out (`natives_left_out`).
     pub(in crate::app) fn save_sessions(&mut self) {
         let (Some(worker), Some(directory)) = (&self.sessions, &self.hosting.directory) else {
             return;
         };
+        let left_out = self.natives_left_out();
         if std::mem::take(&mut self.hosting.unsaved) {
+            let mut sessions = self.hosting.table.remembered();
+            sessions.retain(|session| !left_out.contains(&session.id));
             worker.send(Job::Remember {
                 directory: directory.clone(),
-                sessions: self.hosting.table.remembered(),
+                sessions,
                 known: self.hosting.table.known().clone(),
             });
         }
-        if let Some((spaces, deleted, known)) = self.watch.spaces_mut().take_unsaved() {
+        if let Some((mut spaces, deleted, known)) = self.watch.spaces_mut().take_unsaved() {
+            // As changed as before, so that a restart that stays writes its own over them.
+            for space in &mut spaces {
+                for id in &left_out {
+                    space.forget_orchestrator(id);
+                }
+            }
             worker.send(Job::Space(crate::sessions::worker::SpaceJob::Remember {
                 directory: directory.clone(),
                 spaces,

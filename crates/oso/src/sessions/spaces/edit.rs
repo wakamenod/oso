@@ -471,13 +471,10 @@ impl Spaces {
         let Some(space) = self.spaces.get_mut(at) else {
             return;
         };
-        let stored = &mut space.stored;
-        if stored.orchestrator.as_ref() != Some(id) {
-            return;
+        if space.stored.forget_orchestrator(id) {
+            space.stored.changed = now;
+            self.unsaved = true;
         }
-        stored.orchestrator = stored.earlier.pop();
-        stored.changed = now;
-        self.unsaved = true;
     }
 
     /// Notes the orchestrator `id` of space `at`, the one before it kept as an earlier one,

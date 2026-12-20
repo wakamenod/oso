@@ -33,7 +33,7 @@ use super::switch::{args, flag, flow, screen, switch_back};
 use super::{Flow, in_composer, joined, remote_control_off, text};
 
 /// The orchestrator's id, and that of a session an agent started in the space's directory.
-const ORCHESTRATOR: &str = "00000001-0000-4000-8000-000000000000";
+pub(super) const ORCHESTRATOR: &str = "00000001-0000-4000-8000-000000000000";
 const AGENTS: &str = "00000002-0000-4000-8000-000000000000";
 /// The session of a second space, of another repository.
 const OTHERS: &str = "00000003-0000-4000-8000-000000000000";
@@ -65,7 +65,7 @@ fn write_private(state: &Path, name: &str, text: &str) {
 /// holds space `fix-login` of the flow's project, its directory made there, with its stopped
 /// native orchestrator and a native session an agent started in the directory; and the
 /// space's directory.
-fn seeded(test: &str) -> (Flow, PrivateRoot, PathBuf) {
+pub(super) fn seeded(test: &str) -> (Flow, PrivateRoot, PathBuf) {
     let flow = flow(test);
     let root = PrivateRoot::new(&format!("{test}-root"));
     let config = fs::read_to_string(&flow.config).unwrap();
@@ -349,7 +349,7 @@ fn a_reviews_question_resumes_a_stopped_native_orchestrator_and_goes_once_it_run
 }
 
 /// The space's record, once its line holds what `holds` looks for.
-fn wait_for_space(flow: &Flow, what: &str, holds: impl Fn(&serde_json::Value) -> bool) {
+pub(super) fn wait_for_space(flow: &Flow, what: &str, holds: impl Fn(&serde_json::Value) -> bool) {
     let place = emergency_dir(&flow.project)
         .parent()
         .unwrap()
@@ -384,7 +384,7 @@ fn new_in_space(native: &[String]) -> bool {
 }
 
 /// Puts space `fix-login` in front.
-fn enter_space(app: &mut App) {
+pub(super) fn enter_space(app: &mut App) {
     switch_space(app, "fix-login");
 }
 

@@ -178,6 +178,16 @@ impl Stored {
         }
     }
 
+    /// Takes `id` out as its orchestrator, the one before it, if any, being its again. Whether
+    /// `id` was. When it changed stays the caller's to say.
+    pub fn forget_orchestrator(&mut self, id: &SessionId) -> bool {
+        let was = self.orchestrator.as_ref() == Some(id);
+        if was {
+            self.orchestrator = self.earlier.pop();
+        }
+        was
+    }
+
     /// What the person sees it called: its display name, else its slug (ADR 0159).
     pub fn label(&self) -> &str {
         if self.display.is_empty() {

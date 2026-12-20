@@ -244,6 +244,8 @@ impl App {
         if self.leaving.is_under_way() {
             return;
         }
+        // Those the record left out for the new instance are in it again.
+        self.write_natives_again();
         for key in ended {
             if !self.hosting.natives.has(key) {
                 continue;
