@@ -8,8 +8,9 @@ use std::time::{Duration, SystemTime};
 
 use oso_core::date::Date;
 
-/// Unix mode bits as `ls -l` writes them, such as `drwxr-xr-x`, for a look that has the bits
-/// alone, as `C-x C-f`'s annotation does; the platform writes them (`EntryMeta::mode_text`).
+/// Unix mode bits as `ls -l` writes them, such as `drwxr-xr-x`, for a test that has the bits
+/// alone; the platform writes them (`EntryMeta::mode_text`).
+#[cfg(test)]
 pub(crate) fn mode_text(mode: u32) -> String {
     let meta = oso_platform::file_meta::EntryMeta {
         name: std::ffi::OsString::new(),

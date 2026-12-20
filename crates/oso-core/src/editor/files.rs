@@ -14,15 +14,22 @@ use super::completion::CompletionStyle;
 use super::visits::file_identity;
 use crate::buffer::{BufferId, Replacement};
 use crate::complete::path::{self, Found, Name, Plan, Reach, Reached};
-use crate::complete::{Build, Built, Candidate, WORKER_PAST, listed, matched_part};
+use crate::complete::{Build, Built, Candidate, Picked, WORKER_PAST, listed, matched_part};
 use crate::minibuffer::{PromptError, PromptId};
 
-/// What the host found of a path a row shows, for its annotation.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What the host found of a path a row shows, as the row says it (ADR 0330).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Looked {
-    /// What the row says after the name, as the host wrote it: mode, size, age, where a link
-    /// leads.
-    pub annotation: String,
+    /// How long ago a file was written, as `3 days ago`. Empty for a directory and a link.
+    pub age: String,
+    /// A file's size, as `1.5k`. Empty for a directory and a link.
+    pub size: String,
+    /// Where a link leads, as it is written. Empty for anything else.
+    pub leads: String,
+    /// What there is to know past these, as `missing` for a link that leads nowhere.
+    pub word: String,
+    /// A file no one may write to.
+    pub locked: bool,
     /// Its size, which decides whether opening it asks first.
     pub bytes: u64,
     /// It is a directory, or a link to one, which `RET` goes into.
@@ -528,20 +535,32 @@ impl Editor {
     }
 }
 
-/// The row of `found` once a look found `looked` of it.
+/// What follows the name of a file no one may write to, as its header's mark.
+const LOCKED: &str = "%";
+
+/// The row of `found` once a look found `looked` of it: its age and size, or where a link leads.
+/// Where several directories match, the one it is in, with the age beside the size.
 fn row(found: &Found, looked: &Looked) -> Candidate {
-    let note = if found.context.is_empty() {
-        looked.annotation.clone()
-    } else {
-        format!("{}  {}", found.context, looked.annotation)
-    };
     // A link that leads to a directory reads as one.
     let name = if looked.directory && !found.name.ends_with('/') {
         format!("{}/", found.name)
     } else {
         found.name.clone()
     };
-    Candidate::new(name, "", note)
+    let context = found.context.as_str();
+    let said = match (context, looked.leads.as_str()) {
+        ("", "") => Picked::fact(looked.age.as_str())
+            .whole()
+            .with_third(looked.size.as_str()),
+        ("", leads) => Picked::fact(format!("→ {leads}")),
+        (context, "") if looked.size.is_empty() => Picked::fact(context),
+        (context, "") => {
+            Picked::fact(context).with_third(format!("{}  {:>5}", looked.age, looked.size))
+        }
+        (context, leads) => Picked::fact(format!("{context} → {leads}")),
+    };
+    let said = said.with_state(if looked.locked { LOCKED } else { "" });
+    Candidate::picked(name, context, said.with_word(looked.word.as_str()))
 }
 
 mod directory;

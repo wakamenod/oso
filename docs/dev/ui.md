@@ -394,7 +394,10 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   Names starting with `.` show only when the last segment starts with `.`. `..` goes up by the
   name alone and `.` stays, as `expand-file-name` reads them, so `src/../docs/a.md` opens, and
   joins the recent files, as `docs/a.md`.
-- A row is the name, `/` after a directory, then its mode, size and age, and `→ target` for a link.
+- A row is the name, then a file's age and, in a third column, its size; a lock after the name of
+  one no one may write to; `→ target` for a link, with `· missing` where it leads nowhere; and for
+  a directory its name and `/` alone. Where earlier segments match several directories, a row says
+  which one it is in ([ADR 0330](adr/0330-rows-that-pick-a-file-or-a-buffer.md)).
 - While what is typed names a directory (nothing after its last `/`), it is selected, as vertico's
   default does: `RET` lists that directory, as dired does, so `C-x C-f RET` lists the buffer's.
   `C-n` goes to the first name, `TAB` puts it in, and typing a name selects the first match.
@@ -420,13 +423,13 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 ┃ …/… Find file in oso: rs█                                  ┃
 ┃▌a.rs                                                      ▐┃
 ┃ build.rs                                                   ┃
-┃ src/lib.rs                                                 ┃
-┃ src/main.rs                                                ┃
+┃ lib.rs    src                                              ┃
+┃ main.rs   src                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ```
 
 - `project-find-file` opens the centred float, `Find file in oso:`, over the current buffer's
-  project, its files as paths from the root. Outside a project the buffer's directory stands in,
+  project, its files as paths from the root, drawn name first. Outside a project the buffer's directory stands in,
   named after its last component, the directory it stands in for a buffer with no file; the home
   directory and `/` say `Not in a project`. From inside a prompt it says `Not in the minibuffer`.
 - `C-u C-x p f` asks `Find file in directory:` first, with `C-x C-f`'s completion from the
@@ -469,7 +472,7 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 
 - `project-switch-project` opens the centred float, `Switch to project:`, and `RET` opens the
   chosen project's root in dired. From inside a prompt it says `Not in the minibuffer`.
-- The rows are roots from the home directory as `~/`, `open` in the annotation's face while a
+- The rows are roots from the home directory as `~/`, drawn name first, then `open` while a
   buffer's project is that root: first the projects oso knows (the open spaces', the sessions'
   and the open buffers'), then the recent files' projects, most recent first, then those found
   under `[projects] search-path`, the shallower first, then by path. The current buffer's project is last, so `RET` at once
@@ -635,9 +638,10 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 ### Recent files (`C-x C-r`)
 
 [ADR 0148](adr/0148-recent-files.md): `Open recent file:` in the centred float, taking its width.
-A row is the file's path from `~/`, marked `open` when a buffer visits it, the most recent first
-and the current buffer's file last, so `RET` opens the one before. Only a listed file is taken. A
-file that is gone says `~/notes/a.md no longer exists` and leaves the list.
+A row is the file's path from `~/`, drawn name first, then its place and `open` when a buffer
+visits it ([ADR 0330](adr/0330-rows-that-pick-a-file-or-a-buffer.md)), the most recent first and
+the current buffer's file last, so `RET` opens the one before. Only a listed file is taken. A file
+that is gone says `~/notes/a.md no longer exists` and leaves the list.
 
 Moving the selection previews nothing. `C-M-n` or `C-M-p` draws the selected row in the window
 behind the float ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)):

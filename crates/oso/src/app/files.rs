@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use oso_core::complete::{Name, NameKind};
+use oso_core::complete::{Name, NameKind, WORD_GAP};
 use oso_core::editor::Looked;
 
 use super::{App, UserEvent, Waker};
@@ -86,14 +86,9 @@ impl App {
                     // bytes only mean that `C-x C-f` does not ask first: the loader compares the
                     // size of the file it opened with the limit before it reads any of it, so a
                     // file past it still stops there and asks (ADR 0087).
-                    let missed = missed.iter().map(|name| {
-                        let looked = Looked {
-                            annotation: String::new(),
-                            bytes: 0,
-                            directory: false,
-                        };
-                        (name.to_string_lossy().into_owned(), looked)
-                    });
+                    let missed = missed
+                        .iter()
+                        .map(|name| (name.to_string_lossy().into_owned(), Looked::default()));
                     let looks = looks
                         .iter()
                         .map(|look| looked(look, now))
@@ -139,33 +134,31 @@ impl App {
     }
 }
 
-/// What a row shows of a name looked at, as marginalia's annotation for a file: the mode as
-/// `ls` writes it, the size, the age, whether another user owns it, and where a link leads.
+/// What a row shows of a name looked at (ADR 0330): a file's age and size, with a lock if no one
+/// may write to it; where a link leads; and of a directory nothing but its name.
 fn looked(look: &Look, now: SystemTime) -> (String, Looked) {
-    let mut annotation = format!(
-        "{}  {:>5}  {}",
-        crate::dired::rows::mode_text(look.mode),
-        crate::dispatch::size(usize::try_from(look.len).unwrap_or(usize::MAX)),
-        look.modified
-            .map_or_else(String::new, |modified| age(now, modified)),
-    );
-    if look.others {
-        annotation.push_str("  another user's");
+    let kind = look.mode & 0o170_000;
+    let directory = kind == 0o040_000;
+    let link = look.target.is_some();
+    let file = !directory && !link;
+    let mut words = Vec::new();
+    if look.leads_to == Some(LeadsTo::Missing) {
+        words.push("missing");
     }
-    if let Some(target) = &look.target {
-        annotation.push_str(&format!("  → {}", target.display()));
-        if look.leads_to == Some(LeadsTo::Missing) {
-            annotation.push_str(" (missing)");
-        }
+    if look.others && !directory {
+        words.push("another user's");
     }
-    let name = look.name.to_string_lossy().into_owned();
-    let directory = look.mode & 0o170_000 == 0o040_000 || look.leads_to == Some(LeadsTo::Directory);
+    let size = || crate::dispatch::size(usize::try_from(look.len).unwrap_or(usize::MAX));
     let looked = Looked {
-        annotation,
+        age: (look.modified.filter(|_| file)).map_or_else(String::new, |then| age(now, then)),
+        size: if file { size() } else { String::new() },
+        leads: (look.target.as_ref()).map_or_else(String::new, |to| to.display().to_string()),
+        word: words.join(WORD_GAP),
+        locked: kind == 0o100_000 && look.mode & 0o222 == 0,
         bytes: look.len,
-        directory,
+        directory: directory || look.leads_to == Some(LeadsTo::Directory),
     };
-    (name, looked)
+    (look.name.to_string_lossy().into_owned(), looked)
 }
 
 /// How long ago `then` was, as marginalia says it: `now`, `5 min ago`, `3 days ago`.
@@ -186,6 +179,46 @@ fn age(now: SystemTime, then: SystemTime) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_row_says_a_file_s_age_and_size_a_link_s_end_and_no_more_of_a_directory() {
+        let now = SystemTime::UNIX_EPOCH + Duration::from_secs(100_000_000);
+        let look = |mode, target: Option<&str>, leads_to| Look {
+            name: "x".into(),
+            mode,
+            len: 1536,
+            modified: Some(now - Duration::from_secs(7200)),
+            others: false,
+            target: target.map(Into::into),
+            leads_to,
+        };
+        let said = |look: &Look| looked(look, now).1;
+        let file = said(&look(0o100_644, None, None));
+        assert_eq!((&*file.age, &*file.size), ("2 hours ago", "1.5k"));
+        assert!(!file.locked && !file.directory && file.word.is_empty());
+        assert!(
+            said(&look(0o100_555, None, None)).locked,
+            "no one may write"
+        );
+        assert!(!said(&look(0o100_464, None, None)).locked, "some may");
+        // Where the system has no such bits, nothing says it is locked.
+        assert!(!said(&look(0, None, None)).locked);
+        let directory = said(&look(0o040_555, None, None));
+        let plain = Looked {
+            bytes: 1536,
+            directory: true,
+            ..Looked::default()
+        };
+        assert_eq!(directory, plain);
+        let mut link = look(0o120_555, Some("../gone"), Some(LeadsTo::Missing));
+        link.others = true;
+        let link = said(&link);
+        assert_eq!((&*link.leads, &*link.age, &*link.size), ("../gone", "", ""));
+        assert_eq!(link.word, "missing · another user's");
+        assert!(!link.locked && !link.directory);
+        let leads = said(&look(0o120_755, Some("src"), Some(LeadsTo::Directory)));
+        assert!(leads.directory && leads.word.is_empty());
+    }
 
     #[test]
     fn an_age_reads_as_marginalia_says_it() {

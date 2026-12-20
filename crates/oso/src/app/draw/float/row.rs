@@ -156,23 +156,30 @@ pub(super) fn candidate_spans<'a>(
     spans
 }
 
-/// The spans of the row of `pieces`, with the spaces between them (ADR 0330).
-fn piece_spans<'a>(pieces: &[Piece<'a>]) -> Vec<Span<'a>> {
+/// A lock's mark after a file's name, which draws as the image a header's does (ADR 0231).
+const LOCK: &str = "%";
+
+/// The spans of the row of `pieces`, with the spaces between them, and which of them is a lock's
+/// mark (ADR 0330).
+fn piece_spans<'a>(pieces: &[Piece<'a>]) -> (Vec<Span<'a>>, Option<usize>) {
     let mut spans = Vec::with_capacity(2 * pieces.len());
-    let mut used = 0;
+    let (mut used, mut lock) = (0, None);
     for piece in pieces {
         push_spaces(&mut spans, piece.column.saturating_sub(used));
+        if piece.tone == Tone::State && piece.text == LOCK {
+            lock = Some(spans.len());
+        }
         spans.push(Span {
             text: piece.text,
             face: match piece.tone {
-                Tone::Name => Face::Float,
+                Tone::Name | Tone::State => Face::Float,
                 Tone::Fact => Face::CompletionAnnotation,
                 Tone::Match => Face::CompletionMatch,
             },
         });
         used = piece.column + cells_of(piece.text);
     }
-    spans
+    (spans, lock)
 }
 
 /// A float's candidate rows shown, as spans; the marks among them drawn as images, each its row
@@ -218,7 +225,9 @@ impl Parts<'_> {
                 let pieces =
                     (picks.as_ref()).and_then(|picks| picks.pieces(candidate, candidates.query()));
                 if let Some(pieces) = pieces {
-                    return piece_spans(&pieces);
+                    let (spans, lock) = piece_spans(&pieces);
+                    marks.extend(lock.filter(|_| !marks_as_text).map(|span| (row, span)));
+                    return spans;
                 }
                 if !marks_as_text && state_mark(candidate, shown.columns, lead) {
                     marks.push((row, 0));
@@ -285,10 +294,10 @@ fn push_text<'a>(spans: &mut Vec<Span<'a>>, text: &'a str, breaks: bool) {
 #[cfg(test)]
 mod tests {
     use oso_core::complete::Candidate;
-    use oso_core::minibuffer::cells_of;
+    use oso_core::minibuffer::{Piece, Tone, cells_of};
     use oso_render::Face;
 
-    use super::{annotation_column, candidate_spans, lead_of};
+    use super::{annotation_column, candidate_spans, lead_of, piece_spans};
 
     /// The row's text, as its spans draw it.
     fn drawn(candidate: &Candidate, columns: usize, column: usize, lead: usize) -> String {
@@ -342,6 +351,25 @@ mod tests {
             (spans[0].text, spans[0].face),
             ("•", Face::CompletionAnnotation)
         );
+    }
+
+    #[test]
+    fn only_a_locks_mark_after_a_name_is_an_image() {
+        let piece = |column, text, tone| Piece { column, text, tone };
+        let locked = [
+            piece(0, "%", Tone::Name),
+            piece(2, "%", Tone::State),
+            piece(5, "%", Tone::Fact),
+        ];
+        let (spans, lock) = piece_spans(&locked);
+        let drawn: String = spans.iter().map(|span| span.text).collect();
+        assert_eq!(drawn, "% %  %");
+        let before: usize = (spans[..lock.unwrap()].iter())
+            .map(|span| span.text.len())
+            .sum();
+        assert_eq!((before, spans[lock.unwrap()].face), (2, Face::Float));
+        let modified = [piece(0, "a", Tone::Name), piece(2, "●", Tone::State)];
+        assert_eq!(piece_spans(&modified).1, None);
     }
 
     #[test]
