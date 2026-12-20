@@ -28,6 +28,7 @@ use super::worktrees::{Flow, keys, terminal};
 /// It draws an empty prompt box (two rules of 20 `─` around `❯ `) at its start, as the TUI does,
 /// so that its start is not taken for one held at a startup screen (ADR 0121, "A start that
 /// shows no prompt, as amended").
+/// It draws a screen in one write, cleared first: between two, oso could read the cleared one.
 pub(super) const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 printf '%s\0' "$(pwd -P)" "$@" > "$dir/tmp.$$"
@@ -48,8 +49,8 @@ while [ ! -f "$dir/go" ]; do
     bridged=1
   fi
   if [ -f "$dir/screen" ]; then
-    printf '\033[2J\033[H'
-    cat "$dir/screen"
+    { printf '\033[2J\033[H'; cat "$dir/screen"; } > "$dir/drawn"
+    cat "$dir/drawn"
     rm -f "$dir/screen"
   fi
   sleep 0.1

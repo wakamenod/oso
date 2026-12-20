@@ -259,8 +259,9 @@ fn sized_below(app: &mut App, session: &str) {
     });
 }
 
-/// Asks `question` with `Q` on the review's first added line.
-fn ask(app: &mut App, question: &str) {
+/// Asks `question` with `Q` on the review's first added line, and gives the state whose echo
+/// says so: the session's turn ends soon, and what says that takes the echo's place.
+fn ask(app: &mut App, question: &str) -> Value {
     app.send_keys("M-< n C-n Q");
     app.wait_for("the question's prompt", |state| {
         super::worktrees::asks(state).is_some_and(|prompt| prompt.starts_with("Ask about this"))
@@ -268,7 +269,7 @@ fn ask(app: &mut App, question: &str) {
     app.send_keys(&format!("{} RET", typing(question)));
     wait_saying(app, "the question asked", |state| {
         echo(state).starts_with("Asked ")
-    });
+    })
 }
 
 #[test]
@@ -284,7 +285,7 @@ fn a_question_goes_to_the_review_s_session_submitted_and_shows_beside_the_review
     });
     show_review(&mut app);
 
-    ask(&mut app, "Why");
+    let state = ask(&mut app, "Why");
     fold_paste(&mut app, &flow, 0, "*claude: repo*");
     let read = submitted(&mut app, &flow, 1);
     assert!(
@@ -296,9 +297,6 @@ fn a_question_goes_to_the_review_s_session_submitted_and_shows_beside_the_review
     assert!(read.contains("Question: Why"), "{read:?}");
 
     // The review stays selected; the session shows in the slot beside it.
-    let state = app.wait_for("the answer beside the review", |state| {
-        echo(state).starts_with("Asked repo")
-    });
     assert_eq!(state["buffer"]["name"], REVIEW, "{state}");
     assert_eq!(
         echo(&state),
@@ -469,11 +467,10 @@ fn a_draft_in_the_box_goes_with_the_question_and_the_echo_says_so() {
     back_to(&mut app, "README.md");
     show_review(&mut app);
 
-    ask(&mut app, "Why");
+    let state = ask(&mut app, "Why");
     fold_paste(&mut app, &flow, 0, "*claude: repo*");
     let read = submitted(&mut app, &flow, 1);
     assert!(read.contains("Question: Why"), "{read:?}");
-    let state = app.wait_for("the echo", |state| echo(state).starts_with("Asked repo"));
     assert_eq!(
         echo(&state),
         "Asked repo: its answer shows beside the review; what its input box held went with it"
@@ -523,7 +520,7 @@ fn in_a_space_questions_and_comments_go_to_its_orchestrator() {
     show_review_in_space(&mut app);
 
     // `Q` goes to the orchestrator, naming the worktree, and its terminal shows in the slot.
-    ask(&mut app, "Why");
+    let state = ask(&mut app, "Why");
     fold_paste(&mut app, &flow, 0, orchestrator);
     let read = submitted(&mut app, &flow, 1);
     let root = fs::canonicalize(&flow.repo).unwrap();
@@ -533,7 +530,7 @@ fn in_a_space_questions_and_comments_go_to_its_orchestrator() {
         "{read:?}"
     );
     assert!(read.contains("Question: Why"), "{read:?}");
-    let state = app.wait_for("asked", |state| echo(state).starts_with("Asked fix-login"));
+    assert!(echo(&state).starts_with("Asked fix-login"), "{state}");
     assert_eq!(state["buffer"]["name"], REVIEW, "{state}");
     assert!(
         shown(&state).iter().any(|name| name == orchestrator),

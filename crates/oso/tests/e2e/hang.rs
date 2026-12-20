@@ -28,6 +28,15 @@ fn has_a_copy(directory: &Path) -> bool {
     })
 }
 
+/// Whether nothing is left in `directory`, or it is gone. Unlike [`read_copies`], it takes a text
+/// alone as not yet gone: a copy's metadata is removed first, then its text.
+fn nothing_left(directory: &Path) -> bool {
+    match std::fs::read_dir(directory) {
+        Ok(mut entries) => entries.next().is_none(),
+        Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
 /// Waits up to [`WAIT`] for `done`.
 fn until(done: impl Fn() -> bool) -> bool {
     let started = Instant::now();
@@ -95,7 +104,7 @@ fn a_hang_writes_copies_that_go_once_the_ui_thread_is_back() {
         "an event from a thread, which ran dev-stall. Please report it."
     );
     assert!(
-        until(|| !has_a_copy(&directory) && read_copies(&directory).is_empty()),
+        until(|| nothing_left(&directory)),
         "the copies of a hang that ended stay"
     );
 
