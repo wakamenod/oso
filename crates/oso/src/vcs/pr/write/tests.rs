@@ -5,6 +5,7 @@
 
 use proptest::prelude::*;
 
+use super::super::status::PullChecks;
 use super::super::{Bucket, Check, Comment, Counts, Listed, PrHead, PrView, Review, State, Thread};
 use super::{PrRow, head_parts, list_text, view_text};
 
@@ -221,12 +222,9 @@ fn an_issue_s_lines_and_a_list_s_name_what_they_show() {
 }
 
 #[test]
-fn a_worktree_s_pull_request_is_one_escaped_line() {
-    let item = Listed {
+fn a_worktree_s_pull_request_is_one_line() {
+    let pull = PullChecks {
         number: 12,
-        title: "t".into(),
-        branch: "b\u{202e}".into(),
-        author: "e".into(),
         draft: false,
         review: Some(Review::Approved),
         counts: Counts {
@@ -234,18 +232,16 @@ fn a_worktree_s_pull_request_is_one_escaped_line() {
             fail: 0,
             pending: 1,
         },
-        url: String::new(),
-        cross: false,
     };
     assert_eq!(
-        super::pull_summary(&item),
+        super::open_summary(&pull),
         "PR #12 open, approved ✓ 3 ✗ 0 ● 1"
     );
-    let draft = Listed {
+    let draft = PullChecks {
         draft: true,
         review: None,
         counts: Counts::default(),
-        ..item
+        ..pull
     };
-    assert_eq!(super::pull_summary(&draft), "PR #12 draft");
+    assert_eq!(super::open_summary(&draft), "PR #12 draft");
 }

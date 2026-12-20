@@ -275,7 +275,7 @@ impl App {
             } => self.worktree_forecast(token, &path, forecast),
             Report::Pulls { token, pulls } => self.worktree_pulls(token, &pulls),
             Report::TreePulls { root, read } => self.tree_pulls(root, read),
-            Report::TreeChecks { root, lines } => self.tree_checks(&root, &lines),
+            Report::TreeChecks { root, checks } => self.tree_checks(&root, &checks),
             Report::TreeFollowed { read } => self.tree_followed(&read),
             Report::PullViewed { token, read } => self.pull_viewed(token, read),
             Report::GithubOf { token, repo } => self.issue_remote_read(token, repo.as_deref()),

@@ -36,7 +36,7 @@ pub const COMMANDS: &[Command] = &[
         name: "space-pulls",
         doc: "List the pull requests the space in front's worktrees opened, in `*pulls: SPACE*`.
 
-Open ones come first, then the others, newest first, each with its branch, the session that worked there (or its worktree's directory, `(gone)` once removed) and its title. What oso kept shows at once; the space's repositories are read again with `gh` if they were not in the last minute. With `C-u`, every open space's, grouped by space. In the list, `RET` and `o` open the pull request at point in the browser area, `w` and `y` copy its address, `v` shows it in `*pr: #N*`, and `g` reads them again.",
+In groups: the open ones, the merged ones that have not landed, and those that landed or were closed, newest first, each with the worst of its checks, its title, its state, the session that worked there (or its worktree's directory, `(gone)` once removed) and its branch. What oso kept shows at once; the space's repositories are read again with `gh` if they were not in the last minute. With `C-u`, every open space's, grouped by space. In the list, `RET` and `o` open the pull request at point in the browser area, `w` and `y` copy its address, `v` shows it in `*pr: #N*`, and `g` reads them again.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: space_pulls,

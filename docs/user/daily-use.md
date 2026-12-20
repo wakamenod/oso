@@ -784,14 +784,17 @@ read a space:
 | `o` | `space-orchestrator-start` | Start the space's orchestrator again, the session you talk to about the work, in the space's directory, with each trusted repository as a working directory. `C-u` makes a space directory that is gone again at its place. |
 | `O` | `space-orchestrator-replace` | Replace the orchestrator by a new one that takes over from it, once it is idle: the old one is stopped and kept as `NAME-was-N`, and the new one is told to read `handoff.md` first. Asks first when there is no `handoff.md`. |
 
-`C-c a p` lists the pull requests the space's worktrees opened, in `*pulls: SPACE*`: open ones
-first, then merged and closed ones, newest first, each with its branch, the session that
-worked there and its title. oso keeps them after the worktree is removed, so the list still
+`C-c a p` lists the pull requests the space's worktrees opened, in `*pulls: SPACE*`, in three
+groups: the open ones, the merged ones that have not landed, and those that landed or were closed,
+the newest first in each. A line has its number, with the repository's name when the space has
+more than one; the worst of its checks (`✗ 2` failed, else `● 1` still run, else `✓ 13`
+passed); its title; its review, the branch it was merged into, or when it ended; the session that
+worked there; and its branch. oso keeps them after the worktree is removed, so the list still
 finds them; the session's name then says `(gone)`. A pull request counts as the space's when
 its head branch is the branch of a linked worktree the space holds; a fork's never does. The
 list shows what oso kept at once and reads the space's repositories again with `gh` if it did
-not in the last minute; its header says when they were read, and why `gh` gave nothing if it
-did. oso also reads them:
+not in the last minute; its header says when they were read, and under it, for each repository
+`gh` gave nothing of, why. oso also reads them:
 
 - when you enter `*Spaces*`;
 - when you open the list of `C-c a v`'s `p`;
@@ -949,9 +952,9 @@ refs as they were, and the row says so.
 
 The space's pull requests are judged the same way, their worktrees gone or not: each read of
 them (`g` in `*Spaces*`, entering the pane, `g` in `*pulls*`, at most once a minute) judges up
-to eight merged ones not yet landed, after the same fetch. `*pulls*` says `landed`, or `merged
-into develop, not landed` with how many minutes ago that was checked. Once landed, a pull
-request stays landed.
+to eight merged ones not yet landed, after the same fetch. `*pulls*` says `landed`, or has
+it under "Merged, not landed", with the branch it is in and how long ago that was checked. Once
+landed, a pull request stays landed.
 
 An agent's `worktree_remove` reaches a worktree of any repository oso trusts, not only its own
 session's; a worktree outside its repository's root only while `*Worktrees*` lists that

@@ -1,7 +1,7 @@
 # 0243. A space's pull requests
 
 - Status: Accepted, amended by 0275 and 0284; "The open list read in two steps, as amended"
-  (2026-12-20)
+  (2026-12-20); "The list by state, as amended" (2026-12-20)
 - Date: 2026-12-06
 
 ## Context
@@ -182,6 +182,9 @@ Real use is a few reads an hour.
 - `?` and the user docs' key table name `o` and `y`.
 
 ### The list: `*pulls: SPACE*`
+
+Its header, its order and its columns are, since 2026-12-20, those of "The list by state, as
+amended". The rest of this section holds.
 
 `space-pulls` (`C-c a p`, the space menu's `p`) shows the space in front's record, newest first,
 open ones on top:
@@ -450,3 +453,58 @@ answer there too. The tree's read is now:
 - **Tests,** with a stand-in `gh`: the list asks for no check and is reported before one is
   answered; a check read that fails or runs out of time leaves what the list found; a row keeps
   its checks until theirs are read; the order, and the 16.
+
+## The list by state, as amended (2026-12-20)
+
+With many pull requests in several repositories the list was hard to read. One row that said
+"merged into release/2026-12-payments, not landed 12-19 07:45, checked 0 min ago" made the state's
+column 79 cells wide for every row, so that at 97 columns no title showed. No row named its repository, and
+nothing set what is open apart from what is done. The author, 2026-12-20, chose from pictures of
+three drafts: by state, one line each, with every done one listed:
+
+```
+payments   3 open, 1 merged but not landed, 2 done   read 10:46
+
+Open
+  api #1284        ● 1  Retry a webhook that timed out                       webhooks           retry-webhooks
+  web-client #431  ✗ 2  Check the address as typed       changes requested   address-form       checkout-form
+  infra #88        ✓ 4  Alarm when the queue grows       review required     alarms             queue-alarms
+
+Merged, not landed   checked 5 min ago
+  web-client #429       The cart no longer loses a line  in develop          cart-race (gone)   cart-race
+
+Landed or closed
+  api #1281             Keep idempotency keys for a day  landed 12-20 06:45  idem-keys (gone)   idem-keys
+  api #1270             Limit refunds to ten a minute    closed 12-18 06:45  rate-limit (gone)  rate-limit
+```
+
+- **Three groups, in this order:** the open ones; the merged ones judged not to have landed (ADR
+  0275); the rest. The newest comes first in each, as before. A group with none is left out. While
+  one of the rest is merged and not judged, their heading is "Merged, landed or closed".
+- **The columns,** lined up over the groups, the first to leave a narrow window last:
+  1. The number. In a space of two or more repositories its repository's name in the space comes
+     before it, as `review-start`'s `p` has it (ADR 0322).
+  2. The worst of its checks alone: `✗ 2` failed, else `● 1` still run, else `✓ 13` passed.
+     `*pr: #N*` (`v`) has all three counts.
+  3. The title, cut to 56 cells.
+  4. The state, where the heading does not say it: the review or `draft`; the branch a merged one
+     is in; `landed` or `closed`, with the day and the time.
+  5. The session, or the worktree's directory, with `(gone)`; or `added by hand`.
+  6. The branch.
+- **The header** counts each group and says when the repositories were last read. Each repository
+  whose last read gave nothing has a line of its own under it:
+  `✗ web-client not read: gh took more than 10 s`.
+- **How old the judgments are** is said once, in the heading of those not landed: the oldest one's.
+  This and the groups replace the row's words ADR 0275 gave `*pulls*`; a row of `*Spaces*` keeps
+  them.
+- **The faces are those of `*Spaces*`,** by ADR 0326's roles: the error's for what failed and for
+  "changes requested", attention's for what has not landed, success's for checks that run or
+  passed and for "approved". What is done is quiet. No face is the only sign: a check has its
+  mark, and a state its word or its heading.
+- **Unchanged:** the keys, what is read and when, `C-u`'s list of every open space, and the
+  escaping of every word from GitHub or a session. A row no longer says when a pull request that
+  has not landed was merged.
+- **Alternatives,** drawn for the author too:
+  - By repository: shorter rows, but what is open is spread over the sections.
+  - Two lines for each that is not done: all of it shows at 60 columns, at twice the height.
+- **Tests:** the groups, the columns and their faces; the header; words of any kind and width.

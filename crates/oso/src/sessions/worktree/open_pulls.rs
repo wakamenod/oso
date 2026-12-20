@@ -7,7 +7,7 @@
 //!
 //! - Every run is `gh pr list` or `gh pr view` by number, bounded as [`super::git`]'s.
 //! - The second step has at most [`MAX_CHECKED`] runs, [`AT_ONCE`] at once, and one time for all
-//!   of them: what it does not reach has no line, and what the list found stays.
+//!   of them: what it does not reach has none, and what the list found stays.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -20,9 +20,8 @@ use super::git::{OpenPull, answered, list_open};
 use crate::git::{Gh, GhRepo, RUN_LIMIT};
 use crate::sessions::list::Worktree;
 use crate::sessions::spaces::pulls::ReadAsked;
-use crate::vcs::pr::status::{CHECKS_FIELDS, read_checks};
-use crate::vcs::pr::write::open_summary;
-use crate::vcs::pr::{Counts, LIGHT_LIST_FIELDS};
+use crate::vcs::pr::LIGHT_LIST_FIELDS;
+use crate::vcs::pr::status::{CHECKS_FIELDS, PullChecks, read_checks};
 
 /// The most pull requests whose review and checks one read asks for.
 pub const MAX_CHECKED: usize = 16;
@@ -41,11 +40,6 @@ const MAX_CHECKS: usize = 1024 * 1024;
 /// Why `gh` gave no answer.
 pub fn light_list(gh: &Gh, repo: &GhRepo, cwd: &Path) -> Result<Vec<OpenPull>, String> {
     list_open(gh, repo, cwd, LIGHT_LIST_FIELDS)
-}
-
-/// The line of `pull` with no review or checks known.
-pub fn plain_line(pull: &OpenPull) -> String {
-    open_summary(pull.number, pull.draft, None, Counts::default())
 }
 
 /// The numbers of `open` whose review and checks are read, at most [`MAX_CHECKED`]: those of the
@@ -75,29 +69,27 @@ pub fn to_check(asked: &ReadAsked, open: &[OpenPull], listed: &[Worktree]) -> Ve
     numbers
 }
 
-/// The line of each pull request of `repo` numbered in `numbers`, with its review and checks,
-/// [`AT_ONCE`] read at once and all of them `within` one time, `gh` run in `cwd`, an empty
-/// private directory. One whose run failed, or that the time left out, has none.
-pub fn checked_lines(
+/// The review and checks of each pull request of `repo` numbered in `numbers`, [`AT_ONCE`] read
+/// at once and all of them `within` one time, `gh` run in `cwd`, an empty private directory. One
+/// whose run failed, or that the time left out, has none.
+pub(crate) fn read_all_checks(
     gh: &Gh,
     repo: &GhRepo,
     numbers: &[u64],
     cwd: &Path,
     within: Duration,
-) -> Vec<(u64, String)> {
+) -> Vec<PullChecks> {
     let end = Instant::now() + within;
     let next = AtomicUsize::new(0);
-    let lines = Mutex::new(Vec::new());
+    let all = Mutex::new(Vec::new());
     let read = || {
         while let Some(&number) = numbers.get(next.fetch_add(1, Ordering::Relaxed)) {
             let left = end.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return;
             }
-            match checked_line(gh, repo, number, cwd, left) {
-                Ok(line) => {
-                    (lines.lock().unwrap_or_else(PoisonError::into_inner)).push((number, line))
-                }
+            match read_one(gh, repo, number, cwd, left) {
+                Ok(checks) => (all.lock().unwrap_or_else(PoisonError::into_inner)).push(checks),
                 Err(why) => log::info!("the checks of #{number} were not read: {why}"),
             }
         }
@@ -112,17 +104,17 @@ pub fn checked_lines(
         }
         read();
     });
-    lines.into_inner().unwrap_or_else(PoisonError::into_inner)
+    all.into_inner().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Pull request `number`'s line, its review and checks read `within` the time left.
-fn checked_line(
+/// Pull request `number`'s review and checks, read `within` the time left.
+fn read_one(
     gh: &Gh,
     repo: &GhRepo,
     number: u64,
     cwd: &Path,
     within: Duration,
-) -> Result<String, String> {
+) -> Result<PullChecks, String> {
     let n = number.to_string();
     let args = [
         "pr",
@@ -134,8 +126,7 @@ fn checked_line(
         CHECKS_FIELDS,
     ];
     let out = answered(gh.run(repo, &args, cwd, MAX_CHECKS, within)?)?;
-    let read = read_checks(&out)
+    read_checks(&out)
         .filter(|read| read.number == number)
-        .ok_or("gh gave an unexpected answer")?;
-    Ok(open_summary(number, read.draft, read.review, read.counts))
+        .ok_or_else(|| "gh gave an unexpected answer".to_owned())
 }

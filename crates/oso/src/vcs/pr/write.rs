@@ -16,7 +16,8 @@ use std::sync::Arc;
 use oso_core::load::LoadSnapshot;
 use oso_core::syntax::{Highlight, Highlights};
 
-use super::{Bucket, Check, Comment, Counts, Listed, PrHead, PrView, Review, State, Thread};
+use super::status::PullChecks;
+use super::{Bucket, Check, Comment, Counts, Listed, PrHead, PrView, State, Thread};
 use crate::git::printable;
 use crate::vcs::layout::write::Out;
 
@@ -96,24 +97,18 @@ pub(crate) fn head_parts(head: &PrHead, tip: Option<&str>) -> Vec<(String, Optio
 }
 
 /// A worktree's pull request as its row shows it (step 5b-2): `PR #12 open, approved ✓ 3 ✗ 0
-/// ● 1`, its words escaped.
-pub(crate) fn pull_summary(item: &Listed) -> String {
-    open_summary(item.number, item.draft, item.review, item.counts)
-}
-
-/// [`pull_summary`]'s line from its parts, as a read by number gives them.
-pub(crate) fn open_summary(
-    number: u64,
-    draft: bool,
-    review: Option<Review>,
-    counts: Counts,
-) -> String {
-    let state = if draft { State::Draft } else { State::Open };
-    let mut line = format!("PR #{number} {}", state.word());
-    if let Some(review) = review {
+/// ● 1`.
+pub(crate) fn open_summary(pull: &PullChecks) -> String {
+    let state = if pull.draft {
+        State::Draft
+    } else {
+        State::Open
+    };
+    let mut line = format!("PR #{} {}", pull.number, state.word());
+    if let Some(review) = pull.review {
         line.push_str(&format!(", {}", review.words()));
     }
-    let counts: String = counts_parts(counts)
+    let counts: String = counts_parts(pull.counts)
         .into_iter()
         .map(|(text, _)| text)
         .collect();

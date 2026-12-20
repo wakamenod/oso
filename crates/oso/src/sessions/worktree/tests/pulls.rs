@@ -15,13 +15,14 @@ use oso_platform::process::Executable;
 
 use super::super::git::{NOT_LOGGED_IN, OpenPull, open_pulls, pull_statuses};
 use super::super::jobs::Report;
-use super::super::open_pulls::{CHECKS_LIMIT, MAX_CHECKED, checked_lines, plain_line, to_check};
+use super::super::open_pulls::{CHECKS_LIMIT, MAX_CHECKED, read_all_checks, to_check};
 use super::Scratch;
 use super::jobs::jobs;
 use crate::git::{Gh, GhRepo};
 use crate::sessions::list::Worktree;
 use crate::sessions::spaces::pulls::ReadAsked;
-use crate::vcs::pr::status::PullState;
+use crate::vcs::pr::status::{PullChecks, PullState};
+use crate::vcs::pr::{Counts, Review};
 
 fn repo() -> GhRepo {
     GhRepo::from_url("https://github.com/o/r.git", None).unwrap()
@@ -105,9 +106,10 @@ fn open(number: u64, branch: &str) -> OpenPull {
     OpenPull {
         number,
         branch: branch.to_owned(),
-        line: String::new(),
         title: String::new(),
         draft: false,
+        review: None,
+        counts: Counts::default(),
     }
 }
 
@@ -130,21 +132,30 @@ fn the_open_list_is_reported_before_any_check_is_read_and_asks_for_none() {
         let Report::TreePulls { read: Ok(read), .. } = next() else {
             panic!("the list comes first");
         };
-        let plain: Vec<&str> = read.open.iter().map(|pull| pull.line.as_str()).collect();
-        assert_eq!(plain, ["PR #8 open", "PR #7 open"]);
+        let plain = |number, pull: &OpenPull| {
+            (pull.number, pull.review, pull.counts) == (number, None, Counts::default())
+        };
+        assert!(
+            plain(8, &read.open[0]) && plain(7, &read.open[1]),
+            "{read:?}"
+        );
         assert_eq!(read.repo, "github.com/o/r");
         fs::write(s.dir.join("gh-two.go"), "").unwrap();
-        // #8's run fails: it has no line, and what the list found of it stands.
-        let Report::TreeChecks { lines, .. } = next() else {
+        // #8's run fails: it has none, and what the list found of it stands.
+        let Report::TreeChecks { checks, .. } = next() else {
             panic!("the checks come second");
         };
-        assert_eq!(
-            lines,
-            [(
-                7,
-                "PR #7 open, approved \u{2713} 1 \u{2717} 0 \u{25cf} 0".to_owned()
-            )]
-        );
+        let counts = Counts {
+            pass: 1,
+            ..Counts::default()
+        };
+        let approved = PullChecks {
+            number: 7,
+            draft: false,
+            review: Some(Review::Approved),
+            counts,
+        };
+        assert_eq!(checks, [approved]);
         assert!(matches!(next(), Report::TreeFollowed { .. }));
     });
     let asked = fs::read_to_string(s.dir.join("gh-two.asked")).unwrap();
@@ -156,18 +167,17 @@ fn the_open_list_is_reported_before_any_check_is_read_and_asks_for_none() {
 }
 
 #[test]
-fn checks_that_run_out_of_time_leave_no_line() {
+fn checks_that_run_out_of_time_are_none() {
     let s = Scratch::new("pull-checks-late");
     // `gh-two.go` never comes: #7's run is killed at the end of the time they have together.
     let gh = gh_in_two_steps(&s);
     let began = Instant::now();
     let within = Duration::from_millis(300);
-    assert!(checked_lines(&gh, &repo(), &[7, 7, 7, 7, 7, 7], &s.hooks, within).is_empty());
+    assert!(read_all_checks(&gh, &repo(), &[7, 7, 7, 7, 7, 7], &s.hooks, within).is_empty());
     assert!(began.elapsed() < CHECKS_LIMIT, "{:?}", began.elapsed());
     // An answer about another pull request is none.
     fs::write(s.dir.join("gh-two.go"), "").unwrap();
-    assert!(checked_lines(&gh, &repo(), &[9], &s.hooks, CHECKS_LIMIT).is_empty());
-    assert_eq!(plain_line(&open(7, "side")), "PR #7 open");
+    assert!(read_all_checks(&gh, &repo(), &[9], &s.hooks, CHECKS_LIMIT).is_empty());
 }
 
 #[test]
