@@ -419,8 +419,10 @@ impl App {
     /// numbers a space's record calls open there, to follow up (ADR 0243), and its merged ones
     /// not known to have landed, to judge (ADR 0275); and whose checks to read first.
     fn pulls_asked(&mut self, root: &Path) -> Option<ReadAsked> {
+        let held = self.held_front_first();
         let asked = self.pulls_due(root).then(|| ReadAsked {
-            held: self.held_front_first(),
+            lacking: self.watch.pulls().lacking(&held),
+            held,
             open: self.watch.pulls().open_numbers(root),
             merged: self.watch.pulls().to_judge(root),
         });

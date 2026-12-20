@@ -122,10 +122,12 @@ pub struct ToJudge {
 /// What a read of a repository's pull requests asks for besides its open list (ADR 0243, ADR
 /// 0275): the numbers the record calls open, to follow up, and its merged ones not known to
 /// have landed, to judge; and the worktrees the open spaces hold, the space in front's first,
-/// whose pull requests' checks are read first.
+/// whose pull requests' checks are read first; and those of them the record knows no open one of,
+/// for which a list cut short is read further.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReadAsked {
     pub held: Vec<PathBuf>,
+    pub lacking: Vec<PathBuf>,
     pub open: Vec<u64>,
     pub merged: Vec<ToJudge>,
 }

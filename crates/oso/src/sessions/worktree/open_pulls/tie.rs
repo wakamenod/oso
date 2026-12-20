@@ -15,7 +15,7 @@
 //! - Only worktrees the open spaces hold are looked at, each on a branch. Nothing is fetched.
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use oso_core::project::same_place;
 
@@ -81,6 +81,39 @@ pub fn read(
             })
         })
         .collect()
+}
+
+/// Whether a worktree of `listed` that the spaces hold has no open pull request: none the record
+/// keeps, as `asked` says, nor one of `open` by its branch's name or by `ties`. One on no branch
+/// or on a main line is not looked at, nor any when git cannot say which those are.
+pub fn lacks_one(
+    repo: &Repo,
+    landing: Option<&[String]>,
+    asked: &ReadAsked,
+    (open, ties): (&[OpenPull], &[Tie]),
+    listed: &[Worktree],
+) -> bool {
+    let tied = |path: &Path| {
+        let mut worktrees = ties.iter().flat_map(|tie| &tie.worktrees);
+        worktrees.any(|tied| same_place(tied, path))
+    };
+    let lacking: Vec<&str> = (listed.iter())
+        .filter(|w| !w.primary && asked.lacking.iter().any(|path| same_place(path, &w.path)))
+        .filter(|w| !tied(&w.path))
+        .filter_map(|w| w.branch.as_deref().map(short))
+        .filter(|branch| !branch.is_empty() && !open.iter().any(|pull| pull.branch == *branch))
+        .collect();
+    if lacking.is_empty() {
+        return false;
+    }
+    let mains = main_lines(repo, landing).unwrap_or_default();
+    // `refs/remotes/REMOTE/BRANCH`
+    let main = |branch: &str| {
+        mains
+            .iter()
+            .any(|name| name.splitn(4, '/').nth(3) == Some(branch))
+    };
+    lacking.iter().any(|branch| !main(branch))
 }
 
 /// A linked worktree an open space holds, on `branch`.

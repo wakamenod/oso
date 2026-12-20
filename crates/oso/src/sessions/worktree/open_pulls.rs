@@ -43,7 +43,26 @@ const MAX_CHECKS: usize = 1024 * 1024;
 ///
 /// Why `gh` gave no answer.
 pub fn light_list(gh: &Gh, repo: &GhRepo, cwd: &Path) -> Result<(Vec<OpenPull>, bool), String> {
-    list_open(gh, repo, cwd, LIGHT_LIST_FIELDS)
+    list_open(gh, repo, cwd, (LIGHT_LIST_FIELDS, false))
+}
+
+/// Adds to `open`, a list that came back full, those of `repo` that the login `gh` uses opened and
+/// that are not in it, as [`light_list`] reads them: whether there were any.
+///
+/// # Errors
+///
+/// Why `gh` gave no answer.
+pub fn add_mine(
+    gh: &Gh,
+    repo: &GhRepo,
+    cwd: &Path,
+    open: &mut Vec<OpenPull>,
+) -> Result<bool, String> {
+    let (mut mine, _) = list_open(gh, repo, cwd, (LIGHT_LIST_FIELDS, true))?;
+    mine.retain(|pull| !open.iter().any(|listed| listed.number == pull.number));
+    let any = !mine.is_empty();
+    open.append(&mut mine);
+    Ok(any)
 }
 
 /// The numbers of `open` whose review and checks are read, at most [`MAX_CHECKED`]: those of the

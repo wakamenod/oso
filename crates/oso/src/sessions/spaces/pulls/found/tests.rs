@@ -144,3 +144,13 @@ fn one_added_by_hand_stays_so_and_is_brought_up_to_date() {
     let kept = first_of(pulls.of_space(&first)).unwrap();
     assert!(kept.by_hand && kept.title == "Pull 7" && kept.read == 6);
 }
+
+#[test]
+fn a_worktree_lacks_one_unless_the_record_knows_an_open_one_of_it() {
+    let mut pulls = SpacePulls::default();
+    let all = [held(1, "a", 10), held(1, "b", 20), held(2, "c", 30)];
+    pulls.listed((REPO, &open(7, "a")), &all, &[], 5);
+    pulls.listed((REPO, &open(8, "b")), &all, &[], 5);
+    pulls.status(REPO, &status(8, "b", PullState::Merged), 6);
+    assert_eq!(pulls.lacking(&paths(&all)), paths(&all[1..]));
+}

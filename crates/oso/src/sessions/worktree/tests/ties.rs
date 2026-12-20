@@ -293,3 +293,73 @@ esac
     };
     assert_eq!(read.ties, tied(7, &w));
 }
+
+/// The numbers each `TreePulls` of a read gave with a tie, and what its stand-in `gh` was asked:
+/// 100 open ones of others, and for `--author @me` #7 of `side` at `made`, or a failure if none.
+fn read_past_the_newest(
+    s: &Scratch,
+    made: Option<&str>,
+    lacking: Vec<PathBuf>,
+) -> (Vec<Vec<Tie>>, String) {
+    let others: Vec<String> = (101..=200)
+        .map(|n| format!(r#"{{"number":{n},"title":"T","headRefName":"b{n}","headRefOid":"{}","isDraft":false,"isCrossRepository":false}}"#, "c".repeat(40)))
+        .collect();
+    let mine = made.map_or_else(
+        || "exit 1".to_owned(),
+        |made| format!(r#"printf '%s' '[{{"number":7,"title":"Side","headRefName":"side","headRefOid":"{made}","isDraft":false,"isCrossRepository":false}}]'"#),
+    );
+    let script = s.dir.join("gh-many");
+    let text = format!(
+        "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$0.asked\"\ncase \"$*\" in\n'pr list '*'--author @me'*) {mine} ;;\n'pr list '*) printf '%s' '[{}]' ;;\n*) exit 1 ;;\nesac\n",
+        others.join(",")
+    );
+    fs::write(&script, text).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let gh = Gh::at(Executable::absolute(&script).unwrap());
+    let asked = ReadAsked {
+        held: lacking.clone(),
+        lacking,
+        ..ReadAsked::default()
+    };
+    let (jobs, _) = jobs(s);
+    let (sent, got) = mpsc::channel();
+    let send = |report| sent.send(report).unwrap();
+    jobs.read_pulls_with(&s.repo(), gh, (&s.root, &asked, &s.tree()), &send);
+    let ties = (got.try_iter())
+        .filter_map(|report| match report {
+            Report::TreePulls { read: Ok(read), .. } => {
+                assert!(read.full && read.open.len() >= 100);
+                Some(read.ties)
+            }
+            _ => None,
+        })
+        .collect();
+    let log = fs::read_to_string(s.dir.join("gh-many.asked")).unwrap();
+    (ties, log)
+}
+
+#[test]
+fn a_full_list_is_read_further_for_a_worktree_with_none() {
+    let s = Scratch::pushing("tie-past");
+    let w = s.linked("work", "main");
+    let made = s.work(&w, "work");
+    let url = ["remote", "set-url", "origin", "https://github.com/o/r.git"];
+    s.git(&url);
+    let mine = |log: &str| log.lines().filter(|l| l.contains("--author @me")).count();
+
+    // The list comes first, then again with the one found.
+    let (ties, log) = read_past_the_newest(&s, Some(&made), vec![w.clone()]);
+    assert_eq!(ties, [Vec::new(), tied(7, &w)]);
+    assert_eq!(mine(&log), 1, "{log}");
+    // A failure leaves the list as it came.
+    let (ties, log) = read_past_the_newest(&s, None, vec![w.clone()]);
+    assert_eq!(ties, [Vec::new()]);
+    assert_eq!(mine(&log), 2, "{log}");
+    // With none lacking, or only one on a main line, it is not asked again.
+    let (ties, log) = read_past_the_newest(&s, Some(&made), Vec::new());
+    assert_eq!((ties.len(), mine(&log)), (1, 2), "{log}");
+    let develop = s.linked("develop", "main");
+    s.git(&["update-ref", "refs/remotes/origin/develop", "develop"]);
+    let (ties, log) = read_past_the_newest(&s, Some(&made), vec![develop]);
+    assert_eq!((ties.len(), mine(&log)), (1, 2), "{log}");
+}

@@ -189,21 +189,36 @@ fn read_pulls(
             });
         }
     };
-    let numbers: Vec<u64> = open.iter().map(|pull| pull.number).collect();
-    let landing = reading.landing_of(repo);
-    let ties = tie::read(repo, (&remote, landing.as_deref()), asked, &open, listed);
-    let check = open_pulls::to_check(asked, &open, &ties, listed);
-    let name = github.as_str().to_owned();
-    send(Report::TreePulls {
-        root: root(),
-        read: Ok(TreeRead {
-            repo: name.clone(),
-            open,
-            full,
-            ties,
-        }),
-    });
     let cwd = repo.hooks();
+    let name = github.as_str().to_owned();
+    let landing = reading.landing_of(repo);
+    let landing = landing.as_deref();
+    let tied = |open: &[git::OpenPull]| tie::read(repo, (&remote, landing), asked, open, listed);
+    let mut read = TreeRead {
+        repo: name.clone(),
+        ties: tied(&open),
+        open,
+        full,
+    };
+    let report = |read: &TreeRead| Report::TreePulls {
+        root: root(),
+        read: Ok(read.clone()),
+    };
+    send(report(&read));
+    // A list cut short may have left out a worktree's: the person's own are asked for too.
+    if full && tie::lacks_one(repo, landing, asked, (&read.open, &read.ties), listed) {
+        match open_pulls::add_mine(&gh, &github, cwd, &mut read.open) {
+            Ok(false) => {}
+            Ok(true) => {
+                read.ties = tied(&read.open);
+                send(report(&read));
+            }
+            Err(why) => log::info!("only the newest open pull requests were read: {why}"),
+        }
+    }
+    let TreeRead { open, ties, .. } = read;
+    let numbers: Vec<u64> = open.iter().map(|pull| pull.number).collect();
+    let check = open_pulls::to_check(asked, &open, &ties, listed);
     let checks = open_pulls::read_all_checks(&gh, &github, &check, cwd, open_pulls::CHECKS_LIMIT);
     send(Report::TreeChecks {
         root: root(),
