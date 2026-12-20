@@ -532,6 +532,7 @@ impl Editor {
         if self.window().buffer() == id {
             self.follow_cursor();
         }
+        self.wrap_views_on(id);
     }
 }
 

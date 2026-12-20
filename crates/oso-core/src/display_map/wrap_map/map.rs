@@ -163,8 +163,7 @@ impl WrapMap {
         self.budget = self.budget.saturating_add(budget).min(COMMAND_BUDGET);
     }
 
-    /// What is left of the command's budget, for tests.
-    #[cfg(test)]
+    /// What is left of the command's budget.
     pub(crate) fn budget_left(&self) -> usize {
         self.budget
     }

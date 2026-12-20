@@ -81,7 +81,6 @@ impl Editor {
         };
         let old_len = buffer.text().len();
         let following = self.following_rows(id);
-        let tiled = self.tiled_index();
         let moved = self.moved_selections(
             id,
             &staged.display(),
@@ -89,12 +88,12 @@ impl Editor {
             staged.changed(),
             Selected::Tail,
         );
-        // The edit spends the wraps' budget where the first window to follow is, but a long
-        // one leaves it all to the rows in view.
+        // The edit spends the wraps' budget where the first window to follow is, or else the first
+        // that shows it, but a long one leaves it all to the rows in view.
         let budget = self.gather_wrap_budget();
-        let first = following
-            .first()
-            .and_then(|&at| self.windows[at].wrap_map_mut());
+        let first = (following.first().copied())
+            .or_else(|| self.tiled_on(id).next())
+            .and_then(|at| self.windows[at].wrap_map_mut());
         match first.filter(|_| text.len() - same <= EDIT_WRAPS) {
             Some(wrap) => wrap.give_budget(budget),
             None => self.wrap_pool = budget,
@@ -124,7 +123,7 @@ impl Editor {
         for index in following {
             self.follow_window(index);
         }
-        self.pass_wrap_budget(tiled);
+        self.wrap_views_on(id);
     }
 
     /// The windows on the native session buffer `id` whose view goes with its cursor as rows
