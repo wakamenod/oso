@@ -3,34 +3,44 @@
 //! the private repository, and fetches and verifies a newer dist, which then waits; `install`
 //! asks about it (step 3). Any other install never looks.
 //!
-//! Must not depend on: other editor state than the messages; the thread only checks and sends.
+//! Must not depend on: the app or the editor; the parent module sends what is found and says it.
 
 use std::path::Path;
 use std::time::SystemTime;
 
-use oso_browser::update::{self, AppError, AppReport};
+use oso_browser::update::{self, AppBuild, AppError, AppReport};
 
-use crate::app::App;
-
-/// What a check of the private repository found, sent to the UI thread.
+/// What a check of the private repository found.
 #[derive(Debug)]
-pub struct AppChecked {
+pub(super) struct AppChecked {
     /// Whether a command asked for it.
-    asked: bool,
-    result: Result<AppReport, AppError>,
+    pub(super) asked: bool,
+    pub(super) result: Result<AppReport, AppError>,
+}
+
+impl AppChecked {
+    /// The verified dist that waits, for the question to offer.
+    pub(super) fn waiting(&self) -> Option<&AppBuild> {
+        self.result.as_ref().ok()?.waiting.as_ref()
+    }
 }
 
 /// Checks for a newer dist, with `browser/` under the state directory: `None` when this oso is
-/// not a dist, which never looks.
-pub(super) fn check(browser: &Path, asked: bool, now: SystemTime) -> Option<AppChecked> {
+/// not a dist, which never looks. `found` is told of a newer dist before it is downloaded.
+pub(super) fn check(
+    browser: &Path,
+    asked: bool,
+    now: SystemTime,
+    found: &dyn Fn(&AppBuild),
+) -> Option<AppChecked> {
     let app = update::own_bundle().filter(|app| update::is_distribution(app))?;
-    let result = update::check_app(browser, &app, now);
+    let result = update::check_app(browser, &app, now, found);
     Some(AppChecked { asked, result })
 }
 
 /// What the UI says of `checked`: each line, and whether it goes to the echo area as well as
 /// `*Messages*`.
-fn said(checked: &AppChecked) -> Vec<(bool, String)> {
+pub(super) fn said(checked: &AppChecked) -> Vec<(bool, String)> {
     let report = match &checked.result {
         Ok(report) => report,
         // A dist without a build number or a team looks for nothing; say so only when asked.
@@ -96,26 +106,6 @@ fn said(checked: &AppChecked) -> Vec<(bool, String)> {
         ));
     }
     said
-}
-
-impl App {
-    /// The updater's thread looked for a newer dist.
-    pub(in crate::app) fn browser_app_checked(&mut self, checked: &AppChecked) {
-        if let Ok(AppReport {
-            waiting: Some(build),
-            ..
-        }) = &checked.result
-        {
-            self.browser.install.offer_app(build.clone());
-        }
-        for (loud, text) in said(checked) {
-            if loud {
-                self.editor.message(text);
-            } else {
-                self.editor.note(text);
-            }
-        }
-    }
 }
 
 #[cfg(test)]

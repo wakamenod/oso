@@ -308,6 +308,20 @@ Each its own pull request:
   question's and the rollback's names. Not tried: a real swap of a signed, notarized dist, which needs the
   author's key, and a window: no session ran the question.
 
+#### As built (what a check says, 2026-12-20)
+
+- One `dist-update-check` looked as if it had to be run twice: it named only CEF, said that CEF
+  was the newest, and then said nothing while a newer dist was downloaded and verified. Now, when
+  asked, it says at once that it looks for a newer oso and a new CEF build, and says when the
+  index lists a dist it goes on to download (`check_app` tells its caller, before the download).
+- The steps run in the same order as before, but what they found is said together at the end,
+  the dist's answer last, as the echo area keeps the last line.
+- One ask waits at a time. A second one starts no check and says that one is running, naming the
+  dist if one is being downloaded. An ask during the daily look is answered by that look in a
+  dist; in any other install it gets its own look after it, as the daily one may not read the
+  token (ADR 0271).
+- The daily look says what it said before, and no progress.
+
 ## Changes to accepted ADRs
 
 - [ADR 0205](0205-developer-id-signing-and-notarization.md), "`just dist` with the browser":

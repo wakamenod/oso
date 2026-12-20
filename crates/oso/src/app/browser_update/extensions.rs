@@ -3,18 +3,16 @@
 //! extensions` names, for the Chromium of the CEF build `oso.app` holds, and the UI says what
 //! came of it. A version fetched loads from the browser's next start.
 //!
-//! Must not depend on: other editor state than the messages; the thread only checks and sends.
+//! Must not depend on: the app or the editor; the parent module sends what is found and says it.
 
 use std::path::Path;
 use std::time::SystemTime;
 
 use oso_browser::extensions;
 
-use super::super::App;
-
-/// What a look at the extensions found, sent to the UI thread.
+/// What a look at the extensions found.
 #[derive(Debug)]
-pub struct ExtensionsChecked {
+pub(super) struct ExtensionsChecked {
     /// Whether `browser-update-check` asked for it.
     pub(super) asked: bool,
     pub(super) result: Result<extensions::Report, String>,
@@ -87,19 +85,6 @@ pub(super) fn said(checked: &ExtensionsChecked) -> Vec<(bool, String)> {
         }
     }
     said
-}
-
-impl App {
-    /// The updater's thread looked at the extensions.
-    pub(in crate::app) fn browser_extensions_checked(&mut self, checked: &ExtensionsChecked) {
-        for (loud, text) in said(checked) {
-            if loud {
-                self.editor.message(text);
-            } else {
-                self.editor.note(text);
-            }
-        }
-    }
 }
 
 #[cfg(test)]

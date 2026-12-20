@@ -378,14 +378,17 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   [ADR 0271](adr/0271-dev-installs-fetch-the-self-built-cef.md)); then it asks the Chrome Web
   Store for new versions of the extensions `[browser] extensions` lists
   (`app/browser_update/extensions.rs`, `oso_browser::extensions::check`, B5a) and keeps those
-  that verify in `browser/extensions/`; the UI thread says what it found in `*Messages*`. In a
-  dist, it then looks for a newer dist (`app/browser_update/app.rs`, `oso_browser::update::check_app`,
+  that verify in `browser/extensions/`. In a dist, it then looks for a newer dist
+  (`app/browser_update/app.rs`, `oso_browser::update::check_app`,
   [ADR 0212](adr/0212-a-dist-updates-itself.md)), also when `dist-update-check` asks: the token
   from the keychain (`oso_platform::keychain`), the index and the zip from the private repository
   with `/usr/bin/curl`'s configuration on its standard input, the app unpacked and checked
   against this process's team (`oso_platform::signature::{own_team, check_notarized_by_team}`)
-  and spctl, and kept waiting in `browser/dist/<N>/`. B7b's question then offers it
-  (`app/browser_update/install/offer.rs`), `update::stage_app` moves it to `oso.app.new`, and
+  and spctl, and kept waiting in `browser/dist/<N>/`. What a look found goes to the UI thread in
+  one message at its end, which says it in `*Messages*`, the dist's answer last; only a dist about
+  to be downloaded is sent before. The UI thread holds whether an ask waits for its answer
+  (`app/browser_update/asks.rs`), so that a second one starts no second check. B7b's question then
+  offers the dist (`app/browser_update/install/offer.rs`), `update::stage_app` moves it to `oso.app.new`, and
   B7b's swap, trial and rollback install it, the note naming it `dist-N`.
   Where an install or the start after a rollback would remove a bundle that a process still
   runs from, a session's host of the build before, `update`'s `aside` keeps it in

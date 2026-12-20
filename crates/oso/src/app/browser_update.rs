@@ -1,8 +1,10 @@
 //! The browser's updater (ADR 0206, step B7) on a thread of its own, `oso-browser-update`: about
 //! once a day, and when `browser-update-check` asks, it runs `oso_browser::update::check` on
 //! `browser/` under the state directory, then looks for new versions of the extensions
-//! (`extensions`, B5), and, in a dist, for a newer dist (`app`, ADR 0212), and sends what it
-//! found to the UI thread, which says it in `*Messages*`.
+//! (`extensions`, B5), and, in a dist, for a newer dist (`app`, ADR 0212). It sends what all of
+//! them found at once, at the end, to the UI thread, which says it in `*Messages*`, a dist's
+//! answer last, as the echo area keeps the last line; only a dist about to be downloaded is sent
+//! before. `asks` holds what the person asked and is not answered yet.
 //! Never on the UI thread: a check waits for curl and tar for minutes. At its start, and after each
 //! check, it also sends what `install` asks the person about.
 //!
@@ -22,12 +24,14 @@ use super::browser::Told;
 use super::{App, UserEvent, Waker};
 
 mod app;
+mod asks;
 mod extensions;
 mod install;
 pub(super) use install::drops;
 
-pub(super) use app::AppChecked;
-pub(super) use extensions::ExtensionsChecked;
+use app::AppChecked;
+use asks::Asks;
+use extensions::ExtensionsChecked;
 pub(super) use install::{BrowserInstall, Event as InstallEvent};
 
 /// How long after start the first look waits, to keep off the start's work.
@@ -43,17 +47,29 @@ const LOUDER_AFTER_DAYS: u64 = 7;
 /// The file whose time says when a check last read the list, in `browser/`.
 const STAMP: &str = "last-check";
 
-/// What a check found, sent to the UI thread.
+/// What a check for a CEF build found.
 #[derive(Debug)]
-pub struct Checked {
+struct Checked {
     /// Whether `browser-update-check` asked for it.
     asked: bool,
     result: Result<Report, String>,
 }
 
+/// What one look found, all of it, sent to the UI thread once it ended.
+#[derive(Debug)]
+pub struct Looked {
+    cef: Checked,
+    /// `None` without a state directory.
+    extensions: Option<ExtensionsChecked>,
+    /// `None` when this oso is not a dist.
+    app: Option<AppChecked>,
+}
+
 /// The updater's thread, as the UI thread holds it.
 pub(super) struct BrowserUpdates {
     asks: mpsc::Sender<()>,
+    /// What was asked of it and is not answered yet.
+    asked: Asks,
     /// Whether the daily look is on, as `[browser] update` says.
     daily: Arc<AtomicBool>,
     /// The extensions `[browser] extensions` names, for the next look (B5).
@@ -69,10 +85,19 @@ pub(super) fn start(waker: &Waker) -> Option<BrowserUpdates> {
     let (waker, on, names) = (waker.clone(), Arc::clone(&daily), Arc::clone(&extensions));
     let started = std::thread::Builder::new()
         .name("oso-browser-update".into())
-        .spawn(move || run(&asked, &on, &names, &waker));
+        .spawn(move || {
+            until_ended(
+                asked,
+                |asked| run(asked, &on, &names, &waker),
+                || {
+                    waker.send(UserEvent::Browser(Told::UpdaterEnded));
+                },
+            );
+        });
     match started {
         Ok(_) => Some(BrowserUpdates {
             asks,
+            asked: Asks::default(),
             daily,
             extensions,
         }),
@@ -81,6 +106,28 @@ pub(super) fn start(waker: &Waker) -> Option<BrowserUpdates> {
             None
         }
     }
+}
+
+/// Calls what it holds when it is dropped, also by a panic.
+struct AtEnd<F: FnMut()>(F);
+
+impl<F: FnMut()> Drop for AtEnd<F> {
+    fn drop(&mut self) {
+        (self.0)();
+    }
+}
+
+/// Runs `run` on `asks`, then calls `ended`, also when `run` panics. `asks` goes first, so that an
+/// ask made once `ended` was heard fails to send, rather than waiting for no one.
+fn until_ended(
+    asks: mpsc::Receiver<()>,
+    run: impl FnOnce(&mpsc::Receiver<()>),
+    ended: impl FnMut(),
+) {
+    let _at_end = AtEnd(ended);
+    // A local made after `_at_end` is dropped before it; a parameter would be after.
+    let asks = asks;
+    run(&asks);
 }
 
 /// The thread: waits for an ask or a wake, and checks when asked or due: CEF, then the
@@ -114,24 +161,23 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>
             continue;
         }
         let result = check(browser.as_deref(), now, asked);
-        // Asks that came during the check are answered by it.
-        while asks.try_recv().is_ok() {}
         failed_at = result.is_err().then_some(now);
         let fetched = result.as_ref().is_ok_and(|r| r.fetched.is_some());
-        if !waker.send(UserEvent::Browser(Told::Update(Checked { asked, result }))) {
-            return;
-        }
+        let mut looked = Looked {
+            cef: Checked { asked, result },
+            extensions: None,
+            app: None,
+        };
         if let Some(browser) = &browser {
             let names = names.lock().unwrap_or_else(PoisonError::into_inner).clone();
-            let found = extensions::check(browser, &names, asked, now);
-            if !waker.send(UserEvent::Browser(Told::Extensions(found))) {
-                return;
-            }
-            if let Some(checked) = app::check(browser, asked, now)
-                && !waker.send(UserEvent::Browser(Told::App(checked)))
-            {
-                return;
-            }
+            looked.extensions = Some(extensions::check(browser, &names, asked, now));
+            looked.app = app::check(browser, asked, now, &|build| {
+                waker.send(UserEvent::Browser(Told::DistFound(build.number)));
+            });
+        }
+        looked.answer(asks);
+        if !waker.send(UserEvent::Browser(Told::Update(Box::new(looked)))) {
+            return;
         }
         if fetched
             && let Some(browser) = &browser
@@ -141,6 +187,34 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>
         {
             return;
         }
+    }
+}
+
+impl Looked {
+    /// Makes a daily look in a dist the answer to an ask that came during it: there it looks as
+    /// an asked one does. Elsewhere the ask stays in `asks` and gets a look of its own, as the
+    /// daily one may not read the token (ADR 0271, decision 7).
+    fn answer(&mut self, asks: &mpsc::Receiver<()>) {
+        if self.cef.asked || self.app.is_none() || asks.try_recv().is_err() {
+            return;
+        }
+        self.cef.asked = true;
+        if let Some(extensions) = &mut self.extensions {
+            extensions.asked = true;
+        }
+        if let Some(app) = &mut self.app {
+            app.asked = true;
+        }
+    }
+
+    /// What the UI says of it: each line, and whether it goes to the echo area as well as
+    /// `*Messages*`. A dist's answer comes last, as the echo area keeps the last: before CEF's,
+    /// it would be covered by "CEF … is the newest", which reads as the answer.
+    fn said(&self) -> Vec<(bool, String)> {
+        let mut lines = said(&self.cef);
+        lines.extend(self.extensions.iter().flat_map(extensions::said));
+        lines.extend(self.app.iter().flat_map(app::said));
+        lines
     }
 }
 
@@ -283,10 +357,10 @@ fn said(checked: &Checked) -> Vec<(bool, String)> {
 }
 
 impl App {
-    /// After each event: asks the updater for a check if a command `asked`, and tells it
-    /// whether `[browser] update` keeps the daily look on.
+    /// After each event: asks the updater for a check if a command `asked`, unless one it asked
+    /// for still runs, saying so, and tells it whether `[browser] update` keeps the daily look on.
     pub(super) fn sync_browser_update(&mut self, asked: bool) {
-        let Some(updates) = &self.browser.updates else {
+        let Some(updates) = &mut self.browser.updates else {
             if asked {
                 self.editor
                     .message("Browser: the updater is not running; the log says why");
@@ -301,14 +375,46 @@ impl App {
             *kept = names.to_vec();
         }
         drop(kept);
-        if asked && updates.asks.send(()).is_err() {
+        if !asked {
+            return;
+        }
+        let (said, send) = updates.asked.ask(self.browser.install.in_dist());
+        if send && updates.asks.send(()).is_err() {
+            updates.asked.stopped();
             self.editor.message("Browser: the updater has stopped");
+        } else {
+            self.editor.message(said);
         }
     }
 
-    /// The updater's thread found `checked`.
-    pub(super) fn browser_update_checked(&mut self, checked: &Checked) {
-        for (loud, text) in said(checked) {
+    /// The updater's thread is about to download and verify the dist `number`.
+    pub(super) fn browser_dist_found(&mut self, number: u32) {
+        if let Some(updates) = &mut self.browser.updates
+            && let Some(said) = updates.asked.found(number)
+        {
+            self.editor.message(said);
+        }
+    }
+
+    /// The updater's thread ended while oso runs, as by a panic.
+    pub(super) fn browser_updater_ended(&mut self) {
+        if let Some(updates) = &mut self.browser.updates
+            && updates.asked.stopped()
+        {
+            self.editor
+                .message("Browser: the updater stopped before its check ended; the log says why");
+        }
+    }
+
+    /// The updater's thread ended a look.
+    pub(super) fn browser_update_checked(&mut self, looked: &Looked) {
+        if let Some(updates) = &mut self.browser.updates {
+            updates.asked.ended(looked.cef.asked);
+        }
+        if let Some(build) = looked.app.as_ref().and_then(AppChecked::waiting) {
+            self.browser.install.offer_app(build.clone());
+        }
+        for (loud, text) in looked.said() {
             if loud {
                 self.editor.message(text);
             } else {

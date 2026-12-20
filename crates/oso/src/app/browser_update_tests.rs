@@ -2,11 +2,15 @@
 //!
 //! Must not depend on: the network or the state directory; these run on values alone.
 
+use std::sync::mpsc;
 use std::time::{Duration, SystemTime};
 
-use oso_browser::update::Report;
+use oso_browser::extensions;
+use oso_browser::update::{AppReport, Report};
 
-use super::{Checked, DAILY, RETRY, due, said};
+use super::app::AppChecked;
+use super::extensions::ExtensionsChecked;
+use super::{Checked, DAILY, Looked, RETRY, due, said, until_ended};
 
 fn at(hours: u64) -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000 + hours * 3600)
@@ -206,4 +210,90 @@ fn a_self_built_build_not_fetched_an_expired_line_and_the_token_s_days_are_said(
         [(false, line.to_owned())]
     );
     assert!(said(&checked(false, expired(7)))[0].0);
+}
+
+/// A look that found nothing new, in a dist or not.
+fn looked(asked: bool, dist: bool) -> Looked {
+    let report = Report {
+        kept: Some("158.0.6".to_owned()),
+        whole_app: dist,
+        ..Report::default()
+    };
+    Looked {
+        cef: checked(asked, report),
+        extensions: Some(ExtensionsChecked {
+            asked,
+            result: Ok(extensions::Report {
+                failed: vec!["1Password: no answer".to_owned()],
+                ..extensions::Report::default()
+            }),
+        }),
+        app: dist.then(|| AppChecked {
+            asked,
+            result: Ok(AppReport {
+                own: 8,
+                ..AppReport::default()
+            }),
+        }),
+    }
+}
+
+/// The lines of an asked look that found nothing new in dist-8.
+fn answered() -> [(bool, String); 3] {
+    [
+        "Browser: CEF 158.0.6 is the newest build for this oso",
+        "Browser: an extension's update failed: 1Password: no answer",
+        "oso: this oso, dist-8, is the newest",
+    ]
+    .map(|line| (true, line.to_owned()))
+}
+
+#[test]
+fn a_dist_s_answer_is_said_last_as_the_echo_area_keeps_it() {
+    assert_eq!(looked(true, true).said(), answered());
+}
+
+#[test]
+fn an_ask_during_a_dist_s_daily_look_is_answered_by_it() {
+    let (ask, asks) = mpsc::channel();
+    let mut daily = looked(false, true);
+    daily.answer(&asks);
+    assert!(!daily.cef.asked);
+    assert!(daily.said().iter().all(|(loud, _)| !loud), "still quiet");
+    ask.send(()).unwrap();
+    daily.answer(&asks);
+    assert_eq!(daily.said(), answered());
+    assert!(asks.try_recv().is_err(), "answered: no second look");
+}
+
+#[test]
+fn an_ask_that_a_look_does_not_answer_stays_for_the_next() {
+    let (ask, asks) = mpsc::channel();
+    ask.send(()).unwrap();
+    // Not a dist: the daily look may not read the token.
+    let mut daily = looked(false, false);
+    daily.answer(&asks);
+    assert!(!daily.cef.asked);
+    assert!(asks.try_recv().is_ok());
+    // A look that was itself asked for takes no other ask.
+    ask.send(()).unwrap();
+    looked(true, true).answer(&asks);
+    assert!(asks.try_recv().is_ok());
+}
+
+#[test]
+fn a_thread_that_panics_says_that_it_ended_once_no_ask_can_reach_it() {
+    let (ask, asks) = mpsc::channel();
+    let (ended, heard) = mpsc::channel();
+    let asking = ask.clone();
+    let thread = std::thread::spawn(move || {
+        until_ended(
+            asks,
+            |_| panic!("a check that panics, for the test"),
+            move || ended.send(asking.send(()).is_err()).unwrap(),
+        );
+    });
+    assert!(thread.join().is_err());
+    assert_eq!(heard.recv(), Ok(true));
+    assert!(ask.send(()).is_err());
 }
