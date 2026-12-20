@@ -48,8 +48,17 @@ pub(super) fn clock(editor: &Editor) -> Option<Clock> {
     editor.utc_offset().map(now)
 }
 
+/// The time `at`, in the time zone `clock` is in.
+pub(super) fn at(at: SystemTime, clock: Clock) -> Clock {
+    read(at, clock.offset)
+}
+
 fn now(offset: i32) -> Clock {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    read(SystemTime::now(), offset)
+}
+
+fn read(at: SystemTime, offset: i32) -> Clock {
+    let since = at.duration_since(UNIX_EPOCH);
     Clock {
         now: since.map_or(0, |since| {
             i64::try_from(since.as_secs()).unwrap_or(i64::MAX)

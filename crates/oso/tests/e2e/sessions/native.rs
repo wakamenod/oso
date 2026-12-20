@@ -666,6 +666,8 @@ mod hosted_send_while_attaching;
 #[cfg(target_os = "macos")]
 mod hosted_skew;
 #[cfg(target_os = "macos")]
+mod hosted_told_once;
+#[cfg(target_os = "macos")]
 mod hosted_two_osos;
 mod image;
 mod interrupt;

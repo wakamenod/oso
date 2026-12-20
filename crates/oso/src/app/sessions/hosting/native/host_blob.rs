@@ -4,8 +4,8 @@
 //!
 //! Must not depend on: the stream's threads; it reads the app's own state and sends one frame.
 //!
-//! - It is said as the session starts, as each turn starts and ends, and as the session's
-//!   bridge is let in (step 7a-2): the oso that attaches the host after a crash restores the
+//! - It is said as the session starts, as each turn starts and ends, as a turn's end is told and
+//!   seen (`told`), and as the session's bridge is let in (step 7a-2): the oso that attaches the host after a crash restores the
 //!   binding the bridge took here, as a restart does. With none restored, its bridge is asked
 //!   about as another agent: a native session's channel slot is tied to its permission slot,
 //!   which the bridge took as it started, from this oso.
@@ -50,6 +50,7 @@ impl App {
             bridge: carried_bridge(running_child(&session.run), session.bridge_bound),
             turn: (native.composing.turn_since)
                 .and_then(|since| SystemTime::now().checked_sub(since.elapsed())),
+            ended: self.told_end(key),
         };
         if let Some(blob) = host_blob::write(&blob) {
             stream.keep_in_host(blob);

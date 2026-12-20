@@ -292,6 +292,8 @@ pub struct Hunk {
 /// What `result` says of a turn.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TurnResult {
+    /// Its line's id, whole, as a host's blob names it; none for one longer than a blob keeps.
+    pub uuid: Option<String>,
     /// `success`, `error_during_execution`, `error_max_turns` and the like.
     pub subtype: String,
     pub error: bool,

@@ -11,6 +11,7 @@ use super::{
     Assistant, Block, BlockKind, Hunk, MAX_DIFF_BYTES, MAX_DIFF_LINES, MAX_TEXT, PartKind, Partial,
     RateLimit, ToolResult, TurnResult, User, capped, name, string, text,
 };
+use crate::carry::host_blob::MAX_RESULT;
 
 pub(super) fn partial(object: &Map<String, Value>) -> Option<Partial> {
     let event = object.get("event")?.as_object()?;
@@ -325,6 +326,9 @@ fn patch(result: Option<&Value>) -> Vec<Hunk> {
 
 pub(super) fn result(object: &Map<String, Value>) -> TurnResult {
     TurnResult {
+        uuid: (object.get("uuid").and_then(Value::as_str))
+            .filter(|uuid| !uuid.is_empty() && uuid.len() <= MAX_RESULT)
+            .map(str::to_owned),
         subtype: string(object, "subtype"),
         error: object
             .get("is_error")

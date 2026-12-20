@@ -316,6 +316,23 @@ fn dropping_clears_everything_waiting() {
     assert_eq!(wakes.next(FREE, Instant::now()), Next::Nothing);
 }
 
+/// A worker's end waits, listed or waking, until the wake takes it or the person drops it.
+#[test]
+fn a_workers_end_waits_until_it_goes_or_is_dropped() {
+    let now = Instant::now();
+    let mut wakes = Wakes::default();
+    assert!(!wakes.waits_for(&id(1)));
+    wakes.ended(ended(1, "a"), Rule::Quiet, false);
+    assert!(wakes.waits_for(&id(1)) && !wakes.waits_for(&id(2)));
+    wakes.ended(ended(2, "b"), Rule::End, false);
+    assert!(wakes.take(now).is_some());
+    assert!(!wakes.waits_for(&id(1)) && !wakes.waits_for(&id(2)));
+    wakes.ended(ended(1, "a"), Rule::End, false);
+    assert!(wakes.waits_for(&id(1)));
+    wakes.drop_waiting();
+    assert!(!wakes.waits_for(&id(1)));
+}
+
 #[test]
 fn it_says_whose_ends_it_holds() {
     let mut wakes = Wakes::default();

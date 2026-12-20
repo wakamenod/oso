@@ -5,9 +5,10 @@
 //! Must not depend on: `app` or a process; these are values.
 //!
 //! - JSON, at most [`MAX_BLOB`] bytes: `{"v": 1, "oso": PID, "session": {"id", "name", "mode",
-//!   "model", "effort", "remote"}, "bridge": {"pid", "started"}, "turn": {"started"}}`, the
-//!   session as a restart's resume says it (`natives`), the bridge as a carried one's
-//!   (`terminals`), times in microseconds since the Unix epoch.
+//!   "model", "effort", "remote"}, "bridge": {"pid", "started"}, "turn": {"started"},
+//!   "ended": {"result", "at", "unseen"}}`, the session as a restart's resume says it
+//!   (`natives`), the bridge as a carried one's (`terminals`), the last turn's end told already
+//!   by its `result`'s uuid, times in microseconds since the Unix epoch.
 //! - Additive, as the host's wire: a key this build does not know is passed over, a newer `v`
 //!   read for the keys it knows. A field that does not read is left out alone; a blob that is
 //!   not a JSON object reads as one that says nothing. The stream's own word wins over what the
@@ -27,6 +28,21 @@ const VERSION: u64 = 1;
 /// The longest session name a blob keeps.
 const MAX_NAME: usize = 256;
 
+/// The longest uuid of a `result` a blob keeps.
+pub const MAX_RESULT: usize = 64;
+
+/// A turn's end that the oso that wrote the blob told whoever it was for: the next one tells it
+/// to no one again ("An end already told, as amended").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ToldEnd {
+    /// The uuid of the turn's `result`.
+    pub result: String,
+    /// When it ended.
+    pub at: SystemTime,
+    /// The person has not seen it: the session is done, or to review.
+    pub unseen: bool,
+}
+
 /// What a blob says; each part `None` where it does not say, or did not read.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HostBlob {
@@ -38,6 +54,8 @@ pub struct HostBlob {
     pub bridge: Option<CarriedBridge>,
     /// When the turn under way started.
     pub turn: Option<SystemTime>,
+    /// The last turn's end told already.
+    pub ended: Option<ToldEnd>,
 }
 
 /// The blob's bytes, `None` if they would pass [`MAX_BLOB`].
@@ -61,6 +79,11 @@ pub fn write(blob: &HostBlob) -> Option<Vec<u8>> {
     }
     if let Some(started) = blob.turn.and_then(micros) {
         value["turn"] = json!({ "started": started });
+    }
+    if let Some(end) = blob.ended.as_ref().filter(|end| fits(&end.result))
+        && let Some(at) = micros(end.at)
+    {
+        value["ended"] = json!({ "result": end.result, "at": at, "unseen": end.unseen });
     }
     let bytes = serde_json::to_vec(&value).ok()?;
     (bytes.len() <= MAX_BLOB).then_some(bytes)
@@ -93,8 +116,29 @@ pub fn read(bytes: &[u8]) -> HostBlob {
             .and_then(|bridge| parse_bridge(bridge).ok()),
         turn: (blob.get("turn").and_then(Value::as_object))
             .and_then(|turn| turn.get("started")?.as_u64())
-            .and_then(|at| SystemTime::UNIX_EPOCH.checked_add(Duration::from_micros(at))),
+            .and_then(time),
+        ended: (blob.get("ended").and_then(Value::as_object)).and_then(ended),
     }
+}
+
+/// The end told already that `ended` says, whole: one with a part that does not read says none,
+/// and its end is told again.
+fn ended(ended: &Map<String, Value>) -> Option<ToldEnd> {
+    let result = ended.get("result")?.as_str()?;
+    Some(ToldEnd {
+        result: fits(result).then(|| result.to_owned())?,
+        at: time(ended.get("at")?.as_u64()?)?,
+        unseen: ended.get("unseen")?.as_bool()?,
+    })
+}
+
+/// Whether `uuid` is one a blob keeps.
+fn fits(uuid: &str) -> bool {
+    !uuid.is_empty() && uuid.len() <= MAX_RESULT
+}
+
+fn time(micros: u64) -> Option<SystemTime> {
+    SystemTime::UNIX_EPOCH.checked_add(Duration::from_micros(micros))
 }
 
 fn name(session: &Map<String, Value>) -> Option<String> {

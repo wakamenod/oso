@@ -87,6 +87,8 @@ mod stopped;
 mod suggesting;
 mod switching;
 mod todo;
+mod told;
+mod tracker;
 mod usage_view;
 mod visit;
 mod wakes;
@@ -128,7 +130,7 @@ use crate::sessions::native::turns;
 use crate::sessions::native::wire::Event;
 use crate::sessions::start::connect::Settled;
 use crate::sessions::start::{Ready, Started};
-use crate::sessions::state::Target;
+use crate::sessions::state::{Begun, Target};
 use crate::sessions::stream::{Out, Stream};
 use crate::sessions::worker::{Job, SessionKey};
 
@@ -234,6 +236,8 @@ struct Native {
     status: status::StatusState,
     /// Its to-do list and strip (part 3e).
     todo: todo::TodoStrip,
+    /// Its turns' ends its host is told are told (ADR 0312).
+    told: told::Told,
     /// Its last turn ended out of the person's sight, and no recap said so yet (part 3f).
     unseen: bool,
     /// Its permission mode, as the CLI says it, and the person's switch of it (part 3b), and
@@ -403,13 +407,12 @@ impl App {
             "Started native session {name} in {}",
             directory.display()
         ));
-        if let Some(worker) = &self.sessions {
-            worker.send(Job::StartStream(key, None));
-        }
+        self.start_tracker(key, Begun::Idle);
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return false;
         };
         native.stream = Some(stream);
+        native.told = told::Told::default();
         // Its first message was written: it is being sent.
         self.editor.refill_wraps();
         let sent = sending::sync(&mut self.editor, native);
@@ -503,10 +506,12 @@ impl App {
     fn native_events(&mut self, key: SessionKey, events: Vec<Event>) {
         let seen = self.native_in_front(key);
         let resumable = !self.native_resume_held(key);
-        let Some(native) = self.hosting.natives.map.get_mut(&key) else {
+        let natives = &mut self.hosting.natives;
+        let mut retold = natives.resuming.attaching.retold(key);
+        let Some(native) = natives.map.get_mut(&key) else {
             return;
         };
-        native.rows.set_clock(note::clock(&self.editor));
+        let clock = note::clock(&self.editor);
         let mut changes = Changes::default();
         let mut targets = Vec::new();
         let mut todo = false;
@@ -518,9 +523,8 @@ impl App {
         let (marked, mut stray) = (native.remote.mark(), None);
         let mut follows = Vec::new();
         for mut event in events {
-            wakes::watch_turn(native, &event);
+            let new = told::watch(native, retold.as_deref_mut(), &event, (seen, clock));
             suggested |= suggesting::suggestion_event(native, &event);
-            recap::recap_event(native, &event, seen);
             noted |= control::control_event(native, &mut event, &mut follows, resumable);
             noted |= mode::mode_event(native, &event);
             stray = native.mode.take_stray_row().or(stray);
@@ -530,7 +534,7 @@ impl App {
             for change in slash::commands_event(native, &mut event) {
                 changes.add(change);
             }
-            if let Some(target) = turns::target(&event) {
+            if let Some(target) = turns::target(&event).filter(|_| new) {
                 native.composing.stream_turn(key, &target);
                 targets.push(target);
             }
@@ -584,13 +588,6 @@ impl App {
         }
         // A call the session asks about may have shown.
         self.sync_permissions();
-    }
-
-    /// Gives the sessions worker `target` for native session `key`, as its stream says it.
-    fn tell_tracker(&self, key: SessionKey, target: Target) {
-        if let Some(worker) = &self.sessions {
-            worker.send(Job::Stream(key, target));
-        }
     }
 }
 

@@ -11,7 +11,8 @@ use std::time::{Duration, SystemTime};
 use oso_session_host::wire::End;
 
 use super::super::adopt::CARRIED;
-use super::{Replaying, kept_running};
+use super::super::told::Told;
+use super::{Replaying, again, credible, kept_running};
 use crate::app::App;
 use crate::carry::host_blob;
 use crate::carry::native_carried::{NativeCarried, Turn};
@@ -198,6 +199,16 @@ impl App {
             true => CARRIED.to_owned(),
             false => kept_running(found.orphaned),
         };
+        let told = credible(blob.ended, found.claude_started, SystemTime::now());
+        let attaching = &mut self.hosting.natives.resuming.attaching;
+        match again(told.as_ref(), &found.results) {
+            Some(again) => _ = attaching.retold.insert(key, again),
+            None => _ = attaching.retold.remove(&key),
+        }
+        let waits = self.wake_waits_for(key);
+        if let Some(native) = self.hosting.natives.map.get_mut(&key) {
+            native.told = Told::taken_over(told, waits);
+        }
         let Some(past) = self.taking_over(key, &entry, &note, [None, None], Vec::new()) else {
             found.stream.kill();
             return None;

@@ -67,9 +67,11 @@ pub(super) struct Turn {
 }
 
 /// Gives `native`'s turn `event`, before its rows take it: the end it says waits to be kept,
-/// unless the person's interrupt caused it (ADR 0302, section 1).
-pub(super) fn watch_turn(native: &mut Native, event: &Event) {
+/// unless the person's interrupt caused it (ADR 0302, section 1), or the oso before told it, as
+/// it is not `new`.
+pub(super) fn watch_turn(native: &mut Native, event: &Event, new: bool) {
     if let Some(end) = native.turn.watch.event(event)
+        && new
         && !native.interrupt.interrupting()
     {
         native.turn.ends.push(end);
@@ -77,9 +79,20 @@ pub(super) fn watch_turn(native: &mut Native, event: &Event) {
 }
 
 impl App {
+    /// Whether an end of native session `key` waits in this oso to wake its orchestrator, or
+    /// to be told with the next wake.
+    pub(super) fn wake_waits_for(&self, key: SessionKey) -> bool {
+        let natives = &self.hosting.natives;
+        let unkept = (natives.map.get(&key)).is_some_and(|native| !native.turn.ends.is_empty());
+        unkept
+            || (self.hosting.table().get(key)).is_some_and(|worker| {
+                (natives.waking.spaces.values()).any(|wakes| wakes.waits_for(&worker.id))
+            })
+    }
+
     /// The native sessions' turn ends since the last look are kept: a worker's for its space's
     /// orchestrator.
-    fn keep_turn_ends(&mut self) {
+    pub(in crate::app) fn keep_turn_ends(&mut self) {
         let ended: Vec<(SessionKey, Vec<TurnEnd>)> = (self.hosting.natives.map.iter_mut())
             .filter(|(_, native)| !native.turn.ends.is_empty())
             .map(|(key, native)| (*key, std::mem::take(&mut native.turn.ends)))

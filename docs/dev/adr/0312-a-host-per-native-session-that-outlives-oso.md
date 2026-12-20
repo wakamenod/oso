@@ -11,7 +11,8 @@
   unless set (2026-12-15); "A send while a session is being attached" extended to a session a
   restart carries with its pipes or resumes (2026-12-15); "A reader on its own end, as amended"
   (2026-12-18); "A host that cannot be verified, as amended" (2026-12-19); "The hosts looked at
-  before a restart, as amended" planned (2026-12-19) and built (2026-12-20)
+  before a restart, as amended" planned (2026-12-19) and built (2026-12-20); "An end already
+  told, as amended" (2026-12-20)
 - Date: 2026-12-13
 
 ## Context
@@ -131,7 +132,8 @@ start, replays what it missed, and the session goes on as after `oso-restart`.
 - **Standard error:** the last 64 KiB, never pinned.
 - **The metadata blob** holds what oso needs back that no line says: the session's id and
   display name, the mode, model and effort as oso last knew them, the bridge's binding (ADR
-  0121's slot, `{pid, started}`), the turn's start, and the id of the oso that started the
+  0121's slot, `{pid, started}`), the turn's start, the last turn's end already told ("An end
+  already told, as amended"), and the id of the oso that started the
   session (for the follows record, section 7). The reader validates it as `native_carried`'s
   entries are validated, and the stream's own word wins: a mode the stream says is taken over a
   blob's, and never one that asks less (ADR 0281, section 7).
@@ -1292,6 +1294,41 @@ with the new oso, is found while this oso still has it.
   only those sessions; `C-g`. End to end, with oso and its host copied to a scratch directory, so
   that the host's file is really replaced: two sessions, of which one goes over as it runs and one
   is resumed; a turn under way; background work, stayed and then asked.
+
+## An end already told, as amended
+
+Amended on 2026-12-20, after a worker's old end woke its orchestrator again at each restart.
+
+- **What was found.** A host keeps the last turn whole, from its floor, and replays it at each
+  attach, also when it ended long before. The new oso drops the messages its transcript has, but
+  read the turn's `result` as an end of now. So after each `oso-restart` an idle session became
+  done, or to review, since the restart, and its orchestrator was woken again for a turn it had
+  been told of (ADR 0302).
+- **The floor stays.** Moving it past a turn that ended would lose what the transcript does not
+  have yet, and an end that came while no oso was attached.
+- **Now the blob names the last end told:** `"ended": {"result", "at", "unseen"}`, the uuid of
+  the turn's `result` line, when it ended, and whether nobody has seen it. The next oso draws the
+  replay as before, up to and including that very `result`, but takes no state, wake or recap
+  from it. The session is idle, or done since `at` if it was unseen; whether it is to review is
+  looked for again. A turn the blob says is under way goes on instead. What comes after that
+  `result` is new.
+- **When an end is named.** Only once no wake of its worker waits in this oso: it went, the
+  person dropped it, or its rule keeps none. Until then the end before it stays named. A
+  restart's state carries the wakes that wait (ADR 0302, section 8), so as it is exported the
+  last end is named too; a restart that stays takes that back, and the new oso takes it back
+  while the wake it was given waits.
+- **What the blob says is not trusted** beyond this. A field that does not read, an id that is
+  empty or over 64 bytes, or a time before its process started or to come leaves the whole
+  `ended` out. So does a `result` that is not in the replay, or is there twice. Then every end is
+  told, as before.
+- **Other versions.** The key is additive: an older oso passes over it and tells the end again,
+  and a blob without it reads as before.
+- **What stays.** The first restart into this change tells each last end once more, as the older
+  oso's blob names none. A `result` with no uuid is told again each time. oso tells the host
+  right after the wake goes: a crash in the milliseconds between tells that end again, and one
+  before the orchestrator's process has read the message may lose it, as any message just sent.
+- **Code.** `app/sessions/hosting/native/told.rs` says which end is named, `attached.rs` finds it
+  in the replay, and `sessions/state.rs` starts a session done. Flows: `hosted_told_once`.
 
 ## Changes to accepted ADRs
 

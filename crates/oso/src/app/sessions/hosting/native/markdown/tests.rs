@@ -103,6 +103,7 @@ pub(in crate::app::sessions::hosting::native) fn native(buffer: BufferId) -> Nat
         markdown: Marks::default(),
         status: Default::default(),
         todo: super::super::todo::TodoStrip::default(),
+        told: Default::default(),
         unseen: false,
         mode: Default::default(),
         choice: Default::default(),

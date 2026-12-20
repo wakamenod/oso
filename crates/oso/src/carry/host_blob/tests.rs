@@ -6,12 +6,13 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::json;
 
-use super::{HostBlob, MAX_BLOB, read, write};
+use super::{HostBlob, MAX_BLOB, MAX_RESULT, ToldEnd, read, write};
 use crate::carry::natives::NativeResume;
 use crate::carry::terminals::CarriedBridge;
 use crate::channel::protocol::mode::PermissionMode;
 
 const SESSION: &str = "0123abcd-0123-4567-89ab-0123456789ab";
+const RESULT: &str = "4567cdef-0123-4567-89ab-0123456789ab";
 
 fn at(micros: u64) -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_micros(micros)
@@ -33,6 +34,15 @@ fn whole() -> HostBlob {
             started: at(1_700_000_001_000_000),
         }),
         turn: Some(at(1_700_000_002_000_000)),
+        ended: Some(told(RESULT)),
+    }
+}
+
+fn told(result: &str) -> ToldEnd {
+    ToldEnd {
+        result: result.to_owned(),
+        at: at(1_700_000_001_500_000),
+        unseen: true,
     }
 }
 
@@ -60,8 +70,66 @@ fn a_blob_says_what_it_holds_in_its_keys() {
             },
             "bridge": { "pid": 4301, "started": 1_700_000_001_000_000_u64 },
             "turn": { "started": 1_700_000_002_000_000_u64 },
+            "ended": { "result": RESULT, "at": 1_700_000_001_500_000_u64, "unseen": true },
         })
     );
+}
+
+/// An older oso's blob names no end told, so every one is told; and this one's says the rest as
+/// an older oso, which passes over the key, reads it.
+#[test]
+fn an_older_blob_and_an_older_reader_know_no_end_told() {
+    let newer: serde_json::Value = serde_json::from_slice(&write(&whole()).unwrap()).unwrap();
+    let mut older = newer.clone();
+    older.as_object_mut().unwrap().remove("ended");
+    let read_older = read(&serde_json::to_vec(&older).unwrap());
+    let without = HostBlob {
+        ended: None,
+        ..whole()
+    };
+    assert_eq!(read_older, without);
+    let rest: serde_json::Value = serde_json::from_slice(&write(&without).unwrap()).unwrap();
+    assert_eq!(rest, older, "no other key changed");
+    assert_eq!(newer["v"], 1, "an older reader reads version 1");
+}
+
+/// An end told whose parts do not all read, or whose id is none or longer than a blob keeps, is
+/// not one; the rest of the blob reads.
+#[test]
+fn an_end_told_that_does_not_read_is_none() {
+    let long = "r".repeat(MAX_RESULT + 1);
+    let time = 1_700_000_001_500_000_u64;
+    let bad = [
+        json!(null),
+        json!("r1"),
+        json!({}),
+        json!({ "result": "r1", "at": time }),
+        json!({ "result": "r1", "unseen": true }),
+        json!({ "at": time, "unseen": true }),
+        json!({ "result": "", "at": time, "unseen": true }),
+        json!({ "result": long, "at": time, "unseen": true }),
+        json!({ "result": 7, "at": time, "unseen": true }),
+        json!({ "result": "r1", "at": -1, "unseen": true }),
+        json!({ "result": "r1", "at": 1.5, "unseen": true }),
+        json!({ "result": "r1", "at": time, "unseen": "yes" }),
+    ];
+    for ended in bad {
+        let blob =
+            read(&serde_json::to_vec(&json!({ "v": 1, "oso": 4200, "ended": ended })).unwrap());
+        assert_eq!((blob.oso, &blob.ended), (Some(4200), &None), "{ended}");
+    }
+    // A time past any clock's reads or not, and panics in no case.
+    let _ = read(
+        &serde_json::to_vec(&json!({
+            "v": 1, "ended": { "result": "r1", "at": u64::MAX, "unseen": true },
+        }))
+        .unwrap(),
+    );
+    let mut blob = whole();
+    blob.ended = Some(told(&long));
+    assert_eq!(read(&write(&blob).unwrap()).ended, None);
+    blob.ended = Some(told(&"r".repeat(MAX_RESULT)));
+    assert_eq!(read(&write(&blob).unwrap()), blob);
 }
 
 /// A newer blob reads for what this build knows: its other keys are passed over.
