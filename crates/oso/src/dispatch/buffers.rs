@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use oso_core::buffer::{Buffer, BufferId, Mode, PageSecurity};
 use oso_core::command::BufferPurpose;
-use oso_core::complete::{Candidate, Picked};
+use oso_core::complete::{Candidate, Picked, PickedKind};
 use oso_core::editor::Editor;
 use oso_core::window::Window;
 
@@ -43,7 +43,8 @@ pub(super) fn candidates(editor: &Editor, purpose: BufferPurpose) -> Arc<[Candid
         .filter(|path| !visited.contains(path.as_path()))
         .map(|path| {
             let picked = recent_place(editor, &places, path).with_word(NOT_OPEN);
-            Candidate::picked(editor.recent_file_row(path), "", picked)
+            let row = Candidate::picked(editor.recent_file_row(path), "", picked);
+            row.of_kind(PickedKind::File)
         });
     buffers.chain(files).collect()
 }
@@ -139,11 +140,27 @@ fn row(editor: &Editor, places: &Places<'_>, id: BufferId, buffer: &Buffer) -> C
         None => format!("{mode}  {fact}"),
     };
     let picked = Picked::fact(fact).with_word(word(buffer));
-    if buffer.is_modified() {
+    let row = if buffer.is_modified() {
         let picked = picked.with_state(MODIFIED);
         Candidate::picked(buffer.name(), &format!("*  {said}"), picked)
     } else {
         Candidate::picked(buffer.name(), &said, picked)
+    };
+    row.of_kind(picked_kind(buffer))
+}
+
+/// What the mark of `buffer`'s row says it is: none for one that visits a file or is of the
+/// person's with none.
+fn picked_kind(buffer: &Buffer) -> PickedKind {
+    match buffer.mode() {
+        _ if buffer.path().is_some() => PickedKind::File,
+        Mode::NativeSession => PickedKind::Session,
+        Mode::Terminal if buffer.hosts_session() => PickedKind::Session,
+        Mode::Terminal => PickedKind::Terminal,
+        Mode::Directory => PickedKind::Directory,
+        Mode::Page => PickedKind::Page,
+        _ if buffer.is_internal() => PickedKind::List,
+        _ => PickedKind::File,
     }
 }
 

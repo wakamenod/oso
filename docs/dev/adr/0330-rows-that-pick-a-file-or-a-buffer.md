@@ -122,7 +122,8 @@ stay: `web page · not secure · may hold secrets`.
   terminal, a session, or a list or log of oso's. A plain file has none, so the few that differ are
   found at a glance.
 - **In `C-x b`, `C-x k`, `C-x C-f` and `C-x C-w` only.** Their names start in one column, with a
-  mark or without, whatever is typed. The other lists hold one kind each.
+  mark or without, whatever is typed. The other lists hold one kind each. A prompt that reads a
+  file's path as `C-x C-f` does is drawn as it is; one that reads a directory's has no mark.
 - **Five icons of Lucide 1.88.0,** the set ADR 0231 embeds, and under its licence: `folder`,
   `globe`, `square-terminal`, `message-square` and `list`. They are in the annotation's face.
 - **With `[ui] marks = "text"` there is no mark** and no room kept for one. The words say the kind,

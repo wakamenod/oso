@@ -13,16 +13,59 @@ use super::{Candidate, Query};
 /// What goes between a fact and the word after it, and between two words.
 pub const WORD_GAP: &str = " · ";
 
-/// How a candidate's row is drawn where it has no [`Picked`], which costs no allocation, as a
-/// project's files may be 100,000.
+/// What a row that picks a file or a buffer stands for, which a mark before its name says where
+/// it is not a plain file (ADR 0330).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Drawn {
+pub enum PickedKind {
+    /// A plain file, or a buffer of the person's with none, which has no mark.
+    File,
+    /// A directory, a link to one, or a directory's listing.
+    Directory,
+    /// A web page.
+    Page,
+    /// A terminal.
+    Terminal,
+    /// A session.
+    Session,
+    /// A list or a log of oso's.
+    List,
+}
+
+impl PickedKind {
+    /// The kind of a name as a list of files writes it: a directory's ends in `/`.
+    pub(crate) fn of_name(name: &str) -> Self {
+        if name.ends_with('/') {
+            Self::Directory
+        } else {
+            Self::File
+        }
+    }
+}
+
+/// How a candidate's row is drawn, in two bytes, so that a candidate stays as small.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Drawn {
+    shape: Shape,
+    kind: Option<PickedKind>,
+}
+
+/// What a candidate's row draws where it has no [`Picked`], which costs no allocation, as a
+/// project's files may be 100,000.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Shape {
     /// Its text, its binding and its annotation.
+    #[default]
     Plain,
     /// Its text is a path: the file's name, then the whole place before it.
     Path,
     /// Its text is a name, and its annotation the fact.
     Named,
+}
+
+impl Drawn {
+    fn of(shape: Shape) -> Self {
+        Self { shape, kind: None }
+    }
 }
 
 /// What the fact beside a name is.
@@ -141,7 +184,7 @@ impl Candidate {
     /// A candidate that reads `path`, a path whose row shows the file's name, then its place.
     pub(crate) fn path(path: impl Into<Box<str>>) -> Self {
         Self {
-            drawn: Drawn::Path,
+            drawn: Drawn::of(Shape::Path),
             ..Self::new(path, "", "")
         }
     }
@@ -149,9 +192,22 @@ impl Candidate {
     /// A candidate that reads `name`, whose row says `fact` beside it, which an `&` matches.
     pub(crate) fn named(name: impl Into<Box<str>>, fact: impl Into<Box<str>>) -> Self {
         Self {
-            drawn: Drawn::Named,
+            drawn: Drawn::of(Shape::Named),
             ..Self::new(name, "", fact)
         }
+    }
+
+    /// The same, in a list whose rows may have a mark before their names, which says `kind`.
+    #[must_use]
+    pub fn of_kind(mut self, kind: PickedKind) -> Self {
+        self.drawn.kind = Some(kind);
+        self
+    }
+
+    /// What its row stands for, in a list whose rows may have a mark before their names. Every
+    /// row of such a list has one, so that the names start in one column whichever of them show.
+    pub fn kind(&self) -> Option<PickedKind> {
+        self.drawn.kind
     }
 
     /// What its row says beside its name, if it picks a file or a buffer.
@@ -164,21 +220,21 @@ impl Candidate {
             gives_way: false,
             whole: false,
         };
-        match (self.picks(), self.drawn) {
+        match (self.picks(), self.drawn.shape) {
             (Some(picked), _) => Some(picked.says()),
-            (None, Drawn::Path) => Some(plain(Beside::Place(0))),
-            (None, Drawn::Named) => Some(plain(Beside::Said(&self.annotation))),
-            (None, Drawn::Plain) => None,
+            (None, Shape::Path) => Some(plain(Beside::Place(0))),
+            (None, Shape::Named) => Some(plain(Beside::Said(&self.annotation))),
+            (None, Shape::Plain) => None,
         }
     }
 
     /// The same, saying `word` too: after the fact and the word its row has, if it picks a file
     /// or a buffer, else in place of its annotation.
     pub fn saying(&self, word: &str) -> Self {
-        let picked = self.picks().cloned().or(match self.drawn {
-            Drawn::Path => Some(Picked::place(0)),
-            Drawn::Named => Some(Picked::fact(self.annotation.clone())),
-            Drawn::Plain => None,
+        let picked = self.picks().cloned().or(match self.drawn.shape {
+            Shape::Path => Some(Picked::place(0)),
+            Shape::Named => Some(Picked::fact(self.annotation.clone())),
+            Shape::Plain => None,
         });
         let Some(picked) = picked else {
             let said = Self::new(self.text(), self.binding(), word);
@@ -189,7 +245,9 @@ impl Candidate {
         };
         let both = matched(&picked.word, word);
         let (said, _) = self.said(&picked.word);
-        Self::picked(self.text(), said, picked.with_word(both))
+        let mut said = Self::picked(self.text(), said, picked.with_word(both));
+        said.drawn.kind = self.drawn.kind;
+        said
     }
 
     /// The annotation without `word`, which ends it, and where the word starts in it.

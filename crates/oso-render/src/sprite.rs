@@ -1,8 +1,8 @@
 //! Marks drawn as images (ADR 0231, step 2): the SVGs oso draws some one-cell marks with in
 //! place of their characters, such as `*Spaces*`' state marks and spinner, a fold's
 //! placeholder, a read-only buffer's lock, the boxes of an agent's questions (ADR 0310, as
-//! amended) and a failure's mark (ADR 0301), which characters a view draws so, and their
-//! coverage at a size.
+//! amended), a failure's mark (ADR 0301) and what a row that picks a file or a buffer stands for
+//! (ADR 0330), which characters a view draws so, and their coverage at a size.
 //!
 //! Must not depend on: anything else in this crate; it knows SVGs, characters and pixels.
 //!
@@ -70,6 +70,16 @@ pub enum Sprite {
     /// `↓`: a transcript's rows below its view, in the pill that goes to its end (ADR 0308, as
     /// amended).
     Below,
+    /// `▣`: a directory, before its name in a list that picks a file or a buffer (ADR 0330).
+    Directory,
+    /// `◍`: a web page, there.
+    WebPage,
+    /// `▥`: a terminal, there.
+    Terminal,
+    /// `▢`: a session, there.
+    Session,
+    /// `▤`: a list or a log of oso's, there.
+    List,
 }
 
 /// The spinner's frames as characters, in order (ADR 0131, Q12): each draws as
@@ -77,7 +87,7 @@ pub enum Sprite {
 pub(crate) const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
 /// Each mark's SVG, by [`Sprite::source`]: Lucide's icon of the name.
-const SOURCES: [&[u8]; 17] = [
+const SOURCES: [&[u8]; 22] = [
     include_bytes!("sprite/lucide/chevron-down.svg"),
     include_bytes!("sprite/lucide/chevron-right.svg"),
     include_bytes!("sprite/lucide/triangle-alert.svg"),
@@ -95,6 +105,11 @@ const SOURCES: [&[u8]; 17] = [
     include_bytes!("sprite/lucide/square-check.svg"),
     include_bytes!("sprite/lucide/circle-x.svg"),
     include_bytes!("sprite/lucide/arrow-down.svg"),
+    include_bytes!("sprite/lucide/folder.svg"),
+    include_bytes!("sprite/lucide/globe.svg"),
+    include_bytes!("sprite/lucide/square-terminal.svg"),
+    include_bytes!("sprite/lucide/message-square.svg"),
+    include_bytes!("sprite/lucide/list.svg"),
 ];
 
 impl Sprite {
@@ -114,6 +129,11 @@ impl Sprite {
             '%' => Self::Lock,
             '✕' => Self::Error,
             '↓' => Self::Below,
+            '▣' => Self::Directory,
+            '◍' => Self::WebPage,
+            '▥' => Self::Terminal,
+            '▢' => Self::Session,
+            '▤' => Self::List,
             _ => {
                 let frame = SPINNER.iter().position(|&frame| frame == c)?;
                 Self::Spinner(u8::try_from(frame).ok()?)
@@ -158,6 +178,11 @@ impl Sprite {
             Self::Checked => 14,
             Self::Error => 15,
             Self::Below => 16,
+            Self::Directory => 17,
+            Self::WebPage => 18,
+            Self::Terminal => 19,
+            Self::Session => 20,
+            Self::List => 21,
         }
     }
 
@@ -428,6 +453,11 @@ mod tests {
             Sprite::Checked,
             Sprite::Error,
             Sprite::Below,
+            Sprite::Directory,
+            Sprite::WebPage,
+            Sprite::Terminal,
+            Sprite::Session,
+            Sprite::List,
         ];
         all.extend((0..SPINNER.len() as u8).map(Sprite::Spinner));
         all
@@ -548,5 +578,9 @@ mod tests {
         // The mark of the rows below has a space to spill into.
         assert_eq!(Sprite::of('↓'), Some(Sprite::Below));
         assert!(Sprite::Below.spills());
+        // A kind's mark before a name in a list that picks one spills too.
+        let kinds = ['▣', '◍', '▥', '▢', '▤'].map(|c| Sprite::of(c).unwrap());
+        assert_eq!((kinds[0], kinds[4]), (Sprite::Directory, Sprite::List));
+        assert!(kinds.into_iter().all(Sprite::spills));
     }
 }

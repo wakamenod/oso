@@ -87,3 +87,42 @@ fn a_row_says_a_file_s_age_and_size_or_where_a_link_leads_and_which_directory_it
         "{rows:?}"
     );
 }
+
+#[test]
+fn a_row_s_kind_is_a_directory_s_or_a_file_s_and_a_list_of_directories_has_none() {
+    use crate::complete::PickedKind::{Directory, File};
+    use NameKind::{Directory as D, File as F, Link as L};
+    let kinds = |editor: &Editor| -> Vec<(String, Option<crate::complete::PickedKind>)> {
+        let candidates = editor.prompt().unwrap().candidates().unwrap();
+        (candidates.shown(18))
+            .map(|(_, candidate)| (candidate.text().to_owned(), candidate.kind()))
+            .collect()
+    };
+    let kind = |rows: &[(String, Option<crate::complete::PickedKind>)], name: &str| {
+        rows.iter().find(|(text, _)| text == name).unwrap().1
+    };
+    let names = [("src", D), ("a.csv", F), ("ln", L)];
+    let tree: &[(&str, &[(&str, NameKind)])] = &[("/", &[("h", D)]), ("/h", &names)];
+    let leads = || vec![("ln".to_owned(), looked("", 3, true))];
+    let mut editor = Editor::default();
+    editor
+        .open_file_prompt("Find file:", "file", "/h/", PathBuf::from("/"))
+        .unwrap();
+    serve(&mut editor, tree, false);
+    let rows = kinds(&editor);
+    assert_eq!(kind(&rows, "src/"), Some(Directory));
+    assert_eq!(kind(&rows, "a.csv"), Some(File));
+    assert_eq!(kind(&rows, "ln"), Some(File), "until it is looked at");
+    editor.file_looked(Path::new("/h"), leads());
+    assert_eq!(kind(&kinds(&editor), "ln/"), Some(Directory));
+
+    let mut editor = Editor::default();
+    editor
+        .open_directory_prompt("Search in directory:", "dir", "/h/", PathBuf::from("/"))
+        .unwrap();
+    serve(&mut editor, tree, false);
+    editor.file_looked(Path::new("/h"), leads());
+    let rows = kinds(&editor);
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert!(rows.iter().all(|(_, kind)| kind.is_none()), "{rows:?}");
+}

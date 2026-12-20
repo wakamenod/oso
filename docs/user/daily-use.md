@@ -2172,7 +2172,9 @@ same files after the buffers, marked `not open`.
 A row of `C-x b` is the buffer's name, then where it is: `weather/src` in the open project
 `weather`, or `~/notes`. `●` marks unsaved changes, and a web page's row says whether the page is
 secure. What you type matches a recent file's whole path, and after `&` a buffer's mode and whole
-path: `&rust` leaves Rust's buffers.
+path: `&rust` leaves Rust's buffers. A small picture before the name marks what is not a plain file:
+a directory, a web page, a terminal, a session, or a list or log of oso's. `[ui] marks = "text"`
+leaves these out.
 
 The rows of `C-x C-r`, `C-x p f` and `C-c p p` read the same way, name first. `C-x C-f` says when
 each file was last written and its size, with a lock after the name of one no one may write to, and

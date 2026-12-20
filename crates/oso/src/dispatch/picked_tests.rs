@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use oso_core::buffer::{Baseline, Buffer, BufferId, Mode, PageLine, PageSecurity};
+use oso_core::complete::PickedKind;
 use oso_core::editor::Editor;
 use oso_core::minibuffer::{PickedRows, Tone};
 use oso_core::project::{Found, RootIdentity};
@@ -323,4 +324,61 @@ fn a_session_a_terminal_and_a_listing_say_what_they_are() {
         Some("Fundamental"),
         "{rows:?}"
     );
+}
+
+/// The kind of each row of the list that `keys` open, by the row's text.
+fn kinds(editor: &mut Editor, keys: &str) -> Vec<(String, Option<PickedKind>)> {
+    send(&mut Dispatcher::new(), editor, keys);
+    let candidates = editor.prompt().unwrap().candidates().unwrap();
+    let rows = (candidates.shown(40))
+        .map(|(_, candidate)| (candidate.text().to_owned(), candidate.kind()))
+        .collect();
+    send(&mut Dispatcher::new(), editor, "C-g");
+    rows
+}
+
+#[test]
+fn every_row_of_c_x_b_and_c_x_k_has_a_kind_and_the_other_lists_have_none() {
+    let mut editor = remembering(140, &["/home/me/notes/todo.md"]);
+    open(&mut editor, "/home/me/work/weather/src/rain.rs", WEATHER);
+    editor.add_native_session_buffer("*claude: s*");
+    page(&mut editor, "printer.example", None);
+    for keys in ["C-x b", "C-x k"] {
+        let rows = kinds(&mut editor, keys);
+        assert!(rows.iter().all(|(_, kind)| kind.is_some()), "{rows:?}");
+        let expected = [
+            ("rain.rs", PickedKind::File),
+            ("*scratch*", PickedKind::File),
+            ("*claude: s*", PickedKind::Session),
+            ("*web: printer.example*", PickedKind::Page),
+            ("*Messages*", PickedKind::List),
+        ];
+        for (name, kind) in expected {
+            let row = rows.iter().find(|(text, _)| text == name);
+            assert_eq!(row.unwrap().1, Some(kind), "{keys}: {name}");
+        }
+    }
+    let recent = kinds(&mut editor, "C-x b").pop().unwrap();
+    assert_eq!(
+        recent,
+        ("~/notes/todo.md".to_owned(), Some(PickedKind::File))
+    );
+    for keys in ["C-x C-r", "M-x"] {
+        let rows = kinds(&mut editor, keys);
+        assert!(rows.iter().all(|(_, kind)| kind.is_none()), "{keys}");
+    }
+}
+
+#[test]
+fn a_row_that_says_it_may_hold_secrets_keeps_its_mark() {
+    let mut editor = editor(140);
+    page(&mut editor, "printer.example", None);
+    let rows = kinds(&mut editor, "C-x b");
+    assert!(rows.iter().any(|(_, kind)| *kind == Some(PickedKind::Page)));
+    send(&mut Dispatcher::new(), &mut editor, "C-x b");
+    let candidates = editor.prompt().unwrap().candidates().unwrap();
+    for (_, candidate) in candidates.shown(40) {
+        let said = candidate.saying("may hold secrets");
+        assert_eq!(said.kind(), candidate.kind());
+    }
 }
