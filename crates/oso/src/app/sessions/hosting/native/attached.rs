@@ -24,14 +24,19 @@
 //!   show as sent, just before that first message. A call a dropped message makes, which the
 //!   rows hold as unfinished, runs again (step 7a-2): its process still waits on it, so the
 //!   request for it the replay brings finds it.
+//! - **An end already told.** The lines of a turn whose end the blob says was told are drawn as
+//!   any, and say nothing of its state: the session is as the blob has it, done since the turn
+//!   ended or idle, and nobody is told or woken. Only that very `result` is meant: without it in
+//!   the replay, or with two of it, every end is told.
 //! - **Said.** `*Messages*` names each session taken over, and the echo area says how many,
 //!   but after a restart, which carries them as it carries the others. A host whose `claude`
 //!   ended says how in its session, which stays stopped.
 
 use std::collections::{HashMap, HashSet};
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::app::App;
+use crate::carry::host_blob::ToldEnd;
 use crate::sessions::native::wire::Event;
 #[cfg(unix)]
 use crate::sessions::stream::host::may_attach;
@@ -51,9 +56,29 @@ pub(in crate::app) struct Attaching {
     read: bool,
     /// Those whose replay may say again what their transcript drew.
     replaying: HashMap<SessionKey, Replaying>,
+    /// Those whose replay has a turn's end the oso before told, until it comes (ADR 0312, "An
+    /// end already told, as amended").
+    retold: HashMap<SessionKey, Again>,
 }
 
 impl Attaching {
+    /// The end of session `key` its replay tells again, if it is to come.
+    pub(super) fn retold(&mut self, key: SessionKey) -> Option<&mut Again> {
+        if self.retold.get(&key).is_some_and(|again| again.over) {
+            self.retold.remove(&key);
+        }
+        self.retold.get_mut(&key)
+    }
+
+    /// Since when session `key`, being taken over, is done and not seen, if the oso before told
+    /// its turn's end.
+    pub(super) fn done_since(&self, key: SessionKey) -> Option<Instant> {
+        let end = (self.retold.get(&key)).map(|again| &again.end)?;
+        let ago = (end.unseen).then(|| end.at.elapsed().unwrap_or_default())?;
+        let now = Instant::now();
+        Some(now.checked_sub(ago).unwrap_or(now))
+    }
+
     /// Whether session `key`'s host is looked for, or it is being taken over from it, or may
     /// be, as the record is not read yet. Not where no host may be attached.
     pub(in crate::app) fn awaits(&self, key: SessionKey) -> bool {
@@ -83,6 +108,7 @@ impl Attaching {
     /// Session `key` ended, or was not taken over: whether it had been, from its host.
     pub(super) fn ended(&mut self, key: SessionKey) -> bool {
         self.replaying.remove(&key);
+        self.retold.remove(&key);
         self.attached.remove(&key)
     }
 }
@@ -100,6 +126,63 @@ struct Replaying {
     seen: Option<HashSet<String>>,
     /// The person's messages the oso before wrote, not yet known to be drawn, oldest first.
     wrote: Vec<String>,
+}
+
+/// An end the oso before told, which the replay tells again.
+#[derive(Debug)]
+pub(super) struct Again {
+    end: ToldEnd,
+    /// It came.
+    over: bool,
+}
+
+/// What an event of a replay is of what the oso before told.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Retold {
+    /// It comes after it, or nothing was told: it is new.
+    No,
+    /// It comes before the end told.
+    Told,
+    /// It is that end.
+    Last(ToldEnd),
+}
+
+impl Again {
+    pub(super) fn takes(&mut self, event: &Event) -> Retold {
+        if self.over {
+            return Retold::No;
+        }
+        self.over = matches!(event, Event::Result(result)
+            if result.uuid.as_deref() == Some(&self.end.result));
+        if self.over {
+            Retold::Last(self.end.clone())
+        } else {
+            Retold::Told
+        }
+    }
+}
+
+/// `end`, which a host's blob says was told, if its time can be one of a process `started` then,
+/// by `now`: else it says nothing, and its end is told again.
+#[cfg_attr(
+    not(any(unix, test)),
+    expect(dead_code, reason = "hosts run on Unix only")
+)]
+fn credible(end: Option<ToldEnd>, started: SystemTime, now: SystemTime) -> Option<ToldEnd> {
+    end.filter(|end| (started..=now).contains(&end.at))
+}
+
+/// `end` again, if just one of the `results` a host replays is its.
+#[cfg_attr(
+    not(any(unix, test)),
+    expect(dead_code, reason = "hosts run on Unix only")
+)]
+fn again(end: Option<&ToldEnd>, results: &[String]) -> Option<Again> {
+    let end = end.filter(|end| results.iter().filter(|uuid| **uuid == end.result).count() == 1)?;
+    Some(Again {
+        end: end.clone(),
+        over: false,
+    })
 }
 
 #[cfg(unix)]

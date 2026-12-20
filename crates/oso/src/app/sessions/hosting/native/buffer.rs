@@ -214,6 +214,7 @@ impl App {
             // Its first message's turn is under way once it runs.
             composing: composer::Composing::starting(first.is_some()),
             markdown: markdown::Marks::default(),
+            told: super::told::Told::default(),
             unseen: false,
             spoke: first.is_some(),
             control: None,

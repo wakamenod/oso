@@ -29,7 +29,7 @@ use super::{in_composer, joined};
 /// `session_tools::FAKE` does, with `exec`, as oso checks that a bridge's parent is the session's
 /// process. It writes each user message oso sends it to `orch.N`, `N` from 1, replays it, and
 /// ends its turn once no `busy` file is there. Each waits for `go` to exit.
-const FAKE: &str = r#"#!/bin/sh
+pub(super) const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 printf '%s\0' "$(pwd -P)" "$@" > "$dir/tmp.$$"
 mkfifo "$dir/in.$$"
@@ -70,14 +70,14 @@ exit 0
 "#;
 
 /// The worker's name.
-const WORKER: &str = "proj";
+pub(super) const WORKER: &str = "proj";
 /// The orchestrator's transcript.
-const ORCHESTRATOR: &str = "*claude: fix-login*";
+pub(super) const ORCHESTRATOR: &str = "*claude: fix-login*";
 /// The start only oso's wake has.
 const HEADER: &str = "[oso] Workers of this space changed state.";
 
 /// The messages the orchestrator was sent so far, oldest first, as its fake logged them.
-fn sent(flow: &Flow) -> Vec<String> {
+pub(super) fn sent(flow: &Flow) -> Vec<String> {
     (1..)
         .map(|n| flow.scratch.path().join(format!("orch.{n}")))
         .map_while(|path| fs::read_to_string(path).ok())
@@ -85,7 +85,7 @@ fn sent(flow: &Flow) -> Vec<String> {
 }
 
 /// The orchestrator's messages, once there are `count`.
-fn sent_until(flow: &Flow, count: usize) -> Vec<String> {
+pub(super) fn sent_until(flow: &Flow, count: usize) -> Vec<String> {
     let deadline = Instant::now() + DEADLINE;
     loop {
         let sent = sent(flow);
@@ -98,7 +98,7 @@ fn sent_until(flow: &Flow, count: usize) -> Vec<String> {
 }
 
 /// Selects buffer `name`.
-fn select(app: &mut crate::harness::App, name: &str) {
+pub(super) fn select(app: &mut crate::harness::App, name: &str) {
     app.send_keys("C-x b");
     app.send_keys(&keys(name));
     app.send_keys("RET");
@@ -116,7 +116,7 @@ fn compose(app: &mut crate::harness::App, message: &str) {
 }
 
 /// The orchestrator's transcript, once it holds `wanted`.
-fn shows(app: &mut crate::harness::App, wanted: &str) -> String {
+pub(super) fn shows(app: &mut crate::harness::App, wanted: &str) -> String {
     let state = app.wait_for(wanted, |state| {
         state["buffer"]["name"] == ORCHESTRATOR && joined(state).contains(wanted)
     });
@@ -125,8 +125,13 @@ fn shows(app: &mut crate::harness::App, wanted: &str) -> String {
 
 /// A flow whose config, with `sessions` in its `[sessions]` table, runs sessions natively.
 fn flow(test: &str, spaces: &PrivateRoot, sessions: &str) -> Flow {
+    flow_of(test, spaces, sessions, FAKE)
+}
+
+/// As [`flow`], with the fake `fake`.
+pub(super) fn flow_of(test: &str, spaces: &PrivateRoot, sessions: &str, fake: &str) -> Flow {
     let config = format!("\n[spaces]\nroot = \"{}\"\n", spaces.0.display());
-    let flow = Flow::with_fake(test, &config, FAKE);
+    let flow = Flow::with_fake(test, &config, fake);
     let file = flow.scratch.path().join("config.toml");
     let written = fs::read_to_string(&file).unwrap();
     fs::write(&file, written.replace("mode = \"tui\"\n", sessions)).unwrap();
@@ -136,7 +141,7 @@ fn flow(test: &str, spaces: &PrivateRoot, sessions: &str) -> Flow {
 /// The space `fix-login` of the flow's repository, its orchestrator running natively in its
 /// directory, and its worker `proj`, started natively in a worktree: the instance and the
 /// orchestrator's bridge.
-fn orchestrated(flow: &Flow, spaces: &PrivateRoot) -> (crate::harness::App, Bridge) {
+pub(super) fn orchestrated(flow: &Flow, spaces: &PrivateRoot) -> (crate::harness::App, Bridge) {
     let (mut app, _) = flow.start();
     app.send_keys("C-c a O");
     reply_with(&mut app, "Describe the space:", "Fix login");
@@ -151,7 +156,7 @@ fn orchestrated(flow: &Flow, spaces: &PrivateRoot) -> (crate::harness::App, Brid
 
 /// Starts the worker, on the person's `y`, with the rule `end`, as a turn that ended well
 /// wakes no one by the default `failure` (ADR 0302, as amended).
-fn start_worker(flow: &Flow, app: &mut crate::harness::App, bridge: &mut Bridge) {
+pub(super) fn start_worker(flow: &Flow, app: &mut crate::harness::App, bridge: &mut Bridge) {
     let call = json!({
         "branch": "fix/login", "brief": "Fix the login error.", "repo": "repo", "name": WORKER,
         "wake": "end",

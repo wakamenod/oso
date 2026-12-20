@@ -79,12 +79,15 @@ impl App {
 
     /// Adds to the exported `state` what it says of the native sessions: last, as they never refuse
     /// the restart (ADR 0165, part 4c), and the windows after all else (part 4c-2).
-    pub(super) fn add_natives(&self, state: &mut Value) {
+    pub(super) fn add_natives(&mut self, state: &mut Value) {
+        // Those of this very event too.
+        self.keep_turn_ends();
         carry::natives::add(state, &self.native_resumes());
         carry::natives::add_turned_off(state, &self.remote_turned_off());
         carry::native_windows::add(state, &self.editor, &self.native_transcripts());
         // The wakes that wait, which never refuse it either (ADR 0302, section 8).
         carry::wakes::add(state, &self.wakes_to_carry());
+        self.tell_exported_ends();
     }
 
     /// Adds to the exported `state` where the floating terminals show (ADR 0202), and the one

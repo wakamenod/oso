@@ -282,6 +282,12 @@ impl Wakes {
         self.more_wakes || self.waiting.iter().any(|e| e.wakes)
     }
 
+    /// Whether an end of `worker` waits, listed or waking; maybe, where ends past
+    /// [`MAX_WORKERS`] wait, whose workers are not kept.
+    pub fn waits_for(&self, worker: &SessionId) -> bool {
+        self.more > 0 || (self.waiting.iter()).any(|entry| entry.ending.worker == *worker)
+    }
+
     /// How many workers' ends wait, listed or waking.
     pub fn len(&self) -> usize {
         self.waiting.len() + self.more

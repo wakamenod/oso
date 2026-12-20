@@ -6,8 +6,8 @@
 use std::time::{Duration, Instant};
 
 use super::{
-    CONFIRM_AT_MOST, CONFIRM_EVERY, Change, Exit, GRACE, Reason, STARTUP_WAIT, State, Target,
-    Tracker,
+    Begun, CONFIRM_AT_MOST, CONFIRM_EVERY, Change, Exit, GRACE, Reason, STARTUP_WAIT, State,
+    Target, Tracker,
 };
 
 const IDLE: Target = Target::Idle { visible: false };
@@ -294,13 +294,32 @@ fn a_streams_start_tells_idle_once_and_a_terminals_does_not() {
 fn a_carried_process_works_since_its_turn_began_or_is_idle() {
     let now = Instant::now() + ms(10_000);
     let mut tracker = Tracker::stream(now);
-    let change = tracker.begun_for(Some(ms(4_000)), now).unwrap();
+    let change = tracker.begun_as(Begun::Working(ms(4_000)), now).unwrap();
     assert_eq!(
         (change.state, change.since),
         (State::Working, now - ms(4_000))
     );
     let mut idle = Tracker::stream(now);
-    assert_eq!(state(idle.begun_for(None, now)), Some(State::Idle));
+    assert_eq!(state(idle.begun_as(Begun::Idle, now)), Some(State::Idle));
+}
+
+/// One taken over done since its turn ended (ADR 0312): it is done since then, which is no turn's
+/// end, until it is seen or a turn starts; never since a time to come.
+#[test]
+fn a_process_taken_over_done_is_done_since_its_turn_ended() {
+    let now = Instant::now() + ms(10_000);
+    let mut tracker = Tracker::stream(now);
+    let change = tracker.begun_as(Begun::Done(now - ms(4_000)), now).unwrap();
+    assert_eq!(
+        (change.state, change.since, change.turn_ended),
+        (State::Done, now - ms(4_000), false)
+    );
+    assert_eq!(tracker.begun(), None, "told once");
+    assert_eq!(tracker.verdict(SIGN, now), None, "done still");
+    assert_eq!(state(tracker.seen(now + ms(5))), Some(State::Idle));
+    let mut later = Tracker::stream(now);
+    let change = later.begun_as(Begun::Done(now + ms(9_000)), now).unwrap();
+    assert_eq!(change.since, now);
 }
 
 const STARTUP: State = State::NeedsInput(Reason::Startup);

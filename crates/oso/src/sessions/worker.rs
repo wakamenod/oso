@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use super::rules::RuleSet;
 use super::screen::Evidence;
-use super::state::{Change, Exit};
+use super::state::{Begun, Change, Exit};
 
 use jobs::Core;
 
@@ -56,9 +56,8 @@ pub enum Job {
     /// for one carried over a restart, which runs already.
     Start(SessionKey, bool),
     /// A native session started or was resumed (ADR 0165): its state comes from its stream,
-    /// and is idle from its start. Or its process came over `oso-restart` with a turn under way
-    /// for so long (ADR 0281).
-    StartStream(SessionKey, Option<std::time::Duration>),
+    /// as it begins.
+    StartStream(SessionKey, Begun),
     /// What a native session's stream says of its state.
     Stream(SessionKey, crate::sessions::state::Target),
     /// A session's screen, title or progress changed. The app gives screens with

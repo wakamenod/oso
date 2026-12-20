@@ -54,6 +54,8 @@ pub struct Found {
     pub orphaned: Duration,
     /// The last request of oso's that the host's log holds: the next is asked after it.
     pub asked: Option<u64>,
+    /// The uuid of each `result` its host replays that has one.
+    pub results: Vec<String>,
     pub stream: Stream,
     /// What the stream read, until the app opens it.
     pub gate: Gate,
@@ -362,6 +364,7 @@ fn look(
     (connection.set_write_timeout(Some(HOST_WRITE))).map_err(|_| not(&hello.session))?;
     let gate = Gate::default();
     let asked = replay.asked;
+    let results = replay.results();
     let claude_started = UNIX_EPOCH + Duration::from_nanos(started_ns);
     let connected = Connected {
         host: Host::Attached(process::Carried::new(pid, started)),
@@ -379,6 +382,7 @@ fn look(
         blob: hello.blob,
         orphaned: Duration::from_millis(hello.orphaned_ms),
         asked,
+        results,
         stream,
         gate,
     })))

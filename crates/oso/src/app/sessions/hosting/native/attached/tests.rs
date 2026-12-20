@@ -4,9 +4,10 @@
 //! Must not depend on: a host or the app; the filter alone.
 
 use std::collections::HashSet;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
-use super::{drop_replayed, kept_running};
+use super::{Again, Retold, again, credible, drop_replayed, kept_running};
+use crate::carry::host_blob::ToldEnd;
 use crate::sessions::native::wire::{self, Event};
 
 fn message(uuid: &str, text: &str) -> Event {
@@ -150,4 +151,93 @@ fn a_session_is_awaited_until_its_look_ends_without_it() {
     assert!(!attaching.awaits(1) && attaching.awaits(2));
     assert!(attaching.awaited(2));
     assert!(!attaching.awaits(2) && !attaching.awaited(2));
+}
+
+fn told(result: &str, at: SystemTime) -> ToldEnd {
+    ToldEnd {
+        result: result.to_owned(),
+        at,
+        unseen: true,
+    }
+}
+
+fn result(uuid: Option<&str>) -> Event {
+    let mut line = serde_json::json!({ "type": "result", "subtype": "success" });
+    if let Some(uuid) = uuid {
+        line["uuid"] = uuid.into();
+    }
+    wire::parse(line.to_string().as_bytes())
+}
+
+/// What comes up to the very result told is told; what comes after it is new, another result too.
+#[test]
+fn only_what_comes_up_to_the_end_told_is_told_again() {
+    let end = told("r1", SystemTime::now());
+    let mut again = again(Some(&end), &["r0".into(), "r1".into(), "r2".into()]).unwrap();
+    let of = |again: &mut Again, event| again.takes(&event);
+    assert_eq!(of(&mut again, message("u1", "first")), Retold::Told);
+    assert_eq!(of(&mut again, result(Some("r0"))), Retold::Told);
+    assert_eq!(of(&mut again, result(None)), Retold::Told);
+    assert_eq!(of(&mut again, result(Some("r1"))), Retold::Last(end));
+    assert_eq!(of(&mut again, message("u2", "second")), Retold::No);
+    assert_eq!(of(&mut again, result(Some("r2"))), Retold::No);
+}
+
+/// An end told that the replay lacks, or has twice, or that no blob names: every end is new.
+#[test]
+fn an_end_not_found_once_in_the_replay_tells_nothing() {
+    let end = told("r1", SystemTime::now());
+    assert!(again(Some(&end), &[]).is_none());
+    assert!(again(Some(&end), &["r2".into(), "r11".into()]).is_none());
+    assert!(again(Some(&end), &["r1".into(), "r2".into(), "r1".into()]).is_none());
+    assert!(again(None, &["r1".into()]).is_none());
+}
+
+/// An end is believed only at a time its process ran by then: neither before it started nor to
+/// come.
+#[test]
+fn an_end_at_no_time_of_its_process_is_not_believed() {
+    let started = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    let now = started + Duration::from_secs(600);
+    let second = Duration::from_secs(1);
+    for (at, believed) in [
+        (started, true),
+        (now, true),
+        (started - second, false),
+        (now + second, false),
+        (SystemTime::UNIX_EPOCH, false),
+    ] {
+        let end = credible(Some(told("r1", at)), started, now);
+        assert_eq!(end.is_some(), believed, "{at:?}");
+    }
+}
+
+/// A session is done since its turn ended while that end is to come again and was not seen.
+#[test]
+fn a_session_is_done_since_the_end_told_unless_seen() {
+    let mut attaching = super::Attaching::default();
+    let ago = Duration::from_secs(60);
+    let mut end = told("r1", SystemTime::now() - ago);
+    let results = ["r1".to_owned()];
+    attaching
+        .retold
+        .insert(1, again(Some(&end), &results).unwrap());
+    end.unseen = false;
+    attaching
+        .retold
+        .insert(2, again(Some(&end), &results).unwrap());
+    let since = attaching.done_since(1).unwrap().elapsed();
+    assert!((ago..ago * 2).contains(&since), "{since:?}");
+    assert_eq!(attaching.done_since(2), None, "seen");
+    assert_eq!(attaching.done_since(3), None);
+    // It is asked of no more once it came, nor once the session ended.
+    let came = result(Some("r1"));
+    assert!(
+        attaching
+            .retold(1)
+            .is_some_and(|again| again.takes(&came) != Retold::No)
+    );
+    assert!(attaching.retold(1).is_none());
+    attaching.ended(2);
+    assert!(attaching.retold(2).is_none());
 }

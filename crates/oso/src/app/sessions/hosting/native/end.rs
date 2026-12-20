@@ -248,6 +248,8 @@ impl App {
         self.send_waiting_queues();
         // After the person's: a worker's end wakes its orchestrator (ADR 0302).
         self.send_waiting_wakes();
+        // After the wakes: an end whose wake went is told, and its host is told so.
+        self.tell_told_ends();
         // After the queue: what it took leaves no composer modified that holds nothing.
         self.settle_empty_composers();
         self.sync_slash_commands();

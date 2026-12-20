@@ -182,6 +182,9 @@ impl App {
             self.look_for_changes(key);
             // A TUI worker's end wakes its orchestrator (ADR 0302, step 4).
             self.wake_on_tui_turn(key, change.state);
+        } else if change.state == State::Done {
+            // Taken over from its host done: whether it has changes to review is in no line.
+            self.look_for_changes(key);
         }
         self.watch.stale = true;
     }

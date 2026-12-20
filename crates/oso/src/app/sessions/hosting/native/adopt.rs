@@ -23,7 +23,7 @@
 //!   first thing it did not draw (question 2 (a) of step 5a).
 
 use std::collections::{HashMap, HashSet};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::{interrupting, note::NativeState};
 use crate::app::App;
@@ -40,7 +40,7 @@ use crate::sessions::native::remote::Remote;
 use crate::sessions::native::wire::{self, Event, remote::RemoteId};
 use crate::sessions::start::connect::Place;
 use crate::sessions::stream::{self, Pipes, Stream};
-use crate::sessions::worker::{Job, SessionKey};
+use crate::sessions::worker::SessionKey;
 
 /// The note a session carried over a restart shows, after its earlier turns: with its pipes,
 /// or attached from its host (ADR 0312, step 5).
@@ -325,11 +325,7 @@ impl App {
         self.mark_session_buffer(key, buffer);
         self.editor.set_running(buffer, true);
         self.set_native_state(key, NativeState::Running);
-        let ran =
-            (entry.turn.running).then(|| Duration::from_millis(entry.turn.ran_ms.unwrap_or(0)));
-        if let Some(worker) = &self.sessions {
-            worker.send(Job::StartStream(key, ran));
-        }
+        self.start_tracker(key, self.begun_before(key, &entry.turn));
         let under_way = UnderWay {
             resume: entry.resume.clone(),
             process: oso_platform::process::Carried::new(pid, entry.process.started),

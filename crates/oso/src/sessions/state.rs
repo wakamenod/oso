@@ -181,6 +181,18 @@ pub struct Tracker {
     armed: bool,
 }
 
+/// How a native session's process begins, as a tracker tells it at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Begun {
+    /// It waits at its prompt.
+    Idle,
+    /// It came over a restart, or from its host, with a turn under way for so long (ADR 0281).
+    Working(Duration),
+    /// It came from its host done since then, its turn's end told by the oso before and not seen
+    /// (ADR 0312, "An end already told, as amended").
+    Done(Instant),
+}
+
 impl Tracker {
     /// A session that starts, or is resumed, at `now`: idle, in its grace period. A start is
     /// never a turn's end.
@@ -227,12 +239,15 @@ impl Tracker {
         self.first_word()
     }
 
-    /// [`Tracker::begun`], or, for a process that came over `oso-restart` with a turn under way
-    /// for `working_for` (ADR 0281), that turn, told at once.
-    pub fn begun_for(&mut self, working_for: Option<Duration>, now: Instant) -> Option<Change> {
-        match working_for.and_then(|ran| now.checked_sub(ran)) {
-            Some(since) => self.verdict(Target::Working, since),
-            None => self.begun(),
+    /// How its process `begun`, told at once: [`Tracker::begun`], the turn under way, or the
+    /// session done since its turn ended, which is no turn's end now.
+    pub fn begun_as(&mut self, begun: Begun, now: Instant) -> Option<Change> {
+        match begun {
+            Begun::Working(ran) if let Some(since) = now.checked_sub(ran) => {
+                self.verdict(Target::Working, since)
+            }
+            Begun::Done(since) if self.stream => self.become_(State::Done, since.min(now)),
+            _ => self.begun(),
         }
     }
 

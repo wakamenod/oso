@@ -39,6 +39,18 @@ pub(super) struct Replay {
     pub(super) asked: Option<u64>,
 }
 
+impl Replay {
+    /// The uuid of each `result` in it that has one.
+    pub(super) fn results(&self) -> Vec<String> {
+        (self.lines.iter())
+            .filter_map(|line| match &line.event {
+                Some(Event::Result(result)) => result.uuid.clone(),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
 /// A line replayed, with what it says if it is the CLI's.
 #[derive(Debug)]
 pub(super) struct Replayed {
