@@ -1,7 +1,8 @@
 # 0327. How a native session's conversation reads
 
 - Status: Accepted (the author, 2026-12-20, from pictures of a draft):
-  every choice as recommended. "The person's band, as amended" (the author, 2026-12-20), below
+  every choice as recommended. "The person's band, as amended" (the author, 2026-12-20), below. What
+  shows scrolled up amended by ADR 0308's "The mark is an arrow alone, as amended" (2026-12-20)
 - Date: 2026-12-20
 
 ## Context
@@ -86,10 +87,11 @@ and the float, as amended") says what ADR 0304 put on the edge:
 - **The price is that turn's own,** and is left out where it is not known. From one cent on it has two
   decimals; below, it is `under $0.01`.
 - **The end stays after the process ends,** as the transcript then says it nowhere else (below).
-- **Scrolled up,** the row holds text of the transcript, so the mark of the rows below says it first:
-  `⠹ 1m 32s · ↓ 37 rows · M->`. Once the turn ended it says only its own words.
+- **Scrolled up,** the row holds text of the transcript, so nothing says it there, and the mark of the
+  rows below is an arrow alone (ADR 0308, "The mark is an arrow alone, as amended"). The header says
+  `working 3m` then (the author, 2026-12-20).
 - **Where the composer does not float,** hidden by the person or by a short window, the header says
-  `working 3m`, in whole minutes.
+  `working 3m` too, in whole minutes.
 
 ### A finished turn's line
 

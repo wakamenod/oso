@@ -420,6 +420,7 @@ impl core::fmt::Display for oso_render::RenderError
 pub fn oso_render::RenderError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum oso_render::Sprite
 pub oso_render::Sprite::Alert
+pub oso_render::Sprite::Below
 pub oso_render::Sprite::Checked
 pub oso_render::Sprite::Done
 pub oso_render::Sprite::Error

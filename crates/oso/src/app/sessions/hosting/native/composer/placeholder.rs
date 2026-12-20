@@ -27,9 +27,6 @@ pub(in crate::app) struct Placeholder {
     pub(super) keys: SendKeys,
     /// The transcript's key to its composer, which its hidden draft's pill names (ADR 0308).
     pub(in crate::app) compose: Option<String>,
-    /// The transcript's key to its end, which the mark of rows below its view names (ADR 0308,
-    /// as amended).
-    pub(in crate::app) end: Option<String>,
 }
 
 impl Placeholder {
@@ -88,8 +85,6 @@ fn texts(dispatcher: &Dispatcher) -> Placeholder {
         keys: send_keys(|name| dispatcher.where_is_in_composer(name)),
         compose: Some(dispatcher.where_is_in_transcript("native-session-compose"))
             .filter(|key| !key.starts_with("M-x ")),
-        end: Some(dispatcher.where_is_in_transcript("end-of-buffer"))
-            .filter(|key| !key.starts_with("M-x ")),
     }
 }
 
@@ -104,7 +99,6 @@ impl NativeSessions {
                 cycles: " (S-TAB to cycle)".to_owned(),
                 keys: SendKeys::default(),
                 compose: Some("i".to_owned()),
-                end: Some("M->".to_owned()),
             }),
             ..Self::default()
         };

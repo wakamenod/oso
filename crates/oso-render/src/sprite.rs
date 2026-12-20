@@ -67,6 +67,9 @@ pub enum Sprite {
     Checked,
     /// `✕`: a message that says something failed, on the echo row or in a toast (ADR 0301).
     Error,
+    /// `↓`: a transcript's rows below its view, in the pill that goes to its end (ADR 0308, as
+    /// amended).
+    Below,
 }
 
 /// The spinner's frames as characters, in order (ADR 0131, Q12): each draws as
@@ -74,7 +77,7 @@ pub enum Sprite {
 pub(crate) const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
 /// Each mark's SVG, by [`Sprite::source`]: Lucide's icon of the name.
-const SOURCES: [&[u8]; 16] = [
+const SOURCES: [&[u8]; 17] = [
     include_bytes!("sprite/lucide/chevron-down.svg"),
     include_bytes!("sprite/lucide/chevron-right.svg"),
     include_bytes!("sprite/lucide/triangle-alert.svg"),
@@ -91,6 +94,7 @@ const SOURCES: [&[u8]; 16] = [
     include_bytes!("sprite/lucide/square.svg"),
     include_bytes!("sprite/lucide/square-check.svg"),
     include_bytes!("sprite/lucide/circle-x.svg"),
+    include_bytes!("sprite/lucide/arrow-down.svg"),
 ];
 
 impl Sprite {
@@ -109,6 +113,7 @@ impl Sprite {
             '■' => Self::Stopped,
             '%' => Self::Lock,
             '✕' => Self::Error,
+            '↓' => Self::Below,
             _ => {
                 let frame = SPINNER.iter().position(|&frame| frame == c)?;
                 Self::Spinner(u8::try_from(frame).ok()?)
@@ -152,6 +157,7 @@ impl Sprite {
             Self::Unchecked => 13,
             Self::Checked => 14,
             Self::Error => 15,
+            Self::Below => 16,
         }
     }
 
@@ -421,6 +427,7 @@ mod tests {
             Sprite::Unchecked,
             Sprite::Checked,
             Sprite::Error,
+            Sprite::Below,
         ];
         all.extend((0..SPINNER.len() as u8).map(Sprite::Spinner));
         all
@@ -538,5 +545,8 @@ mod tests {
         // A failure's mark is its own, not a failed session's `✗` (ADR 0301).
         assert_eq!(Sprite::of('✕'), Some(Sprite::Error));
         assert_eq!(Sprite::of('✗'), Some(Sprite::Failed));
+        // The mark of the rows below has a space to spill into.
+        assert_eq!(Sprite::of('↓'), Some(Sprite::Below));
+        assert!(Sprite::Below.spills());
     }
 }

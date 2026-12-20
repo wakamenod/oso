@@ -6,7 +6,8 @@
 //! Must not depend on: how a frame is drawn: the pill's and the mark's places are the drawing's
 //! to say.
 
-use oso_core::window::DockSlot;
+use oso_core::editor::Editor;
+use oso_core::window::{DockSlot, WindowId};
 use oso_platform::window::Position;
 
 use crate::app::App;
@@ -62,15 +63,20 @@ impl App {
         let Some((window, rows)) = below_at(&self.editor, natives, row, column) else {
             return false;
         };
-        // Past the rows below, with a screen more for rows a wrap has yet to lay out.
-        let screen = self
-            .editor
-            .regions(window)
-            .map_or(0, |regions| regions.text.rows);
-        let rows = isize::try_from(rows + screen).unwrap_or(isize::MAX);
-        self.editor.scroll_view(window, rows);
+        to_end(&mut self.editor, window, rows);
         self.editor.note_persons_command();
         self.request_redraw();
         true
     }
 }
+
+/// Scrolls `window`, with `rows` below its view, to its end.
+fn to_end(editor: &mut Editor, window: WindowId, rows: usize) {
+    // Past the rows below, with a screen more for rows a wrap has yet to lay out.
+    let screen = (editor.regions(window)).map_or(0, |regions| regions.text.rows);
+    let rows = isize::try_from(rows + screen).unwrap_or(isize::MAX);
+    editor.scroll_view(window, rows);
+}
+
+#[cfg(test)]
+mod tests;

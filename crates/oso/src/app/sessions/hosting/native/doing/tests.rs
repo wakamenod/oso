@@ -83,7 +83,8 @@ fn a_running_turn_changes_with_each_second_or_minute() {
     );
 }
 
-/// The row says it while the composer floats; hidden, the header does; in no window, nothing.
+/// The row says it while the composer floats and the window follows the end; scrolled up or with
+/// the composer hidden, the header does; in no window, nothing.
 #[test]
 fn it_is_said_where_the_composer_is() {
     let mut editor = Editor::default();
@@ -98,6 +99,16 @@ fn it_is_said_where_the_composer_is() {
     assert_eq!(Place::of(&editor, host), None);
     editor.show(host);
     assert_eq!(Place::of(&editor, host), Some(Place::Row));
+    for row in 0..80 {
+        let end = editor.buffer(host).unwrap().text().len();
+        editor.replace_native_rows(host, end..end, &format!("row {row}\n"), &[]);
+    }
+    assert_eq!(Place::of(&editor, host), Some(Place::Row), "at its end");
+    let window = editor.window().id();
+    editor.scroll_view(window, -10);
+    assert_eq!(Place::of(&editor, host), Some(Place::Header), "scrolled up");
+    editor.scroll_view(window, 100);
+    assert_eq!(Place::of(&editor, host), Some(Place::Row), "back there");
     editor.set_dock_hidden(host, DockSlot::Composer, true);
     assert_eq!(Place::of(&editor, host), Some(Place::Header));
     editor.show(before);
