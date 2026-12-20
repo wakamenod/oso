@@ -207,6 +207,29 @@ fn a_change_is_made_in_the_file_as_it_is_so_a_line_written_by_hand_stays() {
     assert_eq!(next(&watch, &wakes).record, Some(Record::Read(by_hand)));
 }
 
+/// What was read before a change was handed over holds the record as it was: taken after the
+/// change, it would undo it in the editor until the change is read back.
+#[test]
+fn what_was_read_before_a_change_is_not_handed_over_after_it() {
+    let scratch = scratch("trust-old-look");
+    let file = scratch.path().join(TRUST_FILE_NAME);
+    let (watch, wakes) = watch(&file);
+    next(&watch, &wakes);
+    let one = root(&scratch, "one");
+    watch.change(trust(std::slice::from_ref(&one)));
+    // Read back, and not taken yet when the next change comes.
+    (wakes.recv_timeout(Duration::from_secs(10))).expect("the thread says nothing");
+    watch.change(vec![TrustChange::Untrust(one.path.clone())]);
+    let look = loop {
+        let look = watch.take();
+        if let Some(look) = look.filter(|look| look.record.is_some()) {
+            break look;
+        }
+        (wakes.recv_timeout(Duration::from_secs(10))).expect("the thread says nothing");
+    };
+    assert_eq!(look.record, Some(Record::Read(TrustList::default())));
+}
+
 #[cfg(unix)]
 #[test]
 fn a_file_refused_since_it_was_read_is_not_written_over() {

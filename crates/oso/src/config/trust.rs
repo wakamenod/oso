@@ -145,12 +145,18 @@ impl TrustFile {
         self.shared.changed.notify_one();
     }
 
-    /// Makes `changes` in the file as it is then, soon, and reads it back.
+    /// Makes `changes` in the file as it is then, soon, and reads it back. A record read before
+    /// them and not taken yet is dropped: it is old, and would undo them until they are read back.
     pub fn change(&self, changes: Vec<TrustChange>) {
         if changes.is_empty() {
             return;
         }
-        self.shared.lock().changes.extend(changes);
+        let mut state = self.shared.lock();
+        state.changes.extend(changes);
+        if let Some(look) = &mut state.look {
+            look.record = None;
+        }
+        drop(state);
         self.shared.changed.notify_one();
     }
 }
@@ -250,18 +256,14 @@ fn watch(file: &Path, shared: &Arc<Shared>) {
                 said = Some(saying);
             }
             // Changes waiting will be read back after they are made: this is old already.
-            let superseded = !shared.lock().changes.is_empty();
-            if (wrote || new) && !superseded {
+            // Asked with the lock the look is handed over under, so that none comes between.
+            let mut state = shared.lock();
+            if (wrote || new) && state.changes.is_empty() {
                 let record = Some(list.map_or(Record::Refused, Record::Read));
-                deliver(
-                    shared,
-                    TrustLook {
-                        record,
-                        said: notes,
-                    },
-                );
-            } else if !notes.is_empty() {
-                deliver_notes(shared, notes);
+                put(&mut state, record, notes);
+            } else {
+                drop(state);
+                deliver_notes_if_any(shared, notes);
             }
         } else if !notes.is_empty() {
             deliver_notes(shared, notes);
@@ -326,13 +328,14 @@ fn deliver_notes_if_any(shared: &Shared, notes: Vec<String>) {
 
 /// Hands `look` to the app, after what it has not taken yet, and wakes it.
 fn deliver(shared: &Shared, look: TrustLook) {
-    let mut state = shared.lock();
+    put(&mut shared.lock(), look.record, look.said);
+}
+
+/// As [`deliver`], with the lock held.
+fn put(state: &mut State, record: Option<Record>, notes: Vec<String>) {
     let mut said = state.look.take().map(|old| old.said).unwrap_or_default();
-    said.extend(look.said);
-    state.look = Some(TrustLook {
-        record: look.record,
-        said,
-    });
+    said.extend(notes);
+    state.look = Some(TrustLook { record, said });
     if let Some(wake) = &state.wake {
         wake();
     }
