@@ -125,9 +125,10 @@ impl App {
         }
     }
 
-    /// Lays every list out again from the record, point staying on its pull request: after a
-    /// read came, or one was asked for.
+    /// Lays every list out again from the record, point staying on its pull request, and has a
+    /// review's start make its rows again: after a read came, or one was asked for.
     pub(in crate::app) fn lay_out_pulls_lists(&mut self) {
+        self.start_pulls_moved();
         self.forget_killed_lists();
         for at in 0..self.watch.pulls_lists.len() {
             let laid = self.laid_list(at);

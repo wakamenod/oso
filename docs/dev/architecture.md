@@ -1436,7 +1436,9 @@ The UI thread never blocks on I/O or parsing:
   (`review/count.rs`), an epoch per opening of the menu. A start in a space (ADR 0163) asks
   the project detector's thread for a repository's or worktree's project with no buffer, and
   one `oso-review-head` thread per pull request asked for `gh`'s head and the worktree holding
-  it, before the review opens there. A review buffer's added, removed and
+  it, before the review opens there. Its `p` asks the worktree jobs for the space's pull
+  requests as its prompt opens, and each answer's rows go into the open list
+  (`app/reviews/start/pulls.rs`, ADR 0322, as amended). A review buffer's added, removed and
   changed lines, headers and cards are bands the window fills behind its text for the rows in
   view (`Editor::review_cells`), and its gutter numbers the files' lines from its rows
   (`editor/gutter.rs`; ADR 0199).

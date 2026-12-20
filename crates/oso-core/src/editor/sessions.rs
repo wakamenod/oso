@@ -513,9 +513,11 @@ impl Editor {
         self.relayout_prompt();
     }
 
-    /// Gives `prompt` the rows it waited for, matched against what is typed in it now, in the
-    /// order and with the settings it opened with; with `takes_input`, any text is an answer
-    /// too, as when no rows could be had. Nothing happens once it has closed.
+    /// Gives `prompt` the rows it waited for, or newer ones, matched against what is typed in it
+    /// now, in the order and with the settings it opened with; with `takes_input`, any text is an
+    /// answer too, as when no rows could be had. What was selected stays so while it matches:
+    /// what was moved to, or the first row while nothing is typed. What the prompt said, as that
+    /// its rows are on their way, goes. Nothing happens once it has closed.
     pub fn give_rows(&mut self, prompt: PromptId, items: Arc<[Candidate]>, takes_input: bool) {
         if self.sessions.awaiting_rows == Some(prompt) {
             self.sessions.awaiting_rows = None;
@@ -526,6 +528,7 @@ impl Editor {
         let Some((before, _)) = open.completion.as_ref() else {
             return;
         };
+        let choice = before.choice();
         let records = !open.around_secret;
         let history = open.history_name().unwrap_or("");
         let mut next = if before.in_order_given() {
@@ -544,8 +547,16 @@ impl Editor {
         if let Some(open) = self.prompts.iter_mut().find(|p| p.id == prompt) {
             // Matched anew against what is typed, now or once it is the innermost again.
             open.completion = Some((next, u64::MAX));
+            open.message = None;
         }
         self.match_completion();
+        if let Some(choice) = choice
+            && let Some(open) = self.prompts.last_mut().filter(|p| p.id == prompt)
+            && let Some((candidates, _)) = open.completion.as_mut()
+        {
+            candidates.keep(&choice);
+            self.keep_selection_in_view();
+        }
     }
 
     /// Whether the innermost prompt waits for the rows the host gives with

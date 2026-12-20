@@ -6,7 +6,8 @@
 //! session named with `(gone)`; and `w` copies the address oso builds. A space's orchestrator
 //! adds a pull request by hand with `space_pull_add`, read once with `gh pr view`, which
 //! `space_status` then gives with no title; the person's `+` adds another and `D` forgets one
-//! (ADR 0275).
+//! (ADR 0275). And `review-start`'s `p` reads the space's pull requests as it opens, says so,
+//! and takes what came into the open list, what is typed staying (ADR 0322, as amended).
 //!
 //! Must not depend on: the app's internals, a real `gh` or the network. The record, its file,
 //! the reads' bounds and the list's text have their own tests.
@@ -240,8 +241,9 @@ fn a_space_s_pull_request_is_listed_open_then_merged_and_past_its_worktree() {
 
 /// A space of the flow's repository, on GitHub for the stand-in `gh`, made with `C-c a O`,
 /// which starts its orchestrator: the instance, the orchestrator's bridge and the stand-in's
-/// directory.
-fn orchestrated_on_github(flow: &Flow, spaces: &PrivateRoot) -> (App, Bridge, PathBuf) {
+/// directory. With `pane` false `*Spaces*` is hidden before there is a space, so that its tree,
+/// which reads a repository's pull requests as it first shows it, never does.
+fn orchestrated_on_github(flow: &Flow, spaces: &PrivateRoot, pane: bool) -> (App, Bridge, PathBuf) {
     flow.git(
         &flow.repo,
         &["remote", "set-url", "origin", "https://github.com/o/r.git"],
@@ -250,6 +252,12 @@ fn orchestrated_on_github(flow: &Flow, spaces: &PrivateRoot) -> (App, Bridge, Pa
     let bin = flow.scratch.path().join("bin");
     let gh = stand_in_gh(&bin);
     let (mut app, _) = flow.start_with(&[("OSO_DEV_GH", gh.as_os_str())]);
+    if !pane {
+        app.send_keys("C-c a s");
+        app.wait_for("*Spaces*", |state| state["buffer"]["name"] == "*Spaces*");
+        app.send_keys("C-u C-c a s");
+        app.wait_for("no *Spaces*", |state| state["buffer"]["name"] != "*Spaces*");
+    }
     app.send_keys("C-c a O");
     reply_with(&mut app, "Describe the space:", "Fix login");
     app.wait_for("the space's directory", |state| {
@@ -319,7 +327,7 @@ fn a_pull_request_is_added_by_hand_and_forgotten() {
     let spaces = PrivateRoot::new("space-pulls-hand");
     let config = format!("\n[spaces]\nroot = \"{}\"\n", spaces.0.display());
     let flow = Flow::with_fake("space-pulls-hand", &config, FAKE);
-    let (mut app, mut bridge, bin) = orchestrated_on_github(&flow, &spaces);
+    let (mut app, mut bridge, bin) = orchestrated_on_github(&flow, &spaces, true);
     orchestrator_adds(&mut bridge);
 
     // The person's list shows it, added by hand, and `+` adds #32 as `gh` says it is: merged.
@@ -361,4 +369,96 @@ fn a_pull_request_is_added_by_hand_and_forgotten() {
         });
         assert_eq!(views.count(), 1, "{asked}");
     }
+}
+
+/// Makes the stand-in `gh` in `bin` slow: `pr list` waits for `bin/go`, then lists none, and
+/// `pr view` says from then on that #30 merged, before #32 did.
+fn slow_gh(bin: &Path) {
+    let b = bin.display();
+    let view = |number: u32, state: &str, merged: &str| {
+        format!(
+            r#"{{"number":{number},"state":"{state}","isDraft":false,"title":"Release {number}","headRefName":"b{number}","baseRefName":"main","isCrossRepository":false,"createdAt":"2026-12-01T10:00:00Z"{merged}}}"#
+        )
+    };
+    let open = view(30, "OPEN", "");
+    let merged = view(30, "MERGED", r#","mergedAt":"2026-12-02T10:00:00Z""#);
+    let later = view(32, "MERGED", r#","mergedAt":"2026-12-03T10:00:00Z""#);
+    let script = format!(
+        "#!/bin/sh\nprintf '%s | %s\\n' \"$(pwd)\" \"$*\" >> '{b}/asked'\n\
+         case \"$*\" in\n\
+         'pr list'*) while [ ! -e '{b}/go' ]; do sleep 0.05; done; echo '[]' ;;\n\
+         'pr view 30 '*) if [ -e '{b}/go' ]; then echo '{merged}'; else echo '{open}'; fi ;;\n\
+         'pr view 32 '*) echo '{later}' ;;\n\
+         *) exit 1 ;;\nesac\n"
+    );
+    fs::write(bin.join("gh"), script).unwrap();
+}
+
+/// What the rows of the innermost prompt's list end with, such as `#30`, and which is selected.
+fn rows_listed(state: &serde_json::Value) -> (Vec<String>, u64) {
+    let completion = &state["prompts"][0]["completion"];
+    let rows = (completion["rows"].as_array().into_iter().flatten())
+        .filter_map(|row| row.as_str()?.rsplit(' ').next().map(str::to_owned))
+        .collect();
+    (rows, completion["selected"].as_u64().unwrap_or(u64::MAX))
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn in_a_space_p_reads_its_pull_requests_as_it_opens() {
+    let spaces = PrivateRoot::new("space-pulls-read");
+    let config = format!("\n[spaces]\nroot = \"{}\"\n", spaces.0.display());
+    let flow = Flow::with_fake("space-pulls-read", &config, FAKE);
+    let (mut app, mut bridge, bin) = orchestrated_on_github(&flow, &spaces, false);
+    slow_gh(&bin);
+    for number in [30, 32] {
+        let add = json!({ "repo": "repo", "number": number });
+        let (added, error) = bridge.tool_when_free("space_pull_add", &add);
+        assert!(!error, "{added}");
+    }
+
+    // The rows kept show at once, and the prompt says a read is on its way.
+    app.send_keys("C-u C-c a v");
+    app.wait_for("review-start's menu", |state| {
+        state["menu"] == "review-start"
+    });
+    let lists = || {
+        let asked = fs::read_to_string(bin.join("asked")).unwrap();
+        (asked.lines().filter(|line| line.contains("| pr list "))).count()
+    };
+    assert_eq!(lists(), 0, "neither the tree nor the menu read them");
+    app.send_keys("p");
+    let reading =
+        |state: &serde_json::Value| state["prompts"][0]["message"] == "Reading from GitHub\u{2026}";
+    let listed =
+        |rows: &[&str], selected| (rows.iter().map(|r| (*r).to_owned()).collect(), selected);
+    app.wait_for("the kept rows, read again", |state| {
+        reading(state) && rows_listed(state) == listed(&["#30", "#32"], 0)
+    });
+
+    // It says so through typing; then #32 is moved to, and back to #30.
+    app.send_keys(&format!("{} C-n C-p", keys("repo")));
+    app.wait_for("what is typed, still reading", |state| {
+        reading(state) && state["prompts"][0]["text"] == "repo"
+    });
+
+    // #30 merged before #32 did, so it comes after it now: still the one selected.
+    fs::write(bin.join("go"), "").unwrap();
+    app.wait_for("the rows as read", |state| {
+        state["prompts"][0]["message"].is_null()
+            && state["prompts"][0]["text"] == "repo"
+            && rows_listed(state) == listed(&["#32", "#30"], 1)
+    });
+
+    // Opened again within the minute, it reads nothing.
+    app.send_keys("C-g");
+    app.send_keys("C-u C-c a v");
+    app.wait_for("review-start's menu again", |state| {
+        state["menu"] == "review-start"
+    });
+    app.send_keys("p");
+    app.wait_for("the rows, with no read", |state| {
+        state["prompts"][0]["message"].is_null() && rows_listed(state) == listed(&["#32", "#30"], 0)
+    });
+    assert_eq!(lists(), 1, "once a minute");
 }
