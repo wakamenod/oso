@@ -1057,10 +1057,10 @@ pub(crate) mod tests {
             ],
             // A native session's rows (ADR 0165): the person's words and inline code are read; a
             // mark, a tool's name and a bullet are labels, and a badge is one on its own chip.
-            Face::SessionPromptMark | Face::SessionBriefMark => {
-                &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)]
-            }
-            Face::SessionPrompt | Face::SessionBrief | Face::SessionCode => {
+            Face::SessionPromptMark => &[(Face::SessionPrompt, LABEL), (Face::CurrentLine, LABEL)],
+            Face::SessionPrompt => &[(Face::SessionPrompt, READ), (Face::CurrentLine, READ)],
+            Face::SessionBriefMark => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
+            Face::SessionBrief | Face::SessionCode => {
                 &[(Face::Text, READ), (Face::CurrentLine, READ)]
             }
             // A preview's too.
@@ -1615,7 +1615,9 @@ pub(crate) mod tests {
                 (Face::SessionShown, behind_text),
                 (Face::SessionShown, theme.background(Face::SessionFrontTint)),
                 (Face::SessionPoint, behind_text),
-                // The chips of a native session's badges (ADR 0165).
+                // The band of the person's message in a native session (ADR 0327), and the chips of
+                // its badges (ADR 0165).
+                (Face::SessionPrompt, behind_text),
                 (Face::SessionIconRead, behind_text),
                 (Face::SessionIconWrite, behind_text),
                 (Face::SessionIconShell, behind_text),
@@ -2269,6 +2271,26 @@ pub(crate) mod tests {
                 apart >= 0.09,
                 "{name}: the person's bar and an agent's {apart:.3}"
             );
+            // Their band is seen at a glance, is in no hue, and passes for no other fill.
+            let band = theme.background(Face::SessionPrompt);
+            let [_, a, b] = oklab(band);
+            assert!(a.hypot(b) < 0.015, "{name}: the person's band is neutral");
+            let others = [
+                (Face::Text, 0.08),
+                (Face::CurrentLine, 0.05),
+                (Face::Region, 0.05),
+                (Face::OrgBlock, 0.05),
+                (Face::Card, 0.03),
+                (Face::DiffAdded, 0.05),
+                (Face::DiffRemoved, 0.05),
+            ];
+            for (fill, floor) in others {
+                let apart = distance(band, theme.background(fill));
+                assert!(
+                    apart >= floor,
+                    "{name}: the person's band and {fill:?} {apart:.3}"
+                );
+            }
         }
     }
 

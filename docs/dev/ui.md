@@ -2140,7 +2140,7 @@ a switch made with its command stands until that setting changes in the file
 
   Unless `mode = "tui"` (ADR 0165, step 1; the default since part 4e), a new session in a
   trusted project runs `claude -p` and shows its conversation in `*claude: NAME*` as oso's own rows instead of a terminal: the
-  person's messages beside a bar, drawn in the place of their `〉` (ADR 0327), replies two columns in with their Markdown's marks hidden, in bold, italic and underlines, and their tables in boxes for the window's width, thinking as `▸ Thinking · N s` (`·` with no text to open, ADR 0200, as amended), each tool
+  person's messages beside a bar, drawn in the place of their `〉`, on a neutral band as wide as the text (ADR 0327), replies two columns in with their Markdown's marks hidden, in bold, italic and underlines, and their tables in boxes for the window's width, thinking as `▸ Thinking · N s` (`·` with no text to open, ADR 0200, as amended), each tool
   call as one line in columns, its name, what came of it and what it works on (`▸ ≡ Read     48 lines   a.rs`,
   two cells apart in a window under 60 cells, ADR 0327), with its badge on a chip, a change as a numbered diff, open, with a blank line between them (ADR 0165, "The rows' look, as built").
   A finished turn is `▸ Worked 42 s · 18:15 · 7 tools (…)`, its day before the time where that changes;

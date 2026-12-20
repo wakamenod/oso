@@ -1,9 +1,10 @@
 //! The fills behind a native session's rows (ADR 0165, "The rows' look"): the bars of the person's
-//! messages and of an agent's brief, in their lines' first cells (ADR 0327), the bands of the lines
-//! a change adds and removes, the band of a request's title and the tint of its block (ADR 0182),
-//! each to the window's edges, and the chip of a tool's badge. A row has its bar or band by the
-//! highlight its line starts with, and its chip by a badge's near its line's start, which only
-//! `sessions::native::render` gives, and only there: what Claude's text holds is never looked at.
+//! messages and of an agent's brief, in their lines' first cells, the band of the person's, as wide
+//! as the text (ADR 0327), the bands of the lines a change adds and removes, the band of a
+//! request's title and the tint of its block (ADR 0182), each to the window's edges, and the chip of
+//! a tool's badge. A row has its bar or band by the highlight its line starts with, and its chip by
+//! a badge's near its line's start, which only `sessions::native::render` gives, and only there:
+//! what Claude's text holds is never looked at.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
@@ -49,8 +50,9 @@ pub(super) fn styled(buffer: &Buffer) -> bool {
 /// What a transcript fills behind its text, kept from frame to frame.
 #[derive(Default)]
 pub(super) struct TranscriptFills {
-    /// The bars of the person's messages (ADR 0327).
+    /// The bars of the person's messages (ADR 0327), and the bands behind them.
     pub(super) prompts: Vec<CellRect>,
+    pub(super) said: Vec<CellRect>,
     /// The bars of what an agent wrote to start the session.
     pub(super) briefs: Vec<CellRect>,
     pub(super) added: Vec<CellRect>,
@@ -67,6 +69,7 @@ impl TranscriptFills {
     /// if it shows some: two seeks a row in view, and one in the display map for a tool's.
     pub(super) fn fill(&mut self, editor: &Editor, (id, screen): (WindowId, &Screen)) {
         self.prompts.clear();
+        self.said.clear();
         self.briefs.clear();
         self.added.clear();
         self.removed.clear();
@@ -85,6 +88,10 @@ impl TranscriptFills {
             return;
         };
         let text = regions.text;
+        let said = CellRect {
+            columns: wide(editor, buffer, text.columns),
+            ..text
+        };
         let mut display = None;
         for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
             // A block's rows below a line hold no text and take no band (ADR 0250).
@@ -97,6 +104,10 @@ impl TranscriptFills {
             let start = rope.line_start(rope.offset_to_point(row.start).row);
             let mut runs = highlights.runs(start..highlights.len().min(start + BADGE_WITHIN));
             let first = runs.next().and_then(|(_, highlight)| highlight);
+            // The band stays as the text goes left, as a change's does.
+            if first == Some(Highlight::SessionPromptMark) {
+                add(&mut self.said, at, said);
+            }
             let message = matches!(
                 first,
                 Some(Highlight::SessionPromptMark | Highlight::SessionBriefMark)
@@ -131,17 +142,28 @@ impl TranscriptFills {
                 }
                 _ => continue,
             };
-            match rects.last_mut() {
-                Some(last) if last.row + last.rows == at => last.rows += 1,
-                _ => rects.push(CellRect {
-                    row: at,
-                    rows: 1,
-                    columns,
-                    ..text
-                }),
-            }
+            add(rects, at, CellRect { columns, ..text });
         }
     }
+}
+
+/// Adds the row `at`, as wide as `cells`, to `rects`: to the last one, if it is right above.
+fn add(rects: &mut Vec<CellRect>, at: usize, cells: CellRect) {
+    match rects.last_mut() {
+        Some(last) if last.row + last.rows == at => last.rows += 1,
+        _ => rects.push(CellRect {
+            row: at,
+            rows: 1,
+            ..cells
+        }),
+    }
+}
+
+/// How many of a window's `columns` the text of the transcript `buffer` takes: to the limit its
+/// rows wrap at, or all of them, as with no limit, or with no wrapping.
+fn wide(editor: &Editor, buffer: &Buffer, columns: usize) -> usize {
+    let most = editor.session_text_width().filter(|_| buffer.wraps());
+    most.map_or(columns, |most| columns.min(most))
 }
 
 /// The badge among `runs`, a line's after its first, up to one with no highlight, such as the
@@ -283,6 +305,49 @@ mod tests {
         assert_eq!(setup.bands(&setup.fills.prompts), [(0, 1, 38)]);
         assert!(setup.editor.scroll_view_sideways(setup.window, 1));
         setup.fill();
+        assert!(setup.fills.prompts.is_empty());
+    }
+
+    /// The person's message alone has one, in one piece: not an agent's brief, nor a reply.
+    #[test]
+    fn the_persons_message_has_a_band_as_wide_as_the_text() {
+        let mut setup = Setup::new();
+        let words = "word ".repeat(12);
+        let rows = format!("〉{words}\n\n  b\n\n  Yes.\n@ from a\n");
+        let runs = [
+            (3, MARK),
+            (words.len() + 1, None),
+            (1, MARK),
+            (2, MARK),
+            (2, None),
+            (1, None),
+            ("  Yes.\n".len(), None),
+            (1, BRIEF),
+        ];
+        setup.editor.set_wraps(setup.id, true);
+        // The long line's two rows, the empty line and the last: to the window's edge.
+        setup.put(&rows, &runs);
+        assert_eq!(setup.bands(&setup.fills.said), [(0, 4, 0)]);
+        assert_eq!(setup.bands(&setup.fills.prompts), [(0, 4, 38)]);
+        assert_eq!(setup.fills.briefs.len(), 1);
+        // To the limit the text wraps at, which a narrower window has no use for.
+        setup.editor.set_session_text_width(Some(20));
+        setup.fill();
+        let columns = setup.editor.regions(setup.window).unwrap().text.columns;
+        let [band] = setup.fills.said[..] else {
+            panic!("{:?}", setup.fills.said);
+        };
+        assert_eq!((band.columns, band.rows > 4), (20, true));
+        setup.editor.set_session_text_width(Some(400));
+        setup.fill();
+        assert_eq!(setup.bands(&setup.fills.said), [(0, 4, 0)]);
+        // With no wrapping there is no limit, and it stays as the text goes left.
+        setup.editor.set_session_text_width(Some(20));
+        setup.editor.set_wraps(setup.id, false);
+        setup.fill();
+        assert!(setup.editor.scroll_view_sideways(setup.window, 1));
+        setup.fill();
+        assert_eq!(setup.fills.said[0].columns, columns);
         assert!(setup.fills.prompts.is_empty());
     }
 

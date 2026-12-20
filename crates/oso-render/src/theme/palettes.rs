@@ -136,6 +136,9 @@ pub(super) enum Name {
     BgAddedCurrent,
     BgRemovedCurrent,
     BgChangedCurrent,
+    /// The band behind the person's words in a native session (ADR 0327): a neutral apart from the
+    /// current line's, the region's and a code block's.
+    BgSaid,
     /// A native session's rows (ADR 0165): a tool's name, inline code, a bullet and a running mark.
     /// A tool's name is in no hue a reply's text has; inline code is in a string's.
     FgTool,
@@ -293,6 +296,7 @@ pub(super) fn dark(name: Name) -> Color {
         BgAddedCurrent => rgb(0x10402a),
         BgRemovedCurrent => rgb(0x5c1a28),
         BgChangedCurrent => rgb(0x4a3700),
+        BgSaid => rgb(0x25262b),
         FgBriefMark => rgb(0xdcb6ff),
         FgTool => rgb(0xff9ccf),
         FgInlineCode => rgb(0xa1a7eb),
@@ -402,6 +406,7 @@ pub(super) fn light(name: Name) -> Color {
         BgAddedCurrent => rgb(0xa8f0a8),
         BgRemovedCurrent => rgb(0xffc9d4),
         BgChangedCurrent => rgb(0xffdc60),
+        BgSaid => rgb(0xddddda),
         FgBriefMark => rgb(0x6a1b84),
         FgTool => rgb(0xbf1a5e),
         FgInlineCode => rgb(0x3837c0),
@@ -516,6 +521,7 @@ pub(super) fn dusk(name: Name) -> Color {
         BgAddedCurrent => rgb(0x2a5a38),
         BgRemovedCurrent => rgb(0x64183a),
         BgChangedCurrent => rgb(0x4e3600),
+        BgSaid => rgb(0x2a2a31),
         FgBriefMark => rgb(0xe4c0ff),
         FgTool => rgb(0xffaade),
         FgInlineCode => rgb(0xc4f2ff),

@@ -1,7 +1,7 @@
 # 0327. How a native session's conversation reads
 
 - Status: Accepted (the author, 2026-12-20, from pictures of a draft):
-  every choice as recommended
+  every choice as recommended. "The person's band, as amended" (the author, 2026-12-20), below
 - Date: 2026-12-20
 
 ## Context
@@ -25,8 +25,9 @@ A native session's transcript shows everything, but the eye has to look for it:
 ### The person's message: a bar
 
 - **A bar 3 points wide** stands at the left of every screen row of the message, its empty lines and
-  the rows a line goes on in among them. It is in the text's colour. There is no band, and the words
-  are in the text's colour and weight. A point follows the font's size, as in ADR 0326.
+  the rows a line goes on in among them. It is in the text's colour. There is no band (one since "The
+  person's band, as amended", below), and the words are in the text's colour and weight. A point
+  follows the font's size, as in ADR 0326.
 - **The bar is drawn in the place of `〉`,** which the buffer keeps: `〉` with the words right after it,
   and the message's other lines two columns in. So the words stand in line with a reply's. A copy of
   the message has the `〉`, and with `global-font-lock-mode` off it shows as it is, with no bar.
@@ -178,10 +179,31 @@ and the float, as amended") says what ADR 0304 put on the edge:
 
 - **The bar in the accent and the words bold:** the accent means the current row or a key, and bold
   Japanese is heavy. ADR 0165 keeps weight for what Claude writes.
-- **The bar on a neutral band:** the line across the screen stays.
+- **The bar on a neutral band:** the line across the screen stays. Taken since, as wide as the text
+  and not the screen ("The person's band, as amended").
 - **Name, target, result:** a long command is cut, and the result stands far from its name.
 - **The running turn's words in the composer's row:** a request and the send key's words need it.
 - **A row at each turn's end, at the left:** it says the time twice, and takes a row a turn.
 - **Code at 140 cells and prose at 100:** the wrap sees lines, not what they are. It would need a layer
   kept in step while a reply streams.
 - **The first line of a folded thought:** Claude Code sends no text for one by default.
+
+## The person's band, as amended
+
+The author, 2026-12-20, from the installed build: in a long conversation that scrolls fast, the person's
+own messages were hard to find. A bar 3 points wide in the text's colour does not stand out from the
+replies beside it.
+
+- **A neutral band is behind the person's message,** and the bar stays at its left. It covers every
+  screen row of the message, its empty lines and the rows a line goes on in among them, so that it is
+  one block.
+- **It is as wide as the text,** not the window: to `[sessions] text_width`, or to the window's edge if
+  that is nearer, if there is no limit, or if long lines do not wrap.
+- **It is in no hue,** as each hue in a transcript means something. It is apart from the current line's
+  band, the region and a code block's ground in every theme. The current line's band is drawn over it,
+  so that the row at point shows.
+- **Only the person's own words have one.** An agent's brief and an opened message from another session
+  keep the violet bar with no band. A message being sent has neither, as above: the band comes with the
+  bar, once Claude Code has taken the message.
+- **Verification:** the theme tests hold the band's contrast with the words and its distance from the
+  fills above; a unit test holds its rows and its width.
