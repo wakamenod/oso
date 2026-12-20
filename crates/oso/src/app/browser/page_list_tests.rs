@@ -1,6 +1,6 @@
 //! The list of the open pages as text: a row a page with its icon's letter, its title, its
-//! address and its marks, a site's text cleaned and cut to its column, only the rows that fit,
-//! and the key line.
+//! address and its marks, a site's text cleaned and cut to its column, and only the rows that
+//! fit.
 //!
 //! Must not depend on: the app or CEF; rows in, text out.
 
@@ -65,8 +65,7 @@ fn a_row_shows_an_icon_s_letter_the_title_and_the_address() {
     let lines = lines(&drawn.text);
     assert_eq!(lines[0], "D  Docs     https://docs.rs/regex");
     assert_eq!(lines[1], "1  Example  http://127.0.0.1:8765/a");
-    assert_eq!(lines[2], "");
-    assert_eq!(lines[3], "RET Go  k Close  g Refresh  q Quit");
+    assert_eq!(lines.len(), 2, "no line of keys: the float's edge has them");
     let second = drawn.text.find("1  Example").unwrap();
     assert_eq!(drawn.cursor, second);
     assert!(drawn.looks.contains(&(second..second + 1, Look::Icon)));
@@ -155,10 +154,11 @@ fn only_the_rows_that_fit_are_written_from_the_top_shown() {
         .collect();
     let drawn = draw(&rows, 7, 5, SIZE);
     let lines = lines(&drawn.text);
-    // Six rows: four pages, a blank line and the keys.
-    assert_eq!(lines.len(), 6);
+    assert_eq!(lines.len(), 5, "pages 5 to 9, the last");
     assert!(lines[0].starts_with("A  Page 5"));
-    assert!(lines[3].starts_with("A  Page 8"));
+    assert!(lines[4].starts_with("A  Page 9"));
+    // A float of six rows shows six.
+    assert_eq!(draw(&rows, 2, 0, SIZE).text.lines().count(), 6);
 }
 
 #[test]
@@ -211,7 +211,7 @@ fn every_page_s_list_names_each_group_once_and_a_page_s_other_sides() {
     };
     assert_eq!(
         rows_shown(&rows, size),
-        4,
+        6,
         "a line for each of the two groups"
     );
     assert_eq!(

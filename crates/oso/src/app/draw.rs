@@ -35,7 +35,7 @@ mod chip;
 #[cfg(feature = "dev")]
 mod dev;
 mod echo;
-mod edges;
+pub(super) mod edges;
 mod float;
 mod grids;
 mod images;

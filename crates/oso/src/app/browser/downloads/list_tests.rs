@@ -1,6 +1,6 @@
 //! `*Downloads*` as text: a row a download, the newest first, with its name, its state, its size
 //! and percent as far as they are known, and its host, each cut to its column; only the rows
-//! that fit; then the keys.
+//! that fit.
 //!
 //! Must not depend on: the app or CEF; downloads in, text out.
 
@@ -46,8 +46,6 @@ fn a_row_says_its_name_state_amount_and_host_the_newest_first() {
             "file3.zip running 512 B example.com",
             "file2.zip done 2.0 KiB example.com",
             "file1.zip running 1.0 MiB of 4.0 MiB 25% example.com",
-            "",
-            "RET Show in Dired k Cancel g Refresh q Quit",
         ]
     );
 }
@@ -75,7 +73,7 @@ fn only_the_rows_that_fit_are_written_and_the_chosen_stays_chosen() {
         .collect();
     let rows: Vec<Row> = rows(&downloads);
     let drawn = draw(&rows, 12, 10, (60, 5));
-    assert_eq!(drawn.text.lines().count(), 5 + 2);
+    assert_eq!(drawn.text.lines().count(), 5);
     assert!(drawn.text.starts_with("file20.zip"), "{}", drawn.text);
     assert_eq!(&drawn.text[drawn.cursor..drawn.cursor + 10], "file18.zip");
     assert_eq!(chosen_index(&rows, Some(18)), Some(12));

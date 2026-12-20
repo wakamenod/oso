@@ -282,7 +282,9 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
     for an agent's, which `C-g` puts back to wait (step 7). A buffer float says `q close`, a call's
     questions' float `RET take · C-c C-c send · q hide` (ADR 0310), and the floating terminal `` C-` hide ``
     and `C-M-p move`. A key the person rebound shows as rebound, and a command no key runs is
-    left out. They sit in a tab of the float's own fill, which its edge goes around.
+    left out. They sit in a tab of the float's own fill, which its edge goes around. The lists of
+    pages, downloads and bookmarks share a mode and name their keys there by what each does in
+    that list, `RET go  k close  q quit`, and nowhere in their text.
   - **A view's title:** a buffer float's and the floating terminal's buffer name is on its top
     edge, at the left, in the selected header's pill (ADR 0300).
   - **A request's source:** an agent's question and a page's question name their asker on a

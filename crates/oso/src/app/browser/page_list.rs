@@ -38,8 +38,8 @@ use rows::{Drawn, Icon, Look, Row, Shown, Size, Whose, draw, lines_of, rows_show
 use crate::sessions::spaces::AreaSide;
 
 /// `*Pages*`'s name.
-const NAME: &str = "*Pages*";
-/// The float's rows: the pages' rows, a blank line and the keys.
+const NAME: &str = crate::app::draw::edges::PAGES;
+/// The float's rows.
 const ROWS: usize = 20;
 /// The list while its float is open.
 #[derive(Debug)]
@@ -434,7 +434,7 @@ fn write(editor: &mut Editor, buffer: BufferId, drawn: &Drawn) {
 fn highlight(look: Look) -> Highlight {
     match look {
         Look::Quiet => Highlight::SessionQuiet,
-        Look::Icon | Look::Key => Highlight::SessionStrong,
+        Look::Icon | Look::Group => Highlight::SessionStrong,
     }
 }
 
