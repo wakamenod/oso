@@ -340,6 +340,13 @@ the keyboard from the app in front: it does not activate, and its window is orde
 without becoming key. Its window shows as unfocused until the dev socket's `focus` gives it the focus
 in-process. No release build reads or holds the name (`just release-safety`).
 
+On macOS, `just e2e`, `just e2e-remote`, `just perf` and `just perf-remote` first read how many
+Mach ports WindowServer holds (`.github/scripts/window-server-ports.sh`) and open no window if
+it is over 200,000. Runs leave ports behind, and at about 305,000 macOS kills WindowServer,
+which ends every login on that Mac. Log every user out and in again, or restart the Mac, then
+run it again. The count is printed before and after each run; if one run adds tens of thousands,
+look for a new leak ([ADR 0049](adr/0049-end-to-end-test-harness.md)).
+
 `just e2e-remote "TESTS" REF` runs chosen flows on the Mac in `OSO_PERF_HOST` instead, as
 `just perf-remote` does, so that their windows and input source switches stay off the Mac
 you work at. TESTS are one or more test names, space-separated, given to the test binary as

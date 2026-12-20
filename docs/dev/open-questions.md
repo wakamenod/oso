@@ -521,6 +521,12 @@ item notes when it must be settled.
 - The picture flows' tolerance (`PICTURE_LEVELS` in `crates/oso/tests/e2e/png.rs`, 8 levels)
   was measured only on macOS, where a solid picture is drawn exact: 0 levels. Measure Linux's
   lavapipe from a CI run with `Png::stray`, then tighten the tolerance to what both show.
+- What makes end-to-end runs leave Mach ports behind in macOS's WindowServer, which
+  `window-server-ports.sh` only guards against ([ADR 0049](adr/0049-end-to-end-test-harness.md)).
+  On the author's Mac macOS's CursorUIViewService holds them, about 26 a flow, long after the
+  instances have exited, and they have grown so since about 2026-12-11. On the CI Mac that
+  service holds few, and who holds the rest is not known. Find what sets it off, and whether
+  one long-lived oso does too.
 - The nightly CEF job ([ADR 0267](adr/0267-a-nightly-self-built-cef-and-a-one-command-release.md),
   decision 7) runs in the account that also runs agent sessions. The author decided that a
   separate macOS user for the build, run by a LaunchDaemon with `UserName`, comes before a
