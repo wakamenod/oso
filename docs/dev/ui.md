@@ -2233,7 +2233,9 @@ a switch made with its command stands until that setting changes in the file
   oso's queue, at most 20, shown grey at the transcript's end as `Queued (N)` and counted in the
   modeline; the first goes when the turn ends. On a queued row `RET` takes it back into the
   composer, `e` edits it in its place (`C-c C-c` puts it back, `C-c C-k` gives the edit up),
-  `d` drops it and `M-<up>`/`M-<down>` move it; `C-c C-q` goes to the queue. A message sent
+  `d` drops it and `M-<up>`/`M-<down>` move it; `C-c C-q` goes to the queue. The heading names
+  the keys that work where point is: `C-c C-q goes there` from elsewhere, the row's keys on a
+  queued row, as many as fit in one row. Each message's row is cut to the window. A message sent
   while the session starts waits for its first turn's end. The queue pauses when a message is
   not written (`C-c C-c` with an empty composer then sends the next) and when the process ends
   (its heading says so, and `RET` or `d` deal with what waits). `C-c C-k` without an edit, in

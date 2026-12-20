@@ -261,6 +261,8 @@ impl App {
         self.sync_reply_markdown();
         self.sync_todo_strips();
         self.sync_native_widths();
+        // After the widths: the queue's rows are cut to the width they are drawn for.
+        self.sync_queue_looks();
         self.sync_recaps();
         self.sync_restart_resumes();
     }

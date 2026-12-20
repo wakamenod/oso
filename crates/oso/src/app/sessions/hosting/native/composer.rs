@@ -56,6 +56,9 @@ pub(super) struct Composing {
     queue: Queue,
     /// The messages of the queue's rows as drawn, so that point stays on its own.
     drawn: Vec<u64>,
+    /// The width the queue's rows were drawn for, and whether point was on them, so that they are
+    /// drawn again once either changes; `None` once the keys they name may have.
+    looked: Option<(usize, bool)>,
     /// The CLI's prompt suggestion since its turn ended, until a turn starts, the person
     /// sends or the process ends (part 3f), which its empty composer's placeholder shows.
     pub(super) suggestion: Option<String>,

@@ -40,7 +40,7 @@ mod wake;
 mod worked;
 
 pub use pictures::{PictureLine, TURN_COLUMN, picture_at, picture_name, read_name};
-pub use queued::queue_rows;
+pub use queued::{QueueKeys, queue_rows};
 pub(super) use reply::reply_lines;
 pub use reply::{tables, tail};
 pub use sending::sending_rows;

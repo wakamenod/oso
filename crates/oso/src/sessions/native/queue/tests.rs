@@ -4,7 +4,7 @@
 //! Must not depend on: the app; the tests say where the session is.
 
 use super::{Held, MAX_MESSAGE, MAX_QUEUED, Move, Pause, Queue, Refusal, Run, Sent, Turn};
-use crate::sessions::native::render::queue_rows;
+use crate::sessions::native::render::{QueueKeys, queue_rows};
 
 const IDLE: Turn = Turn {
     busy: false,
@@ -229,24 +229,96 @@ fn a_message_is_moved_as_far_as_an_end_by_its_id() {
     assert_eq!(queue.shift(a, Move::Up), None, "at the top already");
 }
 
+/// The rows as the composer has them, point elsewhere, in a window `width` wide.
+fn rows(queue: &Queue, width: usize) -> String {
+    queue_rows(queue, &QueueKeys::shipped(), false, width)
+}
+
+/// The rows with point on them.
+fn on_rows(queue: &Queue, width: usize) -> String {
+    queue_rows(queue, &QueueKeys::shipped(), true, width)
+}
+
 #[test]
 fn the_rows_name_each_message_by_its_first_line_and_say_why_none_goes() {
     let mut queue = Queue::default();
-    assert_eq!(queue_rows(&queue), "");
+    assert_eq!(rows(&queue, 0), "");
     let a = queued(&mut queue, "fix the tests\nthen push");
     queued(&mut queue, "short");
     queue.edit(a).unwrap();
-    let rows = queue_rows(&queue);
-    let lines: Vec<&str> = rows.lines().collect();
+    let shown = rows(&queue, 0);
+    let lines: Vec<&str> = shown.lines().collect();
     assert_eq!(
         lines,
-        ["Queued (2)", "  1. fix the tests… (editing)", "  2. short"]
+        [
+            "Queued (2) · C-c C-q goes there",
+            "  1. fix the tests… (editing)",
+            "  2. short"
+        ]
     );
     queue.give_up_edit();
     queue.ended();
-    assert!(queue_rows(&queue).starts_with("Queued (2) · the session stopped"));
+    assert!(rows(&queue, 0).starts_with("Queued (2) · the session stopped · C-c C-q goes there\n"));
     queue.failed(None);
-    assert!(queue_rows(&queue).starts_with("Queued (2) · paused"));
+    let paused = "Queued (2) · paused, an empty C-c C-c sends the next · C-c C-q goes there\n";
+    assert!(rows(&queue, 0).starts_with(paused));
+}
+
+#[test]
+fn on_its_rows_the_heading_names_the_keys_there_and_the_move_with_two() {
+    let mut queue = Queue::default();
+    queued(&mut queue, "a");
+    let one = "Queued (1) · RET takes back · e edits · d drops\n  1. a\n";
+    assert_eq!(on_rows(&queue, 0), one);
+    queued(&mut queue, "b");
+    let two = "Queued (2) · RET takes back · e edits · d drops · M-<up>/<down> moves\n";
+    assert!(on_rows(&queue, 0).starts_with(two));
+    // Paused, the keys there still come first: the reason is the composer's.
+    queue.failed(None);
+    assert!(on_rows(&queue, 0).starts_with(two));
+    let keys = QueueKeys {
+        go: None,
+        up: Some("C-c u".to_owned()),
+        down: Some("C-c j".to_owned()),
+        ..QueueKeys::shipped()
+    };
+    let heading = queue_rows(&queue, &keys, true, 0);
+    assert!(
+        heading.ends_with(" · C-c u/C-c j moves\n  1. a\n  2. b\n"),
+        "{heading}"
+    );
+    let heading = queue_rows(&queue, &keys, false, 0);
+    assert!(heading.starts_with("Queued (2) · paused, an empty C-c C-c sends the next\n"));
+}
+
+#[test]
+fn what_does_not_fit_the_window_is_left_out_whole_or_cut() {
+    let mut queue = Queue::default();
+    queued(&mut queue, "a");
+    let b = queued(&mut queue, &"long words ".repeat(20));
+    let heading = |shown: String| shown.lines().next().unwrap().to_owned();
+    assert_eq!(
+        heading(on_rows(&queue, 60)),
+        "Queued (2) · RET takes back · e edits · d drops"
+    );
+    assert_eq!(
+        heading(on_rows(&queue, 10)),
+        "Queued (2)",
+        "as narrow as it is"
+    );
+    assert_eq!(heading(rows(&queue, 31)), "Queued (2) · C-c C-q goes there");
+    assert_eq!(heading(rows(&queue, 30)), "Queued (2)");
+    let shown = rows(&queue, 30);
+    assert_eq!(shown.lines().nth(2), Some("  2. long words long words lo…"));
+    queue.edit(b).unwrap();
+    let shown = rows(&queue, 30);
+    assert_eq!(shown.lines().nth(2), Some("  2. long words lon… (editing)"));
+    // Unknown, the width cuts nothing.
+    assert!(rows(&queue, 0).contains("long words long words long words long words"));
+    // Wide characters count their cells.
+    let mut queue = Queue::default();
+    queued(&mut queue, "漢字漢字漢字漢字漢字");
+    assert_eq!(rows(&queue, 14).lines().nth(1), Some("  1. 漢字漢字…"));
 }
 
 #[test]
