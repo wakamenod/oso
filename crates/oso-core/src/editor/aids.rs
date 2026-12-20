@@ -79,10 +79,10 @@ impl Editor {
 
     /// The cells of the trailing whitespace in view of the tiled window `id`, as `screen` shows
     /// it ([`Editor::screen_of`]), into `out`, which is emptied first: none with whitespace off,
-    /// only on a line's last view row, where spaces come before its break, and none on a line
-    /// with a cursor, so that typing a space at a line's end does not flash a fill. A row whose
-    /// trailing run does not end within its share of the walk gets none, so a long line costs
-    /// no more than a short one.
+    /// only on a line's last view row, where spaces come before its break, none on a blank
+    /// unchanged line of a git status's hunk, and none on a line with a cursor, so that typing a
+    /// space at a line's end does not flash a fill. A row whose trailing run does not end within
+    /// its share of the walk gets none, so a long line costs no more than a short one.
     pub fn trailing_cells(&self, id: WindowId, screen: &Screen, out: &mut Vec<CellRect>) {
         out.clear();
         if !self.aids.whitespace {
@@ -95,6 +95,8 @@ impl Editor {
         if buffer.drawn_as_terminal() {
             return;
         }
+        // A blank unchanged line of a status's hunk is the space git writes before every one.
+        let status = self.git_status_of(window.buffer()).is_some();
         let display = buffer.display();
         let text = regions.text;
         let selections = window.selections.as_slice();
@@ -116,6 +118,10 @@ impl Editor {
                 continue;
             }
             if let Some(range) = trailing(buffer.text(), &display, row.line, &mut left) {
+                let start = motion::line_start(&display, row.line);
+                if status && range == (start..start + 1) {
+                    continue;
+                }
                 // A run that started on a row before stays unfilled there.
                 let range = range.start.max(row.start)..range.end;
                 frame::match_cells_on_row(text, (screen, index), &display, &range, out);
@@ -339,6 +345,27 @@ mod tests {
         });
         editor.trailing_cells(editor.tiled().0.id(), &editor.screen_now(), &mut cells);
         assert!(cells.is_empty());
+    }
+
+    #[test]
+    fn a_status_fills_no_blank_unchanged_line_and_still_what_a_change_adds() {
+        let mut editor = editor("", 0);
+        let id = editor.add_git_status(crate::project::ProjectId(0), "*git: p*");
+        // An unchanged blank line, an added one with two spaces at its end, an unchanged line
+        // with one at its own.
+        let text = "@@\n \n+a  \n b \n";
+        let shown = crate::editor::GitShown {
+            highlights: crate::syntax::Highlights::new(text.len()),
+            outline: Vec::new(),
+            line: 0,
+            lines: Vec::new(),
+        };
+        let text = crate::load::decode_all(text.as_bytes(), Default::default());
+        editor.set_git_text(id, text, shown);
+        editor.show(id);
+        let mut cells = Vec::new();
+        editor.trailing_cells(editor.tiled().0.id(), &editor.screen_now(), &mut cells);
+        assert_eq!(rows(&cells), [(2, 2, 2), (3, 2, 1)]);
     }
 
     #[test]
