@@ -197,9 +197,9 @@ pub(in crate::app::draw) fn dev_state(
         .map(|pill| json!({ "text": pill.text, "rect": rect(pill.cells) }));
     let pills = pill::pills(editor, Some(natives));
     let carrier = editor.dock_carrier(host);
-    let below = (below::marks(editor, Some(natives), &pills, &mut below::Seen::new()).into_iter())
+    let below = (below::marks(editor, &pills, &mut below::Seen::new()).into_iter())
         .find(|mark| Some(mark.window) == carrier)
-        .map(|mark| json!({ "text": mark.text, "rect": rect(mark.cells) }));
+        .map(|mark| json!({ "rows": mark.rows, "rect": rect(mark.cells) }));
     json!({
         "hidden": editor.dock_hidden(host, DockSlot::Composer),
         "mark": natives.says(host).map(|says| says.outcome.mark()),

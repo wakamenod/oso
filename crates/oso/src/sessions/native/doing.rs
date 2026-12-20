@@ -80,20 +80,6 @@ impl Doing {
         parts.into_iter().flatten().collect()
     }
 
-    /// Its state and its time alone, to stand before other words; none of a turn that ended.
-    pub fn briefly(&self, mark: &str) -> Option<Vec<Piece>> {
-        if matches!(self, Self::Ended(_)) {
-            return None;
-        }
-        Some(
-            self.parts(mark, None)
-                .into_iter()
-                .take(2)
-                .flatten()
-                .collect(),
-        )
-    }
-
     /// Its words, the first never to drop and the others from the last.
     fn parts(&self, mark: &str, stop: Option<&str>) -> Vec<Vec<Piece>> {
         let quiet = |text: String| (text, Tone::Quiet);

@@ -47,7 +47,7 @@ pub(super) struct StatusState {
     pub(super) report: Option<(u64, Result<Box<Report>, String>)>,
     /// A compaction under way, as `system/status` says it (`compacting`).
     pub(super) compacting: super::compacting::Shown,
-    /// The minutes its header says its turn has run, while its composer does not float (`doing`).
+    /// The minutes its header says its turn has run, while no row above its composer does (`doing`).
     pub(super) working: Option<u64>,
 }
 

@@ -1,5 +1,5 @@
 //! A native session's run state and its modeline note (ADR 0165): `starting`, nothing while it
-//! runs, or `working 3m` while a turn does and its composer does not float (`doing`), or
+//! runs, or `working 3m` while a turn does and no row above its composer says it (`doing`), or
 //! `interrupting` (step 2c), `stopped` or `failed`, `compacting` while a compaction is under way
 //! (`compacting`), how many of its messages wait (step 2), then its status line (part 3a,
 //! `status`), each part once known, joined by ` · `, its window's share in a severity's face from

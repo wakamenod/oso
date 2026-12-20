@@ -1601,8 +1601,10 @@ once `claude` says that it did. In a window too short for the row, the header sa
 The row above the composer says what the session does: `⠹ 1m 32s · Bash · C-c C-k stops` while a
 turn runs, with the tool that runs, and `done 42 s · $0.23` once it ended, how long it took and what
 it alone cost, until your next message; the cost is left out where oso does not know what the
-session cost before that turn, as on the first one after a resume. While you are scrolled up, the mark of the rows below says
-how long the turn runs; with the composer hidden, the header does (`working 3m`).
+session cost before that turn, as on the first one after a resume. While you are scrolled up, or with
+the composer hidden, the header says how long the turn runs (`working 3m`), and a small pill with an
+arrow down in the middle of the last row above the composer goes to the end when you click it. Its
+arrow is blue once something new came.
 While the composer is empty it says in grey what it is and its keys. `i` goes there and `C-c C-o` back, `C-c C-c` sends, and `M-p` and `M-n` bring back what you
 sent, from any native session, also before a restart; past the newest, what you were writing comes
 back. `C-c C-r` lists it all (`Past prompt:`), with the whole message beside, and `RET` puts the one

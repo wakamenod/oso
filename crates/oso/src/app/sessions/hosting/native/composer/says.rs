@@ -207,7 +207,6 @@ mod tests {
                 ..SendKeys::default()
             },
             compose: None,
-            end: None,
         };
         let mut kept = None;
         refresh(&mut kept, (Outcome::Sends, false), &placeholder);

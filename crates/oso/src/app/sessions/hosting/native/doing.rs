@@ -13,10 +13,11 @@ use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
-use oso_core::window::{DockSlot, WindowId};
+use oso_core::window::WindowId;
 
 use super::{Native, NativeSessions, composer};
 use crate::app::App;
+use crate::app::draw::has_row;
 use crate::sessions::list::SPINNER;
 use crate::sessions::native::doing::{Doing, End, Piece, what_runs};
 use crate::sessions::native::queue::Run;
@@ -53,11 +54,6 @@ impl NativeSessions {
         Some(doing.words(&self.mark(), stop, width))
     }
 
-    /// What `host`'s session does while text of its transcript has the row above its composer.
-    pub(in crate::app) fn doing_briefly(&self, host: BufferId) -> Option<Vec<Piece>> {
-        self.doing(host)?.0.briefly(&self.mark())
-    }
-
     fn mark(&self) -> String {
         let turns = self.pace.frame.map(|frame| SPINNER[frame % SPINNER.len()]);
         turns.unwrap_or(STILL).to_string()
@@ -79,7 +75,8 @@ impl NativeSessions {
 enum Place {
     /// On the row above its composer.
     Row,
-    /// In its header, as the composer does not float.
+    /// In its header, as there is no such row: the composer does not float, or text of the
+    /// transcript, scrolled up, has it.
     Header,
 }
 
@@ -88,9 +85,11 @@ impl Place {
     fn of(editor: &Editor, host: BufferId) -> Option<Self> {
         let carrier: WindowId = editor.dock_carrier(host)?;
         editor.regions(carrier)?;
-        let composer = editor.dock_window(host, DockSlot::Composer);
-        let floats = composer.is_some_and(|id| editor.frame().floated(id).is_some());
-        Some(if floats { Self::Row } else { Self::Header })
+        Some(if has_row(editor, carrier) {
+            Self::Row
+        } else {
+            Self::Header
+        })
     }
 }
 
@@ -195,8 +194,8 @@ impl App {
         }
     }
 
-    /// The minutes native session `key`'s header says its turn has run, where its composer does not
-    /// float.
+    /// The minutes native session `key`'s header says its turn has run, where no row above its
+    /// composer says it.
     pub(super) fn working_note(&self, key: SessionKey) -> Option<String> {
         let native = self.hosting.natives.map.get(&key)?;
         native.status.working.map(working)

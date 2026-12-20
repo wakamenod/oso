@@ -6,8 +6,8 @@
 //!
 //! - It is no text of the transcript's, so nothing that reads, searches or copies that meets it,
 //!   and it is in the transcript's window, which agents never see.
-//! - Where text of the transcript has the row, scrolled up, the row says nothing: the mark of the
-//!   rows below says it (`below`).
+//! - Where text of the transcript has the row, scrolled up, the row says nothing: the header says
+//!   how long a turn runs ([`has_row`]).
 
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
@@ -30,7 +30,7 @@ pub(in crate::app::draw) struct Row {
 }
 
 /// The face of a piece said in `tone`.
-pub(super) fn face(tone: Tone) -> Face {
+fn face(tone: Tone) -> Face {
     match tone {
         Tone::Running => Face::SessionWorking,
         Tone::Quiet => Face::Prompt,
@@ -56,6 +56,12 @@ pub(in crate::app::draw) fn rows(editor: &Editor, natives: Option<&NativeSession
             })
         })
         .collect()
+}
+
+/// Whether window `id` has a row above its composer that no text is on, so that it says there what
+/// its session does.
+pub(in crate::app) fn has_row(editor: &Editor, id: WindowId) -> bool {
+    cells(editor, id).is_some()
 }
 
 /// The cells of window `id`'s row above its composer, where it has one that no text is on.

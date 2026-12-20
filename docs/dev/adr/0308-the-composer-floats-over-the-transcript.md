@@ -10,7 +10,8 @@
   and the words' places amended by "One row under its text, as amended" (2026-12-19), below. A
   waiting request's line by "A request in the row, as amended" (2026-12-19), below. Amended by 0326
   (the edge's accent and width while the composer has the keys) and by 0327 (2026-12-20: its width, and
-  what the row above it and the mark of the rows below say).
+  what the row above it and the mark of the rows below say). "A mark of the rows below the view, as
+  amended" amended by "The mark is an arrow alone, as amended" (2026-12-20), below.
 - Date: 2026-12-13
 
 ## Context
@@ -557,3 +558,23 @@ What holds now:
 
 Answering an approval from the composer itself, by chords of its own, is the author's choice too and
 a change of its own.
+
+## The mark is an arrow alone, as amended
+
+The author, 2026-12-20, from the installed build: in a wide window the mark was not seen. It stood at
+the right edge of the window's text, and since ADR 0327 the text and the composer end far left of
+that.
+
+What holds now, in place of "Where" and "What it says" in "A mark of the rows below the view, as
+amended":
+
+- **Where:** centred over the composer's float, on the row above it. Where the composer does not float
+  over that window, centred over the text's width on the window's last text row. It moves left of a
+  hidden draft's pill that it would touch there, and does not show where it has no room.
+- **What it is:** an arrow down and nothing else, in a round pill 4 cells wide and one high, with the
+  `BgFloat` fill and the edge of a draft's pill. No count, no word and no key. The arrow is Lucide's
+  `arrow-down`, as high as the row, or `↓` with `[ui] marks = "text"` (ADR 0231).
+- **Its colour:** in the done sessions' face (ADR 0131) once the transcript grew since the window left
+  its end, and in the float's face before that, as before.
+- **When it shows, and a click:** as before. The whole pill takes the click.
+- In dev builds, `get-state`'s `below` has the rows below the view and its cells, and no text.

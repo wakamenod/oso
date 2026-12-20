@@ -42,4 +42,5 @@ Tarball `lucide-static-1.88.0.tgz`, npm integrity
 | `disc` | ISC | `●` the option taken where one is taken, in an agent's questions float |
 | `square` | MIT (Feather) | `☐` an option not taken where several may be, in an agent's questions float |
 | `square-check` | ISC | `☑` an option taken where several may be, in an agent's questions float |
+| `arrow-down` | MIT (Feather) | `↓` the rows below a transcript's view |
 | `circle-x` | MIT (Feather's `x-circle`) | `✕` a message that says something failed, on the echo row or in a toast |

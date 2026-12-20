@@ -65,6 +65,7 @@ pub(super) use pages::{PageAsk, PageShows, PageTell, page_dress};
 pub(super) use thumbs::THUMB_IDS;
 pub(super) use thumbs::{Room, ThumbDrawn, block_key, grid_key, room_of, rooms_of};
 pub(super) use tiled::composer::below::below_at;
+pub(super) use tiled::composer::doing::has_row;
 pub(super) use tiled::composer::pill::pill_at;
 pub(super) use tiled::statuses_into;
 
@@ -226,9 +227,9 @@ pub(super) fn with_frame<R>(
     let pill_spans = tiled::composer::pill::spans(&pills);
     let pill_lines = tiled::composer::pill::lines(&pills, &pill_spans);
     let below = &mut cells.below;
-    let belows = tiled::composer::below::marks(editor, natives, &pills, below);
+    let belows = tiled::composer::below::marks(editor, &pills, below);
     let below_spans = tiled::composer::below::spans(&belows);
-    let below_lines = tiled::composer::below::lines(&belows, &below_spans);
+    let below_lines = tiled::composer::below::lines(&below_spans);
     let doing = tiled::composer::doing::rows(editor, natives);
     let doing_spans = tiled::composer::doing::spans(&doing);
     let doing_lines = tiled::composer::doing::lines(&doing_spans);
@@ -266,7 +267,7 @@ pub(super) fn with_frame<R>(
     thumbs::show(&pictures, &placed, &mut list);
     tiled::composer::doing::panes(&doing, &doing_lines, &mut list);
     tiled::composer::pill::panes(&pills, &pill_lines, &mut list);
-    tiled::composer::below::panes(&belows, &below_lines, &mut list);
+    tiled::composer::below::panes(&belows, &below_lines, as_text, &mut list);
     // After the windows, so that no amount of text can take its place (ADR 0061).
     echo::panes((editor, status), &echo, as_text, &mut list);
     if let (Some(keys), Some(lines)) = (&replace_keys, &replace_lines) {

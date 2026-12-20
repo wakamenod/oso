@@ -11,7 +11,7 @@ use oso_core::window::{DockSlot, Screen, WindowId};
 use oso_render::{Face, PaneContent};
 
 use super::super::below::{Seen, marks};
-use super::{Part, TEXT, pane_id, rows, said};
+use super::{Part, TEXT, has_row, pane_id, rows, said};
 use crate::app::draw::tiled::statuses_into;
 use crate::app::draw::{Cells, with_frame};
 use crate::app::sessions::NativeSessions;
@@ -103,36 +103,22 @@ fn it_is_on_the_blank_row_above_the_composer() {
     }
 }
 
-/// Scrolled up, text has the row: the mark of the rows below says what runs first, and drops it
-/// after its key. Of a turn that ended it says only its own words.
+/// Scrolled up, text has the row: it says nothing, whatever the session does, and the mark of the
+/// rows below is there.
 #[test]
-fn scrolled_up_the_mark_of_the_rows_below_says_it() {
-    let mark = |columns: usize, doing: Doing| {
-        let (mut editor, window, _, natives) = transcript(80, columns, doing);
-        editor.scroll_view(window, -10);
-        assert_eq!(said(&editor, &natives, window), None);
-        (marks(&editor, Some(&natives), &[], &mut Seen::new()).into_iter())
-            .next()
-            .map_or(String::new(), |mark| mark.text)
-    };
-    let below = |text: &str| {
-        let (first, rest) = text.split_once("↓ ").expect("the rows below");
-        let rest = rest.trim_start_matches(|c: char| c.is_ascii_digit());
-        format!("{first}↓ N{rest}")
-    };
-    assert_eq!(below(&mark(100, running())), "⠋ 1m 32s · ↓ N rows · M->");
-    assert_eq!(
-        below(&mark(100, Doing::Compacting(12))),
-        "⠋ compacting 12s · ↓ N rows · M->"
-    );
-    assert_eq!(below(&mark(26, running())), "⠋ 1m 32s · ↓ N rows");
-    assert_eq!(below(&mark(20, running())), "↓ N rows");
+fn scrolled_up_it_says_nothing() {
     let end = End {
         how: How::Done,
         millis: Some(42_000),
         cost_usd: None,
     };
-    assert_eq!(below(&mark(100, Doing::Ended(end))), "↓ N rows · M->");
+    for doing in [running(), Doing::Compacting(12), Doing::Ended(end)] {
+        let (mut editor, window, _, natives) = transcript(80, 100, doing);
+        assert!(said(&editor, &natives, window).is_some() && has_row(&editor, window));
+        editor.scroll_view(window, -10);
+        assert!(said(&editor, &natives, window).is_none() && !has_row(&editor, window));
+        assert_eq!(marks(&editor, &[], &mut Seen::new()).len(), 1);
+    }
 }
 
 /// Scrolled up a row at a time, it stays until a line of the transcript comes on its row; then the
@@ -144,7 +130,7 @@ fn text_of_the_transcript_is_never_under_it() {
     let mut shown = Vec::new();
     for _ in 0..4 {
         editor.scroll_view(window, -1);
-        let marked = !marks(&editor, Some(&natives), &[], &mut Seen::new()).is_empty();
+        let marked = !marks(&editor, &[], &mut Seen::new()).is_empty();
         assert_ne!(said(&editor, &natives, window).is_some(), marked);
         shown.push(marked);
     }
@@ -184,7 +170,7 @@ fn text_below_a_picture_is_never_under_it() {
         });
         let says = said(&editor, &natives, window).is_some();
         assert_eq!(says, !text, "{step} rows up");
-        let marked = !marks(&editor, Some(&natives), &[], &mut Seen::new()).is_empty();
+        let marked = !marks(&editor, &[], &mut Seen::new()).is_empty();
         assert_ne!(says, marked, "{step} rows up");
         said_it[usize::from(says)] += 1;
         editor.scroll_view(window, -1);
@@ -199,8 +185,8 @@ fn with_its_composer_hidden_there_is_no_row() {
     editor.set_dock_hidden(host, DockSlot::Composer, true);
     assert_eq!(said(&editor, &natives, window), None);
     editor.scroll_view(window, -10);
-    let marks = marks(&editor, Some(&natives), &[], &mut Seen::new());
-    assert!(marks[0].text.starts_with('↓'), "{}", marks[0].text);
+    let marks = marks(&editor, &[], &mut Seen::new());
+    assert_eq!(marks.len(), 1);
 }
 
 /// In a narrow window its parts drop from the end, and it never passes the composer's edge.
