@@ -88,6 +88,7 @@ impl Editor {
     /// place is in no project.
     pub fn request_project(&mut self, id: BufferId) {
         if let Some(request) = self.file_request(id) {
+            ask(&mut self.projects_sought, request.clone());
             ask(&mut self.project_requests, request);
         }
     }
@@ -111,9 +112,23 @@ impl Editor {
         std::mem::take(&mut self.project_requests)
     }
 
+    /// Whether `id` may yet turn out to be in a project: it is in none, and its file loads, or
+    /// the host has yet to answer its newest request. A file just opened is, for a moment.
+    pub fn project_looked_for(&self, id: BufferId) -> bool {
+        self.buffer(id).is_some_and(|buffer| {
+            buffer.project().is_none()
+                && (buffer.loading().is_some()
+                    || self
+                        .projects_sought
+                        .iter()
+                        .any(|sought| sought.buffer == id))
+        })
+    }
+
     /// The host found `request`'s file in the project `found`, or in none. It is taken only if
     /// the buffer's path still leads where it did when asked.
     pub fn project_found(&mut self, request: &ProjectRequest, found: Option<Found>) {
+        self.projects_sought.retain(|sought| sought != request);
         // A session's terminal: still in the directory its session runs in (ADR 0132).
         let current = self
             .file_request(request.buffer)
@@ -330,6 +345,52 @@ mod tests {
         let loose = editor.add_buffer(Buffer::visiting(PathBuf::from("/w/b.rs")));
         editor.request_project(loose);
         assert!(editor.take_project_requests().is_empty());
+    }
+
+    #[test]
+    fn a_project_is_looked_for_until_the_newest_request_is_answered() {
+        let mut editor = Editor::with_buffer(visited("/w/oso/a.rs"));
+        let a = editor.tiled().0.buffer();
+        assert!(editor.project_looked_for(a), "while it loads");
+        editor.buffer_mut(a).unwrap().finish_empty();
+        assert!(!editor.project_looked_for(a), "not asked");
+        editor.request_project(a);
+        assert!(editor.project_looked_for(a), "before the host takes it");
+        let request = editor.take_project_requests().pop().unwrap();
+        assert!(editor.project_looked_for(a), "and after");
+        let older = ProjectRequest {
+            buffer: a,
+            location: PathBuf::from("/w/elsewhere/a.rs"),
+        };
+        editor.project_found(&older, None);
+        assert!(editor.project_looked_for(a), "another place's answer");
+        editor.project_found(&request, None);
+        assert!(!editor.project_looked_for(a), "in none");
+        // One in a project already has it while it is asked for again.
+        let request = asked(&mut editor, a);
+        editor.project_found(&request, Some(found("/w/oso", 7)));
+        editor.request_project(a);
+        assert!(!editor.project_looked_for(a));
+    }
+
+    #[test]
+    fn nothing_is_looked_for_once_its_place_changed_or_it_was_killed() {
+        let mut editor = Editor::with_buffer(visited("/w/oso/a.rs"));
+        let a = editor.tiled().0.buffer();
+        editor.buffer_mut(a).unwrap().finish_empty();
+        let request = asked(&mut editor, a);
+        // Its file went elsewhere with nothing asked since: the answer is not taken, but came.
+        editor.buffer_mut(a).unwrap().set_baseline(Baseline {
+            location: PathBuf::from("/w/moved/a.rs"),
+            file: None,
+        });
+        editor.project_found(&request, Some(found("/w/oso", 7)));
+        assert!(editor.buffer(a).unwrap().project().is_none());
+        assert!(!editor.project_looked_for(a));
+        editor.request_project(a);
+        assert_eq!(editor.projects_sought.len(), 1);
+        editor.kill_buffer(a);
+        assert!(editor.projects_sought.is_empty(), "killed");
     }
 
     #[test]
@@ -622,6 +683,7 @@ mod tests {
         // Unmarked, it is a plain terminal: no request, and an answer in flight is dropped.
         editor.set_hosts_session(terminal, false);
         assert!(editor.take_project_requests().is_empty());
+        assert!(!editor.project_looked_for(terminal));
         editor.project_found(&request, Some(found("/w/wt", 8)));
         assert!(editor.buffer(terminal).unwrap().project().is_none());
     }

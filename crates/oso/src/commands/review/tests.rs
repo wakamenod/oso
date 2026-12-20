@@ -24,6 +24,19 @@ use oso_core::window::{Scroll, ViewSize};
 
 use super::super::tests::{cursor, run};
 
+/// The repository `/home/me/src/oso`, as the host finds it.
+pub(crate) fn repository() -> Found {
+    let (device, inode) = (1, 7);
+    Found {
+        root: RootIdentity {
+            path: PathBuf::from("/home/me/src/oso"),
+            identity: cfg!(unix).then_some(DirIdentity::Device { device, inode }),
+        },
+        worktree_of: None,
+        checked_main: None,
+    }
+}
+
 /// An editor showing a file of the project `/home/me/src/oso`, trusted if `trusted`.
 pub(crate) fn in_project(trusted: bool) -> (Editor, ProjectId) {
     let mut buffer = Buffer::visiting(PathBuf::from("/home/me/src/oso/a.rs"));
@@ -37,16 +50,7 @@ pub(crate) fn in_project(trusted: bool) -> (Editor, ProjectId) {
     let id = editor.tiled().0.buffer();
     editor.request_project(id);
     let request = editor.take_project_requests().pop().unwrap();
-    let (device, inode) = (1, 7);
-    let found = Found {
-        root: RootIdentity {
-            path: PathBuf::from("/home/me/src/oso"),
-            identity: cfg!(unix).then_some(DirIdentity::Device { device, inode }),
-        },
-        worktree_of: None,
-        checked_main: None,
-    };
-    editor.project_found(&request, Some(found));
+    editor.project_found(&request, Some(repository()));
     let record = if cfg!(unix) {
         "/home/me/src/oso\tdev=1 ino=7\n"
     } else {

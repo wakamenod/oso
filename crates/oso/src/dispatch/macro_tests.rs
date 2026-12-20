@@ -172,7 +172,7 @@ fn replay_yanking(d: &mut Dispatcher, editor: &mut Editor, yanked: &str) {
     }
 }
 
-fn clipboard(text: &str) -> FromClipboard {
+pub(super) fn clipboard(text: &str) -> FromClipboard {
     FromClipboard::Text {
         text: Rope::from(text),
         concealed: false,

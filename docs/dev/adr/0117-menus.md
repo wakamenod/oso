@@ -214,6 +214,16 @@ question under [Questions](#questions), but Q1 (d) and Q24, which the author cha
   stays), or **hide** it (its key is then a foreign key); and it may add a line under the title (the
   review's session and project). It reads only `Editor` and the open menu, so it does no I/O; the
   review's counts come from its worker into the editor's review state, as ADR 0122 already says.
+- **Keys typed before the file's repository is known wait for it** (the author, 2026-12-20). A file
+  just opened is in no project until oso's thread has looked, and the review menu then said "not in
+  a git repository", refused its keys, and took those typed after them, as in `C-c a V p 7 RET`, for
+  its own. Meanwhile its line now says "finding the file's repository…", no head is dim, and keys
+  are held in order, as behind a yank that waits for the clipboard
+  ([ADR 0074](0074-the-kill-ring-and-the-clipboard.md)), and go on once it is known, or known to be none.
+  `C-g` drops them and leaves the menu open; they are dropped, and the echo area says so, if the
+  window, its buffer or the prompts changed meanwhile. Where one of them asks a y-or-n question, as
+  `T` does, those after it are dropped and the question says so: nothing typed before a question
+  shows answers it. A macro's replay waits too.
 - **A default head:** a menu may name one head that `RET` runs, and a describe function may change
   it; the review menu makes it the last choice, so `RET` repeats it, and draws that head's row
   marked. A menu in `config.toml` may name a fixed one.

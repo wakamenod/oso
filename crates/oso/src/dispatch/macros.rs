@@ -80,7 +80,7 @@ impl MacroInput {
 
 /// Whether a question or a passphrase prompt is open, which a replay never answers and `e`
 /// never runs one over.
-fn asking(editor: &Editor) -> bool {
+pub(super) fn asking(editor: &Editor) -> bool {
     editor
         .prompts()
         .iter()
@@ -300,7 +300,8 @@ impl Dispatcher {
 
     /// Whether what an earlier event started still runs, so the next must wait: a clipboard
     /// read, a key held for a completion, a search on a worker, `!`'s slices, an undo of a
-    /// large step (ADR 0119), or a file loading.
+    /// large step (ADR 0119), a file loading, or the repository the review menu is for being
+    /// found (ADR 0117).
     fn replay_waits(&self, editor: &Editor) -> bool {
         self.waiting.is_some()
             || self.completion_held.is_some()
@@ -310,6 +311,8 @@ impl Dispatcher {
             || editor.crossing().is_some()
             || editor.cursor_search_waits()
             || editor.current().1.loading().is_some()
+            || self.project_wait.is_some()
+            || self.review_menu_waits(editor)
     }
 
     /// Why the replay stops after an event, if it does: a command failed or a key was

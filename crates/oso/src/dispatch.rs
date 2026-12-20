@@ -49,6 +49,7 @@ mod page;
 pub use menus::{Described, HeadNow, OpenMenu};
 mod paste_guard;
 pub use paste_guard::PasteGuard;
+mod project_wait;
 mod prompts;
 mod reads;
 #[cfg(any(test, feature = "dev"))]
@@ -118,6 +119,8 @@ pub struct Dispatcher {
     publisher: Option<Publisher>,
     /// A command waiting for the OS clipboard, and the input held meanwhile (ADR 0074).
     waiting: Option<clipboard::Waiting>,
+    /// The review menu's keys, held until its file's repository is known (ADR 0117).
+    project_wait: Option<project_wait::ProjectWait>,
     /// An `M-v` held while a dictation's text is due, and the input behind it (ADR 0175).
     paste_guard: paste_guard::PasteHold,
     /// A command waiting for the host to list the project's branches (ADR 0121).
@@ -217,6 +220,7 @@ impl Dispatcher {
             publisher: None,
             waiting: None,
             paste_guard: paste_guard::PasteHold::default(),
+            project_wait: None,
             branch_wait: None,
             macros,
             held_during_all: hold_all::HeldDuringAll::default(),
@@ -453,6 +457,10 @@ impl Dispatcher {
         }
         if let Some(done) = self.hold_during_all(editor, hold_all::Held::Key(key, self.from_socket))
         {
+            self.lossage_held(key);
+            return done;
+        }
+        if let Some(done) = self.hold_for_project(editor, key) {
             self.lossage_held(key);
             return done;
         }
@@ -744,6 +752,8 @@ mod prefix_tests;
 mod project_tests;
 #[cfg(all(test, unix))]
 mod project_trust_tests;
+#[cfg(all(test, unix))]
+mod project_wait_tests;
 #[cfg(test)]
 mod prompt_tests;
 #[cfg(test)]

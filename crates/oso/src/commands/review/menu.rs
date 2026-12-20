@@ -19,12 +19,14 @@ use oso_core::editor::{Count, Editor, ScopeKind};
 use oso_core::key::KeySequence;
 use oso_core::menu::{Note, Notes, Open};
 
-use super::{MAX_NAME, one_line, project_of, review_project};
+use super::{MAX_NAME, one_line, project_looked_for, project_of, review_project};
 
 /// The cells a count takes, the widest being `>10000 files`.
 const COUNT_CELLS: usize = 12;
 /// What follows the last scope's count.
 const LAST: &str = " (last)";
+/// What the line under the title says while the file's repository is being found.
+const LOOKED_FOR: &str = "Review \u{b7} finding the file's repository\u{2026}";
 /// Why every head is unavailable outside a project.
 const NO_REPOSITORY: &str = "not in a git repository";
 /// Why every head is unavailable in a restricted project (ADR 0122, "Restricted projects").
@@ -123,6 +125,11 @@ pub fn review_menu(editor: &Editor, open: &Open) -> Notes {
         }
         notes.line = Some(line);
     }
+    // Its keys wait for the repository (`dispatch::project_wait`), so none is unavailable yet.
+    let looked_for = project_looked_for(editor);
+    if looked_for {
+        notes.line = Some(LOOKED_FOR.into());
+    }
     let ret = last.unwrap_or(ScopeKind::Uncommitted);
     for (index, head) in definition.heads().iter().enumerate() {
         let Some(what) = head_of(&head.keys) else {
@@ -169,7 +176,9 @@ pub fn review_menu(editor: &Editor, open: &Open) -> Notes {
                 continue;
             }
         }
-        if project.is_none() {
+        if looked_for {
+            note.unavailable = None;
+        } else if project.is_none() {
             note.unavailable = Some(NO_REPOSITORY.into());
         } else if !trusted {
             note.unavailable = Some(RESTRICTED.into());

@@ -270,6 +270,12 @@ pub(crate) fn review_project(editor: &Editor) -> Option<ProjectId> {
     editor.review_target().or_else(|| selected_project(editor))
 }
 
+/// Whether the repository reviews would start from is still being found, as for a file just
+/// opened: until then nothing may say that there is none.
+pub(crate) fn project_looked_for(editor: &Editor) -> bool {
+    review_project(editor).is_none() && editor.project_looked_for(editor.tiled().0.buffer())
+}
+
 /// The selected tiled window's project, the one beneath a buffer float and the prompts
 /// ([`project_of`]).
 pub(crate) fn selected_project(editor: &Editor) -> Option<ProjectId> {
