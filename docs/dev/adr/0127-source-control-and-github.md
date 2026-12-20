@@ -516,7 +516,10 @@ agent, after ADR 0122's step 12. The plan's questions were answered (a) each:
   mode that does not wrap, listed by `C-x b` and killed by `C-x k` as a directory listing is. Its
   head line is `Head:     BRANCH ID SUBJECT`, then `Upstream:` with ahead and behind, then the
   unmerged, untracked, unstaged and staged sections, an empty one left out. A file's row is its
-  status letter, its path (`old -> new` for a staged rename) and its counts. Notes say what is
+  status letter, its path (`old -> new` for a staged rename) and its counts, the lines added in
+  the green and those removed in the red of a diff; a section's heading has the sum of its files'
+  where two or more have them (the author, 2026-12-20). The space git writes on a blank unchanged
+  line of a hunk is not filled as trailing whitespace. Notes say what is
   not shown: past 10,000 files a section, 256 KiB of one file's hunks, 64 MiB of text.
 - **Keys:** the ADR's `TAB`, `s`, `u` and `g`, and magit's where it left them open: `n`/`p` to the
   next and previous heading of any depth, `M-n`/`M-p` to the next and previous of the same depth

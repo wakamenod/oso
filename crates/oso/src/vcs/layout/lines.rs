@@ -20,10 +20,32 @@ use std::ops::Range;
 use oso_core::review::Side;
 use oso_core::syntax::Highlight;
 
+use super::File;
 use super::write::Out;
 use crate::dired::rows::decoded_len;
 use crate::review::view::Projected;
 use crate::vcs::patch::Hunk;
+
+/// Writes lines added and removed, as `  +3 -1`, each in its diff face. Never at a line's start,
+/// where those faces would take a hunk's line's band.
+pub(super) fn write_counts(out: &mut Out, (added, removed): (u64, u64)) {
+    out.part(b"  ", None);
+    out.part(format!("+{added}").as_bytes(), Some(Highlight::DiffAdded));
+    out.part(b" ", None);
+    out.part(
+        format!("-{removed}").as_bytes(),
+        Some(Highlight::DiffRemoved),
+    );
+}
+
+/// The lines `files` add and remove together, where two or more have counts: one's are on its
+/// own line.
+pub(super) fn sum_of(files: &[File]) -> Option<(u64, u64)> {
+    let mut counts = files.iter().filter_map(|file| file.counts.flatten());
+    let (first, second) = (counts.next()?, counts.next()?);
+    let add = |a: (u64, u64), b: (u64, u64)| (a.0.saturating_add(b.0), a.1.saturating_add(b.1));
+    Some(counts.fold(add(first, second), add))
+}
 
 /// A hunk's two sides' runs, old then new, by their lines' numbers from 1.
 pub(crate) type Sides<'a> = [Option<&'a Projected>; 2];

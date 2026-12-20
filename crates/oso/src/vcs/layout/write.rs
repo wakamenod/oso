@@ -11,7 +11,7 @@ use oso_core::editor::GitHeading;
 use oso_core::load::{Builder, LoadSnapshot};
 use oso_core::syntax::{Highlight, Highlights};
 
-use super::lines::{Sides, trim_break, write_lines};
+use super::lines::{Sides, sum_of, trim_break, write_counts, write_lines};
 use super::{Built, File, Head, Hunks, MAX_FILE_TEXT, MAX_FILES, MAX_TEXT, Row, Section, View};
 use crate::dired::rows::{decoded_len, push_name};
 use crate::vcs::history::Log;
@@ -164,6 +164,9 @@ impl Shown<'_> {
             format!(" ({})", files.len()).as_bytes(),
             Some(Highlight::GitDetail),
         );
+        if let Some(sum) = sum_of(files) {
+            write_counts(out, sum);
+        }
         if view.folded.contains(&section) {
             out.part("…".as_bytes(), Some(Highlight::GitDetail));
         }
@@ -428,10 +431,7 @@ fn file_line(out: &mut Out, file: &File) {
     push_name(&mut path, &file.path);
     out.part(&path, None);
     match file.counts {
-        Some(Some((added, removed))) => out.part(
-            format!("  +{added} -{removed}").as_bytes(),
-            Some(Highlight::GitDetail),
-        ),
+        Some(Some(counts)) => write_counts(out, counts),
         Some(None) => out.part(b"  binary", Some(Highlight::GitDetail)),
         None => {}
     }
