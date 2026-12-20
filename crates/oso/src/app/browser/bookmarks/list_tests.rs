@@ -5,9 +5,10 @@
 //! Must not depend on: the app or CEF; rows and pages in, text and a buffer out.
 
 use oso_core::editor::Editor;
+use oso_core::frame::FrameSize;
 
 use super::super::super::pages::Page;
-use super::{Bookmark, Look, chosen_index, draw, scrolled, showing};
+use super::{Bookmark, Look, chosen_index, delete_question, draw, scrolled, showing};
 
 fn row(title: &str, address: &str) -> Bookmark {
     Bookmark {
@@ -105,4 +106,32 @@ fn a_row_with_a_picture_leaves_its_letter_s_cells_blank_for_it() {
     let lines: Vec<&str> = drawn.text.split('\n').collect();
     assert_eq!(lines[0], "   Docs   https://docs.rs/regex");
     assert_eq!(lines[1], "1  Local  http://127.0.0.1:8765/a");
+}
+
+#[test]
+fn the_question_before_a_delete_names_a_site_whole_or_not_at_all() {
+    const SITE: &str = "a-long-name-of-a-host.bank.example.evil.example";
+    let untitled = row("", &format!("https://{SITE}/{}", "path/".repeat(60)));
+    let asked = |columns| {
+        let mut editor = Editor::default();
+        editor.set_frame_size(FrameSize { rows: 24, columns });
+        delete_question(&editor, &untitled)
+    };
+    let mut by_site = 0;
+    for columns in 8..140 {
+        let question = asked(columns);
+        by_site += usize::from(question == format!("Delete bookmark https://{SITE}…?"));
+        assert!(
+            question.contains(SITE) || !question.contains("bank"),
+            "{columns}: {question}"
+        );
+    }
+    assert!(
+        by_site > 0,
+        "a width with room for the site and not the path"
+    );
+    assert_eq!(asked(8), "Delete bookmark https://…?");
+    let titled = row("Docs", "https://docs.rs/");
+    let editor = Editor::default();
+    assert_eq!(delete_question(&editor, &titled), "Delete bookmark Docs?");
 }

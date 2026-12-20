@@ -651,6 +651,21 @@ selected page's chip and the name pill:
   comes from the page's own process.
 - **Public API:** unchanged.
 
+### Elsewhere in oso's own words, as amended
+
+The same holds wherever oso's own words name a site:
+
+- **A message** is fitted as it is said, to the echo row or to the narrowest toast it may get. One
+  that has no room for a site says `…` there. A window made smaller while the message shows can
+  still cut it.
+- **An address** in the lists of pages and bookmarks, and in a completion, is cut after its site,
+  or is `https://…`. A download's site is whole or `…`.
+- **The key card's line** gives up the site and keeps the security and the path.
+- **The question whether to lend a page** closes, and nothing is lent, if its window is made too
+  small for all of it.
+- **The prompt for a file to upload** names the site: `Upload to example.com:`.
+- **A page's title** is left as the page wrote it.
+
 ## As built
 
 ### L3, the overlay (2026-12-17, the author's answers through the orchestrator)

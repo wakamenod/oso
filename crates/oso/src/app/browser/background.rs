@@ -23,6 +23,7 @@ use super::Echo;
 use super::Phase;
 use super::pages::Page;
 use super::pixels::points;
+use super::sites::Label;
 use crate::sessions::spaces::AreaSide;
 
 /// The most pages a session opened away kept open past `[browser] hidden_pages` until seen.
@@ -59,13 +60,15 @@ impl App {
                     echo = Echo::Withheld;
                 }
                 drop(engine);
-                let name = (self.editor.buffer(replaced)).map_or("", |buffer| buffer.name());
-                format!(" in place of {name}: no room for another page")
+                super::other::in_place_of(&self.editor, replaced)
             }
-            Some(oso_core::editor::Placed::New(_)) | None => String::new(),
+            Some(oso_core::editor::Placed::New(_)) | None => Label::default(),
         };
         let space = super::names::one_line(&self.space_label(at));
-        self.echo_as(echo, format!("Opened {host} in space {space}{note}"));
+        let said = (Label::default().say("Opened ").site(&host))
+            .say(&format!(" in space {space}"))
+            .then(&note);
+        self.echo_as(echo, self.noticed(&said));
         self.request_redraw();
         true
     }

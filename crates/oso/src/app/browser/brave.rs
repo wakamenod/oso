@@ -23,6 +23,7 @@ use oso_core::buffer::BufferId;
 
 use super::super::{App, UserEvent};
 use super::names::host_of;
+use super::sites::Label;
 use super::{Echo, Told};
 
 /// The shortest time between two pages' sites opened in Brave: a page whose click went to one
@@ -82,8 +83,9 @@ impl App {
             self.browser.brave_sent = Some(now);
             self.start_brave(address, echo);
         } else {
-            let said = format!("{} goes to Brave: refused here", shown_host(address));
-            self.echo_as(echo, said);
+            let said = Label::default().site(&shown_host(address));
+            let said = said.say(" goes to Brave: refused here");
+            self.echo_as(echo, self.noticed(&said));
         }
     }
 
@@ -106,7 +108,12 @@ impl App {
 
     /// Opens `address` in Brave on a thread of its own, which says how it went as `echo` says.
     fn start_brave(&mut self, address: &str, echo: Echo) {
-        let shown = format!("{} in Brave", shown_host(address));
+        // Its site whole, or none, after the longest of what is said before it.
+        let shown = (Label::default()
+            .say("Cannot open ")
+            .site(&shown_host(address)))
+        .say(" in Brave");
+        let shown = self.noticed(&shown)["Cannot open ".len()..].to_owned();
         let (url, said, waker) = (address.to_owned(), shown.clone(), self.waker.clone());
         let spawned = thread::Builder::new()
             .name("oso-brave".into())

@@ -298,7 +298,12 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
     name up first. `get-state`, `screen` and the agent channel keep the label whole.
   - **A site in a page's question:** shows whole, or `…` in its place. A question that would not
     show its site whole is answered no, and oso says so, but for the one before a page is left
-    (ADR 0315, "Where an asker has no room, as amended").
+    (ADR 0315, "Where an asker has no room, as amended"). So does one that names the site an agent
+    would act on, which closes if its window is made too small for it.
+  - **A site elsewhere in oso's own words:** whole, or `…` in its place, too
+    (`app/browser/sites.rs`). A notice is fitted as it is said, to the echo row or to the
+    narrowest toast it may get; an address in a list or a completion is cut after its site, or is
+    `https://…`; the key card's line keeps the path and gives up the site.
   - **Where they go:** only on an edge with a row of padding along it and room past it in the
     float's anchor. A small frame gives that padding up first, and the words with it. Menus
     keep their `q quit` row, and the popup and hover at point say no keys.

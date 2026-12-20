@@ -107,11 +107,36 @@ pub fn candidate_row(
         };
     }
     let (shown, cut) = cut_to(text, columns);
+    let shown = if cut == CUT {
+        before_a_part_of_a_site(text, shown)
+    } else {
+        shown
+    };
     CandidateRow {
         text: shown.len(),
         text_cut: cut == CUT,
         binding: None,
         annotation: None,
+    }
+}
+
+/// `shown`, the start of `text` that a cut leaves, without the part of a site it would end in: a
+/// web address's host and port show whole or not at all, as a part of them can read as another
+/// site's (ADR 0313, "A site is never cut, as amended").
+fn before_a_part_of_a_site<'a>(text: &'a str, shown: &'a str) -> &'a str {
+    let scheme = ["https://", "http://"]
+        .into_iter()
+        .find(|scheme| text.starts_with(scheme));
+    let Some(start) = scheme.map(str::len) else {
+        return shown;
+    };
+    let end = text[start..]
+        .find(['/', '?', '#', '\\'])
+        .map_or(text.len(), |end| start + end);
+    if shown.len() > start && shown.len() < end {
+        &text[..start]
+    } else {
+        shown
     }
 }
 
@@ -121,6 +146,29 @@ mod tests {
     use crate::minibuffer::cells_of;
 
     const DOC: &str = "Save the current buffer to its file";
+
+    #[test]
+    fn an_address_s_site_shows_whole_or_not_at_all_at_every_width() {
+        const SITE: &str = "bank.example.evil.example:8443";
+        let address = format!("https://{SITE}/a/long/path");
+        for columns in 0..60 {
+            let row = candidate_row(&address, "", "", columns, columns);
+            let shown = &address[..row.text];
+            assert!(cells_of(shown) + usize::from(row.text_cut) <= columns);
+            assert!(
+                shown.contains(SITE) || !shown.contains("bank"),
+                "{columns}: {shown}"
+            );
+        }
+        let at = |columns| &address[..candidate_row(&address, "", "", columns, columns).text];
+        assert_eq!(
+            at("https://".len() + SITE.len() + 1),
+            format!("https://{SITE}")
+        );
+        assert_eq!(at("https://".len() + SITE.len()), "https://");
+        // Other text is cut where the row ends.
+        assert_eq!(candidate_row("save-some-buffers", "", "", 6, 6).text, 5);
+    }
 
     #[test]
     fn annotations_start_at_one_column_after_the_longest_text_and_binding() {

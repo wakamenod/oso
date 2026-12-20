@@ -34,6 +34,7 @@ use serde_json::json;
 use super::super::super::App;
 use super::super::Echo;
 use super::super::Phase;
+use super::super::sites::Label;
 use super::start::{Asked, Wants};
 use crate::channel::{Connection, Reply};
 
@@ -169,9 +170,9 @@ impl App {
                 self.agent_log_time()
             ));
             if !kept {
-                self.editor.message(format!(
-                    "{host} is shown, but agents are not let show it from now on: too many hosts"
-                ));
+                let said = (Label::default().site(host))
+                    .say(" is shown, but agents are not let show it from now on: too many hosts");
+                self.editor.message(self.noticed(&said));
             }
         }
         let place = match how {

@@ -2064,7 +2064,8 @@ A window that shows a web page has a header too, which says other things:
 - **A narrow window** drops the space, the path, the title, the downloads' percent and the zoom,
   then the site, and the rest after that. Whether the page is secure always stays. A site is never
   cut, as a part of its name could read as another site: `…` in its place says that it had no room.
-  The modeline does the same.
+  The modeline, oso's messages, the lists of pages, bookmarks and downloads, and the addresses
+  you complete do the same.
 - **A page in a window you are not in** keeps its pill, its path and its title.
 
 A page cannot draw on its header. It can draw one that looks like it at its own top, so look at

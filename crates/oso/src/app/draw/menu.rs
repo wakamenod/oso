@@ -60,6 +60,9 @@ pub(super) struct MenuCells {
     shape: Shape,
     next_shape: Shape,
     layout: Option<Layout>,
+    /// The line, in place of the notes', where its row has no room for the whole of the site it
+    /// names.
+    line: Option<String>,
     checks: Vec<Option<bool>>,
     prefix: String,
     /// Each head's keys, as they are written, worked out with the layout.
@@ -130,8 +133,21 @@ impl MenuCells {
             self.layout_for = Some(layout_for);
             self.more_and_rule();
         }
+        self.line = self.line_without_its_site(editor);
         self.chips_of(open);
         true
+    }
+
+    /// The line with `…` in place of the selected page's site, where its row would cut that: a
+    /// part of a site can read as another (ADR 0313).
+    fn line_without_its_site(&self, editor: &Editor) -> Option<String> {
+        let line = self.notes.notes().line.as_deref()?;
+        let columns = self.layout.as_ref()?.line?.columns;
+        let site = &*editor.current().1.page_line()?.origin;
+        let at = line.find(site).filter(|_| !site.is_empty())?;
+        let end = at + site.len();
+        let needs = cells_of(&line[..end]) + usize::from(end < line.len());
+        (needs > columns).then(|| format!("{}…{}", &line[..at], &line[end..]))
     }
 
     /// Works out the notes' shape, and whether it differs from the one the layout took.
@@ -341,7 +357,10 @@ impl<'a> MenuSpans<'a> {
         Some(Self {
             title: [span(definition.title(), Face::MenuTitle)],
             prefix: [span(&cells.prefix, Face::MenuNote)],
-            line: [span(notes.line.as_deref().unwrap_or(""), Face::MenuNote)],
+            line: [span(
+                (cells.line.as_deref().or(notes.line.as_deref())).unwrap_or(""),
+                Face::MenuNote,
+            )],
             quit: [span("q", Face::MenuKey), span(" quit", Face::MenuNote)],
             spans,
             rows,

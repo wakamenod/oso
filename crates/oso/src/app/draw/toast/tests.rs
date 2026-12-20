@@ -7,7 +7,7 @@ use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FrameSize};
 use oso_render::{Face, MarkedLines, PaneContent, PaneId};
 
-use super::{Place, TOAST_PANES, Toast, beside_card};
+use super::{Place, TOAST_PANES, Toast, beside_card, room};
 use crate::app::draw::echo::ECHO;
 use crate::app::draw::{Cells, statuses_into, with_panes};
 
@@ -135,6 +135,33 @@ fn an_errors_mark_takes_cells_on_the_first_row() {
     assert_eq!(toast.inner.columns, 38);
     let longer = "x".repeat(37);
     assert_eq!(placed(&longer, 2, None).count, 2);
+}
+
+/// What a notice that names a site counts on (`browser::sites`): a word is whole on one of the
+/// two rows, a cell left after it, if it fits a row and what is before it fits the first.
+#[test]
+fn a_word_that_fits_a_row_is_whole_where_what_is_before_it_fits_the_first() {
+    for columns in 20..100 {
+        let anchor = CellRect { columns, ..ANCHOR };
+        let (cells, _) = room(anchor);
+        for before in ["Opened ", "Could not open ", "Opened a window from "] {
+            for site in 1..cells {
+                if before.len() > cells {
+                    continue;
+                }
+                let text = format!(
+                    "{before}{} and more words, past the end of it",
+                    "s".repeat(site)
+                );
+                let toast = Toast::placed(anchor, (&text, 0), None).unwrap();
+                let whole = "s".repeat(site);
+                assert!(
+                    rows(&toast, &text).iter().any(|row| row.contains(&whole)),
+                    "{columns} {before}{site}"
+                );
+            }
+        }
+    }
 }
 
 #[test]

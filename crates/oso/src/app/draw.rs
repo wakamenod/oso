@@ -49,7 +49,7 @@ mod spaces;
 mod theme;
 mod thumbs;
 mod tiled;
-mod toast;
+pub(super) mod toast;
 mod transcript;
 #[cfg(feature = "dev")]
 pub(super) use dev::{composer_said, footer_said};

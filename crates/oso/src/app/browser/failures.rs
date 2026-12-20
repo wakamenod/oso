@@ -14,6 +14,7 @@ use oso_core::buffer::PageSecurity;
 use super::super::App;
 use super::names::{shown_text, without_userinfo};
 use super::pages::Page;
+use super::sites::Label;
 
 /// What keeps a page from showing, and how far the loads after it have got.
 pub(super) struct Failure {
@@ -139,12 +140,15 @@ impl App {
             let echoes = page.agent.is_none();
             page.failed(Failed::Load { address, why, name }, false);
             echoes.then(|| match host {
-                Some(host) => format!("Could not open {host}: {}", said(why, name)),
-                None => format!("The page could not open: {}", said(why, name)),
+                Some(host) => (Label::default().say("Could not open ").site(&host))
+                    .say(&format!(": {}", said(why, name))),
+                None => {
+                    Label::default().say(&format!("The page could not open: {}", said(why, name)))
+                }
             })
         };
         if let Some(said) = said {
-            self.editor.echo(said);
+            self.editor.echo(self.noticed(&said));
         }
         self.write_page_placeholders();
         self.request_redraw();

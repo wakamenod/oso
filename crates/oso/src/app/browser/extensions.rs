@@ -16,6 +16,7 @@ use oso_core::editor::{BrowserRequest, CompletionStyle};
 
 use super::super::App;
 use super::Phase;
+use super::sites::Label;
 use crate::commands::browser::{EXTENSION_ANSWER, EXTENSION_HISTORY};
 
 /// The scheme of an extension's own pages.
@@ -47,16 +48,16 @@ fn id_of(address: &str) -> Option<&str> {
 /// What comes of `address`, which an extension's own window would have loaded, `title` the
 /// loaded extension's whose page it is, if any: what the echo area says as it opens, or why it
 /// is refused. Only an extension's title, a host or a plain scheme is named.
-fn judged(address: &str, title: Option<&str>) -> Result<String, String> {
+fn judged(address: &str, title: Option<&str>) -> Result<Label, String> {
     let fits = address.len() <= super::history::MAX_ADDRESS;
     let web = address.starts_with("http://") || address.starts_with("https://");
     if fits && let Some(title) = title {
-        return Ok(format!("{title} opened one of its pages"));
+        return Ok(Label::default().say(&format!("{title} opened one of its pages")));
     }
     if fits && web && super::address::page_address(address) {
         return Ok(match super::names::host_of(address) {
-            Some(host) => format!("An extension opened {host}"),
-            None => "An extension opened a page".to_owned(),
+            Some(host) => Label::default().say("An extension opened ").site(&host),
+            None => Label::default().say("An extension opened a page"),
         });
     }
     let scheme = address
@@ -152,8 +153,8 @@ impl App {
                 let buffer = self.open_page_buffer(address, false);
                 let mut echo = super::Echo::Shown;
                 let placed = self.place_in_area(buffer, &mut echo);
-                let note = placed.map_or_else(String::new, |(_, note)| note);
-                self.echo_as(echo, format!("{said}{note}"));
+                let note = placed.map_or_else(Label::default, |(_, note)| note);
+                self.echo_as(echo, self.noticed(&said.then(&note)));
                 self.request_redraw();
             }
         }
@@ -177,23 +178,23 @@ mod tests {
     #[test]
     fn an_extensions_own_page_and_the_web_open_and_the_rest_is_refused() {
         assert_eq!(
-            judged("chrome-extension://abc/page.html", Some("oso probe")),
+            judged("chrome-extension://abc/page.html", Some("oso probe")).map(|said| said.text),
             Ok("oso probe opened one of its pages".to_owned())
         );
         assert_eq!(
-            judged("https://Example.com/a", None),
+            judged("https://Example.com/a", None).map(|said| said.text),
             Ok("An extension opened example.com".to_owned())
         );
         assert_eq!(
-            judged("chrome-extension://other/page.html", None),
+            judged("chrome-extension://other/page.html", None).map(|said| said.text),
             Err("An extension tried to open a chrome-extension: address: refused".to_owned())
         );
         assert_eq!(
-            judged("file:///etc/hosts", None),
+            judged("file:///etc/hosts", None).map(|said| said.text),
             Err("An extension tried to open a file: address: refused".to_owned())
         );
         assert_eq!(
-            judged("\u{202e}evil:x", None),
+            judged("\u{202e}evil:x", None).map(|said| said.text),
             Err("An extension tried to open an address of another kind: refused".to_owned())
         );
         let long = format!("https://example.com/{}", "a".repeat(3000));

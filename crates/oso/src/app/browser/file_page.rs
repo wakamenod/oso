@@ -17,6 +17,7 @@ use oso_browser::{Cef, PageId};
 use super::super::App;
 use super::Echo;
 use super::pages::Page;
+use super::sites::Label;
 
 /// Makes `page`'s browser in `parent`, `size` points wide and high: a file page's its own way,
 /// each time, the first and after a discard; any other at its address.
@@ -44,11 +45,10 @@ impl App {
             }
         }
         let mut echo = Echo::Withheld;
-        let note = (self.place_in_area(buffer, &mut echo)).map_or_else(String::new, |(_, n)| n);
-        self.echo_as(
-            echo,
-            format!("Opening the file in a page with no script{note}"),
-        );
+        let placed = self.place_in_area(buffer, &mut echo);
+        let note = placed.map_or_else(Label::default, |(_, note)| note);
+        let said = Label::default().say("Opening the file in a page with no script");
+        self.echo_as(echo, self.noticed(&said.then(&note)));
         self.request_redraw();
     }
 }

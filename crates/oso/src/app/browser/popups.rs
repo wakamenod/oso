@@ -19,6 +19,7 @@ use oso_core::buffer::BufferId;
 
 use super::super::App;
 use super::names::host_of;
+use super::sites::Label;
 use super::{Echo, Phase, points};
 
 impl App {
@@ -93,14 +94,12 @@ impl App {
         };
         // In the browser area, and selected, as such a window is often a sign-in (ADR 0234).
         let placed = self.place_in_area(buffer, &mut echo);
-        let note = placed
-            .as_ref()
-            .map_or("", |(_, note)| note.as_str())
-            .to_owned();
+        let note = (placed.as_ref()).map_or_else(Label::default, |(_, note)| note.clone());
         if foreground && let Some((window, _)) = placed {
             self.editor.select_window(window);
         }
-        self.echo_as(echo, format!("Opened a window from {host}{note}"));
+        let said = Label::default().say("Opened a window from ").site(&host);
+        self.echo_as(echo, self.noticed(&said.then(&note)));
         self.keep_popup_spare();
         self.sync_pages();
         self.request_redraw();

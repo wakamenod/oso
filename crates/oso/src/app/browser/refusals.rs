@@ -12,6 +12,7 @@ use oso_browser::{PageId, PopupRefused, Refusal};
 
 use super::super::App;
 use super::names::host_of;
+use super::sites::Label;
 
 /// The most refusals kept to say once.
 const MOST_KEPT: usize = 64;
@@ -41,7 +42,8 @@ impl App {
                 .and_then(|shown| refused_host(shown.carried().0))
         };
         let said = refused_line(host.as_deref(), refusal);
-        let seen = (self.browser.refused.iter()).any(|kept| kept.page == page && kept.said == said);
+        let seen =
+            (self.browser.refused.iter()).any(|kept| kept.page == page && kept.said == said.text);
         if seen {
             return;
         }
@@ -50,10 +52,10 @@ impl App {
         }
         self.browser.refused.push(Refused {
             page,
-            said: said.clone(),
+            said: said.text.clone(),
             word: refused_word(refusal),
         });
-        self.editor.echo(said);
+        self.editor.echo(self.noticed(&said));
         self.request_redraw();
     }
 
@@ -80,34 +82,45 @@ pub(super) fn refused_host(address: &str) -> Option<String> {
 }
 
 /// What the echo area says of `refusal` on a page at `host`, or a page with none.
-fn refused_line(host: Option<&str>, refusal: &Refusal) -> String {
-    let page = host.unwrap_or("The page");
+fn refused_line(host: Option<&str>, refusal: &Refusal) -> Label {
+    let page = host.map_or_else(
+        || Label::default().say("The page"),
+        |host| Label::default().site(host),
+    );
     match refusal {
         Refusal::Scheme(scheme) if scheme.is_empty() => {
-            format!("{page} tried to open an address of another kind: refused")
+            page.say(" tried to open an address of another kind: refused")
         }
-        Refusal::Scheme(scheme) => format!("{page} tried to open a {scheme}: address: refused"),
-        Refusal::Certificate => format!("{page}'s certificate was refused"),
-        Refusal::Permission(kind) => format!("{page} asked for {kind}: refused"),
-        Refusal::NewTab => format!("{page} tried to open a new tab: refused"),
-        Refusal::FileChooser => format!("{page} asked for a folder or a file to save to: refused"),
+        Refusal::Scheme(scheme) => {
+            page.say(&format!(" tried to open a {scheme}: address: refused"))
+        }
+        Refusal::Certificate => page.say("'s certificate was refused"),
+        Refusal::Permission(kind) => page.say(&format!(" asked for {kind}: refused")),
+        Refusal::NewTab => page.say(" tried to open a new tab: refused"),
+        Refusal::FileChooser => page.say(" asked for a folder or a file to save to: refused"),
         Refusal::Popup(PopupRefused::NoGesture) => {
-            format!("{page} tried to open a window without a click: refused")
+            page.say(" tried to open a window without a click: refused")
         }
-        Refusal::Popup(PopupRefused::TooMany) => format!("{page}'s further windows are refused"),
+        Refusal::Popup(PopupRefused::TooMany) => page.say("'s further windows are refused"),
         Refusal::Popup(PopupRefused::Busy) => {
-            format!("{page} tried to open a window while another opens: refused")
+            page.say(" tried to open a window while another opens: refused")
         }
-        Refusal::Unchecked => "This address cannot be checked for Brave: refused here".into(),
-        Refusal::Guarded(what) => match host {
-            Some(host) => format!(
-                "The lent page at {host} tried to open {what} just after the agent's act: refused"
-            ),
-            None => {
-                format!("The lent page tried to open {what} just after the agent's act: refused")
-            }
-        },
-        Refusal::FilePage(what) => format!("The file page tried to open {what}: refused"),
+        Refusal::Unchecked => {
+            Label::default().say("This address cannot be checked for Brave: refused here")
+        }
+        Refusal::Guarded(what) => {
+            let lent = Label::default().say("The lent page");
+            let lent = match host {
+                Some(host) => lent.say(" at ").site(host),
+                None => lent,
+            };
+            lent.say(&format!(
+                " tried to open {what} just after the agent's act: refused"
+            ))
+        }
+        Refusal::FilePage(what) => {
+            Label::default().say(&format!("The file page tried to open {what}: refused"))
+        }
     }
 }
 
@@ -142,11 +155,11 @@ mod tests {
     #[test]
     fn a_refused_window_says_why() {
         assert_eq!(
-            refused_line(None, &Refusal::Popup(PopupRefused::NoGesture)),
+            refused_line(None, &Refusal::Popup(PopupRefused::NoGesture)).text,
             "The page tried to open a window without a click: refused"
         );
         assert_eq!(
-            refused_line(None, &Refusal::Popup(PopupRefused::TooMany)),
+            refused_line(None, &Refusal::Popup(PopupRefused::TooMany)).text,
             "The page's further windows are refused"
         );
     }
@@ -154,27 +167,27 @@ mod tests {
     #[test]
     fn each_refusal_is_said_plainly() {
         assert_eq!(
-            refused_line(None, &Refusal::Scheme("mailto".into())),
+            refused_line(None, &Refusal::Scheme("mailto".into())).text,
             "The page tried to open a mailto: address: refused"
         );
         assert_eq!(
-            refused_line(None, &Refusal::Scheme(String::new())),
+            refused_line(None, &Refusal::Scheme(String::new())).text,
             "The page tried to open an address of another kind: refused"
         );
         assert_eq!(
-            refused_line(None, &Refusal::Permission("the camera")),
+            refused_line(None, &Refusal::Permission("the camera")).text,
             "The page asked for the camera: refused"
         );
         assert_eq!(
-            refused_line(None, &Refusal::Unchecked),
+            refused_line(None, &Refusal::Unchecked).text,
             "This address cannot be checked for Brave: refused here"
         );
         assert_eq!(
-            refused_line(None, &Refusal::Guarded("a download")),
+            refused_line(None, &Refusal::Guarded("a download")).text,
             "The lent page tried to open a download just after the agent's act: refused"
         );
         assert_eq!(
-            refused_line(None, &Refusal::FilePage("a site")),
+            refused_line(None, &Refusal::FilePage("a site")).text,
             "The file page tried to open a site: refused"
         );
     }
@@ -183,19 +196,19 @@ mod tests {
     fn a_refusal_names_the_site_in_ascii() {
         let host = Some("example.com");
         assert_eq!(
-            refused_line(host, &Refusal::Permission("notifications")),
+            refused_line(host, &Refusal::Permission("notifications")).text,
             "example.com asked for notifications: refused"
         );
         assert_eq!(
-            refused_line(host, &Refusal::Certificate),
+            refused_line(host, &Refusal::Certificate).text,
             "example.com's certificate was refused"
         );
         assert_eq!(
-            refused_line(host, &Refusal::Popup(PopupRefused::TooMany)),
+            refused_line(host, &Refusal::Popup(PopupRefused::TooMany)).text,
             "example.com's further windows are refused"
         );
         assert_eq!(
-            refused_line(host, &Refusal::Guarded("a download")),
+            refused_line(host, &Refusal::Guarded("a download")).text,
             "The lent page at example.com tried to open a download just after the agent's act: \
              refused"
         );

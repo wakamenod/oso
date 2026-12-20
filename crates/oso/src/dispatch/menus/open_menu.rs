@@ -100,6 +100,20 @@ pub enum HeadNow<'a> {
 }
 
 impl Described {
+    /// Of `line` alone, for a test.
+    #[cfg(test)]
+    pub fn of_line(line: &str) -> Self {
+        let mut out = Self::default();
+        out.set(
+            Notes {
+                line: Some(line.to_owned()),
+                ..Notes::default()
+            },
+            0,
+        );
+        out
+    }
+
     /// The notes, cut.
     pub fn notes(&self) -> &Notes {
         &self.notes
