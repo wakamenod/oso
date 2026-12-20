@@ -1,5 +1,4 @@
-//! A window's status row at its top or its bottom (ADR 0300), and a page's window with none
-//! (ADR 0314).
+//! A window's status row at its top or its bottom (ADR 0300).
 //!
 //! Must not depend on: the editor; plain layouts of a few windows.
 
@@ -117,28 +116,6 @@ fn docks_lie_under_the_host_s_text_with_its_header_above_it_all() {
     assert_eq!(docked.text.row, host.text.row + host.text.rows);
     assert_eq!(docked.header.rows, 0, "a docked window has no status row");
     assert_eq!(host.body(), before.body(), "its body holds its docks");
-}
-
-#[test]
-fn a_page_s_window_has_no_header_and_its_text_takes_the_row() {
-    let mut frame = two(Way::Down, WindowLine::Header);
-    let (a, b) = (*frame.regions(A).unwrap(), *frame.regions(B).unwrap());
-    frame.drop_headers(&[B]);
-    let page = frame.regions(B).unwrap();
-    assert_eq!(page.header.rows, 0);
-    assert_eq!(page.text.row, b.header.row);
-    assert_eq!(page.text.rows, b.text.rows + 1);
-    assert_eq!(page.outer(), b.outer());
-    assert_eq!(page.body(), page.outer());
-    assert_eq!(
-        frame.regions(A),
-        Some(&a),
-        "the other window keeps its header"
-    );
-    let mut modeline = two(Way::Down, WindowLine::Modeline);
-    let before = modeline.clone();
-    modeline.drop_headers(&[B]);
-    assert_eq!(modeline, before, "a modeline stays under a page");
 }
 
 #[test]

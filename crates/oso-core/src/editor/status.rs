@@ -141,8 +141,9 @@ pub struct Status {
     /// agent channel's does not (ADR 0294).
     pub region: String,
     /// A web page's buffer's words after `Page`, its site, its path, its title and how far it
-    /// has loaded, fitted to the row (ADR 0206, B2c), or nothing. The host draws them as
-    /// [`Status::page_parts`] splits them.
+    /// has loaded, fitted to a modeline's row (ADR 0206, B2c), all of them for a header, which
+    /// fits them itself (ADR 0328), or nothing. The host draws them as [`Status::page_parts`]
+    /// splits them.
     pub page: String,
     /// Where in [`Self::page`] the site, the path, the title and what follows it start.
     page_starts: [usize; 4],
@@ -530,11 +531,11 @@ impl Editor {
             + status.waits.len()
             + status.region.len()
             + text_cells(&status.state);
-        let columns = regions.header.columns;
+        let columns = self.columns_to_fit(named, &regions);
         let cells = name_cells(status, named, note, others, columns);
         push_name(&mut status.name, named, marker, cells);
 
-        status.warnings_on_echo_row = self.warnings_on_echo_row(window, buffer, &regions);
+        status.warnings_on_echo_row = Self::warnings_on_echo_row(window, &regions);
         self.echo_into(status);
         status.messages_in_view =
             (window.buffer() == self.messages_buffer).then(|| buffer.revision());
@@ -626,33 +627,32 @@ mod tests {
         editor
     }
 
-    /// A selected page has no status row, so the echo row has the frame's warnings, but under
-    /// toasts its status chip starts with them (ADR 0323, Q1).
+    /// A page's window has a header, which has the frame's warnings as any header does, and which
+    /// fits the page's line itself, so that the status has all of it; a modeline's is fitted
+    /// (ADR 0328).
     #[test]
-    fn a_selected_pages_warnings_leave_the_echo_row_under_toasts() {
+    fn a_pages_header_has_its_warnings_and_its_whole_line() {
         let mut editor = editor("");
-        editor.set_frame_size(FrameSize {
-            rows: 20,
-            columns: 80,
-        });
-        editor.set_window_line(crate::frame::WindowLine::Header);
         let page = editor.add_page_buffer("*web: example.com*");
         editor.show(page);
-        assert!(status(&editor).warnings_on_echo_row);
-        editor.set_toasts(true);
-        assert!(!status(&editor).warnings_on_echo_row);
-        // Another window keeps them on the row.
-        editor.show(editor.messages_buffer());
-        assert_eq!(
-            status(&editor).warnings_on_echo_row,
-            editor
-                .frame()
-                .regions(editor.tiled().0.id())
-                .unwrap()
-                .header
-                .rows
-                == 0
+        let title = "A title of more cells than the window has ".repeat(3);
+        editor.set_page_line(
+            page,
+            crate::buffer::PageLine {
+                origin: "example.com".into(),
+                title: title.trim().into(),
+                zoom: Some(120),
+                ..crate::buffer::PageLine::default()
+            },
         );
+        assert!(!status(&editor).page.contains(title.trim()));
+        editor.set_window_line(crate::frame::WindowLine::Header);
+        for toasts in [false, true] {
+            editor.set_toasts(toasts);
+            let status = status(&editor);
+            assert!(!status.warnings_on_echo_row);
+            assert!(status.page.contains(title.trim()) && status.page.ends_with("  120%"));
+        }
     }
 
     /// An editor showing a file judged ordinary.

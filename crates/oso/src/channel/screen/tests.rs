@@ -7,9 +7,9 @@
 use std::cell::Cell;
 use std::path::PathBuf;
 
-use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::buffer::{Buffer, BufferId, Mode, PageLine, PageMark, PageSecurity};
 use oso_core::editor::{Editor, VisualAids};
-use oso_core::frame::{FrameSize, Way};
+use oso_core::frame::{FrameSize, Way, WindowLine};
 use oso_core::minibuffer::Kind;
 use oso_core::selection::{MarkActive, Selection, SelectionSet};
 use oso_core::window::DockSlot;
@@ -153,6 +153,35 @@ fn a_window_withheld_says_its_kind_alone() {
         );
         assert!(!shown.contains(name), "{kind}: {shown}");
         assert!(!shown.contains("theirs"), "{kind}: {shown}");
+    }
+}
+
+/// A web page's header says its site, its path and its title, selected or not, and an agent reads
+/// none of it (ADR 0328).
+#[test]
+fn nothing_of_a_page_s_header_is_said() {
+    let mut editor = beside(|editor| {
+        let page = editor.add_page_buffer("*web: bank.example*");
+        let line = PageLine {
+            mark: PageMark::Lent,
+            security: PageSecurity::Failed,
+            origin: "bank.example".into(),
+            path: "/theirs".into(),
+            title: "Their title".into(),
+            zoom: Some(120),
+            ..PageLine::default()
+        };
+        editor.set_page_line(page, line);
+        page
+    });
+    editor.set_window_line(WindowLine::Header);
+    for _ in 0..2 {
+        let shown = text(&editor);
+        assert!(shown.contains("withheld: web page"), "{shown}");
+        for left_out in ["bank", "theirs", "Their", "failed", "lent", "120%"] {
+            assert!(!shown.contains(left_out), "{left_out}: {shown}");
+        }
+        editor.other_window(1);
     }
 }
 

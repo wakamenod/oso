@@ -1,11 +1,10 @@
-//! The pictures of the chips over a web page (ADR 0313, section 1): a row of text in the
+//! The pictures of the chips over a web page (ADR 0313, ADR 0323): rows of text in the
 //! theme's faces on a fill, shaped and rasterized by oso's own text system, Core Text in oso's
 //! font, then made the RGBA the window layer shows over the page's view.
 //!
 //! Must not depend on: the browser, CEF or the window layer; it makes pixels and nothing else.
 //!
-//! - A chip is one row, a cell's width of fill at each end, as tall as a row of the grid, its
-//!   corners rounded by half its height, so it reads as ADR 0300's pill.
+//! - A chip has a cell's width of fill at each end, and its corners are rounded by half a row.
 //! - The ask line's chip places each piece of its text at its own cell, so that its cursor's box
 //!   and its composition's underlines are where the input method is told they are (ADR 0323).
 //! - A coverage glyph is blended over the fill in sRGB, as the renderer blends text; a colour
@@ -13,7 +12,7 @@
 
 use std::ops::Range;
 
-use oso_platform::text::{FontStyle, GlyphFormat, ShapedGlyph, TextSystem};
+use oso_platform::text::{FontStyle, GlyphFormat, TextSystem};
 
 /// A run of a chip's text, in one colour: sRGB bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,68 +34,6 @@ pub(super) struct Picture {
 /// The widest a chip is drawn, in pixels, whatever its text: a site's title cannot make one
 /// that costs much memory.
 const MOST_WIDTH: u32 = 4096;
-
-/// `runs` on `fill`, by `system`, at most `most` pixels wide, its text cut at its end where it
-/// is wider. `None` when there is no text, or no room for a cell.
-pub(super) fn paint(
-    system: &mut dyn TextSystem,
-    runs: &[Run<'_>],
-    fill: [u8; 3],
-    most: u32,
-) -> Option<Picture> {
-    let metrics = system.metrics();
-    let pad = whole(metrics.width);
-    let height = whole(metrics.height).max(1);
-    let most = most.min(MOST_WIDTH);
-    let mut shaped: Vec<(Vec<ShapedGlyph>, [u8; 3])> = Vec::with_capacity(runs.len());
-    let mut pen = 0.0_f32;
-    for run in runs.iter().filter(|run| !run.text.is_empty()) {
-        let mut glyphs = Vec::new();
-        system.shape(run.text, FontStyle::Regular, &mut glyphs);
-        let start = pen;
-        let end = glyphs
-            .iter()
-            .map(|glyph| glyph.x + glyph.advance)
-            .fold(0.0_f32, f32::max);
-        for glyph in &mut glyphs {
-            glyph.x += start;
-        }
-        pen = start + end;
-        shaped.push((glyphs, run.colour));
-    }
-    if pen <= 0.0 {
-        return None;
-    }
-    let width = (whole(pen) + 2 * pad).min(most);
-    if width <= 2 * pad {
-        return None;
-    }
-    let mut picture = Picture {
-        width,
-        height,
-        radius: height / 2,
-        rgba: [fill[0], fill[1], fill[2], 255].repeat((width * height) as usize),
-    };
-    let baseline = metrics.ascent;
-    // A glyph whose advance would end in the end's fill is not drawn, where the chip was cut:
-    // it ends in its fill. Its picture may reach a pixel or two past its advance, as it does.
-    let room = (width - 2 * pad) as f32 + 0.5;
-    for (glyphs, colour) in &shaped {
-        for glyph in glyphs {
-            if glyph.x + glyph.advance > room {
-                continue;
-            }
-            let Some(bitmap) = system.rasterize(glyph.key) else {
-                continue;
-            };
-            let left = pad as f32 + glyph.x;
-            let x = left.round() as i64 + i64::from(bitmap.left);
-            let y = (baseline - glyph.y).round() as i64 - i64::from(bitmap.top);
-            put(&mut picture, &bitmap, (x, y), &(0..i64::MAX), *colour);
-        }
-    }
-    Some(picture)
-}
 
 /// A toast's panel over a page (ADR 0323): `size`, its width and height in pixels, of `fill`,
 /// with an edge one pixel wide in `edge` just inside it, its corners rounded by half a row as a
@@ -332,7 +269,7 @@ mod tests {
         TextSystem,
     };
 
-    use super::{Line, Run, over, paint, paint_line, paint_panel};
+    use super::{Line, Run, over, paint_line, paint_panel};
 
     /// Cells 8 x 16, ascent 12; each character a glyph 8 wide, a 2 x 2 block of full coverage
     /// at its pen, its top 4 over the baseline, but a space, which draws nothing.
@@ -403,90 +340,6 @@ mod tests {
     }
 
     #[test]
-    fn a_chip_is_a_row_tall_with_a_cell_of_fill_at_each_end_and_round_ends() {
-        let runs = [Run {
-            text: "ab c",
-            colour: INK,
-        }];
-        let picture = paint(&mut Blocks, &runs, FILL, 1000).unwrap();
-        assert_eq!((picture.width, picture.height, picture.radius), (48, 16, 8));
-        assert_eq!(picture.rgba.len(), 48 * 16 * 4);
-        // The fill, opaque, where no glyph is: the ends, and under the space.
-        assert_eq!(pixel(&picture, 0, 0), [10, 20, 30, 255]);
-        assert_eq!(pixel(&picture, 47, 15), [10, 20, 30, 255]);
-        assert_eq!(pixel(&picture, 8 + 16, 8), [10, 20, 30, 255]);
-        // Each glyph's block at its pen, after the end's cell, its top 4 over the baseline.
-        for pen in [8, 16, 32] {
-            assert_eq!(pixel(&picture, pen, 8), [200, 100, 50, 255], "{pen}");
-            assert_eq!(pixel(&picture, pen + 1, 9), [200, 100, 50, 255], "{pen}");
-            assert_eq!(pixel(&picture, pen, 7), [10, 20, 30, 255], "{pen}");
-        }
-    }
-
-    #[test]
-    fn each_run_is_drawn_in_its_colour_after_the_one_before() {
-        let other = [0, 255, 0];
-        let runs = [
-            Run {
-                text: "a",
-                colour: INK,
-            },
-            Run {
-                text: "",
-                colour: FILL,
-            },
-            Run {
-                text: "b",
-                colour: other,
-            },
-        ];
-        let picture = paint(&mut Blocks, &runs, FILL, 1000).unwrap();
-        assert_eq!(picture.width, 32);
-        assert_eq!(pixel(&picture, 8, 8), [200, 100, 50, 255]);
-        assert_eq!(pixel(&picture, 16, 8), [0, 255, 0, 255]);
-    }
-
-    #[test]
-    fn a_chip_wider_than_its_room_is_cut_and_ends_in_its_fill() {
-        let runs = [Run {
-            text: "abcdef",
-            colour: INK,
-        }];
-        let picture = paint(&mut Blocks, &runs, FILL, 40).unwrap();
-        assert_eq!(picture.width, 40);
-        // Three glyphs fit before the end's cell; the fourth, at 32, would reach into it.
-        assert_eq!(pixel(&picture, 24, 8), [200, 100, 50, 255]);
-        assert_eq!(pixel(&picture, 32, 8), [10, 20, 30, 255]);
-    }
-
-    #[test]
-    fn the_last_glyph_is_drawn_though_its_picture_reaches_past_its_advance() {
-        let runs = [Run {
-            text: "aw",
-            colour: INK,
-        }];
-        let picture = paint(&mut Blocks, &runs, FILL, 1000).unwrap();
-        assert_eq!(picture.width, 32);
-        // Into the end's fill, as its picture is.
-        assert_eq!(pixel(&picture, 16, 8), [200, 100, 50, 255]);
-        assert_eq!(pixel(&picture, 26, 8), [200, 100, 50, 255]);
-    }
-
-    #[test]
-    fn no_text_or_no_room_makes_no_chip() {
-        let empty = [Run {
-            text: "",
-            colour: INK,
-        }];
-        assert_eq!(paint(&mut Blocks, &empty, FILL, 1000), None);
-        let text = [Run {
-            text: "a",
-            colour: INK,
-        }];
-        assert_eq!(paint(&mut Blocks, &text, FILL, 16), None);
-    }
-
-    #[test]
     fn coverage_mixes_the_ink_over_the_fill() {
         assert_eq!(over(200, 255, 10), 200);
         assert_eq!(over(200, 0, 10), 10);
@@ -520,81 +373,6 @@ mod tests {
         assert_eq!(pixel(&picture, 8, 16 + 8), [200, 100, 50, 255]);
         // No room for a cell at each side: none.
         assert!(paint_panel(&mut Blocks, &rows, (FILL, EDGE), (16, 32)).is_none());
-    }
-
-    /// Over one page, a message's chip starts where the status chip ends, a quarter row below
-    /// its toast's cells, and a tell at the bottom stays at its own (ADR 0323, section 1).
-    #[test]
-    fn a_message_s_chip_never_covers_the_status_chip() {
-        use super::super::{Chip, Corner, Dressed, TellChip, pictures};
-        use crate::text::Font;
-
-        let wanted = |y: u32| Dressed {
-            dim: None,
-            chip: Some(Chip {
-                corner: Corner::TopRight,
-                runs: vec![("ab".to_owned(), INK)],
-                fill: FILL,
-                width: 400,
-                font: Font::new(130, None, 1.0),
-            }),
-            tell: Some(TellChip {
-                rect: [300, y, 80, 16],
-                rows: vec![vec![("c".to_owned(), INK)]],
-                fill: FILL,
-                edge: INK,
-                font: Font::new(130, None, 1.0),
-            }),
-            ask: None,
-        };
-        let tops = |y: u32| -> Vec<(u32, u32)> {
-            (pictures(&mut Blocks, &wanted(y)).iter())
-                .map(|(_, y, picture)| (*y, picture.height))
-                .collect()
-        };
-        assert_eq!(
-            tops(16),
-            [(4, 16), (20, 16)],
-            "a row down, under the status chip"
-        );
-        assert_eq!(tops(304), [(4, 16), (304, 16)], "the bottom's stays");
-        // With no status chip, at its toast's cells.
-        let alone = Dressed {
-            chip: None,
-            ..wanted(16)
-        };
-        assert_eq!(pictures(&mut Blocks, &alone)[0].1, 16);
-    }
-
-    /// The same words in a new size or line height are another chip to draw, a row of the new
-    /// cells tall (ADR 0324).
-    #[test]
-    fn a_status_chip_follows_the_texts_size_and_line_height() {
-        use oso_render::Face;
-
-        use super::super::{Corner, status_chip};
-        use crate::text::{Font, load};
-
-        let spans = (
-            Corner::TopRight,
-            vec![("example.com".to_owned(), Face::Text)],
-        );
-        let chip = |font| status_chip(&spans, (FILL, &|_| INK), 1000, font);
-        let mut drawn = Vec::new();
-        for (size, line_height) in [(130, None), (150, Some(130)), (200, None)] {
-            let font = Font::new(size, line_height, 2.0);
-            assert!(chip(font) == chip(font));
-            let mut system = load(font);
-            let runs = [Run {
-                text: "example.com",
-                colour: INK,
-            }];
-            let picture = paint(&mut *system, &runs, FILL, 1000).unwrap();
-            assert_eq!(picture.height, system.metrics().height as u32, "{size}");
-            drawn.push((chip(font), picture.height));
-        }
-        assert!(drawn[0].0 != drawn[1].0 && drawn[1].0 != drawn[2].0);
-        assert!(drawn[0].1 < drawn[1].1 && drawn[1].1 < drawn[2].1);
     }
 
     /// Each piece of an ask line at its own cell, its cursor's box with the text on it in the

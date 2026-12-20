@@ -91,8 +91,8 @@ pub(super) struct ToastSpans<'a> {
 impl Toast {
     /// The toast `status`'s echo line shows as, if one does: under `[ui] messages = "toast"`,
     /// `toasts`, while the echo line is a message or a jump's line, or keys in progress or an
-    /// undo's progress in the keys tell, unless the selected window shows a page, which has no
-    /// header and which a float would freeze, where a chip over it does (ADR 0323).
+    /// undo's progress in the keys tell, unless the selected window shows a page, which a float
+    /// would freeze, where a chip over it does (ADR 0323).
     /// `cells` give the frame's looks, and the rows of the selected tiled window and the buffer
     /// float, for where the cursor is; the keys tell gives way to the key list after a prefix
     /// while that is `listed`, as its title row says the keys (ADR 0117).
@@ -129,11 +129,11 @@ impl Toast {
     }
 
     /// The toast over the selected page, under toasts, while the echo line is a message or a
-    /// tell (ADR 0323): in the page's text below its first row, the status chip's, a message at
-    /// the top right and a tell at the bottom left. A chip over the live page shows it, so the
-    /// frame draws it under the page's view, where only a capture sees it. Its error's mark is
-    /// text, as a chip draws no image (D2). Above the ask line while a prompt or a search reads
-    /// there, or in its place until the next key on a page with no row between.
+    /// tell (ADR 0323): in the page's text, a message at the top right and a tell at the
+    /// bottom left. A chip over the live page shows it, so the frame draws it under the page's
+    /// view, where only a capture sees it. Its error's mark is text, as a chip draws no image
+    /// (D2). Above the ask line while a prompt or a search reads there, or in its place until
+    /// the next key on a page with no row between.
     pub(in crate::app) fn on_page(editor: &Editor, status: &Status) -> Option<Self> {
         let message = status.echo_is_message();
         if !editor.toasts() || !(message || status.echo_is_tell()) || !over_page(editor) {
@@ -141,10 +141,8 @@ impl Toast {
         }
         let text = editor.tiled_regions().text;
         let ask = usize::from(ask_line(editor).is_some());
-        let below = text.rows.saturating_sub(1);
         let anchor = CellRect {
-            row: text.row + 1,
-            rows: below.saturating_sub(ask).max(below.min(1)),
+            rows: text.rows.saturating_sub(ask).max(text.rows.min(1)),
             ..text
         };
         let error = message && status.echo_error;

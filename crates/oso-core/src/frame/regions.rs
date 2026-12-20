@@ -132,27 +132,6 @@ impl WindowRegions {
     }
 }
 
-impl WindowRegions {
-    /// The same header-on-top regions with no status row: the gutter and text take its row,
-    /// as a page's window has them under the header layout (ADR 0300, ADR 0314).
-    pub(crate) fn headless(self) -> Self {
-        let up = |rect: CellRect| CellRect {
-            row: self.outer.row,
-            rows: rect.rows + self.header.rows,
-            ..rect
-        };
-        Self {
-            gutter: up(self.gutter),
-            text: up(self.text),
-            header: CellRect {
-                rows: 0,
-                ..self.header
-            },
-            ..self
-        }
-    }
-}
-
 /// Which part of a window a cell is in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Part {

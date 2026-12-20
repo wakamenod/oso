@@ -136,6 +136,20 @@ pub(in crate::app) fn statuses_into(editor: &Editor, out: &mut Vec<(WindowId, St
     }
 }
 
+/// The status of the window `id`, the `index`th in the tree, among `statuses`, by its id so
+/// that a window never takes another's modeline: `empty` if it has none.
+pub(super) fn status_of<'a>(
+    statuses: &'a [(WindowId, Status)],
+    (index, id): (usize, WindowId),
+    empty: &'a Status,
+) -> &'a Status {
+    let found = statuses
+        .get(index)
+        .filter(|(other, _)| *other == id)
+        .or_else(|| statuses.iter().find(|(other, _)| *other == id));
+    found.map_or(empty, |(_, status)| status)
+}
+
 /// The status of the selected tiled window, or the one beneath the prompts, among
 /// `statuses`, which says the echo area too.
 pub(in crate::app) fn tiled_status<'a>(

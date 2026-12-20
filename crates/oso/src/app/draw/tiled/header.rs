@@ -16,6 +16,7 @@
 //! - **A window not selected** keeps its warnings, its pill and its error and warning counts.
 //! - **`*Spaces*`** has no name of its own: its note's first part is its name, and the rest, its
 //!   keys, is at the right whether it is selected or not (ADR 0140).
+//! - **A web page's** header says other things in these places: [`page`].
 
 use oso_core::display_map::text_clusters;
 use oso_core::editor::{ServerFace, Status};
@@ -43,10 +44,18 @@ pub(in crate::app::draw) enum StatusRow<'a> {
 }
 
 impl<'a> StatusRow<'a> {
-    /// `status`' row in a window's `regions`.
-    pub(super) fn of(status: &'a Status, regions: &WindowRegions) -> Self {
+    /// `status`' row in a window's `regions`; `page` is the web page the window
+    /// shows, if it shows one.
+    pub(super) fn of(
+        status: &'a Status,
+        page: Option<PageShown<'a>>,
+        regions: &WindowRegions,
+    ) -> Self {
         if regions.header.rows > 0 && regions.header.row < regions.text.row {
-            Self::Header(header(status, regions.header.columns))
+            Self::Header(match page {
+                Some(page) => page::header(status, page, regions.header.columns),
+                None => header(status, regions.header.columns),
+            })
         } else {
             Self::Modeline(modeline_spans(status))
         }
@@ -132,13 +141,12 @@ const HEADER_MARKS: &[(usize, usize)] = &[(0, AT_WAITING), (0, AT_DONE)];
 /// read-only. A modified buffer's `●` stays text: as a mark it is a session's done.
 const LOCKED_HEADER_MARKS: &[(usize, usize)] = &[(0, AT_MARK), (0, AT_WAITING), (0, AT_DONE)];
 
-/// Blanks to fill the row between the groups with, cut to the cells they take.
-const BLANKS: &str = concat!(
-    "                                                                ",
-    "                                                                ",
-    "                                                                ",
-    "                                                                ",
-);
+/// Blanks to fill the row between the groups with, cut to the cells they take: more than a row
+/// can have, as the widest surface a GPU draws is 32,768 pixels and a cell is wider than one.
+const BLANKS: &str = match std::str::from_utf8(&[b' '; 32_768]) {
+    Ok(blanks) => blanks,
+    Err(_) => "",
+};
 
 /// The gap between two groups of the right group's segments, and the pill's name and mode.
 const GAP: &str = "  ";
@@ -155,7 +163,8 @@ const MIN_NAME_CELLS: usize = 3;
 /// The encoding that goes without saying (ADR 0300, Q3).
 const DEFAULT_ENCODING: &str = "UTF-8 LF";
 
-/// The places of the spans: the left group, the blanks between, then the right group.
+/// The places of the spans: the left group, the blanks between, then the right group. A web page's
+/// header puts its own parts in them.
 const AT_WARNINGS: usize = 0;
 const AT_LEAD: usize = 1;
 const AT_MARK: usize = 2;
@@ -163,12 +172,14 @@ const AT_NAME: usize = 3;
 const AT_MODE_GAP: usize = 4;
 const AT_MODE: usize = 5;
 const AT_TRAIL: usize = 6;
-const AT_BETWEEN: usize = 7;
-const AT_AGENT: usize = 8;
-const AT_WAITING: usize = 10;
-const AT_DONE: usize = 11;
+/// What a web page wrote, after its pill: its path and its title, each with its cut ([`page`]).
+const AT_AFTER: usize = 7;
+const AT_BETWEEN: usize = 11;
+const AT_AGENT: usize = 12;
+const AT_WAITING: usize = 14;
+const AT_DONE: usize = 15;
 /// The right group's segments from here on, each its spans and the gap after them.
-const AT_SEGMENTS: usize = 12;
+const AT_SEGMENTS: usize = 16;
 const PER_SEGMENT: usize = SEGMENT_SPANS + 1;
 
 /// The spans a segment of the right group takes at most: a note's three parts and its cut.
@@ -580,6 +591,9 @@ fn trimmed<'a>(mut spans: [Span<'a>; SEGMENT_SPANS], rank: u8) -> Segment<'a> {
     }
     Segment { spans, rank }
 }
+
+mod page;
+pub(super) use page::PageShown;
 
 #[cfg(test)]
 mod tests;

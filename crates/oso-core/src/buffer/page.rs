@@ -10,7 +10,8 @@
 //! (ADR 0206, B6).
 //!
 //! Its modeline says what the host sets in a [`PageLine`]: the words oso chose, then the page's
-//! site, its path and its title, which the modeline fits to its cells (`editor::status`).
+//! site, its path and its title, which the modeline fits to its cells (`editor::status`). Its
+//! header says them in an order of its own (ADR 0328).
 
 use super::{Buffer, Mode};
 

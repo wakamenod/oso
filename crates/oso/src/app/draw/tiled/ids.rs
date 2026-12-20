@@ -35,9 +35,6 @@ pub(in crate::app::draw) enum Part {
     /// Its header's pill, and the hairline beside it (ADR 0300).
     Pill = 12,
     Hairline = 13,
-    /// The chip over a page's picture, and its text (ADR 0313).
-    Chip = 14,
-    ChipText = 15,
 }
 
 /// The id of a window's pane, from the window's id, so that a window keeps its shaped rows

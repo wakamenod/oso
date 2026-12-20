@@ -19,7 +19,9 @@ use std::ops::Range;
 
 use super::note::{LEAST_NAME_CELLS, drop_names};
 use super::{GAP, Status, keep_start_from, push_cut, text_cells};
-use crate::buffer::PageLine;
+use crate::buffer::{Buffer, PageLine};
+use crate::editor::Editor;
+use crate::frame::{WindowLine, WindowRegions};
 use crate::minibuffer::CUT;
 
 /// The most cells a path takes, so that a title has room in a wide window.
@@ -47,6 +49,18 @@ impl Status {
             (part(title..tail), true),
             (part(tail..self.page.len()), false),
         ]
+    }
+}
+
+impl Editor {
+    /// The cells the status of `buffer` is fitted to in a window's `regions`: its row's, or no
+    /// end of them for a page under a header, which fits the page's line itself, in an order of
+    /// its own (ADR 0328).
+    pub(super) fn columns_to_fit(&self, buffer: &Buffer, regions: &WindowRegions) -> usize {
+        match self.frame.line() {
+            WindowLine::Header if buffer.page_line().is_some() => usize::MAX,
+            _ => regions.header.columns,
+        }
     }
 }
 

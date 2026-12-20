@@ -56,10 +56,10 @@ pub(in crate::app) use modeline::{statuses_into, tiled_status};
 
 pub(super) use behind::Behind;
 use composer::{layers_of, panel_pane};
-use header::StatusRow;
+use header::{PageShown, StatusRow};
 pub(super) use ids::{Part, pane_id};
 use labels::{label_runs, labels_of};
-use modeline::{modeline_content, modeline_face};
+use modeline::{modeline_content, modeline_face, status_of};
 pub(super) use preview::previews_behind;
 use preview::{docked_behind, drawn_regions, excerpt, insertion};
 
@@ -207,23 +207,10 @@ pub(super) struct Room {
     pub(super) feet: footer::Room,
 }
 
-/// The status of the window `id`, the `index`th in the tree, among `statuses`, by its id so
-/// that a window never takes another's modeline: `empty` if it has none.
-fn status_of<'a>(
-    statuses: &'a [(WindowId, Status)],
-    (index, id): (usize, WindowId),
-    empty: &'a Status,
-) -> &'a Status {
-    let found = statuses
-        .get(index)
-        .filter(|(other, _)| *other == id)
-        .or_else(|| statuses.iter().find(|(other, _)| *other == id));
-    found.map_or(empty, |(_, status)| status)
-}
-
 /// The spans of every window's modeline and gutter, and the fills behind its text, in
 /// `room`'s allocations. A window with no status has `empty`'s modeline.
 pub(super) fn spans_of<'a>(
+    editor: &'a Editor,
     windows: &[(WindowId, WindowRegions)],
     statuses: &'a [(WindowId, Status)],
     cells: &'a [WindowCells],
@@ -232,7 +219,8 @@ pub(super) fn spans_of<'a>(
 ) -> Spans<'a> {
     let mut modelines: Vec<StatusRow<'a>> = super::reuse(std::mem::take(&mut room.modelines));
     modelines.extend(windows.iter().enumerate().map(|(index, (id, regions))| {
-        StatusRow::of(status_of(statuses, (index, *id), empty), regions)
+        let status = status_of(statuses, (index, *id), empty);
+        StatusRow::of(status, PageShown::in_window(editor, *id), regions)
     }));
     let mut numbers: Vec<[Span<'a>; 2]> = super::reuse(std::mem::take(&mut room.numbers));
     for window in cells {

@@ -37,6 +37,20 @@ fn faces<'a>(header: &Header<'a>) -> Vec<(&'a str, Face)> {
         .collect()
 }
 
+#[test]
+fn the_right_group_ends_the_row_however_wide_it_is() {
+    for columns in [400, 1_000] {
+        let editor = editor(Buffer::from_text("main.txt", "text\n"), columns);
+        let status = status_of(&editor);
+        let laid = header(&status, columns);
+        let text = text(&laid);
+        assert_eq!(text.len(), columns, "{text:?}");
+        assert!(text.ends_with("   1:0 "), "{text:?}");
+        let (start, cells) = laid.hairline.unwrap();
+        assert_eq!(start + cells, columns - " 1:0 ".len());
+    }
+}
+
 /// A session's buffer, selected, whose note says its usage.
 fn session(columns: usize) -> Editor {
     let mut editor = Editor::default();

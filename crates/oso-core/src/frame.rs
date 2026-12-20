@@ -235,19 +235,6 @@ impl FrameLayout {
         self.line
     }
 
-    /// Gives each of `windows` no status row, its gutter and text taking its row, under the
-    /// header layout: the windows that show a page (ADR 0314).
-    pub(crate) fn drop_headers(&mut self, windows: &[WindowId]) {
-        if self.line != WindowLine::Header {
-            return;
-        }
-        for (id, regions) in &mut self.windows {
-            if windows.contains(id) {
-                *regions = regions.headless();
-            }
-        }
-    }
-
     /// The window and part of it at `row` and `column`, a floating docked window's first (ADR 0308),
     /// or `None` in the echo area and past the frame. The wheel and clicks go by it (ADR 0112).
     pub(crate) fn hit(&self, row: usize, column: usize) -> Option<Hit> {
