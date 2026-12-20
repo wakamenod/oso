@@ -52,6 +52,19 @@ impl Editor {
             self.open_float(buffer, place, shows, FloatFamily::View);
             return Ok(());
         };
+        self.show_in_open_float((float, index), buffer, (place, shows));
+        Ok(())
+    }
+
+    /// Shows `buffer`, which the caller checked, in the window of the open `float`, at `index`, in
+    /// place of what it shows, as `shows`, and moves it to `place`. It keeps its window, the window
+    /// beneath and its family.
+    pub(super) fn show_in_open_float(
+        &mut self,
+        (float, index): (BufferFloat, usize),
+        buffer: BufferId,
+        (place, shows): (FloatPlace, Shows),
+    ) {
         if self.windows[index].buffer() != buffer {
             // A search keeps to the buffer it began in (ADR 0082).
             self.isearch_abandon();
@@ -76,7 +89,6 @@ impl Editor {
             self.selected = index;
         }
         self.follow_window(index);
-        Ok(())
     }
 
     /// The buffer float's window, while it shows a terminal's copy (ADR 0268).

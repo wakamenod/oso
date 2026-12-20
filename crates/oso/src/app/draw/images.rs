@@ -1,7 +1,7 @@
 //! A picture's window in a frame (ADR 0231, steps 4a and 4b): where a tiled window shows an
-//! image-mode buffer, its text pane shows the picture as its view shows it, from the top left,
-//! with the matches a PDF's search marks on it (step 6b), or the one line that says why there
-//! is none.
+//! image-mode buffer, or the picture viewer's float does (ADR 0325), its text pane shows the
+//! picture as its view shows it, from the top left, with the matches a PDF's search marks on it
+//! (step 6b), or the one line that says why there is none.
 //!
 //! Must not depend on: the view helper or its client; a frame only reads what the host gives
 //! it.
@@ -18,6 +18,8 @@ use super::tiled::{Part, pane_id};
 pub(in crate::app) struct ImageDrawn {
     pub(in crate::app) window: WindowId,
     pub(in crate::app) shows: ImageShows,
+    /// The window is the buffer float's.
+    pub(in crate::app) float: bool,
 }
 
 /// What an image-mode window shows in place of its buffer's text.
@@ -77,7 +79,10 @@ pub(super) fn show<'a>(
                 PaneContent::Lines(lines.get(at..=at).unwrap_or_default())
             }
         };
-        let id = pane_id(image.window, Part::Text);
+        let id = match image.float {
+            true => super::float::CONTENT,
+            false => pane_id(image.window, Part::Text),
+        };
         if let Some(pane) = list.iter_mut().find(|pane| pane.id == id) {
             pane.content = content;
         }

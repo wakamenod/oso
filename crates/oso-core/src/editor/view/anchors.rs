@@ -1,12 +1,13 @@
 //! The rectangles the floats are placed in (ADR 0315): the selected window while it has room for
-//! one, the editing area, and the one a completion's float gets on a window too narrow for it
-//! (ADR 0076, as amended).
+//! one, the editing area, the one a completion's float gets on a window too narrow for it
+//! (ADR 0076, as amended), and the part of the editing area a picture's gets (ADR 0325).
 //!
 //! Must not depend on: the host; only the frame's layout is read.
 
 use super::super::Editor;
 use crate::frame::{
-    COMPLETION_COLUMNS, CellRect, FLOAT_EDGE, LIST_COLUMNS, TELL_COLUMNS, WindowRegions,
+    COMPLETION_COLUMNS, CellRect, FLOAT_EDGE, LIST_COLUMNS, PROMPT_COLUMNS, TELL_COLUMNS,
+    WindowRegions,
 };
 use crate::window::WindowId;
 
@@ -114,6 +115,34 @@ impl Editor {
                 ..tiled
             },
             _ => tiled,
+        }
+    }
+
+    /// A picture's anchor (ADR 0325): the editing area from the leftmost window beside the side
+    /// window to the end of the rightmost, so that a float as large as a picture leaves the side
+    /// window free, and from its start where that has fewer than [`PROMPT_COLUMNS`]. From a
+    /// window's own column and to one's, as under cards the float is on the first one's grid, and
+    /// the gaps take columns of the area from its end (ADR 0298).
+    pub(super) fn picture_anchor(&self) -> CellRect {
+        let editing = self.editing_area();
+        let (side, end) = (self.side_window(), editing.column + editing.columns);
+        let beside = (self.frame.windows().iter())
+            .filter(|(id, regions)| Some(*id) != side && regions.has_cells())
+            .map(|(_, regions)| regions.outer())
+            .filter(|window| window.column < end)
+            .map(|window| (window.column, (window.column + window.columns).min(end)))
+            .reduce(|one, other| (one.0.min(other.0), one.1.max(other.1)));
+        let Some((first, end)) = beside else {
+            return editing;
+        };
+        let column = match first + PROMPT_COLUMNS <= end {
+            true => first.max(editing.column),
+            false => editing.column,
+        };
+        CellRect {
+            column,
+            columns: end.saturating_sub(column),
+            ..editing
         }
     }
 }

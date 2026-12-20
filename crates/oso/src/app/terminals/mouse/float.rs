@@ -2,7 +2,8 @@
 //! tiled window, and reaches nothing beneath it. On a text buffer's text a left press moves
 //! point and a drag selects the region; the floating terminal takes it as a tiled terminal
 //! does (ADR 0120, Q6), its drag's release entering copy mode in the float (ADR 0268); a
-//! page's view takes it itself, and oso only hears of it (ADR 0253). A
+//! page's view takes it itself, and oso only hears of it (ADR 0253); on the picture viewer's
+//! sides a left press turns it, and on its picture does nothing (ADR 0325). A
 //! drag in a text buffer's text, tiled or floating, keeps to the rows and the columns it
 //! shows.
 //!
@@ -18,6 +19,7 @@ use super::place::drag_place;
 use super::place::text_place;
 use super::{Drag, PressGoes, route_press};
 use crate::app::cards::{buffer_float_grid, text_grid};
+use crate::app::draw::picture_side;
 
 impl App {
     /// Whether the pointer `at` is over the buffer float, while it shows and no menu hides it.
@@ -48,6 +50,14 @@ impl App {
             return;
         };
         let grid = buffer_float_grid(&self.editor, grid);
+        if self.viewer_shows(buffer) {
+            let side = (grid.cell_at(at.x, at.y)).and_then(|cell| picture_side(text, cell));
+            if let Some(steps) = side.filter(|_| button == MouseButton::Left) {
+                self.turn_viewer(steps);
+            }
+            self.terminals.pointer.begin(button, Drag::Nothing);
+            return;
+        }
         let in_text = grid.cell_at(at.x, at.y).is_some_and(|(row, column)| {
             (text.row..text.row + text.rows).contains(&row)
                 && (text.column..text.column + text.columns).contains(&column)

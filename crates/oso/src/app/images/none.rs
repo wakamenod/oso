@@ -1,6 +1,7 @@
 //! Pictures where oso has no client of the view helper, a system other than Unix and Windows
 //! (ADR 0231, ADR 0251): each tiled window that shows an image-mode or pdf-view-mode buffer says
-//! that they are not shown there, and agents learn only its kind and mode.
+//! that they are not shown there, as does the picture viewer's float (ADR 0325), and agents learn
+//! only its kind and mode.
 //!
 //! Must not depend on: the view helper or its client, which this system does not build.
 
@@ -92,6 +93,9 @@ impl Images {
 
     /// No inline image is kept here.
     pub(in crate::app) const fn forget_inline(&mut self, _owner: u64) {}
+
+    /// No picture is decoded ahead here.
+    pub(in crate::app) fn view_beside(&mut self, _paths: Vec<std::path::PathBuf>) {}
 }
 
 impl App {
@@ -144,6 +148,15 @@ impl App {
             out.push(ImageDrawn {
                 window: *window,
                 shows: ImageShows::Line(line.into()),
+                float: false,
+            });
+        }
+        let (window, buffer) = self.editor.current();
+        if self.editor.buffer_float_layout().is_some() && buffer.is_image() {
+            out.push(ImageDrawn {
+                window: window.id(),
+                shows: ImageShows::Line(NOT_HERE.into()),
+                float: true,
             });
         }
     }

@@ -213,7 +213,8 @@ impl Editor {
     /// The rectangle a float of `family` is placed in, its anchor (ADR 0315). An ask's is the
     /// selected window, or the one beneath the prompts, where it has room for the float: with its
     /// docks and footer, and from a docked one its host, so from a session's composer too; a
-    /// view's, or an ask's without that room, the editing area; a completion's is wider than its
+    /// view's, or an ask's without that room, the editing area; a picture's, the editing area
+    /// beside the side window ([`Self::picture_anchor`], ADR 0325); a completion's is wider than its
     /// window instead ([`Self::completion_anchor`]). A request's is an ask's, the
     /// window beneath it being the one it is about (ADR 0310). A tell's is the buffer float's
     /// inner cells while it shows and holds the keys, and otherwise an ask's window's text, above
@@ -224,6 +225,7 @@ impl Editor {
             FloatFamily::List => self.ask_anchor(LIST_COLUMNS),
             FloatFamily::Completion => self.completion_anchor(),
             FloatFamily::View => self.editing_area(),
+            FloatFamily::Picture => self.picture_anchor(),
             FloatFamily::Tell | FloatFamily::Card => {
                 (self.buffer_float_layout()).map_or_else(|| self.tell_anchor(), |float| float.inner)
             }

@@ -9,6 +9,8 @@
 //! - The rows keep the labels only, never a picture's bytes.
 //! - A folded turn's pictures are under its line (ADR 0200, as amended): `RET` on one opens it as
 //!   any other, and on its `… N more images` opens the turn.
+//! - On the label of a grid, `RET` opens the pictures in a viewer over the windows (`viewer`, ADR
+//!   0325).
 //! - `RET` opens the file the picture was kept as, in the session's private directory, never a
 //!   path a message names: a `Read`'s name is only shown. It looks once whether the file is
 //!   there, the one touch of the disk here, and says "Picture not kept" if not.
@@ -18,6 +20,7 @@
 
 use std::collections::HashMap;
 use std::ops::Range;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use oso_core::buffer::BufferId;
@@ -27,7 +30,7 @@ use super::drawing::draw;
 use crate::app::App;
 use crate::sessions::images;
 use crate::sessions::native::point;
-use crate::sessions::native::render::{PictureLine, picture_at};
+use crate::sessions::native::render::{PictureLine, picture_at, picture_name, read_name};
 use crate::sessions::native::rows::Kind;
 use crate::sessions::native::wire::images::{Image, Source, Why, take_bytes};
 use crate::sessions::native::wire::transcript::Said;
@@ -36,8 +39,10 @@ use crate::sessions::worker::SessionKey;
 
 mod grid;
 mod thumbs;
+mod viewer;
 
 pub(super) use thumbs::set_row_blocks;
+pub(super) use viewer::Viewer;
 
 /// A picture's name and bytes, to keep.
 type File = (String, Arc<[u8]>);
@@ -106,6 +111,25 @@ fn files_at(
     Some((files, on))
 }
 
+/// The names the labels give the pictures of the grid whose label is `line`, at byte `within` of
+/// row `at`, in the order they came.
+fn names_at(
+    native: &super::Native,
+    at: usize,
+    within: usize,
+    line: PictureLine,
+) -> Option<Vec<String>> {
+    let grid = line.grid()?;
+    if line.of_turn() {
+        let shown = &native.rows.rows().get(at)?.worked.as_ref()?.pictures.shown;
+        return (shown.get(grid)?.iter())
+            .map(|(image, read)| picture_name(image, read.as_deref().and_then(read_name)))
+            .collect();
+    }
+    grid.map(|n| picture_name(image_at(native, at, within, PictureLine::Shown(n))?, None))
+        .collect()
+}
+
 /// The picture whose own label `line` is, by its place among those it came with.
 const fn only(line: PictureLine) -> Option<usize> {
     match line {
@@ -165,7 +189,7 @@ impl App {
     }
 
     /// `RET` at `offset` of session `key`'s rows: on a picture's label, opens the file it was
-    /// kept as beside the session; on `… N more images`, shows them all. Whether it was on one.
+    /// kept as beside the session, or on a grid's the viewer at the one at point (ADR 0325); on `… N more images`, shows them all. Whether it was on one.
     pub(super) fn native_picture(&mut self, key: SessionKey, offset: usize) -> bool {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return false;
@@ -196,6 +220,10 @@ impl App {
             | PictureLine::Turn(_)
             | PictureLine::Grid { .. }
             | PictureLine::TurnGrid { .. } => {
+                if let Some(group) = viewer::group_at(native, row, within, line) {
+                    self.open_viewer(key, group);
+                    return true;
+                }
                 let image = image_at(native, row, within, line);
                 if let Some((path, why)) = image.and_then(card) {
                     let buffer = native.buffer;
@@ -209,31 +237,40 @@ impl App {
             self.editor.message("This picture was not kept");
             return true;
         };
-        let id = self
-            .hosting
-            .table()
-            .get(key)
-            .map(|session| session.id.clone());
-        let directory = id
-            .zip(images::root())
-            .and_then(|(id, root)| images::session_directory(&root, &id));
-        let Some(directory) = directory else {
+        if let Some(path) = self.kept_picture(key, &name) {
+            self.open_kept_beside(path, &name);
+        }
+        true
+    }
+
+    /// The path of session `key`'s kept picture `name`, if it is there: says why not otherwise.
+    /// One look at the disk on a key press, so that a picture the keeper could not write is not
+    /// opened as a new, empty file.
+    fn kept_picture(&mut self, key: SessionKey, name: &str) -> Option<PathBuf> {
+        let Some(path) = self.kept_path(key, name) else {
             self.editor
                 .message("There is no directory the session's pictures are kept in");
-            return true;
+            return None;
         };
-        // One look at the disk on a key press: a picture the keeper could not write is not
-        // opened as a new, empty file.
-        let path = directory.join(&name);
-        if !std::fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_file()) {
-            self.editor.message("Picture not kept");
-            return true;
+        if std::fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_file()) {
+            return Some(path);
         }
+        self.editor.message("Picture not kept");
+        None
+    }
+
+    /// Where session `key`'s picture `name` is kept, if it is.
+    fn kept_path(&self, key: SessionKey, name: &str) -> Option<PathBuf> {
+        let id = &self.hosting.table().get(key)?.id;
+        Some(images::session_directory(&images::root()?, id)?.join(name))
+    }
+
+    /// Opens the kept picture at `path`, named `name`, in the window beside.
+    fn open_kept_beside(&mut self, path: PathBuf, name: &str) {
         self.select_window_beside();
         (self.editor).request_visit(path, oso_core::load::UNASKED);
         self.serve_files();
         self.editor.message(format!("Opened {name}"));
-        true
     }
 
     /// Point went to picture `at`, counted from the grid's first, of the grid below line `line`

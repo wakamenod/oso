@@ -177,6 +177,8 @@ pub(in crate::app) struct NativeSessions {
     pace: doing::Pace,
     /// The thread that reads the files `SendUserFile` calls send (ADR 0318).
     sent_files: crate::sessions::sent_files::Reader,
+    /// The picture viewer, while it is open (ADR 0325).
+    viewer: Option<pictures::Viewer>,
 }
 
 /// A native session's buffer, rows and process.
@@ -298,17 +300,6 @@ impl NativeSessions {
     /// Whether session `key` is a native one.
     pub(in crate::app) fn has(&self, key: SessionKey) -> bool {
         self.map.contains_key(&key)
-    }
-
-    /// Whether session `key`'s native transcript is set aside while it runs in the TUI
-    /// (part 4d).
-    pub(in crate::app) fn has_aside(&self, key: SessionKey) -> bool {
-        self.aside.contains_key(&key)
-    }
-
-    /// Session `key`'s transcript set aside while it runs in the TUI, if one is (part 4d).
-    pub(in crate::app) fn aside_buffer(&self, key: SessionKey) -> Option<BufferId> {
-        self.aside.get(&key).map(|native| native.buffer)
     }
 
     /// The buffer of native session `key`'s transcript, unless it is set aside.

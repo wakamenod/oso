@@ -25,6 +25,10 @@ pub enum FloatFamily {
     Completion,
     /// What the person's own command shows: a buffer float, a floating terminal.
     View,
+    /// A picture of a conversation's, which the person opened (ADR 0325). It is placed on the
+    /// editing area less the side window at its left, as a picture is large and the pane would be
+    /// under it, or on the whole of it where that leaves fewer than a prompt's 44 columns.
+    Picture,
     /// What someone else asks, once the person went to it: a native session's questions float
     /// (ADR 0310, ADR 0315). It is placed on the window it is about, the one beneath it, while
     /// that has room for a prompt's 44 columns and 2 a side, and 5 rows; on the editing area

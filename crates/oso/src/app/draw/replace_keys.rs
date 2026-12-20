@@ -123,7 +123,7 @@ mod tests {
         let status = &statuses[0].1;
         let mut cells = Cells::default();
         cells.looks.toasts = editor.toasts();
-        cells.edge_keys.update(editor, &Dispatcher::new());
+        cells.edge_keys.update(editor, &Dispatcher::new(), None);
         let card = editor.search_card();
         let (line, said) = match card {
             Some(card) => (card, &status.search),

@@ -27,13 +27,16 @@ mod answer;
 mod buffer;
 mod calendar;
 mod hover;
+mod picture;
 pub(super) mod popup;
 mod preview;
 mod row;
 
 use answer::{DEFAULT_AROUND, answer_row_panes, shown_default};
-pub(super) use buffer::{CopyDrawn, buffer_float_panes, question_boxes};
+pub(super) use buffer::{CONTENT, CopyDrawn, buffer_float_panes, question_boxes};
 pub(super) use hover::hover_panes;
+pub(super) use picture::side_panes;
+pub(in crate::app) use picture::{picture_cells, picture_side};
 
 use calendar::Calendar;
 use preview::{DIVIDER, NOT_OPEN, WITHHELD, preview_panes};

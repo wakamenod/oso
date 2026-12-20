@@ -35,6 +35,8 @@
 //! - A native session's transcript's thumbnails (`thumbs`, step 8) share the cache and the
 //!   opener: their sizes are read as their files are kept, their pixels once a frame shows
 //!   their blocks.
+//! - The picture viewer's float shows one too (`float`, ADR 0325), centred and at most a pixel to
+//!   a logical pixel, and keeps the one before until the next has pixels.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -57,6 +59,7 @@ use super::transform::Room;
 use super::view::View;
 
 mod agents;
+mod float;
 mod frames;
 mod opener;
 mod pdfs;
@@ -100,6 +103,8 @@ pub(in crate::app) struct Images {
     prefetches: Prefetches,
     /// A native session's transcript's thumbnails (step 8).
     thumbs: thumbs::Thumbs,
+    /// The picture viewer's, beside its view (ADR 0325).
+    float: float::Viewed,
 }
 
 fn not_asked_line(not_asked: NotAsked) -> &'static str {
@@ -158,19 +163,17 @@ impl App {
                 }
                 continue;
             }
-            let regions = self
-                .editor
-                .frame()
-                .windows()
-                .iter()
-                .find(|(id, _)| *id == window);
-            let (Some(grid), Some((_, regions))) = (grid, regions) else {
+            let text = (self.editor.frame().windows().iter())
+                .find(|(id, _)| *id == window)
+                .map(|(_, regions)| regions.text)
+                .or_else(|| float::text(&self.editor, window));
+            let (Some(grid), Some(text)) = (grid, text) else {
                 continue;
             };
             let Some(revision) = self.editor.buffer(buffer).map(|buffer| buffer.revision()) else {
                 continue;
             };
-            let rect = grid.rect(regions.text);
+            let rect = grid.rect(text);
             let (origin, cell) = (grid.cell(0, 0), grid.cell(1, 1));
             let room = Room {
                 area: (whole(rect.width), whole(rect.height)),
@@ -207,6 +210,8 @@ impl App {
             view.seen = false;
         }
         self.images.cache.next_frame();
+        // First, so that the frame's budget leaves it room.
+        self.float_draw(grid, now, out, &mut asks);
         for (window, regions) in self.editor.frame().windows() {
             let Some(own) = self.editor.windows().find(|shown| shown.id() == *window) else {
                 continue;
@@ -244,6 +249,7 @@ impl App {
             out.push(ImageDrawn {
                 window: *window,
                 shows,
+                float: false,
             });
         }
         within_budget(out, SHOWN_BUDGET);
@@ -255,6 +261,7 @@ impl App {
             prefetches, cache, ..
         } = &mut self.images;
         asks.extend(prefetches.next_ask(cache));
+        asks.extend(self.images.beside_ask());
         for (slot, path, ask) in asks {
             self.ask_image(slot, path, ask);
         }
@@ -441,6 +448,10 @@ impl Images {
             self.thumbs.answered(slot, answer, &mut self.cache);
             return;
         }
+        if self.float.beside.owns(slot) {
+            self.float.beside.answered(slot, answer);
+            return;
+        }
         if self.prefetches.owns(slot) {
             self.prefetches.answered(answer, &mut self.cache);
             return;
@@ -587,6 +598,7 @@ mod tests {
         };
         let picture = |id, bytes| ImageDrawn {
             window,
+            float: false,
             shows: ImageShows::Picture(
                 PaneImage {
                     id,
@@ -605,6 +617,7 @@ mod tests {
             picture(1, 40),
             ImageDrawn {
                 window,
+                float: false,
                 shows: ImageShows::Line("Decoding the picture…".into()),
             },
             picture(2, 50),

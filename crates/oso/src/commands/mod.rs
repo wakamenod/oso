@@ -1061,6 +1061,7 @@ mod tests {
         "image-mode-copy-file-name-as-kill",
         // They open another file, as `C-x C-f` does (ADR 0231, step 4b-2).
         "image-next-file",
+        "image-open-in-window",
         "image-previous-file",
         // A PDF's search, which reads a prompt as it is typed (ADR 0231).
         "pdf-isearch-backward",

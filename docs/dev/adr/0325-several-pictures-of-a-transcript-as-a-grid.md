@@ -83,6 +83,9 @@ keys first. They chose from pictures of a draft.
 - **`RET`** closes it and opens the file in image-mode in the window beside, as `RET` on one
   picture's label does. `q` and `C-g` close it, with point on the picture it showed last. Every
   other key is image-mode's, or else closes it and acts beneath, as in any view.
+- **`C-c C-c`,** which shows a picture's file as text in image-mode, only says to open the picture
+  in a window first. An animation plays in the window, after `RET`; in the viewer `f` and `b` step
+  its frames.
 - **Its buffers are its own:** turning or closing it kills the buffer it leaves, unless the person
   already had the file open.
 
@@ -153,6 +156,25 @@ built.
 - **The row above or below** is entered at the picture nearest across.
 - **A picture the keeper could not write** is one whose size could not be read.
 - **The folded turn's grid and the call's** are two groups, each with its own picture at point.
+
+### The viewer, as built (PR 3)
+
+- **`n` and `p` are image-mode's own commands,** answered from the group while the viewer shows, so
+  that a person who binds them otherwise has them here too. `q`, `RET`, `<right>` and `<left>` are
+  a table of its own above image-mode's.
+- **A picture shows once its file is loaded,** as only then is it known to hold no secret. The float
+  keeps the picture before until the next has its pixels, so that nothing flashes between them.
+- **The two beside it are decoded ahead by their paths,** with no buffer: a hidden buffer for each
+  would put files in `C-x b` that nobody opened. The one it left is kept too, for turning back.
+- **It is centred on the windows it covers,** from the first beside the Spaces pane to the end of the
+  last, as under cards the gaps between them take columns from the editing area's end.
+- **Its sides have columns of their own,** two of the float's text and its padding. A press anywhere
+  in them turns it, and the buttons never cover a picture.
+- **It has 52 columns and 8 rows at least** where there is room, so that its edges hold its name, its
+  place and its keys around an icon.
+- **The picture it turns to is at point at once** in the transcript, not only as it closes.
+- **A group with a picture that was not kept** has no grid and no viewer: `RET` on its label opens
+  the one it names in a window, as before.
 
 ## Consequences
 

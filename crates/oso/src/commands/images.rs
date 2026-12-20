@@ -13,6 +13,7 @@ use oso_core::buffer::BufferId;
 use oso_core::buffer::ImageFormat;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, CommandFn, Ctx, Prefix, Reach};
 use oso_core::editor::{ImageChange, ImageFit, ImageRequest, ImageScroll, ImageSpeed, PdfChange};
+use oso_core::frame::FloatFamily;
 
 /// The prompt history of `s s` and `s p`.
 const SCALE_HISTORY: &str = "image-scale";
@@ -210,6 +211,14 @@ pub const COMMANDS: &[Command] = &[
         run: |ctx, args| ask(ctx, ImageChange::Visit(signed(args).saturating_neg())),
         state: None,
     },
+    Command {
+        name: "image-open-in-window",
+        doc: "Open the picture a conversation's viewer shows in the window beside, and close the viewer.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: open_in_window,
+        state: None,
+    },
     view(
         "image-toggle-display",
         "Show the picture's file as text, in Fundamental mode, or a picture's file shown so as the picture again.\n\nAn SVG's text may then be edited; once saved, it shows as a picture again.",
@@ -262,6 +271,20 @@ pub const COMMANDS: &[Command] = &[
         |ctx, _| ask(ctx, ImageChange::Speed(ImageSpeed::Reset)),
     ),
 ];
+
+/// Whether the selected window is the picture viewer's float (ADR 0325).
+fn in_viewer(ctx: &Ctx<'_>) -> bool {
+    let editor = &ctx.editor;
+    editor.buffer_float_layout().is_some() && editor.buffer_float_family() == FloatFamily::Picture
+}
+
+/// The viewer's picture in a window, where its file's text and its animation show too.
+fn open_in_window(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    if !in_viewer(ctx) {
+        return Err(CommandError::new("No picture is shown in a float"));
+    }
+    ask(ctx, ImageChange::InWindow)
+}
 
 /// The image-mode buffer the selected window shows, or why there is none.
 fn picture(ctx: &Ctx<'_>) -> Result<BufferId, CommandError> {
@@ -412,6 +435,13 @@ fn copy_file_name(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 /// `C-c C-c`: the picture as text, or back, saying how to go the other way, as Emacs does: back
 /// only for a picture whose file is text.
 fn toggle_display(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    // The viewer shows pictures only (ADR 0325).
+    if in_viewer(ctx) {
+        ctx.editor
+            .message("Open the picture in a window first (RET)");
+        ctx.request_redraw();
+        return Ok(());
+    }
     let (_, buffer) = ctx.editor.current();
     let (shown_as_text, is_image) = (buffer.picture_as_text(), buffer.is_image());
     let id = ctx.editor.window().buffer();

@@ -2,7 +2,8 @@
 //! draws. On Unix and Windows (ADR 0251), `host` drives the view helper through its client,
 //! `view` is one window's view, `transform` how it shows its picture, `animation` each buffer's
 //! animation, `cache` the decoded pixels kept and `prefetch` an animation's frames decoded
-//! ahead, and `pages` one window's view of a PDF in pdf-view-mode (step 5); elsewhere `none`
+//! ahead, `beside` the viewer's next and previous pictures (ADR 0325), and `pages` one window's
+//! view of a PDF in pdf-view-mode (step 5); elsewhere `none`
 //! says that pictures and PDFs are not shown there. On every system, `files` finds the picture
 //! `n` and `p` visit, and `viewer` opens a PDF in the system's viewer (ADR 0249).
 //!
@@ -10,6 +11,8 @@
 
 #[cfg(any(unix, windows))]
 mod animation;
+#[cfg(any(unix, windows))]
+mod beside;
 #[cfg(any(unix, windows))]
 mod cache;
 mod files;

@@ -233,14 +233,20 @@ fn label(out: &mut Rendered, image: &Image, read: Option<&str>) {
     named(out, image, read);
 }
 
+/// The name a kept picture's label gives it: that of the file `read`, if a `Read` named it, or
+/// of the one a `SendUserFile` call sent, else the kept file's.
+pub fn picture_name(image: &Image, read: Option<&str>) -> Option<String> {
+    let sent = image.sent.as_ref().map(|sent| sent.path.as_str());
+    let name = (read.or_else(|| sent.and_then(read_name))).or(image.name.as_deref())?;
+    Some(one_line(capped(name, MAX_NAME).0))
+}
+
 /// A picture's name and size, or why it shows none, as its label ends.
 fn named(out: &mut Rendered, image: &Image, read: Option<&str>) {
-    let sent = image.sent.as_ref().map(|sent| sent.path.as_str());
-    let read = read.or_else(|| sent.and_then(read_name));
     match &image.source {
-        Source::Data { len, .. } => match read.or(image.name.as_deref()) {
+        Source::Data { len, .. } => match picture_name(image, read) {
             Some(name) => {
-                out.put(&one_line(capped(name, MAX_NAME).0), Some(Face::Dim));
+                out.put(&name, Some(Face::Dim));
                 out.put(&format!(" · {}", size(*len)), None);
             }
             None => out.put(&format!("{} · not kept", size(*len)), None),
@@ -257,7 +263,7 @@ fn named(out: &mut Rendered, image: &Image, read: Option<&str>) {
 }
 
 /// The name a `Read` of `path` gives its picture: its file's name.
-pub(super) fn read_name(path: &str) -> Option<&str> {
+pub fn read_name(path: &str) -> Option<&str> {
     Path::new(path).file_name()?.to_str()
 }
 

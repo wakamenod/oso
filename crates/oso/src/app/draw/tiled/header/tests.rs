@@ -442,9 +442,9 @@ fn the_key_is_the_one_bound_where_the_person_types() {
     let dispatcher = crate::dispatch::Dispatcher::new();
     let mut keys = EdgeKeys::default();
     let mut editor = editor(Buffer::from_text("main.txt", "text\n"), 80);
-    keys.update(&editor, &dispatcher);
+    keys.update(&editor, &dispatcher, None);
     assert_eq!(keys.help(), None, "no review");
     show_review(&mut editor);
-    keys.update(&editor, &dispatcher);
+    keys.update(&editor, &dispatcher, None);
     assert_eq!(keys.help(), Some("?"));
 }

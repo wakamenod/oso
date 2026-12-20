@@ -20,6 +20,7 @@ use oso_render::{
 };
 
 use crate::app::draw::LIST_ICON_CELLS;
+use crate::app::draw::picture_cells;
 use crate::app::draw::tiled::{Behind, Grids, grid};
 use crate::app::sessions::NativeSessions;
 
@@ -34,6 +35,12 @@ pub(in crate::app::draw) type CopyDrawn<'a> = (
 
 /// The base of its panes, a range of its own past the description's at point.
 const BUFFER_FLOAT_PANES: u32 = 1 << 25;
+
+/// The pane of what its buffer shows.
+pub(in crate::app::draw) const CONTENT: PaneId = PaneId(BUFFER_FLOAT_PANES + 1);
+
+/// The first of the picture viewer's side buttons' panes.
+pub(super) const SIDES: u32 = BUFFER_FLOAT_PANES + 3;
 
 /// Adds the buffer float's panes to `list`, if it shows and `menu_shown` is false: its panel
 /// over the tiled panes, and its window's rows as `screen` holds them, or a terminal's grid
@@ -65,19 +72,10 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         .flatten();
     list.push(panel_pane(editor, &regions, bar, frame));
     if buffer.is_terminal() {
-        list.push(Pane {
-            id: PaneId(BUFFER_FLOAT_PANES + 1),
-            region: regions.inner,
-            layer: Layer::FLOAT_CONTENT,
-            origin: None,
-            background: None,
-            panel: None,
-            bands: Bands::NONE,
-            rules: Rules::NONE,
-            rows: PaneRows::Grid,
-            content: grid(editor, (window, true), grids),
-            dim: 0.0,
-        });
+        list.push(content_pane(
+            regions.inner,
+            grid(editor, (window, true), grids),
+        ));
         return;
     }
     let display = buffer.display();
@@ -85,6 +83,11 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
     // A terminal's copy draws as a tiled window does (ADR 0268), and another buffer's text
     // the region a drag selected in it (ADR 0269): `copy_float::fill` keeps to each.
     let (fills, labels, looks) = (&copy.0.fills[..], copy.1, copy.2);
+    // A picture goes between the sides its buttons are on (ADR 0325).
+    let region = match buffer.is_image() {
+        true => picture_cells(regions.inner),
+        false => regions.inner,
+    };
     let view = TextView {
         display,
         buffer: window.buffer(),
@@ -113,9 +116,21 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         secret: buffer.is_secret(),
         looks,
     };
-    list.push(Pane {
-        id: PaneId(BUFFER_FLOAT_PANES + 1),
-        region: regions.inner,
+    list.push(content_pane(region, PaneContent::Text(view)));
+    if buffer.mode() == Mode::PageList {
+        icon_pane(
+            &regions,
+            icons.get(screen.top()..).unwrap_or_default(),
+            list,
+        );
+    }
+}
+
+/// The pane of what the buffer float shows, `content` in `region`.
+fn content_pane(region: CellRect, content: PaneContent<'_>) -> Pane<'_> {
+    Pane {
+        id: CONTENT,
+        region,
         layer: Layer::FLOAT_CONTENT,
         origin: None,
         background: None,
@@ -123,15 +138,8 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         bands: Bands::NONE,
         rules: Rules::NONE,
         rows: PaneRows::Grid,
-        content: PaneContent::Text(view),
+        content,
         dim: 0.0,
-    });
-    if buffer.mode() == Mode::PageList {
-        icon_pane(
-            &regions,
-            icons.get(screen.top()..).unwrap_or_default(),
-            list,
-        );
     }
 }
 

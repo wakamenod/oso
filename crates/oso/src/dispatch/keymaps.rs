@@ -15,6 +15,7 @@
 use oso_core::buffer::{Buffer, Mode, ServerMark};
 use oso_core::command::{CommandId, Prefix, Registry};
 use oso_core::editor::Editor;
+use oso_core::frame::FloatFamily;
 use oso_core::key::KeyPress;
 use oso_core::keymap::{Binding, CANCEL, Keymap, Layers, is_cancel};
 use oso_core::minibuffer::{Kind, PromptId};
@@ -92,6 +93,8 @@ pub(super) struct Keymaps {
     /// The keys of a float that shows a buffer, below its mode's, in place of the others while
     /// it shows (ADR 0193).
     pub(super) buffer_float: Keymap,
+    /// The picture viewer's keys, above image-mode's, while its float shows (ADR 0325).
+    pub(super) picture_float: Keymap,
     /// The floating terminal's keys, below its terminal's, in the same place while it shows
     /// (ADR 0202).
     pub(super) terminal_float: Keymap,
@@ -153,6 +156,7 @@ impl Keymaps {
             hover: bindings::hover_keymap(registry),
             hover_commands: bindings::hover_commands(registry),
             buffer_float: bindings::buffer_float_keymap(registry),
+            picture_float: bindings::picture_float_keymap(registry),
             terminal_float: bindings::terminal_float_keymap(registry),
             page_float: bindings::browser::page_float_keymap(registry),
             session_help: SessionHelp::new(modes.session(), registry),
@@ -196,6 +200,7 @@ impl Keymaps {
             hover,
             hover_commands: _,
             buffer_float,
+            picture_float,
             terminal_float,
             page_float,
             user_session,
@@ -225,6 +230,7 @@ impl Keymaps {
             popup,
             hover,
             buffer_float,
+            picture_float,
             terminal_float,
             page_float,
             user_session,
@@ -241,10 +247,13 @@ impl Keymaps {
     /// while it is open (ADR 0115). The minor mode keys are the user's session keys in a
     /// session's terminal and the `lsp` layer's elsewhere: a session's terminal is never a
     /// buffer a server follows, so the two share a place. In the float's terminal's copy, which
-    /// neither is, they are the floating terminal's keys (ADR 0268).
+    /// neither is, they are the floating terminal's keys (ADR 0268), and in the picture viewer
+    /// its own (ADR 0325).
     pub(super) fn reading(&self, editor: &Editor) -> [&Keymap; 6] {
         let minor = if editor.current().1.hosts_session() {
             &self.user_session
+        } else if picture_in_float(editor) {
+            &self.picture_float
         } else if copy_in_float(editor) {
             &self.terminal_float
         } else if copy_of_session(editor) {
@@ -347,7 +356,10 @@ impl Keymaps {
             } else {
                 &self.buffer_float
             };
+            // The picture viewer's own come before its image-mode's (ADR 0325).
+            let minor = &reading[3..3 + usize::from(picture_in_float(editor))];
             return Layers {
+                minor,
                 major: self.major(editor, buffer),
                 ..Layers::global(own)
             };
@@ -454,6 +466,11 @@ impl Keymaps {
     pub(super) fn transcript(&self) -> &Keymap {
         self.modes.transcript()
     }
+}
+
+/// Whether the buffer float shows, and is the picture viewer's (ADR 0325).
+fn picture_in_float(editor: &Editor) -> bool {
+    editor.buffer_float_layout().is_some() && editor.buffer_float_family() == FloatFamily::Picture
 }
 
 /// Whether the buffer float shows, and shows the floating terminal's copy (ADR 0268).

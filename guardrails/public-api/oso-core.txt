@@ -2161,6 +2161,7 @@ pub enum oso_core::editor::FloatRefused
 pub oso_core::editor::FloatRefused::NoBuffer
 pub oso_core::editor::FloatRefused::NotInternal
 pub oso_core::editor::FloatRefused::NotPage
+pub oso_core::editor::FloatRefused::NotPicture
 pub oso_core::editor::FloatRefused::NotTerminal
 pub oso_core::editor::FloatRefused::Secret
 impl core::clone::Clone for oso_core::editor::FloatRefused
@@ -2367,6 +2368,7 @@ pub oso_core::editor::ImageChange::Flip
 pub oso_core::editor::ImageChange::FlipVertically
 pub oso_core::editor::ImageChange::Frame(i64)
 pub oso_core::editor::ImageChange::FrameNumber(i64)
+pub oso_core::editor::ImageChange::InWindow
 pub oso_core::editor::ImageChange::Initial
 pub oso_core::editor::ImageChange::Pdf(oso_core::editor::PdfChange)
 pub oso_core::editor::ImageChange::Scale(f64)
@@ -5209,6 +5211,9 @@ pub fn oso_core::editor::Editor::open_past_prompts(&mut self, &str) -> core::res
 pub fn oso_core::editor::Editor::set_past_prompts(&mut self, alloc::sync::Arc<[alloc::sync::Arc<str>]>)
 pub fn oso_core::editor::Editor::take_past_prompt(&mut self) -> core::option::Option<alloc::sync::Arc<str>>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::open_picture_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
+pub fn oso_core::editor::Editor::picture_float_room(&self) -> (usize, usize)
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::open_project_list(&mut self, &'static str, &'static str, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::projects_scanned(&mut self, u64, alloc::vec::Vec<oso_core::complete::Candidate>, core::option::Option<oso_core::editor::WalkEnd>)
 pub fn oso_core::editor::Editor::take_project_scan(&mut self) -> core::option::Option<oso_core::editor::ProjectScanRequest>
@@ -6346,6 +6351,7 @@ pub oso_core::frame::FloatFamily::Ask
 pub oso_core::frame::FloatFamily::Card
 pub oso_core::frame::FloatFamily::Completion
 pub oso_core::frame::FloatFamily::List
+pub oso_core::frame::FloatFamily::Picture
 pub oso_core::frame::FloatFamily::Request
 pub oso_core::frame::FloatFamily::Tell
 pub oso_core::frame::FloatFamily::View
