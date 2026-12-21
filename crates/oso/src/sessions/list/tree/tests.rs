@@ -261,7 +261,7 @@ fn a_waiting_session_s_mark_blinks_and_so_does_that_of_the_space_folded_over_it(
     // Its row alone: its mark, and not its name; no heading over it, as it is in sight.
     assert_eq!(lit.blinking, [5], "{}", lit.text);
     assert_eq!(lit.bands.lit, [(5, 3..5)]);
-    assert_eq!(inverse(&lit), ["⚠"]);
+    assert_eq!(inverse(&lit), ["⚠ "]);
     // The other beat: the same text, the mark in its own face, nothing filled.
     list.set_blink(Some(false), None);
     let unlit = list.render(&entries, 44, now);
@@ -276,8 +276,8 @@ fn a_waiting_session_s_mark_blinks_and_so_does_that_of_the_space_folded_over_it(
     assert_eq!(rows, ["", &edges(" ▸ oso", "⚠  1   ▶  1")]);
     assert_eq!(folded.blinking, [1]);
     assert_eq!(folded.bands.lit, [(1, 32..34)]);
-    assert_eq!(inverse(&folded), ["⚠"]);
-    assert_eq!(face_of(&folded, "  1"), Some(Highlight::SessionAlert));
+    assert_eq!(inverse(&folded), ["⚠ "]);
+    assert_eq!(face_of(&folded, "1   ▶"), Some(Highlight::SessionAlert));
     assert_eq!(face_of(&folded, "▶"), Some(Highlight::SessionWorking));
     // On the other beat it still counts as blinking, so that the clock goes on.
     list.set_blink(Some(false), None);
@@ -353,10 +353,13 @@ fn archived_sessions_say_where_they_ran_and_stand_still() {
     assert!(rendered.spinning.is_empty() && rendered.blinking.is_empty());
 }
 
-/// What is drawn inverse is always on its fill, at any width, so that it never draws unseen in
-/// the background's colour.
+/// What is drawn inverse is just its fill, at any width, for a row's mark and for a roll-up's:
+/// never off it, where it would draw unseen in the background's colour, and over all of it, the
+/// mark and the space after it, or the mark alone where its row ends with it. So a mark's image
+/// spills into that space as on the other beat, rather than keep to its own cell at the fill's
+/// left (ADR 0231).
 #[test]
-fn whatever_is_drawn_inverse_is_on_its_fill_at_any_width() {
+fn whatever_is_drawn_inverse_is_just_its_fill_at_any_width() {
     let mut list = List::default();
     list.set_tree(tree());
     let entries = [
@@ -373,11 +376,13 @@ fn whatever_is_drawn_inverse_is_on_its_fill_at_any_width() {
         if folded {
             list.fold(&list.render(&entries, 44, Instant::now()).lines[1]);
         }
+        let mut lit_somewhere = false;
         for width in 1..60 {
             let rendered = list.render(&entries, width, Instant::now());
             let starts: Vec<usize> = std::iter::once(0)
                 .chain(rendered.text.match_indices('\n').map(|(at, _)| at + 1))
                 .collect();
+            let mut inverse = Vec::new();
             for (range, highlight) in &rendered.highlights {
                 if *highlight != Highlight::SessionAlertLit {
                     continue;
@@ -391,15 +396,12 @@ fn whatever_is_drawn_inverse_is_on_its_fill_at_any_width() {
                 );
                 let from = cells(&rendered.text[starts[line]..range.start]);
                 let to = from + cells(&rendered.text[range.clone()]);
-                let filled = (rendered.bands.lit.iter())
-                    .any(|(at, lit)| *at == line && lit.start <= from && to <= lit.end);
-                assert!(
-                    filled,
-                    "{width}: {range:?} {:?}\n{}",
-                    rendered.bands.lit, rendered.text
-                );
+                inverse.push((line, from..to));
             }
+            assert_eq!(inverse, rendered.bands.lit, "{width}:\n{}", rendered.text);
+            lit_somewhere |= !inverse.is_empty();
         }
+        assert!(lit_somewhere, "folded: {folded}");
     }
 }
 

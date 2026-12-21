@@ -16,7 +16,7 @@ use std::time::Instant;
 
 use oso_core::syntax::Highlight;
 
-use super::marks::loud;
+use super::marks::{LIT_CELLS, lit_bytes, lit_cells, loud};
 use super::{
     Entry, Fold, Group, Key, LEAD, Line, List, Rendered, SPINNER, age, cells, cut, cut_middle,
     mark, rank, unmarked,
@@ -479,13 +479,12 @@ impl<'l> Page<'l> {
             text.push_str(REMOTE);
         }
         text.push_str(&name);
-        let lit_own = row.lit && row.rolled.is_empty() && row.at + 2 <= self.width;
-        let mark_face = if lit_own {
-            Some(Highlight::SessionAlertLit)
+        let lit_own = row.lit && row.rolled.is_empty() && row.at + LIT_CELLS <= self.width;
+        if lit_own {
+            spans.push((lit_bytes(marked), Highlight::SessionAlertLit));
         } else {
-            row.mark_face
-        };
-        spans.extend(mark_face.map(|face| (marked, face)));
+            spans.extend(row.mark_face.map(|face| (marked, face)));
+        }
         spans.extend(row.name_face.map(|face| (start..text.len(), face)));
         for tag in row.tags {
             let tag = first_line(unmarked(&tag.text));
@@ -502,13 +501,14 @@ impl<'l> Page<'l> {
             left = left.saturating_sub(takes + 2);
         }
         let line = self.out.lines.len();
+        if right.is_empty() && head + used > self.width {
+            text = cut(&text, self.width);
+        }
         if lit_own {
-            self.out.bands.lit.push((line, row.at..row.at + 2));
+            let lit = lit_cells(&text, row.at + row.mark.len_utf8(), right.is_empty());
+            (self.out.bands.lit).push((line, row.at..row.at + lit));
         }
         if right.is_empty() {
-            if head + used > self.width {
-                text = cut(&text, self.width);
-            }
             return (self.out).push_marked(&text, row.line.clone(), &spans, &[own]);
         }
         let from = width - cells(right);
@@ -528,12 +528,12 @@ impl<'l> Page<'l> {
             if end > text.len() {
                 break;
             }
-            // The first one's mark alone, on the fill it is drawn over.
+            // The first one's mark and the space after it, on the fill they are drawn over.
             if row.lit && n == 0 {
-                let mark = at..at + state.mark.len_utf8();
-                at = mark.end;
-                spans.push((mark, Highlight::SessionAlertLit));
-                self.out.bands.lit.push((line, from..from + 2));
+                let lit = lit_bytes(at..at + state.mark.len_utf8());
+                at = lit.end;
+                spans.push((lit, Highlight::SessionAlertLit));
+                (self.out.bands.lit).push((line, from..from + LIT_CELLS));
             }
             spans.extend(state.face.map(|face| (at..end, face)));
             at = end + APART.len();

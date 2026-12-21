@@ -157,3 +157,55 @@ fn a_mark_keeps_its_cell_on_another_background_and_under_the_cursor() {
     assert!(!looked_up.contains(&GlyphRef::Sprite(Sprite::Alert, 2)));
     assert_eq!(cursor[1].1[0], cell);
 }
+
+/// On the lit beat of a waiting row's blink (ADR 0140, as amended), the mark lit with the space
+/// after it, on a fill over both, spills there as on the other beat: two cells wide from its own
+/// cell's left, so it sits in the middle of the fill rather than at its left.
+#[test]
+fn a_mark_lit_with_its_space_spills_over_its_fill() {
+    let text = " ⚠ ask";
+    let buffer = Buffer::from_text("t", text);
+    let lit_bytes = 1..1 + "⚠ ".len();
+    let runs = highlights(text, &[(lit_bytes, Highlight::SessionAlertLit)]);
+    let lit = [rect(0, 1, 1, 2)];
+    let fills: [(Face, &[CellRect]); 1] = [(Face::SessionAlertLit, &lit)];
+    let sprites = Sprites {
+        placeholders: true,
+        marks: &[1],
+        boxes: &[],
+    };
+    let mut scene = Scene::new(LIMITS, theme());
+    let mut atlas = FakeAtlas::default();
+    atlas.bitmap = Some(([60, 12], 0, 12));
+    let look = Look {
+        highlights: Some(&runs),
+        fills: &fills,
+        ..Look::default()
+    };
+    build(
+        &mut scene,
+        &[pane(
+            0,
+            rect(0, 0, 1, 20),
+            0,
+            view(&buffer, 1, look, sprites),
+        )],
+        &mut atlas,
+    );
+    assert!(
+        (atlas.looked_up).contains(&GlyphRef::Sprite(Sprite::Alert, 2)),
+        "{:?}",
+        atlas.looked_up
+    );
+    assert!(!(atlas.looked_up).contains(&GlyphRef::Sprite(Sprite::Alert, 1)));
+    // The same place and width as on the other beat, where nothing fills it.
+    let (_, unlit) = spill(None, None, &[1]);
+    let mark = scene.quads().iter().find(|quad| {
+        quad.color() == theme().foreground(Face::SessionAlertLit) && quad.size()[0] > 0.0
+    });
+    let mark = mark.unwrap_or_else(|| panic!("no lit mark's quad"));
+    assert_eq!(
+        (mark.position()[0], mark.size()[0]),
+        (unlit[1].0[0], unlit[1].1[0])
+    );
+}
