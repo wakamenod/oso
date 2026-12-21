@@ -1,6 +1,6 @@
 # 0104. Soft wrap drawn in view rows
 
-- Status: Accepted, amended by 0165
+- Status: Accepted, amended by 0165; "A mark where a line is cut, as amended" (2026-12-21)
 - Date: 2026-11-10
 
 ## Context
@@ -227,3 +227,38 @@ becomes `Accepted, amended by 0102, 0103 and 0104`, and ADR 0103's and ADR 0105'
 - **Each character's row for the input method now:** changes `Editor::preedit_layout` and the
   native layer's input method, for a candidate window a row off.
 - **The gutter built in this step:** the visual aids' own step builds it first.
+
+## A mark where a line is cut, as amended
+
+Amended by the author, 2026-12-21, from pictures. A row that does not continue drew up to the
+window's edge and ended there with nothing, so a line that went on past the edge looked whole, and
+a wide character there could show half. In a window moved sideways, a row whose text was all to
+the left looked like an empty line. What holds now:
+
+- **`›` in the last cell** of a row whose line goes on past the window's right edge: its last
+  grapheme ends past the column the text area holds last. That covers a row that does not wrap,
+  a provisional line, a row wider than the wrap's width and a cluster wider than a row, all of
+  which draw to the edge with no `↩`, as "Provisional rows and rows wider than the width" says.
+- **`‹` in the first cell** of a row in a window moved sideways whose line has text, all of it
+  left of the view. A row with any text in view, or an empty line, has none.
+- **No column is kept.** The mark stands over the cell's character, which is not drawn, and a
+  wide character half under the mark is hidden with it, so nothing moves and the cursor can go to
+  the last cell. Where the cursor box is on the mark's cell, its character shows and no mark
+  does. A message's bar on the cell (ADR 0327) keeps it too.
+- **The look is `↩`'s:** `Face::WrapMark`, dim. A region and the current line keep their colour
+  behind it, and a window not in use dims it with its text.
+- **Only drawn.** It is no part of the row's text: copying, search, `ctl screen` and what an agent
+  reads of the screen see the text, and the row is shaped as before. The renderer draws it after
+  the row's glyphs, from a glyph shaped once and kept as a jump label's keys are, and a row's
+  glyphs under it are left out as under a label.
+- **None** on a scaled line (ADR 0246), which has cells of its own, in a terminal, which is no
+  text pane, or in a wrapped window's rows that continue, which have `↩`.
+- **Cost:** the row is already shaped past the edge, so a cut row is known by one comparison. A
+  row with nothing shaped in a window moved sideways asks its display line its width. Measured on
+  the draft, a frame of 60 cut rows of 200 columns took about 5 µs more to build.
+
+Alternatives the author did not take, from the same pictures: a thin line in the card's padding,
+which hides nothing but reads as a change or diagnostic bar and needs room a window with no card
+lacks; `…` in the last cell, which can be taken for text and is a fold's mark; and `‹` on every
+row with text to the left, which in a window moved sideways is nearly every row, each losing a
+character.

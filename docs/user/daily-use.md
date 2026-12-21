@@ -350,6 +350,12 @@ seconds later oso clears it from the clipboard, if nothing was copied since, and
 the secret copy from the clipboard". Quitting or restarting oso clears it at once. `C-y` in oso
 still yanks it from the kill ring.
 
+Lines longer than the window go on past its right edge, unless the buffer wraps them (`C-x x t`).
+A row cut there ends in a dim `›` over its last cell; with the cursor in that cell, its character
+shows instead. In a window scrolled sideways (`C-x <`), a row whose text is all to the left starts
+with `‹`, so it does not look like an empty line. The marks are only drawn: copying and search see
+the text.
+
 ### Which keys work here
 
 `C-h b` lists the keys that work in the buffer you are in, in `*Help*` beside it: a section for

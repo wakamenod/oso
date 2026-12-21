@@ -180,6 +180,12 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   right; with N, N columns. Going left stops once the widest row in view shows its end. Cursors
   move into view. A cursor on a line too short to reach the view goes to the line's end, and the
   view comes back to show the primary cursor. Nothing scrolls while the buffer wraps.
+- A row whose line goes on past the window's right edge ends in a dim `›`, in `↩`'s face, over its
+  last cell; with the cursor box in that cell, its character shows instead. In a window moved
+  sideways, a row whose text is all to the left starts with `‹`, so it does not look empty. No
+  column is kept for them, and a wide character half under one is hidden with it. They are only
+  drawn: copying, search and what an agent reads of the screen see the text ([ADR
+  0104](adr/0104-soft-wrap-drawn-in-view-rows.md), "A mark where a line is cut, as amended").
 - `scroll-up-line` and `scroll-down-line` (no keys) scroll by one line, or N.
 
 ## Minibuffer and completion
