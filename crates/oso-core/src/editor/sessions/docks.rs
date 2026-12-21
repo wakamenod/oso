@@ -43,6 +43,10 @@ pub(in crate::editor) const MAX_STRIP: usize = 6;
 /// bottom, so the newest row stands clear of the float's edge (ADR 0308, as amended).
 pub(in crate::editor) const ABOVE_END: usize = 1;
 
+/// A host's columns for its docks, as `Editor::dock_columns` gives them: its window's, those a
+/// float is laid out in up to, and those it leaves before it.
+type DockColumns = (usize, usize, usize);
+
 /// What the editor keeps of the docks between layouts.
 #[derive(Debug, Default)]
 pub(in crate::editor) struct Docks {
@@ -397,18 +401,20 @@ impl Editor {
             .find(|id| shows(id))
     }
 
-    /// The columns `host` has for its docks in `carrier`: its window's, and those of them a float
-    /// is laid out in, as many as its text takes (ADR 0327).
-    fn dock_columns(&self, host: BufferId, carrier: WindowId) -> Option<(usize, usize)> {
+    /// The columns `host` has for its docks in `carrier`: its window's; those of them a float
+    /// is laid out in up to, as many as its text takes (ADR 0327); and those it leaves before
+    /// it, the margin that centres the text ("The text's place, as amended").
+    fn dock_columns(&self, host: BufferId, carrier: WindowId) -> Option<DockColumns> {
         let regions = self.frame.regions(carrier)?;
         let (gutter, text) = (regions.gutter.columns, regions.text.columns);
         let within = (self.buffer(host)).map_or(text, |host| host.wrap_columns(text));
-        Some((gutter + text, gutter + within))
+        let from = (self.window_by_id(carrier)).map_or(0, |window| self.text_margin(window));
+        Some((gutter + text, gutter + within, from))
     }
 
     /// What the docked window at `at`, in `slot`, asks of a host `columns` wide, a float being laid
-    /// out in `within` of them.
-    fn dock_ask(&self, slot: DockSlot, at: usize, (columns, within): (usize, usize)) -> DockAsk {
+    /// out in `within` of them, past the first `from`.
+    fn dock_ask(&self, slot: DockSlot, at: usize, (columns, within, from): DockColumns) -> DockAsk {
         let window = &self.windows[at];
         let buffer = self.shown(window);
         let (most, least, rank) = match slot {
@@ -420,7 +426,7 @@ impl Editor {
         let floats = slot == DockSlot::Composer && buffer.mode() == Mode::Composer;
         // A float is a cell in from its anchor and from its own edge, on each side (ADR 0308).
         let columns = if floats {
-            within.saturating_sub(4)
+            within.saturating_sub(from).saturating_sub(4)
         } else {
             columns
         };
@@ -445,6 +451,7 @@ impl Editor {
             rank,
             gutter,
             within,
+            from,
             floats,
             in_band: buffer.mode() == Mode::Request,
         }

@@ -229,7 +229,7 @@ pub(super) fn spans_of<'a>(
             status,
             (help, done),
             PageShown::in_window(editor, *id),
-            regions,
+            &header::over_text(editor, *id, regions),
         )
     }));
     let mut numbers: Vec<[Span<'a>; 2]> = super::reuse(std::mem::take(&mut room.numbers));
@@ -410,7 +410,8 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
         let regions = &drawn_regions(editor, *id, regions);
         let modeline = drawn.modelines.get(index).map_or(&[][..], |row| &row[..]);
         if let Some(StatusRow::Header(header)) = drawn.status_rows.get(index) {
-            header::panes((*id, regions.header), (header, modeline), drawn.looks, list);
+            let region = header::over_text(editor, *id, regions).header;
+            header::panes((*id, region), (header, modeline), drawn.looks, list);
             continue;
         }
         let face = modeline_face(status_of(drawn.statuses, (index, *id), &empty));

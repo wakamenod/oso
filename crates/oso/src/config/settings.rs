@@ -94,8 +94,8 @@ pub struct Sessions {
     pub no_prompt_history: bool,
     /// `pane_width`: the columns of `*Spaces*`' pane, from 24 to 80; else 44 (ADR 0131, Q7).
     pub pane_width: Option<usize>,
-    /// `text_width`: the most cells a row of a transcript holds, 0 for no limit (ADR 0327).
-    pub text_width: Option<usize>,
+    /// `text_width` and `text_align`: how wide a transcript's text is and where (ADR 0327).
+    pub text: session_widths::Text,
     /// `[sessions.notify]`: which states ask for the person's attention (ADR 0121, step 3).
     pub notify: crate::sessions::attention::Toggles,
     /// `agents_start_without_asking`: a session the person started may start sessions with no
@@ -363,7 +363,7 @@ pub(super) fn sessions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Sessi
                 sessions.no_prompt_history = on != Some(true);
             }
             "pane_width" => sessions.pane_width = session_widths::pane(value, found),
-            "text_width" => sessions.text_width = session_widths::text(value, found),
+            key @ ("text_width" | "text_align") => sessions.text.read(key, value, found),
             "notify" => notify(value, &mut sessions.notify, found),
             "agents_start_without_asking" => {
                 let key = "agents_start_without_asking";

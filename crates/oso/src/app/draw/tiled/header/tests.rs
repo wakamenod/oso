@@ -538,3 +538,35 @@ fn a_window_not_selected_says_no_done_word() {
     assert!(!laid.says_done);
     assert!(!text(&laid).contains("Mark set"));
 }
+
+/// A transcript whose text is centred has its header over the text's columns, from its first to
+/// its wrap's mark; at the left, or for another buffer, it spans the window (ADR 0327, "The
+/// text's place, as amended").
+#[test]
+fn a_centred_transcripts_header_is_over_its_text() {
+    let mut editor = Editor::default();
+    editor.set_session_text_width(Some(60));
+    let host = editor.add_native_session_buffer("*claude: s*");
+    editor.set_wraps(host, true);
+    editor.show(host);
+    editor.set_frame_size(FrameSize {
+        rows: 10,
+        columns: 200,
+    });
+    let id = editor.window().id();
+    let drawn = |editor: &Editor| {
+        let regions = *editor.regions(id).unwrap();
+        (regions, super::over_text(editor, id, &regions))
+    };
+    let (regions, over) = drawn(&editor);
+    assert_eq!(over, regions);
+    editor.set_session_text_centred(true);
+    let (regions, over) = drawn(&editor);
+    assert_eq!(regions.text.column, 69);
+    assert_eq!((over.header.column, over.header.columns), (69, 61));
+    assert_eq!((over.text, over.gutter), (regions.text, regions.gutter));
+    let file = editor.add_buffer(Buffer::from_text("a.txt", "a\n"));
+    editor.show(file);
+    let (regions, over) = drawn(&editor);
+    assert_eq!(over, regions);
+}

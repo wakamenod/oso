@@ -22,8 +22,11 @@
 //! - **`*Spaces*`** has no name of its own: its note's first part is its name, and the rest, its
 //!   keys, is at the right whether it is selected or not (ADR 0140).
 //! - **A web page's** header says other things in these places: [`page`].
+//! - **A transcript whose text is centred** has its header over the text's columns, from its first
+//!   to its wrap's mark, as the composer's float is (ADR 0327, "The text's place, as amended"):
+//!   [`over_text`].
 
-use oso_core::editor::{ServerFace, Status};
+use oso_core::editor::{Editor, ServerFace, Status};
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::minibuffer::{cells_of, cut_middle};
 use oso_core::window::WindowId;
@@ -268,6 +271,21 @@ pub(in crate::app::draw) struct Header<'a> {
 /// What a header has besides its status: the key that lists a review's keys, and whether a
 /// done word may show in it.
 pub(super) type HeaderKeys<'a> = (Option<&'a str>, bool);
+
+/// The regions of the window `id` with its header where it is drawn: over its text's columns for
+/// a transcript whose text is centred and wraps, else as they are.
+pub(super) fn over_text(editor: &Editor, id: WindowId, regions: &WindowRegions) -> WindowRegions {
+    let shown = (editor.window_by_id(id)).and_then(|window| editor.buffer(window.buffer()));
+    let centred = editor.session_text_centred()
+        && shown.is_some_and(|buffer| buffer.is_native_session() && buffer.wraps());
+    let (Some(most), true) = (editor.session_text_width(), centred) else {
+        return *regions;
+    };
+    let mut regions = *regions;
+    regions.header.column = regions.text.column;
+    regions.header.columns = regions.text.columns.min(most + 1);
+    regions
+}
 
 /// Whether a window's `regions` have a header, its status row at its top (ADR 0300).
 fn has_header(regions: &WindowRegions) -> bool {

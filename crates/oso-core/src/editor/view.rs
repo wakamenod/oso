@@ -86,26 +86,19 @@ impl Editor {
     /// (ADR 0112), and the selected one never loses its cells.
     pub(super) fn lay_out(&mut self, size: FrameSize) -> bool {
         let count = self.tiled_count();
-        let gutters: Vec<(WindowId, usize, usize)> = self.windows[..count]
-            .iter()
-            .map(|window| {
-                let numbers = self.number_columns(window);
-                (window.id(), self.gutter_columns(window), numbers)
-            })
-            .collect();
+        let gutters = self.gutters(count);
         let numbered = self.aids.line_numbers;
         // The floor is the numbers' alone: the sign column comes and goes with a server.
         for (window, &(_, _, numbers)) in self.windows[..count].iter_mut().zip(&gutters) {
             window.set_gutter_floor(numbered.then_some((window.buffer(), numbers)));
         }
-        let keep = self.tree_id();
-        let tree = (&self.splits, self.side_columns(), self.area.columns());
-        frame::layout_into(&mut self.frame, size, tree, keep, |id| {
-            gutters
-                .iter()
-                .find_map(|&(other, gutter, _)| (other == id).then_some(gutter))
-                .unwrap_or(0)
-        });
+        self.lay_out_with(size, &gutters);
+        // A centred transcript's margin follows the width its window was just given (ADR 0327,
+        // "The text's place, as amended"): laid out once more where it changed.
+        let again = self.gutters(count);
+        if again != gutters {
+            self.lay_out_with(size, &again);
+        }
         // Docked windows take their rows from the windows they are docked in (ADR 0170).
         self.lay_out_docks();
         // The selected window always has cells: the side window gives them up first.
@@ -161,6 +154,28 @@ impl Editor {
             }
         }
         followed || filled || beneath
+    }
+
+    /// Each of the first `count` windows' gutter as it is now, and its line numbers' columns.
+    fn gutters(&self, count: usize) -> Vec<(WindowId, usize, usize)> {
+        (self.windows[..count].iter())
+            .map(|window| {
+                let numbers = self.number_columns(window);
+                (window.id(), self.gutter_columns(window), numbers)
+            })
+            .collect()
+    }
+
+    /// Lays the frame's tiled area out in `size`, each window with its gutter in `gutters`.
+    fn lay_out_with(&mut self, size: FrameSize, gutters: &[(WindowId, usize, usize)]) {
+        let keep = self.tree_id();
+        let tree = (&self.splits, self.side_columns(), self.area.columns());
+        frame::layout_into(&mut self.frame, size, tree, keep, |id| {
+            gutters
+                .iter()
+                .find_map(|&(other, gutter, _)| (other == id).then_some(gutter))
+                .unwrap_or(0)
+        });
     }
 
     /// Pulls the top row of the window at `index` back by at most `added` rows, and no

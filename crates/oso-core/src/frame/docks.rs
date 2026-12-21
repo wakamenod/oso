@@ -51,6 +51,9 @@ pub(crate) struct DockAsk {
     /// The columns of its host, from its left edge, that a float is laid out in: no more than its
     /// host's text takes (ADR 0327). A carved dock takes its host's whole width.
     pub(crate) within: usize,
+    /// The columns of its host, from its left edge, that a float leaves before it: the margin
+    /// that centres a transcript's text (ADR 0327, "The text's place, as amended"), or none.
+    pub(crate) from: usize,
     /// Whether it floats over its host's text rather than taking rows from it (ADR 0308): at
     /// most one of a host's asks does.
     pub(crate) floats: bool,
@@ -323,7 +326,8 @@ impl Plan {
 fn float_rows(ask: &DockAsk, regions: &WindowRegions, least: usize) -> Option<usize> {
     let past = least + ABOVE_FLOAT + EDGE_ROWS;
     let rows = ask.rows.min(regions.text.rows.saturating_sub(past));
-    let wide = regions.area().columns.min(ask.within) > 4 * SIDE + ask.gutter;
+    let columns = regions.area().columns.min(ask.within);
+    let wide = columns.saturating_sub(ask.from) > 4 * SIDE + ask.gutter;
     (wide && rows >= ask.least.max(1)).then_some(rows)
 }
 
@@ -336,10 +340,13 @@ fn row_of(cells: CellRect, row: usize) -> CellRect {
     }
 }
 
-/// The part of a host's `area` that the float of `ask`, or a line in it, is laid out in.
+/// The part of a host's `area` that the float of `ask`, or a line in it, is laid out in: past
+/// its margin, if it has one, to the end of its text's limit.
 fn within(area: CellRect, ask: &DockAsk) -> CellRect {
+    let from = ask.from.min(area.columns);
     CellRect {
-        columns: area.columns.min(ask.within),
+        column: area.column + from,
+        columns: area.columns.min(ask.within).saturating_sub(from),
         ..area
     }
 }
