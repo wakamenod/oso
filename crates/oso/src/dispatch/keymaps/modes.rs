@@ -109,6 +109,8 @@ pub(super) struct Modes {
     enghi: Keymap,
     /// `*Help*`'s and `*Lossage*`'s keys, as help-mode's (ADR 0247).
     help: Keymap,
+    /// A read-only diff's keys, and those of one `C-x C-q` let take typing (ADR 0334).
+    diff: [Keymap; 2],
 }
 
 impl Modes {
@@ -179,6 +181,7 @@ impl Modes {
             plan: bindings::plan_keymap(registry),
             enghi: bindings::enghi_keymap(registry),
             help: bindings::help_keymap(registry),
+            diff: bindings::diff_keymaps(registry),
         }
     }
 
@@ -188,7 +191,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 55] {
+    pub(super) fn all(&self) -> [&Keymap; 57] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
@@ -236,6 +239,7 @@ impl Modes {
             plan,
             enghi,
             help,
+            diff: [diff, diff_typing],
         } = self;
         [
             list,
@@ -293,6 +297,8 @@ impl Modes {
             plan,
             enghi,
             help,
+            diff,
+            diff_typing,
         ]
     }
 
@@ -334,6 +340,8 @@ impl Modes {
             Mode::PdfOutline => Some(&self.pdf[1]),
             Mode::PdfOccur => Some(&self.pdf[2]),
             Mode::Help => Some(&self.help),
+            // A diff that takes typing takes letters as typing (ADR 0334).
+            Mode::Diff => Some(&self.diff[usize::from(buffer.diff_takes_typing())]),
             Mode::Image(_) => Some(&self.image[0]),
             Mode::NativeSession => Some(&self.native),
             Mode::Composer => Some(&self.composer),

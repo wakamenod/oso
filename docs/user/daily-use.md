@@ -1262,6 +1262,28 @@ files under Unmerged paths: resolve each, `s` stages it, and `C-c C-c` goes on. 
 repository's hooks, with no time limit. A push, a pull or a fetch can ask for no
 password or passphrase: set up a credential helper or `ssh-agent`, or push from a terminal.
 
+### Patches and diff files
+
+A `.diff`, `.patch` or `.rej` file opens in diff mode, and so does a file named for no mode
+whose first lines are a unified diff's (`diff --git`, a `git format-patch` mail, or `---` above
+`+++`). Each line takes its colour from how it starts, as a review's and the status's hunks
+do, and the file opens read-only, so that its keys are letters:
+
+| Key | Does |
+|---|---|
+| `n` / `p` | The next hunk, or this one's start and then the one before (`M-n` / `M-p` too) |
+| `N` / `P` | The next file's header, or this one's and then the one before (`}` / `{`, `M-N` / `M-P` too) |
+| `RET` / `o` | Visit the file this line changes, at its line (`C-c C-c` too); `C-u RET` the other side |
+| `SPC` / `DEL` | Scroll |
+| `<` / `>` | The start or the end |
+| `q` / `?` | Leave it, list the keys |
+| `C-x C-q` | Let it take typing, or make it read-only again |
+
+`RET` on a removed line goes to the old file, on any other to the new. The file is looked for
+under the diff's directory and then its project's root, with git's `a/` and `b/` and without
+them; an absolute path is taken as written. When it is not there, the echo area says where it
+looked. `M-x diff-mode` turns the mode on in any buffer.
+
 ## What an agent in oso can do
 
 A session oso started connects to oso without a question. Its `oso mcp` server gives it these

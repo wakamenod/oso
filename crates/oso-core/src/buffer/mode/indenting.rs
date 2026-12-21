@@ -31,6 +31,7 @@ impl Mode {
             Self::C | Self::Cpp => Settings::new(2, Style::Spaces, 8),
             Self::Go => Settings::new(8, Style::Tabs, 8),
             Self::Fundamental
+            | Self::Diff
             | Self::CopyList
             | Self::CopyView
             | Self::Sessions
@@ -130,6 +131,7 @@ impl Mode {
             // LaTeX, Swift, Emacs Lisp and Lua have no rules of their own yet: lines keep the
             // one before's.
             Self::Fundamental
+            | Self::Diff
             | Self::Brief
             | Self::Composer
             | Self::GitCommit

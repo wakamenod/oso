@@ -174,7 +174,7 @@ pub use project_list::ProjectScanRequest;
 pub use project_search::*;
 pub use projects::{ProjectRequest, TrustRefused};
 pub use prompts::Quit;
-pub use recent_files::{AskedVisit, MAX_RECENT_FILES, MAX_RECENT_PATH, RecentChanges};
+pub use recent_files::{AskedVisit, FirstVisit, MAX_RECENT_FILES, MAX_RECENT_PATH, RecentChanges};
 pub use reload::{Leftover, ReloadOutcome};
 pub use replace::{Replace, ReplaceAnswer, ReplaceError};
 pub use reviews::*;

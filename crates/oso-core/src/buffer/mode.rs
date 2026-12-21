@@ -111,6 +111,9 @@ pub enum Mode {
     Swift,
     /// Org (ADR 0228): its lines are read by [`crate::org`]. Opening one runs nothing.
     Org,
+    /// A unified diff, `.diff`, `.patch` or `.rej` (ADR 0334): its lines coloured by what they are,
+    /// read-only until `C-x C-q`, with keys that move by hunk and file and visit a hunk's source.
+    Diff,
     /// `*Brief*`, a worktree session's brief being written (ADR 0121).
     Brief,
     /// A native session's composer, docked under its transcript (ADR 0165, step 2; ADR 0170).
@@ -312,6 +315,8 @@ impl Mode {
             Self::Swift
         } else if is("org") {
             Self::Org
+        } else if is("diff") || is("patch") || is("rej") {
+            Self::Diff
         } else if is("c") {
             Self::C
         } else if any(&CPP_EXTENSIONS) {
@@ -354,6 +359,7 @@ impl Mode {
             Self::Latex => "LaTeX",
             Self::Swift => "Swift",
             Self::Org => "Org",
+            Self::Diff => "Diff",
             Self::C => "C",
             Self::Cpp => "C++",
             Self::Ruby => "Ruby",

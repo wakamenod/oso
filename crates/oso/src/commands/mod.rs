@@ -23,6 +23,7 @@ mod defun;
 #[cfg(feature = "dev")]
 mod dev_tools;
 mod dictation;
+mod diff;
 pub(crate) mod dired;
 mod edit;
 pub use edit::MAX_CROSSINGS;
@@ -158,6 +159,7 @@ const TABLES: &[&[Command]] = &[
     #[cfg(feature = "dev")]
     dev_tools::COMMANDS,
     dictation::COMMANDS,
+    diff::COMMANDS,
     dired::COMMANDS,
     dired::MARK_COMMANDS,
     dired::NAME_COMMANDS,
@@ -626,6 +628,10 @@ mod tests {
         "completion-popup-next",
         "completion-popup-previous",
         "completion-popup-quit",
+        // A diff's hunk opens its file, at a path the diff names, which may be absolute or go
+        // up with `..` (ADR 0334); letting a diff take typing is the person's choice too.
+        "diff-goto-source",
+        "diff-toggle-read-only",
         // Opening and writing files by a path the person typed (ADR 0087); the channel has
         // its own `open`. `dired` reads its directory in the same prompt, and the listing's
         // commands that open a file, show a buffer or write the clipboard do so in the host,

@@ -157,6 +157,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "diff-mode",
+        doc: "Set the current buffer's major mode to Diff.\n\nEach line of a unified diff is coloured by what it is: a file's header, a hunk's header, an added, a removed or a context line.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: diff_mode,
+        state: None,
+    },
+    Command {
         name: "fundamental-mode",
         doc: "Set the current buffer's major mode to Fundamental.\n\nIts text is not highlighted.",
         args: ArgSpec::None,
@@ -173,6 +181,10 @@ pub const COMMANDS: &[Command] = &[
         state: Some(font_lock_on),
     },
 ];
+
+fn diff_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Diff)
+}
 
 fn rust_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Rust)

@@ -91,8 +91,9 @@ impl Editor {
         let Some((window, buffer, regions)) = self.window_in_tree(id) else {
             return;
         };
-        // A terminal's copy shows none of the aids (ADR 0268).
-        if buffer.drawn_as_terminal() {
+        // A terminal's copy shows none of the aids (ADR 0268), nor a diff its trailing
+        // whitespace, which a context line's own space would mark everywhere (ADR 0334).
+        if buffer.drawn_as_terminal() || buffer.mode() == crate::buffer::Mode::Diff {
             return;
         }
         // A blank unchanged line of a status's hunk is the space git writes before every one.

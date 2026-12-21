@@ -16,7 +16,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use super::Editor;
-pub use super::visits::AskedVisit;
+pub use super::visits::{AskedVisit, FirstVisit};
 use crate::buffer::{Buffer, BufferId, Verdict};
 
 /// The most files kept (ADR 0148).

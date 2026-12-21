@@ -258,7 +258,10 @@ impl Document {
     /// Whether the tree is for the newest text and nothing that meets `ranges` is still to
     /// highlight.
     pub(crate) fn is_highlighted(&self, ranges: &[Range<usize>]) -> bool {
-        if !self.current || self.waiting.is_some() || (self.tree.is_none() && self.org.is_none()) {
+        if !self.current
+            || self.waiting.is_some()
+            || (self.tree.is_none() && self.org.is_none() && self.diff.is_none())
+        {
             return false;
         }
         let pending = self.pending.ranges();
@@ -273,8 +276,8 @@ impl Document {
     /// Compiles the queries the document's language needs before any piece, and says whether
     /// they compiled.
     fn prepare(&self, queries: &mut Queries, deadline: Instant) -> Prepare {
-        // Org has no query: `org` paints it.
-        if self.language == Language::Org {
+        // Org and a diff have no query: `org` and `diff` paint them.
+        if matches!(self.language, Language::Org | Language::Diff) {
             return Prepare::Ready;
         }
         let mut kinds = vec![Kind::Highlights(self.language)];
@@ -359,6 +362,9 @@ impl Document {
     ) -> (Range<usize>, Piece) {
         if self.org.is_some() {
             return self.highlight_org(queries, piece, deadline);
+        }
+        if self.diff.is_some() {
+            return self.highlight_diff(piece);
         }
         // A new handle on the same tree, so that its nodes outlive the borrows of `self`.
         let Some(tree) = self.tree.clone() else {

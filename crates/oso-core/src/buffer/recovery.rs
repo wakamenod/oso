@@ -81,6 +81,7 @@ impl Buffer {
         if mode != self.mode {
             // Highlights and edits logged for another language mean nothing in this one.
             self.highlighting.forget();
+            self.diff_takes_typing = false;
         }
         self.mode = mode;
         self.mode_revision += 1;

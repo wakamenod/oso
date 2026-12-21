@@ -107,6 +107,7 @@ pub oso_core::buffer::Mode::CopyList
 pub oso_core::buffer::Mode::CopyView
 pub oso_core::buffer::Mode::Cpp
 pub oso_core::buffer::Mode::Css
+pub oso_core::buffer::Mode::Diff
 pub oso_core::buffer::Mode::Directory
 pub oso_core::buffer::Mode::EmacsLisp
 pub oso_core::buffer::Mode::Enghi
@@ -256,6 +257,7 @@ impl core::marker::Copy for oso_core::buffer::PictureStep
 impl core::marker::StructuralPartialEq for oso_core::buffer::PictureStep
 pub enum oso_core::buffer::ReadOnly
 pub oso_core::buffer::ReadOnly::Binary
+pub oso_core::buffer::ReadOnly::Diff
 pub oso_core::buffer::ReadOnly::Field
 pub oso_core::buffer::ReadOnly::Image
 pub oso_core::buffer::ReadOnly::Internal
@@ -449,6 +451,10 @@ impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::diagnostics(&self) -> core::option::Option<&oso_core::diagnostic::Diagnostics>
 pub fn oso_core::buffer::Buffer::take_diagnostics(&mut self, u64, oso_core::diagnostic::Diagnostics) -> bool
 impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::diff_takes_typing(&self) -> bool
+pub fn oso_core::buffer::Buffer::read_only(&self) -> core::option::Option<oso_core::buffer::ReadOnly>
+pub fn oso_core::buffer::Buffer::set_diff_takes_typing(&mut self, bool)
+impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::directory(&self) -> core::option::Option<&std::path::Path>
 pub fn oso_core::buffer::Buffer::file_mode(&self) -> oso_core::buffer::Mode
 pub fn oso_core::buffer::Buffer::interpreter(&self) -> core::option::Option<&'static str>
@@ -472,8 +478,6 @@ pub fn oso_core::buffer::Buffer::is_page(&self) -> bool
 pub fn oso_core::buffer::Buffer::page_line(&self) -> core::option::Option<&oso_core::buffer::PageLine>
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::picture_grid(&self, u64) -> core::option::Option<&oso_core::buffer::PictureGrid>
-impl oso_core::buffer::Buffer
-pub fn oso_core::buffer::Buffer::read_only(&self) -> core::option::Option<oso_core::buffer::ReadOnly>
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::server(&self) -> core::option::Option<oso_core::buffer::ServerMark>
 pub fn oso_core::buffer::Buffer::set_server(&mut self, core::option::Option<oso_core::buffer::ServerMark>)
@@ -1305,6 +1309,86 @@ pub fn oso_core::diagnostic::Tags::hash<__H: core::hash::Hasher>(&self, &mut __H
 impl core::marker::Copy for oso_core::diagnostic::Tags
 impl core::marker::StructuralPartialEq for oso_core::diagnostic::Tags
 pub fn oso_core::diagnostic::first_line(&str) -> &str
+pub mod oso_core::diff
+pub enum oso_core::diff::Kind
+pub oso_core::diff::Kind::Added
+pub oso_core::diff::Kind::Context
+pub oso_core::diff::Kind::FileHeader
+pub oso_core::diff::Kind::HunkHeader
+pub oso_core::diff::Kind::NoNewline
+pub oso_core::diff::Kind::Plain
+pub oso_core::diff::Kind::Removed
+impl core::clone::Clone for oso_core::diff::Kind
+pub fn oso_core::diff::Kind::clone(&self) -> oso_core::diff::Kind
+impl core::cmp::Eq for oso_core::diff::Kind
+impl core::cmp::PartialEq for oso_core::diff::Kind
+pub fn oso_core::diff::Kind::eq(&self, &oso_core::diff::Kind) -> bool
+impl core::fmt::Debug for oso_core::diff::Kind
+pub fn oso_core::diff::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::diff::Kind
+impl core::marker::StructuralPartialEq for oso_core::diff::Kind
+pub enum oso_core::diff::Side
+pub oso_core::diff::Side::New
+pub oso_core::diff::Side::Old
+impl core::clone::Clone for oso_core::diff::Side
+pub fn oso_core::diff::Side::clone(&self) -> oso_core::diff::Side
+impl core::cmp::Eq for oso_core::diff::Side
+impl core::cmp::PartialEq for oso_core::diff::Side
+pub fn oso_core::diff::Side::eq(&self, &oso_core::diff::Side) -> bool
+impl core::fmt::Debug for oso_core::diff::Side
+pub fn oso_core::diff::Side::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::diff::Side
+impl core::marker::StructuralPartialEq for oso_core::diff::Side
+pub struct oso_core::diff::Hunk
+pub oso_core::diff::Hunk::new: (u64, u64)
+pub oso_core::diff::Hunk::old: (u64, u64)
+impl core::clone::Clone for oso_core::diff::Hunk
+pub fn oso_core::diff::Hunk::clone(&self) -> oso_core::diff::Hunk
+impl core::cmp::Eq for oso_core::diff::Hunk
+impl core::cmp::PartialEq for oso_core::diff::Hunk
+pub fn oso_core::diff::Hunk::eq(&self, &oso_core::diff::Hunk) -> bool
+impl core::fmt::Debug for oso_core::diff::Hunk
+pub fn oso_core::diff::Hunk::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::diff::Hunk
+impl core::marker::StructuralPartialEq for oso_core::diff::Hunk
+pub struct oso_core::diff::Lines<'a>
+impl core::iter::traits::iterator::Iterator for oso_core::diff::Lines<'_>
+pub type oso_core::diff::Lines<'_>::Item = (core::ops::range::Range<usize>, oso_core::diff::Kind)
+pub fn oso_core::diff::Lines<'_>::next(&mut self) -> core::option::Option<Self::Item>
+pub struct oso_core::diff::Reader
+impl oso_core::diff::Reader
+pub fn oso_core::diff::Reader::new() -> Self
+pub fn oso_core::diff::Reader::read(&mut self, &str, core::option::Option<&str>) -> oso_core::diff::Kind
+impl core::clone::Clone for oso_core::diff::Reader
+pub fn oso_core::diff::Reader::clone(&self) -> oso_core::diff::Reader
+impl core::default::Default for oso_core::diff::Reader
+pub fn oso_core::diff::Reader::default() -> oso_core::diff::Reader
+impl core::fmt::Debug for oso_core::diff::Reader
+pub fn oso_core::diff::Reader::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::diff::Source
+pub oso_core::diff::Source::column: usize
+pub oso_core::diff::Source::line: u64
+pub oso_core::diff::Source::path: alloc::string::String
+pub oso_core::diff::Source::side: oso_core::diff::Side
+impl core::clone::Clone for oso_core::diff::Source
+pub fn oso_core::diff::Source::clone(&self) -> oso_core::diff::Source
+impl core::cmp::Eq for oso_core::diff::Source
+impl core::cmp::PartialEq for oso_core::diff::Source
+pub fn oso_core::diff::Source::eq(&self, &oso_core::diff::Source) -> bool
+impl core::fmt::Debug for oso_core::diff::Source
+pub fn oso_core::diff::Source::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::diff::Source
+pub const oso_core::diff::HEAD: usize
+pub fn oso_core::diff::head_into(&oso_core::rope::Rope, usize, &mut alloc::string::String)
+pub fn oso_core::diff::head_of(&oso_core::rope::Rope, usize, usize, &mut alloc::string::String)
+pub fn oso_core::diff::header_path(&str) -> core::option::Option<(oso_core::diff::Side, alloc::string::String)>
+pub fn oso_core::diff::hunk_header(&str) -> core::option::Option<oso_core::diff::Hunk>
+pub fn oso_core::diff::is_header_line(&str, &str, &str) -> bool
+pub fn oso_core::diff::is_header_word(&str) -> bool
+pub fn oso_core::diff::is_hunk_line(&str) -> bool
+pub fn oso_core::diff::lines(&oso_core::rope::Rope) -> oso_core::diff::Lines<'_>
+pub fn oso_core::diff::looks_like_diff(&str, &str) -> bool
+pub fn oso_core::diff::source_at(&oso_core::rope::Rope, usize, usize, bool) -> core::result::Result<oso_core::diff::Source, alloc::string::String>
 pub mod oso_core::display_map
 pub mod oso_core::display_map::cell
 pub enum oso_core::display_map::cell::CellKind
@@ -5197,11 +5281,13 @@ pub fn oso_core::editor::Editor::yank_pop(&mut self) -> core::result::Result<(),
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::large_file(&self, &std::path::Path) -> core::option::Option<u64>
 pub fn oso_core::editor::Editor::remember_large(&mut self, std::path::PathBuf, u64)
+pub fn oso_core::editor::Editor::request_first_visit(&mut self, oso_core::editor::FirstVisit)
 pub fn oso_core::editor::Editor::request_recent_visit(&mut self, std::path::PathBuf, u64)
 pub fn oso_core::editor::Editor::request_visit(&mut self, std::path::PathBuf, u64)
 pub fn oso_core::editor::Editor::request_visit_at(&mut self, std::path::PathBuf, u64, usize, usize)
 pub fn oso_core::editor::Editor::request_visit_at_column(&mut self, std::path::PathBuf, u64, usize, oso_core::editor::VisitColumn)
 pub fn oso_core::editor::Editor::take_asked_visits(&mut self) -> alloc::vec::Vec<oso_core::editor::AskedVisit>
+pub fn oso_core::editor::Editor::take_first_visits(&mut self) -> alloc::vec::Vec<oso_core::editor::FirstVisit>
 pub fn oso_core::editor::Editor::take_large(&mut self) -> core::option::Option<(std::path::PathBuf, u64)>
 pub fn oso_core::editor::Editor::take_visits(&mut self) -> alloc::vec::Vec<(std::path::PathBuf, u64)>
 impl oso_core::editor::Editor
@@ -5479,6 +5565,20 @@ impl core::clone::Clone for oso_core::editor::FilePreviewRequest
 pub fn oso_core::editor::FilePreviewRequest::clone(&self) -> oso_core::editor::FilePreviewRequest
 impl core::fmt::Debug for oso_core::editor::FilePreviewRequest
 pub fn oso_core::editor::FilePreviewRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::FirstVisit
+pub oso_core::editor::FirstVisit::candidates: alloc::vec::Vec<std::path::PathBuf>
+pub oso_core::editor::FirstVisit::column: usize
+pub oso_core::editor::FirstVisit::line: usize
+pub oso_core::editor::FirstVisit::missing: alloc::string::String
+pub oso_core::editor::FirstVisit::window: oso_core::window::WindowId
+impl core::clone::Clone for oso_core::editor::FirstVisit
+pub fn oso_core::editor::FirstVisit::clone(&self) -> oso_core::editor::FirstVisit
+impl core::cmp::Eq for oso_core::editor::FirstVisit
+impl core::cmp::PartialEq for oso_core::editor::FirstVisit
+pub fn oso_core::editor::FirstVisit::eq(&self, &oso_core::editor::FirstVisit) -> bool
+impl core::fmt::Debug for oso_core::editor::FirstVisit
+pub fn oso_core::editor::FirstVisit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::FirstVisit
 pub struct oso_core::editor::GitHeading
 pub oso_core::editor::GitHeading::depth: u8
 pub oso_core::editor::GitHeading::line: usize
@@ -7848,6 +7948,32 @@ pub fn oso_core::minibuffer::layout(oso_core::frame::CellRect, &str, oso_core::m
 pub fn oso_core::minibuffer::mask(&oso_core::rope::Rope, usize, usize) -> (usize, usize)
 pub fn oso_core::minibuffer::parse_number(&str) -> core::option::Option<i64>
 pub mod oso_core::motion
+pub enum oso_core::motion::DiffEdge
+pub oso_core::motion::DiffEdge::Next(oso_core::motion::DiffMotion)
+pub oso_core::motion::DiffEdge::Previous(oso_core::motion::DiffMotion)
+impl oso_core::motion::DiffEdge
+pub fn oso_core::motion::DiffEdge::message(self) -> &'static str
+impl core::clone::Clone for oso_core::motion::DiffEdge
+pub fn oso_core::motion::DiffEdge::clone(&self) -> oso_core::motion::DiffEdge
+impl core::cmp::Eq for oso_core::motion::DiffEdge
+impl core::cmp::PartialEq for oso_core::motion::DiffEdge
+pub fn oso_core::motion::DiffEdge::eq(&self, &oso_core::motion::DiffEdge) -> bool
+impl core::fmt::Debug for oso_core::motion::DiffEdge
+pub fn oso_core::motion::DiffEdge::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::motion::DiffEdge
+impl core::marker::StructuralPartialEq for oso_core::motion::DiffEdge
+pub enum oso_core::motion::DiffMotion
+pub oso_core::motion::DiffMotion::File
+pub oso_core::motion::DiffMotion::Hunk
+impl core::clone::Clone for oso_core::motion::DiffMotion
+pub fn oso_core::motion::DiffMotion::clone(&self) -> oso_core::motion::DiffMotion
+impl core::cmp::Eq for oso_core::motion::DiffMotion
+impl core::cmp::PartialEq for oso_core::motion::DiffMotion
+pub fn oso_core::motion::DiffMotion::eq(&self, &oso_core::motion::DiffMotion) -> bool
+impl core::fmt::Debug for oso_core::motion::DiffMotion
+pub fn oso_core::motion::DiffMotion::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::motion::DiffMotion
+impl core::marker::StructuralPartialEq for oso_core::motion::DiffMotion
 pub enum oso_core::motion::Edge
 pub oso_core::motion::Edge::End
 pub oso_core::motion::Edge::Start
@@ -7931,6 +8057,7 @@ pub fn oso_core::motion::forward_sentence(&oso_core::display_map::DisplaySnapsho
 pub fn oso_core::motion::line_after_fraction(&oso_core::display_map::DisplaySnapshot, usize, usize) -> usize
 pub fn oso_core::motion::line_end(&oso_core::display_map::DisplaySnapshot, usize) -> usize
 pub fn oso_core::motion::line_start(&oso_core::display_map::DisplaySnapshot, usize) -> usize
+pub fn oso_core::motion::move_by_diff(&oso_core::rope::Rope, &mut oso_core::selection::Selection, oso_core::motion::DiffMotion, isize, &mut oso_core::motion::WalkBudget) -> core::result::Result<(), oso_core::motion::DiffEdge>
 pub fn oso_core::motion::move_by_headings(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, oso_core::motion::HeadingMotion, isize, &mut oso_core::motion::WalkBudget) -> core::result::Result<(), oso_core::motion::HeadingError>
 pub fn oso_core::motion::move_by_markdown_headings(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, oso_core::motion::HeadingMotion, isize, &mut oso_core::motion::WalkBudget) -> core::result::Result<(), oso_core::motion::HeadingError>
 pub fn oso_core::motion::move_clusters(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize, &mut oso_core::motion::WalkBudget) -> core::result::Result<(), oso_core::motion::Edge>

@@ -90,7 +90,7 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::GitPrMessage
         | Mode::ReviewMessage => Some(markdown),
         // Org's markers, `=` and `~` among them, pair with nothing (ADR 0228).
-        Mode::Fundamental | Mode::Answer | Mode::Org => Some(prose),
+        Mode::Fundamental | Mode::Answer | Mode::Org | Mode::Diff => Some(prose),
         // Lisp's `'` and `` ` `` quote what follows them, and close nothing (ADR 0228).
         Mode::EmacsLisp => Some(prose),
         // TeX quotes with `` and '', and `"` is no quote there.

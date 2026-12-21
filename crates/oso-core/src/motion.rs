@@ -20,6 +20,7 @@ use crate::display_map::{
 use crate::selection::{Goal, Selection};
 use crate::sum_tree::Bias;
 
+mod diff;
 mod heading;
 mod hidden;
 mod markdown_heading;
@@ -29,6 +30,7 @@ mod paragraph;
 mod sentence;
 mod text;
 
+pub use diff::{DiffEdge, DiffMotion, move_by_diff};
 pub use heading::{HeadingError, HeadingMotion, move_by_headings};
 pub use hidden::out_of_folds;
 pub use markdown_heading::move_by_markdown_headings;

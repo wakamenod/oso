@@ -62,6 +62,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::Bash => "shellscript",
         Mode::Fundamental
         | Mode::Org
+        | Mode::Diff
         | Mode::EmacsLisp
         | Mode::Lua
         | Mode::CopyList

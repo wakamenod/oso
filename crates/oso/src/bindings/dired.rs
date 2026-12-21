@@ -5,6 +5,9 @@
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
+use oso_core::command::Registry;
+use oso_core::keymap::Keymap;
+
 /// Global key sequences and the commands they run.
 pub const BINDINGS: &[(&str, &str)] = &[("C-x d", "dired"), ("C-x C-j", "dired-jump")];
 
@@ -16,3 +19,13 @@ pub const LISTING: &[&[(&str, &str)]] = &[
     crate::commands::dired::OPERATION_KEYS,
     crate::commands::dired::NAME_KEYS,
 ];
+
+/// A directory listing's own keymap, above the global one in it (ADR 0134), and the one while
+/// its names are being edited. Empty for a registry without their commands, as in tests that
+/// bring their own.
+pub fn dired_keymaps(registry: &Registry) -> [Keymap; 2] {
+    [
+        Keymap::from_table(registry, &LISTING.concat()).unwrap_or_default(),
+        Keymap::from_table(registry, crate::commands::dired::EDITING_KEYS).unwrap_or_default(),
+    ]
+}

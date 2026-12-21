@@ -169,7 +169,8 @@ impl Defined {
             | Language::Css
             | Language::Json
             | Language::Yaml
-            | Language::Org => None,
+            | Language::Org
+            | Language::Diff => None,
         }
     }
 }
@@ -208,7 +209,8 @@ impl Host {
             | Language::Bash
             | Language::Elisp
             | Language::Lua
-            | Language::Org => None,
+            | Language::Org
+            | Language::Diff => None,
         }
     }
 }
@@ -331,7 +333,7 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Definitions(Defined::Elisp) => 28,
         Kind::Highlights(Language::Lua) => 29,
         Kind::Definitions(Defined::Lua) => 30,
-        Kind::Highlights(Language::Org) => return None,
+        Kind::Highlights(Language::Org | Language::Diff) => return None,
     })
 }
 
@@ -369,7 +371,7 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Elisp) => (Language::Elisp, ELISP_DEFINITIONS),
         Kind::Highlights(Language::Lua) => (Language::Lua, LUA),
         Kind::Definitions(Defined::Lua) => (Language::Lua, LUA_DEFINITIONS),
-        Kind::Highlights(Language::Org) => return None,
+        Kind::Highlights(Language::Org | Language::Diff) => return None,
     };
     Some((language.grammar()?, text))
 }

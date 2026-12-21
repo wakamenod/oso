@@ -20,11 +20,14 @@ mod complete;
 mod cursors;
 mod defun;
 mod dictation;
+mod diff;
 mod dired;
 mod edit;
 mod enghi;
 mod files;
 mod help;
+pub use diff::diff_keymaps;
+pub use dired::dired_keymaps;
 pub use help::help_keymap;
 pub(crate) mod images;
 mod indent;
@@ -277,16 +280,6 @@ pub fn review_message_keymap(registry: &Registry) -> Keymap {
 /// without its commands, as in tests that bring their own.
 pub fn rename_preview_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, rename::PREVIEW).unwrap_or_default()
-}
-
-/// A directory listing's own keymap, above the global one in it (ADR 0134), and the one while
-/// its names are being edited. Empty for a registry without their commands, as in tests that
-/// bring their own.
-pub fn dired_keymaps(registry: &Registry) -> [Keymap; 2] {
-    [
-        Keymap::from_table(registry, &dired::LISTING.concat()).unwrap_or_default(),
-        Keymap::from_table(registry, crate::commands::dired::EDITING_KEYS).unwrap_or_default(),
-    ]
 }
 
 /// A git status's own keymap, above the global one in it (ADR 0127), with the keys of the
@@ -670,6 +663,23 @@ mod tests {
                 assert_eq!(registry.get(id).unwrap().name, *name);
             }
         }
+    }
+
+    #[test]
+    fn diff_mode_s_keymaps_bind_all_their_rows_and_typing_keeps_letters() {
+        let registry = commands::registry();
+        let keymaps = super::diff_keymaps(&registry);
+        for (keymap, tables) in keymaps.iter().zip(super::diff::TABLES) {
+            for (keys, name) in tables.concat() {
+                let keys: KeySequence = keys.parse().unwrap();
+                let Some(Binding::Command(id)) = keymap.lookup(&keys.0) else {
+                    panic!("{keys} is not bound to a command");
+                };
+                assert_eq!(registry.get(id).unwrap().name, name);
+            }
+        }
+        let n: KeySequence = "n".parse().unwrap();
+        assert!(keymaps[1].lookup(&n.0).is_none());
     }
 
     #[test]

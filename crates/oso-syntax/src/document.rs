@@ -19,7 +19,8 @@
 //!   with what the next parse changes (`highlight`).
 //! - A text with a line longer than 16 KiB is not parsed (`long_line`, ADR 0147).
 //! - Org has no tree-sitter grammar: its parse is a pass of `oso_core::org`'s line parser over
-//!   the whole text, which edits do not wait for (`org`, ADR 0228).
+//!   the whole text, which edits do not wait for (`org`, ADR 0228); nor has a unified diff:
+//!   its parse is a pass of `oso_core::diff`'s line reader (`diff`, ADR 0334).
 
 use std::cell::Cell;
 use std::ops::ControlFlow;
@@ -89,6 +90,8 @@ pub struct Document {
     /// For Org, its lines as the newest pass read them, mapped through the edits since; none
     /// before the first pass ends, and for every other language.
     org: Option<org::Table>,
+    /// For a diff, its lines as the newest pass read them, as `org` holds Org's.
+    diff: Option<diff::Table>,
     /// The text the tree is for once it is current, and the text a parse reads.
     text: Rope,
     /// Whether the tree is for `text` as it is.
@@ -150,6 +153,7 @@ impl Document {
             parser,
             tree: None,
             org: None,
+            diff: None,
             highlights: Highlights::new(text.len()),
             defuns: Defuns::new(),
             text,
@@ -250,6 +254,15 @@ impl Document {
                 }
             }
         }
+        if let Some(table) = &mut self.diff {
+            match input_edits(&self.text, after, splices) {
+                Some(_) => table.map(splices),
+                None => {
+                    self.diff = None;
+                    self.lines_checked = false;
+                }
+            }
+        }
         self.text = after.clone();
         self.current = false;
     }
@@ -293,6 +306,8 @@ impl Document {
             }
             let parsed = if self.language == Language::Org {
                 self.read_org(&watch)
+            } else if self.language == Language::Diff {
+                self.read_diff(&watch)
             } else {
                 self.parse_until(deadline, &watch)
             };
@@ -366,6 +381,33 @@ impl Document {
         None
     }
 
+    /// Reads a diff in one pass, as [`Self::read_org`] reads Org.
+    fn read_diff(&mut self, watch: &Stopwatch) -> Option<Parsed> {
+        let limit = match self.diff {
+            None => self.limits.0,
+            Some(_) => self.limits.1,
+        };
+        let table = diff::Table::read(&self.text);
+        let mut spent = Spent::default();
+        spent.add(watch);
+        if spent.total() >= limit {
+            return Some(self.fail(Failure::TooSlow));
+        }
+        match &self.diff {
+            Some(old) => {
+                let changed = table
+                    .changed(old)
+                    .into_iter()
+                    .map(|range| highlight::lines(&self.text, range, self.max_piece));
+                self.pending.add(changed.collect::<Vec<_>>());
+            }
+            None => self.pending.all(self.highlights.len()),
+        }
+        self.diff = Some(table);
+        self.current = true;
+        None
+    }
+
     /// Marks what a finished parse changed as to highlight again: the ranges `tree` differs in
     /// from the tree it was parsed from, or all of the text after a parse from nothing. Edits
     /// waiting for the parse came after it, and move those ranges.
@@ -408,7 +450,8 @@ impl Document {
             | Language::Bash
             | Language::Elisp
             | Language::Lua
-            | Language::Org => MAX_BYTES,
+            | Language::Org
+            | Language::Diff => MAX_BYTES,
         }
     }
 
@@ -417,6 +460,7 @@ impl Document {
         self.failed = Some(failure);
         self.tree = None;
         self.org = None;
+        self.diff = None;
         self.waiting = None;
         self.running = None;
         self.parser.reset();
@@ -467,6 +511,7 @@ pub(super) fn reader<'text>(
 
 mod clock;
 mod defuns;
+mod diff;
 mod embedded;
 mod fence;
 mod first_screen;

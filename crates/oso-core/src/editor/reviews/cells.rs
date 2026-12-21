@@ -13,7 +13,7 @@
 
 use std::ops::Range;
 
-use crate::buffer::BufferId;
+use crate::buffer::{BufferId, Mode};
 use crate::editor::Editor;
 use crate::frame::{self, CellRect};
 use crate::review::{RowKind, Side};
@@ -269,7 +269,8 @@ impl Editor {
         if self.git_blame_of(shown_window.buffer()).is_some() {
             return self.blame_cells(window, screen, out);
         }
-        if self.git_status_of(shown_window.buffer()).is_none() {
+        // A diff's file (ADR 0334) is banded as a status's hunks are.
+        if self.git_status_of(shown_window.buffer()).is_none() && shown.mode() != Mode::Diff {
             return;
         }
         let Some(highlights) = shown.highlights() else {
@@ -284,7 +285,9 @@ impl Editor {
                 let list = match highlights.at(text.line_start(line)) {
                     Some(Highlight::DiffAdded) => Some(&mut out.added),
                     Some(Highlight::DiffRemoved) => Some(&mut out.removed),
-                    Some(Highlight::DiffHunkHeader) => Some(&mut out.headers),
+                    Some(Highlight::DiffHunkHeader | Highlight::DiffFileHeader) => {
+                        Some(&mut out.headers)
+                    }
                     _ => None,
                 };
                 if let Some(list) = list {
