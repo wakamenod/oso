@@ -1,7 +1,7 @@
 //! A worktree's rows in `*Spaces*`' tree (ADR 0131; ADR 0140, "A calm pane, as amended"): one
-//! row for a worktree and its only session, called by the worktree's name; a heading over the
-//! sessions of one with several, each called by its title when its name is the worktree's (Q2);
-//! and a quiet row for one with no session.
+//! row for a worktree and its only session, called by the worktree's name, which says only its
+//! pull request after it; a heading over the sessions of one with several, each called by its
+//! title when its name is the worktree's (Q2); and a quiet row for one with no session.
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 
@@ -10,7 +10,7 @@ use std::path::Path;
 
 use oso_core::syntax::Highlight;
 
-use super::super::page::{AFTER_MARK, Edge, Heading, NO_MARK, Page, Row, Tag, says_more, under};
+use super::super::page::{AFTER_MARK, Edge, Heading, NO_MARK, Page, Row, Tag, under};
 use super::super::{Entry, Fold, Key, Line, age_of, order};
 use super::space::Rows;
 use super::{SpaceRows, Tree, Worktree, dir_name};
@@ -32,8 +32,7 @@ impl Page<'_> {
             (self.out.merged).push((self.out.lines.len(), row.0, row.1));
             // The only one of several in a space that asks is not called by a title, as it is one
             // row with its worktree here.
-            let own = self.own_name(rows, worktree, only);
-            let mut tags = self.worktree_tags(space, worktree, own, &[&name, &only.name]);
+            let mut tags = pull(worktree);
             return self.family(only, nested, under(depth), |entry| {
                 if entry.key == only.key {
                     (Some(name.clone()), std::mem::take(&mut tags))
@@ -59,7 +58,7 @@ impl Page<'_> {
             depth: depth + 1,
             folded,
             name: &name,
-            tags: &self.worktree_tags(space, worktree, None, &[&name]),
+            tags: &self.worktree_tags(space, worktree, &name),
             edge,
             quiet: !running,
         });
@@ -86,7 +85,7 @@ impl Page<'_> {
             remote: false,
             name: &name,
             name_face: quiet,
-            tags: &self.worktree_tags(space, worktree, None, &[&name]),
+            tags: &self.worktree_tags(space, worktree, &name),
             right: self.changed(worktree).as_slice(),
             place: 0,
             right_face: quiet,
@@ -95,51 +94,22 @@ impl Page<'_> {
         });
     }
 
-    /// The name of `only`, the session whose row `worktree` shares, where it says more than the
-    /// row and those above it: the session is told by it elsewhere.
-    fn own_name(&self, rows: &Rows<'_, '_>, worktree: &Worktree, only: &Entry) -> Option<String> {
-        let dir = dir_name(&worktree.path);
-        let noted = &rows.space.noted;
-        if worktree.primary {
-            let above = [
-                name(worktree, &dir),
-                dir,
-                rows.space.name.clone(),
-                noted.slug.clone(),
-                rows.project.name.clone(),
-            ];
-            return says_more(&only.name, &above.each_ref().map(String::as_str), "");
-        }
-        says_more(&only.name, &[&dir], &noted.slug)
-    }
-
-    /// What `worktree`'s row says after its name: `space X?`, its pull request, `own`, the name
-    /// of the session it shares the row with, and its branch, where none of `names` says it. The
-    /// main checkout is called by its branch, and says it is the `primary` one where that is not
-    /// the usual branch.
+    /// What the row of `worktree`, called `name`, says after it where no session shares it:
+    /// `space X?`, its pull request, and `primary` for the main checkout where its branch is not
+    /// the usual one. Its branch is left to `worktree-list` (ADR 0140, as amended on 2026-12-21).
     fn worktree_tags(
         &self,
         space: &SpaceRows,
         worktree: &Worktree,
-        own: Option<String>,
-        names: &[&str],
+        name: &str,
     ) -> Vec<Tag<'static>> {
-        let elsewhere = self.list.tree.branch_space(&space.id, worktree);
         let mut tags = Vec::new();
-        if let Some(other) = elsewhere {
+        if let Some(other) = self.list.tree.branch_space(&space.id, worktree) {
             tags.push(Tag::telling(format!("space {}?", clean(&other.name))));
         }
-        let pull = worktree.pull.as_deref();
-        tags.extend(pull.map(|pull| Tag::telling(clean(pull))));
-        tags.extend(own.map(Tag::new));
-        if worktree.primary {
-            let usual = matches!(names.first(), Some(&("main" | "master")));
-            tags.extend((!usual).then(|| Tag::new("primary")));
-        } else if elsewhere.is_none() {
-            let branch = worktree.branch.as_deref();
-            let more = branch.and_then(|b| says_more(b, names, &space.noted.slug));
-            tags.extend(more.map(Tag::new));
-        }
+        tags.extend(pull(worktree));
+        let usual = matches!(name, "main" | "master");
+        tags.extend((worktree.primary && !usual).then(|| Tag::new("primary")));
         tags
     }
 
@@ -153,6 +123,14 @@ impl Page<'_> {
             _ => age_of(ago),
         })
     }
+}
+
+/// What a row of `worktree` says of its pull request, if it has one.
+fn pull(worktree: &Worktree) -> Vec<Tag<'static>> {
+    (worktree.pull.as_deref())
+        .map(|pull| Tag::telling(clean(pull)))
+        .into_iter()
+        .collect()
 }
 
 /// What `worktree` in directory `dir` is called: the main checkout by its branch, any other by

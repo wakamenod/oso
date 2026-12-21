@@ -116,7 +116,7 @@ fn a_narrow_row_gives_up_the_word_then_what_it_says_after_its_name_then_its_age(
     review.name = "survey".into();
     let mut tree = super::tree::tests::tree();
     tree.spaces[0].projects[0].worktrees[2].path = "/w/oso/wt/chore-survey-hook".into();
-    tree.spaces[0].projects[0].worktrees[2].branch = None;
+    tree.spaces[0].projects[0].worktrees[2].pull = Some("#7".into());
     review.dir = Some("/w/oso/wt/chore-survey-hook".into());
     let mut list = List::default();
     list.set_tree(tree);
@@ -133,10 +133,9 @@ fn a_narrow_row_gives_up_the_word_then_what_it_says_after_its_name_then_its_age(
             .collect::<Vec<_>>()
             .join(" ")
     };
-    assert_eq!(said(50), "chore-survey-hook survey to review · 5m");
-    assert_eq!(said(44), "chore-survey-hook to review · 5m");
+    assert_eq!(said(44), "chore-survey-hook #7 to review · 5m");
     // The word goes before the name is cut, which leaves room for the rest.
-    assert_eq!(said(36), "chore-survey-hook survey 5m");
+    assert_eq!(said(36), "chore-survey-hook #7 5m");
     assert_eq!(said(30), "chore-survey-hook 5m");
     assert_eq!(
         said(24),
@@ -146,10 +145,10 @@ fn a_narrow_row_gives_up_the_word_then_what_it_says_after_its_name_then_its_age(
     assert_eq!(said(18), "chore-s…ook", "then the age goes");
 }
 
-/// Its mark says a session stopped, and nothing else on the row that its worktree's work landed
-/// or may be another space's: the session's own name goes first, and the word after it.
+/// Its mark says a session stopped, and nothing else on the row that its worktree's work landed:
+/// the word after it goes first. Its own name and the branch are not said (ADR 0140, as amended).
 #[test]
-fn a_pull_request_outlasts_the_session_s_own_name_and_the_state_s_word() {
+fn a_pull_request_outlasts_the_state_s_word() {
     let mut stopped = pane(State::Stopped);
     stopped.name = "pane-work".into();
     stopped.dir = Some("/w/oso/.claude/worktrees/pane".into());
@@ -165,10 +164,7 @@ fn a_pull_request_outlasts_the_session_s_own_name_and_the_state_s_word() {
             .unwrap();
         row.split_whitespace().skip(1).collect::<Vec<_>>().join(" ")
     };
-    assert_eq!(
-        said(80),
-        "pane PR #7 landed pane-work feature/pane stopped · 5m"
-    );
+    assert_eq!(said(80), "pane PR #7 landed stopped · 5m");
     assert_eq!(said(44), "pane PR #7 landed stopped · 5m");
     assert_eq!(said(34), "pane PR #7 landed 5m");
     assert_eq!(said(26), "pane stopped · 5m", "no room for it");
@@ -176,54 +172,50 @@ fn a_pull_request_outlasts_the_session_s_own_name_and_the_state_s_word() {
 
 #[test]
 fn a_warning_outlasts_the_state_s_word_and_shortens_the_name() {
-    let mut unasked = pane(State::ReadyForReview);
-    unasked.unasked = true;
-    unasked.dir = Some("/w/oso/.claude/worktrees/pane".into());
-    for width in 24..80 {
-        let row = &rows(&unasked, width, true)[0];
-        assert!(row.contains("pane  unasked"), "{width}: {row:?}");
-        assert!(row.ends_with("5m"), "{width}: {row:?}");
-    }
-    // One of several, with a long name: the name is cut for it.
-    let mut long = entry(
-        1,
-        "chore-survey-review-lifecycle-hook",
-        State::Idle,
-        Instant::now(),
-    );
-    long.unasked = true;
-    for width in 30..60 {
-        let row = &rows(&long, width, false)[0];
-        assert!(
-            row.contains("unasked") && row.ends_with("5m"),
-            "{width}: {row:?}"
-        );
-        assert!(row.starts_with("   ○  chore-"), "{width}: {row:?}");
-    }
     // A session run outside oso says so in a space, and not by state or in `Other projects`,
     // where its heading or its directory does.
-    let mut outside = pane(State::Working);
+    let mut outside = pane(State::Stopped);
     outside.key = Key::External(4242);
-    assert!(rows(&outside, 44, true)[0].contains("pane  outside"));
+    for width in 24..80 {
+        let row = &rows(&outside, width, true)[0];
+        assert!(row.contains("pane  outside"), "{width}: {row:?}");
+        assert!(row.ends_with("5m"), "{width}: {row:?}");
+    }
+    // In a worktree of a long name: the name is cut for it.
+    let dir = "/w/oso/wt/chore-survey-review-lifecycle-hook";
+    let mut tree = super::tree::tests::tree();
+    tree.spaces[0].projects[0].worktrees[2].path = dir.into();
+    let mut list = List::default();
+    list.set_tree(tree);
+    let mut long = outside.clone();
+    long.dir = Some(dir.into());
+    let now = long.since + Duration::from_secs(300);
+    for width in 30..60 {
+        let rendered = list.render(std::slice::from_ref(&long), width, now);
+        let at = (rendered.lines.iter()).position(|l| *l == Line::Session(long.key));
+        let row = rendered.text.lines().nth(at.unwrap()).unwrap();
+        assert!(
+            row.contains("  outside") && row.ends_with("5m"),
+            "{width}: {row:?}"
+        );
+        assert!(row.contains("  chore-"), "{width}: {row:?}");
+    }
+    assert!(
+        !rows(&outside, 44, false)[0].contains("outside"),
+        "by state"
+    );
 }
 
 #[test]
 fn by_state_a_row_says_where_it_runs_and_that_it_is_pinned() {
     let mut pinned = entry(1, "fix", State::Idle, Instant::now());
     pinned.pinned = true;
-    pinned.unasked = true;
     let row = &rows(&pinned, 60, false)[0];
-    assert!(
-        row.starts_with("   ○  fix  unasked  oso  main  pinned "),
-        "{row:?}"
-    );
+    assert!(row.starts_with("   ○  fix  oso  main  pinned "), "{row:?}");
     // Its branch only where its name does not say it.
     pinned.branch = Some("worktree-fix".into());
     let row = &rows(&pinned, 60, false)[0];
-    assert!(
-        row.starts_with("   ○  fix  unasked  oso  pinned "),
-        "{row:?}"
-    );
+    assert!(row.starts_with("   ○  fix  oso  pinned "), "{row:?}");
 }
 
 #[test]
@@ -275,7 +267,6 @@ fn the_faces_of_the_text_are_those_of_its_rows() {
         .map(|n| {
             let mut entry = entry(n, &format!("修正-{n}"), states[n as usize % 5], t);
             entry.recap = "Bash".into();
-            entry.unasked = n % 3 == 0;
             entry.remote = n % 4 == 0;
             entry
         })
@@ -370,24 +361,31 @@ fn a_native_session_at_work_says_what_it_does_before_its_age() {
 }
 
 /// Whatever it does, or nothing, what is left of the word's place is the same at every width:
-/// its name, its own name, its branch and a pull request, whole or cut, or the place is given up.
+/// its name, a pull request and a warning, whole or cut, or the place is given up.
 #[test]
 fn what_a_session_does_moves_nothing_on_its_row() {
+    let dir = "/w/oso/wt/chore-survey-lifecycle-hook";
     let mut tree = super::tree::tests::tree();
-    tree.spaces[0].projects[0].worktrees[2].path = "/w/oso/wt/chore-survey-lifecycle-hook".into();
+    tree.spaces[0].projects[0].worktrees[2].path = dir.into();
     tree.spaces[0].projects[0].worktrees[2].pull = Some("PR #7 ✓".into());
     let mut list = List::default();
     list.set_tree(tree);
+    // Where one nested under it waits, folded, its row warns of it.
+    list.fold(&Line::Session(at_work("").key));
     let mut given_up = 0;
-    for unasked in [false, true] {
+    for warned in [false, true] {
         for width in 24..90 {
             let row = |does: &str| {
-                let mut entry = at_work(does);
-                entry.name = "survey".into();
-                entry.unasked = unasked;
-                entry.dir = Some("/w/oso/wt/chore-survey-lifecycle-hook".into());
-                let now = entry.since + Duration::from_secs(300);
-                let rendered = list.render(std::slice::from_ref(&entry), width, now);
+                let mut top = at_work(does);
+                top.name = "survey".into();
+                top.dir = Some(dir.into());
+                let mut waits = entry(9, "survey-check", ASK, top.since);
+                waits.dir = top.dir.clone();
+                waits.parent = Some(top.key);
+                let now = top.since + Duration::from_secs(300);
+                let entries = if warned { vec![top, waits] } else { vec![top] };
+                let entry = &entries[0];
+                let rendered = list.render(&entries, width, now);
                 let at = (rendered.lines.iter()).position(|l| *l == Line::Session(entry.key));
                 rendered.text.lines().nth(at.unwrap()).unwrap().to_owned()
             };
@@ -416,7 +414,7 @@ fn what_a_session_does_moves_nothing_on_its_row() {
 }
 
 /// A pull request outlasts the word, as its mark says the session works; the session's own name
-/// does not.
+/// and the branch are not said (ADR 0140, as amended).
 #[test]
 fn a_pull_request_outlasts_what_the_session_does() {
     let mut working = at_work("Edit");
@@ -433,10 +431,7 @@ fn a_pull_request_outlasts_what_the_session_does() {
             .unwrap();
         row.split_whitespace().skip(1).collect::<Vec<_>>().join(" ")
     };
-    assert_eq!(
-        said(80),
-        "pane PR #7 landed pane-work feature/pane Edit · 5m"
-    );
+    assert_eq!(said(80), "pane PR #7 landed Edit · 5m");
     assert_eq!(said(44), "pane PR #7 landed Edit · 5m");
     assert_eq!(said(38), "pane PR #7 landed 5m");
 }

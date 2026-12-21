@@ -89,7 +89,7 @@ fn sleeper() -> oso_platform::process::Child {
 /// The external session in worktree `side`, on one row with it.
 fn shown_with_its_worktree(app: &mut App) {
     app.wait_for("the external session and its worktree", |state| {
-        has_row(state, "○  side  outside  helper") && !has_row(state, "▸  1 other worktree")
+        has_row(state, "○  side  outside") && !has_row(state, "▸  1 other worktree")
     });
 }
 

@@ -61,8 +61,6 @@ pub struct Entry {
     pub title: String,
     pub pinned: bool,
     pub archived: bool,
-    /// An agent started it without asking (ADR 0135).
-    pub unasked: bool,
     /// It may be connected to claude.ai (ADR 0181).
     pub remote: bool,
     /// Why its last resume was refused (ADR 0165), under it while it is stopped.
