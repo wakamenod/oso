@@ -107,6 +107,10 @@ pub(crate) struct PrFound {
     pub(crate) by_commit: bool,
     /// Its head commit (ADR 0167).
     pub(crate) head: Id,
+    /// Where no worktree holds the head: the one tied to its branch that does not, as a rebase
+    /// not pushed yet leaves it, whose file `RET` opens where it is the version under review
+    /// (ADR 0321, "A tied worktree's file").
+    pub(crate) tied: Option<PathBuf>,
 }
 
 /// What a resolve tells its caller while it waits.
@@ -229,8 +233,8 @@ pub(super) fn head_worktree_with(
     waits.go_on()?;
     Ok(match place(git, from, &sides, waits)? {
         PullPlace::At { path, .. } => HeadPlace::At(path),
-        PullPlace::Nowhere => HeadPlace::Nowhere,
-        PullPlace::NotHeld => HeadPlace::NotHeld,
+        PullPlace::Nowhere { .. } => HeadPlace::Nowhere,
+        PullPlace::NotHeld { .. } => HeadPlace::NotHeld,
         PullPlace::Several => HeadPlace::Several,
     })
 }
@@ -294,16 +298,20 @@ pub(super) fn resolve_with(
     }
     waits.go_on()?;
     let place = match sides.fork {
-        true => PullPlace::Nowhere,
+        true => PullPlace::Nowhere { tied: None },
         false => place(git, from, &sides, waits)?,
     };
-    let (worktree, here, by_commit) = match place {
+    let (worktree, here, by_commit) = match &place {
         PullPlace::At {
             path,
             here,
             by_commit,
-        } => (Some(path), here, by_commit),
+        } => (Some(path.clone()), *here, *by_commit),
         _ => (None, false, false),
+    };
+    let tied = match place {
+        PullPlace::Nowhere { tied } | PullPlace::NotHeld { tied } => tied,
+        PullPlace::At { .. } | PullPlace::Several => None,
     };
     let new = if here {
         New::WorkTree { untracked: true }
@@ -320,6 +328,7 @@ pub(super) fn resolve_with(
         head_checked_out: here,
         by_commit,
         head: sides.head.clone(),
+        tied,
     };
     Ok((
         Sides {

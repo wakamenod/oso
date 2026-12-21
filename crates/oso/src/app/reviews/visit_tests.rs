@@ -145,3 +145,14 @@ fn a_secret_open_buffer_of_either_name_of_a_file_is_found() {
     assert!(secret(&["/p/old.rs", "/p/a.rs"]));
     assert!(!secret(&[]));
 }
+
+#[test]
+fn ret_names_the_tied_worktree_by_its_directory_escaped() {
+    use std::path::Path;
+    assert_eq!(
+        super::plan::tied_said(Path::new("/trees/fix-tree"), 7),
+        "#7's version, in fix-tree: the worktree of its branch, which does not hold its head"
+    );
+    let said = super::plan::tied_said(Path::new("/trees/x\n\u{1b}[2J\u{202e}y"), 7);
+    assert!(!said.contains(['\n', '\u{1b}', '\u{202e}']), "{said:?}");
+}

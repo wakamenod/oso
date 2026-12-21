@@ -1,7 +1,7 @@
 # 0321. A review's source is its root
 
 - Status: Accepted (the author, 2026-12-18, through the space's orchestrator); "The head's worktree by
-  its commit, as amended" (2026-12-20)
+  its commit, as amended" (2026-12-20); "A tied worktree's file, as amended" (the author, 2026-12-21)
 - Date: 2026-12-18
 
 ## Context
@@ -237,3 +237,91 @@ worktree that holds the head.
   the base branch at the head; a main line as the head; a fork; a named branch behind; the same place
   from the main checkout and from the worktree; `*pr: #N*`'s message; and a flow where `r` opens on a
   worktree whose branch has another name.
+
+## A tied worktree's file, as amended (2026-12-21)
+
+A worktree whose branch was rebased, or amended, and not pushed yet holds the pull request's change,
+but its `HEAD` neither is nor holds the head commit, so none of the four above fits it: the review
+opens on the root it was asked from, as "None found" says, and shows the head's commit. On a main
+checkout on another branch, far behind, `RET` then showed nearly every file read-only, in a buffer no
+language server follows, where `M-.` said "M-. is undefined". The author, 2026-12-21, chose that
+`RET` open the tied worktree's file where it is the version under review, and that `M-.` and `M-?` in
+a read-only version say why they find nothing, and which key opens the file.
+
+### `RET` compares the tied worktree's file
+
+- **The review is unchanged:** its root, its two sides (the head's commit against where it left the
+  base), where its comments go and what `o` opens stay as "None found" has them. Only `RET` changes.
+- **The tied worktree** is the one worktree, other than the root, whose branch is tied to the head
+  branch and does not hold the head commit, the first of these kinds that has exactly one:
+  1. on a branch of the head branch's name, as rank 1 asks, but behind or rebased;
+  2. on a branch that goes to the head branch, as rank 2 asks;
+  3. on a branch the head commit was made on, as its reflog says, as rank 2 asks.
+
+  A kind with two or more names none, and the kinds after it are not asked. A main line's head is
+  tied by name only. A fork's has none. It is found by the same look as the four ranks, from the same
+  listing and the same reading of the branches, with no git run of its own.
+- **`RET` in such a review** compares the review's new side of the file with the tied worktree's
+  file, its open buffer's text, else the file read as the root's is read (from its top, following no
+  link, refused with a second name), in place of the root's:
+  - **The same text:** the tied worktree's file opens at the line, as a file buffer, so its language
+    server follows it as any file's of a trusted project does. The echo area says "#N's version, in
+    TREE: the worktree of its branch, which does not hold its head", `TREE` its directory's name,
+    escaped.
+  - **Not the same, no such file, or too large to compare:** the new side shows read-only, as B has
+    it. The root's file is not compared then.
+- **Its trust is not asked** for the comparison: reading a file runs nothing. Its file opens as any
+  file opens, and its project's language server starts only where that project is trusted.
+- **Secrets:** the open buffer of the tied worktree's file is one more that must hold no secrets,
+  before the jump is asked and when its answer comes, as the root's are.
+- **The slot** may show the tied worktree's file once `RET` opened it, as what a jump puts there is
+  the person's (C). Put back from memory, it is a file outside the review's root and is not shown
+  again, as C says.
+
+### `M-.` and `M-?` in a read-only version
+
+- **A version of a file shown read-only,** a buffer of oso's own highlighted as its language's mode
+  says (a review's side, a blame's file at a commit), keeps `M-.` and `M-?` in a keymap of their
+  own, above its mode's: `lsp-find-definition` and `lsp-find-references`, which ask the host as
+  anywhere else. No other key of the `lsp` layer is bound there, so `M-,` stays `previous-buffer`.
+- **The host answers,** as no server follows such a buffer: in a review's side, "This is pull
+  request #N's version of PATH, read-only, which no language server follows · o in the review
+  opens the checkout's file" (for the old side, "the old side of PATH in SCOPE"); elsewhere, "No
+  language server follows this buffer", as `M-x lsp-find-definition` said there before.
+- **A version past the size the syntax worker highlights** is not highlighted, so it keeps no such
+  keys: `M-.` there is undefined, as before.
+
+### Public items
+
+None. The tied worktree is a field of the tip crate's `PrFound`, and the keymap is the tip crate's.
+
+### Changes to accepted ADRs
+
+- **This ADR, "Decision":** "A file oso opens for the review is a file of that root" holds but for
+  `RET` in a review whose head no worktree holds, which may open the tied worktree's file.
+- **This ADR, A, "None found":** "B then holds: `RET` shows #N's version read-only wherever the
+  checkout's file is another": the file compared is the tied worktree's where there is one.
+- **[ADR 0138](0138-language-servers.md), "Keys in buffers a server follows":** `M-.` and `M-?` are
+  also bound in a read-only version of a file, which no server follows, so that they say why.
+
+### Alternatives
+
+- **Count the tied worktree as the head's, and open the review on it:** its work tree is the head
+  rebased onto a newer base, so the review would show the base's newer changes as the pull
+  request's, and its new side would no longer be the head's.
+- **Find a worktree whose tree is the head's tree:** a rebase onto a moved base changes the tree, so
+  none would be found.
+- **Check out the head in a new worktree** when none holds it: always the right version, but it
+  writes a work tree, needs that tree trusted and its server's first index; not chosen.
+- **A language server over a copy of the read-only version,** or **`M-.` sent through the root's
+  file:** one file has no project around it, and the root's project is another version.
+
+### Tests
+
+- The look: a branch of the head's name behind, a branch that goes to the head branch amended, a
+  branch rebased that made the head, and two that made it, which name none.
+- The jump: a jump that names a tree reads its file, not the root's, and one it cannot open gives
+  the side.
+- The keys: `M-.` and `M-?` ask in a review's side, and nothing in a buffer of oso's own of no
+  language.
+- The words `RET` says, escaped.

@@ -205,7 +205,7 @@ pub(crate) enum Report {
     /// A request failed; the message says why, with no file's text.
     Failed { asked: Asked, why: String },
     /// What `gh` said of the pull request reviewed, before its listing (step 12b).
-    PrFound(pr::PrFound),
+    PrFound(Box<pr::PrFound>),
     /// A fetch of pull request `number`'s commits from `remote` starts (step 12b).
     Fetching { number: u64, remote: String },
     /// Where the jump with the host's ticket landed, or why it could not.

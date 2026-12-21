@@ -100,6 +100,7 @@ fn carry_jump(path: &[u8], new: &[u8], line: u32, now: Option<Rope>) -> Jump {
             or_side: false,
             only_same: false,
         },
+        tree: None,
     }
 }
 
@@ -222,6 +223,38 @@ fn where_only_the_same_text_will_do_a_file_of_another_version_gives_the_side() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
+/// A jump that names another work tree reads its file, not the repository's (ADR 0321, "A tied
+/// worktree's file"), and one it cannot open is no version it can tell is the same.
+#[test]
+fn a_jump_that_names_a_tree_reads_its_file_in_place_of_the_repository_s() {
+    let dir = scratch_dir("jump-tree");
+    let root = dir.as_path().join("root");
+    let tied = dir.as_path().join("tied");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::create_dir_all(&tied).unwrap();
+    std::fs::write(root.join("a.rs"), b"line 1\nline 2 behind\nline 3\n").unwrap();
+    std::fs::write(tied.join("a.rs"), lines(3)).unwrap();
+    let only_same = |tree: Option<std::path::PathBuf>| {
+        let mut jump = carry_jump(b"a.rs", &lines(3), 2, None);
+        if let Ask::Carry { only_same, .. } = &mut jump.ask {
+            *only_same = true;
+        }
+        jump.tree = tree;
+        super::answer_at(Some(&root), jump).landed
+    };
+    assert!(matches!(only_same(None), Ok(Landed::Side(_))));
+    assert!(matches!(
+        only_same(Some(tied.clone())),
+        Ok(Landed::Line {
+            line: 2,
+            carried: Carried::Same
+        })
+    ));
+    let gone = dir.as_path().join("gone");
+    assert!(matches!(only_same(Some(gone)), Ok(Landed::Side(_))));
+    std::fs::remove_dir_all(dir.as_path()).unwrap();
+}
+
 #[test]
 fn a_side_is_built_whole_with_its_invalid_bytes_kept() {
     let jump = Jump {
@@ -229,6 +262,7 @@ fn a_side_is_built_whole_with_its_invalid_bytes_kept() {
         ask: Ask::Side {
             bytes: Arc::from(&b"fn a() {}\n\xff\n"[..]),
         },
+        tree: None,
     };
     let Ok(Landed::Side(text)) = answer(jump, None).landed else {
         panic!("a side's text");

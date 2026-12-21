@@ -113,6 +113,9 @@ pub(super) struct Keymaps {
     /// smerge-mode's keys, alone and over the `lsp` layer's, in a buffer that shows its
     /// conflicts (ADR 0335).
     pub(super) smerge: [Keymap; 2],
+    /// `M-.` and `M-?` in a version of a file shown read-only, as a review's side, which no
+    /// server follows, so that they say why (ADR 0321).
+    pub(super) version: Keymap,
     /// Every major mode's keymap.
     modes: Modes,
     /// What `session-help` says: session mode's keys, from its keymap (ADR 0132).
@@ -127,6 +130,7 @@ impl Keymaps {
         let [minibuffer, question, completing, draft, date] = bindings::prompt_keymaps(registry);
         let modes = Modes::new(registry);
         let (popup, [popup_commands, popup_own]) = bindings::popup_keymap(registry);
+        let [lsp, version] = bindings::lsp_keymaps(registry);
         Self {
             global,
             user: Keymap::new(),
@@ -166,8 +170,9 @@ impl Keymaps {
             modes,
             user_session: Keymap::new(),
             copy_session: bindings::agent_sessions::copy_session_keymap(registry),
-            lsp: bindings::lsp_keymap(registry),
+            lsp,
             smerge: bindings::smerge_keymaps(registry),
+            version,
         }
     }
 
@@ -211,6 +216,7 @@ impl Keymaps {
             copy_session,
             lsp,
             smerge: [smerge, smerge_lsp],
+            version,
             modes,
             session_help: _,
         } = self;
@@ -243,6 +249,7 @@ impl Keymaps {
             lsp,
             smerge,
             smerge_lsp,
+            version,
         ]
         .into_iter()
         .chain(modes.all())
@@ -268,6 +275,8 @@ impl Keymaps {
         } else if editor.current().1.smerge() {
             // smerge-mode's keys over the `lsp` layer's where both are on (ADR 0335).
             &self.smerge[usize::from(lsp_on(editor.current().1))]
+        } else if is_version(editor.current().1) {
+            &self.version
         } else {
             &self.lsp
         };
@@ -379,7 +388,7 @@ impl Keymaps {
         let minor_on = if buffer.hosts_session() {
             !self.user_session.is_empty()
         } else {
-            copy_float || copy_of_session(editor) || lsp_on(buffer) || buffer.smerge()
+            copy_float || copy_of_session(editor) || minor_mode_on(buffer)
         };
         let minor_len = usize::from(minor_on && editor.prompt().is_none());
         let minor: &[&Keymap] = match prefix {
@@ -508,6 +517,18 @@ pub(super) fn float_keeps_unbound(editor: &Editor) -> bool {
         && (editor.buffer_float())
             .and_then(|id| editor.buffer(id))
             .is_some_and(|buffer| buffer.mode() == oso_core::buffer::Mode::Questions)
+}
+
+/// Whether a minor mode's keys are on in `buffer`, which hosts no session: the `lsp` layer's,
+/// smerge-mode's, or a read-only version's.
+fn minor_mode_on(buffer: &Buffer) -> bool {
+    lsp_on(buffer) || buffer.smerge() || is_version(buffer)
+}
+
+/// Whether `buffer` is a version of a file shown read-only, as a review's side is: a buffer of
+/// oso's own highlighted as its language's mode says, which no server follows (ADR 0321).
+fn is_version(buffer: &Buffer) -> bool {
+    buffer.is_internal() && buffer.can_highlight()
 }
 
 /// Whether the `lsp` layer is on in `buffer`: a server follows it, open with it, as the

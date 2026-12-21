@@ -19,6 +19,9 @@
 //! - Where the review's new side is not the work tree, `RET` lands in the file only when its
 //!   text now is the new side, byte for byte; else, and when the file cannot be compared, the
 //!   new side is built as a buffer's text, the version under review (ADR 0321).
+//! - A jump may name another work tree to read in place of the repository's: the worktree tied
+//!   to a pull request's head branch that does not hold its head (ADR 0321, "A tied worktree's
+//!   file"). It is read as the repository's would be.
 //! - Nothing here logs a file's text.
 
 use std::fmt;
@@ -41,6 +44,8 @@ pub(crate) const DEADLINE: Duration = Duration::from_secs(1);
 pub(crate) struct Jump {
     pub(crate) ticket: u64,
     pub(crate) ask: Ask,
+    /// The work tree whose file is read in place of the repository's, if not that one.
+    pub(crate) tree: Option<std::path::PathBuf>,
 }
 
 /// What a jump asks for.
@@ -106,11 +111,13 @@ pub(crate) enum Carried {
     Not(&'static str),
 }
 
-/// Answers `jump` with the work tree at `top`, as a failed jump if it panics, so that each jump
-/// asked is answered by its ticket and a request that took it between its files goes on.
+/// Answers `jump` with the work tree at `top`, or the one the jump names, as a failed jump if it
+/// panics, so that each jump asked is answered by its ticket and a request that took it between
+/// its files goes on.
 pub(super) fn answer_at(top: Option<&std::path::Path>, jump: Jump) -> Jumped {
     let ticket = jump.ticket;
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let top = jump.tree.as_deref().or(top);
         let top = top.and_then(|top| Directory::open(top).ok());
         answer(jump, top.as_ref())
     }))

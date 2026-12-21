@@ -368,7 +368,7 @@ impl Reader {
         self.pr_sides = Some((*number, sides.clone()));
         let head = found.head.clone();
         let checked_out = found.head_checked_out;
-        if !out(Report::PrFound(found)) {
+        if !out(Report::PrFound(Box::new(found))) {
             return Err(ScopeError::Stopped);
         }
         // Its commits, read from this clone now that it holds them (ADR 0167).

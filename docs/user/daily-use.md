@@ -1079,7 +1079,7 @@ In a review buffer:
 
 | Key | What it does |
 |---|---|
-| `RET` | Its line in the file as it is now; where the review is of a commit, a range, the staged changes or a pull request not checked out here, the file only if it is the version under review, else that version, read-only |
+| `RET` | Its line in the file as it is now; where the review is of a commit, a range, the staged changes or a pull request not checked out here, the file only if it is the version under review, else that version, read-only. For a pull request whose head no worktree holds, as after a rebase not pushed yet, the file compared is that of the worktree of its branch, where its language server works. In a read-only version, `M-.` and `M-?` say which version it is and that `o` opens the checkout's file |
 | `o` | Its line in the checkout's file now, whatever its version |
 | `M-RET` | Its line as the review read it, read-only |
 | `C-u RET` | The old side, read-only |

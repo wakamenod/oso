@@ -326,7 +326,10 @@ features beyond the browser (T11).
   git's own last line, never a server's own error or `remote:` text. The work tree stands for the pull request only when
   the commit checked out is or holds its head commit, whatever its branch is called (ADR 0321), so a
   branch behind it hides no pushed commit, and comments go to a worktree only under the same rule, and to the review's own
-  session after a failed refresh. The branch and title are escaped in the echo area, after the
+  session after a failed refresh. Where no worktree holds the head, `RET` compares the file of the
+  worktree tied to its branch, read as the root's is, from its top, following no link, with no git
+  run there, and opens it only where its text is the head's; its server starts only where its
+  project is trusted (ADR 0321, "A tied worktree's file"). The branch and title are escaped in the echo area, after the
   fixed words.
 - Pull requests (ADR 0127, step 5a) are read through `gh`, the person's: in a trusted project
   only, on a thread of the repository's own, `gh` run in the empty private directory, never in

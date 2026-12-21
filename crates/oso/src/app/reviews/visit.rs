@@ -5,6 +5,10 @@
 //! the version under review, else shows that version read-only, and `o` opens the checkout's
 //! file whatever its version (ADR 0321). The other two show a side as the review read it,
 //! read-only in a buffer of its own (Q4), built on that thread too and put in at O(1).
+//! In a review of a pull request whose head no worktree holds, `RET` compares the file of the
+//! worktree tied to its branch, as a rebase not pushed yet leaves one, in place of the root's,
+//! and opens that one where it is the version under review, so that its language server follows
+//! it (ADR 0321, "A tied worktree's file"). `o` stays the root's.
 //!
 //! Must not depend on: key presses or how a frame is drawn. Nothing here reads a file, diffs or
 //! builds a text: the review's thread does, and its answer comes by the jump's ticket.
@@ -28,7 +32,6 @@
 //!   in yet waits, as a comment does.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{Editor, ReviewId, VisitTo};
@@ -38,9 +41,9 @@ use oso_core::window::{Window, WindowId};
 
 use super::scope::scope_label;
 use crate::app::App;
-use crate::commands::review::{MAX_NAME, one_line, open_buffer_of, place_of};
-use crate::review::jump::{Ask, Carried, Jump, Jumped, Landed, across};
-use crate::review::{Content, Reading, Request, Scope, Status};
+use crate::commands::review::{MAX_NAME, one_line, open_buffer_of};
+use crate::review::jump::{Carried, Jump, Jumped, Landed};
+use crate::review::{Request, Scope};
 
 /// What the review says of a file that may hold secrets, which it opens nothing of (Q6).
 const WITHHELD: &str =
@@ -60,6 +63,10 @@ const NO_TEXT: &str =
 
 /// What the review says once its project is no longer trusted.
 const REVOKED: &str = "This project is no longer trusted: M-x trust-project, then g";
+
+mod plan;
+
+use plan::Plan;
 
 /// A jump asked of the review's thread, waiting for its answer.
 pub(super) struct Jumping {
@@ -106,6 +113,8 @@ enum To {
 struct FromCommit {
     /// What the echo area says of the file, when it is not the version under review.
     said: &'static str,
+    /// What it says of the file when it is that version: where it is, for a tied worktree's.
+    same: Option<String>,
     /// Where the new side goes when the checkout's file is not it, or there is none, and what
     /// the echo area then says.
     or_side: Option<(SideTo, &'static str)>,
@@ -169,7 +178,12 @@ impl App {
             return;
         };
         match self.plan_jump(index, path, (side, number), to) {
-            Ok((ask, to, guards)) => {
+            Ok(Plan {
+                ask,
+                to,
+                guards,
+                tree,
+            }) => {
                 let ticket = self.reviews.serial();
                 let window = self.editor.window().id();
                 self.reviews.open[index].jumping = Some(Jumping {
@@ -179,92 +193,29 @@ impl App {
                     guards,
                     then: None,
                 });
-                self.ask_review(index, Request::Jump(Jump { ticket, ask }));
+                self.ask_review(index, Request::Jump(Jump { ticket, ask, tree }));
             }
             Err(why) => self.editor.message(why),
         }
         self.request_redraw();
     }
 
-    /// What to ask the review's thread for the jump, and where its answer goes, or why there is
-    /// nowhere to go.
-    fn plan_jump(
-        &self,
-        index: usize,
-        path: &[u8],
-        (side, number): (Side, u32),
-        to: VisitTo,
-    ) -> Result<(Ask, To, Vec<PathBuf>), String> {
-        let running = &self.reviews.open[index];
-        if running.revoked {
-            return Err(REVOKED.into());
-        }
-        let reading = running
-            .decisions
-            .reading(path)
-            .ok_or("This file is being read: try in a moment")?;
-        let root = running.root.path();
-        if matches!(reading.content, Content::Withheld) || reading.entry.verdict(root).is_withheld()
-        {
-            return Err(WITHHELD.into());
-        }
-        let place =
-            place_of(root, path).ok_or("That file's name is not one this system can open")?;
-        let checked_out = (running.pr.as_ref()).is_some_and(|found| found.head_checked_out);
-        let work_tree = running.scope.new_side_is_work_tree(checked_out);
-        let source = matches!(to, VisitTo::Source | VisitTo::Checkout);
-        let guards = if source && work_tree {
-            Vec::new()
-        } else {
-            guards_of(reading, root, &place)
+    /// Why no language server follows `buffer`, if it shows a side of a file of a review: which
+    /// version of which file it is, and the key that opens the file (ADR 0321, "A tied
+    /// worktree's file").
+    pub(in crate::app) fn side_has_no_server(&self, buffer: BufferId) -> Option<String> {
+        let (path, side, scope) = (self.reviews.open.iter()).find_map(|running| {
+            let (path, side) = side_of(&running.sides, buffer)?;
+            Some((path, side, scope_label(&running.scope)))
+        })?;
+        let path = crate::vcs::agent::one_line(&String::from_utf8_lossy(&path), MAX_NAME);
+        let version = match side {
+            Side::New => format!("{scope}'s version of {path}"),
+            Side::Old => format!("the old side of {path} in {scope}"),
         };
-        if secret_buffer(&self.editor, &guards) {
-            return Err(WITHHELD.into());
-        }
-        let Content::Text {
-            shape, old, new, ..
-        } = &reading.content
-        else {
-            let (ask, to) = not_text(reading, place, to, work_tree)?;
-            return Ok((ask, to, guards));
-        };
-        // The reading the rows were laid out from: one read again since waits for its text.
-        let shown = (self.editor.review(running.id)).and_then(|model| model.file(path));
-        if !shown.is_some_and(|shown| Arc::ptr_eq(shown, shape)) {
-            return Err("This file is being read again: try in a moment".into());
-        }
-        let want = match to {
-            VisitTo::Source | VisitTo::Checkout => Side::New,
-            VisitTo::Side => side,
-            VisitTo::OldSide => Side::Old,
-        };
-        let line = if side == want {
-            number
-        } else {
-            across(shape.hunks(), side, number)
-        };
-        if let Some(why) = no_side(reading.entry.status, want, old) {
-            return Err(why.into());
-        }
-        let side_to = || SideTo {
-            name: side_name(path, want, &running.scope),
-            mode: side_mode(path, reading.entry.old_path.as_deref(), want),
-            path: path.into(),
-            side: want,
-            line,
-        };
-        if !source {
-            let bytes = Arc::clone(if want == Side::Old { old } else { new });
-            return Ok((Ask::Side { bytes }, To::Side(side_to()), guards));
-        }
-        let now = open_text(&self.editor, &place);
-        let (ask, to) = file_jump(
-            place,
-            (path, line),
-            (new, now),
-            (!work_tree).then(|| (side_to(), to)),
-        );
-        Ok((ask, to, guards))
+        Some(format!(
+            "This is {version}, read-only, which no language server follows \u{b7} o in the review opens the checkout's file"
+        ))
     }
 
     /// Puts in where the jump `jumped` landed, if it is the review's latest, the person is
@@ -366,6 +317,12 @@ impl App {
         (self.editor).request_visit_at(place.clone(), oso_core::load::UNASKED, line as usize, 0);
         self.serve_files_of(Some(&place));
         match (carried, commit) {
+            (
+                Carried::Same,
+                Some(FromCommit {
+                    same: Some(said), ..
+                }),
+            ) => self.editor.message(said),
             (Carried::Same, _) | (Carried::Kept, None) => {}
             (Carried::Kept, Some(commit)) => self.editor.message(commit.said),
             (Carried::Changed, _) => self.editor.message(format!(
@@ -443,18 +400,6 @@ impl App {
     }
 }
 
-/// The text of the open buffer of the file at `place`, an O(1) copy.
-fn open_text(editor: &Editor, place: &Path) -> Option<oso_core::rope::Rope> {
-    let buffer = editor.buffer(open_buffer_of(editor, place)?)?;
-    Some(buffer.text().clone())
-}
-
-/// The places of the file at `place` and of the one it came from, whose old side may show.
-fn guards_of(reading: &Reading, root: &Path, place: &Path) -> Vec<PathBuf> {
-    let before = (reading.entry.old_path.as_deref()).and_then(|old| place_of(root, old));
-    before.into_iter().chain([place.to_path_buf()]).collect()
-}
-
 /// Whether an open buffer of a file at one of `places` may hold secrets, so that nothing of it
 /// shows.
 fn secret_buffer(editor: &Editor, places: &[PathBuf]) -> bool {
@@ -491,95 +436,6 @@ pub(super) fn select_source_window(editor: &mut Editor, review: ReviewId) -> Res
     (editor.other_or_split_below(theirs, true))
         .map(|_| ())
         .map_err(|error| error.to_string())
-}
-
-/// Why a file of `status`, whose old side is `old`, has no side `want`, if it has none.
-fn no_side(status: Status, want: Side, old: &[u8]) -> Option<&'static str> {
-    match status {
-        Status::Deleted if want == Side::New => {
-            Some("Deleted in this review: C-u RET shows the old side")
-        }
-        Status::Added | Status::Copied if want == Side::Old && old.is_empty() => {
-            Some("Added in this review: it has no old side")
-        }
-        _ => None,
-    }
-}
-
-/// The jump to line `line` of the checkout's file at `place`, of the review's `path`, whose new
-/// side is `new` and whose open buffer's text is `now`. With `side`, a review whose new side is
-/// not the work tree: the side to show where the file is not that version or none, and what
-/// was asked, as `RET` lands in the file only where it is that version (ADR 0321).
-fn file_jump(
-    place: PathBuf,
-    (path, line): (&[u8], u32),
-    (new, now): (&Arc<[u8]>, Option<oso_core::rope::Rope>),
-    side: Option<(SideTo, VisitTo)>,
-) -> (Ask, To) {
-    let only_same = side.as_ref().is_some_and(|(_, to)| *to == VisitTo::Source);
-    let commit = side.map(|(side, _)| FromCommit {
-        said: CHECKOUT,
-        or_side: Some((
-            side,
-            if only_same {
-                UNDER_REVIEW
-            } else {
-                "Not in this checkout now: the side as the review read it, read-only"
-            },
-        )),
-    });
-    let ask = Ask::Carry {
-        path: path.into(),
-        new: Arc::clone(new),
-        line,
-        now,
-        or_side: commit.is_some(),
-        only_same,
-    };
-    let to = To::File {
-        place,
-        line,
-        commit,
-    };
-    (ask, to)
-}
-
-/// Where a jump `to` a file the review shows no text of goes: the checkout's file, as "too
-/// large to show: `RET` opens it" says, once the review's thread looked at it as a carry reads
-/// one; nowhere for a side the review did not read, nor for `RET` where the review's new side is
-/// not the `work_tree`, as no version under review shows (ADR 0321).
-fn not_text(
-    reading: &Reading,
-    place: PathBuf,
-    to: VisitTo,
-    work_tree: bool,
-) -> Result<(Ask, To), String> {
-    match to {
-        VisitTo::Side | VisitTo::OldSide => {
-            return Err("The review read no text of this file to show".into());
-        }
-        VisitTo::Source if !work_tree => return Err(NO_TEXT.into()),
-        VisitTo::Source | VisitTo::Checkout => {}
-    }
-    let said = (!work_tree).then_some(CHECKOUT);
-    match reading.content {
-        Content::Submodule => Err("A submodule: nothing to open".into()),
-        _ if reading.entry.status == Status::Deleted => {
-            Err("Deleted in this review: nothing to open".into())
-        }
-        _ => {
-            let path = reading.entry.path.clone();
-            let to = To::File {
-                place,
-                line: 1,
-                commit: said.map(|said| FromCommit {
-                    said,
-                    or_side: None,
-                }),
-            };
-            Ok((Ask::Look { path }, to))
-        }
-    }
 }
 
 impl std::fmt::Debug for Jumping {

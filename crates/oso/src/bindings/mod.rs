@@ -422,9 +422,10 @@ pub fn worktree_keymaps(registry: &Registry) -> [Keymap; 2] {
 }
 
 /// The `lsp` minor mode's keymap, above the major mode's in a buffer a language server follows
-/// (ADR 0138). Empty for a registry without its commands, as in tests that bring their own.
-pub fn lsp_keymap(registry: &Registry) -> Keymap {
-    Keymap::from_table(registry, lsp::LSP).unwrap_or_default()
+/// (ADR 0138), and the `M-.` and `M-?` of a version of a file shown read-only (ADR 0321). Empty
+/// for a registry without their commands, as in tests that bring their own.
+pub fn lsp_keymaps(registry: &Registry) -> [Keymap; 2] {
+    [lsp::LSP, lsp::VERSION].map(|table| Keymap::from_table(registry, table).unwrap_or_default())
 }
 
 /// The completion popup's keymap while it is open (ADR 0138, step 9; ADR 0236), the commands
