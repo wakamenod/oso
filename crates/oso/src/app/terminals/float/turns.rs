@@ -40,12 +40,15 @@ impl App {
                 self.terminals.map.selected(next, split);
                 let side = self.float_side();
                 self.terminals.float_last.insert(side, next);
+                self.choose_ascii_for_terminal();
             }
             _ => {
                 if shown {
                     self.editor.close_buffer_float();
                 }
-                self.show_float(next);
+                if self.show_float(next).is_some() {
+                    self.choose_ascii_for_terminal();
+                }
             }
         }
     }

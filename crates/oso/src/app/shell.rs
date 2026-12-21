@@ -247,6 +247,9 @@ impl Window {
     /// chooses one (ADR 0106).
     pub(super) fn set_ascii_input(&self, _wanted: bool) {}
 
+    /// A terminal opened. Only oso's own window layer chooses a source (ADR 0336).
+    pub(super) fn choose_ascii_input(&self) {}
+
     /// Secure input is not this layer's (ADR 0073), so the dev socket reports none.
     #[cfg(feature = "dev")]
     pub(super) fn secure_input(&self) -> Option<(bool, bool, bool)> {

@@ -1391,6 +1391,7 @@ pub fn oso_platform::window::Window::child_input(&self) -> core::option::Option<
 pub fn oso_platform::window::Window::child_wheeled(&self) -> core::option::Option<std::time::Instant>
 pub fn oso_platform::window::Window::focus_oso(&self)
 impl oso_platform::window::Window
+pub fn oso_platform::window::Window::choose_ascii_input(&self)
 pub fn oso_platform::window::Window::discard_composition(&self)
 pub fn oso_platform::window::Window::frame_presented(&self, core::time::Duration)
 pub fn oso_platform::window::Window::ime_excerpt_extent(&self) -> core::option::Option<(usize, usize)>

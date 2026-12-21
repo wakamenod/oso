@@ -302,6 +302,19 @@ impl App {
         self.ime.japanese = self.ime.japanese.filter(|&noted| now == Some(noted));
     }
 
+    /// The person opened a terminal, which is selected now: the window chooses an ASCII input
+    /// source and keeps it, giving back none a prompt closed in the same event held (ADR 0336).
+    /// Not in a buffer that may hold secrets, as a shell shown again may read a password.
+    pub(super) fn choose_ascii_for_terminal(&self) {
+        let buffer = self.editor.current().1;
+        if buffer.is_terminal()
+            && !buffer.is_secret()
+            && let Some(view) = &self.view
+        {
+            view.window.choose_ascii_input();
+        }
+    }
+
     /// What follows the input source now: the selected prompt, if it does, or isearch, but in a
     /// buffer that may hold secrets, where it takes no Japanese (ADR 0158).
     fn reads(&self) -> Option<Reads> {

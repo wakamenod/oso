@@ -290,6 +290,11 @@ impl Window {
         self.0.set_ascii_input(wanted);
     }
 
+    /// A terminal opened: an ASCII-capable input source, kept (ADR 0336).
+    pub(super) fn choose_ascii_input(&self) {
+        self.0.choose_ascii_input();
+    }
+
     /// Whether secure input is wanted, held by the window, and on in the system, for the
     /// dev socket.
     #[cfg(feature = "dev")]

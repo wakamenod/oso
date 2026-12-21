@@ -1,6 +1,6 @@
 # 0106. The input source turns Japanese on in a file name's prompt
 
-- Status: Accepted, amended by 0113 and 0158
+- Status: Accepted, amended by 0113, 0158 and 0336
 - Date: 2026-11-11
 
 ## Context
@@ -45,6 +45,8 @@ through the coordinator and accepted this on 2026-11-11, through the coordinator
   `英数` does: Kotoeri's or Google's mode for Latin letters, so that `かな` goes back to kana as
   usual. When the prompt closes, oso gives the remembered source back, but only if the selected
   one is still the one oso chose: a source the person chose meanwhile, as with `かな`, stays.
+  When a terminal opens in the same event, nothing is given back
+  ([ADR 0336](0336-a-terminal-opens-with-ascii.md)).
   While oso is behind another app, the person's source is theirs: oso gives it back when it goes
   behind, chooses ASCII again when it comes to the front with the prompt still open, and gives
   it back when the app ends, and when the loop stops after a panic. Coming to the front, it

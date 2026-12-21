@@ -197,6 +197,8 @@ enum Request {
     AnswerQuit(bool),
     /// Whether the app wants the input source to type ASCII (ADR 0106).
     AsciiInput(bool),
+    /// A terminal opened: an ASCII-capable input source, with none to give back (ADR 0336).
+    KeepAscii,
     /// Whether the pointer's moves with no button held are reported (ADR 0120, step 4b-2).
     PointerMotion(bool),
     /// The areas the pointer takes a shape over (ADR 0298).
@@ -449,6 +451,10 @@ impl State {
             self.ask_ascii(wanted);
             return;
         }
+        if let Request::KeepAscii = request {
+            self.keep_ascii();
+            return;
+        }
         let Some((window, view, _)) = self.window.get() else {
             return;
         };
@@ -498,7 +504,7 @@ impl State {
             Request::Translucent(translucent) => appearance::set_translucent(window, translucent),
             Request::Dark(dark) => appearance::set_dark(self.mtm, dark),
             // Answered above, with or without a window.
-            Request::AnswerQuit(_) | Request::AsciiInput(_) => {}
+            Request::AnswerQuit(_) | Request::AsciiInput(_) | Request::KeepAscii => {}
         }
     }
 

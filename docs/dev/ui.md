@@ -1956,7 +1956,10 @@ step 3):
   for that prompt or search; `英数` turns it off again
   ([ADR 0106](adr/0106-the-input-source-turns-japanese-on-in-a-file-name-prompt.md),
   [ADR 0158](adr/0158-japanese-in-prompts-and-review-drafts.md)). A review comment's draft has
-  the IME on as a buffer does, with the input source left as it was. In isearch the preedit and
+  the IME on as a buffer does, with the input source left as it was. On macOS, `terminal` and
+  the floating terminals' keys switch the input source to ASCII when they show a shell, and
+  never switch it back; moving onto a terminal that is already open leaves it as it is
+  ([ADR 0336](adr/0336-a-terminal-opens-with-ascii.md)). In isearch the preedit and
   the candidates are on the search's line, after the string, in a read-only buffer too, and a
   composition is dropped if the search ends under it. The IME is
   also off while a prefix key (`C-x`) or a prefix argument (`C-u`, `M-5`) waits for the

@@ -579,7 +579,9 @@ A panicking command is caught at the command boundary
   system as `Event::InputSource`; a review comment's draft allows it at once, as a buffer does;
   neither while a buffer that may hold secrets is shown
   ([ADR 0106](adr/0106-the-input-source-turns-japanese-on-in-a-file-name-prompt.md),
-  [ADR 0158](adr/0158-japanese-in-prompts-and-review-drafts.md)). The kind of source the person types
+  [ADR 0158](adr/0158-japanese-in-prompts-and-review-drafts.md)); `terminal` and the floating
+  terminals' keys have it choose one and keep it when they show a shell
+  (`Window::choose_ascii_input`, [ADR 0336](adr/0336-a-terminal-opens-with-ascii.md)). The kind of source the person types
   with, oso's own switch apart, is `app/ime/source.rs`'s, for a native session's request
   ([ADR 0182](adr/0182-a-native-sessions-requests-in-its-conversation.md)). Turning
   off during a composition commits it first, where
