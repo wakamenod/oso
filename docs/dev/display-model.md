@@ -289,7 +289,8 @@ prefix, as an Org line's under `org-indent-mode` is
   each part of a logical line from where it starts to where the next row starts.
   A row that continues draws its text, and its indent if it has one, in the wrap's width and `↩`
   in the column after, where one space may hang; a provisional line, or a row wider than that,
-  draws to the edge with no mark. A range
+  draws to the edge with no `↩`. A row the window's edge cuts ends in `›` over its last cell, and
+  in a window moved sideways a row whose text is all to the left starts with `‹`. A range
   past a break fills to the row's text width. A preedit's line is laid out again
   with it in, as if inserted, and the view follows its caret
   ([ADR 0104](adr/0104-soft-wrap-drawn-in-view-rows.md)).

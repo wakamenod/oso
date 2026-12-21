@@ -1,6 +1,7 @@
 //! What a pane shows of a buffer: its screen rows, each from its own line's column, with the
-//! wrap mark on those that continue and the lines under their links, the cursor box's cells and a preedit's underlines on each
-//! row it takes (ADR 0069, ADR 0100, ADR 0104), its text faded where a server says it is
+//! wrap mark on those that continue, a mark on those its window's edges cut, and the lines under
+//! their links, the cursor box's cells and a preedit's underlines on each row it takes (ADR
+//! 0069, ADR 0100, ADR 0104), its text faded where a server says it is
 //! unnecessary (ADR 0138), and where a mark drawn as an image spills into a space (ADR 0231).
 //! Each row is drawn at the pixel top and height its screen gives it, and a scaled line's in
 //! its own cells, shaped and rasterized by the scaled text system (ADR 0246).
@@ -17,6 +18,7 @@ use super::bands::fills_cells;
 use super::bars;
 use super::boxes::{Line, line_under, row_lines};
 use super::boxes::{fill_cursor, outline_others};
+use super::cut::{covered_and_cut, draw_cut};
 use super::highlight::RowCells;
 use super::image_pane::draw_row_pictures;
 use super::labels::draw_labels;
@@ -268,7 +270,10 @@ pub(super) fn draw_text<G: GlyphSource>(
                 .map(|cells| cells.column as i64..(cells.column + cells.columns) as i64),
         });
         let tint = Tint::on(view, frame_row, plain.on(frame_row), draws.cursor_box);
-        let covered = Covered::on(view.labels, frame_row).and(bars::on(view.fills, frame_row));
+        // A mark where the window's edge cuts the row's line (ADR 0104, as amended).
+        let at = (row, screen, display, mark.is_some());
+        let on = (pane.region, frame_row);
+        let (covered, cut) = covered_and_cut(view, at, shaped_row, on, draws.cursor_box);
         let faces = (faces, covered, fade, tint);
         // Links' and struck text's lines as thick as the row's font's (ADR 0246).
         let on = (plain.on(frame_row), row_layout.metrics());
@@ -277,6 +282,7 @@ pub(super) fn draw_text<G: GlyphSource>(
         if !draws.row((&row_layout, index), shaped_row, faces, system, glyphs) {
             break;
         }
+        draw_cut(draws, (layout, at, index), cut, &mut *systems.base, glyphs);
     }
     draws.plain = plain;
     draws.faded = faded;

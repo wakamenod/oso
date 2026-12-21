@@ -704,7 +704,9 @@ null text system: the cursor is drawn on the grid, and no text. See
   the rows after a character typed in a wrapped line, which move along it, shape
   nothing again. A row that went to another line, after a line break or a deleted
   line, is shaped again. A row that continues ends with the wrap mark `↩`, a
-  piece of its own in `Face::WrapMark` ([ADR 0100](adr/0100-soft-wrap.md)).
+  piece of its own in `Face::WrapMark` ([ADR 0100](adr/0100-soft-wrap.md)). A
+  row the window's edge cuts gets `›` or `‹` in the same face, drawn after its
+  glyphs over one cell, and never shaped with it (`scene/cut.rs`, ADR 0104).
   Scrolling reshapes only rows that come into view, and a 10 MB line costs
   one screen. Only glyphs inside the pane become quads. Each pane has its own
   cache, by a `PaneId` that the caller gives it

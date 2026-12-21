@@ -7,8 +7,8 @@
 //!   glyphs, which come in rising columns, walk them once.
 //! - A label's keys are printable ASCII, one a cell, or the light shade, `░`, a review pane's
 //!   filler rows are drawn in (ADR 0199). Each is shaped once, alone, and kept until the font
-//!   changes, so a frame of labels shapes nothing. Anything else in a label's text draws no
-//!   glyph.
+//!   changes, so a frame of labels shapes nothing. The marks of a cut row, `›` and `‹`, are kept
+//!   so too (`cut`). Anything else in a label's text draws no glyph.
 //! - What the labels draw is held back while their layer is built ([`Over`]), and goes in a
 //!   layer of its own just in front of it, so no glyph of another row or pane paints over a
 //!   label.
@@ -19,7 +19,7 @@ use oso_core::frame::{CellRect, PixelRect};
 use oso_core::window::Screen;
 use oso_platform::text::{FontStyle, ShapedGlyph, TextSystem};
 
-use super::{Draws, GlyphSource, LayerDraw};
+use super::{Draws, GlyphSource, LayerDraw, cut};
 use crate::grid::{Grapheme, PlacedGlyph, Placer};
 use crate::pane::{Face, Pane, Span};
 use crate::shape::Rect;
@@ -34,16 +34,19 @@ const KEY_COUNT: usize = (KEYS.end - KEYS.start) as usize;
 /// The light shade a review pane's filler rows are drawn in (ADR 0199), kept after [`KEYS`].
 const SHADE: char = '\u{2591}';
 
-/// How many characters a label draws: [`KEYS`] and [`SHADE`].
-const DRAWN: usize = KEY_COUNT + 1;
+/// The marks of a cut row, kept after [`SHADE`].
+const CUT_MARKS: [char; 2] = [cut::ON, cut::BACK];
 
-/// The labels on one frame row, from the first that may still cover a glyph, and the columns a
-/// message's bar stands in (ADR 0327).
-pub(super) struct Covered<'a>(&'a [(CellRect, Span<'a>)], Range<i64>);
+/// How many characters are kept: [`KEYS`], [`SHADE`] and [`CUT_MARKS`].
+const DRAWN: usize = KEY_COUNT + 1 + CUT_MARKS.len();
+
+/// The labels on one frame row, from the first that may still cover a glyph, the columns a
+/// message's bar stands in (ADR 0327), and the cell a cut row's mark stands in (`cut`).
+pub(super) struct Covered<'a>(&'a [(CellRect, Span<'a>)], Range<i64>, Range<i64>);
 
 impl<'a> Covered<'a> {
     /// None: for text no label is drawn over.
-    pub(super) const NONE: Covered<'static> = Covered(&[], 0..0);
+    pub(super) const NONE: Covered<'static> = Covered(&[], 0..0, 0..0);
 
     /// The labels of `labels`, sorted by row, then column, that are on frame row `row`.
     pub(super) fn on(labels: &'a [(CellRect, Span<'a>)], row: i64) -> Self {
@@ -53,18 +56,26 @@ impl<'a> Covered<'a> {
         Self(
             &rest[..rest.partition_point(|(cells, _)| row_of(cells) <= row)],
             0..0,
+            0..0,
         )
     }
 
     /// And the row's columns `bar`, which a message's bar stands in.
     pub(super) fn and(self, bar: Range<i64>) -> Self {
-        Self(self.0, bar)
+        Self(self.0, bar, self.2)
     }
 
-    /// Whether a label or a bar covers any of the frame's columns `columns` on the row. Asked in
-    /// rising starts, as a row's glyphs come, so the labels left of them are done with.
+    /// And the row's columns `cut`, which a cut row's mark stands in.
+    pub(super) fn and_cut(self, cut: Range<i64>) -> Self {
+        Self(self.0, self.1, cut)
+    }
+
+    /// Whether a label, a bar or a cut row's mark covers any of the frame's columns `columns` on
+    /// the row. Asked in rising starts, as a row's glyphs come, so the labels left of them are
+    /// done with.
     pub(super) fn any(&mut self, columns: &Range<i64>) -> bool {
-        if columns.start < self.1.end && self.1.start < columns.end {
+        let meets = |range: &Range<i64>| columns.start < range.end && range.start < columns.end;
+        if meets(&self.1) || meets(&self.2) {
             return true;
         }
         let span = |cells: &CellRect| {
@@ -158,10 +169,12 @@ impl Keys {
         self.glyphs.clear();
     }
 
-    /// Where the glyphs of `key` are in `glyphs`, shaping it the first time, or `None` if it is
-    /// no key a label draws.
-    fn get(&mut self, system: &mut dyn TextSystem, key: char) -> Option<Range<usize>> {
-        let slot = if key == SHADE {
+    /// Where the glyphs of `key` are, for [`Keys::glyph`], shaping it the first time, or `None`
+    /// if it is no key kept.
+    pub(super) fn get(&mut self, system: &mut dyn TextSystem, key: char) -> Option<Range<usize>> {
+        let slot = if let Some(at) = CUT_MARKS.iter().position(|&mark| mark == key) {
+            KEY_COUNT + 1 + at
+        } else if key == SHADE {
             KEY_COUNT
         } else {
             let byte = u8::try_from(key).ok().filter(|byte| KEYS.contains(byte))?;
@@ -191,6 +204,11 @@ impl Keys {
         // At most a few glyphs for each of the few keys, so these never overflow.
         self.placed[slot] = Some((start as u32, end as u32));
         Some(start..end)
+    }
+
+    /// The glyph at `at`, one of what [`Keys::get`] gives, placed in column 0.
+    pub(super) fn glyph(&self, at: usize) -> PlacedGlyph {
+        self.glyphs[at]
     }
 }
 
@@ -242,7 +260,7 @@ pub(super) fn draw_labels<G: GlyphSource>(
                 let glyph = PlacedGlyph {
                     column: column - region.column,
                     face: span.face,
-                    ..draws.keys.glyphs[at]
+                    ..draws.keys.glyph(at)
                 };
                 let Some(entry) = glyphs.get(system, glyph.key) else {
                     continue;

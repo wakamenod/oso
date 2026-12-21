@@ -39,6 +39,7 @@ use crate::theme::Theme;
 mod bands;
 mod bars;
 mod boxes;
+mod cut;
 mod fills;
 mod grid_pane;
 mod highlight;
@@ -582,6 +583,8 @@ mod placed_tests;
 mod peek_tests;
 
 #[cfg(test)]
+mod cut_tests;
+#[cfg(test)]
 mod edge_tests;
 #[cfg(test)]
 mod inactive_tests;
@@ -749,7 +752,7 @@ mod tests {
 
     /// The quads' top-left corners, as `(row, column)` of the 10 x 20 px grid
     /// with a margin of 8 px. The fake glyph sits 1 px in and 4 px down.
-    fn quad_cells(scene: &Scene, quads: Range<u32>) -> Vec<(i32, i32)> {
+    pub(super) fn quad_cells(scene: &Scene, quads: Range<u32>) -> Vec<(i32, i32)> {
         scene.quads()[quads.start as usize..quads.end as usize]
             .iter()
             .map(|q| {
@@ -940,8 +943,12 @@ mod tests {
         let panes = [pane(0, rect(0, 0, 2, 4), 0, content)];
         let (mut scene, mut atlas) = (Scene::new(LIMITS, theme()), FakeAtlas::default());
         build(&mut scene, &panes, &mut atlas);
-        assert!(scene.quads().is_empty());
-        assert!(atlas.looked_up.is_empty());
+        // No text: only each row's `‹`, as all of its text is to the left (ADR 0104, as
+        // amended), and only its glyph looked up.
+        assert_eq!(quad_cells(&scene, 0..2), [(0, 0), (1, 0)]);
+        assert_eq!(scene.quads().len(), 2);
+        assert_eq!(atlas.looked_up.len(), 2);
+        assert_eq!(atlas.looked_up[0], atlas.looked_up[1]);
     }
 
     /// A review's bands go across a gutter's row: a span in a band's face fills its cells,
