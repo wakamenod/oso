@@ -209,6 +209,7 @@ impl Buffer {
         let highlights = self.highlighting.commit(self.revision, highlighting);
         let (group, evicted) = self.history.cross(staged.direction, crossed);
         self.note_crossing();
+        self.conflicts_crossed();
         Ok(Freed {
             group,
             evicted,

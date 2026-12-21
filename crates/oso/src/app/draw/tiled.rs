@@ -140,6 +140,8 @@ impl WindowCells {
         editor.gutter_into(id, screen, &mut self.gutter);
         numbers::bands_into(editor, (id, &self.review), &mut self.bands);
         editor.diagnostic_cells(id, screen, &mut self.diagnostics);
+        // A conflict's markers are faded, as unnecessary code is (ADR 0335).
+        (self.diagnostics.unnecessary).extend_from_slice(&self.review.markers);
         self.copy.fill((editor, terms), (id, screen));
         self.signs.clear();
         let signs = self.gutter.signs().iter();

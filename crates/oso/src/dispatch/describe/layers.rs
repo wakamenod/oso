@@ -158,12 +158,18 @@ impl Dispatcher {
     /// The head and the name of a keymap that is no major mode's.
     fn minor_names(&self, keymap: &Keymap) -> (&'static str, &'static str) {
         let k = &self.keymaps;
-        let named: [(&Keymap, &str, &str); 13] = [
+        let named: [(&Keymap, &str, &str); 15] = [
             (&k.global, "Global keys", "the global keymap"),
             (&k.prefix[0], "Prefix argument", "the prefix argument"),
             (&k.prefix[1], "Prefix argument", "the prefix argument"),
             (&k.begun, "Prefix argument", "the prefix argument"),
             (&k.lsp, "Minor mode lsp", "minor mode lsp"),
+            (&k.smerge[0], "Minor mode smerge", "minor mode smerge"),
+            (
+                &k.smerge[1],
+                "Minor modes smerge and lsp",
+                "minor modes smerge and lsp",
+            ),
             (
                 &k.user_session,
                 "Your session keys ([keys.session])",

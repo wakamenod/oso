@@ -102,7 +102,7 @@ impl App {
                 self.editor
                     .preview_read(previewed.generation, previewed.read);
             }
-            Report::Read(read) => self.show_conversation(read),
+            Report::Read(read) => self.show_conversation(*read),
         }
         self.request_redraw();
     }

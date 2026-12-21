@@ -22,6 +22,7 @@ mod clipboard;
 mod completion_history;
 mod completions;
 mod configuration;
+mod conflicts;
 #[cfg(feature = "dev")]
 mod control;
 mod copies;
@@ -161,6 +162,8 @@ pub struct App {
     jejeje: jejeje::Jejeje,
     /// `diff-goto-source`'s looks for a hunk's file (ADR 0334).
     diff_visits: diff_visits::DiffVisits,
+    /// The conflict scans under way (ADR 0335).
+    conflict_scans: conflicts::ConflictScans,
     /// The shell commands `M-!` and `M-&` run (ADR 0261).
     shells: shell_command::Shells,
     /// enghi's thread (ADR 0191).
@@ -361,6 +364,7 @@ impl App {
             dictations: dictation::Dictations::default(),
             jejeje: jejeje::Jejeje::default(),
             diff_visits: diff_visits::DiffVisits::default(),
+            conflict_scans: conflicts::ConflictScans::default(),
             shells: shell_command::Shells::default(),
             enghi: enghi::Enghi::default(),
             searcher: searches::Searcher::default(),

@@ -46,6 +46,8 @@ impl Buffer {
         });
         // No state of this text is on the disk, as far as this instance knows.
         self.saved = self.new_content();
+        // Its lines were not read for conflicts as it came (ADR 0335).
+        self.ask_conflict_scan();
         let FileFacts {
             info,
             baseline,

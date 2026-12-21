@@ -7,8 +7,10 @@
 //! A [`Builder`] runs on the loading thread: it decodes each piece, appends
 //! it to the rope and brings the display map along, so the UI thread never
 //! does O(n) work. [`Builder::snapshot`] is O(1) and is what the UI shows
-//! while the rest loads.
+//! while the rest loads. It reads each line's first bytes for conflict markers as it goes, so a
+//! file's conflicts are known when it is in, with no second pass (ADR 0335).
 
+use crate::conflict::{self, Conflict};
 use crate::decode::{Decoded, Decoder, FileInfo};
 use crate::display_map::{DisplayMap, TabWidth};
 use crate::rope::Rope;
@@ -48,6 +50,8 @@ pub struct LoadSnapshot {
     pub(crate) info: FileInfo,
     pub(crate) progress: Progress,
     pub(crate) done: bool,
+    /// The whole conflicts the text holds, once it is all in; empty before (ADR 0335).
+    pub(crate) conflicts: Vec<Conflict>,
 }
 
 impl LoadSnapshot {
@@ -77,6 +81,8 @@ pub struct Builder {
     decoded: Decoded,
     progress: Progress,
     done: bool,
+    /// The conflicts its lines hold, read as they come.
+    conflicts: conflict::Reader,
 }
 
 impl Builder {
@@ -91,6 +97,7 @@ impl Builder {
             decoded: Decoded::default(),
             progress: Progress { read: 0, total },
             done: false,
+            conflicts: conflict::Reader::new(),
         }
     }
 
@@ -109,6 +116,7 @@ impl Builder {
         if text.is_empty() {
             return;
         }
+        self.conflicts.push(text);
         let edit = self.text.push_str(text);
         self.display.sync(&self.text, &edit);
     }
@@ -118,6 +126,7 @@ impl Builder {
     pub fn finish(&mut self) {
         self.decoder.finish(&mut self.decoded);
         self.append();
+        self.conflicts.finish();
         self.done = true;
     }
 
@@ -126,6 +135,7 @@ impl Builder {
             return;
         }
         let base = self.text.len();
+        self.conflicts.push(&self.decoded.text);
         let edit = self.text.push_str(&self.decoded.text);
         if !self.decoded.invalid.is_empty() {
             self.display.extend_invalid(base, &self.decoded.invalid);
@@ -152,6 +162,11 @@ impl Builder {
             info: self.decoder.info(),
             progress: self.progress,
             done: self.done,
+            conflicts: if self.done {
+                self.conflicts.found().to_vec()
+            } else {
+                Vec::new()
+            },
         }
     }
 }

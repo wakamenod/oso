@@ -8,8 +8,8 @@ use oso_core::buffer::BufferId;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 use super::browser;
 use super::{
-    clipboard, dictation, diff_visits, enghi, images, jejeje, migemo, org, reviews, servers,
-    sessions, shell_command, syntax, terminals, vcs,
+    clipboard, conflicts, dictation, diff_visits, enghi, images, jejeje, migemo, org, reviews,
+    servers, sessions, shell_command, syntax, terminals, vcs,
 };
 #[cfg(feature = "dev")]
 use crate::dev;
@@ -56,6 +56,8 @@ pub enum UserEvent {
     DictationLog(Option<String>, u64),
     /// A look for the file a diff's hunk changes ended (ADR 0334).
     DiffVisit(diff_visits::Done),
+    /// A scan for a buffer's conflicts ended (ADR 0335).
+    ConflictScan(conflicts::Done),
     /// jejeje's thread looked for `je` or carried out a command's request (ADR 0191).
     Jejeje(jejeje::Done),
     /// A shell command's thread has output, a second gone, or its end (ADR 0261).

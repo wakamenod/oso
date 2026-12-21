@@ -446,6 +446,14 @@ pub fn oso_core::buffer::Buffer::waits(&self) -> oso_core::buffer::Starts
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::changed_on_disk(&self) -> bool
 impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::conflicts(&self) -> &[oso_core::conflict::Conflict]
+pub fn oso_core::buffer::Buffer::conflicts_scanned(&mut self, u64, alloc::vec::Vec<oso_core::conflict::Conflict>) -> bool
+pub fn oso_core::buffer::Buffer::prune_conflicts(&mut self) -> usize
+pub fn oso_core::buffer::Buffer::set_smerge(&mut self, bool)
+pub fn oso_core::buffer::Buffer::smerge(&self) -> bool
+pub fn oso_core::buffer::Buffer::take_conflict_scan(&mut self) -> core::option::Option<(oso_core::rope::Rope, u64)>
+pub fn oso_core::buffer::Buffer::wants_conflict_scan(&self) -> bool
+impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::copy_marks(&self) -> core::option::Option<&oso_core::buffer::CopyMarks>
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::diagnostics(&self) -> core::option::Option<&oso_core::diagnostic::Diagnostics>
@@ -1123,6 +1131,59 @@ impl core::marker::StructuralPartialEq for oso_core::complete::Query
 pub const oso_core::complete::ROWS: usize
 pub const oso_core::complete::WORD_GAP: &str
 pub fn oso_core::complete::typed_form(&std::path::Path, bool, core::option::Option<&std::path::Path>) -> alloc::string::String
+pub mod oso_core::conflict
+pub enum oso_core::conflict::Keep
+pub oso_core::conflict::Keep::All
+pub oso_core::conflict::Keep::Base
+pub oso_core::conflict::Keep::Lower
+pub oso_core::conflict::Keep::Upper
+impl oso_core::conflict::Keep
+pub fn oso_core::conflict::Keep::name(self) -> &'static str
+impl core::clone::Clone for oso_core::conflict::Keep
+pub fn oso_core::conflict::Keep::clone(&self) -> oso_core::conflict::Keep
+impl core::cmp::Eq for oso_core::conflict::Keep
+impl core::cmp::PartialEq for oso_core::conflict::Keep
+pub fn oso_core::conflict::Keep::eq(&self, &oso_core::conflict::Keep) -> bool
+impl core::fmt::Debug for oso_core::conflict::Keep
+pub fn oso_core::conflict::Keep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::conflict::Keep
+impl core::marker::StructuralPartialEq for oso_core::conflict::Keep
+pub struct oso_core::conflict::Conflict
+pub oso_core::conflict::Conflict::base: core::option::Option<usize>
+pub oso_core::conflict::Conflict::lower: usize
+pub oso_core::conflict::Conflict::middle: usize
+pub oso_core::conflict::Conflict::upper: usize
+impl core::clone::Clone for oso_core::conflict::Conflict
+pub fn oso_core::conflict::Conflict::clone(&self) -> oso_core::conflict::Conflict
+impl core::cmp::Eq for oso_core::conflict::Conflict
+impl core::cmp::PartialEq for oso_core::conflict::Conflict
+pub fn oso_core::conflict::Conflict::eq(&self, &oso_core::conflict::Conflict) -> bool
+impl core::fmt::Debug for oso_core::conflict::Conflict
+pub fn oso_core::conflict::Conflict::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::conflict::Conflict
+impl core::marker::StructuralPartialEq for oso_core::conflict::Conflict
+pub struct oso_core::conflict::Sides
+pub oso_core::conflict::Sides::base: core::option::Option<core::ops::range::Range<usize>>
+pub oso_core::conflict::Sides::lower: core::ops::range::Range<usize>
+pub oso_core::conflict::Sides::upper: core::ops::range::Range<usize>
+pub oso_core::conflict::Sides::whole: core::ops::range::Range<usize>
+impl core::clone::Clone for oso_core::conflict::Sides
+pub fn oso_core::conflict::Sides::clone(&self) -> oso_core::conflict::Sides
+impl core::cmp::Eq for oso_core::conflict::Sides
+impl core::cmp::PartialEq for oso_core::conflict::Sides
+pub fn oso_core::conflict::Sides::eq(&self, &oso_core::conflict::Sides) -> bool
+impl core::fmt::Debug for oso_core::conflict::Sides
+pub fn oso_core::conflict::Sides::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::conflict::Sides
+pub const oso_core::conflict::MARK: usize
+pub fn oso_core::conflict::at(&oso_core::rope::Rope, &[oso_core::conflict::Conflict], usize) -> core::option::Option<usize>
+pub fn oso_core::conflict::combined(&oso_core::rope::Rope, &oso_core::conflict::Conflict, &oso_core::conflict::Conflict) -> core::option::Option<alloc::string::String>
+pub fn oso_core::conflict::holds(&oso_core::rope::Rope, &oso_core::conflict::Conflict) -> bool
+pub fn oso_core::conflict::kept(&oso_core::rope::Rope, &oso_core::conflict::Conflict, oso_core::conflict::Keep) -> core::option::Option<alloc::string::String>
+pub fn oso_core::conflict::scan(&oso_core::rope::Rope) -> alloc::vec::Vec<oso_core::conflict::Conflict>
+pub fn oso_core::conflict::side_at(&oso_core::rope::Rope, &oso_core::conflict::Conflict, usize) -> core::option::Option<oso_core::conflict::Keep>
+pub fn oso_core::conflict::sides(&oso_core::rope::Rope, &oso_core::conflict::Conflict) -> oso_core::conflict::Sides
+pub fn oso_core::conflict::step(&oso_core::rope::Rope, &[oso_core::conflict::Conflict], usize, isize) -> (core::option::Option<usize>, bool)
 pub mod oso_core::date
 pub struct oso_core::date::Date
 impl oso_core::date::Date
@@ -6033,6 +6094,7 @@ pub oso_core::editor::ReviewCells::current_changed: alloc::vec::Vec<oso_core::fr
 pub oso_core::editor::ReviewCells::current_removed: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::fillers: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::headers: alloc::vec::Vec<oso_core::frame::CellRect>
+pub oso_core::editor::ReviewCells::markers: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::refine_added: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::refine_removed: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::removed: alloc::vec::Vec<oso_core::frame::CellRect>

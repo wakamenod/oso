@@ -324,8 +324,9 @@ pub(crate) fn unfocused_dim(alpha: f32) -> f32 {
 }
 
 /// `face`'s foreground faded toward the text's background in sRGB, [`FADED`] of the way or less,
-/// as far as keeps it at [`FADED_FLOOR`] on the background and the current line's band, in
-/// linear RGB (ADR 0138). A face already near its floor, such as a comment, fades less.
+/// as far as keeps it at [`FADED_FLOOR`] on the background, the current line's band and the
+/// headers' band, in linear RGB (ADR 0138, ADR 0335). A face already near its floor, such as a
+/// comment, fades less.
 fn faded(source: &Source, face: Face) -> [f32; 4] {
     let color = |name| (source.palette)(name);
     let ink = color((source.faces)(face).0);
@@ -338,7 +339,13 @@ fn faded(source: &Source, face: Face) -> [f32; 4] {
         let ([r, g, b], [pr, pg, pb]) = (ink.bytes(), paper.bytes());
         [mix(r, pr), mix(g, pg), mix(b, pb), ink.alpha]
     };
-    let papers = [paper, color((source.faces)(Face::CurrentLine).1)].map(Color::linear);
+    // The headers' band too: a conflict's markers are faded on it (ADR 0335).
+    let papers = [Face::CurrentLine, Face::DiffHunkHeader]
+        .map(|band| color((source.faces)(band).1))
+        .into_iter()
+        .chain([paper])
+        .map(Color::linear)
+        .collect::<Vec<_>>();
     let reads = |amount| {
         let faded = toward(amount);
         papers
@@ -2061,7 +2068,8 @@ pub(crate) mod tests {
     }
 
     /// Code a server says is unnecessary is faded, syntax colours kept, and stays read at 4.5:1
-    /// on the background and the current line's band (ADR 0138, the author's choice).
+    /// on the background and the current line's band (ADR 0138, the author's choice), and so
+    /// does a conflict's marker on the headers' band (ADR 0335).
     #[test]
     fn faded_text_is_read_on_the_background_and_the_band() {
         let read = [
@@ -2081,7 +2089,7 @@ pub(crate) mod tests {
         ];
         for theme in &themes() {
             for face in read {
-                for behind in [Face::Text, Face::CurrentLine] {
+                for behind in [Face::Text, Face::CurrentLine, Face::DiffHunkHeader] {
                     let paper = theme.background(behind);
                     let ratio = contrast(theme.faded(face), paper);
                     assert!(

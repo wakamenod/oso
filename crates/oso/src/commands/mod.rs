@@ -85,6 +85,7 @@ pub(crate) mod session;
 mod sexp;
 pub(crate) mod shell_command;
 pub mod side_question;
+mod smerge;
 pub(crate) mod terminal;
 mod text_motion;
 mod text_size;
@@ -241,6 +242,7 @@ const TABLES: &[&[Command]] = &[
     agent_sessions::SPACE_COMMANDS,
     agent_sessions::WAKE_COMMANDS,
     sexp::COMMANDS,
+    smerge::COMMANDS,
     terminal::COMMANDS,
     terminal::COPY_COMMANDS,
     terminal::FLOAT_COMMANDS,

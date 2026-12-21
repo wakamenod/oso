@@ -110,6 +110,9 @@ pub(super) struct Keymaps {
     /// The `lsp` minor mode's keys, above the major mode's in a buffer a language server
     /// follows (ADR 0138, Keys in buffers a server follows).
     pub(super) lsp: Keymap,
+    /// smerge-mode's keys, alone and over the `lsp` layer's, in a buffer that shows its
+    /// conflicts (ADR 0335).
+    pub(super) smerge: [Keymap; 2],
     /// Every major mode's keymap.
     modes: Modes,
     /// What `session-help` says: session mode's keys, from its keymap (ADR 0132).
@@ -164,6 +167,7 @@ impl Keymaps {
             user_session: Keymap::new(),
             copy_session: bindings::agent_sessions::copy_session_keymap(registry),
             lsp: bindings::lsp_keymap(registry),
+            smerge: bindings::smerge_keymaps(registry),
         }
     }
 
@@ -206,6 +210,7 @@ impl Keymaps {
             user_session,
             copy_session,
             lsp,
+            smerge: [smerge, smerge_lsp],
             modes,
             session_help: _,
         } = self;
@@ -236,6 +241,8 @@ impl Keymaps {
             user_session,
             copy_session,
             lsp,
+            smerge,
+            smerge_lsp,
         ]
         .into_iter()
         .chain(modes.all())
@@ -258,6 +265,9 @@ impl Keymaps {
             &self.terminal_float
         } else if copy_of_session(editor) {
             &self.copy_session
+        } else if editor.current().1.smerge() {
+            // smerge-mode's keys over the `lsp` layer's where both are on (ADR 0335).
+            &self.smerge[usize::from(lsp_on(editor.current().1))]
         } else {
             &self.lsp
         };
@@ -369,7 +379,7 @@ impl Keymaps {
         let minor_on = if buffer.hosts_session() {
             !self.user_session.is_empty()
         } else {
-            copy_float || copy_of_session(editor) || lsp_on(buffer)
+            copy_float || copy_of_session(editor) || lsp_on(buffer) || buffer.smerge()
         };
         let minor_len = usize::from(minor_on && editor.prompt().is_none());
         let minor: &[&Keymap] = match prefix {

@@ -1076,6 +1076,8 @@ mod tests {
 }
 
 #[cfg(test)]
+mod conflict_tests;
+#[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
 mod highlight_tests;
