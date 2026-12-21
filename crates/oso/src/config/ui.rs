@@ -1,7 +1,7 @@
 //! `[ui]`: how oso's own marks look: as images, the default, or as their characters (ADR
 //! 0231); how translucent the background is while the window is unfocused (ADR 0257); and
 //! whether windows are cards, the gap between them, and how far a window not in use is dimmed
-//! (ADR 0298); the text's size and line height (ADR 0324);
+//! (ADR 0298); the text's font (ADR 0337), size and line height (ADR 0324);
 //! where each window's status row goes (ADR 0300); and whether messages show on the echo row
 //! or as toasts (ADR 0301).
 //!
@@ -29,8 +29,11 @@ pub(crate) const PANE_GAPS: std::ops::RangeInclusive<u8> = 0..=16;
 /// What `line_height` takes, in hundredths: a multiple of the text's size (ADR 0324).
 pub(crate) const LINE_HEIGHTS: std::ops::RangeInclusive<u16> = 100..=200;
 
+/// The most families `[ui] font` names: the rest are reported and left out.
+pub(crate) const MOST_FAMILIES: usize = 16;
+
 /// `[ui]`: how oso's own marks look (ADR 0231), and the background while unfocused (ADR 0257).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ui {
     /// `marks`: `Some(true)` for `"images"`, the default, which draws `*Spaces*`' marks and
     /// spinner and a fold's `▼` as images; `Some(false)` for `"text"`, which draws their
@@ -48,6 +51,9 @@ pub struct Ui {
     pub pane_cards: Option<bool>,
     /// `pane_gap`: the gap between cards and around them, in points, within [`PANE_GAPS`].
     pub pane_gap: Option<u8>,
+    /// `font`: the families the frame's text is drawn in, tried in order before the default
+    /// ones (ADR 0337). A name or a list of names, each a family's, never a file's.
+    pub font: Option<Vec<String>>,
     /// `font_size`: the size of the frame's text, in tenths of a point, within [`TEXT_SIZES`].
     pub font_size: Option<u16>,
     /// `line_height`: a row's height as a multiple of the text's size, in hundredths, within
@@ -103,6 +109,7 @@ pub(super) fn ui(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Ui {
                     format!("[ui] pane_gap takes a whole number of points from {least} to {most}");
                 ui.pane_gap = whole_in(value, found, PANE_GAPS, &takes).or(ui.pane_gap);
             }
+            "font" => ui.font = families(value, found).or(ui.font.take()),
             "font_size" => {
                 let range = ("font_size", TEXT_SIZES, 10);
                 ui.font_size = parts(value, range, found).or(ui.font_size);
@@ -115,6 +122,40 @@ pub(super) fn ui(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Ui {
         }
     }
     ui
+}
+
+/// `[ui] font`'s value: a family's name, or a list of them, at most [`MOST_FAMILIES`]. What is
+/// not a name, an empty one and those past the most are reported and left out; `None` if no
+/// name is left.
+fn families(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<Vec<String>> {
+    const TAKES: &str = "[ui] font takes a font family's name, or a list of them";
+    let mut names = Vec::new();
+    let mut name = |value: &Spanned<DeValue<'_>>, found: &mut Found| match value.get_ref() {
+        DeValue::String(text) if !text.trim().is_empty() => {
+            if names.len() == MOST_FAMILIES {
+                found.at(
+                    value.span().start,
+                    format_args!("[ui] font takes at most {MOST_FAMILIES} families; left out"),
+                );
+            } else {
+                names.push(text.trim().to_owned());
+            }
+        }
+        DeValue::String(_) => found.at(value.span().start, format_args!("{TAKES}, not \"\"")),
+        other => {
+            let what = type_name(other);
+            found.at(value.span().start, format_args!("{TAKES}, not {what}"));
+        }
+    };
+    match value.get_ref() {
+        DeValue::Array(values) => {
+            for value in values {
+                name(value, found);
+            }
+        }
+        _ => name(value, found),
+    }
+    (!names.is_empty()).then_some(names)
 }
 
 /// `[ui] name`'s value, one of two words: `Some(true)` for the first, `Some(false)` for the

@@ -1,7 +1,8 @@
 //! The tests of `[ui]` in [`parse`](super::parse): `marks`' two values, and what is reported of
 //! a bad one (ADR 0231); `unfocused_translucency`'s range (ADR 0257) and `inactive_dim`'s
 //! (ADR 0298), `pane_cards`' switch and `pane_gap`'s points; `font_size`'s and `line_height`'s
-//! ranges (ADR 0324); `window_line`'s two values (ADR 0300); `messages`' two (ADR 0301).
+//! ranges (ADR 0324); `font`'s family or families (ADR 0337); `window_line`'s two values
+//! (ADR 0300); `messages`' two (ADR 0301).
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
 
@@ -216,7 +217,7 @@ fn ui_messages_are_echo_or_toast() {
 /// `[ui] font_size` and `line_height` as parsed from `lines`, with the problems reported.
 fn font(lines: &str) -> (Option<u16>, Option<u16>, Vec<String>) {
     let loaded = Fixture::new().parse(&format!("[ui]\n{lines}\n"));
-    let ui = loaded.settings.ui;
+    let ui = &loaded.settings.ui;
     (ui.font_size, ui.line_height, messages(&loaded))
 }
 
@@ -267,4 +268,61 @@ fn ui_font_size_and_line_height_out_of_range_are_clamped_and_another_type_ignore
             ]
         )
     );
+}
+
+/// `[ui] font` as parsed from `value`, with the problems reported.
+fn families_of(value: &str) -> (Option<Vec<String>>, Vec<String>) {
+    let f = Fixture::new();
+    let loaded = f.parse(&format!("[ui]\nfont = {value}\n"));
+    (loaded.settings.ui.font.clone(), messages(&loaded))
+}
+
+#[test]
+fn ui_font_takes_a_family_or_a_list_tried_in_order() {
+    let none: Vec<String> = Vec::new();
+    let names = |names: &[&str]| Some(names.iter().map(|&name| name.to_owned()).collect());
+    let f = Fixture::new();
+    assert_eq!(f.parse("[ui]\n").settings.ui.font, None, "the defaults");
+    assert_eq!(
+        families_of(r#""Go Mono Square UD""#),
+        (names(&["Go Mono Square UD"]), none.clone())
+    );
+    assert_eq!(
+        families_of(r#"[" Monaco ", "Menlo"]"#),
+        (names(&["Monaco", "Menlo"]), none)
+    );
+}
+
+#[test]
+fn ui_font_reports_what_is_no_name_and_keeps_the_rest() {
+    let (got, said) = families_of(r#"["Monaco", 12, "", ["Menlo"]]"#);
+    assert_eq!(got, Some(vec!["Monaco".to_owned()]));
+    assert_eq!(
+        said,
+        [
+            "2:19: [ui] font takes a font family's name, or a list of them, not a number",
+            r#"2:23: [ui] font takes a font family's name, or a list of them, not """#,
+            "2:27: [ui] font takes a font family's name, or a list of them, not a list",
+        ]
+    );
+    let (got, said) = families_of("true");
+    assert_eq!(got, None);
+    assert_eq!(
+        said,
+        ["2:8: [ui] font takes a font family's name, or a list of them, not true or false"]
+    );
+    assert_eq!(
+        families_of("[]"),
+        (None, Vec::new()),
+        "an empty list is the defaults"
+    );
+}
+
+#[test]
+fn ui_font_takes_at_most_16_families() {
+    let names: Vec<String> = (0..18).map(|i| format!(r#""F{i}""#)).collect();
+    let (got, said) = families_of(&format!("[{}]", names.join(", ")));
+    assert_eq!(got.map(|names| names.len()), Some(16));
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said[0].ends_with("[ui] font takes at most 16 families; left out"));
 }

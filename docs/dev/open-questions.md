@@ -365,9 +365,11 @@ item notes when it must be settled.
   so a shaper cluster crossing a boundary between text and a label is cut to its
   first cell, and the next grapheme's cell stays empty. Menlo forms no such
   cluster: no ASCII pair across such a boundary shaped as one. SF Mono has not
-  been checked. Shape labels apart from the text around them, or otherwise keep
-  them out of shaping context, before fonts become configurable
-  ([ADR 0052](adr/0052-glyphs-stay-in-their-cells.md)).
+  been checked. Fonts are configurable now
+  ([ADR 0337](adr/0337-the-font-is-a-setting.md)), which records this as a known
+  limit: a configured font with programming ligatures may form such a cluster.
+  Shape labels apart from the text around them, or otherwise keep them out of
+  shaping context ([ADR 0052](adr/0052-glyphs-stay-in-their-cells.md)).
 
 - User-defined secret patterns ([ADR 0028](adr/0028-secrets-handling.md)) need the
   resolved paths kept, or resolving again, so config reload can judge open buffers

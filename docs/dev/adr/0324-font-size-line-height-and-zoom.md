@@ -1,6 +1,7 @@
 # 0324. Font size, line height and zoom
 
-- Status: Accepted (the author, 2026-12-19, through the orchestrator)
+- Status: Accepted (the author, 2026-12-19, through the orchestrator), amended by 0337 (the
+  families are a setting)
 - Date: 2026-12-19
 
 ## Context
