@@ -1,6 +1,7 @@
 //! What the app keeps of agent sessions for ADR 0121 step 3, and what follows a change: the
 //! screen feed to the sessions worker, each session's state as the worker told it, and from
 //! that `*Spaces*`, the modeline's marks, the completions over sessions and spaces, the
+//! float `claude` opens over the sessions where it starts (`picker`, ADR 0333), the
 //! session buffers' modelines and the person's attention. A change costs the UI thread one
 //! pass over the sessions, made once after the event that brought it (ADR 0121: 0.5 ms).
 //!
@@ -13,6 +14,7 @@ mod doing;
 mod feeding;
 mod images;
 mod pane;
+mod picker;
 mod placing;
 mod requests;
 pub(super) mod sending;
@@ -95,6 +97,10 @@ pub(in crate::app) struct Watch {
     switches_for: Option<BufferId>,
     /// The session each text the switches listed stands for (ADR 0136, as amended).
     switch_names: switching::Named,
+    /// The float `claude` opened over the sessions where it starts (ADR 0333).
+    picker: Option<picker::Picker>,
+    /// The names Claude Code gave the sessions, as the float's rows read (ADR 0333).
+    titles: picker::Titles,
     /// Each hosted session's space's name.
     placed: HashMap<SessionKey, String>,
     /// The spaces sessions joined in this instance only, while the `spaces` file could not be

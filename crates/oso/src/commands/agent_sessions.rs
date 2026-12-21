@@ -23,6 +23,7 @@ mod hosts;
 mod list;
 mod mode;
 mod native;
+mod pick;
 mod pulls;
 mod request;
 mod search;
@@ -44,6 +45,7 @@ pub use list::LEGEND;
 pub use list::{FOLDS, NO_MARK, ROW_MARKS, SESSION_RENAME_TO, row_mark};
 pub use mode::{ARCHIVE_LABEL, COMMANDS as MODE_COMMANDS, PIN_LABEL, SESSION_HELP, agents_menu};
 pub use native::{COMMANDS as NATIVE_COMMANDS, REMOTE_CONFIRMED, VISIT_PICK};
+pub use pick::{COMMANDS as PICK_COMMANDS, KEYS as PICK_KEYS, PICK};
 pub(crate) use pulls::prompt_label as pull_prompt_label;
 pub use pulls::{COMMANDS as PULL_COMMANDS, KEYS as PULL_KEYS, PULL_REPOSITORIES};
 pub use request::{COMMANDS as REQUEST_COMMANDS, OWN_TEXT};
@@ -64,7 +66,7 @@ pub use wake::WAKE_RULES;
 use std::path::PathBuf;
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::SessionRequest;
+use oso_core::editor::{PickAct, SessionRequest};
 
 /// The commands that answer a native session's request: its card's, its plan's edit's, its call's
 /// line's, and the question's before one of them.
@@ -149,7 +151,7 @@ pub fn is_adopt_prompt(prompt: &oso_core::minibuffer::Prompt) -> bool {
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "claude",
-        doc: "Start a Claude Code session in a buffer, `*claude: NAME*`.\n\nAt the root of a project you trust, it is a native session: its conversation shows as oso's own rows, with a composer under them, and Claude Code asks it no trust question. Elsewhere, or with `[sessions] mode = \"tui\"`, it is Claude Code's TUI in a terminal. It runs in the selected buffer's project root, else the directory the buffer stands in, as a new terminal does (from a terminal, the one it started in), else the directory oso started in. In `*Spaces*`, it runs where the row at point is: a project's main checkout, a worktree, or a session's worktree (`c`). It is named after that directory, then `-2`, `-3` for more there. With `C-u`, a directory is read first, then a name; one that a secret was yanked into is refused. oso gives the session its id, its name and an `oso` MCP server for this instance, and, in a terminal, no permission option: it starts in the mode your own Claude Code settings give it. It runs as your login shell would, or `[sessions] claude` names the executable. It turns the agent channel on, as the session's tools need it.",
+        doc: "Start a Claude Code session in a buffer, `*claude: NAME*`.\n\nAt the root of a project you trust, it is a native session: its conversation shows as oso's own rows, with a composer under them, and Claude Code asks it no trust question. Elsewhere, or with `[sessions] mode = \"tui\"`, it is Claude Code's TUI in a terminal. It runs in the selected buffer's project root, else the directory the buffer stands in, as a new terminal does (from a terminal, the one it started in), else the directory oso started in. In `*Spaces*`, it runs where the row at point is: a project's main checkout, a worktree, or a session's worktree (`c`). It is named after that directory, then `-2`, `-3` for more there. Where sessions not archived run in that directory already, a float offers them first (`session-pick`): `+ New session`, selected, then those sessions, newest first, ten of them and a row for the older ones, which typing finds too; `RET` starts the new one or shows the session, `TAB` marks a session and `C-k` archives the marked ones, else the selected one. With `C-u`, a directory is read first, then a name, and no float opens; one that a secret was yanked into is refused. oso gives the session its id, its name and an `oso` MCP server for this instance, and, in a terminal, no permission option: it starts in the mode your own Claude Code settings give it. It runs as your login shell would, or `[sessions] claude` names the executable. It turns the agent channel on, as the session's tools need it.",
         args: ArgSpec::DirectoryAndTextOnPrefix {
             directory: "Session in directory:",
             directory_history: "session-directory",
@@ -403,6 +405,13 @@ fn claude(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         "A directory or name holding what may be secret is not used",
     )?;
     let read = ctx.directory_and_text();
+    // With no prefix argument, the sessions already where it would start are offered first
+    // (ADR 0333).
+    if read.is_none() {
+        ctx.editor
+            .request_session(SessionRequest::Pick(PickAct::Offer));
+        return Ok(());
+    }
     let given = |text: &str| (!text.trim().is_empty()).then(|| text.to_owned());
     let directory = read
         .and_then(|(directory, _)| given(directory))
@@ -457,7 +466,7 @@ mod tests {
     use std::path::PathBuf;
 
     use oso_core::command::{Args, Ctx, Invocation};
-    use oso_core::editor::{Editor, SessionRequest};
+    use oso_core::editor::{Editor, PickAct, SessionRequest};
 
     use super::super::tests::editor;
 
@@ -524,18 +533,16 @@ mod tests {
     }
 
     #[test]
-    fn claude_asks_for_a_session_with_what_the_prompts_read() {
+    fn claude_asks_for_a_session_with_what_the_prompts_read_and_else_offers_those_there() {
         let mut editor = editor("");
         run(&mut editor, "claude", None, None);
         run(&mut editor, "claude", Some("/p/oso"), Some("api fix"));
+        // `C-u` with both left empty starts one, as before: no float (ADR 0333).
         run(&mut editor, "claude", Some(""), Some(" "));
         assert_eq!(
             editor.take_session_requests(),
             [
-                SessionRequest::Start {
-                    name: None,
-                    directory: None
-                },
+                SessionRequest::Pick(PickAct::Offer),
                 SessionRequest::Start {
                     name: Some("api fix".into()),
                     directory: Some(PathBuf::from("/p/oso"))

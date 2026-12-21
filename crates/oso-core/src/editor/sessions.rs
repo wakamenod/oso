@@ -1,7 +1,7 @@
 //! What commands ask of the host about agent sessions (ADR 0121), and what the editor keeps
 //! for them: the side window (`side`), the window trees of spaces (`trees`) and the windows
-//! docked under a native session's transcript (`docks`, ADR 0170) and how wide its text is
-//! (`text_width`, ADR 0327).
+//! docked under a native session's transcript (`docks`, ADR 0170), how wide its text is
+//! (`text_width`, ADR 0327) and what is done in the float `claude` opens (`pick`, ADR 0333).
 //!
 //! Must not depend on: the host's threads or I/O. A command asks; the host takes the request
 //! after the command, does the work on its sessions worker or its worktree jobs, and fills an
@@ -19,6 +19,7 @@ use crate::minibuffer::PromptId;
 
 mod docks;
 mod native;
+mod pick;
 mod pictures;
 mod side;
 mod text_width;
@@ -26,6 +27,7 @@ mod trees;
 
 pub use native::NativeAction;
 pub(super) use native::takes_session_flags;
+pub use pick::PickAct;
 use side::SideWindow;
 pub use trees::WindowTree;
 
@@ -207,6 +209,8 @@ pub enum SessionRequest {
     /// Open the file picked among those a path written in a native session's reply may name,
     /// as the prompt the host opened for it shows it (`native-session-visit-pick`, ADR 0198).
     VisitPick(String),
+    /// Act in the float `claude` opens (ADR 0333).
+    Pick(PickAct),
     /// Group `*Spaces*` by state, or by space.
     Regroup,
     /// Fold `*Spaces*` to its spaces, then open it down to its worktrees, then everything, in

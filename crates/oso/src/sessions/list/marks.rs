@@ -24,6 +24,10 @@ pub fn mark(state: State) -> char {
     }
 }
 
+/// The mark of the row that starts a new session in the float `claude` opens, beside the
+/// sessions' marks (ADR 0333). No state is marked with it: it is drawn as text.
+pub const NEW_MARK: char = '+';
+
 /// What `mark` is drawn as where it stands for its state alone, as in the session switches'
 /// rows (ADR 0136, as amended): a face of its own for each state, by what it means, but a
 /// stopped session's, which is quiet. `None` for a character no state is

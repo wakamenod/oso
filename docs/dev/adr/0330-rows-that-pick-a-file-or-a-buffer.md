@@ -1,6 +1,6 @@
 # 0330. Rows that pick a file or a buffer
 
-- Status: Accepted (the author, 2026-12-20, from pictures of a draft), amended by 0332 (sessions' rows gain a repository column)
+- Status: Accepted (the author, 2026-12-20, from pictures of a draft), amended by 0332 (sessions' rows gain a repository column) and 0333 (the rows of `claude`'s float of sessions)
 - Date: 2026-12-20
 
 ## Context

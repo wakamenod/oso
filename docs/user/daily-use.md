@@ -523,7 +523,7 @@ it oso's own tools through `oso mcp`.
 
 | Key | Command | What it does |
 |---|---|---|
-| `c` | `claude` | Start a session in the current project. With `C-u`, it asks for a directory and a name. |
+| `c` | `claude` | Start a session in the current project. Where sessions already run there, a float offers them first: `+ New session`, then those sessions, newest first, each by the name Claude Code gave it, else its recap, else its name; ten of them and `N older`. `RET` starts the new one or shows the session, resuming it if it stopped; typing narrows the rows; `TAB` marks a session and `C-k` archives the marked ones, else the selected one. With `C-u`, it asks for a directory and a name. |
 | `w` | `session-worktree` | Start a session in a new git worktree (see below). |
 | `r` | `session-resume` | Resume the stopped session whose buffer this is. |
 | `a` | `session-adopt` | Bring a session started outside oso into oso. |

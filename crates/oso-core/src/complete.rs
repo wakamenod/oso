@@ -246,7 +246,7 @@ impl Candidates {
 
     fn with_order(items: Arc<[Candidate]>, order: Arc<[u32]>) -> Self {
         Self {
-            matches: Arc::clone(&order),
+            matches: rare::shown_untyped(&items, &order),
             order,
             items,
             patched: HashMap::new(),
@@ -596,5 +596,7 @@ mod alias_tests;
 mod aside_tests;
 #[cfg(test)]
 mod migemo_tests;
+#[cfg(test)]
+mod shown_tests;
 #[cfg(test)]
 mod tests;

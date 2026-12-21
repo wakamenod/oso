@@ -38,6 +38,9 @@ pub(super) struct Modes {
     sessions: Keymap,
     /// `*pulls: SPACE*`'s own keys, above the global ones in it (ADR 0243).
     space_pulls: Keymap,
+    /// The keys of the float `claude` opens over the sessions where it starts, over completion's
+    /// (ADR 0333). The prompt's is no mode's: [`Modes::picking`] gives it to the prompt's layer.
+    session_pick: Keymap,
     /// `*finish: SPACE*`'s own keys, above the global ones in it (ADR 0275).
     space_finish: Keymap,
     /// `*delete: spaces*`'s own keys, above the global ones in it (ADR 0275).
@@ -117,6 +120,7 @@ impl Modes {
         // `*pulls: SPACE*`'s table is its commands' own, as a pull request's is (ADR 0243).
         let pulls = crate::commands::agent_sessions::PULL_KEYS;
         let space_pulls = Keymap::from_table(registry, pulls).unwrap_or_default();
+        let session_pick = bindings::agent_sessions::session_pick_keymap(registry);
         let finish = crate::commands::agent_sessions::FINISH_KEYS;
         let space_finish = Keymap::from_table(registry, finish).unwrap_or_default();
         let delete = crate::commands::agent_sessions::DELETE_KEYS;
@@ -135,6 +139,7 @@ impl Modes {
             worktrees: bindings::worktree_keymaps(registry),
             sessions: bindings::sessions_keymap(registry),
             space_pulls,
+            session_pick,
             space_finish,
             space_delete,
             session_hosts,
@@ -183,7 +188,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 54] {
+    pub(super) fn all(&self) -> [&Keymap; 55] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
@@ -193,6 +198,7 @@ impl Modes {
             worktrees: [brief, worktrees],
             sessions,
             space_pulls,
+            session_pick,
             space_finish,
             space_delete,
             session_hosts,
@@ -247,6 +253,7 @@ impl Modes {
             worktrees,
             sessions,
             space_pulls,
+            session_pick,
             space_finish,
             space_delete,
             session_hosts,
@@ -385,6 +392,11 @@ impl Modes {
     /// A hosted session's terminal's keys, which `session-help` reads (ADR 0132).
     pub(super) fn session(&self) -> &Keymap {
         &self.session
+    }
+
+    /// The keys of the float `claude` opens, over completion's (ADR 0333).
+    pub(super) fn picking(&self) -> &Keymap {
+        &self.session_pick
     }
 
     /// `session-search`'s prompt's keys, over completion's (ADR 0145).

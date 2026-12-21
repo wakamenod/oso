@@ -113,7 +113,9 @@ often, so it must rebuild within 2 s.
   (`registry`) and oso's record (`record`) are read off the UI thread, and a bridge's claim is
   judged by one pure function (`bridge`). `session-adopt` reads Claude Code's transcripts
   (`transcripts`) only for ids, names, times and directories, on its own
-  `oso-session-adopt-list` thread (`adopt`). A session started outside oso that asks to move
+  `oso-session-adopt-list` thread (`adopt`), and the names of hosted sessions, for the float
+  `claude` opens, only from their own transcripts, on `oso-session-titles` (`titles`, ADR 0333).
+  A session started outside oso that asks to move
   into a space (`moving`, ADR 0151) is found from the registry on `oso-session-move`, and its
   process and its registry entry are watched on `oso-session-move-wait`; once its turn
   ended, its bridge stops its own parent (`channel/mcp/moving.rs`, step 2). An agent's

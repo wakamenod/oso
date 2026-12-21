@@ -97,11 +97,13 @@ impl PickedRows {
             used: 0,
             pieces: Vec::new(),
         };
-        row.cut(
-            &parts.name,
-            cut_middle(parts.name.text, cells.name),
-            Tone::Name,
-        );
+        let name = if parts.in_column {
+            let (shown, cut) = cut_to(parts.name.text, cells.name);
+            (!cut.is_empty()).then_some((shown, ""))
+        } else {
+            cut_middle(parts.name.text, cells.name)
+        };
+        row.cut(&parts.name, name, Tone::Name);
         if !parts.state.is_empty() {
             row.used += 1;
             row.push(parts.state, Tone::State);
@@ -142,7 +144,11 @@ impl PickedRows {
     /// whole or not there where the name would be.
     fn cells(&self, parts: &mut Parts<'_>, columns: usize) -> Cells {
         let state = state_cells(parts);
-        let name = cells_of(parts.name.text);
+        let mut name = cells_of(parts.name.text);
+        // A name that keeps its fact in the rows' column ends where that column starts.
+        if parts.in_column {
+            name = name.min(self.fact.saturating_sub(state + GAP).max(LEAST));
+        }
         let at = self.fact.max(name + state + GAP);
         if parts.gives_way && at + cells_of(parts.fact.text) + word_cells(parts) > columns {
             parts.word = Part::default();

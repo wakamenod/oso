@@ -228,6 +228,7 @@ impl App {
             UserEvent::PicturesKept(key, kept, lost) => self.pictures_kept(key, kept, lost),
             UserEvent::SentFiles(key, id, files) => self.sent_files_read(key, &id, *files),
             UserEvent::Adoptable(found) => self.adoptable_found(*found),
+            UserEvent::SessionTitles(found) => self.session_titles_found(*found),
             UserEvent::MoveLooked(token, found) => self.move_looked(token, *found),
             UserEvent::ArchiveLooked(token, found) => self.archive_looked(token, *found),
             UserEvent::SpaceCloseLooked(token, found) => self.space_close_looked(token, found),

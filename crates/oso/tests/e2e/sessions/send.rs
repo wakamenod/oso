@@ -133,12 +133,13 @@ fn state_of(state: &Value, name: &str) -> Option<String> {
 /// screen, which a send waits for.
 fn start_session(flow: &Flow, app: &mut App, buffer: &str, name: &str) {
     app.run_command("claude", None).unwrap();
-    // A second session in one directory asks first (step 4).
-    let state = app.wait_for("the fake or a question", |state| {
+    // A second session in one directory is offered beside the first, `+ New session` selected
+    // (ADR 0333).
+    let state = app.wait_for("the fake or the float", |state| {
         asks(state).is_some() || terminal(state, buffer).is_some()
     });
-    if asks(&state).is_some() {
-        app.send_keys("y");
+    if asks(&state).is_some_and(|prompt| prompt.starts_with("Sessions in ")) {
+        app.send_keys("RET");
     }
     app.wait_for("the fake", |state| {
         terminal(state, buffer).is_some_and(|terminal| {

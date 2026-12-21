@@ -243,6 +243,20 @@ pub fn copy_session_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, SESSION).unwrap_or_default()
 }
 
+/// The keymap of the float `claude` opens over the sessions where it starts (ADR 0333): every
+/// completing prompt's keys, with `TAB` marking and `C-k` archiving. Empty for a registry
+/// without their commands.
+pub fn session_pick_keymap(registry: &Registry) -> Keymap {
+    let own = crate::commands::agent_sessions::PICK_KEYS;
+    let mut table: Vec<(&str, &str)> = [super::minibuffer::MINIBUFFER, super::complete::COMPLETION]
+        .concat()
+        .into_iter()
+        .filter(|(key, _)| !own.iter().any(|(ours, _)| ours == key))
+        .collect();
+    table.extend_from_slice(own);
+    super::one_line_keymap(registry, &table)
+}
+
 #[cfg(test)]
 mod tests {
     use super::LIST;

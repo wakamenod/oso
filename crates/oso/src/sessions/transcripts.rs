@@ -18,6 +18,11 @@
 //! - What was read is kept by file, length and change time, so a file is read again only when
 //!   it changed. At most [`MAX_READS`] files are read in one list; past that, files already
 //!   read are still listed, and the others wait for the next list.
+//! - [`titles`] reads the names of sessions oso hosts, for the float `claude` opens (ADR 0333):
+//!   only `<projects>/<slug>/<id>.jsonl`, the slug made from the session's directory as it is
+//!   given, then as it resolves, as a native session's earlier turns are found; no other project
+//!   directory is looked in. Each is read as above, at most [`MAX_TITLED`] in one ask, and kept
+//!   by file, length and change time too.
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -29,7 +34,7 @@ use oso_platform::file_meta;
 use oso_platform::privacy::{has_one_name, is_this_users};
 
 use super::identity::SessionId;
-use super::registry;
+use super::{history, registry};
 
 /// The most project directories looked at.
 pub const MAX_PROJECTS: usize = 1024;
@@ -52,6 +57,9 @@ pub const HEAD: u64 = 64 * 1024;
 
 /// The most bytes read at a transcript's end, where a later rename is.
 pub const TAIL: u64 = 128 * 1024;
+
+/// The most sessions whose names one ask of [`titles`] reads.
+pub const MAX_TITLED: usize = 64;
 
 /// The longest name kept, in bytes.
 pub(super) const MAX_TITLE: usize = 256;
@@ -197,6 +205,66 @@ pub fn list(
     }
     cache.read = kept;
     listed
+}
+
+/// The names of the conversations `wanted`, each by its id and the directory its session runs
+/// in, the first [`MAX_TITLED`] of them, `None` for one whose transcript has none or is not
+/// where its directory's slug says. What was read stays in `cache`, which keeps at most what
+/// a few asks read.
+pub fn titles(
+    projects: &Path,
+    wanted: Vec<(SessionId, PathBuf)>,
+    cache: &mut Cache,
+) -> Vec<(SessionId, Option<String>)> {
+    let wanted: Vec<_> = wanted.into_iter().take(MAX_TITLED).collect();
+    let mut asked = Vec::with_capacity(wanted.len());
+    let titled = (wanted.into_iter())
+        .map(|(id, directory)| {
+            let (title, path) = title_of(projects, &id, &directory, cache);
+            asked.extend(path);
+            (id, title)
+        })
+        .collect();
+    if cache.read.len() > 4 * MAX_TITLED {
+        cache.read.retain(|path, _| asked.contains(path));
+    }
+    titled
+}
+
+/// The name in the transcript of `id`, whose session runs in `directory`, and the path read.
+fn title_of(
+    projects: &Path,
+    id: &SessionId,
+    directory: &Path,
+    cache: &mut Cache,
+) -> (Option<String>, Option<PathBuf>) {
+    let name = format!("{id}.jsonl");
+    let resolved = std::fs::canonicalize(directory).ok();
+    for directory in std::iter::once(directory).chain(resolved.as_deref()) {
+        let path = projects.join(history::slug_of(directory)).join(&name);
+        // Not followed: a link is never read, as `read_transcript` refuses one too.
+        let Ok(meta) = std::fs::symlink_metadata(&path) else {
+            continue;
+        };
+        let Some(changed) = meta.modified().ok().filter(|_| meta.is_file()) else {
+            continue;
+        };
+        let len = meta.len();
+        if let Some((was_len, was_changed, read)) = cache.read.get(&path)
+            && *was_len == len
+            && *was_changed == changed
+        {
+            return (read.title.clone(), Some(path));
+        }
+        let read = read_transcript(&path).ok().flatten().unwrap_or(Read {
+            directory: None,
+            title: None,
+        });
+        let title = read.title.clone();
+        cache.read.insert(path.clone(), (len, changed, read));
+        return (title, Some(path));
+    }
+    (None, None)
 }
 
 /// The session id a file called `name` holds the transcript of: `<uuid>.jsonl`.
@@ -347,3 +415,7 @@ fn skip_blanks(line: &[u8], mut at: usize) -> usize {
 #[cfg(all(test, unix))]
 #[path = "transcripts_tests.rs"]
 mod tests;
+
+#[cfg(all(test, unix))]
+#[path = "transcripts_titles_tests.rs"]
+mod titles_tests;
