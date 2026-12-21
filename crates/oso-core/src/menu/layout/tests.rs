@@ -219,24 +219,26 @@ fn q_is_not_drawn_where_a_head_binds_it() {
 }
 
 #[test]
-fn a_small_frame_gives_up_padding_then_titles() {
+fn a_small_frame_gives_up_titles_then_padding_but_a_column_a_side() {
     let menu = size_menu();
     let notes = Notes::default();
-    // Padded, it takes 10 rows, which a 12-row area leaves room for.
-    assert_ne!(
-        layout(&menu, &notes, &[], 0, area(12, 100)).outer,
-        layout(&menu, &notes, &[], 0, area(12, 100)).inner
-    );
-    // Unpadded: the title, the column's title and rule, two heads and `q quit`: 6 rows.
-    let unpadded = layout(&menu, &notes, &[], 0, area(8, 100));
-    assert_eq!(unpadded.outer, unpadded.inner);
-    assert_eq!(unpadded.inner.rows, 6);
-    assert!(unpadded.columns[0].title.is_some());
-    // Without the column's title: 4 rows.
-    let untitled = layout(&menu, &notes, &[], 0, area(6, 100));
-    assert_eq!(untitled.inner.rows, 4);
+    // Padded and titled, it takes 10 rows, which a 12-row area leaves room for.
+    let whole = layout(&menu, &notes, &[], 0, area(12, 100));
+    assert_eq!(whole.outer.rows, 10);
+    assert!(whole.columns[0].title.is_some());
+    // Padded without the column's title and rule: 8 rows.
+    let untitled = layout(&menu, &notes, &[], 0, area(10, 100));
+    assert_eq!((untitled.outer.rows, untitled.inner.rows), (8, 6));
+    assert_eq!(untitled.inner.column, untitled.outer.column + 2);
     assert_eq!(untitled.columns[0].title, None);
-    assert_eq!(untitled.columns[0].rows.len(), 2);
+    // Unpadded: the title, two heads and `q quit`, 4 rows, and still a column a side, so that no
+    // key's chip sits on the ring.
+    let unpadded = layout(&menu, &notes, &[], 0, area(8, 100));
+    assert_eq!((unpadded.outer.rows, unpadded.inner.rows), (4, 4));
+    assert_eq!(unpadded.inner.column, unpadded.outer.column + 1);
+    assert_eq!(unpadded.outer.columns, unpadded.inner.columns + 2);
+    assert_eq!(unpadded.columns[0].title, None);
+    assert_eq!(unpadded.columns[0].rows.len(), 2);
 }
 
 #[test]
@@ -256,6 +258,22 @@ fn a_narrow_frame_moves_columns_onto_a_new_row() {
     let (one, two) = (&narrow.columns[0], &narrow.columns[1]);
     assert_eq!(one.rows[0].cells.column, two.rows[0].cells.column);
     assert!(two.rows[0].cells.row > one.rows[0].cells.row);
+}
+
+#[test]
+fn columns_move_onto_a_new_row_before_the_padding_and_titles_go() {
+    let menu = menu(&[
+        (Some("One"), 1, &[("a", "first one")]),
+        (Some("Two"), 1, &[("b", "second one")]),
+    ]);
+    // A room of 29 columns holds both columns' 28 cells on one row, but not with 2 columns of
+    // padding a side: they go on two rows, padded and titled.
+    let layout = layout(&menu, &Notes::default(), &[], 0, area(40, 33));
+    let (one, two) = (&layout.columns[0], &layout.columns[1]);
+    assert!(two.rows[0].cells.row > one.rows[0].cells.row);
+    assert_eq!(layout.inner.column, layout.outer.column + 2);
+    assert_eq!(layout.inner.row, layout.outer.row + 1);
+    assert!(one.title.is_some() && two.title.is_some());
 }
 
 #[test]
