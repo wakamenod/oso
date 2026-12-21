@@ -25,7 +25,6 @@ pub(super) fn entry(key: u64, name: &str, state: State, since: Instant) -> Entry
         title: String::new(),
         pinned: false,
         archived: false,
-        unasked: false,
         remote: false,
         not_resumed: None,
         stale_screen: false,
@@ -196,7 +195,7 @@ fn marks_take_their_states_face_and_a_working_one_spins() {
     };
     assert_eq!(face_at("⚠  ask"), Some(Highlight::SessionAlert));
     assert_eq!(face_at("⠹  work"), Some(Highlight::SessionWorking));
-    assert_eq!(face_at("●  done"), None, "in the text's own colour");
+    assert_eq!(face_at("●  done"), Some(Highlight::SessionDone));
     assert_eq!(face_at("approval"), Some(Highlight::SessionAlert));
     assert_eq!(face_at(" · Proceed?"), Some(Highlight::SessionQuiet));
     for (range, _) in &shown.highlights {

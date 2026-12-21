@@ -15,7 +15,7 @@ fn the_tree_names_its_marks_at_both_edges_and_not_one_in_a_name() {
     list.set_tree(tree());
     let ask = State::NeedsInput(Reason::Permission);
     let entries = [
-        session(1, "ask ⚠ me", ask, "/w/oso/.claude/worktrees/pane"),
+        session(1, "ask ⚠ me", ask, "/w/oso"),
         session(2, "built", State::Done, "/w/oso"),
     ];
     let rendered = list.render(&entries, 44, Instant::now());

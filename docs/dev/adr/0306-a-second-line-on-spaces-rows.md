@@ -1,7 +1,8 @@
 # 0306. A second line on `*Spaces*` rows: what runs, the model and the context
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
-  recommended; "At the right edge, as amended" (2026-12-20)
+  recommended; "At the right edge, as amended" (2026-12-20); amended by 0140 (a narrow row,
+  2026-12-21)
 - Date: 2026-12-13
 
 ## Context

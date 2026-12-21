@@ -84,10 +84,10 @@ fn a_space_behind_the_one_in_front_opens_by_itself_to_what_waits_or_failed() {
     }
     // One that waits, or failed, does, and shows alone; idle again, it folds.
     let waits = [other(1, "x", State::Idle), other(2, "y", ASK)];
-    let open = ["▾ other 1 more", "⚠ y y-2 now", "approval"];
+    let open = ["▾ other 1 more", "⚠ y now", "approval"];
     assert_eq!(section(&list, &waits), open);
     let failed = [other(1, "x", State::Idle), other(2, "y", State::Failed)];
-    let open = ["▾ other 1 more", "✗ y y-2 failed · now"];
+    let open = ["▾ other 1 more", "✗ y failed · now"];
     assert_eq!(section(&list, &failed), open);
     assert_eq!(section(&list, &idle), ["▸ other 2"]);
     // The order never changes for it.
@@ -113,7 +113,7 @@ fn a_heading_says_each_state_it_hides_the_most_urgent_first() {
         other(6, "x", State::ReadyForReview),
     ];
     let rows = section(&list, &entries);
-    assert_eq!(rows, ["▾ other ▶ 1 ◆ 1 ● 2", "⚠ y y-2 now", "approval"]);
+    assert_eq!(rows, ["▾ other ▶ 1 ◆ 1 ● 2", "⚠ y now", "approval"]);
     list.fold(&Line::Space(id(2)));
     assert_eq!(section(&list, &entries)[0], "▾ other", "it hides none");
     list.fold(&Line::Space(id(2)));
@@ -169,7 +169,7 @@ fn a_session_run_outside_oso_opens_no_space() {
 fn the_space_in_front_shows_all_it_holds_and_with_none_in_front_all_do() {
     let mut list = list();
     let entries = [other(1, "x", State::Idle), other(2, "y", State::Working)];
-    let whole = ["▾ other", "○ x x-1 now", "▶ y y-2 now"];
+    let whole = ["▾ other", "○ x now", "▶ y now"];
     let sorted = |mut rows: Vec<String>| {
         rows[1..].sort();
         rows
@@ -196,9 +196,9 @@ fn what_the_person_folded_or_opened_stays_whatever_is_busy_or_in_front() {
     list.fold(&Line::Space(id(2)));
     assert_eq!(
         section(&list, &idle),
-        ["▾ other", "○ x x-1 now", "▸ 1 other worktree"]
+        ["▾ other", "○ x now", "▸ 1 other worktree"]
     );
-    assert!(section(&list, &busy).contains(&"○ x x-1 now".to_owned()));
+    assert!(section(&list, &busy).contains(&"○ x now".to_owned()));
     // Folded by hand: it stays folded while a session in it waits, and its row says so.
     list.fold(&Line::Space(id(2)));
     assert_eq!(section(&list, &busy), ["▸ other ⚠ 1"]);
@@ -213,7 +213,7 @@ fn what_the_person_folded_or_opened_stays_whatever_is_busy_or_in_front() {
     list.fold(&Line::Space(id(2)));
     assert_eq!(
         section(&list, &busy),
-        ["▾ other 1 more", "⚠ y y-2 now", "approval"]
+        ["▾ other 1 more", "⚠ y now", "approval"]
     );
     assert_eq!(section(&list, &idle), ["▸ other 1"]);
 }
@@ -292,14 +292,14 @@ fn while_the_pane_has_the_keys_nothing_opens_or_folds_by_itself() {
     list.hold(false);
     assert_eq!(
         section(&list, &asks),
-        ["▾ other 1 more", "⚠ y y-2 now", "approval"]
+        ["▾ other 1 more", "⚠ y now", "approval"]
     );
     // Answered, then idle: its row stays while the keys are there, and the space open.
     list.hold(true);
-    assert_eq!(section(&list, &quiet), ["▾ other 1 more", "○ y y-2 now"]);
+    assert_eq!(section(&list, &quiet), ["▾ other 1 more", "○ y now"]);
     // Another that comes to wait in an open space comes in, not one that works.
     let works = [other(1, "x", State::Working), other(2, "y", State::Idle)];
-    assert_eq!(section(&list, &works), ["▾ other ▶ 1", "○ y y-2 now"]);
+    assert_eq!(section(&list, &works), ["▾ other ▶ 1", "○ y now"]);
     let both = [other(1, "x", State::Failed), other(2, "y", State::Idle)];
     assert_eq!(section(&list, &both).len(), 3);
     // The person's own fold is done at once.
@@ -469,7 +469,7 @@ fn a_space_that_asks_shows_no_session_that_does_not() {
         other(3, "x", State::Idle),
     ];
     let rows = section(&list, &entries);
-    assert_eq!(rows, ["▾ other 2 more", "✗ x x-2 failed · now"]);
+    assert_eq!(rows, ["▾ other 2 more", "✗ x failed · now"]);
     let rendered = list.render(&entries, 44, Instant::now());
     assert_eq!(rendered.merged.len(), 1, "{}", rendered.text);
 }

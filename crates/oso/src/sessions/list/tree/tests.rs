@@ -34,7 +34,6 @@ pub(in crate::sessions::list) fn session(key: u64, name: &str, state: State, dir
         title: String::new(),
         pinned: false,
         archived: false,
-        unasked: false,
         remote: false,
         not_resumed: None,
         stale_screen: false,
@@ -120,8 +119,9 @@ fn a_space_holds_its_worktrees_main_first_then_newest_and_their_sessions() {
         "   ▾ main".to_owned(),
         edges("     ▶  oso-bb", "now"),
         edges("     ○  oso-2  outside", "now"),
-        // One in a worktree: one row, called by the worktree, saying what else it has to say.
-        edges("   ⚠  pane  pane-c3  feature/pane", "now"),
+        // One in a worktree: one row, called by the worktree, saying neither the session's own
+        // name nor the branch (ADR 0140, as amended).
+        edges("   ⚠  pane", "now"),
         "      approval".to_owned(),
         // Those with no session, folded away.
         "   ▸  2 other worktrees".to_owned(),
@@ -177,7 +177,7 @@ pub(super) fn face_of(rendered: &super::super::Rendered, needle: &str) -> Option
 }
 
 #[test]
-fn names_are_bold_or_plain_or_quiet_and_only_three_states_have_a_colour() {
+fn names_are_bold_or_plain_or_quiet_and_only_idle_and_stopped_marks_have_no_colour() {
     let mut list = List::default();
     list.set_tree(tree());
     list.set_spin(Some(1));
@@ -199,7 +199,7 @@ fn names_are_bold_or_plain_or_quiet_and_only_three_states_have_a_colour() {
         ("⚠", Some(Highlight::SessionAlert), "waits", None),
         ("✗", Some(Highlight::SessionFailed), "broke", None),
         ("⠙", Some(Highlight::SessionWorking), "works", None),
-        ("●", None, "ended", None),
+        ("●", Some(Highlight::SessionDone), "ended", None),
         ("○", quiet, "rests", quiet),
     ];
     for (mark, mark_face, name, name_face) in expected {
@@ -300,7 +300,7 @@ fn a_worktree_whose_sessions_all_stopped_is_folded_with_their_count() {
     let at = rendered.lines.iter().position(|line| *line == heading);
     let at = at.unwrap_or_else(|| panic!("{}", rendered.text));
     let row = rendered.text.lines().nth(at).unwrap();
-    assert_eq!(row, edges("   ▸ pane  feature/pane", "2"));
+    assert_eq!(row, edges("   ▸ pane", "2"));
     assert!(!rendered.text.contains("pane-c3"), "{}", rendered.text);
     list.fold(&heading);
     let text = shown(&list, &entries, 44);
@@ -310,7 +310,8 @@ fn a_worktree_whose_sessions_all_stopped_is_folded_with_their_count() {
 #[test]
 fn names_from_git_are_cleaned() {
     let mut tree = tree();
-    let worktree = &mut tree.spaces[0].projects[0].worktrees[2];
+    // The main checkout, called by its branch.
+    let worktree = &mut tree.spaces[0].projects[0].worktrees[1];
     worktree.branch = Some("evil\u{202E}\nbranch".to_owned());
     worktree.pull = Some("PR #12 open\u{202e}".into());
     let mut list = List::default();
@@ -320,7 +321,7 @@ fn names_from_git_are_cleaned() {
     let row = text.iter().find(|row| row.contains("PR #12"));
     let row = row.unwrap_or_else(|| panic!("{text:?}"));
     assert!(
-        row.starts_with("   \u{2800}  pane  PR #12 open  evil branch"),
+        row.starts_with("   \u{2800}  evil branch  PR #12 open  primary"),
         "{row:?}"
     );
 }

@@ -16,7 +16,7 @@ use std::time::Instant;
 
 use oso_core::syntax::Highlight;
 
-use super::marks::{LIT_CELLS, lit_bytes, lit_cells, loud};
+use super::marks::{LIT_CELLS, lit_bytes, lit_cells, loud, rolled};
 use super::{
     Entry, Fold, Group, Key, LEAD, Line, List, Rendered, SPINNER, age, cells, cut, cut_middle,
     mark, rank, unmarked,
@@ -317,7 +317,7 @@ impl<'l> Page<'l> {
             .map(|alike| Rolled {
                 mark: mark(alike[0]),
                 count: alike.len(),
-                face: loud(alike[0]),
+                face: rolled(alike[0]),
             })
             .collect();
         match (rolled.is_empty(), sessions.len()) {
@@ -373,10 +373,7 @@ impl<'l> Page<'l> {
         let ours = matches!(entry.key, Key::Hosted(_));
         let spin = (beat.spin).filter(|_| ours && !entry.archived && entry.state == State::Working);
         let blink = beat.blinks(entry);
-        // What an agent started without asking, and what oso can list but not show.
-        if entry.unasked {
-            tags.insert(0, Tag::warning("unasked"));
-        }
+        // What oso can list but not show.
         if !ours && self.in_space {
             tags.insert(0, Tag::warning("outside"));
         }

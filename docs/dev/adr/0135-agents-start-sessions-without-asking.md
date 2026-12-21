@@ -1,6 +1,6 @@
 # 0135. Agents start sessions without asking
 
-- Status: Accepted, amended by 0136, 0143, 0144, 0151, 0153, 0161, 0177, 0179, 0181 and 0265
+- Status: Accepted, amended by 0136, 0143, 0144, 0151, 0153, 0161, 0177, 0179, 0181, 0265 and 0140 (no row says `unasked`, 2026-12-21)
 - Date: 2026-11-15
 
 ## Context

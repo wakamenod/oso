@@ -5,7 +5,7 @@
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 
-use super::super::page::{Edge, Heading, Page, Tag, asks, busy, says_more, under};
+use super::super::page::{Edge, Heading, Page, Tag, asks, busy, under};
 use super::super::{Entry, Extent, Fold, Group, Line};
 use super::{Project, SpaceRows, Worktree};
 use crate::sessions::recap::clean;
@@ -125,10 +125,7 @@ impl Page<'_> {
         let current = |e: &&Entry| Some(e.key) == space.orchestrator;
         let (now, earlier): (Vec<&Entry>, Vec<&Entry>) = shown.partition(current);
         for entry in now {
-            let names = [space.name.as_str(), &space.noted.slug, "orchestrator"];
-            let own = says_more(&entry.name, &names, "").map(Tag::new);
-            let tags = own.into_iter().collect();
-            self.session(entry, under(0), Some("orchestrator"), tags);
+            self.session(entry, under(0), Some("orchestrator"), Vec::new());
         }
         for entry in earlier {
             self.session(entry, under(0), None, vec![Tag::telling("earlier")]);

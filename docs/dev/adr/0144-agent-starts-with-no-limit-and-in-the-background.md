@@ -1,6 +1,6 @@
 # 0144. Agent starts with no limit, and in the background
 
-- Status: Accepted, amended by 0156, 0169 and 0177
+- Status: Accepted, amended by 0156, 0169, 0177 and 0140 (no row says `unasked`, 2026-12-21)
 - Date: 2026-11-16
 
 ## Context

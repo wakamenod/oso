@@ -41,10 +41,21 @@ pub fn mark_face(mark: char) -> Option<Highlight> {
     }
 }
 
-/// What a state's mark is drawn as in `*Spaces*` (ADR 0140, "A calm pane, as amended"): in a
+/// What a session's mark is drawn as on its row in `*Spaces*` (ADR 0140, "A calm pane, as
+/// amended"): in its state's colour where it waits for the person, failed, works, is to review or
+/// is done; quiet where it is idle or stopped.
+pub(super) fn loud(state: State) -> Option<Highlight> {
+    match state {
+        State::ReadyForReview => Some(Highlight::SessionReview),
+        State::Done => Some(Highlight::SessionDone),
+        _ => rolled(state),
+    }
+}
+
+/// What a state's mark is drawn as at a heading's right edge, which says what it hides: in a
 /// colour only where a session waits for the person, failed or works; quiet where nothing asks
 /// for a look; else, `None`, in the text's colour.
-pub(super) fn loud(state: State) -> Option<Highlight> {
+pub(super) fn rolled(state: State) -> Option<Highlight> {
     match state {
         State::NeedsInput(_) => Some(Highlight::SessionAlert),
         State::Failed => Some(Highlight::SessionFailed),

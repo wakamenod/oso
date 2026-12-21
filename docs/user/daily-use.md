@@ -652,11 +652,13 @@ ones, or `thinking`, `writing` or `compacting`. An MCP server's tool is `tool`. 
 terminal shows its age alone. A session that needs you takes a second line with what it waits for,
 such as `approval · Bash`, and a stopped one that could not resume takes one with the reason. A
 worktree and its only session are one row, called by the worktree's name; a worktree of several
-sessions is a heading over them. After a name, dim, come a pull request, a branch or a session's
-own name that says more than the row's name, `unasked` for a session an agent started without
-asking you, and `outside` for one run outside oso. `may be old` before an age says that the
-session's terminal is scrolled back and oso could not read its screen. Worktrees with no session
-wait in a folded `N other worktrees`, but for those with a pull request.
+sessions is a heading over them. In a space, after a session's name, dim, come only its
+worktree's pull request, `outside` for one run outside oso, `earlier` for an orchestrator before
+the space's present one, and `3 nested` for those folded under it. `C-c a e` on a row says who
+started its session, and `M-x worktree-list` says each worktree's branch. `may be old` before an
+age says that the session's terminal is scrolled back and oso could not read its screen.
+Worktrees with no session wait in a folded `N other worktrees`, but for those with a pull
+request.
 
 The space you are in has its name in blue and bold, and shows all it has. Another opens by itself
 only while a session in it needs you or failed, and shows those sessions alone; then it folds again
@@ -667,8 +669,9 @@ has your keys, nothing opens or folds by itself, and the order of spaces never c
 sessions do.
 
 Only a few things have a colour: the name of the space you are in, the marks of sessions that need
-you (amber), failed (red) or work (green; the mark turns while it is in view), what a session waits
-for, and the row of the session your window shows, which has a faint fill and an accent bar at its left edge. Each time that
+you (amber), failed (red), work (green; the mark turns while it is in view), are to review
+(purple) or are done (blue), what a session waits for, and the row of the session your window
+shows, which has a faint fill and an accent bar at its left edge. Each time that
 session changes, what holds it opens so that its row is in sight.
 
 Sessions run outside oso are listed too, under their worktree, or in a folded `Other projects`
@@ -713,7 +716,7 @@ In `*Spaces*`:
 | `A` | Archive, or bring an archived session back. On a space, close it, as `C-c a S` `c` does, and go to `Archived spaces`; on a closed one, `RET` opens it again. |
 | `F` | On a space, show the plan of its finish, as `C-c a S` `f` does for the one in front. |
 | `D` | On a closed space, show the plan of its deletion, as `space-delete` does. |
-| `M` | On a linked worktree, move it to another open space, read with completion; the space its branch names (`space X?` on its row) comes first. Its sessions, archived ones too, and its pull requests go with it, and nothing on disk moves. A space that lacks its repository is asked about once, then given it. Refused while a session in it runs: stop it, move it, then resume it. |
+| `M` | On a linked worktree, move it to another open space, read with completion; the space its branch names comes first, as `space X?` on a worktree's heading or on its row with no session says. Its sessions, archived ones too, and its pull requests go with it, and nothing on disk moves. A space that lacks its repository is asked about once, then given it. Refused while a session in it runs: stop it, move it, then resume it. |
 | `r` | Resume a stopped session. |
 | `k` | Stop the session. It asks first while the session works or needs input. |
 | `R` | Rename the session: the prompt holds its name, `M-p` empties it. |
@@ -773,7 +776,8 @@ closed, or named as an open space but for a `-2`, asks first: `y` makes another,
 one there, reopening it if it is closed. `*Spaces*` marks each space that shares its issue with
 another with a quiet `⧉ NAME` after its name, and a worktree whose branch starts with another open space's slug
 and `/`, as an orchestrator names its workers' branches, with a quiet `space NAME?` after its
-name, before its branch; `M` on it moves it there. A space has two names: a display name, which
+name where no session shares its row; `M` on it moves it there. A space has two names: a
+display name, which
 `*Spaces*`, the header and `C-c a j` show and you can change at any time to any text, wide
 characters and emoji too; and a slug, lower-case ASCII, which never changes. The slug names the
 space's directory, `~/spaces/<slug>` (set `[spaces] root` in `config.toml` to put them
@@ -1523,9 +1527,8 @@ the project's trust, with no start limit, and the echo area says each one. With
 asks for, within its 30 calls a minute of the tools that ask or change. A session started this way asks for its own. A session an
 agent starts, whether it asked or not, stays in the background: it appears in the pane and the
 header's marks, and the window you are in keeps its buffer. Each start is said in the echo area
-and `*Messages*`, its row in `*Spaces*` says `unasked`, and `C-c a e` on it shows who started it
-and its brief, until oso
-restarts. `M-x agent-starts-ask` brings the question back until oso restarts, and
+and `*Messages*`, and `C-c a e` on its row in `*Spaces*` shows who started it and its brief,
+until oso restarts. `M-x agent-starts-ask` brings the question back until oso restarts, and
 `M-x agent-starts-allow` takes that back. The setting is read when oso starts, so a change applies
 from the next start, and it does not apply from a file other users in a group can change. Each new
 session still asks you for its own permissions, as your Claude Code settings say.

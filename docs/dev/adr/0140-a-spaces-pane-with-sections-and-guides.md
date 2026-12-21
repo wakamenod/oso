@@ -1,6 +1,6 @@
 # 0140. A spaces pane with sections and guides
 
-- Status: Accepted, amended by 0143, 0159, 0194, 0254, 0306 and 0326 (the bar at point in the accent); "Waiting rows blink, as amended" (2026-11-21); "`A` on a space's row, as amended" (2026-11-24); "The session shown, as amended" (2026-11-26); "Waiting rows blink"'s fill in the alert's amber, not red, by 0131's "Each state its own colour, as amended" (2026-12-07); "A calm pane, as amended" (2026-12-19; what opens by itself, what a heading says it hides and the front space's name, 2026-12-20)
+- Status: Accepted, amended by 0143, 0159, 0194, 0254, 0306 and 0326 (the bar at point in the accent); "Waiting rows blink, as amended" (2026-11-21); "`A` on a space's row, as amended" (2026-11-24); "The session shown, as amended" (2026-11-26); "Waiting rows blink"'s fill in the alert's amber, not red, by 0131's "Each state its own colour, as amended" (2026-12-07); "A calm pane, as amended" (2026-12-19; what opens by itself, what a heading says it hides and the front space's name, 2026-12-20; what a session's row says after its name, and its marks to review and done in their colours, 2026-12-21)
 - Date: 2026-11-16
 
 ## Context
@@ -386,9 +386,9 @@ them did not stand out.
        ⠧  Rate limits for guests         4m
           ⚠  limits-tests               now
              approval · Bash
-          ○  limits-docs  unasked        8m
+          ○  limits-docs                 8m
        ○  redis-probe                    2h
-     ⠧  ⇄ refund-window  fix/refun…-one  2m
+     ⠧  ⇄ refund-window                  2m
      ▸  1 other worktree
    ▾ web/
      ○  address-form  #418 ✓ approved    2h
@@ -413,30 +413,40 @@ them did not stand out.
   age. The edge says the state in a word where the mark alone may not tell it: `failed · 6m`,
   `done · 2m`, `to review · 12m`, `stopped · 1h`, and `may be old · 9m` of any state. Grouped by
   state, the heading says the state, so only `may be old` is said.
+- **After its name, a session's row in a space says only its pull request, `outside`, `earlier`
+  and `N nested`** (the author, 2026-12-21, from pictures): they did not read the other dim
+  words. `unasked`, the worktree's branch, the session's own name, `primary` and `space X?` are
+  gone from it. `C-c a e` on the row says who started the session and its brief, and
+  `worktree-list` says each worktree's branch. A worktree's heading over several sessions, and
+  its row with no session, still say `space X?` and `primary`; no worktree's row says its
+  branch. Grouped by state and in `Archived`, a row still says its space, its branch
+  where its name does not, and `pinned`.
 - **A second line** is for a session that waits for the person, what it waits for in oso's own
   word and then its recap (`approval · Bash`), and for a stopped one that did not resume, why. A
   failed session has none.
 - **A worktree whose space shows one session of it is one row** with that session, called by the
-  worktree's name; the session's own name follows where it says more. The main checkout is called
-  by its branch, and says `primary` where that is not `main` or `master`. A worktree of several
-  sessions is a heading over them, folded while all of them are stopped.
+  worktree's name. The main checkout is called by its branch; its heading, or its row with no
+  session, says `primary` where that is not `main` or `master`. A worktree of several sessions is
+  a heading over them, folded while all of them are stopped.
 - **A worktree with no session** has a row where it has a pull request or may be another space's
   (`space X?`); the others are in one folded `N other worktrees`, whatever their age, in place of
   `N quiet`. Its mark is a blank character that draws as nothing (U+2800), so that the keys stop
   there and no name can pass for it.
-- **A branch or a session's name shows only where it says what the row's name does not:** not past
-  the space's slug and `/`, `worktree-`, or how words are parted.
+- **A branch shows, grouped by state and in `Archived`, only where it says what the session's name
+  does not:** not `worktree-` before it, or how words are parted.
 - **`Other projects`** lists its sessions each with its directory's name, with no heading a
   directory.
-- **Colour** is for four things: a mark that waits (amber), failed (red) or works (green); the
-  words of what is waited for; the row of the session shown or at point; and the name of the space
-  in front (the accent). An idle or stopped
-  session's name is dim, and so is a folded space with nothing busy.
-- **A narrow row gives up,** in order: the session's own name and the branch; cells of the name,
-  down to 12 or two fifths of the pane; the state's word; a pull request, `space X?`,
-  `earlier` and `3 nested`; the age. `unasked`, `outside` (a session run outside oso, in a space),
-  `wake waits`, `made by X` and a nested session that waits stay longer, and the name is cut down
-  to 8 cells for them.
+- **Colour** is for four things: a session's mark that waits (amber), failed (red), works
+  (green), is to review (purple) or is done (blue); the words of what is waited for; the row of
+  the session shown or at point; and the name of the space in front (the accent). An idle or
+  stopped session's mark and name are dim, and so is a folded space with nothing busy. The marks
+  to review and done have their colours since 2026-12-21 (the author, from pictures): mostly
+  only the space in front is open, so the rows that show are few.
+- **A narrow row gives up,** in order: the branch and `primary`; cells of the name, down to 12 or
+  two fifths of the pane; the state's word; a pull request, `space X?`, `earlier` and
+  `3 nested`; the age. `outside` (a session run outside oso, in a space), `wake waits`,
+  `made by X` and a nested session that waits stay longer, and the name is cut down to 8 cells
+  for them.
 
 ### What opens and what folds
 
@@ -461,7 +471,8 @@ them did not stand out.
 - **The order never changes** for what a session does: permanent spaces first, then as before.
 - **A heading says at its right edge what it hides:** each state of the hidden sessions that
   wait, failed, work, are to review or are done, its mark and how many are in it, the most urgent
-  first: `⚠  1   ✗  1   ▶  2   ◆  1   ●  3`. Each is in its state's colour. Where only idle or
+  first: `⚠  1   ✗  1   ▶  2   ◆  1   ●  3`. Those that wait, failed or work are in their state's
+  colour; to review and done are in the text's colour. Where only idle or
   stopped sessions are hidden, it says how many, dim: `3` where it is folded, `1 more` where it
   shows those that ask. A narrow row gives up the least urgent states first.
 
@@ -529,6 +540,17 @@ Each passage stays as written; what holds now follows it.
   `permanent` and `wake waits` with no brackets.
 - [ADR 0300](0300-a-pane-header-in-place-of-the-modeline.md): the pane's pill is the first part of its
   note.
+- ADR 0131, Q3's worktree row, since 2026-12-21: no worktree's row says its branch.
+- [ADR 0135](0135-agents-start-sessions-without-asking.md), "The row's mark is `· unasked`", and
+  [ADR 0144](0144-agent-starts-with-no-limit-and-in-the-background.md), Consequences ("the
+  pane's `unasked` mark"), since 2026-12-21: no row says `unasked`; the echo area, `*Messages*`
+  and `C-c a e` still say an unasked start.
+- [ADR 0275](0275-finishing-a-space-landed-work-leftovers-and-one-question.md), "The worktree's
+  mark, as a tag", since 2026-12-21: `space X?` is on a worktree's heading and on its row with
+  no session, not on the row it shares with its session; `M` there still offers that space
+  first.
+- [ADR 0306](0306-a-second-line-on-spaces-rows.md), "A narrow row", since 2026-12-21: the place
+  is given up after the branch, which only rows grouped by state and in `Archived` say.
 
 ### What is lost
 

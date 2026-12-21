@@ -1,11 +1,12 @@
 //! `M`, moving a worktree to another space (ADR 0275, step 9), with `git_agent`'s fake
 //! `claude`. A worktree on branch `billing/tax`, with an earlier oso's stopped session in it,
-//! is in the repository's space; a space `Billing` is made, and the worktree's row says it may
-//! be that space's. `M` on a space's row says it moves only a worktree. `M` on the worktree's
-//! row opens the prompt holding `Billing`; `RET` moves the worktree there with its session,
-//! which is then in `Billing`. Resumed, the session runs, and `M` again is refused until it is
-//! stopped. The worktree and the session are one row (ADR 0140, "A calm pane, as amended"): `k`
-//! on it stops the session and `A` archives it, each saying so, and the worktree stays.
+//! is in the repository's space; a space `Billing` is made. `M` on a space's row says it moves
+//! only a worktree. `M` on the worktree's row, which says nothing of `Billing` as its session's
+//! row too (ADR 0140, as amended), opens the prompt holding `Billing`; `RET` moves the worktree
+//! there with its session, which is then in `Billing`. Resumed, the session runs, and `M` again
+//! is refused until it is stopped. The worktree and the session are one row (ADR 0140, "A calm
+//! pane, as amended"): `k` on it stops the session and `A` archives it, each saying so, and the
+//! worktree stays.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the prompt's
 //! command, the pull requests' move and the row's mark have their own tests.
@@ -13,6 +14,8 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -51,6 +54,10 @@ fn remembered(flow: &Flow, place: &Path) {
     fs::set_permissions(&record, fs::Permissions::from_mode(0o600)).unwrap();
 }
 
+/// What the row the worktree `tax` shares with its session holds: its name alone, which no
+/// other row's has.
+const TAX: &str = "  tax ";
+
 /// The hosted session `tax-work` as the dev state lists it.
 fn tax_work(state: &Value) -> Option<&Value> {
     (state["sessions"]["sessions"].as_array()?.iter()).find(|s| s["name"] == "tax-work")
@@ -59,13 +66,6 @@ fn tax_work(state: &Value) -> Option<&Value> {
 /// The first row of `*Spaces*` that holds `text`.
 fn row_with(state: &Value, text: &str) -> Option<usize> {
     list(state).lines().position(|row| row.contains(text))
-}
-
-/// The worktree's row, which is its session's too, if it is marked as maybe space Billing's.
-fn marked(state: &Value) -> Option<usize> {
-    list(state)
-        .lines()
-        .position(|row| row.contains("  tax  space Billing?"))
 }
 
 /// `*Spaces*`, its row holding `text` at point once it is there.
@@ -77,6 +77,27 @@ fn point_at_row(app: &mut App, text: &str) {
         state["buffer"]["name"] == "*Spaces*" && row_with(state, text).is_some()
     });
     point_at(app, row_with(&state, text).unwrap());
+}
+
+/// `M` on the worktree's row, until its prompt holds `Billing`. The row shows before the
+/// repository's listing says the worktree's branch, which names the space, and the row no longer
+/// says when it does (ADR 0140, as amended): so `C-g` and `M` again until then.
+fn offers_billing(app: &mut App) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        point_at_row(app, TAX);
+        app.send_keys("M");
+        let state = app.wait_for("the prompt", |state| {
+            asks(state).is_some_and(|prompt| prompt.starts_with("Move worktree to space:"))
+        });
+        if state["prompts"][0]["text"] == "Billing" {
+            return;
+        }
+        assert!(Instant::now() < deadline, "the prompt never held Billing");
+        app.send_keys("C-g");
+        app.wait_for("the prompt gone", |state| asks(state).is_none());
+        thread::sleep(Duration::from_millis(200));
+    }
 }
 
 /// `k`, then `A`, on the row the worktree `tax` shares with its session: the session is stopped,
@@ -94,12 +115,12 @@ fn stopped_then_archived(app: &mut App, tax: &Path) {
         echo(state) == "Session tax-work stopped, its worktree kept: r on its row resumes it"
             && tax_work(state).is_some_and(|s| s["state"] == "stopped")
     });
-    point_at_row(app, "  tax  tax-work");
+    point_at_row(app, TAX);
     app.send_keys("A");
     let state = app.wait_for("the session archived", |state| {
         echo(state)
             == "Session tax-work archived, its worktree kept: A on it in Archived brings it back"
-            && row_with(state, "  tax  tax-work").is_none()
+            && row_with(state, TAX).is_none()
     });
     assert!(tax.is_dir(), "the worktree stays");
     assert!(
@@ -126,7 +147,7 @@ fn a_worktree_moves_to_the_space_its_branch_names_with_its_session() {
         tax_work(state).is_some_and(|s| s["space"] == "repo")
     });
 
-    // A space Billing: the worktree's row says it may be that space's.
+    // A space Billing.
     show_readme(&mut app);
     app.send_keys("C-c a O");
     answer(&mut app, "Describe the space:", "Billing");
@@ -139,9 +160,7 @@ fn a_worktree_moves_to_the_space_its_branch_names_with_its_session() {
     });
     point_at(&mut app, folded_row(&state, '▸', "repo").unwrap());
     app.send_keys("TAB");
-    app.wait_for("the worktree's row, marked", |state| {
-        marked(state).is_some()
-    });
+    app.wait_for("the worktree's row", |state| row_with(state, TAX).is_some());
 
     // Off a worktree's row, `M` says what it moves.
     point_at_row(&mut app, " ▾ Billing");
@@ -151,26 +170,20 @@ fn a_worktree_moves_to_the_space_its_branch_names_with_its_session() {
     });
 
     // On it, the prompt holds Billing, and `RET` moves the worktree with its session.
-    point_at_row(&mut app, "  tax  space Billing?");
-    app.send_keys("M");
-    app.wait_for("the prompt, holding Billing", |state| {
-        asks(state).is_some_and(|prompt| prompt.starts_with("Move worktree to space:"))
-            && state["prompts"][0]["text"] == "Billing"
-    });
+    offers_billing(&mut app);
     app.send_keys("RET");
     let state = app.wait_for("moved", |state| {
         echo(state) == "Worktree tax moved to space Billing, with 1 session"
     });
     assert_eq!(tax_work(&state).unwrap()["space"], "Billing", "{state}");
-    assert!(marked(&state).is_none(), "{}", list(&state));
 
     // Resumed, it runs: `M` is refused.
-    point_at_row(&mut app, "  tax  tax-work");
+    point_at_row(&mut app, TAX);
     app.send_keys("r");
     app.wait_for("the session running", |state| {
         tax_work(state).is_some_and(|s| s["state"] != "stopped")
     });
-    point_at_row(&mut app, "  tax  tax-work");
+    point_at_row(&mut app, TAX);
     app.send_keys("M");
     app.wait_for("refused while it runs", |state| {
         echo(state) == "Worktree tax has a session running: stop it first"

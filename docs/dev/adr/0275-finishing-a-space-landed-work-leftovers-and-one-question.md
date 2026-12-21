@@ -1,6 +1,6 @@
 # 0275. Finishing a space: landed work, leftovers and one question
 
-- Status: Accepted, amended by 0297 and 0140 ("A calm pane, as amended", 2026-12-19)
+- Status: Accepted, amended by 0297 and 0140 ("A calm pane, as amended", 2026-12-19; `space X?`, 2026-12-21)
 - Date: 2026-12-11
 
 ## Context

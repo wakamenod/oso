@@ -5,7 +5,7 @@
 
 use oso_core::syntax::Highlight;
 
-use super::marks::{loud, mark, mark_face};
+use super::marks::{loud, mark, mark_face, rolled};
 use super::tests::ASK;
 use crate::sessions::state::State;
 
@@ -34,10 +34,23 @@ fn each_state_has_a_face_of_its_own_and_its_mark_alone_says_it() {
             Highlight::SessionQuiet,
         ]
     );
-    // `*Spaces*` colours only what waits, failed or works (ADR 0140, as amended).
+    // A row of `*Spaces*` leaves only idle and stopped quiet; a heading's right edge colours
+    // only what waits, failed or works (ADR 0140, as amended).
     let quiet = Some(Highlight::SessionQuiet);
     assert_eq!(
         states.map(loud),
+        [
+            Some(Highlight::SessionAlert),
+            Some(Highlight::SessionFailed),
+            Some(Highlight::SessionWorking),
+            Some(Highlight::SessionReview),
+            Some(Highlight::SessionDone),
+            quiet,
+            quiet,
+        ]
+    );
+    assert_eq!(
+        states.map(rolled),
         [
             Some(Highlight::SessionAlert),
             Some(Highlight::SessionFailed),

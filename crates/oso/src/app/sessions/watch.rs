@@ -388,7 +388,6 @@ impl App {
                 title: String::new(),
                 pinned: false,
                 archived: false,
-                unasked: false,
                 remote: false,
                 not_resumed: None,
                 stale_screen: false,
@@ -455,7 +454,6 @@ impl App {
                     title: self.row_title(session),
                     pinned: session.pinned,
                     archived: session.archived,
-                    unasked: session.origin == crate::sessions::identity::Origin::Unasked,
                     remote: self.hosting.natives.remote_mark(session.key).is_some(),
                     not_resumed: (self.hosting.natives.left_stopped_why(session.key))
                         .or_else(|| self.host_left_why(session.key))

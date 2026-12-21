@@ -2477,8 +2477,10 @@ a switch made with its command stands until that setting changes in the file
     each state it hides, its mark and count, the most urgent first, or, with none busy, how many it
     hides. `TAB`'s folds win until `S-TAB`, and nothing opens or folds by
     itself while the pane has the keys.
-  - A mark is amber for needs input, red for failed and green for working, and has no colour of
-    its own in other states. A working mark of a session oso hosts turns through ten Braille
+  - A mark is amber for needs input, red for failed and green for working, and on a session's
+    row purple for to review and blue for done; an idle or stopped mark, and to review and done
+    at a heading's right edge, have no colour of their own. A working mark of a session oso hosts
+    turns through ten Braille
     frames, 8 a second, while it is in view, unless `[sessions] spinner = false`. The marks the list
     places, at a row's start and at its right edge, draw as images, larger over a plain space after
     them, never a mark's character in a name; the spinner's frames draw as one arc turned a tenth
@@ -2550,7 +2552,7 @@ a switch made with its command stands until that setting changes in the file
   limit but the rate and 16 members ([ADR 0161](adr/0161-an-orchestrator-adds-a-repository-to-its-space.md)). A session an agent's
   tool starts, asked or not, starts in the background: the selected window keeps its buffer. Once its start is under way, the
   echo area says `Agent: session "repo" is starting a session in a new worktree … without asking
-  (brief: 1 line; C-c a e explains)`, its row says `unasked` after its name, and
+  (brief: 1 line; C-c a e explains)`, and
   `*Session explain*` starts with who started it and ends with its brief, or says that the brief
   is not kept across a restart. The same setting lets `session_archive` stop an idle session of
   the caller's reach with no question, unless the session shows in the selected window; the echo

@@ -111,11 +111,24 @@ fn a_session_in_a_main_checkout_two_spaces_show_goes_under_its_own() {
     let mut list = List::default();
     list.set_tree(tree);
     let mut entry = session(1, "mine", State::Idle, "/w/oso");
-    entry.space_id = Some(second);
-    let text = shown(&list, &[entry], 44);
-    let at = |start: &str| text.iter().position(|row| row.starts_with(start)).unwrap();
-    assert!(at("   ○  main  mine") > at(" ▾ second"), "{text:?}");
-    assert_eq!(text.iter().filter(|row| row.contains("mine")).count(), 1);
+    entry.space_id = Some(second.clone());
+    let rendered = list.render(std::slice::from_ref(&entry), 44, Instant::now());
+    let at = |line: &Line| rendered.lines.iter().position(|l| l == line);
+    let row = at(&Line::Session(entry.key)).unwrap_or_else(|| panic!("{}", rendered.text));
+    assert!(row > at(&Line::Space(second)).unwrap(), "{}", rendered.text);
+    let rows = rendered
+        .lines
+        .iter()
+        .filter(|l| **l == Line::Session(entry.key));
+    assert_eq!(rows.count(), 1, "{}", rendered.text);
+    assert!(
+        rendered
+            .text
+            .lines()
+            .nth(row)
+            .unwrap()
+            .starts_with("   ○  main  ")
+    );
 }
 
 #[test]
@@ -159,8 +172,8 @@ fn a_space_of_several_repositories_shows_each_with_its_worktrees_a_level_deeper(
         " ▾ fix-login".to_owned(),
         // A repository's name ends with a `/` (ADR 0140).
         "   ▾ back/".to_owned(),
-        edges("     ▶  api  fix/api", "now"),
-        "     ▾ db  fix/db".to_owned(),
+        edges("     ▶  api", "now"),
+        "     ▾ db".to_owned(),
         edges("       ○  db-a", "now"),
         edges("       ○  db-b", "now"),
         "     ▸  1 other worktree".to_owned(),
@@ -220,9 +233,9 @@ fn the_orchestrator_comes_first_by_its_part_and_the_earlier_ones_after_it() {
     };
     let text = shown(&list, &[ended, of(2, "login")], 44);
     assert_eq!(text[3], edges("   ■  fix-login-was-1  earlier", "now"));
-    // A name of its own is said, as it is called by it elsewhere.
+    // Its own name is not said (ADR 0140, as amended).
     let text = shown(&list, &[of(2, "captain")], 44);
-    assert_eq!(text[2], edges("   ○  orchestrator  captain", "now"));
+    assert_eq!(text[2], edges("   ○  orchestrator", "now"));
 }
 
 #[test]
@@ -303,9 +316,10 @@ fn a_space_s_row_says_what_its_name_does_not() {
 }
 
 /// A worktree whose branch starts with another open space's slug and `/` is marked as maybe that
-/// space's (ADR 0275, section 8), on its own row and on the one it has with its session.
+/// space's (ADR 0275, section 8), on its own row, and not on the one it has with its session
+/// (ADR 0140, as amended).
 #[test]
-fn a_worktree_that_may_be_another_space_s_says_so_instead_of_its_branch() {
+fn a_worktree_that_may_be_another_space_s_says_so_on_its_own_row() {
     let wt = "/w/a/wt/x";
     let login = space(
         1,
@@ -325,7 +339,7 @@ fn a_worktree_that_may_be_another_space_s_says_so_instead_of_its_branch() {
     });
     let entry = session(1, "x", State::Idle, wt);
     let text = shown(&list, std::slice::from_ref(&entry), 44);
-    assert_eq!(text[2], edges("   ○  x  space Billing?", "now"));
+    assert_eq!(text[2], edges("   ○  x", "now"));
     // With no session it keeps a row, as the person may move it: not in the folded others.
     let text = shown(&list, &[], 44);
     assert_eq!(text[2], edges("   \u{2800}  x  space Billing?", "1d"));
