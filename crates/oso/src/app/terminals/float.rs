@@ -209,6 +209,9 @@ impl App {
         let target = asking.cd.then(|| self.cd_target()).flatten();
         let (id, (cwd, project)) = self.new_float(name, target.clone());
         let window = self.show_float_where(asking.shows, id);
+        if window.is_some() {
+            self.choose_ascii_for_terminal();
+        }
         self.start_float_shell(id, window, cwd, project);
         self.float_cd_after(asking.cd, window, id, target);
     }
@@ -218,6 +221,9 @@ impl App {
         // Where `C-~` goes, from the buffer it is shown from.
         let target = asking.cd.then(|| self.cd_target()).flatten();
         let window = self.show_float_where(asking.shows, id);
+        if window.is_some() {
+            self.choose_ascii_for_terminal();
+        }
         self.float_cd_after(asking.cd, window, id, target);
     }
 

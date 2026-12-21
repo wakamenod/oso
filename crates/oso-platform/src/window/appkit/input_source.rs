@@ -2,8 +2,8 @@
 //! the kind the person has chosen, told to the handler through `gate::SourceGate` when the
 //! system says the choice changed, and an ASCII-capable source chosen while the app wants one,
 //! as while a prompt that reads text or completes one is open (ADR 0158), with the person's given back after
-//! (`gate::AsciiInput`). The app delegate observes the change; `keys::input_source` says what
-//! kind a source is.
+//! (`gate::AsciiInput`), and one chosen as a terminal opens, with nothing given back (ADR 0336).
+//! The app delegate observes the change; `keys::input_source` says what kind a source is.
 //!
 //! Must not depend on: the view, the delegates or the run loop's hooks.
 
@@ -76,8 +76,13 @@ impl State {
         self.input.borrow_mut().ask(wanted);
     }
 
-    /// Does what `ask_ascii` was told last, if that waits: once the frame is drawn, or before a key
-    /// goes to the input method, which then has the person's source.
+    /// A terminal opened: an ASCII-capable source, kept, once `settle_ascii` runs (ADR 0336).
+    pub(super) fn keep_ascii(&self) {
+        self.input.borrow_mut().keep();
+    }
+
+    /// Does what `ask_ascii` and `keep_ascii` were told last, if that waits: once the frame is
+    /// drawn, or before a key goes to the input method, which then has the person's source.
     pub(super) fn settle_ascii(&self) {
         // Refused in a run loop nested in a switch: what waits is done at the next turn.
         if self.input.try_borrow_mut().is_ok_and(|input| input.waits()) {
@@ -126,6 +131,8 @@ pub(super) struct Tracker<T> {
     /// The source was not looked at, as what the app asked waited: its kind, read then, would be
     /// taken as chosen in a prompt just opened.
     held: bool,
+    /// A terminal opened: ASCII is chosen at the next step and kept (ADR 0336).
+    keep: bool,
 }
 
 impl<T> Default for Tracker<T> {
@@ -135,6 +142,7 @@ impl<T> Default for Tracker<T> {
             ascii: AsciiInput::default(),
             switched: None,
             held: false,
+            keep: false,
         }
     }
 }
@@ -172,8 +180,13 @@ impl<T> Tracker<T> {
         self.ascii.ask(wanted);
     }
 
+    /// A terminal opened: ASCII once settled, and nothing to give back.
+    fn keep(&mut self) {
+        self.keep = true;
+    }
+
     fn waits(&self) -> bool {
-        self.ascii.waits()
+        self.ascii.waits() || self.keep
     }
 
     /// Whether a notice was held and can be looked at now.
@@ -183,6 +196,29 @@ impl<T> Tracker<T> {
 
     /// What was asked is due, or oso came to the front or went behind, or ends (`wanted`).
     fn ascii<S: Sources<Source = T>>(
+        &mut self,
+        sources: &S,
+        wanted: Option<bool>,
+        active: bool,
+        secure: bool,
+    ) {
+        // Only in front, and never while secure input is wanted: otherwise dropped, and what
+        // a prompt holds is given back as before.
+        let keep = std::mem::take(&mut self.keep) && active && !secure;
+        if keep {
+            // So that a prompt closed as the terminal opened gives no Japanese back.
+            self.switched = None;
+        }
+        self.step(sources, wanted, active, secure);
+        if keep {
+            // A prompt opened with it gives nothing back either.
+            self.switched = None;
+            switch_to_ascii(sources);
+        }
+    }
+
+    /// What the app wants of ASCII while a prompt or a search is open, and what is given back.
+    fn step<S: Sources<Source = T>>(
         &mut self,
         sources: &S,
         wanted: Option<bool>,
@@ -603,6 +639,73 @@ mod tests {
         tracker.ascii(&system, None, false, true);
         tracker.in_front(&system, true);
         assert_eq!(system.look(), (GOOGLE, 0));
+    }
+
+    #[test]
+    fn a_terminal_opened_chooses_ascii_and_gives_nothing_back() {
+        let system = system();
+        let mut tracker = Tracker::default();
+        tracker.keep();
+        assert_eq!(system.look(), (HIRAGANA, 0), "nothing until it is settled");
+        assert!(tracker.waits());
+        settle(&mut tracker, &system);
+        assert_eq!(system.look(), (ROMAN, 1));
+        assert!(!tracker.waits());
+        // Going behind and the end give nothing back.
+        tracker.ascii(&system, None, false, false);
+        tracker.ascii(&system, Some(false), false, false);
+        assert_eq!(system.look(), (ROMAN, 0));
+        // Already typing ASCII: nothing is selected.
+        tracker.keep();
+        settle(&mut tracker, &system);
+        assert_eq!(system.look(), (ROMAN, 0));
+    }
+
+    #[test]
+    fn a_prompt_closed_as_a_terminal_opens_gives_no_japanese_back() {
+        // `M-x terminal RET` from Japanese: the prompt chose ASCII, which stays.
+        let system = system();
+        let mut tracker = searching(&system);
+        tracker.ask(false);
+        tracker.keep();
+        settle(&mut tracker, &system);
+        assert_eq!(system.look(), (ROMAN, 0));
+        // A prompt opened later gives back what it found: ASCII.
+        tracker.ask(true);
+        settle(&mut tracker, &system);
+        tracker.ask(false);
+        settle(&mut tracker, &system);
+        assert_eq!(system.look(), (ROMAN, 0));
+        // A prompt that opens with it gives nothing back either.
+        system.0.set(HIRAGANA);
+        let mut tracker = Tracker::default();
+        tracker.ask(true);
+        tracker.keep();
+        settle(&mut tracker, &system);
+        assert_eq!(system.look(), (ROMAN, 1));
+        tracker.ask(false);
+        settle(&mut tracker, &system);
+        assert_eq!(system.look(), (ROMAN, 0));
+    }
+
+    #[test]
+    fn a_terminal_opened_behind_or_with_secure_input_chooses_nothing() {
+        let system = system();
+        let mut tracker = Tracker::default();
+        tracker.keep();
+        tracker.ascii(&system, None, false, false);
+        assert!(!tracker.waits(), "dropped");
+        tracker.in_front(&system, false);
+        assert_eq!(system.look(), (HIRAGANA, 0), "not chosen in front later");
+        tracker.keep();
+        tracker.ascii(&system, None, true, true);
+        assert_eq!(system.look(), (HIRAGANA, 0));
+        // With secure input, a prompt's source is given back as before.
+        let mut tracker = searching(&system);
+        tracker.ask(false);
+        tracker.keep();
+        tracker.ascii(&system, None, true, true);
+        assert_eq!(system.look(), (HIRAGANA, 1));
     }
 
     #[test]

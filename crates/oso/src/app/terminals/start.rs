@@ -20,6 +20,7 @@ impl App {
     pub(super) fn open_terminal(&mut self, new: bool) {
         if !new && let Some(last) = self.terminals.map.last_shell() {
             self.editor.show(last);
+            self.choose_ascii_for_terminal();
             self.request_redraw();
             return;
         }
@@ -32,6 +33,7 @@ impl App {
             self.editor.set_buffer_directory(id, cwd.clone());
         }
         let size = self.prepare_terminal(id, true);
+        self.choose_ascii_for_terminal();
         let settings = self.terminal_settings();
         let request = Request {
             buffer: id,

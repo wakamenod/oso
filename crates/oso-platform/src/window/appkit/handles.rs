@@ -252,6 +252,14 @@ impl Window {
             .push(Request::AsciiInput(wanted));
     }
 
+    /// A terminal opened: oso chooses an ASCII-capable input source if the person's cannot
+    /// type ASCII, and gives nothing back, not even the source a prompt closed in the same
+    /// event would give back (ADR 0336). Only while oso is in front and no secure input is
+    /// wanted; otherwise nothing. Applied once the frame is drawn, as `set_ascii_input` is.
+    pub fn choose_ascii_input(&self) {
+        self.state.requests.borrow_mut().push(Request::KeepAscii);
+    }
+
     /// Whether the app wants secure input, as while a buffer that may hold secrets is
     /// selected (ADR 0073). It is held only while oso is active and the window has the
     /// keyboard as well.
