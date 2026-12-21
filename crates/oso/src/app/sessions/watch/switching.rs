@@ -7,7 +7,9 @@
 //! `*Spaces*`' tree calls the session, its title where its name is its worktree's, with its
 //! name in the annotation then; where two would read alike, with its name after it, then with
 //! `name@space` for a name shared with another space's session (ADR 0275), else its buffer's
-//! name. The host keeps which session each text stands for, as a title moves on while
+//! name. Where its space has two or more repositories, the space in front's list names its
+//! session's in a column of its own that input matches too, and every space's names it after the
+//! space (ADR 0332). The host keeps which session each text stands for, as a title moves on while
 //! a prompt still shows the list it opened with.
 //!
 //! Must not depend on: how a frame is drawn, or key presses.
@@ -120,8 +122,12 @@ impl App {
                 tail.push_str(part);
             }
             let state = entry.state;
-            // The space is named only where every space's sessions are listed.
-            let every = format!("{state} · {}{tail}", entry.space);
+            // The space is named only where every space's sessions are listed, with the
+            // repository after it where the space has two or more (ADR 0332).
+            let every = match called.repository {
+                Some(repository) => format!("{state} · {} · {repository}{tail}", entry.space),
+                None => format!("{state} · {}{tail}", entry.space),
+            };
             rows.push(Row {
                 here: front.is_some() && entry.space_id == front,
                 selected: Some(*buffer) == selected,
@@ -131,6 +137,7 @@ impl App {
                     .also_matching(*buffer_name),
                 front: (Candidate::new(text.as_str(), "", format!("{state}{tail}")))
                     .with_mark(mark(state))
+                    .with_aside(called.repository.unwrap_or_default())
                     .also_matching(*buffer_name),
             });
             named.push((text.into_boxed_str(), *key));

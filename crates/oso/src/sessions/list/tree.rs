@@ -123,6 +123,9 @@ pub struct TreeName<'e> {
     /// What it is in its space's own directory: `orchestrator`, or `earlier` for one it
     /// replaced (ADR 0136, step 3).
     pub tag: Option<&'static str>,
+    /// Its repository's name, where its space has two or more and it runs in one of them
+    /// (ADR 0332).
+    pub repository: Option<&'e str>,
 }
 
 impl List {
@@ -138,21 +141,29 @@ impl List {
 
     /// What each of `entries` is called where its worktree is not beside it, in order, whatever
     /// the list is grouped by.
-    pub fn tree_names<'e>(&self, entries: &'e [Entry]) -> Vec<TreeName<'e>> {
+    pub fn tree_names<'e>(&'e self, entries: &'e [Entry]) -> Vec<TreeName<'e>> {
         let spaces = &self.tree.spaces;
         let worktrees = by_depth(spaces);
-        let named = |entry: &'e Entry, label: Option<&'e str>, tag| TreeName {
+        let named = |entry: &'e Entry, label: Option<&'e str>, tag, repository| TreeName {
             label: Some(unmarked(label.unwrap_or(&entry.name)))
                 .filter(|label| !label.is_empty())
                 .unwrap_or(&entry.name),
             tag,
+            repository,
         };
         entries
             .iter()
             .map(|entry| match place(&worktrees, &self.tree, entry) {
                 Place::Worktree(s, p, w) => {
-                    let path = &spaces[s].projects[p].worktrees[w].path;
-                    named(entry, worktree::label(entry, &dir_name(path)), None)
+                    let projects = &spaces[s].projects;
+                    let path = &projects[p].worktrees[w].path;
+                    let repository = (projects.len() > 1).then_some(projects[p].name.as_str());
+                    named(
+                        entry,
+                        worktree::label(entry, &dir_name(path)),
+                        None,
+                        repository,
+                    )
                 }
                 Place::Orchestrator(s) => {
                     let current = spaces[s].orchestrator == Some(entry.key);
@@ -160,9 +171,10 @@ impl List {
                         entry,
                         None,
                         Some(if current { "orchestrator" } else { "earlier" }),
+                        None,
                     )
                 }
-                Place::Other(_) | Place::Archived => named(entry, None, None),
+                Place::Other(_) | Place::Archived => named(entry, None, None, None),
             })
             .collect()
     }

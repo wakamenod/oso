@@ -9,8 +9,12 @@
 //! end, and goes once fewer than [`MIN_ANNOTATION`] cells of it would show. Then the binding
 //! goes, and then the text is cut with `…` at the row's end. So the text is never cut while
 //! anything else shows.
+//!
+//! A row may have an aside, a session's repository, in a column of its own where the
+//! annotations would start, the annotations after the widest aside shown (ADR 0332). It goes
+//! after the annotation, unless what is typed matched in it: then the text is cut first.
 
-use super::{CUT, cells_of, cut_to};
+use super::{CUT, cells_of, cut_middle, cut_to};
 
 /// The fewest cells of an annotation a row shows, cut, before it shows none.
 pub(crate) const MIN_ANNOTATION: usize = 8;
@@ -120,6 +124,91 @@ pub fn candidate_row(
     }
 }
 
+/// The most cells an aside takes: a longer one is cut in its middle (ADR 0332).
+pub(crate) const ASIDE_MOST: usize = 20;
+
+/// The fewest cells of its text a row keeps before an aside that matched what is typed goes.
+const NAME_FEWEST: usize = 16;
+
+/// Where a row's aside goes (ADR 0332): its column, and the bytes of it that show, its start up
+/// to `head` and its end from `tail`, with a `…` between them where `head < tail`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AsideAt {
+    pub column: usize,
+    pub head: usize,
+    pub tail: usize,
+}
+
+/// The cells `aside` takes, and what shows of it, cut in its middle to [`ASIDE_MOST`].
+fn aside_shown(aside: &str) -> (usize, usize, usize) {
+    match cut_middle(aside, ASIDE_MOST) {
+        None => (cells_of(aside), aside.len(), aside.len()),
+        Some((head, tail)) => (
+            cells_of(head) + cells_of(CUT) + cells_of(tail),
+            head.len(),
+            aside.len() - tail.len(),
+        ),
+    }
+}
+
+/// The column the asides of rows of `columns` cells start at, at `column`, and the one their
+/// annotations start at, after the widest of `asides` (ADR 0332).
+pub fn aside_columns<'a>(
+    column: usize,
+    asides: impl IntoIterator<Item = &'a str>,
+) -> (usize, usize) {
+    let widest = (asides.into_iter())
+        .map(|aside| aside_shown(aside).0)
+        .max()
+        .unwrap_or(0);
+    (column, column + widest + ANNOTATION_GAP)
+}
+
+/// Where `text`, `binding`, `aside` and `annotation` go in a row of `columns` cells, the aside
+/// at `columns_at.0` and the annotation at `columns_at.1`, or further on past what is before
+/// them (ADR 0332). On a narrow row the annotation goes first, as [`candidate_row`] cuts it; then
+/// the aside, unless `matched`, a match of what is typed in it, when the text is cut first, down
+/// to [`NAME_FEWEST`] cells; then the binding, and then the text is cut.
+pub fn aside_row(
+    (text, binding, aside, annotation): (&str, &str, &str, &str),
+    columns: usize,
+    columns_at: (usize, usize),
+    matched: bool,
+) -> (CandidateRow, Option<AsideAt>) {
+    let keyed = keyed_cells(text, binding);
+    let (cells, head, tail) = aside_shown(aside);
+    let at = columns_at.0.max(keyed + ANNOTATION_GAP);
+    if !aside.is_empty() && at + cells <= columns {
+        let after = at + cells + ANNOTATION_GAP;
+        let row = candidate_row(text, binding, annotation, columns, columns_at.1.max(after));
+        let aside = AsideAt {
+            column: at,
+            head,
+            tail,
+        };
+        return (row, Some(aside));
+    }
+    let room = columns.saturating_sub(cells + ANNOTATION_GAP);
+    if !aside.is_empty() && matched && room >= NAME_FEWEST {
+        let (shown, cut) = cut_to(text, room);
+        let shown = before_a_part_of_a_site(text, shown);
+        let used = cells_of(shown) + usize::from(cut == CUT);
+        let row = CandidateRow {
+            text: shown.len(),
+            text_cut: cut == CUT,
+            binding: None,
+            annotation: None,
+        };
+        let aside = AsideAt {
+            column: used + ANNOTATION_GAP,
+            head,
+            tail,
+        };
+        return (row, Some(aside));
+    }
+    (candidate_row(text, binding, "", columns, columns), None)
+}
+
 /// `shown`, the start of `text` that a cut leaves, without the part of a site it would end in: a
 /// web address's host and port show whole or not at all, as a part of them can read as another
 /// site's (ADR 0313, "A site is never cut, as amended").
@@ -142,7 +231,10 @@ fn before_a_part_of_a_site<'a>(text: &'a str, shown: &'a str) -> &'a str {
 
 #[cfg(test)]
 mod tests {
-    use super::{CandidateRow, MIN_ANNOTATION, annotation_column, candidate_row};
+    use super::{
+        ASIDE_MOST, AsideAt, CandidateRow, MIN_ANNOTATION, annotation_column, aside_columns,
+        aside_row, candidate_row,
+    };
     use crate::minibuffer::cells_of;
 
     const DOC: &str = "Save the current buffer to its file";
@@ -232,7 +324,109 @@ mod tests {
         assert_eq!((row.text, row.text_cut), ("日本語".len(), true));
     }
 
+    const SAID: &str = "done · Fixed the parser";
+
+    #[test]
+    fn asides_start_where_annotations_would_and_annotations_after_the_widest() {
+        assert_eq!(aside_columns(13, ["weather", "weather-site"]), (13, 27));
+        // A long one counts as cut.
+        let long = "a-repository-with-a-name-this-long";
+        assert_eq!(aside_columns(13, [long]), (13, 13 + ASIDE_MOST + 2));
+        let (row, aside) = aside_row(("rain-parser", "", "weather", SAID), 80, (13, 27), false);
+        assert_eq!(
+            aside,
+            Some(AsideAt {
+                column: 13,
+                head: 7,
+                tail: 7
+            })
+        );
+        assert_eq!(row.annotation, Some((27, SAID.len(), false)));
+        assert_eq!((row.text, row.text_cut), ("rain-parser".len(), false));
+        // A name past the column pushes its aside, and its annotation, further on.
+        let (row, aside) = aside_row(("a-longer-name", "", "weather", SAID), 80, (10, 19), false);
+        assert_eq!(aside.map(|at| at.column), Some(15));
+        assert_eq!(row.annotation.map(|(at, ..)| at), Some(24));
+    }
+
+    #[test]
+    fn a_long_aside_is_cut_in_its_middle() {
+        let long = "a-repository-with-a-name-this-long";
+        let (_, aside) = aside_row(("x", "", long, ""), 80, (3, 25), false);
+        let AsideAt { head, tail, .. } = aside.unwrap();
+        assert!(head < tail);
+        assert_eq!(
+            cells_of(&long[..head]) + 1 + cells_of(&long[tail..]),
+            ASIDE_MOST
+        );
+        assert!(long[..head].starts_with("a-repo") && long[tail..].ends_with("-long"));
+    }
+
+    #[test]
+    fn a_narrow_row_cuts_the_annotation_then_drops_the_aside_then_cuts_the_text() {
+        let at = |columns, matched| {
+            aside_row(
+                ("rain-parser", "", "weather", SAID),
+                columns,
+                (13, 22),
+                matched,
+            )
+        };
+        // The annotation is cut, then goes.
+        let (row, aside) = at(22 + MIN_ANNOTATION, false);
+        assert!(row.annotation.is_some_and(|(_, _, cut)| cut) && aside.is_some());
+        let (row, aside) = at(22 + MIN_ANNOTATION - 1, false);
+        assert!(row.annotation.is_none() && aside.is_some());
+        // The aside goes where it does not fit whole.
+        assert!(at(20, false).1.is_some());
+        let (row, aside) = at(19, false);
+        assert!(aside.is_none() && (row.text, row.text_cut) == ("rain-parser".len(), false));
+        // One that matched what is typed stays while the text keeps 16 cells, cut first.
+        let name = "a-session-with-a-long-name";
+        let (row, aside) = aside_row((name, "", "weather", SAID), 30, (13, 22), true);
+        assert_eq!((row.text, row.text_cut), (20, true));
+        assert_eq!(aside.map(|at| at.column), Some(23));
+        let (row, aside) = aside_row((name, "", "weather", SAID), 30, (13, 22), false);
+        assert!(
+            aside.is_none() && !row.text_cut,
+            "else the text shows whole"
+        );
+        let (_, aside) = aside_row((name, "", "weather", SAID), 24, (13, 22), true);
+        assert!(
+            aside.is_none(),
+            "fewer than 16 cells of the text would be left"
+        );
+    }
+
     proptest::proptest! {
+        /// What a row with an aside shows fits its cells, and the parts keep their order.
+        #[test]
+        fn prop_an_aside_row_fits(
+            text in "[a-z日-]{0,30}",
+            aside in "[a-z-]{0,30}",
+            annotation in "[a-z ]{0,60}",
+            columns in 0usize..100,
+            at in 0usize..60,
+            matched: bool,
+        ) {
+            let widest = aside_columns(at, [aside.as_str()]).1;
+            let (row, shown) = aside_row((&text, "", &aside, &annotation), columns, (at, widest), matched);
+            let end = cells_of(&text[..row.text]) + usize::from(row.text_cut);
+            proptest::prop_assert!(end <= columns || columns == 0 && end == 0);
+            let mut end = end;
+            if let Some(AsideAt { column, head, tail }) = shown {
+                proptest::prop_assert!(column >= end + 2 && head <= tail);
+                let cut = usize::from(head < tail);
+                end = column + cells_of(&aside[..head]) + cut + cells_of(&aside[tail..]);
+                proptest::prop_assert!(end <= columns);
+            }
+            if let Some((column, bytes, cut)) = row.annotation {
+                proptest::prop_assert!(shown.is_some() && column >= end + 2);
+                let shown = cells_of(&annotation[..bytes]) + usize::from(cut);
+                proptest::prop_assert!(column + shown <= columns);
+            }
+        }
+
         /// What a row shows of a candidate fits its cells, and the parts keep their order.
         #[test]
         fn prop_a_candidate_row_fits(

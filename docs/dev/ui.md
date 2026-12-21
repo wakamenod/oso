@@ -2532,7 +2532,10 @@ a switch made with its command stands until that setting changes in the file
 - `C-c a b` (`session-switch`) completes over sessions as `*Spaces*`' tree calls them, each after
   its state's mark in its face, drawn as the image `*Spaces*` draws (ADR 0231); their state, space, name and recap are searched too, so `&needs`
   finds those that need input (ADR 0136, "Session switches, as amended"). `C-c a l`
-  (`space-session-switch`) completes over the space in front's alone. Both keep the host's order
+  (`space-session-switch`) completes over the space in front's alone. Where a space has two or
+  more repositories, `C-c a l` names each session's in a dim column after its name, which typing
+  matches as it matches the name (`site`, `!site`), and `C-c a b` names it after the space's name,
+  `Fix the forecast · weather-site` (ADR 0332). Both keep the host's order
   (ADR 0136, "Session switches, as amended"): the space in front's first, each group by the
   buffers' order, the one shown last first and the one the tree's selected window shows last. `C-c a n` shows the session
   that has needed input longest, `C-c a d` the one done longest, `C-c a e` explains the shown

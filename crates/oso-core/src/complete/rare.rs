@@ -1,10 +1,13 @@
 //! What few candidates have, boxed apart so that the rest stay small: their text composed for
 //! migemo, a name they are also matched by (ADR 0116, ADR 0136), the group they show in
-//! (ADR 0313), and what a row that picks a file or a buffer says (ADR 0330).
+//! (ADR 0313), what a row that picks a file or a buffer says (ADR 0330), and a text drawn in a
+//! column of its own that input matches too, as a session's repository (ADR 0332).
 //!
 //! Must not depend on: `editor` or `minibuffer`; a candidate is strings alone.
 
-use super::{Candidate, Folded, Picked};
+use std::ops::Range;
+
+use super::{Candidate, Folded, Picked, Query};
 
 /// What few candidates have.
 pub(super) struct Rare {
@@ -18,6 +21,9 @@ pub(super) struct Rare {
     group: Option<Box<str>>,
     /// What its row says beside its name, if it picks a file or a buffer (ADR 0330).
     picked: Option<Picked>,
+    /// A text in a column of its own between its text and its annotation, which input matches
+    /// as it matches the text (ADR 0332): its own text, folded.
+    aside: Option<Candidate>,
 }
 
 impl Rare {
@@ -28,6 +34,7 @@ impl Rare {
             alias: self.alias.as_ref().map(Candidate::duplicate),
             group: self.group.clone(),
             picked: self.picked.clone(),
+            aside: self.aside.as_ref().map(Candidate::duplicate),
         }
     }
 
@@ -38,6 +45,7 @@ impl Rare {
             alias: None,
             group: None,
             picked: None,
+            aside: None,
         })
     }
 
@@ -48,6 +56,7 @@ impl Rare {
             alias: None,
             group: None,
             picked: None,
+            aside: None,
         })
     }
 }
@@ -75,6 +84,38 @@ impl Candidate {
             rare: Some(rare),
             ..self
         }
+    }
+
+    /// The same, with `text` in a column of its own between its text and its annotation, in the
+    /// annotation's face, which input matches as it matches the text: a word typed is found in
+    /// either (ADR 0332). An empty `text` adds nothing.
+    pub fn with_aside(self, text: impl Into<Box<str>>) -> Self {
+        let text = text.into();
+        if text.is_empty() {
+            return self;
+        }
+        let mut rare = self.rare.unwrap_or_else(Rare::none);
+        rare.aside = Some(Self::new(text, "", ""));
+        Self {
+            rare: Some(rare),
+            ..self
+        }
+    }
+
+    /// The text in a column of its own beside its text, if it has one (ADR 0332).
+    pub fn aside(&self) -> Option<&str> {
+        self.aside_candidate().map(Self::text)
+    }
+
+    /// The candidate its aside is matched as.
+    pub(super) fn aside_candidate(&self) -> Option<&Self> {
+        self.rare.as_ref()?.aside.as_ref()
+    }
+
+    /// Whether a narrowing query matches it whole, not only the components that changed: its
+    /// alias may have matched alone, and its aside shares the components with its text.
+    pub(super) fn matched_whole(&self) -> bool {
+        self.alias().is_some() || self.aside_candidate().is_some()
     }
 
     /// The title of the group it shows in, if it is in one.
@@ -105,5 +146,16 @@ impl Candidate {
     /// The candidate input is also matched against, if it has one.
     pub(super) fn alias(&self) -> Option<&Self> {
         self.rare.as_ref()?.alias.as_ref()
+    }
+}
+
+impl Query {
+    /// Where the components matched `candidate`'s aside, as [`Query::highlights`] gives where
+    /// they matched its text (ADR 0332); nothing if it has none.
+    pub fn aside_highlights(&self, candidate: &Candidate, out: &mut Vec<Range<usize>>) {
+        match candidate.aside_candidate() {
+            Some(aside) => self.find(aside, false, out),
+            None => out.clear(),
+        }
     }
 }

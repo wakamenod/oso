@@ -476,8 +476,9 @@ impl Query {
     /// they were in `before`: where this query [`narrows`](Query::narrows) `before`, the others
     /// still match.
     pub(crate) fn matches_after(&self, candidate: &Candidate, before: &Query) -> bool {
-        // One `before` matched by its alias may match the components kept by it alone.
-        if self.too_long || self.ignore_case != before.ignore_case || candidate.alias().is_some() {
+        // One `before` matched by its alias may match the components kept by it alone, and one
+        // with an aside matched each in its text or its aside (ADR 0332).
+        if self.too_long || self.ignore_case != before.ignore_case || candidate.matched_whole() {
             return self.matches(candidate);
         }
         self.components
@@ -508,12 +509,21 @@ impl Query {
             .collect()
     }
 
-    /// Whether `candidate` matches every component, or its alias does (ADR 0136).
+    /// Whether `candidate` matches every component, or its alias does (ADR 0136). Where it has
+    /// an aside, a component of the text may be found there instead, and one that says what
+    /// must not match must be in neither (ADR 0332).
     pub(crate) fn matches(&self, candidate: &Candidate) -> bool {
-        let all = |candidate: &Candidate| {
-            self.components
-                .iter()
-                .all(|component| component.matches(candidate, self.ignore_case, None))
+        // The aside goes with the alias too, so that what must not match is in neither.
+        let aside = candidate.aside_candidate();
+        let all = |text: &Candidate| {
+            self.components.iter().all(|component| {
+                let found = |one: &Candidate| component.matches(one, self.ignore_case, None);
+                match aside.filter(|_| !component.annotation) {
+                    None => found(text),
+                    Some(aside) if component.not => found(text) && found(aside),
+                    Some(aside) => found(text) || found(aside),
+                }
+            })
         };
         !self.too_long && (all(candidate) || candidate.alias().is_some_and(all))
     }
@@ -537,7 +547,12 @@ impl Query {
     }
 
     /// Where the components that match the annotation, or those that match the text, matched.
-    fn find(&self, candidate: &Candidate, annotation: bool, out: &mut Vec<Range<usize>>) {
+    pub(super) fn find(
+        &self,
+        candidate: &Candidate,
+        annotation: bool,
+        out: &mut Vec<Range<usize>>,
+    ) {
         out.clear();
         for component in self
             .components

@@ -1,0 +1,70 @@
+---
+source: crates/oso/src/dispatch/grid_tests.rs
+description: "text: notes\\n"
+---
+keys: C-c a l
+--- test  1:0  Fundamental  UTF-8 LF -
+│notes                               │
+:o                                   :
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+"                                    "
+float at row 1, column 2: 6 x 32
+│ 1/4 Session i…                 │
+:                ^               :
+│>rain-parser    weather         │
+│ rain-chart     weather-site    │
+│ landing-copy   weather-site    │
+│ fix-the-forecast               │
+└────────────────────────────────┘
+
+keys: s i t e
+--- test  1:0  Fundamental  UTF-8 LF -
+│notes                               │
+:o                                   :
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+"                                    "
+float at row 1, column 2: 4 x 32
+│ 1/2 Session i… site            │
+:                    ^           :
+│>rain-chart    weather-site     │
+:                       ****     :
+│ landing-copy  weather-site     │
+:                       ****     :
+└────────────────────────────────┘
+
+keys: C-a C-k ! s i t e
+--- test  1:0  Fundamental  UTF-8 LF -
+│notes                               │
+:o                                   :
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+│                                    │
+"                                    "
+float at row 1, column 2: 4 x 32
+│ 1/2 Session i… !site           │
+:                     ^          :
+│>rain-parser    weather  done   │
+│ fix-the-forecast               │
+└────────────────────────────────┘

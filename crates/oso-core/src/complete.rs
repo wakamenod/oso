@@ -593,6 +593,8 @@ impl Candidates {
 #[cfg(test)]
 mod alias_tests;
 #[cfg(test)]
+mod aside_tests;
+#[cfg(test)]
 mod migemo_tests;
 #[cfg(test)]
 mod tests;

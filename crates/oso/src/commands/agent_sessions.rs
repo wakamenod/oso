@@ -223,7 +223,7 @@ It lists the spaces, their repositories, worktrees and sessions, or the sessions
         name: "session-switch",
         doc: "Show a session, read with completion over the sessions, switching to its space.
 
-Each session reads as `*Spaces*` calls it, after its state's mark, with its state, space, name and recap after it: `&needs` keeps those that need input. The space in front's come first, the one shown last first.",
+Each session reads as `*Spaces*` calls it, after its state's mark, with its state, space, name and recap after it: `&needs` keeps those that need input. In a space of two or more repositories, the space is followed by the session's repository. The space in front's come first, the one shown last first.",
         args: ArgSpec::Listed {
             list: SESSIONS_LIST,
             prompt: "Session:",
@@ -237,7 +237,7 @@ Each session reads as `*Spaces*` calls it, after its state's mark, with its stat
         name: "space-session-switch",
         doc: "Show a session of the space in front, read with completion over its sessions.
 
-Each session reads as `*Spaces*` calls it, after its state's mark, with its state, name and recap after it, the one shown last first. `session-switch` reads every space's.",
+Each session reads as `*Spaces*` calls it, after its state's mark, with its state, name and recap after it, the one shown last first. In a space of two or more repositories, each names its repository in a dim column after its name, and what is typed matches the repository as it matches the name: `site` keeps the sessions of `weather-site`. `session-switch` reads every space's.",
         args: ArgSpec::Listed {
             list: SPACE_SESSIONS_LIST,
             prompt: "Session in space:",

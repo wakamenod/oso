@@ -1,0 +1,70 @@
+---
+source: crates/oso/src/dispatch/grid_tests.rs
+description: "text: notes\\n"
+---
+keys: C-c a l
+--- test  1:0  Fundamental  UTF-8 LF                                                                 -
+│notes                                                                                               │
+:o                                                                                                   :
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+"                                                                                                    "
+float at row 1, column 2: 6 x 96
+│ 1/4 Session in space:                                                                          │
+:                       ^                                                                        :
+│>rain-parser       weather       done                                                           │
+│ rain-chart        weather-site  done                                                           │
+│ landing-copy      weather-site  needs input (permission)                                       │
+│ fix-the-forecast                idle · orchestrator                                            │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+keys: s i t e
+--- test  1:0  Fundamental  UTF-8 LF                                                                 -
+│notes                                                                                               │
+:o                                                                                                   :
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+"                                                                                                    "
+float at row 1, column 2: 4 x 96
+│ 1/2 Session in space: site                                                                     │
+:                           ^                                                                    :
+│>rain-chart    weather-site  done                                                               │
+:                       ****                                                                     :
+│ landing-copy  weather-site  needs input (permission)                                           │
+:                       ****                                                                     :
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+keys: C-a C-k ! s i t e
+--- test  1:0  Fundamental  UTF-8 LF                                                                 -
+│notes                                                                                               │
+:o                                                                                                   :
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+│                                                                                                    │
+"                                                                                                    "
+float at row 1, column 2: 4 x 96
+│ 1/2 Session in space: !site                                                                    │
+:                            ^                                                                   :
+│>rain-parser       weather  done                                                                │
+│ fix-the-forecast           idle · orchestrator                                                 │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘

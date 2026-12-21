@@ -1,5 +1,6 @@
 //! A prompt's candidates in the text grid: each row as the app's float lays it out, with `*` below
-//! what matched, and the preview beside it (ADR 0076, ADR 0330).
+//! what matched, and the preview beside it (ADR 0076, ADR 0330), and a session's repository in a
+//! column of its own (ADR 0332).
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU; these run on every OS with no
 //! window.
@@ -31,20 +32,37 @@ fn withheld(
     withheld.then(|| candidate.saying("may hold secrets"))
 }
 
+/// The columns a list's asides and annotations start at, and where what is typed matched a row's
+/// aside (ADR 0332).
+type Asides<'f> = ((usize, usize), &'f [Range<usize>]);
+
 /// The spans of a candidate's row, its annotation at `column`, and the cells that matched in
-/// them, as `candidate_row` places them (ADR 0076).
+/// them, as `candidate_row` places them (ADR 0076); where `asides` gives their columns, with its
+/// aside in the first and its annotation in the second, as `aside_row` places them (ADR 0332).
 fn candidate_spans(
     candidate: &Candidate,
-    columns: usize,
-    column: usize,
+    (columns, column): (usize, usize),
     highlights: &[Range<usize>],
+    asides: Option<Asides<'_>>,
 ) -> (Vec<String>, Vec<Range<usize>>) {
     let (text, binding, note) = (
         candidate.text(),
         candidate.binding(),
         candidate.annotation(),
     );
-    let row = minibuffer::candidate_row(text, binding, note, columns, column);
+    let (row, aside_at) = match (asides, candidate.aside()) {
+        (Some((at, found)), Some(aside)) => {
+            minibuffer::aside_row((text, binding, aside, note), columns, at, !found.is_empty())
+        }
+        (Some(((_, note_at), _)), None) => (
+            minibuffer::candidate_row(text, binding, note, columns, note_at),
+            None,
+        ),
+        (None, _) => (
+            minibuffer::candidate_row(text, binding, note, columns, column),
+            None,
+        ),
+    };
     let shown = &text[..row.text];
     let mut spans = vec![shown.to_owned()];
     let mut used = minibuffer::cells_of(shown);
@@ -56,6 +74,27 @@ fn candidate_spans(
         spans.push(" ".repeat(column - used) + "(" + binding + ")");
         used = column + minibuffer::cells_of(binding) + 2;
     }
+    let mut matched_aside = Vec::new();
+    if let (Some(at), Some(aside)) = (aside_at, candidate.aside()) {
+        let (head, tail) = (&aside[..at.head], &aside[at.tail..]);
+        let cut = if at.head < at.tail {
+            minibuffer::CUT
+        } else {
+            ""
+        };
+        spans.push(" ".repeat(at.column - used) + head + cut + tail);
+        // What matched, in the part before any cut.
+        let found = asides.map_or(&[][..], |(_, found)| found);
+        for range in found {
+            let (start, end) = (range.start.min(head.len()), range.end.min(head.len()));
+            if start < end {
+                let from = at.column + minibuffer::cells_of(&head[..start]);
+                matched_aside.push(from..at.column + minibuffer::cells_of(&head[..end]));
+            }
+        }
+        used = at.column + minibuffer::cells_of(head) + minibuffer::cells_of(cut);
+        used += minibuffer::cells_of(tail);
+    }
     if let Some((column, bytes, cut)) = row.annotation {
         let cut = if cut { minibuffer::CUT } else { "" };
         spans.push(" ".repeat(column - used) + &note[..bytes] + cut);
@@ -66,6 +105,7 @@ fn candidate_spans(
             let to = minibuffer::cells_of(&shown[..end]).min(columns);
             minibuffer::cells_of(&shown[..start])..to
         })
+        .chain(matched_aside)
         .collect();
     (spans, matched)
 }
@@ -106,8 +146,12 @@ pub(super) fn draw_candidates(editor: &Editor, edge: char, lines: &mut Vec<Strin
         .shown(rows.rows)
         .map(|(_, candidate)| (candidate.text(), candidate.binding()));
     let column = minibuffer::annotation_column(named, rows.columns);
+    let shown = || candidates.shown(rows.rows).map(|(_, candidate)| candidate);
+    let asides = (shown().any(|candidate| candidate.aside().is_some()))
+        .then(|| minibuffer::aside_columns(column, shown().filter_map(Candidate::aside)));
     let picks = PickedRows::of(candidates, rows.rows, rows.columns);
     let mut highlights = Vec::new();
+    let mut aside_found = Vec::new();
     for index in 0..rows.rows {
         let place = candidates.top() + index;
         let (beside, beside_marks) = preview_row(editor, layout, index);
@@ -130,7 +174,13 @@ pub(super) fn draw_candidates(editor: &Editor, edge: char, lines: &mut Vec<Strin
         let pieces = (picks.as_ref()).and_then(|picks| picks.pieces(candidate, candidates.query()));
         let (spans, matched) = match pieces {
             Some(pieces) => piece_spans(&pieces),
-            None => candidate_spans(candidate, rows.columns, column, &highlights),
+            None => {
+                candidates
+                    .query()
+                    .aside_highlights(candidate, &mut aside_found);
+                let asides = asides.map(|at| (at, &aside_found[..]));
+                candidate_spans(candidate, (rows.columns, column), &highlights, asides)
+            }
         };
         let spans: Vec<&str> = spans.iter().map(String::as_str).collect();
         let (line, _) = spans_row(&spans, rows.columns);
