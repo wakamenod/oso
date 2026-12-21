@@ -1,6 +1,7 @@
 //! The width of `*Spaces*`' pane (ADR 0131, Q7): 44 columns unless `[sessions] pane_width`
 //! says otherwise, from 24 to 80, and `<` and `>` change it for this oso instance. And the width
-//! of a native session's text (ADR 0327): 100 cells unless `[sessions] text_width` says otherwise.
+//! of a native session's text (ADR 0327): 120 cells unless `[sessions] text_width` says otherwise
+//! ("The text's place, as amended").
 //!
 //! Must not depend on: `app` or the frame; plain numbers.
 
@@ -13,7 +14,7 @@ pub const DEFAULT: usize = 44;
 pub const WIDTHS: RangeInclusive<usize> = 24..=80;
 
 /// The most cells a row of a transcript holds unless `[sessions] text_width` gives them.
-pub const TEXT: usize = 100;
+pub const TEXT: usize = 120;
 
 /// The widths `[sessions] text_width` keeps to, but for 0, which is no limit.
 pub const TEXT_WIDTHS: RangeInclusive<usize> = 40..=400;

@@ -291,11 +291,11 @@ fn pane_width_takes_24_to_80_columns_and_says_any_other() {
 }
 
 #[test]
-fn text_width_is_100_cells_unless_set_and_0_is_no_limit() {
+fn text_width_is_120_cells_unless_set_and_0_is_no_limit() {
     let f = Fixture::new();
     let width = |text: &str| f.parse(text).settings.sessions.text_width();
-    assert_eq!(width(""), Some(100));
-    assert_eq!(width("[sessions]\n"), Some(100));
+    assert_eq!(width(""), Some(120));
+    assert_eq!(width("[sessions]\n"), Some(120));
     for (value, cells) in [("40", Some(40)), ("400", Some(400)), ("0", None)] {
         let loaded = f.parse(&format!("[sessions]\ntext_width = {value}\n"));
         assert_eq!(messages(&loaded), Vec::<String>::new());
@@ -314,7 +314,34 @@ fn text_width_is_100_cells_unless_set_and_0_is_no_limit() {
             said_all.contains(takes) && said_all.contains(said),
             "{value}: {said_all}"
         );
-        assert_eq!(loaded.settings.sessions.text_width(), Some(100), "{value}");
+        assert_eq!(loaded.settings.sessions.text_width(), Some(120), "{value}");
+    }
+}
+
+#[test]
+fn text_is_centred_unless_left_is_asked_for() {
+    let f = Fixture::new();
+    // Centred is the default (ADR 0327, "The text's place, as amended").
+    assert!(!f.parse("").settings.sessions.text.left);
+    assert!(!f.parse("[sessions]\n").settings.sessions.text.left);
+    for (value, left) in [("centre", false), ("left", true)] {
+        let loaded = f.parse(&format!("[sessions]\ntext_align = \"{value}\"\n"));
+        assert_eq!(messages(&loaded), Vec::<String>::new());
+        assert_eq!(loaded.settings.sessions.text.left, left, "{value}");
+    }
+    for (value, said) in [
+        ("\"center\"", "not \"center\""),
+        ("\"right\"", "not \"right\""),
+        ("true", "not true or false"),
+    ] {
+        let loaded = f.parse(&format!("[sessions]\ntext_align = {value}\n"));
+        let said_all = messages_of(&loaded);
+        let takes = "[sessions] text_align takes \"centre\" or \"left\"";
+        assert!(
+            said_all.contains(takes) && said_all.contains(said),
+            "{value}: {said_all}"
+        );
+        assert!(!loaded.settings.sessions.text.left, "{value}");
     }
 }
 

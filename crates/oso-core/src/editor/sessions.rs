@@ -42,6 +42,9 @@ pub(super) struct Sessions {
     marks: SessionMarks,
     /// The most cells a row of a transcript holds, if there is a limit (ADR 0327).
     text_width: Option<usize>,
+    /// Whether a transcript's text stands in the middle of its window rather than at its left
+    /// (ADR 0327, "The text's place, as amended").
+    text_centred: bool,
     /// What the space in front is called, as the person sees it, for the selected window's
     /// modeline (ADR 0159); empty with none.
     space: String,

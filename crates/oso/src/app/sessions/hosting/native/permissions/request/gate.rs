@@ -25,10 +25,12 @@ const IN_FLOAT: usize = 4;
 
 /// The columns a line inside the composer's float has in the window of `host`, a conversation whose
 /// text is at most `most` cells wide: the float is as wide as that with the wrap's mark (ADR 0327).
+/// A conversation's gutter is only the margin that centres it, which the float is not over ("The
+/// text's place, as amended").
 fn in_float(host: &WindowRegions, most: Option<usize>) -> usize {
     let text = host.text.columns;
     let text = most.map_or(text, |most| text.min(most.saturating_add(1)));
-    (host.gutter.columns + text).saturating_sub(IN_FLOAT)
+    text.saturating_sub(IN_FLOAT)
 }
 
 /// Why a line takes no answer now.
@@ -494,8 +496,13 @@ mod tests {
         editor.show(host);
         let input = editor.add_internal_buffer("*compose: s*".to_owned(), Mode::Composer);
         editor.set_dock(host, DockSlot::Composer, Some(input));
-        for most in [None, Some(40), Some(100)] {
+        // Centred too: the float is over the text, past the margin (ADR 0327, as amended).
+        for (most, centred) in [None, Some(40), Some(100)]
+            .into_iter()
+            .flat_map(|most| [(most, false), (most, true)])
+        {
             editor.set_session_text_width(most);
+            editor.set_session_text_centred(centred);
             for columns in [30, 41, 42, 45, 100, 101, 102, 240] {
                 editor.set_frame_size(FrameSize { rows: 30, columns });
                 let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
@@ -512,6 +519,7 @@ mod tests {
                     most.is_none_or(|most| wide <= most - 3),
                     "{most:?} {columns}"
                 );
+                assert!(inside.gutter.column > carrier.text.column, "{columns}");
             }
         }
     }

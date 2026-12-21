@@ -486,8 +486,9 @@ impl App {
         self.watch.set_toggles(sessions.notify);
         self.watch.set_spinner(!sessions.no_spinner);
         self.watch.set_blink(!sessions.no_blink);
-        // Wrapped again only when it changes, as on a resize (ADR 0327).
+        // Wrapped again only when it changes, as on a resize (ADR 0327), and so laid out.
         self.editor.set_session_text_width(sessions.text_width());
+        self.editor.set_session_text_centred(!sessions.text.left);
         self.apply_typing(
             changes.electric_indent,
             changes.electric_pair,

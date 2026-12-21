@@ -7,9 +7,9 @@
 //! - It shows while the composer holds text and does not float, hidden by the person or by a
 //!   host too short for its float, as long as the host has a text row; never for a buffer in
 //!   the composer's place.
-//! - It is at most half the host's text width. Its first words are cut at 20 cells, with control
-//!   characters as spaces; a secret composer's are never shown. Narrow, the first words drop
-//!   first, then the length.
+//! - It is at the right of the host's text, at its limit's end if it has one (ADR 0327), and at
+//!   most half as wide. Its first words are cut at 20 cells, with control characters as spaces;
+//!   a secret composer's are never shown. Narrow, the first words drop first, then the length.
 //! - It is a float, so the agent's picture paints it over as it paints every float.
 
 use std::fmt::Write as _;
@@ -78,6 +78,14 @@ fn pill(editor: &Editor, host: BufferId, compose: Option<&str>) -> Option<Pill> 
     }
     let carrier = editor.dock_carrier(host)?;
     let area = Some(editor.regions(carrier)?.text).filter(|area| area.rows > 0)?;
+    // At the right of the text, where the float would end, not of the window (ADR 0327, as
+    // amended).
+    let wraps = editor.buffer(host).is_some_and(|buffer| buffer.wraps());
+    let most = editor.session_text_width().filter(|_| wraps);
+    let area = CellRect {
+        columns: most.map_or(area.columns, |most| area.columns.min(most + 1)),
+        ..area
+    };
     let first = (!draft.is_secret()).then(|| first_words(text.chunks()));
     let length = format!("{} chars", text.char_count());
     let wide = area.columns / 2;

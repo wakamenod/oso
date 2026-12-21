@@ -4,7 +4,8 @@
 //! gutter's left, is there while a language server follows the buffer, before its first report
 //! too, so the text does not move when one comes (ADR 0138, Q13). A review buffer's gutter shows
 //! the files' line numbers, not its own, whether line numbers are on or not (ADR 0199): both
-//! sides' in the unified stream, a pane's own side's in a pane.
+//! sides' in the unified stream, a pane's own side's in a pane. A transcript's gutter is the
+//! margin that centres its text (ADR 0327, "The text's place, as amended"), and shows nothing.
 //!
 //! Must not depend on: `command`, `keymap` or the host's window.
 
@@ -139,7 +140,29 @@ impl Editor {
         if let Some((_, slot)) = window.docked() {
             return dock_gutter(slot);
         }
-        self.sign_columns(window) + self.number_columns(window)
+        self.sign_columns(window) + self.number_columns(window) + self.text_margin(window)
+    }
+
+    /// The columns at the left of `window` that put a transcript's text in its middle (ADR 0327,
+    /// "The text's place, as amended"): half of those past the text's limit and its wrap's mark,
+    /// while its text is centred and wraps; else none. A transcript has no numbers or signs, so
+    /// this is all of its gutter. It follows the window's width as the layout last gave it, so a
+    /// layout that changes it lays out again (`Editor::lay_out`).
+    pub(in crate::editor) fn text_margin(&self, window: &Window) -> usize {
+        let shown = self.shown(window);
+        if !self.session_text_centred()
+            || window.docked().is_some()
+            || !shown.is_native_session()
+            || !shown.wraps()
+        {
+            return 0;
+        }
+        let (Some(most), Some(regions)) =
+            (self.session_text_width(), self.frame.regions(window.id()))
+        else {
+            return 0;
+        };
+        regions.area().columns.saturating_sub(most + 1) / 2
     }
 
     /// The columns of `window`'s gutter with line numbers on, whatever the visual aids say, as
@@ -282,6 +305,10 @@ impl Editor {
         };
         let columns = regions.gutter.columns;
         if columns == 0 {
+            return;
+        }
+        // A transcript's is a margin, with nothing in it (ADR 0327, as amended).
+        if buffer.is_native_session() && window.docked().is_none() {
             return;
         }
         // A docked window's gutter is the composer's mark on its text's first row (ADR 0170).

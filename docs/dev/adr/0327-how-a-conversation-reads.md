@@ -3,7 +3,8 @@
 - Status: Accepted (the author, 2026-12-20, from pictures of a draft):
   every choice as recommended. "The person's band, as amended" (the author, 2026-12-20), below. What
   shows scrolled up amended by ADR 0308's "The mark is an arrow alone, as amended" (2026-12-20). "A
-  folded thought's first line, as amended" (the author, 2026-12-21), below
+  folded thought's first line, as amended" (the author, 2026-12-21), below. "The text's place, as
+  amended" (the author, 2026-12-21), below
 - Date: 2026-12-20
 
 ## Context
@@ -241,3 +242,51 @@ thought said only `▸ Thinking · 12 s`, so what Claude was doing was hidden un
   shown or not. A CLI that leaves the setting out sends no text, and each row is as for one with none.
 - **Verification:** unit tests of the row at both widths, empty and open, of the first line's marks, of
   its limit and of its escape; the recorded session's snapshot; the start line's settings.
+
+## The text's place, as amended
+
+The author, 2026-12-21, from pictures of a draft (look D of five): in a window about 360 cells wide, a
+conversation of 100 cells at the left leaves more than 250 empty cells at its right, and its header's
+state stands far from its text.
+
+- **At most 120 cells,** unless `[sessions] text_width` says otherwise. It still takes 40 to 400, or 0
+  for no limit.
+- **In the middle of a wider window.** Of the columns past the text and its wrap's mark, half are a
+  margin at the left. The margin is the window's gutter, which a transcript has none of otherwise, so
+  the text, what is drawn behind it, its pictures, the row above the composer and the arrow below the
+  view all move with it, and a click in the margin is in no text. It shows nothing, and an agent's look
+  at the screen has no margin in it.
+- **`[sessions] text_align`** is `"centre"`, the default, or `"left"`, which keeps the text where it
+  was. It applies at once.
+- **No margin** in a window no wider than the text and its mark, for a transcript with no limit, or for
+  one whose lines do not wrap: their text is at the left, as before.
+- **The margin follows the window's width.** A resize or a split lays it out again at once, and
+  `C-x x t` after its command.
+- **The composer's float is over the text,** from its first column to its wrap's mark, as wide as at the
+  left, and a request's line is written for that width. A hidden composer's pill stands at the right of
+  the text, not of the window, at the left too.
+- **The window's header is over the text's columns** while the text is centred: its pill at the text's
+  first column, its right group ending at the wrap's mark. At the left, it spans the window, as before.
+- **A change's bands, a request's title band and its body's tint are as wide as the text,** in either
+  place, as the person's band is. They no longer reach the window's edge.
+- **Tables keep their limit of 100 cells.** Code wraps at the text's width, as before.
+
+**Changes to accepted ADRs:** this ADR's "The width of the text" (120 cells, and the place). ADR 0308,
+"Its size": a centred host's float starts at its text, not its window's left edge. ADR 0300 and ADR
+0314: a centred transcript's header spans its text, not its window. ADR 0182: a request's title band
+and body tint end with the text. ADR 0112: a transcript's gutter is its margin, with no numbers.
+
+**REVIEW.md gates:** `just public-api`: `oso-core` gets `Editor::session_text_centred` and
+`Editor::set_session_text_centred`. The control socket and the agent channel get nothing new: the
+margin is the gutter `get-state` already reports, and a screen read shows none. Dependencies, `unsafe`,
+process spawning, file writing and the trust model are not touched.
+
+**Verification:** unit tests of the setting and its default; of the margin at widths below, at and
+past the limit, as the window and the setting change, for another buffer, with no limit and with no
+wrapping; of the composer's float, centred and at the left, and the request's line inside it; of the
+header's columns; and of a change's bands in both places. Pictures of the build at 360, 200 and 90
+cells, in the dark and the light theme.
+
+**Consequences:** in two windows side by side, each narrower than the text, a conversation is at the
+left as before; in one wide window, its header's pill is not at the window's left edge. Its text
+moves as the window is resized past the limit.

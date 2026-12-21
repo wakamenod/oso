@@ -74,7 +74,7 @@ fn tool(name: usize, words: usize) -> String {
 fn transcript(columns: usize) -> (Editor, WindowId, BufferId) {
     let mut editor = Editor::default();
     editor.set_frame_size(FrameSize { rows: 40, columns });
-    // As `[sessions] text_width` has it by default.
+    // A limit narrower than the widest window here.
     editor.set_session_text_width(Some(100));
     let host = editor.add_native_session_buffer("*claude: s*");
     editor.set_wraps(host, true);

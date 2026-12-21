@@ -1506,7 +1506,8 @@ orchestrators_remove_worktrees_without_asking = true # let a space's orchestrato
 prompt_history = false               # keep what you send native sessions in no file (kept by default)
 archive_closes_buffers = false       # keep an archived session's buffers open (closed by default)
 pane_width = 52                      # the *Spaces* pane's columns, 24 to 80 (44 by default)
-text_width = 0                       # the most cells a line of a conversation takes, 40 to 400 (100 by default), 0 for the window's
+text_width = 0                       # the most cells a line of a conversation takes, 40 to 400 (120 by default), 0 for the window's
+text_align = "left"                  # a conversation's text at the left of a wider window ("centre" by default)
 mode = "tui"                         # new sessions host Claude Code's TUI in a terminal ("native" by default, in trusted projects)
 wakes = false                        # a worker's turn end wakes its space's orchestrator no more (on by default)
 wake = "end"                         # which ends wake it: "end", "failure", "all", "quiet" or "none" ("failure" by default)
@@ -1532,9 +1533,10 @@ session back in new buffers, stopped, and `r` resumes it there at once. A space'
 brings one back by resuming it, and the echo area says so.
 `archive_closes_buffers = false` keeps them open, as before.
 `pane_width` is where the pane starts; `<` and `>` in it change it for this oso only.
-`text_width` holds the lines of a native session's conversation to so many cells, at the left of
-a wider window; it applies at once. Tables keep to 100 cells, and what is drawn behind the text,
-such as a change's bands, is as wide as the window.
+`text_width` holds the lines of a native session's conversation to so many cells, in the middle
+of a wider window, and `text_align = "left"` puts them at its left; both apply at once. The window's
+header and the composer stand over the text, and what is drawn behind it, such as a change's bands,
+is as wide as it. Tables keep to 100 cells.
 The `[sessions.notify]` values shown are the defaults.
 
 `mode = "tui"` starts new sessions, forks, adopted ones and new orchestrators as Claude Code's TUI in a terminal,

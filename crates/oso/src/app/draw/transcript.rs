@@ -1,10 +1,10 @@
 //! The fills behind a native session's rows (ADR 0165, "The rows' look"): the bars of the person's
 //! messages and of an agent's brief, in their lines' first cells, the band of the person's, as wide
 //! as the text (ADR 0327), the bands of the lines a change adds and removes, the band of a
-//! request's title and the tint of its block (ADR 0182), each to the window's edges, and the chip of
-//! a tool's badge. A row has its bar or band by the highlight its line starts with, and its chip by
-//! a badge's near its line's start, which only `sessions::native::render` gives, and only there:
-//! what Claude's text holds is never looked at.
+//! request's title and the tint of its block (ADR 0182), each as wide as the text too ("The text's
+//! place, as amended"), and the chip of a tool's badge. A row has its bar or band by the highlight
+//! its line starts with, and its chip by a badge's near its line's start, which only
+//! `sessions::native::render` gives, and only there: what Claude's text holds is never looked at.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
@@ -116,10 +116,11 @@ impl TranscriptFills {
             if message && screen.left() > 0 {
                 continue;
             }
+            // The rest stop where the text does, as the person's band (ADR 0327, as amended).
             let columns = if message {
                 text.columns.min(BAR)
             } else {
-                text.columns
+                said.columns
             };
             let rects = match first {
                 Some(Highlight::SessionPromptMark) => &mut self.prompts,
@@ -349,6 +350,44 @@ mod tests {
         setup.fill();
         assert_eq!(setup.fills.said[0].columns, columns);
         assert!(setup.fills.prompts.is_empty());
+    }
+
+    /// A change's bands stop where the text does, as the person's band, and move with it when it is
+    /// centred (ADR 0327, "The text's place, as amended").
+    #[test]
+    fn a_changes_bands_are_as_wide_as_the_text_and_where_it_is() {
+        let mut setup = Setup::new();
+        let rows = "  〉 a\n    + x\n    - y\n";
+        let runs = [
+            ("  〉 a\n".len(), None),
+            (8, Some(Highlight::DiffAdded)),
+            (7, Some(Highlight::DiffRemoved)),
+        ];
+        setup.editor.set_wraps(setup.id, true);
+        setup.editor.set_session_text_width(Some(20));
+        setup.put(rows, &runs);
+        let text = setup.editor.regions(setup.window).unwrap().text;
+        let spans = |rects: &[CellRect]| -> Vec<(usize, usize)> {
+            rects.iter().map(|r| (r.column, r.columns)).collect()
+        };
+        assert_eq!(spans(&setup.fills.added), [(text.column, 20)]);
+        assert_eq!(spans(&setup.fills.removed), [(text.column, 20)]);
+        // Centred: half the columns past the text's 20 and the wrap's mark are to its left.
+        setup.editor.set_session_text_centred(true);
+        setup.fill();
+        let centred = setup.editor.regions(setup.window).unwrap().text;
+        assert!(text.columns > 30, "{text:?}");
+        assert_eq!(centred.column, text.column + (text.columns - 21) / 2);
+        assert_eq!(spans(&setup.fills.added), [(centred.column, 20)]);
+        assert_eq!(spans(&setup.fills.removed), [(centred.column, 20)]);
+        // With no wrapping there is no limit: to the window's edge, from its left, once the gutter
+        // is fitted again, as after every command.
+        setup.editor.set_wraps(setup.id, false);
+        assert!(setup.editor.fit_gutter());
+        setup.fill();
+        let whole = setup.editor.regions(setup.window).unwrap().text;
+        assert_eq!(whole, text);
+        assert_eq!(spans(&setup.fills.added), [(text.column, text.columns)]);
     }
 
     #[test]
