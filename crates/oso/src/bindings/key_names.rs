@@ -109,6 +109,7 @@ const COMMANDS: &[Group] = &[
         &[
             ("markdown-edit-code-block", "edit code block"),
             ("markdown-table-align", "align table"),
+            ("diff-goto-source", "go to source"),
             ("markdown-code-block-exit", "done editing"),
             ("markdown-code-block-abort", "drop edits"),
             ("markdown-toggle-inline-images", "pictures on/off"),
@@ -190,6 +191,7 @@ const COMMANDS: &[Group] = &[
             ("dired", "directory…"),
             ("dired-jump", "this directory"),
             ("dired-toggle-read-only", "edit file names"),
+            ("diff-toggle-read-only", "edit the diff"),
             ("markdown-code-block-save", "save"),
             ("project-find-file", "file in project…"),
             ("project-search", "search project…"),

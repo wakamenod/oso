@@ -1976,7 +1976,9 @@ toggles menu on `C-c t` ([ADR 0097](adr/0097-visual-aids.md), [ADR 0117](adr/011
 - **Whitespace** (`global-whitespace-mode`, `C-c t W`; `C-c t C` cleans it up):
   - a full-width space shows as `□`, a tab as a dim `»` in its first cell, and the other
     non-ASCII spaces (such as U+00A0) as a dim `·`;
-  - trailing spaces and tabs get a fill, except on a line with a cursor;
+  - trailing spaces and tabs get a fill, except on a line with a cursor and in a diff, whose
+    empty context lines each keep a space
+    ([ADR 0334](adr/0334-a-diff-mode-for-unified-diff-files.md));
   - half-width spaces are not marked;
   - the marks show in a session's conversation while a call's block is at its end, also with this off
     ([ADR 0182](adr/0182-a-native-sessions-requests-in-its-conversation.md)).

@@ -1,6 +1,7 @@
 # 0127. Source control and GitHub
 
-- Status: Accepted, amended by 0168, 0177, 0191, 0225, 0243 (step 5b-2 again on 2026-12-20) and 0284; "A message that a secret was yanked into, as
+- Status: Accepted, amended by 0168, 0177, 0191, 0225, 0243 (step 5b-2 again on 2026-12-20), 0284 and
+  0334 (step 1d's bands behind a diff file's lines); "A message that a secret was yanked into, as
   amended" (2026-11-28); step 1d, syntax colours in hunks, amends step 1c (2026-12-12); step 4c,
   the graph's filters (2026-12-12); extended by [ADR 0209](0209-annotating-a-file-with-git-blame.md), a
   file's annotation (`C-x v g`)

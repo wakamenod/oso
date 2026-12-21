@@ -271,6 +271,9 @@ pub struct Buffer {
     leading: Option<Mode>,
     /// The picture `C-c C-c` shows as text, until a mode is set again (ADR 0231, step 4b-2).
     picture_as_text: Option<ImageFormat>,
+    /// A diff that `C-x C-q` let take typing, until it is read-only again or its mode changes
+    /// (ADR 0334).
+    diff_takes_typing: bool,
 }
 
 impl Buffer {
@@ -349,6 +352,7 @@ impl Buffer {
             shebang: None,
             leading: None,
             picture_as_text: None,
+            diff_takes_typing: false,
         }
     }
 

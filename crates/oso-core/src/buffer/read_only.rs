@@ -25,6 +25,9 @@ pub enum ReadOnly {
     Image,
     /// A PDF's file shown in pdf-view-mode, whose window draws its page (ADR 0231, step 5).
     Pdf,
+    /// A unified diff in diff mode, until `C-x C-q` lets it take typing (ADR 0334). Unlike the
+    /// others, it does not keep a save from writing what was typed before.
+    Diff,
 }
 
 impl super::Buffer {
@@ -45,11 +48,23 @@ impl super::Buffer {
             Some(ReadOnly::Binary)
         } else if !self.invalid_bytes().is_empty() {
             Some(ReadOnly::InvalidUtf8)
+        } else if self.mode == super::Mode::Diff && !self.diff_takes_typing {
+            Some(ReadOnly::Diff)
         } else if self.loading.is_some() {
             Some(ReadOnly::Loading)
         } else {
             None
         }
+    }
+
+    /// Whether a diff takes typing, as `C-x C-q` lets it (ADR 0334): false in any other mode.
+    pub fn diff_takes_typing(&self) -> bool {
+        self.mode == super::Mode::Diff && self.diff_takes_typing
+    }
+
+    /// Lets a diff take typing, or makes it read-only again (ADR 0334). Nothing in another mode.
+    pub fn set_diff_takes_typing(&mut self, on: bool) {
+        self.diff_takes_typing = on && self.mode == super::Mode::Diff;
     }
 
     /// Why a buffer whose window draws its file cannot be edited: a picture's or a PDF's.
@@ -64,7 +79,7 @@ impl super::Buffer {
 
 impl ReadOnly {
     /// `"loading"`, `"invalid-utf8"`, `"binary"`, `"internal"`, `"terminal"`, `"page"`,
-    /// `"field"`, `"image"` or `"pdf"`.
+    /// `"field"`, `"image"`, `"pdf"` or `"diff"`.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Loading => "loading",
@@ -76,6 +91,7 @@ impl ReadOnly {
             Self::Field => "field",
             Self::Image => "image",
             Self::Pdf => "pdf",
+            Self::Diff => "diff",
         }
     }
 }

@@ -47,10 +47,14 @@ pub enum Language {
     Lua,
     /// Org (ADR 0228): read by `oso_core::org`'s line parser, with no tree-sitter grammar.
     Org,
+    /// A unified diff (ADR 0334): read by `oso_core::diff`'s line reader, with no tree-sitter
+    /// grammar.
+    Diff,
 }
 
 impl Language {
-    /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`].
+    /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`] and
+    /// [`Self::Diff`].
     pub(crate) const ALL: [Self; 18] = [
         Self::Rust,
         Self::Markdown,
@@ -97,6 +101,7 @@ impl Language {
             Mode::EmacsLisp => Some(Self::Elisp),
             Mode::Lua => Some(Self::Lua),
             Mode::Org => Some(Self::Org),
+            Mode::Diff => Some(Self::Diff),
             // These modes of ADR 0138 have no grammar yet.
             Mode::Fundamental
             | Mode::Latex
@@ -177,10 +182,12 @@ impl Language {
             Self::Elisp => "elisp",
             Self::Lua => "lua",
             Self::Org => "org",
+            Self::Diff => "diff",
         }
     }
 
-    /// The compiled-in grammar; none for Org, which `oso_core::org` reads.
+    /// The compiled-in grammar; none for Org, which `oso_core::org` reads, nor for a diff, which
+    /// `oso_core::diff` reads.
     pub(crate) fn grammar(self) -> Option<tree_sitter::Language> {
         Some(match self {
             Self::Rust => tree_sitter_rust::LANGUAGE.into(),
@@ -201,7 +208,7 @@ impl Language {
             Self::Bash => tree_sitter_bash::LANGUAGE.into(),
             Self::Elisp => tree_sitter_elisp::LANGUAGE.into(),
             Self::Lua => tree_sitter_lua::LANGUAGE.into(),
-            Self::Org => return None,
+            Self::Org | Self::Diff => return None,
         })
     }
 }

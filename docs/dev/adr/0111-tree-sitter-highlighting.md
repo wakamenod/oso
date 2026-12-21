@@ -1,6 +1,7 @@
 # 0111. Tree-sitter highlighting
 
-- Status: Accepted, amended by 0115, 0122, 0147, 0157, 0165, 0172, 0192 and 0278; amended
+- Status: Accepted, amended by 0115, 0122, 0147, 0157, 0165, 0172, 0192, 0278 and 0334 (diff
+  mode's first lines, a line reader with no grammar); amended
   2026-12-18 (a size limit of 12 MiB, see "Amendment (2026-12-18)")
 - Date: 2026-11-12
 

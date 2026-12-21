@@ -89,6 +89,7 @@ impl Table {
             Mode::Lua => Self::Lua,
             Mode::Fundamental
             | Mode::Org
+            | Mode::Diff
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Sessions

@@ -13,6 +13,7 @@ use super::Editor;
 use crate::buffer::{Acted, Buffer, BufferId};
 use crate::rope::Rope;
 use crate::sum_tree::Bias;
+use crate::window::WindowId;
 
 /// A column on a line, as what gave it counts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,11 +39,30 @@ pub struct AskedVisit {
     pub from_recent: bool,
 }
 
+/// A visit of the first of several places a file may be, which the host looks for on a thread
+/// of its own before it visits one, at a line (ADR 0334): a diff's file, under the diff's
+/// directory and its project's root.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FirstVisit {
+    /// The places, in order.
+    pub candidates: Vec<PathBuf>,
+    /// From 1.
+    pub line: usize,
+    /// In characters, from 0.
+    pub column: usize,
+    /// What the echo area says when none is there.
+    pub missing: String,
+    /// The window it was asked in: the file opens only while that window is still selected.
+    pub window: WindowId,
+}
+
 /// The visits commands asked the host for, and the file a load stopped as too large.
 #[derive(Debug, Default)]
 pub(super) struct Visits {
     /// Files commands asked to visit.
     asked: Vec<AskedVisit>,
+    /// Visits of the first place of several that holds a file (ADR 0334).
+    firsts: Vec<FirstVisit>,
     /// A file a load stopped as too large, with its size, which `C-x C-f` asks about (ADR 0087).
     large: Option<(PathBuf, u64)>,
 }
@@ -95,6 +115,17 @@ impl Editor {
         self.buffers()
             .find(|(id, buffer)| !buffer.agent_pending() && wanted(*id, buffer))
             .map(|(id, _)| id)
+    }
+
+    /// Asks the host to look for the first of `visit`'s places that holds a file, off the UI
+    /// thread, and to visit it at its line, or to say `visit.missing` (ADR 0334).
+    pub fn request_first_visit(&mut self, visit: FirstVisit) {
+        self.visits.firsts.push(visit);
+    }
+
+    /// The looks [`Editor::request_first_visit`] asked for, for the host to start.
+    pub fn take_first_visits(&mut self) -> Vec<FirstVisit> {
+        std::mem::take(&mut self.visits.firsts)
     }
 
     /// The visits commands asked for, for the host to start.

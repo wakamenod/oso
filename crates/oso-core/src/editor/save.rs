@@ -128,6 +128,8 @@ impl fmt::Display for SaveRefused {
             Self::ReadOnly(ReadOnly::Page) => "Cannot save a web page",
             Self::ReadOnly(ReadOnly::Image) => "Cannot save a picture shown as one",
             Self::ReadOnly(ReadOnly::Pdf) => "Cannot save a PDF shown as pages",
+            // Never: a diff made read-only again still saves what was typed (ADR 0334).
+            Self::ReadOnly(ReadOnly::Diff) => "Cannot save a diff",
             Self::AlreadySaving => "This buffer is already being saved; save again when it ends",
             Self::Unmodified => "(No changes need to be saved)",
             Self::NoFile => "Buffer has no file name",
@@ -172,7 +174,11 @@ impl fmt::Display for ExitRefused {
 /// (`persons`), so that their `C-x C-s` lets it go without an edit first (ADR 0118, Q3).
 pub(super) fn refusal(buffer: &Buffer, persons: bool) -> Option<SaveRefused> {
     let saves_to_let_go = persons && !buffer.save_waits().is_empty();
-    if let Some(reason) = buffer.read_only() {
+    // A diff made read-only again saves what was typed, as Emacs's read-only buffers do.
+    if let Some(reason) = buffer
+        .read_only()
+        .filter(|reason| *reason != ReadOnly::Diff)
+    {
         Some(SaveRefused::ReadOnly(reason))
     } else if buffer.is_saving() {
         Some(SaveRefused::AlreadySaving)

@@ -118,6 +118,7 @@ impl Offer {
             | Mode::Latex
             | Mode::Swift
             | Mode::Org
+            | Mode::Diff
             | Mode::C
             | Mode::Cpp
             | Mode::Ruby

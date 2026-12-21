@@ -22,6 +22,7 @@ mod crash_record;
 mod cursors;
 mod date_prompt;
 mod dictation;
+mod diff_mode;
 mod dired;
 mod dired_ops;
 mod editorconfig;

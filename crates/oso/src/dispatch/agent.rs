@@ -517,9 +517,11 @@ fn has_own_keys(mode: Mode) -> bool {
         // text's `RET` opens a link (B4c).
         Mode::Page | Mode::PageText => true,
         // Help's keys only quit and scroll its window (ADR 0247), as a picture's and a PDF's
-        // only move through it.
+        // only move through it. A diff's move, and visit a hunk's source, which takes the
+        // person's key (ADR 0334).
         Mode::Fundamental
         | Mode::Help
+        | Mode::Diff
         | Mode::SessionMove
         | Mode::Image(_)
         | Mode::Pdf

@@ -16,6 +16,7 @@ pub mod complete;
 pub mod date;
 pub mod decode;
 pub mod diagnostic;
+pub mod diff;
 pub mod display_map;
 pub mod editor;
 pub mod editorconfig;

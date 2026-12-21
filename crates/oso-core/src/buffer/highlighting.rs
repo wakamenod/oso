@@ -287,7 +287,8 @@ impl Buffer {
             | Mode::Lua
             | Mode::GitCommit
             | Mode::Plan
-            | Mode::Org => true,
+            | Mode::Org
+            | Mode::Diff => true,
             // These modes of ADR 0138 have no grammar yet.
             Mode::Fundamental
             | Mode::Latex

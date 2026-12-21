@@ -54,10 +54,11 @@ impl Buffer {
     /// with no extension that gives Fundamental, the one its first line named an interpreter of
     /// ([`Mode::for_interpreter`]) when its text was all in and judged ordinary (ADR 0192). A
     /// name that still gives Fundamental gives image-mode when the file's leading bytes say
-    /// PNG, JPEG, GIF or WebP, read when its text was all in and judged ordinary (ADR 0231). A
-    /// buffer that may hold secrets shows no hint of its text in its mode, which agents see; and
-    /// an edit of the line, which an agent can make, changes nothing until a write under a new
-    /// name. Fundamental with no file.
+    /// PNG, JPEG, GIF or WebP, read when its text was all in and judged ordinary (ADR 0231), and
+    /// diff mode when its first lines say a unified diff, read so too (ADR 0334). A buffer that
+    /// may hold secrets shows no hint of its text in its mode, which agents see; and an edit of
+    /// the line, which an agent can make, changes nothing until a write under a new name.
+    /// Fundamental with no file.
     pub fn file_mode(&self) -> Mode {
         let Some(path) = self.path.as_deref() else {
             return Mode::Fundamental;
@@ -126,8 +127,20 @@ impl Buffer {
         };
         self.leading = match ImageFormat::of_leading_bytes(&leading) {
             Some(format) => Some(Mode::Image(format)),
-            None => leading.starts_with(b"%PDF-").then_some(Mode::Pdf),
+            None if leading.starts_with(b"%PDF-") => Some(Mode::Pdf),
+            None => (judged && self.starts_as_diff()).then_some(Mode::Diff),
         };
+    }
+
+    /// Whether its first two lines say it is a unified diff (ADR 0334), read up to
+    /// [`crate::diff::HEAD`] bytes each.
+    fn starts_as_diff(&self) -> bool {
+        let (mut first, mut second) = (String::new(), String::new());
+        crate::diff::head_into(&self.text, 0, &mut first);
+        if self.text.max_point().row > 0 {
+            crate::diff::head_into(&self.text, 1, &mut second);
+        }
+        crate::diff::looks_like_diff(&first, &second)
     }
 
     fn is_ordinary(&self) -> bool {
@@ -257,6 +270,35 @@ mod tests {
             "the name decides first"
         );
         assert_eq!(mode("/p/shot", b"plain text\n", true), Mode::Fundamental);
+    }
+
+    /// ADR 0334: a file whose name gives no mode opens in diff mode when its first lines say a
+    /// unified diff; a name that gives one decides first, and a file that may hold secrets keeps
+    /// Fundamental.
+    #[test]
+    fn a_file_named_for_no_mode_whose_first_lines_say_a_diff_takes_diff_mode() {
+        let git = b"diff --git a/x b/x\nindex 1..2 100644\n";
+        let plain = b"--- a.c\t2026-12-21\n+++ b.c\t2026-12-21\n@@ -1 +1 @@\n";
+        let mode =
+            |path: &str, bytes: &[u8], judged: bool| loaded_bytes(path, bytes, judged).file_mode();
+        assert_eq!(mode("/p/changes.txt", git, true), Mode::Diff);
+        assert_eq!(mode("/p/out", plain, true), Mode::Diff);
+        assert_eq!(mode("/p/fix.diff", b"notes\n", true), Mode::Diff);
+        assert_eq!(mode("/p/out", git, false), Mode::Fundamental, "unjudged");
+        assert_eq!(
+            mode("/p/.ssh/out", git, true),
+            Mode::Fundamental,
+            "may hold secrets"
+        );
+        assert_eq!(
+            mode("/p/a.md", git, true),
+            Mode::Markdown,
+            "the name decides first"
+        );
+        assert_eq!(
+            mode("/p/out", b"--- \nnot a diff\n", true),
+            Mode::Fundamental
+        );
     }
 
     /// ADR 0231, step 5: so does a PDF's, in pdf-view-mode, read-only.
