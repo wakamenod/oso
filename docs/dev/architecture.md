@@ -663,11 +663,14 @@ null text system: the cursor is drawn on the grid, and no text. See
   each turn's start and end; `=trace` adds a line for each look, after every event
   (`app/sessions/hosting/native/composer/queue_log.rs`, ADR 0165, part 2a).
 - **Fonts** are loaded at the window's scale factor, so sizes are physical
-  pixels; a change of the scale, the size or the line height loads them again (`App::sync_font`,
-  [ADR 0324](adr/0324-font-size-line-height-and-zoom.md)): the editor holds the size, configured or
-  zoomed to, and the host follows it after each event. Fallback for CJK and emoji is the
-  OS's cascade list. The font is SF Mono, then Menlo, at
-  `[ui] font_size`, 13 pt by default.
+  pixels; a change of the scale, the families, the size or the line height loads them again
+  (`App::sync_font`, [ADR 0324](adr/0324-font-size-line-height-and-zoom.md)): the editor holds the
+  size, configured or zoomed to, and the host follows it after each event. Fallback for CJK and
+  emoji is the OS's cascade list, for what the primary font lacks. The font is the first
+  installed of the families `[ui] font` names, then SF Mono, then Menlo, each tried alone so that
+  the one used is known, at `[ui] font_size`, 13 pt by default. A family named that is missing,
+  or is not monospaced (`TextSystem::monospaced`), is said once (`App::say_font`,
+  [ADR 0337](adr/0337-the-font-is-a-setting.md)).
 - **Shaping** returns glyphs with their cluster's byte offset and pen
   position. `oso-render` places them on the cell grid with the display
   model's cluster widths, so drawing and cursor motion agree: half-width

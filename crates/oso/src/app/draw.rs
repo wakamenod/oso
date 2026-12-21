@@ -365,6 +365,10 @@ pub(super) struct View {
     pub(super) render_state: RenderState,
     /// What the renderer's fonts were loaded for.
     pub(super) font: text::Font,
+    /// The family they loaded in, and the families named when that was last said of
+    /// (ADR 0337).
+    pub(super) font_used: text::Used,
+    pub(super) font_said: text::Families,
     /// When the window was requested, until the first frame is presented.
     started: Option<Instant>,
     /// The cells behind the text, kept from frame to frame.
@@ -383,8 +387,8 @@ impl View {
         let (width, height) = window.inner_size();
         // With a scaled line's font, which its rows are drawn in (ADR 0246).
         let font = font.at(window.scale_factor());
-        let text_systems = text::load_both(font);
-        let render_state = window.start_renderer(width, height, text_systems);
+        let (base, scaled, font_used) = text::load_both(&font);
+        let render_state = window.start_renderer(width, height, (base, scaled));
         // Under `ControlFlow::Wait` nothing is drawn until requested, and
         // not every platform sends an initial resize or redraw.
         window.request_redraw();
@@ -392,6 +396,8 @@ impl View {
             window,
             render_state,
             font,
+            font_used,
+            font_said: None,
             started: Some(started),
             cells: Cells::default(),
             theme: None,
@@ -401,8 +407,9 @@ impl View {
 
     /// Draws with `font` from the next frame on.
     pub(super) fn load_font(&mut self, font: text::Font) -> Redraw {
+        let (base, scaled, used) = text::load_both(&font);
         self.font = font;
-        let (base, scaled) = text::load_both(font);
+        self.font_used = used;
         self.render_state.set_text_system(base, scaled)
     }
 

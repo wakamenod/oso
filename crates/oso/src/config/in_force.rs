@@ -111,6 +111,10 @@ pub struct InForce {
     pub pane_cards: bool,
     /// `[ui] pane_gap`, in points: the gap between cards and around them (ADR 0298).
     pub pane_gap: u8,
+    /// `[ui] font`: the families the frame's text is drawn in before the default ones, or `None`
+    /// for the defaults alone (ADR 0337). Read after each event, so that a change applies at
+    /// once.
+    pub font: crate::text::Families,
     /// `[ui] font_size`, in tenths of a point: the size of the frame's text (ADR 0324).
     pub font_size: u16,
     /// `[ui] line_height`, in hundredths: a row's height as a multiple of the text's size, or
@@ -237,6 +241,7 @@ impl InForce {
             pane_cards: true,
             // `[ui] pane_gap`'s default, in points (ADR 0298).
             pane_gap: 6,
+            font: None,
             font_size: oso_core::editor::TEXT_SIZE,
             line_height: None,
             // `[ui] window_line`'s default, the header (ADR 0300, PR 3); the core's own
@@ -307,6 +312,7 @@ impl InForce {
             inactive_dim: settings.ui.inactive_dim.unwrap_or(compiled.inactive_dim),
             pane_cards: or(settings.ui.pane_cards, compiled.pane_cards),
             pane_gap: settings.ui.pane_gap.unwrap_or(compiled.pane_gap),
+            font: settings.ui.font.as_deref().map(std::sync::Arc::from),
             font_size: settings.ui.font_size.unwrap_or(compiled.font_size),
             line_height: settings.ui.line_height.or(compiled.line_height),
             window_line: settings.ui.window_line.unwrap_or(compiled.window_line),
@@ -314,10 +320,7 @@ impl InForce {
             agent_channel_start: settings
                 .agent_channel_start
                 .unwrap_or(compiled.agent_channel_start),
-            trim_whitespace: settings
-                .save
-                .trim_whitespace
-                .unwrap_or(compiled.trim_whitespace),
+            trim_whitespace: (settings.save.trim_whitespace).unwrap_or(compiled.trim_whitespace),
             indent_on_save: settings.save.indent.unwrap_or(compiled.indent_on_save),
             migemo: or(settings.search.migemo, compiled.migemo),
             migemo_dictionary: settings.search.migemo_dictionary.clone(),
@@ -584,6 +587,7 @@ mod tests {
                 inactive_dim: 12,
                 pane_cards: true,
                 pane_gap: 6,
+                font: None,
                 font_size: 130,
                 line_height: None,
                 window_line: WindowLine::Header,
@@ -665,6 +669,7 @@ mod tests {
                 inactive_dim: Some(20),
                 pane_cards: Some(false),
                 pane_gap: Some(10),
+                font: Some(vec!["Monaco".to_owned()]),
                 font_size: Some(150),
                 line_height: Some(130),
                 window_line: Some(WindowLine::Modeline),
@@ -707,6 +712,7 @@ mod tests {
                 inactive_dim: 20,
                 pane_cards: false,
                 pane_gap: 10,
+                font: Some(std::sync::Arc::from(["Monaco".to_owned()])),
                 font_size: 150,
                 line_height: Some(130),
                 window_line: WindowLine::Modeline,

@@ -1019,6 +1019,7 @@ pub fn oso_platform::text::NullTextSystem::fmt(&self, &mut core::fmt::Formatter<
 impl core::marker::Copy for oso_platform::text::NullTextSystem
 impl oso_platform::text::TextSystem for oso_platform::text::NullTextSystem
 pub fn oso_platform::text::NullTextSystem::metrics(&self) -> oso_platform::text::CellMetrics
+pub fn oso_platform::text::NullTextSystem::monospaced(&self) -> bool
 pub fn oso_platform::text::NullTextSystem::rasterize(&mut self, oso_platform::text::GlyphKey) -> core::option::Option<oso_platform::text::GlyphBitmap>
 pub fn oso_platform::text::NullTextSystem::shape(&mut self, &str, oso_platform::text::FontStyle, &mut alloc::vec::Vec<oso_platform::text::ShapedGlyph>)
 pub struct oso_platform::text::ShapedGlyph
@@ -1039,10 +1040,12 @@ pub const oso_platform::text::FONT_SIZES: core::ops::range::RangeInclusive<f32>
 pub const oso_platform::text::LINE_HEIGHTS: core::ops::range::RangeInclusive<f32>
 pub trait oso_platform::text::TextSystem
 pub fn oso_platform::text::TextSystem::metrics(&self) -> oso_platform::text::CellMetrics
+pub fn oso_platform::text::TextSystem::monospaced(&self) -> bool
 pub fn oso_platform::text::TextSystem::rasterize(&mut self, oso_platform::text::GlyphKey) -> core::option::Option<oso_platform::text::GlyphBitmap>
 pub fn oso_platform::text::TextSystem::shape(&mut self, &str, oso_platform::text::FontStyle, &mut alloc::vec::Vec<oso_platform::text::ShapedGlyph>)
 impl oso_platform::text::TextSystem for oso_platform::text::NullTextSystem
 pub fn oso_platform::text::NullTextSystem::metrics(&self) -> oso_platform::text::CellMetrics
+pub fn oso_platform::text::NullTextSystem::monospaced(&self) -> bool
 pub fn oso_platform::text::NullTextSystem::rasterize(&mut self, oso_platform::text::GlyphKey) -> core::option::Option<oso_platform::text::GlyphBitmap>
 pub fn oso_platform::text::NullTextSystem::shape(&mut self, &str, oso_platform::text::FontStyle, &mut alloc::vec::Vec<oso_platform::text::ShapedGlyph>)
 pub fn oso_platform::text::load(&oso_platform::text::FontRequest<'_>, f64) -> core::result::Result<alloc::boxed::Box<dyn oso_platform::text::TextSystem>, oso_platform::text::TextError>

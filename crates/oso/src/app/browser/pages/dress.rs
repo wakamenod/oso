@@ -82,7 +82,7 @@ impl App {
         let Some(view) = &self.view else {
             return;
         };
-        let font = view.font;
+        let font = &view.font;
         let focused = self.terminals.focused;
         let mut engine = self.browser.engine.borrow_mut();
         let super::super::Engine { pages, dress, .. } = &mut *engine;
@@ -104,9 +104,9 @@ impl App {
             let shown = dressed.as_ref().filter(|dress| dress.window == window);
             let wanted = Dressed {
                 tell: (shown.and_then(|dress| dress.tell.as_ref()))
-                    .map(|tell| tell_chip(tell, grid, (fill, &ink), font)),
+                    .map(|tell| tell_chip(tell, grid, (fill, &ink), font.clone())),
                 ask: (shown.and_then(|dress| dress.ask.as_ref()))
-                    .and_then(|ask| ask_chip(ask, grid, &theme, font)),
+                    .and_then(|ask| ask_chip(ask, grid, &theme, font.clone())),
             };
             if *page.dressed.as_ref().unwrap_or(&Dressed::default()) == wanted {
                 continue;
@@ -118,12 +118,12 @@ impl App {
                 continue;
             }
             let loaded = dress.font.get_or_insert_with(|| ChipFont {
-                font,
+                font: font.clone(),
                 system: crate::text::load(font),
             });
-            if loaded.font != font {
+            if loaded.font != *font {
                 *loaded = ChipFont {
-                    font,
+                    font: font.clone(),
                     system: crate::text::load(font),
                 };
             }

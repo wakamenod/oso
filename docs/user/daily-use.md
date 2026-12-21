@@ -2096,6 +2096,27 @@ Without `line_height`, a row is as tall as the font itself asks for, about 1.2 t
 a smaller multiple gives that too. A change applies at once, and a new `font_size` replaces what you
 zoomed to.
 
+## The font
+
+The text is drawn in SF Mono where it is installed, and in Menlo otherwise. Name another font
+family in `config.toml`, or a list tried in order:
+
+```toml
+[ui]
+font = "Go Mono Square UD"
+# font = ["Go Mono Square UD", "Menlo"]
+```
+
+Give the family's name, in English where Font Book shows it in another language, not a style's
+name or a file's. A change applies at once. Characters the font lacks, such as Japanese in most coding fonts, come from the fonts macOS
+falls back to; a font with its own Japanese draws it itself. Its bold and italic are the family's
+own, and a family without them draws that text regular. Box drawing and block elements are always
+oso's own shapes, so they join in any font.
+
+If no family you name is installed, oso uses SF Mono or Menlo and says so. A font that is not
+monospaced is used too, each character centered in a cell as wide as its `M`, and oso says that
+too. Linux and Windows builds draw no text yet, so they ignore it.
+
 Unlike in Emacs, `M--` and `M-0` begin no numeric argument: use `C-u -` and `C-u 0`. `M-1` to `M-9`
 do, and `M-1 M-0` is still 10.
 

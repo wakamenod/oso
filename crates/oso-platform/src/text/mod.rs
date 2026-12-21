@@ -232,6 +232,13 @@ pub trait TextSystem {
     /// The cell grid of the primary font.
     fn metrics(&self) -> CellMetrics;
 
+    /// Whether the primary font is monospaced: every printable ASCII character it has is as wide
+    /// as its `M`. The cells are as wide as `M` either way, and in a font that is not, each
+    /// letter is centered in its cell (ADR 0337). Reads the font, so ask once, not per frame.
+    fn monospaced(&self) -> bool {
+        true
+    }
+
     /// Shapes one row of text into `out`, replacing its contents. Each glyph
     /// names the cluster it draws, and the caller places it by that, so the
     /// row reads in the logical order of the text whatever the script. The

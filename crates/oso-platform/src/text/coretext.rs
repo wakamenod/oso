@@ -36,6 +36,7 @@ use objc2_core_text::{
 };
 
 mod direction;
+mod monospace;
 
 use direction::{DirectionRun, SEPARATOR, is_right_to_left, push_bytes};
 
@@ -347,6 +348,10 @@ impl CoreTextSystem {
 impl TextSystem for CoreTextSystem {
     fn metrics(&self) -> CellMetrics {
         self.metrics
+    }
+
+    fn monospaced(&self) -> bool {
+        monospace::monospaced(&self.fonts[0].font)
     }
 
     fn shape(&mut self, text: &str, style: FontStyle, out: &mut Vec<ShapedGlyph>) {
@@ -1067,6 +1072,46 @@ mod tests {
         // SAFETY: the fonts are valid.
         let traits = unsafe { system.fonts.last().unwrap().font.symbolic_traits() };
         assert!(traits.contains(CTFontSymbolicTraits::TraitBold) || bold[0].contains("W6"));
+    }
+
+    /// A primary font's own glyphs come before the fallback's, for Japanese too (ADR 0337).
+    #[test]
+    fn the_primary_fonts_own_japanese_is_used() {
+        let mut out = Vec::new();
+        let request = FontRequest {
+            families: &["Hiragino Sans"],
+            ..REQUEST
+        };
+        let mut hiragino = CoreTextSystem::load(&request, 2.0).expect("ships with macOS");
+        hiragino.shape("a検証かカ", FontStyle::Regular, &mut out);
+        assert_eq!(out.len(), 5);
+        assert!(
+            out.iter().all(|glyph| glyph.key.font == FontId(0)),
+            "{out:?}"
+        );
+        menlo(2.0).shape("a検", FontStyle::Regular, &mut out);
+        assert_ne!(
+            out[1].key.font,
+            FontId(0),
+            "Menlo has no Japanese of its own"
+        );
+    }
+
+    #[test]
+    fn coding_fonts_are_monospaced_and_text_fonts_not() {
+        let load = |family| {
+            let request = FontRequest {
+                families: &[family],
+                ..REQUEST
+            };
+            CoreTextSystem::load(&request, 2.0).expect("ships with macOS")
+        };
+        for family in ["Menlo", "Monaco", "Courier New", "Andale Mono", "PT Mono"] {
+            assert!(load(family).monospaced(), "{family}");
+        }
+        for family in ["Helvetica", "Times New Roman", "Hiragino Sans"] {
+            assert!(!load(family).monospaced(), "{family}");
+        }
     }
 
     #[test]

@@ -1,23 +1,31 @@
-//! The font, loaded through the text system at the size and line height in force (ADR 0324).
+//! The font, loaded through the text system in the families `[ui] font` names (ADR 0337), at the
+//! size and line height in force (ADR 0324).
 //!
 //! Must not depend on: `app`, the GPU or buffer text; it only picks the font.
 
-use oso_platform::text::{self, FontRequest, NullTextSystem, TextSystem};
+use std::sync::Arc;
 
-/// Font families tried in order, until configuration exists (ADR 0019).
-/// SF Mono is found by name only where it is installed as a font; Menlo
-/// ships with every macOS.
+use oso_platform::text::{self, FontRequest, NullTextSystem, TextError, TextSystem};
+
+/// The families tried after those `[ui] font` names, or alone without it (ADR 0036, ADR 0337).
+/// SF Mono is found by name only where it is installed as a font; Menlo ships with every macOS.
 pub const FONT_FAMILIES: &[&str] = &["SF Mono", "Menlo"];
 
 /// How much larger a scaled line's font is than the base font: Org's level-1 headings
 /// (ADR 0246, PR 6).
 pub const HEADING_SCALE: f64 = 1.2;
 
-/// What fonts are loaded for: the text's size and line height (ADR 0324), and the window's
-/// scale. Two equal ones give the same cells and glyphs, so fonts are loaded again only when it
-/// changes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The families `[ui] font` names, in the order they are tried, or `None` for the defaults
+/// alone. Shared, so that comparing two fonts after each event costs a pointer's comparison.
+pub type Families = Option<Arc<[String]>>;
+
+/// What fonts are loaded for: the families named (ADR 0337), the text's size and line height
+/// (ADR 0324), and the window's scale. Two equal ones give the same cells and glyphs, so fonts
+/// are loaded again only when it changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Font {
+    /// The families `[ui] font` names.
+    pub families: Families,
     /// The size, in tenths of a point.
     pub size: u16,
     /// A row's height as a multiple of the size, in hundredths, or `None` for the font's own
@@ -28,10 +36,11 @@ pub struct Font {
 }
 
 impl Font {
-    /// The font of `size` tenths of a point and `line_height` hundredths of it for a window at
-    /// `scale`.
-    pub fn new(size: u16, line_height: Option<u16>, scale: f64) -> Self {
+    /// The font of `families`, of `size` tenths of a point and `line_height` hundredths of it,
+    /// for a window at `scale`.
+    pub fn new(families: Families, size: u16, line_height: Option<u16>, scale: f64) -> Self {
         Self {
+            families,
             size,
             line_height,
             scale: scale.to_bits(),
@@ -39,14 +48,25 @@ impl Font {
     }
 
     /// The physical pixels per point.
-    pub fn scale(self) -> f64 {
+    pub fn scale(&self) -> f64 {
         f64::from_bits(self.scale)
     }
 
     /// This font at `scale`.
-    pub fn at(self, scale: f64) -> Self {
-        Self::new(self.size, self.line_height, scale)
+    pub fn at(&self, scale: f64) -> Self {
+        Self::new(self.families.clone(), self.size, self.line_height, scale)
     }
+}
+
+/// The family a load used.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Used {
+    /// One `[ui] font` names, and whether it is monospaced.
+    Named { family: String, monospaced: bool },
+    /// One of [`FONT_FAMILIES`]: none was named, or none named is installed.
+    Default(&'static str),
+    /// None: this OS has no text backend, or no family is installed, and no text is drawn.
+    Nothing,
 }
 
 /// Loads `font`. Where text cannot be drawn (no backend on this OS, or no font),
@@ -54,35 +74,98 @@ impl Font {
 ///
 /// Whoever puts the text system it gives in the renderer also gives the editor the renderer's
 /// pixel grid, as `app::fonts` does: a window's rows are placed in its cells' height (ADR 0246).
-pub fn load(font: Font) -> Box<dyn TextSystem> {
-    let request = FontRequest {
-        families: FONT_FAMILIES,
-        size_pt: f32::from(font.size) / 10.0,
-        line_height: font.line_height.map(|times| f32::from(times) / 100.0),
-    };
+pub fn load(font: &Font) -> Box<dyn TextSystem> {
+    load_used(font).0
+}
+
+/// Loads `font` in the first installed family of those `[ui] font` names, then of
+/// [`FONT_FAMILIES`], and says which it used. Each is tried alone, so that the one used is known.
+fn load_used(font: &Font) -> (Box<dyn TextSystem>, Used) {
+    let size_pt = f32::from(font.size) / 10.0;
+    let line_height = font.line_height.map(|times| f32::from(times) / 100.0);
     let scale = font.scale();
     let started = std::time::Instant::now();
-    match text::load(&request, scale) {
-        Ok(system) => {
-            log::debug!(
-                "font loaded at {} pt and scale {scale} in {:?}: {:?}",
-                request.size_pt,
-                started.elapsed(),
-                system.metrics()
-            );
-            system
-        }
-        Err(e) => {
-            log::warn!("{e}; drawing no text");
-            Box::new(NullTextSystem::new(&request, scale))
+    let named = font.families.iter().flat_map(|families| families.iter());
+    let named = named.map(|family| (family.as_str(), None));
+    let defaults = FONT_FAMILIES.iter().map(|&family| (family, Some(family)));
+    for (family, default) in named.chain(defaults) {
+        let request = FontRequest {
+            families: &[family],
+            size_pt,
+            line_height,
+        };
+        match text::load(&request, scale) {
+            Ok(system) => {
+                log::debug!(
+                    "{family} loaded at {size_pt} pt and scale {scale} in {:?}: {:?}",
+                    started.elapsed(),
+                    system.metrics()
+                );
+                let used = default.map_or_else(
+                    || Used::Named {
+                        family: family.to_owned(),
+                        monospaced: true,
+                    },
+                    Used::Default,
+                );
+                return (system, used);
+            }
+            Err(TextError::NoFont) => {}
+            Err(e) => {
+                log::warn!("{e}; drawing no text");
+                break;
+            }
         }
     }
+    let request = FontRequest {
+        families: FONT_FAMILIES,
+        size_pt,
+        line_height,
+    };
+    (
+        Box::new(NullTextSystem::new(&request, scale)),
+        Used::Nothing,
+    )
 }
 
 /// The base font and a scaled line's, [`HEADING_SCALE`] times as large (ADR 0246): the renderer
 /// draws a scaled line's rows with the second, the same font at a scale that many times larger.
-pub fn load_both(font: Font) -> (Box<dyn TextSystem>, Box<dyn TextSystem>) {
-    (load(font), load(font.at(font.scale() * HEADING_SCALE)))
+/// With the family the base font used, and, for one `[ui] font` names, whether it is monospaced.
+pub fn load_both(font: &Font) -> (Box<dyn TextSystem>, Box<dyn TextSystem>, Used) {
+    let (base, mut used) = load_used(font);
+    if let Used::Named { monospaced, .. } = &mut used {
+        *monospaced = base.monospaced();
+    }
+    (base, load(&font.at(font.scale() * HEADING_SCALE)), used)
+}
+
+/// What to say of `used` once the font of `families` loaded with it, if anything: a family
+/// named that is not installed, or not monospaced (ADR 0337).
+pub fn said(families: &Families, used: &Used) -> Option<String> {
+    let families = families.as_deref()?;
+    match used {
+        Used::Named {
+            family,
+            monospaced: false,
+        } => Some(format!(
+            "[ui] font: {family:?} is not monospaced; each character is centered in cells as \
+             wide as its M"
+        )),
+        Used::Named { .. } | Used::Nothing => None,
+        Used::Default(default) => {
+            let quoted: Vec<String> = families
+                .iter()
+                .map(|family| format!("{family:?}"))
+                .collect();
+            Some(match &quoted[..] {
+                [one] => format!("[ui] font: {one} is not installed; using {default}"),
+                more => format!(
+                    "[ui] font: none of {} is installed; using {default}",
+                    more.join(", ")
+                ),
+            })
+        }
+    }
 }
 
 #[cfg(test)]
@@ -91,7 +174,7 @@ mod tests {
 
     /// The cells of `font`: a row's height, the same for a scaled line's, and the row's width.
     fn cells(size: u16, line_height: Option<u16>, scale: f64) -> [f32; 3] {
-        let (base, scaled) = load_both(Font::new(size, line_height, scale));
+        let (base, scaled, _) = load_both(&Font::new(None, size, line_height, scale));
         [
             base.metrics().height,
             scaled.metrics().height,
@@ -130,5 +213,87 @@ mod tests {
                 .collect();
             assert!(heights.is_sorted(), "{heights:?}");
         }
+    }
+
+    /// The font of `families` at 13 pt and scale 2, and the family it used.
+    #[cfg(target_os = "macos")]
+    fn load_named(families: &[&str]) -> (Box<dyn TextSystem>, Used, Families) {
+        let families: Families = Some(families.iter().map(|&family| family.to_owned()).collect());
+        let (base, _, used) = load_both(&Font::new(families.clone(), 130, None, 2.0));
+        (base, used, families)
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_named_family_is_used_and_said_nothing_of() {
+        let (monaco, used, families) = load_named(&["Monaco"]);
+        let monospaced = true;
+        let family = "Monaco".to_owned();
+        assert_eq!(used, Used::Named { family, monospaced });
+        assert_eq!(said(&families, &used), None);
+        let default = load(&Font::new(None, 130, None, 2.0)).metrics();
+        assert_ne!(
+            monaco.metrics(),
+            default,
+            "Monaco's cells, not the default's"
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_first_installed_family_named_is_used() {
+        let (_, used, _) = load_named(&["No Such Font oso", "Monaco", "Menlo"]);
+        let monospaced = true;
+        let family = "Monaco".to_owned();
+        assert_eq!(used, Used::Named { family, monospaced });
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_missing_family_falls_back_to_the_default_and_says_so() {
+        let (_, used, families) = load_named(&["No Such Font oso"]);
+        let Used::Default(default) = used else {
+            panic!("{used:?}");
+        };
+        assert_eq!(
+            said(&families, &used).unwrap(),
+            format!("[ui] font: \"No Such Font oso\" is not installed; using {default}")
+        );
+        let (_, used, families) = load_named(&["No Such Font oso", "Nor This oso"]);
+        assert_eq!(
+            said(&families, &used).unwrap(),
+            format!(
+                "[ui] font: none of \"No Such Font oso\", \"Nor This oso\" is installed; \
+                 using {default}"
+            )
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_family_not_monospaced_is_used_and_said_so() {
+        let (_, used, families) = load_named(&["Helvetica"]);
+        let monospaced = false;
+        let family = "Helvetica".to_owned();
+        assert_eq!(used, Used::Named { family, monospaced });
+        assert_eq!(
+            said(&families, &used).unwrap(),
+            "[ui] font: \"Helvetica\" is not monospaced; each character is centered in cells \
+             as wide as its M"
+        );
+    }
+
+    /// Without `[ui] font`, nothing is said, whatever was used.
+    #[test]
+    fn the_defaults_say_nothing() {
+        for used in [Used::Default("Menlo"), Used::Nothing] {
+            assert_eq!(said(&None, &used), None);
+        }
+        let named: Families = Some(Arc::from(["Go Mono Square UD".to_owned()]));
+        assert_eq!(
+            said(&named, &Used::Nothing),
+            None,
+            "no text is drawn at all"
+        );
     }
 }

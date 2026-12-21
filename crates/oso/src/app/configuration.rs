@@ -128,9 +128,10 @@ impl Configuration {
         self.in_force.pane_gap
     }
 
-    /// `[ui] font_size` in tenths of a point, and `line_height` in hundredths (ADR 0324).
-    pub(super) fn text_size(&self) -> (u16, Option<u16>) {
-        (self.in_force.font_size, self.in_force.line_height)
+    /// `[ui] font`'s families (ADR 0337), and `font_size` and `line_height` (ADR 0324).
+    pub(super) fn font(&self) -> (crate::text::Families, u16, Option<u16>) {
+        let ui = &self.in_force;
+        (ui.font.clone(), ui.font_size, ui.line_height)
     }
 
     /// `[git]` in force, for the next run of git with hooks (ADR 0127, step 1b).
