@@ -271,6 +271,11 @@ fn add_switches(editor: &Editor, state: &mut Value) {
     if let Some(size) = editor.zoomed_text_size() {
         state["text_size"] = json!(size);
     }
+    // The family `set-font` chose, only then: an instance from before it draws the configured
+    // families (ADR 0338).
+    if let Some(family) = editor.chosen_font() {
+        state["font"] = json!(family);
+    }
     // Said only while off: an instance from before reads the same state (ADR 0194).
     if !editor.spaces_on() {
         state["spaces"] = json!("off");

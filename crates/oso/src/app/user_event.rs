@@ -75,6 +75,9 @@ pub enum UserEvent {
     /// The local time zone's offset from UTC, in seconds east, was read and changed, or none
     /// could be (ADR 0193).
     UtcOffset(Option<i32>),
+    /// The listing of this number found these installed monospaced families, for `set-font`'s
+    /// prompt (ADR 0338).
+    FontsListed(u64, Vec<String>),
     /// A whitespace scan ended (ADR 0113).
     Trim(oso_core::editor::TrimReport),
     /// isearch's worker found or counted something (ADR 0082).

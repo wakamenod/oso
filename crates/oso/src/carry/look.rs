@@ -1,7 +1,8 @@
 //! The look a state hands over (ADR 0089, ADR 0097, ADR 0111, ADR 0194, ADR 0202): the theme's
-//! name, the visual aids, whether buffers are highlighted, the text's size (ADR 0324), whether spaces
-//! are off and where the floating terminal showed, written and read back checked. A state from
-//! before one of them says nothing of it, and the new instance keeps its default.
+//! name, the visual aids, whether buffers are highlighted, the text's size (ADR 0324) and the font
+//! family chosen (ADR 0338), whether spaces are off and where the floating terminal showed,
+//! written and read back checked. A state from before one of them says nothing of it, and the
+//! new instance keeps its default.
 //!
 //! Must not depend on: `app`, `server` or the editor; these are pure functions of values.
 
@@ -64,6 +65,15 @@ pub(super) fn parse_switch(state: &Map<String, Value>, key: &str) -> Result<Opti
 pub(super) fn parse_text_size(state: &Map<String, Value>) -> Option<u16> {
     let size = u16::try_from(state.get("text_size")?.as_u64()?).ok()?;
     TEXT_SIZES.contains(&size).then_some(size)
+}
+
+/// The font family `set-font` chose, if the state names one oso takes (ADR 0338): a name of at
+/// most 256 bytes, with no control character. Anything else is left out, and the configured
+/// families are drawn in: the font never refuses a restart.
+pub(super) fn parse_font(state: &Map<String, Value>) -> Option<String> {
+    let family = state.get("font")?.as_str()?.trim();
+    let taken = !family.is_empty() && family.len() <= 256 && !family.chars().any(char::is_control);
+    taken.then(|| family.to_owned())
 }
 
 /// Whether spaces were off: `"spaces": "off"`, left out while they were on, as in a state from

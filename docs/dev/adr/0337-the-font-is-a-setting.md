@@ -1,6 +1,7 @@
 # 0337. The font is a setting
 
-- Status: Accepted (the author, 2026-12-21)
+- Status: Accepted (the author, 2026-12-21), amended by 0338 (a family `set-font` chose
+  goes first, and a restart carries it)
 - Date: 2026-12-21
 
 ## Context

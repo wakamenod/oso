@@ -153,6 +153,7 @@ impl App {
             UserEvent::Watch => self.watch_reported(),
             UserEvent::Configuration => self.configuration_reported(),
             UserEvent::UtcOffset(offset) => self.editor.set_utc_offset(offset),
+            UserEvent::FontsListed(number, families) => self.fonts_listed(number, families),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
             UserEvent::Browser(told) => self.browser_told(told),
             UserEvent::EmergencyNotice(notice) => self.emergency_notice(notice),

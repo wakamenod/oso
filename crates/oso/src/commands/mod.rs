@@ -44,6 +44,7 @@ pub use windows::COMMANDS as WINDOW_COMMANDS;
 mod buffer_float;
 pub(crate) mod enghi;
 mod files;
+pub(crate) mod fonts;
 mod format;
 pub(crate) mod help;
 mod images;
@@ -168,6 +169,7 @@ const TABLES: &[&[Command]] = &[
     edit::COMMANDS,
     buffer_float::COMMANDS,
     files::COMMANDS,
+    fonts::COMMANDS,
     help::COMMANDS,
     images::COMMANDS,
     inline_images::COMMANDS,
@@ -1110,7 +1112,8 @@ mod tests {
         "lsp-restart",
         "lsp-shutdown",
         "lsp-start",
-        // The size of the frame's text, the person's too (ADR 0324).
+        // The size of the frame's text and its font, the person's too (ADR 0324, ADR 0338).
+        "set-font",
         "text-scale-decrease",
         "text-scale-increase",
         "text-scale-reset",
