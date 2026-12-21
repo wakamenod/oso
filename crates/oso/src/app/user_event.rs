@@ -178,6 +178,9 @@ pub enum UserEvent {
     SessionStart(crate::sessions::start::Report),
     /// The list `session-adopt` completes over was made (ADR 0121).
     Adoptable(Box<crate::sessions::adopt::Found>),
+    /// The names Claude Code gave the sessions the float `claude` opens offers were read
+    /// (ADR 0333).
+    SessionTitles(Box<crate::sessions::titles::Found>),
     /// The look for a session that asks to move into a space ended, by its token (ADR 0151).
     MoveLooked(u64, Box<Result<crate::sessions::moving::Asker, String>>),
     /// The registry look of an agent's archive ended, by its token (ADR 0179).

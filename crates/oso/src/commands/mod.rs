@@ -227,6 +227,7 @@ const TABLES: &[&[Command]] = &[
     agent_sessions::MODE_COMMANDS,
     agent_sessions::NATIVE_COMMANDS,
     agent_sessions::PULL_COMMANDS,
+    agent_sessions::PICK_COMMANDS,
     agent_sessions::FINISH_COMMANDS,
     agent_sessions::DELETE_COMMANDS,
     agent_sessions::HOST_COMMANDS,
@@ -789,6 +790,10 @@ mod tests {
         "sessions-pin",
         "session-archive",
         "session-pin",
+        // The float `claude` opens: it starts, shows, resumes and archives sessions (ADR 0333).
+        "session-pick",
+        "session-pick-mark",
+        "session-pick-archive",
         // A session's name, which the person reads the list and its buffers by (ADR 0155).
         "session-rename",
         "session-rename-to",

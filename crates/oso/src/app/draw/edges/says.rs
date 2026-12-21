@@ -20,6 +20,13 @@ pub(super) const LIST: &[Says] = &[
     ("TAB", "insert-completion", "insert"),
     ("C-g", "keyboard-quit", "leave"),
 ];
+/// The float `claude` opens over the sessions where it starts (ADR 0333).
+pub(super) const PICK: &[Says] = &[
+    ("RET", "exit-minibuffer", "show"),
+    ("TAB", "session-pick-mark", "mark"),
+    ("C-k", "session-pick-archive", "archive"),
+    ("C-g", "keyboard-quit", "leave"),
+];
 /// A date prompt (ADR 0193).
 pub(super) const DATE: &[Says] = &[
     ("RET", "exit-minibuffer", "choose"),

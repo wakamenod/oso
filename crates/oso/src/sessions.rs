@@ -31,6 +31,8 @@
 //! - `spaces`: each project's window tree, zoom and last buffers.
 //! - `transcripts`: the ids, names, times and directories of Claude Code's conversations, and
 //!   `adopt`: what `session-adopt` offers, found on a thread of its own.
+//! - `titles`: the names Claude Code gave the sessions oso hosts, for the float `claude` opens
+//!   (ADR 0333), read on a thread of its own.
 //! - `moving`: a session started outside oso that asks to move into a space (ADR 0151): who
 //!   asks, where it runs, and the wait for it to stop there.
 //! - `registry_look`: one look at a hosted session's own registry entry, on a thread of its
@@ -89,6 +91,7 @@ pub mod start;
 pub mod state;
 pub mod stream;
 pub mod tidy;
+pub mod titles;
 pub mod tools;
 pub mod transcripts;
 pub mod usage_probe;

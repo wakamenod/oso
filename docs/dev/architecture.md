@@ -1253,6 +1253,10 @@ The UI thread never blocks on I/O or parsing:
   `session-adopt`'s list of conversations oso does not host is made on a short
   `oso-session-adopt-list` thread (`sessions/adopt.rs`, `sessions/transcripts.rs`, glue in
   `app/sessions/hosting/adopt.rs`), and its pick resumes through the same start thread.
+  The float `claude` opens over the sessions of where it starts
+  ([ADR 0333](adr/0333-claude-offers-the-sessions-of-where-it-starts.md)) reads the names Claude
+  Code gave them on a short `oso-session-titles` thread (`sessions/titles.rs`, through
+  `sessions/transcripts.rs`, glue in `app/sessions/watch/picker.rs`), and keeps them in memory.
   `session-search` ([ADR 0145](adr/0145-searching-past-agent-conversations.md)) reads what was
   said in them on its own `oso-history` thread, with `oso-history-read` threads for a cold read
   (`sessions/history.rs`, `history/held.rs` holds the conversations, `history/scan.rs` reads a

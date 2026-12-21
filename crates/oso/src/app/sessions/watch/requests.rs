@@ -113,6 +113,7 @@ impl App {
                 action,
             } => self.native_key(buffer, line, action),
             SessionRequest::Spaces(request) => self.space_request(request),
+            SessionRequest::Pick(act) => self.on_pick(act),
             SessionRequest::Regroup => self.watch.list.regroup(),
             SessionRequest::CycleFolds => {
                 if !self.watch.list.cycle_folds() {

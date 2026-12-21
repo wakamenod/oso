@@ -138,6 +138,16 @@ impl App {
         self.began(key, then);
     }
 
+    /// `+ New session` in the float `claude` opened, in `directory`, whose row said whether
+    /// another session runs there: nothing more is asked (ADR 0333).
+    pub(in crate::app) fn start_session_picked(&mut self, directory: PathBuf) {
+        let begin = Begin {
+            directory: Some(directory),
+            ..Begin::default()
+        };
+        self.begin_session(begin, Then::Nothing);
+    }
+
     /// The selected window and the buffer it shows.
     fn selected_place(&self) -> (oso_core::window::WindowId, oso_core::buffer::BufferId) {
         let window = self.editor.current().0;

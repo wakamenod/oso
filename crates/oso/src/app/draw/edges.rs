@@ -24,7 +24,7 @@ use crate::dispatch::Dispatcher;
 mod says;
 
 use says::{
-    AGENT_QUESTION, ANSWER, DATE, DRAFT, FIND, LIST, LISTS, ON_ONE, PICTURE, PULLS, QUESTION,
+    AGENT_QUESTION, ANSWER, DATE, DRAFT, FIND, LIST, LISTS, ON_ONE, PICK, PICTURE, PULLS, QUESTION,
     QUESTIONS, REPLACE, Says, TERMINAL, VIEW,
 };
 
@@ -167,6 +167,7 @@ fn owner(editor: &Editor) -> (Owner, &'static [Says]) {
             Kind::Question { .. } => QUESTION,
             Kind::Draft => DRAFT,
             Kind::Date { .. } => DATE,
+            Kind::Complete { history } if history == crate::commands::agent_sessions::PICK => PICK,
             _ if prompt.candidates().is_some() => LIST,
             _ => ANSWER,
         };

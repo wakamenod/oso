@@ -390,6 +390,10 @@ impl Keymaps {
                 Kind::Complete { .. } if editor.searches_conversations() => {
                     Some(self.modes.searching())
                 }
+                // The float `claude` opens marks and archives sessions (ADR 0333).
+                Kind::Complete { history } if history == crate::commands::agent_sessions::PICK => {
+                    Some(self.modes.picking())
+                }
                 Kind::Complete { .. } => Some(&self.completing),
                 // `RET` breaks a line in a draft, which `C-c C-c` keeps (ADR 0122).
                 Kind::Draft => Some(&self.draft),

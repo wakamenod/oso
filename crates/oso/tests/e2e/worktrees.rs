@@ -453,10 +453,21 @@ fn a_second_session_in_one_directory_is_asked_about_and_n_starts_none() {
         terminal(state, "*claude: repo*").is_some()
     });
 
-    // From the repository's root again, where the first one runs.
+    // From the repository's root again, where the first one runs. With `C-u` and nothing
+    // read, as `C-c a c` alone offers the sessions there first (ADR 0333).
     app.show_buffer(&readme);
-    app.send_keys("C-c a c");
-    let state = app.wait_for("the question", |state| asks(state).is_some());
+    app.send_keys("C-u C-c a c");
+    app.wait_for("the directory", |state| {
+        asks(state).is_some_and(|prompt| prompt.starts_with("Session in directory:"))
+    });
+    app.send_keys("C-a C-k RET");
+    app.wait_for("the name", |state| {
+        asks(state).is_some_and(|prompt| prompt.starts_with("Session name:"))
+    });
+    app.send_keys("RET");
+    let state = app.wait_for("the question", |state| {
+        asks(state).is_some_and(|prompt| prompt.starts_with("Another session"))
+    });
     let question = asks(&state).unwrap_or_default();
     assert!(
         question.starts_with("Another session runs in this directory"),
@@ -470,6 +481,87 @@ fn a_second_session_in_one_directory_is_asked_about_and_n_starts_none() {
     assert_eq!(flow.runs().len(), 1, "a second fake ran");
     let state = app.state();
     assert_eq!(state["terminals"].as_array().map(Vec::len), Some(1));
+    flow.exit_with(0);
+}
+
+/// The rows of the float `claude` opens, while it is open.
+fn offered(state: &Value) -> Option<Vec<String>> {
+    let prompt = state["prompts"].as_array()?.first()?;
+    prompt["prompt"]
+        .as_str()?
+        .starts_with("Sessions in ")
+        .then_some(())?;
+    let rows = prompt["completion"]["rows"].as_array()?;
+    Some(
+        rows.iter()
+            .filter_map(|row| Some(row.as_str()?.to_owned()))
+            .collect(),
+    )
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn claude_where_sessions_run_offers_them_first_and_new_starts_one_asking_nothing() {
+    let flow = Flow::new("worktrees-pick", "");
+    let (mut app, readme) = flow.start();
+    app.send_keys("C-c a c");
+    flow.wait_for_runs(1);
+    app.wait_for("the first session", |state| {
+        terminal(state, "*claude: repo*").is_some()
+    });
+
+    // Again where it runs: the float, `+ New session` first and selected (ADR 0333).
+    app.show_buffer(&readme);
+    app.send_keys("C-c a c");
+    let state = app.wait_for("the float", |state| offered(state).is_some());
+    let rows = offered(&state).unwrap();
+    assert_eq!(
+        (rows.len(), rows[0].as_str()),
+        (2, "New session"),
+        "{rows:?}"
+    );
+    assert_eq!(state["prompts"][0]["completion"]["selected"], 0);
+    // `C-g` leaves, and nothing starts.
+    app.send_keys("C-g");
+    assert_eq!(app.state()["prompts"], json!([]));
+    thread::sleep(Duration::from_secs(1));
+    assert_eq!(flow.runs().len(), 1, "a second fake ran");
+
+    // `RET` on `+ New session` starts one, with no question.
+    app.show_buffer(&readme);
+    app.send_keys("C-c a c");
+    app.wait_for("the float", |state| offered(state).is_some());
+    app.send_keys("RET");
+    flow.wait_for_runs(2);
+    app.wait_for("the second session", |state| {
+        terminal(state, "*claude: repo-2*").is_some()
+    });
+    assert_eq!(asks(&app.state()), None, "a question was asked");
+
+    // `C-k` archives the selected session, and the float stays without it.
+    app.show_buffer(&readme);
+    app.send_keys("C-c a c");
+    let state = app.wait_for("both sessions offered", |state| {
+        offered(state).is_some_and(|rows| rows.len() == 3)
+    });
+    let gone = offered(&state).unwrap()[1].clone();
+    app.send_keys("C-n C-k");
+    let state = app.wait_for("the float without it", |state| {
+        offered(state).is_some_and(|rows| rows.len() == 2 && !rows.contains(&gone))
+    });
+    let archived = |name| session_archived(&state, name);
+    let left = match (archived("repo"), archived("repo-2")) {
+        (Some(false), Some(true)) => "repo",
+        (Some(true), Some(false)) => "repo-2",
+        both => panic!("one of the two is archived: {both:?}"),
+    };
+
+    // `RET` on a session shows it.
+    app.send_keys("C-n RET");
+    let shown = format!("*claude: {left}*");
+    app.wait_for("the session shown", |state| {
+        state["prompts"] == json!([]) && state["buffer"]["name"] == shown
+    });
     flow.exit_with(0);
 }
 

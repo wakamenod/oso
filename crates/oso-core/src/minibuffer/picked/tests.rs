@@ -368,3 +368,29 @@ proptest::proptest! {
         }
     }
 }
+
+#[test]
+fn a_fact_kept_in_its_column_cuts_a_longer_name_at_its_end() {
+    let age = || Picked::fact("3h").whole().in_column();
+    let candidates = Candidates::in_given_order(Arc::from([
+        Candidate::picked("Explain the forecast cache layout in full", "", age()),
+        Candidate::picked("rain-ui", "", age()),
+    ]));
+    let rows = PickedRows::of(&candidates, 18, 40).unwrap();
+    let drawn = |place: usize| -> Vec<(usize, String)> {
+        let candidate = candidates.get(place).unwrap();
+        (rows.pieces(candidate, &Query::default()).unwrap().iter())
+            .map(|piece| (piece.column, piece.text.to_owned()))
+            .collect()
+    };
+    // Both ages start at the column the rows share, halfway across; the long name ends before it.
+    assert_eq!(
+        drawn(0),
+        [
+            (0, "Explain the forec".to_owned()),
+            (17, CUT.to_owned()),
+            (20, "3h".to_owned())
+        ]
+    );
+    assert_eq!(drawn(1), [(0, "rain-ui".to_owned()), (20, "3h".to_owned())]);
+}

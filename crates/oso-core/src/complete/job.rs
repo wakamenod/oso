@@ -72,9 +72,16 @@ pub(crate) fn match_over(
     };
     let empty = Query::default();
     let query = Query::parse_after(input, before.map_or(&empty, |(_, query)| query), table);
-    // A candidate shown only while nothing is typed never matches an input (ADR 0091).
+    // A candidate shown only while nothing is typed never matches an input (ADR 0091), and one
+    // shown only once something is never shows without one (ADR 0333).
     let typed = !input.is_empty();
-    let shows = |item: &Candidate| !(typed && item.hidden_by_input);
+    let shows = |item: &Candidate| {
+        if typed {
+            !item.hidden_by_input
+        } else {
+            !item.waits_for_input()
+        }
+    };
     let mut matches = Vec::new();
     match before {
         // Only what changed is checked again: the rest matched before.

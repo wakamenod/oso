@@ -90,6 +90,8 @@ pub struct Picked {
     third: Box<str>,
     /// The fact is whole or not there.
     whole: bool,
+    /// The fact stays in the column the rows share: a longer name is cut at its end.
+    in_column: bool,
 }
 
 impl Picked {
@@ -114,6 +116,17 @@ impl Picked {
         }
     }
 
+    /// The same, whose fact stays in the column the rows share whatever its name's length: a name
+    /// longer than the rows leave it is cut at its end, as a session's title is in the float
+    /// `claude` opens (ADR 0333), not the fact moved after it.
+    #[must_use]
+    pub fn in_column(self) -> Self {
+        Self {
+            in_column: true,
+            ..self
+        }
+    }
+
     /// The same, with `third` in a third column, at its end, as a file's size is.
     #[must_use]
     pub fn with_third(self, third: impl Into<Box<str>>) -> Self {
@@ -131,6 +144,7 @@ impl Picked {
             gives_way: false,
             third: "".into(),
             whole: false,
+            in_column: false,
         }
     }
 
@@ -219,6 +233,7 @@ impl Candidate {
             third: "",
             gives_way: false,
             whole: false,
+            in_column: false,
         };
         match (self.picks(), self.drawn.shape) {
             (Some(picked), _) => Some(picked.says()),
@@ -274,6 +289,7 @@ struct Says<'a> {
     third: &'a str,
     gives_way: bool,
     whole: bool,
+    in_column: bool,
 }
 
 impl Picked {
@@ -288,6 +304,7 @@ impl Picked {
             third: &self.third,
             gives_way: self.gives_way,
             whole: self.whole,
+            in_column: self.in_column,
         }
     }
 }
@@ -325,6 +342,8 @@ pub(crate) struct Parts<'a> {
     pub(crate) gives_way: bool,
     /// The fact is whole or not there.
     pub(crate) whole: bool,
+    /// The fact stays in the rows' column, and the name is cut at its end for it.
+    pub(crate) in_column: bool,
 }
 
 impl<'a> Parts<'a> {
@@ -359,6 +378,7 @@ impl<'a> Parts<'a> {
             third: says.third,
             gives_way: says.gives_way && word.found.is_empty(),
             whole: says.whole && !matches_said,
+            in_column: says.in_column,
             word,
         })
     }

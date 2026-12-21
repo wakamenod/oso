@@ -1948,6 +1948,15 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     Names and directories are escaped before they are shown. Each candidate's text stands for
     one conversation, looked up in the list its prompt showed. The resume is a resume, refused
     while the registry says the conversation runs.
+  - The float `claude` opens (ADR 0333) reads the names of the sessions oso hosts in its
+    directory, on a short thread, `oso-session-titles`, at most 64 an ask: only
+    `<projects>/<slug>/<id>.jsonl`, the slug made from the session's directory as given, then as
+    it resolves, no other project directory looked in, and with `session-adopt`'s reader and
+    bounds (a regular file of the reading user's with one name, not a link, at most its first
+    64 KiB and last 128 KiB, a name only from lines that start as title lines). It reads no
+    directory and never what was said; a name is escaped before it is shown, and is kept in
+    memory only, with the file's length and change time, so an unchanged file is not read
+    again. Nothing is written and no process is started.
   - A session's `oso mcp` names its session, and is let in without the question only if its
     parent is the `claude` oso started and has not reaped, it runs oso's own program or is the
     process its slot is bound to (below), and no other connection holds that session. Such a bridge is outside the channel's cap of 2, one a

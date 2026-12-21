@@ -12,7 +12,7 @@ use oso_core::minibuffer::{self, PickedRows, Piece, Tone, cells_of};
 use oso_render::{Face, Span};
 
 use super::{Parts, blank, preview};
-use crate::sessions::list::{MARKS, mark_face};
+use crate::sessions::list::{MARKS, NEW_MARK, mark_face};
 
 /// What a line break in a `M-y` row reads as, drawn in the annotation's face (ADR 0091).
 pub(super) const LINE_BREAK: &str = "⤶";
@@ -260,6 +260,13 @@ fn push_matched<'a>(
 /// A lock's mark after a file's name, which draws as the image a header's does (ADR 0231).
 const LOCK: &str = "%";
 
+/// The cells of the column of marks of a list whose rows are marked to act on several: `✓` and a
+/// space (ADR 0333).
+const CHECK_CELLS: usize = 2;
+
+/// A marked row's mark in that column.
+const CHECK: &str = "✓";
+
 /// The cells before the names of a list whose rows may have a kind's mark: the mark, which spills
 /// into the cell after it, and a space (ADR 0330).
 const KIND_CELLS: usize = 3;
@@ -278,13 +285,21 @@ fn kind_mark(kind: PickedKind) -> Option<&'static str> {
 }
 
 /// The cells the rows of `candidates` take before their names in `columns` cells: a kind's mark's
-/// where the list has such marks, whichever of its rows show, and not `marks_as_text`.
+/// where the list has such marks, whichever of its rows show, and not `marks_as_text`; else a
+/// state's mark's where one has one, as the float `claude` opens has (ADR 0333), drawn as text
+/// with `marks_as_text`.
 fn kind_lead<'c>(
-    mut candidates: impl Iterator<Item = &'c Candidate>,
+    candidates: impl Iterator<Item = &'c Candidate>,
     columns: usize,
     marks_as_text: bool,
 ) -> usize {
-    let marked = !marks_as_text && candidates.any(|candidate| candidate.kind().is_some());
+    let (mut kinds, mut states) = (false, false);
+    for candidate in candidates {
+        kinds |= candidate.kind().is_some();
+        states |= candidate.mark().is_some();
+    }
+    // A state's mark spills into the cell after it as a kind's does, then a space.
+    let marked = (kinds && !marks_as_text) || states;
     if marked && columns > KIND_CELLS {
         KIND_CELLS
     } else {
@@ -292,24 +307,73 @@ fn kind_lead<'c>(
     }
 }
 
+/// The cells of the column of marks before the rows of a list whose rows are marked to act on
+/// several, while one of those shown is and the rows have room for more (ADR 0333).
+fn check_lead<'c>(mut candidates: impl Iterator<Item = &'c Candidate>, columns: usize) -> usize {
+    let checked = candidates.any(Candidate::is_checked);
+    if checked && columns > CHECK_CELLS + KIND_CELLS {
+        CHECK_CELLS
+    } else {
+        0
+    }
+}
+
+/// The spans of the column of marks of `check` cells before a row, its mark if `checked`.
+fn check_spans(check: usize, checked: bool) -> Vec<Span<'static>> {
+    let mut spans = Vec::with_capacity(2);
+    if check == 0 {
+        return spans;
+    }
+    if checked {
+        spans.push(Span {
+            text: CHECK,
+            face: Face::CompletionMatch,
+        });
+    }
+    push_spaces(&mut spans, check - usize::from(checked));
+    spans
+}
+
+/// The mark before a picked row's name: its kind's, drawn as an image, else its state's, in the
+/// state's face, drawn as an image where it is a session's and not `marks_as_text`.
+fn row_mark(candidate: &Candidate, marks_as_text: bool) -> Option<RowMark> {
+    if let Some(text) = candidate.kind().and_then(kind_mark) {
+        let face = Face::CompletionAnnotation;
+        return Some((text, face, true));
+    }
+    let mark = candidate.mark()?;
+    let face = mark_face(mark).map(Face::of_highlight);
+    let image = face.is_some() && !marks_as_text;
+    Some((
+        mark_text(mark),
+        face.unwrap_or(Face::CompletionAnnotation),
+        image,
+    ))
+}
+
+/// A mark's text, its face, and whether it is drawn as an image.
+type RowMark = (&'static str, Face, bool);
+
 /// The spans of the row of `pieces` after `lead` cells, where its `mark` is if it has one, with
-/// the spaces between them, and which of them are drawn as images: the mark, and a lock's
-/// (ADR 0330).
+/// the spaces between them, and which of them are drawn as images: the mark where it is one, and
+/// a lock's (ADR 0330).
 fn piece_spans<'a>(
     pieces: &[Piece<'a>],
-    (lead, mark): (usize, Option<&'static str>),
+    (lead, mark): (usize, Option<RowMark>),
 ) -> (Vec<Span<'a>>, Vec<usize>) {
     let mut spans = Vec::with_capacity(2 * pieces.len() + 2);
     let (mut used, mut images) = (0, Vec::new());
     let mark = mark.filter(|_| lead > 0);
-    if let Some(text) = mark {
-        images.push(spans.len());
-        spans.push(Span {
-            text,
-            face: Face::CompletionAnnotation,
-        });
+    if let Some((text, face, image)) = mark {
+        if image {
+            images.push(spans.len());
+        }
+        spans.push(Span { text, face });
     }
-    push_spaces(&mut spans, lead - mark.map_or(0, cells_of));
+    push_spaces(
+        &mut spans,
+        lead - mark.map_or(0, |(text, ..)| cells_of(text)),
+    );
     for piece in pieces {
         push_spaces(&mut spans, piece.column.saturating_sub(used));
         if piece.tone == Tone::State && piece.text == LOCK {
@@ -360,9 +424,10 @@ impl Parts<'_> {
                 minibuffer::aside_columns(column, asides)
             });
         let mut aside_found = Vec::new();
-        let listed = candidates.shown(shown.rows).map(|(_, candidate)| candidate);
-        let before = kind_lead(listed, shown.columns, marks_as_text);
-        let picks = PickedRows::of(candidates, shown.rows, shown.columns - before);
+        let listed = || candidates.shown(shown.rows).map(|(_, candidate)| candidate);
+        let check = check_lead(listed(), shown.columns);
+        let before = kind_lead(listed(), shown.columns - check, marks_as_text);
+        let picks = PickedRows::of(candidates, shown.rows, shown.columns - check - before);
         let mut highlights = Vec::new();
         let mut marks = Vec::new();
         // The candidates' own count, for the search's rows, which a group's title does not take.
@@ -381,10 +446,14 @@ impl Parts<'_> {
                 let pieces =
                     (picks.as_ref()).and_then(|picks| picks.pieces(candidate, candidates.query()));
                 if let Some(pieces) = pieces {
-                    let mark = candidate.kind().and_then(kind_mark);
-                    let (spans, images) = piece_spans(&pieces, (before, mark));
+                    // The column of marks first, where a row is marked (ADR 0333).
+                    let mut spans = check_spans(check, candidate.is_checked());
+                    let after = spans.len();
+                    let mark = row_mark(candidate, marks_as_text);
+                    let (pieces, images) = piece_spans(&pieces, (before, mark));
+                    spans.extend(pieces);
                     if !marks_as_text {
-                        marks.extend(images.into_iter().map(|span| (row, span)));
+                        marks.extend(images.into_iter().map(|span| (row, after + span)));
                     }
                     return spans;
                 }
@@ -429,6 +498,10 @@ fn state_mark(candidate: &Candidate, columns: usize, lead: usize) -> bool {
 /// `mark` as text to draw: a slice of the marks `*Spaces*` draws where it is one of them, as
 /// sessions' marks are, else `•`, as a span borrows its text and a char is not a `str`.
 fn mark_text(mark: char) -> &'static str {
+    // The new session's row of the float `claude` opens (ADR 0333).
+    if mark == NEW_MARK {
+        return "+";
+    }
     MARKS
         .char_indices()
         .find(|&(_, c)| c == mark)
@@ -589,7 +662,7 @@ mod tests {
             tone: Tone::Name,
         }];
         for (kind, start) in [(PickedKind::Directory, "▣  "), (PickedKind::File, "   ")] {
-            let mark = kind_mark(kind);
+            let mark = kind_mark(kind).map(|text| (text, Face::CompletionAnnotation, true));
             let (spans, images) = piece_spans(&name, (KIND_CELLS, mark));
             let drawn: String = spans.iter().map(|span| span.text).collect();
             assert_eq!(drawn, format!("{start}src/"));
