@@ -528,8 +528,8 @@ it oso's own tools through `oso mcp`.
 | `r` | `session-resume` | Resume the stopped session whose buffer this is. |
 | `a` | `session-adopt` | Bring a session started outside oso into oso. |
 | `s` | `sessions` | Show and select the `*Spaces*` pane, or go back from it; with `C-u`, hide it. |
-| `b` | `session-switch` | Show a session, picked by name: the space in front's first, the one you used last first. |
-| `l` | `space-session-switch` | Show a session of the space in front, picked by name, the one you used last first. |
+| `b` | `session-switch` | Show a session, picked by name: the space in front's first, the one you used last first. A session of a space of several repositories names its repository after its space. |
+| `l` | `space-session-switch` | Show a session of the space in front, picked by name, the one you used last first. In a space of several repositories, each row names its session's repository, and typing part of one keeps its sessions. |
 | `n` | `session-next-waiting` | Show the session that has waited for input longest. |
 | `d` | `session-next-done` | Show the session that has been done longest. |
 | `f` | `session-follow-message` | Show the session that sent this one its newest message. |

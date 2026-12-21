@@ -16,7 +16,10 @@
 use std::fmt;
 use std::ops::Range;
 
-pub use candidates::{BINDING_CLOSE, BINDING_OPEN, CandidateRow, annotation_column, candidate_row};
+pub use candidates::{
+    AsideAt, BINDING_CLOSE, BINDING_OPEN, CandidateRow, annotation_column, aside_columns,
+    aside_row, candidate_row,
+};
 #[cfg(test)]
 pub(crate) use completion::CALENDAR_ROWS;
 pub(crate) use completion::{completion_layout, date_layout};

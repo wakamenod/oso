@@ -46,7 +46,13 @@ impl<'a> PopupSpans<'a> {
                     selected = Some(index);
                 }
                 popup.highlights(row, &mut highlights);
-                candidate_spans(row, (0, &highlights), (text.columns, column, lead), false)
+                candidate_spans(
+                    row,
+                    (0, &highlights),
+                    (text.columns, column, lead),
+                    false,
+                    None,
+                )
             })
             .collect();
         Some(Self {

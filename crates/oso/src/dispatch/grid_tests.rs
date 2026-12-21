@@ -937,6 +937,39 @@ mod scenarios {
         check_m_x("complete_narrow", "notes\n", (12, 44), &["M-x b u f"]);
     }
 
+    /// `C-c a l` in a space of two repositories: each row names its session's in a column of its
+    /// own, which typing matches as it matches the name, and the orchestrator's says none; on a
+    /// narrow frame the state goes first, and a repository that matched stays (ADR 0332).
+    #[test]
+    fn space_sessions_name_their_repositories() {
+        use oso_core::complete::Candidate;
+        let rows = [
+            ("rain-parser", "weather", "done"),
+            ("rain-chart", "weather-site", "done"),
+            ("landing-copy", "weather-site", "needs input (permission)"),
+            ("fix-the-forecast", "", "idle · orchestrator"),
+        ];
+        let sessions = || -> std::sync::Arc<[Candidate]> {
+            (rows.iter())
+                .map(|(name, repository, said)| {
+                    (Candidate::new(*name, "", *said).with_aside(*repository))
+                        .also_matching(format!("*claude: {name}*"))
+                })
+                .collect()
+        };
+        for (name, columns) in [
+            ("space_sessions_repositories", 100),
+            ("space_sessions_repositories_narrow", 36),
+        ] {
+            let mut editor = Editor::with_buffer(Buffer::from_bytes("test", b"notes\n"));
+            as_the_app(&mut editor);
+            editor.set_frame_size(FrameSize { rows: 12, columns });
+            editor.set_listed("space-sessions", sessions());
+            let steps = ["C-c a l", "s i t e", "C-a C-k ! s i t e"];
+            check_editor(name, b"notes\n", editor, &steps);
+        }
+    }
+
     #[test]
     fn a_short_frame_gives_up_candidate_rows_first() {
         check_m_x("complete_in_9_rows", "notes\n", (9, 80), &["M-x", "C-v"]);

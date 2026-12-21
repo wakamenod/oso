@@ -1026,8 +1026,10 @@ impl<'a> core::marker::Copy for oso_core::complete::ShownRow<'a>
 pub struct oso_core::complete::Candidate
 impl oso_core::complete::Candidate
 pub fn oso_core::complete::Candidate::also_matching(self, impl core::convert::Into<alloc::boxed::Box<str>>) -> Self
+pub fn oso_core::complete::Candidate::aside(&self) -> core::option::Option<&str>
 pub fn oso_core::complete::Candidate::group(&self) -> core::option::Option<&str>
 pub fn oso_core::complete::Candidate::in_group(self, impl core::convert::Into<alloc::boxed::Box<str>>) -> Self
+pub fn oso_core::complete::Candidate::with_aside(self, impl core::convert::Into<alloc::boxed::Box<str>>) -> Self
 impl oso_core::complete::Candidate
 pub fn oso_core::complete::Candidate::annotation(&self) -> &str
 pub fn oso_core::complete::Candidate::binding(&self) -> &str
@@ -1096,6 +1098,8 @@ pub fn oso_core::complete::Picked::with_word_giving_way(self, impl core::convert
 impl core::clone::Clone for oso_core::complete::Picked
 pub fn oso_core::complete::Picked::clone(&self) -> oso_core::complete::Picked
 pub struct oso_core::complete::Query
+impl oso_core::complete::Query
+pub fn oso_core::complete::Query::aside_highlights(&self, &oso_core::complete::Candidate, &mut alloc::vec::Vec<core::ops::range::Range<usize>>)
 impl oso_core::complete::Query
 pub fn oso_core::complete::Query::highlights(&self, &oso_core::complete::Candidate, &mut alloc::vec::Vec<core::ops::range::Range<usize>>)
 impl core::clone::Clone for oso_core::complete::Query
@@ -7690,6 +7694,19 @@ impl core::fmt::Debug for oso_core::minibuffer::Tone
 pub fn oso_core::minibuffer::Tone::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::minibuffer::Tone
 impl core::marker::StructuralPartialEq for oso_core::minibuffer::Tone
+pub struct oso_core::minibuffer::AsideAt
+pub oso_core::minibuffer::AsideAt::column: usize
+pub oso_core::minibuffer::AsideAt::head: usize
+pub oso_core::minibuffer::AsideAt::tail: usize
+impl core::clone::Clone for oso_core::minibuffer::AsideAt
+pub fn oso_core::minibuffer::AsideAt::clone(&self) -> oso_core::minibuffer::AsideAt
+impl core::cmp::Eq for oso_core::minibuffer::AsideAt
+impl core::cmp::PartialEq for oso_core::minibuffer::AsideAt
+pub fn oso_core::minibuffer::AsideAt::eq(&self, &oso_core::minibuffer::AsideAt) -> bool
+impl core::fmt::Debug for oso_core::minibuffer::AsideAt
+pub fn oso_core::minibuffer::AsideAt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::minibuffer::AsideAt
+impl core::marker::StructuralPartialEq for oso_core::minibuffer::AsideAt
 pub struct oso_core::minibuffer::CandidateRow
 pub oso_core::minibuffer::CandidateRow::annotation: core::option::Option<(usize, usize, bool)>
 pub oso_core::minibuffer::CandidateRow::binding: core::option::Option<usize>
@@ -7801,6 +7818,8 @@ pub const oso_core::minibuffer::MAX_LABEL_ROWS: usize
 pub const oso_core::minibuffer::QUESTION_END: &str
 pub const oso_core::minibuffer::VERBS: [&str; 2]
 pub fn oso_core::minibuffer::annotation_column<'a>(impl core::iter::traits::collect::IntoIterator<Item = (&'a str, &'a str)>, usize) -> usize
+pub fn oso_core::minibuffer::aside_columns<'a>(usize, impl core::iter::traits::collect::IntoIterator<Item = &'a str>) -> (usize, usize)
+pub fn oso_core::minibuffer::aside_row((&str, &str, &str, &str), usize, (usize, usize), bool) -> (oso_core::minibuffer::CandidateRow, core::option::Option<oso_core::minibuffer::AsideAt>)
 pub fn oso_core::minibuffer::candidate_row(&str, &str, &str, usize, usize) -> oso_core::minibuffer::CandidateRow
 pub fn oso_core::minibuffer::cells_of(&str) -> usize
 pub fn oso_core::minibuffer::cut_middle(&str, usize) -> core::option::Option<(&str, &str)>
