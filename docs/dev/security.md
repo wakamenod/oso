@@ -1768,8 +1768,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     caller asks as above; another space's session or a draft in the worktree still asks, and a
     busy session or an unsaved buffer still refuses. Before git runs, oso writes those files,
     never what git ignores, as one patch: built with git alone in an index and object directory
-    of its own under the state directory (the repository's objects as the alternate, nothing of
-    the repository written), at most 64 MiB, created new with mode `0600` in a private
+    of its own under the state directory (the repository's objects as the alternate; oso writes
+    nothing to the repository, but a clean filter it configures, such as LFS's, runs as git adds
+    the files and may write into it), at most 64 MiB, created new with mode `0600` in a private
     directory, `worktree-patches/REPOSITORY/WORKTREE-TIME.patch`, synced and its length read
     back. A file whose path matches the secret patterns, or a repository inside the worktree,
     refuses the removal, so no secret is copied there. Only after the patch is written does

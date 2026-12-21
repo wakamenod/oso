@@ -24,6 +24,9 @@ pub(super) struct ListedRow {
     /// For a hosted session's listing, how many of its sessions hold text in their input box:
     /// its `worktree_remove` asks the person too (ADR 0248).
     pub(super) drafted: usize,
+    /// Whether the person's setting lets the caller remove it with no question, landed or not,
+    /// saving its uncommitted and untracked files first (ADR 0331).
+    pub(super) saves: bool,
 }
 
 /// Why `row`'s removal asks the person besides its branch, in words, if it does: the sessions
@@ -71,8 +74,20 @@ pub(super) fn worktree_row_json(row: &ListedRow, cut: bool, scoped: bool) -> Val
         (None, Some(_)) if cut => (None, None, "unknown: gh was still asked".to_owned()),
         (None, _) => (None, None, "unknown".to_owned()),
     };
-    let removable = checks::removable(looked, &row.held);
+    let depth = if row.saves {
+        checks::Depth::Saving
+    } else {
+        checks::Depth::UntilRefused
+    };
+    let removable = checks::removable_at(looked, &row.held, depth);
     let besides = others_in_it(row);
+    // What worktree_remove takes with no question: a landed branch, or any for a caller the
+    // person's setting lets remove it unasked (ADR 0331).
+    let unasked = match &removable {
+        Ok(checks::Removal::Merged) => true,
+        Ok(checks::Removal::Unmerged(_)) => row.saves,
+        Err(_) => false,
+    };
     let left = looked.leftovers.as_ref();
     json!({
         "path": shown(path),
@@ -94,11 +109,11 @@ pub(super) fn worktree_row_json(row: &ListedRow, cut: bool, scoped: bool) -> Val
         "sessions": row.sessions,
         "other_sessions": looked.external,
         "unsaved_buffers": row.held.unsaved,
-        "removable": removable == Ok(checks::Removal::Merged) && besides.is_none(),
+        "removable": unasked && besides.is_none(),
         // Its branch is not merged, sessions of other spaces are in it, or text is in a
-        // session's input box: worktree_remove asks the person (ADR 0220, 0221, 0248).
-        "asks_person": matches!(removable, Ok(checks::Removal::Unmerged(_)))
-            || (removable.is_ok() && besides.is_some()),
+        // session's input box: worktree_remove asks the person (ADR 0220, 0221, 0248), but
+        // not of a branch for a caller the setting lets remove it unasked (ADR 0331).
+        "asks_person": removable.is_ok() && (!unasked || besides.is_some()),
         // An orchestrator's listing names no session outside its space (Q7), and quotes no
         // draft.
         "kept_because": match (removable, besides) {
@@ -106,6 +121,7 @@ pub(super) fn worktree_row_json(row: &ListedRow, cut: bool, scoped: bool) -> Val
             (Ok(checks::Removal::Merged), Some(besides)) => {
                 Some(format!("{besides}: worktree_remove asks the person"))
             }
+            (Ok(checks::Removal::Unmerged(_)), None) if row.saves => None,
             (Ok(checks::Removal::Unmerged(unmerged)), None) => Some(format!(
                 "its branch {}: worktree_remove asks the person",
                 unmerged.words
@@ -168,7 +184,43 @@ mod tests {
             sessions: Vec::new(),
             others: 0,
             drafted: 0,
+            saves: false,
         }
+    }
+
+    #[test]
+    fn a_row_the_caller_removes_unasked_asks_no_one_unless_another_space_or_a_draft_is_in_it() {
+        use crate::sessions::worktree::merged::Merged;
+        let mut open = row(None, Vec::new());
+        open.looked.merged = Some(Merged::No("not merged".into()));
+        open.looked.tip = Some("b".repeat(40));
+        open.looked.status = Some(Status {
+            changed: 1,
+            untracked: 2,
+        });
+        // Without the setting: uncommitted files refuse it, as before.
+        let json = worktree_row_json(&open, false, true);
+        assert_eq!(json["removable"], false, "{json}");
+        assert_eq!(json["asks_person"], false, "{json}");
+        assert!(json["kept_because"].is_string(), "{json}");
+        // With it, for this caller (ADR 0331): it goes with no question, saving a patch.
+        open.saves = true;
+        let json = worktree_row_json(&open, false, true);
+        assert_eq!(json["removable"], true, "{json}");
+        assert_eq!(json["asks_person"], false, "{json}");
+        assert!(json["kept_because"].is_null(), "{json}");
+        // A session of another space in it, or a draft, still asks the person.
+        open.others = 1;
+        let json = worktree_row_json(&open, false, true);
+        assert_eq!(json["removable"], false, "{json}");
+        assert_eq!(json["asks_person"], true, "{json}");
+        open.others = 0;
+        // An unsaved buffer still refuses.
+        open.looked.status = Some(Status::default());
+        open.held.unsaved = 1;
+        let json = worktree_row_json(&open, false, true);
+        assert_eq!(json["removable"], false, "{json}");
+        assert_eq!(json["asks_person"], false, "{json}");
     }
 
     #[test]

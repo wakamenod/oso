@@ -12,6 +12,7 @@ use super::super::super::super::App;
 use super::super::Caller;
 use super::shown;
 use crate::git::printable;
+use crate::sessions::spaces::SpaceId;
 use crate::sessions::tools as rules;
 use crate::sessions::worktree::patch::Saved;
 
@@ -19,25 +20,38 @@ impl App {
     /// Whether `caller`'s removal of the worktree at `path` goes with no question, landed or
     /// not, saving its uncommitted and untracked files first (ADR 0331).
     pub(super) fn saves_unasked(&self, caller: &Caller, path: &Path) -> bool {
+        (self.saving_space(caller)).is_some_and(|space| self.space_holds(space, path))
+    }
+
+    /// The space whose worktrees `caller` removes with no question where that space, open,
+    /// holds them, if the person's setting lets it: its own (ADR 0331).
+    pub(in crate::app::sessions::tools) fn saving_space<'a>(
+        &self,
+        caller: &'a Caller,
+    ) -> Option<&'a SpaceId> {
+        let who = (caller.orchestrator(), caller.origin.by_the_person());
+        (caller.own_space()).filter(|_| saves_unasked(self.configuration.launched.removes, who))
+    }
+
+    /// Whether the space `space` is open and holds the worktree at `path`.
+    pub(in crate::app::sessions::tools) fn space_holds(
+        &self,
+        space: &SpaceId,
+        path: &Path,
+    ) -> bool {
         let spaces = self.watch.spaces();
-        let holds = (caller.own_space())
-            .and_then(|id| spaces.find(id))
+        (spaces.find(space))
             .and_then(|at| spaces.get(at))
-            .is_some_and(|space| space.is_open() && space.stored.holds_worktree(path));
-        saves_unasked(
-            self.configuration.launched.removes,
-            (caller.orchestrator(), caller.origin.by_the_person()),
-            holds,
-        )
+            .is_some_and(|space| space.is_open() && space.stored.holds_worktree(path))
     }
 }
 
-/// Whether a removal goes with no question, saving the worktree's uncommitted and untracked
-/// files first (ADR 0331): `on`, the person's setting as the launch applied it; a caller that is
-/// its space's `orchestrator` and that the person started (`by_the_person`, with a key or a
-/// `y`), as for starts without asking (ADR 0135); and a worktree its own open space `holds`.
-fn saves_unasked(on: bool, (orchestrator, by_the_person): (bool, bool), holds: bool) -> bool {
-    on && orchestrator && by_the_person && holds
+/// Whether a caller removes its own open space's worktrees with no question, saving their
+/// uncommitted and untracked files first (ADR 0331): `on`, the person's setting as the launch
+/// applied it; and a caller that is its space's `orchestrator` and that the person started
+/// (`by_the_person`, with a key or a `y`), as for starts without asking (ADR 0135).
+fn saves_unasked(on: bool, (orchestrator, by_the_person): (bool, bool)) -> bool {
+    on && orchestrator && by_the_person
 }
 
 /// What the echo area says of a removal's branch and of the patch its files were saved in, if
@@ -76,15 +90,14 @@ mod tests {
     fn only_a_person_started_orchestrator_of_the_space_that_holds_it_removes_unasked_when_set() {
         // Off, the default: every caller is judged as before, and asks for a branch not
         // landed.
-        assert!(!saves_unasked(false, (true, true), true));
-        // On: the orchestrator the person started, of the open space that holds the worktree.
-        assert!(saves_unasked(true, (true, true), true));
+        assert!(!saves_unasked(false, (true, true)));
+        // On: the orchestrator the person started, of the open space that holds the worktree,
+        // as `space_holds` says.
+        assert!(saves_unasked(true, (true, true)));
         // Any other session, a worker of the space too.
-        assert!(!saves_unasked(true, (false, true), true));
+        assert!(!saves_unasked(true, (false, true)));
         // An orchestrator another agent started without asking.
-        assert!(!saves_unasked(true, (true, false), true));
-        // An orchestrator of another space, or of none that holds it.
-        assert!(!saves_unasked(true, (true, true), false));
+        assert!(!saves_unasked(true, (true, false)));
     }
 
     #[test]
