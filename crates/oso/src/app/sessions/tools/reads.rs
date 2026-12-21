@@ -58,6 +58,9 @@ pub(in crate::app) struct Listing {
     /// Whether a hosted session asks: its `worktree_remove` asks the person about a worktree
     /// that holds a session outside its own space (ADR 0221).
     hosted: bool,
+    /// The space whose worktrees the caller removes with no question, if the person's setting
+    /// lets it (ADR 0331).
+    saving: Option<SpaceId>,
 }
 
 impl App {
@@ -369,6 +372,7 @@ impl App {
                 rows: Vec::new(),
                 scope,
                 hosted: caller.is_some(),
+                saving: (caller.as_ref()).and_then(|caller| self.saving_space(caller).cloned()),
                 own_space,
             }),
         );
@@ -420,12 +424,15 @@ impl App {
                 } else {
                     (0, 0)
                 };
+                let saves =
+                    (listing.saving.as_ref()).is_some_and(|space| self.space_holds(space, path));
                 listing.rows.push(ListedRow {
                     looked: *looked,
                     held,
                     sessions,
                     others,
                     drafted,
+                    saves,
                 });
             }
             Report::Merged { path, merged, .. } => {
