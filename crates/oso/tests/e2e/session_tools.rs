@@ -1147,7 +1147,7 @@ fn a_worktree_session_starts_without_asking_up_to_the_limit_and_asks_past_it() {
     );
     assert!(messages.contains("without asking"), "{messages}");
     // Its row says no more than its name (ADR 0140, as amended): `C-c a e` says who started it.
-    let list = rows_after(&mut app, "C-c a s", "*Spaces*");
+    let list = rows_after(&mut app, "C-c a C-u s", "*Spaces*");
     assert!(
         list.contains("e2e-unasked") && !list.contains("  unasked"),
         "{list}"

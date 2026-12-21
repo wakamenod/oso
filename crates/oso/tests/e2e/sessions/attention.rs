@@ -168,8 +168,9 @@ fn the_side_list_marks_and_notices_follow_a_sessions_state() {
         state_of(state, "proj").as_deref() == Some("idle")
     });
 
-    // `C-c a s` selects the list; `C-u C-c a s` hides it, and it stays hidden (ADR 0140).
-    app.send_keys("C-c a s");
+    // `C-c a C-u s` selects the list; `C-c a s` hides it, and it stays hidden (ADR 0140, as
+    // amended on 2026-12-21).
+    app.send_keys("C-c a C-u s");
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });
@@ -180,13 +181,18 @@ fn the_side_list_marks_and_notices_follow_a_sessions_state() {
             .as_str()
             .is_some_and(|echo| echo.starts_with("⚠ needs input"))
     });
-    app.send_keys("C-u C-c a s");
-    app.wait_for("the list hidden", |state| sessions(state)["side"].is_null());
+    app.send_keys("C-c a s");
+    let hidden = app.wait_for("the list hidden", |state| sessions(state)["side"].is_null());
     print(&flow, WORKING);
     app.wait_for("working again", |state| {
         state_of(state, "proj").as_deref() == Some("working")
     });
     assert!(sessions(&app.state())["side"].is_null());
+    // `C-c a s` shows it again, and the window the person is in keeps the keys.
+    app.send_keys("C-c a s");
+    app.wait_for("the list shown, not selected", |state| {
+        !sessions(state)["side"].is_null() && state["buffer"]["name"] == hidden["buffer"]["name"]
+    });
 
     stop_asks_first(&mut app);
     super::quit(&mut app);
@@ -235,7 +241,7 @@ fn spins(app: &mut App) {
 
 /// `k` on a working session asks; `y` hangs it up, and it is stopped.
 fn stop_asks_first(app: &mut App) {
-    app.send_keys("C-c a s");
+    app.send_keys("C-c a C-u s");
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });

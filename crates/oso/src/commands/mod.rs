@@ -782,6 +782,7 @@ mod tests {
         // What puts a session's terminal or `*Spaces*` in front of the person's keys, and
         // what changes which sessions ask for them (ADR 0121, step 3).
         "sessions",
+        "sessions-select",
         "session-next-done",
         "session-next-waiting",
         "sessions-archive",

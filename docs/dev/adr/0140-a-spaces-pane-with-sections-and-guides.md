@@ -1,6 +1,6 @@
 # 0140. A spaces pane with sections and guides
 
-- Status: Accepted, amended by 0143, 0159, 0194, 0254, 0306 and 0326 (the bar at point in the accent); "Waiting rows blink, as amended" (2026-11-21); "`A` on a space's row, as amended" (2026-11-24); "The session shown, as amended" (2026-11-26); "Waiting rows blink"'s fill in the alert's amber, not red, by 0131's "Each state its own colour, as amended" (2026-12-07); "A calm pane, as amended" (2026-12-19; what opens by itself, what a heading says it hides and the front space's name, 2026-12-20; what a session's row says after its name, and its marks to review and done in their colours, 2026-12-21)
+- Status: Accepted, amended by 0143, 0159, 0194, 0254, 0306 and 0326 (the bar at point in the accent); "Waiting rows blink, as amended" (2026-11-21); "`A` on a space's row, as amended" (2026-11-24); "The session shown, as amended" (2026-11-26); "Waiting rows blink"'s fill in the alert's amber, not red, by 0131's "Each state its own colour, as amended" (2026-12-07); "A calm pane, as amended" (2026-12-19; what opens by itself, what a heading says it hides and the front space's name, 2026-12-20; what a session's row says after its name, and its marks to review and done in their colours, 2026-12-21); "`C-c a s` shows and hides, `C-u` enters, as amended" (2026-12-21)
 - Date: 2026-11-16
 
 ## Context
@@ -568,3 +568,50 @@ Also gone, as in the samples:
 - Under a failed session, the last line of its screen: `RET` shows it.
 - The line that said why a state `may be old`. The reason is always one, that its terminal is
   scrolled back and its screen could not be read; the user guide says it.
+
+## `C-c a s` shows and hides, `C-u` enters, as amended
+
+Amended on 2026-12-21, with the author's choice of that day (the author, 2026-12-21). The author
+hides the pane to give the frame its width back, and wants that on the shorter key, without the
+window they are in losing the keys. Entering the pane moves to a prefix argument.
+
+- **`C-c a s` (`sessions`) shows the pane, not selected, or hides it.** The selected window keeps
+  the keys. Hidden from the pane, the tree's window selected last gets them, as `C-x 0` in it
+  gives them. Hidden, it does not show by itself again until oso restarts, as before; spaces off
+  and on keep it hidden (ADR 0194).
+- **`C-c a C-u s` does what `C-c a s` did,** in every buffer: it shows and selects the pane,
+  selects it when it is shown, and goes back to the tree's window selected last when it is
+  selected. The Agents menu reads the prefix argument inside it. `C-u C-c a s` does the same
+  outside terminals; in a session's terminal, plain `C-u` goes to the program, so there it is
+  `C-c a C-u s`, or `C-c C-u C-c C-p`. A new command, `sessions-select` (`Person`, as `sessions`
+  is), is that without the prefix argument; `q` in the pane runs it, and goes back as before.
+- **`C-c C-p` in a session follows `sessions`:** it shows or hides the pane, and with session
+  mode's prefix argument, `C-c C-u`, it enters. A click on the pane still enters it.
+- **The modeline's hint** says `C-c a C-u s to enter`, which holds in every buffer, terminals
+  among them (the author, 2026-12-21): the keys of the menu head that runs `sessions` as bound,
+  with `C-u` inside the menu; the keys of `sessions-select` when the person binds it; else `C-u`
+  and the keys of `sessions`.
+- **What hiding keeps** is unchanged: the side window's width (`<`, `>`, `[sessions] pane_width`),
+  the list's point and folds.
+- **Entering reads pull requests** that are due, as before (ADR 0243); showing the pane does not.
+- `SessionRequest::TogglePane` in `oso-core` asks the host to show or hide it; `ShowList` is
+  `sessions-select`'s.
+
+### Changes to accepted ADRs
+
+Each passage stays as written; what holds now follows it.
+
+- This ADR, "Focus (Q3, Q4)", "`C-x a s` and `C-c s` toggle focus … `C-u C-x a s` hides the
+  pane"; "Keys and mouse (Q5, Q6)", `q` (`sessions`); and "Alternatives considered", "Keeping
+  `C-x a s` as show, select or hide": as above. `q` runs `sessions-select`, and the keys that are
+  pressed again to leave are `C-c a C-u s`.
+- [ADR 0121](0121-agent-sessions-and-spaces.md), Q6, "`sessions` again hides it": it does again,
+  and `sessions` no longer selects the pane.
+- [ADR 0143](0143-agent-keys-on-c-c-a-and-an-agents-menu.md), "ADR 0140, Q3" in its changes to
+  accepted ADRs and in its consequences: `C-c a C-u s`, `C-u C-c a s` outside terminals and
+  `C-c C-u C-c C-p` enter, `C-c a s` and `C-c C-p` show and hide, and the modeline names the
+  keys of `sessions`' menu head with `C-u` inside the menu.
+- [ADR 0194](0194-spaces-on-and-off.md), "If the person had hidden it (`C-u C-c a s`, `C-x 0`)":
+  `C-c a s` or `C-x 0`.
+- [ADR 0243](0243-a-spaces-pull-requests.md), "when the person enters the pane (`C-c a s`)":
+  `C-c a C-u s`.

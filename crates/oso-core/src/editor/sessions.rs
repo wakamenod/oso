@@ -164,8 +164,12 @@ pub enum SessionRequest {
     /// (`native-prompt-history-clear`, ADR 0165).
     ClearPromptHistory,
     /// Show `*Spaces*` in the side window and select it; select it if shown; while it is
-    /// selected, select the tree's window selected last (`sessions`, ADR 0140).
+    /// selected, select the tree's window selected last (`sessions-select`, `sessions` with a
+    /// prefix argument, ADR 0140).
     ShowList,
+    /// Show `*Spaces*` in the side window, not selected, or hide it while it is shown
+    /// (`sessions`, ADR 0140, as amended on 2026-12-21).
+    TogglePane,
     /// Show the session whose buffer has this name, switching to its space (`session-switch`).
     Switch(String),
     /// Show the session that has needed input longest (`session-next-waiting`).

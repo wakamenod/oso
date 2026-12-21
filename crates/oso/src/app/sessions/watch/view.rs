@@ -64,7 +64,7 @@ pub(super) struct View {
     /// Its rows that are a worktree's and its only session's at once, as last rendered, in
     /// order: the line, the space and the worktree.
     merged: Vec<(usize, SpaceId, PathBuf)>,
-    /// The keys of `sessions` its modeline names, as bound when last asked (ADR 0143), until
+    /// The keys that select it its modeline names, as bound when last asked (ADR 0143), until
     /// the user's keys or menus change.
     enter_keys: Option<String>,
     /// A region shows in its window, so it was not rendered again: it is once the region ends.
@@ -441,8 +441,10 @@ impl App {
         let selected = self.editor.tiled().0.id() == side;
         // From any buffer, terminals among them: the global keys and the user's.
         let dispatcher = &self.dispatcher;
-        let enter = (self.watch.view.enter_keys)
-            .get_or_insert_with(|| dispatcher.where_is_anywhere("sessions"));
+        let enter = (self.watch.view.enter_keys).get_or_insert_with(|| {
+            let head = dispatcher.menu_head_anywhere("sessions");
+            enter_keys(|name| dispatcher.where_is_anywhere(name), head)
+        });
         let note = self.watch.list.modeline_note(selected, enter);
         if (self.editor.buffer(buffer)).is_some_and(|b| b.mode_note() != note) {
             self.editor.set_mode_note(buffer, note);
@@ -457,6 +459,29 @@ impl App {
     /// What line `line` of `*Spaces*` shows, as last rendered.
     pub(super) fn sessions_line(&self, line: usize) -> Option<&Line> {
         self.watch.view.lines.get(line)
+    }
+}
+
+/// The keys that select the pane from any buffer, terminals among them (ADR 0140, as amended
+/// on 2026-12-21): those the person bound `sessions-select` to; else the keys of the menu head
+/// `head` that runs `sessions`, with `C-u` inside the menu, as `C-u` before them goes to a
+/// terminal's program; else `C-u` and the keys of `sessions`, as `where_is` names them.
+pub(super) fn enter_keys(
+    where_is: impl Fn(&str) -> String,
+    head: Option<(String, String)>,
+) -> String {
+    let select = where_is("sessions-select");
+    if !select.starts_with("M-x ") {
+        return select;
+    }
+    if let Some((menu, head)) = head {
+        return format!("{menu} C-u {head}");
+    }
+    let sessions = where_is("sessions");
+    if sessions.starts_with("M-x ") {
+        select
+    } else {
+        format!("C-u {sessions}")
     }
 }
 

@@ -159,9 +159,9 @@ fn the_tree_shows_the_project_its_worktrees_and_their_sessions() {
     flow.exit_with(0);
 }
 
-/// Selects `*Spaces*` with `C-c a s`, from the tree's window.
+/// Selects `*Spaces*` with `C-c a C-u s`, from the tree's window.
 fn select_list(app: &mut App) -> Value {
-    app.send_keys("C-c a s");
+    app.send_keys("C-c a C-u s");
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     })

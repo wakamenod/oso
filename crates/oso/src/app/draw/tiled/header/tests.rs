@@ -330,11 +330,11 @@ fn the_spaces_pane_s_pill_is_its_note_s_first_part() {
     };
     let pill = |name: &str, face| (name.to_owned(), face);
     assert_eq!(
-        laid("Spaces · C-c a s to enter", false),
+        laid("Spaces by state · C-c a C-u s to enter", false),
         (
             vec![
-                pill("Spaces", Face::Prompt),
-                pill("C-c a s to enter", Face::Prompt)
+                pill("Spaces by state", Face::Prompt),
+                pill("C-c a C-u s to enter", Face::Prompt)
             ],
             Face::Float
         )

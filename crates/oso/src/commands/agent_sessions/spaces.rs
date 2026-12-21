@@ -68,6 +68,7 @@ pub const SPACES_OFF: &str = "Spaces are off; C-c t s turns them on";
 /// question oso already asked.
 const NEED_SPACES: &[&str] = &[
     "sessions",
+    "sessions-select",
     "space-switch",
     "space-session-switch",
     "space-new",

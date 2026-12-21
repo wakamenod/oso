@@ -21,7 +21,7 @@ fn row_after(state: &Value, from: usize, text: &str) -> Option<usize> {
 /// Selects `*Spaces*`, unless it is.
 pub(crate) fn select_pane(app: &mut App) {
     if app.state()["buffer"]["name"] != "*Spaces*" {
-        app.send_keys("C-c a s");
+        app.send_keys("C-c a C-u s");
     }
     app.wait_for("the pane selected", |state| {
         state["buffer"]["name"] == "*Spaces*"

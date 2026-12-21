@@ -155,6 +155,27 @@ impl Dispatcher {
         self.where_is_in(&layers, name, self.hidden_now())
     }
 
+    /// The shortest keys of a menu's head that runs the command named `name`, in the layers
+    /// every buffer has: the keys that open the menu, and the head's key. A prefix argument
+    /// pressed between them reaches the head in a terminal too, where `C-u` before them goes to
+    /// the program (ADR 0140, as amended on 2026-12-21).
+    pub fn menu_head_anywhere(&self, name: &str) -> Option<(String, String)> {
+        let layers = Layers {
+            user: self.keymaps.user(),
+            ..Layers::global(&self.keymaps.global)
+        };
+        let target = self.registry.lookup(name)?;
+        let mut shortest = HashMap::new();
+        for (keys, id) in self.menu_heads(&layers, self.hidden_now()) {
+            if id == target && keys.len() > 1 {
+                keep_shortest(&mut shortest, (), &keys);
+            }
+        }
+        let (_, text) = shortest.remove(&())?;
+        let (menu, head) = text.rsplit_once(' ')?;
+        Some((menu.to_owned(), head.to_owned()))
+    }
+
     /// [`Dispatcher::where_is`] in the layers a native session's composer has, for the
     /// placeholder it shows whichever window is selected (ADR 0170).
     pub fn where_is_in_composer(&self, name: &str) -> String {
@@ -407,6 +428,11 @@ mod tests {
         assert_eq!(where_is("space-use-repo"), "C-c a S u");
         assert_eq!(where_is("no-such-command"), "M-x no-such-command");
         assert_eq!(dispatcher.where_is_anywhere("sessions"), "C-c a s");
+        assert_eq!(
+            dispatcher.menu_head_anywhere("sessions"),
+            Some(("C-c a".to_owned(), "s".to_owned()))
+        );
+        assert_eq!(dispatcher.menu_head_anywhere("save-buffer"), None);
         // A longer key of the user's to the same menu does not win.
         let mut dispatcher = Dispatcher::new();
         let registry = crate::commands::registry();

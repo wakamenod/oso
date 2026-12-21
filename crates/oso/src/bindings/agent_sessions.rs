@@ -192,7 +192,7 @@ pub const LIST: &[(&str, &str)] = &[
     ("S-TAB", "sessions-cycle-folds"),
     ("<right>", "sessions-open"),
     ("<left>", "sessions-close"),
-    ("q", "sessions"),
+    ("q", "sessions-select"),
     ("g", "sessions-refresh"),
     ("s", "sessions-regroup"),
     ("P", "sessions-pin"),
