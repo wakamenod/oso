@@ -2490,16 +2490,21 @@ a switch made with its command stands until that setting changes in the file
     of the person and with `[sessions] blink = false`.
   - The session the tree's window shows has a faint fill and, while the pane is not selected, the
     accent bar at the edge; selected, the row at point has point's fill and the bar.
-  - Its header's pill is `Spaces`, with the grouping, and at the right are `C-c a s to enter` (the
-    keys of `sessions` as bound, ADR 0143) or `q back · TAB fold · ? keys`.
+  - Its header's pill is `Spaces`, with the grouping, and at the right are
+    `C-c a C-u s to enter` (the keys of `sessions`' menu head as bound, ADR 0143, with `C-u`
+    inside the menu, which holds in a terminal too, or those of `sessions-select`) or
+    `q back · TAB fold · ? keys`.
   - A worktree git makes outside oso shows within a second or two. Sessions run outside oso are
     listed under their worktree, dim and `outside`; those in no project of the tree go in a folded
     `Other projects`. Archived sessions come last, folded. The list is withheld from agents: while
     it is shown, the agent channel's commands answer in the echo area only.
-  - `C-c a s` (`sessions`): shows and selects the list if hidden, selects it if shown, and
-    goes back to the tree's window selected last if it is selected, as `q` in it does; with
-    `C-u`, hides it. Hidden by the person, by `C-u C-c a s` or `C-x 0`, it stays hidden until
-    asked for again. `C-x o` skips it, and so does `C-x 0` in another window; a click or
+  - `C-c a s` (`sessions`): shows the list, not selected, if hidden, and hides it if shown;
+    the selected window keeps the keys, or, if the list had them, the tree's window selected
+    last gets them. With `C-u` (`C-c a C-u s`, `sessions-select`, and `q` in the list; in a
+    terminal, `C-u` before `C-c a` goes to the program): shows and selects the list if hidden,
+    selects it if shown, and goes back to the tree's window selected last if it is selected.
+    Hidden by the person, by `C-c a s` or `C-x 0`, it stays hidden until asked for
+    again. `C-x o` skips it, and so does `C-x 0` in another window; a click or
     `windmove-left` reaches it. While it is selected, `C-x 2`, `C-x 3`, `C-x 1`, `M-,`, `M-/`,
     `*Messages*` and showing a buffer act on the window selected before it, and select it.
   - The commands that show a session or the list, and pinning and archiving, need a person at

@@ -883,7 +883,7 @@ fn the_pane_shows_spaces_their_repositories_worktrees_and_sessions() {
     let state = app.wait_for("the first folded", |state| {
         state["sessions"]["space"] == "second" && folded_row(state, '▸', "Fix login").is_some()
     });
-    app.send_keys("C-c a s");
+    app.send_keys("C-c a C-u s");
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });
@@ -895,7 +895,7 @@ fn the_pane_shows_spaces_their_repositories_worktrees_and_sessions() {
     });
 
     // `a` in the list reads a repository for the space in front.
-    app.send_keys("C-c a s");
+    app.send_keys("C-c a C-u s");
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });

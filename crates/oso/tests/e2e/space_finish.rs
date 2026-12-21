@@ -237,7 +237,7 @@ fn a_space_s_finish_shows_its_plan_and_y_carries_it_out() {
 fn f_shows_the_plan_and_m_turns_which_worktrees_a_finish_removes() {
     let flow = Flow::with_fake("space-finish-marks", "", FAKE);
     let (mut app, landed, local) = space_of_two(&flow);
-    app.send_keys("C-c a s");
+    app.send_keys("C-c a C-u s");
     let row = |state: &Value| space_row(state, "repo");
     let state = app.wait_for("the space's row", |state| {
         state["buffer"]["name"] == "*Spaces*" && row(state).is_some()
@@ -312,7 +312,7 @@ fn mark(app: &mut App, plan: &str, start: &str, said: &str) -> String {
 
 /// Opens `Archived spaces` in `*Spaces*` and waits for a row starting with `row`.
 fn closed_row_says(app: &mut App, row: &str) {
-    app.send_keys("C-c a s");
+    app.send_keys("C-c a C-u s");
     let heading = " \u{25b8} Archived spaces ";
     let state = app.wait_for("the closed spaces", |state| {
         line_starting(state, heading).is_some()

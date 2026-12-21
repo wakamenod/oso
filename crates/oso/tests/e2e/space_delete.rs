@@ -58,9 +58,9 @@ fn close_and_show_plan(app: &mut App) {
             && terminal(state, "*claude: login*").is_none()
     });
 
-    // `D` on its row shows the plan. `C-c a s` in `*Spaces*` leaves it.
+    // `D` on its row shows the plan. `C-c a C-u s` in `*Spaces*` leaves it.
     if app.state()["buffer"]["name"] != "*Spaces*" {
-        app.send_keys("C-c a s");
+        app.send_keys("C-c a C-u s");
     }
     let state = app.wait_for("the closed spaces", |state| {
         state["buffer"]["name"] == "*Spaces*"
@@ -110,7 +110,7 @@ fn a_closed_space_is_deleted_and_its_directory_moved_aside() {
     assert!(directory.is_dir());
 
     // `D` on an open space's row deletes nothing.
-    app.send_keys("C-c a s");
+    app.send_keys("C-c a C-u s");
     let login = |state: &Value| {
         ["\u{25be}", "\u{25b8}"]
             .iter()

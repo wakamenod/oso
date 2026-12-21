@@ -123,12 +123,13 @@ fn a_session_s_c_c_keys_are_oso_s_and_claude_code_gets_the_rest() {
     app.send_keys("C-c M-d C-c C-n M-RET");
     wait_for_keys(&flow, &mut app, b"ab\x03\x1ac\x03\x0e");
 
-    // `C-c C-p` shows the list and sends nothing (ADR 0143).
-    app.send_keys("C-c C-p");
+    // `C-c C-u C-c C-p` selects the list and sends nothing (ADR 0143; ADR 0140, as amended on
+    // 2026-12-21).
+    app.send_keys("C-c C-u C-c C-p");
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });
-    app.send_keys("C-c a s");
+    app.send_keys("C-u C-c a s");
     app.wait_for("the session again", |state| {
         state["buffer"]["name"] == BUFFER
     });
@@ -165,11 +166,11 @@ fn a_session_s_keys_from_the_configuration_apply_and_go_with_it() {
     app.wait_for("the fake", |state| shows(state, BUFFER, "fake ready"));
 
     // `C-c g` runs what the file binds it to, and `C-c C-p`, which it unbinds, is undefined.
-    app.send_keys("C-c g");
+    app.send_keys("C-c C-u C-c g");
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });
-    app.send_keys("C-c a s");
+    app.send_keys("C-u C-c a s");
     app.wait_for("the session again", |state| {
         state["buffer"]["name"] == BUFFER
     });

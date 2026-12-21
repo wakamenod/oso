@@ -207,7 +207,7 @@ fn row_copies(app: &mut App) {
             .unwrap_or_default()
             .to_owned()
     };
-    app.send_keys("C-c a s");
+    app.send_keys("C-c a C-u s");
     let state = app.wait_for("the row's landed line", |state| {
         state["buffer"]["name"] == "*Spaces*" && text(state).contains("PR #7 landed")
     });
@@ -345,9 +345,9 @@ fn orchestrated_on_github(flow: &Flow, spaces: &PrivateRoot, pane: bool) -> (App
     let gh = stand_in_gh(&bin);
     let (mut app, _) = flow.start_with(&[("OSO_DEV_GH", gh.as_os_str())]);
     if !pane {
-        app.send_keys("C-c a s");
+        app.send_keys("C-c a C-u s");
         app.wait_for("*Spaces*", |state| state["buffer"]["name"] == "*Spaces*");
-        app.send_keys("C-u C-c a s");
+        app.send_keys("C-c a s");
         app.wait_for("no *Spaces*", |state| state["buffer"]["name"] != "*Spaces*");
     }
     app.send_keys("C-c a O");

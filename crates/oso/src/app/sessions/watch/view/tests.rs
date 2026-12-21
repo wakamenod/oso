@@ -298,3 +298,37 @@ fn point_after_the_last_row_goes_to_it_and_not_to_the_top() {
     pane.draw(&naming(&lines, "⠙"));
     assert_eq!(pane.line(), 3);
 }
+
+/// The pane's hint names the keys that select it from any buffer, terminals among them (ADR
+/// 0140, as amended on 2026-12-21): `C-u` inside the menu whose head runs `sessions`, or the
+/// person's key for `sessions-select`, or `C-u` and a key of `sessions` outside menus, or
+/// `M-x` with none bound.
+#[test]
+fn the_hint_names_the_keys_that_select_the_pane() {
+    let dispatcher = Dispatcher::new();
+    let built_in = super::enter_keys(
+        |name| dispatcher.where_is_anywhere(name),
+        dispatcher.menu_head_anywhere("sessions"),
+    );
+    assert_eq!(built_in, "C-c a C-u s");
+    let bound = |select: &'static str, sessions: &'static str, menu: Option<(&str, &str)>| {
+        let menu = menu.map(|(menu, head)| (menu.to_owned(), head.to_owned()));
+        super::enter_keys(
+            move |name| {
+                if name == "sessions-select" {
+                    select
+                } else {
+                    sessions
+                }
+                .to_owned()
+            },
+            menu,
+        )
+    };
+    assert_eq!(bound("M-x sessions-select", "s-s", None), "C-u s-s");
+    assert_eq!(bound("s-e", "C-c a s", Some(("C-c a", "s"))), "s-e");
+    assert_eq!(
+        bound("M-x sessions-select", "M-x sessions", None),
+        "M-x sessions-select"
+    );
+}

@@ -181,7 +181,8 @@ impl List {
     }
 
     /// What the pane's modeline says of it (ADR 0140): its name and grouping, then how to
-    /// enter it, by the keys `enter` of `sessions` as bound (ADR 0143), or, while it is
+    /// enter it, by the keys `enter` that select it, as bound (ADR 0143; ADR 0140, as amended
+    /// on 2026-12-21), or, while it is
     /// `selected`, how to leave it, fold and find its keys.
     pub fn modeline_note(&self, selected: bool, enter: &str) -> String {
         match (self.grouping, selected) {

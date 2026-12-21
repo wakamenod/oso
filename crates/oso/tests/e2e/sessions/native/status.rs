@@ -53,13 +53,14 @@ fn modeline(state: &Value) -> &str {
     state["modeline"].as_str().unwrap_or_default()
 }
 
-/// Hides `*Spaces*`, which shows on its own beside a session, with `C-u C-c a s` (ADR 0140);
+/// Hides `*Spaces*`, which shows on its own beside a session, with `C-c a s` (ADR 0140, as
+/// amended on 2026-12-21);
 /// the composer stays selected.
 pub(super) fn hide_the_side_list(app: &mut App) {
     app.wait_for("the list shown", |state| {
         !state["sessions"]["side"].is_null()
     });
-    app.send_keys("C-u C-c a s");
+    app.send_keys("C-c a s");
     app.wait_for("the list hidden", |state| {
         state["sessions"]["side"].is_null()
     });

@@ -1,6 +1,7 @@
 # 0194. Spaces on and off
 
-- Status: Accepted, amended by 0234 and 0253
+- Status: Accepted, amended by 0234 and 0253; by 0140's "`C-c a s` shows and hides, `C-u` enters,
+  as amended" (2026-12-21)
 - Date: 2026-11-29
 
 ## Context

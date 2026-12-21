@@ -209,7 +209,7 @@ fn it_is_turned_on_at_the_persons_yes_marked_and_turned_off() {
     assert_eq!(asked["request"]["name"], "proj");
     assert_eq!(asked["request"]["reattach_session_id"], Value::Null);
     // The mark in the list too, on the row of the main checkout and its only session.
-    app.run_command("sessions", None).unwrap();
+    app.run_command("sessions-select", None).unwrap();
     app.wait_for("the list", |state| {
         state["sessions"]["list"]
             .as_str()

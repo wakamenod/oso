@@ -34,6 +34,7 @@ const PROMPT_OPEN: &str = "Close the prompt first";
 fn needs_spaces(request: &SessionRequest) -> bool {
     match request {
         SessionRequest::ShowList
+        | SessionRequest::TogglePane
         | SessionRequest::Space(_)
         | SessionRequest::Row { .. }
         | SessionRequest::Regroup
@@ -62,7 +63,8 @@ impl App {
             // Whether agents' starts and restarts ask (ADR 0135, ADR 0230).
             SessionRequest::AgentStarts(allow) => self.hold_agent_starts(!allow),
             SessionRequest::AgentRestarts(allow) => self.hold_agent_restarts(!allow),
-            SessionRequest::ShowList => self.toggle_sessions_list(),
+            SessionRequest::ShowList => self.select_sessions_list(),
+            SessionRequest::TogglePane => self.toggle_sessions_pane(),
             hosts if super::super::hosts::is_hosts(&hosts) => self.hosts_request(hosts),
             // `session-search`'s rows and views (ADR 0145).
             SessionRequest::GoToConversation { session, .. } => self.go_to_conversation(&session),
@@ -137,9 +139,9 @@ impl App {
         None
     }
 
-    /// `C-c a s` (Q1): hidden, it shows and is selected; shown, it is selected; selected, the
-    /// tree's window selected last is (ADR 0140). `C-u C-c a s` hides it, in the command.
-    fn toggle_sessions_list(&mut self) {
+    /// `C-u C-c a s` (Q1): hidden, it shows and is selected; shown, it is selected; selected,
+    /// the tree's window selected last is (ADR 0140, as amended on 2026-12-21).
+    fn select_sessions_list(&mut self) {
         if !self.sessions_list_shown() {
             self.show_sessions_side();
         }
@@ -147,12 +149,23 @@ impl App {
             return;
         };
         // Selected, it gives the keys back to the tree's window selected last, as `C-x o` does
-        // from it (ADR 0140); `C-u` hides it, in the command.
+        // from it (ADR 0140); `C-c a s` hides it.
         if self.editor.window().id() == side {
             self.editor.other_window(1);
         } else {
             self.editor.select_window(side);
             self.pane_entered();
+        }
+    }
+
+    /// `C-c a s` (ADR 0140, as amended on 2026-12-21): hidden, it shows, not selected; shown,
+    /// it is hidden, and the tree's window selected last is selected if it was. Hidden, it stays
+    /// so until asked for again, as after `C-x 0` in it.
+    fn toggle_sessions_pane(&mut self) {
+        if self.sessions_list_shown() {
+            self.editor.hide_side_window();
+        } else {
+            self.show_sessions_side();
         }
     }
 

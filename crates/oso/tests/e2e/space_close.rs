@@ -78,7 +78,7 @@ fn a_chosen_space_is_closed_and_one_at_work_is_refused_by_name() {
     assert_eq!(state["sessions"]["space"], "third");
 
     // From its row too.
-    app.send_keys("C-c a s");
+    app.send_keys("C-c a C-u s");
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });
@@ -166,7 +166,7 @@ fn a_permanent_space_is_listed_first_and_its_close_asks() {
         echo(state) == "Space Keep is now permanent: no agent closes it"
     });
 
-    app.send_keys("C-c a s");
+    app.send_keys("C-c a C-u s");
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });

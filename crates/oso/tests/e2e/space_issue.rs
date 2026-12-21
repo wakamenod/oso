@@ -26,9 +26,9 @@ fn row(state: &Value, name: &str) -> Option<usize> {
 
 /// Sends `key` on the row of `*Spaces*` of the space called `name`.
 fn on_row(app: &mut crate::harness::App, name: &str, key: &str) {
-    // `C-c a s` in `*Spaces*` leaves it.
+    // `C-c a C-u s` in `*Spaces*` leaves it.
     if app.state()["buffer"]["name"] != "*Spaces*" {
-        app.send_keys("C-c a s");
+        app.send_keys("C-c a C-u s");
     }
     let state = app.wait_for(name, |state| {
         state["buffer"]["name"] == "*Spaces*" && row(state, name).is_some()
@@ -136,7 +136,7 @@ fn a_second_space_for_an_issue_asks_first() {
     app.wait_for("the second space", |state| {
         space(state, "12-again").is_some()
     });
-    app.send_keys("C-c a s");
+    app.send_keys("C-c a C-u s");
     app.wait_for("both marked", |state| {
         row(state, "Login #12  \u{29c9} Again #12").is_some()
             && row(state, "Again #12  \u{29c9} Login #12").is_some()

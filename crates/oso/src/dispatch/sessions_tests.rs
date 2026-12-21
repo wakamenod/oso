@@ -52,11 +52,13 @@ fn c_c_a_keys_ask_the_host() {
     send(
         &mut d,
         &mut editor,
-        "C-c a s C-c a n C-c a d C-c a z C-c a e",
+        "C-c a s C-u C-c a s C-c a C-u s C-c a n C-c a d C-c a z C-c a e",
     );
     assert_eq!(
         editor.take_session_requests(),
         [
+            SessionRequest::TogglePane,
+            SessionRequest::ShowList,
             SessionRequest::ShowList,
             SessionRequest::NextWaiting,
             SessionRequest::NextDone,
@@ -330,7 +332,14 @@ fn while_spaces_are_off_their_commands_say_so_before_any_prompt_opens() {
         Arc::from([Candidate::new("oso/fix-1", "", "/src/oso-wt/fix-1")]),
     );
     editor.set_spaces_on(false);
-    for keys in ["C-c a s", "C-c a j", "C-c a O", "C-c a S c", "C-c a S a"] {
+    for keys in [
+        "C-c a s",
+        "C-u C-c a s",
+        "C-c a j",
+        "C-c a O",
+        "C-c a S c",
+        "C-c a S a",
+    ] {
         send(&mut d, &mut editor, keys);
         assert!(editor.prompt().is_none(), "{keys} opens no prompt");
         assert_eq!(
