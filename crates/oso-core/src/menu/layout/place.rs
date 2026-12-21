@@ -5,8 +5,7 @@
 //! Must not depend on: `keymap`, or any GPU or window-system type.
 
 use super::{
-    Block, CHECK, COLUMN_GAP, Column, Fit, GAP, Layout, QUIT, Row, SIDE_COLUMNS, SIDE_ROWS, Shape,
-    capped, more_cells,
+    Block, CHECK, COLUMN_GAP, Column, Fit, GAP, Layout, QUIT, Row, Shape, capped, more_cells,
 };
 use crate::frame::CellRect;
 use crate::menu::{Definition, Notes};
@@ -32,11 +31,7 @@ pub(super) fn place(
     } else {
         0
     };
-    let (side, ends) = if fit.padded {
-        (SIDE_COLUMNS, SIDE_ROWS)
-    } else {
-        (0, 0)
-    };
+    let (side, ends) = fit.sides();
     let wanted = columns_width
         .max(quit_cells)
         .max(cells_of(definition.title()) + prefix_cells)

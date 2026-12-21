@@ -5,7 +5,10 @@
   look, and the titles).
   Amended 2026-12-19 (the author's choice, from pictures): the key list says what each key does in
   plain words, in groups, where a completion's float opens, in
-  ["The key list in plain words, as amended"](#the-key-list-in-plain-words-as-amended)
+  ["The key list in plain words, as amended"](#the-key-list-in-plain-words-as-amended).
+  Amended 2026-12-21 (the author): a menu moves its columns onto new rows before it gives up its
+  titles and its padding, and keeps a column a side, in
+  ["A frame too small, as amended"](#a-frame-too-small-as-amended)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
 - Date: 2026-11-13
@@ -954,6 +957,24 @@ What holds now:
 Tests check that each name in the table is of a command, a prefix or a menu oso has, so that a
 renamed command leaves none behind, and that each of oso's own keys after a prefix has words and
 each such prefix a title, so that a new command never shows its bare name.
+
+### A frame too small, as amended
+
+Amended on 2026-12-21 by the author, from a picture of the Agents menu opened from a session beside
+the browser area. As first built, a menu too wide for its anchor gave up its padding and its titles
+first, and only then moved columns onto new rows; once that made it fit, it did not take them back.
+In every anchor narrower than 114 columns or shorter than 18 rows, the Agents menu was drawn so: its
+keys' chips on the ring, its title on the corner and its widest label against the right edge.
+
+What holds now:
+
+- **A frame too small** moves the columns of a row onto new rows below, then gives up the column
+  titles, then the padding, and only then cuts the longest columns with `… N more`. Each time it
+  tries the rows as defined first, and moves columns only where they do not fit, measured inside the
+  padding it keeps.
+- **Without its padding,** it keeps a column on each side, so that no key's chip sits on the ring.
+  Only the rows above and below and the blank rows go.
+- **Unchanged:** the 2 columns and 1 row it keeps from the anchor's edges, and how columns are cut.
 
 ## The author's choices
 

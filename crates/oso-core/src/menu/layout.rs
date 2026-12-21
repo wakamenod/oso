@@ -16,7 +16,8 @@ use crate::minibuffer::cells_of;
 pub struct Layout {
     /// All of it: the cells its fill covers, padding included. The ring goes around it.
     pub outer: CellRect,
-    /// What it shows, inside the padding; the same as `outer` where no padding fits.
+    /// What it shows, inside the padding; where the padding does not fit, the same rows as
+    /// `outer` and a column in from each of its sides, so that no key sits on its ring.
     pub inner: CellRect,
     /// The title's row, short of the prefix argument's cells where one is shown.
     pub title: CellRect,
@@ -75,6 +76,14 @@ const EDGE_ROWS: usize = 1;
 const SIDE_COLUMNS: usize = 2;
 const SIDE_ROWS: usize = 1;
 
+/// The columns kept on each side where the padding does not fit: a key's chip reaches a little
+/// past its cells, and would sit on the ring at the panel's edge.
+const LEAST_SIDE_COLUMNS: usize = 1;
+
+/// The fits tried in turn, padded and titled, until one fits: columns move onto new rows
+/// first, then the column titles go, then the padding (ADR 0117, as amended).
+const FITS: [(bool, bool); 3] = [(true, true), (true, false), (false, false)];
+
 /// The cells between a key and its label, and between a label and its note.
 const GAP: usize = 2;
 
@@ -110,10 +119,11 @@ pub(crate) fn capped(text: &str) -> &str {
 /// its end. Hidden heads are left out, and a group left with none. `prefix` is the cells of the
 /// prefix argument being typed, shown at the end of the title's row, or 0 for none.
 ///
-/// A float never comes closer than 2 columns or 1 row to an edge. Where it does not fit, it gives
-/// up its padding, then the column titles, then moves columns of a row onto a new row below,
-/// then cuts the longest columns, a row at a time and the longest first, whose last row then
-/// says how many heads it left out. What is still too wide is cut where it is drawn.
+/// A float never comes closer than 2 columns or 1 row to an edge. Where it does not fit, it moves
+/// columns of a row onto new rows below, then gives up the column titles, then its padding but a
+/// column a side, each time with the rows as defined first; then it cuts the longest columns, a
+/// row at a time and the longest first, whose last row then says how many heads it left out.
+/// What is still too wide is cut where it is drawn (ADR 0117, as amended).
 pub fn layout(
     definition: &Definition,
     notes: &Notes,
@@ -137,20 +147,25 @@ pub fn layout(
         let (columns, rows) = fit.outer_size(blocks, shape);
         columns <= room.columns && rows <= room.rows
     };
-    let mut fit = Fit {
-        padded: true,
-        titled: true,
-        lines: by_rows(&blocks),
+    let tried = |(padded, titled): (bool, bool)| {
+        let mut fit = Fit {
+            padded,
+            titled,
+            lines: by_rows(&blocks),
+        };
+        if !fits(&fit, &blocks) {
+            let width = room.columns.saturating_sub(2 * fit.sides().0);
+            fit.lines = reflowed(&blocks, &fit, width);
+        }
+        fit
     };
-    for stage in 0..3 {
+    // The first that fits, or the last, whose columns are cut below.
+    let mut fit = tried(FITS[0]);
+    for &next in &FITS[1..] {
         if fits(&fit, &blocks) {
             break;
         }
-        match stage {
-            0 => fit.padded = false,
-            1 => fit.titled = false,
-            _ => fit.lines = reflowed(&blocks, &fit, room.columns),
-        }
+        fit = tried(next);
     }
     // Cutting a column makes it no narrower, so only rows are cut for.
     while fit.outer_size(&blocks, shape).1 > room.rows {
@@ -274,18 +289,23 @@ impl Fit {
         usize::from(self.padded)
     }
 
+    /// The columns on each side of what it shows, and the rows above and below.
+    fn sides(&self) -> (usize, usize) {
+        if self.padded {
+            (SIDE_COLUMNS, SIDE_ROWS)
+        } else {
+            (LEAST_SIDE_COLUMNS, 0)
+        }
+    }
+
     /// The columns and rows of the whole float, but the title and line, which are cut to fit.
     fn outer_size(&self, blocks: &[Block<'_>], shape: Shape) -> (usize, usize) {
         let (columns, rows) = self.columns_size(blocks);
         let quit = if shape.quit { cells_of(QUIT) } else { 0 };
-        let (side, ends) = if self.padded {
-            (2 * SIDE_COLUMNS, 2 * SIDE_ROWS)
-        } else {
-            (0, 0)
-        };
+        let (side, ends) = self.sides();
         (
-            columns.max(quit) + side,
-            ends + self.inner_rows(rows, shape),
+            columns.max(quit) + 2 * side,
+            2 * ends + self.inner_rows(rows, shape),
         )
     }
 
