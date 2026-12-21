@@ -302,6 +302,10 @@ impl App {
             self.editor.zoom_text_to(Some(size));
             self.sync_font();
         }
+        // And its family (ADR 0338).
+        if let Some(family) = &state.font {
+            self.carry_font(family);
+        }
         // The size first, so that positions are restored against it. A system that applies
         // it at once says what it came to, with no `Resized`. Most apply it later, so the
         // view takes the size asked for now, and a `Resized` event corrects this if the

@@ -195,6 +195,9 @@ pub struct App {
     /// making them resolves every theme's colours.
     themes: Vec<(&'static str, &'static str)>,
     remembered_theme: shown_theme::ShownTheme,
+    /// The font families the frame's text is drawn in, with the one `set-font` chose, and the
+    /// listing of those it offers (ADR 0338).
+    fonts: fonts::Fonts,
     /// The threads that list directories for a prompt that reads a path (ADR 0087), and for
     /// the directory editor (ADR 0134).
     lister: crate::lister::Lister,
@@ -378,6 +381,7 @@ impl App {
             theme_writer: theme_file::Writer::start(theme_directory.clone()),
             themes,
             remembered_theme,
+            fonts: fonts::Fonts::default(),
             lister,
             dired: dired::Listings::default(),
             projects,

@@ -670,7 +670,10 @@ null text system: the cursor is drawn on the grid, and no text. See
   installed of the families `[ui] font` names, then SF Mono, then Menlo, each tried alone so that
   the one used is known, at `[ui] font_size`, 13 pt by default. A family named that is missing,
   or is not monospaced (`TextSystem::monospaced`), is said once (`App::say_font`,
-  [ADR 0337](adr/0337-the-font-is-a-setting.md)).
+  [ADR 0337](adr/0337-the-font-is-a-setting.md)). A family `set-font` chose is tried before
+  them, until the setting changes or the next start; its prompt's rows are listed on a thread
+  (`app/fonts/listing.rs`, `text::monospaced_families`,
+  [ADR 0338](adr/0338-set-font-picks-an-installed-family.md)).
 - **Shaping** returns glyphs with their cluster's byte offset and pen
   position. `oso-render` places them on the cell grid with the display
   model's cluster widths, so drawing and cursor motion agree: half-width

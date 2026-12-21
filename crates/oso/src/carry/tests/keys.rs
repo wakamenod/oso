@@ -123,6 +123,7 @@ fn editor_with_every_entry() -> (Editor, [BufferId; 2], Vec<BufferId>) {
     editor.carry_history("line", ["12".to_owned(), "3".to_owned()]);
     editor.set_spaces_on(false);
     editor.zoom_text_by(2);
+    editor.choose_font(Some("Monaco"));
     (editor, [scratch, terminal], pages)
 }
 

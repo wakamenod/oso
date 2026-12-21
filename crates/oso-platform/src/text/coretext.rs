@@ -3,7 +3,7 @@
 //! Must not depend on: `control`, `oso-core` or the GPU. CoreText types do not
 //! leave this file.
 //!
-//! All `unsafe` code of the text system is in this file: thin calls into
+//! All `unsafe` code of the text system is in this file and `families`: thin calls into
 //! CoreText and CoreGraphics through the objc2 bindings. The bindings mark
 //! even plain getters `unsafe`, so most blocks only need a valid object.
 //!
@@ -36,6 +36,7 @@ use objc2_core_text::{
 };
 
 mod direction;
+pub(super) mod families;
 mod monospace;
 
 use direction::{DirectionRun, SEPARATOR, is_right_to_left, push_bytes};

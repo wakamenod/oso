@@ -2117,6 +2117,13 @@ If no family you name is installed, oso uses SF Mono or Menlo and says so. A fon
 monospaced is used too, each character centered in a cell as wide as its `M`, and oso says that
 too. Linux and Windows builds draw no text yet, so they ignore it.
 
+To try a font without editing `config.toml`, `M-x set-font` lists the installed monospaced
+families, those `[ui] font` names first, then the rest from A to Z, and draws in the one you pick
+at once. It stays through a zoom and a restart of oso's own, until oso starts again or `[ui] font`
+changes; picking the family `[ui] font` uses goes back to it. oso does not write the choice to
+`config.toml`: the echo area shows the line that keeps it. A font with no Latin letters, such as
+one of symbols, is not listed.
+
 Unlike in Emacs, `M--` and `M-0` begin no numeric argument: use `C-u -` and `C-u 0`. `M-1` to `M-9`
 do, and `M-1 M-0` is still 10.
 

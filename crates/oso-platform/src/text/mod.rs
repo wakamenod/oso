@@ -278,6 +278,23 @@ pub fn load(request: &FontRequest<'_>, scale: f64) -> Result<Box<dyn TextSystem>
     }
 }
 
+/// The installed families whose font has every printable ASCII character, each as wide as its
+/// `M`, in the system's order for a list a person reads (ADR 0338). None where no text backend
+/// exists.
+///
+/// This reads every installed family's font, tens of milliseconds or more: call it off the UI
+/// thread.
+pub fn monospaced_families() -> Vec<String> {
+    #[cfg(target_os = "macos")]
+    {
+        coretext::families::monospaced_families()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Vec::new()
+    }
+}
+
 /// A text system that shapes nothing: for systems without a backend, or
 /// when no font could be loaded. The grid still has cells, so a cursor can
 /// be drawn.

@@ -4914,6 +4914,14 @@ pub fn oso_core::editor::Editor::shown_ranges(&self, &mut alloc::vec::Vec<(oso_c
 pub fn oso_core::editor::Editor::text_screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::window_screen_into(&self, &oso_core::window::Window, &mut oso_core::window::Screen)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::choose_font(&mut self, core::option::Option<&str>) -> bool
+pub fn oso_core::editor::Editor::chosen_font(&self) -> core::option::Option<&str>
+pub fn oso_core::editor::Editor::configure_text_size(&mut self, u16)
+pub fn oso_core::editor::Editor::text_size(&self) -> u16
+pub fn oso_core::editor::Editor::zoom_text_by(&mut self, isize) -> bool
+pub fn oso_core::editor::Editor::zoom_text_to(&mut self, core::option::Option<u16>) -> bool
+pub fn oso_core::editor::Editor::zoomed_text_size(&self) -> core::option::Option<u16>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::choose_review_layout(&mut self, oso_core::editor::ReviewId, oso_core::editor::ReviewChoice)
 pub fn oso_core::editor::Editor::review_areas(&self, &mut alloc::vec::Vec<oso_core::editor::ReviewArea>)
 pub fn oso_core::editor::Editor::review_choice(&self, oso_core::editor::ReviewId) -> oso_core::editor::ReviewChoice
@@ -4987,12 +4995,6 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::completion_typed(&self, oso_core::editor::AskAt) -> core::option::Option<oso_core::editor::CompletionTyped>
 pub fn oso_core::editor::Editor::note_completion_typed(&mut self)
 pub fn oso_core::editor::Editor::take_completion_typed(&mut self) -> core::option::Option<oso_core::editor::AskAt>
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::configure_text_size(&mut self, u16)
-pub fn oso_core::editor::Editor::text_size(&self) -> u16
-pub fn oso_core::editor::Editor::zoom_text_by(&mut self, isize) -> bool
-pub fn oso_core::editor::Editor::zoom_text_to(&mut self, core::option::Option<u16>) -> bool
-pub fn oso_core::editor::Editor::zoomed_text_size(&self) -> core::option::Option<u16>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::confirm_exit(&mut self, bool) -> core::result::Result<(), oso_core::editor::ExitRefused>
 pub fn oso_core::editor::Editor::file_changed_on_disk(&mut self, oso_core::buffer::BufferId)
