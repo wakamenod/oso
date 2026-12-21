@@ -5,6 +5,10 @@
 //!
 //! Must not depend on: `app`, `dispatch`, winit or the UI thread, nor on what uses it; it runs on
 //! the threads that run git, and waits for git. It asks `gh` nothing and fetches nothing.
+//!
+//! Where no worktree holds the head, the one tied to the head branch that does not, as a rebase
+//! not pushed yet leaves it, is named too: a review's `RET` opens its file where that is the
+//! version under review (ADR 0321, "A tied worktree's file", as amended).
 
 use std::path::{Path, PathBuf};
 
@@ -35,10 +39,12 @@ pub(crate) enum PullPlace {
         /// Only its commit says so, and neither its branch's name nor where that goes.
         by_commit: bool,
     },
-    /// In none.
-    Nowhere,
-    /// A worktree is on its branch, or on one that goes there, but holds another commit.
-    NotHeld,
+    /// In none. `tied` is the worktree tied to the head branch, as [`PullPlace::NotHeld`]
+    /// says, here one whose branch made the head commit.
+    Nowhere { tied: Option<PathBuf> },
+    /// A worktree is on its branch, or on one that goes there, but holds another commit. `tied`
+    /// is the one worktree of these, other than the one git runs in, if there is one.
+    NotHeld { tied: Option<PathBuf> },
     /// Several fit as well as each other, and git runs in none of them.
     Several,
 }
@@ -100,12 +106,9 @@ pub(crate) fn pull_place(
             return Ok(tree.place(false));
         }
     }
-    let nowhere = |named: bool| match named {
-        true => PullPlace::NotHeld,
-        false => PullPlace::Nowhere,
-    };
+    let tied_trees = TiedTrees::default().and(trees.iter().filter(by_name));
     if is_main_line(git, remote, head.branch) {
-        return Ok(nowhere(named));
+        return Ok(nowhere(named, tied_trees.one()));
     }
     let branches: Vec<&str> = (trees.iter())
         .filter_map(|tree| tree.branch.as_deref())
@@ -144,8 +147,52 @@ pub(crate) fn pull_place(
     Ok(match (alone.next(), alone.next()) {
         (Some(tree), None) => tree.place(true),
         (Some(_), Some(_)) => PullPlace::Several,
-        (None, _) => nowhere(named),
+        (None, _) => {
+            let elsewhere = tied.iter().copied().filter(|tree| !tree.here);
+            let tied_trees = (tied_trees.and(elsewhere.clone().filter(|tree| goes_there(tree))))
+                .and(elsewhere.filter(|tree| made(tree)));
+            nowhere(named, tied_trees.one())
+        }
     })
+}
+
+/// In none: [`PullPlace::NotHeld`] where a worktree is `named` for the head branch, or goes there,
+/// else [`PullPlace::Nowhere`]; `tied` as each says.
+fn nowhere(named: bool, tied: Option<PathBuf>) -> PullPlace {
+    match named {
+        true => PullPlace::NotHeld { tied },
+        false => PullPlace::Nowhere { tied },
+    }
+}
+
+/// The worktrees tied to a head branch that do not hold its head commit, by how they are tied:
+/// by the branch's name, by where it goes, by the commits made on it. Each kind is added in that
+/// order, and the first that has exactly one worktree names it.
+#[derive(Default)]
+struct TiedTrees {
+    found: Option<PathBuf>,
+    /// A kind was added that has a worktree, so later kinds are not asked.
+    settled: bool,
+}
+
+impl TiedTrees {
+    /// These, with the worktrees of `kind` added.
+    fn and<'a>(mut self, mut kind: impl Iterator<Item = &'a Tree>) -> Self {
+        if self.settled {
+            return self;
+        }
+        let first = kind.next();
+        let second = kind.next();
+        if let Some(first) = first {
+            self.settled = true;
+            self.found = second.is_none().then(|| first.path.clone());
+        }
+        self
+    }
+
+    fn one(self) -> Option<PathBuf> {
+        self.found
+    }
 }
 
 impl Tree {

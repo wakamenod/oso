@@ -10,6 +10,9 @@
 //! actions of the region or point, as the author's `eglot-code-actions` (step 13). A rename has
 //! no key, as `C-c` and a letter are the person's (step 14, Q2); `*lsp-rename*`'s are `rename`'s.
 //! Nor has `lsp-format-buffer`, for the same reason (ADR 0192, step 5, Q13).
+//! A version of a file shown read-only, as a review's side, which no server follows, keeps `M-.`
+//! and `M-?` alone, so that they say why nothing is found there rather than that they are
+//! undefined (ADR 0321, "A tied worktree's file").
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -28,6 +31,13 @@ pub const LSP: &[(&str, &str)] = &[
     ("C-c C-d", "lsp-describe-at-point"),
     ("C-h .", "lsp-describe-at-point"),
     ("C-c C-r", "lsp-code-actions"),
+];
+
+/// The keys of a version of a file shown read-only, which no server follows: the server says why
+/// it finds nothing there.
+pub const VERSION: &[(&str, &str)] = &[
+    ("M-.", "lsp-find-definition"),
+    ("M-?", "lsp-find-references"),
 ];
 
 /// The keys of a server's description at point while it shows, in place of the layer of

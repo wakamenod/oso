@@ -128,10 +128,16 @@ impl Pushed {
     /// Checks that #7 at `head` on `branch` is found in none, for the reason `why`, asked in the
     /// main checkout.
     fn found_in_none(&self, head: &str, branch: &str, why: &HeadPlace) {
+        self.tied_in_none(head, branch, why, None);
+    }
+
+    /// [`Pushed::found_in_none`], the worktree tied to the head branch being `tied`.
+    fn tied_in_none(&self, head: &str, branch: &str, why: &HeadPlace, tied: Option<&Path>) {
         let (place, (sides, found)) = self.asked(&self.root(), head, branch);
         assert_eq!(place, *why);
         assert_eq!(found.worktree, None);
         assert!(!found.head_checked_out);
+        assert_eq!(found.tied.as_deref(), tied);
         assert_eq!(sides.new, New::Tree(super::id(head)));
     }
 }
@@ -170,7 +176,39 @@ fn a_branch_that_goes_to_the_head_branch_is_its_worktree() {
     pushed.no_reflogs();
     let next = pushed.bench.repo.dir.join("next");
     pushed.git(&["worktree", "remove", "-f", next.to_str().unwrap()]);
-    pushed.found_in_none(&head, "pushed", &HeadPlace::NotHeld);
+    // Its file is still the one `RET` compares (ADR 0321, "A tied worktree's file").
+    pushed.tied_in_none(&head, "pushed", &HeadPlace::NotHeld, Some(&fix));
+}
+
+/// A branch rebased and not pushed yet, which neither has the head branch's name nor goes there,
+/// is tied by the commits made on it: no worktree holds the head, and its file is the one `RET`
+/// compares (ADR 0321, "A tied worktree's file"). Two tied alike name none.
+#[test]
+fn a_branch_rebased_and_not_pushed_is_tied_by_the_commits_made_on_it() {
+    let pushed = Pushed::new("place-rebased");
+    let fix = pushed.tree("fix", "main~1");
+    let head = pushed.commit(&fix, "fix.txt");
+    let text = fix.to_str().unwrap();
+    pushed.git(&["-C", text, "rebase", "-q", "main"]);
+    pushed.tied_in_none(&head, "pushed", &HeadPlace::Nowhere, Some(&fix));
+    // A worktree of the head branch's name, behind, comes first.
+    let named = pushed.tree("pushed", "main~1");
+    pushed.tied_in_none(&head, "pushed", &HeadPlace::NotHeld, Some(&named));
+    pushed.git(&["worktree", "remove", "-f", named.to_str().unwrap()]);
+    pushed.git(&["branch", "-D", "pushed"]);
+    // Another branch that made the head too: neither is taken.
+    let again = pushed.tree("again", "main~1");
+    let at = again.to_str().unwrap();
+    pushed.git(&[
+        "update-ref",
+        "-m",
+        "commit: fix.txt",
+        "refs/heads/again",
+        &head,
+    ]);
+    pushed.git(&["-C", at, "reset", "-q", "--hard", &head]);
+    pushed.git(&["-C", at, "commit", "-q", "--amend", "-m", "again"]);
+    pushed.tied_in_none(&head, "pushed", &HeadPlace::Nowhere, None);
 }
 
 /// A branch cut from the pull request's has it as its upstream, and did not make it.

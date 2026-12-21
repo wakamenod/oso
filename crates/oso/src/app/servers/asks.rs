@@ -171,8 +171,10 @@ impl App {
                 .is_some_and(|open| open.closed.is_none())
         });
         let Some(index) = followed else {
-            self.editor
-                .message("No language server follows this buffer");
+            // A review's side says which version it is, and how to reach the file (ADR 0321).
+            let why = (self.side_has_no_server(buffer))
+                .unwrap_or_else(|| "No language server follows this buffer".to_owned());
+            self.editor.message(why);
             return None;
         };
         let running = &self.servers.running[index];

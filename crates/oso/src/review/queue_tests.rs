@@ -194,6 +194,7 @@ fn jump(ticket: u64) -> Request {
         ask: crate::review::jump::Ask::Side {
             bytes: Arc::from(&b""[..]),
         },
+        tree: None,
     })
 }
 

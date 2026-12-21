@@ -252,6 +252,7 @@ fn what_is_said_of_a_pull_request_puts_its_escaped_title_last() {
         head_checked_out,
         by_commit: false,
         head: crate::git::Id::parse(&[b'a'; 40]).unwrap(),
+        tied: None,
     };
     assert_eq!(
         found_said(&found("Add b", "feature", false), None),

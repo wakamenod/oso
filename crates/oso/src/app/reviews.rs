@@ -429,7 +429,7 @@ impl App {
                 Tell::Said(vec![gone.to_owned()])
             }
             Report::Baseline { .. } => return,
-            Report::PrFound(found) => return self.review_pr_found(index, found),
+            Report::PrFound(found) => return self.review_pr_found(index, *found),
             Report::Fetching { number, remote } => {
                 self.editor.message(fetching_said(number, &remote));
                 return self.request_redraw();

@@ -191,3 +191,76 @@ fn a_pull_request_pushed_under_another_name_opens_on_the_worktree_that_made_its_
         "{names}"
     );
 }
+
+/// Work rebased in its worktree and not pushed yet holds no head (ADR 0321, "A tied worktree's
+/// file"): the review shows the head's commit from the main checkout, which has no b.rs, and `RET`
+/// opens the worktree's file where it is the version under review, else shows that version
+/// read-only, where `M-.` says which version it is rather than that it is undefined.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn ret_opens_the_rebased_worktree_s_file_where_it_is_the_version_under_review() {
+    let scratch = Scratch::new("review-pr-rebased");
+    let file = project(&scratch);
+    let root = scratch.path().join("proj-git");
+    identity(&root);
+    let origin = "https://github.com/o/r.git";
+    git(&root, &["remote", "add", "origin", origin]);
+    let tree = scratch.path().join("fix-tree");
+    let tree_text = tree.to_str().unwrap();
+    git(&root, &["worktree", "add", "-q", "-b", "fix", tree_text]);
+    fs::write(tree.join("b.rs"), "fn b() {}\n").unwrap();
+    git(&tree, &["add", "b.rs"]);
+    git(&tree, &["commit", "-q", "-m", "Add b"]);
+    let (base, head) = (tip(&root, "main"), tip(&root, "fix"));
+    // `main` moves on, and `fix` is rebased onto it.
+    fs::write(root.join("c.txt"), "later\n").unwrap();
+    git(&root, &["add", "c.txt"]);
+    git(&root, &["commit", "-q", "-m", "Add c"]);
+    git(&tree, &["rebase", "-q", "main"]);
+    let bin = stand_in_gh(&scratch, &base, &head);
+    let mut app = status_with_gh(&scratch, &file, &bin);
+
+    app.send_keys("N l");
+    app.wait_for("the list", |state| {
+        state["buffer"]["name"] == "*pull requests: proj-git*"
+    });
+    wait_text(&mut app, "the listed one", "#7");
+    app.send_keys("M-< C-n r");
+    let name = "*review: pull request #7 proj-git*";
+    app.wait_for("the review", |state| state["buffer"]["name"] == name);
+    wait_echo(
+        &mut app,
+        "what gh said",
+        "Reviewing #7, its head commit shows",
+    );
+    wait_text(&mut app, "the pull request's line", "+fn b() {}");
+
+    // The worktree's b.rs is the version under review: its file, not a side.
+    app.send_keys("M-< n C-n RET");
+    app.wait_for("the worktree's file", |state| {
+        state["buffer"]["name"] == "b.rs"
+            && (state["buffer"]["path"].as_str())
+                .is_some_and(|path| path.ends_with("fix-tree/b.rs"))
+    });
+    wait_echo(
+        &mut app,
+        "where",
+        "#7's version, in fix-tree: the worktree of its branch, which does not hold its head",
+    );
+
+    // Edited, unsaved, it is another version: the side, where `M-.` says which.
+    app.send_keys("M-< / / SPC");
+    wait_text(&mut app, "the edit", "// fn b() {}");
+    app.send_keys("C-c a v");
+    app.wait_for("the review again", |state| state["buffer"]["name"] == name);
+    app.send_keys("RET");
+    let side = "*new: b.rs \u{b7} pull request #7*";
+    app.wait_for("the side", |state| state["buffer"]["name"] == side);
+    wait_echo(&mut app, "why", "Not this checkout's version");
+    app.send_keys("M-.");
+    wait_echo(
+        &mut app,
+        "no server",
+        "This is pull request #7's version of b.rs, read-only, which no language server follows \u{b7} o in the review opens the checkout's file",
+    );
+}
