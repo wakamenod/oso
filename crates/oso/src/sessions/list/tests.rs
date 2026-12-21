@@ -426,7 +426,11 @@ fn by_state_a_waiting_row_blinks_its_mark_alone_and_its_header_stays_still() {
     let inverse: Vec<_> = (lit.highlights.iter())
         .filter(|(_, face)| *face == Highlight::SessionAlertLit)
         .collect();
-    assert_eq!(inverse, [&(at..at + "⚠".len(), Highlight::SessionAlertLit)]);
+    // Its fill's two cells: the mark and the space its image spills into (ADR 0231).
+    assert_eq!(
+        inverse,
+        [&(at..at + "⚠ ".len(), Highlight::SessionAlertLit)]
+    );
 }
 
 /// What a spinner's tick and a blink's beat do on the UI thread, with twenty working or waiting

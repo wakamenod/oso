@@ -5,6 +5,8 @@
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, glyphs and faces out.
 
+use std::ops::Range;
+
 use oso_core::syntax::Highlight;
 
 use crate::sessions::state::State;
@@ -49,5 +51,30 @@ pub(super) fn loud(state: State) -> Option<Highlight> {
         State::Working => Some(Highlight::SessionWorking),
         State::ReadyForReview | State::Done => None,
         State::Idle | State::Stopped => Some(Highlight::SessionQuiet),
+    }
+}
+
+/// The cells a waiting mark is lit in on the blink's lit beat (ADR 0140, as amended): its own and
+/// the space after it, which its image spills into (ADR 0231). The fill and the inverse face
+/// both cover them, so that the space is on the mark's ground and the image spills there, as on
+/// the other beat, rather than keep to its own cell at the fill's left.
+pub(super) const LIT_CELLS: usize = 2;
+
+/// The bytes lit with `mark`, the bytes of a mark of one cell that a space follows: the mark's
+/// and those of the space, which is one byte.
+pub(super) fn lit_bytes(mark: Range<usize>) -> Range<usize> {
+    mark.start..mark.end + LIT_CELLS - 1
+}
+
+/// The cells lit of a row whose text is `text` so far and whose mark's bytes end at `mark_end`:
+/// the mark's and the space after it, or, where the row `ends` with its text and that keeps no
+/// space there, as when the mark is all it shows or a cut's `…` follows it, the mark's alone.
+/// The inverse face keeps only what the row does.
+pub(super) fn lit_cells(text: &str, mark_end: usize, ends: bool) -> usize {
+    let kept = if ends { text.trim_end() } else { text };
+    if kept.as_bytes().get(mark_end) == Some(&b' ') {
+        LIT_CELLS
+    } else {
+        1
     }
 }
