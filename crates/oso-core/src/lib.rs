@@ -13,6 +13,7 @@
 pub mod buffer;
 pub mod command;
 pub mod complete;
+pub mod conflict;
 pub mod date;
 pub mod decode;
 pub mod diagnostic;

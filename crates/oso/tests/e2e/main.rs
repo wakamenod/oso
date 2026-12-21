@@ -90,6 +90,7 @@ mod session_tools;
 mod sessions;
 mod sessions_tree;
 mod shell_command;
+mod smerge;
 mod space_add_dir;
 mod space_close;
 mod space_delete;

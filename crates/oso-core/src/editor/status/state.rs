@@ -137,6 +137,10 @@ pub(super) fn push_state(
         return None;
     }
     push_mode(out, buffer.mode().name(), at);
+    // smerge-mode's word after the mode's, as Emacs shows a minor mode's (ADR 0335).
+    if buffer.smerge() {
+        out.push_str(" SMerge");
+    }
     // A listing has no encoding: its order instead, as dired's `Dired by name` (ADR 0134). A git
     // status or graph has none either (ADR 0127), nor a native session, whose state follows (ADR
     // 0165), nor a review, text oso writes, whose hunk count follows, in a pane's narrow

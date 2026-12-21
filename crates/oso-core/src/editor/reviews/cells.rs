@@ -2,8 +2,9 @@
 //! removed lines, changed lines paired across the sides (ADR 0199), the words refinement marked
 //! in them, headers, cards and a pane's filler rows,
 //! as cells for a frame; the bands and refined words of a git status's rows in view, from its
-//! highlights (ADR 0127, steps 1c and 1d); and an annotation's rows by their commit's age (ADR
-//! 0209).
+//! highlights (ADR 0127, steps 1c and 1d); an annotation's rows by their commit's age (ADR
+//! 0209); and the sides and markers of the conflicts in view of a buffer in smerge-mode (ADR
+//! 0335).
 //!
 //! Must not depend on: `command` or `keymap`, or the renderer; this says which cells, and the
 //! renderer fills them.
@@ -14,6 +15,7 @@
 use std::ops::Range;
 
 use crate::buffer::{BufferId, Mode};
+use crate::conflict;
 use crate::editor::Editor;
 use crate::frame::{self, CellRect};
 use crate::review::{RowKind, Side};
@@ -46,6 +48,9 @@ pub struct ReviewCells {
     /// An annotation's rows by their commit's age, the newest first, then those no commit has
     /// (ADR 0209), which a light theme fills and a dark one leaves as the background.
     pub ages: [Vec<CellRect>; AGES],
+    /// The rows of conflict markers in view, whose text is faded (ADR 0335); their band is in
+    /// `headers`.
+    pub markers: Vec<CellRect>,
     /// Room for the byte spans of a row's refined words.
     spans: Vec<Range<usize>>,
 }
@@ -67,6 +72,7 @@ impl ReviewCells {
         for ages in &mut self.ages {
             ages.clear();
         }
+        self.markers.clear();
         self.spans.clear();
     }
 }
@@ -269,6 +275,9 @@ impl Editor {
         if self.git_blame_of(shown_window.buffer()).is_some() {
             return self.blame_cells(window, screen, out);
         }
+        if shown.smerge() {
+            return self.conflict_cells(window, screen, out);
+        }
         // A diff's file (ADR 0334) is banded as a status's hunks are.
         if self.git_status_of(shown_window.buffer()).is_none() && shown.mode() != Mode::Diff {
             return;
@@ -305,6 +314,82 @@ impl Editor {
         }
         frame::match_cells(area, screen, &display, &added, &mut out.refine_added);
         frame::match_cells(area, screen, &display, &removed, &mut out.refine_removed);
+    }
+
+    /// The bands of the conflicts in view of a buffer in smerge-mode the window `id` shows
+    /// (ADR 0335), into `out`: the upper side's lines on the removed band, the base's on the
+    /// changed band, the lower side's on the added band, and the markers' on the headers' band
+    /// and in `markers`, as Emacs's smerge-mode colours them. Only the conflicts that reach the
+    /// view and still hold are looked at, found in the buffer's list by a search.
+    fn conflict_cells(&self, window: WindowId, screen: &Screen, out: &mut ReviewCells) {
+        let Some((_, shown, regions)) = self.window_in_tree(window) else {
+            return;
+        };
+        let (area, display, text) = (regions.text, shown.display(), shown.text());
+        let rows = &screen.rows()[..screen.rows().len().min(area.rows)];
+        let mut lines = rows
+            .iter()
+            .filter(|row| row.block.is_none())
+            .map(|row| display.buffer_point(row.start).row);
+        let Some(top) = lines.next() else {
+            return;
+        };
+        let bottom = lines.next_back().unwrap_or(top).max(top);
+        let list = shown.conflicts();
+        let top_start = text.line_start(top);
+        let first = list.partition_point(|found| found.lower < top_start);
+        // Each band's first and last line, in order.
+        let mut spans: Vec<(usize, usize, Band)> = Vec::new();
+        for found in &list[first..] {
+            let upper = text.offset_to_point(found.upper).row;
+            if upper > bottom {
+                break;
+            }
+            if !conflict::holds(text, found) {
+                continue;
+            }
+            let row = |offset: usize| text.offset_to_point(offset).row;
+            let (middle, lower) = (row(found.middle), row(found.lower));
+            let base = found.base.map(row);
+            spans.push((upper, upper, Band::Header));
+            spans.push((upper + 1, base.unwrap_or(middle), Band::Removed));
+            if let Some(base) = base {
+                spans.push((base, base, Band::Header));
+                spans.push((base + 1, middle, Band::Changed));
+            }
+            spans.push((middle, middle, Band::Header));
+            spans.push((middle + 1, lower, Band::Added));
+            spans.push((lower, lower, Band::Header));
+        }
+        // A side's span ends before the marker that follows it.
+        let band_of = |line: usize| {
+            let after = spans.partition_point(|&(start, ..)| start <= line);
+            let (start, end, band) = *spans.get(after.checked_sub(1)?)?;
+            let end = if band == Band::Header {
+                end
+            } else {
+                end.checked_sub(1)?
+            };
+            (start <= line && line <= end).then_some(band)
+        };
+        for (index, screen_row) in rows.iter().enumerate() {
+            if screen_row.block.is_some() {
+                continue;
+            }
+            let at = area.row + index;
+            let line = display.buffer_point(screen_row.start).row;
+            let list = match band_of(line) {
+                Some(Band::Header) => {
+                    push_row(&mut out.markers, area, at);
+                    &mut out.headers
+                }
+                Some(Band::Removed) => &mut out.removed,
+                Some(Band::Changed) => &mut out.changed,
+                Some(Band::Added) => &mut out.added,
+                _ => continue,
+            };
+            push_row(list, area, at);
+        }
     }
 
     /// The text in view of an annotation the window `id` shows (ADR 0209), by the age it is

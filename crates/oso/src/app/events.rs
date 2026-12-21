@@ -84,6 +84,8 @@ impl App {
         self.sync_jejeje();
         // What `diff-goto-source` asked to look for (ADR 0334).
         self.serve_diff_visits();
+        // The conflicts smerge-mode asked to find again (ADR 0335).
+        self.serve_conflict_scans();
         // What commands asked of enghi (ADR 0191).
         self.sync_enghi();
         // What `M-!`, `M-&` and their keys asked, and commands whose buffer went (ADR 0261).
@@ -163,6 +165,7 @@ impl App {
             UserEvent::CompletionHistory(event) => self.completion_history_event(event),
             UserEvent::TranscriptVisit(done) => self.transcript_visit_done(done),
             UserEvent::DiffVisit(done) => self.diff_visit_done(done),
+            UserEvent::ConflictScan(done) => self.conflict_scan_done(done),
             #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
             UserEvent::AddressOpened { said, withheld } => {
                 self.say_address(said, withheld);

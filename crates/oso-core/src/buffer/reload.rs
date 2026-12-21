@@ -210,6 +210,7 @@ impl Buffer {
         self.reloaded_highlighting(self.revision);
         self.info = snapshot.info;
         self.saved = self.content;
+        self.loaded_conflicts(snapshot.conflicts.clone());
         self.reloaded();
     }
 

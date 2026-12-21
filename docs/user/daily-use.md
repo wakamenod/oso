@@ -1258,7 +1258,8 @@ branch there, `t` a tag, `C` cherry-picks the marked commits or the one at point
 reverts it, asking first where it matters.
 
 When a merge or a rebase stops on a conflict, the status says so under its head and lists the
-files under Unmerged paths: resolve each, `s` stages it, and `C-c C-c` goes on. Commits run the
+files under Unmerged paths: resolve each ([Conflicts in a file](#conflicts-in-a-file)), `s`
+stages it, and `C-c C-c` goes on. Commits run the
 repository's hooks, with no time limit. A push, a pull or a fetch can ask for no
 password or passphrase: set up a credential helper or `ssh-agent`, or push from a terminal.
 
@@ -1283,6 +1284,28 @@ do, and the file opens read-only, so that its keys are letters:
 under the diff's directory and then its project's root, with git's `a/` and `b/` and without
 them; an absolute path is taken as written. When it is not there, the echo area says where it
 looked. `M-x diff-mode` turns the mode on in any buffer.
+
+### Conflicts in a file
+
+A file that holds a whole conflict as git writes it, its upper marker, the middle one and the
+lower one at line starts, opens in smerge-mode, as Emacs's: the modeline says `SMerge` after the
+mode, the upper side takes the removed lines' band, a base (git's `diff3` style) the changed
+lines' band, the lower side the added lines' band, and the markers the headers' band, their text
+faded. It turns on too when a reload from disk or an undo brings a conflict back, and not in a
+file that may hold secrets. Its keys are under `C-c ^`:
+
+| Key | Does |
+|---|---|
+| `C-c ^ n` / `C-c ^ p` | The next conflict's upper marker, or this one's and then the one before |
+| `C-c ^ u` / `C-c ^ l` | Keep the upper side, or the lower |
+| `C-c ^ b` / `C-c ^ a` | Keep the base, or all of it with no markers |
+| `C-c ^ RET` | Keep the side point is on |
+| `C-c ^ C` | Join this conflict and the next one, the lines between going into each side |
+
+A keep acts on the conflict each cursor is in, and one undo takes it back. The echo area says
+what was kept and how many conflicts are left; after the last, the mode turns off and says to
+save and stage the file, which `s` does in the status. oso never runs git for it.
+`M-x smerge-mode` turns the mode off, or on in any buffer.
 
 ## What an agent in oso can do
 

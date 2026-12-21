@@ -467,8 +467,9 @@ item notes when it must be settled.
   textconv and external diff drivers.
 - Passphrase/credential prompts via `GIT_ASKPASS`: keep the input out of
   history, the kill ring and macros.
-- A conflict-resolution view (smerge-style) for the source-control buffer, and replying to or
-  resolving pull request review threads ([ADR 0127](adr/0127-source-control-and-github.md)).
+- Replying to or resolving pull request review threads
+  ([ADR 0127](adr/0127-source-control-and-github.md)). Conflicts in a file are resolved in
+  smerge-mode ([ADR 0335](adr/0335-conflict-markers-shown-and-resolved-in-place.md)).
 - Check on the current Claude Code CLI before ADR 0128 step 1: how long an MCP tool call may
   block, and how its agent teams place teammates
   ([ADR 0128](adr/0128-orchestration-and-automations.md)). That a `SendMessage` starts a turn in

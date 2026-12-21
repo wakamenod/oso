@@ -30,6 +30,7 @@ use crate::undo::History;
 mod agent;
 mod baseline;
 mod carried;
+mod conflicts;
 mod crossing;
 mod diagnosed;
 mod edit;
@@ -274,6 +275,8 @@ pub struct Buffer {
     /// A diff that `C-x C-q` let take typing, until it is read-only again or its mode changes
     /// (ADR 0334).
     diff_takes_typing: bool,
+    /// The conflicts git wrote into its text, and smerge-mode (ADR 0335).
+    conflicts: conflicts::Conflicts,
 }
 
 impl Buffer {
@@ -353,6 +356,7 @@ impl Buffer {
             leading: None,
             picture_as_text: None,
             diff_takes_typing: false,
+            conflicts: conflicts::Conflicts::default(),
         }
     }
 
@@ -385,6 +389,9 @@ impl Buffer {
 
     /// Replaces the content with what has loaded so far. O(1).
     pub fn apply_load(&mut self, snapshot: LoadSnapshot) {
+        if snapshot.done {
+            self.loaded_conflicts(snapshot.conflicts);
+        }
         self.text = snapshot.text;
         self.display = snapshot.display;
         self.info = snapshot.info;

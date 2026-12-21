@@ -121,7 +121,8 @@ impl fmt::Debug for Previewed {
 pub enum Report {
     Found(Found),
     Previewed(Previewed),
-    Read(Read),
+    /// Boxed: a read view holds a whole load snapshot.
+    Read(Box<Read>),
 }
 
 /// A conversation read whole for its read-only view (ADR 0145, step 2): its session, what is
@@ -324,7 +325,7 @@ fn run(projects: Option<&Path>, queue: &Receiver<Job>, send: &(dyn Fn(Report) + 
         }
         if let Some((session, message)) = incoming.read.take() {
             let view = read_of(hold, &session, message);
-            send(Report::Read(Read { session, view }));
+            send(Report::Read(Box::new(Read { session, view })));
         }
     }
 }
