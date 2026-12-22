@@ -94,6 +94,10 @@ from CI can stand for a budget set on another machine.
   times `just test`, so the number leaves out compiling, coverage and benchmarks.
   It once ran `just test` to build; after `just ci` that ran the whole suite a
   third time, for 3.6 to 6 minutes of a Linux job (2026-12).
+  - Changed on 2026-12-23: `just test` itself builds each run first, times the runs and prints
+    the sum. `just test-time` is `just test` with a limit, and CI gives `just ci` the limit on
+    Linux (`TEST_LIMIT_S`) instead of running the suite again, which had come to take 5 to 7
+    minutes of the job.
 - The author's Mac decides. It takes 4.6 s, against the budget of 30 s.
 - Linux CI runs it after `just ci` and warns past 60 s. The same commit took 7.6
   to 9.4 s on `ubuntu-latest` over 18 runs, so about twice the Mac. A slow run
