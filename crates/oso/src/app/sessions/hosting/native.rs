@@ -24,6 +24,7 @@
 //!   `mode`'s (part 3b); its `/model` and `/effort` completion, `slash`'s (part 3c); its
 //!   to-do strip, `todo`'s (part 3e); `*usage*`, the plan's usage it is asked for, `usage_view`'s
 //!   (ADR 0208).
+//! - What a batch says, and its events folded into the session, are `folding`'s, apart from the app.
 //! - A row is drawn, and what stands after the rows put, by `drawing`; the messages being sent,
 //!   which stand there first, are `sending`'s, and a compaction under way after them
 //!   `compacting`'s.
@@ -60,6 +61,7 @@ mod doing;
 mod drafts;
 mod drawing;
 mod end;
+mod folding;
 mod going;
 mod holds;
 mod host_blob;
@@ -95,6 +97,9 @@ mod wakes;
 mod widths;
 mod windows;
 
+#[cfg(test)]
+mod before_tests;
+
 pub(crate) use prompt_history::PromptHistoryEvent;
 pub(crate) use remote::Looked;
 pub(super) use resumed::runs_elsewhere;
@@ -124,10 +129,9 @@ use crate::sessions::native::interrupt::Interrupt;
 use crate::sessions::native::mode::ModeState;
 use crate::sessions::native::placed::Placed;
 use crate::sessions::native::remote::Remote;
-use crate::sessions::native::rows::{Changes, RowChange, Rows, UNSHOWN_WIDTH};
+use crate::sessions::native::rows::{RowChange, Rows, UNSHOWN_WIDTH};
 use crate::sessions::native::slash::SlashCommands;
 use crate::sessions::native::tail::{Part, Tail};
-use crate::sessions::native::turns;
 use crate::sessions::start::connect::Settled;
 use crate::sessions::start::{Ready, Started};
 use crate::sessions::state::{Begun, Target};
@@ -459,16 +463,23 @@ impl App {
             Out::Events(mut events) => {
                 self.drop_adopted_repeats(key, &mut events);
                 self.drop_attached_repeats(key, &mut events);
-                self.keep_native_pictures(key, pictures::of_events(&mut events));
-                let sent = sent_files::of_events(&events);
-                self.native_background(key, &events);
-                self.native_pull_created(key, &events);
+                let rows = self
+                    .hosting
+                    .natives
+                    .map
+                    .get(&key)
+                    .map(|native| &native.rows);
+                let said = folding::said(rows, events);
+                self.keep_native_pictures(key, said.files);
+                self.native_background(key, said.background);
+                if said.created {
+                    self.native_pull_created(key);
+                }
                 // The CLI's requests oso answers unasked, and its cancels, before the rows they
                 // may close: nothing else reads them.
-                let (events, requests) = permissions::split(events);
-                self.native_requests(key, requests);
-                self.native_events(key, events);
-                self.read_sent_files(key, sent, true);
+                self.native_requests(key, said.requests);
+                self.native_events(key, said.events);
+                self.read_sent_files(key, said.sent, true);
             }
             Out::Past(past) => self.native_past(key, *past),
             // A call's request, with what it shows made on the reader's thread (ADR 0195).
@@ -498,42 +509,25 @@ impl App {
         let seen = self.native_in_front(key);
         let resumable = !self.native_resume_held(key);
         let natives = &mut self.hosting.natives;
-        let mut retold = natives.resuming.attaching.retold(key);
+        let retold = natives.resuming.attaching.retold(key);
         let Some(native) = natives.map.get_mut(&key) else {
             return;
         };
         let clock = note::clock(&self.editor);
-        let mut changes = Changes::default();
-        let mut targets = Vec::new();
-        let mut todo = false;
         let under_way = |native: &Native| (native.interrupt.interrupting(), native.mode.changing());
         let was_under_way = under_way(native);
         let was_busy = native.composing.busy;
-        let (mut noted, mut usage_id) = (false, None);
-        let mut suggested = false;
-        let (marked, mut stray) = (native.remote.mark(), None);
-        let mut follows = Vec::new();
-        for mut event in events {
-            let new = told::watch(native, retold.as_deref_mut(), &event, (seen, clock));
-            suggested |= suggesting::suggestion_event(native, &event);
-            noted |= control::control_event(native, &mut event, &mut follows, resumable);
-            noted |= mode::mode_event(native, &event);
-            stray = native.mode.take_stray_row().or(stray);
-            let (changed, ask) = status::status_event(native, &event);
-            noted |= changed;
-            usage_id = usage_id.or(ask);
-            for change in slash::commands_event(native, &mut event) {
-                changes.add(change);
-            }
-            if let Some(target) = turns::target(&event).filter(|_| new) {
-                native.composing.stream_turn(key, &target);
-                targets.push(target);
-            }
-            todo |= native.todo.list.apply(&event);
-            for change in native.rows.apply(event) {
-                changes.add(change);
-            }
-        }
+        let marked = native.remote.mark();
+        let folding::Folded {
+            changes,
+            targets,
+            todo,
+            noted,
+            usage_id,
+            suggested,
+            stray,
+            follows,
+        } = folding::fold((key, native), retold, events, (seen, clock), resumable);
         let buffer = native.buffer;
         let changed = !changes.is_empty();
         // The rows in view wrap within a budget a batch, as within a command's (ADR 0103).

@@ -1,0 +1,31 @@
+{"type":"system","subtype":"init","cwd":"/work/probe","session_id":"11111111-1111-4111-8111-111111111111","model":"claude-haiku-5-5","permissionMode":"default","claude_code_version":"2.1.332","capabilities":["interrupt_receipt_v1"]}
+{"type":"user","message":{"role":"user","content":"Do the work\nin two lines"},"uuid":"00000000-0000-4000-8000-000000000001","isReplay":true}
+{"type":"user","message":{"role":"user","content":"Another Claude session sent a message:\n<cross-session-message from-name=\"helper\">\nMixed.\n\nAll of it.\n</cross-session-message>"},"uuid":"00000000-0000-4000-8000-000000000002","isReplay":true,"origin":{"kind":"peer","name":"helper","body":"Mixed.\n\nAll of it."},"isSynthetic":true}
+{"type":"assistant","message":{"id":"m1","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"text","text":"On it."}]},"parent_tool_use_id":null,"uuid":"00000000-0000-4000-8000-000000000003"}
+{"type":"user","message":{"role":"user","content":"Another Claude session sent a message:\n<cross-session-message from-name=\"helper\">\nMixed.\n\nAll of it.\n</cross-session-message>"},"uuid":"00000000-0000-4000-8000-000000000004","isReplay":true,"origin":{"kind":"peer"},"isSynthetic":true}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":1000,"terminal_reason":"completed","session_id":"11111111-1111-4111-8111-111111111111","uuid":"00000000-0000-4000-8000-000000000005"}
+{"type":"user","message":{"role":"user","content":"[oso] Workers of this space changed state. This note is oso's, not the person's, and asks for nothing.\n- helper: turn ended"},"uuid":"00000000-0000-4000-8000-000000000006","isReplay":true}
+{"type":"assistant","message":{"id":"m2","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"text","text":"Seen."}]},"parent_tool_use_id":null,"uuid":"00000000-0000-4000-8000-000000000007"}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":1000,"terminal_reason":"completed","session_id":"11111111-1111-4111-8111-111111111111","uuid":"00000000-0000-4000-8000-000000000008"}
+{"type":"user","message":{"role":"user","content":"Words from elsewhere"},"uuid":"00000000-0000-4000-8000-000000000009","isReplay":true}
+{"type":"user","message":{"role":"user","content":"<local-command-stdout>Set the colour </local-command-stdout>"},"uuid":"00000000-0000-4000-8000-000000000010","isReplay":true}
+{"type":"user","message":{"role":"user","content":"<command-name>/x</command-name>"},"uuid":"00000000-0000-4000-8000-000000000011","isReplay":true}
+{"type":"user","message":{"role":"user","content":"A summary"},"uuid":"00000000-0000-4000-8000-000000000012","isReplay":true,"isSynthetic":true}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"A picture"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=="}}]},"uuid":"00000000-0000-4000-8000-000000000013","isReplay":true}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":1000,"terminal_reason":"completed","session_id":"11111111-1111-4111-8111-111111111111","uuid":"00000000-0000-4000-8000-000000000014"}
+{"type":"prompt_suggestion","suggestion":"run the tests"}
+{"type":"system","subtype":"status","status":"requesting"}
+{"type":"prompt_suggestion","suggestion":"too late"}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":1000,"terminal_reason":"completed","session_id":"11111111-1111-4111-8111-111111111111","uuid":"00000000-0000-4000-8000-000000000015"}
+{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1800003600,"rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":0.5}}}}
+{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1800003600,"rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":0.85}}}}
+{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1800003600,"rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":1.0}}}}
+{"type":"system","subtype":"status","status":null,"permissionMode":"plan"}
+{"type":"system","subtype":"status","status":null,"permissionMode":"acceptEdits"}
+{"type":"system","subtype":"status","status":null,"permissionMode":"unheard"}
+{"type":"system","subtype":"background_tasks_changed","tasks":[{"task_id":"a"}]}
+{"type":"system","subtype":"background_tasks_changed","tasks":[]}
+{"type":"keep_alive"}
+{"type":"system","subtype":"hook_started"}
+not json
+[]

@@ -41,7 +41,7 @@ pub(super) struct StatusState {
     pub(super) footer: Option<Footer>,
     /// The part of its note in a severity's face, once written (part 3a, amended).
     pub(super) tone: Option<Tone>,
-    usage: GetUsage,
+    pub(super) usage: GetUsage,
     /// An answer changed the line since the last event was noted.
     answered: bool,
     /// The answer to `*usage*`'s request, by its id, until the app takes it (ADR 0208).
@@ -201,15 +201,19 @@ impl App {
     }
 }
 
+/// Whether `events` last listed background work, if they listed any. O(events).
+pub(super) fn background(events: &[Event]) -> Option<bool> {
+    (events.iter().rev()).find_map(|event| match event {
+        Event::Background { tasks } => Some(*tasks > 0),
+        _ => None,
+    })
+}
+
 impl App {
-    /// Notes on native session `key`'s buffer whether `events` last listed background work, for
-    /// `oso-restart`'s question (ADR 0165, part 4b). O(events).
-    pub(super) fn native_background(&mut self, key: SessionKey, events: &[Event]) {
-        let last = (events.iter().rev()).find_map(|event| match event {
-            Event::Background { tasks } => Some(*tasks > 0),
-            _ => None,
-        });
-        if let (Some(background), Some(native)) = (last, self.hosting.natives.map.get(&key)) {
+    /// Notes on native session `key`'s buffer whether its events last listed `background` work,
+    /// for `oso-restart`'s question (ADR 0165, part 4b).
+    pub(super) fn native_background(&mut self, key: SessionKey, background: Option<bool>) {
+        if let (Some(background), Some(native)) = (background, self.hosting.natives.map.get(&key)) {
             self.editor
                 .set_session_background(native.buffer, background);
         }

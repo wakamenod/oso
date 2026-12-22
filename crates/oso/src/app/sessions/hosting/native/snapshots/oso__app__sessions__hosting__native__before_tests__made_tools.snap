@@ -1,0 +1,1040 @@
+---
+source: crates/oso/src/app/sessions/hosting/native/before_tests.rs
+expression: "whole(&[\"Use every tool\"], lines)"
+---
+== sent "Use every tool"
+sending:
+  | … Use every tool
+  ^ 0-19 SessionQuiet
+== 1 user
+state: Working
+row 0 added
+  | 〉Use every tool
+  ^ 0-3 SessionPromptMark, 3-18 SessionPrompt
+busy: true
+sending: nothing
+== 2 stream_event content_block_start
+row 1 added
+  |
+  | … ≡ Read                0 bytes
+  ^ 0-4 SessionRunning, 4-8 SessionIconRead, 8-12 SessionTool, 12-28 SessionQuiet
+  fitted
+does: Read
+runs: Read
+== 3 stream_event content_block_delta
+row 1 changed
+  |
+  | … ≡ Read                13 bytes
+  ^ 0-4 SessionRunning, 4-8 SessionIconRead, 8-12 SessionTool, 12-28 SessionQuiet
+  fitted
+== 4 stream_event content_block_delta
+row 1 changed
+  |
+  | … ≡ Read                32 bytes
+  ^ 0-4 SessionRunning, 4-8 SessionIconRead, 8-12 SessionTool, 12-28 SessionQuiet
+  fitted
+== 5 assistant
+draws again: status
+row 1 changed
+  |
+  | … ≡ Read                a.rs
+  ^ 0-4 SessionRunning, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+status: "haiku-5-5", beside "", None
+== 6 assistant
+row 1 changed
+  |
+  | … ≡ Read ×2             a.rs, b.rs
+  ^ 0-4 SessionRunning, 4-8 SessionIconRead, 8-16 SessionTool, 29-39 SessionQuiet
+  fitted
+does: Read ×2
+runs: Read ×2
+== 7 user
+row 1 changed: the same
+does: Read
+runs: Read
+== 8 user
+row 1 changed
+  |
+  | ✗ ≡ Read ×2             a.rs, b.rs · 1 failed
+  ^ 0-4 SessionFailed, 4-8 SessionIconRead, 8-16 SessionTool, 29-43 SessionQuiet, 43-51 SessionFailed
+  fitted
+does: nothing
+runs: nothing
+== 9 assistant
+row 2 added
+  | … ≡ Read                /etc/hosts
+  ^ 0-4 SessionRunning, 4-8 SessionIconRead, 8-12 SessionTool, 28-38 SessionQuiet
+  fitted
+does: Read
+runs: Read
+== 10 user
+row 2 changed
+  | ▸ ≡ Read     1 line     /etc/hosts
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-38 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 11 assistant
+row 3 added
+  | … ≡ Read                .env
+  ^ 0-4 SessionRunning, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+does: Read
+runs: Read
+== 12 user
+row 3 changed
+  | ▸ ≡ Read     1 line     .env
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 13 assistant
+row 4 added
+  | … / Grep                "red" in src
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-38 SessionQuiet
+  fitted
+does: Grep
+runs: Grep
+== 14 user
+row 4 changed
+  | ▸ / Grep                "red" in src
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-38 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 15 assistant
+row 5 added
+  | … / Glob                "**/*.rs"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-35 SessionQuiet
+  fitted
+does: Glob
+runs: Glob
+== 16 user
+row 5 changed
+  | ▸ / Glob                "**/*.rs"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-35 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 17 assistant
+row 6 added
+  | … ✎ Edit                a.rs
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+does: Edit
+runs: Edit
+== 18 user
+row 6 changed
+  | ▾ ✎ Edit     +1 −1      a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 30-34 SessionQuiet
+  |        3   same
+  ^ 0-9 SessionQuiet
+  |        4 - red
+  ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-14 DiffRemoved
+  |        4 + blue
+  ^ 0-4 DiffAdded, 4-9 SessionQuiet, 9-15 DiffAdded
+  fitted
+does: nothing
+runs: nothing
+== 19 assistant
+row 7 added
+  | … ✎ MultiEdit           a.rs
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-17 SessionTool, 28-32 SessionQuiet
+  fitted
+does: Edit
+runs: MultiEdit
+== 20 user
+row 7 changed
+  | ▾ ✎ MultiEdit  +1 −1    a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-17 SessionTool, 30-34 SessionQuiet
+  |        3   same
+  ^ 0-9 SessionQuiet
+  |        4 - one
+  ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-14 DiffRemoved
+  |        4 + two
+  ^ 0-4 DiffAdded, 4-9 SessionQuiet, 9-14 DiffAdded
+  fitted
+does: nothing
+runs: nothing
+== 21 assistant
+row 8 added
+  | … ✎ Write               new.txt
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-13 SessionTool, 28-35 SessionQuiet
+  fitted
+does: Write
+runs: Write
+== 22 user
+row 8 changed
+  | ▸ ✎ Write               new.txt
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-13 SessionTool, 28-35 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 23 assistant
+row 9 added
+  | … ✎ NotebookEdit        n.ipynb
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-20 SessionTool, 28-35 SessionQuiet
+  fitted
+does: Edit
+runs: NotebookEdit
+== 24 user
+row 9 changed
+  | ▸ ✎ NotebookEdit        n.ipynb
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-20 SessionTool, 28-35 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 25 assistant
+row 10 added
+  | … $ Bash                make test
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 26-35 SessionQuiet
+  fitted
+does: Bash
+runs: Bash
+== 26 user
+row 10 changed
+  | ▸ $ Bash                make test
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-35 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 27 assistant
+row 11 added
+  | … $ Bash                gh pr create --title Colours
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 26-54 SessionQuiet
+  fitted
+does: Bash
+runs: Bash
+== 28 user
+a pull request may have been created
+row 11 changed
+  | ▸ $ Bash                gh pr create --title Colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-54 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 29 assistant
+row 12 added
+  | … $ Bash                rm -r build
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 26-37 SessionQuiet
+  fitted
+does: Bash
+runs: Bash
+== 30 system permission_denied
+row 12 changed
+  | ✗ $ Bash     denied     rm -r build · Not allowed here.
+  ^ 0-4 SessionFailed, 4-6 SessionIconShell, 6-10 SessionTool, 15-21 SessionFailed, 26-41 SessionQuiet, 41-58 SessionFailed
+  fitted
+does: nothing
+runs: nothing
+== 31 user
+row 12 changed: the same
+== 32 assistant
+row 13 added
+  | … ~ WebFetch            https://example.com/colours
+  ^ 0-4 SessionRunning, 4-6 SessionIconWeb, 6-14 SessionTool, 26-53 SessionQuiet
+  fitted
+does: Web
+runs: WebFetch
+== 33 user
+row 13 changed
+  | ▸ ~ WebFetch            https://example.com/colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool, 26-53 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 34 assistant
+row 14 added
+  | … ~ WebSearch           colours
+  ^ 0-4 SessionRunning, 4-6 SessionIconWeb, 6-15 SessionTool, 26-33 SessionQuiet
+  fitted
+does: Web
+runs: WebSearch
+== 35 user
+row 14 changed
+  | ▸ ~ WebSearch           colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-15 SessionTool, 26-33 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 36 assistant
+row 15 added
+  | … * Skill               paint
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-11 SessionTool, 26-31 SessionQuiet
+  fitted
+does: Skill
+runs: Skill
+== 37 user
+row 15 changed
+  | ▸ * Skill               paint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-11 SessionTool, 26-31 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 38 assistant
+row 16 added
+  | … @ Agent               Explore · Find the colours
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-53 SessionQuiet
+  fitted
+does: Agent
+runs: Agent
+== 39 system task_started
+row 16 changed
+  | … @ Agent               Explore · Find the colours · Find the colours
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-73 SessionQuiet
+  fitted
+== 40 system task_progress
+row 16 changed
+  | … @ Agent               Explore · Find the colours · Reading a.rs
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-69 SessionQuiet
+  fitted
+== 41 assistant
+row 17 added
+  | │ … / Grep                "blue"
+  ^ 0-4 SessionQuiet, 4-8 SessionRunning, 8-10 SessionIconSearch, 10-14 SessionTool, 30-36 SessionQuiet
+  fitted
+== 42 user
+row 17 changed
+  | │ ▸ / Grep                "blue"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 30-36 SessionQuiet
+  fitted
+== 43 user
+row 16 changed
+  | ▸ @ Agent               Explore · Find the colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 26-53 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 44 system task_notification
+== 45 assistant
+row 18 added
+  | … * paint:mix           red
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-15 SessionTool, 26-29 SessionQuiet
+  fitted
+does: tool
+runs: paint:mix
+== 46 user
+row 18 changed
+  | ▸ * paint:mix           red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 26-29 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 47 assistant
+row 19 added
+  | … * Unheard             thing
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-13 SessionTool, 26-31 SessionQuiet
+  fitted
+does: tool
+runs: Unheard
+== 48 user
+row 19 changed
+  | ▸ * Unheard             thing
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 26-31 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 49 assistant
+row 20 added
+  | … * ToolSearch          select:Monitor
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-16 SessionTool, 26-40 SessionQuiet
+  fitted
+does: tool
+runs: ToolSearch
+== 50 user
+row 20 changed
+  | ▸ * ToolSearch          select:Monitor
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 26-40 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 51 assistant
+row 21 added
+  | … ≡ Read                shot.png
+  ^ 0-4 SessionRunning, 4-8 SessionIconRead, 8-12 SessionTool, 28-36 SessionQuiet
+  fitted
+does: Read
+runs: Read
+== 52 user
+keeps p1-0.png, 67 bytes
+row 21 changed
+  | ▾ ≡ Read     1 line     shot.png
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-36 SessionQuiet
+  |     a shot
+  ^ 0-10 SessionQuiet
+  |     image · shot.png · 67 B
+  ^ 0-4 SessionQuiet, 13-21 SessionQuiet
+  picture Shown(0) at 48..77
+  fitted
+does: nothing
+runs: nothing
+== 53 assistant
+row 22 added
+  | … * SendUserFile        Before
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-18 SessionTool, 26-32 SessionQuiet
+  fitted
+does: tool
+runs: SendUserFile
+== 54 user
+row 22 changed
+  | ▸ * SendUserFile        Before
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 26-32 SessionQuiet
+  fitted
+reads the files of p2: ["/work/probe/shot.png", "/work/probe/notes.md"]
+does: nothing
+runs: nothing
+== 55 assistant
+row 23 added
+  | … * SendMessage         Mix them
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-17 SessionTool, 26-34 SessionQuiet
+  fitted
+does: tool
+runs: SendMessage
+== 56 user
+row 23 changed
+  | ▸ * SendMessage         Mix them
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 26-34 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 57 assistant
+row 24 added
+  | … ☑ TaskCreate          Mix
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-18 SessionTool, 28-31 SessionQuiet
+  fitted
+does: tool
+runs: TaskCreate
+== 58 user
+draws again: to-do list
+row 24 changed
+  | ▸ ☑ TaskCreate          Mix
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 28-31 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+to-do:
+  | ▸ Tasks (0/1)  [ ] Mix                                              C-c C-t list¬
+  ^ 17-20 String, 21-24 String, 70-82 CommentPerson
+  | ▾ Tasks (0/1)                                                       C-c C-t fold
+  ^ 70-82 CommentPerson
+  |     [ ] Mix¬
+  ^ 4-7 String, 8-11 String
+== 59 assistant
+row 25 added
+  | … ☑ TaskCreate          Paint
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-18 SessionTool, 28-33 SessionQuiet
+  fitted
+does: tool
+runs: TaskCreate
+== 60 user
+draws again: to-do list
+row 25 changed
+  | ▸ ☑ TaskCreate          Paint
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 28-33 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+to-do:
+  | ▸ Tasks (0/2)  [ ] Mix                                              C-c C-t list¬
+  ^ 17-20 String, 21-24 String, 70-82 CommentPerson
+  | ▾ Tasks (0/2)                                                       C-c C-t fold
+  ^ 70-82 CommentPerson
+  |     [ ] Mix
+  ^ 4-7 String, 8-11 String
+  |     [ ] Paint¬
+  ^ 4-7 String, 8-13 String
+== 61 assistant
+row 26 added
+  | … ☑ TaskUpdate          in_progress
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-18 SessionTool, 28-39 SessionQuiet
+  fitted
+does: tool
+runs: TaskUpdate
+== 62 user
+draws again: to-do list
+row 26 changed
+  | ▸ ☑ TaskUpdate          in_progress
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 28-39 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+to-do:
+  | ▸ Tasks (0/2)  [/] Mix well                                         C-c C-t list¬
+  ^ 17-20 SessionWorking, 21-29 SessionWorking, 70-82 CommentPerson
+  | ▾ Tasks (0/2)                                                       C-c C-t fold
+  ^ 70-82 CommentPerson
+  |     [/] Mix well
+  ^ 4-7 SessionWorking, 8-16 SessionWorking
+  |     [ ] Paint¬
+  ^ 4-7 String, 8-13 String
+== 63 assistant
+row 27 added
+  | … ☑ TodoWrite           2 items
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-17 SessionTool, 28-35 SessionQuiet
+  fitted
+does: tool
+runs: TodoWrite
+== 64 user
+draws again: to-do list
+row 27 changed
+  | ▸ ☑ TodoWrite           2 items
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-17 SessionTool, 28-35 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+to-do:
+  | ▸ Tasks (1/2)  [/] Paint                                            C-c C-t list¬
+  ^ 17-20 SessionWorking, 21-26 SessionWorking, 70-82 CommentPerson
+  | ▾ Tasks (1/2)                                                       C-c C-t fold
+  ^ 70-82 CommentPerson
+  |     [x] Mix
+  ^ 4-7 SessionQuiet, 8-11 SessionQuiet
+  |     [/] Paint¬
+  ^ 4-7 SessionWorking, 8-13 SessionWorking
+== 65 stream_event content_block_start
+row 28 added
+  | … $ Bash                0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 10-26 SessionQuiet
+  fitted
+does: Bash
+runs: Bash
+== 66 assistant
+row 29 added
+  | … $ Bash                sleep 9
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 26-33 SessionQuiet
+  fitted
+does: Bash ×2
+runs: Bash ×2
+== 67 result success
+state: Idle { visible: true }
+draws again: status
+row 0 changed
+  | 〉Use every tool
+  ^ 0-3 SessionPromptMark, 3-18 SessionPrompt
+  |
+  | ▸ Worked 9.0 s · 08:00 · 29 tools (Read 5, Bash 5, TaskCreate 2, Grep 1, …)
+  ^ 0-81 SessionQuiet
+  |   image · shot.png · 67 B
+  ^ 0-2 SessionQuiet, 11-19 SessionQuiet
+  picture Turn(0) at 101..128
+  fitted
+row 1 changed: nothing
+row 2 changed: nothing
+row 3 changed: nothing
+row 4 changed: nothing
+row 5 changed: nothing
+row 6 changed: nothing
+row 7 changed: nothing
+row 8 changed: nothing
+row 9 changed: nothing
+row 10 changed: nothing
+row 11 changed: nothing
+row 12 changed: nothing
+row 13 changed: nothing
+row 14 changed: nothing
+row 15 changed: nothing
+row 16 changed: nothing
+row 17 changed: nothing
+row 18 changed: nothing
+row 19 changed: nothing
+row 20 changed: nothing
+row 21 changed: nothing
+row 22 changed: nothing
+row 23 changed: nothing
+row 24 changed: nothing
+row 25 changed: nothing
+row 26 changed: nothing
+row 27 changed: nothing
+row 28 changed: nothing
+row 29 changed: nothing
+row 30 added
+  |
+turn's end: TurnEnded, took Some(9s), cost ?, sent to ["helper"]
+busy: false
+conversation: Some("11111111-1111-4111-8111-111111111111"), moved: false
+does: nothing
+ended: "done" Quiet, " 9.0 s" Quiet
+runs: nothing
+unseen: true
+== 68 user
+row 29 changed: the same
+== the buffer
+  | 〉Use every tool
+  ^ 0-3 SessionPromptMark, 3-18 SessionPrompt
+  |
+  | ▸ Worked 9.0 s · 08:00 · 29 tools (Read 5, Bash 5, TaskCreate 2, Grep 1, …)
+  ^ 0-81 SessionQuiet
+  |   image · shot.png · 67 B
+  ^ 0-2 SessionQuiet, 11-19 SessionQuiet
+  |
+== open
+row 0
+  | 〉Use every tool
+  ^ 0-3 SessionPromptMark, 3-18 SessionPrompt
+  |
+  | ▾ Worked 9.0 s · 08:00 · 29 tools (Read 5, Bash 5, TaskCreate 2, Grep 1, …)
+  ^ 0-81 SessionQuiet
+  fitted
+row 1
+  |
+  | ✗ ≡ Read ×2             a.rs, b.rs · 1 failed
+  ^ 0-4 SessionFailed, 4-8 SessionIconRead, 8-16 SessionTool, 29-43 SessionQuiet, 43-51 SessionFailed
+  | │ ✗ ≡ Read     error      a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionFailed, 8-12 SessionIconRead, 12-16 SessionTool, 21-26 SessionFailed, 32-36 SessionQuiet
+  | │ ▸ ≡ Read     2 lines    b.rs
+  ^ 0-8 SessionQuiet, 8-12 SessionIconRead, 12-16 SessionTool, 32-36 SessionQuiet
+  call 0 at 53..90
+  call 1 at 90..127
+  fitted
+row 2
+  | ▾ ≡ Read     1 line     /etc/hosts
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-38 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 3
+  | ▾ ≡ Read     1 line     .env
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
+  |     A=1
+  ^ 0-7 SessionQuiet
+  fitted
+row 4
+  | ▾ / Grep                "red" in src
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-38 SessionQuiet
+  |     a.rs:1:red
+  ^ 0-14 SessionQuiet
+  fitted
+row 5
+  | ▾ / Glob                "**/*.rs"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-35 SessionQuiet
+  |     a.rs
+  ^ 0-8 SessionQuiet
+  |     b.rs
+  ^ "
+  fitted
+row 6
+  | ▾ ✎ Edit     +1 −1      a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 30-34 SessionQuiet
+  |        3   same
+  ^ 0-9 SessionQuiet
+  |        4 - red
+  ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-14 DiffRemoved
+  |        4 + blue
+  ^ 0-4 DiffAdded, 4-9 SessionQuiet, 9-15 DiffAdded
+  fitted
+row 7
+  | ▾ ✎ MultiEdit  +1 −1    a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-17 SessionTool, 30-34 SessionQuiet
+  |        3   same
+  ^ 0-9 SessionQuiet
+  |        4 - one
+  ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-14 DiffRemoved
+  |        4 + two
+  ^ 0-4 DiffAdded, 4-9 SessionQuiet, 9-14 DiffAdded
+  fitted
+row 8
+  | ▾ ✎ Write               new.txt
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-13 SessionTool, 28-35 SessionQuiet
+  |     Created
+  ^ 0-11 SessionQuiet
+  fitted
+row 9
+  | ▾ ✎ NotebookEdit        n.ipynb
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-20 SessionTool, 28-35 SessionQuiet
+  |     Updated
+  ^ 0-11 SessionQuiet
+  fitted
+row 10
+  | ▾ $ Bash                make test
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-35 SessionQuiet
+  |     line 1
+  ^ 0-10 SessionQuiet
+  |     line 2
+  ^ "
+  |     line 3
+  ^ "
+  |     line 4
+  ^ "
+  |     line 5
+  ^ "
+  |     line 6
+  ^ "
+  |     line 7
+  ^ "
+  |     line 8
+  ^ "
+  |     line 9
+  ^ "
+  |     line 10
+  ^ 0-11 SessionQuiet
+  |     line 11
+  ^ "
+  |     line 12
+  ^ "
+  |     … 28 lines more: RET shows all …
+  ^ 0-4 SessionQuiet
+  fitted
+row 11
+  | ▾ $ Bash                gh pr create --title Colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-54 SessionQuiet
+  |     https://example.com/pull/1
+  ^ 0-30 SessionQuiet
+  fitted
+row 12
+  | ✗ $ Bash     denied     rm -r build · Not allowed here.
+  ^ 0-4 SessionFailed, 4-6 SessionIconShell, 6-10 SessionTool, 15-21 SessionFailed, 26-41 SessionQuiet, 41-58 SessionFailed
+  |     Not allowed here.
+  ^ 0-4 SessionQuiet, 4-21 SessionFailed
+  fitted
+row 13
+  | ▾ ~ WebFetch            https://example.com/colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool, 26-53 SessionQuiet
+  |     red
+  ^ 0-7 SessionQuiet
+  fitted
+row 14
+  | ▾ ~ WebSearch           colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-15 SessionTool, 26-33 SessionQuiet
+  |     red
+  ^ 0-7 SessionQuiet
+  fitted
+row 15
+  | ▾ * Skill               paint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-11 SessionTool, 26-31 SessionQuiet
+  |     Launched
+  ^ 0-12 SessionQuiet
+  fitted
+row 16
+  | ▾ @ Agent               Explore · Find the colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 26-53 SessionQuiet
+  |     Found two.
+  ^ 0-14 SessionQuiet
+  fitted
+row 17
+  | │ ▾ / Grep                "blue"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 30-36 SessionQuiet
+  | │     none
+  ^ 0-12 SessionQuiet
+  fitted
+row 18
+  | ▾ * paint:mix           red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 26-29 SessionQuiet
+  |     {"first":"red","second":"blue"}
+  ^ 0-35 SessionQuiet
+  |     purple
+  ^ 0-10 SessionQuiet
+  fitted
+row 19
+  | ▾ * Unheard             thing
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 26-31 SessionQuiet
+  |     {"count":3,"name":"thing"}
+  ^ 0-30 SessionQuiet
+  |     done
+  ^ 0-8 SessionQuiet
+  fitted
+row 20
+  | ▾ * ToolSearch          select:Monitor
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 26-40 SessionQuiet
+  |     {"query":"select:Monitor"}
+  ^ 0-30 SessionQuiet
+  |
+  fitted
+row 21
+  | ▾ ≡ Read     1 line     shot.png
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-36 SessionQuiet
+  |     a shot
+  ^ 0-10 SessionQuiet
+  |     image · shot.png · 67 B
+  ^ 0-4 SessionQuiet, 13-21 SessionQuiet
+  picture Shown(0) at 48..77
+  fitted
+row 22
+  | ▾ * SendUserFile        Before
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 26-32 SessionQuiet
+  |     2 files delivered to user.
+  ^ 0-30 SessionQuiet
+  fitted
+row 23
+  | ▾ * SendMessage         Mix them
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 26-34 SessionQuiet
+  |     {"message":"Mix them","summary":"Ask","to":"helper"}
+  ^ 0-56 SessionQuiet
+  |     sent
+  ^ 0-8 SessionQuiet
+  fitted
+row 24
+  | ▾ ☑ TaskCreate          Mix
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 28-31 SessionQuiet
+  |     {"subject":"Mix"}
+  ^ 0-21 SessionQuiet
+  |     Task #1 created
+  ^ 0-19 SessionQuiet
+  fitted
+row 25
+  | ▾ ☑ TaskCreate          Paint
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 28-33 SessionQuiet
+  |     {"subject":"Paint"}
+  ^ 0-23 SessionQuiet
+  |     Task #2 created
+  ^ 0-19 SessionQuiet
+  fitted
+row 26
+  | ▾ ☑ TaskUpdate          in_progress
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 28-39 SessionQuiet
+  |     {"status":"in_progress","subject":"Mix well","taskId":"1"}
+  ^ 0-62 SessionQuiet
+  |     Updated
+  ^ 0-11 SessionQuiet
+  fitted
+row 27
+  | ▾ ☑ TodoWrite           2 items
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-17 SessionTool, 28-35 SessionQuiet
+  |     Written
+  ^ 0-11 SessionQuiet
+  fitted
+row 28
+  | · $ Bash     unfinished
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool
+  fitted
+row 29
+  | ▾ $ Bash                sleep 9
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-33 SessionQuiet
+  |     late
+  ^ 0-8 SessionQuiet
+  fitted
+== open, in a narrow window
+row 0
+  | 〉Use every tool
+  ^ 0-3 SessionPromptMark, 3-18 SessionPrompt
+  |
+  | ▾ Worked 9.0 s · 08:00 · 29 tools
+  ^ 0-37 SessionQuiet
+  fitted
+row 1
+  |
+  | ✗ ≡ Read ×2  a.rs, b.rs · 1 failed
+  ^ 0-4 SessionFailed, 4-8 SessionIconRead, 8-16 SessionTool, 18-32 SessionQuiet, 32-40 SessionFailed
+  | │ ✗ ≡ Read  error  a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionFailed, 8-12 SessionIconRead, 12-16 SessionTool, 18-23 SessionFailed, 25-29 SessionQuiet
+  | │ ▸ ≡ Read  2 lines  b.rs
+  ^ 0-8 SessionQuiet, 8-12 SessionIconRead, 12-16 SessionTool, 27-31 SessionQuiet
+  call 0 at 42..72
+  call 1 at 72..104
+  fitted
+row 2
+  | ▾ ≡ Read  1 line  /etc/hosts
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 22-32 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 3
+  | ▾ ≡ Read  1 line  .env
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 22-26 SessionQuiet
+  |     A=1
+  ^ 0-7 SessionQuiet
+  fitted
+row 4
+  | ▾ / Grep  "red" in src
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 12-24 SessionQuiet
+  |     a.rs:1:red
+  ^ 0-14 SessionQuiet
+  fitted
+row 5
+  | ▾ / Glob  "**/*.rs"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 12-21 SessionQuiet
+  |     a.rs
+  ^ 0-8 SessionQuiet
+  |     b.rs
+  ^ "
+  fitted
+row 6
+  | ▾ ✎ Edit  +1 −1  a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 23-27 SessionQuiet
+  |        3   same
+  ^ 0-9 SessionQuiet
+  |        4 - red
+  ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-14 DiffRemoved
+  |        4 + blue
+  ^ 0-4 DiffAdded, 4-9 SessionQuiet, 9-15 DiffAdded
+  fitted
+row 7
+  | ▾ ✎ MultiEdit  +1 −1  a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-17 SessionTool, 28-32 SessionQuiet
+  |        3   same
+  ^ 0-9 SessionQuiet
+  |        4 - one
+  ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-14 DiffRemoved
+  |        4 + two
+  ^ 0-4 DiffAdded, 4-9 SessionQuiet, 9-14 DiffAdded
+  fitted
+row 8
+  | ▾ ✎ Write  new.txt
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-13 SessionTool, 15-22 SessionQuiet
+  |     Created
+  ^ 0-11 SessionQuiet
+  fitted
+row 9
+  | ▾ ✎ NotebookEdit  n.ipynb
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-20 SessionTool, 22-29 SessionQuiet
+  |     Updated
+  ^ 0-11 SessionQuiet
+  fitted
+row 10
+  | ▾ $ Bash  make test
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 12-21 SessionQuiet
+  |     line 1
+  ^ 0-10 SessionQuiet
+  |     line 2
+  ^ "
+  |     line 3
+  ^ "
+  |     line 4
+  ^ "
+  |     line 5
+  ^ "
+  |     line 6
+  ^ "
+  |     line 7
+  ^ "
+  |     line 8
+  ^ "
+  |     line 9
+  ^ "
+  |     line 10
+  ^ 0-11 SessionQuiet
+  |     line 11
+  ^ "
+  |     line 12
+  ^ "
+  |     … 28 lines more: RET shows all …
+  ^ 0-4 SessionQuiet
+  fitted
+row 11
+  | ▾ $ Bash  gh pr create --title Colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 12-40 SessionQuiet
+  |     https://example.com/pull/1
+  ^ 0-30 SessionQuiet
+  fitted
+row 12
+  | ✗ $ Bash  denied  rm -r build · Not allowed here.
+  ^ 0-4 SessionFailed, 4-6 SessionIconShell, 6-10 SessionTool, 12-18 SessionFailed, 20-35 SessionQuiet, 35-52 SessionFailed
+  |     Not allowed here.
+  ^ 0-4 SessionQuiet, 4-21 SessionFailed
+  fitted
+row 13
+  | ▾ ~ WebFetch  https://example.com/colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool, 16-43 SessionQuiet
+  |     red
+  ^ 0-7 SessionQuiet
+  fitted
+row 14
+  | ▾ ~ WebSearch  colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-15 SessionTool, 17-24 SessionQuiet
+  |     red
+  ^ 0-7 SessionQuiet
+  fitted
+row 15
+  | ▾ * Skill  paint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-11 SessionTool, 13-18 SessionQuiet
+  |     Launched
+  ^ 0-12 SessionQuiet
+  fitted
+row 16
+  | ▾ @ Agent  Explore · Find the colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 13-40 SessionQuiet
+  |     Found two.
+  ^ 0-14 SessionQuiet
+  fitted
+row 17
+  | │ ▾ / Grep  "blue"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 16-22 SessionQuiet
+  | │     none
+  ^ 0-12 SessionQuiet
+  fitted
+row 18
+  | ▾ * paint:mix  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-20 SessionQuiet
+  |     {"first":"red","second":"blue"}
+  ^ 0-35 SessionQuiet
+  |     purple
+  ^ 0-10 SessionQuiet
+  fitted
+row 19
+  | ▾ * Unheard  thing
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-20 SessionQuiet
+  |     {"count":3,"name":"thing"}
+  ^ 0-30 SessionQuiet
+  |     done
+  ^ 0-8 SessionQuiet
+  fitted
+row 20
+  | ▾ * ToolSearch  select:Monitor
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-32 SessionQuiet
+  |     {"query":"select:Monitor"}
+  ^ 0-30 SessionQuiet
+  |
+  fitted
+row 21
+  | ▾ ≡ Read  1 line  shot.png
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 22-30 SessionQuiet
+  |     a shot
+  ^ 0-10 SessionQuiet
+  |     image · shot.png · 67 B
+  ^ 0-4 SessionQuiet, 13-21 SessionQuiet
+  picture Shown(0) at 42..71
+  fitted
+row 22
+  | ▾ * SendUserFile  Before
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-26 SessionQuiet
+  |     2 files delivered to user.
+  ^ 0-30 SessionQuiet
+  fitted
+row 23
+  | ▾ * SendMessage  Mix them
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 19-27 SessionQuiet
+  |     {"message":"Mix them","summary":"Ask","to":"helper"}
+  ^ 0-56 SessionQuiet
+  |     sent
+  ^ 0-8 SessionQuiet
+  fitted
+row 24
+  | ▾ ☑ TaskCreate  Mix
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 20-23 SessionQuiet
+  |     {"subject":"Mix"}
+  ^ 0-21 SessionQuiet
+  |     Task #1 created
+  ^ 0-19 SessionQuiet
+  fitted
+row 25
+  | ▾ ☑ TaskCreate  Paint
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 20-25 SessionQuiet
+  |     {"subject":"Paint"}
+  ^ 0-23 SessionQuiet
+  |     Task #2 created
+  ^ 0-19 SessionQuiet
+  fitted
+row 26
+  | ▾ ☑ TaskUpdate  in_progress
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 20-31 SessionQuiet
+  |     {"status":"in_progress","subject":"Mix well","taskId":"1"}
+  ^ 0-62 SessionQuiet
+  |     Updated
+  ^ 0-11 SessionQuiet
+  fitted
+row 27
+  | ▾ ☑ TodoWrite  2 items
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-17 SessionTool, 19-26 SessionQuiet
+  |     Written
+  ^ 0-11 SessionQuiet
+  fitted
+row 28
+  | · $ Bash  unfinished
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool
+  fitted
+row 29
+  | ▾ $ Bash  sleep 9
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 12-19 SessionQuiet
+  |     late
+  ^ 0-8 SessionQuiet
+  fitted

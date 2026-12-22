@@ -63,7 +63,7 @@ pub(super) struct Waking {
 #[derive(Debug, Default)]
 pub(super) struct Turn {
     watch: TurnWatch,
-    ends: Vec<TurnEnd>,
+    pub(super) ends: Vec<TurnEnd>,
 }
 
 /// Gives `native`'s turn `event`, before its rows take it: the end it says waits to be kept,

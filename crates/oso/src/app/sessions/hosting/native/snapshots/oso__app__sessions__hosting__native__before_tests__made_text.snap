@@ -1,0 +1,362 @@
+---
+source: crates/oso/src/app/sessions/hosting/native/before_tests.rs
+expression: "whole(&[\"Show me the colours\", \"Again, by a subagent\"], lines)"
+---
+== sent "Show me the colours"
+sending:
+  | … Show me the colours
+  ^ 0-24 SessionQuiet
+== 1 user
+state: Working
+row 0 added
+  | 〉Show me the colours
+  ^ 0-3 SessionPromptMark, 3-23 SessionPrompt
+busy: true
+sending: nothing
+== 2 stream_event content_block_start
+row 1 added
+  |
+  | …   Thinking
+  ^ 0-3 SessionRunning, 6-14 SessionQuiet
+  fitted
+does: thinking
+runs: thinking
+== 3 stream_event content_block_delta
+== 4 stream_event content_block_delta
+row 1 changed
+  |
+  | …   Thinking            Three colours, then a table.
+  ^ 0-3 SessionRunning, 6-14 SessionQuiet, 26-54 SessionThinking
+  fitted
+== 5 stream_event content_block_stop
+== 6 assistant
+draws again: status
+row 1 changed
+  |
+  | ▸   Thinking  420 ms    Three colours, then a table.
+  ^ 0-3 SessionQuiet, 6-14 SessionQuiet, 16-22 SessionQuiet, 26-54 SessionThinking
+  fitted
+does: nothing
+runs: nothing
+status: "haiku-5-5", beside "", None
+== 7 stream_event content_block_start
+row 2 added
+  |
+does: writing
+runs: writing
+== 8 stream_event content_block_delta
+row 2 grew from line 1, byte 0
+  |   Colours
+  ^ 0-2 SessionQuiet, 2-9 SessionHeading
+  |
+  |   The **first** is `re
+  ^ 0-2 SessionQuiet
+== 9 stream_event content_block_delta
+row 2 grew from line 3, byte 11
+  |   The first is red.
+  ^ 0-2 SessionQuiet, 6-11 SessionStrong, 15-18 SessionCode
+  |
+  |   | Name | Hex |
+  ^ 0-2 SessionQuiet
+== 10 stream_event content_block_delta
+row 2 grew from line 5, byte 36
+  |   | Name | Hex |
+  ^ 0-2 SessionQuiet
+  |   |---|--:|
+  ^ "
+  |   | red | f00 |
+  ^ "
+== 11 stream_event content_block_delta
+row 2 grew from line 8, byte 75
+  |   | a longer name of a colour | 0f0 |
+  ^ 0-2 SessionQuiet
+== 12 stream_event content_block_delta
+row 2 grew from line 5, byte 36
+  |   ┌───────────────────────────┬─────┐
+  ^ 0-2 SessionQuiet, 2-107 SessionTable
+  |   │ Name                      │ Hex │
+  ^ 0-2 SessionQuiet, 2-6 SessionTable, 6-10 SessionStrong, 10-36 SessionTable, 36-39 SessionStrong, 39-43 SessionTable
+  |   ├───────────────────────────┼─────┤
+  ^ 0-2 SessionQuiet, 2-107 SessionTable
+  |   │ red                       │ f00 │
+  ^ 0-2 SessionQuiet, 2-6 SessionTable, 9-36 SessionTable, 39-43 SessionTable
+  |   │ a longer name of a colour │ 0f0 │
+  ^ 0-2 SessionQuiet, 2-6 SessionTable, 31-36 SessionTable, 39-43 SessionTable
+  |   └───────────────────────────┴─────┘
+  ^ 0-2 SessionQuiet, 2-107 SessionTable
+  |
+  |   let red = 1;
+  ^ 0-2 SessionQuiet, 2-14 SessionCode
+  table at 5..11
+== 13 stream_event content_block_delta
+row 2 grew from line 13, byte 133
+  |
+  |   • one
+  ^ 0-2 SessionQuiet, 2-6 SessionBullet
+  |   - [two](https://example.com/two)
+  ^ 0-2 SessionQuiet, 10-33 Link
+== 14 stream_event content_block_stop
+== 15 assistant
+row 2 grew from line 15, byte 143
+  |   • two
+  ^ 0-2 SessionQuiet, 2-6 SessionBullet, 6-9 SessionLink
+does: nothing
+runs: nothing
+== 16 result success
+state: Idle { visible: true }
+draws again: status
+row 0 changed
+  | 〉Show me the colours
+  ^ 0-3 SessionPromptMark, 3-23 SessionPrompt
+  |
+  | ▸ Worked 2.0 s · 08:00
+  ^ 0-25 SessionQuiet
+row 1 changed: nothing
+row 3 added
+  |
+turn's end: TurnEnded, took Some(2s), cost ?, sent to []
+busy: false
+conversation: Some("11111111-1111-4111-8111-111111111111"), moved: false
+ended: "done" Quiet, " 2.0 s" Quiet
+unseen: true
+== sent "Again, by a subagent"
+sending:
+  | … Again, by a subagent
+  ^ 0-25 SessionQuiet
+== 17 user
+state: Working
+row 4 added
+  | 〉Again, by a subagent
+  ^ 0-3 SessionPromptMark, 3-24 SessionPrompt
+busy: true
+ended: nothing
+sending: nothing
+unseen: false
+== 18 assistant
+row 5 added
+  |
+  | … @ Task                general-purpose · Say it again
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-10 SessionTool, 26-57 SessionQuiet
+  fitted
+does: Agent
+runs: Agent
+== 19 stream_event content_block_start
+row 6 added
+  |
+== 20 stream_event content_block_delta
+row 6 grew from line 1, byte 0
+  | │   Nested ¶
+  ^ 0-6 SessionQuiet
+== 21 stream_event content_block_delta
+row 6 grew from line 1, byte 0
+  | │   Nested words
+  ^ 0-6 SessionQuiet
+  | │   in two lines
+  ^ "
+== 22 assistant
+row 6 grew from line 2, byte 13
+  | │   in two lines
+  ^ 0-6 SessionQuiet
+== 23 user
+row 5 changed
+  |
+  | ▸ @ Task                general-purpose · Say it again
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-10 SessionTool, 26-57 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 24 stream_event content_block_start
+row 7 added
+  |
+does: writing
+runs: writing
+== 25 stream_event content_block_delta
+row 7 grew from line 1, byte 0
+  |   Half a
+  ^ 0-2 SessionQuiet
+== 26 assistant
+row 7 changed
+  |
+  |   Another text
+  ^ 0-2 SessionQuiet
+does: nothing
+runs: nothing
+== 27 assistant
+row 8 added
+  |
+  | ·   Thinking
+  ^ 0-2 SessionQuiet, 5-13 SessionQuiet
+  fitted
+row 9 added
+  |
+  |   Not streamed.
+  ^ 0-2 SessionQuiet
+== 28 stream_event content_block_start
+row 10 added
+  |
+does: writing
+runs: writing
+== 29 stream_event content_block_delta
+row 10 grew from line 1, byte 0
+  |   It stops he
+  ^ 0-2 SessionQuiet
+== 30 result success
+state: Idle { visible: true }
+draws again: status
+row 4 changed
+  | 〉Again, by a subagent
+  ^ 0-3 SessionPromptMark, 3-24 SessionPrompt
+  |
+  | ▸ Worked 3.0 s · 08:00 · 1 tool (Task 1)
+  ^ 0-44 SessionQuiet
+  fitted
+row 5 changed: nothing
+row 6 changed: nothing
+row 8 changed: nothing
+row 10 grew from line 1, byte 0: the same
+row 11 added
+  |
+turn's end: TurnEnded, took Some(3s), cost ?, sent to []
+busy: false
+does: nothing
+ended: "done" Quiet, " 3.0 s" Quiet
+runs: nothing
+unseen: true
+== the buffer
+  | 〉Show me the colours
+  ^ 0-3 SessionPromptMark, 3-23 SessionPrompt
+  |
+  | ▸ Worked 2.0 s · 08:00
+  ^ 0-25 SessionQuiet
+  |
+  |   Colours
+  ^ 0-2 SessionQuiet, 2-9 SessionHeading
+  |
+  |   The first is red.
+  ^ 0-2 SessionQuiet, 6-11 SessionStrong, 15-18 SessionCode
+  |
+  |   ┌───────────────────────────┬─────┐
+  ^ 0-2 SessionQuiet, 2-107 SessionTable
+  |   │ Name                      │ Hex │
+  ^ 0-2 SessionQuiet, 2-6 SessionTable, 6-10 SessionStrong, 10-36 SessionTable, 36-39 SessionStrong, 39-43 SessionTable
+  |   ├───────────────────────────┼─────┤
+  ^ 0-2 SessionQuiet, 2-107 SessionTable
+  |   │ red                       │ f00 │
+  ^ 0-2 SessionQuiet, 2-6 SessionTable, 9-36 SessionTable, 39-43 SessionTable
+  |   │ a longer name of a colour │ 0f0 │
+  ^ 0-2 SessionQuiet, 2-6 SessionTable, 31-36 SessionTable, 39-43 SessionTable
+  |   └───────────────────────────┴─────┘
+  ^ 0-2 SessionQuiet, 2-107 SessionTable
+  |
+  |   let red = 1;
+  ^ 0-2 SessionQuiet, 2-14 SessionCode
+  |
+  |   • one
+  ^ 0-2 SessionQuiet, 2-6 SessionBullet
+  |   • two
+  ^ 0-2 SessionQuiet, 2-6 SessionBullet, 6-9 SessionLink
+  |
+  | 〉Again, by a subagent
+  ^ 0-3 SessionPromptMark, 3-24 SessionPrompt
+  |
+  | ▸ Worked 3.0 s · 08:00 · 1 tool (Task 1)
+  ^ 0-44 SessionQuiet
+  |
+  |   Another text
+  ^ 0-2 SessionQuiet
+  |
+  |   Not streamed.
+  ^ 0-2 SessionQuiet
+  |
+  |   It stops he
+  ^ 0-2 SessionQuiet
+  |
+== open
+row 0
+  | 〉Show me the colours
+  ^ 0-3 SessionPromptMark, 3-23 SessionPrompt
+  |
+  | ▾ Worked 2.0 s · 08:00
+  ^ 0-25 SessionQuiet
+row 1
+  |
+  | ▾   Thinking  420 ms
+  ^ 0-3 SessionQuiet, 6-14 SessionQuiet, 16-22 SessionQuiet
+  |     Three colours, then a table.
+  ^ 0-4 SessionQuiet, 4-32 SessionThinking
+  |     And code.
+  ^ 0-4 SessionQuiet, 4-13 SessionThinking
+  fitted
+row 4
+  | 〉Again, by a subagent
+  ^ 0-3 SessionPromptMark, 3-24 SessionPrompt
+  |
+  | ▾ Worked 3.0 s · 08:00 · 1 tool (Task 1)
+  ^ 0-44 SessionQuiet
+  fitted
+row 5
+  |
+  | ▾ @ Task                general-purpose · Say it again
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-10 SessionTool, 26-57 SessionQuiet
+  |     It said so.
+  ^ 0-15 SessionQuiet
+  fitted
+row 6
+  |
+  | │   Nested words
+  ^ 0-6 SessionQuiet
+  | │   in two lines
+  ^ "
+row 8
+  |
+  | ·   Thinking
+  ^ 0-2 SessionQuiet, 5-13 SessionQuiet
+  fitted
+== open, in a narrow window
+row 2
+  |
+  |   Colours
+  ^ 0-2 SessionQuiet, 2-9 SessionHeading
+  |
+  |   The first is red.
+  ^ 0-2 SessionQuiet, 6-11 SessionStrong, 15-18 SessionCode
+  |
+  |   ┌────────────────────────┬─────┐
+  ^ 0-2 SessionQuiet, 2-98 SessionTable
+  |   │ Name                   │ Hex │
+  ^ 0-2 SessionQuiet, 2-6 SessionTable, 6-10 SessionStrong, 10-33 SessionTable, 33-36 SessionStrong, 36-40 SessionTable
+  |   ├────────────────────────┼─────┤
+  ^ 0-2 SessionQuiet, 2-98 SessionTable
+  |   │ red                    │ f00 │
+  ^ 0-2 SessionQuiet, 2-6 SessionTable, 9-33 SessionTable, 36-40 SessionTable
+  |   ├────────────────────────┼─────┤
+  ^ 0-2 SessionQuiet, 2-98 SessionTable
+  |   │ a longer name of a     │ 0f0 │
+  ^ 0-2 SessionQuiet, 2-6 SessionTable, 24-33 SessionTable, 36-40 SessionTable
+  |   │ colour                 │     │
+  ^ 0-2 SessionQuiet, 2-6 SessionTable, 12-40 SessionTable
+  |   └────────────────────────┴─────┘
+  ^ 0-2 SessionQuiet, 2-98 SessionTable
+  |
+  |   let red = 1;
+  ^ 0-2 SessionQuiet, 2-14 SessionCode
+  |
+  |   • one
+  ^ 0-2 SessionQuiet, 2-6 SessionBullet
+  |   • two
+  ^ 0-2 SessionQuiet, 2-6 SessionBullet, 6-9 SessionLink
+  table at 5..13
+row 4
+  | 〉Again, by a subagent
+  ^ 0-3 SessionPromptMark, 3-24 SessionPrompt
+  |
+  | ▾ Worked 3.0 s · 08:00 · 1 tool
+  ^ 0-35 SessionQuiet
+  fitted
+row 5
+  |
+  | ▾ @ Task  general-purpose · Say it again
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-10 SessionTool, 12-43 SessionQuiet
+  |     It said so.
+  ^ 0-15 SessionQuiet
+  fitted

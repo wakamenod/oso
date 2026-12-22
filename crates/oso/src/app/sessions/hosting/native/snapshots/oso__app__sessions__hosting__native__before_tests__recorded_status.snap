@@ -1,0 +1,43 @@
+---
+source: crates/oso/src/app/sessions/hosting/native/before_tests.rs
+expression: before.whole()
+---
+== 1 control_response
+draws again: status
+mode: Some("default"), strayed: None
+status: "default", beside "", None
+== 2 control_response
+draws again: status
+status: "default · $0.00 · 7d 40% · resets 12:00", beside "$0.00 · 7d 40% · resets 12:00", None
+== 3 system init
+draws again: status
+commands: context model
+conversation: Some("11111111-1111-4111-8111-111111111111"), moved: false
+status: "Haiku 5.5 · default · $0.00 · 7d 40% · resets 12:00", beside "$0.00 · 7d 40% · resets 12:00", None
+== 4 assistant
+draws again: status
+row 0 added
+  |   beta
+  ^ 0-2 SessionQuiet
+== 5 rate_limit_event
+draws again: status
+status: "Haiku 5.5 · default · $0.00 · 7d 25%", beside "$0.00 · 7d 25%", None
+== 6 result success
+state: Idle { visible: true }
+draws again: status
+row 1 added
+  |
+turn's end: TurnEnded, took Some(700ms), cost ?, sent to []
+ended: "done" Quiet, " 700 ms" Quiet, " · under $0.01" Quiet
+status: "Haiku 5.5 · default · ctx 2% · $0.00 · 7d 25%", beside "ctx 2% · $0.00 · 7d 25%", None
+unseen: true
+== 7 system status
+draws again: status
+mode: Some("acceptEdits"), strayed: None
+status: "Haiku 5.5 · acceptEdits · ctx 2% · $0.00 · 7d 25%", beside "ctx 2% · $0.00 · 7d 25%", None
+== the buffer
+  |   beta
+  ^ 0-2 SessionQuiet
+  |
+== open
+== open, in a narrow window

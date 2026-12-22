@@ -45,7 +45,7 @@ pub(super) use thumbs::set_row_blocks;
 pub(super) use viewer::Viewer;
 
 /// A picture's name and bytes, to keep.
-type File = (String, Arc<[u8]>);
+pub(super) type File = (String, Arc<[u8]>);
 
 /// A native session's pictures as its transcript shows them.
 #[derive(Debug, Default)]
