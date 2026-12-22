@@ -167,6 +167,17 @@ mod tests {
         assert_eq!(texts.takes, "   (M-RET takes it)");
     }
 
+    /// With `[sessions] ret_sends`, what names the send key names `RET` (ADR 0340).
+    #[test]
+    fn ret_is_named_while_it_sends() {
+        let mut dispatcher = Dispatcher::new();
+        dispatcher.set_ret_sends(true);
+        assert_eq!(texts(&dispatcher).keys.send.as_deref(), Some("RET"));
+        assert_eq!(queue_keys(&dispatcher).send.as_deref(), Some("RET"));
+        dispatcher.set_ret_sends(false);
+        assert_eq!(texts(&dispatcher).keys.send.as_deref(), Some("C-c C-c"));
+    }
+
     #[test]
     fn a_queues_heading_names_its_keys_as_bound() {
         assert_eq!(queue_keys(&Dispatcher::new()), QueueKeys::shipped());

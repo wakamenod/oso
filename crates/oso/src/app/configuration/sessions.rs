@@ -1,7 +1,8 @@
 //! The `[sessions]` settings in force that a session's start reads (ADR 0121, ADR 0312): its
-//! `claude`, whether it starts through a host, the steering hook, and the variables it takes.
+//! `claude`, whether it starts through a host, the steering hook, and the variables it takes;
+//! and those each look applies to the sessions there are.
 //!
-//! Must not depend on: winit or the GPU; this only reads what a look applied.
+//! Must not depend on: winit or the GPU; this only reads and carries out what a look applied.
 
 impl super::Configuration {
     /// `[sessions] claude` in force: the executable a hosted session runs, by absolute path, if
@@ -25,5 +26,23 @@ impl super::Configuration {
     /// `[sessions] env` in force: the variables a hosted session takes from oso's environment.
     pub(in crate::app) fn session_env(&self) -> &[String] {
         &self.in_force.sessions.env
+    }
+}
+
+impl super::App {
+    /// Applies the `[sessions]` settings in force that need no new session, on every look.
+    pub(super) fn apply_sessions(&mut self) {
+        // `[sessions.notify]` applies from the next change of a session's state.
+        let sessions = &self.configuration.in_force.sessions;
+        self.watch.set_toggles(sessions.notify);
+        self.watch.set_spinner(!sessions.no_spinner);
+        self.watch.set_blink(!sessions.no_blink);
+        // Wrapped again only when it changes, as on a resize (ADR 0327), and so laid out.
+        self.editor.set_session_text_width(sessions.text_width());
+        self.editor.set_session_text_centred(!sessions.text.left);
+        // The composers name their send key (ADR 0305), which this changes (ADR 0340).
+        if self.dispatcher.set_ret_sends(sessions.ret_sends) {
+            self.forget_named_keys();
+        }
     }
 }

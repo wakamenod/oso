@@ -482,14 +482,7 @@ impl App {
         self.jump_timer.set_timeout(jump.timeout);
         // Laid out again only when it changes, as on a resize (ADR 0300).
         (self.editor).set_window_line(configuration.in_force.window_line);
-        // `[sessions.notify]` applies from the next change of a session's state.
-        let sessions = &configuration.in_force.sessions;
-        self.watch.set_toggles(sessions.notify);
-        self.watch.set_spinner(!sessions.no_spinner);
-        self.watch.set_blink(!sessions.no_blink);
-        // Wrapped again only when it changes, as on a resize (ADR 0327), and so laid out.
-        self.editor.set_session_text_width(sessions.text_width());
-        self.editor.set_session_text_centred(!sessions.text.left);
+        self.apply_sessions();
         self.apply_typing(
             changes.electric_indent,
             changes.electric_pair,

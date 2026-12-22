@@ -174,7 +174,7 @@ impl Modes {
             terminal_copy: bindings::terminal_copy_keymap(registry),
             session: bindings::session_keymap(registry),
             native: bindings::native_session_keymap(registry),
-            composer: bindings::composer_keymap(registry),
+            composer: bindings::composer_keymap(registry, false),
             card: bindings::card_keymap(registry),
             request: bindings::request_keymap(registry),
             questions: bindings::questions_keymap(registry),
@@ -415,6 +415,11 @@ impl Modes {
     /// A native session's composer's keys, whatever buffer is current (ADR 0170).
     pub(super) fn composer(&self) -> &Keymap {
         &self.composer
+    }
+
+    /// Makes `RET` in a native session's composer send, or break a line (ADR 0340).
+    pub(super) fn set_ret_sends(&mut self, registry: &Registry, on: bool) {
+        self.composer = bindings::composer_keymap(registry, on);
     }
 
     /// A native session's transcript's keys, whatever buffer is current (ADR 0308).

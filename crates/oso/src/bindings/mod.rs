@@ -465,10 +465,14 @@ pub fn terminal_keymap(registry: &Registry) -> Keymap {
     keymap
 }
 
-/// The keymap of a native session's composer (ADR 0165, step 2). Empty for a registry without
-/// its commands, as in tests that bring their own.
-pub fn composer_keymap(registry: &Registry) -> Keymap {
-    Keymap::from_table(registry, agent_sessions::COMPOSER).unwrap_or_default()
+/// The keymap of a native session's composer (ADR 0165, step 2), where `RET` sends if `ret_sends`
+/// (ADR 0340). Empty for a registry without its commands, as in tests that bring their own.
+pub fn composer_keymap(registry: &Registry, ret_sends: bool) -> Keymap {
+    let mut table = agent_sessions::COMPOSER.to_vec();
+    if ret_sends {
+        table.extend(agent_sessions::COMPOSER_RET_SENDS);
+    }
+    Keymap::from_table(registry, &table).unwrap_or_default()
 }
 
 /// The keymap of a native session's request's line (ADR 0182). Empty for a registry without its
