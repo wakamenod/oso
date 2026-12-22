@@ -1,6 +1,6 @@
 # 0216. Reindent on save
 
-- Status: Accepted
+- Status: Accepted, amended by 0343 (no reindent on save where the server formatted)
 - Date: 2026-12-03
 
 ## Context

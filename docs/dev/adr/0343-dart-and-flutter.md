@@ -1,0 +1,451 @@
+# 0343. Dart and Flutter
+
+- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Not built yet.
+- Date: 2026-12-23
+
+## Context
+
+The author asked for Dart and Flutter in four parts:
+
+1. a Dart mode: highlighting, indentation, imenu, comments and brackets;
+2. Dart's language server, and `dart format` on save;
+3. `flutter run` with hot reload, hot restart and quit inside oso, and an optional reload on save;
+4. `flutter test`, jumping from a result to its place, and choosing a device or an emulator.
+
+A `.dart` file opens in Fundamental mode today. Parts 1 and most of 2 follow what
+[ADR 0192](0192-c-c-plus-plus-ruby-and-bash.md) and
+[ADR 0215](0215-indenting-ruby-c-c-plus-plus-and-bash.md) did for four languages. Three things
+are new:
+
+- **Format on save.** ADR 0192 (Q14) decided that a save never waits on a server, and left format
+  on save as a follow-up. [ADR 0118](0118-what-an-agents-open-or-save-starts.md) already says how
+  an agent's save treats one.
+- **A program that oso talks to for as long as it runs,** neither a language server nor a session.
+  [ADR 0191](0191-local-tools-and-services.md) (`je`) and
+  [ADR 0261](0261-shell-command-and-async-shell-command.md) (`M-&`) run programs with their
+  standard input closed.
+- **Finding a Flutter SDK.** `dart` and `flutter` are often not on `PATH`: a version manager keeps
+  several SDKs, and links the project's one at `.fvm/flutter_sdk`.
+
+What does not change: the UI thread never waits, opening a file or a project runs nothing, only
+`oso-platform::process` spawns, oso has no network code, and nothing in a repository is
+configuration.
+
+What is said below of Dart and Flutter was read from their documentation and source (Flutter
+3.50.4, Dart 3.14.4). Nothing was run. What must be measured is marked so.
+
+### The grammar
+
+`tree-sitter-dart`, read as published; its C not compiled yet.
+
+| | |
+|---|---|
+| Version | `=0.3.0` (2026-10-25), the newest; sha256 `973ff905…8b63eb` |
+| Licence | MIT, allowed by `deny.toml` |
+| Builds | `parser.c` 9.5 MB, `scanner.c` 13 KB; `build.rs` runs `cc` as C11, `-utf-8` on MSVC |
+| ABI | 15, within tree-sitter 0.27.1's range |
+| New in `Cargo.lock` | this crate alone; it needs `cc` and `tree-sitter-language`, both locked |
+| `unsafe` | one `LanguageFn::from_raw` |
+| Covers | Dart through 3.13: records, patterns, class modifiers, extension types, dot shorthands |
+
+- **Its `parser.c` and `scanner.c` are byte for byte the repository's** at the commit the package
+  names.
+- **The scanner was read whole.** Its state is a flag and a column: it writes at most 5 bytes of
+  tree-sitter's buffer, and reads them back only when all are there. It needs no copy of oso's,
+  unlike YAML's, Ruby's, Bash's and Lua's.
+- **Its cost is lookahead.** After a `>` that may close type arguments, it reads past blanks and
+  comments to the next token. An unclosed `/*` after many such `>` is read to the end each time.
+  The first parse's 5 s limit holds it; the crafted tests get this text.
+- **Maintenance:** the crate's name passed in 2026-03 from an older grammar to a new one. It has
+  essentially one author, about 150 commits since then, no open issue and a small following. If it
+  stops, the grammar goes on working for the Dart it knows.
+- **Size:** about 1 to 1.5 MB of the release binary, guessed from Bash's 9.9 MB `parser.c`
+  (1.37 MB). To be measured.
+- **Another grammar on crates.io** was first published this autumn with few downloads. The older
+  versions of this crate (0.0.x) predate Dart 3.
+- `cargo deny` and `cargo audit` are left to the `add-dependency` step.
+
+### The language server
+
+- `dart language-server` speaks the protocol on its standard streams. It finds each package
+  (`pubspec.yaml`, `analysis_options.yaml`) under the workspace folder itself, so oso's one server
+  a project root serves a repository of several packages. No root detection by `pubspec.yaml` is
+  needed.
+- It publishes diagnostics, and offers completion, definition, hover, references, implementation,
+  rename, code actions and formatting. Every one is a request oso already sends.
+- Its settings are of two kinds: `initializationOptions` (`onlyAnalyzeProjectsWithOpenFiles`,
+  `suggestFromUnimportedLibraries`, …) and the section `dart` of `workspace/configuration`. The
+  defaults suit oso but for snippets, which oso does not claim.
+- **Formatting** follows `formatter.page_width` in the project's `analysis_options.yaml`, not the
+  request's `tabSize`. It answers `null` for a file with syntax errors, and an error for a file not
+  on disk yet.
+- Without a resolved package (`flutter pub get` never ran), every import is reported as missing.
+
+### What a Flutter SDK's programs do
+
+- **`bin/flutter` and `bin/dart` are shell scripts.** On a first run or after an SDK upgrade they
+  take a lock, download the Dart SDK and rebuild the tool. Then they `exec` the real program, so
+  the process id stays. They need `git` on `PATH`.
+- **The Dart SDK inside** is `bin/cache/dart-sdk/bin/dart`, a native program with no such step.
+- `flutter run` and `flutter test` resolve packages first, which can reach the network.
+
+### `flutter run`: the machine protocol or the terminal
+
+| | `flutter run --machine` | `flutter run` in a terminal |
+|---|---|---|
+| Talk | One JSON array a line, both ways | Keys `r`, `R`, `q`, and text to read |
+| Reload | `app.restart` with an `appId`, answered with a code and a message | A key; the outcome is a line of prose |
+| Starting | `app.start`, `app.progress`, `app.started` | Prose and a spinner |
+| Reload on save | `reason: "save"`, `debounce: true`; asked during the first compile, it waits | A key sent into a terminal whose state is unknown |
+| Logs and errors | `app.log`, with an `error` flag | Mixed with the tool's own words |
+| Choosing a device | Must be given if there are several | Asks in the terminal |
+| Lost | The tool's other keys (`p`, `w`, `o`, …), some reachable by `app.callServiceExtension` | Nothing |
+
+`flutter daemon` speaks the same protocol, and adds devices (`device.getDevices`, `device.added`),
+and emulators (`emulator.getEmulators`, `emulator.launch`). `flutter emulators` has no `--machine`.
+
+### `flutter test --machine`
+
+It is the `test` package's JSON reporter, one object a line, kept compatible by semantic
+versioning: `testStart` with the test's file, line and column (`root_url` and `root_line` for a
+widget test, whose own `url` is Flutter's), `error` with a message and a stack trace, `testDone`,
+`print` and `done`. A test is chosen by line: `flutter test test/a_test.dart?line=12`. It works in
+a plain Dart package that depends on `test`.
+
+## Decision
+
+The author answered the draft's ten questions on 2026-12-23, through the coordinator. Each part
+names its question (Q), and the answers are under [Questions, answered](#questions-answered).
+
+### The mode
+
+- **`Mode::Dart`,** `Dart` in the modeline, `dart` in the configuration and the protocol, for
+  `.dart` and the interpreter `dart`; `dart-mode` sets it by hand (reach `Look`).
+- **Highlighting** by oso's own query, written from the grammar's node types, in the eleven
+  classes, with only `#eq?`, `#match?` and `#any-of?`. Keywords, built-in types, class names,
+  functions and constructors, named arguments and fields (`Property`), annotations (`Macro`),
+  numbers and `true`, `false`, `null` (`Constant`), strings with the code in `${…}` drawn as code,
+  and `//`, `///` and nested `/* */`. A ` ```dart ` fence too.
+- **imenu and defuns** by a definitions query: classes, mixins, enums, extensions, extension
+  types, typedefs, functions, methods, getters, setters and constructors.
+- **Motion:** `sexp::Table::Dart`: `$` in names, `'`, `"`, `'''`, `"""` and `r'…'` strings, nested
+  block comments; defun heads by line where no tree is.
+- **Comments and brackets** as in Rust: `M-;` with `// `, and the electric pairs with `'`.
+- **Indentation** by hand-written rules in `oso_core::indent::dart`, as every mode's
+  ([ADR 0115](0115-indentation.md), Q1), not by a tree query. The target is what `dart format`
+  writes: two spaces a level; a `(`, `[` or `{` that ends its line takes its elements one level
+  in; a statement that goes on, four; a cascade's `..`, two; `case` one level in its `switch` and
+  its body one more; strings over lines kept. `[modes.dart]` and EditorConfig override two spaces.
+
+### Which SDK (Q1)
+
+One finder serves the language server, runs, tests and devices. It runs on the worker's thread,
+after the trust check, and takes the first of:
+
+1. **`[flutter] sdk`,** an absolute path or `~/…`, in the person's configuration.
+2. **`.fvm/flutter_sdk`,** in the package's directory or one above it, up to the project's root.
+   In a worktree with none, the same place in the main repository, as the link is not committed.
+3. **`flutter` on `PATH`,** its links followed to the SDK; then `dart` on `PATH`, for the server
+   and for tests of plain Dart.
+4. **The version manager's default:** `default` in `$FVM_CACHE_PATH`, or in `~/fvm`.
+
+- **The link is judged by metadata alone,** as a server inside the project is (ADR 0138), but it
+  leads outside the project. So it must lead to a directory under the version manager's
+  `versions` directory (`$FVM_CACHE_PATH/versions` or `~/fvm/versions`), this user's, that no one
+  else can change, nor the way to it. A repository that commits a link to elsewhere gets no SDK,
+  and `*Messages*` says why. An SDK kept elsewhere is named in `[flutter] sdk`.
+- **oso reads no version from the project** (`.fvmrc`), and never runs the version manager: it can
+  ask questions and install an SDK. With a pin and no link, the line says so: `no .fvm/flutter_sdk:
+  run fvm use in a terminal`.
+- **What runs is the SDK's own program by absolute path:** `bin/cache/dart-sdk/bin/dart` for the
+  server, `bin/flutter` for the rest. With no `dart-sdk` there, the server does not start, and says
+  to run `flutter` once: opening a file never starts a download.
+
+### The language server
+
+A new built-in entry, `dart`, for `Mode::Dart`: `dart language-server --client-id oso
+--client-version VERSION`, started, stopped and bounded as every server is.
+
+- **Settings:** section `dart` with `completeFunctionCalls`, `enableSnippets` and `inlayHints`
+  false, as oso shows none of them.
+- **`env`:** `FLUTTER_ROOT`, `PUB_CACHE`, `PUB_HOSTED_URL`, `FLUTTER_STORAGE_BASE_URL`,
+  `XDG_CONFIG_HOME`.
+- **`M-x lsp-format-buffer` is `dart format`** from then on, with no more work.
+- **`M-.` into the SDK or a package** opens the file with the same server, as ADR 0138's Q8 has it.
+- Dart's own requests (closing labels, outlines, `super`) are not part of this.
+
+### Format on save (Q2, Q3)
+
+- **`[save] format`,** a list of modes, `["dart"]` by default (Q3); `[]` turns it off. It works for
+  any mode whose server formats.
+- **A save by the person asks the server, and waits for it at most 1 s, off the UI thread:** the
+  save is queued, keys go on, and the echo area says `Formatting…` after 200 ms. The answer applies
+  under ADR 0192's rules; then come the cleanup, the final newline and the write, in one undo step.
+- **The save always happens.** On no server, no answer in 1 s, an error, a syntax error or an edit
+  made meanwhile, the text is written as it is, and the echo area says so: `Saved, not formatted:
+  syntax errors`. `C-g` while it waits saves at once.
+- **`[save] indent` does nothing in a buffer that was formatted.**
+- **Not** at `C-x s`, at quitting, at an emergency save, or in a buffer that may hold secrets.
+- **An agent's save** writes at once and marks the buffer `waits: format`: a new kind
+  `Start::Format`, `Runs::Program` (ADR 0118).
+
+### `flutter run` (Q4 to Q8)
+
+- **`flutter run --machine` is the base.** oso gets states and errors as data, where a terminal
+  gives keys and prose. Whoever wants the terminal has `C-x p m`.
+- **`flutter-run`** starts `bin/flutter --suppress-analytics --no-version-check run --machine -d
+  DEVICE` in the package's directory: the nearest one with a `pubspec.yaml`, from the buffer's file
+  up to the project's root. `C-u` reads more arguments first (`--flavor dev -t lib/main_dev.dart`),
+  split on blanks outside quotes, with no shell, and kept for the package (Q8, below). A run with
+  kept arguments says so in the echo area: `flutter run on iPhone 16, with kept arguments`.
+- **Only in a trusted project,** by the person's command, checked again on the thread before the
+  spawn.
+- **Hot reload, hot restart and quit** are `app.restart`, `app.restart` with `fullRestart`, and
+  `app.stop`. A reload's answer is said in the echo area with its time.
+- **The buffer, `*flutter: PACKAGE*`** (Q5), internal and read-only, is made at the start and not
+  shown. `C-c f l` shows it, and so does an error, in another window, never selecting it: a run
+  that does not start or ends in failure, a failed reload or restart, and the first error the app
+  logs since the start or the last reload, so that a stream of errors does not bring back a window
+  the person closed.
+- **It holds** the tool's words, the app's logs, and errors in the error face, cleaned and capped
+  as `M-&`'s output is (the last 8 MiB). `RET` on a place under the root, such as
+  `package:app/main.dart:34:12` or a `file:` one, opens it; `n` and `p` go by such places. `r` and
+  `R` reload and restart there, and `q` closes the window, never the app.
+- **The pane header** of the project's Dart buffers says the run's state: `flutter: building`,
+  `flutter: iPhone 16`, `flutter: reload failed`.
+- **One run a project root,** at most 4 in all. A worktree is its own root.
+- **Its end:** `app.stop`, then after 5 s `SIGTERM` to the group, and `SIGKILL` 5 s later. It is
+  named by `C-x C-c`, `oso-restart` and `oso dev`'s handoff as an `M-&` is, and cannot be carried,
+  as it is on pipes. If oso dies, its input closes, and the tool shuts down.
+
+### Keys (Q4)
+
+A menu, *Flutter*, on `C-c f`, which is free. As jejeje's, it is unbound and its commands hidden
+until there is something to run: a trusted project with a `pubspec.yaml` was visited.
+
+| Key | Command | Key | Command |
+|---|---|---|---|
+| `f` | `flutter-run` | `t` | `flutter-test-file` |
+| `r` | `flutter-hot-reload` | `p` | `flutter-test-at-point` |
+| `R` | `flutter-hot-restart` | `T` | `flutter-test-project` |
+| `k` | `flutter-quit` | `a` | `flutter-test-again` |
+| `l` | `flutter-show-log` | `v` | `flutter-show-tests` |
+| `s` | `flutter-toggle-reload-on-save` | `d` | `flutter-select-device` |
+| `g` | `flutter-pub-get` | | |
+
+`flutter-forget` (below) is `M-x` only.
+
+### Reload on save (Q6, Q7)
+
+- **`[flutter] reload-on-save`,** on by default, acts only while an app runs in debug mode. After
+  the person's save of a `.dart` file of the run's package is written, oso sends `app.restart` with
+  `reason: "save"` and `debounce: true`, so saving many files reloads once.
+- **An agent's save through oso** holds it: `waits: reload`, a new kind `Start::HotReload`,
+  `Runs::Program`. A file changed on disk, as a session's own edits are, reloads nothing: `C-c f r`
+  does.
+
+### Devices and emulators (Q8)
+
+- **`flutter-select-device`** completes over the devices, then the emulators not running, each with
+  its platform. It opens at once with the last list, and rows come as they are found. An emulator
+  chosen is started, and becomes the device once it is up.
+- **It asks `flutter daemon`,** started by the first choice, and stopped after 10 minutes with no
+  question, at quitting and at untrusting. It is `flutter run --machine`'s protocol, so one module
+  reads both.
+- **A run's device** is the one kept for the package, else `[flutter] device`, else the only one
+  there is. With several, or when the one named is not there, the choice opens.
+
+### What is kept for each project (Q8)
+
+- **The settings** are `[flutter]`'s `sdk`, `device`, `reload-on-save` and `env`, in the person's
+  configuration.
+- **oso keeps two things itself:** the device last chosen (its id and name) and the extra arguments
+  last given, for each package.
+- **Where:** `flutter/projects` in oso's per-user state directory, never in the project. An entry
+  goes by the main repository's root and the package's path in it, so a repository's worktrees
+  share it.
+- **How,** as the completion popup's history ([ADR 0295](0295-completion-history.md), The file):
+  private (`0600`, in a private directory), JSON a line under a version line, read and replaced
+  whole on a thread of its own, merged under a lock, and left alone if it cannot be read. It is
+  read at the first Flutter command, never at a start or at opening a project. At most 200
+  packages, the least recently used dropped first, 4 KiB of arguments each, 1 MiB in all.
+- **Not kept:** arguments with a `--dart-define` that gives a value, as it may be a key, or into
+  which a secret was yanked. They last until oso quits, and the echo area says `Arguments not
+  kept: they may hold a secret`. `--dart-define-from-file` holds only a path, and is kept.
+- **Read back as data:** arguments go to `flutter` as separate words, never to a shell, and only
+  for a trusted project, at the person's command.
+- **Agents** never open, change or save the file, as ADR 0295's: planted arguments would run.
+- **Cleared by `M-x flutter-forget`,** `Person`: the selected buffer's package, or with `C-u` every
+  one, from memory and the file, and for other running instances too. The file keeps when each was
+  cleared, as ADR 0295's does.
+
+### Tests
+
+- **`flutter test --machine`** in the package's directory, with a file, `FILE?line=N`, or nothing.
+  At point, `N` is the nearest line above that starts with `test(`, `testWidgets(` or `group(`.
+  With a Dart SDK alone, `dart test --reporter json`.
+- **`*flutter test: PACKAGE*`** shows the counts as they change, then each failure: its name, its
+  message, and its place. Passed tests are only counted. `RET` goes to the first frame of the trace
+  under the root, else to the test; `n` and `p` go by failures, `a` runs again. The echo area says
+  the end: `✓ 42 passed` or `3 of 42 failed`. Like a run's buffer, it is shown at the first
+  failure or by `C-c f v`, not at the start.
+- One run of tests a project; a new one stops the old. `integration_test/` files run on the chosen
+  device.
+
+### Safety
+
+- **Every command here is `Person`:** each starts a process or asks a running one to run the
+  project's code. No agent tool reaches them.
+- **The processes** go through `oso_platform::process`, each in a group of its own, its arguments
+  out of the log (`--dart-define` may hold a key), with the base variables and: `FLUTTER_ROOT`,
+  `PUB_CACHE`, `PUB_HOSTED_URL`, `FLUTTER_STORAGE_BASE_URL`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`,
+  `JAVA_HOME`, `GRADLE_USER_HOME`, `CHROME_EXECUTABLE`, `DEVELOPER_DIR`, `GEM_HOME`, `GEM_PATH`,
+  `SSH_AUTH_SOCK`, and the names of `[flutter] env`.
+- **What they write is outside text:** a line at most 4 MiB, JSON 128 deep, 16 pieces waiting,
+  controls and bidi characters written out. A line that is no array in brackets is the tool's
+  words, never a message.
+- **Neither buffer reaches oso's log or the disk.** What agents may read is below.
+- **A place is opened** only when it is under the root or the SDK, as text to visit.
+- **`flutter-pub-get`,** and the resolving that runs and tests do, reach the network, by the
+  person's command. Opening a project resolves nothing.
+- **Unix first.** On Windows the server runs, as `dart.exe` is a program; `flutter.bat` is not
+  started (ADR 0138, Windows), and the commands say so.
+
+### What agents may read (Q9)
+
+- **Agents read `*flutter: PACKAGE*` and `*flutter test: PACKAGE*`** as any buffer, by `text`, the
+  state and pictures. A session can then see why a build, a reload or a test failed. They still
+  run none of the commands.
+- **The secret check applies, and does little here.** oso judges a buffer by its file's name and by
+  what was yanked into it ([ADR 0044](0044-control-socket-trust-and-secret-buffers.md)); it never
+  looks for secrets in text. These buffers have no file, so the check passes them, whatever the app
+  prints.
+- **So the buffer is withheld from agents, whole and for as long as it lives,** when oso has a
+  reason to expect a secret: the run's or the test's arguments give a `--dart-define` a value, name
+  a file whose name may hold secrets (`--dart-define-from-file=.env`), or had a secret yanked in.
+  The pane header then says `private`.
+- **oso never writes there** the arguments, nor the debugger's addresses (`app.debugPort`,
+  `app.devTools`, `app.dtd`). In any line, a loopback address keeps its host and port and loses its
+  path, where the debugger's token is.
+- **No guess at tokens by their shape:** it would miss most, and look like a promise.
+
+### Where the code goes
+
+No new crate, crate edge or layer. `oso-core`: the mode, `indent::dart`, `sexp::Table::Dart`,
+`editor::FlutterRequest`, `Start::{Format, HotReload}`. `oso-syntax`: the grammar and two queries.
+`oso-lsp`: nothing expected. The tip crate: `app/flutter/` (`find`, `wire`, `run`, `devices`,
+`tests`, `kept`), `commands/flutter.rs`, `bindings/flutter.rs`, `config/flutter.rs`, and
+`app/servers/format.rs` for saves.
+
+## What is gated
+
+| Gate | What | Step |
+|---|---|---|
+| New dependency | `tree-sitter-dart = "=0.3.0"`: `Cargo.toml`, `Cargo.lock`, `deny.toml` | 2 |
+| Process spawning | The SDK finder and the server; `flutter daemon`, `run`, `test`, `pub get` | 4, 6, 7, 9 |
+| Trust model | A program outside the project, found by a link inside it; `security.md` | 4 |
+| What a save starts | Format on save, reload on save | 5, 8 |
+| File writing | `flutter/projects` in the state directory; the list of files agents never open | 6 |
+| The agent channel | A run's log and test results are readable; `security.md` | 7, 9 |
+| Protected files | `guardrails/public-api/*` (1 to 9); `crates/oso/tests/` (4 to 9); `crates/oso/Cargo.toml` and `Justfile` for `fake-flutter` (6) | |
+| Perhaps `packaging/` | A run on a physical iPhone drives Xcode by Apple events, in oso's name: whether the app needs a usage text or an entitlement is to be tried in step 7 | 7 |
+
+## Steps
+
+Each is one pull request, with its docs. Sizes are lines added, tests and docs included, guessed
+from the same steps of ADR 0192, 0215, 0191 and 0261.
+
+| # | What | Size | Tests |
+|---|---|---|---|
+| 1 | The mode, sexp table, heads by line, comments, pairs, `[modes.dart]` | 500 | Unit: names, shebang, motion, comments |
+| 2 | The grammar and both queries, fences. The dependency in a commit of its own, after the author sees the exact `Cargo.toml` and `Cargo.lock` diff, `cargo deny`, `cargo audit` and the size | 700 | Unit: captures, definitions, fences; property and crafted texts (`$`+`{`, `'''`, `a<b>/*`); `syntax_perf` numbers |
+| 3 | Indentation | 2,000 | Unit: tables of formatted Dart, the fixed-point test; one flow for `TAB` and `RET` |
+| 4 | The SDK finder, `[flutter] sdk`, the `dart` server entry | 1,000 | Unit: each place, bad links, worktrees; one flow with the fake server behind a `.fvm` link |
+| 5 | Format on save | 1,200 | Unit: the order with the cleanup, undo, time out, edit meanwhile, agent's mark; flows: formats and saves, a slow server, `waits: format` |
+| 6 | The protocol, `fake-flutter`, `flutter daemon`, devices and emulators, what is kept, `flutter-forget` | 2,500 | Unit: lines, bounds, bad JSON, the kept file, its merge and clear, arguments not kept; property tests of the reader; flows: a choice kept over a restart, and forgotten |
+| 7 | `flutter-run`, its buffer and places, the menu, reload, restart, quit, `pub get`, quitting oso | 2,200 | Unit: states, stops, places, when it is shown, withheld and addresses cut; flows: run, reload, a failed reload shows the buffer, an agent reads it and not a `--dart-define` run's, quit, `C-x C-c` |
+| 8 | Reload on save | 500 | Unit: which saves; flows: a save reloads once, an agent's waits |
+| 9 | Tests: file, project, at point, again, and the jump | 1,600 | Unit: the reporter's events, frames, the line at point; flows: a failure and `RET`, a new run stops the old |
+
+- **Order:** 1 first; then 2, 3 and 4 side by side; 5 and 6 after 4; 7 after 6; 8 and 9 after 7.
+  Dart is good to write in after 4.
+- **Every step with a flow needs the window slot.** 1 and 2 need none but a look at the app.
+- **Flows use `fake-flutter`,** a dev-only program as `fake-je` is. No test runs a real SDK. Steps
+  4, 7 and 9 are tried once by hand with the author's SDK, with their leave.
+
+## Questions, answered
+
+Each by the author, 2026-12-23, through the coordinator.
+
+| Question | Chosen |
+|---|---|
+| Q1: which SDK? | The setting, the `.fvm` link (only into the version manager's `versions` directory, its owner and permissions checked), `PATH`, then the version manager's default |
+| Q2: what does a save do while it formats? | It waits up to 1 s, then writes the text formatted or as it is; amends ADR 0192 |
+| Q3: where is format on save on? | For Dart by default: `[save] format = ["dart"]` |
+| Q4: the keys? | The menu on `C-c f`, with `k` to quit the app |
+| Q5: where does a run's output show? | In `*flutter: PACKAGE*`, shown only on an error or by `C-c f l` |
+| Q6: reload on save by default? | On, while an app runs |
+| Q7: do a session's edits on disk reload? | No: `C-c f r` |
+| Q8: names and memory of settings? | `[flutter]` as proposed; the chosen device and the extra arguments are also kept on disk for each project |
+| Q9: may agents read a run's log and test results? | Yes, as `text` reads a buffer |
+| Q10: the dependency? | `tree-sitter-dart =0.3.0`; `cargo deny`, `cargo audit`, the size and the exact diff in its pull request |
+
+Not chosen: `PATH` alone, or a link leading anywhere (Q1); a second write after formatting (Q2); a
+key in Dart buffers only (Q4); the log in a window from the start, or in a float (Q5); a reload for
+every change on disk (Q7); memory until oso quits (Q8); both buffers withheld (Q9).
+
+## Changes to accepted ADRs
+
+Each passage stays in its ADR as written; what holds now follows it. The status of each ADR named
+gains `amended by 0343`.
+
+- [ADR 0192](0192-c-c-plus-plus-ruby-and-bash.md), Q14, "a save never waits on a server": the
+  person's save in a mode of `[save] format` waits at most 1 s, and is written whatever comes.
+- [ADR 0138](0138-language-servers.md): the table gains `dart`; "The program must stay inside the
+  root" has one exception, the link to an SDK.
+- [ADR 0118](0118-what-an-agents-open-or-save-starts.md): two more kinds, `format` and
+  `hot-reload`.
+- [ADR 0216](0216-reindent-on-save.md): no reindent on save where the server formatted.
+- [ADR 0111](0111-tree-sitter-highlighting.md), [ADR 0115](0115-indentation.md) and
+  [ADR 0190](0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md): Dart's grammar,
+  indentation, sexp table and heads.
+
+`security.md` says that formatting is "never run by a save", and that a program inside a project
+must lie under its root. Steps 5 and 4 change those lines; steps 6, 7 and 9 add what is kept on
+disk and what agents read. `M-&`'s buffers stay withheld (ADR 0261).
+
+## Consequences
+
+- Dart files are in colour, indented and served in trusted projects. An app reloads on a save,
+  with errors a key away from their place.
+- Format on save comes to every server that formats, for whoever lists its mode.
+- A save in Dart can be up to 1 s late when the server is busy, as while it first reads a project.
+- A new file's first save is not formatted, as the server wants the file on disk.
+- oso follows a protocol of Flutter's tool. It has grown by additions and carries a version; a
+  break would stop part 3, not the editor.
+- One more grammar's C runs on untrusted files, from one maintainer.
+- A run ends when oso restarts.
+- **A token an app or a test prints is there for agents to read,** and so may reach a model's
+  provider. What oso withholds covers the secrets it is told of on the command line, not what the
+  app reads or receives by itself. An app that logs its requests is the likely case.
+- **What an app prints is outside text that an agent may read:** a server's answer in a log can try
+  to instruct it, as a web page can. The agent's own permission rules are what holds there.
+- A device's name and id and a run's arguments are on disk in clear text, for this user alone.
+- Later: debugging, DevTools, widget outlines, profile and release runs, coverage, snippets.
+
+## Alternatives considered
+
+- **`flutter run` in a terminal, with keys sent to it:** nothing to parse and every key of the
+  tool, but whether a reload worked would be read from prose, and a key could reach a question the
+  tool asks.
+- **The debug adapter (`flutter debug-adapter`):** the way to breakpoints, but oso has no debugger,
+  and it would be a second protocol for the same reload.
+- **`flutter devices --machine` for each choice:** no daemon to keep, but the tool starts anew each
+  time, and it neither lists nor starts emulators.
+- **`dart format` as a process on save:** a second formatter beside the server, a start for each
+  save, and one more program.
+- **Running through the version manager** (`fvm flutter …`): it finds the version itself, but may
+  ask or install, and sits between oso and the process it must stop.
+- **Keeping the device and arguments in the project:** it would be shared by worktrees and by
+  commits, and a repository could then choose what a run is given.
+- **Two ADRs, Dart and Flutter:** the SDK finder and the save's order serve both.
