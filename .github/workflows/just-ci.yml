@@ -46,28 +46,9 @@ jobs:
         with:
           # Only main writes the cache, so a branch cannot poison it.
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The self-hosted Mac keeps its build between jobs instead, outside the workspace, which
-      # checkout cleans: branches (the pr folder) and main each have their own, so main never
-      # builds on what a branch left (ADR 0166). Each runner has its own folder, named as the
-      # runner, and its hooks clean only that one. git clean removes only the link.
-      - name: Keep the build on the runner
-        if: runner.environment == 'self-hosted'
-        env:
-          KIND: ${{ github.ref == 'refs/heads/main' && 'main' || 'pr' }}
-          JOB: ${{ github.job }}
-          # So that A-Z below means ASCII letters only.
-          LC_ALL: C
-        run: |
-          # The hooks refuse the same names; pr and main were the folders of a single runner.
-          case "$RUNNER_NAME" in
-            '' | . | .. | pr | main | *[!A-Za-z0-9._-]*)
-              echo "error: the runner's name cannot name a build folder: '$RUNNER_NAME'"
-              exit 1 ;;
-          esac
-          dir="$HOME/ci-target/$RUNNER_NAME/$KIND/$JOB"
-          mkdir -p "$dir"
-          rm -rf target
-          ln -s "$dir" target
+      # The self-hosted Mac keeps its build between jobs instead (.github/actions).
+      - if: runner.environment == 'self-hosted'
+        uses: $/.github/actions/keep-build
       # just from the cache or its release through the API, checked (.github/actions).
       - uses: $/.github/actions/install-just
       # Zig and libghostty-vt's tarballs for oso-term's build script (ADR 0120); Windows
@@ -107,14 +88,34 @@ jobs:
       - name: Public API on macOS
         if: runner.os == 'macOS'
         run: just public-api-macos-check
-      # The macOS release binary has oso's own window layer, with dev-only code of its own, so
-      # it is searched here too, as the release-safety job searches Linux's (ADR 0016,
-      # ADR 0070).
-      - name: Release safety on macOS
-        if: runner.os == 'macOS'
-        run: just release-safety
       # Warns, and does not fail. The budget is 30 s on the author's Mac, and
       # this runner takes twice as long: 7.6 to 9.4 s against 4.6 s (ADR 0050).
       - name: Test time budget
         if: runner.os == 'Linux'
         run: just test-time 60
+
+  # The macOS release binary has oso's own window layer, with dev-only code of its own, so it is
+  # searched too, as ci.yml's release-safety searches Linux's (ADR 0016, ADR 0070). It was a step
+  # of the job above until its two release builds, minutes each with LTO, took the two together
+  # past 30 minutes. It does not wait for that job to pass: each says what it found.
+  release-safety:
+    name: release-safety (macos)
+    if: contains(fromJSON(inputs.systems), 'macos')
+    # The runner of `just ci (macos)`, which runs one job at a time, so the two share its build.
+    runs-on: ${{ vars.OSO_MACOS_RUNNER || fromJSON('["self-hosted", "macOS", "ARM64", "oso-ci"]') }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2.9.3
+        if: runner.environment == 'github-hosted'
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - if: runner.environment == 'self-hosted'
+        uses: $/.github/actions/keep-build
+      - uses: $/.github/actions/install-just
+      - uses: $/.github/actions/install-zig
+      - uses: $/.github/actions/fetch-ghostty-vt
+      - run: just release-safety

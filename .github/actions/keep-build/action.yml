@@ -1,0 +1,30 @@
+name: Keep the build on the runner
+description: >-
+  Links target to a folder outside the workspace, which checkout cleans, so that the self-hosted
+  Mac keeps its build between jobs. Branches (the pr folder) and main each have their own, so main
+  never builds on what a branch left (ADR 0166). Each runner has its own folder, named as the
+  runner, and its hooks clean only that one (docs/dev/ci-runner.md). git clean removes only the
+  link.
+
+runs:
+  using: composite
+  steps:
+    - name: Link target to the kept build
+      shell: bash
+      env:
+        KIND: ${{ github.ref == 'refs/heads/main' && 'main' || 'pr' }}
+        # So that A-Z below means ASCII letters only.
+        LC_ALL: C
+      run: |
+        # The hooks refuse the same names; pr and main were the folders of a single runner.
+        case "$RUNNER_NAME" in
+          '' | . | .. | pr | main | *[!A-Za-z0-9._-]*)
+            echo "error: the runner's name cannot name a build folder: '$RUNNER_NAME'"
+            exit 1 ;;
+        esac
+        # One folder for all of just-ci.yml's jobs, `ci` as it always was: a runner runs one job at
+        # a time, and a folder for each would build the same crates again and pass the hooks' cap.
+        dir="$HOME/ci-target/$RUNNER_NAME/$KIND/ci"
+        mkdir -p "$dir"
+        rm -rf target
+        ln -s "$dir" target
