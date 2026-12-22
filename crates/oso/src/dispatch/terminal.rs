@@ -156,8 +156,18 @@ impl Dispatcher {
     /// `describe-key` reading does, or input waits for `!` or an undo ([`holds_input`]). The
     /// app adds a composition.
     pub(crate) fn holds_the_mouse(&self, editor: &Editor) -> bool {
+        editor.isearch().is_some() || self.holds_the_mouse_but_for_isearch(editor)
+    }
+
+    /// Whether isearch alone holds the mouse, so that a click ends the search, as a key it does
+    /// not bind does, and then does what it would have (ADR 0183).
+    pub(crate) fn click_ends_isearch(&self, editor: &Editor) -> bool {
+        editor.isearch().is_some() && !self.holds_the_mouse_but_for_isearch(editor)
+    }
+
+    fn holds_the_mouse_but_for_isearch(&self, editor: &Editor) -> bool {
         editor.prompt().is_some()
-            || self.oso_busy(editor)
+            || self.busy_but_for_isearch(editor)
             || self.describing()
             || super::holds_input(editor)
     }
@@ -165,11 +175,14 @@ impl Dispatcher {
     /// Something of oso's is open that takes every key: a key sequence or a prefix argument in
     /// progress, the clipboard awaited, a menu, isearch, a jump or a query-replace.
     pub(super) fn oso_busy(&self, editor: &Editor) -> bool {
+        editor.isearch().is_some() || self.busy_but_for_isearch(editor)
+    }
+
+    fn busy_but_for_isearch(&self, editor: &Editor) -> bool {
         !self.resolver.pending().is_empty()
             || self.prefix.is_some()
             || self.waiting.is_some()
             || self.menus.is_open()
-            || editor.isearch().is_some()
             || editor.jump().is_some()
             || editor.replace().is_some()
     }

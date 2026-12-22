@@ -39,6 +39,22 @@ pub const COMMANDS: &[Command] = &[
         run: query_replace_regexp,
         state: None,
     },
+    Command {
+        name: "isearch-query-replace",
+        doc: "Replace the search's string, asking at each match.\n\nIn isearch: ends the search, with its string in the history, and reads only the replacement. The match the search was at is the first asked about, and then all goes as in `query-replace`, with the search's case, as `M-c` left it. In a regexp's search the string is a regexp, and otherwise literal: migemo's kana are not replaced. With no string yet, both are read.",
+        args: ArgSpec::ReplaceSearched { regexp: false },
+        reach: Reach::Person,
+        run: isearch_query_replace,
+        state: None,
+    },
+    Command {
+        name: "isearch-query-replace-regexp",
+        doc: "Replace the matches of the search's string as a regexp, asking at each.\n\nAs `isearch-query-replace`, with the string taken as a regexp whatever the search was. One that does not compile says why, and the search goes on.",
+        args: ArgSpec::ReplaceSearched { regexp: true },
+        reach: Reach::Person,
+        run: isearch_query_replace,
+        state: None,
+    },
     answer!(
         "replace-this",
         "Replace this match, and go to the next.",
@@ -130,6 +146,20 @@ fn query_replace_regexp(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> 
     refuse_secret(ctx.editor, ctx.answer_secret())?;
     ctx.editor
         .replace_begin(from, to, true)
+        .map_err(|refused| CommandError::new(refused.to_string()))?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+/// Begins replacing the string a search left (ADR 0082). An error with no search, whose prompt
+/// then never read a replacement.
+fn isearch_query_replace(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let (_, to) = ctx
+        .replace_pair()
+        .ok_or_else(|| CommandError::new("No search under way"))?;
+    refuse_secret(ctx.editor, ctx.answer_secret())?;
+    ctx.editor
+        .replace_begin_searched(to)
         .map_err(|refused| CommandError::new(refused.to_string()))?;
     ctx.request_redraw();
     Ok(())

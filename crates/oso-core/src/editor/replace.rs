@@ -27,6 +27,7 @@ use crate::window::{Screen, WindowId};
 
 mod all;
 mod answers;
+mod searched;
 mod state;
 
 pub use state::{Replace, ReplaceAnswer};
@@ -66,6 +67,8 @@ pub(super) struct Replacing {
     last: [Option<(String, String)>; 2],
     /// The regexp its prompt last compiled, and its pattern, for the session to take.
     checked: Option<(String, search::Regexp)>,
+    /// What isearch's `M-%` left for the session its prompt begins.
+    searched: Option<searched::Searched>,
     /// A time for each slice of `!` other than `SLICE_TIME`, for the tests of a slice out of
     /// time.
     #[cfg(test)]
@@ -140,10 +143,23 @@ impl Editor {
         } else {
             (from.to_owned(), to.to_owned())
         };
-        let (needle, case_sensitive) = self.replace_needle(&from, regexp)?;
-        self.isearch_abandon();
+        let needle = self.replace_needle(&from, regexp)?;
+        self.replace_start((from, to), regexp, needle, false)
+    }
+
+    /// Begins the session [`Editor::replace_begin`] checked, of `needle`, case-sensitive if the
+    /// flag beside it says so. `around_secret` says `from` was typed around a buffer that may
+    /// hold secrets, also if none shows now.
+    fn replace_start(
+        &mut self,
+        (from, to): (String, String),
+        regexp: bool,
+        (needle, case_sensitive): (Needle, bool),
+        around_secret: bool,
+    ) -> Result<(), ReplaceError> {
+        self.isearch_leave();
         self.replace_end(false);
-        let around_secret = self.shows_secret();
+        let around_secret = around_secret || self.shows_secret();
         if !around_secret {
             self.replacing.last[usize::from(regexp)] = Some((from.clone(), to.clone()));
         }

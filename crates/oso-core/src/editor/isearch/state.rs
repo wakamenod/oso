@@ -217,7 +217,12 @@ impl Isearch {
 
     /// Whether case matters: smart case, turned around by `M-c`.
     pub fn case_sensitive(&self) -> bool {
-        let smart = if self.regexp {
+        self.case_sensitive_as(self.regexp)
+    }
+
+    /// Whether case matters with the string taken as a regexp, or as a literal string.
+    pub(in crate::editor) fn case_sensitive_as(&self, regexp: bool) -> bool {
+        let smart = if regexp {
             search::regexp_smart_case(&self.string)
         } else {
             search::smart_case(&self.string)

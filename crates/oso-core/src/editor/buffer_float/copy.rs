@@ -67,7 +67,7 @@ impl Editor {
     ) {
         if self.windows[index].buffer() != buffer {
             // A search keeps to the buffer it began in (ADR 0082).
-            self.isearch_abandon();
+            self.isearch_leave();
             self.replace_abandon();
             let _ = self.windows[index].show(buffer);
         }

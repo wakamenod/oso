@@ -1,6 +1,6 @@
 # 0113. query-replace, keyboard macros and whitespace cleanup on save
 
-- Status: Accepted, amended by 0115 and 0119; "Whitespace cleanup of the whole buffer, as amended" (2026-12-03)
+- Status: Accepted, amended by 0115, 0119 and 0082 (`M-%` in isearch, 2026-12-22); "Whitespace cleanup of the whole buffer, as amended" (2026-12-03)
 - Date: 2026-11-12
 
 ## Context

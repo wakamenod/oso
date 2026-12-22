@@ -119,7 +119,7 @@ pub fn map(
             Err(format!("{name} reads its branch from the keyboard"))
         }
         // query-replace asks at each match, from keys (ADR 0113).
-        (ArgSpec::Replace { .. }, _) => Err(format!(
+        (ArgSpec::Replace { .. } | ArgSpec::ReplaceSearched { .. }, _) => Err(format!(
             "{name} reads two strings, which only its prompts take, from keys"
         )),
         // A path read with completion opens or writes a file the person typed (ADR 0087), and

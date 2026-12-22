@@ -128,7 +128,7 @@ impl Editor {
         };
         let shown = self.prompts.is_empty() && self.window().buffer() == state.buffer;
         let Some(buffer) = self.buffer(state.buffer).filter(|_| shown) else {
-            self.isearch_abandon();
+            self.isearch_leave();
             return true;
         };
         let (revision, len, loading) = (

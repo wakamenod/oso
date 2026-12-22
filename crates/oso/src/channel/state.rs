@@ -485,6 +485,7 @@ pub fn commands<'a>(commands: impl Iterator<Item = &'a Command>) -> Value {
                     | ArgSpec::KillEntry { .. }
                     | ArgSpec::PastPrompt { .. }
                     | ArgSpec::Replace { .. }
+                    | ArgSpec::ReplaceSearched { .. }
                     | ArgSpec::BranchAndBaseOnPrefix { .. }
                     | ArgSpec::Key => "person",
                 },

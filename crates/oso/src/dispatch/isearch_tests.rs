@@ -57,6 +57,41 @@ fn a_key_isearch_does_not_bind_ends_it_and_runs() {
     send(&mut d, &mut editor, "C-g");
 }
 
+/// The strings searched for, the newest first.
+fn history(editor: &Editor) -> Vec<&str> {
+    editor
+        .histories()
+        .filter(|(name, _)| *name == "isearch")
+        .flat_map(|(_, strings)| strings)
+        .collect()
+}
+
+/// As in `emacs -Q` 32, where each of these but `C-u` ends the search first and puts its
+/// string in `search-ring`; `C-u` leaves it on there (`isearch-allow-prefix`), and a key
+/// after it ends it.
+#[test]
+fn every_key_that_moves_scrolls_or_opens_a_prompt_ends_the_search_and_keeps_its_string() {
+    let lines = "one alpha two\n".repeat(60);
+    let keys = "C-f C-b C-n C-p C-a C-e M-f M-b C-v M-v C-l M-< M-> C-SPC C-u <right> <left> \
+        <up> <down> S-<right> <home> <end> <next> <prior> M-x M-%";
+    for key in keys.split_whitespace().chain(["C-x b"]) {
+        let (mut d, mut editor) = at(&lines, &[0]);
+        send(&mut d, &mut editor, "C-s a l p h a");
+        drain(&mut editor);
+        assert_eq!(cursors(&editor), [9]);
+        assert!(history(&editor).is_empty());
+        send(&mut d, &mut editor, key);
+        assert!(editor.isearch().is_none(), "{key} ends it");
+        assert_eq!(history(&editor), ["alpha"], "{key}");
+    }
+    let (mut d, mut editor) = at(&lines, &[0]);
+    send(&mut d, &mut editor, "C-s a l p h a");
+    drain(&mut editor);
+    send(&mut d, &mut editor, "C-g");
+    assert!(editor.isearch().is_none());
+    assert!(history(&editor).is_empty(), "C-g keeps none");
+}
+
 #[test]
 fn c_r_searches_backward_and_del_steps_back() {
     let (mut d, mut editor) = at("ab ab ab\n", &[8]);
@@ -193,4 +228,19 @@ fn a_commit_goes_into_the_search_in_a_read_only_buffer_and_a_macro_replays_it() 
             .isearch()
             .is_some_and(|search| search.regexp() && !search.failing())
     );
+}
+
+#[test]
+fn a_click_ends_a_search_unless_something_else_holds_the_mouse_too() {
+    let (mut d, mut editor) = at("abc abc\n", &[0]);
+    assert!(!d.click_ends_isearch(&editor), "no search");
+    send(&mut d, &mut editor, "C-s b");
+    drain(&mut editor);
+    assert!(d.click_ends_isearch(&editor));
+    assert!(d.holds_the_mouse(&editor), "another button is dropped");
+    send(&mut d, &mut editor, "C-c");
+    assert!(!d.click_ends_isearch(&editor), "a key sequence");
+    send(&mut d, &mut editor, "C-g M-j");
+    assert!(editor.jump().is_some());
+    assert!(!d.click_ends_isearch(&editor), "labels over the matches");
 }
