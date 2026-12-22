@@ -6,7 +6,8 @@
   built (2026-12-13), 2b built (2026-12-13). Step 3 built (2026-12-13). Step 4 built
   (2026-12-13), with the author's answers of that day that a clean exit and a failed start wake
   no one (sections 1 and 2). "The default rule is `failure`, as amended" (2026-12-15). "An end
-  that went well under `failure`, as amended" (the author, 2026-12-20).
+  that went well under `failure`, as amended" (the author, 2026-12-20). Amended
+  by 0341 (a turn's end is a driver's common event, 2026-12-22, not built yet).
 - Date: 2026-12-13
 
 ## Context
