@@ -5,27 +5,35 @@
 //! Must not depend on: the host; only the frame's layout is read.
 
 use super::super::Editor;
-use crate::frame::{
-    COMPLETION_COLUMNS, CellRect, FLOAT_EDGE, LIST_COLUMNS, PROMPT_COLUMNS, TELL_COLUMNS,
-    WindowRegions,
-};
+use crate::frame::{CellRect, FLOAT_EDGE, PROMPT_COLUMNS, TELL_COLUMNS, WindowRegions};
 use crate::window::WindowId;
 
-/// The fewest rows of text a window gives an ask's float on it (ADR 0315): a prompt's with one
-/// row of label, unsqueezed, its padding, gap and answer's row. In fewer it goes on the editing
-/// area.
+/// The fewest rows of text a window gives a request's or a tell's float on it (ADR 0315): a
+/// prompt's with one row of label, unsqueezed, its padding, gap and answer's row. In fewer it goes
+/// on the editing area.
 const ASK_ROWS: usize = 5;
 
 impl Editor {
-    /// An ask's anchor: the selected tiled window's [`Self::whole_body`], while it has `least`
-    /// columns and [`FLOAT_EDGE`] a side, and [`ASK_ROWS`] rows; the editing area otherwise, or
-    /// the tiled area, over the browser area's pages, when the editing area is too narrow too.
+    /// The anchor of what the person's own command asks, whichever window is selected: the editing
+    /// area, while it has `least` columns and [`FLOAT_EDGE`] a side, and otherwise the tiled area,
+    /// over the browser area's pages.
     pub(super) fn ask_anchor(&self, least: usize) -> CellRect {
-        self.with_room(self.whole_body(), least)
+        let editing = self.editing_area();
+        if editing.columns >= least + 2 * FLOAT_EDGE {
+            editing
+        } else {
+            self.frame.tiled()
+        }
     }
 
-    /// A tell's or a card's anchor with no buffer float: an ask's window, but its text alone, and
-    /// above a composer that floats over it (ADR 0308), so that neither covers a draft, a
+    /// A request's anchor: the selected tiled window's [`Self::whole_body`], the window it is
+    /// about, while it has room for a prompt's float, or an ask's anchor.
+    pub(super) fn request_anchor(&self) -> CellRect {
+        self.with_room(self.whole_body(), PROMPT_COLUMNS)
+    }
+
+    /// A tell's or a card's anchor with no buffer float: a request's window, but its text alone,
+    /// and above a composer that floats over it (ADR 0308), so that neither covers a draft, a
     /// request's line or a dock, whether the composer or its conversation is selected.
     pub(super) fn tell_anchor(&self) -> CellRect {
         let whole = self.whole_body();
@@ -43,43 +51,12 @@ impl Editor {
     }
 
     /// `window` while it has `least` columns, [`FLOAT_EDGE`] a side and [`ASK_ROWS`] rows, or
-    /// the area an ask falls back to.
+    /// an ask's anchor.
     fn with_room(&self, window: CellRect, least: usize) -> CellRect {
         if window.columns >= least + 2 * FLOAT_EDGE && window.rows >= ASK_ROWS {
             window
         } else {
-            let editing = self.editing_area();
-            if editing.columns >= least + 2 * FLOAT_EDGE {
-                editing
-            } else {
-                self.frame.tiled()
-            }
-        }
-    }
-
-    /// A completion's anchor (ADR 0076, as amended): a list's, but for a selected window in the
-    /// editing area too narrow for its [`COMPLETION_COLUMNS`] and [`FLOAT_EDGE`] a side. Then it
-    /// is the window's rows over that many columns, or the editing area's where it has fewer,
-    /// centred on the window and moved in from the editing area's edges: the float goes past the
-    /// window's edges, and not over a page beside it or the frame's edge.
-    pub(super) fn completion_anchor(&self) -> CellRect {
-        let least = COMPLETION_COLUMNS + 2 * FLOAT_EDGE;
-        let window = self.whole_body();
-        let editing = self.editing_area();
-        let end = editing.column + editing.columns;
-        if window.columns >= least
-            || window.rows < ASK_ROWS
-            || window.column + window.columns > end
-            || editing.columns < LIST_COLUMNS + 2 * FLOAT_EDGE
-        {
-            return self.ask_anchor(LIST_COLUMNS);
-        }
-        let columns = least.min(editing.columns);
-        let centred = (window.column + window.columns / 2).saturating_sub(columns / 2);
-        CellRect {
-            column: centred.clamp(editing.column, end - columns),
-            columns,
-            ..window
+            self.ask_anchor(least)
         }
     }
 

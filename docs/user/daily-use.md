@@ -2584,7 +2584,7 @@ next match and the one before, `RET` stops there with the match selected, and `C
 to where you were. Its prompt reads on the echo row at the bottom of the frame, or [with
 toasts](#messages-as-toasts) in a card at the page's bottom, so the page stays live above it. So
 does any other prompt of one row you open while a page is selected, such as `M-g g`; a prompt
-with a list floats over the page, which stays still until it closes. A message takes the echo
+with a list opens at the left of the pages, which stay live. A message takes the echo
 row until your next key; as a toast, it leaves the prompt where it is.
 
 A zoom goes along Chromium's steps, from 25% to 500%, and the echo area says it: `Zoom 125%`.
@@ -2744,10 +2744,10 @@ when no more fit, the page you used least recently gives its window, and the ech
 The area holds pages only: `C-x b` or `C-x C-f` of a file there shows it at the left instead.
 `C-x 1` at the left keeps the area, and `C-x 1`, `C-x 2` and `C-x 3` in it act inside the area.
 Hidden pages stay in `C-x b` and `C-c w t`. Floats that show a buffer, such as the floating
-terminal, open at the left of the area, so the pages stay live under them. Prompts open over the
-window you are in, or at the left of the area when that window is too narrow for them. Completion
-opens over the window you are in too, past its edges when it is narrow. Over a page they open only
-when you are on that page, or when the left of the area is too narrow for them as well.
+terminal, open at the left of the area, so the pages stay live beside them. So do prompts,
+completion, menus and the list of keys after a prefix: they open in the middle of what is left of
+the area, whichever window you are in, and over a page only when there is too little room there. A
+question from a page opens over that page.
 
 Each space has its own area, and so does spaces off: going to another space shows that space's
 area as you left it, hidden or not, or none if it never had a page. Each keeps its own width,

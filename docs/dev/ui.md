@@ -92,7 +92,7 @@ top rows take clicks as any other row does
   its pixels (ADR 0298, PR 3): `[ui] pane_gap` points between cards and around the frame, 4
   points of padding inside each edge, and each window's cells on a grid of its own,
   `WindowRegions::origin`. The renderer draws a pane at the origin of the cells it starts in,
-  and every float at the origin its pane names, `Pane::origin`: its anchor's, the selected
+  and every float at the origin its pane names, `Pane::origin`: its anchor's, its own
   window's or, for the editing area, the top-left window's (`Editor::float_origin`, ADR 0315,
   step 11), and a float at point its cursor's (`Editor::selected_origin`). Clicks, the wheel,
   the IME and a page's view go through the same origins (`FrameLayout::cell_at`, `grid_of`). A
@@ -135,19 +135,15 @@ top rows take clicks as any other row does
   paper, 0.12 by default (ADR 0298). In use are the selected window, or the one beneath a
   prompt or a buffer float, and the windows of its card: a dock and its host (ADR 0170). Each
   face keeps one contrast tier under its floor; faded text and floats are not dimmed.
-- Prompts, completion and menus are placed on the selected window, its gutter and text, when
-  it has room for them: 44 columns for a prompt, 64 for a date or a menu, 2 a side, and 5 rows. Otherwise
-  they go on the editing area, the tiled area less the browser area, as buffer floats always
-  do, so they reach a page only when that page is the window they are about, or when the
-  editing area is too narrow for them as well and they take the whole tiled area (ADR 0315).
-  Completion needs 96 columns. On a window in the editing area too narrow for them it keeps the
-  window's rows, centred on it and past its edges, but not past the editing area's
-  (`Editor::float_anchor`, `FloatFamily::Completion`).
-  The window is taken with its docks and footer, and from a docked window it is the host: from a
-  session's composer these floats are placed on the whole conversation, as from the conversation
-  itself, however tall the draft is (ADR 0315, as amended).
-  A call's questions' float, a buffer float, is placed as a prompt is, on the session's window
-  beneath it (ADR 0310).
+- Prompts, completion, menus, the date prompt and the key list are centred on the editing area, the
+  tiled area less the browser area, whichever window is selected, as buffer floats are. So they
+  open in one place from every window, the Spaces pane and a session's composer among them, and
+  leave a page live. Where the editing area is too narrow, with fewer than 48 columns for a prompt
+  or 68 for the others, they take the whole tiled area (`Editor::float_anchor`, ADR 0315, "Asks on
+  the editing area, as amended").
+  A call's questions' float, and a prompt an agent or a page asks with, are placed on the window
+  they are about (`FloatFamily::Request`), its gutter and text with its docks and footer, while it
+  has 48 columns and 5 rows: from a composer, on the whole conversation (ADR 0310).
 - The wheel scrolls the window under the pointer without selecting it, its gutter and
   modeline included. Over a divider, the echo area or the margins it scrolls the selected
   window, over a prompt's float the window under it, and over a float that shows a buffer,

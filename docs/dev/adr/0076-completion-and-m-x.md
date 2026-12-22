@@ -416,8 +416,9 @@ What holds now:
 - **At least 96 columns wide,** or what its anchor leaves, 2 a side: a command's name, its key and
   most of its summary. 62% reaches that at 155 columns, which is what a window 1400 points
   wide has with a cell 9 points wide. In 100 to 154 columns the float is 96 columns.
-- **On a window too narrow for that,** it is centred on the window and goes past its edges, in
-  ADR 0315's placement, as amended.
+- **On a window too narrow for that,** it was centred on the window and went past its edges. Since
+  2026-12-22 (the author, 2026-12-22) it is centred on the editing area, whichever window is
+  selected ([ADR 0315](0315-where-floats-appear-and-how-they-are-answered.md#asks-on-the-editing-area-as-amended)).
 
 The date prompt's calendar, menus and buffer floats at completion's place keep their sizes.
 

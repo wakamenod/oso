@@ -20,7 +20,10 @@
   Amended 2026-12-20 (the author's choice, from pictures): an edge with more keys, in "A list with more
   keys, as amended", below.
   Amended 2026-12-20: a request names its asker in every window, in "Where an asker has no room,
-  as amended", below
+  as amended", below.
+  Amended 2026-12-22 (the author, 2026-12-22): what the person's own command asks is placed on the
+  editing area, whichever window is selected, in "Asks on the editing area, as amended", below,
+  which replaces two amendments of 2026-12-19 for these floats
 - Date: 2026-12-13
 
 ## Context
@@ -627,6 +630,40 @@ What holds now:
   "The page in this window". The question that follows, before anything is sent, names the site.
 - **Public API:** `Editor::set_prompt_sites`, `Editor::prompt_sites_shown` and
   `Editor::prompt_source_chip` are new.
+
+## Asks on the editing area, as amended
+
+Amended on 2026-12-22 (the author, 2026-12-22). As first decided (question 1, a), what the person's
+own command asks was placed on the selected window. With the Spaces pane selected, that put
+completion at the frame's left edge, half over the pane and half over the conversation beside it.
+
+What holds now:
+
+- **Prompts, questions, drafts, dates, menus, completion and the key list** are centred across the
+  editing area, the tiled area less the browser area, whichever window is selected: a window of a
+  split, the Spaces pane, a session's composer, or a page. This is question 1's (b).
+- **Where the editing area is too narrow,** with fewer than 48 columns for a prompt or 68 for the
+  others, they take the tiled area, as before.
+- **Up and down as before:** their top is on the completion row (0241), now the editing area's, and
+  moves up when the float is short of room; menus are centred.
+- **From a selected page,** a float with a list opens beside the browser area, so the page stays live.
+  An ask of one row reads on the echo row or the page's ask line, as before (question 7, ADR 0323).
+- **Under cards** they are on the grid of the frame's top-left window, as views are (step 11).
+
+It replaces, for these floats, "Completion on a narrow window, as amended" whole; in "From a docked
+window, as amended", the first two points and what the last says of completion and the key list; and
+point 3 of "Over a page". The key list keeps completion's anchor.
+
+**Unchanged:** floats at point; a toast and the search card, on their window, and above the composer
+in a conversation; views; and requests. A request is a call's questions' float, a session's request
+line, or a prompt an agent or a page asks with, which stays on the window it is about, or on the
+conversation from its composer. A prompt with a list or a date is placed as the person's own,
+whoever asks.
+
+**The cost,** which the author accepted: in a frame split side by side, a float opens away from the
+window being typed in, over the middle windows. This was the reason against (b).
+
+No public API changes.
 
 ## Open questions
 

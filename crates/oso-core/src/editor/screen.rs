@@ -204,10 +204,10 @@ impl Editor {
         }
     }
 
-    /// The family the innermost prompt is placed as, if one is open (ADR 0315): a completion
-    /// for one that completes, a list for one that reads a date, an ask otherwise.
+    /// The family the innermost prompt is placed as, if one is open (ADR 0315): as
+    /// [`Self::family_of`] says.
     fn prompt_family(&self) -> Option<FloatFamily> {
-        self.prompts.last().map(family_of)
+        self.prompts.last().map(|prompt| self.family_of(prompt))
     }
 
     /// `grid` on the grid of [`Self::selected_region`] under cards, at
@@ -294,15 +294,20 @@ impl Editor {
     }
 }
 
-/// The family `prompt` is placed as (ADR 0315): a completion for one that completes, a list for
-/// one that reads a date, an ask otherwise.
-pub(super) fn family_of(prompt: &Prompt) -> FloatFamily {
-    if prompt.candidates().is_some() {
-        FloatFamily::Completion
-    } else if matches!(prompt.kind, Kind::Date { .. }) {
-        FloatFamily::List
-    } else {
-        FloatFamily::Ask
+impl Editor {
+    /// The family `prompt` is placed as (ADR 0315): a completion for one that completes, a list
+    /// for one that reads a date, a request for one an agent or a page asks with, an ask
+    /// otherwise.
+    pub(super) fn family_of(&self, prompt: &Prompt) -> FloatFamily {
+        if prompt.candidates().is_some() {
+            FloatFamily::Completion
+        } else if matches!(prompt.kind, Kind::Date { .. }) {
+            FloatFamily::List
+        } else if prompt.from_agent() || self.prompt_source(prompt.id).is_some() {
+            FloatFamily::Request
+        } else {
+            FloatFamily::Ask
+        }
     }
 }
 

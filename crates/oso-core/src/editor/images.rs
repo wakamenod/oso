@@ -11,7 +11,6 @@
 
 use super::Editor;
 use crate::buffer::{Buffer, BufferId, Mode};
-use crate::frame::FloatFamily;
 use crate::minibuffer::{self, Prompt, PromptId, PromptLayout};
 use crate::window::WindowId;
 
@@ -305,7 +304,7 @@ impl Editor {
     ) -> PromptLayout {
         let place = (0, prompt.low);
         minibuffer::layout_for(
-            self.float_anchor(FloatFamily::Ask),
+            self.float_anchor(self.family_of(prompt)),
             label,
             prompt.kind,
             message,
