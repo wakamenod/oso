@@ -1,6 +1,6 @@
 # 0192. C, C++, Ruby and Bash
 
-- Status: Accepted, amended by 0215
+- Status: Accepted, amended by 0215 and 0343 (a save may wait up to 1 s for its formatting)
 - Date: 2026-11-29
 
 ## Context

@@ -1,6 +1,6 @@
 # 0118. What an agent's open or save starts
 
-- Status: Accepted
+- Status: Accepted, amended by 0343 (two more kinds: format on save and hot reload)
 - Date: 2026-11-12
 
 ## Context
