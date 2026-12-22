@@ -1,5 +1,5 @@
-//! The rules of the languages of brackets and tags (ADR 0164), and Ruby's, C++'s and Bash's
-//! (ADR 0215), in 2 MiB files: `RET` at one cursor and at 1000, every line as `indent-region` asks,
+//! The rules of the languages of brackets and tags (ADR 0164), Ruby's, C++'s and Bash's
+//! (ADR 0215), and Dart's (ADR 0343), in 2 MiB files: `RET` at one cursor and at 1000, every line as `indent-region` asks,
 //! files with no anchor past their first line, and crafted nesting.
 //!
 //! Must not depend on: crate internals; it uses only the public API, and the timing helpers
@@ -22,6 +22,7 @@ const GO: &str = "func compute(items []Item) (int, error) {\n\ttotal := 0\n\tfor
 pub(super) const RUBY: &str = "class Solver < Base\n  attr_reader :items, :memo\n\n  def initialize(items)\n    @items = items\n    @memo = Hash.new { |h, k|\n      h[k] = k * 2\n    }\n  end\n\n  def solve(n)\n    return 0 if n.zero?\n    total = items\n              .select(&:even?)\n              .sum\n    case total\n    when 0 then nil\n    else\n      puts format(\"%d end\", total),\n           <<~EOS\n        done #{total}\n      EOS\n    end\n    total.times do |i|\n      memo[i] ||= i / 2 + %w[a b].size\n    end\n  end\nend\n\n";
 const CPP: &str = "namespace solve {\ntemplate <typename T>\nclass Grid : public Base\n{\npublic:\n  Grid(int w)\n    : w_(w)\n  {\n  }\n  int area() const {\n    return w_ * w_;\n  }\nprivate:\n  T w_;\n};\n}\n\nint\nmain(int argc, char** argv)\n{\n  /* a {\n   * comment */\n  std::vector<int> v = {1, 2,\n                        3};\n  for (int i = 0; i < argc; i++)\n    if (i % 2 == 0)\n      v.push_back(i);\n    else\n      v.pop_back();\n  auto f = [&](int x) {\n    return x * 2;\n  };\n  switch (argc) {\n  case 1:\n    std::cout << \"one {\"\n              << f(1);\n    break;\n  }\n  return 0;\n}\n\n";
 const BASH: &str = "build() {\n  local target=$1\n  if [ -z \"$target\" ]; then\n    echo \"no target {\" >&2\n    return 1\n  fi\n  for f in src/*.c; do\n    case \"$f\" in\n      *_test.c) continue ;;\n      *)\n        cc -c \"$f\" \\\n           -o \"${f%.c}.o\"\n        ;;\n    esac\n  done\n  find . -name '*.o' |\n    xargs ar rcs \"lib$target.a\"\n}\n\n";
+const DART: &str = "class Card extends StatelessWidget {\n  const Card({required this.items, super.key})\n    : assert(items != null),\n      total = 0;\n\n  @override\n  Widget build(BuildContext context) {\n    final names = items\n        .where((i) => i.value > 1)\n        .map((i) => '${i.name} {')\n        .toList();\n    final paint = Paint()\n      ..color = Colors.red\n      ..width =\n          one +\n          two;\n    switch (names.length) {\n      case 0:\n        return const Empty();\n      default:\n        break;\n    }\n    return Column(\n      children: [\n        if (wide) const Bar(),\n        for (final name in names)\n          Text(\n            name.isEmpty\n                ? 'none'\n                : name,\n          ),\n      ],\n    );\n  }\n}\n\n";
 const HTML_ITEM: &str = "    <section class=\"card\">\n      <h2>Title &amp; more</h2>\n      <img src=\"a.png\">\n      <ul>\n        <li>One</li>\n        <li><a href=\"#\">Two</a></li>\n      </ul>\n      <!-- a comment -->\n    </section>\n";
 
 fn two() -> Settings {
@@ -107,7 +108,7 @@ fn costs(label: &str, rules: Rules, settings: Settings, text: &str) {
 
 /// Crafted nesting past the depth kept, and a line of tags, in 2 MiB.
 fn crafted() {
-    let cases: [(&str, Rules, String); 10] = [
+    let cases: [(&str, Rules, String); 12] = [
         ("{ x 2 MiB", indent::css, "{\n".repeat(MB)),
         (
             "[ x 2 MiB",
@@ -130,6 +131,8 @@ fn crafted() {
             indent::bash,
             "if a; then\n".repeat(MB / 6),
         ),
+        ("Dart { x 2 MiB", indent::dart, "f() {\n".repeat(MB / 3)),
+        ("Dart = x 2 MiB", indent::dart, "a =\n".repeat(MB / 2)),
     ];
     for (label, rules, text) in cases {
         let rope = Rope::from(text.as_str());
@@ -212,7 +215,12 @@ fn crafted_lines() {
             format!("int x;\n{}", "R\"a(".repeat(16_000)),
         ),
     ];
-    time_lines(lines.into_iter().chain(crafted_bash_lines()));
+    time_lines(
+        lines
+            .into_iter()
+            .chain(crafted_bash_lines())
+            .chain(crafted_dart_lines()),
+    );
 }
 
 /// Bash's long lines: closers after 256 open frames, brackets, operators and heredocs.
@@ -242,6 +250,37 @@ fn crafted_bash_lines() -> [(&'static str, Rules, String); 5] {
             "Bash <<a 64 KiB",
             indent::bash,
             format!("x\n{}", "<<a ".repeat(16_000)),
+        ),
+    ]
+}
+
+/// Dart's long lines: brackets, types, conditionals, and values after 256 levels.
+fn crafted_dart_lines() -> [(&'static str, Rules, String); 5] {
+    [
+        (
+            "Dart ( 64 KiB",
+            indent::dart,
+            format!("x;\n{}", "(".repeat(64_000)),
+        ),
+        (
+            "Dart ): 64 KiB",
+            indent::dart,
+            format!("x;\n{}", "):".repeat(32_000)),
+        ),
+        (
+            "Dart a< ; 64 KiB",
+            indent::dart,
+            format!("x;\n{}", "a<b<c<d;".repeat(8_000)),
+        ),
+        (
+            "Dart = = 64 KiB",
+            indent::dart,
+            format!("{}{}", "a =\n".repeat(400), "a = ".repeat(16_000)),
+        ),
+        (
+            "Dart ? : 64 KiB",
+            indent::dart,
+            format!("{}{}", "a\n? b\n".repeat(200), "a ? b : c : ".repeat(5_300)),
         ),
     ]
 }
@@ -308,7 +347,9 @@ fn yaml_costs() {
 }
 
 pub(super) fn code_costs() {
-    println!("== Languages of brackets and tags (ADR 0164), and Ruby, C++ and Bash (ADR 0215)");
+    println!(
+        "== Languages of brackets and tags (ADR 0164), Ruby, C++ and Bash (ADR 0215), and Dart (ADR 0343)"
+    );
     yaml_costs();
     costs("CSS", indent::css, two(), &CSS.repeat(2 * MB / CSS.len()));
     costs("JSON", indent::json, two(), &json_file(2 * MB));
@@ -332,6 +373,12 @@ pub(super) fn code_costs() {
         indent::bash,
         two(),
         &BASH.repeat(2 * MB / BASH.len()),
+    );
+    costs(
+        "Dart",
+        indent::dart,
+        two(),
+        &DART.repeat(2 * MB / DART.len()),
     );
     crafted();
 }

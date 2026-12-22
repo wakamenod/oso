@@ -1599,7 +1599,7 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
 - `M-;` (`comment-dwim`) with the region shown comments its lines, or uncomments them if every
   line with text is commented. With none, on a line with code, it goes to the line's comment, or
   adds one a space after the code; on a blank line it indents as the mode's rules say (Markdown,
-  YAML, LaTeX, Swift and Dart keep the line's blanks) and starts a comment. `C-u M-;`
+  YAML, LaTeX and Swift keep the line's blanks) and starts a comment. `C-u M-;`
   kills the line's comment (`comment-kill`), and `M-3 M-;` the comments of three lines.
 - `C-x C-;` (`comment-line`) toggles the line, or N lines, and moves to the next; with the region
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always

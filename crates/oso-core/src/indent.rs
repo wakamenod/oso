@@ -10,11 +10,13 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, and in Ruby, C, C++ and Bash, a level more after an opener and
-//! one less before a closer, ADR 0164 and ADR 0215), and an existing line keeps its own.
+//! languages of brackets and tags, and in Ruby, C, C++, Bash and Dart, a level more after an
+//! opener and one less before a closer, ADR 0164, ADR 0215 and ADR 0343), and an existing line keeps its
+//! own.
 
 mod bash;
 mod c;
+mod dart;
 mod fundamental;
 mod markdown;
 mod nesting;
@@ -304,6 +306,13 @@ pub fn bash(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget
     pass::answers::<bash::Bash>(rope, settings, lines, budget)
 }
 
+/// The answers of Dart's rules for `lines`, as [`rust`] (ADR 0343), as `dart format` writes: a
+/// bracket's contents one level past its line, a statement that goes on two, by how tightly its
+/// operators bind, a cascade one, and a line inside a string kept.
+pub fn dart(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<dart::Dart>(rope, settings, lines, budget)
+}
+
 /// The answers of Org's rules for `lines` (ADR 0228): the column Org's `org-indent-line`
 /// gives each line from the elements around it, with `org-adapt-indentation` nil; headings,
 /// an item's first line and a src block's code keep theirs. Each section asked about is read
@@ -375,6 +384,8 @@ pub fn fundamental(
 mod bash_tests;
 #[cfg(test)]
 mod c_tests;
+#[cfg(test)]
+mod dart_tests;
 #[cfg(test)]
 mod every_mode;
 #[cfg(test)]

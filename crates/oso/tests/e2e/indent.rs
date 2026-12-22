@@ -2,7 +2,8 @@
 //! line and opens one between brackets, `TAB` reindents, `C-j` breaks with no indentation, a
 //! typed `}` goes under its opener, and a keyboard macro that types code replays with the same
 //! indentation; `C-M-\` reindents a region, `C-x TAB`'s arrows shift one as one undo step, and
-//! `M-m` goes past a line's indentation.
+//! `M-m` goes past a line's indentation. In a Dart file (ADR 0343), `RET`, `TAB` and a typed
+//! closer go by Dart's rules, at two spaces.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The rules and
 //! each command's cases have their own tests.
@@ -107,4 +108,31 @@ fn the_region_keys_and_m_m_indent_a_rust_file() {
         (cursor["row"].clone(), cursor["column"].clone()),
         (json!(1), json!(4))
     );
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn ret_tab_and_a_typed_closer_indent_a_dart_file() {
+    let scratch = Scratch::new("indent-dart");
+    let file = scratch.write("main.dart", b"void main() {}\n");
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+
+    // Between the braces, after an `=` and after the statement's end.
+    app.send_keys("C-e C-b RET");
+    app.send_keys("v a r SPC x SPC = RET 1 ; RET x");
+    assert_eq!(
+        rows(&mut app, 5),
+        json!(["void main() {", "  var x =", "      1;", "  x", "}"])
+    );
+
+    // A cascade's line goes one level in, wherever it was, and the next one with it.
+    app.send_keys("C-e C-j . . a TAB");
+    assert_eq!(rows(&mut app, 5)[4], "    ..a");
+    app.send_keys("C-e RET . . b ; TAB");
+    assert_eq!(rows(&mut app, 6)[5], "    ..b;");
+
+    // A typed closer first on its line goes under its opener's line.
+    app.send_keys("C-e C-j SPC SPC SPC SPC SPC }");
+    assert_eq!(rows(&mut app, 7)[6], "}");
 }

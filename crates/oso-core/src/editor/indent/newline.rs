@@ -347,8 +347,8 @@ fn closed<'a>(
 /// Where `RET` breaks the line at each of `cursors`, in order, in a buffer in `mode`: the
 /// spaces and tabs around it, no further than the cursors beside it, and whether it is between
 /// an opener and its closer, which Rust, TOML's arrays and the languages of ADR 0164 open a line
-/// between (Ruby's, C's and C++'s too, and Bash's `{}` and `()`, ADR 0215), in HTML and JSX a
-/// start tag and its end tag too.
+/// between (Ruby's, C's and C++'s too, and Bash's `{}` and `()`, ADR 0215; Dart's, ADR 0343), in HTML
+/// and JSX a start tag and its end tag too.
 pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
     let mut spots: Vec<Break> = Vec::with_capacity(cursors.len());
     for (index, &at) in cursors.iter().enumerate() {
@@ -384,7 +384,8 @@ pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
             | Mode::Go
             | Mode::Ruby
             | Mode::C
-            | Mode::Cpp => pair(&brackets),
+            | Mode::Cpp
+            | Mode::Dart => pair(&brackets),
             Mode::Bash => pair(&[(b'{', b'}'), (b'(', b')')]),
             Mode::JavaScript | Mode::Tsx => {
                 pair(&brackets) || tag_pair(rope, start, range.clone(), false)

@@ -1,7 +1,7 @@
 # 0343. Dart and Flutter
 
-- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Step 1 built
-  (2026-12-23).
+- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Steps 1
+  and 3 built (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -480,3 +480,49 @@ disk and what agents read. `M-&`'s buffers stay withheld (ADR 0261).
 - **Missed until step 2's tree finds them:** functions with a `=>` body, with their whole body on
   the head's line (`void a() {}`) or with a head over several lines, and those after an annotation
   on the same line or with a record as their return type.
+
+### Step 3: indentation
+
+- **`oso_core::indent::dart`** (public) replaces `indent::fundamental` in `Mode::Dart`, so the last
+  sentence of step 1's first point no longer holds. It is a lexer of its own over the shared pass
+  of ADR 0115, line by line and with no tree. `TAB`, `RET` (between brackets too), `C-M-\`, a
+  typed closer, `M-;` on a blank line and `[save] indent` use it.
+- **The target is `dart format` since language version 3.8.** 3.7 laid conditionals and the values
+  after `=` out otherwise. A level is `indent_size`; "two levels" below is the formatter's four
+  spaces.
+- **Brackets.** One that ends its line takes what it holds one level in. One that does not leaves a
+  block or list opened after it where its own line is: `f(() {`. A `{` or `[` that ends a line
+  after a `,` in a split parameter list opens the optional ones, which stay with the others. A `<`
+  is a bracket unless it has a space before it, after an operand.
+- **A statement that goes on is laid out by how tightly its operators bind.** Each bracket keeps
+  the levels open in its statement: a looser operator ends the tighter ones, the operands of one
+  sit together, and one inside another goes two levels further. After a `=`, `=>` or `name:` that
+  ends its line, the operands line up with the first one. `?` and `:` sit together, and what they
+  hold counts from past them. A `.` goes two levels in, a `..` one.
+- **Switches.** `case` one level in and its lines one more. In a switch expression, `||` patterns
+  sit together, and a body after `=>` goes one level past its pattern; a `when` goes two.
+- **Constructors and classes.** The `:` goes one level in, and later initializers line up with the
+  first, also after `}) :`. Clauses go two levels in, and their lists two more. A body's `{` goes
+  back to the first line whatever came between.
+- **Strings.** A line inside `'''` or `"""` keeps its indentation. The code in `${…}` is read as
+  code. A string after a string goes two levels in, but lines up after a `=` and where it is a
+  call's first string.
+- **Bounds:** 256 brackets and 256 levels are kept. The anchors are `}`, `@` and the words that
+  start a declaration, at column 0.
+- **Cost** (`text_perf`, 2 MiB): `RET` takes 4.8 µs at one cursor (p50), and 4.1 ms at most (p99) on
+  crafted text. At 1,000 cursors spread over the file, a command runs out of what it may read
+  (ADR 0115), and the last ones copy the line before; the Ruby and C++ samples stay inside it, as
+  their anchors are nearer each other than a Dart class's.
+- **Left to the person,** as a pass forward cannot tell them:
+  - an operand or a chain's first call split before a looser operator or a later line that starts
+    with `.` (`f(\n…\n)` then `.b()`); `dart format` moves the earlier lines in;
+  - a group split inside another operator's operand, and a `case` whose pattern is split before
+    its `when`;
+  - a comment before a `case` sits with the lines of the case above, and one before the first
+    `..` or `:` two levels in;
+  - a call's first string split over lines when another string comes later in the call.
+- **Checked** against formatted Dart from outside this repository, read as data: 12 of about 29,800
+  lines of an ordinary package would move: six in a `case` split before its `when`, two comments
+  before a `case`, and four lines inside block comments. The tests' Dart is written for them. There is no Dart in this repository for
+  `indent::fixed_point` to read, so the tables are the fixed point: each line is asked with the
+  others and alone.
