@@ -10,18 +10,18 @@
 use super::CellRect;
 
 /// What a float is, for where it goes (ADR 0315): each family is placed in the anchor the
-/// editor gives it. The selected window is its host for a docked one, as a session's composer.
+/// editor gives it. What the person's own command asks is on the editing area, the tiled area less
+/// the browser area, whichever window is selected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FloatFamily {
     /// What the person's own command reads in a field: a prompt, a question, a draft. It is
-    /// placed on the selected window while that has room for its 44 columns and 2 a side.
+    /// placed on the editing area, or the tiled area where that lacks its 44 columns and 2 a side.
     Ask,
-    /// What the person's own command reads from a list: a date, a menu. It is placed on the
-    /// selected window while that has room for its 64 columns and 2 a side.
+    /// What the person's own command reads from a list: a date, a menu. It is placed as an ask is,
+    /// with 64 columns.
     List,
-    /// What the person's own command reads with completion (ADR 0076, as amended). It is placed
-    /// as a list is, but on a window in the editing area too narrow for its 96 columns and 2 a
-    /// side, it is centred on the window and goes past its edges.
+    /// What the person's own command reads with completion (ADR 0076), and the key list after a
+    /// prefix. It is placed as a list is, 96 columns wide where the anchor has them.
     Completion,
     /// What the person's own command shows: a buffer float, a floating terminal.
     View,
@@ -30,9 +30,9 @@ pub enum FloatFamily {
     /// under it, or on the whole of it where that leaves fewer than a prompt's 44 columns.
     Picture,
     /// What someone else asks, once the person went to it: a native session's questions float
-    /// (ADR 0310, ADR 0315). It is placed on the window it is about, the one beneath it, while
-    /// that has room for a prompt's 44 columns and 2 a side, and 5 rows; on the editing area
-    /// otherwise.
+    /// (ADR 0310), or a prompt an agent or a page asks with (ADR 0315). It is placed on the window
+    /// it is about, the one beneath it or its host for a docked one, while that has room for a
+    /// prompt's 44 columns and 2 a side, and 5 rows; as an ask is otherwise.
     Request,
     /// What oso says: a message's toast (ADR 0301). It is placed on the float that holds the
     /// keys, or else on the selected window while that has room for its 30 columns and 2 a side.

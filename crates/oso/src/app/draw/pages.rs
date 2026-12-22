@@ -469,12 +469,11 @@ mod tests {
         assert_eq!(covers(&editor), [], "a wide floating terminal");
     }
 
-    /// A list asked on a page in the browser area wide enough for it goes on that page, as on
-    /// any window, and covers it until floats can be drawn over a live page (ADR 0315, rule 3);
-    /// an ask of one row reads on the echo row and covers nothing (Q7); asked on the window
-    /// beside it, neither does.
+    /// A list asked on a page in the browser area goes beside the area and covers nothing
+    /// (ADR 0315, as amended), and an ask of one row reads on the echo row (Q7). What the page
+    /// itself asks goes on it, and covers it until floats can be drawn over a live page.
     #[test]
-    fn a_list_on_a_selected_page_covers_it_and_an_ask_of_one_row_or_one_beside_it_does_not() {
+    fn nothing_the_person_asks_on_a_selected_page_covers_it_and_what_the_page_asks_does() {
         use oso_core::buffer::Buffer;
         use oso_core::minibuffer::Kind;
         let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", "fn main() {}\n"));
@@ -501,7 +500,7 @@ mod tests {
         editor.select_window(window);
         let list = Kind::Complete { history: "x" };
         editor.open_prompt("Open: ", list).unwrap();
-        assert_eq!(covers(&editor), [window], "a list on the page");
+        assert_eq!(covers(&editor), [], "a list, beside the page");
         editor.quit();
         editor
             .open_prompt("Ask: ", Kind::Text { history: None })
@@ -509,7 +508,7 @@ mod tests {
         assert!(editor.prompt_on_echo_row());
         assert_eq!(covers(&editor), [], "an ask on the echo row");
         // Nor on the page's ask line, under its chip, a message's chip over it or not
-        // (ADR 0323); a list there still does.
+        // (ADR 0323); nor a list.
         editor.set_toasts(true);
         assert!(editor.prompt_on_ask_line());
         assert_eq!(covers(&editor), [], "an ask on the ask line");
@@ -517,8 +516,13 @@ mod tests {
         assert_eq!(covers(&editor), [], "and a message");
         editor.quit();
         editor.open_prompt("Open: ", list).unwrap();
-        assert_eq!(covers(&editor), [window], "a list, under toasts");
+        assert_eq!(covers(&editor), [], "a list, under toasts");
         editor.set_toasts(false);
+        editor.quit();
+        let text = Kind::Text { history: None };
+        let asked = editor.open_prompt("Page x.test asks: ", text).unwrap();
+        editor.set_prompt_source(asked, "Page x.test", "Page x.test asks: ");
+        assert_eq!(covers(&editor), [window], "the page's own question");
         editor.quit();
         editor.select_window(tree);
         editor

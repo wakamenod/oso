@@ -163,7 +163,7 @@ fn a_float_on_the_editing_area_is_on_the_top_left_window_s_grid_and_inside_the_f
 }
 
 #[test]
-fn a_completion_past_its_cards_edges_stays_inside_the_frame() {
+fn a_completion_wider_than_its_window_stays_inside_the_frame() {
     let mut editor = three_cards(1600);
     let grid = PixelGrid::new(10.0, 20.0);
     for _ in 0..3 {
@@ -180,20 +180,22 @@ fn a_completion_past_its_cards_edges_stays_inside_the_frame() {
 }
 
 #[test]
-fn a_float_on_a_window_wide_enough_is_on_its_grid_and_a_view_on_the_top_left_s() {
-    // Wide enough for a list's 64 columns in the narrow windows.
+fn a_request_on_its_window_is_on_its_grid_and_an_ask_or_a_view_on_the_top_left_s() {
+    // Wide enough for a request's 44 columns in the narrow windows.
     let mut editor = three_cards(3000);
     let selected = editor.tiled_regions().origin();
     assert_ne!(selected, top_left(&editor));
+    for family in [FloatFamily::Request, FloatFamily::Tell, FloatFamily::Card] {
+        assert_eq!(editor.float_origin(family), selected, "{family:?}");
+    }
     for family in [
         FloatFamily::Ask,
         FloatFamily::List,
-        FloatFamily::Tell,
-        FloatFamily::Card,
+        FloatFamily::Completion,
+        FloatFamily::View,
     ] {
-        assert_eq!(editor.float_origin(family), selected, "{family:?}");
+        assert_eq!(editor.float_origin(family), top_left(&editor), "{family:?}");
     }
-    assert_eq!(editor.float_origin(FloatFamily::View), top_left(&editor));
     assert_eq!(editor.selected_origin(), selected);
     // A tell or a card inside the buffer float is on the float's grid, a view's.
     let id = editor.add_internal_buffer("*float*", Mode::Fundamental);
@@ -214,7 +216,7 @@ fn a_calls_questions_float_and_what_is_inside_it_are_on_a_requests_grid() {
     let place = FloatPlace::CompletionPlace { rows: 10 };
     editor.open_request_float(id, place).unwrap();
     assert_eq!(editor.buffer_float_family(), FloatFamily::Request);
-    // A request's anchor is an ask's: on the selected window, wide enough here.
+    // A request's anchor is the window it is about, wide enough here.
     assert_eq!(editor.float_origin(FloatFamily::Request), selected);
     for family in [FloatFamily::Tell, FloatFamily::Card] {
         assert_eq!(editor.float_origin(family), selected, "{family:?}");

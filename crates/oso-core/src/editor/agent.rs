@@ -228,9 +228,13 @@ impl Editor {
             no: None,
         };
         let depth = self.prompts.len() + 1;
+        let family = match from_agent {
+            true => FloatFamily::Request,
+            false => FloatFamily::Ask,
+        };
         let laid = |from_agent| {
             let label = prompt_label(question.to_owned(), kind, from_agent, depth);
-            minibuffer::layout(self.float_anchor(FloatFamily::Ask), &label, kind, None)
+            minibuffer::layout(self.float_anchor(family), &label, kind, None)
         };
         // The agent's float names it on a chip, or in its label where the chip has no room
         // (ADR 0315, as amended).

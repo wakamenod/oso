@@ -367,11 +367,12 @@ one layer:
 - `oso_core::frame` lays out a frame in whole cells: each window's status row
   (`WindowRegions::header`, its first row by default, its last under the modeline layout, ADR
   0300) and text area, and the echo area, none under toasts (ADR 0301). `frame::float_regions` places a float in its anchor, outside the
-  layout: `Editor::float_anchor` gives an ask, and a request such as a call's questions' float
-  ([ADR 0310](adr/0310-all-of-a-calls-questions-in-one-float.md)), the selected window's gutter
-  and text where it has room, and otherwise, as a view always, the editing area, the tiled area less the browser
-  area, or for an ask the tiled area when the editing area has no room either ([ADR 0315](adr/0315-where-floats-appear-and-how-they-are-answered.md));
-  completion's on a window too narrow for it is the window's rows, wider than the window. A prompt's
+  layout: `Editor::float_anchor` gives an ask,
+  and always a view, the editing area, the tiled area less the browser area, or an ask the tiled area
+  when the editing area has no room ([ADR 0315](adr/0315-where-floats-appear-and-how-they-are-answered.md));
+  a request such as a call's questions' float
+  ([ADR 0310](adr/0310-all-of-a-calls-questions-in-one-float.md)) has the gutter and text of the
+  window it is about where that has room. A prompt's
   float is centred across it with its top on the completion float's top row, and its window
   goes after the tiled ones and is the selected one while it is open
   ([ADR 0072](adr/0072-floating-windows-the-minibuffer-and-questions.md),

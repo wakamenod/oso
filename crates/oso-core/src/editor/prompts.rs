@@ -454,7 +454,7 @@ impl Editor {
             if let Some(layout) = self.echo_row_layout(prompt, message) {
                 return (layout, None);
             }
-            let anchor = self.float_anchor(super::screen::family_of(prompt));
+            let anchor = self.float_anchor(self.family_of(prompt));
             self.place_with_source(prompt, |label| match prompt.candidates() {
                 // A prompt that completes floats at the center (ADR 0076).
                 Some(candidates) => minibuffer::completion_layout(
