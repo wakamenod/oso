@@ -106,6 +106,10 @@ pub(super) fn builtin() -> Vec<Entry> {
                 program: "typescript-language-server",
                 args: &["--stdio"],
                 means: "the project's TypeScript is older than 7, whose tsc has no --lsp",
+                // A tsc on `PATH` from npm or Homebrew is `typescript/bin/tsc` (ADR 0138, as
+                // amended 2026-12-22).
+                in_package: "lib/tsserver.js",
+                means_in_package: "the tsc on PATH is TypeScript older than 7, which has no --lsp",
             }),
             in_project: vec![InProject {
                 program: "tsc",

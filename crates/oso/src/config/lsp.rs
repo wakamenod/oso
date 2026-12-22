@@ -146,7 +146,9 @@ pub struct InProject {
 /// While anything is at `file`'s name under the root, `program` is run with `args`: the
 /// project's in `node_modules/.bin`, else the one on `PATH`, once `file` passes the checks a
 /// program inside the project does; and nothing else of the entry, even when neither is found
-/// (ADR 0138, as amended 2026-12-22).
+/// (ADR 0138, as amended 2026-12-22). Likewise, when the entry's command, as found, is
+/// `<package>/bin/<name>` once links are followed and `<package>/<in_package>` is there,
+/// `program` on `PATH` runs in its place, or none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WhenThere {
     pub file: &'static str,
@@ -154,6 +156,10 @@ pub struct WhenThere {
     pub args: &'static [&'static str],
     /// What `file` there means, for a person.
     pub means: &'static str,
+    /// The file that tells the command's package, as `file` tells the project's.
+    pub in_package: &'static str,
+    /// What `in_package` there means, for a person, before the command's path.
+    pub means_in_package: &'static str,
 }
 
 /// Where a program is looked for after `PATH`.

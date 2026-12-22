@@ -46,6 +46,21 @@ fn the_built_in_table_needs_no_configuration() {
             "matcher": "CaseSensitive",
         }))
     );
+    let command = |mode| lsp.for_mode(mode).unwrap().command.clone();
+    assert_eq!(command(Mode::Latex), ["texlab"]);
+    assert_eq!(command(Mode::Swift), ["sourcekit-lsp"]);
+    assert_eq!(command(Mode::Toml), ["taplo", "lsp", "stdio"]);
+    assert_eq!(command(Mode::Markdown), ["marksman", "server"]);
+    assert!(lsp.for_mode(Mode::Fundamental).is_none());
+}
+
+/// TypeScript's entry (ADR 0138, as amended 2026-12-22): typescript-language-server while
+/// `tsserver.js` is there, in the project or beside a `tsc` on `PATH`; else the project's `tsc`,
+/// then the one on `PATH`.
+#[test]
+fn typescript_s_entry_picks_by_tsserver_js() {
+    let (lsp, said) = parsed("");
+    assert!(said.is_empty());
     for mode in [Mode::TypeScript, Mode::Tsx, Mode::JavaScript] {
         let typescript = lsp.for_mode(mode).unwrap();
         assert_eq!(typescript.name, "typescript");
@@ -61,13 +76,8 @@ fn the_built_in_table_needs_no_configuration() {
                 &["--stdio"][..]
             )
         );
+        assert_eq!(there.in_package, "lib/tsserver.js");
     }
-    let command = |mode| lsp.for_mode(mode).unwrap().command.clone();
-    assert_eq!(command(Mode::Latex), ["texlab"]);
-    assert_eq!(command(Mode::Swift), ["sourcekit-lsp"]);
-    assert_eq!(command(Mode::Toml), ["taplo", "lsp", "stdio"]);
-    assert_eq!(command(Mode::Markdown), ["marksman", "server"]);
-    assert!(lsp.for_mode(Mode::Fundamental).is_none());
 }
 
 /// ruby-lsp (ADR 0192): its Ruby and gem managers' names, never `BUNDLE_GEMFILE`, with which it

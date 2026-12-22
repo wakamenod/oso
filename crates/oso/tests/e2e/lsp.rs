@@ -2193,3 +2193,133 @@ fn the_buffer_is_formatted_whole_as_one_change_or_left_as_it_is() {
     });
     lsp_log_with(&mut app, "main.rs", "stderr: cancel ", 1);
 }
+
+/// Three trusted projects with `node_modules`, in a scratch directory with an empty
+/// configuration: TypeScript 6's, with its own server and a tsc that fails; TypeScript 7's,
+/// with its own tsc and a server not to use; and TypeScript 6's whose tsserver.js anyone can
+/// change. Each program says its arguments on stderr, which `*LSP*` shows, and runs the fake
+/// server.
+#[cfg(unix)]
+fn typescript_projects() -> (Scratch, PathBuf, [PathBuf; 3]) {
+    let scratch = Scratch::new("lsp-typescript");
+    set_mode(scratch.path(), 0o700);
+    let script = scratch.write(
+        "conf/fake-lsp.json",
+        json!({"rules": [
+            {"method": "initialize", "do": [{"reply": {"capabilities": {}, "serverInfo": {"name": "fake"}}}]},
+            {"method": "shutdown", "do": [{"reply": null}]},
+        ]})
+        .to_string()
+        .as_bytes(),
+    );
+    let config = scratch.write("conf/config.toml", b"");
+    set_mode(&scratch.path().join("conf"), 0o700);
+    set_mode(&config, 0o644);
+    let fake = super::harness::bin(env!("CARGO_BIN_EXE_fake-lsp-server"));
+    // A program of the project's `node_modules/.bin` that says its arguments and runs the fake
+    // server, or, as TypeScript 6's tsc does when asked for `--lsp`, fails at once.
+    let program = |project: &str, name: &str, runs: bool| {
+        let body = if runs {
+            format!(
+                "#!/bin/sh\necho \"{name} ran with $*\" >&2\nexec {:?} {:?}\n",
+                fake,
+                script.to_str().unwrap()
+            )
+        } else {
+            "#!/bin/sh\necho \"error TS5023: Unknown compiler option '--lsp'.\"\nexit 1\n".into()
+        };
+        let path = scratch.write(
+            &format!("{project}/node_modules/.bin/{name}"),
+            body.as_bytes(),
+        );
+        set_mode(&path, 0o755);
+    };
+    let mut records = String::new();
+    // Each visits its own file, so that buffers are told by their names.
+    let mut root_of = |name: &str| {
+        scratch.write(&format!("{name}/{name}.ts"), b"export const a = 1;\n");
+        let root = project(&scratch, name, &[]);
+        records.push_str(&record_line(&root));
+        root
+    };
+    // TypeScript 6: tsserver.js, its own server and a tsc that fails.
+    let six = root_of("proj-ts6");
+    scratch.write("proj-ts6/node_modules/typescript/lib/tsserver.js", b"");
+    program("proj-ts6", "typescript-language-server", true);
+    program("proj-ts6", "tsc", false);
+    // TypeScript 7: no tsserver.js, its own tsc, and a server that is not used.
+    let seven = root_of("proj-ts7");
+    scratch.write("proj-ts7/node_modules/typescript/lib/tsc.js", b"");
+    program("proj-ts7", "tsc", true);
+    program("proj-ts7", "typescript-language-server", true);
+    // TypeScript 6 whose tsserver.js anyone can change.
+    let open = root_of("proj-ts6-open");
+    let shared = scratch.write("proj-ts6-open/node_modules/typescript/lib/tsserver.js", b"");
+    set_mode(&shared, 0o666);
+    program("proj-ts6-open", "typescript-language-server", true);
+    program("proj-ts6-open", "tsc", true);
+    let record = scratch.write("conf/trusted-projects", records.as_bytes());
+    set_mode(&record, 0o600);
+    (scratch, config, [six, seven, open])
+}
+
+/// ADR 0138, "A TypeScript before 7 never runs `tsc --lsp`, as amended": in a project whose
+/// TypeScript has `tsserver.js` (before 7), the project's typescript-language-server runs with
+/// `--stdio`, never its `tsc`, which knows no `--lsp`; in one without (TypeScript 7), the
+/// project's `tsc` runs with `--lsp --stdio`; and one whose `tsserver.js` others can change
+/// gets no server, and `*LSP*` says why. Each program in `node_modules/.bin` is a script
+/// that says its arguments on stderr, which `*LSP*` shows, and runs the fake server. What `PATH`
+/// holds is `find`'s unit tests: no flow may set the app's `PATH`.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_typescript_before_7_runs_its_language_server_and_7_its_tsc() {
+    let (scratch, config, [six, seven, open]) = typescript_projects();
+    let first = six.join("proj-ts6.ts");
+    let mut app = App::start_with_file_config_and_env(&first, scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    modeline_has(&mut app, "TypeScript 6's server", "proj-ts6  lsp  ");
+    let log = lsp_log_with(&mut app, "proj-ts6.ts", "] initialized as fake in", 1);
+    assert!(
+        log.contains("typescript-language-server ran with --stdio"),
+        "{log}"
+    );
+    assert!(
+        log.contains(&format!(
+            "started {}",
+            six.join("node_modules/.bin/typescript-language-server")
+                .display()
+        )),
+        "{log}"
+    );
+    assert!(!log.contains("TS5023"), "its tsc never runs:\n{log}");
+
+    app.open_file(&seven.join("proj-ts7.ts"));
+    modeline_has(&mut app, "TypeScript 7's tsc", "proj-ts7  lsp  ");
+    let log = lsp_log_with(&mut app, "proj-ts7.ts", "] initialized as fake in", 2);
+    assert!(log.contains("tsc ran with --lsp --stdio"), "{log}");
+    assert_eq!(
+        log.matches("typescript-language-server ran with").count(),
+        1,
+        "only TypeScript 6's server:\n{log}"
+    );
+
+    app.open_file(&open.join("proj-ts6-open.ts"));
+    app.wait_for("no server starts", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.contains("typescript: not started"))
+    });
+    let log = lsp_log_with(&mut app, "proj-ts6-open.ts", "] not started: ", 1);
+    assert!(
+        log.contains(
+            "[typescript proj-ts6-open] not started: the project's TypeScript is older than 7, \
+             whose tsc has no --lsp, and its node_modules/typescript/lib/tsserver.js is not \
+             used: others can change it, or the way to it"
+        ),
+        "{log}"
+    );
+    assert!(!log.contains("[typescript proj-ts6-open] started"), "{log}");
+    let modeline = app.state()["modeline"].as_str().unwrap().to_owned();
+    assert!(!modeline.contains("proj-ts6-open  lsp"), "{modeline}");
+}
