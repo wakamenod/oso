@@ -152,6 +152,7 @@ fn draw(panes: &[Pane<'_>], theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
         families: &["SF Mono", "Menlo"],
         size_pt: 13.0,
         line_height: None,
+        ligatures: false,
     };
     let mut system = text::load(&request, 2.0).ok()?;
     let metrics = system.metrics();

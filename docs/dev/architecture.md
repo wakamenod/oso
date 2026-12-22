@@ -663,7 +663,8 @@ null text system: the cursor is drawn on the grid, and no text. See
   each turn's start and end; `=trace` adds a line for each look, after every event
   (`app/sessions/hosting/native/composer/queue_log.rs`, ADR 0165, part 2a).
 - **Fonts** are loaded at the window's scale factor, so sizes are physical
-  pixels; a change of the scale, the families, the size or the line height loads them again
+  pixels; a change of the scale, the families, the size, the line height or `[ui] ligatures`
+  loads them again
   (`App::sync_font`, [ADR 0324](adr/0324-font-size-line-height-and-zoom.md)): the editor holds the
   size, configured or zoomed to, and the host follows it after each event. Fallback for CJK and
   emoji is the OS's cascade list, for what the primary font lacks. The font is the first
@@ -673,7 +674,9 @@ null text system: the cursor is drawn on the grid, and no text. See
   [ADR 0337](adr/0337-the-font-is-a-setting.md)). A family `set-font` chose is tried before
   them, until the setting changes or the next start; its prompt's rows are listed on a thread
   (`app/fonts/listing.rs`, `text::monospaced_families`,
-  [ADR 0338](adr/0338-set-font-picks-an-installed-family.md)).
+  [ADR 0338](adr/0338-set-font-picks-an-installed-family.md)). Without `[ui] ligatures`, the
+  family's fonts are opened with `calt`, `liga`, `clig` and `dlig` off
+  (`coretext/ligatures.rs`, [ADR 0339](adr/0339-ligatures-are-a-setting.md)).
 - **Shaping** returns glyphs with their cluster's byte offset and pen
   position. `oso-render` places them on the cell grid with the display
   model's cluster widths, so drawing and cursor motion agree: half-width

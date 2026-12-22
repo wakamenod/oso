@@ -128,10 +128,10 @@ impl Configuration {
         self.in_force.pane_gap
     }
 
-    /// `[ui] font`'s families (ADR 0337), and `font_size` and `line_height` (ADR 0324).
-    pub(super) fn font(&self) -> (crate::text::Families, u16, Option<u16>) {
+    /// `[ui] font` (ADR 0337), `font_size` and `line_height` (ADR 0324) and `ligatures` (ADR 0339).
+    pub(super) fn font(&self) -> (crate::text::Families, u16, Option<u16>, bool) {
         let ui = &self.in_force;
-        (ui.font.clone(), ui.font_size, ui.line_height)
+        (ui.font.clone(), ui.font_size, ui.line_height, ui.ligatures)
     }
 
     /// `[git]` in force, for the next run of git with hooks (ADR 0127, step 1b).

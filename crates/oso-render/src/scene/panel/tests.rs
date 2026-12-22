@@ -48,6 +48,7 @@ fn fonts() -> impl Iterator<Item = (String, Box<dyn TextSystem>)> {
                 families: &["Menlo"],
                 size_pt,
                 line_height,
+                ligatures: false,
             };
             let what = format!("{size_pt} pt, line height {line_height:?}, scale {scale}");
             Some((what, text::load(&request, scale).ok()?))

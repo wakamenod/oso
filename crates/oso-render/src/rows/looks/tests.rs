@@ -480,12 +480,12 @@ mod fonts {
             families: &["Menlo"],
             size_pt: 13.0,
             line_height: None,
+            ligatures: false,
         };
         let mut system = load(&request, 2.0).expect("Menlo ships with macOS");
         let buffer = Buffer::from_text("t", text);
         let display = buffer.display();
-        let mut styles = Highlights::new(text.len());
-        let mut at = 0;
+        let (mut styles, mut at) = (Highlights::new(text.len()), 0);
         for (len, highlight) in stretches {
             let end = text.ceil_char_boundary((at + len).min(text.len()));
             styles.replace(at..end, [(end - at, Some(*highlight))]);

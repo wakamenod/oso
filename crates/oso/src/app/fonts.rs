@@ -1,8 +1,8 @@
 //! The fonts the window draws with: loaded in the family `set-font` chose (ADR 0338), then those
 //! `[ui] font` names (ADR 0337), for the text's size and line height in force and the display's
-//! scale, and loaded again when one of them changes (ADR 0324). What is wrong with the families
-//! named is said once, and what came of a choice when it is made. `listing` lists the families
-//! `set-font` offers.
+//! scale, with or without ligatures (ADR 0339), and loaded again when one of them changes
+//! (ADR 0324). What is wrong with the families named is said once, and what came of a choice when
+//! it is made. `listing` lists the families `set-font` offers.
 //!
 //! Must not depend on: key presses or commands; a command changes the editor's size and chosen
 //! family, and this follows them.
@@ -84,11 +84,11 @@ impl App {
     }
 
     /// The font in force for a window at `scale`: the family chosen, then `[ui] font`'s, the
-    /// size zoomed to, else `[ui] font_size`, and `[ui] line_height`.
+    /// size zoomed to, else `[ui] font_size`, `[ui] line_height` and `[ui] ligatures`.
     pub(super) fn font_at(&mut self, scale: f64) -> Font {
-        let (configured, _, line_height) = self.configuration.font();
+        let (configured, _, line_height, ligatures) = self.configuration.font();
         let families = self.fonts.families(self.editor.chosen_font(), configured);
-        Font::new(families, self.editor.text_size(), line_height, scale)
+        Font::new(families, self.editor.text_size(), line_height, scale).with_ligatures(ligatures)
     }
 
     /// Reloads the font for a display with another scale. The surface still has

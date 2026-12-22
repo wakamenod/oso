@@ -1,9 +1,9 @@
 //! `[ui]`: how oso's own marks look: as images, the default, or as their characters (ADR
 //! 0231); how translucent the background is while the window is unfocused (ADR 0257); and
 //! whether windows are cards, the gap between them, and how far a window not in use is dimmed
-//! (ADR 0298); the text's font (ADR 0337), size and line height (ADR 0324);
-//! where each window's status row goes (ADR 0300); and whether messages show on the echo row
-//! or as toasts (ADR 0301).
+//! (ADR 0298); the text's font (ADR 0337), its ligatures (ADR 0339), size and line height
+//! (ADR 0324); where each window's status row goes (ADR 0300); and whether messages show on the
+//! echo row or as toasts (ADR 0301).
 //!
 //! Must not depend on: `app` or the file system; nothing is looked at here.
 
@@ -59,6 +59,9 @@ pub struct Ui {
     /// `line_height`: a row's height as a multiple of the text's size, in hundredths, within
     /// [`LINE_HEIGHTS`]. Left out, a row is the font's own line.
     pub line_height: Option<u16>,
+    /// `ligatures`: whether the font joins characters by its own rules, as some draw `=>` as an
+    /// arrow (ADR 0339).
+    pub ligatures: Option<bool>,
     /// `window_line`: `"header"` puts each window's status row at its top, and `"modeline"`
     /// at its bottom (ADR 0300).
     pub window_line: Option<WindowLine>,
@@ -117,6 +120,9 @@ pub(super) fn ui(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Ui {
             "line_height" => {
                 let range = ("line_height", LINE_HEIGHTS, 100);
                 ui.line_height = parts(value, range, found).or(ui.line_height);
+            }
+            "ligatures" => {
+                ui.ligatures = switch(value, "[ui]", "ligatures", found).or(ui.ligatures);
             }
             other => unknown(found, name.span().start, other, "[ui]"),
         }

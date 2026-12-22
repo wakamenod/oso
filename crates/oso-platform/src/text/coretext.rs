@@ -3,8 +3,8 @@
 //! Must not depend on: `control`, `oso-core` or the GPU. CoreText types do not
 //! leave this file.
 //!
-//! All `unsafe` code of the text system is in this file and `families`: thin calls into
-//! CoreText and CoreGraphics through the objc2 bindings. The bindings mark
+//! All `unsafe` code of the text system is in this file, `families` and `ligatures`: thin
+//! calls into CoreText and CoreGraphics through the objc2 bindings. The bindings mark
 //! even plain getters `unsafe`, so most blocks only need a valid object.
 //!
 //! Font fallback is CoreText's own: a `CTLine` splits text into runs, and a
@@ -37,6 +37,7 @@ use objc2_core_text::{
 
 mod direction;
 pub(super) mod families;
+mod ligatures;
 mod monospace;
 
 use direction::{DirectionRun, SEPARATOR, is_right_to_left, push_bytes};
@@ -84,6 +85,8 @@ pub(super) struct CoreTextSystem {
     bold: Option<CFRetained<CFDictionary<CFString, CFType>>>,
     italic: Option<CFRetained<CFDictionary<CFString, CFType>>>,
     bold_italic: Option<CFRetained<CFDictionary<CFString, CFType>>>,
+    /// Whether the family's fonts join characters by their own rules (ADR 0339).
+    ligatures: bool,
     level_0: CFRetained<CFDictionary<CFString, CFType>>,
     level_1: CFRetained<CFDictionary<CFString, CFType>>,
     /// Scratch buffers reused across calls to `shape`. `bytes` maps UTF-16
@@ -119,14 +122,21 @@ impl CoreTextSystem {
             .iter()
             .find_map(|family| font_named(family, size))
             .ok_or(TextError::NoFont)?;
+        Ok(Self::of(&font, size, request))
+    }
+
+    /// Shapes in `font`, of `size` pixels, with the rest of what `request` asks for.
+    fn of(font: &CTFont, size: CGFloat, request: &FontRequest<'_>) -> Self {
+        let font = ligatures::joining(font, request.ligatures);
         let metrics = cell_metrics(&font, size).with_line_height(size as f32, request.line_height);
-        Ok(Self {
+        Self {
             attributes: font_attributes(&font),
             bold: None,
             italic: None,
             bold_italic: None,
             fonts: vec![LoadedFont::new(font)],
             metrics,
+            ligatures: request.ligatures,
             level_0: typesetter_options(0),
             level_1: typesetter_options(1),
             bytes: Vec::new(),
@@ -142,7 +152,7 @@ impl CoreTextSystem {
             positions: Vec::new(),
             advances: Vec::new(),
             indices: Vec::new(),
-        })
+        }
     }
 
     /// The id of the font a run was shaped with, registering a fallback
@@ -288,18 +298,17 @@ impl CoreTextSystem {
         out: &mut Vec<ShapedGlyph>,
     ) {
         let primary = &self.fonts[0].font;
+        let styled = |traits| font_attributes(&ligatures::styled(primary, traits, self.ligatures));
         let attributes = match style {
             FontStyle::Regular => &self.attributes,
             FontStyle::Bold => {
-                (self.bold).get_or_insert_with(|| styled(primary, CTFontSymbolicTraits::TraitBold))
+                (self.bold).get_or_insert_with(|| styled(CTFontSymbolicTraits::TraitBold))
             }
-            FontStyle::Italic => (self.italic)
-                .get_or_insert_with(|| styled(primary, CTFontSymbolicTraits::TraitItalic)),
+            FontStyle::Italic => {
+                (self.italic).get_or_insert_with(|| styled(CTFontSymbolicTraits::TraitItalic))
+            }
             FontStyle::BoldItalic => (self.bold_italic).get_or_insert_with(|| {
-                styled(
-                    primary,
-                    CTFontSymbolicTraits::TraitBold | CTFontSymbolicTraits::TraitItalic,
-                )
+                styled(CTFontSymbolicTraits::TraitBold | CTFontSymbolicTraits::TraitItalic)
             }),
         };
         // SAFETY: the default allocator, a valid string, and attributes that
@@ -510,18 +519,6 @@ fn font_attributes(font: &CTFont) -> CFRetained<CFDictionary<CFString, CFType>> 
     CFDictionary::from_slices(&[font_attribute()], &[font])
 }
 
-/// What text is shaped with in the font of `font`'s family with `style`, its one trait of bold
-/// and italic, or in `font` if the family has none.
-fn styled(
-    font: &CTFont,
-    style: CTFontSymbolicTraits,
-) -> CFRetained<CFDictionary<CFString, CFType>> {
-    let both = CTFontSymbolicTraits::TraitBold | CTFontSymbolicTraits::TraitItalic;
-    // SAFETY: a size of 0 is documented to keep the font's, and a null matrix its own.
-    let found = unsafe { font.copy_with_symbolic_traits(0.0, ptr::null(), style, both) };
-    font_attributes(found.as_deref().unwrap_or(font))
-}
-
 /// A forced embedding `level`, so no bidirectional algorithm runs, and no limit
 /// on a line's length from CoreText: `oso-render` bounds what it shapes per row.
 fn typesetter_options(level: i32) -> CFRetained<CFDictionary<CFString, CFType>> {
@@ -599,6 +596,8 @@ fn advance_of(font: &CTFont, c: char) -> Option<CGFloat> {
 
 #[cfg(test)]
 mod tests {
+    use objc2_core_text::CTFontUIFontType;
+
     use super::direction::grapheme_direction;
     use super::*;
 
@@ -606,6 +605,7 @@ mod tests {
         families: &["Menlo"],
         size_pt: 13.0,
         line_height: None,
+        ligatures: false,
     };
 
     const STYLES: [FontStyle; 4] = [
@@ -625,6 +625,7 @@ mod tests {
             families: &["No Such Font oso", "Menlo"],
             size_pt: 13.0,
             line_height: None,
+            ligatures: false,
         };
         let system = CoreTextSystem::load(&request, 1.0).unwrap();
         assert_eq!(system.metrics(), menlo(1.0).metrics());
@@ -636,6 +637,7 @@ mod tests {
             families: &["No Such Font oso"],
             size_pt: 13.0,
             line_height: None,
+            ligatures: false,
         };
         assert_eq!(
             CoreTextSystem::load(&request, 1.0).err(),
@@ -1098,6 +1100,82 @@ mod tests {
         );
     }
 
+    /// Helvetica at 13 pt, whose `liga` joins `fi`, with or without ligatures.
+    fn helvetica(ligatures: bool) -> CoreTextSystem {
+        let request = FontRequest {
+            families: &["Helvetica"],
+            ligatures,
+            ..REQUEST
+        };
+        CoreTextSystem::load(&request, 2.0).expect("Helvetica ships with macOS")
+    }
+
+    /// The glyphs of `text` in `style`, each with its cluster.
+    fn glyphs_of(system: &mut CoreTextSystem, text: &str, style: FontStyle) -> Vec<(GlyphId, u32)> {
+        let mut out = Vec::new();
+        system.shape(text, style, &mut out);
+        out.iter().map(|g| (g.key.glyph, g.cluster)).collect()
+    }
+
+    #[test]
+    fn without_ligatures_a_font_joins_no_letters_in_any_style() {
+        let (mut on, mut off) = (helvetica(true), helvetica(false));
+        for style in STYLES {
+            assert_eq!(glyphs_of(&mut on, "fi", style).len(), 1, "{style:?}");
+            let alone = ['f', 'i'].map(|c| key_of(&mut off, style, c).glyph);
+            assert_eq!(
+                glyphs_of(&mut off, "fi", style),
+                [(alone[0], 0), (alone[1], 1)],
+                "{style:?}"
+            );
+            assert_eq!(
+                names(&mut off, "fi", style)[0],
+                names(&mut on, "f", style)[0]
+            );
+        }
+        assert_eq!(on.metrics(), off.metrics(), "the same cells");
+    }
+
+    /// `calt` replaces characters by as many others, as coding fonts do with `=>`. No family a
+    /// person can name on every Mac has it for ASCII, but the system's font raises a colon
+    /// between digits with it.
+    #[test]
+    fn without_ligatures_a_font_draws_no_contextual_forms() {
+        // SAFETY: no language is documented to mean the system's.
+        let font =
+            unsafe { CTFont::new_ui_font_for_language(CTFontUIFontType::System, 26.0, None) };
+        let font = font.expect("every Mac has a system font");
+        let [on, off] = [true, false].map(|ligatures| {
+            let request = FontRequest {
+                ligatures,
+                ..REQUEST
+            };
+            let mut system = CoreTextSystem::of(&font, 26.0, &request);
+            let colon = key_of(&mut system, FontStyle::Regular, ':').glyph;
+            let time = glyphs_of(&mut system, "12:34", FontStyle::Regular);
+            assert_eq!(time.len(), 5, "{time:?}");
+            time[2].0 == colon
+        });
+        assert!(!on, "the colon between digits has a form of its own");
+        assert!(off, "the colon is the one drawn alone");
+    }
+
+    #[test]
+    fn fallback_fonts_are_the_same_without_ligatures() {
+        let text = "\u{691c}\u{8a3c}か\u{3099}カ\u{1f363}\u{915}\u{94d}\u{937}\u{93f}";
+        let (mut on, mut off) = (helvetica(true), helvetica(false));
+        for style in STYLES {
+            let fallback = names(&mut on, text, style);
+            assert!(!fallback.iter().any(|name| name.starts_with("Helvetica")));
+            assert_eq!(names(&mut off, text, style), fallback, "{style:?}");
+            assert_eq!(
+                glyphs_of(&mut off, text, style),
+                glyphs_of(&mut on, text, style),
+                "{style:?}"
+            );
+        }
+    }
+
     #[test]
     fn coding_fonts_are_monospaced_and_text_fonts_not() {
         let load = |family| {
@@ -1121,6 +1199,7 @@ mod tests {
             families: &["Monaco"],
             size_pt: 13.0,
             line_height: None,
+            ligatures: false,
         };
         let mut system = CoreTextSystem::load(&request, 1.0).expect("Monaco ships with macOS");
         let mut regular = Vec::new();

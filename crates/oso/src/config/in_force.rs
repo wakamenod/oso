@@ -120,6 +120,8 @@ pub struct InForce {
     /// `[ui] line_height`, in hundredths: a row's height as a multiple of the text's size, or
     /// `None` for the font's own line (ADR 0324).
     pub line_height: Option<u16>,
+    /// `[ui] ligatures`: whether the font joins characters by its own rules (ADR 0339).
+    pub ligatures: bool,
     /// `[ui] window_line`: where each window's status row goes (ADR 0300).
     pub window_line: WindowLine,
     /// `[ui] messages = "toast"`: messages show as a toast, not on the echo row (ADR 0301).
@@ -244,6 +246,8 @@ impl InForce {
             font: None,
             font_size: oso_core::editor::TEXT_SIZE,
             line_height: None,
+            // Off: a joined form is cut at its cells' edges (ADR 0052, ADR 0339).
+            ligatures: false,
             // `[ui] window_line`'s default, the header (ADR 0300, PR 3); the core's own
             // default, which tests start from, stays the modeline.
             window_line: WindowLine::Header,
@@ -315,6 +319,7 @@ impl InForce {
             font: settings.ui.font.as_deref().map(std::sync::Arc::from),
             font_size: settings.ui.font_size.unwrap_or(compiled.font_size),
             line_height: settings.ui.line_height.or(compiled.line_height),
+            ligatures: or(settings.ui.ligatures, compiled.ligatures),
             window_line: settings.ui.window_line.unwrap_or(compiled.window_line),
             toasts: or(settings.ui.toasts, compiled.toasts),
             agent_channel_start: settings
@@ -590,6 +595,7 @@ mod tests {
                 font: None,
                 font_size: 130,
                 line_height: None,
+                ligatures: false,
                 window_line: WindowLine::Header,
                 toasts: false,
                 agent_channel_start: false,
@@ -672,6 +678,7 @@ mod tests {
                 font: Some(vec!["Monaco".to_owned()]),
                 font_size: Some(150),
                 line_height: Some(130),
+                ligatures: Some(true),
                 window_line: Some(WindowLine::Modeline),
                 toasts: Some(true),
             },
@@ -715,6 +722,7 @@ mod tests {
                 font: Some(std::sync::Arc::from(["Monaco".to_owned()])),
                 font_size: 150,
                 line_height: Some(130),
+                ligatures: true,
                 window_line: WindowLine::Modeline,
                 toasts: true,
                 agent_channel_start: true,

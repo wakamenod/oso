@@ -269,6 +269,7 @@ mod tests {
         families: &[],
         size_pt: 12.0,
         line_height: None,
+        ligatures: false,
     };
 
     mod images;
@@ -786,6 +787,7 @@ mod tests {
                 families: &["Menlo"],
                 size_pt,
                 line_height,
+                ligatures: false,
             };
             oso_platform::text::load(&request, 2.0).ok()
         };

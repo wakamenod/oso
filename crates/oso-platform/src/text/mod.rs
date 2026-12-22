@@ -33,6 +33,9 @@ pub struct FontRequest<'a> {
     /// A row's height as a multiple of the size, within [`LINE_HEIGHTS`], or `None` for the
     /// font's own line. A row is never less than the font's own line (ADR 0324).
     pub line_height: Option<f32>,
+    /// Whether the family's fonts join characters by their own rules, as some draw `=>` as an
+    /// arrow. Fallback fonts always follow theirs (ADR 0339).
+    pub ligatures: bool,
 }
 
 /// The line heights accepted, as multiples of the font size. Others are clamped into it.
@@ -336,6 +339,7 @@ mod tests {
         families: &["Menlo"],
         size_pt: 13.0,
         line_height: None,
+        ligatures: false,
     };
 
     #[test]
