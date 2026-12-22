@@ -3,7 +3,8 @@
 # - block (exit 2) unless the commit runs alone and takes the index as it is,
 #   and the work tree equals the index, so that the checks see exactly what
 #   is committed (ADR 0289);
-# - block unless `just ci` and gitleaks pass;
+# - block unless `just ci` and gitleaks pass, or, when only documentation is
+#   staged, `just ci-docs` and gitleaks (ADR 0342);
 # - ask the human if the commit touches files that need approval.
 # Any unexpected failure also exits 2, so the hook fails closed.
 set -u
@@ -127,7 +128,14 @@ if [ -s "$list" ] || [ -s "$extra" ] || [ -s "$log" ]; then
     exit 2
 fi
 
-just ci >"$log" 2>&1 || fail "just ci"
+# Documentation alone needs no build (ADR 0342). Any doubt means the full
+# checks: an error in docs-only.sh, or a checkout from before `ci-docs`.
+checks=ci
+if sh "$(dirname "$0")/docs-only.sh" >/dev/null 2>&1 &&
+    just --show ci-docs >/dev/null 2>&1; then
+    checks=ci-docs
+fi
+just "$checks" >"$log" 2>&1 || fail "just $checks"
 
 # Scan staged and unstaged changes, and untracked files. The work tree now
 # equals the index, but the scans stay as a second net. gitleaks:allow
