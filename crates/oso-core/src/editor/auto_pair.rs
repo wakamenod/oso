@@ -75,9 +75,8 @@ fn quotes(mode: Mode) -> Option<Quotes> {
     };
     match mode {
         Mode::Rust | Mode::Swift | Mode::Json => Some(prose),
-        Mode::Toml | Mode::Css | Mode::Html | Mode::Yaml | Mode::C | Mode::Cpp | Mode::Lua => {
-            Some(code)
-        }
+        Mode::Toml | Mode::Css | Mode::Html | Mode::Yaml => Some(code),
+        Mode::C | Mode::Cpp | Mode::Lua | Mode::Dart => Some(code),
         Mode::Go | Mode::JavaScript | Mode::TypeScript | Mode::Tsx | Mode::Ruby | Mode::Bash => {
             Some(backticks)
         }

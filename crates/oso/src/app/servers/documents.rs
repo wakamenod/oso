@@ -60,6 +60,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::Cpp => "cpp",
         Mode::Ruby => "ruby",
         Mode::Bash => "shellscript",
+        Mode::Dart => "dart",
         Mode::Fundamental
         | Mode::Org
         | Mode::Diff

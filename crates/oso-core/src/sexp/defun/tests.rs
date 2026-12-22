@@ -217,6 +217,16 @@ fn a_defun_ends_at_a_semicolon_a_blank_line_or_the_next_head() {
         ),
         "public final class A {\n    func b() {\n    }\n|}\n"
     );
+    // Named parameters' braces are inside the `(`, and a callback's line is no head.
+    assert_eq!(
+        go(
+            Table::Dart,
+            "class A {\n  |void b({int c = 1}) {\n    d(() {\n    });\n  }\n\n  int e = 1;\n}\n",
+            END,
+            1
+        ),
+        "class A {\n  void b({int c = 1}) {\n    d(() {\n    });\n  }\n|\n  int e = 1;\n}\n"
+    );
     assert_eq!(
         go(
             Table::Css,

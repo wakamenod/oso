@@ -91,6 +91,7 @@ fn configure_two_spaces(editor: &mut Editor) {
         Mode::Cpp,
         Mode::Ruby,
         Mode::Bash,
+        Mode::Dart,
         Mode::Latex,
         Mode::Swift,
         Mode::Fundamental,

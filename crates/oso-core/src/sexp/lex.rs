@@ -54,7 +54,10 @@ fn rules(table: Table) -> Rules {
         Table::Toml => (&[(b'"', true), (b'\'', false)], HASH, None),
         Table::Yaml => (&[(b'"', true)], HASH, None),
         Table::Latex => (&[], PERCENT, None),
-        Table::C => (&[(b'"', true), (b'\'', true)], SLASHES, C_BLOCK),
+        // Dart's `'''` strings read as an empty string and a string on one line, a raw string's
+        // backslash as an escape, and a nested block comment as ending at its first `*/`: the
+        // highlights know better (ADR 0343, step 2).
+        Table::C | Table::Dart => (&[(b'"', true), (b'\'', true)], SLASHES, C_BLOCK),
         Table::Ruby => (&[(b'"', true), (b'\'', true), (b'`', true)], HASH, None),
         // A single-quoted string takes no escape in the shell.
         Table::Shell => (&[(b'"', true), (b'\'', false), (b'`', true)], HASH, None),
@@ -288,6 +291,24 @@ mod tests {
                 ("'b\\'", Kind::Str),
                 (" ", Code),
                 ("# c", Comment)
+            ]
+        );
+    }
+
+    #[test]
+    fn darts_quotes_and_comments_of_a_line() {
+        use Kind::{Code, Comment};
+        assert_eq!(
+            runs(Table::Dart, "f('a)\\'', \"$b)\"); /* ( */ g // ("),
+            [
+                ("f(", Code),
+                ("'a)\\''", Kind::Str),
+                (", ", Code),
+                ("\"$b)\"", Kind::Str),
+                ("); ", Code),
+                ("/* ( */", Comment),
+                (" g ", Code),
+                ("// (", Comment)
             ]
         );
     }

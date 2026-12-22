@@ -11,8 +11,8 @@ impl Mode {
     /// The indentation a buffer in this mode takes when neither the configuration nor
     /// EditorConfig gives one (ADR 0115, ADR 0164): two spaces in HTML, CSS, JSON, YAML,
     /// JavaScript and TypeScript, as Prettier writes them, in Ruby and Bash (ADR 0192), in
-    /// C and C++, as Emacs's Stroustrup style at two (ADR 0215), and in Emacs Lisp and Lua (ADR
-    /// 0228); a tab a level in Go, as gofmt
+    /// C and C++, as Emacs's Stroustrup style at two (ADR 0215), in Emacs Lisp and Lua (ADR
+    /// 0228), and in Dart, as `dart format` writes it (ADR 0343); a tab a level in Go, as gofmt
     /// does; four spaces elsewhere. Tabs are eight columns wide.
     pub fn default_indent(self) -> Settings {
         let given = match self {
@@ -27,6 +27,8 @@ impl Mode {
             Self::Ruby | Self::Bash => Settings::new(2, Style::Spaces, 8),
             // Lisp's usual style, and the most common Lua one (ADR 0228).
             Self::EmacsLisp | Self::Lua => Settings::new(2, Style::Spaces, 8),
+            // What `dart format` writes (ADR 0343).
+            Self::Dart => Settings::new(2, Style::Spaces, 8),
             // The author's usual style, Stroustrup at two spaces (ADR 0215).
             Self::C | Self::Cpp => Settings::new(2, Style::Spaces, 8),
             Self::Go => Settings::new(8, Style::Tabs, 8),
@@ -128,8 +130,8 @@ impl Mode {
             Self::C => Some(indent::c),
             Self::Cpp => Some(indent::cpp),
             Self::Bash => Some(indent::bash),
-            // LaTeX, Swift, Emacs Lisp and Lua have no rules of their own yet: lines keep the
-            // one before's.
+            // LaTeX, Swift, Dart, Emacs Lisp and Lua have no rules of their own yet: lines keep
+            // the one before's.
             Self::Fundamental
             | Self::Diff
             | Self::Brief
@@ -139,6 +141,7 @@ impl Mode {
             | Self::ReviewMessage
             | Self::Latex
             | Self::Swift
+            | Self::Dart
             | Self::EmacsLisp
             | Self::Lua => Some(indent::fundamental),
             Self::CopyList

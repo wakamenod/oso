@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: `window` or `word`; it reads the bytes of one line.
 
-use super::Table;
+use super::{Kind, Table, lex};
 
 /// The first bytes of a line read to match a head. A head indented further is not seen.
 pub(super) const HEAD_MAX: usize = 512;
@@ -72,6 +72,7 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         Table::Swift => braces(swift(text)),
         Table::C => braces(indent == 0 && c(text, line.last)),
         Table::Ruby => ruby(text).then(|| level(indent)),
+        Table::Dart => braces(dart(text, line.last)),
         Table::Shell => braces(shell(text)),
         Table::Lua => lua(text).then(|| level(indent)),
         Table::Css => braces(!text.is_empty() && line.last == Some(b'{')),
@@ -245,6 +246,92 @@ fn swift(mut text: &[u8]) -> bool {
             return false;
         }
     }
+}
+
+/// A type's declaration after its modifiers, or a function's, a method's, a getter's or a
+/// constructor's whose line ends with the `{` of its body (ADR 0343). One with a `=>` body, or
+/// over several lines, has no head here.
+fn dart(text: &[u8], last: Option<u8>) -> bool {
+    const MODIFIERS: &[&[u8]] = &[
+        b"abstract",
+        b"base",
+        b"final",
+        b"interface",
+        b"sealed",
+        b"mixin",
+    ];
+    const TYPES: &[&[u8]] = &[b"class", b"mixin", b"enum", b"extension", b"typedef"];
+    let mut rest = text;
+    loop {
+        // Some of these are names too, as in `extension.a()`: a type's name follows, or an
+        // unnamed extension's type parameters.
+        let named = TYPES
+            .iter()
+            .find_map(|word| after_word(rest, word))
+            .and_then(|after| after.first())
+            .is_some_and(|&b| word_byte(b) || matches!(b, b'$' | b'<'));
+        if named {
+            return true;
+        }
+        match MODIFIERS.iter().find_map(|word| after_word(rest, word)) {
+            Some(after) => rest = after,
+            None => break,
+        }
+    }
+    last == Some(b'{') && dart_body_opens(text)
+}
+
+/// Whether `text`, a line that ends with `{`, declares the function of the body it opens: it
+/// starts with a name that starts no statement, its brackets are closed before the `{`, and it
+/// has parameters or is a getter. A callback in a call has the call's `(` open, a named
+/// argument has `:` after its name, and a value has a `=`.
+fn dart_body_opens(text: &[u8]) -> bool {
+    const NOT_HEADS: &[&[u8]] = &[
+        b"if", b"for", b"while", b"switch", b"do", b"try", b"catch", b"on", b"else", b"finally",
+        b"return", b"case", b"default", b"await", b"yield", b"throw",
+    ];
+    let starts = text
+        .first()
+        .is_some_and(|&b| b.is_ascii_alphabetic() || matches!(b, b'_' | b'$') || !b.is_ascii());
+    if !starts || keyword(text, NOT_HEADS) {
+        return false;
+    }
+    let mut runs = Vec::new();
+    lex::lex(Table::Dart, text, 0, &mut runs);
+    let code: Vec<u8> = runs
+        .into_iter()
+        .filter(|(_, kind)| *kind == Kind::Code)
+        .flat_map(|(range, _)| text[range].iter().copied())
+        .collect();
+    let Some(code) = code.trim_ascii_end().strip_suffix(b"{") else {
+        return false;
+    };
+    let word = |word: &[u8]| {
+        code.split(|&b| !word_byte(b) && b != b'$')
+            .any(|found| found == word)
+    };
+    // `operator ==`.
+    let operator = word(b"operator");
+    let (mut depth, mut parameters, mut initializers) = (0_usize, false, false);
+    for &b in code {
+        match b {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => {
+                let Some(outer) = depth.checked_sub(1) else {
+                    return false;
+                };
+                depth = outer;
+                parameters |= b == b')' && depth == 0;
+            }
+            _ if depth > 0 => {}
+            // A constructor's initializers follow its parameters.
+            b':' if parameters => initializers = true,
+            b':' | b';' => return false,
+            b'=' if !operator && !initializers => return false,
+            _ => {}
+        }
+    }
+    depth == 0 && (parameters || word(b"get"))
 }
 
 /// A declaration at the line's start in C or C++ (ADR 0192): a line that starts with a name
@@ -540,6 +627,123 @@ mod tests {
                 "fileprivate override func a() {",
             ],
             &["let a = 1", "funcs()", "return a"],
+        );
+    }
+
+    #[test]
+    fn dart_types_after_their_modifiers() {
+        heads(
+            Table::Dart,
+            &[
+                "class A extends B {",
+                "abstract class A {",
+                "abstract interface class A {",
+                "abstract base mixin class A",
+                "sealed class A {}",
+                "final class A = B with C;",
+                "base mixin M on A {",
+                "mixin M {",
+                "enum E { a, b }",
+                "extension E on String {",
+                "extension on String {",
+                "extension<T> on List<T> {",
+                "extension type Id(int id) {",
+                "typedef F = void Function(int);",
+                "class $A {",
+            ],
+            &[
+                "// class A {",
+                "/// class A {",
+                "classes.add(a);",
+                "final a = 1;",
+                "final enums = {",
+                "extension.a();",
+                "mixin = 1;",
+                "import 'a.dart';",
+                "'class A {",
+                "",
+            ],
+        );
+    }
+
+    #[test]
+    fn dart_functions_whose_line_opens_their_body() {
+        heads(
+            Table::Dart,
+            &[
+                "void main() {",
+                "main(List<String> args) async {",
+                "  Widget build(BuildContext context) {",
+                "  static Future<void> a({int b = 1, String c = '('}) async {",
+                "  Stream<int> a() async* {",
+                "  int get a {",
+                "  static List<int> get a {",
+                "  get a {",
+                "  set a(int b) {",
+                "  Foo(this.a) {",
+                "  _Foo.of(this.a) : b = a, super(a) {",
+                "  factory Foo.a(int b) {",
+                "  bool operator ==(Object other) {",
+                "  void operator []=(int i, int b) {",
+                "  T a<T extends B>(T b) {",
+                "  void Function(int) a(int b) {",
+                "$a() {",
+                "  iffy(int a) {",
+                "  void a() /* ( */ {",
+            ],
+            &[
+                "  if (a) {",
+                "  for (final a in b) {",
+                "  while (a) {",
+                "  switch (a) {",
+                "  do {",
+                "  try {",
+                "  catch (e) {",
+                "  on A catch (e) {",
+                "  } on A catch (e) {",
+                "  else {",
+                "  } else if (a) {",
+                "  finally {",
+                "  return a(b) {",
+                "  return switch (a) {",
+                "  case A(): {",
+                "  default: {",
+                "  await for (final a in b) {",
+                "  yield switch (a) {",
+                "  throw switch (a) {",
+                "  builder: (context) {",
+                "  builder : (context) {",
+                "  setState(() {",
+                "  onTap(() {",
+                "  test('a', () async {",
+                "  a.then((b) {",
+                "  (a) {",
+                "  }) {",
+                "  int b) {",
+                "  final a = {",
+                "  final a = (b) {",
+                "  a = switch (b) {",
+                "  a(b).c = () {",
+                "  int a(int b) => switch (b) {",
+                "  a(); if (b) {",
+                "  a() // {",
+                "  // a() {",
+                "  outer: {",
+                "  const {",
+                // Missed until the tree finds them.
+                "  int a() => 1;",
+                "  int get a => 1;",
+                "  void a() {}",
+                "  void a(",
+            ],
+        );
+        assert_eq!(
+            head(Table::Dart, line("  void a() {"), None),
+            Some(Head {
+                indent: 2,
+                level: 2,
+                ends: Ends::Braces
+            })
         );
     }
 
