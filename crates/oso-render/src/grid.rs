@@ -338,6 +338,7 @@ mod tests {
             families: &["Menlo"],
             size_pt: 13.0,
             line_height: None,
+            ligatures: false,
         };
         let mut system = oso_platform::text::load(&request, 1.0).unwrap();
         let cell = system.metrics().width;

@@ -367,9 +367,16 @@ item notes when it must be settled.
   cluster: no ASCII pair across such a boundary shaped as one. SF Mono has not
   been checked. Fonts are configurable now
   ([ADR 0337](adr/0337-the-font-is-a-setting.md)), which records this as a known
-  limit: a configured font with programming ligatures may form such a cluster.
+  limit: a configured font with programming ligatures may form such a cluster, only with
+  `[ui] ligatures` on ([ADR 0339](adr/0339-ligatures-are-a-setting.md)).
   Shape labels apart from the text around them, or otherwise keep them out of
   shaping context ([ADR 0052](adr/0052-glyphs-stay-in-their-cells.md)).
+
+- With `[ui] ligatures` on, coding fonts that draw `>=` or `->` from one-cell glyphs reaching
+  into each other's cells have them cut at each cell's edge. Drawing them whole needs a rule for
+  the cells a glyph may paint beyond its own, and for the cursor and a change of color inside a
+  form ([ADR 0052](adr/0052-glyphs-stay-in-their-cells.md),
+  [ADR 0339](adr/0339-ligatures-are-a-setting.md)).
 
 - User-defined secret patterns ([ADR 0028](adr/0028-secrets-handling.md)) need the
   resolved paths kept, or resolving again, so config reload can judge open buffers

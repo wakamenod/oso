@@ -2119,6 +2119,17 @@ If no family you name is installed, oso uses SF Mono or Menlo and says so. A fon
 monospaced is used too, each character centered in a cell as wide as its `M`, and oso says that
 too. Linux and Windows builds draw no text yet, so they ignore it.
 
+Some coding fonts draw `>=`, `=>`, `!=` or `->` as one joined form. oso turns that off, so that each
+character looks as typed. To turn it on:
+
+```toml
+[ui]
+ligatures = true  # false by default
+```
+
+A change applies at once, to a font picked with `set-font` too. Such forms may lose their edges for
+now, as oso draws each character within its own cell. Fonts macOS falls back to are not affected.
+
 To try a font without editing `config.toml`, `M-x set-font` lists the installed monospaced
 families, those `[ui] font` names first, then the rest from A to Z, and draws in the one you pick
 at once. It stays through a zoom and a restart of oso's own, until oso starts again or `[ui] font`

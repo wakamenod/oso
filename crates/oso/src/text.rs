@@ -1,5 +1,5 @@
 //! The font, loaded through the text system in the families `[ui] font` names (ADR 0337), at the
-//! size and line height in force (ADR 0324).
+//! size and line height in force (ADR 0324), with or without its ligatures (ADR 0339).
 //!
 //! Must not depend on: `app`, the GPU or buffer text; it only picks the font.
 
@@ -20,7 +20,7 @@ pub const HEADING_SCALE: f64 = 1.2;
 pub type Families = Option<Arc<[String]>>;
 
 /// What fonts are loaded for: the families named (ADR 0337), the text's size and line height
-/// (ADR 0324), and the window's scale. Two equal ones give the same cells and glyphs, so fonts
+/// (ADR 0324), whether it joins characters (ADR 0339), and the window's scale. Two equal ones give the same cells and glyphs, so fonts
 /// are loaded again only when it changes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Font {
@@ -31,20 +31,28 @@ pub struct Font {
     /// A row's height as a multiple of the size, in hundredths, or `None` for the font's own
     /// line.
     pub line_height: Option<u16>,
+    /// `[ui] ligatures`: whether the font joins characters by its own rules.
+    pub ligatures: bool,
     /// The physical pixels per point, as its bits.
     scale: u64,
 }
 
 impl Font {
     /// The font of `families`, of `size` tenths of a point and `line_height` hundredths of it,
-    /// for a window at `scale`.
+    /// for a window at `scale`, without ligatures.
     pub fn new(families: Families, size: u16, line_height: Option<u16>, scale: f64) -> Self {
         Self {
             families,
             size,
             line_height,
+            ligatures: false,
             scale: scale.to_bits(),
         }
+    }
+
+    /// This font, joining characters by its own rules if `ligatures`.
+    pub fn with_ligatures(self, ligatures: bool) -> Self {
+        Self { ligatures, ..self }
     }
 
     /// The physical pixels per point.
@@ -54,7 +62,10 @@ impl Font {
 
     /// This font at `scale`.
     pub fn at(&self, scale: f64) -> Self {
-        Self::new(self.families.clone(), self.size, self.line_height, scale)
+        Self {
+            scale: scale.to_bits(),
+            ..self.clone()
+        }
     }
 }
 
@@ -93,6 +104,7 @@ fn load_used(font: &Font) -> (Box<dyn TextSystem>, Used) {
             families: &[family],
             size_pt,
             line_height,
+            ligatures: font.ligatures,
         };
         match text::load(&request, scale) {
             Ok(system) => {
@@ -121,6 +133,7 @@ fn load_used(font: &Font) -> (Box<dyn TextSystem>, Used) {
         families: FONT_FAMILIES,
         size_pt,
         line_height,
+        ligatures: font.ligatures,
     };
     (
         Box::new(NullTextSystem::new(&request, scale)),
@@ -280,6 +293,27 @@ mod tests {
             said(&families, &used).unwrap(),
             "[ui] font: \"Helvetica\" is not monospaced; each character is centered in cells \
              as wide as its M"
+        );
+    }
+
+    /// Helvetica ships with macOS and joins `fi`. A heading's font follows the base font's.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn ligatures_are_as_asked_in_both_fonts() {
+        let families: Families = Some(Arc::from(["Helvetica".to_owned()]));
+        let font = Font::new(families, 130, None, 2.0);
+        for (ligatures, glyphs) in [(true, 1), (false, 2)] {
+            let (base, scaled, _) = load_both(&font.clone().with_ligatures(ligatures));
+            for mut system in [base, scaled] {
+                let mut out = Vec::new();
+                system.shape("fi", text::FontStyle::Regular, &mut out);
+                assert_eq!(out.len(), glyphs, "{ligatures}");
+            }
+        }
+        assert_ne!(
+            font.clone().with_ligatures(true),
+            font,
+            "a change loads the fonts again"
         );
     }
 

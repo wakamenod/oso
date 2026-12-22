@@ -326,3 +326,18 @@ fn ui_font_takes_at_most_16_families() {
     assert_eq!(said.len(), 2, "{said:?}");
     assert!(said[0].ends_with("[ui] font takes at most 16 families; left out"));
 }
+
+#[test]
+fn ui_ligatures_are_on_or_off() {
+    let f = Fixture::new();
+    let ligatures = |text: &str| f.parse(text).settings.ui.ligatures;
+    assert_eq!(ligatures("[ui]\n"), None);
+    assert_eq!(ligatures("[ui]\nligatures = true\n"), Some(true));
+    assert_eq!(ligatures("[ui]\nligatures = false\n"), Some(false));
+    let bad = f.parse("[ui]\nligatures = \"off\"\n");
+    assert_eq!(bad.settings.ui.ligatures, None);
+    assert_eq!(
+        messages(&bad),
+        ["2:13: [ui] ligatures takes true or false, not a string"]
+    );
+}

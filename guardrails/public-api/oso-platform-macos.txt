@@ -950,6 +950,7 @@ impl core::marker::Copy for oso_platform::text::FontId
 impl core::marker::StructuralPartialEq for oso_platform::text::FontId
 pub struct oso_platform::text::FontRequest<'a>
 pub oso_platform::text::FontRequest::families: &'a [&'a str]
+pub oso_platform::text::FontRequest::ligatures: bool
 pub oso_platform::text::FontRequest::line_height: core::option::Option<f32>
 pub oso_platform::text::FontRequest::size_pt: f32
 impl<'a> core::clone::Clone for oso_platform::text::FontRequest<'a>

@@ -27,6 +27,7 @@ const NO_FONT: FontRequest<'static> = FontRequest {
     families: &[],
     size_pt: 12.0,
     line_height: None,
+    ligatures: false,
 };
 
 /// An atlas with a place for every glyph, which records nothing.
@@ -157,6 +158,7 @@ fn a_full_grids_frame() {
         families: &["SF Mono", "Menlo"],
         size_pt: 13.0,
         line_height: None,
+        ligatures: false,
     };
     let mut system: Box<dyn TextSystem> = match text::load(&request, 2.0) {
         Ok(system) => system,
@@ -193,6 +195,7 @@ fn a_grid_of_box_characters() {
         families: &["SF Mono", "Menlo"],
         size_pt: 13.0,
         line_height: None,
+        ligatures: false,
     };
     let mut system: Box<dyn TextSystem> = match text::load(&request, 2.0) {
         Ok(system) => system,
