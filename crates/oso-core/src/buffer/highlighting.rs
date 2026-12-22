@@ -285,15 +285,15 @@ impl Buffer {
             | Mode::Bash
             | Mode::EmacsLisp
             | Mode::Lua
+            | Mode::Dart
             | Mode::GitCommit
             | Mode::Plan
             | Mode::Org
             | Mode::Diff => true,
-            // LaTeX, Swift (ADR 0138) and Dart (ADR 0343) have no grammar yet.
+            // LaTeX and Swift (ADR 0138) have no grammar yet.
             Mode::Fundamental
             | Mode::Latex
             | Mode::Swift
-            | Mode::Dart
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief

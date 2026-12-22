@@ -326,6 +326,87 @@ fn lua_functions() {
     assert!(head.starts_with("local functi"), "{head:?}");
 }
 
+/// Those the lines miss too (ADR 0343, step 1): `=>` bodies, a body on the head's line, a head
+/// over several lines, an annotation on the same line and a record as the return type.
+#[test]
+fn dart_types_members_and_functions() {
+    let text = "class A {\n  final int x;\n  const A(this.x);\n  A.zero() : x = 0;\n  \
+                A.one(int y) : x = y {}\n  A() {}\n  \
+                factory A.of(int x) => A(x);\n  const factory A.to() = B.new;\n  A.new();\n  \
+                const A.big();\n  \
+                int get y => 1;\n  set y(int v) {}\n  void m() {}\n  void abs();\n  \
+                (int, int) rec() => (1, 2);\n  @a int same() => 1;\n  \
+                Future<void> long(\n    int a,\n  ) async {\n    int inner() => 1;\n  }\n  \
+                bool operator ==(Object o) => true;\n  int operator [](int i) => i;\n}\n\
+                class Alias = A with M;\n\
+                mixin M {}\nenum E { a; void z() {} }\n\
+                extension Ext on int {}\nextension on List<int> {}\n\
+                extension type Id(int id) {}\n\
+                typedef F = void Function(int);\ntypedef int Old(int a);\n\
+                int f() => 1;\nget g => 2;\nset h(v) {}\nexternal int e();\n\
+                final top = () {};\nvoid main() {}\n";
+    let document = highlighted(Language::Dart, text);
+    assert_eq!(
+        named(&document),
+        of(&[
+            (Type, "A"),
+            (Method, "A"),
+            (Method, "A.zero"),
+            (Method, "A.one"),
+            (Method, "A"),
+            (Method, "A.of"),
+            (Method, "A.to"),
+            (Method, "A.new"),
+            (Method, "A.big"),
+            (Method, "y"),
+            (Method, "y"),
+            (Method, "m"),
+            (Method, "abs"),
+            (Method, "rec"),
+            (Method, "same"),
+            (Method, "long"),
+            (Function, "inner"),
+            (Method, "=="),
+            (Method, "[]"),
+            (Type, "Alias"),
+            (Type, "M"),
+            (Type, "E"),
+            (Method, "z"),
+            (Implementation, "Ext"),
+            (Implementation, "List<int>"),
+            (Type, "Id"),
+            (Type, "F"),
+            (Type, "Old"),
+            (Function, "f"),
+            (Function, "g"),
+            (Function, "h"),
+            (Function, "e"),
+            (Function, "main"),
+        ])
+    );
+}
+
+/// A definition starts on the line its head is on, as one found by its line does, though its
+/// annotations are in its node.
+#[test]
+fn a_dart_definition_starts_after_its_annotations() {
+    let text = "@immutable\n@A(1) // c\nclass B {\n  /// Doc.\n  @override\n  int f() => 1;\n  \
+                @a external void g();\n}\n@a void h() {}\n";
+    let heads: Vec<String> = defuns(&highlighted(Language::Dart, text))
+        .into_iter()
+        .map(|(_, _, head)| head)
+        .collect();
+    assert_eq!(
+        heads,
+        [
+            "class B {\n  ",
+            "int f() => 1",
+            "external voi",
+            "void h() {}"
+        ]
+    );
+}
+
 #[test]
 fn a_language_no_query_finds_defuns_in_has_none() {
     for (language, text) in [

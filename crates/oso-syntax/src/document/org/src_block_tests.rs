@@ -45,7 +45,7 @@ fn plain(text: &str, part: &str) -> bool {
 
 /// Each word Org names a language oso parses by, with a body and a run of it its grammar
 /// paints.
-const WORDS: [(&str, &str, &str, Highlight); 22] = [
+const WORDS: [(&str, &str, &str, Highlight); 23] = [
     ("emacs-lisp", "(defun f () nil)\n", "defun", Keyword),
     ("elisp", "(defun f () nil)\n", "defun", Keyword),
     ("sh", "echo a # c\n", "# c", Comment),
@@ -55,6 +55,7 @@ const WORDS: [(&str, &str, &str, Highlight); 22] = [
     ("toml", "a = 1 # c\n", "# c", Comment),
     ("json", "{\"a\": true}\n", "true", Highlight::Constant),
     ("lua", "local x = 1 -- c\n", "-- c", Comment),
+    ("dart", "var a = 1; // c\n", "// c", Comment),
     ("js", "let a = 1; // c\n", "// c", Comment),
     ("javascript", "let a = 1; // c\n", "// c", Comment),
     ("ts", "type E = number;\n", "E", Type),

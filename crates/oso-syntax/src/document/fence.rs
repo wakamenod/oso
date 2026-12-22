@@ -11,8 +11,9 @@
 //!   JSON's, and `yaml` and `yml` YAML's (ADR 0157); `c` and `h` C's, `cpp`, `c++`, `cc`,
 //!   `cxx` and `hpp` C++'s, `rb` and `ruby` Ruby's, and `sh`, `bash`, `shell`, `shellscript`
 //!   and `zsh` Bash's, but not `console`, which holds prompts and output (ADR 0192);
-//!   `emacs-lisp` and `elisp` Emacs Lisp's, and `lua` Lua's (ADR 0228); ignoring ASCII case. An HTML fence's `<script>` and `<style>` stay plain: code embedded in a
-//!   fence's code is not parsed again.
+//!   `emacs-lisp` and `elisp` Emacs Lisp's, and `lua` Lua's (ADR 0228); `dart` Dart's (ADR
+//!   0343); ignoring ASCII case. An HTML fence's `<script>` and `<style>` stay plain: code
+//!   embedded in a fence's code is not parsed again.
 //!   Any other, and a fence with none, stays plain, as does an indented code block. A fence only
 //!   picks one of the compiled-in grammars, and nothing reads its content to guess one.
 //! - The content of a fence longer than [`MAX_FENCE_BYTES`], its delimiter lines too, stays
@@ -88,6 +89,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"sh" | b"bash" | b"shell" | b"shellscript" | b"zsh" => Some(Language::Bash),
         b"emacs-lisp" | b"elisp" => Some(Language::Elisp),
         b"lua" => Some(Language::Lua),
+        b"dart" => Some(Language::Dart),
         _ => None,
     }
 }

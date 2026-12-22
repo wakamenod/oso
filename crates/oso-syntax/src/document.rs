@@ -450,6 +450,7 @@ impl Document {
             | Language::Bash
             | Language::Elisp
             | Language::Lua
+            | Language::Dart
             | Language::Org
             | Language::Diff => MAX_BYTES,
         }
@@ -530,6 +531,8 @@ mod c_tests;
 mod clock_tests;
 #[cfg(test)]
 mod crafted;
+#[cfg(test)]
+mod dart_tests;
 #[cfg(test)]
 mod fence_tests;
 #[cfg(test)]

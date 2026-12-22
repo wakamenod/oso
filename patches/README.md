@@ -83,6 +83,26 @@ bytes (`.gitattributes`), never with its line breaks converted.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-bash` by
   hand, as for tree-sitter-yaml.
 
+## tree-sitter-dart 0.3.0
+
+- **Source:** `tree-sitter-dart-0.3.0.crate` from crates.io, sha256
+  `973ff905142c61200ef0bf5e226f03a5f20a9a7d3a0ae2c4c86cdb42f98b63eb` (the checksum crates.io's
+  index gives it), from upstream commit `4928e18ce0c6a11ebd2bfb9db3766c70b17ad4dc`
+  (`.cargo_vcs_info.json`). MIT, whose text in `LICENSE` is unchanged. The package's own
+  `Cargo.lock` is kept as published; a path dependency's lock file is not read.
+- **oso's change** ([ADR 0343](../docs/dev/adr/0343-dart-and-flutter.md)), in `src/scanner.c`,
+  marked `oso:` there:
+  - an unclosed block comment, `/*` or `/**` with no closer, runs to the text's end and is
+    returned, as Dart reads it, where the scanner read to the end and failed;
+  - the scanner looks for no string's text in error recovery, where it read on to the end of the
+    line. Error recovery asks at every position, so before these two changes crafted text cost
+    the square of its length: 16 KiB of `@` on one line was read 8,000 times over. The words of a
+    string that error recovery skips are now read as code. Wrong colours only.
+- **At a bump:** as for tree-sitter-yaml above. Upstream has not made the change as of
+  2026-12-23.
+- `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-dart` by
+  hand, as for tree-sitter-yaml.
+
 ## tree-sitter-lua 0.5.0
 
 - **Source:** `tree-sitter-lua-0.5.0.crate` from crates.io, sha256
