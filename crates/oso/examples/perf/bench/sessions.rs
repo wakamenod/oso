@@ -124,9 +124,7 @@ fn printing(app: &mut App, scratch: &Path) -> Result<Vec<f64>, String> {
             // first session is listed, the rest start at once and ask as they did.
             wait_for_sessions(app, 1)?;
         } else {
-            // Another session runs here, so starting one more is asked first, and `y` starts it
-            // (ADR 0121 step 4).
-            app.send_keys("y")?;
+            start_beside(app)?;
         }
     }
     wait_for_sessions(app, SESSIONS)?;
@@ -147,6 +145,24 @@ fn printing(app: &mut App, scratch: &Path) -> Result<Vec<f64>, String> {
         return Err("no frame was drawn while the sessions printed".into());
     }
     Ok(frames)
+}
+
+/// Answers what `claude` opens where another session runs, so that one more starts: `RET` in the
+/// float over the sessions there, whose first row, selected, is `+ New session` (ADR 0333), or
+/// `y` to the question a base from before the float asks (ADR 0121, step 4).
+fn start_beside(app: &mut App) -> Result<(), String> {
+    let deadline = Instant::now() + WITHIN;
+    loop {
+        let state = app.call("get-state", None)?;
+        if let Some(label) = state["prompts"][0]["prompt"].as_str() {
+            let float = label.starts_with("Sessions in ");
+            return app.send_keys(if float { "RET" } else { "y" });
+        }
+        if Instant::now() > deadline {
+            return Err("`claude` offered no new session beside the ones that run".into());
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
 }
 
 /// How long the working sessions' marks spin while frames are counted.
