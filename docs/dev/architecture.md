@@ -1585,7 +1585,9 @@ read. See [ADR 0019](adr/0019-configuration.md).
   ([ADR 0215](adr/0215-indenting-ruby-c-c-plus-plus-and-bash.md)). In Ruby, `RET` after a line
   that opens a block with no `end` of its own adds one on a line of its own, judged by the
   lexer's nesting and the lines' indentation within the command's budget
-  ([ADR 0217](adr/0217-ruby-s-end-on-ret.md)).
+  ([ADR 0217](adr/0217-ruby-s-end-on-ret.md)). Dart has a lexer and rules of its own, as
+  `dart format` writes: a statement that goes on is laid out by how tightly its operators bind
+  ([ADR 0343](adr/0343-dart-and-flutter.md)).
 
 ### Persistence
 

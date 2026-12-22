@@ -97,8 +97,8 @@ type Rules = fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>;
 
 /// The rules `TAB`, `indent-region` and a typed closer reindent a buffer's lines by, in a
 /// buffer of the person's: Rust's and TOML's, those of ADR 0164's languages of brackets and
-/// tags, and Ruby's, C's, C++'s and Bash's (ADR 0215). Markdown's and YAML's `TAB` cycle
-/// through their stops instead, and Fundamental mode keeps the tab stops.
+/// tags, Ruby's, C's, C++'s and Bash's (ADR 0215), and Dart's (ADR 0343). Markdown's and YAML's
+/// `TAB` cycle through their stops instead, and Fundamental mode keeps the tab stops.
 fn reindenting(buffer: &Buffer) -> Option<Rules> {
     let language = matches!(
         buffer.mode(),
@@ -115,6 +115,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::C
             | Mode::Cpp
             | Mode::Bash
+            | Mode::Dart
     ) && !buffer.is_internal();
     buffer.mode().indent_rules().filter(|_| language)
 }
@@ -373,6 +374,8 @@ fn text_of(rope: &Rope, range: Range<usize>) -> String {
 mod bash_tests;
 #[cfg(test)]
 mod c_tests;
+#[cfg(test)]
+mod dart_tests;
 #[cfg(test)]
 mod languages_tests;
 #[cfg(test)]
