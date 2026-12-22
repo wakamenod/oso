@@ -358,6 +358,12 @@ pub(super) fn on_path(name: &str, root: &Path) -> Option<PathBuf> {
     Some(found.path().to_owned())
 }
 
+/// As [`on_path`], a program only looked at, of any kind on Windows.
+pub(super) fn on_path_any(name: &str, root: &Path) -> Option<PathBuf> {
+    let found = Executable::from_path(name, Some(root)).ok()?;
+    Some(found.path().to_owned())
+}
+
 /// What a start says when none of `files`, under `root`, is a file, as their metadata says
 /// through links: the server then guesses its compile flags (ADR 0192, Q7).
 pub(super) fn no_flags(files: &[&str], root: &Path) -> Option<String> {

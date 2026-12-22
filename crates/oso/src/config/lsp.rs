@@ -53,6 +53,9 @@ pub struct Entry {
     /// A file under the root that, when there, picks another program than all the others
     /// (ADR 0138, as amended 2026-12-22): only a built-in entry has one.
     pub when_there: Option<WhenThere>,
+    /// The program is the Dart of the SDK found for the file's package, which replaces
+    /// `command`'s first word (ADR 0343): only a built-in entry has it.
+    pub in_sdk: Option<InSdk>,
     /// The program, a name on `PATH` or an absolute path, and its arguments.
     pub command: Vec<String>,
     /// Where the program is also looked for after `PATH`, from oso's own environment.
@@ -143,6 +146,13 @@ pub struct InProject {
     pub args: &'static [&'static str],
 }
 
+/// A program of a Flutter or Dart SDK.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InSdk {
+    /// `[flutter] sdk`, as written, which decides alone when given.
+    pub sdk: Option<String>,
+}
+
 /// While anything is at `file`'s name under the root, `program` is run with `args`: the
 /// project's in `node_modules/.bin`, else the one on `PATH`, once `file` passes the checks a
 /// program inside the project does; and nothing else of the entry, even when neither is found
@@ -189,6 +199,14 @@ impl Default for Lsp {
 }
 
 impl Lsp {
+    /// Gives `[flutter] sdk` to the entries whose program is in an SDK, so that a change of it is
+    /// a change of theirs.
+    pub(super) fn take_sdk(&mut self, sdk: Option<&str>) {
+        for in_sdk in self.servers.iter_mut().filter_map(|e| e.in_sdk.as_mut()) {
+            in_sdk.sdk = sdk.map(str::to_owned);
+        }
+    }
+
     /// The server of `mode`, if one is on.
     pub fn for_mode(&self, mode: Mode) -> Option<&Entry> {
         self.servers
@@ -480,6 +498,7 @@ fn apply(mut entries: Vec<Entry>, changes: Vec<Change>, found: &mut Found) -> Ve
             // A command of the person's is looked for where it says, on `PATH` or at its path.
             entry.in_project.clear();
             entry.when_there = None;
+            entry.in_sdk = None;
             entry.also_in = AlsoIn::Nowhere;
         }
         if let Some(env) = change.env {

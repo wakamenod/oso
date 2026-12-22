@@ -232,7 +232,8 @@ fn bad_values_are_reported_and_left_out() {
             "marksman",
             "ruby-lsp",
             "clangd",
-            "bash-language-server"
+            "bash-language-server",
+            "dart"
         ],
         "only the built-in table: none of the bad ones"
     );
@@ -467,5 +468,66 @@ fn the_persons_helper_path_is_kept_in_the_options() {
     assert_eq!(
         lsp.for_mode(Mode::Bash).unwrap().options,
         Some(json!({"explainshellEndpoint": "", "shellcheckPath": "/opt/sc/shellcheck"}))
+    );
+}
+
+/// Dart's (ADR 0343): the SDK's own server, whose SDK `[flutter] sdk` may name, wherever in the
+/// file; a command of the person's is run as it says.
+#[test]
+fn dart_s_server_is_the_sdk_s() {
+    let (lsp, said) = parsed("");
+    assert!(said.is_empty());
+    let dart = lsp.for_mode(Mode::Dart).unwrap();
+    assert_eq!(dart.name, "dart");
+    assert_eq!(
+        dart.command[..5],
+        [
+            "dart",
+            "language-server",
+            "--client-id",
+            "oso",
+            "--client-version"
+        ]
+    );
+    assert_eq!(dart.in_sdk.as_ref().unwrap().sdk, None);
+    assert_eq!(dart.section.as_deref(), Some("dart"));
+    assert_eq!(
+        dart.options,
+        Some(json!({
+            "completeFunctionCalls": false,
+            "enableSnippets": false,
+            "inlayHints": false,
+        }))
+    );
+    assert_eq!(
+        dart.env,
+        [
+            "FLUTTER_ROOT",
+            "PUB_CACHE",
+            "PUB_HOSTED_URL",
+            "FLUTTER_STORAGE_BASE_URL",
+            "XDG_CONFIG_HOME",
+        ]
+    );
+    let sdk = |text: &str| {
+        let (lsp, said) = parsed(text);
+        let dart = lsp.for_mode(Mode::Dart).unwrap();
+        (dart.in_sdk.as_ref().map(|in_sdk| in_sdk.sdk.clone()), said)
+    };
+    let options = "[lsp.servers.dart.options]\nenableSnippets = true\n";
+    for text in [
+        format!("[flutter]\nsdk = \"~/flutter\"\n{options}"),
+        format!("{options}[flutter]\nsdk = \"~/flutter\"\n"),
+    ] {
+        assert_eq!(sdk(&text), (Some(Some("~/flutter".into())), Vec::new()));
+    }
+    let (own, said) = sdk("[flutter]\nsdk = \"~/f\"\n[lsp.servers.dart]\ncommand = [\"d\"]\n");
+    assert_eq!((own, said.len()), (None, 0), "the person's command");
+    let (kept, said) = sdk("[flutter]\nsdk = \"flutter\"\nchannel = \"beta\"\n");
+    assert_eq!(kept, Some(None));
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(
+        said[0].contains("[flutter] sdk takes an absolute path"),
+        "{said:?}"
     );
 }

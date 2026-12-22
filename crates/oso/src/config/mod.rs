@@ -25,6 +25,7 @@ mod defaults;
 mod dictation;
 mod editing;
 mod enghi;
+mod flutter;
 mod git;
 mod in_force;
 mod indentation;
@@ -77,7 +78,7 @@ pub(crate) use jejeje::typed_run;
 pub use jejeje::{Jejeje, RunCommand};
 pub use key_list::{DELAY as KEY_LIST_DELAY, KeyList};
 pub use launch_only::{AgentStarts, LaunchOnly, next_launch};
-pub use lsp::{AlsoIn, Entry as LspEntry, Helper, InProject, Lsp, StartWhen, WhenThere};
+pub use lsp::{AlsoIn, Entry as LspEntry, Helper, InProject, InSdk, Lsp, StartWhen, WhenThere};
 pub use modes::{MODE_COUNT, MODES};
 pub use outcome::{group_writes_note, outcome};
 pub use paths::expand;
@@ -268,6 +269,7 @@ fn apply(
             "dictation" => settings.dictation = dictation::dictation(value, found),
             "jejeje" => settings.jejeje = jejeje::jejeje(value, found),
             "enghi" => settings.enghi = enghi::enghi(value, found),
+            "flutter" => settings.flutter = flutter::flutter(value, found),
             "projects" => settings.projects = projects::projects(value, found),
             "browser" => settings.browser = browser::browser(value, found),
             other => found.at(
@@ -276,6 +278,8 @@ fn apply(
             ),
         }
     }
+    // Once every table is read, whatever their order.
+    settings.lsp.take_sdk(settings.flutter.sdk.as_deref());
     menus::unbind_removed_menus(&mut user.global, &menus, defaults.global);
     menus::unbind_removed_menus(&mut user.session, &menus, defaults.session);
     (user, menus, settings)

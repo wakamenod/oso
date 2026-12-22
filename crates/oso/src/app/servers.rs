@@ -32,7 +32,7 @@ use oso_core::editor::ServerRequest;
 use oso_core::project::ProjectId;
 use oso_lsp::server::{Server, State, Waits};
 
-use gate::{gate, start_of};
+use gate::{Near, gate, start_of};
 
 use super::{App, UserEvent};
 use crate::config::{LspEntry, StartWhen};
@@ -95,6 +95,8 @@ struct Running {
     project: ProjectId,
     entry: LspEntry,
     trust: TrustedRoot,
+    /// What its start knows of the buffer that asked for it (ADR 0343).
+    near: Near,
     server: Server,
     state: State,
     /// Asked to stop, so that it is not started again before it has.
@@ -185,9 +187,10 @@ impl App {
         self.servers.next += 1;
         let number = self.servers.next;
         let waker = self.waker.clone();
+        let near = Near::of(&self.editor, id);
         let started = Server::start(
             start_of(&root, &entry, number),
-            gate(&trust, &entry, &root, &self.servers.said),
+            gate(&trust, &entry, (&root, &near), &self.servers.said),
             Box::new(move || {
                 waker.send(UserEvent::Servers);
             }),
@@ -200,6 +203,7 @@ impl App {
                     project,
                     entry,
                     trust,
+                    near,
                     server,
                     state: State::Starting,
                     stopping: false,
@@ -322,6 +326,7 @@ impl App {
         };
         running.trust.revoke();
         running.trust = trust;
+        running.near = Near::of(&self.editor, id);
         running.entry = entry;
         self.servers.next += 1;
         let number = self.servers.next;
@@ -331,7 +336,7 @@ impl App {
             gate(
                 &running.trust,
                 &running.entry,
-                &running.root,
+                (&running.root, &running.near),
                 &self.servers.said,
             ),
         );
@@ -556,7 +561,7 @@ impl App {
                 gate(
                     &running.trust,
                     &running.entry,
-                    &running.root,
+                    (&running.root, &running.near),
                     &self.servers.said,
                 ),
             );

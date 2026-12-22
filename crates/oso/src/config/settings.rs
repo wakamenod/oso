@@ -63,10 +63,11 @@ pub struct Settings {
     pub jejeje: super::jejeje::Jejeje,
     /// `[enghi]` (ADR 0191).
     pub enghi: super::enghi::Enghi,
+    /// `[flutter]` (ADR 0343).
+    pub flutter: super::flutter::Flutter,
     /// `[projects]` (ADR 0197).
     pub projects: super::projects::Projects,
-    /// `[browser]`: whether the CEF updater looks once a day, and how many hidden pages stay
-    /// open (ADR 0206).
+    /// `[browser]`: the CEF updater's daily look, and how many hidden pages stay open (ADR 0206).
     pub browser: super::Browser,
 }
 

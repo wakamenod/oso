@@ -478,7 +478,7 @@ typescript-language-server for a TypeScript before 7 (the project's in `node_mod
 one on `PATH`) or `tsc --lsp` for TypeScript 7 or a project with none (the project's, or the one
 on `PATH`, unless that one is before 7, when typescript-language-server on `PATH` runs instead),
 texlab, sourcekit-lsp, taplo, marksman, ruby-lsp, clangd for C and C++, and bash-language-server
-for shell scripts but zsh's. One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
+for shell scripts but zsh's, and the Dart SDK's own server (below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
 installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
 runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
 installed. clangd reads the project's `compile_commands.json` (CMake writes one with
@@ -526,6 +526,20 @@ file, as it is and as it would be. `y` applies it, each buffer's edits one step 
 the files no buffer holds unshown; nothing is saved, and `C-x s` saves. `n`, `q` or `C-g` leaves
 everything as it was, and `C-g` while the server works stops it. It has no key, as `C-c` and a
 letter are yours to bind.
+
+For a `.dart` file, the server is the `dart` of the first SDK found: the one `[flutter] sdk` names;
+the project's fvm one, by the link `.fvm/flutter_sdk` that `fvm use` makes, in the package's
+directory or above it, or in the main repository for a worktree; the one `flutter` or `dart` on
+`PATH` is in; and fvm's default. The fvm link must lead under fvm's `versions` directory
+(`~/fvm/versions`, or in `$FVM_CACHE_PATH`), which only you can change; for an SDK kept elsewhere,
+set `[flutter] sdk`. A project with an `.fvmrc` and no link says to run `fvm use` in a terminal,
+and uses the next SDK found until you do. oso never runs fvm or downloads an SDK: with a new one,
+run its `flutter` once in a terminal, then `M-x lsp-restart`.
+
+```toml
+[flutter]
+sdk = "~/flutter"                  # the SDK's directory; unset, oso looks for one
+```
 
 A server can be changed in `config.toml`:
 
