@@ -19,7 +19,8 @@ use std::time::Duration;
 
 use super::turns;
 use super::when::When;
-use crate::sessions::driver::claude::wire::{Block, Event, TurnResult};
+use crate::sessions::driver::claude::wire::{Event, TurnResult};
+use crate::sessions::driver::event::Block;
 use crate::sessions::wake::{Failure, State};
 
 /// The most `SendMessage` calls one turn keeps.
@@ -79,7 +80,7 @@ impl TurnWatch {
     /// Takes `event`; a turn's end that a wake tells of, at its `result`.
     pub fn event(&mut self, event: &Event) -> Option<TurnEnd> {
         match event {
-            Event::Assistant(message) if message.parent.is_none() => {
+            Event::Message(message) if message.parent.is_none() => {
                 for block in &message.blocks {
                     if let Block::ToolUse { id, name, input } = block
                         && name == "SendMessage"

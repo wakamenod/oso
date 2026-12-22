@@ -33,7 +33,8 @@ use serde_json::{Map, Value};
 use super::images::Images;
 use super::messages::{assistant, user};
 use super::peer::{self, Peer};
-use super::{Assistant, User, string};
+use super::{User, string};
+use crate::sessions::driver::event::Message;
 use crate::sessions::history::scan::fields;
 use crate::sessions::transcripts::MAX_CWD;
 
@@ -115,7 +116,7 @@ pub enum Said {
     },
     /// Tool results, or a message that is not the person's.
     User(User),
-    Assistant(Assistant),
+    Assistant(Message),
     Compacted {
         pre: Option<u64>,
         post: Option<u64>,

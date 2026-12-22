@@ -4,7 +4,7 @@
 //! Must not depend on: the theme, the UI or files.
 
 use super::{Face, GUIDE, Rendered, blank_mark};
-use crate::sessions::driver::claude::wire::MAX_TEXT;
+use crate::sessions::driver::event::MAX_TEXT;
 use crate::sessions::native::marks::Marker;
 use crate::sessions::native::rows::{Kind, Row};
 use crate::sessions::native::shown::{self, LineStart, Piece};

@@ -141,7 +141,7 @@ impl StatusLine {
     pub fn event(&mut self, event: &Event) -> bool {
         match event {
             Event::Init(init) => noted(&mut self.init_model, &init.model, Kind::Id),
-            Event::Assistant(answer) if answer.parent.is_none() && answer.model != SYNTHETIC => {
+            Event::Message(answer) if answer.parent.is_none() && answer.model != SYNTHETIC => {
                 let model = noted(&mut self.answered, &answer.model, Kind::Id);
                 let context = answer.context_tokens.is_some_and(|tokens| {
                     let changed = self.context != Some(tokens);

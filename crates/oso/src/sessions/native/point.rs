@@ -13,7 +13,7 @@ use std::path::Path;
 use super::placed::Placed;
 use super::render::{one_line, target};
 use super::rows::{Kind, Row, Tool};
-use crate::sessions::driver::claude::wire::MAX_TEXT;
+use crate::sessions::driver::event::MAX_TEXT;
 
 /// What a move goes to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

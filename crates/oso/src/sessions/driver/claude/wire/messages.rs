@@ -8,10 +8,11 @@ use serde_json::{Map, Value};
 use super::images::images;
 use super::tools::decode;
 use super::{
-    Assistant, Block, BlockKind, Hunk, MAX_DIFF_BYTES, MAX_DIFF_LINES, MAX_TEXT, PartKind, Partial,
-    RateLimit, ToolResult, TurnResult, User, capped, name, string, text,
+    Hunk, MAX_DIFF_BYTES, MAX_DIFF_LINES, RateLimit, ToolResult, TurnResult, User, capped, name,
+    string, text,
 };
 use crate::carry::host_blob::MAX_RESULT;
+use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, Partial};
 
 pub(super) fn partial(object: &Map<String, Value>) -> Option<Partial> {
     let event = object.get("event")?.as_object()?;
@@ -28,7 +29,7 @@ pub(super) fn partial(object: &Map<String, Value>) -> Option<Partial> {
                 },
                 _ => BlockKind::Other,
             };
-            PartKind::Start {
+            Part::Start {
                 index: index()?,
                 block,
             }
@@ -43,17 +44,17 @@ pub(super) fn partial(object: &Map<String, Value>) -> Option<Partial> {
                     return Some(Partial {
                         message_id: message_id(object),
                         parent: parent(object),
-                        part: PartKind::Other,
+                        part: Part::Other,
                     });
                 }
             };
-            PartKind::Delta {
+            Part::Delta {
                 index: index()?,
                 text: text(delta, key, MAX_TEXT).0,
             }
         }
-        "content_block_stop" => PartKind::Stop { index: index()? },
-        _ => PartKind::Other,
+        "content_block_stop" => Part::Stop { index: index()? },
+        _ => Part::Other,
     };
     Some(Partial {
         message_id: message_id(object),
@@ -75,7 +76,7 @@ fn parent(object: &Map<String, Value>) -> Option<String> {
     Some(string(object, "parent_tool_use_id")).filter(|id| !id.is_empty())
 }
 
-pub(super) fn assistant(object: &Map<String, Value>) -> Option<Assistant> {
+pub(super) fn assistant(object: &Map<String, Value>) -> Option<Message> {
     let message = object.get("message")?.as_object()?;
     let millis = object.get("thinking_duration_ms").and_then(Value::as_u64);
     let blocks = message
@@ -102,8 +103,8 @@ pub(super) fn assistant(object: &Map<String, Value>) -> Option<Assistant> {
             _ => Block::Other,
         })
         .collect();
-    Some(Assistant {
-        message_id: string(message, "id"),
+    Some(Message {
+        id: string(message, "id"),
         uuid: uuid(object),
         parent: parent(object),
         model: super::whole(message, "model"),

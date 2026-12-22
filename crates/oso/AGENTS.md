@@ -127,7 +127,8 @@ often, so it must rebuild within 2 s.
   session's start, for its earlier turns (`past`, ADR 0165, part 5a). The clipboard's images a session is given
   (`images`, ADR 0142) are stripped of their metadata (`images/strip`, ADR 0264), written, converted by `sips` and removed on one `oso-images` thread,
   never the worker's. A native session's stream (ADR 0165) is read, folded into rows and
-  rendered by pure functions (`native`); only `driver/claude/wire.rs` and its modules touch its JSON,
+  rendered by pure functions (`native`), its messages of the types every driver gives (`driver/event.rs`, ADR 0341);
+  only `driver/claude/wire.rs` and its modules touch its JSON,
   a request's parts among them (`wire/request.rs`, shown by `native/request.rs`: its block, its
   line and what of it was read, ADR 0182, its changes compared by `review::diff`; a call's
   questions' input read whole by `wire/questions.rs`, the block of all of them made by

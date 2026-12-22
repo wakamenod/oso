@@ -45,14 +45,13 @@ pub mod usage_report;
 
 use serde_json::{Map, Value};
 
+use crate::sessions::driver::event::{MAX_TEXT, Message, Partial};
 pub(crate) use crate::sessions::native::capped;
 use messages::{assistant, partial, rate_limit, result, user};
 pub use tools::ToolInput;
 
 /// The longest line read, in bytes (ADR 0165, "Code").
 pub const MAX_LINE: usize = 16 << 20;
-/// The most of a message's text, a thinking block's or a tool result's kept, in bytes.
-pub const MAX_TEXT: usize = 1 << 20;
 /// The most of a name, an id, a model or a reason kept, in bytes.
 pub const MAX_NAME: usize = 256;
 /// The most diff lines kept of one tool result.
@@ -95,7 +94,7 @@ pub enum Event {
     /// A `stream_event`: part of a message as it streams.
     Partial(Partial),
     /// An `assistant` message: its blocks, whole.
-    Assistant(Assistant),
+    Message(Message),
     /// A `user` message: the person's, replayed, or tool results.
     User(User),
     /// `result`: a turn ended.
@@ -167,70 +166,6 @@ pub struct Task {
     pub description: Option<String>,
     /// `completed`, `failed`, `stopped` and the like, once it says.
     pub status: Option<String>,
-}
-
-/// A `stream_event`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Partial {
-    /// The id of the message it is part of.
-    pub message_id: String,
-    /// The tool call whose subagent it comes from, if any.
-    pub parent: Option<String>,
-    pub part: PartKind,
-}
-
-/// What a `stream_event` carries.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PartKind {
-    /// A block starts.
-    Start { index: u64, block: BlockKind },
-    /// More of a block's text, thinking or input.
-    Delta { index: u64, text: String },
-    /// A block ended.
-    Stop { index: u64 },
-    /// Any other stream event: a message's start, delta or stop.
-    Other,
-}
-
-/// What kind of block a message holds.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum BlockKind {
-    Text,
-    Thinking,
-    ToolUse { id: String, name: String },
-    Other,
-}
-
-/// An `assistant` message.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Assistant {
-    pub message_id: String,
-    /// Its line's id in the conversation, which the transcript's line of it has too (step 5).
-    pub uuid: Option<String>,
-    pub parent: Option<String>,
-    pub model: String,
-    pub blocks: Vec<Block>,
-    /// The tokens its request read: its usage's input, cache creation and cache read counts,
-    /// where it says them (part 3a).
-    pub context_tokens: Option<u64>,
-}
-
-/// A block of an assistant's message.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Block {
-    Text(String),
-    /// Thinking: its text, which the CLI may leave empty, and how long it took.
-    Thinking {
-        text: String,
-        millis: Option<u64>,
-    },
-    /// A tool call: its id, its name and what its input works on.
-    ToolUse {
-        id: String,
-        name: String,
-        input: ToolInput,
-    },
-    Other,
 }
 
 /// A `user` message.
@@ -345,7 +280,7 @@ pub fn parse(line: &[u8]) -> Event {
     match kind.as_str() {
         "system" => system(&object),
         "stream_event" => partial(&object).map_or_else(|| other(&object), Event::Partial),
-        "assistant" => assistant(&object).map_or_else(|| other(&object), Event::Assistant),
+        "assistant" => assistant(&object).map_or_else(|| other(&object), Event::Message),
         "user" => user(&object).map_or_else(|| other(&object), Event::User),
         "result" => Event::Result(result(&object)),
         "rate_limit_event" => Event::RateLimit(rate_limit(&object)),

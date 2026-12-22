@@ -533,7 +533,7 @@ fn drop_repeats(seen: &HashSet<String>, events: &mut Vec<Event>, again: &mut Vec
 /// The id of the message `event` is, if it is one the transcript holds.
 pub(super) fn uuid(event: &Event) -> Option<&str> {
     match event {
-        Event::Assistant(message) => message.uuid.as_deref(),
+        Event::Message(message) => message.uuid.as_deref(),
         Event::User(message) => message.uuid.as_deref(),
         Event::Compacted { uuid, .. } => uuid.as_deref(),
         _ => None,

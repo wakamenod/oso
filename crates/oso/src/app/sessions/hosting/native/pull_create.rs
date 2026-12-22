@@ -10,7 +10,8 @@
 //! causes.
 
 use crate::app::App;
-use crate::sessions::driver::claude::wire::{Block, Event, ToolInput};
+use crate::sessions::driver::claude::wire::{Event, ToolInput};
+use crate::sessions::driver::event::Block;
 use crate::sessions::native::rows::Rows;
 use crate::sessions::spaces::pulls::runs_pr_create;
 use crate::sessions::worker::SessionKey;
@@ -33,7 +34,7 @@ pub(super) fn created(rows: &Rows, events: &[Event]) -> bool {
     let mut made: Vec<&str> = Vec::new();
     for event in events {
         match event {
-            Event::Assistant(message) => {
+            Event::Message(message) => {
                 for block in &message.blocks {
                     if let Block::ToolUse { id, name, input } = block
                         && creates(name, input)

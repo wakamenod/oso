@@ -46,9 +46,8 @@ use super::ending::{Ended, Spent};
 use super::render::first_line;
 use super::shown::{self, LineStart};
 use crate::sessions::driver::claude::wire::images::Images;
-use crate::sessions::driver::claude::wire::{
-    Assistant, Block, BlockKind, Event, PartKind, Partial, Task, ToolInput, ToolResult, TurnResult,
-};
+use crate::sessions::driver::claude::wire::{Event, Task, ToolInput, ToolResult, TurnResult};
+use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, Partial};
 
 mod calls;
 mod changes;
@@ -97,7 +96,7 @@ pub enum Kind {
     /// The message an agent's tool started the session with: `from` says whose it is.
     Brief { from: String, text: String },
     /// The assistant's text; `streaming` while its block is open, `cut` once it reached
-    /// `wire`'s limit.
+    /// [`MAX_TEXT`].
     Reply {
         text: String,
         streaming: bool,
@@ -308,7 +307,7 @@ impl Rows {
     pub fn apply(&mut self, event: Event) -> Vec<RowChange> {
         let mut changes = match event {
             Event::Partial(partial) => self.partial(partial).into_iter().collect(),
-            Event::Assistant(message) => self.assistant(message),
+            Event::Message(message) => self.assistant(message),
             Event::User(message) => self.user(message),
             Event::Denied {
                 tool_use_id,
@@ -378,7 +377,7 @@ impl Rows {
     fn partial(&mut self, partial: Partial) -> Option<RowChange> {
         let depth = u8::from(partial.parent.is_some());
         match partial.part {
-            PartKind::Start { index, block } => {
+            Part::Start { index, block } => {
                 let (change, row, slot) = match block {
                     BlockKind::Text => {
                         let kind = Kind::Reply {
@@ -411,8 +410,8 @@ impl Rows {
                 });
                 Some(change)
             }
-            PartKind::Delta { index, text } => self.delta(&partial.message_id, index, &text),
-            PartKind::Stop { .. } | PartKind::Other => None,
+            Part::Delta { index, text } => self.delta(&partial.message_id, index, &text),
+            Part::Stop { .. } | Part::Other => None,
         }
     }
 
@@ -461,12 +460,12 @@ impl Rows {
         }
     }
 
-    fn assistant(&mut self, mut message: Assistant) -> Vec<RowChange> {
+    fn assistant(&mut self, mut message: Message) -> Vec<RowChange> {
         let depth = u8::from(message.parent.is_some());
         self.keep(message.uuid.take(), depth == 0);
         let mut changes = Vec::new();
         for block in message.blocks {
-            let open = self.take_open(&message.message_id, &block);
+            let open = self.take_open(&message.id, &block);
             let change = match block {
                 Block::Text(text) => self.fill_reply(open, text, depth),
                 Block::Thinking { text, millis } => {
@@ -582,9 +581,9 @@ fn close(kind: &mut Kind) -> bool {
     }
 }
 
-/// Adds `more` to a streamed text, keeping it within `wire`'s limit; whether all of it fit.
+/// Adds `more` to a streamed text, keeping it within [`MAX_TEXT`]; whether all of it fit.
 fn grow(text: &mut String, more: &str) -> bool {
-    let room = crate::sessions::driver::claude::wire::MAX_TEXT.saturating_sub(text.len());
+    let room = MAX_TEXT.saturating_sub(text.len());
     let (kept, cut) = super::capped(more, room);
     text.push_str(kept);
     !cut
