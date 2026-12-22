@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
@@ -18,6 +18,7 @@ use super::super::permissions::says_the_same;
 use super::super::{Native, compacting, draw, folding};
 use super::reader::{self, Line};
 use super::say;
+use crate::channel::protocol::permission::Call;
 use crate::sessions::native::asks::{Made, RequestId};
 use crate::sessions::native::card::{Card, Question};
 use crate::sessions::native::control::Control;
@@ -245,14 +246,7 @@ impl Before {
             (true, true) => Held::Marked,
             (true, false) => Held::Rules,
         };
-        let listed = listing(
-            RequestId::default(),
-            asked.call,
-            held,
-            0,
-            self.native.rows.directory(),
-            &rules(),
-        );
+        let listed = listed(asked.call, held);
         let _ = writeln!(self.out, "listed: {listed}");
         match &requested.made {
             Made::Nothing => {
@@ -417,6 +411,31 @@ fn kind(line: &str) -> String {
         _ if kind.is_empty() => "of no type".to_owned(),
         _ => kind,
     }
+}
+
+/// How an orchestrator is listed `call`, whose paths, as the session's directory, are put below
+/// this system's root for it: the rule takes no path for one inside with no drive on Windows.
+fn listed(call: &Call, held: Held) -> String {
+    let root = if cfg!(windows) { "C:/" } else { "/" };
+    let (ours, here) = ("\"/", format!("\"{root}"));
+    let input = (call.input.as_ref()).map(|input| {
+        let input = input.to_string().replace(ours, &here);
+        serde_json::from_str(&input).expect("JSON with other paths")
+    });
+    let call = Call {
+        input,
+        ..call.clone()
+    };
+    let directory = DIRECTORY.replacen('/', root, 1);
+    let listed = listing(
+        RequestId::default(),
+        &call,
+        held,
+        0,
+        Path::new(&directory),
+        &rules(),
+    );
+    listed.to_string().replace(&here, ours)
 }
 
 /// An orchestrator that may answer what the defaults never refuse.
