@@ -6,9 +6,9 @@
 use std::time::{Duration, Instant};
 
 use super::{ANSWER_WAIT, END_WAIT, Interrupt, NotBegun, SIGNAL_WAIT, Then};
+use crate::sessions::driver::claude::wire::control::INITIALIZE;
 use crate::sessions::native::control::tests::{ok, on, refused};
 use crate::sessions::native::control::{Answered, Control, RECEIPT};
-use crate::sessions::native::wire::control::INITIALIZE;
 
 /// The id an interrupt begun on tier 2 asks with.
 fn asked(interrupt: &mut Interrupt, control: &mut Control, now: Instant) -> u64 {

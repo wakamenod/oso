@@ -31,8 +31,8 @@ use oso_core::minibuffer::cells_of;
 use super::body::{BASE, joins};
 use super::picks::{Picks, Spot};
 use super::title::cut;
+use crate::sessions::driver::claude::wire::card::Asked;
 use crate::sessions::native::render::{Face, Rendered};
-use crate::sessions::native::wire::card::Asked;
 
 /// What stands before the row the mark is on, in oso's face.
 pub const MARK: &str = "›";

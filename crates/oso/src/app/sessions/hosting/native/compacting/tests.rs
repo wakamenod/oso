@@ -10,8 +10,8 @@ use oso_core::editor::Editor;
 use super::super::markdown::tests::native;
 use super::super::{Native, draw};
 use super::{after_events, compacting_event, put_line};
+use crate::sessions::driver::claude::wire::parse;
 use crate::sessions::native::rows::Changes;
-use crate::sessions::native::wire::parse;
 
 const COMPACTING: &str = r#"{"type":"system","subtype":"status","status":"compacting"}"#;
 const SUCCESS: &str =

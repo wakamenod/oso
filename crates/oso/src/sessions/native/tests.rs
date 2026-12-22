@@ -16,7 +16,7 @@ use super::render::{Face, render, tail, tokens};
 use super::rows::{Kind, RowChange, Rows, ToolState};
 use super::shown::LineStart;
 use super::turns::target;
-use super::wire::{Event, MAX_LINE, MAX_TEXT, parse, user_message};
+use crate::sessions::driver::claude::wire::{Event, MAX_LINE, MAX_TEXT, parse, user_message};
 use crate::sessions::state::Target;
 
 mod answered;
@@ -209,7 +209,8 @@ fn a_long_text_is_cut_at_a_character() {
     let Event::Assistant(message) = parse(line.as_bytes()) else {
         panic!("not read")
     };
-    let [super::wire::Block::Text(kept)] = message.blocks.as_slice() else {
+    let [crate::sessions::driver::claude::wire::Block::Text(kept)] = message.blocks.as_slice()
+    else {
         panic!("no text")
     };
     assert!(kept.len() <= MAX_TEXT);
@@ -450,7 +451,7 @@ fn a_patch_keeps_within_its_bounds() {
     let Event::User(user) = parse(line.to_string().as_bytes()) else {
         panic!("not read")
     };
-    assert!(user.results[0].patch.len() <= super::wire::MAX_DIFF_LINES);
+    assert!(user.results[0].patch.len() <= crate::sessions::driver::claude::wire::MAX_DIFF_LINES);
     let lines = vec!["+".repeat(16 << 10); 200];
     let line = serde_json::json!({
         "type": "user",
@@ -461,7 +462,7 @@ fn a_patch_keeps_within_its_bounds() {
         panic!("not read")
     };
     let bytes: usize = user.results[0].patch[0].lines.iter().map(String::len).sum();
-    assert!(bytes <= super::wire::MAX_DIFF_BYTES);
+    assert!(bytes <= crate::sessions::driver::claude::wire::MAX_DIFF_BYTES);
     // Only an edit's result shows a diff.
     let mut rows = Rows::new(PathBuf::from("/w"));
     let input = serde_json::json!({"command": "x"});

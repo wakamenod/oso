@@ -8,9 +8,9 @@ use std::time::{Duration, Instant};
 use oso_core::syntax::Highlight;
 
 use super::{Drawn, draw};
+use crate::sessions::driver::claude::wire::side::{Fallback, Progress, SideAnswer};
 use crate::sessions::native::control::tests::on;
 use crate::sessions::native::side::{Line, Side};
-use crate::sessions::native::wire::side::{Fallback, Progress, SideAnswer};
 
 fn id(line: Line) -> u64 {
     let value: serde_json::Value = serde_json::from_str(&line.into_text()).unwrap();

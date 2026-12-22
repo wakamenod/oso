@@ -15,7 +15,7 @@ use oso_session_host::wire::{
 };
 
 use super::{ClaudeStart, Connected, Input, connect};
-use crate::sessions::native::wire::Event;
+use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::stream::{Out, Stream};
 
 /// How long a test waits for a frame or an end.
@@ -196,7 +196,7 @@ fn lines_are_acked_once_handed_on_and_kept_ones_pinned() {
 fn the_floor_is_each_turns_first_message() {
     let mut played = played(None);
     let _initialize = frame(&mut played.host);
-    let message = |text: &str| crate::sessions::native::wire::user_message(text);
+    let message = |text: &str| crate::sessions::driver::claude::wire::user_message(text);
     line(
         &mut played.host,
         1,
@@ -268,7 +268,7 @@ fn attached(lines: &[(u64, Kind, &str)], floor: u64) -> Played {
 #[test]
 fn a_replay_hands_on_only_what_is_still_open() {
     use super::replay::tests::{answer, ask};
-    let message = crate::sessions::native::wire::user_message("first");
+    let message = crate::sessions::driver::claude::wire::user_message("first");
     let (old, answered, open) = (ask("old"), ask("answered"), ask("open"));
     let answer = answer("answered");
     let mut played = attached(

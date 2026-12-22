@@ -14,8 +14,8 @@ use std::fmt;
 use std::time::{Duration, Instant};
 
 use super::{Runs, runs};
+use crate::sessions::driver::claude::wire::{Event, PartKind};
 use crate::sessions::native::rows::{Row, Rows};
-use crate::sessions::native::wire::{Event, PartKind};
 
 /// The most cells it takes: `compacting`, `Agent ×99+`.
 pub const CELLS: usize = 10;

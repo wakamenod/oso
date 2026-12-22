@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::sessions::native::wire::parse;
+use crate::sessions::driver::claude::wire::parse;
 
 /// The `assistant` line of a call of `name` with `input`, by `parent` if any.
 fn call(id: &str, name: &str, input: &Value, parent: Option<&str>) -> Event {

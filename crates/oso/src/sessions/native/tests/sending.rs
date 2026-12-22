@@ -162,8 +162,8 @@ fn only_its_own_replay_confirms_one() {
         assert_eq!(rows.sending().len(), 1, "{line}");
     }
     for came in [
-        crate::sessions::native::wire::remote::Came::Elsewhere,
-        crate::sessions::native::wire::remote::Came::Remote,
+        crate::sessions::driver::claude::wire::remote::Came::Elsewhere,
+        crate::sessions::driver::claude::wire::remote::Came::Remote,
     ] {
         let mut event = parse(replay("Go").as_bytes());
         if let Event::User(user) = &mut event {

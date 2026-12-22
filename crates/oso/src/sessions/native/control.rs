@@ -19,7 +19,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::wire::control::{Answer, INITIALIZE, Request};
+use crate::sessions::driver::claude::wire::control::{Answer, INITIALIZE, Request};
 
 /// How long `initialize` has to be answered.
 pub const INIT_WAIT: Duration = Duration::from_secs(10);

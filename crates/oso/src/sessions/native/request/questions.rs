@@ -15,11 +15,11 @@ use serde_json::Value;
 use super::body::MAX_LINES;
 use super::picks::Picks;
 use super::{Block, Request};
-pub use crate::sessions::native::wire::card::MAX_ASKED;
-use crate::sessions::native::wire::card::{MAX_OPTIONS, MAX_QUESTIONS};
-pub use crate::sessions::native::wire::questions::Unasked;
-use crate::sessions::native::wire::questions::questions;
-use crate::sessions::native::wire::tools::MAX_INPUT;
+pub use crate::sessions::driver::claude::wire::card::MAX_ASKED;
+use crate::sessions::driver::claude::wire::card::{MAX_OPTIONS, MAX_QUESTIONS};
+pub use crate::sessions::driver::claude::wire::questions::Unasked;
+use crate::sessions::driver::claude::wire::questions::questions;
+use crate::sessions::driver::claude::wire::tools::MAX_INPUT;
 
 impl Unasked {
     /// Why, in oso's words: the bounds of a block are a request's.

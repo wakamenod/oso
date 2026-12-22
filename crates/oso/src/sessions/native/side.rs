@@ -20,8 +20,8 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use super::control::Control;
-use super::wire::control::{Request, cancel};
-use super::wire::side::{self, Fallback, Past, Progress, SideAnswer};
+use crate::sessions::driver::claude::wire::control::{Request, cancel};
+use crate::sessions::driver::claude::wire::side::{self, Fallback, Past, Progress, SideAnswer};
 
 /// How long a side question has to be answered (Q10).
 pub const ANSWER_WAIT: Duration = Duration::from_secs(120);

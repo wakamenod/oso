@@ -26,8 +26,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use super::wire::images::encoded_len;
-use super::wire::transcript::{self, Said, Shows};
+use crate::sessions::driver::claude::wire::images::encoded_len;
+use crate::sessions::driver::claude::wire::transcript::{self, Said, Shows};
 use crate::sessions::identity::SessionId;
 
 /// What a start asks of a session's transcript: its conversation `id`, and the ids of the

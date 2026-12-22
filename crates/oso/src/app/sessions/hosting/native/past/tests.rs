@@ -9,8 +9,8 @@ use serde_json::json;
 
 use super::super::markdown::tests::native;
 use super::*;
+use crate::sessions::driver::claude::wire::parse;
 use crate::sessions::native::rows::RowChange;
-use crate::sessions::native::wire::parse;
 
 /// A session shown in a window that wraps, its rows `replies` whole replies of `bytes` each
 /// and a note before them, none drawn yet.

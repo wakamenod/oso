@@ -20,7 +20,7 @@ use super::remote::Remote;
 use super::render::{Face, GUIDE, PictureLine, Rendered, render, sending_rows, tables, tail};
 use super::rows::{Changes, Kind, Row, RowChange, Rows};
 use super::turns::target;
-use super::wire::{parse, transcript};
+use crate::sessions::driver::claude::wire::{parse, transcript};
 
 const RECORDED: &str = include_str!("fixtures/2.1.330/tools.jsonl");
 

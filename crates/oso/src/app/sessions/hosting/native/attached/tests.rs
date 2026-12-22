@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime};
 
 use super::{Again, Retold, again, credible, drop_replayed, kept_running};
 use crate::carry::host_blob::ToldEnd;
-use crate::sessions::native::wire::{self, Event};
+use crate::sessions::driver::claude::wire::{self, Event};
 
 fn message(uuid: &str, text: &str) -> Event {
     let line = serde_json::json!({

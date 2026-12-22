@@ -20,12 +20,12 @@ use crate::app::draw::over::Over;
 use crate::app::draw::{Cells, statuses_into, with_frame};
 use crate::app::sessions::hosting::native::permissions::request::float::Floated;
 use crate::dispatch::{KeyListEntry, KeyListShown};
+use crate::sessions::driver::claude::wire::card::Asked;
 use crate::sessions::list::SpaceBands;
 use crate::sessions::native::request::float::{Says, float};
 use crate::sessions::native::request::picks::Picks;
 use crate::sessions::native::request::reading::{READ_AFTER, Row, Under, View};
 use crate::sessions::native::tail::Part;
-use crate::sessions::native::wire::card::Asked;
 use crate::terminal::hosted::Terminals;
 
 /// Draws a frame of `setup`, which `cells` says more of, and notes what it drew over the text as the

@@ -12,11 +12,11 @@ use oso_core::editor::Editor;
 use super::super::Native;
 use super::super::markdown::tests::native;
 use super::{Follow, control_event};
+use crate::sessions::driver::claude::wire::remote::Came;
+use crate::sessions::driver::claude::wire::{Event, parse};
 use crate::sessions::native::control::Control;
 use crate::sessions::native::mode::ModeState;
 use crate::sessions::native::remote::{Phase, Remote};
-use crate::sessions::native::wire::remote::Came;
-use crate::sessions::native::wire::{Event, parse};
 
 fn session() -> Native {
     let mut editor = Editor::default();

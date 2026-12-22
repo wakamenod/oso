@@ -5,8 +5,8 @@
 use oso_core::minibuffer::cells_of;
 
 use super::{Footer, SIDE, Said, Sends, Tone, warning};
+use crate::sessions::driver::claude::wire::status_line::{Kind, readable};
 use crate::sessions::native::sends::{Outcome, Part, SendKeys, text_of, words};
-use crate::sessions::native::wire::status_line::{Kind, readable};
 
 const KEY: &str = " (S-TAB to cycle)";
 

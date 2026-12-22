@@ -4,8 +4,8 @@
 //! Must not depend on: the app; the tests give what the CLI listed.
 
 use super::{CLEAR_REFUSED, SlashCommands};
-use crate::sessions::native::wire::slash::{MAX_COMMANDS, SlashCommand};
-use crate::sessions::native::wire::{self, Event, MAX_NAME};
+use crate::sessions::driver::claude::wire::slash::{MAX_COMMANDS, SlashCommand};
+use crate::sessions::driver::claude::wire::{self, Event, MAX_NAME};
 
 fn command(name: &str, aliases: &[&str]) -> SlashCommand {
     SlashCommand {

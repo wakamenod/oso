@@ -6,10 +6,10 @@ use serde_json::json;
 
 use super::stdio::{ELSEWHERE, Gone, row_words};
 use super::{Denied, STOPPED, denial, says_the_same};
+use crate::sessions::driver::claude::wire::tools::decode;
 use crate::sessions::native::asks::Made;
 use crate::sessions::native::request::questions::Unasked;
 use crate::sessions::native::rows::{Tool, ToolState};
-use crate::sessions::native::wire::tools::decode;
 
 fn tool(name: &str, input: &serde_json::Value) -> Tool {
     Tool {

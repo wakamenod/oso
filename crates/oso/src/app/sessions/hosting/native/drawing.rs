@@ -188,8 +188,8 @@ mod tests {
     use super::super::Native;
     use super::super::markdown::tests::native;
     use super::draw;
+    use crate::sessions::driver::claude::wire::parse;
     use crate::sessions::native::render::render;
-    use crate::sessions::native::wire::parse;
 
     /// What the rows render to, one after another, and what the buffer holds of them.
     fn both(editor: &Editor, native: &Native) -> (String, String) {

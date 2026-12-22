@@ -16,7 +16,7 @@
 //!   [`MAX_KEPT`]: a later start reads only what its transcript holds after them (part 5b).
 
 use super::{Changes, Kind, RowChange, Rows};
-use crate::sessions::native::wire::transcript::Said;
+use crate::sessions::driver::claude::wire::transcript::Said;
 use crate::sessions::transcripts::WRAPPERS;
 use crate::sessions::worktree::brief::{self, Form};
 

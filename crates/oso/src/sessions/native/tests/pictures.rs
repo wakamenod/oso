@@ -11,11 +11,11 @@ use serde_json::{Value, json};
 
 use super::{call, read, shown};
 use crate::carry::base64::base64;
+use crate::sessions::driver::claude::wire::images::{Image, Images, Source};
+use crate::sessions::driver::claude::wire::transcript::Said;
+use crate::sessions::driver::claude::wire::{Event, parse};
 use crate::sessions::native::render::{PictureLine, render};
 use crate::sessions::native::rows::{Kind, RowChange, Rows};
-use crate::sessions::native::wire::images::{Image, Images, Source};
-use crate::sessions::native::wire::transcript::Said;
-use crate::sessions::native::wire::{Event, parse};
 
 pub(super) fn png(bytes: &[u8]) -> Value {
     json!({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64(bytes)}})

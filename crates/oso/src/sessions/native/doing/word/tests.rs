@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::{CELLS, HOLD, Said, Word, does};
+use crate::sessions::driver::claude::wire::parse;
 use crate::sessions::native::rows::Rows;
-use crate::sessions::native::wire::parse;
 
 /// A session's rows and the word said of it.
 struct Session {

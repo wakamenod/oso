@@ -15,11 +15,11 @@ use std::time::Instant;
 
 use super::{Native, mode, status, usage_view};
 use crate::app::App;
+use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::claude::wire::control::Request;
 use crate::sessions::native::control::Answered;
 use crate::sessions::native::interrupt;
 use crate::sessions::native::remote::CANARY;
-use crate::sessions::native::wire::Event;
-use crate::sessions::native::wire::control::Request;
 use crate::sessions::worker::SessionKey;
 
 /// What an event of the control layer's comes to, carried out after the batch.

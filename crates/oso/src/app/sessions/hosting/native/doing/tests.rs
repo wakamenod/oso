@@ -13,8 +13,8 @@ use super::super::NativeSessions;
 use super::super::markdown::tests::native;
 use super::super::status::status_event;
 use super::{Doing, Native, Place, Run, doing, next_of, working};
+use crate::sessions::driver::claude::wire::parse;
 use crate::sessions::native::doing::How;
-use crate::sessions::native::wire::parse;
 
 fn one() -> Native {
     let mut editor = Editor::default();

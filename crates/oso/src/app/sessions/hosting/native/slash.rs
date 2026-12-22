@@ -25,12 +25,12 @@ use oso_core::complete::Candidate;
 use super::Native;
 use crate::app::App;
 use crate::commands::agent_sessions::{EFFORT_LIST, MODEL_LIST, SLASH_LIST};
+use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::claude::wire::slash::SlashCommand;
+use crate::sessions::driver::claude::wire::status_line::Model;
 use crate::sessions::native::choice::{EFFORTS, effort_source};
 use crate::sessions::native::rows::RowChange;
 use crate::sessions::native::side;
-use crate::sessions::native::wire::Event;
-use crate::sessions::native::wire::slash::SlashCommand;
-use crate::sessions::native::wire::status_line::Model;
 use crate::sessions::worker::SessionKey;
 
 /// Notes what `event` of a native session says of its slash commands and its conversation's id

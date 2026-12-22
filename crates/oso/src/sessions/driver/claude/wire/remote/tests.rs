@@ -4,10 +4,10 @@
 //! Must not depend on: the app or a process.
 
 use super::{Asked, Came, ConnectionState, Enable, Enabled, Origin, Stage};
-use crate::sessions::native::wire::control::{self, Request};
-use crate::sessions::native::wire::{Event, MAX_NAME, parse};
+use crate::sessions::driver::claude::wire::control::{self, Request};
+use crate::sessions::driver::claude::wire::{Event, MAX_NAME, parse};
 
-const RECORDED: &str = include_str!("../../fixtures/2.1.330/remote.jsonl");
+const RECORDED: &str = include_str!("../../../../native/fixtures/2.1.330/remote.jsonl");
 const UUID: &str = "00000000-0000-4000-8000-00000000000a";
 
 fn line(text: &str) -> Event {

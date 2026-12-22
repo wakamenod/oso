@@ -37,7 +37,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::app::App;
 use crate::carry::host_blob::ToldEnd;
-use crate::sessions::native::wire::Event;
+use crate::sessions::driver::claude::wire::Event;
 #[cfg(unix)]
 use crate::sessions::stream::host::may_attach;
 use crate::sessions::worker::SessionKey;
@@ -255,7 +255,7 @@ impl App {
 pub(super) fn calls_of(event: &Event, into: &mut Vec<String>) {
     if let Event::Assistant(message) = event {
         for block in &message.blocks {
-            if let crate::sessions::native::wire::Block::ToolUse { id, .. } = block {
+            if let crate::sessions::driver::claude::wire::Block::ToolUse { id, .. } = block {
                 into.push(id.clone());
             }
         }

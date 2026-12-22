@@ -53,12 +53,12 @@ use oso_platform::process::{Child, Signal};
 
 use serde_json::Value;
 
+use super::driver::claude::wire::control::{self, INITIALIZE, Request};
+use super::driver::claude::wire::permission;
+use super::driver::claude::wire::remote::{Asked, Enable};
+use super::driver::claude::wire::{self, Event};
 use super::native::asks::Made;
 use super::native::side;
-use super::native::wire::control::{self, INITIALIZE, Request};
-use super::native::wire::permission;
-use super::native::wire::remote::{Asked, Enable};
-use super::native::wire::{self, Event};
 pub use kept::Kept;
 use pause::Pausing;
 pub use pause::Pipes;
@@ -132,7 +132,7 @@ impl Requested {
 /// The call's request `line` asks of process `pid`, read as the reader reads one (ADR 0195), if
 /// it is one: a request carried over `oso-restart` as the CLI wrote it (ADR 0281).
 pub fn asked(line: &[u8], pid: u32) -> Option<Requested> {
-    match read::item(super::native::wire::parse(line), pid) {
+    match read::item(super::driver::claude::wire::parse(line), pid) {
         read::Item::Asked(requested) => Some(*requested),
         _ => None,
     }

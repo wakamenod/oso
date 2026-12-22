@@ -5,7 +5,7 @@
 //! Must not depend on: the app; the tests give the questions.
 
 use super::{Picks, Spot, Step};
-use crate::sessions::native::wire::card::Asked;
+use crate::sessions::driver::claude::wire::card::Asked;
 
 fn asked(question: &str, options: &[&str], multi: bool) -> Asked {
     Asked {

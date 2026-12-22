@@ -10,9 +10,9 @@ use super::super::composer::new_docked_composer;
 use super::super::markdown::tests::native;
 use super::super::{Native, NativeState, draw, put_tail};
 use super::free;
+use crate::sessions::driver::claude::wire::parse;
 use crate::sessions::native::rows::Changes;
 use crate::sessions::native::tail::Part;
-use crate::sessions::native::wire::parse;
 
 /// A running session shown in a window, its point at the end, as it follows.
 fn session() -> (Editor, BufferId, Native) {

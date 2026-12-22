@@ -13,7 +13,7 @@ use std::path::Path;
 use super::placed::Placed;
 use super::render::{one_line, target};
 use super::rows::{Kind, Row, Tool};
-use super::wire::MAX_TEXT;
+use crate::sessions::driver::claude::wire::MAX_TEXT;
 
 /// What a move goes to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,8 +151,8 @@ mod tests {
 
     use super::super::placed::Placed;
     use super::super::rows::{Kind, Row, Tool, ToolState, TurnPictures, Worked};
-    use super::super::wire::{Hunk, ToolInput, ToolResult};
     use super::{Wanted, call, first_line, markdown, slot, step, whole};
+    use crate::sessions::driver::claude::wire::{Hunk, ToolInput, ToolResult};
     use crate::sessions::native::render::render;
 
     fn row(kind: Kind) -> Row {

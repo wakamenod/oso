@@ -10,7 +10,7 @@ use oso_session_host::wire::{FromHost, Kind, Line, write_frame};
 use serde_json::json;
 
 use super::{SETTLE, read, settle, wrote};
-use crate::sessions::native::wire::{self, Event, control};
+use crate::sessions::driver::claude::wire::{self, Event, control};
 
 pub(in crate::sessions::stream::host) fn ask(id: &str) -> String {
     json!({

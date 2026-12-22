@@ -19,7 +19,7 @@
 //! - The commands only a terminal's TUI runs are left out of completion, but go if typed
 //!   (Q3 (a)): those `system/init` lists, and until it does, those measured.
 
-use super::wire::slash::SlashCommand;
+use crate::sessions::driver::claude::wire::slash::SlashCommand;
 
 /// `/clear`'s names, refused before the CLI lists its own.
 const CLEARS: [&str; 3] = ["clear", "reset", "new"];

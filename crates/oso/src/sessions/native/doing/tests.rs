@@ -5,9 +5,9 @@
 use std::path::PathBuf;
 
 use super::{Doing, End, How, Tone, clock, price, took, tool_name, what_runs};
+use crate::sessions::driver::claude::wire::{TurnResult, parse};
 use crate::sessions::native::ending::Ended;
 use crate::sessions::native::rows::Rows;
-use crate::sessions::native::wire::{TurnResult, parse};
 
 fn said(doing: &Doing, stop: Option<&str>, width: usize) -> String {
     (doing.words("⠹", stop, width).into_iter())

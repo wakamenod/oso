@@ -23,14 +23,14 @@ use oso_core::buffer::BufferId;
 
 use super::{Native, NativeSessions};
 use crate::app::App;
+use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::claude::wire::control::{Answer, Request};
+use crate::sessions::driver::claude::wire::status_line::Usage;
+use crate::sessions::driver::claude::wire::usage_report::Report;
 use crate::sessions::native::doing::word::Word;
 use crate::sessions::native::footer::Footer;
 use crate::sessions::native::status::{StatusLine, Tone};
 use crate::sessions::native::usage::GetUsage;
-use crate::sessions::native::wire::Event;
-use crate::sessions::native::wire::control::{Answer, Request};
-use crate::sessions::native::wire::status_line::Usage;
-use crate::sessions::native::wire::usage_report::Report;
 use crate::sessions::worker::SessionKey;
 
 /// A native session's status line, and its process's `get_usage`.

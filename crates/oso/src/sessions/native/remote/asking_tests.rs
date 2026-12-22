@@ -6,11 +6,11 @@
 use std::time::Instant;
 
 use super::{MAX_ROWS, Phase, Remote};
+use crate::sessions::driver::claude::wire::control::INITIALIZE;
+use crate::sessions::driver::claude::wire::remote::{Enabled, RemoteId};
+use crate::sessions::driver::claude::wire::{Event, parse};
 use crate::sessions::native::control::Control;
 use crate::sessions::native::control::tests::{on, refused};
-use crate::sessions::native::wire::control::INITIALIZE;
-use crate::sessions::native::wire::remote::{Enabled, RemoteId};
-use crate::sessions::native::wire::{Event, parse};
 
 fn enabled(id: &str) -> Enabled {
     let line = format!(

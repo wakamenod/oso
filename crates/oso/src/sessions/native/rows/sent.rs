@@ -10,9 +10,9 @@
 use std::collections::VecDeque;
 
 use super::{EDITS, Kind, Row, RowChange, Rows, ToolState};
+use crate::sessions::driver::claude::wire::User;
+use crate::sessions::driver::claude::wire::remote::Came;
 use crate::sessions::native::render::one_line;
-use crate::sessions::native::wire::User;
-use crate::sessions::native::wire::remote::Came;
 use crate::sessions::transcripts::WRAPPERS;
 
 /// The most texts oso sent that wait for the CLI to replay them.

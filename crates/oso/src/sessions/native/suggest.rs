@@ -24,7 +24,7 @@ pub fn suggestion(text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sessions::native::wire::{Event, parse};
+    use crate::sessions::driver::claude::wire::{Event, parse};
 
     /// `wire`'s reading of the line, tested here to keep part 3f's tests together.
     #[test]

@@ -6,8 +6,8 @@
 use oso_core::syntax::Highlight;
 
 use super::{Asked, Drawn, amount, count, draw, note, time_left};
-use crate::sessions::native::wire::usage_report::{Limit, Money, Report, Severity};
-use crate::sessions::native::wire::{Event, parse};
+use crate::sessions::driver::claude::wire::usage_report::{Limit, Money, Report, Severity};
+use crate::sessions::driver::claude::wire::{Event, parse};
 
 /// A `get_usage` answer of CLI 2.1.332, scrubbed: its session's figures and a five-hour window
 /// past 90% put in, its agents', skills' and servers' names and its paths replaced.

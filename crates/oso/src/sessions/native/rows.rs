@@ -45,8 +45,8 @@ use self::ends::Ends;
 use super::ending::{Ended, Spent};
 use super::render::first_line;
 use super::shown::{self, LineStart};
-use super::wire::images::Images;
-use super::wire::{
+use crate::sessions::driver::claude::wire::images::Images;
+use crate::sessions::driver::claude::wire::{
     Assistant, Block, BlockKind, Event, PartKind, Partial, Task, ToolInput, ToolResult, TurnResult,
 };
 
@@ -584,7 +584,7 @@ fn close(kind: &mut Kind) -> bool {
 
 /// Adds `more` to a streamed text, keeping it within `wire`'s limit; whether all of it fit.
 fn grow(text: &mut String, more: &str) -> bool {
-    let room = super::wire::MAX_TEXT.saturating_sub(text.len());
+    let room = crate::sessions::driver::claude::wire::MAX_TEXT.saturating_sub(text.len());
     let (kept, cut) = super::capped(more, room);
     text.push_str(kept);
     !cut

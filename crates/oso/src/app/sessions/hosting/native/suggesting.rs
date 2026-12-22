@@ -15,9 +15,9 @@
 use super::Native;
 use crate::app::App;
 use crate::app::sessions::empty_composer;
+use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::native::suggest;
 use crate::sessions::native::turns;
-use crate::sessions::native::wire::Event;
 use crate::sessions::send;
 use crate::sessions::state::Target;
 use crate::sessions::worker::SessionKey;
@@ -89,7 +89,7 @@ mod tests {
     }
 
     fn replay() -> Event {
-        crate::sessions::native::wire::parse(
+        crate::sessions::driver::claude::wire::parse(
             br#"{"type":"user","isReplay":true,"message":{"content":"go"}}"#,
         )
     }

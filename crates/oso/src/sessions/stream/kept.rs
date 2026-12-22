@@ -18,8 +18,8 @@ use std::collections::VecDeque;
 use oso_session_host::limits::MAX_PINS;
 
 use crate::carry::native_carried::MAX_ASKS;
-use crate::sessions::native::wire::control::INITIALIZE;
-use crate::sessions::native::wire::{Block, Event, permission};
+use crate::sessions::driver::claude::wire::control::INITIALIZE;
+use crate::sessions::driver::claude::wire::{Block, Event, permission};
 
 /// The most lines kept at once: the init, the answer to `initialize`, the to-do call waiting
 /// for its result, the call and result kept, and the asks.
@@ -144,7 +144,7 @@ impl Kept {
 #[cfg(test)]
 mod tests {
     use super::Kept;
-    use crate::sessions::native::wire::parse;
+    use crate::sessions::driver::claude::wire::parse;
 
     fn note(kept: &mut Kept, line: &str) {
         kept.note(line.as_bytes(), &parse(line.as_bytes()), None);

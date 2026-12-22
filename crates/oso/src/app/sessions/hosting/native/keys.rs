@@ -397,7 +397,7 @@ mod tests {
     use super::super::draw;
     use super::super::markdown::tests::native;
     use super::{on_worked, show_result, worked_line};
-    use crate::sessions::native::wire::parse;
+    use crate::sessions::driver::claude::wire::parse;
 
     #[test]
     fn a_turn_s_line_is_above_its_pictures_and_tab_on_one_opens_the_turn() {

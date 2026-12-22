@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use super::turns;
 use super::when::When;
-use super::wire::{Block, Event, TurnResult};
+use crate::sessions::driver::claude::wire::{Block, Event, TurnResult};
 use crate::sessions::wake::{Failure, State};
 
 /// The most `SendMessage` calls one turn keeps.

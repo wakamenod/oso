@@ -28,9 +28,9 @@
 use std::ops::Range;
 
 use super::{Kind, Row, RowChange, Rows, Tool, ToolState, close, ends};
+use crate::sessions::driver::claude::wire::images::{AtPoint, Image};
+use crate::sessions::driver::claude::wire::peer::Peer;
 use crate::sessions::native::when::When;
-use crate::sessions::native::wire::images::{AtPoint, Image};
-use crate::sessions::native::wire::peer::Peer;
 
 /// The most tools a turn's line names; the calls of others are counted in all only.
 pub const MAX_NAMES: usize = 32;

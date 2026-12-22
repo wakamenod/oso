@@ -1844,7 +1844,7 @@ Full details are in [`security.md`](security.md).
     `oso mcp --claim` connects as `initialize` comes and lists no permission tool
     ([ADR 0195](adr/0195-a-native-sessions-requests-over-its-own-stream.md)). A native session's
     requests come on its own stream, as its line names `--permission-prompt-tool=stdio`:
-    `sessions::native::wire::permission` reads a `can_use_tool` and a `control_cancel_request`
+    `sessions::driver::claude::wire::permission` reads a `can_use_tool` and a `control_cancel_request`
     and writes the answer, which never names `toolUseID`; `sessions/stream/read.rs`'s reader makes
     a call's block as it reads it, and `write.rs`'s writer keeps a place for answers beside the messages and
     makes their lines; the answer's body is `channel::protocol::permission::result`'s. The queue
@@ -1863,7 +1863,7 @@ Full details are in [`security.md`](security.md).
     gate (`request/gate.rs`), its keys (`request/keys.rs`), the question before one not read
     (`request/ask.rs`), what point moved by oso is not the person's going there
     (`request/point.rs`; point goes to none by itself, ADR 0315) and the head of a tall block (`request/head.rs`). Questions are asked
-    in the conversation too (ADR 0182, R2b): their input read whole by `sessions::native::wire::questions`
+    in the conversation too (ADR 0182, R2b): their input read whole by `sessions::driver::claude::wire::questions`
     and the block of all a call's questions made on the socket's thread (`request::questions::Asking`),
     and they are answered together in one float, `*questions: NAME*` (`Mode::Questions`), a
     request float `C-c C-j` opens over the session's window (ADR 0310): its picks in
@@ -1871,7 +1871,7 @@ Full details are in [`security.md`](security.md).
     `permissions/request/float.rs`, its keys in `request/picking.rs` and its send's gate in
     `request/gate.rs`. Plans are asked on the session's docked card
     (`permissions/card.rs`), whose text is `sessions::native::card`'s, from what
-    `sessions::native::wire::card` reads of the call. What of a plan was read is kept as a call's, in its own
+    `sessions::driver::claude::wire::card` reads of the call. What of a plan was read is kept as a call's, in its own
     bytes (`request/read.rs`), and what is left before an approval shown by `card/read.rs`. What answers runs only as the person's key is pressed (`dispatch/answers.rs`). The
     composer's chords answer a call and a plan (`composer_answers` in `permissions/request/keys.rs`), each
     through its own gate with the composer as the place

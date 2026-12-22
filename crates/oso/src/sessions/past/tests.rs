@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use super::*;
+use crate::sessions::driver::claude::wire::transcript::Said;
 use crate::sessions::native::past::Since;
-use crate::sessions::native::wire::transcript::Said;
 
 const RECORDED: &str = include_str!("../native/fixtures/2.1.330/transcript.jsonl");
 

@@ -4,10 +4,10 @@
 //! Must not depend on: the theme, the UI or files.
 
 use super::{Face, GUIDE, Rendered, blank_mark};
+use crate::sessions::driver::claude::wire::MAX_TEXT;
 use crate::sessions::native::marks::Marker;
 use crate::sessions::native::rows::{Kind, Row};
 use crate::sessions::native::shown::{self, LineStart, Piece};
-use crate::sessions::native::wire::MAX_TEXT;
 
 /// What a reply row draws from `at` on, for a window `width` cells wide: what [`RowChange::Grew`](crate::sessions::native::rows::RowChange::Grew)
 /// says to draw again, from the last line only. With what is before `at`, it draws what

@@ -16,10 +16,10 @@ use std::path::Path;
 use oso_core::buffer::Buffer;
 
 use super::{Kind, MAX_GROUP, Open, Row, RowChange, Rows, Task, Tool, ToolInput, ToolState};
+use crate::sessions::driver::claude::wire::card::{MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS};
+use crate::sessions::driver::claude::wire::images::Images;
+use crate::sessions::driver::claude::wire::tools::MAX_INPUT;
 use crate::sessions::native::capped;
-use crate::sessions::native::wire::card::{MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS};
-use crate::sessions::native::wire::images::Images;
-use crate::sessions::native::wire::tools::MAX_INPUT;
 
 /// The tools whose calls one after another share a row: they read or search, and change
 /// nothing.

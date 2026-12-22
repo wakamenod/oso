@@ -15,8 +15,8 @@
 use std::time::Instant;
 
 use crate::app::App;
+use crate::sessions::driver::claude::wire::control::Request;
 use crate::sessions::native::interrupt::{NotBegun, Then};
-use crate::sessions::native::wire::control::Request;
 use crate::sessions::worker::SessionKey;
 
 /// Whether a signal reaches the CLI alone, so that it ends its own tools: not on Windows, where

@@ -10,8 +10,8 @@ use super::super::render::{
     Face, MAX_DIFF_LINE, MAX_DIFF_SHOWN, MAX_SHOWN_RESULT, RESULT_LINES, first_lines, render,
 };
 use super::super::rows::{Row, RowChange, Rows};
-use super::super::wire::{Hunk, MAX_TEXT, ToolResult};
 use super::{call, read, shown};
+use crate::sessions::driver::claude::wire::{Hunk, MAX_TEXT, ToolResult};
 
 /// A result of `text`, whole as it came.
 fn result_of(text: String) -> ToolResult {

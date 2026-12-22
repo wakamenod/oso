@@ -6,8 +6,8 @@
 use std::path::PathBuf;
 
 use super::super::rows::Rows;
-use super::super::wire::{Event, parse};
 use super::{events, read};
+use crate::sessions::driver::claude::wire::{Event, parse};
 
 /// A background shell and a `Monitor`, recorded without `--safe-mode` or the partial
 /// messages: the turn ends while both run, and each that ends starts a turn of its own.

@@ -26,8 +26,8 @@
 //!   model, as amended").
 
 use super::slash::{SlashCommands, ends_word};
-use super::wire::status_line::{Kind, Model, readable};
-use super::wire::{Event, MAX_NAME};
+use crate::sessions::driver::claude::wire::status_line::{Kind, Model, readable};
+use crate::sessions::driver::claude::wire::{Event, MAX_NAME};
 
 /// The levels `--effort` takes (CLI 2.1.330's `--help`), which tier 1 completes over.
 pub const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
