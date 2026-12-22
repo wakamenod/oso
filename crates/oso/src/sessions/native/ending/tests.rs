@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use super::{Spent, TurnEnd, TurnWatch};
-use crate::sessions::native::wire::{TurnResult, parse};
+use crate::sessions::driver::claude::wire::{TurnResult, parse};
 use crate::sessions::wake::{Failure, State};
 
 fn call(id: &str, name: &str, to: &str, parent: Option<&str>) -> String {

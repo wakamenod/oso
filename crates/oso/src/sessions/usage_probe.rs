@@ -16,9 +16,9 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use super::native::wire::control::{Request, request};
-use super::native::wire::usage_report::Report;
-use super::native::wire::{Event, parse};
+use super::driver::claude::wire::control::{Request, request};
+use super::driver::claude::wire::usage_report::Report;
+use super::driver::claude::wire::{Event, parse};
 use super::oneshot::{self, Oneshot, Running, USAGE_PROBE};
 
 /// How long the answer may take: the run is killed past it.

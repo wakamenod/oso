@@ -12,10 +12,10 @@ use serde_json::json;
 
 use super::pictures::{ended, png, reply, result, said};
 use super::{call, read, shown};
+use crate::sessions::driver::claude::wire::images::{Image, Images, SentFrom, Source, Why};
+use crate::sessions::driver::claude::wire::tools::{MAX_SENT, Sent, decode};
 use crate::sessions::native::render::{PictureLine, render};
 use crate::sessions::native::rows::{Kind, RowChange, Rows, ToolState};
-use crate::sessions::native::wire::images::{Image, Images, SentFrom, Source, Why};
-use crate::sessions::native::wire::tools::{MAX_SENT, Sent, decode};
 
 /// A file sent from `path`: a picture kept as `name` of `len` bytes, or else a card.
 fn sent(path: &str, picture: Option<(&str, usize)>, caption: Option<&str>) -> Image {

@@ -6,9 +6,9 @@
 use std::time::Instant;
 
 use super::{ANSWER_WAIT, GetUsage};
+use crate::sessions::driver::claude::wire::control::{self, INITIALIZE, Request};
 use crate::sessions::native::control::tests::{ok, on, refused};
 use crate::sessions::native::control::{Answered, Control};
-use crate::sessions::native::wire::control::{self, INITIALIZE, Request};
 
 #[test]
 fn it_is_asked_once_and_only_on_tier_two() {

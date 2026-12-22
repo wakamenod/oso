@@ -15,9 +15,9 @@ use super::super::{put_title, runs};
 use super::{first, free, in_block, show, to_end};
 use crate::app::sessions::hosting::native::markdown::tests::native;
 use crate::app::sessions::hosting::native::{Native, draw, put_tail};
+use crate::sessions::driver::claude::wire::parse;
 use crate::sessions::native::request::Block;
 use crate::sessions::native::tail::Part;
-use crate::sessions::native::wire::parse;
 
 struct Setup {
     editor: Editor,

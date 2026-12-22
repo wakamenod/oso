@@ -35,12 +35,12 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use super::control::Control;
-use super::wire::Event;
-use super::wire::control::Request;
-use super::wire::remote::{
+use crate::git::printable;
+use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::claude::wire::control::Request;
+use crate::sessions::driver::claude::wire::remote::{
     Asked, Came, Connection, ConnectionState, Enabled, Lifecycle, Origin, RemoteId, Stage,
 };
-use crate::git::printable;
 
 pub mod off;
 pub mod refusal;
@@ -367,7 +367,7 @@ impl Remote {
     }
 
     /// Notes what `event` says, and judges how a message came
-    /// ([`User::came`](super::wire::User::came)). Whether the canary says so.
+    /// ([`User::came`](crate::sessions::driver::claude::wire::User::came)). Whether the canary says so.
     pub fn event(&mut self, event: &mut Event) -> bool {
         match event {
             Event::Connection(connection) => return self.connection(connection),

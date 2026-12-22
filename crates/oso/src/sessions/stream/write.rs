@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use super::pause::Pausing;
 use super::{MAX_ANSWERS, MAX_WAITING, NotSent};
-use crate::sessions::native::wire::permission;
+use crate::sessions::driver::claude::wire::permission;
 
 /// A line for the writer.
 #[derive(Debug)]

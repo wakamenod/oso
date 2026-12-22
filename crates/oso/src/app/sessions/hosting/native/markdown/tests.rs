@@ -23,12 +23,12 @@ use super::super::put_tail;
 use super::super::{Native, NativeSessions, draw};
 use super::{MAX_OPEN, MAX_WAITING, Marks, Opener, reported, sync};
 use crate::app::freer::Freer;
+use crate::sessions::driver::claude::wire::parse;
 use crate::sessions::native::interrupt::Interrupt;
 use crate::sessions::native::placed::Placed;
 use crate::sessions::native::render::Face;
 use crate::sessions::native::rows::{Changes, Rows};
 use crate::sessions::native::slash::SlashCommands;
-use crate::sessions::native::wire::parse;
 
 mod faces;
 

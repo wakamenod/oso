@@ -8,9 +8,9 @@ use serde_json::json;
 
 use super::super::turns::tests::{answer, call, read, result, said, shown, text, worked};
 use super::super::{Kind, RowChange, Rows};
+use crate::sessions::driver::claude::wire::peer::Peer;
+use crate::sessions::driver::claude::wire::transcript::Said;
 use crate::sessions::native::render::render;
-use crate::sessions::native::wire::peer::Peer;
-use crate::sessions::native::wire::transcript::Said;
 
 /// 2026-12-19, 18:15 in a zone nine hours ahead of UTC.
 const AT: i64 = 1_797_671_700;
@@ -101,9 +101,9 @@ fn earlier_turns_say_when_they_ended() {
     for (id, ended) in [("a", AT), ("b", AT + 420), ("c", AT + 86_400)] {
         let mut line = call(id, "Bash");
         line["message"]["role"] = json!("assistant");
-        let call = crate::sessions::native::wire::transcript::said(
+        let call = crate::sessions::driver::claude::wire::transcript::said(
             line.to_string().as_bytes(),
-            crate::sessions::native::wire::transcript::Shows::Message,
+            crate::sessions::driver::claude::wire::transcript::Shows::Message,
         );
         let ended = u64::try_from(ended).unwrap() * 1000;
         said.push(Said::Prompt {

@@ -45,7 +45,7 @@ pub mod usage_report;
 
 use serde_json::{Map, Value};
 
-pub(crate) use super::capped;
+pub(crate) use crate::sessions::native::capped;
 use messages::{assistant, partial, rate_limit, result, user};
 pub use tools::ToolInput;
 

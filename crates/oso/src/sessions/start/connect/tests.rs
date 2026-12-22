@@ -15,7 +15,7 @@ use super::{
     Sent, Settled, TOO_MANY, address_of, judge, look, settle,
 };
 use crate::git::TrustedRoot;
-use crate::sessions::native::wire::remote::RemoteId;
+use crate::sessions::driver::claude::wire::remote::RemoteId;
 use crate::sessions::start::line_tests::native_with;
 use crate::sessions::start::{Kind, Order, Runs};
 use crate::sessions::test_repo;
@@ -220,7 +220,7 @@ fn only_under_the_trust_of_the_directory_itself() {
 }
 
 fn remote_id() -> RemoteId {
-    use crate::sessions::native::wire::{Event, parse};
+    use crate::sessions::driver::claude::wire::{Event, parse};
     let line = json!({
         "type": "control_response",
         "response": {

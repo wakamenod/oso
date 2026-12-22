@@ -7,13 +7,13 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use super::{ANSWER_WAIT, MAX_COMING, Phase, RANDOM_ID, Refusal, Remote};
+use crate::sessions::driver::claude::wire::control::{self, Request};
+use crate::sessions::driver::claude::wire::remote::{Came, Enabled};
+use crate::sessions::driver::claude::wire::{Event, parse};
 use crate::sessions::native::control::tests::on;
 use crate::sessions::native::control::{Answered, Control};
 use crate::sessions::native::rows::{Kind, Rows};
 use crate::sessions::native::turns::target;
-use crate::sessions::native::wire::control::{self, Request};
-use crate::sessions::native::wire::remote::{Came, Enabled};
-use crate::sessions::native::wire::{Event, parse};
 
 const RECORDED: &str = include_str!("../fixtures/2.1.330/remote.jsonl");
 /// What a message from a phone says of where it is from.
@@ -446,7 +446,7 @@ fn text_that_holds_the_lines_is_text() {
 /// it: marked, and what a later restart carries again.
 #[test]
 fn a_carried_connected_process_is_on() {
-    let id = crate::sessions::native::wire::remote::RemoteId::read("cse_abc123").unwrap();
+    let id = crate::sessions::driver::claude::wire::remote::RemoteId::read("cse_abc123").unwrap();
     let mut remote = Remote::default();
     remote.carried_on(id.clone());
     assert_eq!(remote.mark(), Some("⇄ claude.ai"));

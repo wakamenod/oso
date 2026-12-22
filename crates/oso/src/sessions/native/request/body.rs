@@ -23,10 +23,10 @@ use std::time::Instant;
 use oso_core::display_map::text_clusters;
 
 use crate::review::diff::hunks;
+use crate::sessions::driver::claude::wire::card::Asked;
+use crate::sessions::driver::claude::wire::request::{Part, Shown};
+use crate::sessions::driver::claude::wire::tools::MAX_INPUT;
 use crate::sessions::native::render::{Face, Rendered};
-use crate::sessions::native::wire::card::Asked;
-use crate::sessions::native::wire::request::{Part, Shown};
-use crate::sessions::native::wire::tools::MAX_INPUT;
 
 /// The most lines a block shows under its title, but for the one that says how many it does not.
 pub(super) const MAX_LINES: usize = 2000;

@@ -8,8 +8,8 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 
 use super::created;
+use crate::sessions::driver::claude::wire::{Event, parse};
 use crate::sessions::native::rows::Rows;
-use crate::sessions::native::wire::{Event, parse};
 
 fn event(line: &Value) -> Event {
     parse(line.to_string().as_bytes())

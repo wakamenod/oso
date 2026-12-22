@@ -13,7 +13,7 @@
 
 use crate::app::App;
 use crate::carry::natives::RemoteResume;
-use crate::sessions::native::wire::remote::RemoteId;
+use crate::sessions::driver::claude::wire::remote::RemoteId;
 use crate::sessions::start::connect::{Back, Connect, Place};
 use crate::sessions::worker::SessionKey;
 

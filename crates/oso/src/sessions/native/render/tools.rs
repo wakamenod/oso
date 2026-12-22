@@ -26,8 +26,8 @@ use super::columns::Columns;
 use super::{
     Face, GUIDE, Icon, MAX_TARGET, Rendered, blank_mark, capped, one_line, pictures, target,
 };
+use crate::sessions::driver::claude::wire::{Hunk, MAX_TEXT, ToolResult};
 use crate::sessions::native::rows::{Answered, Tool, ToolState};
-use crate::sessions::native::wire::{Hunk, MAX_TEXT, ToolResult};
 
 /// The most lines of a result a row shows, its first.
 pub(in crate::sessions::native) const RESULT_LINES: usize = 12;

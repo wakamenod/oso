@@ -13,7 +13,7 @@
 use std::time::{Duration, Instant};
 
 use super::render::{Face, Rendered};
-use super::wire::{Event, Status};
+use crate::sessions::driver::claude::wire::{Event, Status};
 
 /// What the line says, after its mark.
 const SAID: &str = " Compacting the conversation";
@@ -114,7 +114,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::{Compacting, Moved, line};
-    use crate::sessions::native::wire::{Event, parse};
+    use crate::sessions::driver::claude::wire::{Event, parse};
 
     fn event(json: &str) -> Event {
         parse(json.as_bytes())

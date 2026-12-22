@@ -16,8 +16,8 @@
 #[cfg(test)]
 mod tests;
 
+use crate::sessions::driver::claude::wire::card::Asked;
 use crate::sessions::native::rows::Answered;
-use crate::sessions::native::wire::card::Asked;
 
 /// Where the float's mark is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

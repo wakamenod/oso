@@ -36,8 +36,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use oso_platform::clipboard::{Image, ImageKind};
 use oso_platform::privacy::PrivateDir;
 
+use super::driver::claude::wire::images::is_kept_name;
 use super::identity::SessionId;
-use super::native::wire::images::is_kept_name;
 
 mod convert;
 mod strip;

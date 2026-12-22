@@ -10,9 +10,9 @@ use proptest::prelude::*;
 use oso_core::diagnostic::Severity;
 
 use super::{Clock, StatusLine, display_name, dollars};
+use crate::sessions::driver::claude::wire::status_line::{Model, Usage};
+use crate::sessions::driver::claude::wire::{Event, parse};
 use crate::sessions::native::mode::ModeState;
-use crate::sessions::native::wire::status_line::{Model, Usage};
-use crate::sessions::native::wire::{Event, parse};
 
 const STATUS_2_1_330: &str = include_str!("../fixtures/2.1.330/status.jsonl");
 

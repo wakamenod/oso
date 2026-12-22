@@ -24,9 +24,9 @@ use std::ops::Range;
 use std::path::Path;
 
 use super::{Face, Rendered, capped, one_line};
+use crate::sessions::driver::claude::wire::MAX_NAME;
+use crate::sessions::driver::claude::wire::images::{Image, Images, Source};
 use crate::sessions::native::rows::TurnPictures;
-use crate::sessions::native::wire::MAX_NAME;
-use crate::sessions::native::wire::images::{Image, Images, Source};
 
 /// The most pictures a call shows before `RET` on its `… N more images`.
 pub const SHOWN: usize = 12;

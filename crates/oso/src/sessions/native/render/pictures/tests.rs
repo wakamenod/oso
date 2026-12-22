@@ -6,8 +6,8 @@
 use oso_platform::clipboard::ImageKind;
 
 use super::{PictureLine, SHOWN, labels, picture_at, read_name};
+use crate::sessions::driver::claude::wire::images::{Image, Images, SentFrom, Source};
 use crate::sessions::native::render::{Face, Rendered};
-use crate::sessions::native::wire::images::{Image, Images, SentFrom, Source};
 
 fn kept(n: usize, len: usize) -> Image {
     Image {

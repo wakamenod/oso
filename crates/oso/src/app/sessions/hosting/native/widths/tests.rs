@@ -8,7 +8,7 @@ use oso_core::minibuffer::cells_of;
 
 use super::super::markdown::tests::native;
 use super::*;
-use crate::sessions::native::wire::parse;
+use crate::sessions::driver::claude::wire::parse;
 
 fn sync(editor: &mut Editor, native: &mut Native) -> bool {
     let mut shown = Vec::new();

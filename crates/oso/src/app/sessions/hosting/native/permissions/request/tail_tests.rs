@@ -19,13 +19,13 @@ use serde_json::Value;
 use super::{put_title, runs};
 use crate::app::sessions::hosting::native::markdown::tests::native;
 use crate::app::sessions::hosting::native::{Native, draw, put_tail};
+use crate::sessions::driver::claude::wire::parse;
 use crate::sessions::native::fuzz_tests::line;
 use crate::sessions::native::render::{Face, Rendered, sending_rows};
 use crate::sessions::native::request::fuzz_tests::{call, only_oso_stands_first};
 use crate::sessions::native::request::questions::fuzz_tests::asks;
 use crate::sessions::native::request::{Block, questions};
 use crate::sessions::native::tail::Part;
-use crate::sessions::native::wire::parse;
 
 /// One change of a transcript.
 #[derive(Debug, Clone)]

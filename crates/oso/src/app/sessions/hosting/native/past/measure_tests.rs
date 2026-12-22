@@ -15,8 +15,8 @@ use oso_core::window::Screen;
 use super::{SLICE_BYTES, draw_added, draw_newest, draw_slice};
 use crate::app::sessions::hosting::native::Native;
 use crate::app::sessions::hosting::native::markdown::tests::native;
+use crate::sessions::driver::claude::wire::transcript::{Said, head, said};
 use crate::sessions::native::past::{MAX_BYTES, MAX_LINES};
-use crate::sessions::native::wire::transcript::{Said, head, said};
 
 fn id(n: usize) -> String {
     format!("00000000-0000-4000-8000-{n:012}")

@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use super::space_gate::SpaceGate;
 use super::{Order, Runs};
 use crate::git::{Git, TrustedRoot, empty_hooks, identity, printable};
-use crate::sessions::native::wire::remote::RemoteId;
+use crate::sessions::driver::claude::wire::remote::RemoteId;
 
 pub mod address;
 pub mod at_startup;

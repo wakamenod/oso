@@ -66,7 +66,7 @@ use super::process::Process;
 use super::read::{Item, item};
 use super::write::Queue;
 use super::{Deliver, MAX_ERR, Stream, named};
-use crate::sessions::native::wire::{self, Event};
+use crate::sessions::driver::claude::wire::{self, Event};
 
 /// How long a frame may wait for the host to take it before the connection closes.
 const HOST_WRITE: Duration = Duration::from_secs(10);

@@ -8,8 +8,8 @@ use serde_json::json;
 
 use super::frame::{FENCE, FENCE_ON, SIDE, Shown};
 use super::{Card, Question, question};
+use crate::sessions::driver::claude::wire::card;
 use crate::sessions::native::render::Face;
-use crate::sessions::native::wire::card;
 
 /// `card` as it is drawn first, `width` cells wide, with room for 40 rows.
 fn draw(card: &Card, width: usize) -> Shown {

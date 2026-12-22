@@ -6,12 +6,13 @@
 use serde_json::{Value, json};
 
 use super::{Fallback, MAX_ANSWER, MAX_NOTICE, Past, Progress, SideAnswer, request};
-use crate::sessions::native::wire::control::{Answer, cancel};
-use crate::sessions::native::wire::{Event, TOO_LONG, parse};
+use crate::sessions::driver::claude::wire::control::{Answer, cancel};
+use crate::sessions::driver::claude::wire::{Event, TOO_LONG, parse};
 
-const RECORDED: &str = include_str!("../../fixtures/2.1.337/side_question.jsonl");
-const WRITTEN: &str = include_str!("../../fixtures/2.1.337/side_question.input.jsonl");
-const SIGNED_OUT: &str = include_str!("../../fixtures/2.1.337/side_question_signed_out.jsonl");
+const RECORDED: &str = include_str!("../../../../native/fixtures/2.1.337/side_question.jsonl");
+const WRITTEN: &str = include_str!("../../../../native/fixtures/2.1.337/side_question.input.jsonl");
+const SIGNED_OUT: &str =
+    include_str!("../../../../native/fixtures/2.1.337/side_question_signed_out.jsonl");
 
 fn events(lines: &str) -> Vec<Event> {
     lines.lines().map(|line| parse(line.as_bytes())).collect()

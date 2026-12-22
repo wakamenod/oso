@@ -21,9 +21,9 @@ use std::time::Instant;
 
 use super::Native;
 use crate::app::App;
+use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::claude::wire::control::{Answer, Request};
 use crate::sessions::native::mode::{Process, Refusal, Then};
-use crate::sessions::native::wire::Event;
-use crate::sessions::native::wire::control::{Answer, Request};
 use crate::sessions::worker::SessionKey;
 
 /// `initialize` was answered, as `answer` says: the mode the session is in, if it succeeded.

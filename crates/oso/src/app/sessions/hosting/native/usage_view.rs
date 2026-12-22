@@ -26,8 +26,8 @@ use oso_core::syntax::Highlights;
 
 use super::Native;
 use crate::app::{App, UserEvent};
-use crate::sessions::native::wire::control::{Answer, Request};
-use crate::sessions::native::wire::usage_report::Report;
+use crate::sessions::driver::claude::wire::control::{Answer, Request};
+use crate::sessions::driver::claude::wire::usage_report::Report;
 use crate::sessions::oneshot::{self, Running};
 use crate::sessions::usage_probe;
 use crate::sessions::usage_view::{Asked, Drawn, draw, note};

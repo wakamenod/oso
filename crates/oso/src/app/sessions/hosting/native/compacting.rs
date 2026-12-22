@@ -17,9 +17,9 @@ use oso_core::editor::Editor;
 
 use super::{Native, draw, put_tail};
 use crate::app::App;
+use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::native::compacting::{self, Compacting, FAILED, Moved};
 use crate::sessions::native::tail::Part;
-use crate::sessions::native::wire::Event;
 use crate::sessions::worker::SessionKey;
 
 /// A native session's compaction, and whether one that failed waits to be said.

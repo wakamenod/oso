@@ -9,11 +9,11 @@ use serde_json::json;
 
 use super::super::{RowChange, Rows};
 use super::short_name;
+use crate::sessions::driver::claude::wire::parse;
+use crate::sessions::driver::claude::wire::peer::Peer;
+use crate::sessions::driver::claude::wire::transcript::Said;
 use crate::sessions::native::render::render;
 use crate::sessions::native::rows::Kind;
-use crate::sessions::native::wire::parse;
-use crate::sessions::native::wire::peer::Peer;
-use crate::sessions::native::wire::transcript::Said;
 
 pub(in crate::sessions::native::rows) fn read(
     rows: &mut Rows,
@@ -203,9 +203,9 @@ fn earlier_turns_fold_as_the_next_starts_by_when_their_lines_were_written() {
     let mut rows = Rows::new(PathBuf::from("/w"));
     rows.note("Earlier turns");
     let assistant = |line: serde_json::Value| {
-        let Some(said) = super::super::super::wire::transcript::said(
+        let Some(said) = crate::sessions::driver::claude::wire::transcript::said(
             line.to_string().as_bytes(),
-            super::super::super::wire::transcript::Shows::Message,
+            crate::sessions::driver::claude::wire::transcript::Shows::Message,
         )
         .unwrap() else {
             panic!("reads");
@@ -386,8 +386,11 @@ fn only_the_lines_origin_makes_one() {
 fn an_earlier_one_queued_while_a_turn_ran_splits_it_by_when_its_lines_were_written() {
     let mut rows = Rows::new(PathBuf::from("/w"));
     let assistant = |line: serde_json::Value| {
-        let shows = super::super::super::wire::transcript::Shows::Message;
-        let read = super::super::super::wire::transcript::said(line.to_string().as_bytes(), shows);
+        let shows = crate::sessions::driver::claude::wire::transcript::Shows::Message;
+        let read = crate::sessions::driver::claude::wire::transcript::said(
+            line.to_string().as_bytes(),
+            shows,
+        );
         read.unwrap().unwrap()
     };
     let call = |id: &str| {
@@ -446,9 +449,9 @@ fn the_last_earlier_turn_goes_on_while_a_carried_process_runs_it() {
         }
         let mut line = call("a", "Bash");
         line["message"]["role"] = json!("assistant");
-        let call = super::super::super::wire::transcript::said(
+        let call = crate::sessions::driver::claude::wire::transcript::said(
             line.to_string().as_bytes(),
-            super::super::super::wire::transcript::Shows::Message,
+            crate::sessions::driver::claude::wire::transcript::Shows::Message,
         );
         let prompt = Said::Prompt {
             images: Default::default(),
@@ -483,9 +486,9 @@ fn a_call_said_again_by_a_stream_taken_over_runs_again() {
     let mut rows = Rows::new(PathBuf::from("/w"));
     let mut line = call("a", "Bash");
     line["message"]["role"] = json!("assistant");
-    let call = super::super::super::wire::transcript::said(
+    let call = crate::sessions::driver::claude::wire::transcript::said(
         line.to_string().as_bytes(),
-        super::super::super::wire::transcript::Shows::Message,
+        crate::sessions::driver::claude::wire::transcript::Shows::Message,
     );
     let prompt = Said::Prompt {
         images: Default::default(),

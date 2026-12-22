@@ -7,9 +7,9 @@ use std::time::Instant;
 
 use super::{ANSWER_WAIT, ModeState, Process, Refusal, Then};
 use crate::channel::protocol::mode::PermissionMode::{self, AcceptEdits, Auto, Default, Plan};
+use crate::sessions::driver::claude::wire::control::{self, INITIALIZE, Request};
 use crate::sessions::native::control::tests::{ok, on};
 use crate::sessions::native::control::{Answered, Control};
-use crate::sessions::native::wire::control::{self, INITIALIZE, Request};
 
 pub(super) const IDLE: Process = Process {
     idle: true,
@@ -347,8 +347,8 @@ fn a_new_process_ends_a_request_that_waited() {
 
 #[test]
 fn initialize_says_the_mode_the_session_is_in() {
-    let answer = |line: &str| match crate::sessions::native::wire::parse(line.as_bytes()) {
-        crate::sessions::native::wire::Event::Answer(answer) => answer.mode,
+    let answer = |line: &str| match crate::sessions::driver::claude::wire::parse(line.as_bytes()) {
+        crate::sessions::driver::claude::wire::Event::Answer(answer) => answer.mode,
         other => panic!("{other:?}"),
     };
     assert_eq!(

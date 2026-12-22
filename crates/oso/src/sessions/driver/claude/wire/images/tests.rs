@@ -14,7 +14,7 @@ use super::{
     is_kept_name,
 };
 use crate::carry::base64::base64;
-use crate::sessions::native::wire::{Event, parse};
+use crate::sessions::driver::claude::wire::{Event, parse};
 
 /// An `image` block of `media_type` holding `bytes`.
 fn block(media_type: &str, bytes: &[u8]) -> Value {

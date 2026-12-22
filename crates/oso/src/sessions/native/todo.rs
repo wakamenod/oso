@@ -23,10 +23,10 @@ use oso_core::display_map::text_clusters;
 use oso_core::minibuffer::{cells_of, cut_to};
 
 use super::render::Face;
-use super::wire::todo::{Done, Update, Written};
-use super::wire::{Block, Event};
+use crate::sessions::driver::claude::wire::todo::{Done, Update, Written};
+use crate::sessions::driver::claude::wire::{Block, Event};
 
-pub use super::wire::todo::MAX_ITEMS;
+pub use crate::sessions::driver::claude::wire::todo::MAX_ITEMS;
 
 /// The most rows the strip opens to, its head among them (ADR 0170's strip).
 pub const OPEN_ROWS: usize = 6;

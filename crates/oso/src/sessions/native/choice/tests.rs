@@ -6,9 +6,9 @@
 use proptest::prelude::*;
 
 use super::{Choice, EFFORTS};
+use crate::sessions::driver::claude::wire::slash::SlashCommand;
+use crate::sessions::driver::claude::wire::{Event, parse};
 use crate::sessions::native::slash::SlashCommands;
-use crate::sessions::native::wire::slash::SlashCommand;
-use crate::sessions::native::wire::{Event, parse};
 
 fn command(name: &str, builtin: bool) -> SlashCommand {
     SlashCommand {
@@ -232,7 +232,7 @@ proptest! {
 #[test]
 fn the_levels_are_the_chosen_models_else_the_shown_ones_else_the_five() {
     use super::effort_source;
-    use crate::sessions::native::wire::status_line::Model;
+    use crate::sessions::driver::claude::wire::status_line::Model;
     let model = |value: &str, resolved: &str, efforts: Option<&[&str]>| Model {
         value: value.to_owned(),
         resolved: resolved.to_owned(),

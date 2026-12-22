@@ -22,7 +22,7 @@ use std::ops::Range;
 
 use oso_core::syntax::Highlight;
 
-use super::native::wire::usage_report::{
+use super::driver::claude::wire::usage_report::{
     Credits, Limit, Money, Report, SessionUse, Severity, Share, Spending,
 };
 

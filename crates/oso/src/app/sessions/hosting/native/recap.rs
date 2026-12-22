@@ -13,9 +13,9 @@
 
 use super::Native;
 use crate::app::App;
+use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::native::recap;
 use crate::sessions::native::turns;
-use crate::sessions::native::wire::Event;
 use crate::sessions::state::Target;
 use crate::sessions::worker::SessionKey;
 
@@ -96,7 +96,7 @@ mod tests {
     use oso_core::editor::Editor;
 
     use super::*;
-    use crate::sessions::native::wire::parse;
+    use crate::sessions::driver::claude::wire::parse;
 
     fn native() -> Native {
         let mut editor = Editor::with_buffer(Buffer::from_text("*scratch*", ""));

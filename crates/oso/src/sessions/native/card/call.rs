@@ -6,7 +6,7 @@
 use serde_json::Value;
 
 use super::{Card, Question};
-use crate::sessions::native::wire::card as read;
+use crate::sessions::driver::claude::wire::card as read;
 
 /// What the card of a call of `tool` with the request's `input` asks; `None` for a plan that cannot
 /// be read, and for a call that has no card.

@@ -5,9 +5,9 @@
 //! Must not depend on: files, threads or the person's own transcripts.
 
 use super::*;
-use crate::sessions::native::wire::{Block, ToolInput};
+use crate::sessions::driver::claude::wire::{Block, ToolInput};
 
-const RECORDED: &str = include_str!("../../fixtures/2.1.330/transcript.jsonl");
+const RECORDED: &str = include_str!("../../../../native/fixtures/2.1.330/transcript.jsonl");
 
 fn uuid(n: u32) -> String {
     format!("00000000-0000-4000-8000-{n:012}")

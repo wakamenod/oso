@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use crate::sessions::native::wire::tools::{MAX_INPUT, pretty};
+use crate::sessions::driver::claude::wire::tools::{MAX_INPUT, pretty};
 
 /// The most bytes of it that are shown, indented.
 const MAX_SHOWN: usize = 4 * MAX_INPUT;

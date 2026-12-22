@@ -110,7 +110,7 @@ pub struct Asked(u64);
 
 impl Asked {
     /// Minted by [`crate::sessions::native::remote::Remote::begin`] alone.
-    pub(in crate::sessions::native) fn new(id: u64) -> Self {
+    pub(in crate::sessions) fn new(id: u64) -> Self {
         Self(id)
     }
 

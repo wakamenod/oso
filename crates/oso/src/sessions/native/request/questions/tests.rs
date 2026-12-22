@@ -6,10 +6,10 @@
 use serde_json::{Value, json};
 
 use super::*;
+use crate::sessions::driver::claude::wire::card::Asked;
 use crate::sessions::native::render::Rendered;
 use crate::sessions::native::request::body::Hidden;
 use crate::sessions::native::request::body::MAX_LINES;
-use crate::sessions::native::wire::card::Asked;
 
 /// A question of `options`, labels with no description.
 pub(crate) fn asked(question: &str, options: &[&str], multi: bool) -> Asked {

@@ -127,7 +127,7 @@ often, so it must rebuild within 2 s.
   session's start, for its earlier turns (`past`, ADR 0165, part 5a). The clipboard's images a session is given
   (`images`, ADR 0142) are stripped of their metadata (`images/strip`, ADR 0264), written, converted by `sips` and removed on one `oso-images` thread,
   never the worker's. A native session's stream (ADR 0165) is read, folded into rows and
-  rendered by pure functions (`native`); only `native/wire.rs` and its modules touch its JSON,
+  rendered by pure functions (`native`); only `driver/claude/wire.rs` and its modules touch its JSON,
   a request's parts among them (`wire/request.rs`, shown by `native/request.rs`: its block, its
   line and what of it was read, ADR 0182, its changes compared by `review::diff`; a call's
   questions' input read whole by `wire/questions.rs`, the block of all of them made by
@@ -172,13 +172,13 @@ often, so it must rebuild within 2 s.
   documents no buffer owns, by `app/sessions/hosting/native/markdown.rs`, and their runs put
   on each reply's row by `sessions/native/markdown.rs` (part 2g) over what `sessions/native/shown.rs` draws of
   its Markdown; its to-do strip is
-  `native/todo.rs`, over `sessions/native/todo.rs` and `wire/todo.rs` (part 3e); its switch to
+  `native/todo.rs`, over `sessions/native/todo.rs` and `driver/claude/wire/todo.rs` (part 3e); its switch to
   the TUI, `session-switch-mode`, is `app/sessions/hosting/switch.rs`, over the rules in
   `sessions/native/switch.rs`, its side and its transcript set aside meanwhile `native/switching.rs`,
   and back from the TUI `switch/back.rs`, its start waiting for the TUI's `claude` to be gone
   (`sessions/start/gone.rs`)
   (part 4d); its earlier turns, read from Claude Code's transcript on `oso-native-past`, which
-  the start thread waits for, by `sessions/past.rs`, chosen by `sessions/native/past.rs`, read by `wire/transcript.rs` and
+  the start thread waits for, by `sessions/past.rs`, chosen by `sessions/native/past.rs`, read by `driver/claude/wire/transcript.rs` and
   drawn by `native/past.rs` (part 5a); `RET` on an address or a path a reply writes is found by
   `sessions/native/links.rs` and opened by `native/visit.rs`, which looks at the disk on
   `oso-transcript-look` (`visit/find.rs`, the project's files over `src/walk.rs`), offers
@@ -307,7 +307,7 @@ often, so it must rebuild within 2 s.
   or `Change`. Its server also serves the sessions' socket (`Policy::Sessions`, ADR 0165,
   step 2), which takes only a native session's bridge's early claim, `oso mcp --claim`
   (ADR 0195). A native session's requests come on its own stream (`--permission-prompt-tool=stdio`):
-  `sessions/native/wire/permission.rs` reads them and their cancels and writes the answers, which
+  `sessions/driver/claude/wire/permission.rs` reads them and their cancels and writes the answers, which
   `sessions/stream.rs`'s writer keeps a place for; they are taken, answered and cancelled in
   `src/app/sessions/hosting/native/permissions/stdio.rs`, and asked of the person
   by `src/app/sessions/hosting/native/permissions.rs` over `sessions::native::asks`: a call in the

@@ -38,8 +38,8 @@ use serde_json::Value;
 use self::body::{Count, Hidden};
 use self::reading::Reading;
 use super::render::Rendered;
-use super::wire::card::Asked;
-use super::wire::request::{changes_a_file, parts};
+use crate::sessions::driver::claude::wire::card::Asked;
+use crate::sessions::driver::claude::wire::request::{changes_a_file, parts};
 
 /// How long a call's changes may be compared, all of them together, off the UI thread.
 pub const COMPARE_WITHIN: Duration = Duration::from_millis(50);

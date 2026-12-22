@@ -6,8 +6,6 @@
 //! Must not depend on: `app`, `dispatch`, threads or the clock; plain functions and values
 //! over the lines a caller gives.
 //!
-//! - `wire`: one line of the stream read into an [`wire::Event`], and the lines that send a
-//!   message and a control request. The only place that touches JSON.
 //! - `rows`: the events folded into a session's rows, and what changed with each event.
 //! - `render`: a row as text and faces, folded or unfolded, as ADR 0130 has them, and
 //!   `placed`: where each row is in the buffer.
@@ -93,7 +91,6 @@ pub mod todo;
 pub mod turns;
 pub mod usage;
 pub mod when;
-pub mod wire;
 
 #[cfg(test)]
 pub(crate) mod fuzz_tests;

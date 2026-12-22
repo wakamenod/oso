@@ -13,9 +13,9 @@ use super::pause::Pausing;
 use super::read::{Item, Next, Pending};
 use super::write::{Line, Queue, offer};
 use super::{MAX_ANSWERS, MAX_WAITING, NotSent, Out};
+use crate::sessions::driver::claude::wire::permission::Request;
+use crate::sessions::driver::claude::wire::{self, Event, MAX_LINE};
 use crate::sessions::native::asks::Made;
-use crate::sessions::native::wire::permission::Request;
-use crate::sessions::native::wire::{self, Event, MAX_LINE};
 
 #[cfg(unix)]
 mod pause;

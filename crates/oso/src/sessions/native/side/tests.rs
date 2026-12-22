@@ -11,10 +11,10 @@ use super::{
     ANSWER_WAIT, Changed, Exchange, Failure, Line, MAX_HISTORY, MAX_HISTORY_BYTES, MAX_KEPT,
     Outcome, Refusal, Side, Typed, typed,
 };
+use crate::sessions::driver::claude::wire::control::Answer;
+use crate::sessions::driver::claude::wire::side::{Fallback, Progress, SideAnswer};
 use crate::sessions::native::control::Control;
 use crate::sessions::native::control::tests::on;
-use crate::sessions::native::wire::control::Answer;
-use crate::sessions::native::wire::side::{Fallback, Progress, SideAnswer};
 
 fn value(line: Line) -> Value {
     serde_json::from_str(&line.into_text()).unwrap()

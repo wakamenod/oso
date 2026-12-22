@@ -7,9 +7,9 @@
 use std::path::{Path, PathBuf};
 
 use super::*;
+use crate::sessions::driver::claude::wire::transcript::said;
 use crate::sessions::native::render::render;
 use crate::sessions::native::rows::{Kind, RowChange, Rows, ToolState};
-use crate::sessions::native::wire::transcript::said;
 
 mod peer;
 mod remote;
