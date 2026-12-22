@@ -691,6 +691,8 @@ fmt-check:
 # Apple's git finds its templates and its own programs beside the bin folder it was started
 # from, or else in /Applications/Xcode.app, which a Mac may lack: there a repository gets no
 # hooks folder. So the link sits in a bin folder whose libexec and share link to the real ones.
+# Each run is built first, so that the time it prints leaves out compiling. With TEST_LIMIT_S set,
+# as in CI on Linux and by `test-time`, a longer time warns, and never fails (ADR 0050).
 # Run tests, with and without dev features (the control socket)
 test: snapshots-pending
     set -e; \
@@ -704,8 +706,18 @@ test: snapshots-pending
         PATH="$git_dir/bin:$PATH"; export PATH; \
     fi; \
     export INSTA_UPDATE=no INSTA_FORCE_PASS=0; \
-    cargo test --locked --workspace; \
-    cargo test --locked --workspace --all-features --exclude oso-core --exclude oso-syntax
+    took=0; \
+    run() { \
+        cargo test --locked --workspace "$@" --no-run; from=$(date +%s); \
+        cargo test --locked --workspace "$@"; took=$((took + $(date +%s) - from)); \
+    }; \
+    run; \
+    run --all-features --exclude oso-core --exclude oso-syntax; \
+    echo "test time: $took s, without the builds; the budget is {{test_budget_s}} s on the author's Mac (ADR 0037)"; \
+    if [ -n "${TEST_LIMIT_S:-}" ] && [ "$took" -gt "$TEST_LIMIT_S" ]; then \
+        message="the test runs took $took s, past the limit of $TEST_LIMIT_S s (ADR 0037)"; \
+        if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning::$message"; else echo "warning: $message"; fi; \
+    fi
 
 # Fail if a snapshot is waiting for review. git also lists ignored files here.
 snapshots-pending:
@@ -779,30 +791,9 @@ ci-tests: fmt-check script-tests test
 # Run the checks that read documentation, without a build
 ci-docs: markers
 
-# Time the whole test run, built beforehand, and warn past the limit (ADR 0037, ADR 0050)
+# Run the tests, and warn if the runs, without their builds, took longer than the limit (ADR 0037, ADR 0050)
 test-time limit=test_budget_s:
-    #!/usr/bin/env bash
-    # Failing tests fail this. Being slow only warns. Both of `just test`'s
-    # builds are made first, without running a test, so that the number leaves
-    # out compiling; after `just ci`, as in CI, there is nothing left to build.
-    # A failed build shows in the timed run.
-    set -euo pipefail
-    cargo test --locked --workspace --no-run >/dev/null 2>&1 || true
-    cargo test --locked --workspace --all-features --exclude oso-core --exclude oso-syntax --no-run >/dev/null 2>&1 || true
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
-    # `time` is bash's keyword: macOS's date has no fractions of a second.
-    TIMEFORMAT=%R
-    if ! { time {{just_executable()}} test >"$tmp/log" 2>&1; } 2>"$tmp/time"; then
-        cat "$tmp/log"
-        exit 1
-    fi
-    took=$(tail -n 1 "$tmp/time")
-    echo "test time: ${took} s (limit {{limit}} s; the budget is {{test_budget_s}} s on the author's Mac)"
-    if awk -v took="$took" -v limit="{{limit}}" 'BEGIN { exit !(took + 0 > limit + 0) }'; then
-        message="the test run took ${took} s, past the limit of {{limit}} s; the budget is {{test_budget_s}} s on the author's Mac (ADR 0037)"
-        if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning::$message"; else echo "warning: $message"; fi
-    fi
+    TEST_LIMIT_S={{limit}} {{just_executable()}} test
 
 # Record what the local Emacs does with the Emacs probes, which `just test` replays (ADR 0273):
 # `emacs -Q --batch` in a scratch home. Not part of `just ci`, which needs no Emacs

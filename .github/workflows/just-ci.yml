@@ -67,7 +67,11 @@ jobs:
           path: target/debug/ghostty-vt-cache
       # On Windows, just runs recipes with Git Bash's sh. Fail early if missing.
       - run: sh -c 'command -v sh'
+      # On Linux its tests' time warns past 60 s, and does not fail. The budget is 30 s on the
+      # author's Mac, and this runner took twice as long: 7.6 to 9.4 s against 4.6 s (ADR 0050).
       - run: just ci
+        env:
+          TEST_LIMIT_S: ${{ runner.os == 'Linux' && '60' || '' }}
       # Only main writes the cache, as with the build cache (ADR 0021).
       - name: Save libghostty-vt's archive
         if: steps.ghostty-vt-archive.outputs.key != '' && steps.ghostty-vt-archive.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
@@ -88,11 +92,6 @@ jobs:
       - name: Public API on macOS
         if: runner.os == 'macOS'
         run: just public-api-macos-check
-      # Warns, and does not fail. The budget is 30 s on the author's Mac, and
-      # this runner takes twice as long: 7.6 to 9.4 s against 4.6 s (ADR 0050).
-      - name: Test time budget
-        if: runner.os == 'Linux'
-        run: just test-time 60
 
   # The macOS release binary has oso's own window layer, with dev-only code of its own, so it is
   # searched too, as ci.yml's release-safety searches Linux's (ADR 0016, ADR 0070). It was a step

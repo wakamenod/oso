@@ -283,10 +283,11 @@ on Linux with the dev features, so:
   everything in it can run here.
 
 **The time budget** is 30 seconds for the whole test run on the author's Mac.
-`just test-time` builds `just test`'s two runs without running a test
-(`cargo test --no-run`) and then times `just test`, so compiling does not count, and neither do coverage and benchmark runs. On the reference Mac
-it takes about 4.6 s today. CI runs it on Linux and warns past 60 s, where the
-same run takes about twice as long as on the Mac. A warning there never fails
+`just test` builds each of its two runs without running a test (`cargo test --no-run`), then
+times them and prints the sum, so compiling does not count, and neither do coverage and benchmark
+runs. On the author's Mac they took 94 to 112 s on 2026-12-23, well past the budget.
+`just test-time` runs `just test` and warns past the budget. On Linux, CI's `just ci` warns past
+60 s, from the same number, without running the tests again. A warning there never fails
 the build, and it is a reason to run `just test-time` on the Mac, which decides.
 The second run leaves out `oso-core` and `oso-syntax`, whose test binaries features cannot
 change, and on macOS the tests start the git that `/usr/bin/git`, xcrun's shim, would start
@@ -735,7 +736,7 @@ On pushes to `main`, in `ci.yml`, and on a branch when started by hand:
   the architecture test checks within `just ci`
 - `just public-api-check` on Linux: the public API matches
   `guardrails/public-api` ([ADR 0038](adr/0038-architecture-guardrails.md))
-- `just test-time` on Linux: a warning when the test run grows past its budget
+- on Linux, a warning from `just ci` when the test runs grow past 60 s
 - `just e2e` and `just pixel-tests` (`e2e.yml`) on Linux with Xvfb and lavapipe, and on
   macOS, the one runner that checks text pixels
   ([ADR 0049](adr/0049-end-to-end-test-harness.md), [ADR 0174](adr/0174-fast-checks-on-pull-requests.md)).
