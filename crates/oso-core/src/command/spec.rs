@@ -276,6 +276,11 @@ pub enum ArgSpec {
     /// takes the last pair, with no second prompt. The command reads both with
     /// [`Ctx::replace_pair`](super::Ctx::replace_pair).
     Replace { regexp: bool },
+    /// The replacement of isearch's string, read in one prompt, which ends the search; a
+    /// regexp's if `regexp` or the search is one (ADR 0082). With no string yet, both strings
+    /// are read, as for `Replace`. The command begins with
+    /// [`Editor::replace_begin_searched`](crate::editor::Editor::replace_begin_searched).
+    ReplaceSearched { regexp: bool },
 }
 
 /// What a buffer is read for, which decides the order and what the prompt takes (ADR 0088).

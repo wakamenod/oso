@@ -32,6 +32,7 @@ impl App {
     /// that selects the region; on the floating terminal it goes as on a tiled one, selected;
     /// on a page, nothing more. Nothing beneath sees it.
     pub(super) fn float_pressed(&mut self, button: MouseButton, at: Position, held: Held) {
+        self.press_ends_isearch(button);
         // One button at a time, as `mouse_pressed` keeps them.
         self.end_drag();
         self.clear_selections();

@@ -1689,8 +1689,12 @@ As consult-yank-pop ([ADR 0091](adr/0091-multiple-cursor-keys-and-m-y.md)):
 - `C-s`/`C-r` go on to the next match, and round the end after `Failing I-search`. `DEL` goes back
   a step, `C-w` adds the word after the match, `C-y` the newest kill, `M-p`/`M-n` go through the
   search history, and `RET` ends the search there and pushes where it began onto the mark ring.
-- `C-g` first takes away a failing part, then goes back where the search began. Any other key
-  ends the search and runs.
+- `C-g` first takes away a failing part, then goes back where the search began, and keeps no
+  string. Any other key ends the search as `RET` does and runs; so does a prompt that opens over it
+  or another buffer in its window, and a click, which then moves point. The wheel scrolls with the
+  search on.
+- `M-%` ends the search and replaces its string from the match on, reading only the replacement,
+  with the search's case; `C-M-%` takes the string as a regexp (query-replace, below).
 - `C-M-s` and `C-M-r` search for a regexp in the `regex` crate's syntax, one line at a time, and
   the line says `Regexp I-search:`; in any search they repeat it, as `C-s` and `C-r` do. `M-r`
   turns a search from literal to a regexp or back. A regexp still being typed says

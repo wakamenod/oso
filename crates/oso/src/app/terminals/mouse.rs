@@ -134,6 +134,7 @@ impl App {
     }
 
     fn mouse_pressed(&mut self, button: MouseButton, at: Position, held: Held) {
+        self.press_ends_isearch(button);
         // A press anywhere closes a server's description at point (ADR 0138).
         if self.editor.hover().is_some() {
             self.request_redraw();
@@ -381,6 +382,18 @@ impl App {
         (self.terminals.map.get(buffer)).is_some_and(|h| {
             h.terminal.is_some() && h.grid.modes().mouse == oso_term::Mouse::Motion
         }) && !self.reads_password(buffer)
+    }
+
+    /// A left press ends an isearch where it is, as `RET` does, and then does what it would
+    /// have, unless something else holds the mouse too, as a composition (ADR 0183).
+    fn press_ends_isearch(&mut self, button: MouseButton) {
+        if button == MouseButton::Left
+            && !self.composing()
+            && self.dispatcher.click_ends_isearch(&self.editor)
+            && self.editor.isearch_exit()
+        {
+            self.request_redraw();
+        }
     }
 
     /// Whether oso holds input from terminals now, as it holds keys: see

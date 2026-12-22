@@ -156,6 +156,9 @@ impl Dispatcher {
         if let Some(ArgSpec::Replace { regexp }) = spec {
             return self.read_replace(editor, id, args.raw(), regexp);
         }
+        if let Some(ArgSpec::ReplaceSearched { regexp }) = spec {
+            return self.read_replace_searched(editor, (id, args), invocation, regexp);
+        }
         let kind = match spec {
             Some(ArgSpec::Number { prompt, history }) => {
                 if let Some(n) = stands_for_number(args.raw()) {

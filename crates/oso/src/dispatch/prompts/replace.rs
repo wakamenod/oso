@@ -38,6 +38,26 @@ fn replace_history(regexp: bool) -> &'static str {
     }
 }
 
+/// What the prompt for the replacement of `from`, a regexp if `regexp`, says.
+fn replacement_label(from: &str, regexp: bool) -> String {
+    let kind = if regexp { " regexp" } else { "" };
+    let (shown, cut) = minibuffer::cut_to(from, REPLACE_LABEL_CELLS);
+    format!("Query replace{kind} {shown}{cut} with: ")
+}
+
+/// The command `id` waiting for the answer of `prompt`, one of query-replace's.
+fn replace_reading(
+    id: CommandId,
+    prefix: Option<Prefix>,
+    prompt: PromptId,
+    stage: ReplaceStage,
+) -> Reading {
+    Reading {
+        then: Then::Replace(stage),
+        ..Reading::run(id, prefix, prompt)
+    }
+}
+
 impl Dispatcher {
     /// Opens query-replace's first prompt, showing the last pair as its default, unless the
     /// selected buffer is read-only, which it says before anything is read (ADR 0113).
@@ -76,6 +96,55 @@ impl Dispatcher {
         (redraw, Ok(()))
     }
 
+    /// Ends the search and opens the prompt for the replacement of its string (ADR 0082). With
+    /// no string yet it reads both, as `query-replace`; with no search the command says so.
+    pub(super) fn read_replace_searched(
+        &mut self,
+        editor: &mut Editor,
+        (id, args): (CommandId, Args),
+        invocation: Invocation<'_>,
+        regexp: bool,
+    ) -> (Effects, Result<(), ExecuteError>) {
+        let Some(search) = editor.isearch() else {
+            return self.execute(editor, id, args, invocation, Step::MayJoin);
+        };
+        let regexp = regexp || search.regexp();
+        let from = search.string().to_owned();
+        if from.is_empty() {
+            let name = if regexp {
+                "query-replace-regexp"
+            } else {
+                "query-replace"
+            };
+            editor.isearch_exit();
+            let global = self.registry.lookup(name).unwrap_or(id);
+            return self.read_replace(editor, global, args.raw(), regexp);
+        }
+        let label = replacement_label(&from, regexp);
+        match editor.isearch_query_replace(regexp, label, replace_history(regexp)) {
+            Ok(Some(prompt)) => {
+                let stage = ReplaceStage::To {
+                    regexp,
+                    from,
+                    // A secret yanked into the search marked its buffer (ADR 0082).
+                    secret: false,
+                };
+                self.reading
+                    .push(replace_reading(id, args.raw(), prompt, stage));
+            }
+            Ok(None) => {}
+            Err(refused) => {
+                editor.error(refused.to_string());
+                self.macro_ran(id, true, editor);
+            }
+        }
+        let redraw = Effects {
+            redraw: true,
+            ..Effects::default()
+        };
+        (redraw, Ok(()))
+    }
+
     fn open_replace_prompt(
         &mut self,
         editor: &mut Editor,
@@ -92,14 +161,8 @@ impl Dispatcher {
         };
         match editor.open_prompt(label, kind) {
             Ok(prompt) => {
-                self.reading.push(Reading {
-                    id,
-                    prefix,
-                    prompt,
-                    passphrase: false,
-                    then: Then::Replace(stage),
-                    switches: Vec::new(),
-                });
+                self.reading
+                    .push(replace_reading(id, prefix, prompt, stage));
                 Some(prompt)
             }
             Err(error) => {
@@ -130,9 +193,7 @@ impl Dispatcher {
                     editor.message(refused.to_string());
                     return redraw;
                 }
-                let kind = if *regexp { " regexp" } else { "" };
-                let (shown, cut) = minibuffer::cut_to(text, REPLACE_LABEL_CELLS);
-                let label = format!("Query replace{kind} {shown}{cut} with: ");
+                let label = replacement_label(text, *regexp);
                 let stage = ReplaceStage::To {
                     regexp: *regexp,
                     from: text.to_owned(),

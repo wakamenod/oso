@@ -1,6 +1,8 @@
 # 0082. isearch
 
-- Status: Accepted, amended by 0091, 0113 and 0116; "The input method, as amended" (2026-11-25)
+- Status: Accepted, amended by 0091, 0113 and 0116; "The input method, as amended" (2026-11-25);
+  "A search another command ends, as amended" and
+  "query-replace from a search, as amended" (2026-12-22)
 - Date: 2026-11-08
 
 ## Context
@@ -203,3 +205,59 @@ Amended on 2026-11-25. The author chose that Japanese can be typed in isearch. "
 isearch is on (`wants_ime`), so a Japanese string cannot be typed" becomes: it is off until a
 Japanese input mode is chosen in the search, as in a prompt that reads text
 ([ADR 0158](0158-japanese-in-prompts-and-review-drafts.md), "Isearch takes Japanese, as amended").
+
+## A search another command ends, as amended
+
+Amended on 2026-12-22. "When the window shows another buffer, the buffer is killed, or a prompt opens
+over it [...], the search ends with nothing kept: no history, no mark, the cursors where they are" is
+replaced. The author chose, 2026-12-22, to align this case with Emacs, where any command that is not
+isearch's own first ends the search through `isearch-done`, which keeps the string.
+
+- **The search ends as `RET` ends it:** the string goes in the history of its kind, the literal
+  one's or the regexp's, and, if the cursor moved and no region shows, the place it began goes onto
+  the primary cursor's mark ring, with `Mark saved where search started`. `isearch-done` does both
+  in one call, and nothing its callers pass skips the mark. The cursors stay where they are.
+- **The rules around it hold:** an empty string is not kept, and nothing is kept in the history of
+  a search around a buffer that may hold secrets.
+- **Where the window has already left the buffer** when the search is found to be over, only the
+  string is kept: a mark would go in a buffer the search never was in.
+- **`C-g` is as it was:** it keeps no string, as Emacs's `isearch-cancel` keeps none.
+- **A click ends it as `RET` does,** and then moves point, as in Emacs (the author, 2026-12-22;
+  [ADR 0183](0183-a-click-moves-point.md), "A click in isearch, as amended").
+- **A key isearch does not bind ends it so too,** as before: cursor motion (`C-f`, `C-n`, `C-a`,
+  `M-f`, the arrows and the rest), `C-l`, `C-v` and `M-v`, `M-x`, `C-x b`. The author chose,
+  2026-12-22, that these match Emacs, and they do, checked key by key against `emacs -Q` 32, whose
+  `isearch-allow-scroll` is off by default, so that `C-l` and scrolling end a search there as well.
+- **Two things differ from Emacs, and stay** (the author, 2026-12-22): `C-u` ends the search here,
+  where Emacs keeps it on (`isearch-allow-prefix`), and the wheel scrolls with the search on, where
+  it ends one in Emacs.
+
+So what changes is a click, and a prompt or a buffer that comes without such a key, as the exit
+question of the window's close button. Nothing the search does reaches another buffer, as before.
+
+## query-replace from a search, as amended
+
+Amended on 2026-12-22. "Its keymap replaces the others while it is on" gains two keys. The author
+chose, 2026-12-22, that `M-%` and `C-M-%` in isearch do what they do in Emacs, where before they
+ended the search and asked for the string again.
+
+- **`M-%` (`isearch-query-replace`) replaces the search's string,** a regexp in a regexp's search,
+  and **`C-M-%` (`isearch-query-replace-regexp`)** takes it as a regexp whatever the search was. The
+  search ends as `RET` ends it, and one prompt reads the replacement: `Query replace foo with: `.
+  Then query-replace goes on as [ADR 0113](0113-query-replace-keyboard-macros-and-whitespace-cleanup.md)
+  has it.
+- **The match the search was at is the first asked about:** the cursor goes to the match's start,
+  unless a region is shown that ends at the cursor, which holds the match. A region shown is the
+  scope, as for the global keys.
+- **Case is the search's,** as `M-c` left it, not smart case anew.
+- **The string goes in both histories,** the search's, of its kind, and query-replace's. Around a
+  buffer that may hold secrets it goes in neither, nor in the last pair, and the prompt and the
+  session count as around one, also when the secret has gone from view since.
+- **What cannot be replaced leaves the search on:** a read-only buffer, or, for `C-M-%`, a string
+  that is no regexp, with the reason said.
+- **The string is literal, not migemo's pattern** (the author, 2026-12-22): a search for `ka` that
+  is at `か` replaces `ka` alone, as a pattern could replace words the person neither typed nor saw
+  matched.
+- **With no string yet** the search ends and both strings are read, as by the global keys.
+- Both commands are `Person`, as query-replace's are. `oso-core` gains `ArgSpec::ReplaceSearched`,
+  `Editor::isearch_query_replace` and `Editor::replace_begin_searched`.

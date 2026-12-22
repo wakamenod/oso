@@ -236,3 +236,65 @@ fn text_ends_it_and_goes_in() {
         "and went in, with no answer taken"
     );
 }
+
+#[test]
+fn m_percent_in_a_search_reads_only_the_replacement_of_its_string() {
+    let (mut d, mut editor) = at("one foo two foo\n", &[0]);
+    send(&mut d, &mut editor, "C-s f o o M-%");
+    assert!(editor.isearch().is_none());
+    assert_eq!(editor.prompt().unwrap().label(), "Query replace foo with: ");
+    send(&mut d, &mut editor, "b a r RET");
+    assert!(echo(&editor).starts_with("Query replacing foo with bar:"));
+    send(&mut d, &mut editor, "y n");
+    assert_eq!(text(&editor), "one bar two foo\n");
+    // The global key offers the pair, and `C-s C-s` searches for the string again.
+    send(&mut d, &mut editor, "M-%");
+    assert_eq!(editor.prompt().unwrap().shown_default(), Some("foo → bar"));
+    send(&mut d, &mut editor, "C-g C-s C-s");
+    assert_eq!(editor.isearch().unwrap().string(), "foo");
+}
+
+#[test]
+fn a_search_s_regexp_is_replaced_as_one_by_either_key() {
+    for keys in ["C-M-s f . o M-%", "C-s f . o C-M-%"] {
+        let (mut d, mut editor) = at("fao fbo\n", &[0]);
+        send(&mut d, &mut editor, keys);
+        assert_eq!(
+            editor.prompt().unwrap().label(),
+            "Query replace regexp f.o with: ",
+            "{keys}"
+        );
+        send(&mut d, &mut editor, "< $ 0 > RET !");
+        finish_bang(&mut d, &mut editor);
+        assert_eq!(text(&editor), "<fao> <fbo>\n");
+    }
+}
+
+#[test]
+fn m_percent_in_a_search_with_no_string_reads_both() {
+    let (mut d, mut editor) = at("a a\n", &[0]);
+    send(&mut d, &mut editor, "C-s M-%");
+    assert!(editor.isearch().is_none());
+    assert_eq!(editor.prompt().unwrap().label(), "Query replace: ");
+    send(&mut d, &mut editor, "a RET b RET y y");
+    assert_eq!(text(&editor), "b b\n");
+}
+
+#[test]
+fn m_percent_in_a_search_that_cannot_be_replaced_leaves_it_on() {
+    let (mut d, mut editor) = at("f(o\n", &[0]);
+    send(&mut d, &mut editor, "C-s f ( C-M-%");
+    assert!(editor.prompt().is_none());
+    assert_eq!(editor.isearch().unwrap().string(), "f(");
+    assert!(
+        kept_messages(&editor)
+            .pop()
+            .is_some_and(|said| said.contains("regexp")),
+    );
+    // Given up at its prompt, nothing is replaced, and `M-x` finds no search to take one from.
+    send(&mut d, &mut editor, "M-% x C-g");
+    assert!(editor.prompt().is_none() && editor.replace().is_none());
+    let (_, result) = d.run_command(&mut editor, "isearch-query-replace", None);
+    assert!(result.is_err());
+    assert_eq!(text(&editor), "f(o\n");
+}

@@ -40,6 +40,9 @@ pub const ISEARCH: &[(&str, &str)] = &[
     ("C-c C-<", "isearch-mark-all"),
     // Labels on the matches in view (ADR 0116).
     ("M-j", "avy-isearch"),
+    // query-replace of the search's string, as in Emacs (ADR 0113).
+    ("M-%", "isearch-query-replace"),
+    ("C-M-%", "isearch-query-replace-regexp"),
     ("C-g", "keyboard-quit"),
 ];
 

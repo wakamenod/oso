@@ -68,7 +68,7 @@ impl Editor {
         // A prompt over a search ends it, as a key it does not bind does (ADR 0082), and so
         // it does query-replace (ADR 0113), a jump, with nothing moved (ADR 0116), and the
         // completion popup (ADR 0138).
-        self.isearch_abandon();
+        self.isearch_leave();
         self.replace_abandon();
         self.jump_end();
         // And it closes a server's description at point for good (ADR 0138).

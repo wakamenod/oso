@@ -1147,6 +1147,8 @@ mod tests {
         "isearch-mark-previous",
         "isearch-newline",
         "isearch-printing-char",
+        "isearch-query-replace",
+        "isearch-query-replace-regexp",
         "isearch-repeat-backward",
         "isearch-repeat-forward",
         "isearch-ring-advance",

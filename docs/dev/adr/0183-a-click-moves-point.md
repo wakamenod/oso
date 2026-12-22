@@ -1,6 +1,6 @@
 # 0183. A click moves point
 
-- Status: Accepted, amended by 0269
+- Status: Accepted, amended by 0269; "A click in isearch, as amended" (2026-12-22)
 - Date: 2026-11-26
 
 ## Context
@@ -74,3 +74,16 @@ orchestrator, as recommended.
 - **Pushing the mark, as `C-.` does,** so that `C-u C-SPC` comes back. Rejected: every click
   would push one.
 - **Ending a keyboard macro's recording on a click.** Rejected for now; the recording goes on.
+
+## A click in isearch, as amended
+
+Amended on 2026-12-22. "While oso holds input (a prompt, a menu, isearch, ...), a press is dropped"
+no longer holds for a left press in isearch. The author chose, 2026-12-22, that it does as in Emacs:
+
+- **A left press ends the search as `RET` does,** with its string in the history and the place it
+  began on the mark ring ([ADR 0082](0082-isearch.md), "A search another command ends, as
+  amended"), and then does what it would have: point moves to the click. This holds over the buffer
+  float too.
+- **It is still dropped while something else holds input as well:** a key sequence after isearch's
+  `C-c`, labels over the matches, or a composition, which a click does not commit.
+- **Another button is dropped, and the wheel scrolls with the search on,** as before.

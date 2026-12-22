@@ -1,8 +1,8 @@
 //! isearch on the editor (ADR 0082, ADR 0116): starting a search in the selected window,
 //! literal or a regexp's, its keys, and how it ends. What it holds is in [`state`], where
 //! each key searches from in [`find`], its worker in [`worker`], the cells of its matches in
-//! [`cells`], and `C-y` and `M-y` in [`yank`]. Migemo's setting and needles are in
-//! [`migemo`](super::migemo).
+//! [`cells`], `C-y` and `M-y` in [`yank`], and the ways it ends in [`ending`].
+//! Migemo's setting and needles are in [`migemo`](super::migemo).
 //!
 //! Must not depend on: `command` or `keymap`, or the host's window or threads.
 //!
@@ -29,6 +29,7 @@ use crate::word;
 use state::{Asked, Step};
 
 mod cells;
+mod ending;
 mod find;
 mod state;
 mod worker;
@@ -310,37 +311,6 @@ impl Editor {
         true
     }
 
-    /// Ends the search where it is, as `RET` or a key isearch does not bind does: puts the
-    /// string in the history, and, if the cursor moved and no region shows, the place it
-    /// began on the primary cursor's mark ring. Returns whether one was under way.
-    pub fn isearch_exit(&mut self) -> bool {
-        let Some(state) = self.isearch.take() else {
-            return false;
-        };
-        self.supersede_search();
-        // The folds that hold point stay shown; the others fold again (ADR 0229, 6).
-        let point = self.windows[self.selected].selections.primary().cursor;
-        self.keep_opened(state.buffer, point);
-        let secret = state.around_secret || self.shows_secret();
-        if !secret {
-            self.histories
-                .record(history_name(state.regexp), &state.string);
-        }
-        let began = state.begin.selections.primary().cursor;
-        let selections = &mut self.windows[self.selected].selections;
-        if !selections.mark_active().is_active() && selections.primary().cursor != began {
-            selections.push_primary_mark(began);
-            // That it moved says the search matched: around a secret, the screen alone.
-            let saved = "Mark saved where search started";
-            if secret {
-                self.echo_done(saved);
-            } else {
-                self.done(saved);
-            }
-        }
-        true
-    }
-
     /// What the search looks for, its current match, how many matches it counted if it
     /// knows, and whether it goes backward, for the keys that add cursors from it (ADR 0091).
     /// None while it fails, its regexp does not compile, or a worker still looks for the
@@ -362,75 +332,6 @@ impl Editor {
             total,
             state.backward,
         ))
-    }
-
-    /// Ends a search with nothing kept, when its window shows another buffer or a prompt
-    /// opens over it: no history, no mark, and the cursors stay.
-    pub(super) fn isearch_abandon(&mut self) {
-        if let Some(state) = self.isearch.take() {
-            self.supersede_search();
-            let window = &self.windows[self.selected];
-            if window.buffer() == state.buffer {
-                let point = window.selections.primary().cursor;
-                self.keep_opened(state.buffer, point);
-            } else {
-                self.close_opened(state.buffer, |_| false);
-            }
-        }
-    }
-
-    /// `C-g` in isearch, ADR 0072's step 5: with a failing part, a regexp that does not
-    /// compile, or a search still running, goes back to the last string that matched;
-    /// otherwise ends the search and puts the cursors and the view back as they were. `None`
-    /// with no isearch.
-    pub(super) fn isearch_quit(&mut self) -> Option<super::Quit> {
-        self.follow_text();
-        let state = self.isearch.as_mut()?;
-        let bad = matches!(state.pattern, state::Pattern::Bad(_));
-        if state.failing || state.searching.is_some() || bad {
-            // The newest step that did not fail, restored once.
-            let mut last = None;
-            while let Some(step) = state.steps.pop_back() {
-                let failing = step.failing || step.invalid;
-                last = Some(step);
-                if !failing {
-                    break;
-                }
-            }
-            match last {
-                Some(step) => self.isearch_restore(step),
-                None => {
-                    // What remains is the place it began.
-                    state.failing = false;
-                    state.searching = None;
-                    state.too_long = None;
-                    self.supersede_search();
-                }
-            }
-            if let Some(state) = &mut self.isearch {
-                state.failing = false;
-            }
-            return Some(super::Quit::SearchStep);
-        }
-        let state = self.isearch.take()?;
-        self.supersede_search();
-        // Every fold it showed folds again, before the cursors go back (ADR 0229, 6).
-        self.close_opened(state.buffer, |_| false);
-        let Place {
-            mut selections,
-            scroll,
-            tail: _,
-        } = self.native_place(state.buffer, state.begin);
-        // The tiled window's, or the float's that shows a terminal's copy (ADR 0268).
-        let index = self.keys_window_index();
-        let (window, buffer) = self.window_mut(index);
-        if window.buffer() == state.buffer {
-            let display = buffer.display();
-            super::follow::clip_selections(&mut selections, &display, &[], false, None);
-            window.restore_positions(selections, scroll, &display);
-            self.follow_window(index);
-        }
-        Some(super::Quit::Search)
     }
 
     /// Goes to `range`, found as `asked`, and keeps the count up to date: a repeat steps it,

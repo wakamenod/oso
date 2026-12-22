@@ -145,10 +145,20 @@ pub(crate) fn smart_case(pattern: &str) -> bool {
 ///
 /// What is wrong with it, on one line: too long, or in the crate's words.
 pub(crate) fn compile(pattern: &str) -> Result<Regexp, String> {
+    compile_with_case(pattern, smart_case(pattern))
+}
+
+/// Compiles `pattern` as [`compile`] does, but with the case `case_sensitive` says, as `M-c` in
+/// isearch may have turned it.
+///
+/// # Errors
+///
+/// As [`compile`].
+pub(crate) fn compile_with_case(pattern: &str, case_sensitive: bool) -> Result<Regexp, String> {
     if pattern.chars().count() > MAX_PATTERN_CHARS {
         return Err(too_long());
     }
-    let insensitive = !smart_case(pattern);
+    let insensitive = !case_sensitive;
     let regexp = builder(pattern, insensitive)
         .build()
         .map(|regex| Regexp::new(regex, pattern, insensitive))

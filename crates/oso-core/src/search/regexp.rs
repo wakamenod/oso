@@ -35,7 +35,9 @@ pub(crate) use back::find_backward;
 use compile::builder;
 pub(crate) use compile::compile_page_find;
 pub use compile::compile_regex;
-pub(crate) use compile::{CompileError, On, compile, compile_isearch, compile_migemo, smart_case};
+pub(crate) use compile::{
+    CompileError, On, compile, compile_isearch, compile_migemo, compile_with_case, smart_case,
+};
 
 /// The longest line a regexp is matched in: past it, a search stops at the line.
 pub(crate) const MAX_LINE: usize = 64 * 1024 * 1024;

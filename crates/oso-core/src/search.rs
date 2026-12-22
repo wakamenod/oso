@@ -36,7 +36,8 @@ pub(crate) use regexp::compile_page_find;
 pub use regexp::compile_regex;
 pub(crate) use regexp::{
     CompileError, FRAME_TIME, Line, LineRoom, LineTooLong, MAX_LINE, On, Regexp,
-    compile as compile_regexp, compile_isearch, quote, smart_case as regexp_smart_case,
+    compile as compile_regexp, compile_isearch, compile_with_case as compile_regexp_with_case,
+    quote, smart_case as regexp_smart_case,
 };
 
 /// The most characters a search string holds. What is added past it is cut, so that what a

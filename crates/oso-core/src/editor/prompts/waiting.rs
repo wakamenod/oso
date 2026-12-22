@@ -95,7 +95,7 @@ impl Editor {
             return Err(PromptError::TooDeep);
         }
         // As a prompt that opens over them, it ends a search, a jump and what floats at point.
-        self.isearch_abandon();
+        self.isearch_leave();
         self.replace_abandon();
         self.jump_end();
         self.close_hover();

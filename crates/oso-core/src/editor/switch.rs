@@ -100,7 +100,7 @@ impl Editor {
         // A pair holds while each window shows what it was paired with (ADR 0122).
         self.leave_pair(index, buffer);
         // A search keeps to the buffer it began in (ADR 0082).
-        self.isearch_abandon();
+        self.isearch_leave();
         self.replace_abandon();
         // Onto one of the user's buffers, so that the way back through internal ones no longer
         // says anything (ADR 0063).
@@ -458,7 +458,7 @@ impl Editor {
         self.projects_sought.retain(|sought| sought.buffer != id);
         let shown = self.windows.iter().any(|window| window.buffer() == id);
         if shown {
-            self.isearch_abandon();
+            self.isearch_leave();
             self.replace_abandon();
             self.window_moves_on();
             // Before it goes, as what it was cannot be asked after.

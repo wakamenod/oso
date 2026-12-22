@@ -286,3 +286,39 @@ fn japanese_ends_with_its_search_and_never_starts_beside_a_secret() {
     assert!(choose(&mut app, true));
     end(&mut app);
 }
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_click_ends_the_search_as_ret_does_and_moves_point_there() {
+    let scratch = Scratch::new("isearch-click");
+    let file = scratch.write("lines.txt", &numbered_lines(60));
+    let mut app = App::start(Some(&file), scratch.path());
+    app.visual_aids_off();
+    app.wait_until_ready();
+    app.send_keys("C-s 0 0 7");
+    let state = app.wait_for("the match", |state| !state["isearch"]["count"].is_null());
+    assert_eq!(cursor(&state), (7, 8));
+    let area = &state["windows"][0]["area"];
+    let at = json!({
+        "row": area["row"].as_u64().expect("an area's row") + 3,
+        "column": area["column"].as_u64().expect("an area's column") + 3,
+    });
+
+    // Another button is dropped.
+    app.call("mouse", Some(json!({ "press": "right", "at": at })));
+    app.call("mouse", Some(json!({ "release": "right", "at": at })));
+    assert_eq!(app.state()["isearch"]["string"], "007");
+
+    app.call("mouse", Some(json!({ "press": "left", "at": at })));
+    app.call("mouse", Some(json!({ "release": "left", "at": at })));
+    let state = app.state();
+    assert!(state["isearch"].is_null());
+    assert_eq!(cursor(&state), (3, 3));
+
+    // The place it began is on the mark ring, and its string is the last searched for.
+    app.send_keys("C-u C-SPC");
+    assert_eq!(cursor(&app.state()), (0, 0));
+    app.send_keys("C-s C-s");
+    assert_eq!(app.state()["isearch"]["string"], "007");
+    app.send_keys("C-g");
+}
