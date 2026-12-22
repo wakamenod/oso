@@ -139,17 +139,20 @@ fn a_file_that_may_not_be_read_is_never_replaced() {
 
 #[test]
 fn the_file_stays_within_its_bytes_the_oldest_going() {
+    // All in one go: `note` settles the whole history for each choice, which took 43 s here.
     let mut big = History::default();
     let label = "x".repeat(oso_core::editor::COMPLETION_LABEL_MAX);
-    for mode in 0..oso_core::editor::COMPLETION_HISTORY_MODES {
-        for n in 0..oso_core::editor::COMPLETION_HISTORY_LENGTH {
-            big.note(
-                &format!("Mode{mode}"),
-                &format!("{n}{label}")[..label.len()],
-                1,
-            );
-        }
+    let modes = oso_core::editor::COMPLETION_HISTORY_MODES;
+    let length = oso_core::editor::COMPLETION_HISTORY_LENGTH;
+    for n in 0..modes * length {
+        big.entries.push(Entry {
+            mode: format!("Mode{}", n / length).into(),
+            label: format!("{}{label}", n % length)[..label.len()].into(),
+            at: n as u64 + 1,
+        });
     }
+    big.settle();
+    assert_eq!(big.len(), modes * length);
     let written = text(&big);
     assert!(written.len() as u64 <= MAX_BYTES);
 }
