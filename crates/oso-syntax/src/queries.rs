@@ -51,6 +51,7 @@ const RUBY: &str = include_str!("../queries/ruby/highlights.scm");
 const BASH: &str = include_str!("../queries/bash/highlights.scm");
 const ELISP: &str = include_str!("../queries/elisp/highlights.scm");
 const LUA: &str = include_str!("../queries/lua/highlights.scm");
+const DART: &str = include_str!("../queries/dart/highlights.scm");
 
 /// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own
 /// injection query does: the inline grammar's text, and fenced code blocks, whose info string
@@ -81,6 +82,7 @@ const RUBY_DEFINITIONS: &str = include_str!("../queries/ruby/definitions.scm");
 const BASH_DEFINITIONS: &str = include_str!("../queries/bash/definitions.scm");
 const ELISP_DEFINITIONS: &str = include_str!("../queries/elisp/definitions.scm");
 const LUA_DEFINITIONS: &str = include_str!("../queries/lua/definitions.scm");
+const DART_DEFINITIONS: &str = include_str!("../queries/dart/definitions.scm");
 
 /// A query once compiled, with the class each of its captures names; or the note that it
 /// could not be.
@@ -100,7 +102,6 @@ pub(crate) struct Prepared {
 
 /// The compiled highlight queries, one per language. The worker owns it and lends it to each
 /// document; [`Queries::new`] compiles nothing.
-#[derive(Default)]
 pub struct Queries {
     /// By [`slot`].
     compiled: [Option<Compiled>; Kind::ALL.len()],
@@ -130,11 +131,12 @@ pub(crate) enum Defined {
     Bash,
     Elisp,
     Lua,
+    Dart,
 }
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 11] = [
+    const ALL: [Self; 12] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
@@ -146,6 +148,7 @@ impl Defined {
         Self::Bash,
         Self::Elisp,
         Self::Lua,
+        Self::Dart,
     ];
 
     /// The one `language` is, if a query finds its defuns.
@@ -162,6 +165,7 @@ impl Defined {
             Language::Bash => Some(Self::Bash),
             Language::Elisp => Some(Self::Elisp),
             Language::Lua => Some(Self::Lua),
+            Language::Dart => Some(Self::Dart),
             Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
@@ -209,6 +213,7 @@ impl Host {
             | Language::Bash
             | Language::Elisp
             | Language::Lua
+            | Language::Dart
             | Language::Org
             | Language::Diff => None,
         }
@@ -238,6 +243,15 @@ impl Kind {
         }
         all
     };
+}
+
+impl Default for Queries {
+    fn default() -> Queries {
+        // The standard library's `Default` stops at arrays of 32.
+        Self {
+            compiled: [const { None }; Kind::ALL.len()],
+        }
+    }
 }
 
 impl Queries {
@@ -333,6 +347,8 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Definitions(Defined::Elisp) => 28,
         Kind::Highlights(Language::Lua) => 29,
         Kind::Definitions(Defined::Lua) => 30,
+        Kind::Highlights(Language::Dart) => 31,
+        Kind::Definitions(Defined::Dart) => 32,
         Kind::Highlights(Language::Org | Language::Diff) => return None,
     })
 }
@@ -371,6 +387,8 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Elisp) => (Language::Elisp, ELISP_DEFINITIONS),
         Kind::Highlights(Language::Lua) => (Language::Lua, LUA),
         Kind::Definitions(Defined::Lua) => (Language::Lua, LUA_DEFINITIONS),
+        Kind::Highlights(Language::Dart) => (Language::Dart, DART),
+        Kind::Definitions(Defined::Dart) => (Language::Dart, DART_DEFINITIONS),
         Kind::Highlights(Language::Org | Language::Diff) => return None,
     };
     Some((language.grammar()?, text))

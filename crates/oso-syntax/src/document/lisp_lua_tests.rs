@@ -271,7 +271,7 @@ fn long_lisp_and_lua_fences_stay_plain() {
 /// The bytes the lexer reads to parse `text` with `language`, from chunks of 64 bytes: how far
 /// its lexing and its external scanner walk in all, which a scanner that searches to the end
 /// from every place makes the square of the text's length.
-fn bytes_read(language: Language, text: &str) -> usize {
+pub(super) fn bytes_read(language: Language, text: &str) -> usize {
     let mut parser = Parser::new();
     parser.set_language(&language.grammar().unwrap()).unwrap();
     let bytes = text.as_bytes();

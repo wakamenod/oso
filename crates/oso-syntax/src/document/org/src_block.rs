@@ -73,6 +73,7 @@ pub(super) fn block_language(word: &str) -> Option<Language> {
         b"toml" => Some(Language::Toml),
         b"json" => Some(Language::Json),
         b"lua" => Some(Language::Lua),
+        b"dart" => Some(Language::Dart),
         b"js" | b"javascript" => Some(Language::JavaScript),
         b"ts" | b"typescript" => Some(Language::TypeScript),
         b"tsx" => Some(Language::Tsx),

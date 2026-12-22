@@ -27,7 +27,7 @@ use crate::language::Language;
 use crate::queries::Queries;
 
 /// What the texts are made of: openers and fillers of each grammar.
-const ATOMS: [&str; 62] = [
+const ATOMS: [&str; 70] = [
     "[",
     "a",
     "](",
@@ -90,6 +90,14 @@ const ATOMS: [&str; 62] = [
     "=",
     "[[a][",
     "<2026-12-05 ",
+    "'''",
+    "'${",
+    "$",
+    "a<b>",
+    "/*x*/",
+    "@a(",
+    "case A(",
+    "```dart\n",
 ];
 
 /// The stack of the thread the texts are highlighted on: an eighth of the 8 MiB step 4 gives

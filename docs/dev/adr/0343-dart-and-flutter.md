@@ -1,7 +1,7 @@
 # 0343. Dart and Flutter
 
-- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Steps 1, 3
-  and 4 built (2026-12-23).
+- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Steps 1
+  to 4 built (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -52,8 +52,8 @@ What is said below of Dart and Flutter was read from their documentation and sou
 - **Its `parser.c` and `scanner.c` are byte for byte the repository's** at the commit the package
   names.
 - **The scanner was read whole.** Its state is a flag and a column: it writes at most 5 bytes of
-  tree-sitter's buffer, and reads them back only when all are there. It needs no copy of oso's,
-  unlike YAML's, Ruby's, Bash's and Lua's.
+  tree-sitter's buffer, and reads them back only when all are there. It needs no copy of oso's
+  for that, unlike YAML's and Ruby's. Its cost needs one: see [Step 2](#step-2-the-grammar) as built.
 - **Its cost is lookahead.** After a `>` that may close type arguments, it reads past blanks and
   comments to the next token. An unclosed `/*` after many such `>` is read to the end each time.
   The first parse's 5 s limit holds it; the crafted tests get this text.
@@ -480,6 +480,61 @@ disk and what agents read. `M-&`'s buffers stay withheld (ADR 0261).
 - **Missed until step 2's tree finds them:** functions with a `=>` body, with their whole body on
   the head's line (`void a() {}`) or with a head over several lines, and those after an annotation
   on the same line or with a record as their return type.
+
+### Step 2: the grammar
+
+- **`tree-sitter-dart =0.3.0`,** `Language::Dart` (public), built from oso's copy in
+  `patches/tree-sitter-dart`, as the last points say. The sha256 is the one above and the index's,
+  `cargo deny` passes, and RustSec, checked by hand, has nothing about it. It adds 1.49 MB
+  to the release binary (43.31 MB to 44.80 MB, on macOS).
+- **`queries/dart/highlights.scm`,** written from the grammar's node types. A capitalised name is a
+  type, one called too (`Text('a')`), and an all-caps one a constant. A constructor's own name
+  (`.square`), functions, getters and setters are functions; fields, named arguments and labels
+  properties; `@` and an annotation's name, not its arguments, a macro; `#sym` a constant. An
+  import's prefix, parameters and variables are plain, and so is a type in lower case that is not
+  built in.
+- **Words that are keywords in some places only** (`type`, `on`, `show`, `get`, …, 33 of them): the
+  grammar puts the keyword's token inside a name's identifier, so each is a keyword only in the
+  nodes that make it one. A test names them all as variables and fields.
+- **Strings:** the text and the quotes are strings; `$name` and `${…}` are code, and a raw string is
+  one string. This settles what step 1's lines misread in strings and nested comments, once a
+  buffer is highlighted.
+- **`queries/dart/definitions.scm`** finds what step 1 missed: `=>` bodies, a body on the head's
+  line, heads over several lines, members without a body, records as return types, local functions.
+  A named constructor is `Point.origin`: a match may hold several `@name`s, and the name runs from
+  the first to the last. An extension is an `impl`, by its name or the type it extends. Fields and
+  variables are no definitions.
+- **Annotations are in a definition's node,** so `document/defuns` starts a Dart definition after
+  them, on the line its head is on, as the lines do. `C-M-h` takes in the annotations on the lines
+  just above, one line each.
+- **The lines of step 1 stay** for a buffer with no tree: before the first report, past the size
+  limit, or when it may hold secrets.
+- **Fences** tagged `dart`, and Org's `dart` src blocks, are highlighted, and edited in Dart mode.
+- **The scanner as published costs more on crafted text than [The grammar](#the-grammar) says.** In
+  error recovery it read from each place to the end of the line for a string's end, and it read each
+  unclosed `/*` to the end of the text. The choice was to take it so, with the first parse's 5 s
+  limit to end it, or to change it in a copy. **The copy was the author's choice** (the author,
+  2026-12-23).
+- **The copy changes two things** in `src/scanner.c`, as Lua's does (ADR 0228): an unclosed `/*` runs
+  to the end of the text as a comment, as Dart reads it, and in error recovery the scanner looks for
+  no string's text. No crafted text is now read more than about twice (a test counts the bytes):
+
+  | 16 KiB of (release build, to highlight) | As published | oso's copy | Rust's grammar |
+  |---|---|---|---|
+  | `@` on one line | 321 ms, read 8,159 times | 17 ms | 11 ms |
+  | `/*` on one line | 288 ms, read 8,161 times | 5 ms | 2 ms |
+  | `` ` `` on one line | 335 ms, in one slice | 5 ms | 2 ms |
+  | 256 KiB of `/*` lines | plain, past the 5 s limit | 9 ms | not measured |
+
+- **What the copy costs is colour in broken code.** A valid text's tree is as before (a test, and
+  five of Flutter's own files). Where error recovery skips a string, its words are read as code, so
+  an `if` in it is a keyword's colour; as published, the string was plain. Strings on the lines
+  after, and most beside an error, are strings in both.
+- **Ordinary code costs about what Rust's does** (`syntax_perf`, a release build, 12 MiB of
+  Flutter's own sources against as much of oso's): 1.1 s to parse and highlight against 1.3 s, and
+  0.10 s after a key in the middle against 0.03 s, in slices of 20 ms. Dart's queries take several
+  times as long to compile as Rust's, once a session, so the first Dart file's first screen has its
+  colour after 0.07 s, against 0.02 s.
 
 ### Step 3: indentation
 

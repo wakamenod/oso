@@ -393,10 +393,10 @@ item notes when it must be settled.
 - Tree-sitter grammars beyond Rust, Markdown, TOML, Go, JavaScript, TypeScript and TSX
   ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md)), and HTML, CSS, JSON and
   YAML ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)), C, C++, Ruby and
-  Bash ([ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)), and Emacs Lisp and Lua
-  ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)): LaTeX and Swift have modes
-  and no grammar, and keep the line before's indentation. So does Dart, until steps 2 and 3 of
-  [ADR 0343](adr/0343-dart-and-flutter.md).
+  Bash ([ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)), Emacs Lisp and Lua
+  ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)), and Dart
+  ([ADR 0343](adr/0343-dart-and-flutter.md)): LaTeX and Swift have modes
+  and no grammar, and keep the line before's indentation.
 - Indentation rules for Emacs Lisp and Lua (ADR 0228, step 8): both keep the line before's
   indentation for now, two spaces a level. Lisp's would follow Emacs's `lisp-indent-function`
   and the forms' `indent` declarations.

@@ -26,9 +26,10 @@ use crate::language::Language;
 /// template's code, and HTML's elements of embedded code, a `type` that changes their language,
 /// YAML's item and key, and HTML's fence, C++'s template and raw string, C's directive and the
 /// C++ fence, Ruby's interpolation, heredoc, its word again, a block's end and Ruby's fence,
-/// and Bash's command substitution, heredoc, its word line and fence. New pieces go at the end,
+/// Bash's command substitution, heredoc, its word line and fence, and Dart's long string,
+/// interpolation, type arguments, an unclosed comment and its fence. New pieces go at the end,
 /// as do new seeds, so that each keeps its index.
-const PIECES: [&str; 47] = [
+const PIECES: [&str; 52] = [
     "fn ",
     "{",
     "}",
@@ -76,6 +77,11 @@ const PIECES: [&str; 47] = [
     "<<A\n",
     "A\n",
     "bash\n",
+    "'''",
+    "'$x ${",
+    "a<b>",
+    "/*",
+    "dart\n",
 ];
 
 /// One edit as drawn: where it starts, as a fraction of the text in ten-thousandths, how many
@@ -83,7 +89,7 @@ const PIECES: [&str; 47] = [
 pub(super) type Drawn = (u32, usize, Vec<usize>);
 
 /// Texts of a few kilobytes, so that the rope's chunks of 1008 bytes split them.
-pub(super) const SEEDS: [(Language, &str, usize); 24] = [
+pub(super) const SEEDS: [(Language, &str, usize); 26] = [
     (
         Language::Rust,
         "fn main() {\n    let s = \"日本\"; // note\n    if s.is_empty() { return; }\n}\n",
@@ -202,6 +208,16 @@ pub(super) const SEEDS: [(Language, &str, usize); 24] = [
     (
         Language::Markdown,
         "Text.\n\n```emacs-lisp\n(setq a \"(\") ; c\n```\n\n```lua\nlocal s = [[\n]] -- c\n```\n",
+        30,
+    ),
+    (
+        Language::Dart,
+        "@a\nclass C<T> extends B {\n  const C(this.x, {super.key}) : y = 1;\n  T f(int n) => g<T>('日本 $n ${x[1]}', k: r'\\'); /* c /* d */ */\n}\n",
+        30,
+    ),
+    (
+        Language::Markdown,
+        "Text.\n\n```dart\nvar s = '''a\n$b'''; // c\n```\n\n- item\n\n  ```dart\n  f(a<b>(c));\n  ```\n",
         30,
     ),
 ];

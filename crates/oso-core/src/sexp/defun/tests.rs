@@ -272,6 +272,25 @@ fn bounds_take_in_the_comment_and_attributes_just_above() {
 }
 
 #[test]
+fn bounds_take_in_darts_annotations_just_above() {
+    assert_eq!(
+        bounds(
+            Table::Dart,
+            "class A {\n  // One.\n  @a\n  @B(c: 1)\n  void b() {\n|  }\n}\n"
+        ),
+        "class A {\n[  // One.\n  @a\n  @B(c: 1)\n  void b() {\n  }\n]}\n"
+    );
+    // One with a declaration on its line is that declaration's.
+    assert_eq!(
+        bounds(
+            Table::Dart,
+            "class A {\n  @a int c = 1;\n  void b() {\n|  }\n}\n"
+        ),
+        "class A {\n  @a int c = 1;\n[  void b() {\n  }\n]}\n"
+    );
+}
+
+#[test]
 fn strings_and_comments_hide_heads_where_highlights_say() {
     let text = "const A: &str = r\"\nfn inside() {}\n\";\nfn b() {\n}\n";
     let string = "r\"\nfn inside() {}\n\"";

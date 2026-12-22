@@ -3,8 +3,11 @@
 //!
 //! Must not depend on: buffers, windows or faces; it reads the tree, and runs only on the worker.
 //!
-//! - A defun is a match's `@definition.<kind>` capture, named by its `@name`. A match that
-//!   meets the piece counts, so a defun that holds the piece is found again with its extent.
+//! - A defun is a match's `@definition.<kind>` capture, named by its `@name`, or from the first
+//!   to the last of several, as Dart's `Point.origin`. A match that meets the piece counts, so a
+//!   defun that holds the piece is found again with its extent.
+//! - Dart's grammar puts a definition's annotations in its node: the defun starts after them, on
+//!   the line its head is on, as one found by its line does (ADR 0343).
 //! - Of two matches of one node, the earlier pattern's kind wins: in Rust, an `impl`'s
 //!   function is a method.
 //! - A piece the slice stops is done again; one past the match limit finds none.
@@ -13,7 +16,7 @@ use std::ops::Range;
 use std::time::Instant;
 
 use oso_core::syntax::Defun;
-use tree_sitter::Tree;
+use tree_sitter::{Node, Tree};
 
 use super::Document;
 use super::highlight::{Piece, run_by_match};
@@ -45,15 +48,17 @@ impl Document {
             |pattern, captures| {
                 let defun = captures.iter().find_map(|capture| {
                     let kind = (*prepared.kinds.get(capture.index as usize)?)?;
-                    Some((capture.node.byte_range(), kind))
+                    let node = capture.node;
+                    Some((after_annotations(node)..node.end_byte(), kind))
                 });
                 let Some((range, kind)) = defun else {
                     return;
                 };
                 let name = captures
                     .iter()
-                    .find(|capture| Some(capture.index) == prepared.name)
+                    .filter(|capture| Some(capture.index) == prepared.name)
                     .map(|capture| capture.node.byte_range())
+                    .reduce(|first, last| first.start..last.end)
                     .filter(|name| range.start <= name.start && name.end <= range.end)
                     .unwrap_or(range.start..range.start);
                 found.push((Defun { range, name, kind }, pattern));
@@ -74,6 +79,21 @@ impl Document {
         });
         Ok(Some(found.into_iter().map(|(defun, _)| defun).collect()))
     }
+}
+
+/// Where `node` starts past the annotations it starts with, and the comments after them.
+fn after_annotations(node: Node) -> usize {
+    let mut cursor = node.walk();
+    if !cursor.goto_first_child() || cursor.node().kind() != "annotation" {
+        return node.start_byte();
+    }
+    while cursor.goto_next_sibling() {
+        let child = cursor.node();
+        if child.kind() != "annotation" && !child.is_extra() {
+            return child.start_byte();
+        }
+    }
+    node.start_byte()
 }
 
 #[cfg(test)]

@@ -2183,12 +2183,13 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
 - Tree-sitter's grammars are the exception: generated and hand-written C that runs in the oso
   process on untrusted files ([ADR 0012](adr/0012-tree-sitter.md)). They are few, pinned to exact
   versions, with each `build.rs` and scanner read before a bump, and never run on a buffer that
-  may hold secrets. Four, tree-sitter-yaml, tree-sitter-ruby, tree-sitter-bash and
-  tree-sitter-lua, are built from oso's copies in `patches/`: the first two bound what their
-  scanners serialize, Bash's checks a character class with a call that takes any code point,
-  and Lua's no longer searches to the text's end from every place, which made crafted text
-  cost the square of its length ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)).
-  Every file of a copy
+  may hold secrets. Five, tree-sitter-yaml, tree-sitter-ruby, tree-sitter-bash,
+  tree-sitter-lua and tree-sitter-dart, are built from oso's copies in `patches/`: the first two
+  bound what their scanners serialize, Bash's checks a character class with a call that takes any
+  code point, and Lua's and Dart's no longer search to the text's or the line's end from every
+  place, which made crafted text cost the square of its length
+  ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md),
+  [ADR 0343](adr/0343-dart-and-flutter.md)). Every file of a copy
   is hashed in a list a guard test checks, the directory needs approval as dependencies do,
   and `cargo audit` does not look a patched crate up, so RustSec is checked for them by hand
   ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
