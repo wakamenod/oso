@@ -101,7 +101,7 @@ impl App {
 
 /// After a batch of `native`'s events: the note of a compaction that failed, if one did, then its
 /// line as it is at `now`. Whether its buffer changed.
-fn after_events(editor: &mut Editor, native: &mut Native, now: Instant) -> bool {
+pub(super) fn after_events(editor: &mut Editor, native: &mut Native, now: Instant) -> bool {
     let mut drew = false;
     if std::mem::take(&mut native.status.compacting.failed) {
         let change = native.rows.note(FAILED);

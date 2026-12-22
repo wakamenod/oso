@@ -223,4 +223,31 @@ mod tests {
         assert_eq!(kept.ask("q1"), Some(ask(1).as_str()));
         assert_eq!(kept.ask("q16"), Some(ask(16).as_str()));
     }
+
+    /// The numbers of the lines kept after each line of the streams made for ADR 0341's step 2,
+    /// where they changed: a restart reads these lines again, so which they are stays the same.
+    #[test]
+    fn the_lines_kept_of_the_made_streams_stay_the_same() {
+        let mut said = Vec::new();
+        for (name, lines) in [
+            ("tools", include_str!("../native/fixtures/made/tools.jsonl")),
+            (
+                "requests",
+                include_str!("../native/fixtures/made/requests.jsonl"),
+            ),
+            ("turns", include_str!("../native/fixtures/made/turns.jsonl")),
+        ] {
+            let mut kept = Kept::default();
+            let mut before = kept.pins();
+            for (seq, line) in (1..).zip(lines.lines()) {
+                kept.note(line.as_bytes(), &parse(line.as_bytes()), Some(seq));
+                let pins = kept.pins();
+                if pins != before {
+                    said.push(format!("{name} {seq}: {pins:?}"));
+                    before = pins;
+                }
+            }
+        }
+        insta::assert_snapshot!(said.join("\n"));
+    }
 }

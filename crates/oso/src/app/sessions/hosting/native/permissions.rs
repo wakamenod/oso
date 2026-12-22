@@ -42,7 +42,7 @@ pub(super) use card::Writing;
 use oso_platform::control::Peer;
 use serde_json::Value;
 use stdio::Gone;
-pub(super) use stdio::split;
+pub(super) use stdio::{Asking, split};
 
 use crate::app::{App, UserEvent};
 use crate::channel::protocol::permission;
@@ -449,7 +449,7 @@ fn waits_for(tool: &str) -> Target {
 /// target, as both are read the same way. A request with no input, as its input was too large
 /// to send, says the same only of a call whose input the stream found too large too. An
 /// `ExitPlanMode`'s stream carries no plan (measured): its id and tool are the match.
-fn says_the_same(tool: &Tool, input: Option<&Value>) -> bool {
+pub(super) fn says_the_same(tool: &Tool, input: Option<&Value>) -> bool {
     if tool.name == "ExitPlanMode" {
         return input.is_some();
     }

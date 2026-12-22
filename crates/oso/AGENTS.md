@@ -143,7 +143,8 @@ often, so it must rebuild within 2 s.
   fixtures are recordings scrubbed of ids, paths and the person's setup. Its `claude -p` is
   started on the start thread, read on `oso-native-read`, `oso-native-batch` and
   `oso-native-err`, and written to on `oso-native-write` (`stream`);
-  `app/sessions/hosting/native.rs` draws its rows on the UI thread, row by row, in the buffer
+  `app/sessions/hosting/native.rs` draws its rows on the UI thread, row by row, what a batch of
+  its events says and comes to told by `native/folding.rs` with no `App` (ADR 0341, step 2a), in the buffer
   `native/buffer.rs` makes, its tool rows' look `sessions/native/render/tools.rs`, its turns' results
   kept at the right edge, and its replies' tables (`sessions/native/shown/table.rs`) for the window's width, by `native/widths.rs`, what stands after its rows one tail of parts (`sessions/native/tail.rs`, ADR 0182), and its bands and chips drawn by `app/draw/transcript.rs`. Only
   oso's marks stand in a row's first two columns. Its composer and

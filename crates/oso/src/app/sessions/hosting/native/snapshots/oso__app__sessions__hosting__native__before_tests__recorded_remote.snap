@@ -1,0 +1,68 @@
+---
+source: crates/oso/src/app/sessions/hosting/native/before_tests.rs
+expression: before.whole()
+---
+== 1 control_response
+draws again: status
+mode: Some("default"), strayed: None
+remote: Connecting, Some("⇄ connecting")
+status: "default", beside "", None
+== sent "Reply with the single word: ready"
+sending:
+  | … Reply with the single word: ready
+  ^ 0-38 SessionQuiet
+== 2 control_response
+follows: Remote(false)
+== 3 system bridge_state
+== 4 system background_tasks_changed
+background work: false
+== 5 system bridge_state
+remote: On, Some("⇄ claude.ai")
+== 6 user
+state: Working
+row 0 added
+  | 〉Reply with the single word: ready
+  ^ 0-3 SessionPromptMark, 3-37 SessionPrompt
+busy: true
+sending: nothing
+== 7 command_lifecycle
+== 8 command_lifecycle
+== 9 user
+state: Working
+row 1 added
+  |
+  |   From claude.ai, not from oso: write b to probe2.txt with the write tool
+  ^ 0-73 SessionQuiet
+== 10 control_cancel_request
+answered unasked: cancel 22222222-2222-4222-8222-222222222222
+== 11 system status
+stray mode: The permission mode changed, by no key here: acceptEdits. It holds until claude ends, and is not carried on.
+draws again: status
+mode: Some("acceptEdits"), strayed: Some("acceptEdits")
+status: "acceptEdits", beside "", None
+== 12 result success
+state: Idle { visible: true }
+draws again: status
+row 2 added
+  |
+turn's end: TurnEnded, took Some(8.563s), cost ?, sent to []
+busy: false
+conversation: Some("11111111-1111-4111-8111-111111111111"), moved: false
+ended: "done" Quiet, " 8.5 s" Quiet, " · under $0.01" Quiet
+status: "acceptEdits · $0.00", beside "$0.00", None
+unseen: true
+== 13 command_lifecycle
+== 14 control_response
+== 15 system bridge_state
+remote: Dropped("Remote Control is disabled by your organization's policy (managed setting `disableRemoteControl`)."), Some("⇄ dropped")
+== 16 control_response
+== 17 control_response
+== the buffer
+  | 〉Reply with the single word: ready
+  ^ 0-3 SessionPromptMark, 3-37 SessionPrompt
+  |
+  |   From claude.ai, not from oso: write b to probe2.txt with the write tool
+  ^ 0-73 SessionQuiet
+  |
+== open
+== open, in a narrow window

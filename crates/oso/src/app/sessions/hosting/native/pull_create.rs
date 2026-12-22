@@ -16,15 +16,9 @@ use crate::sessions::spaces::pulls::runs_pr_create;
 use crate::sessions::worker::SessionKey;
 
 impl App {
-    /// Reads the pull requests of native session `key`'s worktree's repository once a call of
-    /// `events` that ran `gh pr create` has its result, before the events are folded in.
-    pub(super) fn native_pull_created(&mut self, key: SessionKey, events: &[Event]) {
-        let Some(native) = self.hosting.natives.map.get(&key) else {
-            return;
-        };
-        if !created(&native.rows, events) {
-            return;
-        }
+    /// Reads the pull requests of native session `key`'s worktree's repository, as a call that
+    /// ran `gh pr create` has its result ([`created`]), before the events are folded in.
+    pub(super) fn native_pull_created(&mut self, key: SessionKey) {
         let Some(session) = self.hosting.table().get(key) else {
             return;
         };
@@ -35,7 +29,7 @@ impl App {
 
 /// Whether a result in `events` is of a `Bash` call that runs `gh pr create`: one `rows` holds,
 /// or one an earlier event of `events` made, as a batch may hold a call and its result.
-fn created(rows: &Rows, events: &[Event]) -> bool {
+pub(super) fn created(rows: &Rows, events: &[Event]) -> bool {
     let mut made: Vec<&str> = Vec::new();
     for event in events {
         match event {

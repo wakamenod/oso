@@ -1,0 +1,597 @@
+---
+source: crates/oso/src/app/sessions/hosting/native/before_tests.rs
+expression: "whole(&[\"Ask me first\"], lines)"
+---
+== sent "Ask me first"
+sending:
+  | … Ask me first
+  ^ 0-17 SessionQuiet
+== 1 user
+state: Working
+row 0 added
+  | 〉Ask me first
+  ^ 0-3 SessionPromptMark, 3-16 SessionPrompt
+busy: true
+sending: nothing
+== 2 assistant
+draws again: status
+row 1 added
+  |
+  | … $ Bash                make test
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 26-35 SessionQuiet
+  fitted
+does: Bash
+runs: Bash
+status: "haiku-5-5", beside "", None
+== 3 control_request
+asks req-1 about q1 of Bash, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":true,"id":"r0","input":{"command":"make test","description":"Run the tests"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Bash"}
+a block
+  | ⚠ Bash asks to run
+  ^ 0-21 CardTitle
+  | $ make test
+  ^ 0-2 RequestBody, 11-12 RequestBody
+  |   Run the tests
+  ^ 0-2 RequestBody, 2-15 SessionQuiet, 15-16 RequestBody
+row 1 changed
+  |
+  | … $ Bash                make test
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-35 SessionQuiet
+  fitted
+== 4 user
+row 1 changed
+  |
+  | ▸ $ Bash                make test
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-35 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 5 assistant
+row 2 added
+  | … $ Bash                git push --force
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 26-42 SessionQuiet
+  fitted
+does: Bash
+runs: Bash
+== 6 control_request
+asks req-2 about q2 of Bash, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"command":"git push --force"},"input_cut":false,"person_only":"its command matches orchestrator-answers-deny","shown_s":0,"tool":"Bash"}
+a block
+  | ⚠ Bash asks to run
+  ^ 0-21 CardTitle
+  | $ git push --force
+  ^ 0-2 RequestBody, 18-19 RequestBody
+row 2 changed
+  | … $ Bash                git push --force
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-42 SessionQuiet
+  fitted
+== 7 control_cancel_request
+answered unasked: cancel req-2
+row 2 changed
+  | … $ Bash                git push --force
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 26-42 SessionQuiet
+  fitted
+== 8 assistant
+row 3 added
+  | … ✎ Edit                a.rs
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+does: 2 tools
+runs: 2 tools
+== 9 control_request
+asks req-3 about q3 of Edit, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":true,"id":"r0","input":{"file_path":"/work/probe/a.rs","new_string":"let a = blue;\n","old_string":"let a = red;\n"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Edit"}
+a block
+  | ⚠ Edit asks to change a file                              adds 1 line, removes 1
+  ^ 0-83 CardTitle
+  |   /work/probe/a.rs
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  | - let a = red;
+  ^ 0-15 DiffRemoved
+  | + let a = blue;
+  ^ 0-16 DiffAdded
+row 3 changed
+  | … ✎ Edit                a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+== 10 user
+row 3 changed
+  | ▾ ✎ Edit     +1 −1      a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 30-34 SessionQuiet
+  |        3   same
+  ^ 0-9 SessionQuiet
+  |        4 - red
+  ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-14 DiffRemoved
+  |        4 + blue
+  ^ 0-4 DiffAdded, 4-9 SessionQuiet, 9-15 DiffAdded
+  fitted
+does: Bash
+runs: Bash
+== 11 assistant
+row 4 added
+  | … ✎ Write               /etc/colours
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-13 SessionTool, 28-40 SessionQuiet
+  fitted
+does: 2 tools
+runs: 2 tools
+== 12 control_request
+asks req-4 about q4 of Write, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"content":"red\n","file_path":"/etc/colours"},"input_cut":false,"person_only":"it names a path outside the worker's directory, or in .git, .claude or .mcp.json","shown_s":0,"tool":"Write"}
+a block
+  | ⚠ Write asks to change a file                                      writes 1 line
+  ^ 0-83 CardTitle
+  |   /etc/colours
+  ^ 0-2 RequestBody, 14-15 RequestBody
+  | + red
+  ^ 0-6 DiffAdded
+row 4 changed
+  | … ✎ Write               /etc/colours
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-13 SessionTool, 28-40 SessionQuiet
+  fitted
+== 13 assistant
+row 5 added
+  | … ≡ Read                .env
+  ^ 0-4 SessionRunning, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+does: 3 tools
+runs: 3 tools
+== 14 control_request
+asks req-5 about q5 of Read, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"it names a file that may hold secrets","shown_s":0,"tool":"Read"}
+a block
+  | ⚠ Read asks to run
+  ^ 0-21 CardTitle
+  |   file_path /work/probe/.env
+  ^ 0-2 RequestBody, 28-29 RequestBody
+row 5 changed
+  | … ≡ Read                .env
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+== 15 assistant
+row 6 added
+  | … ✎ MultiEdit           a.rs
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-17 SessionTool, 28-32 SessionQuiet
+  fitted
+does: 4 tools
+runs: 4 tools
+== 16 control_request
+asks req-6 about q6 of MultiEdit, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":true,"id":"r0","input":{"edits":[{"new_string":"b","old_string":"a"},{"new_string":"d","old_string":"c"}],"file_path":"/work/probe/a.rs"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"MultiEdit"}
+a block
+  | ⚠ MultiEdit asks to change a file                        adds 2 lines, removes 2
+  ^ 0-83 CardTitle
+  |   /work/probe/a.rs
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  | Change 1 of 2
+  ^ 0-14 RequestBody
+  | - a
+  ^ 0-4 DiffRemoved
+  | + b
+  ^ 0-4 DiffAdded
+  | Change 2 of 2
+  ^ 0-14 RequestBody
+  | - c
+  ^ 0-4 DiffRemoved
+  | + d
+  ^ 0-4 DiffAdded
+row 6 changed
+  | … ✎ MultiEdit           a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-17 SessionTool, 28-32 SessionQuiet
+  fitted
+== 17 assistant
+row 7 added
+  | … ~ WebFetch            https://example.com/colours
+  ^ 0-4 SessionRunning, 4-6 SessionIconWeb, 6-14 SessionTool, 26-53 SessionQuiet
+  fitted
+does: 5 tools
+runs: 5 tools
+== 18 control_request
+asks req-7 about q7 of WebFetch, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":true,"id":"r0","input":{"prompt":"List them","url":"https://example.com/colours"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"WebFetch"}
+a block
+  | ⚠ WebFetch asks to run
+  ^ 0-25 CardTitle
+  |   prompt List them
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  |   url https://example.com/colours
+  ^ 0-2 RequestBody, 33-34 RequestBody
+row 7 changed
+  | … ~ WebFetch            https://example.com/colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool, 26-53 SessionQuiet
+  fitted
+== 19 assistant
+row 8 added
+  | … * paint:mix           red
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-15 SessionTool, 26-29 SessionQuiet
+  fitted
+does: 6 tools
+runs: 6 tools
+== 20 control_request
+asks req-8 about q8 of mcp__paint__mix, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"first":"red","second":"blue"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"mcp__paint__mix"}
+a block
+  | ⚠ mcp__paint__mix asks to run
+  ^ 0-32 CardTitle
+  |   mcp__paint__mix
+  ^ 0-2 RequestBody, 17-18 RequestBody
+  |   first red
+  ^ 0-2 RequestBody, 11-12 RequestBody
+  |   second blue
+  ^ 0-2 RequestBody, 13-14 RequestBody
+row 8 changed
+  | … * paint:mix           red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 26-29 SessionQuiet
+  fitted
+== 21 assistant
+row 9 added
+  | … $ Bash                ls -a
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 26-31 SessionQuiet
+  fitted
+does: 7 tools
+runs: 7 tools
+== 22 control_request
+asks req-9 about q9 of Bash, person only: false, unaskable: false
+its call says the same: Some(false)
+listed: {"answerable":true,"id":"r0","input":{"command":"ls"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Bash"}
+a block
+  | ⚠ Bash asks to run
+  ^ 0-21 CardTitle
+  | $ ls
+  ^ 0-2 RequestBody, 4-5 RequestBody
+== 23 assistant
+row 10 added
+  | … $ Bash                open .
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 26-32 SessionQuiet
+  fitted
+does: 8 tools
+runs: 8 tools
+== 24 control_request
+asks req-10 about q10 of Bash, person only: true, unaskable: true
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"command":"open ."},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"Bash"}
+a block
+  | ⚠ Bash asks to run
+  ^ 0-21 CardTitle
+  | $ open .
+  ^ 0-2 RequestBody, 8-9 RequestBody
+row 10 changed
+  | … $ Bash                open .
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-32 SessionQuiet
+  fitted
+== 25 assistant
+row 11 added
+  | … $ Bash                make
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 26-30 SessionQuiet
+  fitted
+does: 9 tools
+runs: 9 tools
+== 26 control_request
+asks req-11 about q11 of Bash, person only: true, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"command":"make"},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"Bash"}
+a block
+  | ⚠ Bash asks to run
+  ^ 0-21 CardTitle
+  | $ make
+  ^ 0-2 RequestBody, 6-7 RequestBody
+row 11 changed
+  | … $ Bash                make
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-30 SessionQuiet
+  fitted
+== 27 assistant
+row 12 added
+  | … ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  fitted
+does: 10 tools
+runs: 10 tools
+== 28 control_request
+asks req-12 about q12 of AskUserQuestion, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
+questions
+  asks [Colour] Which colour?
+  asks [Rooms] Which rooms?, several
+  | ⚠ Claude asks 2 questions · C-c C-j opens them
+  ^ 0-50 CardTitle
+  |  Colour  Which colour?
+  ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
+  | › ○  1 Red   The first
+  ^ 0-11 CommentPerson, 17-26 SessionQuiet
+  |   ○  2 Blue  The other
+  ^ 0-9 CommentPerson, 15-24 SessionQuiet
+  |   ✎    Other…
+  ^ 0-9 CommentPerson, 9-17 SessionQuiet
+  |  Rooms  Which rooms?                                      (several may be taken)
+  ^ 0-1 CommentPerson, 1-6 SessionQuiet, 6-8 CommentPerson, 58-80 CommentPerson
+  |   ☐  1 Hall
+  ^ 0-9 CommentPerson
+  |   ☐  2 Kitchen
+  ^ "
+  |   ✎    Other…
+  ^ 0-9 CommentPerson, 9-17 SessionQuiet
+  |   ↵ Send · 0 of 2 answered¬
+  ^ 0-29 CommentPerson
+row 12 changed
+  | … ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  fitted
+== 29 user
+row 12 changed
+  | ▸ ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  fitted
+does: 9 tools
+runs: 9 tools
+== 30 assistant
+row 13 added
+  | … ? AskUserQuestion
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-21 SessionTool
+  fitted
+does: 10 tools
+runs: 10 tools
+== 31 control_request
+asks req-13 about q13 of AskUserQuestion, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
+denied unasked: oso could not read its questions
+row 13 changed
+  | … ? AskUserQuestion
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool
+  fitted
+== 32 assistant
+row 14 added
+  | … * ExitPlanMode
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-18 SessionTool
+  fitted
+does: 11 tools
+runs: 11 tools
+== 33 control_request
+asks req-14 about q14 of ExitPlanMode, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"ExitPlanMode"}
+a card
+  | ╭─ Claude's plan, as its request gives it ─────────────────────────────────────╮
+  ^ 0-160 CardTitle
+  | │ # Plan                                                                       │
+  ^ 0-4 CardTitle, 4-10 String, 10-80 SessionQuiet, 80-84 CardTitle
+  | │                                                                              │
+  ^ 0-4 CardTitle, 4-80 SessionQuiet, 80-84 CardTitle
+  | │ 1. Mix.                                                                      │
+  ^ 0-4 CardTitle, 4-11 String, 11-80 SessionQuiet, 80-84 CardTitle
+  | │ 2. Paint the hall.                                                           │
+  ^ 0-4 CardTitle, 4-22 String, 22-80 SessionQuiet, 80-84 CardTitle
+  | ╰─  y  approve  a  accept edits  A  auto  e  edit  n  no  N  note  RET  all ───╯¬
+  ^ 0-7 CardTitle, 7-10 CardKey, 10-19 CardTitle, 19-22 CardKey, 22-36 CardTitle, 36-39 CardKey, 39-45 CardTitle, 45-48 CardKey, 48-54 CardTitle, 54-57 CardKey, 57-61 CardTitle, 61-64 CardKey, 64-70 CardTitle, 70-75 CardKey, 75-92 CardTitle
+row 14 changed
+  | … * ExitPlanMode        waiting for you
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 18-26 SessionQuiet, 26-41 SessionAlert
+  fitted
+== 34 assistant
+row 15 added
+  | … * ExitPlanMode
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-18 SessionTool
+  fitted
+does: 12 tools
+runs: 12 tools
+== 35 control_request
+asks req-15 about q15 of ExitPlanMode, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"ExitPlanMode"}
+no card
+row 15 changed
+  | … * ExitPlanMode        waiting for you
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 18-26 SessionQuiet, 26-41 SessionAlert
+  fitted
+== 36 control_request
+asks req-16 about none of Unheard, person only: false, unaskable: false
+its call says the same: None
+listed: {"answerable":false,"id":"r0","input":{"count":3},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"Unheard"}
+a block
+  | ⚠ Unheard asks to run
+  ^ 0-24 CardTitle
+  |   Unheard
+  ^ 0-2 RequestBody, 9-10 RequestBody
+  |   count 3
+  ^ "
+== 37 control_request
+answered unasked: req-17 unreadable: the call has no input
+== 38 control_request
+answered unasked: req-18 unsupported: hook_callback
+== 39 control_request
+answered unasked: no id
+== 40 control_cancel_request
+answered unasked: cancel of no id
+== 41 result success
+state: Idle { visible: true }
+draws again: status
+row 2 changed
+  | · $ Bash     unfinished  git push --force
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-42 SessionQuiet
+  fitted
+row 4 changed
+  | · ✎ Write    unfinished  /etc/colours
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 28-40 SessionQuiet
+  fitted
+row 5 changed
+  | · ≡ Read     unfinished  .env
+  ^ 0-3 SessionQuiet, 3-7 SessionIconRead, 7-11 SessionTool, 28-32 SessionQuiet
+  fitted
+row 6 changed
+  | · ✎ MultiEdit  unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-16 SessionTool, 30-34 SessionQuiet
+  fitted
+row 7 changed
+  | · ~ WebFetch  unfinished  https://example.com/colours
+  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-13 SessionTool, 27-54 SessionQuiet
+  fitted
+row 8 changed
+  | ▸ * paint:mix  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 29-32 SessionQuiet
+  fitted
+row 9 changed
+  | · $ Bash     unfinished  ls -a
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-31 SessionQuiet
+  fitted
+row 10 changed
+  | · $ Bash     unfinished  open .
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-32 SessionQuiet
+  fitted
+row 11 changed
+  | · $ Bash     unfinished  make
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-30 SessionQuiet
+  fitted
+row 13 changed
+  | · ? AskUserQuestion  unfinished
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool
+  fitted
+row 14 changed
+  | ▸ * ExitPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  fitted
+row 15 changed
+  | ▸ * ExitPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  fitted
+row 16 added
+  |   1 denied
+  ^ 0-11 SessionQuiet
+  |
+turn's end: TurnEnded, took Some(5s), cost ?, sent to []
+busy: false
+conversation: Some("11111111-1111-4111-8111-111111111111"), moved: false
+does: nothing
+ended: "done" Quiet, " 5.0 s" Quiet
+runs: nothing
+unseen: true
+== the buffer
+  | 〉Ask me first
+  ^ 0-3 SessionPromptMark, 3-16 SessionPrompt
+  |
+  | ▸ $ Bash                make test
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-35 SessionQuiet
+  | · $ Bash     unfinished  git push --force
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-42 SessionQuiet
+  | ▾ ✎ Edit     +1 −1      a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 30-34 SessionQuiet
+  |        3   same
+  ^ 0-9 SessionQuiet
+  |        4 - red
+  ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-14 DiffRemoved
+  |        4 + blue
+  ^ 0-4 DiffAdded, 4-9 SessionQuiet, 9-15 DiffAdded
+  | · ✎ Write    unfinished  /etc/colours
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 28-40 SessionQuiet
+  | · ≡ Read     unfinished  .env
+  ^ 0-3 SessionQuiet, 3-7 SessionIconRead, 7-11 SessionTool, 28-32 SessionQuiet
+  | · ✎ MultiEdit  unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-16 SessionTool, 30-34 SessionQuiet
+  | · ~ WebFetch  unfinished  https://example.com/colours
+  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-13 SessionTool, 27-54 SessionQuiet
+  | ▸ * paint:mix  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 29-32 SessionQuiet
+  | · $ Bash     unfinished  ls -a
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-31 SessionQuiet
+  | · $ Bash     unfinished  open .
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-32 SessionQuiet
+  | · $ Bash     unfinished  make
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-30 SessionQuiet
+  | ▸ ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  | · ? AskUserQuestion  unfinished
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool
+  | ▸ * ExitPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  | ▸ * ExitPlanMode  unfinished
+  ^ "
+  |   1 denied
+  ^ 0-11 SessionQuiet
+  |
+== open
+row 1
+  |
+  | ▾ $ Bash                make test
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-35 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 8
+  | ▾ * paint:mix  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 29-32 SessionQuiet
+  |     {"first":"red","second":"blue"}
+  ^ 0-35 SessionQuiet
+  fitted
+row 12
+  | ▾ ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  |     Your questions have been answered: "Which colour?"="Red"
+  ^ 0-60 SessionQuiet
+  fitted
+row 14
+  | ▾ * ExitPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  |     {}
+  ^ 0-6 SessionQuiet
+  fitted
+row 15
+  | ▾ * ExitPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  |     {}
+  ^ 0-6 SessionQuiet
+  fitted
+== open, in a narrow window
+row 1
+  |
+  | ▾ $ Bash  make test
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 12-21 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 2
+  | · $ Bash  unfinished  git push --force
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 23-39 SessionQuiet
+  fitted
+row 3
+  | ▾ ✎ Edit  +1 −1  a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 23-27 SessionQuiet
+  |        3   same
+  ^ 0-9 SessionQuiet
+  |        4 - red
+  ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-14 DiffRemoved
+  |        4 + blue
+  ^ 0-4 DiffAdded, 4-9 SessionQuiet, 9-15 DiffAdded
+  fitted
+row 4
+  | · ✎ Write  unfinished  /etc/colours
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 26-38 SessionQuiet
+  fitted
+row 5
+  | · ≡ Read  unfinished  .env
+  ^ 0-3 SessionQuiet, 3-7 SessionIconRead, 7-11 SessionTool, 25-29 SessionQuiet
+  fitted
+row 9
+  | · $ Bash  unfinished  ls -a
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 23-28 SessionQuiet
+  fitted
+row 10
+  | · $ Bash  unfinished  open .
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 23-29 SessionQuiet
+  fitted
+row 11
+  | · $ Bash  unfinished  make
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 23-27 SessionQuiet
+  fitted
+row 12
+  | ▾ ? AskUserQuestion  Which colour?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 23-36 SessionQuiet
+  |     Your questions have been answered: "Which colour?"="Red"
+  ^ 0-60 SessionQuiet
+  fitted

@@ -1,0 +1,23 @@
+{"type":"system","subtype":"init","cwd":"/work/probe","session_id":"11111111-1111-4111-8111-111111111111","model":"claude-haiku-5-5","permissionMode":"default","claude_code_version":"2.1.332","capabilities":["interrupt_receipt_v1"],"slash_commands":["model","effort"]}
+{"type":"user","message":{"role":"user","content":"First"},"uuid":"00000000-0000-4000-8000-000000000001","isReplay":true}
+{"type":"system","subtype":"status","status":"requesting"}
+{"type":"assistant","message":{"id":"m1","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"tool_use","id":"t1","name":"SendMessage","input":{"to":"helper","message":"Hi"}}]},"parent_tool_use_id":null,"uuid":"00000000-0000-4000-8000-000000000002"}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"sent"}]},"parent_tool_use_id":null,"uuid":"00000000-0000-4000-8000-000000000003"}
+{"type":"assistant","message":{"id":"m1","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"text","text":"Done."}]},"parent_tool_use_id":null,"uuid":"00000000-0000-4000-8000-000000000004"}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":1500,"terminal_reason":"completed","session_id":"11111111-1111-4111-8111-111111111111","uuid":"00000000-0000-4000-8000-000000000005","total_cost_usd":0.01,"num_turns":2,"permission_denials":[{},{}]}
+{"type":"user","message":{"role":"user","content":"Stop me"},"uuid":"00000000-0000-4000-8000-000000000006","isReplay":true}
+{"type":"assistant","message":{"id":"m2","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"sleep 60"}}]},"parent_tool_use_id":null,"uuid":"00000000-0000-4000-8000-000000000007"}
+{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":700,"terminal_reason":"aborted_tools","session_id":"11111111-1111-4111-8111-111111111111","uuid":"00000000-0000-4000-8000-000000000008","total_cost_usd":0.02}
+{"type":"user","message":{"role":"user","content":"Fail"},"uuid":"00000000-0000-4000-8000-000000000009","isReplay":true}
+{"type":"result","subtype":"error_max_turns","is_error":true,"duration_ms":65000,"terminal_reason":"max_turns","session_id":"11111111-1111-4111-8111-111111111111","uuid":"00000000-0000-4000-8000-000000000010","total_cost_usd":0.05}
+{"type":"result","subtype":"success","is_error":true,"duration_ms":300,"terminal_reason":null,"session_id":"11111111-1111-4111-8111-111111111111","uuid":"00000000-0000-4000-8000-000000000011","total_cost_usd":0.05,"result":"API Error: overloaded"}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":0,"terminal_reason":"completed","session_id":"11111111-1111-4111-8111-111111111111","uuid":"00000000-0000-4000-8000-000000000012","total_cost_usd":0.05,"num_turns":0,"local_command":"model","result":"Set model to Opus 5.5\nmore"}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":0,"terminal_reason":"completed","session_id":"11111111-1111-4111-8111-111111111111","uuid":"00000000-0000-4000-8000-000000000013","total_cost_usd":0.05,"num_turns":0,"local_command":"effort","result":"Set effort level to high: thinks more"}
+{"type":"system","subtype":"status","status":"compacting"}
+{"type":"system","subtype":"status","status":null,"compact_result":"failed"}
+{"type":"system","subtype":"status","status":"compacting"}
+{"type":"system","subtype":"status","status":null,"compact_result":"success"}
+{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto","pre_tokens":90000,"post_tokens":8000},"uuid":"00000000-0000-4000-8000-000000000014"}
+{"type":"assistant","message":{"id":"m3","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"text","text":"A turn nobody asked for."}]},"parent_tool_use_id":null,"uuid":"00000000-0000-4000-8000-000000000015"}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":1200,"terminal_reason":"completed","session_id":"11111111-1111-4111-8111-111111111111","uuid":"00000000-0000-4000-8000-000000000016","total_cost_usd":0.06,"origin":{"kind":"task-notification"}}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":100,"terminal_reason":"completed","session_id":"22222222-2222-4222-8222-222222222222","uuid":"00000000-0000-4000-8000-000000000017","total_cost_usd":0.06}

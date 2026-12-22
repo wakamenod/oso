@@ -1,0 +1,282 @@
+---
+source: crates/oso/src/app/sessions/hosting/native/before_tests.rs
+expression: before.whole()
+---
+== sent "A picture"
+sending:
+  | …@ from session helper
+  ^ 0-25 SessionQuiet
+  |   Do the work
+  ^ 0-14 SessionQuiet
+  |   in two lines
+  ^ 0-15 SessionQuiet
+  |
+  | … A picture
+  ^ 0-14 SessionQuiet
+== 1 system init
+draws again: status
+conversation: Some("11111111-1111-4111-8111-111111111111"), moved: false
+mode: Some("default"), strayed: None
+status: "haiku-5-5 · default", beside "", None
+== 2 user
+state: Working
+row 0 added
+  | @ from session helper
+  ^ 0-22 SessionBriefMark
+  |   Do the work
+  ^ 0-2 SessionBriefMark, 2-14 SessionBrief
+  |   in two lines
+  ^ 0-2 SessionBriefMark, 2-15 SessionBrief
+busy: true
+sending:
+  |
+  | … A picture
+  ^ 0-14 SessionQuiet
+== 3 user
+row 1 added
+  |
+  | ▸ Message from helper · Mixed.…
+  ^ 0-17 SessionQuiet, 17-23 SessionBriefMark, 23-36 SessionQuiet
+  fitted
+== 4 assistant
+draws again: status
+row 2 added
+  |
+  |   On it.
+  ^ 0-2 SessionQuiet
+== 5 user
+row 3 added
+  |
+  | ▸ Message from another session · Mixed.…
+  ^ 0-17 SessionQuiet, 17-32 SessionBriefMark, 32-45 SessionQuiet
+  fitted
+== 6 result success
+state: Idle { visible: true }
+draws again: status
+row 4 added
+  |
+turn's end: TurnEnded, took Some(1s), cost ?, sent to []
+busy: false
+ended: "done" Quiet, " 1.0 s" Quiet
+sending:
+  | ✗ A picture
+  ^ 0-14 SessionQuiet
+  |   claude did not say it took this: M-p in the composer brings it back
+  ^ 0-70 SessionQuiet
+unseen: true
+== 7 user
+state: Working
+row 5 added
+  |   [oso] Workers of this space changed state. This note is oso's, not the person's, and asks for nothing.
+  ^ 0-104 SessionQuiet
+  |   - helper: turn ended
+  ^ 0-22 SessionQuiet
+busy: true
+sending:
+  |
+  | ✗ A picture
+  ^ 0-14 SessionQuiet
+  |   claude did not say it took this: M-p in the composer brings it back
+  ^ 0-70 SessionQuiet
+unseen: false
+== 8 assistant
+row 4 changed
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+row 6 added
+  |
+  |   Seen.
+  ^ 0-2 SessionQuiet
+ended: nothing
+== 9 result success
+state: Idle { visible: true }
+draws again: status
+row 7 added
+  |
+turn's end: TurnEnded, took Some(1s), cost ?, sent to []
+busy: false
+ended: "done" Quiet, " 1.0 s" Quiet
+sending:
+  | ✗ A picture
+  ^ 0-14 SessionQuiet
+  |   claude did not say it took this: M-p in the composer brings it back
+  ^ 0-70 SessionQuiet
+unseen: true
+== 10 user
+state: Working
+row 8 added
+  |   Words from elsewhere
+  ^ 0-22 SessionQuiet
+busy: true
+sending:
+  |
+  | ✗ A picture
+  ^ 0-14 SessionQuiet
+  |   claude did not say it took this: M-p in the composer brings it back
+  ^ 0-70 SessionQuiet
+unseen: false
+== 11 user
+state: Working
+row 9 added
+  |
+  |   Set the colour
+  ^ 0-16 SessionQuiet
+== 12 user
+state: Working
+== 13 user
+== 14 user
+keeps 00000000-0000-4000-8000-000000000013-0.png, 67 bytes
+state: Working
+row 7 changed
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+row 10 added
+  |
+  | 〉A picture
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+row 11 added
+  |   image · 00000000-0000-4000-8000-000000000013-0.png · 67 B
+  ^ 0-2 SessionQuiet, 11-53 SessionQuiet
+  picture Shown(0) at 0..61
+ended: nothing
+sending: nothing
+== 15 result success
+state: Idle { visible: true }
+draws again: status
+row 12 added
+  |
+turn's end: TurnEnded, took Some(1s), cost ?, sent to []
+busy: false
+ended: "done" Quiet, " 1.0 s" Quiet
+unseen: true
+== 16 prompt_suggestion
+draws again: suggestion
+suggestion: run the tests
+== 17 system status
+state: Working
+draws again: suggestion
+busy: true
+suggestion: nothing
+unseen: false
+== 18 prompt_suggestion
+== 19 result success
+state: Idle { visible: true }
+draws again: status
+row 13 added
+  |
+turn's end: TurnEnded, took Some(1s), cost ?, sent to []
+busy: false
+unseen: true
+== 20 rate_limit_event
+draws again: status
+status: "haiku-5-5 · default · 5h 50% · resets 09:00", beside "5h 50% · resets 09:00", None
+== 21 rate_limit_event
+draws again: status
+status: "haiku-5-5 · default · 5h 85% · resets 09:00", beside "5h 85% · resets 09:00", Some((16..22, Warning))
+== 22 rate_limit_event
+draws again: status
+status: "haiku-5-5 · default · 5h 100% · resets 09:00", beside "5h 100% · resets 09:00", Some((16..23, Error))
+== 23 system status
+draws again: status
+mode: Some("plan"), strayed: None
+status: "haiku-5-5 · plan · 5h 100% · resets 09:00", beside "5h 100% · resets 09:00", Some((16..23, Error))
+== 24 system status
+draws again: status
+mode: Some("acceptEdits"), strayed: None
+status: "haiku-5-5 · acceptEdits · 5h 100% · resets 09:00", beside "5h 100% · resets 09:00", Some((16..23, Error))
+== 25 system status
+draws again: status
+mode: Some("unheard"), strayed: None
+status: "haiku-5-5 · unheard · 5h 100% · resets 09:00", beside "5h 100% · resets 09:00", Some((16..23, Error))
+== 26 system background_tasks_changed
+background work: true
+== 27 system background_tasks_changed
+background work: false
+== 28 keep_alive
+== 29 system hook_started
+== 30 not JSON
+row 13 changed
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+row 14 added
+  | ⚠ unreadable event (8 bytes)
+  ^ 0-31 SessionFailed
+ended: nothing
+== 31 of no type
+row 15 added
+  |
+  | ⚠ unreadable event (2 bytes)
+  ^ 0-31 SessionFailed
+== the buffer
+  | @ from session helper
+  ^ 0-22 SessionBriefMark
+  |   Do the work
+  ^ 0-2 SessionBriefMark, 2-14 SessionBrief
+  |   in two lines
+  ^ 0-2 SessionBriefMark, 2-15 SessionBrief
+  |
+  | ▸ Message from helper · Mixed.…
+  ^ 0-17 SessionQuiet, 17-23 SessionBriefMark, 23-36 SessionQuiet
+  |
+  |   On it.
+  ^ 0-2 SessionQuiet
+  |
+  | ▸ Message from another session · Mixed.…
+  ^ 0-17 SessionQuiet, 17-32 SessionBriefMark, 32-45 SessionQuiet
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+  |   [oso] Workers of this space changed state. This note is oso's, not the person's, and asks for nothing.
+  ^ 0-104 SessionQuiet
+  |   - helper: turn ended
+  ^ 0-22 SessionQuiet
+  |
+  |   Seen.
+  ^ 0-2 SessionQuiet
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+  |   Words from elsewhere
+  ^ 0-22 SessionQuiet
+  |
+  |   Set the colour
+  ^ 0-16 SessionQuiet
+  |
+  | 〉A picture
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+  |   image · 00000000-0000-4000-8000-000000000013-0.png · 67 B
+  ^ 0-2 SessionQuiet, 11-53 SessionQuiet
+  |
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+  | ⚠ unreadable event (8 bytes)
+  ^ 0-31 SessionFailed
+  |
+  | ⚠ unreadable event (2 bytes)
+  ^ 0-31 SessionFailed
+== open
+row 1
+  |
+  | ▾ Message from helper
+  ^ 0-17 SessionQuiet, 17-23 SessionBriefMark
+  |   Mixed.
+  ^ 0-2 SessionBriefMark, 2-9 SessionBrief
+  |
+  ^ 0-1 SessionBriefMark
+  |   All of it.
+  ^ 0-2 SessionBriefMark, 2-13 SessionBrief
+row 3
+  |
+  | ▾ Message from another session
+  ^ 0-17 SessionQuiet, 17-32 SessionBriefMark
+  |   Mixed.
+  ^ 0-2 SessionBriefMark, 2-9 SessionBrief
+  |
+  ^ 0-1 SessionBriefMark
+  |   All of it.
+  ^ 0-2 SessionBriefMark, 2-13 SessionBrief
+== open, in a narrow window
