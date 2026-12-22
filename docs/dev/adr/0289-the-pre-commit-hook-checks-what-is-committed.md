@@ -1,6 +1,6 @@
 # 0289. The pre-commit hook checks what is committed
 
-- Status: Accepted
+- Status: Accepted, amended by 0342
 - Date: 2026-12-12
 
 ## Context

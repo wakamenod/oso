@@ -62,7 +62,11 @@ The setup is recorded in
   or whose work tree differs from the index, so that `just ci` checks exactly
   what is committed
   ([ADR 0289](adr/0289-the-pre-commit-hook-checks-what-is-committed.md)); its
-  tests are in `pre-commit-test.sh`.
+  tests are in `pre-commit-test.sh`. When the commit only adds or modifies
+  `docs/**/*.md`, it runs `just ci-docs`, which builds nothing, in place of
+  `just ci`. `.claude/hooks/docs-only.sh` decides, and any doubt means
+  `just ci`
+  ([ADR 0342](adr/0342-a-docs-only-commit-runs-only-the-checks-that-read-docs.md)).
   `.claude/hooks/git-commit.awk` finds `git commit` run as a command, not
   named in text, and falls back to a loose match on nested code; its tests
   are in `git-commit-test.sh` (ADR 0256).

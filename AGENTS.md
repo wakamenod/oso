@@ -65,10 +65,11 @@ and the agent channel.
 
 - Commits go through the pre-commit hook (`.claude/hooks/pre-commit.sh`),
   which runs `just ci` (check, lint, fmt-check, script-tests, test) and
-  gitleaks, and blocks the commit if either fails. Never bypass it (no
-  `--no-verify`). Commit from the checkout itself, not with `git -C` or after
-  `cd`. Stage first, then run `git commit` alone in its Bash call, with nothing
-  unstaged or untracked left in the tree (ADR 0289).
+  gitleaks, and blocks the commit if either fails. When only `docs/**/*.md` is
+  staged, it runs `just ci-docs` instead of `just ci` (ADR 0342). Never bypass
+  it (no `--no-verify`). Commit from the checkout itself, not with `git -C` or
+  after `cd`. Stage first, then run `git commit` alone in its Bash call, with
+  nothing unstaged or untracked left in the tree (ADR 0289).
 - Run `just clippy-windows` before every push: it lints for Windows from any
   OS, with stub C tools, as no Mac has the headers the grammars' C needs (ADR
   0111). Run `just deny` and `just audit` when dependencies change, and

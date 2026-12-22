@@ -6,7 +6,10 @@
   with plain `cargo test`.
 - Prefer property-based tests (`proptest`) for positions, offsets and
   coordinate mappings, where boundary cases are easy to miss.
-- `just ci` (check, lint, fmt-check, script-tests, test) must pass before every commit.
+- `just ci` (check, lint, fmt-check, script-tests, test) must pass before every commit,
+  except one that only adds or modifies `docs/**/*.md`: for that the commit hook
+  runs `just ci-docs`, the checks that read documentation, without a build
+  ([ADR 0342](adr/0342-a-docs-only-commit-runs-only-the-checks-that-read-docs.md)).
   `script-tests` runs the packaging scripts' tests on sample text
   (`packaging/macos/*-test.sh`), and `page-scripts`: node evaluates each of the
   scripts oso runs in a page (`crates/oso-browser/src/scripts/*.js`) and checks

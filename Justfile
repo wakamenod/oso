@@ -758,6 +758,12 @@ snapshots:
 # Run check, lint, fmt-check, script-tests and test in sequence (equivalent to CI)
 ci: check lint fmt-check script-tests test
 
+# The commit hook runs this in place of `ci` when only docs/**/*.md is staged, as
+# .claude/hooks/docs-only.sh decides (ADR 0342). A new check in `ci` that reads docs/ goes
+# here too.
+# Run the checks that read documentation, without a build
+ci-docs: markers
+
 # Time the whole test run, built beforehand, and warn past the limit (ADR 0037, ADR 0050)
 test-time limit=test_budget_s:
     #!/usr/bin/env bash
@@ -1577,7 +1583,8 @@ secrets:
 markers:
     #!/usr/bin/env bash
     set -euo pipefail
-    if git grep -nE '^(<{7}|\|{7}|>{7})( |$)|^={7}$'; then
+    # A line may end in CR LF, as in the architecture test.
+    if git grep -nE $'^(<{7}|\\|{7}|>{7})( |\r?$)|^={7}\r?$'; then
         echo "error: conflict markers above; finish resolving the merge, or write a heading with '#'."
         exit 1
     fi
