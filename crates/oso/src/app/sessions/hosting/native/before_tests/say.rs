@@ -3,6 +3,7 @@
 //! Must not depend on: the stream's events, or how any type of theirs prints itself: these words
 //! stay the same while those change (ADR 0341, step 2).
 
+use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::ops::Range;
 
@@ -10,6 +11,9 @@ use oso_core::buffer::Buffer;
 use oso_core::syntax::Highlight;
 
 use crate::sessions::native::render::{Face, Rendered};
+
+/// The longest line said whole, in bytes.
+const MAX_SAID: usize = 1024;
 
 /// A stretch of text and the highlight it is drawn in.
 type Run = (Range<usize>, Highlight);
@@ -28,6 +32,16 @@ fn joined(runs: impl IntoIterator<Item = Run>) -> Vec<Run> {
     joined
 }
 
+/// `line`, or, when it is longer than [`MAX_SAID`], its ends and how many bytes it has.
+fn ends(line: &str) -> Cow<'_, str> {
+    if line.len() <= MAX_SAID {
+        return line.into();
+    }
+    let head = &line[..line.floor_char_boundary(32)];
+    let tail = &line[line.ceil_char_boundary(line.len() - 32)..];
+    format!("{head}⟨{} bytes⟩{tail}", line.len()).into()
+}
+
 /// `text`, a line each after `| `, and under it the columns in bytes of each of `runs` on it. A
 /// line that ends in a space ends in `¶`, and one with no line break in `¬`; `"` says a line's
 /// runs are at the columns of the line's before it.
@@ -40,7 +54,7 @@ fn lines(text: &str, runs: &[Run]) -> String {
         at = end;
         let shown = line.strip_suffix('\n').unwrap_or(line);
         out.push_str(if shown.is_empty() { "  |" } else { "  | " });
-        out.push_str(shown);
+        out.push_str(&ends(shown));
         if shown.ends_with(' ') {
             out.push('¶');
         }

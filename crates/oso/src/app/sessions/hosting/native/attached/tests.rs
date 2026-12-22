@@ -9,6 +9,7 @@ use std::time::{Duration, SystemTime};
 use super::{Again, Retold, again, credible, drop_replayed, kept_running};
 use crate::carry::host_blob::ToldEnd;
 use crate::sessions::driver::claude::wire::{self, Event};
+use crate::sessions::native::rows::{Kind, Row, Rows};
 
 fn message(uuid: &str, text: &str) -> Event {
     let line = serde_json::json!({
@@ -74,6 +75,39 @@ fn a_replay_drops_what_the_transcript_drew() {
         ["wrote second", "wrote third", "u2", "-", "a1"]
     );
     assert!(wrote.is_empty());
+}
+
+/// No part of a message the transcript drew is drawn again, whichever part: a turn of thinking
+/// and text, streamed, leaves its end alone. The same turn, not drawn before, is drawn once.
+#[test]
+fn a_replayed_turn_shows_none_of_its_streamed_text_again() {
+    let lines = include_str!("../../../../../sessions/native/fixtures/made/text.jsonl");
+    let turn = || -> Vec<Event> {
+        (lines.lines().take(16))
+            .map(|line| wire::parse(line.as_bytes()))
+            .collect()
+    };
+    let drawn = |seen: &HashSet<String>| {
+        let mut events = turn();
+        drop_replayed(seen, &mut Vec::new(), &mut events, &mut Vec::new());
+        let mut rows = Rows::new("/work/probe".into());
+        for event in events {
+            rows.apply(event);
+        }
+        let replies = |row: &&Row| matches!(row.kind, Kind::Reply { .. });
+        let thoughts = |row: &&Row| matches!(row.kind, Kind::Thinking { .. });
+        (
+            rows.rows().iter().filter(replies).count(),
+            rows.rows().iter().filter(thoughts).count(),
+            rows.rows().len(),
+        )
+    };
+    let seen = (turn().iter())
+        .filter_map(|event| super::super::adopt::uuid(event).map(str::to_owned))
+        .collect();
+    assert_eq!(drawn(&seen), (0, 0, 1), "its end alone");
+    let (replies, thoughts, _) = drawn(&HashSet::new());
+    assert_eq!((replies, thoughts), (1, 1));
 }
 
 /// Until a message the transcript did not draw comes, what was written waits.

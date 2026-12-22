@@ -1,0 +1,149 @@
+---
+source: crates/oso/src/app/sessions/hosting/native/before_tests.rs
+expression: "whole(&[\"Say a lot\"], &lines)"
+---
+== sent "Say a lot"
+sending:
+  | … Say a lot
+  ^ 0-14 SessionQuiet
+== 1 user
+state: Working
+row 0 added
+  | 〉Say a lot
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+busy: true
+sending: nothing
+== 2 stream_event content_block_start
+row 1 added
+  |
+  | …   Thinking
+  ^ 0-3 SessionRunning, 6-14 SessionQuiet
+  fitted
+does: thinking
+runs: thinking
+== 3 stream_event content_block_delta
+row 1 changed
+  |
+  | …   Thinking            First.
+  ^ 0-3 SessionRunning, 6-14 SessionQuiet, 26-32 SessionThinking
+  fitted
+== 4 stream_event content_block_delta
+== 5 stream_event content_block_stop
+== 6 assistant
+draws again: status
+row 1 changed
+  |
+  | ▸   Thinking            First.
+  ^ 0-3 SessionQuiet, 6-14 SessionQuiet, 26-32 SessionThinking
+  fitted
+does: nothing
+runs: nothing
+status: "haiku-5-5", beside "", None
+== 7 stream_event content_block_start
+row 2 added
+  |
+does: writing
+runs: writing
+== 8 stream_event content_block_delta
+row 2 grew from line 1, byte 0
+  |   xéééééééééééééé⟨526291 bytes⟩éééééééééééééééé
+  ^ 0-2 SessionQuiet
+== 9 stream_event content_block_delta
+row 2 grew from line 1, byte 0
+  |   xéééééééééééééé⟨1048577 bytes⟩éééééééééééééééé
+  ^ 0-2 SessionQuiet
+  |   … cut at 1 MiB
+  ^ 0-19 SessionQuiet
+== 10 stream_event content_block_delta
+row 2 grew from line 1, byte 0
+  |   xéééééééééééééé⟨1048578 bytes⟩éééééééééééééééa
+  ^ 0-2 SessionQuiet
+  |   … cut at 1 MiB
+  ^ 0-19 SessionQuiet
+== 11 stream_event content_block_stop
+== 12 assistant
+row 2 changed
+  |
+  |   xéééééééééééééé⟨1048577 bytes⟩éééééééééééééééé
+  ^ 0-2 SessionQuiet
+  |   … cut at 1 MiB
+  ^ 0-19 SessionQuiet
+does: nothing
+runs: nothing
+== 13 assistant
+row 3 added
+  |
+  |   xéééééééééééééé⟨1048577 bytes⟩éééééééééééééééé
+  ^ 0-2 SessionQuiet
+== 14 stream_event content_block_start
+row 4 added
+  |
+does: writing
+runs: writing
+== 15 stream_event content_block_delta
+row 4 grew from line 1, byte 0
+  |   xéééééééééééééé⟨526291 bytes⟩éééééééééééééééé
+  ^ 0-2 SessionQuiet
+== 16 stream_event content_block_delta
+row 4 grew from line 1, byte 0
+  |   xéééééééééééééé⟨1048577 bytes⟩éééééééééééééééé
+  ^ 0-2 SessionQuiet
+  |   … cut at 1 MiB
+  ^ 0-19 SessionQuiet
+== 17 result success
+state: Idle { visible: true }
+draws again: status
+row 0 changed
+  | 〉Say a lot
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+  |
+  | ▸ Worked 1.0 s · 08:00
+  ^ 0-25 SessionQuiet
+row 1 changed: nothing
+row 4 grew from line 1, byte 0: the same
+row 5 added
+  |
+turn's end: TurnEnded, took Some(1s), cost ?, sent to []
+busy: false
+conversation: Some("11111111-1111-4111-8111-111111111111"), moved: false
+does: nothing
+ended: "done" Quiet, " 1.0 s" Quiet
+runs: nothing
+unseen: true
+== the buffer
+  | 〉Say a lot
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+  |
+  | ▸ Worked 1.0 s · 08:00
+  ^ 0-25 SessionQuiet
+  |
+  |   xéééééééééééééé⟨1048577 bytes⟩éééééééééééééééé
+  ^ 0-2 SessionQuiet
+  |   … cut at 1 MiB
+  ^ 0-19 SessionQuiet
+  |
+  |   xéééééééééééééé⟨1048577 bytes⟩éééééééééééééééé
+  ^ 0-2 SessionQuiet
+  |
+  |   xéééééééééééééé⟨1048577 bytes⟩éééééééééééééééé
+  ^ 0-2 SessionQuiet
+  |   … cut at 1 MiB
+  ^ 0-19 SessionQuiet
+  |
+== open
+row 0
+  | 〉Say a lot
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+  |
+  | ▾ Worked 1.0 s · 08:00
+  ^ 0-25 SessionQuiet
+row 1
+  |
+  | ▾   Thinking
+  ^ 0-3 SessionQuiet, 6-14 SessionQuiet
+  |     First.
+  ^ 0-4 SessionQuiet, 4-10 SessionThinking
+  |     éééééééééééééé⟨1048572 bytes⟩éééééééééééééééé
+  ^ 0-4 SessionQuiet, 4-1048572 SessionThinking
+  fitted
+== open, in a narrow window
