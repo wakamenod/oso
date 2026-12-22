@@ -4,6 +4,7 @@ Lines shaped as `claude -p` writes them, a message a line. None is recorded: eve
 text in them is invented. They hold what no recording beside them does.
 
 One file for each family of events of the ADR's section 2: `text.jsonl`, `tools.jsonl`,
-`requests.jsonl`, `turns.jsonl` and `rest.jsonl`. `app/sessions/hosting/native/before_tests.rs`
+`requests.jsonl`, `turns.jsonl` and `rest.jsonl`. `cut.jsonl` holds text past the most oso keeps:
+the test puts a long text where a line says `LONG`. `app/sessions/hosting/native/before_tests.rs`
 reads them, and its snapshots say what each line comes to. Do not change a line: add new ones at a
 file's end.

@@ -18,6 +18,7 @@ mod reader;
 mod say;
 mod session;
 
+use self::reader::MAX_TEXT;
 use self::session::{Before, CLOCK};
 use crate::sessions::native::remote::Remote;
 
@@ -135,6 +136,16 @@ fn made_text() {
         &["Show me the colours", "Again, by a subagent"],
         lines
     ));
+}
+
+/// Text past `MAX_TEXT`, streamed, whole and both.
+#[test]
+fn made_cut() {
+    let lines = include_str!("../../../../sessions/native/fixtures/made/cut.jsonl");
+    // Two of them are more than is kept, and one is not.
+    let long = "é".repeat(MAX_TEXT / 4 + 1_000);
+    let lines = lines.replace("LONG", &long);
+    insta::assert_snapshot!(whole(&["Say a lot"], &lines));
 }
 
 #[test]
