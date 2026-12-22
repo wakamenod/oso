@@ -35,6 +35,7 @@ mod enghi;
 mod events;
 mod files;
 mod flash;
+mod flutter;
 mod fonts;
 mod freer;
 mod greps;

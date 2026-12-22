@@ -2323,3 +2323,94 @@ fn a_typescript_before_7_runs_its_language_server_and_7_its_tsc() {
     let modeline = app.state()["modeline"].as_str().unwrap().to_owned();
     assert!(!modeline.contains("proj-ts6-open  lsp"), "{modeline}");
 }
+
+/// ADR 0343, step 4: a Dart file's server is the `dart` of the SDK that the project's
+/// `.fvm/flutter_sdk` leads to, started with `language-server` and told the settings of `dart`;
+/// a link that leads out of the version manager's `versions` starts nothing, and `*LSP*` says
+/// why. The SDKs are made up: their `dart` is a script that runs the fake server. Each project
+/// has a link, which decides alone, so `PATH`, which no flow may set, is never looked at; and the
+/// home and the version manager's directory are the flow's own.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_dart_file_starts_the_server_of_the_sdk_its_project_links_to() {
+    let scratch = Scratch::new("lsp-dart");
+    set_mode(scratch.path(), 0o700);
+    let script = scratch.write(
+        "conf/fake-lsp.json",
+        json!({"rules": [
+            {"method": "initialize", "do": [{"reply": {"capabilities": {}, "serverInfo": {"name": "fake"}}}]},
+            {"method": "shutdown", "do": [{"reply": null}]},
+        ]})
+        .to_string()
+        .as_bytes(),
+    );
+    let config = scratch.write("conf/config.toml", b"");
+    set_mode(&scratch.path().join("conf"), 0o700);
+    set_mode(&config, 0o644);
+    let sdk = |name: &str| {
+        let dart = scratch.write(
+            &format!("{name}/bin/cache/dart-sdk/bin/dart"),
+            format!(
+                "#!/bin/sh\necho \"dart ran with $*\" >&2\nexec {:?} {:?}\n",
+                super::harness::bin(env!("CARGO_BIN_EXE_fake-lsp-server")),
+                script.to_str().unwrap()
+            )
+            .as_bytes(),
+        );
+        set_mode(&dart, 0o755);
+        scratch.path().join(name)
+    };
+    let kept = sdk("home/fvm/versions/9.9.9");
+    let elsewhere = sdk("elsewhere/9.9.9");
+    let mut records = String::new();
+    let mut project_with = |name: &str, target: &std::path::Path| {
+        scratch.write(&format!("{name}/{name}.dart"), b"void main() {}\n");
+        scratch.write(&format!("{name}/pubspec.yaml"), b"name: made_up\n");
+        let root = project(&scratch, name, &[]);
+        std::fs::create_dir(root.join(".fvm")).unwrap();
+        std::os::unix::fs::symlink(target, root.join(".fvm/flutter_sdk")).unwrap();
+        records.push_str(&record_line(&root));
+        root
+    };
+    let good = project_with("proj-dart", &kept);
+    let bad = project_with("proj-out", &elsewhere);
+    let record = scratch.write("conf/trusted-projects", records.as_bytes());
+    set_mode(&record, 0o600);
+    let home = scratch.path().join("home");
+    let cache = home.join("fvm");
+    let mut app = App::start_with_file_config_and_env(
+        &good.join("proj-dart.dart"),
+        scratch.path(),
+        &config,
+        &[
+            ("HOME", home.as_os_str()),
+            ("FVM_CACHE_PATH", cache.as_os_str()),
+        ],
+    );
+    app.wait_until_ready();
+    modeline_has(&mut app, "Dart's server", "proj-dart  lsp  ");
+    let log = lsp_log_with(&mut app, "proj-dart.dart", "] initialized as fake in", 1);
+    assert!(
+        log.contains("dart ran with language-server --client-id oso --client-version "),
+        "{log}"
+    );
+    assert!(
+        log.contains("fvm/versions/9.9.9/bin/cache/dart-sdk/bin/dart"),
+        "{log}"
+    );
+
+    app.open_file(&bad.join("proj-out.dart"));
+    app.wait_for("no server starts", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.contains("dart: not started"))
+    });
+    let log = lsp_log_with(&mut app, "proj-out.dart", "] not started: ", 1);
+    assert!(
+        log.contains("flutter_sdk is not used: it does not lead to an SDK under"),
+        "{log}"
+    );
+    assert!(!log.contains("[dart proj-out] started"), "{log}");
+    assert_eq!(log.matches("dart ran with").count(), 1, "{log}");
+}

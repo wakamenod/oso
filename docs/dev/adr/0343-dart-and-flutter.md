@@ -1,7 +1,7 @@
 # 0343. Dart and Flutter
 
-- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Steps 1
-  and 3 built (2026-12-23).
+- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Steps 1, 3
+  and 4 built (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -526,3 +526,36 @@ disk and what agents read. `M-&`'s buffers stay withheld (ADR 0261).
   before a `case`, and four lines inside block comments. The tests' Dart is written for them. There is no Dart in this repository for
   `indent::fixed_point` to read, so the tables are the fixed point: each line is asked with the
   others and alone.
+
+### Step 4: the SDK finder and the server
+
+- **The finder** is `app/flutter/find.rs`. The server's gate runs it before each start and
+  restart, on the server's thread, after the trust check; it follows links and reads metadata, and
+  runs nothing. The entry `dart` says so by `in_sdk`, which holds `[flutter] sdk`, so that a change
+  of it is a change of the entry. A `command` of the person's in `[lsp.servers.dart]` replaces the
+  finder.
+- **The package** is the nearest directory with a `pubspec.yaml`, at the file's directory or above
+  it, up to the root; with none, only the root is looked in. The server is one a root, so the
+  file whose visit started it says which package's link counts.
+- **The first place there decides.** A `[flutter] sdk` that is not there, a link that fails a check
+  and an SDK with no `dart-sdk` each give no server, and no later place is tried.
+- **The link's checks:** `versions` and the link's target are compared with their links followed;
+  the target, the `dart` in it, and every directory and link on the way must pass ADR 0108's
+  check, so a group that may write one of them refuses it too.
+- **The main repository** is the one project detection finds afresh: a root in the record of
+  trusted projects, which records the worktree back (ADR 0114).
+- **Chosen while building** (the author, 2026-12-23):
+  - A pin (`.fvmrc` or `.fvm/fvm_config.json`, seen by its name and never read) with no link does
+    not stop the search: `PATH` and the default are tried, and the line about `fvm use` is said
+    once a project, with the SDK used until then.
+  - A version manager's directory inside the project, or inside the worktree's main repository, is
+    refused, and so is its default: the repository could fill it.
+  - On Windows the link is passed over with a line in `*LSP*`, as no owner is read there (ADR 0138,
+    Windows); the other places are looked in.
+  - `flutter` or `dart` on `PATH` counts only when it is in an SDK: beside `packages/flutter_tools`,
+    or for a plain Dart SDK `lib/core`. A version manager's own script is passed over with a line in
+    `*LSP*`, as it could install an SDK. `dart` in a Flutter SDK's `bin` leads to that SDK's real
+    program.
+- **The flow** does not set `PATH`, which no child may be given: each of its projects has a link,
+  which decides before `PATH` is looked at, and its home and `$FVM_CACHE_PATH` are its own.
+- **Not tried with a real SDK yet:** that waits for the author.

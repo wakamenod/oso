@@ -6,7 +6,7 @@
 use oso_core::buffer::Mode;
 use serde_json::json;
 
-use super::{AlsoIn, Entry, Helper, InProject, Skips, WhenThere};
+use super::{AlsoIn, Entry, Helper, InProject, InSdk, Skips, WhenThere};
 
 /// What ruby-lsp takes from oso's environment: the person's Ruby and gems, as chruby, rbenv,
 /// asdf and mise set them (ADR 0192). Never `BUNDLE_GEMFILE`: with it, ruby-lsp would not
@@ -45,6 +45,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         modes: modes.to_vec(),
         in_project: Vec::new(),
         when_there: None,
+        in_sdk: None,
         command: command.iter().map(|word| (*word).to_owned()).collect(),
         also_in: AlsoIn::Nowhere,
         env: Vec::new(),
@@ -134,7 +135,43 @@ pub(super) fn builtin() -> Vec<Entry> {
         },
         clangd(),
         bash_language_server(),
+        dart(),
     ]
+}
+
+/// The Dart SDK's own server (ADR 0343).
+fn dart() -> Entry {
+    Entry {
+        in_sdk: Some(InSdk::default()),
+        // The SDK's and the package cache's places, and the mirrors the person set.
+        env: [
+            "FLUTTER_ROOT",
+            "PUB_CACHE",
+            "PUB_HOSTED_URL",
+            "FLUTTER_STORAGE_BASE_URL",
+            "XDG_CONFIG_HOME",
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+        // oso shows none of them.
+        options: Some(json!({
+            "completeFunctionCalls": false,
+            "enableSnippets": false,
+            "inlayHints": false,
+        })),
+        ..entry(
+            "dart",
+            &[Mode::Dart],
+            &[
+                "dart",
+                "language-server",
+                "--client-id",
+                "oso",
+                "--client-version",
+                env!("CARGO_PKG_VERSION"),
+            ],
+        )
+    }
 }
 
 /// clangd for C and C++ (ADR 0192, Q7).

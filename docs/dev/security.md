@@ -585,6 +585,23 @@ features beyond the browser (T11).
   `~/go/bin`), or, in a trusted project only, from fixed names under its root, such as
   `node_modules/.bin`, whose link must lead to a regular file of this user's inside the root
   ([ADR 0138](adr/0138-language-servers.md)). Only an `.exe` starts one on Windows.
+- Dart's server comes from a Flutter SDK or a Dart SDK
+  ([ADR 0343](adr/0343-dart-and-flutter.md)), looked for on the server's thread after the trust
+  check, by following links and reading metadata only: the finder runs nothing, downloads
+  nothing and reads no version the project asks for. `[flutter] sdk`, in the person's
+  configuration, decides alone when set. Else a link inside a trusted project,
+  `.fvm/flutter_sdk`, may name a program outside it, the one case where a repository does. It
+  is looked for from the file's package up to the root, then at the same place in a worktree's
+  main repository, which must be trusted and record the worktree back. The link must lead, once
+  every link is followed, to a directory under the version manager's `versions`
+  (`$FVM_CACHE_PATH`, else `~/fvm`), which itself is not in the project. That directory, and the
+  `dart` in it, must be this user's, and no one else may be able to change them or anything on
+  the way to them. A link that fails gives no server, and `*Messages*` says why. With no link,
+  the SDK is the one `flutter` or `dart` on `PATH` is in, then the version manager's default;
+  a script on `PATH` that is in no SDK is passed over, as it could install one. What starts is
+  the SDK's own `dart` program by absolute path, never the `flutter` or `dart` script that
+  downloads it: with none there, no server starts. On Windows, which has no owners to check
+  here, the link is not followed.
 - A language server starts only for a trusted project, on its own thread: before each start
   and restart, that thread checks again that the trust was not taken back and that the root
   is still the directory trusted, then finds the program. It runs in a process group of its
