@@ -6,7 +6,7 @@
 use oso_core::buffer::Mode;
 use serde_json::json;
 
-use super::{AlsoIn, Entry, Helper, InProject, Skips};
+use super::{AlsoIn, Entry, Helper, InProject, Skips, WhenThere};
 
 /// What ruby-lsp takes from oso's environment: the person's Ruby and gems, as chruby, rbenv,
 /// asdf and mise set them (ADR 0192). Never `BUNDLE_GEMFILE`: with it, ruby-lsp would not
@@ -44,6 +44,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         name: name.to_owned(),
         modes: modes.to_vec(),
         in_project: Vec::new(),
+        when_there: None,
         command: command.iter().map(|word| (*word).to_owned()).collect(),
         also_in: AlsoIn::Nowhere,
         env: Vec::new(),
@@ -96,20 +97,20 @@ pub(super) fn builtin() -> Vec<Entry> {
             ..entry("gopls", &[Mode::Go], &["gopls"])
         },
         Entry {
-            // The project's own TypeScript, as the author's set-up runs it: its server before
-            // the native compiler's (ADR 0138, Which servers).
-            in_project: vec![
-                InProject {
-                    program: "typescript-language-server",
-                    args: &["--stdio"],
-                    needs: Some("node_modules/typescript/lib/tsserver.js"),
-                },
-                InProject {
-                    program: "tsc",
-                    args: &["--lsp", "--stdio"],
-                    needs: None,
-                },
-            ],
+            // A TypeScript before 7, which has `tsserver.js`, gets typescript-language-server,
+            // the project's or else `PATH`'s: its `tsc` has no `--lsp`. Any other gets the
+            // native compiler's own server, the project's `tsc` first (ADR 0138, Which servers,
+            // as amended 2026-12-22).
+            when_there: Some(WhenThere {
+                file: "node_modules/typescript/lib/tsserver.js",
+                program: "typescript-language-server",
+                args: &["--stdio"],
+                means: "the project's TypeScript is older than 7, whose tsc has no --lsp",
+            }),
+            in_project: vec![InProject {
+                program: "tsc",
+                args: &["--lsp", "--stdio"],
+            }],
             section: None,
             ..entry(
                 "typescript",

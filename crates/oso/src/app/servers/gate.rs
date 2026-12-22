@@ -41,6 +41,7 @@ pub(super) fn gate(
     let said = said.clone();
     let how = find::Where {
         in_project: entry.in_project.clone(),
+        when_there: entry.when_there.clone(),
         command: entry.command.clone(),
         also_in: entry.also_in,
     };

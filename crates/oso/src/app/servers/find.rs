@@ -1,6 +1,8 @@
 //! Finding a language server's program (ADR 0138, Which servers, A server inside the project
 //! and Windows), on the server's thread before each start, after the trust check: first the
-//! programs inside the project the entry names, each judged by its metadata alone; then an
+//! program a file under the root picks, when it is there, and nothing else (ADR 0138, as
+//! amended 2026-12-22); else the programs inside the project the entry names, each judged by
+//! its metadata alone; then an
 //! absolute path as it is, or a name on `PATH` without the project; then Cargo's or Go's `bin`
 //! directory, found from oso's own environment and home, never from the project. On Windows
 //! only an `.exe` starts. Then the programs the server runs itself, found on `PATH` the same
@@ -19,12 +21,13 @@ use oso_platform::privacy::Writers;
 use oso_platform::process::Executable;
 use serde_json::{Map, Value};
 
-use crate::config::{AlsoIn, Helper, InProject};
+use crate::config::{AlsoIn, Helper, InProject, WhenThere};
 
 /// What an entry says of where its program is.
 #[derive(Debug, Clone)]
 pub(super) struct Where {
     pub(super) in_project: Vec<InProject>,
+    pub(super) when_there: Option<WhenThere>,
     /// The program and its arguments, after those inside the project.
     pub(super) command: Vec<String>,
     pub(super) also_in: AlsoIn,
@@ -37,6 +40,11 @@ pub(super) fn program(
     root: &Path,
     passed: &mut Vec<String>,
 ) -> Result<(Executable, Vec<OsString>), String> {
+    if let Some(there) = &how.when_there
+        && fs::symlink_metadata(root.join(there.file)).is_ok()
+    {
+        return picked(there, root, passed);
+    }
     for choice in &how.in_project {
         match in_project(choice, root) {
             Ok(executable) => {
@@ -56,6 +64,41 @@ pub(super) fn program(
     }?;
     only_exe(&found)?;
     Ok((found, args.iter().map(OsString::from).collect()))
+}
+
+/// The program `there` picks, its file being there: the project's, else the one on `PATH`, once
+/// the file passes the checks, as the program will read it; or why there is none, saying what
+/// the file means (ADR 0138, as amended 2026-12-22).
+fn picked(
+    there: &WhenThere,
+    root: &Path,
+    passed: &mut Vec<String>,
+) -> Result<(Executable, Vec<OsString>), String> {
+    let (file, means) = (there.file, there.means);
+    let args = || there.args.iter().map(OsString::from).collect();
+    if cfg!(not(unix)) {
+        return Err(format!(
+            "{means}: no server is run for it on this system yet"
+        ));
+    }
+    fs::canonicalize(root)
+        .map_err(|_| "the root cannot be read".to_owned())
+        .and_then(|root| judge(&root, file))
+        .map_err(|why| format!("{means}, and its {file} is not used: {why}"))?;
+    let choice = InProject {
+        program: there.program,
+        args: there.args,
+    };
+    match in_project(&choice, root) {
+        Ok(executable) => return Ok((executable, args())),
+        Err(why) => passed.push(why),
+    }
+    let program = there.program;
+    let found = Executable::from_path(program, Some(root)).map_err(|_| {
+        format!("{means}, and {program} is not installed (looked in node_modules/.bin and on PATH)")
+    })?;
+    only_exe(&found)?;
+    Ok((found, args()))
 }
 
 /// `name` in the directory `also` names, or that it is not installed, saying where it looked.
@@ -81,9 +124,8 @@ fn also_in(name: &str, also: AlsoIn, root: &Path) -> Result<Executable, String> 
     }
 }
 
-/// The program `choice` names in the project's `node_modules/.bin`, if it may run: the file
-/// `choice` needs is there and passes the same checks, the link is followed, and where it leads
-/// is a regular file under the root, owned by this user, that no one else can change, nor any
+/// The program `choice` names in the project's `node_modules/.bin`, if it may run: the link is
+/// followed, and where it leads is a regular file under the root, owned by this user, that no one else can change, nor any
 /// directory or link on the way. Never on Windows yet, where no owner or access list is read:
 /// npm's programs there are `.cmd` files anyway (ADR 0138, Windows).
 fn in_project(choice: &InProject, root: &Path) -> Result<Executable, String> {
@@ -95,9 +137,6 @@ fn in_project(choice: &InProject, root: &Path) -> Result<Executable, String> {
         ));
     }
     let root = fs::canonicalize(root).map_err(|_| not("the root cannot be read"))?;
-    if let Some(needs) = choice.needs {
-        judge(&root, needs).map_err(|why| not(&format!("{needs}: {why}")))?;
-    }
     let target = judge(&root, &named).map_err(|why| not(&why))?;
     let found = Executable::absolute(&target).map_err(|error| not(&error.to_string()))?;
     only_exe(&found).map_err(|why| not(&why))?;

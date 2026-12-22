@@ -12,6 +12,7 @@ use super::*;
 fn plain(command: &[&str], also: AlsoIn) -> Where {
     Where {
         in_project: Vec::new(),
+        when_there: None,
         command: command.iter().map(|word| (*word).to_owned()).collect(),
         also_in: also,
     }
@@ -126,23 +127,36 @@ mod unix {
         fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
     }
 
-    fn typescript() -> Where {
+    /// The built-in entry's shape, with `server` for typescript-language-server and `tsc` for
+    /// the compiler, as looked for on `PATH`, which no test may set: `sh` stands in for one
+    /// installed there.
+    fn typescript_with(server: &'static str, tsc: &str) -> Where {
         Where {
-            in_project: vec![
-                InProject {
-                    program: "typescript-language-server",
-                    args: &["--stdio"],
-                    needs: Some("node_modules/typescript/lib/tsserver.js"),
-                },
-                InProject {
-                    program: "tsc",
-                    args: &["--lsp", "--stdio"],
-                    needs: None,
-                },
-            ],
-            command: vec!["oso-no-such-tsc".into(), "--lsp".into(), "--stdio".into()],
+            in_project: vec![InProject {
+                program: "tsc",
+                args: &["--lsp", "--stdio"],
+            }],
+            when_there: Some(WhenThere {
+                file: "node_modules/typescript/lib/tsserver.js",
+                program: server,
+                args: &["--stdio"],
+                means: "the project's TypeScript is older than 7, whose tsc has no --lsp",
+            }),
+            command: vec![tsc.into(), "--lsp".into(), "--stdio".into()],
             also_in: AlsoIn::Nowhere,
         }
+    }
+
+    fn typescript() -> Where {
+        typescript_with("typescript-language-server", "oso-no-such-tsc")
+    }
+
+    /// `sh` as `PATH` gives it, standing in for a program installed there.
+    fn sh_on_path(root: &Path) -> PathBuf {
+        Executable::from_path("sh", Some(root))
+            .unwrap()
+            .path()
+            .to_owned()
     }
 
     #[test]
@@ -163,15 +177,90 @@ mod unix {
         assert_eq!(args, ["--stdio"]);
         assert!(passed.is_empty());
 
-        // Without tsserver.js, the project's tsc.
+        // Without tsserver.js, a TypeScript 7, the project's tsc.
         fs::remove_file(root.join("node_modules/typescript/lib/tsserver.js")).unwrap();
         let (found, args) = program(&typescript(), &root, &mut passed).unwrap();
         assert_eq!(found.path(), root.join("node_modules/.bin/tsc"));
         assert_eq!(args, ["--lsp", "--stdio"]);
+        assert!(passed.is_empty(), "{passed:?}");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A TypeScript before 7 (6.0.3's layout: tsserver.js and a tsc that knows no `--lsp`) with
+    /// no typescript-language-server of its own gets the one on `PATH`, never a tsc.
+    #[test]
+    fn a_typescript_before_7_gets_the_server_on_path_never_its_tsc() {
+        let root = project("six");
+        program_at(&root.join("node_modules/typescript/lib/tsserver.js"), 0o644);
+        program_at(&root.join("node_modules/.bin/tsc"), 0o755);
+        let mut passed = Vec::new();
+        let (found, args) = program(&typescript_with("sh", "sh"), &root, &mut passed).unwrap();
+        assert_eq!(found.path(), sh_on_path(&root));
+        assert_eq!(args, ["--stdio"], "the server's, not tsc's");
         assert!(
-            passed[0].contains("tsserver.js: it is not there"),
+            passed[0].contains("node_modules/.bin/sh is not used: it is not there"),
             "{passed:?}"
         );
+
+        // With none on `PATH` either, no server, and why; tsc is never tried.
+        let mut passed = Vec::new();
+        let error = program(
+            &typescript_with("oso-no-such-server", "sh"),
+            &root,
+            &mut passed,
+        )
+        .unwrap_err();
+        assert_eq!(
+            error,
+            "the project's TypeScript is older than 7, whose tsc has no --lsp, and \
+             oso-no-such-server is not installed (looked in node_modules/.bin and on PATH)"
+        );
+        assert!(passed.iter().all(|why| !why.contains("tsc")), "{passed:?}");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// TypeScript 7, the native compiler, has no tsserver.js: its own tsc runs as the server,
+    /// before the one on `PATH`, and typescript-language-server is not looked for.
+    #[test]
+    fn a_typescript_7_gets_its_own_tsc() {
+        let root = project("seven");
+        program_at(&root.join("node_modules/typescript/lib/tsc.js"), 0o644);
+        program_at(&root.join("node_modules/.bin/tsc"), 0o755);
+        program_at(
+            &root.join("node_modules/.bin/typescript-language-server"),
+            0o755,
+        );
+        let mut passed = Vec::new();
+        let (found, args) = program(&typescript_with("sh", "sh"), &root, &mut passed).unwrap();
+        assert_eq!(found.path(), root.join("node_modules/.bin/tsc"));
+        assert_eq!(args, ["--lsp", "--stdio"]);
+        assert!(passed.is_empty(), "{passed:?}");
+
+        // Without its own tsc, the one on `PATH`.
+        fs::remove_file(root.join("node_modules/.bin/tsc")).unwrap();
+        let (found, args) = program(&typescript_with("sh", "sh"), &root, &mut passed).unwrap();
+        assert_eq!(found.path(), sh_on_path(&root));
+        assert_eq!(args, ["--lsp", "--stdio"]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A project with no `node_modules` at all gets `tsc --lsp` on `PATH`, as before.
+    #[test]
+    fn a_project_without_node_modules_gets_tsc_on_path() {
+        let root = project("neither");
+        fs::remove_dir_all(root.join("node_modules")).unwrap();
+        let mut passed = Vec::new();
+        let (found, args) = program(&typescript_with("sh", "sh"), &root, &mut passed).unwrap();
+        assert_eq!(found.path(), sh_on_path(&root));
+        assert_eq!(args, ["--lsp", "--stdio"]);
+        assert!(
+            passed
+                .iter()
+                .all(|why| why.contains("node_modules/.bin/tsc")),
+            "{passed:?}"
+        );
+        let error = program(&typescript(), &root, &mut passed).unwrap_err();
+        assert_eq!(error, "oso-no-such-tsc is not installed (looked on PATH)");
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -255,14 +344,14 @@ mod unix {
             .join(format!("oso-find-typescript-{}", std::process::id()));
         program_at(&elsewhere.join("lib/tsserver.js"), 0o644);
         symlink(&elsewhere, root.join("node_modules/typescript")).unwrap();
+        // Neither the project's server nor `PATH`'s, which would read it, nor any tsc.
         let mut passed = Vec::new();
-        assert!(program(&typescript(), &root, &mut passed).is_err());
+        let error = program(&typescript_with("sh", "sh"), &root, &mut passed).unwrap_err();
         assert!(
-            passed
-                .iter()
-                .any(|why| why.contains("tsserver.js: it leads outside the project")),
-            "{passed:?}"
+            error.ends_with("tsserver.js is not used: it leads outside the project"),
+            "{error}"
         );
+        assert!(passed.is_empty(), "{passed:?}");
         fs::remove_dir_all(root).unwrap();
         fs::remove_dir_all(elsewhere).unwrap();
     }

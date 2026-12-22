@@ -50,6 +50,9 @@ pub struct Entry {
     /// The programs inside the project tried first, in order (ADR 0138, A server inside the
     /// project): only a built-in entry has them.
     pub in_project: Vec<InProject>,
+    /// A file under the root that, when there, picks another program than all the others
+    /// (ADR 0138, as amended 2026-12-22): only a built-in entry has one.
+    pub when_there: Option<WhenThere>,
     /// The program, a name on `PATH` or an absolute path, and its arguments.
     pub command: Vec<String>,
     /// Where the program is also looked for after `PATH`, from oso's own environment.
@@ -133,13 +136,24 @@ impl Skips {
     }
 }
 
-/// A program in the project's `node_modules/.bin`, run with `args`, when `needs`, a file under
-/// the root, exists too.
+/// A program in the project's `node_modules/.bin`, run with `args`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InProject {
     pub program: &'static str,
     pub args: &'static [&'static str],
-    pub needs: Option<&'static str>,
+}
+
+/// While anything is at `file`'s name under the root, `program` is run with `args`: the
+/// project's in `node_modules/.bin`, else the one on `PATH`, once `file` passes the checks a
+/// program inside the project does; and nothing else of the entry, even when neither is found
+/// (ADR 0138, as amended 2026-12-22).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WhenThere {
+    pub file: &'static str,
+    pub program: &'static str,
+    pub args: &'static [&'static str],
+    /// What `file` there means, for a person.
+    pub means: &'static str,
 }
 
 /// Where a program is looked for after `PATH`.
@@ -459,6 +473,7 @@ fn apply(mut entries: Vec<Entry>, changes: Vec<Change>, found: &mut Found) -> Ve
             entry.command = command;
             // A command of the person's is looked for where it says, on `PATH` or at its path.
             entry.in_project.clear();
+            entry.when_there = None;
             entry.also_in = AlsoIn::Nowhere;
         }
         if let Some(env) = change.env {
