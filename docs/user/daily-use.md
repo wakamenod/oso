@@ -356,6 +356,35 @@ shows instead. In a window scrolled sideways (`C-x <`), a row whose text is all 
 with `‹`, so it does not look like an empty line. The marks are only drawn: copying and search see
 the text.
 
+### Jumping by label
+
+`M-j` reads a few characters and, half a second after the last, puts a label on each match in
+view, in every window: type a label to go there. `M-g f` labels the start of each line instead,
+and `M-j` in isearch the search's matches. `C-g` ends a jump with nothing moved.
+
+At the labels, one of these keys before the label acts on that place, and you stay where you are:
+
+| Whole line | Expression | What it does |
+|---|---|---|
+| `W` | `w` | copies it |
+| `K` | `k` | kills it |
+| `Y` | `y` | copies it and yanks it at the cursor |
+| `T` | `t` | moves it to the cursor |
+
+An expression is what `C-M-f` would pass from there: a word or a symbol, or a bracketed or quoted
+group whole. From the middle of a word it is the rest of the word. Blanks before it are left
+alone, and so are the spaces around what you kill. Where none starts on that line, nothing
+changes and oso says `No expression there`. `SPC` sets the region from the cursor to the label,
+going there, and `c` adds a cursor there.
+
+`[jump]` in `config.toml` sets the labels' keys and the wait. The keys above cannot be labels:
+
+```toml
+[jump]
+keys = "asdfghjl"  # the default
+timeout = 0.5      # seconds, 0.1 to 5
+```
+
 ### Which keys work here
 
 `C-h b` lists the keys that work in the buffer you are in, in `*Help*` beside it: a section for

@@ -97,17 +97,17 @@ fn delete_takes_a_character_back_and_the_string_has_a_limit() {
 #[test]
 fn a_label_of_two_keys_narrows_at_its_first() {
     let mut editor = editor("a a a\n");
-    editor.set_jump_keys(Keys::new("xy").unwrap());
+    editor.set_jump_keys(Keys::new("xz").unwrap());
     jump_for(&mut editor, "a");
-    // Three candidates on two keys: `x`, then `yx` and `yy`.
+    // Three candidates on two keys: `x`, then `zx` and `zz`.
     assert_eq!(targets(&editor), [0, 2, 4]);
-    assert!(editor.jump().unwrap().takes('y'));
-    assert!(!editor.jump().unwrap().takes('z'));
-    assert_eq!(editor.jump_choose('y'), Ok(Chose::Narrowed));
+    assert!(editor.jump().unwrap().takes('z'));
+    assert!(!editor.jump().unwrap().takes('q'));
+    assert_eq!(editor.jump_choose('z'), Ok(Chose::Narrowed));
     let shown = cells(&editor);
-    assert_eq!(shown.labels.len(), 2, "only those that start with `y`");
-    assert_eq!(shown.text, "xy", "what is left of each");
-    assert_eq!(editor.jump_choose('y'), Ok(Chose::Jumped));
+    assert_eq!(shown.labels.len(), 2, "only those that start with `z`");
+    assert_eq!(shown.text, "xz", "what is left of each");
+    assert_eq!(editor.jump_choose('z'), Ok(Chose::Jumped));
     assert_eq!(cursor(&editor), 4);
 }
 
@@ -180,9 +180,9 @@ fn a_line_jump_labels_each_line_in_view_at_once() {
 #[test]
 fn a_label_is_cut_where_the_next_begins_and_shows_after_an_empty_lines_end() {
     let mut editor = editor("aaa\n\n");
-    editor.set_jump_keys(Keys::new("xy").unwrap());
+    editor.set_jump_keys(Keys::new("xz").unwrap());
     jump_for(&mut editor, "a");
-    // `x`, `yx`, `yy`: the second is cut at the third.
+    // `x`, `zx`, `zz`: the second is cut at the third.
     let shown = cells(&editor);
     let at: Vec<_> = (shown.labels.iter())
         .map(|label| {
@@ -196,7 +196,7 @@ fn a_label_is_cut_where_the_next_begins_and_shows_after_an_empty_lines_end() {
     let left = shown.labels[0].cells.column;
     assert_eq!(
         at,
-        [(left, 1, "x"), (left + 1, 1, "y"), (left + 2, 2, "yy")]
+        [(left, 1, "x"), (left + 1, 1, "z"), (left + 2, 2, "zz")]
     );
     editor.jump_end();
     editor.current_mut().0.selections = SelectionSet::new(4);

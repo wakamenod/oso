@@ -28,6 +28,7 @@ use crate::buffer::EditError;
 use crate::display_map::DisplayPoint;
 use crate::jump::{Action, Candidate, Jump, Keys, Kind, MAX_LABELLED, MAX_STRING, Shown, Stage};
 use crate::search;
+use crate::sexp::ScanError;
 use crate::window::{Screen, WindowId};
 
 mod actions;
@@ -72,10 +73,14 @@ pub enum Chose {
 pub enum JumpActionError {
     /// A buffer it would change refused, as a read-only one does.
     Edit(EditError),
-    /// The line, at every cursor, is more than a yank may insert.
+    /// The text, at every cursor, is more than a yank may insert.
     Yank(YankError),
     /// The window has as many cursors as it may have.
     Cursor(CursorError),
+    /// No expression starts at the target or after it on its line.
+    NoExpression,
+    /// The expression at the target could not be read, as at a closing bracket.
+    Expression(ScanError),
 }
 
 impl fmt::Display for JumpActionError {
@@ -84,6 +89,8 @@ impl fmt::Display for JumpActionError {
             Self::Edit(error) => error.fmt(f),
             Self::Yank(error) => error.fmt(f),
             Self::Cursor(error) => error.fmt(f),
+            Self::NoExpression => f.write_str("No expression there"),
+            Self::Expression(error) => f.write_str(error.message()),
         }
     }
 }
@@ -213,9 +220,9 @@ impl Editor {
     }
 
     /// A key typed while labels show: narrows them to those that go on with it, arms an
-    /// action at an action's key (`SPC`, `W`, `K`, `Y`, `T` or `c`), or, at a label's last
-    /// key, goes to its candidate, or acts on it with the action armed. A key no label goes on
-    /// with ends the jump saying `No such candidate`.
+    /// action at an action's key (`SPC`, `W`, `K`, `Y`, `T`, `w`, `k`, `y`, `t` or `c`), or, at
+    /// a label's last key, goes to its candidate, or acts on it with the action armed. A key no
+    /// label goes on with ends the jump saying `No such candidate`.
     ///
     /// # Errors
     ///

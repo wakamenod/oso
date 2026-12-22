@@ -17,7 +17,7 @@ use super::not_in_prompt;
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "avy-goto-char-timer",
-        doc: "Jump to a match of characters typed, by its label.\n\nCharacters are read until a moment passes with no key, or `RET`, and their matches in view show as they are typed. Romaji also match their hiragana and katakana (migemo) unless `[search] migemo = false`. Then each match in every window shows a label, the nearest the cursor the shortest: typing a label goes there. A key that is no label ends the jump with nothing moved, as `C-g` does. Only the primary cursor moves, and the place it left goes on the mark ring. At the labels, an action's key acts on the label typed next instead: `SPC` sets the region from the cursor to it, `W` copies its whole line and `K` kills it, `Y` copies it and `T` kills it and each yanks it at every cursor, as `C-u C-y`, and `c` adds a cursor there. The cursor stays for `W`, `K`, `Y` and `T`. With `C-u`, only the selected window is labelled.",
+        doc: "Jump to a match of characters typed, by its label.\n\nCharacters are read until a moment passes with no key, or `RET`, and their matches in view show as they are typed. Romaji also match their hiragana and katakana (migemo) unless `[search] migemo = false`. Then each match in every window shows a label, the nearest the cursor the shortest: typing a label goes there. A key that is no label ends the jump with nothing moved, as `C-g` does. Only the primary cursor moves, and the place it left goes on the mark ring. At the labels, an action's key acts on the label typed next instead: `SPC` sets the region from the cursor to it, `W` copies its whole line and `K` kills it, `Y` copies it and `T` kills it and each yanks it at every cursor, as `C-u C-y`; `w`, `k`, `y` and `t` do the same with the expression there, as `forward-sexp` finds it on that line: a word, or a bracketed or quoted group. `c` adds a cursor there. The cursor stays for all but `SPC`. With `C-u`, only the selected window is labelled.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: avy_goto_char_timer,
@@ -49,7 +49,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "avy-printing-char",
-        doc: "In a jump, add the character typed to the string it reads, or type a label's key, or an action's: `SPC`, `W`, `K`, `Y`, `T` or `c`.",
+        doc: "In a jump, add the character typed to the string it reads, or type a label's key, or an action's: `SPC`, `W`, `K`, `Y`, `T`, `w`, `k`, `y`, `t` or `c`.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: avy_printing_char,

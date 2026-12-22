@@ -44,12 +44,12 @@ fn labels_show_in_every_window_and_one_in_the_other_selects_it() {
 #[test]
 fn a_label_is_cut_at_the_rows_end_and_at_the_next_label() {
     // Three keys and seven targets: labels of one and two keys.
-    let editor = with_keys("aaa a\nxxxxxxxxxa\naa\n", (5, 10), "qwe");
+    let editor = with_keys("aaa a\nxxxxxxxxxa\naa\n", (5, 10), "qre");
     check_editor(
         "jump_labels_cut",
         b"aaa a\nxxxxxxxxxa\naa\n",
         editor,
-        &["M-j a RET", "w"],
+        &["M-j a RET", "r"],
     );
 }
 

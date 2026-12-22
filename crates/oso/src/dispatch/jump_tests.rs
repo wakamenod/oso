@@ -68,10 +68,10 @@ fn c_g_ends_a_jump_with_nothing_moved() {
 #[test]
 fn the_keys_set_label_and_two_keys_narrow_then_jump() {
     let (mut d, mut editor) = at("a a a\n", &[0]);
-    editor.set_jump_keys(Keys::new("qw").unwrap());
-    send(&mut d, &mut editor, "M-j a RET w");
+    editor.set_jump_keys(Keys::new("qe").unwrap());
+    send(&mut d, &mut editor, "M-j a RET e");
     assert_eq!(stage(&editor), Some(Stage::Labels), "narrowed");
-    send(&mut d, &mut editor, "w");
+    send(&mut d, &mut editor, "e");
     assert_eq!(cursors(&editor), [4]);
 }
 
@@ -176,6 +176,34 @@ fn m_g_f_k_kills_a_line_and_one_undo_puts_it_back() {
     assert_eq!(cursors(&editor), [0], "it stays");
     send(&mut d, &mut editor, "C-z");
     assert_eq!(text(&editor), "one\ntwo\nthree\n", "one step");
+}
+
+#[test]
+fn m_j_k_kills_a_word_and_one_undo_puts_it_back() {
+    let (mut d, mut editor) = at("one two\n", &[0]);
+    send(&mut d, &mut editor, "M-j t w RET k");
+    assert_eq!(echo(&editor), "Jump: tw  [kill expression]");
+    send(&mut d, &mut editor, "a");
+    assert!(editor.jump().is_none());
+    assert_eq!(text(&editor), "one \n");
+    assert_eq!(cursors(&editor), [0], "it stays");
+    send(&mut d, &mut editor, "C-z");
+    assert_eq!(text(&editor), "one two\n", "one step");
+}
+
+#[test]
+fn an_expression_action_with_none_at_the_target_says_so() {
+    let (mut d, mut editor) = at("(a)\n", &[0]);
+    for (keys, message) in [
+        ("M-j ) RET k a", "Containing expression ends prematurely"),
+        ("M-g f t s", "No expression there"),
+    ] {
+        send(&mut d, &mut editor, keys);
+        assert!(editor.jump().is_none(), "{keys}");
+        assert!(echo(&editor).contains(message), "{}", echo(&editor));
+        assert_eq!(text(&editor), "(a)\n");
+        assert!(editor.kill_ring().is_empty());
+    }
 }
 
 #[test]

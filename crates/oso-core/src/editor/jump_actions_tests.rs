@@ -255,16 +255,16 @@ fn c_adds_a_cursor_at_the_target_and_the_primary_stays() {
 #[test]
 fn an_action_keeps_what_is_typed_of_a_label_and_another_takes_its_place() {
     let mut editor = editor("a1\na2\na3\n");
-    editor.set_jump_keys(crate::jump::Keys::new("xy").unwrap());
+    editor.set_jump_keys(crate::jump::Keys::new("xz").unwrap());
     assert!(editor.jump_begin(Kind::Char, false));
     editor.jump_add("a");
     editor.jump_show_labels();
-    // `x`, then `yx` and `yy`.
-    assert_eq!(editor.jump_choose('y'), Ok(Chose::Narrowed));
+    // `x`, then `zx` and `zz`.
+    assert_eq!(editor.jump_choose('z'), Ok(Chose::Narrowed));
     assert_eq!(editor.jump_choose('K'), Ok(Chose::Armed));
     assert_eq!(editor.jump_choose('W'), Ok(Chose::Armed));
     assert_eq!(line(&editor), "Jump: a  [copy line]");
-    assert_eq!(editor.jump_choose('y'), Ok(Chose::Jumped));
+    assert_eq!(editor.jump_choose('z'), Ok(Chose::Jumped));
     assert_eq!(text(&editor), "a1\na2\na3\n", "copied, not killed");
     assert_eq!(newest(&editor).as_deref(), Some("a3\n"));
 }
