@@ -24,7 +24,8 @@
   author, 2026-12-13, "Chromium's copy of `oso.app`"); a stand-in for the system's malloc zones
   before `dlopen` (the author, 2026-12-17, "Loading"); a script of oso's before 1Password's
   service worker, and the kept service workers deleted when it changes (the author, 2026-12-22,
-  "1Password's tabs")
+  "1Password's tabs"); a typed name is a host only under a top-level domain, from an embedded list
+  (the author, 2026-12-22, "Top-level domains" in B4a)
 - Date: 2026-11-30
 
 ## Context
@@ -1683,11 +1684,30 @@ Brave Search by default; the history's bounds below, never shown to agents.
   with `http://`, `https://` or `data:`, or is `about:blank`, is taken as it is; with no white
   space, a host, with a port and a path or not, opens over `https://`, or `http://` for
   `localhost`, `127.0.0.1` and `[::1]` (a host is four dotted numbers, or labels of letters,
-  digits and `-`, the last of two letters or more, or `xn--`); another scheme is refused, and
-  the echo area names it if it is at most 32 characters, in text agents do not read; anything
-  else goes to the search engine, its words encoded whole, letters, digits and `-._~` as they
+  digits and `-`, the last a top-level domain, as "Top-level domains" below says); another
+  scheme is refused, and the echo area names it if it is at most 32 characters, in text agents
+  do not read; anything else goes to the search engine, its words encoded whole, letters, digits and `-._~` as they
   are, a space as `+`, every other byte as `%XX`. The host checks the result against the page
   rule (`address::page_address`, which moved there from the commands) again before it opens it.
+- **Top-level domains** (the author, 2026-12-22; before, any last label of two letters or more, or
+  `xn--`, made a host, so `opencode.el` opened an address that does not exist). In either case of
+  letters, a name's last label is one of (`app::browser::tld`):
+  - the DNS root zone's, from IANA's `tlds-alpha-by-domain.txt`, embedded byte for byte. IANA
+    states no licence for it; `crates/oso/third-party.md` says so, and how to refresh it by hand.
+    oso never fetches it. A domain newer than the copy searches until then;
+  - those of IANA's "Special-Use Domain Names" registry (RFC 6761): `alt`, `example`, `invalid`,
+    `local`, `localhost`, `onion` and `test`;
+  - those private networks use, as RFC 6762's appendix G lists them: `corp`, `home`, `internal`
+    (which ICANN's board reserved for private use, resolution 2024.07.29.06), `intranet`, `lan`
+    and `private`. Neither these nor the special-use names are in the root zone; they are
+    addresses so that a private name is not sent to the search engine, and for that such a name
+    may also have `_` in it and a `.` at its end.
+
+  Any other name searches. `https://` in front opens it, and so does a port, which says that it is
+  an address: with one, the last label is any word, as before. A file's name whose ending is a
+  top-level domain, such as `main.rs`, still opens as an address. A top-level domain typed in
+  Unicode searches, as oso does not turn it into its `xn--` form; one under an ASCII top-level
+  domain, such as `例え.jp`, opens.
 - **`[browser] search`** in `config.toml`: an `https://` address of printable ASCII, at most 2048
   bytes, with `%s` once where the words go; Brave Search's by default. Read when an address
   opens.

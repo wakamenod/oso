@@ -74,6 +74,7 @@ mod start;
 mod submit;
 mod text;
 mod times;
+mod tld;
 mod version;
 mod visits;
 mod world;

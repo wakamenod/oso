@@ -42,6 +42,47 @@ fn a_host_opens_over_https_and_this_machine_over_http() {
 }
 
 #[test]
+fn a_name_is_a_host_only_under_a_top_level_domain_or_with_a_port() {
+    for typed in [
+        "Example.COM",
+        "main.rs",
+        "XN--R8JZ45G.XN--Q9JYB4C",
+        "printer.local",
+        "wiki.internal/start",
+        "app.test?x",
+        "app.localhost",
+        "nas.home.arpa",
+        "router.lan",
+        "my_nas.local",
+        "Printer.LOCAL./jobs",
+        "opencode.el:8080/a",
+        "例え.みんな:8080",
+    ] {
+        assert_eq!(made(typed), Ok(format!("https://{typed}")), "{typed}");
+    }
+    for (typed, words) in [
+        ("opencode.el", "opencode.el"),
+        ("Opencode.EL", "Opencode.EL"),
+        ("opencode.el/a", "opencode.el%2Fa"),
+        ("index.ts", "index.ts"),
+        ("snake_case.rs", "snake_case.rs"),
+        ("example.com.", "example.com."),
+        ("a.xn--nosuch", "a.xn--nosuch"),
+        (
+            "例え.みんな",
+            "%E4%BE%8B%E3%81%88.%E3%81%BF%E3%82%93%E3%81%AA",
+        ),
+    ] {
+        let address = format!("https://search.example/?q={words}");
+        assert_eq!(made(typed), Ok(address), "{typed}");
+    }
+    assert_eq!(
+        made("https://例え.みんな"),
+        Ok("https://例え.みんな".into())
+    );
+}
+
+#[test]
 fn words_and_what_is_no_host_go_to_the_search_engine_encoded_whole() {
     for (typed, address) in [
         ("rust lifetimes", "https://search.example/?q=rust+lifetimes"),
