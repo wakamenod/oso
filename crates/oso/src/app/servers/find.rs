@@ -1,13 +1,13 @@
-//! Finding a language server's program (ADR 0138, Which servers, A server inside the project
-//! and Windows), on the server's thread before each start, after the trust check: first the
-//! program a file under the root picks, when it is there, and nothing else (ADR 0138, as
-//! amended 2026-12-22); else the programs inside the project the entry names, each judged by
-//! its metadata alone; then an
+//! Finding a language server's program (ADR 0138, Which servers, A server inside the project and
+//! Windows), on the server's thread before each start, after the trust check: first the program a
+//! file under the root picks, when it is there, and nothing else (ADR 0138, as amended 2026-12-22);
+//! else the programs inside the project the entry names, each judged by its metadata alone; then an
 //! absolute path as it is, or a name on `PATH` without the project; then Cargo's or Go's `bin`
-//! directory, found from oso's own environment and home, never from the project. On Windows
-//! only an `.exe` starts. Then the programs the server runs itself, found on `PATH` the same
-//! way and named in its settings, and whether a file it takes its flags from is under the root
-//! (ADR 0192).
+//! directory, found from oso's own environment and home, never from the project. A command whose
+//! package, as its metadata tells, holds the same file gives way to the program the file picks, on
+//! `PATH`. On Windows only an `.exe` starts. Then the programs the server runs itself, found on
+//! `PATH` the same way and named in its settings, and whether a file it takes its flags from is
+//! under the root (ADR 0192).
 //!
 //! Must not depend on: the UI thread or the editor; this looks at the file system, reading no
 //! file's contents.
@@ -63,7 +63,44 @@ pub(super) fn program(
         Executable::from_path(name, Some(root)).or_else(|_| also_in(name, how.also_in, root))
     }?;
     only_exe(&found)?;
+    if let Some(there) = &how.when_there
+        && in_package(found.path(), there.in_package)
+    {
+        return instead(there, &found, root);
+    }
     Ok((found, args.iter().map(OsString::from).collect()))
+}
+
+/// Whether the program at `path`, its links followed, is `<package>/bin/<name>` with
+/// `<package>/<file>` there: an npm package's program, as npm and Homebrew install one. A
+/// program laid out otherwise, such as a version manager's shim, is not told.
+fn in_package(path: &Path, file: &str) -> bool {
+    let Ok(real) = fs::canonicalize(path) else {
+        return false;
+    };
+    real.parent()
+        .filter(|bin| bin.file_name().is_some_and(|name| name == "bin"))
+        .and_then(Path::parent)
+        .is_some_and(|package| fs::symlink_metadata(package.join(file)).is_ok())
+}
+
+/// The program `there` picks on `PATH` in place of `command`, whose package holds the file
+/// that says it cannot serve; or why there is none (ADR 0138, as amended 2026-12-22).
+fn instead(
+    there: &WhenThere,
+    command: &Executable,
+    root: &Path,
+) -> Result<(Executable, Vec<OsString>), String> {
+    let program = there.program;
+    let found = Executable::from_path(program, Some(root)).map_err(|_| {
+        format!(
+            "{} ({}), and {program} is not installed (looked on PATH)",
+            there.means_in_package,
+            command.path().display()
+        )
+    })?;
+    only_exe(&found)?;
+    Ok((found, there.args.iter().map(OsString::from).collect()))
 }
 
 /// The program `there` picks, its file being there: the project's, else the one on `PATH`, once
@@ -125,9 +162,9 @@ fn also_in(name: &str, also: AlsoIn, root: &Path) -> Result<Executable, String> 
 }
 
 /// The program `choice` names in the project's `node_modules/.bin`, if it may run: the link is
-/// followed, and where it leads is a regular file under the root, owned by this user, that no one else can change, nor any
-/// directory or link on the way. Never on Windows yet, where no owner or access list is read:
-/// npm's programs there are `.cmd` files anyway (ADR 0138, Windows).
+/// followed, and where it leads is a regular file under the root, owned by this user, that no one
+/// else can change, nor any directory or link on the way. Never on Windows yet, where no owner or
+/// access list is read: npm's programs there are `.cmd` files anyway (ADR 0138, Windows).
 fn in_project(choice: &InProject, root: &Path) -> Result<Executable, String> {
     let named = format!("node_modules/.bin/{}", choice.program);
     let not = |why: &str| format!("the project's {named} is not used: {why}");

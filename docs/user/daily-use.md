@@ -444,11 +444,12 @@ search-depth = 2          # how deep below each: 2 finds ~/src/work/app
 ## Language servers
 
 In a trusted project, visiting a file starts its language server for the project, if it is
-installed: rust-analyzer (found on `PATH` or in `~/.cargo/bin`), gopls (or in `~/go/bin`), the
+installed: rust-analyzer (found on `PATH` or in `~/.cargo/bin`), gopls (or in `~/go/bin`),
 typescript-language-server for a TypeScript before 7 (the project's in `node_modules`, or the
 one on `PATH`) or `tsc --lsp` for TypeScript 7 or a project with none (the project's, or the one
-on `PATH`), texlab, sourcekit-lsp, taplo, marksman, ruby-lsp, clangd for C and C++, and
-bash-language-server for shell scripts but zsh's. One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
+on `PATH`, unless that one is before 7, when typescript-language-server on `PATH` runs instead),
+texlab, sourcekit-lsp, taplo, marksman, ruby-lsp, clangd for C and C++, and bash-language-server
+for shell scripts but zsh's. One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
 installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
 runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
 installed. clangd reads the project's `compile_commands.json` (CMake writes one with

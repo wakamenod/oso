@@ -188,7 +188,9 @@ answers, and the steps are under [Steps](#steps).
   reads no file's contents and no setting of the project.
 - **The program must stay inside the root:** `node_modules/.bin`'s entries are links, so the link
   is followed, and where it leads must be a regular file under the root, owned by this user, that
-  no one else can change. Otherwise the next choice is tried, and `*LSP*` says why.
+  no one else can change. Otherwise the next choice is tried, and `*LSP*` says why. A
+  `tsserver.js` that fails a check leaves no choice: see "A TypeScript before 7 never runs `tsc
+  --lsp`, as amended".
 - **It is run by its absolute path** (`Executable::absolute`). A script's `#!/usr/bin/env node`
   finds `node` on the child's `PATH`, which leaves the project out as always.
 
@@ -924,7 +926,9 @@ gains `amended by 0138`.
 - oso gains a crate, and `oso-core` gains `diagnostic`, `window::jumps`, ADR 0118's enum,
   completion at point and six modes with no highlighting yet. The renderer gains a wavy underline and three faces in each theme.
 - The gutter gains a column in buffers a server follows, and `M-,` means another thing there.
-- In a trusted project with `node_modules`, the TypeScript server oso runs is the project's own.
+- In a trusted project with `node_modules`, the TypeScript server oso runs is the project's own:
+  as amended on 2026-12-22, a TypeScript before 7 gets typescript-language-server, the
+  project's or else the one on `PATH`, and never a `tsc`.
 - rust-analyzer indexes again after each restart of oso.
 - The server runs with the person's full rights until OS sandboxing comes, after M4.
 - Later steps: code actions and rename (steps 13 and 14). Follow-up, not in this ADR: format on
@@ -1340,6 +1344,9 @@ first (Q4); the six modes (Q5); and the gate returns the program with its argume
   (`node_modules/typescript/lib/tsserver.js` for `typescript-language-server`), the link
   leads to a regular file under the root, owned by this user, that neither group nor others
   can change. Otherwise the next choice is tried, and `*LSP*` says why. Only metadata is read.
+  (Since 2026-12-22, `needs` is gone: the entry's `WhenThere` picks typescript-language-server
+  while `tsserver.js` is there, as "A TypeScript before 7 never runs `tsc --lsp`, as amended"
+  says.)
 - **`oso-lsp`:** the gate returns `server::Found`: the program, its arguments, and lines for
   `*LSP*` on what it passed over. `Start::args` is gone, so a restart picks again, and a
   project's `node_modules` that came since is used. `State::NotStarted` is a server the gate
@@ -2420,10 +2427,25 @@ metadata alone as before:
   node_modules/.bin and on PATH)`.
 - **Otherwise** (TypeScript 7, the native compiler, which has no `tsserver.js`, or no
   `node_modules` at all), as before: the project's `node_modules/.bin/tsc --lsp --stdio`, then
-  `tsc --lsp --stdio` on `PATH`. A project with no TypeScript of its own keeps this order: what
-  version a `tsc` on `PATH` is cannot be told from the project's files.
+  `tsc --lsp --stdio` on `PATH`.
+- **A `tsc` on `PATH` before 7 gives way too,** as the author chose, 2026-12-22. npm and
+  Homebrew install one as `typescript/bin/tsc` behind a link: when the `tsc` found on `PATH`,
+  its links followed, is `<package>/bin/tsc` and `<package>/lib/tsserver.js` is there, it is
+  before 7, and `typescript-language-server --stdio` on `PATH` runs in its place. With none, no
+  server starts, and the line says so: `the tsc on PATH is TypeScript older than 7, which has
+  no --lsp (/opt/homebrew/bin/tsc), and typescript-language-server is not installed (looked on
+  PATH)`. Only metadata outside the project is read, of the program `PATH` gives. A `tsc` laid
+  out otherwise, such as a version manager's shim or a native program, cannot be told, and runs
+  as before.
 - A `command` of the person's replaces all of this, as it replaced the choices before.
-- No server runs for a TypeScript before 7 on Windows yet, as no program inside the project does.
+- No server runs for a TypeScript before 7 on Windows yet, as no program inside the project
+  does, not even typescript-language-server on `PATH`: npm installs it there as a `.cmd`, which
+  oso never starts as a server, and it would read the project's `tsserver.js`, which cannot be
+  judged there, as no owner or access list is read on Windows.
 
 Built in `config/lsp/builtin.rs` (`WhenThere`, the entry's new field, in place of `InProject`'s
-`needs`) and `app/servers/find.rs`, tested in `find/tests.rs`.
+`needs`) and `app/servers/find.rs`, tested in `find/tests.rs` (a `tsc` on `PATH` is one at an
+absolute path there, as no test may set `PATH`). End to end, `lsp.rs`: a project with
+`tsserver.js` runs its typescript-language-server with `--stdio` and never its `tsc`; one with
+TypeScript 7's layout runs its `tsc` with `--lsp --stdio`; and one whose `tsserver.js` others
+can change starts nothing, and `*LSP*` says why.
