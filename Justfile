@@ -636,10 +636,11 @@ run-release *args:
 # Verify
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-# Type-check only (faster than a full build), with and without dev features
+# Only what lint cannot see: without --all-targets, no dev-dependency's features are on, so a
+# feature that a crate's own dependencies lack shows here. Clippy checks all the rest.
+# Type-check as a build without tests does (faster than a full build)
 check:
     cargo check --locked --workspace
-    cargo check --locked --workspace --all-targets --all-features
 
 # Lint with Clippy (warnings treated as errors), with and without dev features
 lint:
@@ -717,23 +718,30 @@ snapshots-pending:
 # temporary files, the one-command release runs against stand-in ssh, sudo, caffeinate, gh and
 # just and a temporary repository, the nightly CEF job runs against a stand-in host and loads
 # nothing into launchd, and the CEF lists' tests and a self-built CEF's choice fetch nothing
+# Eight at once: each says only that it passed, or was skipped, and what a failed one printed
+# comes last.
 # Test the bundle's signing, check and smoke run, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists and the nightly CEF job, a self-built CEF's choice, the pre-commit hook's match for git commit and its check of the work tree, the check of WindowServer's Mach ports, and the page scripts' objects
 script-tests: page-scripts
-    bash .claude/hooks/git-commit-test.sh
-    bash .claude/hooks/pre-commit-test.sh
-    sh .github/scripts/window-server-ports-test.sh
-    bash packaging/macos/app-bundle-test.sh
-    bash packaging/macos/browser-bundle-test.sh
-    python3 -I -B -m unittest discover -s packaging/cef
-    python3 -I -B -m unittest discover -s crates/oso-browser/tools
-    bash packaging/macos/developer-id-test.sh
-    bash packaging/macos/kept-host-test.sh
-    bash packaging/macos/dist-build-test.sh
-    bash packaging/macos/dist-install-test.sh
-    bash packaging/macos/dist-publish-test.sh
-    bash packaging/macos/dist-release-test.sh
-    bash packaging/cef/nightly/nightly-test.sh
-    bash packaging/macos/dist-setup-test.sh
+    @dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; \
+    printf '%s\n' \
+        'bash .claude/hooks/git-commit-test.sh' \
+        'bash .claude/hooks/pre-commit-test.sh' \
+        'sh .github/scripts/window-server-ports-test.sh' \
+        'bash packaging/macos/app-bundle-test.sh' \
+        'bash packaging/macos/browser-bundle-test.sh' \
+        'python3 -I -B -m unittest discover -s packaging/cef' \
+        'python3 -I -B -m unittest discover -s crates/oso-browser/tools' \
+        'bash packaging/macos/developer-id-test.sh' \
+        'bash packaging/macos/kept-host-test.sh' \
+        'bash packaging/macos/dist-build-test.sh' \
+        'bash packaging/macos/dist-install-test.sh' \
+        'bash packaging/macos/dist-publish-test.sh' \
+        'bash packaging/macos/dist-release-test.sh' \
+        'bash packaging/cef/nightly/nightly-test.sh' \
+        'bash packaging/macos/dist-setup-test.sh' \
+        | DIR="$dir" xargs -P 8 -I{} sh -c 'if sh -c "$1" >"$DIR/$$" 2>&1; \
+            then echo "ok: $1"; sed -n "/^skip /p" "$DIR/$$"; rm "$DIR/$$"; else echo "FAILED: $1" >>"$DIR/$$"; exit 1; fi' _ {} \
+        || { cat "$dir"/*; exit 1; }
 
 # The scripts oso runs in a page (crates/oso-browser/src/scripts) are text to Rust, so no build
 # reads them. node evaluates each one, in an empty context, and checks that its object has the
@@ -755,8 +763,15 @@ snapshots:
 
 # prune-target repeats the builds of check, lint and test: keep it in step.
 
-# Run check, lint, fmt-check, script-tests and test in sequence (equivalent to CI)
-ci: check lint fmt-check script-tests test
+# Run check and lint, then fmt-check, script-tests and test at once (equivalent to CI)
+ci: check lint ci-tests
+
+# At once, as the first two take a few cores at most and end long before the tests. `just`
+# starts them, not a shell's `&`, whose children ignore SIGINT, which a test needs. A failure's
+# output may be far above the end; the last line names its recipe.
+[parallel]
+[private]
+ci-tests: fmt-check script-tests test
 
 # The commit hook runs this in place of `ci` when only docs/**/*.md is staged, as
 # .claude/hooks/docs-only.sh decides (ADR 0342). A new check in `ci` that reads docs/ goes
@@ -1689,7 +1704,6 @@ prune-target *args:
             done >> "$tmp/own"
     }
     units check -q --locked --workspace --message-format=json
-    units check -q --locked --workspace --all-targets --all-features --message-format=json
     units clippy -q --locked --workspace --all-targets --message-format=json -- -D warnings
     units clippy -q --locked --workspace --all-targets --all-features --message-format=json -- -D warnings
     units test -q --locked --workspace --no-run --message-format=json

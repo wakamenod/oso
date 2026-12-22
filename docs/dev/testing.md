@@ -721,7 +721,7 @@ On pull requests:
 
 On pushes to `main`, in `ci.yml`, and on a branch when started by hand:
 
-- `just ci` on Linux, macOS and Windows. `check`, `lint` and `test` cover the dev features
+- `just ci` on Linux, macOS and Windows. `lint` and `test` cover the dev features
   too (`--all-features`). On macOS it also runs `just release-safety`, as below, and
   `just public-api-macos-check` for `oso-platform`'s macOS API, with the native window
   layer ([ADR 0070](adr/0070-windowing-and-input-without-winit.md)), and `oso-browser`'s, whose

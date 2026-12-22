@@ -68,6 +68,10 @@ release check works. A named pipe on Windows needs `windows-sys` and
 - `just check`, `lint` and `test` run both without features and with
   `--all-features`, so dev code is linted and tested, and so is the code
   that ships.
+  - Exception (2026-12-23): `just check` runs only without features, and
+    without `--all-targets`. `just lint` covers all that its run with
+    `--all-features` did. The run that is left sees what no Clippy run
+    does: a feature that a crate gets only from its dev-dependencies.
   - Exception (2026-12-05): `just test`'s `--all-features` run leaves out
     `oso-core` and `oso-syntax`. Neither they nor anything they depend on
     has a feature, so both runs build the very same test binaries, with
