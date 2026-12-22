@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::Read as _;
+use std::io::{self, Read as _, Write as _};
 use std::path::Path;
 
 use serde_json::Value;
@@ -24,6 +24,13 @@ const MOST_PATH: usize = 256;
 /// The most permissions read, and the most characters of each told.
 const MOST_PERMISSIONS: usize = 4096;
 const MOST_PERMISSION: usize = 128;
+
+/// Beside a service worker ([`Manifest::run_first`]): oso's script, the extension's own worker,
+/// and the entry that loads both until it takes the worker's name, with its text.
+const FIRST: &str = "oso-first.js";
+const THEIRS: &str = "oso-theirs.js";
+const ENTRY: &str = "oso-entry.js";
+const ENTRY_TEXT: &str = "import \"./oso-first.js\";\nimport \"./oso-theirs.js\";\n";
 
 /// A manifest, read.
 #[derive(Debug)]
@@ -232,6 +239,32 @@ impl Manifest {
         }
     }
 
+    /// Has its service worker run `script`, oso's own, before its own code: that file, as it is,
+    /// is renamed beside itself, and its name taken by an entry that loads `script`, then it. The
+    /// worker keeps its path, as Chromium keeps an extension's worker by the extension's version:
+    /// one registered under another path would not start.
+    ///
+    /// # Errors
+    ///
+    /// Why it could not, in words for the person; the worker is then as it was.
+    pub(super) fn run_first(&self, dir: &Path, script: &str) -> Result<(), String> {
+        let worker = (self.0.get("background"))
+            .filter(|background| background.get("type").and_then(Value::as_str) == Some("module"))
+            .and_then(|background| plain_path(background.get("service_worker")?.as_str()?))
+            .ok_or("its manifest names no service worker that is a module")?;
+        let worker = dir.join(worker);
+        let written = (|| {
+            for (name, text) in [(FIRST, script), (ENTRY, ENTRY_TEXT)] {
+                fs::File::create_new(worker.with_file_name(name))?.write_all(text.as_bytes())?;
+            }
+            // A hard link fails where the name is taken, as a rename would not; the entry's
+            // rename then takes the worker's name in one step, so it is never missing.
+            fs::hard_link(&worker, worker.with_file_name(THEIRS))?;
+            fs::rename(worker.with_file_name(ENTRY), &worker)
+        })();
+        written.map_err(|e: io::Error| format!("oso's script could not be put before it: {e}"))
+    }
+
     /// Writes it to `manifest.json` in `dir` with `key` (base64), in place of the file there.
     ///
     /// # Errors
@@ -436,5 +469,54 @@ mod tests {
         assert!(Manifest::read(dir).is_err());
         fs::write(dir.join("manifest.json"), "{").unwrap();
         assert!(Manifest::read(dir).is_err());
+    }
+
+    #[test]
+    fn a_script_of_oso_s_runs_before_a_module_worker_which_keeps_its_path() {
+        let manifest = r#"{"background": {"service_worker": "background/b.js", "type": "module"}}"#;
+        let scratch = dir(manifest);
+        let beside = |name: &str| scratch.path().join("background").join(name);
+        fs::create_dir(scratch.path().join("background")).unwrap();
+        fs::write(beside("b.js"), "theirs();").unwrap();
+        let read = Manifest::read(scratch.path()).unwrap();
+        read.run_first(scratch.path(), "first();").unwrap();
+        let text = |name: &str| fs::read_to_string(beside(name)).unwrap();
+        assert_eq!(
+            text("b.js"),
+            "import \"./oso-first.js\";\nimport \"./oso-theirs.js\";\n"
+        );
+        assert_eq!(text("oso-first.js"), "first();");
+        assert_eq!(text("oso-theirs.js"), "theirs();");
+        assert_eq!(
+            fs::read_dir(scratch.path().join("background"))
+                .unwrap()
+                .count(),
+            3
+        );
+    }
+
+    #[test]
+    fn a_worker_oso_cannot_put_a_script_before_is_left_as_it_is() {
+        for background in [
+            r#"{"service_worker": "b.js"}"#,
+            r#"{"service_worker": "../b.js", "type": "module"}"#,
+            r#"{"service_worker": "gone.js", "type": "module"}"#,
+            r#"{"scripts": ["b.js"], "type": "module"}"#,
+        ] {
+            let scratch = dir(&format!(r#"{{"background": {background}}}"#));
+            let read = Manifest::read(scratch.path()).unwrap();
+            assert!(read.run_first(scratch.path(), "").is_err(), "{background}");
+        }
+        // Files of the extension's own with oso's names are not written over.
+        for name in ["oso-first.js", "oso-theirs.js", "oso-entry.js"] {
+            let scratch = dir(r#"{"background": {"service_worker": "b.js", "type": "module"}}"#);
+            fs::write(scratch.path().join("b.js"), "worker").unwrap();
+            fs::write(scratch.path().join(name), "taken").unwrap();
+            let read = Manifest::read(scratch.path()).unwrap();
+            assert!(read.run_first(scratch.path(), "").is_err());
+            let text = |name: &str| fs::read_to_string(scratch.path().join(name)).unwrap();
+            assert_eq!(text("b.js"), "worker");
+            assert_eq!(text(name), "taken");
+        }
     }
 }

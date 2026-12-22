@@ -2472,6 +2472,12 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   its manifest and from uBlock Origin Lite's `rulesets/ruleset-details.json`, both read with a
   bound and as JSON. It does so only when both files are as expected; otherwise it changes
   neither, so the extension never gets fewer filters than it asks for (B5c).
+  In 1Password's unpacked copy a script of oso's runs before its service worker (ADR 0206,
+  "1Password's tabs"). It gives the worker the tabs Alloy does not list, so that open pages hear
+  of an unlock: it keeps tab IDs in memory, asks a page only whether it is visible, and reads
+  and logs no address or content. 1Password's own files run unchanged. When that script changes,
+  oso deletes the service workers the profile keeps, every site's among them, before CEF starts;
+  cookies and sites' other storage are not touched.
 - **The person's own extensions**
   ([ADR 0311](adr/0311-the-persons-own-extension-signed-with-their-key.md)): beside the pinned
   ones, at most 4 that `[[browser.own_extensions]]` names, each by an ID and a `.crx` path,

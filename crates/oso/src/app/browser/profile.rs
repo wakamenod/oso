@@ -22,6 +22,9 @@
 //!   from each directory's own descriptor, following no link and never into another file system;
 //!   a link or a file at that name is left, and a tree that cannot be deleted whole keeps the
 //!   browser off, as does one of [`RECORDS`].
+//! - [`WORKER_TREES`] in `Default/Service Worker` are deleted the same way, but only when the
+//!   script oso has an extension's worker run first is not the one [`WORKER_MARK`] holds, which
+//!   is then written; one that cannot be is said, and the browser starts.
 
 use std::ffi::OsStr;
 use std::io;
@@ -66,6 +69,14 @@ const RECORDS: [&str; 6] = [
 /// database (leveldb_proto's), whose download records keep each download's addresses, the page's
 /// among them, after it ended (ADR 0206, "Chromium's own records"). oso reads nothing of it.
 const RECORD_TREES: [&str; 1] = ["shared_proto_db"];
+
+/// What Chromium keeps of the service workers registered, in the profile's `Default/Service
+/// Worker`: every site's and extension's registration, and their scripts. The caches the workers
+/// made, beside them in `CacheStorage`, stay.
+const WORKER_TREES: [&str; 2] = ["Database", "ScriptCache"];
+
+/// The profile's file that holds the script [`forget_workers`] last made way for.
+const WORKER_MARK: &str = "oso-worker-script";
 
 /// Refuses a profile whose `Local State` turns on Chromium's experiments, or cannot be read.
 pub(super) fn no_experiments(profile: &Path) -> Result<(), String> {
@@ -198,6 +209,55 @@ pub(super) fn forget_records(profile: &Path) -> Result<(), String> {
     } else {
         Err(refused(left.join(", ")))
     }
+}
+
+/// Deletes [`WORKER_TREES`] in the profile's `Default` directory, each only if it is a directory
+/// not reached through a link.
+fn forget_trees(default: &Path) -> io::Result<()> {
+    let none = |name: &str| io::Error::other(format!("{name} is no directory"));
+    let workers = match Directory::open(default)?.open_directory(OsStr::new("Service Worker")) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        opened => opened?.ok_or_else(|| none("Service Worker"))?,
+    };
+    for tree in WORKER_TREES {
+        let name = OsStr::new(tree);
+        let kind = match workers.kind_of(name) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            kind => kind?,
+        };
+        if kind != EntryKind::Directory {
+            return Err(none(tree));
+        }
+        workers.remove_tree(name, &|| false, &mut || {})?;
+    }
+    Ok(())
+}
+
+/// Deletes [`WORKER_TREES`] if `script`, which oso has an extension's service worker run first,
+/// is not the one [`WORKER_MARK`] says this profile took up, so that Chromium registers that
+/// worker afresh from its files (ADR 0206, "1Password's tabs"); then marks it. A tree that is no
+/// directory, or is reached through a link, is left, and nothing is marked, so that the next
+/// start tries again.
+pub(super) fn forget_workers(profile: &Path, script: &str) -> Result<(), String> {
+    let failed = |e: io::Error| {
+        format!("the browser may still run an extension's worker without oso's change: {e}")
+    };
+    // One that cannot be read is as good as none: the workers go, and it is written anew.
+    let marked = crate::sessions::record::read_file(profile, WORKER_MARK, MOST_READ);
+    if matches!(&marked, Ok(Some(bytes)) if bytes == script.as_bytes()) {
+        return Ok(());
+    }
+    if let Some(default) = PrivateDir::existing(profile.join("Default")).map_err(failed)? {
+        forget_trees(default.path()).map_err(failed)?;
+    }
+    let directory = PrivateDir::open(profile).map_err(failed)?;
+    crate::sessions::record::replace_file(
+        &directory,
+        WORKER_MARK,
+        &format!("{WORKER_MARK}.part"),
+        script,
+    )
+    .map_err(failed)
 }
 
 #[cfg(test)]
@@ -347,6 +407,60 @@ mod tests {
         assert!(tree.exists());
         fs::remove_file(&tree).unwrap();
         assert_eq!(super::forget_records(&profile), Ok(()));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_workers_go_once_for_each_script_and_nothing_else_does() {
+        use std::fs;
+        use std::os::unix::fs::symlink;
+
+        let dir = fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(format!("oso-profile-workers-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir(&dir).unwrap();
+        let profile = dir.join("profile");
+        let forget = |script| super::forget_workers(&profile, script);
+        oso_platform::privacy::PrivateDir::open(profile.join("Default")).unwrap();
+        let default = profile.join("Default");
+        let workers = default.join("Service Worker");
+        let fill = || {
+            for name in ["Database", "ScriptCache", "CacheStorage"] {
+                fs::create_dir_all(workers.join(name)).unwrap();
+                fs::write(workers.join(name).join("x"), "x").unwrap();
+            }
+        };
+        // A profile with no workers yet is marked, and keeps those it then gets.
+        assert_eq!(forget("one"), Ok(()));
+        fill();
+        fs::write(default.join("Cookies"), "x").unwrap();
+        assert_eq!(forget("one"), Ok(()));
+        assert!(workers.join("Database/x").exists());
+        assert_eq!(forget("two"), Ok(()));
+        for gone in ["Database", "ScriptCache"] {
+            assert!(!workers.join(gone).exists(), "{gone}");
+        }
+        assert!(workers.join("CacheStorage/x").exists() && default.join("Cookies").exists());
+        fill();
+        assert_eq!(forget("two"), Ok(()));
+        assert!(workers.join("ScriptCache/x").exists());
+        // Links are left, and what they lead to; the next start tries again.
+        let outside = dir.join("outside");
+        fs::rename(&workers, &outside).unwrap();
+        symlink(&outside, &workers).unwrap();
+        assert!(forget("three").is_err());
+        assert!(outside.join("Database/x").exists());
+        fs::remove_file(&workers).unwrap();
+        fs::create_dir(&workers).unwrap();
+        symlink(outside.join("Database"), workers.join("Database")).unwrap();
+        assert!(forget("three").is_err());
+        assert!(outside.join("Database/x").exists());
+        fs::remove_file(workers.join("Database")).unwrap();
+        fill();
+        assert_eq!(forget("three"), Ok(()));
+        assert!(!workers.join("Database").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 }

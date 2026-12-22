@@ -22,6 +22,7 @@ fn loaded(title: &str, source: Source) -> Loaded {
         dir: PathBuf::from("/x"),
         pages: Vec::new(),
         source,
+        first: None,
     }
 }
 

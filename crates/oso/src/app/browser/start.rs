@@ -229,6 +229,10 @@ fn find_and_load(
     let (framework, (mut extensions, prepared_in)) =
         load_beside_extensions(&framework, &browser, wanted, probe);
     extensions.said.extend(hosts_said);
+    let first = extensions.loaded.iter().find_map(|loaded| loaded.first);
+    if let Some(Err(why)) = first.map(|script| super::profile::forget_workers(&profile, script)) {
+        extensions.said.push(why);
+    }
     let framework = match framework {
         Ok(framework) => framework,
         Err(e) => {

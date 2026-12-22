@@ -20,10 +20,15 @@ use super::crx::{Publishers, Verified};
 use super::manifest::{Manifest, Page, base64};
 use super::own::{self, Own};
 use super::store::{Run, Runs, Store};
-use super::{EXTENSIONS, Extension, PUBLISHER, Probe, Version, crx, rulesets, unpack, wanted};
+use super::{
+    EXTENSIONS, Extension, ONE_PASSWORD, PUBLISHER, Probe, Version, crx, rulesets, unpack, wanted,
+};
 
 /// How many kept packages of an extension are tried, newest first.
 const MOST_TRIED: usize = 2;
+/// What 1Password's service worker runs first, so that it finds the open pages to tell them it
+/// was unlocked (ADR 0206, "1Password's tabs").
+const ONE_PASSWORD_TABS: &str = include_str!("one_password_tabs.js");
 
 /// What one start of CEF loads.
 #[derive(Debug, Default)]
@@ -51,6 +56,10 @@ pub struct Loaded {
     pub pages: Vec<Page>,
     /// Where its package came from.
     pub source: Source,
+    /// The script of oso's that its service worker runs first, if it has one. Chromium keeps
+    /// the worker it registered until the extension's version changes, so a profile takes up a
+    /// changed script only once what it keeps is gone.
+    pub first: Option<&'static str>,
 }
 
 /// Where a loaded extension's package came from.
@@ -258,7 +267,7 @@ fn one(
     }
     for version in versions.iter().take(MOST_TRIED) {
         let package = store.package(extension, version);
-        match unpacked(&package, run, extension, version, publishers) {
+        match unpacked(&package, run, extension, version, publishers, &mut said) {
             Ok(loaded) => return (said, Some(loaded)),
             Err(why) => said.push(format!(
                 "{} {version} was not loaded: {why}",
@@ -306,6 +315,7 @@ fn own_unpacked(reading: impl Read, run: &Path, own: &Own) -> Result<Loaded, Str
                 sha256: verified.sha256,
                 reach,
             },
+            first: None,
         })
     })
 }
@@ -318,6 +328,7 @@ fn unpacked(
     extension: &Extension,
     version: &Version,
     publishers: &[[u8; 32]],
+    said: &mut Vec<String>,
 ) -> Result<Loaded, String> {
     let reading =
         fs::File::open(package).map_err(|e| format!("the package could not be read: {e}"))?;
@@ -337,6 +348,16 @@ fn unpacked(
             let pages = manifest.pages();
             manifest.confine_hosts();
             rulesets::leave_out_disabled(dir, &mut manifest);
+            let mut first = (extension.name == ONE_PASSWORD).then_some(ONE_PASSWORD_TABS);
+            if let Some(script) = first
+                && let Err(why) = manifest.run_first(dir, script)
+            {
+                said.push(format!(
+                    "a page opened before {} is unlocked may show it locked until reloaded: {why}",
+                    extension.title
+                ));
+                first = None;
+            }
             manifest.write_with_key(dir, &base64(&verified.developer_key))?;
             Ok(Loaded {
                 title: extension.title.to_owned(),
@@ -345,6 +366,7 @@ fn unpacked(
                 dir: dir.to_owned(),
                 pages,
                 source: Source::Pinned,
+                first,
             })
         },
     )

@@ -99,6 +99,7 @@ pub fn oso_browser::extensions::Fetched::fmt(&self, &mut core::fmt::Formatter<'_
 impl core::marker::StructuralPartialEq for oso_browser::extensions::Fetched
 pub struct oso_browser::extensions::Loaded
 pub oso_browser::extensions::Loaded::dir: std::path::PathBuf
+pub oso_browser::extensions::Loaded::first: core::option::Option<&'static str>
 pub oso_browser::extensions::Loaded::id: alloc::string::String
 pub oso_browser::extensions::Loaded::pages: alloc::vec::Vec<oso_browser::extensions::Page>
 pub oso_browser::extensions::Loaded::source: oso_browser::extensions::Source
