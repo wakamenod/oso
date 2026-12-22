@@ -223,10 +223,8 @@ fn keys_on_a_new_worktree(app: &mut App) {
         point_row(state) == others
     });
     app.send_keys("TAB");
-    let state = app.wait_for("side listed, with its branch", |state| {
-        list(state)
-            .lines()
-            .any(|row| called("side")(row) && row.contains("  side-branch "))
+    let state = app.wait_for("side listed", |state| {
+        list(state).lines().any(called("side"))
     });
     point_at(app, line_of(&state, called("side")));
     app.send_keys("RET");

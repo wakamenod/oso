@@ -144,11 +144,15 @@ fn goto_source(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 
 /// The paths `source`'s file may be at, in order: under the diff's directory, then under the
 /// root, each with git's `a/` or `b/` dropped, then as written, then with its first directory
-/// dropped (`-p1`). An absolute path is the only one (the author's choice, ADR 0334).
+/// dropped (`-p1`). An absolute path is the only one: ADR 0334 looks for it as written and nowhere
+/// else (the author's choice).
 fn candidates(source: &Source, directory: &Path, root: Option<&Path>) -> Vec<PathBuf> {
     let written = Path::new(&source.path);
-    if written.is_absolute() {
-        return vec![written.to_path_buf()];
+    // By its root, not `is_absolute`: on Windows `/abs/x.c` names no drive, so it is not absolute
+    // there, and would be looked for under `directory` too. The join gives it `directory`'s drive,
+    // and leaves a path with its own drive, or any on Unix, as written.
+    if written.has_root() {
+        return vec![directory.join(written)];
     }
     let git = match source.side {
         Side::Old => source.path.strip_prefix("a/"),
@@ -178,7 +182,7 @@ fn candidates(source: &Source, directory: &Path, root: Option<&Path>) -> Vec<Pat
 /// What the echo area says when no candidate is there.
 fn missing(source: &Source, directory: &Path, root: Option<&Path>) -> String {
     let path = &source.path;
-    if Path::new(path).is_absolute() {
+    if Path::new(path).has_root() {
         return format!("No file {path}");
     }
     match root.filter(|root| *root != directory) {
