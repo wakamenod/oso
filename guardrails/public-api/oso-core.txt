@@ -2701,6 +2701,8 @@ impl core::marker::StructuralPartialEq for oso_core::editor::JejejeRequest
 pub enum oso_core::editor::JumpActionError
 pub oso_core::editor::JumpActionError::Cursor(oso_core::editor::CursorError)
 pub oso_core::editor::JumpActionError::Edit(oso_core::buffer::EditError)
+pub oso_core::editor::JumpActionError::Expression(oso_core::sexp::ScanError)
+pub oso_core::editor::JumpActionError::NoExpression
 pub oso_core::editor::JumpActionError::Yank(oso_core::editor::YankError)
 impl core::clone::Clone for oso_core::editor::JumpActionError
 pub fn oso_core::editor::JumpActionError::clone(&self) -> oso_core::editor::JumpActionError

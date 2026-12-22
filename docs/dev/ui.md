@@ -1736,7 +1736,9 @@ As consult-yank-pop ([ADR 0091](adr/0091-multiple-cursor-keys-and-m-y.md)):
 - At the labels, an action's key acts on the label typed next instead of going there, as avy's
   dispatch keys: `SPC` sets the region from the cursor to it; `W` copies its whole line and `K`
   kills it, and the cursor stays; `Y` copies it and `T` kills it, and each yanks it at every
-  cursor as `C-u C-y` does; `c` adds a cursor there, and the primary stays. What is typed of a
+  cursor as `C-u C-y` does; `w`, `k`, `y` and `t` do the same with the expression there, as
+  `forward-sexp` finds it, or say `No expression there` where none starts on that line; `c` adds
+  a cursor there, and the primary stays. What is typed of a
   label stays, another action's key takes the place of the first, and the echo row shows the one
   armed: `Jump to a line  [kill line]`. While a string is read, these keys are characters of it.
   An action is one undo step in each buffer it changes; in a read-only buffer it says so and does

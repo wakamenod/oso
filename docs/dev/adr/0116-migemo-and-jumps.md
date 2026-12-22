@@ -1,6 +1,7 @@
 # 0116. Migemo: romaji search for Japanese text, and jumps by label
 
-- Status: Accepted; "The input method in isearch, as amended" (2026-11-25)
+- Status: Accepted; "The input method in isearch, as amended" (2026-11-25); "Actions on an
+  expression, as amended" (2026-12-22)
 - Date: 2026-11-12
 
 ## Context
@@ -1039,3 +1040,41 @@ method is off while isearch reads keys", and "The IME is off while isearch is on
 become: off until a Japanese input mode is chosen in the search
 ([ADR 0158](0158-japanese-in-prompts-and-review-drafts.md), "Isearch takes Japanese, as amended").
 What is committed is a literal; migemo still reads romaji alone. A jump keeps it off.
+
+## Actions on an expression, as amended
+
+Amended on 2026-12-22. The author, 2026-12-22, chose Q18's option (c): the actions gain `w`, `k`,
+`y` and `t` beside `W`, `K`, `Y` and `T`. Q18 left them to wait for structural motions, which
+[ADR 0190](0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md) has since built.
+
+| Key | Action |
+|---|---|
+| `w` | Copies the expression at the target, and stays |
+| `k` | Kills the expression at the target, and stays |
+| `y` | Copies the expression at the target and yanks it at the cursor |
+| `t` | Kills the expression at the target and yanks it at the cursor |
+
+- **The expression** runs from the target to where `forward-sexp` stops from there, read with the
+  buffer's mode and highlights and within a command's budget: a word, a symbol, or a bracketed or
+  quoted group whole. A target inside a word gives the rest of the word, and punctuation before an
+  expression, as in `&x`, goes with it.
+- **Blanks before it are passed, not taken,** so `M-g f` at an indented line takes the line's first
+  expression and leaves the indent.
+- **Where no expression starts on the target's line,** as at its end, on a blank line, or before
+  only punctuation or a comment, the action is refused with `No expression there`. `forward-sexp`
+  would go on to a later line, and a kill there would take text far from the label. At a closing
+  bracket, at a bracket with no match and past the budget, it is refused with `forward-sexp`'s own
+  message. A refusal changes no text, cursor, kill ring or clipboard.
+- **All else is as the line versions have it** ("As built (step 6)"), as both run the same code:
+  one undo step in each buffer, an entry of its own in the ring and on the clipboard, a yank as
+  `C-u C-y` at every cursor, secrets, read-only buffers, `kill::MAX_YANK`, other windows and
+  `avy-isearch`. The echo row says `copy expression`, `kill expression`, `yank expression` or
+  `move expression`.
+- **Two differences from avy** (the author, 2026-12-22). `k` and `t` leave the blanks around what
+  they kill, where avy's `avy-action-kill-stay` and `avy-action-teleport` run `just-one-space`,
+  which would leave `f( )` of `f(x)`. At `avy-goto-line`'s labels they take the expression, where
+  avy's actions take the text to the line's end: `W`, `K`, `Y` and `T` take lines already.
+- **`[jump] keys` refuses `w`, `k`, `y` and `t` too,** with the message it has for an action's key,
+  and the default keys then serve. The default keys hold none of them.
+- **The API:** `JumpActionError` gains `NoExpression` and `Expression(ScanError)`. Reading the
+  expression is `sexp::sexp_at`, crate-private. No command, dependency or layer changes.

@@ -37,10 +37,9 @@ pub const MAX_STRING: usize = 64;
 
 /// The keys of the actions on a target (ADR 0116 step 6) that a label could take, which no
 /// label may use. The other, `SPC`, is no printable key.
-const ACTION_KEYS: &str = "WKYTc";
+const ACTION_KEYS: &str = "WKYTwkytc";
 
-/// The label keys when `[jump] keys` gives none: the home row without `k`, which an action
-/// may take.
+/// The label keys when `[jump] keys` gives none: the home row without `k`, an action's key.
 const DEFAULT_KEYS: &str = "asdfghjl";
 
 /// What a jump labels, by the command that began it.
@@ -71,16 +70,25 @@ pub enum Stage {
 pub(crate) enum Action {
     /// `SPC`: sets the region from the cursor to the target.
     Mark,
-    /// `W`: copies the target's whole line, and stays.
-    Copy,
-    /// `K`: kills the target's whole line, and stays.
-    Kill,
-    /// `Y`: copies the target's whole line and yanks it at the cursor.
-    Yank,
-    /// `T`: kills the target's whole line and yanks it at the cursor.
-    Move,
+    /// `W` and `w`: copies what is at the target, and stays.
+    Copy(Unit),
+    /// `K` and `k`: kills what is at the target, and stays.
+    Kill(Unit),
+    /// `Y` and `y`: copies what is at the target and yanks it at the cursor.
+    Yank(Unit),
+    /// `T` and `t`: kills what is at the target and yanks it at the cursor.
+    Move(Unit),
     /// `c`: adds a cursor at the target.
     Cursor,
+}
+
+/// How much text at the target an action takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Unit {
+    /// The target's whole line: an uppercase key's.
+    Line,
+    /// The expression at the target, as `forward-sexp` finds it: a lowercase key's.
+    Expression,
 }
 
 impl Action {
@@ -88,10 +96,14 @@ impl Action {
     pub(crate) fn of_key(key: char) -> Option<Self> {
         Some(match key {
             ' ' => Self::Mark,
-            'W' => Self::Copy,
-            'K' => Self::Kill,
-            'Y' => Self::Yank,
-            'T' => Self::Move,
+            'W' => Self::Copy(Unit::Line),
+            'K' => Self::Kill(Unit::Line),
+            'Y' => Self::Yank(Unit::Line),
+            'T' => Self::Move(Unit::Line),
+            'w' => Self::Copy(Unit::Expression),
+            'k' => Self::Kill(Unit::Expression),
+            'y' => Self::Yank(Unit::Expression),
+            't' => Self::Move(Unit::Expression),
             'c' => Self::Cursor,
             _ => return None,
         })
@@ -101,22 +113,26 @@ impl Action {
     fn name(self) -> &'static str {
         match self {
             Self::Mark => "mark",
-            Self::Copy => "copy line",
-            Self::Kill => "kill line",
-            Self::Yank => "yank line",
-            Self::Move => "move line",
+            Self::Copy(Unit::Line) => "copy line",
+            Self::Kill(Unit::Line) => "kill line",
+            Self::Yank(Unit::Line) => "yank line",
+            Self::Move(Unit::Line) => "move line",
+            Self::Copy(Unit::Expression) => "copy expression",
+            Self::Kill(Unit::Expression) => "kill expression",
+            Self::Yank(Unit::Expression) => "yank expression",
+            Self::Move(Unit::Expression) => "move expression",
             Self::Cursor => "add cursor",
         }
     }
 
-    /// Whether it deletes the target's line.
+    /// Whether it deletes what it takes at the target.
     pub(crate) fn kills(self) -> bool {
-        matches!(self, Self::Kill | Self::Move)
+        matches!(self, Self::Kill(_) | Self::Move(_))
     }
 
-    /// Whether it yanks the target's line at the cursor.
+    /// Whether it yanks what it takes at the cursor.
     pub(crate) fn yanks(self) -> bool {
-        matches!(self, Self::Yank | Self::Move)
+        matches!(self, Self::Yank(_) | Self::Move(_))
     }
 }
 
@@ -499,7 +515,9 @@ impl Jump {
 
 #[cfg(test)]
 mod tests {
-    use super::{ACTION_KEYS, Action, Keys, KeysError, Labels, MAX_LABELLED, subdivide};
+    use super::{
+        ACTION_KEYS, Action, DEFAULT_KEYS, Keys, KeysError, Labels, MAX_LABELLED, subdivide,
+    };
     use proptest::prelude::*;
 
     #[test]
@@ -568,6 +586,10 @@ mod tests {
         assert_eq!(Keys::new("aba"), Err(KeysError::Twice('a')));
         assert_eq!(Keys::new("asdK"), Err(KeysError::Action('K')));
         assert_eq!(Keys::new("asdc"), Err(KeysError::Action('c')));
+        for key in ['w', 'k', 'y', 't'] {
+            assert_eq!(Keys::new(&format!("asd{key}")), Err(KeysError::Action(key)));
+        }
+        assert_eq!(Keys::new(DEFAULT_KEYS), Ok(Keys::default()));
         assert!(Keys::new("1234").is_ok(), "digits may be keys");
     }
 
@@ -580,7 +602,7 @@ mod tests {
             assert!(key == ' ' || ACTION_KEYS.contains(key), "{key:?}");
             assert!(Keys::new(&format!("ab{key}")).is_err(), "{key:?}");
         }
-        assert_eq!(ACTION_KEYS.chars().count(), 5, "every one an action's");
+        assert_eq!(ACTION_KEYS.chars().count(), 9, "every one an action's");
         assert!(ACTION_KEYS.chars().all(|key| Action::of_key(key).is_some()));
     }
 }

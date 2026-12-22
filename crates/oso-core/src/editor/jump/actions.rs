@@ -1,6 +1,7 @@
 //! What an action's key at a jump's labels does to the target of the label typed next, as
 //! avy's `avy-dispatch-alist` (ADR 0116 step 6): `SPC` sets the region to it, `W`, `K`, `Y`
-//! and `T` copy, kill, yank and move its whole line and stay, and `c` adds a cursor there.
+//! and `T` copy, kill, yank and move its whole line and stay, `w`, `k`, `y` and `t` do the
+//! same with the expression there, and `c` adds a cursor there.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's clipboard, threads or I/O: a kill
 //! goes through [`Editor::kill`]'s path, which leaves the clipboard to the host.
@@ -13,18 +14,23 @@
 //! - A kill from a buffer that may hold secrets is a secret entry, and a yank of it makes the
 //!   buffer it goes into one too, as [`Editor::kill`] and [`Editor::yank`] have it (ADR 0074).
 //! - A line's bounds come from the rope's line index, so an action costs O(log n) before the
-//!   text a yank inserts, whatever the buffer's size.
+//!   text a yank inserts, whatever the buffer's size. An expression is read as `forward-sexp`
+//!   reads one, within a command's budget.
+//! - Where no expression starts on the target's line, or it cannot be read, the action is
+//!   refused, as going on to a later line would take text far from the label.
 
 use std::ops::Range;
 
 use super::super::kill::yank_fits;
 use super::JumpActionError;
-use crate::buffer::EditError;
+use crate::buffer::{Buffer, EditError};
 use crate::editor::{Editor, YankError};
-use crate::jump::{Action, Candidate, Kind};
+use crate::jump::{Action, Candidate, Kind, Unit};
 use crate::kill::{Direction, KillEntry, Piece};
+use crate::motion::{WalkBudget, cluster_start};
 use crate::rope::Rope;
 use crate::selection::MarkActive;
+use crate::sexp::{Syntax, Table, sexp_at};
 
 impl Editor {
     /// Acts with `action` on `candidate`, which a jump of `kind` chose. `avy-isearch` ends its
@@ -46,8 +52,8 @@ impl Editor {
                 Ok(())
             }
             Action::Cursor => self.jump_add_cursor(candidate),
-            Action::Copy | Action::Kill | Action::Yank | Action::Move => {
-                self.jump_line(action, candidate)
+            Action::Copy(unit) | Action::Kill(unit) | Action::Yank(unit) | Action::Move(unit) => {
+                self.jump_take(action, unit, candidate)
             }
         }
     }
@@ -82,8 +88,14 @@ impl Editor {
 
     /// `W`, `K`, `Y` and `T`: copies or kills the target's whole line, in its own window's
     /// buffer, and for `Y` and `T` yanks it at every cursor of the selected window as
-    /// `C-u C-y` does. The selected window and its cursors stay, but for what the edits move.
-    fn jump_line(&mut self, action: Action, candidate: &Candidate) -> Result<(), JumpActionError> {
+    /// `C-u C-y` does. `w`, `k`, `y` and `t` do so with the expression at the target. The
+    /// selected window and its cursors stay, but for what the edits move.
+    fn jump_take(
+        &mut self,
+        action: Action,
+        unit: Unit,
+        candidate: &Candidate,
+    ) -> Result<(), JumpActionError> {
         let Some(source) = self.window_by_id(candidate.window).map(|w| w.buffer()) else {
             return Ok(());
         };
@@ -97,22 +109,25 @@ impl Editor {
             return Err(read_only(reason));
         }
         let text = buffer.text();
-        let range = whole_line(text, candidate.range.start, action.kills());
+        let range = match unit {
+            Unit::Line => whole_line(text, candidate.range.start, action.kills()),
+            Unit::Expression => expression(buffer, candidate.range.start)?,
+        };
         if action.yanks() {
             // What the yank would insert, asked before the kill, so that `T` kills nothing it
             // cannot yank. A slice of the rope: O(log n), whatever the line's length.
-            let line = [Piece::from(text.slice(range.clone()))];
+            let taken = [Piece::from(text.slice(range.clone()))];
             let (window, here) = self.current();
             if let Some(reason) = here.read_only() {
                 return Err(read_only(reason));
             }
-            if !yank_fits(&line, window.selections.len()) {
+            if !yank_fits(&taken, window.selections.len()) {
                 return Err(JumpActionError::Yank(YankError::TooMuch));
             }
         }
         let newest = self.kill_ring().get(0).map(KillEntry::id);
         // A kill in the selected window's own buffer hides its regions, as any edit does; the
-        // yank after it replaces them all the same, as it does a line from another buffer.
+        // yank after it replaces them all the same, as it does text from another buffer.
         let shown = self.windows[self.selected].selections.mark_active();
         // Its own entry, as avy's action follows no kill.
         self.forget_kills();
@@ -146,6 +161,16 @@ fn whole_line(text: &Rope, offset: usize, kills: bool) -> Range<usize> {
         Some(above) if kills && !has_break => text.line_end(above)..next,
         _ => start..next,
     }
+}
+
+/// The expression of `buffer` at `offset`, as `forward-sexp` reads it there.
+fn expression(buffer: &Buffer, offset: usize) -> Result<Range<usize>, JumpActionError> {
+    let display = buffer.display();
+    let syntax = Syntax::new(&display, buffer.highlights(), Table::of(buffer.mode()));
+    let start = cluster_start(&display, offset);
+    sexp_at(&syntax, start, &mut WalkBudget::new())
+        .map_err(JumpActionError::Expression)?
+        .ok_or(JumpActionError::NoExpression)
 }
 
 #[cfg(test)]

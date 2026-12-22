@@ -7,7 +7,7 @@ keys: M-j a RET
 │aaa a     │
 :^         :
 +JJJjJj    +
-@qwwwwe    @
+@qrrrre    @
 │xxxxxxxxxa│
 +         J+
 @         e@
@@ -16,12 +16,12 @@ keys: M-j a RET
 @eee       @
 "Jump: a   "
 
-keys: w
+keys: r
 =-- test  1=
 │aaa a     │
 :^         :
 + JJ J     +
-@ qw e     @
+@ qr e     @
 │xxxxxxxxxa│
 │aa        │
 "Jump: a   "

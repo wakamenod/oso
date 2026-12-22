@@ -336,6 +336,67 @@ pub fn sexp_end(
     ))
 }
 
+/// The expression at `offset`, for an action on a place rather than a motion: from there to where
+/// [`sexp_end`] finds its end, without the blanks before it. So a place inside a word gives the
+/// rest of it, and punctuation before an expression goes with it. `None` if none starts on the
+/// line of `offset`, where a motion would go on to a later line's.
+pub(crate) fn sexp_at(
+    syntax: &Syntax<'_>,
+    offset: usize,
+    budget: &mut WalkBudget,
+) -> Result<Option<Range<usize>>, ScanError> {
+    let display = syntax.display;
+    let mut from = offset;
+    'blanks: for piece in display.text_in(offset..display.len()) {
+        for c in piece.chars() {
+            if matches!(c, '\n' | '\r') {
+                return Ok(None);
+            }
+            if !c.is_whitespace() {
+                break 'blanks;
+            }
+            charge(budget, c.len_utf8())?;
+            from += c.len_utf8();
+        }
+    }
+    let from = clip(display, from, false);
+    let mut ahead = Ahead::new(syntax, from, budget)?;
+    let first = ahead.token()?;
+    let read_to = ahead.pos();
+    if first == Token::End {
+        return Ok(None);
+    }
+    // Punctuation and comments were passed too, and may have run on to a later line. Of what
+    // reads past this line's end, only a string can have started on it.
+    if let Some(line_end) = line_break_in(display, from..read_to, budget)? {
+        let starts_here = first == Token::Atom
+            && read::around(syntax, line_end, budget)?
+                .is_some_and(|(range, kind)| kind == Kind::Str && range.start >= from);
+        if !starts_here {
+            return Ok(None);
+        }
+    }
+    let end = scan(syntax, from, 1, true, 0, true, budget)?;
+    Ok(end.map(|end| from..clip(display, end, true)))
+}
+
+/// Where the first line break in `range` is.
+fn line_break_in(
+    display: &DisplaySnapshot,
+    range: Range<usize>,
+    budget: &mut WalkBudget,
+) -> Result<Option<usize>, ScanError> {
+    let mut at = range.start;
+    for piece in display.text_in(range) {
+        if let Some(found) = piece.bytes().position(|b| b == b'\n') {
+            return Ok(Some(at + found));
+        }
+        charge(budget, piece.len())?;
+        at += piece.len();
+    }
+    Ok(None)
+}
+
 /// Moves `selection` over `n` expressions, as Emacs's `forward-sexp`: backward if `n` is
 /// negative, and to the buffer's edge past the last.
 pub fn forward_sexp(
@@ -495,5 +556,7 @@ pub fn transpose_ranges(
     Ok((first, second))
 }
 
+#[cfg(test)]
+mod at_tests;
 #[cfg(test)]
 mod tests;

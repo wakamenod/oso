@@ -10,12 +10,12 @@ use crate::display_map::{DisplayMap, TabWidth};
 use crate::rope::Rope;
 use crate::syntax::{Highlight, Splice};
 
-fn display(text: &str) -> DisplaySnapshot {
+pub(super) fn display(text: &str) -> DisplaySnapshot {
     DisplayMap::new(&Rope::from(text), TabWidth::default()).snapshot()
 }
 
 /// Highlights with every place each of `parts` is found given its highlight.
-fn highlights(text: &str, parts: &[(&str, Highlight)]) -> Highlights {
+pub(super) fn highlights(text: &str, parts: &[(&str, Highlight)]) -> Highlights {
     let mut highlights = Highlights::new(text.len());
     for (part, highlight) in parts {
         for (at, _) in text.match_indices(part) {

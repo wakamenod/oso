@@ -692,7 +692,7 @@ mod tests {
                 migemo_dictionary: Some("~/dict/migemo-dict".to_owned()),
             },
             jump: Jump {
-                keys: Some(Keys::new("hjkl").unwrap()),
+                keys: Some(Keys::new("hjlm").unwrap()),
                 timeout: Some(Duration::from_secs(1)),
             },
             org: crate::config::org::Org {
@@ -731,7 +731,7 @@ mod tests {
                 migemo: false,
                 migemo_dictionary: Some("~/dict/migemo-dict".to_owned()),
                 jump: JumpInForce {
-                    keys: Keys::new("hjkl").unwrap(),
+                    keys: Keys::new("hjlm").unwrap(),
                     timeout: Duration::from_secs(1),
                 },
                 key_list: crate::config::KeyList::default(),

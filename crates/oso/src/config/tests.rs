@@ -118,7 +118,7 @@ migemo = false
 migemo-dictionary = "~/dict/migemo-dict"
 
 [jump]
-keys = "hjkl"
+keys = "hjlm"
 timeout = 0.3
 "#,
     );
@@ -157,7 +157,7 @@ timeout = 0.3
     assert_eq!(
         settings.jump,
         Jump {
-            keys: Some(Keys::new("hjkl").unwrap()),
+            keys: Some(Keys::new("hjlm").unwrap()),
             timeout: Some(Duration::from_millis(300)),
         }
     );
