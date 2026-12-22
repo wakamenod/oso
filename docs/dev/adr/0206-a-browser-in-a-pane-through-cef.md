@@ -22,7 +22,9 @@
   author, 2026-12-07, "A page's address in its modeline"); FedCM blocked for the whole profile
   (the author, 2026-12-07, "FedCM"); Chromium's copy of the app at each start turned off (the
   author, 2026-12-13, "Chromium's copy of `oso.app`"); a stand-in for the system's malloc zones
-  before `dlopen` (the author, 2026-12-17, "Loading")
+  before `dlopen` (the author, 2026-12-17, "Loading"); a script of oso's before 1Password's
+  service worker, and the kept service workers deleted when it changes (the author, 2026-12-22,
+  "1Password's tabs")
 - Date: 2026-11-30
 
 ## Context
@@ -3862,3 +3864,77 @@ decision (2026-12-13, through the orchestrator): Chromium's copy is turned off.
   without effect (B0, -67030).
 - **By hand:** the copies made so far, and the System Settings row recorded under one, which
   is removed with "−" before the permission is given again.
+
+### 1Password's tabs
+
+In a page opened while 1Password was locked, pressing its icon in a field after unlocking opened
+no menu, and could close the page's form, until the page was reloaded. The decisions
+(the author, 2026-12-22): a script of oso's runs before 1Password's service worker
+and answers for the tabs; a page out of sight is caught up later; and oso deletes the service
+workers the profile keeps when that script changes.
+
+- **The cause:** 1Password's worker tells pages of a lock or an unlock through
+  `chrome.tabs.query`: `{}` for a lock, `{active: true}` for an unlock. In Alloy both find
+  nothing (B0), so no page heard of the unlock. A page that thinks 1Password is locked answers
+  a press by taking the focus from a password field, which closes a form that closes on losing
+  it, and asks for an unlock instead of opening the menu. In a Chromium window, the same unlock
+  reached the pages, and the menu opened.
+- **The script** (`extensions/one_password_tabs.js`) replaces `chrome.tabs.query` in 1Password's
+  worker, and answers only when Chromium finds no tab, and only two queries:
+  - `{}`: every page that has messaged the worker in this session of the browser and still has
+    a tab (`tabs.get`);
+  - `{active: true}`: those of them in sight. Alloy calls every tab active, a hidden one too, so
+    the script asks each page for its `document.visibilityState` (`scripting.executeScript`,
+    which 1Password may use already); a page that has not answered in 500 ms counts as out of
+    sight. It is not every page, as 1Password sends more than its lock this way, such as an item
+    being dragged.
+
+  Any other query, such as the one that picks the page for the popup, is Chromium's alone.
+- **A page left out** of `{active: true}` is caught up once, when it next messages the worker: the
+  script calls the listener 1Password's worker first gave `tabs.onActivated`, which Alloy never
+  calls, for that tab. In Chrome that listener tells a page of the lock when it is shown.
+- **What it may touch** is fixed by the decision: `tabs.query` (replaced), `tabs.get`,
+  `scripting.executeScript` for `document.visibilityState` alone, `storage.session`,
+  `runtime.onMessage` for tab IDs alone, and `tabs.onActivated`, whose `addListener` it wraps. It
+  reads and logs no address and no content. The tab IDs are kept in `storage.session`, which is
+  in memory, as Chromium stops an idle worker and starts it again.
+- **How it is put there** (`Manifest::run_first`): in the copy unpacked for this start, once the
+  package has verified, 1Password's worker is renamed `oso-theirs.js`, its bytes unchanged, and a
+  file with its old name imports oso's script and then it. A worker that is no module, or a file
+  already there by one of these names, leaves the worker as it is; 1Password loads, and
+  `*Messages*` says why. The manifest still names the same path: with another path at the same
+  version, 1Password's worker did not start at all in a profile that knew the old one.
+- **A profile that ran 1Password before** goes on running the worker Chromium keeps for that
+  version. So before `CefInitialize`, on the loading thread, `profile::forget_workers` deletes
+  `Database` and `ScriptCache` in the profile's `Default/Service Worker`, as "Chromium's own
+  records" deletes a tree, and writes the script to `oso-worker-script` in the profile. It does
+  so only when that file does not already hold this script. A link or a file where a directory
+  should be is left, `*Messages*` says so, the browser starts, and the next start tries again.
+- **What it costs:** each time the script changes, every site's service worker registration goes
+  too, and a push subscription with it, until the site registers again. `CacheStorage` stays.
+- **A first press that does nothing** is left in one case: a page hidden at the unlock whose field
+  1Password had already seen in use. Using that field again sends the worker nothing, so the
+  press on the icon is the message that catches the page up, and answers as before the unlock,
+  which may close a form that closes when it loses the focus; the next press opens the menu. A
+  field not used before sends its message on taking the focus, and the first press works.
+- **Also left:** a build without the script does not know the mark. If one runs a new version
+  of 1Password first, the next build with the script finds its mark unchanged, and the script
+  takes effect with 1Password's next version, or once `oso-worker-script` is deleted.
+- **Not used:** a new path for the worker (above); answering `{active: true}` with every page
+  (it would send hidden pages what is meant for the one in use); waiting for 1Password's next
+  version instead of deleting (the fault would stay until then).
+- **Checked** by unit tests (the files `run_first` writes and what it leaves alone; the trees that
+  go once for each script, the rest of the profile kept, links left) and in the app (CEF 158.0.7,
+  a scratch profile with the mock keychain, a hidden window, 1Password 8.12.50.20 with a stand-in
+  for its account and its unlock, login forms served from this machine):
+  - a page in sight at the unlock was told, and its menu opened with no reload; one hidden then
+    was left out, and was caught up once, as above;
+  - with one page shown and one hidden, both were still known, and only the shown one in sight,
+    after each of 10 stops of the worker;
+  - a profile that had run 1Password without the script ran it at its next start, nothing deleted
+    by hand. A site's persistent login cookie (`HttpOnly`), local storage, IndexedDB and cache
+    were all kept; its service worker's registration went, as expected. The start after that
+    deleted nothing.
+
+  Not checked: a real account and a real unlock, a login at a real site, push subscriptions.
+- **New public item:** `oso_browser::extensions::Loaded::first`.

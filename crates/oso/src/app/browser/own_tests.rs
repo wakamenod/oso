@@ -107,6 +107,7 @@ fn a_loaded_one_is_said_with_its_id_path_hash_and_reach_and_its_refusal_is_told_
         dir: package.to_path_buf(),
         pages: Vec::new(),
         source: Source::Pinned,
+        first: None,
     };
     let said = loaded_line(&one, package, &[1; 32], &["storage".to_owned()]);
     assert_eq!(
