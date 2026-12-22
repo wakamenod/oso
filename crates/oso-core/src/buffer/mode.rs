@@ -101,6 +101,8 @@ pub enum Mode {
     Ruby,
     /// Shell scripts: Bash, and zsh's files, which no server follows (ADR 0192).
     Bash,
+    /// Dart source (ADR 0343).
+    Dart,
     /// Emacs Lisp, `.el` (ADR 0228). A compressed `.el.gz` is not opened as Lisp.
     EmacsLisp,
     /// Lua (ADR 0228).
@@ -273,14 +275,8 @@ impl Mode {
         let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
             return Self::Fundamental;
         };
-        if name == "Cargo.lock" {
-            return Self::Toml;
-        }
-        if RUBY_NAMES.contains(&name) {
-            return Self::Ruby;
-        }
-        if SHELL_NAMES.contains(&name) {
-            return Self::Bash;
+        if let Some(mode) = Self::of_whole_name(name) {
+            return mode;
         }
         let Some(extension) = Path::new(name).extension().and_then(|e| e.to_str()) else {
             return Self::Fundamental;
@@ -325,6 +321,8 @@ impl Mode {
             Self::Ruby
         } else if any(&SHELL_EXTENSIONS) {
             Self::Bash
+        } else if is("dart") {
+            Self::Dart
         } else if is("el") {
             Self::EmacsLisp
         } else if is("lua") {
@@ -335,6 +333,19 @@ impl Mode {
             Self::Pdf
         } else {
             Self::Fundamental
+        }
+    }
+
+    /// The mode of a file known by its whole name, compared exactly.
+    fn of_whole_name(name: &str) -> Option<Self> {
+        if name == "Cargo.lock" {
+            Some(Self::Toml)
+        } else if RUBY_NAMES.contains(&name) {
+            Some(Self::Ruby)
+        } else if SHELL_NAMES.contains(&name) {
+            Some(Self::Bash)
+        } else {
+            None
         }
     }
 
@@ -364,6 +375,7 @@ impl Mode {
             Self::Cpp => "C++",
             Self::Ruby => "Ruby",
             Self::Bash => "Bash",
+            Self::Dart => "Dart",
             Self::EmacsLisp => "ELisp",
             Self::Lua => "Lua",
             Self::Brief => "Brief",
@@ -534,6 +546,27 @@ mod tests {
         assert_eq!(Mode::Cpp.name(), "C++");
         assert_eq!(Mode::Ruby.name(), "Ruby");
         assert_eq!(Mode::Bash.name(), "Bash");
+    }
+
+    #[test]
+    fn dart_files_have_their_mode() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        for (path, expected) in [
+            ("/p/lib/main.dart", Mode::Dart),
+            ("/p/MAIN.DART", Mode::Dart),
+            ("/p/a.g.dart", Mode::Dart),
+            ("/p/pubspec.yaml", Mode::Yaml),
+            ("/p/a.dart.js", Mode::JavaScript),
+            ("/p/dart", Mode::Fundamental),
+        ] {
+            assert_eq!(mode(path), expected, "{path}");
+        }
+        assert_eq!(Mode::Dart.name(), "Dart");
+        assert_eq!(
+            Mode::Dart.default_indent(),
+            crate::indent::Settings::new(2, crate::indent::Style::Spaces, 8).unwrap()
+        );
+        assert!(Mode::Dart.indent_rules().is_some());
     }
 
     #[test]

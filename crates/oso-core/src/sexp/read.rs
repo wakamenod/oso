@@ -56,7 +56,7 @@ fn is_symbol(table: Table, c: char) -> bool {
     c.is_alphanumeric()
         || c == '_'
         || match table {
-            Table::Script => c == '$',
+            Table::Script | Table::Dart => c == '$',
             Table::Css | Table::Html | Table::Yaml => c == '-',
             // `@x`, `$x`, and names that end in `?` or `!` (ADR 0192).
             Table::Ruby => matches!(c, '@' | '$' | '?' | '!'),

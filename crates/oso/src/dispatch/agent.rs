@@ -544,6 +544,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Cpp
         | Mode::Ruby
         | Mode::Bash
+        | Mode::Dart
         | Mode::EmacsLisp
         | Mode::Lua => false,
     }

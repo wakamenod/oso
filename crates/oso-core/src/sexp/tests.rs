@@ -117,6 +117,13 @@ fn strings_and_comments_come_from_the_highlights() {
 
 #[test]
 fn with_no_highlights_each_line_is_lexed_with_its_mode() {
+    let dart = |case, motion, n| run_in(Table::Dart, case, None, motion, n);
+    assert_eq!(dart("|$a_b c", forward_sexp, 1), "$a_b| c");
+    assert_eq!(
+        dart("|(')' \")\" /* ) */ b)", forward_sexp, 1),
+        "(')' \")\" /* ) */ b)|"
+    );
+    assert_eq!(dart("(a // )\n b)|", forward_sexp, -1), "|(a // )\n b)");
     let swift = |case, motion, n| run_in(Table::Swift, case, None, motion, n);
     assert_eq!(swift("|(\"a)\" b) c", forward_sexp, 1), "(\"a)\" b)| c");
     assert_eq!(swift("(\"a)\" b) c|", forward_sexp, -2), "|(\"a)\" b) c");
@@ -489,7 +496,7 @@ fn piece() -> impl Strategy<Value = &'static str> {
     ])
 }
 
-const TABLES: [Table; 12] = [
+const TABLES: [Table; 13] = [
     Table::Fundamental,
     Table::Rust,
     Table::Go,
@@ -502,6 +509,7 @@ const TABLES: [Table; 12] = [
     Table::Yaml,
     Table::Latex,
     Table::Swift,
+    Table::Dart,
 ];
 
 proptest! {

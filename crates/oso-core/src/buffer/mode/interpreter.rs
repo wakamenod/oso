@@ -15,12 +15,16 @@ const SHELLS: [&str; 5] = ["bash", "sh", "dash", "ksh", "zsh"];
 /// The interpreters of Ruby's mode.
 const RUBIES: [&str; 3] = ["ruby", "jruby", "truffleruby"];
 
+/// The interpreter of Dart's mode (ADR 0343).
+const DART: &str = "dart";
+
 impl Mode {
     /// The mode `first_line`, a text's first line without its line end, gives a script by the
     /// interpreter it names (ADR 0192): `#!` and an interpreter's path, or `env`'s path (with
     /// `-S` or not) and a name. Bash for `bash`, `sh`, `dash`, `ksh` and `zsh`, Ruby for
-    /// `ruby`, `jruby` and `truffleruby`, each with a version after it or not (`ruby3.3`).
-    /// `None` for any other line, and for one longer than 128 bytes.
+    /// `ruby`, `jruby` and `truffleruby`, Dart for `dart` (ADR 0343), each with
+    /// a version after it or not (`ruby3.3`). `None` for any other line, and for one longer than
+    /// 128 bytes.
     pub fn for_interpreter(first_line: &[u8]) -> Option<Mode> {
         interpreter(first_line).map(mode_of_interpreter)
     }
@@ -30,6 +34,8 @@ impl Mode {
 pub(crate) fn mode_of_interpreter(name: &str) -> Mode {
     if SHELLS.contains(&name) {
         Mode::Bash
+    } else if name == DART {
+        Mode::Dart
     } else {
         Mode::Ruby
     }
@@ -42,6 +48,7 @@ pub(crate) fn interpreter(first_line: &[u8]) -> Option<&'static str> {
     SHELLS
         .into_iter()
         .chain(RUBIES)
+        .chain([DART])
         .find(|known| known.as_bytes() == name)
 }
 
@@ -123,7 +130,7 @@ mod tests {
     use crate::rope::Rope;
 
     #[test]
-    fn a_shebang_gives_bash_or_ruby_by_its_interpreter() {
+    fn a_shebang_gives_bash_ruby_or_dart_by_its_interpreter() {
         for (line, expected) in [
             ("#!/bin/bash", Some(Mode::Bash)),
             ("#!/bin/sh", Some(Mode::Bash)),
@@ -149,6 +156,10 @@ mod tests {
             ("#!/usr/local/bin/ruby2", Some(Mode::Ruby)),
             ("#!/bin/bash5", Some(Mode::Bash)),
             ("#!/usr/bin/env zsh5.9", Some(Mode::Bash)),
+            ("#!/usr/bin/env dart", Some(Mode::Dart)),
+            ("#!/usr/lib/dart/bin/dart run", Some(Mode::Dart)),
+            ("#!/usr/bin/env dart3.9", Some(Mode::Dart)),
+            ("#!/usr/bin/env dartaotruntime", None),
             // No interpreter oso knows, or no shebang.
             ("#!/usr/bin/env python3", None),
             ("#!/usr/bin/perl", None),

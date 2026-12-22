@@ -1,7 +1,7 @@
 //! Commands that set a buffer's major mode, which names its language, and turn highlighting on
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
 //! JavaScript have a grammar (ADR 0147); LaTeX and Swift have none yet. HTML, CSS, JSON and YAML
-//! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192).
+//! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192). Dart has none yet (ADR 0343).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
@@ -141,6 +141,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "dart-mode",
+        doc: "Set the current buffer's major mode to Dart.\n\nIt has no highlighting yet.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `dart`, as `#!/usr/bin/env dart` does, unless it may hold secrets.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: dart_mode,
+        state: None,
+    },
+    Command {
         name: "latex-mode",
         doc: "Set the current buffer's major mode to LaTeX.\n\nIt has no highlighting yet. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.",
         args: ArgSpec::None,
@@ -244,6 +252,10 @@ fn ruby_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn bash_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Bash)
+}
+
+fn dart_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Dart)
 }
 
 fn latex_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

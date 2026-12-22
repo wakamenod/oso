@@ -281,6 +281,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::Yaml, true),
         (Mode::Latex, false),
         (Mode::Swift, false),
+        (Mode::Dart, false),
         (Mode::C, true),
         (Mode::Cpp, true),
         (Mode::Ruby, true),

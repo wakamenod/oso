@@ -1,6 +1,7 @@
 # 0343. Dart and Flutter
 
-- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Not built yet.
+- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Step 1 built
+  (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -449,3 +450,33 @@ disk and what agents read. `M-&`'s buffers stay withheld (ADR 0261).
 - **Keeping the device and arguments in the project:** it would be shared by worktrees and by
   commits, and a repository could then choose what a run is given.
 - **Two ADRs, Dart and Flutter:** the SDK finder and the save's order serve both.
+
+## As built
+
+### Step 1: the mode
+
+- **`Mode::Dart`** (public): `.dart`, ignoring ASCII case, and the interpreter `dart`, a version
+  after it allowed. `dart-mode` sets it, with reach `Look`. `[modes.dart]` sets its indentation, two
+  spaces by default, so `Editor::set_mode_indents` takes 19 modes. The language id is `dart`; there
+  is no server entry yet. No grammar yet either: `Buffer::can_highlight` and `Language::of` leave
+  it out. Lines keep the indentation of the one before (`indent::fundamental`) until step 3.
+- **Comments and pairs:** `M-;` writes `//`; `"` and `'` pair, and `` ` `` does not.
+- **`sexp::Table::Dart`** (public): `$` is a symbol character. Without highlights each line is read
+  from its own start: `"` and `'` strings with escapes, `//`, and `/* */` on one line. So a `'''`
+  or `"""` string over lines is not seen, `r'\'` is read with its backslash as an escape, a quote
+  inside a string's `${…}` ends the string, and a nested block comment ends at its first `*/`. Step
+  2's highlights settle these.
+- **Defun heads by line** (`sexp/heads.rs`), at any indentation, each ending after its braces:
+  - a type: `class`, `mixin`, `enum`, `extension` (`extension type` too) or `typedef`, with a name
+    after it, or `<` for an extension with no name, after any of `abstract`, `base`, `final`,
+    `interface`, `sealed` and `mixin`;
+  - a function, method, constructor or getter: a line that ends with `{`, starts with a name, and
+    has closed parentheses before the `{`, or no parentheses and the word `get`.
+- **Not heads:** a line that starts with a statement's word (`if`, `for`, `while`, `switch`, `do`,
+  `try`, `catch`, `on`, `else`, `finally`, `return`, `case`, `default`, `await`, `yield`, `throw`);
+  a callback in a call, whose `(` is still open; a named argument (`builder: (context) {`); and a
+  line with `=` outside brackets (`final f = () {`, `=> switch (a) {`), but for an `operator`'s and
+  a constructor's initializers.
+- **Missed until step 2's tree finds them:** functions with a `=>` body, with their whole body on
+  the head's line (`void a() {}`) or with a head over several lines, and those after an annotation
+  on the same line or with a record as their return type.

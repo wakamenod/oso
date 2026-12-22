@@ -102,10 +102,11 @@ impl Language {
             Mode::Lua => Some(Self::Lua),
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
-            // These modes of ADR 0138 have no grammar yet.
+            // LaTeX, Swift (ADR 0138) and Dart (ADR 0343) have no grammar yet.
             Mode::Fundamental
             | Mode::Latex
             | Mode::Swift
+            | Mode::Dart
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -255,6 +256,7 @@ mod tests {
         assert_eq!(Language::of(Mode::Org), Some(Language::Org));
         assert_eq!(Language::of(Mode::Latex), None);
         assert_eq!(Language::of(Mode::Swift), None);
+        assert_eq!(Language::of(Mode::Dart), None);
         assert_eq!(Language::of(Mode::Fundamental), None);
         assert_eq!(Language::of(Mode::CopyList), None);
         assert_eq!(Language::of(Mode::CopyView), None);

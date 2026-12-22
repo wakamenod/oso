@@ -395,7 +395,8 @@ item notes when it must be settled.
   YAML ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)), C, C++, Ruby and
   Bash ([ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)), and Emacs Lisp and Lua
   ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)): LaTeX and Swift have modes
-  and no grammar, and keep the line before's indentation.
+  and no grammar, and keep the line before's indentation. So does Dart, until steps 2 and 3 of
+  [ADR 0343](adr/0343-dart-and-flutter.md).
 - Indentation rules for Emacs Lisp and Lua (ADR 0228, step 8): both keep the line before's
   indentation for now, two spaces a level. Lisp's would follow Emacs's `lisp-indent-function`
   and the forms' `indent` declarations.

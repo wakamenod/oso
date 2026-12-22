@@ -1578,7 +1578,7 @@ As Emacs's motion by balanced expressions
   the mark a sexp on and shows the region; again, or while the region shows, it moves the mark
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
-- Strings and comments are as the highlighting says; with none (Swift, LaTeX, Fundamental, a
+- Strings and comments are as the highlighting says; with none (Swift, LaTeX, Dart, Fundamental, a
   buffer that may hold secrets, past 12 MiB (2 MiB in Markdown), or before the first report),
   each line is read on its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
@@ -1599,13 +1599,13 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
 - `M-;` (`comment-dwim`) with the region shown comments its lines, or uncomments them if every
   line with text is commented. With none, on a line with code, it goes to the line's comment, or
   adds one a space after the code; on a blank line it indents as the mode's rules say (Markdown,
-  YAML, LaTeX and Swift keep the line's blanks) and starts a comment. `C-u M-;`
+  YAML, LaTeX, Swift and Dart keep the line's blanks) and starts a comment. `C-u M-;`
   kills the line's comment (`comment-kill`), and `M-3 M-;` the comments of three lines.
 - `C-x C-;` (`comment-line`) toggles the line, or N lines, and moves to the next; with the region
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
-- The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift), `#` (Ruby,
-  Bash, TOML, YAML), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua), or around each line `/* */` (CSS)
+- The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
+  Dart), `#` (Ruby, Bash, TOML, YAML), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua), or around each line `/* */` (CSS)
   and `<!-- -->` (HTML, Markdown). They go at the region's least indentation with one space after; uncommenting takes
   the marker and one space. JSON, Fundamental mode and the text buffers have none: "No comment
   syntax is defined in this mode".
@@ -1619,8 +1619,8 @@ As Emacs's `electric-pair-mode`, on by default
 
 - `(`, `[` and `{` bring their closer, the cursor between, but not before a letter, digit or
   `_`, nor after `\`. `"` pairs in every mode that pairs but LaTeX; `'` only in TOML, CSS,
-  HTML, YAML, C, C++, Go, JavaScript, TypeScript, Ruby, Bash and Lua, never after a letter or in a
-  comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby and Bash, and in a commit's,
+  HTML, YAML, C, C++, Go, JavaScript, TypeScript, Ruby, Bash, Lua and Dart, never after a
+  letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby and Bash, and in a commit's,
   a pull request's and a review's message, a session's composer and a brief. No quote pairs
   inside a string, next to the same quote, or before a letter.
 - A closer typed right before the one an opener brought steps over it. `DEL` between an empty
@@ -1770,7 +1770,10 @@ step 3):
   `pub`, `async`, `unsafe`, `extern "…"` or `const`; in Go `func`, `type`, `var` and `const` at
   the line's start; in JavaScript and TypeScript `function`, `class`, `interface`, `export` and
   `const f = (…) =>`; in Swift `func`, `class`, `struct`, `enum`, `extension` and `protocol`
-  after their modifiers; in C and C++ a line at the line's start that begins with a name, not a
+  after their modifiers; in Dart `class`, `mixin`, `enum`, `extension` and `typedef` after
+  theirs, and a function, method, getter or constructor whose line ends with its body's `{`
+  (not one with a `=>` body or over several lines); in C and C++ a line at the line's start
+  that begins with a name, not a
   `namespace`, `extern`, `using` or `template` line, a label, or one ending with `,` or `\`; in
   Ruby `def`, `class` and `module`, after `private` and its kin, ending before the next of its
   level or above; in Bash `function NAME` and `NAME()`; in Lua `function`, after `local` or
@@ -1791,7 +1794,7 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (Swift, LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
+- With no highlights (Swift, LaTeX, Dart, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
@@ -2005,7 +2008,7 @@ Dusk's are pale tints or the text's own, so it looks nearly plain. Off, it drops
 highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
-`json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `latex-mode`,
+`json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
@@ -2022,7 +2025,8 @@ common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t
 characters constants, and a definition's name a function's or a variable's; an unclosed long
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
 and Swift have no highlighting yet: they are there for their language servers
-(ADR 0138). Setting a mode again, the same one too, gives a
+(ADR 0138). Nor has Dart (`.dart`, and a script whose `#!` line runs `dart`) yet (ADR 0343).
+Setting a mode again, the same one too, gives a
 buffer whose highlighting stopped another try. A file over 12 MiB, a Markdown file over 2 MiB
 (ADR 0111, as amended 2026-12-18), or a file with a line longer than 16 KiB (minified code),
 stays plain (ADR 0147). The modeline names
