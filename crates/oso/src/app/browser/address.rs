@@ -29,6 +29,7 @@ use oso_core::editor::{BrowserRequest, CompletionStyle};
 
 use super::super::App;
 use super::names::scheme_of;
+use super::tld::{in_root_zone, is_reserved};
 use crate::commands::browser::page::GO_ANSWER;
 use crate::commands::browser::{ADDRESS_HISTORY, OPEN_ANSWER};
 
@@ -93,19 +94,22 @@ pub(super) fn resolve(typed: &str, search: &str) -> Result<String, String> {
 
 /// Whether `typed` reads as a host, with a port and a path or not, as `example.com`,
 /// `localhost:8080/a` or `192.168.0.1`: `Some(true)` for this machine's own, opened over
-/// `http://`, `Some(false)` for another, and `None` for anything else.
+/// `http://`, `Some(false)` for another, and `None` for anything else. A name's last label is a
+/// top-level domain (`tld`), or, with a port, any word: a port says that it is an address. One
+/// under a private or special-use domain may have `_` and a final `.`, as it must not be searched
+/// for.
 fn host_like(typed: &str) -> Option<bool> {
     let authority = typed.split(['/', '?', '#']).next()?;
     if authority.contains(['@', '\\']) {
         return None;
     }
-    let host = match authority.rsplit_once(':') {
+    let (host, has_port) = match authority.rsplit_once(':') {
         Some((host, port)) if !authority.starts_with('[') => {
             let port_ok =
                 !port.is_empty() && port.len() <= 5 && port.bytes().all(|b| b.is_ascii_digit());
-            port_ok.then_some(host)?
+            port_ok.then_some((host, true))?
         }
-        _ => authority,
+        _ => (authority, false),
     };
     let lower = host.to_ascii_lowercase();
     if matches!(lower.as_str(), "localhost" | "127.0.0.1") || lower.starts_with("[::1]") {
@@ -114,16 +118,24 @@ fn host_like(typed: &str) -> Option<bool> {
     if is_ipv4(host) {
         return Some(false);
     }
-    let labels: Vec<&str> = host.split('.').collect();
+    let name = lower.strip_suffix('.').unwrap_or(&lower);
+    let labels: Vec<&str> = name.split('.').collect();
+    let last = labels.last()?;
+    let reserved = is_reserved(last);
+    if name != lower && !reserved {
+        return None;
+    }
     let label_ok = |label: &str| {
         !label.is_empty()
             && !label.starts_with('-')
             && !label.ends_with('-')
-            && label.chars().all(|c| c.is_alphanumeric() || c == '-')
+            && label
+                .chars()
+                .all(|c| c.is_alphanumeric() || c == '-' || (c == '_' && reserved))
     };
-    let last = labels.last()?;
-    let top_ok = last.starts_with("xn--")
+    let word = last.starts_with("xn--")
         || (last.chars().count() >= 2 && last.chars().all(char::is_alphabetic));
+    let top_ok = reserved || in_root_zone(last) || (has_port && word);
     (labels.len() >= 2 && labels.iter().all(|label| label_ok(label)) && top_ok).then_some(false)
 }
 

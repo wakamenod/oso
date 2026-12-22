@@ -2535,6 +2535,12 @@ The prompt for an address lists, each under its title, your open pages, the most
 first, then your bookmarks, then the pages you visited, newest first, each address once. Choosing
 an open page, or typing its whole address, shows that page; it does not load again.
 
+What you type opens as an address when it ends in a real top-level domain, as `example.com` or
+`docs.rs/regex` does, or in one kept for private or special use, such as `printer.local`,
+`wiki.internal` or `app.test`. Any other name, such as `opencode.el`, goes to the search engine,
+as words do. To open such a name as an address, put `https://` in front or a port after it, as in
+`build.box:8080`; a top-level domain not written in ASCII needs one of these too.
+
 Outside a field you type in, a page takes these keys, as Vimium names them; in a field every
 letter is the page's.
 
