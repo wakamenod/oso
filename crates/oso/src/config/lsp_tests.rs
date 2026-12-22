@@ -51,10 +51,15 @@ fn the_built_in_table_needs_no_configuration() {
         assert_eq!(typescript.name, "typescript");
         assert_eq!(typescript.command, ["tsc", "--lsp", "--stdio"]);
         let programs: Vec<&str> = typescript.in_project.iter().map(|p| p.program).collect();
-        assert_eq!(programs, ["typescript-language-server", "tsc"]);
+        assert_eq!(programs, ["tsc"]);
+        let there = typescript.when_there.as_ref().unwrap();
         assert_eq!(
-            typescript.in_project[0].needs,
-            Some("node_modules/typescript/lib/tsserver.js")
+            (there.file, there.program, there.args),
+            (
+                "node_modules/typescript/lib/tsserver.js",
+                "typescript-language-server",
+                &["--stdio"][..]
+            )
         );
     }
     let command = |mode| lsp.for_mode(mode).unwrap().command.clone();
@@ -118,6 +123,7 @@ fn a_command_of_the_persons_replaces_the_projects_choices() {
     let typescript = lsp.for_mode(Mode::TypeScript).unwrap();
     assert_eq!(typescript.command, ["tsserver-wrapper"]);
     assert!(typescript.in_project.is_empty());
+    assert_eq!(typescript.when_there, None);
 }
 
 #[test]

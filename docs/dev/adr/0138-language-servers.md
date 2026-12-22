@@ -1,6 +1,6 @@
 # 0138. Language servers
 
-- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red) and 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21)
+- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red) and 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21); "A TypeScript before 7 never runs `tsc --lsp`, as amended" (2026-12-22)
 - Date: 2026-11-15
 
 ## Context
@@ -163,7 +163,8 @@ answers, and the steps are under [Steps](#steps).
 - **The directories after `PATH` are found from oso's own environment and home, never from the
   project.** An app started from the Finder gets a short `PATH`. rustup puts its proxy in Cargo's
   directory, and `go install` puts gopls in Go's.
-- **TypeScript and JavaScript take the first of:**
+- **TypeScript and JavaScript take the first of** (replaced: see "A TypeScript before 7 never
+  runs `tsc --lsp`, as amended"):
   1. the project's `node_modules/.bin/typescript-language-server --stdio`, when the project's
      `node_modules/typescript/lib/tsserver.js` exists (TypeScript before its native compiler);
   2. the project's `node_modules/.bin/tsc --lsp --stdio` (the native compiler's own server);
@@ -2400,3 +2401,29 @@ window, as what is at point does ([ADR
 0301](0301-errors-that-look-like-errors-and-messages-as-toasts.md), "Done words and a toast's
 width, as amended"). Where the cursor is on no diagnostic's line after the jump, it says
 `Wrapped` alone, as before. A jump that does not wrap leaves the line to Q14's wait, as before.
+
+## A TypeScript before 7 never runs `tsc --lsp`, as amended
+
+Amended by the author, 2026-12-22. In a project whose TypeScript was before 7 and that had no
+`typescript-language-server` of its own, oso ran the project's `tsc --lsp --stdio`. That `tsc`
+knows no `--lsp`: it printed an error and exited, and oso said only that a header line was not
+CRLF-ended. A `typescript-language-server` on `PATH` was never tried. What holds now, decided by
+metadata alone as before:
+
+- **When anything is at the name `node_modules/typescript/lib/tsserver.js`** under the root, the
+  project's TypeScript is before 7. That file must pass the checks a program inside the project
+  does, as the server reads it. Then the project's `node_modules/.bin/typescript-language-server
+  --stdio`, else `typescript-language-server --stdio` on `PATH`, found as every program there is,
+  never in the project. No `tsc` runs. With neither, or a `tsserver.js` that fails a check, no
+  server starts, and the line said once says why: `the project's TypeScript is older than 7,
+  whose tsc has no --lsp, and typescript-language-server is not installed (looked in
+  node_modules/.bin and on PATH)`.
+- **Otherwise** (TypeScript 7, the native compiler, which has no `tsserver.js`, or no
+  `node_modules` at all), as before: the project's `node_modules/.bin/tsc --lsp --stdio`, then
+  `tsc --lsp --stdio` on `PATH`. A project with no TypeScript of its own keeps this order: what
+  version a `tsc` on `PATH` is cannot be told from the project's files.
+- A `command` of the person's replaces all of this, as it replaced the choices before.
+- No server runs for a TypeScript before 7 on Windows yet, as no program inside the project does.
+
+Built in `config/lsp/builtin.rs` (`WhenThere`, the entry's new field, in place of `InProject`'s
+`needs`) and `app/servers/find.rs`, tested in `find/tests.rs`.
