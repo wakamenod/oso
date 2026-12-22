@@ -5,7 +5,8 @@
 //! Must not depend on: files, threads or the person's own transcripts.
 
 use super::*;
-use crate::sessions::driver::claude::wire::{Block, ToolInput};
+use crate::sessions::driver::claude::wire::ToolInput;
+use crate::sessions::driver::event::Block;
 
 const RECORDED: &str = include_str!("../../../../native/fixtures/2.1.330/transcript.jsonl");
 

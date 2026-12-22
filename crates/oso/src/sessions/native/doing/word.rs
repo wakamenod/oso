@@ -14,7 +14,8 @@ use std::fmt;
 use std::time::{Duration, Instant};
 
 use super::{Runs, runs};
-use crate::sessions::driver::claude::wire::{Event, PartKind};
+use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Part;
 use crate::sessions::native::rows::{Row, Rows};
 
 /// The most cells it takes: `compacting`, `Agent ×99+`.
@@ -92,7 +93,7 @@ impl Word {
         match event {
             Event::Result(_) => *self = Self::default(),
             // More of a block that streams already.
-            Event::Partial(partial) if matches!(partial.part, PartKind::Delta { .. }) => {}
+            Event::Partial(partial) if matches!(partial.part, Part::Delta { .. }) => {}
             _ => self.unread = true,
         }
     }

@@ -16,7 +16,8 @@ use super::render::{Face, render, tail, tokens};
 use super::rows::{Kind, RowChange, Rows, ToolState};
 use super::shown::LineStart;
 use super::turns::target;
-use crate::sessions::driver::claude::wire::{Event, MAX_LINE, MAX_TEXT, parse, user_message};
+use crate::sessions::driver::claude::wire::{Event, MAX_LINE, parse, user_message};
+use crate::sessions::driver::event::{Block, MAX_TEXT};
 use crate::sessions::state::Target;
 
 mod answered;
@@ -206,11 +207,10 @@ fn a_long_text_is_cut_at_a_character() {
         "message": {"id": "m", "content": [{"type": "text", "text": text}]},
     })
     .to_string();
-    let Event::Assistant(message) = parse(line.as_bytes()) else {
+    let Event::Message(message) = parse(line.as_bytes()) else {
         panic!("not read")
     };
-    let [crate::sessions::driver::claude::wire::Block::Text(kept)] = message.blocks.as_slice()
-    else {
+    let [Block::Text(kept)] = message.blocks.as_slice() else {
         panic!("no text")
     };
     assert!(kept.len() <= MAX_TEXT);

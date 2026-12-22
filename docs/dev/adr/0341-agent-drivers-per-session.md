@@ -1,7 +1,7 @@
 # 0341. Agent drivers: a backend chosen per native session
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
-  run the same day. Not built yet.
+  run the same day. Built so far: steps 1a, 2a, 2b and 5a.
 - Date: 2026-12-22
 
 ## Context
@@ -441,6 +441,22 @@ No step before 6 changes what a person sees.
 - **9. The tools' `driver`,** briefs, reports and wakes.
 
 Steps 1 to 3 are worth having alone: they put Claude's format, which also changes, behind one door.
+
+## As built, step 2b (2026-12-23)
+
+Text and thinking are common events, in `sessions/driver/event.rs`.
+
+- **One line stays one event.** A Claude `assistant` line holds text, thinking and calls under one
+  id, so it is one `Message` with a list of blocks. Section 2's `Text` and `Thinking` are blocks of
+  it, or parts of a `Partial` while it streams. This was the author's choice (the author,
+  2026-12-23). A later split into an event each, if wanted, is a change of its own.
+- **`wire::Event` is still what Claude's reader gives,** with the common types in its `Message` and
+  `Partial`. Steps 2c to 2e move the other families to `event.rs` in the same way.
+- **Until 2c** a tool call is a block of the message, and `event.rs` imports `wire::tools::ToolInput`
+  for its input: the one type it takes from a driver. 2c removes that import.
+- **Until 2e** (`Usage`) the message holds its `model` and its token count.
+- A block's index and a message's id are required. ACP gives no index, and may give no id, so its
+  reader, which keeps state, is to number the blocks itself (a proposal for step 6, not tried).
 
 ## Changes to accepted ADRs
 

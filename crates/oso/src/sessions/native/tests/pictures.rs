@@ -118,7 +118,7 @@ fn the_persons_pictures_show_under_their_message() {
         bytes: None,
         sent: None,
     });
-    let Event::Assistant(called) =
+    let Event::Message(called) =
         parse(call("m", "t", "Bash", &json!({"command": "ls"})).as_bytes())
     else {
         panic!("a call");
@@ -288,7 +288,7 @@ fn a_result_that_comes_after_the_fold_shows_under_its_line() {
 #[test]
 fn an_earlier_turn_read_from_its_transcript_shows_them_too() {
     let mut rows = Rows::new(PathBuf::from("/w"));
-    let Event::Assistant(called) =
+    let Event::Message(called) =
         parse(call("m", "toolu_1", "Read", &json!({"file_path": "/w/mock.png"})).as_bytes())
     else {
         panic!("a call");
@@ -296,7 +296,7 @@ fn an_earlier_turn_read_from_its_transcript_shows_them_too() {
     let Event::User(answered) = parse(result("toolu_1", &[png(b"mock")]).as_bytes()) else {
         panic!("a result");
     };
-    let Event::Assistant(replied) = parse(reply("m2", "A mockup.").as_bytes()) else {
+    let Event::Message(replied) = parse(reply("m2", "A mockup.").as_bytes()) else {
         panic!("a reply");
     };
     let said = vec![

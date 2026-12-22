@@ -14,7 +14,8 @@
 
 use serde_json::{Map, Value};
 
-use super::{MAX_TEXT, capped, string};
+use super::{capped, string};
+use crate::sessions::driver::event::MAX_TEXT;
 
 /// What the CLI puts before a message from another session that starts a turn.
 const SENT: &str = "Another Claude session sent a message:\n";

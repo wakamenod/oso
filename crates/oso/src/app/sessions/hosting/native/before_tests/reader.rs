@@ -10,10 +10,11 @@ use serde_json::Value;
 
 use super::super::permissions::Asking;
 use crate::channel::protocol::permission::Call;
+pub(super) use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::claude::wire::permission::Request;
 use crate::sessions::driver::claude::wire::transcript::{Said, said, written};
-pub(super) use crate::sessions::driver::claude::wire::{Event, MAX_TEXT};
 use crate::sessions::driver::claude::wire::{card, parse};
+pub(super) use crate::sessions::driver::event::MAX_TEXT;
 use crate::sessions::native::past::Index;
 use crate::sessions::native::rows::Rows;
 use crate::sessions::stream::{Requested, asked};

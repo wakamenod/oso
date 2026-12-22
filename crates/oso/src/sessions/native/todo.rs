@@ -23,8 +23,9 @@ use oso_core::display_map::text_clusters;
 use oso_core::minibuffer::{cells_of, cut_to};
 
 use super::render::Face;
+use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::claude::wire::todo::{Done, Update, Written};
-use crate::sessions::driver::claude::wire::{Block, Event};
+use crate::sessions::driver::event::Block;
 
 pub use crate::sessions::driver::claude::wire::todo::MAX_ITEMS;
 
@@ -173,7 +174,7 @@ impl Todo {
     /// Folds `event` into the list. Whether the list changed.
     pub fn apply(&mut self, event: &Event) -> bool {
         match event {
-            Event::Assistant(assistant) if assistant.parent.is_none() => {
+            Event::Message(assistant) if assistant.parent.is_none() => {
                 for block in &assistant.blocks {
                     if let Block::ToolUse { id, name, input } = block {
                         self.called(id, name, input.task.as_deref().cloned());

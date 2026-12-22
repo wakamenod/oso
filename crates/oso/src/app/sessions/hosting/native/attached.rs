@@ -253,9 +253,9 @@ impl App {
 
 /// Adds to `into` the ids of the calls `event` makes, if it is an assistant's message.
 pub(super) fn calls_of(event: &Event, into: &mut Vec<String>) {
-    if let Event::Assistant(message) = event {
+    if let Event::Message(message) = event {
         for block in &message.blocks {
-            if let crate::sessions::driver::claude::wire::Block::ToolUse { id, .. } = block {
+            if let crate::sessions::driver::event::Block::ToolUse { id, .. } = block {
                 into.push(id.clone());
             }
         }
