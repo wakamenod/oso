@@ -8,7 +8,7 @@ as amended):
 | Runner      | Labels                               | Runs              | Folder               |
 | ----------- | ------------------------------------ | ----------------- | -------------------- |
 | `oso-mac`   | `[self-hosted, macOS, ARM64, oso]`    | `just e2e (macos)` | `~/actions-runner`   |
-| `oso-mac-2` | `[self-hosted, macOS, ARM64, oso-ci]` | `just ci (macos)`  | `~/actions-runner-2` |
+| `oso-mac-2` | `[self-hosted, macOS, ARM64, oso-ci]` | `just ci (macos)`, `release-safety (macos)` | `~/actions-runner-2` |
 
 Both jobs run on pushes to `main`, and on a branch when its workflow is started by hand;
 a pull request runs neither
@@ -17,8 +17,9 @@ each runs in a workflow of its own for the newest push only: `just ci (macos)` i
 `ci-macos.yml` ("CI on macOS") and `just e2e (macos)` in `e2e-macos.yml` ("E2E on macOS").
 One runs, the newest push waits, and a newer push replaces the waiting one. `ci-ok` waits for
 neither, so a Mac failure shows in its workflow and names the merges since its last passing
-run. The two jobs run at once, and only `oso-mac`
-opens windows. Both runners run as the same
+run. `release-safety (macos)` is a second job in `ci-macos.yml`: it runs on `oso-mac-2` before or
+after `just ci (macos)`, never beside it, and shares its kept build. The two runners work at once,
+and only `oso-mac` opens windows. Both runners run as the same
 macOS user and use the same hooks. The first runner keeps `oso`, the label every macOS job
 asked for before, so a branch that has not merged `main` since still runs both jobs there,
 one after the other. Never give `oso-mac-2` the label `oso`: two e2e runs at once would take

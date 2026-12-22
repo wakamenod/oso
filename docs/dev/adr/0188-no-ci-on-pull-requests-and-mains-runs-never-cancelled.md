@@ -279,6 +279,10 @@ came hours after its result was known. The line cleared by itself, and nothing w
   covers those two and no longer waits for the Mac. A run of `ci.yml` started by hand on a
   branch still runs all three.
 - The Mac's public API snapshot and release-safety search, steps of the macOS job, go with it.
+  - Changed on 2026-12-23: the release-safety search is a job of its own in `just-ci.yml`,
+    `release-safety (macos)`, with a limit of 45 minutes. `just ci` and the search together had
+    passed the job's 30 minutes in 15 of 40 runs. Both jobs run on `oso-mac-2`, one after the
+    other and in either order, and share its kept build.
 
 What this costs, as for the Mac's e2e: `just ci (macos)` no longer has a result per commit, and
 a failure names the merges since its last passing run, in "CI on macOS" rather than in

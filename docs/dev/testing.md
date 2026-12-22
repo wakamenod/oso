@@ -722,12 +722,13 @@ On pull requests:
 On pushes to `main`, in `ci.yml`, and on a branch when started by hand:
 
 - `just ci` on Linux, macOS and Windows. `lint` and `test` cover the dev features
-  too (`--all-features`). On macOS it also runs `just release-safety`, as below, and
-  `just public-api-macos-check` for `oso-platform`'s macOS API, with the native window
+  too (`--all-features`). On macOS it also runs `just public-api-macos-check` for
+  `oso-platform`'s macOS API, with the native window
   layer ([ADR 0070](adr/0070-windowing-and-input-without-winit.md)), and `oso-browser`'s, whose
   browser is on macOS only ([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)).
-- `just release-safety` on Linux: release builds contain no dev-only
-  features, crates or code ([ADR 0032](adr/0032-control-socket-transport.md))
+- `just release-safety` on Linux, and on macOS in a job of its own, `release-safety (macos)`:
+  release builds contain no dev-only features, crates or code
+  ([ADR 0032](adr/0032-control-socket-transport.md))
 - `cargo-deny` and `cargo-audit`
 - a gitleaks scan of the full history; the commit hook scans each commit before it
 - `just markers` on Linux: no conflict marker in any tracked file, without a build, as
