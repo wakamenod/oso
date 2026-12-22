@@ -1,14 +1,18 @@
 //! The user's keymap from the configuration and their `[keys.session]`, which wait for a
 //! pending prefix key to go in, and the keymaps they replace, for the caller to drop elsewhere
-//! (ADR 0108, ADR 0132).
+//! (ADR 0108, ADR 0132); and whether `RET` sends in a native session's composer (ADR 0340).
 //!
 //! Must not depend on: `app` or winit.
 
-use oso_core::keymap::Keymap;
+use oso_core::key::{Key, KeyPress, NamedKey};
+use oso_core::keymap::{Binding, Keymap};
 
 use crate::terminal::route;
 
 use super::super::Dispatcher;
+
+/// The key `[sessions] ret_sends` is about.
+const RET: KeyPress = KeyPress::plain(Key::Named(NamedKey::Return));
 
 /// The user's keymap from the configuration, which waits for a pending prefix key to go in
 /// (ADR 0108).
@@ -81,6 +85,26 @@ impl Dispatcher {
     fn put_session_keys(&mut self, keys: Keymap, help: Option<String>) -> Keymap {
         self.keymaps.session_help.set(help);
         std::mem::replace(&mut self.keymaps.user_session, keys)
+    }
+
+    /// Makes `RET` in a native session's composer send, with `S-RET` breaking a line, or break a
+    /// line as elsewhere (ADR 0340). Whether that changed. It waits for no pending prefix key: only
+    /// keys on their own change.
+    pub fn set_ret_sends(&mut self, on: bool) -> bool {
+        let changes = self.sends_from_composer(RET) != on;
+        if changes {
+            self.keymaps.modes.set_ret_sends(&self.registry, on);
+        }
+        changes
+    }
+
+    /// Whether `key` alone sends from a native session's composer. Held down, it must not: a
+    /// repeat would send what is queued next, or what a prompt that it answered put there.
+    pub fn sends_from_composer(&self, key: KeyPress) -> bool {
+        let send = self.registry.lookup("native-composer-send");
+        send.is_some_and(|send| {
+            self.keymaps.composer().lookup(&[key]) == Some(Binding::Command(send))
+        })
     }
 
     /// A user's keymap that a waiting one replaced, once its prefix key resolved, for the

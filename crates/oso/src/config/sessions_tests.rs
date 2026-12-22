@@ -428,6 +428,22 @@ fn sessions_start_through_a_host_unless_host_is_false() {
 }
 
 #[test]
+fn ret_breaks_a_line_until_ret_sends_is_true() {
+    let f = Fixture::new();
+    assert!(!f.parse("[sessions]\n").settings.sessions.ret_sends);
+    let loaded = f.parse("[sessions]\nret_sends = true\n");
+    assert_eq!(messages(&loaded), Vec::<String>::new());
+    assert!(loaded.settings.sessions.ret_sends);
+    let loaded = f.parse("[sessions]\nret_sends = \"send\"\n");
+    assert!(!loaded.settings.sessions.ret_sends);
+    let said = messages_of(&loaded);
+    assert!(
+        said.ends_with("[sessions] ret_sends takes true or false, not a string"),
+        "{said}"
+    );
+}
+
+#[test]
 fn orchestrators_remove_worktrees_without_asking_is_off_unless_set_true() {
     let f = Fixture::new();
     let key = "orchestrators_remove_worktrees_without_asking";

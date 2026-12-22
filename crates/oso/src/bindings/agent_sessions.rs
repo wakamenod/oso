@@ -100,6 +100,12 @@ pub const COMPOSER: &[(&str, &str)] = &[
     ("C-c D", "native-request-note"),
 ];
 
+/// The composer's keys over [`COMPOSER`] with `[sessions] ret_sends` (ADR 0340): `S-RET` is bound,
+/// as it would otherwise be read without Shift. `C-j` and `C-o` break a line too, from the global
+/// keymap.
+pub const COMPOSER_RET_SENDS: &[(&str, &str)] =
+    &[("RET", "native-composer-send"), ("S-RET", "newline")];
+
 /// The keys of a native session's request's line (ADR 0182), above the global ones in it.
 pub const REQUEST: &[(&str, &str)] = &[
     ("y", "native-request-allow"),

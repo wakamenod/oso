@@ -123,7 +123,8 @@ impl App {
                 .prompt()
                 .is_some_and(|prompt| prompt.kind().is_question());
             let sequence = self.dispatcher.keys_in_progress();
-            let once = answers_once(mode, question, sequence, key);
+            let sends = mode == Mode::Composer && self.dispatcher.sends_from_composer(key);
+            let once = sends || answers_once(mode, question, sequence, key);
             if input.repeat {
                 if self.held_key.drops(key, once) {
                     return;
@@ -623,6 +624,27 @@ mod tests {
         assert!(held.drops(key("y"), false));
         held.pressed(key("y"), false);
         assert!(!held.drops(key("y"), false));
+    }
+
+    /// `RET` that sends from a composer sends once however long it is held, also when it was
+    /// pressed in a prompt that put a command there; a line break repeats (ADR 0340).
+    #[test]
+    fn a_held_ret_that_sends_sends_once() {
+        use super::HeldKey;
+        let mut dispatcher = crate::dispatch::Dispatcher::new();
+        assert!(!dispatcher.sends_from_composer(key("RET")));
+        dispatcher.set_ret_sends(true);
+        assert!(!dispatcher.sends_from_composer(key("S-RET")));
+        assert!(!dispatcher.sends_from_composer(key("C-c")));
+        let sends = dispatcher.sends_from_composer(key("RET"));
+        assert!(sends);
+        let mut held = HeldKey::default();
+        held.pressed(key("RET"), sends);
+        assert!(held.drops(key("RET"), sends));
+        // Pressed in a prompt, where it repeats, and held as the composer comes back.
+        held.pressed(key("RET"), false);
+        assert!(!held.drops(key("RET"), false));
+        assert!(held.drops(key("RET"), sends));
     }
 
     #[test]

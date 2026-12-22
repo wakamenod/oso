@@ -1513,6 +1513,7 @@ text_align = "left"                  # a conversation's text at the left of a wi
 mode = "tui"                         # new sessions host Claude Code's TUI in a terminal ("native" by default, in trusted projects)
 wakes = false                        # a worker's turn end wakes its space's orchestrator no more (on by default)
 wake = "end"                         # which ends wake it: "end", "failure", "all", "quiet" or "none" ("failure" by default)
+ret_sends = true                     # RET sends in a native session's composer, and S-RET breaks the line (off by default)
 host = false                         # start new native sessions with no host (on macOS each starts through a host that outlives a crash, unless false)
 
 [sessions.notify]                    # which states ask for your attention
@@ -1539,6 +1540,12 @@ brings one back by resuming it, and the echo area says so.
 of a wider window, and `text_align = "left"` puts them at its left; both apply at once. The window's
 header and the composer stand over the text, and what is drawn behind it, such as a change's bands,
 is as wide as it. Tables keep to 100 cells.
+With `ret_sends = true`, `RET` in a native session's composer does what `C-c C-c` does there, which
+still works: it sends, queues while Claude works, puts an edited queued message back, and `C-u RET`
+interrupts the turn and sends first. `S-RET` breaks the line, and so does `C-j`, with no Shift. `RET`
+that takes an item in a list or ends a search only does that, and so does one that commits an input
+method's conversion on macOS; held down, it sends once. It applies at once when you save the file,
+and the row under the composer's text names the key. Other buffers keep `RET` as it is.
 The `[sessions.notify]` values shown are the defaults.
 
 `mode = "tui"` starts new sessions, forks, adopted ones and new orchestrators as Claude Code's TUI in a terminal,
@@ -1710,7 +1717,8 @@ scroll the conversation even then. With a file beside the session, `C-x o` goes 
 back to where you last were in the session, the conversation or the composer. With no other window, it goes
 from the conversation to the composer and back, past a to-do line or a card if there is one.
 
-While the composer is empty it says in grey what it is and its keys. `i` goes there and `C-c C-o` back, `C-c C-c` sends, and `M-p` and `M-n` bring back what you
+While the composer is empty it says in grey what it is and its keys. `i` goes there and `C-c C-o` back, `C-c C-c` sends (`RET` too with `ret_sends = true` in
+[Session settings](#session-settings)), and `M-p` and `M-n` bring back what you
 sent, from any native session, also before a restart; past the newest, what you were writing comes
 back. `C-c C-r` lists it all (`Past prompt:`), with the whole message beside, and `RET` puts the one
 you choose where point is, not sent. The list is one for all sessions, so it goes across your projects

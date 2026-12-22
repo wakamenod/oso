@@ -502,3 +502,92 @@ fn a_digit_picks_in_a_questions_float_and_a_stray_key_keeps_it() {
     send(&mut d, &mut editor, "q");
     assert_eq!(actions(&mut editor), [NativeAction::Transcript]);
 }
+
+/// With `[sessions] ret_sends`, `RET` asks what `C-c C-c` does, with an argument too, `S-RET`
+/// breaks the line, and so do `C-j` and `C-o` (ADR 0340).
+#[test]
+fn with_ret_sends_ret_sends_and_s_ret_breaks_the_line() {
+    let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
+    composer(&mut editor, "");
+    assert!(d.set_ret_sends(true));
+    assert!(!d.set_ret_sends(true), "as it was");
+    send(&mut d, &mut editor, "a S-RET b C-j c C-o");
+    assert_eq!(text(&editor), "a\nb\nc\n");
+    assert_eq!(actions(&mut editor), []);
+    send(&mut d, &mut editor, "RET C-u RET C-c C-c C-u C-c C-c");
+    assert_eq!(
+        actions(&mut editor),
+        [
+            NativeAction::Send,
+            NativeAction::SendNow,
+            NativeAction::Send,
+            NativeAction::SendNow,
+        ]
+    );
+    assert_eq!(text(&editor), "a\nb\nc\n", "the host takes the text");
+    // Off again, `RET` breaks the line, as does `S-RET`, read without Shift.
+    assert!(d.set_ret_sends(false));
+    send(&mut d, &mut editor, "RET S-RET");
+    assert_eq!(actions(&mut editor), []);
+    assert_eq!(text(&editor), "a\nb\nc\n\n\n");
+}
+
+/// `RET` that answers a prompt over the composer, or ends a search in it, sends nothing.
+#[test]
+fn with_ret_sends_a_prompts_ret_and_a_searchs_only_answer_it() {
+    let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
+    d.set_ret_sends(true);
+    composer(&mut editor, "");
+    list_commands(&mut editor);
+    send(&mut d, &mut editor, "/ m o d RET");
+    assert_eq!(text(&editor), "/model ");
+    editor.set_past_prompts([std::sync::Arc::from("sent before")].into());
+    send(&mut d, &mut editor, "C-c C-r RET");
+    // The host puts it in.
+    assert_eq!(actions(&mut editor), [NativeAction::PastPrompt]);
+    assert_eq!(text(&editor), "/model ");
+    send(&mut d, &mut editor, "C-r m o d RET");
+    assert!(editor.isearch().is_none());
+    assert_eq!(actions(&mut editor), []);
+    send(&mut d, &mut editor, "RET");
+    assert_eq!(actions(&mut editor), [NativeAction::Send]);
+}
+
+/// Text that comes as text, an input method's commit or a paste, never sends, whatever it holds.
+#[test]
+fn with_ret_sends_text_with_a_line_break_sends_nothing() {
+    let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
+    d.set_ret_sends(true);
+    composer(&mut editor, "");
+    d.commit_text(&mut editor, "日本");
+    d.insert_text(&mut editor, "x\ny");
+    assert_eq!(text(&editor), "日本x\ny");
+    assert_eq!(actions(&mut editor), []);
+}
+
+/// Only a composer's `RET` changes, and `C-h m` lists the keys as they are.
+#[test]
+fn ret_sends_changes_the_composer_alone_and_its_help() {
+    let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
+    d.set_ret_sends(true);
+    let notes = editor.add_buffer(Buffer::from_text("notes", ""));
+    editor.show(notes);
+    send(&mut d, &mut editor, "RET");
+    assert_eq!(text(&editor), "\n");
+    composer(&mut editor, "");
+    send(&mut d, &mut editor, "C-h m");
+    let help = (editor.windows())
+        .filter_map(|window| editor.buffer(window.buffer()))
+        .find(|buffer| buffer.name() == "*Help*")
+        .map(|buffer| buffer.text().to_string())
+        .expect("a window shows *Help*");
+    let row = |keys: &str| {
+        (help.lines())
+            .find(|line| line.starts_with(&format!("{keys} ")))
+            .unwrap_or_default()
+            .to_owned()
+    };
+    assert!(row("RET").contains("native-composer-send"), "{help}");
+    assert!(row("S-RET").contains("newline"), "{help}");
+    assert!(row("C-c C-c").contains("native-composer-send"), "{help}");
+}

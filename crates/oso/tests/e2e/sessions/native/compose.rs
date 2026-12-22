@@ -8,6 +8,7 @@ use std::fs;
 
 use serde_json::Value;
 
+use super::super::super::config::replace;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::{Flow, MESSAGE, in_composer, text};
@@ -121,6 +122,55 @@ fn a_message_sent_while_a_turn_runs_waits_in_the_queue_and_goes_when_it_ends() {
     app.wait_for("the turn's end on the row", |state| {
         does(state).starts_with("done ")
     });
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}
+
+/// `[sessions] ret_sends` (ADR 0340), turned on in the file while the composer shows: the row under
+/// its text names `RET`, which sends, and `S-RET` and `C-j` break the line. Off again, `RET` does.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn with_ret_sends_ret_sends_and_s_ret_breaks_the_line_as_soon_as_the_file_says_so() {
+    let flow = Flow::with("native-ret-sends", COMPOSE_FAKE, "");
+    let mut app = flow.start();
+    app.open_file(&flow.project.join("notes.md"));
+    trust_restricted(&mut app, "proj");
+    app.wait_for("the project trusted", |state| {
+        state["modeline"]
+            .as_str()
+            .is_some_and(|modeline| !modeline.contains("restricted"))
+    });
+    app.run_command("claude", None).unwrap();
+    app.wait_for("the composer", in_composer);
+    let sends = |state: &Value, words: &str| state["composer"]["sends"] == words;
+    app.wait_for("the default key", |state| sends(state, "C-c C-c sends"));
+
+    // The flow's configuration ends in its `[sessions]` table.
+    let off = fs::read_to_string(&flow.config).unwrap();
+    replace(&flow.config, &format!("{off}ret_sends = true\n"));
+    app.wait_for("RET named", |state| sends(state, "RET sends"));
+    app.send_keys("a S-RET b C-j c");
+    assert_eq!(text(&app.state()), "a\nb\nc");
+    app.send_keys("RET");
+    // As the fake reads it, in JSON.
+    assert_eq!(flow.wait_for_file("sent.1").trim(), r"a\nb\nc");
+    assert_eq!(text(&app.state()), "", "the composer is empty again");
+    flow.scratch.write("release.1", b"");
+    app.wait_for("the turn's end", |state| does(state).starts_with("done "));
+
+    // `C-c C-c` still sends.
+    app.send_keys(&keys("second"));
+    app.send_keys("C-c C-c");
+    assert_eq!(flow.wait_for_file("sent.2").trim(), "second");
+    flow.scratch.write("release.2", b"");
+    app.wait_for("idle again", |state| sends(state, "RET sends"));
+
+    replace(&flow.config, &off);
+    app.wait_for("the default key again", |state| {
+        sends(state, "C-c C-c sends")
+    });
+    app.send_keys("x RET y");
+    assert_eq!(text(&app.state()), "x\ny");
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }

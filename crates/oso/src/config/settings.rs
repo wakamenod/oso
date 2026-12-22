@@ -125,6 +125,8 @@ pub struct Sessions {
     /// starts through a host of its own, which keeps it running while oso is gone (ADR 0312,
     /// step 7b); each start reads it.
     pub no_host: bool,
+    /// `ret_sends`: `RET` in a native session's composer sends (ADR 0340). Off unless set.
+    pub ret_sends: bool,
 }
 
 impl Sessions {
@@ -337,10 +339,11 @@ pub(super) fn sessions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Sessi
         match name.get_ref().as_ref() {
             "claude" => sessions.claude = claude_path(value, found),
             "env" => sessions.env = env_names(value, "[sessions]", found),
-            "steer_worktrees" => {
-                if let Some(on) = switch(value, "[sessions]", "steer_worktrees", found) {
-                    sessions.steer_worktrees = on;
-                }
+            key @ "steer_worktrees" => {
+                sessions.steer_worktrees = switch(value, "[sessions]", key, found) == Some(true);
+            }
+            key @ "ret_sends" => {
+                sessions.ret_sends = switch(value, "[sessions]", key, found) == Some(true);
             }
             "spinner" => {
                 if let Some(on) = switch(value, "[sessions]", "spinner", found) {
@@ -365,18 +368,14 @@ pub(super) fn sessions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Sessi
             "pane_width" => sessions.pane_width = session_widths::pane(value, found),
             key @ ("text_width" | "text_align") => sessions.text.read(key, value, found),
             "notify" => notify(value, &mut sessions.notify, found),
-            "agents_start_without_asking" => {
-                let key = "agents_start_without_asking";
-                if let Some(on) = switch(value, "[sessions]", key, found) {
-                    sessions.agents_start_without_asking = on;
-                }
+            key @ "agents_start_without_asking" => {
+                let on = switch(value, "[sessions]", key, found);
+                sessions.agents_start_without_asking = on == Some(true);
             }
             "agents_start_limit" => sessions.agents_start_limit = agents_start_limit(value, found),
-            "agents_restart_without_asking" => {
-                let key = "agents_restart_without_asking";
-                if let Some(on) = switch(value, "[sessions]", key, found) {
-                    sessions.agents_restart_without_asking = on;
-                }
+            key @ "agents_restart_without_asking" => {
+                let on = switch(value, "[sessions]", key, found);
+                sessions.agents_restart_without_asking = on == Some(true);
             }
             key @ "orchestrators_remove_worktrees_without_asking" => {
                 if let Some(on) = switch(value, "[sessions]", key, found) {
