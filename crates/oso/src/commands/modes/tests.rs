@@ -29,6 +29,7 @@ fn each_mode_command_sets_the_current_buffers_mode_and_says_so() {
         ("ruby-mode", Mode::Ruby),
         ("bash-mode", Mode::Bash),
         ("dart-mode", Mode::Dart),
+        ("python-mode", Mode::Python),
         ("latex-mode", Mode::Latex),
         ("swift-mode", Mode::Swift),
         ("fundamental-mode", Mode::Fundamental),

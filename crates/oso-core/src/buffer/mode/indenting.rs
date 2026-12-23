@@ -42,6 +42,7 @@ impl Mode {
             | Self::Toml
             | Self::Latex
             | Self::Swift
+            | Self::Python
             | Self::Org
             | Self::Brief
             | Self::Composer
@@ -133,7 +134,7 @@ impl Mode {
             Self::Bash => Some(indent::bash),
             // ADR 0343.
             Self::Dart => Some(indent::dart),
-            // LaTeX, Swift, Emacs Lisp and Lua have no rules of their own yet: lines keep the one
+            // LaTeX, Swift, Python, Emacs Lisp and Lua have no rules of their own yet: lines keep the one
             // before's.
             Self::Fundamental
             | Self::Diff
@@ -144,6 +145,7 @@ impl Mode {
             | Self::ReviewMessage
             | Self::Latex
             | Self::Swift
+            | Self::Python
             | Self::EmacsLisp
             | Self::Lua => Some(indent::fundamental),
             Self::CopyList

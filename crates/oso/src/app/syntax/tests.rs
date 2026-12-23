@@ -77,6 +77,7 @@ fn a_file_mode_has_a_grammar_exactly_when_its_buffer_can_be_highlighted() {
         Mode::Ruby,
         Mode::Bash,
         Mode::Dart,
+        Mode::Python,
     ] {
         let mut buffer = visited("/p/a.txt", "x\n");
         assert!(buffer.set_mode(mode), "{mode:?}");

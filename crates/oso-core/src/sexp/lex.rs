@@ -59,6 +59,9 @@ fn rules(table: Table) -> Rules {
         // highlights know better (ADR 0343, step 2).
         Table::C | Table::Dart => (&[(b'"', true), (b'\'', true)], SLASHES, C_BLOCK),
         Table::Ruby => (&[(b'"', true), (b'\'', true), (b'`', true)], HASH, None),
+        // `"""` reads as an empty string and the start of another, so a string over lines is not
+        // seen: the highlights know better (ADR 0347, step 3).
+        Table::Python => (&[(b'"', true), (b'\'', true)], HASH, None),
         // A single-quoted string takes no escape in the shell.
         Table::Shell => (&[(b'"', true), (b'\'', false), (b'`', true)], HASH, None),
         // `'` quotes what follows it in Lisp, and closes nothing.
@@ -291,6 +294,22 @@ mod tests {
                 ("'b\\'", Kind::Str),
                 (" ", Code),
                 ("# c", Comment)
+            ]
+        );
+    }
+
+    #[test]
+    fn pythons_quotes_and_comments_of_a_line() {
+        use Kind::{Code, Comment};
+        assert_eq!(
+            runs(Table::Python, "f(b'a)\\'', \"#)\") # ("),
+            [
+                ("f(b", Code),
+                ("'a)\\''", Kind::Str),
+                (", ", Code),
+                ("\"#)\"", Kind::Str),
+                (") ", Code),
+                ("# (", Comment)
             ]
         );
     }

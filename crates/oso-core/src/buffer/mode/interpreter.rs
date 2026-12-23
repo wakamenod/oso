@@ -18,12 +18,15 @@ const RUBIES: [&str; 3] = ["ruby", "jruby", "truffleruby"];
 /// The interpreter of Dart's mode (ADR 0343).
 const DART: &str = "dart";
 
+/// The interpreter of Python's mode, `python3` too, as its version is cut (ADR 0347).
+const PYTHON: &str = "python";
+
 impl Mode {
     /// The mode `first_line`, a text's first line without its line end, gives a script by the
     /// interpreter it names (ADR 0192): `#!` and an interpreter's path, or `env`'s path (with
     /// `-S` or not) and a name. Bash for `bash`, `sh`, `dash`, `ksh` and `zsh`, Ruby for
-    /// `ruby`, `jruby` and `truffleruby`, Dart for `dart` (ADR 0343), each with
-    /// a version after it or not (`ruby3.3`). `None` for any other line, and for one longer than
+    /// `ruby`, `jruby` and `truffleruby`, Dart for `dart` (ADR 0343), Python for `python` (ADR
+    /// 0347), each with a version after it or not (`ruby3.3`). `None` for any other line, and for one longer than
     /// 128 bytes.
     pub fn for_interpreter(first_line: &[u8]) -> Option<Mode> {
         interpreter(first_line).map(mode_of_interpreter)
@@ -36,6 +39,8 @@ pub(crate) fn mode_of_interpreter(name: &str) -> Mode {
         Mode::Bash
     } else if name == DART {
         Mode::Dart
+    } else if name == PYTHON {
+        Mode::Python
     } else {
         Mode::Ruby
     }
@@ -48,7 +53,7 @@ pub(crate) fn interpreter(first_line: &[u8]) -> Option<&'static str> {
     SHELLS
         .into_iter()
         .chain(RUBIES)
-        .chain([DART])
+        .chain([DART, PYTHON])
         .find(|known| known.as_bytes() == name)
 }
 
@@ -130,7 +135,7 @@ mod tests {
     use crate::rope::Rope;
 
     #[test]
-    fn a_shebang_gives_bash_ruby_or_dart_by_its_interpreter() {
+    fn a_shebang_gives_a_mode_by_its_interpreter() {
         for (line, expected) in [
             ("#!/bin/bash", Some(Mode::Bash)),
             ("#!/bin/sh", Some(Mode::Bash)),
@@ -160,8 +165,11 @@ mod tests {
             ("#!/usr/lib/dart/bin/dart run", Some(Mode::Dart)),
             ("#!/usr/bin/env dart3.9", Some(Mode::Dart)),
             ("#!/usr/bin/env dartaotruntime", None),
+            ("#!/usr/bin/python", Some(Mode::Python)),
+            ("#!/usr/bin/env python3", Some(Mode::Python)),
+            ("#!/usr/bin/env -S python3.13 -I", Some(Mode::Python)),
             // No interpreter oso knows, or no shebang.
-            ("#!/usr/bin/env python3", None),
+            ("#!/usr/bin/env ipython", None),
             ("#!/usr/bin/perl", None),
             ("#!/usr/bin/fish", None),
             ("#!/bin/bashful", None),
@@ -193,7 +201,8 @@ mod tests {
             ("#!/bin/zsh", Some("zsh")),
             ("#!/usr/bin/env -S zsh -f", Some("zsh")),
             ("#!/usr/bin/env jruby9.4", Some("jruby")),
-            ("#!/usr/bin/python3.12", None),
+            ("#!/usr/bin/python3.12", Some("python")),
+            ("#!/usr/bin/perl5.40", None),
         ] {
             assert_eq!(interpreter(line.as_bytes()), expected, "{line:?}");
         }

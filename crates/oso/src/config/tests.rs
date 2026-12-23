@@ -544,7 +544,7 @@ indent-style = "tabs"
 tab-width = 33
 wrap = true
 
-[modes.python]
+[modes.perl]
 indent-size = 4
 "#,
     );
@@ -555,7 +555,7 @@ indent-size = 4
             "12:16: [modes.markdown] indent-style takes \"space\" or \"tab\", not \"tabs\"",
             "13:13: [modes.markdown] tab-width takes a number from 1 to 32, not 33",
             "14:1: unknown name \"wrap\" in [modes.markdown], skipped",
-            "16:8: unknown name \"python\" in [modes], skipped",
+            "16:8: unknown name \"perl\" in [modes], skipped",
         ]
     );
     let settings = &loaded.settings;

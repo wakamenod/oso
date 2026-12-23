@@ -112,7 +112,7 @@ fn markers_of(buffer: &Buffer) -> Result<Markers, CommentError> {
         | Mode::Cpp
         | Mode::Swift
         | Mode::Dart => ("//", ""),
-        Mode::Ruby | Mode::Bash | Mode::Toml | Mode::Yaml => ("#", ""),
+        Mode::Ruby | Mode::Bash | Mode::Toml | Mode::Yaml | Mode::Python => ("#", ""),
         Mode::Latex => ("%", ""),
         // ADR 0228. A Lisp line commented whole takes `;;`, as Emacs's `comment-region` writes
         // it.

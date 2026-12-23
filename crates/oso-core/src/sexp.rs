@@ -66,6 +66,8 @@ pub enum Table {
     Lua,
     /// Dart (ADR 0343).
     Dart,
+    /// Python (ADR 0347).
+    Python,
 }
 
 impl Table {
@@ -90,6 +92,7 @@ impl Table {
             Mode::EmacsLisp => Self::Lisp,
             Mode::Lua => Self::Lua,
             Mode::Dart => Self::Dart,
+            Mode::Python => Self::Python,
             Mode::Fundamental
             | Mode::Org
             | Mode::Diff

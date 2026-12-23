@@ -397,8 +397,9 @@ item notes when it must be settled.
   Bash ([ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)), Emacs Lisp and Lua
   ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)), Dart
   ([ADR 0343](adr/0343-dart-and-flutter.md)) and Swift ([ADR 0346](adr/0346-swift.md)): LaTeX has
-  a mode and no grammar. It and Swift keep the line before's indentation, Swift until step 5 of
-  ADR 0346.
+  a mode and no grammar, and so has Python until step 3 of
+  [ADR 0347](adr/0347-python.md). Both and Swift keep the line before's indentation, Swift until
+  step 5 of ADR 0346, Python until step 4 of ADR 0347.
 - Indentation rules for Emacs Lisp and Lua (ADR 0228, step 8): both keep the line before's
   indentation for now, two spaces a level. Lisp's would follow Emacs's `lisp-indent-function`
   and the forms' `indent` declarations.

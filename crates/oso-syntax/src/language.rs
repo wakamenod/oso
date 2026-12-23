@@ -113,6 +113,7 @@ impl Language {
             // LaTeX (ADR 0138) has no grammar yet.
             Mode::Fundamental
             | Mode::Latex
+            | Mode::Python
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -265,11 +266,16 @@ mod tests {
         assert_eq!(Language::of(Mode::EmacsLisp), Some(Language::Elisp));
         assert_eq!(Language::of(Mode::Lua), Some(Language::Lua));
         assert_eq!(Language::of(Mode::Org), Some(Language::Org));
-        assert_eq!(Language::of(Mode::Latex), None);
         assert_eq!(Language::of(Mode::Swift), Some(Language::Swift));
         assert_eq!(Language::of(Mode::Dart), Some(Language::Dart));
-        assert_eq!(Language::of(Mode::Fundamental), None);
-        assert_eq!(Language::of(Mode::CopyList), None);
-        assert_eq!(Language::of(Mode::CopyView), None);
+        for mode in [
+            Mode::Latex,
+            Mode::Python,
+            Mode::Fundamental,
+            Mode::CopyList,
+            Mode::CopyView,
+        ] {
+            assert_eq!(Language::of(mode), None, "{mode:?}");
+        }
     }
 }

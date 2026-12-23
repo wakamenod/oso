@@ -1,15 +1,15 @@
 //! Where a defun ends, by its head's rule (ADR 0190, Q2): after a bracket group or a `;` in the
 //! languages of braces, before the next head of its level in sections, at its `\end` in a
-//! LaTeX environment.
+//! LaTeX environment, and by indentation in Python (ADR 0347).
 //!
 //! Must not depend on: `window` or `word`; it reads text and runs over a display snapshot.
 
-use super::lines::LinesAhead;
-use super::{ByLines, Found, line_after};
+use super::lines::{LineAt, LinesAhead};
+use super::{ByLines, Found, indent, line_after};
 use crate::motion::WalkBudget;
-use crate::sexp::ScanError;
 use crate::sexp::heads::Ends;
 use crate::sexp::read::{self, Ahead};
+use crate::sexp::{Kind, ScanError};
 
 impl ByLines<'_> {
     /// Where the defun of `found` ends.
@@ -23,6 +23,7 @@ impl ByLines<'_> {
             Ends::Value => self.end_of_code(found, &['{', '['], &[','], true, budget),
             Ends::Group => self.end_of_code(found, &['(', '[', '{'], &[], false, budget),
             Ends::Level => self.end_of_level(found, budget),
+            Ends::Indented => self.end_of_indented(found, budget),
             Ends::Env(name) => self.end_of_env(found, name, budget),
         }
     }
@@ -133,6 +134,76 @@ impl ByLines<'_> {
             kept = line.end;
         }
         Ok(kept)
+    }
+
+    /// The end of a block told by its indentation: past its last line that is not blank, before
+    /// the first line that starts a statement no deeper than its head. A line in a bracket, in a
+    /// string from a line before, or after one that ends with a backslash starts none, nor does
+    /// a comment, which is the block's only when it is deeper than the head.
+    fn end_of_indented(
+        &mut self,
+        found: &Found,
+        budget: &mut WalkBudget,
+    ) -> Result<usize, ScanError> {
+        let syntax = self.syntax;
+        let mut lines = LinesAhead::new(syntax.display, found.line);
+        let (mut depth, mut kept) = (0usize, found.line);
+        let mut goes_on = true;
+        while let Some(line) = lines.next(budget)? {
+            let blanks = indent(lines.text());
+            let mut deeper = depth > 0 || goes_on || blanks > found.head.indent;
+            if !line.blank && !deeper {
+                // A string from a line before goes on here.
+                let around = read::around(&syntax, line.start + blanks, budget)?;
+                deeper =
+                    around.is_some_and(|(run, kind)| kind == Kind::Str && run.start < line.start);
+                if !deeper && lines.text().get(blanks) != Some(&b'#') {
+                    break;
+                }
+            }
+            if !line.blank && deeper {
+                kept = line.end;
+            }
+            (depth, goes_on) = self.after_line(line, depth, budget)?;
+        }
+        Ok(kept)
+    }
+
+    /// How many brackets are open after `line`, `depth` of them before it, and whether a
+    /// backslash of code joins the next line to it.
+    fn after_line(
+        &self,
+        line: LineAt,
+        mut depth: usize,
+        budget: &mut WalkBudget,
+    ) -> Result<(usize, bool), ScanError> {
+        let syntax = self.syntax;
+        // Past a string from a line before, whose reader would end with it.
+        let from =
+            read::around(&syntax, line.start, budget)?.map_or(line.start, |(run, _)| run.end);
+        if from >= line.end {
+            return Ok((depth, false));
+        }
+        // Where a backslash just read ends: a comment's is not code, so it joins nothing.
+        let mut backslash = None;
+        let mut reader = Ahead::new(&syntax, from, budget)?;
+        while let Some((at, c)) = reader.code_char()? {
+            if at >= line.end {
+                break;
+            }
+            match c {
+                '\n' => return Ok((depth, backslash == Some(at))),
+                '\\' => backslash = Some(at + 1),
+                '\r' if backslash == Some(at) => backslash = Some(at + 1),
+                _ => {}
+            }
+            if read::is_opener(syntax.table, c, None) {
+                depth += 1;
+            } else if read::is_closer(syntax.table, c) {
+                depth = depth.saturating_sub(1);
+            }
+        }
+        Ok((depth, false))
     }
 
     /// The end of a LaTeX environment: past the line of the `\end{name}` that closes it.
