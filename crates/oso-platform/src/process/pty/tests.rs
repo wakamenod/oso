@@ -9,6 +9,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::time::{Duration, Instant};
 
 use super::{Master, Ready, Size, Slave, open, wait_readable, wake_pair};
+use crate::process::tests::HOLDS;
 use crate::process::{Child, Executable, Sink, Source, Spawn, account_shell, spawn};
 
 const SIZE: Size = Size {
@@ -219,7 +220,7 @@ fn no_other_child_inherits_either_end() {
     let (master, slave) = open(SIZE).unwrap();
     let fds = [master.0.0.as_raw_fd(), slave.0.fd.as_raw_fd()];
     let script = format!(
-        "for fd in {} {}; do test -e /dev/fd/$fd && echo leaked $fd; done; true",
+        "{HOLDS}; for fd in {} {}; do holds $fd && echo leaked $fd; done; true",
         fds[0], fds[1]
     );
     let sh = sh();
@@ -352,7 +353,7 @@ fn a_descriptor_left_open_on_exec_reaches_no_terminal_child() {
     let leaky = unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) };
     // The shell's own descriptor 7 shows that the check can see one.
     let script = format!(
-        "exec 7</dev/null; test -e /dev/fd/7 && echo seen; test -e /dev/fd/{fd} && echo leaked; echo done"
+        "{HOLDS}; exec 7</dev/null; holds 7 && echo seen; holds {fd} && echo leaked; echo done"
     );
     let (master, mut child) = start(&script);
     let text = read_until(&master, "done");
@@ -456,7 +457,7 @@ mod passed {
     use std::io::Read;
     use std::os::fd::{AsFd, AsRawFd, FromRawFd};
 
-    use super::sh;
+    use super::{HOLDS, sh};
     use crate::process::{PassedFd, Sink, Source, Spawn, spawn};
 
     /// What `script` writes to its descriptor 3, given the writing end of a pipe there.
@@ -505,7 +506,7 @@ mod passed {
         assert!(fd >= 200, "{}", std::io::Error::last_os_error());
         // SAFETY: `fd` was just made by the call above, and nothing else owns it.
         let _leak = unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) };
-        let script = format!("if [ -e /dev/fd/{fd} ]; then echo leaked; else echo closed; fi >&3");
+        let script = format!("{HOLDS}; if holds {fd}; then echo leaked; else echo closed; fi >&3");
         assert_eq!(run(&script), "closed\n");
     }
 
