@@ -1,0 +1,402 @@
+---
+source: crates/oso/src/app/sessions/hosting/native/before_tests.rs
+expression: "whole_of(before, &SENT, lines)"
+---
+== 1 system init
+draws again: status
+commands: model effort
+conversation: Some("11111111-1111-4111-8111-111111111111"), moved: false
+mode: Some("default"), strayed: None
+remote: Connecting, Some("⇄ connecting")
+status: "haiku-5-5 · default", beside "", None
+== sent "Sent, and nothing said of it"
+sending:
+  | … Sent, and nothing said of it
+  ^ 0-33 SessionQuiet
+== 2 user
+state: Working
+row 0 added
+  | 〉Sent, and nothing said of it
+  ^ 0-3 SessionPromptMark, 3-32 SessionPrompt
+busy: true
+sending: nothing
+== 3 result success
+state: Idle { visible: true }
+draws again: status
+row 1 added
+  |
+turn's end: TurnEnded, took Some(1s), cost ?, sent to []
+busy: false
+ended: "done" Quiet, " 1.0 s" Quiet
+unseen: true
+== sent "Sent, and its origin is null"
+sending:
+  | … Sent, and its origin is null
+  ^ 0-33 SessionQuiet
+== 4 user
+state: Working
+row 1 changed
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+row 2 added
+  | 〉Sent, and its origin is null
+  ^ 0-3 SessionPromptMark, 3-32 SessionPrompt
+busy: true
+ended: nothing
+sending: nothing
+unseen: false
+== sent "Sent, and a person elsewhere says the same"
+sending:
+  |
+  | … Sent, and a person elsewhere says the same
+  ^ 0-47 SessionQuiet
+== 5 user
+state: Working
+row 3 added
+  |
+  |   From claude.ai, not from oso: Sent, and a person elsewhere says the same
+  ^ 0-74 SessionQuiet
+== sent "Sent, and a task says the same"
+sending:
+  |
+  | … Sent, and a person elsewhere says the same
+  ^ 0-47 SessionQuiet
+  |
+  | … Sent, and a task says the same
+  ^ 0-35 SessionQuiet
+== 6 user
+state: Working
+row 4 added
+  |
+  |   Sent, and a task says the same
+  ^ 0-32 SessionQuiet
+== 7 command_lifecycle
+== 8 command_lifecycle
+== sent "Sent, and one from the queue says the same"
+sending:
+  |
+  | … Sent, and a person elsewhere says the same
+  ^ 0-47 SessionQuiet
+  |
+  | … Sent, and a task says the same
+  ^ 0-35 SessionQuiet
+  |
+  | … Sent, and one from the queue says the same
+  ^ 0-47 SessionQuiet
+== 9 user
+state: Working
+row 5 added
+  |
+  |   From claude.ai, not from oso: Sent, and one from the queue says the same
+  ^ 0-74 SessionQuiet
+== 10 command_lifecycle
+== sent "Sent, and the queue is done with its id"
+sending:
+  |
+  | … Sent, and a person elsewhere says the same
+  ^ 0-47 SessionQuiet
+  |
+  | … Sent, and a task says the same
+  ^ 0-35 SessionQuiet
+  |
+  | … Sent, and one from the queue says the same
+  ^ 0-47 SessionQuiet
+  |
+  | … Sent, and the queue is done with its id
+  ^ 0-44 SessionQuiet
+== 11 user
+state: Working
+row 6 added
+  |
+  |   Not confirmed by claude: Sent, and a person elsewhere says the same
+  ^ 0-69 SessionQuiet
+row 7 added
+  |
+  |   Not confirmed by claude: Sent, and a task says the same
+  ^ 0-57 SessionQuiet
+row 8 added
+  |
+  |   Not confirmed by claude: Sent, and one from the queue says the same
+  ^ 0-69 SessionQuiet
+row 9 added
+  |
+  | 〉Sent, and the queue is done with its id
+  ^ 0-3 SessionPromptMark, 3-43 SessionPrompt
+sending: nothing
+== 12 result success
+state: Idle { visible: true }
+draws again: status
+row 10 added
+  |
+turn's end: TurnEnded, took Some(1s), cost ?, sent to []
+busy: false
+ended: "done" Quiet, " 1.0 s" Quiet
+unseen: true
+== 13 user
+state: Working
+row 11 added
+  |   From claude.ai, not from oso: A person elsewhere
+  ^ 0-50 SessionQuiet
+busy: true
+unseen: false
+== 14 user
+state: Working
+row 12 added
+  |
+  |   A channel
+  ^ 0-11 SessionQuiet
+== 15 user
+state: Working
+row 13 added
+  |
+  |   Another case
+  ^ 0-14 SessionQuiet
+== 16 user
+state: Working
+row 14 added
+  |
+  |   No kind
+  ^ 0-9 SessionQuiet
+== 17 user
+state: Working
+row 15 added
+  |
+  |   A word
+  ^ 0-8 SessionQuiet
+== 18 user
+state: Working
+row 16 added
+  |
+  |   A list
+  ^ 0-8 SessionQuiet
+== 19 user
+keeps 00000000-0000-4000-8000-000000000013-0.png, 67 bytes
+state: Working
+row 17 added
+  |
+  |   From claude.ai, not from oso: A person elsewhere, with a picture
+  ^ 0-66 SessionQuiet
+== 20 user
+== 21 user
+== 22 user
+state: Working
+row 18 added
+  |
+  |   From claude.ai, not from oso: <command-name>/x</command-name>
+  ^ 0-63 SessionQuiet
+== 23 user
+state: Working
+row 19 added
+  |
+  |   From claude.ai, not from oso: [oso] Workers of this space changed state. This note is oso's, not the person's, and asks for nothing.
+  ^ 0-134 SessionQuiet
+== 24 user
+== 25 result success
+state: Idle { visible: true }
+draws again: status
+row 20 added
+  |
+turn's end: TurnEnded, took Some(1s), cost ?, sent to []
+busy: false
+unseen: true
+== 26 user
+state: Working
+row 20 changed
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+row 21 added
+  | ▸ Message from helper · From the origin.
+  ^ 0-17 SessionQuiet, 17-23 SessionBriefMark, 23-43 SessionQuiet
+  fitted
+busy: true
+ended: nothing
+unseen: false
+== 27 user
+== 28 user
+== 29 assistant
+draws again: status
+row 22 added
+  |
+  | … ≡ Read                a.txt
+  ^ 0-4 SessionRunning, 4-8 SessionIconRead, 8-12 SessionTool, 28-33 SessionQuiet
+  fitted
+does: Read
+runs: Read
+== 30 user
+state: Working
+row 22 changed
+  |
+  | ▸ ≡ Read     1 line     a.txt
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-33 SessionQuiet
+  fitted
+row 23 added
+  |
+  |   Beside a result.
+  ^ 0-18 SessionQuiet
+does: nothing
+runs: nothing
+== 31 user
+state: Working
+row 24 added
+  |
+  |   From a task
+  ^ 0-13 SessionQuiet
+== sent "Sent, and another session says the same"
+sending:
+  |
+  | … Sent, and another session says the same
+  ^ 0-44 SessionQuiet
+== 32 user
+state: Working
+row 25 added
+  |
+  | ▸ Message from helper · Sent, and another session says the same
+  ^ 0-17 SessionQuiet, 17-23 SessionBriefMark, 23-66 SessionQuiet
+  fitted
+== 33 user
+state: Working
+row 26 added
+  |
+  | 〉Sent, and another session says the same
+  ^ 0-3 SessionPromptMark, 3-43 SessionPrompt
+sending: nothing
+== 34 result success
+state: Idle { visible: true }
+draws again: status
+row 21 changed
+  | ▸ Message from helper · From the origin.
+  ^ 0-17 SessionQuiet, 17-23 SessionBriefMark, 23-43 SessionQuiet
+  |
+  | ▸ Worked 1.0 s · 08:00 · 1 tool (Read 1)
+  ^ 0-44 SessionQuiet
+  fitted
+row 22 changed: nothing
+row 23 changed: nothing
+row 24 changed: nothing
+row 27 added
+  |
+turn's end: TurnEnded, took Some(1s), cost ?, sent to []
+busy: false
+ended: "done" Quiet, " 1.0 s" Quiet
+unseen: true
+== the buffer
+  | 〉Sent, and nothing said of it
+  ^ 0-3 SessionPromptMark, 3-32 SessionPrompt
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+  | 〉Sent, and its origin is null
+  ^ 0-3 SessionPromptMark, 3-32 SessionPrompt
+  |
+  |   From claude.ai, not from oso: Sent, and a person elsewhere says the same
+  ^ 0-74 SessionQuiet
+  |
+  |   Sent, and a task says the same
+  ^ 0-32 SessionQuiet
+  |
+  |   From claude.ai, not from oso: Sent, and one from the queue says the same
+  ^ 0-74 SessionQuiet
+  |
+  |   Not confirmed by claude: Sent, and a person elsewhere says the same
+  ^ 0-69 SessionQuiet
+  |
+  |   Not confirmed by claude: Sent, and a task says the same
+  ^ 0-57 SessionQuiet
+  |
+  |   Not confirmed by claude: Sent, and one from the queue says the same
+  ^ 0-69 SessionQuiet
+  |
+  | 〉Sent, and the queue is done with its id
+  ^ 0-3 SessionPromptMark, 3-43 SessionPrompt
+  |
+  |   From claude.ai, not from oso: A person elsewhere
+  ^ 0-50 SessionQuiet
+  |
+  |   A channel
+  ^ 0-11 SessionQuiet
+  |
+  |   Another case
+  ^ 0-14 SessionQuiet
+  |
+  |   No kind
+  ^ 0-9 SessionQuiet
+  |
+  |   A word
+  ^ 0-8 SessionQuiet
+  |
+  |   A list
+  ^ 0-8 SessionQuiet
+  |
+  |   From claude.ai, not from oso: A person elsewhere, with a picture
+  ^ 0-66 SessionQuiet
+  |
+  |   From claude.ai, not from oso: <command-name>/x</command-name>
+  ^ 0-63 SessionQuiet
+  |
+  |   From claude.ai, not from oso: [oso] Workers of this space changed state. This note is oso's, not the person's, and asks for nothing.
+  ^ 0-134 SessionQuiet
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+  | ▸ Message from helper · From the origin.
+  ^ 0-17 SessionQuiet, 17-23 SessionBriefMark, 23-43 SessionQuiet
+  |
+  | ▸ Worked 1.0 s · 08:00 · 1 tool (Read 1)
+  ^ 0-44 SessionQuiet
+  |
+  | ▸ Message from helper · Sent, and another session says the same
+  ^ 0-17 SessionQuiet, 17-23 SessionBriefMark, 23-66 SessionQuiet
+  |
+  | 〉Sent, and another session says the same
+  ^ 0-3 SessionPromptMark, 3-43 SessionPrompt
+  |
+== open
+row 21
+  | ▾ Message from helper
+  ^ 0-17 SessionQuiet, 17-23 SessionBriefMark
+  |   From the origin.
+  ^ 0-2 SessionBriefMark, 2-19 SessionBrief
+  |
+  | ▾ Worked 1.0 s · 08:00 · 1 tool (Read 1)
+  ^ 0-44 SessionQuiet
+  fitted
+row 22
+  |
+  | ▾ ≡ Read     1 line     a.txt
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-33 SessionQuiet
+  |     1	a
+  ^ 0-7 SessionQuiet
+  fitted
+row 23
+  |
+  |   Beside a result.
+  ^ 0-18 SessionQuiet
+row 24
+  |
+  |   From a task
+  ^ 0-13 SessionQuiet
+row 25
+  |
+  | ▾ Message from helper
+  ^ 0-17 SessionQuiet, 17-23 SessionBriefMark
+  |   Sent, and another session says the same
+  ^ 0-2 SessionBriefMark, 2-42 SessionBrief
+== open, in a narrow window
+row 21
+  | ▾ Message from helper
+  ^ 0-17 SessionQuiet, 17-23 SessionBriefMark
+  |   From the origin.
+  ^ 0-2 SessionBriefMark, 2-19 SessionBrief
+  |
+  | ▾ Worked 1.0 s · 08:00 · 1 tool
+  ^ 0-35 SessionQuiet
+  fitted
+row 22
+  |
+  | ▾ ≡ Read  1 line  a.txt
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 22-27 SessionQuiet
+  |     1	a
+  ^ 0-7 SessionQuiet
+  fitted

@@ -31,7 +31,11 @@ fn initialized(answer: &str) -> String {
 
 /// What `lines` come to, each of `sent` sent just before the line that says it was taken.
 fn whole(sent: &[&str], lines: &str) -> String {
-    let mut before = Before::new();
+    whole_of(Before::new(), sent, lines)
+}
+
+/// As [`whole`], of the session `before`.
+fn whole_of(mut before: Before, sent: &[&str], lines: &str) -> String {
     let lines: Vec<&str> = lines.lines().collect();
     let mut lines = lines.as_slice();
     for text in sent {
@@ -207,4 +211,61 @@ fn made_rest() {
     let lines: Vec<&str> = lines.lines().collect();
     before.reads(&mut lines.as_slice(), None);
     insta::assert_snapshot!(before.whole());
+}
+
+/// Whose model and tokens count, what a turn alone cost, how it ended, the status, and tasks that
+/// failed, stopped or are of no call known.
+#[test]
+fn made_ends() {
+    let lines = include_str!("../../../../sessions/native/fixtures/made/ends.jsonl");
+    let lines: Vec<&str> = lines.lines().collect();
+    let mut lines = lines.as_slice();
+    let mut before = Before::new();
+    for text in ["Who answers", "Another model", "Costs", "Ends"] {
+        before.reads(&mut lines, Some(text));
+        before.sends(text);
+    }
+    // Each is asked just before the end that answers it, or names another command.
+    for (command, reply) in [
+        ("/model sonnet", "Set model to sonnet"),
+        ("/effort low", "Set effort level to low"),
+        ("/effort max", "Set effort level to max"),
+        ("/effort high", "Set effort level to high"),
+    ] {
+        before.reads(&mut lines, Some(reply));
+        before.sends(command);
+    }
+    for text in ["After the commands", "Three tasks"] {
+        before.reads(&mut lines, Some(text));
+        before.sends(text);
+    }
+    before.reads(&mut lines, None);
+    insta::assert_snapshot!(before.whole());
+}
+
+/// What is sent before the lines of `origins.jsonl` that say the same.
+const SENT: [&str; 7] = [
+    "Sent, and nothing said of it",
+    "Sent, and its origin is null",
+    "Sent, and a person elsewhere says the same",
+    "Sent, and a task says the same",
+    "Sent, and one from the queue says the same",
+    "Sent, and the queue is done with its id",
+    "Sent, and another session says the same",
+];
+
+/// Whose each message is by its line's origin, with Remote Control off.
+#[test]
+fn made_origins() {
+    let lines = include_str!("../../../../sessions/native/fixtures/made/origins.jsonl");
+    insta::assert_snapshot!(whole(&SENT, lines));
+}
+
+/// The same lines where messages may come from claude.ai.
+#[test]
+fn made_origins_watched() {
+    let lines = include_str!("../../../../sessions/native/fixtures/made/origins.jsonl");
+    let mut before = Before::new();
+    before.native.remote = Remote::unblocked();
+    insta::assert_snapshot!(whole_of(before, &SENT, lines));
 }
