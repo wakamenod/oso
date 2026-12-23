@@ -407,6 +407,72 @@ fn a_dart_definition_starts_after_its_annotations() {
     );
 }
 
+/// Those the lines miss too (ADR 0346): initializers, subscripts, computed properties, actors,
+/// operators, macros, and a protocol's requirements. A stored property is no definition.
+#[test]
+fn swift_types_members_and_functions() {
+    let text = "struct S<T> {\n  let a = 1\n  var b: Int { 2 }\n  var c = 3 { didSet {} }\n  \
+                init?(x: Int) {}\n  subscript(i: Int) -> Int { i }\n  \
+                static func + (l: S, r: S) -> S { l }\n  \
+                func f(\n    _ a: Int\n  ) async throws -> [Int] {\n    func g() {}\n  }\n}\n\
+                final class C { deinit {}; class func h() {} }\nactor A {}\n\
+                enum E { case a, b(Int); var d: Int { 1 }; func i() {} }\n\
+                protocol P { associatedtype Q; var e: Int { get }; func j(); init(); }\n\
+                extension S.T: P {}\nextension [Int] {}\ntypealias F = Int\n\
+                macro m() = #externalMacro(module: \"M\", type: \"T\")\n\
+                let top = 1\nfunc k() {}\n";
+    let document = highlighted(Language::Swift, text);
+    assert_eq!(
+        named(&document),
+        of(&[
+            (Type, "S"),
+            (Method, "b"),
+            (Method, "init"),
+            (Method, "subscript"),
+            (Method, "+"),
+            (Method, "f"),
+            (Function, "g"),
+            (Type, "C"),
+            (Method, "deinit"),
+            (Method, "h"),
+            (Type, "A"),
+            (Type, "E"),
+            (Method, "d"),
+            (Method, "i"),
+            (Interface, "P"),
+            (Method, "j"),
+            (Method, "init"),
+            (Implementation, "S.T"),
+            (Implementation, "[Int]"),
+            (Type, "F"),
+            (Macro, "m"),
+            (Function, "k"),
+        ])
+    );
+}
+
+/// As Dart's: a definition starts on the line its head is on, past the attributes in its node,
+/// with modifiers after them or none.
+#[test]
+fn a_swift_definition_starts_after_its_attributes() {
+    let text = "@MainActor\n@A(1) // c\npublic final class B {\n  /// Doc.\n  @objc\n  \
+                func f() {}\n  @a private func g() {}\n  override func h() {}\n}\n@a func i() {}\n";
+    let heads: Vec<String> = defuns(&highlighted(Language::Swift, text))
+        .into_iter()
+        .map(|(_, _, head)| head)
+        .collect();
+    assert_eq!(
+        heads,
+        [
+            "public final",
+            "func f() {}",
+            "private func",
+            "override fun",
+            "func i() {}"
+        ]
+    );
+}
+
 #[test]
 fn a_language_no_query_finds_defuns_in_has_none() {
     for (language, text) in [

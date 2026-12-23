@@ -6,8 +6,9 @@
 //! - A defun is a match's `@definition.<kind>` capture, named by its `@name`, or from the first
 //!   to the last of several, as Dart's `Point.origin`. A match that meets the piece counts, so a
 //!   defun that holds the piece is found again with its extent.
-//! - Dart's grammar puts a definition's annotations in its node: the defun starts after them, on
-//!   the line its head is on, as one found by its line does (ADR 0343).
+//! - Dart's grammar puts a definition's annotations in its node, and Swift's its attributes: the
+//!   defun starts after them, on the line its head is on, as one found by its line does (ADR 0343,
+//!   ADR 0346).
 //! - Of two matches of one node, the earlier pattern's kind wins: in Rust, an `impl`'s
 //!   function is a method.
 //! - A piece the slice stops is done again; one past the match limit finds none.
@@ -81,19 +82,37 @@ impl Document {
     }
 }
 
-/// Where `node` starts past the annotations it starts with, and the comments after them.
+/// Where `node` starts past the annotations or attributes it starts with, and the comments after
+/// them. Swift's are the first of its `modifiers`.
 fn after_annotations(node: Node) -> usize {
     let mut cursor = node.walk();
-    if !cursor.goto_first_child() || cursor.node().kind() != "annotation" {
+    if !cursor.goto_first_child() {
         return node.start_byte();
     }
-    while cursor.goto_next_sibling() {
-        let child = cursor.node();
-        if child.kind() != "annotation" && !child.is_extra() {
-            return child.start_byte();
+    let swift = cursor.node().kind() == "modifiers";
+    if swift {
+        cursor.goto_first_child();
+    }
+    if !is_annotation(cursor.node()) {
+        return node.start_byte();
+    }
+    loop {
+        while cursor.goto_next_sibling() {
+            let child = cursor.node();
+            if !is_annotation(child) && !child.is_extra() {
+                return child.start_byte();
+            }
+        }
+        // Swift's modifiers are attributes alone: past them, in the definition.
+        if !swift || !cursor.goto_parent() || cursor.node() == node {
+            return node.start_byte();
         }
     }
-    node.start_byte()
+}
+
+/// Whether `node` is one of Dart's annotations or of Swift's attributes.
+fn is_annotation(node: Node) -> bool {
+    matches!(node.kind(), "annotation" | "attribute")
 }
 
 #[cfg(test)]

@@ -7,7 +7,7 @@
 //! - A head holds the heads of a greater level that follow it while it lasts: nested items
 //!   are found by indentation, a Markdown section's by its level.
 //! - A defun's bounds are whole lines, from the comment just above it (and in Rust its
-//!   attributes, in Dart its annotations) to the start of the line after its end.
+//!   attributes, in Dart its annotations, in Swift its attributes) to the start of the line after its end.
 //! - What the commands ask goes through [`Find`]: the worker's ranges answer where the buffer
 //!   has them (step 7, `ranges`), and the lines elsewhere.
 //! - Each reads within its command's budget; past it, the motion stops at the last defun it
@@ -305,7 +305,7 @@ impl<'a> ByLines<'a> {
     }
 
     /// Whether a line goes with the head below it: a comment alone, in Rust an attribute, or in
-    /// Dart an annotation with no declaration after it.
+    /// Dart an annotation or in Swift an attribute with no declaration after it.
     fn is_above(
         &self,
         line: LineAt,
@@ -322,6 +322,9 @@ impl<'a> ByLines<'a> {
         }
         if table == Table::Dart && text[blanks..].starts_with(b"@") {
             return Ok(!matches!(line.last, Some(b';' | b'{' | b'}' | b',')));
+        }
+        if table == Table::Swift && text[blanks..].starts_with(b"@") {
+            return Ok(heads::swift_attributes(text));
         }
         if let Some(highlights) = self.syntax.highlights {
             charge(budget, SEEK_COST)?;
@@ -352,7 +355,7 @@ impl<'a> ByLines<'a> {
     }
 
     /// Where the lines that go with the line that starts at `line` start above it, but not
-    /// above `floor`: comments alone, and in Rust attributes, in Dart annotations.
+    /// above `floor`: comments alone, and in Rust and Swift attributes, in Dart annotations.
     fn above_line(
         &self,
         line: usize,

@@ -202,6 +202,38 @@ fn script(text: &[u8]) -> bool {
     name > 0 && after_parens(rest).is_some_and(|rest| rest.starts_with(b"=>"))
 }
 
+/// Whether a line of Swift holds attributes alone, as `@MainActor` or `@available(iOS 17, *)`: no
+/// declaration after them, and none that goes on over the lines below.
+pub(super) fn swift_attributes(text: &[u8]) -> bool {
+    let mut text = blanks(text).trim_ascii_end();
+    while let Some(rest) = text.strip_prefix(b"@") {
+        let name = rest
+            .iter()
+            .take_while(|&&b| word_byte(b) || b == b'.')
+            .count();
+        let mut depth = 0_usize;
+        let mut end = name;
+        if name > 0 && rest.get(name) == Some(&b'(') {
+            for &b in &rest[name..] {
+                end += 1;
+                match b {
+                    b'(' => depth += 1,
+                    b')' => depth -= 1,
+                    _ => {}
+                }
+                if depth == 0 {
+                    break;
+                }
+            }
+        }
+        if name == 0 || depth > 0 {
+            return false;
+        }
+        text = blanks(&rest[end..]);
+    }
+    text.is_empty() || text.starts_with(b"//")
+}
+
 fn swift(mut text: &[u8]) -> bool {
     const MODIFIERS: &[&[u8]] = &[
         b"public",

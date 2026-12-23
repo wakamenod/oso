@@ -20,7 +20,7 @@ use crate::queries::{Kind, Queries};
 const SLICE: Duration = Duration::from_millis(20);
 
 /// One word for each grammar a block can name.
-const WORDS: [(&str, Language); 17] = [
+const WORDS: [(&str, Language); 18] = [
     ("emacs-lisp", Language::Elisp),
     ("sh", Language::Bash),
     ("toml", Language::Toml),
@@ -38,6 +38,7 @@ const WORDS: [(&str, Language); 17] = [
     ("rust", Language::Rust),
     ("go", Language::Go),
     ("dart", Language::Dart),
+    ("swift", Language::Swift),
 ];
 
 /// What crafted bodies are made of: the openers of every grammar. None starts a line with a
@@ -530,7 +531,7 @@ fn measure_many(queries: &mut Queries, worst: &[(&str, Vec<&str>)]) {
 }
 
 /// A typical line of each grammar.
-const PLAIN: [(&str, &str); 17] = [
+const PLAIN: [(&str, &str); 18] = [
     (
         "rust",
         "    let value = compute(&input, 42).unwrap_or_default(); // note\n",
@@ -555,6 +556,10 @@ const PLAIN: [(&str, &str); 17] = [
     (
         "dart",
         "    final value = compute(input, count: 42) ?? fallback; // note\n",
+    ),
+    (
+        "swift",
+        "    let value = compute(input, count: 42) ?? fallback // note\n",
     ),
     (
         "js",

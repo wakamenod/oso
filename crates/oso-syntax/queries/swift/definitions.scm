@@ -1,0 +1,51 @@
+; oso's definitions query for Swift (ADR 0346; ADR 0190, step 7).
+;
+; Written from the node types of tree-sitter-swift 0.7.4
+; (https://github.com/alex-pinkus/tree-sitter-swift), MIT: types, protocols, extensions,
+; functions at any depth, and a type's methods, initializers, subscripts and computed
+; properties. Each pattern captures the whole definition as @definition.<kind> and its name as
+; @name. Attributes are inside these nodes, so `defuns` starts a definition after them.
+;
+; Predicates: only #eq?, #match? and #any-of? (a unit test checks).
+
+(class_declaration
+  declaration_kind: ["class" "struct" "enum" "actor"]
+  name: (type_identifier) @name) @definition.class
+(class_declaration
+  declaration_kind: "extension"
+  . name: _ @name) @definition.implementation
+(protocol_declaration
+  name: (type_identifier) @name) @definition.interface
+(typealias_declaration
+  . name: (type_identifier) @name) @definition.type
+(macro_declaration
+  (simple_identifier) @name) @definition.macro
+
+(source_file (function_declaration "func" . name: _ @name) @definition.function)
+(statements (function_declaration "func" . name: _ @name) @definition.function)
+
+(class_body
+  [
+    (function_declaration "func" . name: _ @name)
+    (init_declaration name: "init" @name)
+    (deinit_declaration "deinit" @name)
+    (subscript_declaration "subscript" @name)
+    (property_declaration
+      name: (pattern bound_identifier: (simple_identifier) @name)
+      computed_value: (computed_property))
+  ] @definition.method)
+(enum_class_body
+  [
+    (function_declaration "func" . name: _ @name)
+    (init_declaration name: "init" @name)
+    (subscript_declaration "subscript" @name)
+    (property_declaration
+      name: (pattern bound_identifier: (simple_identifier) @name)
+      computed_value: (computed_property))
+  ] @definition.method)
+(protocol_body
+  [
+    (protocol_function_declaration "func" . name: _ @name)
+    (init_declaration name: "init" @name)
+    (subscript_declaration "subscript" @name)
+  ] @definition.method)

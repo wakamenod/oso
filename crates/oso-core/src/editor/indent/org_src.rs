@@ -39,6 +39,7 @@ pub(in crate::editor) fn src_mode(word: Option<&str>) -> Mode {
         "json" => Mode::Json,
         "lua" => Mode::Lua,
         "dart" => Mode::Dart,
+        "swift" => Mode::Swift,
         "js" | "javascript" => Mode::JavaScript,
         "ts" | "typescript" => Mode::TypeScript,
         "tsx" => Mode::Tsx,

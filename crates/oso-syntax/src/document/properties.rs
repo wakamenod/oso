@@ -26,10 +26,11 @@ use crate::language::Language;
 /// template's code, and HTML's elements of embedded code, a `type` that changes their language,
 /// YAML's item and key, and HTML's fence, C++'s template and raw string, C's directive and the
 /// C++ fence, Ruby's interpolation, heredoc, its word again, a block's end and Ruby's fence,
-/// Bash's command substitution, heredoc, its word line and fence, and Dart's long string,
-/// interpolation, type arguments, an unclosed comment and its fence. New pieces go at the end,
+/// Bash's command substitution, heredoc, its word line and fence, Dart's long string,
+/// interpolation, type arguments, an unclosed comment and its fence, and Swift's raw string,
+/// interpolation, a raw one's, directive and fence. New pieces go at the end,
 /// as do new seeds, so that each keeps its index.
-const PIECES: [&str; 52] = [
+const PIECES: [&str; 57] = [
     "fn ",
     "{",
     "}",
@@ -82,6 +83,11 @@ const PIECES: [&str; 52] = [
     "a<b>",
     "/*",
     "dart\n",
+    "#\"",
+    "\\(",
+    "\\#(",
+    "#if ",
+    "swift\n",
 ];
 
 /// One edit as drawn: where it starts, as a fraction of the text in ten-thousandths, how many
@@ -89,7 +95,7 @@ const PIECES: [&str; 52] = [
 pub(super) type Drawn = (u32, usize, Vec<usize>);
 
 /// Texts of a few kilobytes, so that the rope's chunks of 1008 bytes split them.
-pub(super) const SEEDS: [(Language, &str, usize); 26] = [
+pub(super) const SEEDS: [(Language, &str, usize); 28] = [
     (
         Language::Rust,
         "fn main() {\n    let s = \"日本\"; // note\n    if s.is_empty() { return; }\n}\n",
@@ -218,6 +224,16 @@ pub(super) const SEEDS: [(Language, &str, usize); 26] = [
     (
         Language::Markdown,
         "Text.\n\n```dart\nvar s = '''a\n$b'''; // c\n```\n\n- item\n\n  ```dart\n  f(a<b>(c));\n  ```\n",
+        30,
+    ),
+    (
+        Language::Swift,
+        "@A(1)\nfinal class C<T: P>: B {\n  @S private var x: Int? = 1\n  func f(_ n: Int) async throws -> T { g(\"日本 \\(n) \\(x[1])\", k: #\"\\n\\#(n)\"#) /* c /* d */ */ }\n}\n#if DEBUG\nlet s = \"\"\"\n  a\n  \"\"\"\n#endif\n",
+        25,
+    ),
+    (
+        Language::Markdown,
+        "Text.\n\n```swift\nlet s = \"\"\"\n  a \\(b)\n  \"\"\" // c\n```\n\n- item\n\n  ```swift\n  f { $0 }\n  ```\n",
         30,
     ),
 ];

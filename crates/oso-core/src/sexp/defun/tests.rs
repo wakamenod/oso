@@ -291,6 +291,27 @@ fn bounds_take_in_darts_annotations_just_above() {
 }
 
 #[test]
+fn bounds_take_in_swifts_attributes_just_above() {
+    assert_eq!(
+        bounds(
+            Table::Swift,
+            "class A {\n  // One.\n  @a @B.c // d\n  @D(\"e\", f(1))\n  func b() {\n|  }\n}\n"
+        ),
+        "class A {\n[  // One.\n  @a @B.c // d\n  @D(\"e\", f(1))\n  func b() {\n  }\n]}\n"
+    );
+    // One with a declaration on its line is that declaration's.
+    for line in ["@State var c = d()", "@A(1) let c", "@", "@A(", "@A() b)"] {
+        assert_eq!(
+            bounds(
+                Table::Swift,
+                &format!("class A {{\n  {line}\n  func b() {{\n|  }}\n}}\n")
+            ),
+            format!("class A {{\n  {line}\n[  func b() {{\n  }}\n]}}\n")
+        );
+    }
+}
+
+#[test]
 fn strings_and_comments_hide_heads_where_highlights_say() {
     let text = "const A: &str = r\"\nfn inside() {}\n\";\nfn b() {\n}\n";
     let string = "r\"\nfn inside() {}\n\"";
