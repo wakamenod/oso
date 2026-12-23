@@ -20,12 +20,14 @@
 //!   `serde_json`'s limit is [`Line::Unreadable`]. No line ends a session.
 //! - Text is cut to its limit and says so ([`Text`]). An id is taken whole or not at all, as a
 //!   part of one could name something else.
+//! - `connection` keeps what is remembered between lines, and answers each request once.
 //! - `fields` holds the limits' readers, `handshake` `initialize` and the sessions' starts,
 //!   `prompt` a turn's start, end and cancel, `update` what comes during it, `tools` a tool
 //!   call, `options` the session's options and commands, `ask` a permission request and
 //!   `form` a question's form.
 
 pub mod ask;
+pub mod connection;
 pub mod fields;
 pub mod form;
 #[cfg(test)]
