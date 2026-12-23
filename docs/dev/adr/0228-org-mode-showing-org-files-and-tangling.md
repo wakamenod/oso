@@ -1,6 +1,6 @@
 # 0228. Org mode: showing .org files and tangling
 
-- Status: Accepted, amended by 0240 and 0246
+- Status: Accepted, amended by 0240, 0246 and 0348 (a src block in SQL, which has no grammar)
 - Date: 2026-12-05
 
 ## Context

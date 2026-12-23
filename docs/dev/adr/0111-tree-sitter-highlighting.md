@@ -1,8 +1,8 @@
 # 0111. Tree-sitter highlighting
 
 - Status: Accepted, amended by 0115, 0122, 0147, 0157, 0165, 0172, 0192, 0278, 0334 (diff
-  mode's first lines, a line reader with no grammar), 0343 (Dart), 0346 (Swift) and 0347 (Python);
-  amended 2026-12-18 (a size limit of 12 MiB, see "Amendment (2026-12-18)")
+  mode's first lines, a line reader with no grammar), 0343 (Dart), 0346 (Swift), 0347 (Python)
+  and 0348 (SQL); amended 2026-12-18 (a size limit of 12 MiB, see "Amendment (2026-12-18)")
 - Date: 2026-11-12
 
 ## Context

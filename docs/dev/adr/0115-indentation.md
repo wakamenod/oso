@@ -1,7 +1,7 @@
 # 0115. Indentation
 
-- Status: Accepted, amended by 0138, 0157, 0164, 0192, 0215, 0343 (Dart), 0346 (Swift) and
-  0347 (Python)
+- Status: Accepted, amended by 0138, 0157, 0164, 0192, 0215, 0343 (Dart), 0346 (Swift),
+  0347 (Python) and 0348 (SQL)
 - Date: 2026-11-12
 
 ## Context
