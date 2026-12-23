@@ -18,6 +18,7 @@
 
 use serde_json::{Map, Value};
 
+use super::request::about;
 use crate::channel::protocol::permission;
 use crate::sessions::driver::event::ask::Asked;
 
@@ -90,6 +91,7 @@ pub fn request(mut object: Map<String, Value>) -> Option<Request> {
     call.input = permission::within(&input, permission::MAX_INPUT).then(|| input.clone());
     Some(Request::Asked(Asked {
         request_id,
+        about: about(&call.tool_name, call.input.as_ref()),
         call,
         input,
         person_only: !matches!(

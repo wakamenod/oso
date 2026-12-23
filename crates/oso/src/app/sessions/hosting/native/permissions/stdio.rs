@@ -26,6 +26,8 @@ use crate::app::App;
 use crate::channel::protocol::permission;
 use crate::sessions::driver::claude::wire::Event as Line;
 use crate::sessions::driver::claude::wire::permission::Request;
+use crate::sessions::driver::event::ask::About;
+use crate::sessions::driver::event::call::Kind;
 use crate::sessions::native::asks::{Ask, Given, Process, Refused, RequestId};
 use crate::sessions::state::Target;
 use crate::sessions::stream::{Requested, Stream};
@@ -75,6 +77,11 @@ impl App {
             from,
             key,
             call: asked.call,
+            kind: asked.about.kind(),
+            plan: match asked.about {
+                About::Plan(plan) => plan,
+                About::Call { .. } | About::Questions(_) => None,
+            },
             input: asked.input,
             person_only: asked.person_only,
             came: Instant::now(),
@@ -308,7 +315,7 @@ impl App {
     /// The echo area says that `ask`'s card closed, as `words` say.
     fn say_card_stopped(&mut self, ask: &Ask, words: &str) {
         let name = self.session_name(ask.key);
-        let what = if ask.call.tool_name == "ExitPlanMode" {
+        let what = if ask.kind == Kind::Plan {
             "plan"
         } else {
             "question"

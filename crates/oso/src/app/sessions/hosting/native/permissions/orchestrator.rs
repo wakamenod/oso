@@ -163,6 +163,7 @@ mod tests {
 
     use super::the_persons;
     use crate::channel::protocol::permission::Call;
+    use crate::sessions::driver::claude::wire::tools::kind;
     use crate::sessions::native::asks::{Ask, Form, Made, Process, RequestId};
     use crate::sessions::native::card::{Card, Question};
     use crate::sessions::native::request::questions::{self, Asking};
@@ -180,6 +181,8 @@ mod tests {
                 input: None,
             },
             input: json!({}),
+            kind: kind(tool),
+            plan: None,
             person_only: false,
             came: Instant::now(),
             made: Made::Nothing,

@@ -133,7 +133,7 @@ impl App {
                         "native sessions: shown {} ms after its request",
                         now.saturating_duration_since(ask.came).as_millis()
                     );
-                    let target = super::waits_for(&ask.call.tool_name);
+                    let target = super::waits_for(ask.kind);
                     (ask.key, ask.request().is_some(), target)
                 })
                 .collect();

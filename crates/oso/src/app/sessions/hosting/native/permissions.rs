@@ -54,6 +54,7 @@ use crate::sessions::native::asks::{Ask, Asks, Denied, Look, Made, Outcome};
 use crate::sessions::native::card::question;
 
 use crate::sessions::driver::claude::wire::tools::decode;
+use crate::sessions::driver::event::call::Kind;
 use crate::sessions::native::rows::Tool;
 use crate::sessions::state::{Reason, Target};
 use crate::sessions::worker::SessionKey;
@@ -320,8 +321,8 @@ impl App {
             if !matches!(ask.made, Made::Nothing) {
                 return Look::Made;
             }
-            match question(&ask.call.tool_name, ask.call.input.as_ref()) {
-                Some(question) => Look::Found(question),
+            match &ask.plan {
+                Some(plan) => Look::Found(question(plan)),
                 None => Look::Unreadable,
             }
         });
@@ -335,11 +336,10 @@ impl App {
                 Outcome::Found(key)
                     if self.hosting.natives.permissions.asks.shown(key).is_some() => {}
                 Outcome::Found(key) => {
-                    let tool = (self.hosting.natives.permissions.asks.unshown())
+                    let kind = (self.hosting.natives.permissions.asks.unshown())
                         .find(|ask| ask.key == key)
-                        .map(|ask| ask.call.tool_name.clone())
-                        .unwrap_or_default();
-                    self.tell_tracker(key, waits_for(&tool));
+                        .map_or(Kind::Other, |ask| ask.kind);
+                    self.tell_tracker(key, waits_for(kind));
                 }
                 // Shown, its call got its result: the CLI stopped waiting for the answer.
                 Outcome::Denied(ask, why, _) if ask.shown.is_some() => {
@@ -376,9 +376,9 @@ impl App {
         let row = match why {
             Denied::Unasked(why) => why.words(),
             Denied::Unreadable => {
-                let what = match ask.call.tool_name.as_str() {
-                    "ExitPlanMode" => "its plan",
-                    "AskUserQuestion" => "its questions",
+                let what = match ask.kind {
+                    Kind::Plan => "its plan",
+                    Kind::Question => "its questions",
                     _ => "what it asks",
                 };
                 format!("oso could not read {what}")
@@ -436,11 +436,11 @@ impl App {
     }
 }
 
-/// The state a session waits in while its call is asked about.
-fn waits_for(tool: &str) -> Target {
-    Target::NeedsInput(match tool {
-        "AskUserQuestion" => Reason::Question,
-        "ExitPlanMode" => Reason::Plan,
+/// The state a session waits in while its call, which does what `kind` says, is asked about.
+fn waits_for(kind: Kind) -> Target {
+    Target::NeedsInput(match kind {
+        Kind::Question => Reason::Question,
+        Kind::Plan => Reason::Plan,
         _ => Reason::Permission,
     })
 }

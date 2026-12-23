@@ -1,22 +1,15 @@
-//! The card of an `ExitPlanMode` (ADR 0165, step 2e-2), from what the request carries. A
-//! call and questions have no card (ADR 0182).
+//! The card of a plan (ADR 0165, step 2e-2), from what its request asks. A call and questions have
+//! no card (ADR 0182).
 //!
-//! Must not depend on: the app or the UI; plain functions over a call's input.
-
-use serde_json::Value;
+//! Must not depend on: the app or the UI; plain functions over a plan.
 
 use super::{Card, Question};
-use crate::sessions::driver::claude::wire::card as read;
+use crate::sessions::driver::event::ask::Plan;
 
-/// What the card of a call of `tool` with the request's `input` asks; `None` for a plan that cannot
-/// be read, and for a call that has no card.
-pub fn question(tool: &str, input: Option<&Value>) -> Option<Question> {
-    let card = match tool {
-        "ExitPlanMode" => {
-            let (plan, cut) = read::plan(input?)?;
-            Card::Plan { plan, cut }
-        }
-        _ => return None,
-    };
-    Some(Question::new(card))
+/// What the card of `plan` asks.
+pub fn question(plan: &Plan) -> Question {
+    Question::new(Card::Plan {
+        plan: plan.text.clone(),
+        cut: plan.cut,
+    })
 }

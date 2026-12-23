@@ -10,15 +10,12 @@ pub(crate) mod fuzz_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 
-use serde_json::Value;
-
 use super::body::MAX_LINES;
 use super::picks::Picks;
 use super::{Block, Request};
-use crate::sessions::driver::claude::wire::questions::questions;
 use crate::sessions::driver::claude::wire::tools::MAX_INPUT;
+use crate::sessions::driver::event::ask::{Choices, MAX_OPTIONS, MAX_QUESTIONS};
 pub use crate::sessions::driver::event::ask::{MAX_ASKED, Unasked};
-use crate::sessions::driver::event::ask::{MAX_OPTIONS, MAX_QUESTIONS};
 
 impl Unasked {
     /// Why, in oso's words: the bounds of a block are a request's.
@@ -48,12 +45,23 @@ impl Unasked {
     }
 }
 
-/// The questions of an `AskUserQuestion`'s `input`, `None` if it was over what a request carries,
-/// none of them picked yet, and the block of all of them; or why they are not asked.
-pub fn read(input: Option<&Value>) -> Result<(Picks, Block), Unasked> {
-    let asked = questions(input.ok_or(Unasked::Large)?)?;
+/// The questions `asked`, none of them picked yet, and the block of all of them; or why they are not
+/// asked.
+pub fn made(asked: Vec<Choices>) -> Result<(Picks, Block), Unasked> {
     let block = Block::questions(&asked).ok_or(Unasked::Tall)?;
     Ok((Picks::new(asked), block))
+}
+
+/// The questions of an `AskUserQuestion`'s `input`, as Claude's driver reads them, [`made`].
+#[cfg(test)]
+pub fn read(input: Option<&serde_json::Value>) -> Result<(Picks, Block), Unasked> {
+    use crate::sessions::driver::claude::wire::request::about;
+    use crate::sessions::driver::event::ask::About;
+
+    let About::Questions(asked) = about("AskUserQuestion", input) else {
+        panic!("no questions");
+    };
+    made(asked?)
 }
 
 /// An `AskUserQuestion` asked as one request (ADR 0310): its questions and what the person picked

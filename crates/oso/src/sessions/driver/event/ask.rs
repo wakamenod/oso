@@ -12,6 +12,7 @@
 
 use serde_json::Value;
 
+use super::call::Kind;
 use crate::channel::protocol::permission::Call;
 
 /// The most questions one call asks: Claude's tool takes 1 to 4.
@@ -32,12 +33,48 @@ pub struct Asked {
     /// [`MAX_INPUT`](crate::channel::protocol::permission::MAX_INPUT) bytes as JSON: what the person
     /// is asked about.
     pub call: Call,
+    /// What it asks, read from that input.
+    pub about: About,
     /// The input whole, which an `allow` gives back.
     pub input: Value,
     /// Only the person answers it, never a stand-in.
     pub person_only: bool,
     /// Whether the auto mode's classifier handed the call to the person.
     pub classifier: bool,
+}
+
+/// What a request asks the person.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum About {
+    /// To run a call: what its tool does, and what it asks for in the order it is shown, `None` for
+    /// an input that cannot be shown.
+    Call {
+        kind: Kind,
+        parts: Option<Vec<Part>>,
+    },
+    /// Questions, or why they are not asked.
+    Questions(Result<Vec<Choices>, Unasked>),
+    /// To approve a plan; `None` for one that cannot be read.
+    Plan(Option<Plan>),
+}
+
+impl About {
+    /// What the tool of the call it is about does.
+    pub fn kind(&self) -> Kind {
+        match self {
+            Self::Call { kind, .. } => *kind,
+            Self::Questions(_) => Kind::Question,
+            Self::Plan(_) => Kind::Plan,
+        }
+    }
+}
+
+/// A plan that waits to be approved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Plan {
+    /// Its text, cut to [`MAX_PLAN`].
+    pub text: String,
+    pub cut: bool,
 }
 
 /// One question and the options it offers.

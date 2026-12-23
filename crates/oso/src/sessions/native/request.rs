@@ -33,13 +33,14 @@ mod tests;
 use std::borrow::Cow;
 use std::time::{Duration, Instant};
 
+#[cfg(test)]
 use serde_json::Value;
 
 use self::body::{Count, Hidden};
 use self::reading::Reading;
 use super::render::Rendered;
-use crate::sessions::driver::claude::wire::request::{changes_a_file, parts};
-use crate::sessions::driver::event::ask::Choices;
+use crate::sessions::driver::event::ask::{Choices, Part};
+use crate::sessions::driver::event::call;
 
 /// How long a call's changes may be compared, all of them together, off the UI thread.
 pub const COMPARE_WITHIN: Duration = Duration::from_millis(50);
@@ -100,26 +101,43 @@ pub struct Block {
 }
 
 impl Block {
-    /// The block of a call of `tool`, one that is neither a question nor a plan, with the `input`
-    /// its request carries. What a change is compared by runs until `deadline`, past which it is shown
-    /// as all of the old text, then all of the new: not for the UI thread.
-    pub fn call(tool: &str, input: Option<&Value>, deadline: Instant) -> Self {
-        let parts = input.and_then(|input| parts(tool, input));
+    /// The block of a call of `tool`, one that is neither a question nor a plan, that does what `does`
+    /// says and asks for `parts`, `None` if they cannot be shown. What a change is compared by runs
+    /// until `deadline`, past which it is shown as all of the old text, then all of the new: not for
+    /// the UI thread.
+    pub fn of_call(
+        tool: &str,
+        does: call::Kind,
+        parts: Option<&[Part]>,
+        deadline: Instant,
+    ) -> Self {
         let whole = title::whole_name(tool);
         let name = (!title::known(tool)).then_some(whole.as_str());
         let (body, count, hidden) = match parts {
-            Some(parts) => body::body(name, &parts, deadline),
+            Some(parts) => body::body(name, parts, deadline),
             None => body::not_shown(name),
         };
         Self {
             tool: title::short(&whole),
             kind: Kind::Call {
-                changes: changes_a_file(tool),
+                changes: does == call::Kind::Edit,
             },
             count,
             body,
             hidden,
         }
+    }
+
+    /// The block of a call of `tool` with `input`, as Claude's driver reads them.
+    #[cfg(test)]
+    pub fn call(tool: &str, input: Option<&Value>, deadline: Instant) -> Self {
+        use crate::sessions::driver::claude::wire::request::about;
+        use crate::sessions::driver::event::ask::About;
+
+        let About::Call { kind, parts } = about(tool, input) else {
+            panic!("{tool} is no call's");
+        };
+        Self::of_call(tool, kind, parts.as_deref(), deadline)
     }
 
     /// The block of a call's questions, `asked` (ADR 0310, as amended): its title alone, as their text

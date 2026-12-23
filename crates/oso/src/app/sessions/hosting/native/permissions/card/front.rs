@@ -122,6 +122,7 @@ mod tests {
     use super::{NativeSessions, in_view, request_waits, waiting_at};
     use crate::app::sessions::hosting::native::markdown::tests::native;
     use crate::channel::protocol::permission::Call;
+    use crate::sessions::driver::event::call::Kind;
     use crate::sessions::native::asks::{Ask, Made, Process, RequestId};
     use crate::sessions::worker::SessionKey;
 
@@ -139,6 +140,8 @@ mod tests {
                 input: None,
             },
             input: serde_json::json!({}),
+            kind: Kind::Run,
+            plan: None,
             person_only: false,
             came: Instant::now(),
             made: Made::Nothing,

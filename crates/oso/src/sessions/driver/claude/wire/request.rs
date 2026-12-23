@@ -1,5 +1,6 @@
-//! What a request's block shows of a call's input (ADR 0182), read whole from the input the
-//! request carries: what runs, why, and every other field, in the order they are shown.
+//! What a request asks, told by its tool's name (ADR 0341), and what its block shows of a call's
+//! input (ADR 0182), read whole from the input the request carries: what runs, why, and every other
+//! field, in the order they are shown.
 //!
 //! Must not depend on: `rows`, `render` or the UI; plain functions over a parsed value.
 //!
@@ -10,8 +11,11 @@
 
 use serde_json::{Map, Value};
 
-use super::tools::{MAX_INPUT, fits, indented};
-use crate::sessions::driver::event::ask::{Part, Shown};
+use super::card::plan;
+use super::questions::questions;
+use super::tools::{MAX_INPUT, fits, indented, kind};
+use crate::sessions::driver::event::ask::{About, Part, Shown, Unasked};
+use crate::sessions::driver::event::call::Kind;
 
 /// The most line breaks of a value that is indented, as JSON.
 const MAX_INDENTED: usize = 400;
@@ -40,14 +44,21 @@ fn reads_as_json(text: &str) -> bool {
         || serde_json::from_str::<Value>(text).is_ok()
 }
 
-/// Whether the tool `tool` changes a file, by its name.
-pub fn changes_a_file(tool: &str) -> bool {
-    matches!(tool, "Edit" | "MultiEdit" | "Write" | "NotebookEdit")
+/// What a request about `tool` asks with `input`, which is missing where it was too long to be shown.
+pub fn about(tool: &str, input: Option<&Value>) -> About {
+    match kind(tool) {
+        Kind::Question => About::Questions(input.ok_or(Unasked::Large).and_then(questions)),
+        Kind::Plan => About::Plan(input.and_then(plan)),
+        kind => About::Call {
+            kind,
+            parts: input.and_then(|input| parts(tool, input)),
+        },
+    }
 }
 
 /// What a call of `tool` with `input` asks for, in the order it is shown; `None` for an input too
 /// long to be shown, or that has no fields to name.
-pub fn parts(tool: &str, input: &Value) -> Option<Vec<Part>> {
+fn parts(tool: &str, input: &Value) -> Option<Vec<Part>> {
     let input = input.as_object().filter(|_| fits(input, MAX_INPUT))?;
     let mut room = MAX_INPUT;
     let mut parts = Vec::new();

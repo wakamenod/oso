@@ -5,11 +5,13 @@
 use serde_json::json;
 
 use super::stdio::{ELSEWHERE, Gone, row_words};
-use super::{Denied, STOPPED, denial, says_the_same};
+use super::{Denied, STOPPED, denial, says_the_same, waits_for};
+use crate::sessions::driver::claude::wire::request::about;
 use crate::sessions::driver::claude::wire::tools::{decode, kind};
 use crate::sessions::native::asks::Made;
 use crate::sessions::native::request::questions::Unasked;
 use crate::sessions::native::rows::{Tool, ToolState};
+use crate::sessions::state::{Reason, Target};
 
 fn tool(name: &str, input: &serde_json::Value) -> Tool {
     Tool {
@@ -69,9 +71,27 @@ fn a_plans_stream_carries_none_so_its_id_and_tool_match() {
     assert!(!says_the_same(&stream, None));
 }
 
+/// A session waits for an answer to a question or a plan only of the tools that ask one.
+#[test]
+fn what_a_session_waits_for_goes_by_what_its_request_asks() {
+    for (tool, reason) in [
+        ("AskUserQuestion", Reason::Question),
+        ("ExitPlanMode", Reason::Plan),
+        ("Bash", Reason::Permission),
+        ("Edit", Reason::Permission),
+        ("Agent", Reason::Permission),
+        ("EnterPlanMode", Reason::Permission),
+        ("mcp__oso__space_status", Reason::Permission),
+        ("Unheard", Reason::Permission),
+    ] {
+        let kind = about(tool, Some(&json!({}))).kind();
+        assert_eq!(waits_for(kind), Target::NeedsInput(reason), "{tool}");
+    }
+}
+
 /// What the stream's reader thread makes of a permission request of `tool` with `input`.
 fn made(tool: &str, input: serde_json::Value) -> Made {
-    Made::of(tool, Some(&input))
+    Made::of(tool, &about(tool, Some(&input)))
 }
 
 /// Questions are read and made a block of on the stream's reader thread, or denied unasked over a
