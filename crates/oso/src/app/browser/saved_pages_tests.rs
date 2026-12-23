@@ -44,6 +44,7 @@ fn only_a_person_s_owned_web_pages_are_kept() {
     lent.loan = Some(super::super::agent::Loan {
         connection: crate::channel::Connection { run: 1, number: 2 },
         site: "f.example".into(),
+        frames: Vec::new(),
     });
     let pages = [mine, agent, file, withheld, unowned, blank, data, lent];
     let used = HashMap::from([(pages[0].buffer, 5), (pages[7].buffer, 9)]);

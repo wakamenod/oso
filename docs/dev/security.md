@@ -2592,7 +2592,11 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   writes files as the person can write that record too, so it saves a question and is no lock.
   Such a page's tree gives no field's value, its picture shows what the person typed, its text
   is untrusted, and each read is a row in `*Browser log*` naming the agent. On a lent page the agent acts in the
-  person's request context, with their cookies; it opens no address there and does not close
+  person's request context, with their cookies, in the page's own document and in its frames,
+  those of other sites included, whose host and port the lending question named, never in
+  another or in an extension's: each act checks that the frame still shows, at such a host, the
+  document that was read; it opens no address there but the page's own with another
+  fragment, which loads nothing, and does not close
   the page, its tree gives no field's value, and it fills no password field nor one whose
   `autocomplete` names a payment card's part. Its picture shows what the page shows, values
   included. For a second after each of its acts, the page's new windows, downloads, dialogs

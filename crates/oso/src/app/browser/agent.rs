@@ -28,12 +28,17 @@ mod documents;
 mod fence;
 mod filling;
 mod finding;
+mod framed;
+mod frames;
+mod lend_frames;
 mod lending;
 mod logging;
 mod opening;
+mod picture;
 mod readable;
 mod reading;
 pub(in crate::app::browser) mod remembered;
+mod sessions;
 mod settling;
 mod shaping;
 mod show;
@@ -92,6 +97,8 @@ pub(super) struct AgentWork {
     /// Acts on their way, and each page's world they are done in (B6b).
     acting: Vec<acting::Acting>,
     worlds: Vec<(BufferId, i64)>,
+    /// The sessions its reads and acts have in frames of other processes.
+    sessions: Vec<sessions::Session>,
     /// The loan the person is asked about, and the lent pages under guard until when (B6c).
     lending: Option<lending::Lending>,
     guarded: Vec<(PageId, Instant)>,
@@ -205,6 +212,15 @@ impl App {
         (address, page, read): (String, Option<u64>, Option<Ask>),
         reply: Sender<Reply>,
     ) {
+        if let Some(page) = page.filter(|page| self.agent_lent_of(connection, *page))
+            && let Some(shown) =
+                (self.agent_page_of(connection, page)).map(|buffer| self.agent_page_address(buffer))
+            && let Some((base, fragment)) = frames::fragment_of(&shown, &address)
+        {
+            // The same document: nothing is loaded (ADR 0206, B6c, as amended).
+            let act = (acting::Act::Fragment { base, fragment }, None, read);
+            return self.agent_act(connection, page, act, reply);
+        }
         let host = match self.agent_address_judged(connection, &address, page) {
             Ok(host) => host,
             Err(why) => {
@@ -505,6 +521,8 @@ impl App {
         self.agent_opening_due(now);
         self.agent_reading_due(now);
         self.agent_acting_due(now);
+        self.lend_frames_due(now);
+        self.agent_sessions_due();
     }
 
     /// The fields of the agent's page of `buffer`, as an open's answer gives them.
@@ -534,7 +552,7 @@ const NO_PAGE: &str = "no page of yours has that id: see browser_pages";
 const READ_ONLY: &str = "the person's page: agents may read it and take its picture, as their [browser] agent_read_sites lets, but not act on it, open anything in it or close it; ask the person to lend it (a on the page)";
 
 /// What a `browser_open` in a lent page is told.
-const LENT_OPEN: &str = "the person lent you this page: it opens no address of yours; open a page of your own with browser_open and no page";
+const LENT_OPEN: &str = "the person lent you this page: it opens no address of yours but its own with another #fragment; open a page of your own with browser_open and no page";
 
 /// How long an answer of a page is waited for.
 const WAIT: Duration = Duration::from_secs(3);

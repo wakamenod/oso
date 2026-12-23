@@ -45,6 +45,8 @@ mod frames;
 mod order;
 mod targets;
 
+pub(super) use targets::session_of;
+
 /// The longest an answer is waited for.
 const WAIT: Duration = Duration::from_secs(3);
 /// The most bytes of an answer read.

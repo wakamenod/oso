@@ -17,11 +17,12 @@ use serde_json::{Value, json};
 
 use super::super::super::{UserEvent, Waker};
 use super::super::Told;
-use super::super::text::{Read as TextRead, agent_text};
+use super::super::text::{Read as TextRead, agent_text, frame_text};
+use super::framed::Gave;
 use super::views::{self, Refs};
 use super::{fence, finding, tree};
-use crate::channel::Reply;
 use crate::channel::protocol::browser::{Ask, View, What};
+use crate::channel::{Connection, Reply};
 
 /// What a read reads of a page: its text, its tree, or both, as `find` does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +76,9 @@ pub(super) struct Shaping {
     pub(super) title: String,
     pub(super) reply: Sender<Reply>,
     pub(super) lent: bool,
+    /// The agent that reads the page, if it holds it, and what was read of its frames.
+    pub(super) held: Option<Connection>,
+    pub(super) frames: Gave,
 }
 
 /// What a reading thread made of a page's answers, with the reading's reply.
@@ -87,6 +91,7 @@ pub struct Done {
     pub(super) address: String,
     pub(super) title: String,
     pub(super) reply: Sender<Reply>,
+    pub(super) held: Option<Connection>,
     pub(super) body: Result<Body, &'static str>,
 }
 
@@ -121,6 +126,7 @@ pub(super) fn shape_off_thread(
                 address,
                 title,
                 reply,
+                held,
                 ..
             } = shaping;
             let done = Done {
@@ -132,6 +138,7 @@ pub(super) fn shape_off_thread(
                 address,
                 title,
                 reply,
+                held,
                 body,
             };
             sender.send(UserEvent::Browser(Told::AgentRead(Box::new(done))));
@@ -155,12 +162,27 @@ fn body_of(
                 title: &shaping.title,
                 address: &shaping.address,
             };
-            Some(agent_text(bytes, &read)?)
+            let mut text = agent_text(bytes, &read)?;
+            for held in &shaping.frames.read {
+                let host = &held.frame.host;
+                let inside = (held.text.as_ref())
+                    .and_then(|bytes| frame_text(bytes, &shaping.word, host).ok());
+                text.push('\n');
+                text.push_str(&inside.unwrap_or_else(|| frame_unread(host, false)));
+            }
+            for (host, unlent) in &shaping.frames.left {
+                text.push('\n');
+                text.push_str(&frame_unread(host, *unlent));
+            }
+            Some(text)
         }
         None => None,
     };
     let tree = match tree {
-        Some(bytes) => Some(tree::read(bytes, shaping.lent, shaping.refs.clone())?),
+        Some(bytes) => {
+            let given = (shaping.lent, shaping.refs.clone());
+            Some(tree::read_all(bytes, &shaping.frames, given)?)
+        }
         None => None,
     };
     match (&shaping.ask.what, text, tree) {
@@ -179,6 +201,16 @@ fn body_of(
             Ok(Body::Tree(tree))
         }
         _ => Err(unread),
+    }
+}
+
+/// What a page's text says of a frame at `host` that was not read, as it is `unlent` or did not
+/// answer.
+fn frame_unread(host: &str, unlent: bool) -> String {
+    if unlent {
+        format!("[Frame at {host}: not lent to you, so not read]\n")
+    } else {
+        format!("[Frame at {host}: not read; read the page again]\n")
     }
 }
 

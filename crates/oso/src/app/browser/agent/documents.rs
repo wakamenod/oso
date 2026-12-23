@@ -13,6 +13,7 @@
 use oso_core::buffer::BufferId;
 
 use super::super::super::App;
+use super::frames::Frame;
 use super::views::Refs;
 
 /// The document a page shows, by the address it was read at, and the refs its reads gave.
@@ -80,18 +81,20 @@ impl App {
     }
 
     /// The backend id of the DOM node `reference` names in the reads of the document the page
-    /// of `buffer` shows at `address` (B6b).
+    /// of `buffer` shows at `address` (B6b), and the child frame it is in, if it is in one.
     pub(super) fn agent_tree_node(
         &self,
         buffer: BufferId,
         address: &str,
         reference: usize,
-    ) -> Result<i64, &'static str> {
+    ) -> Result<(i64, Option<Frame>), &'static str> {
         let document = (self.browser.agent.documents.iter())
             .find(|document| document.buffer == buffer)
             .ok_or("read the page's elements first")?;
         let shown = !document.loaded && document.address == address;
-        node_of(&document.refs, shown, reference)
+        let node = node_of(&document.refs, shown, reference)?;
+        let frame = document.refs.frame(reference).cloned();
+        Ok((node, frame))
     }
 }
 

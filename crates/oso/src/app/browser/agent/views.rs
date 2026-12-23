@@ -14,6 +14,8 @@
 
 use std::collections::HashMap;
 
+use super::frames::Frame;
+
 /// The most nodes one document's reads number; past them a row has no ref.
 const MOST_REFS: usize = 20_000;
 
@@ -96,6 +98,9 @@ const HOLDERS: &[&str] = &[
     "contentinfo",
     "search",
 ];
+
+/// The role of the row that begins a child frame's rows, which no node of a page has.
+pub(super) const FRAME: &str = "frame";
 
 /// One row of a page's tree, as read: cleaned, cut, its reference given.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -236,6 +241,9 @@ pub(super) fn outline(entries: &[Entry]) -> Vec<String> {
     entries
         .iter()
         .filter_map(|entry| {
+            if entry.role == FRAME {
+                return Some(entry.line());
+            }
             if entry.role == "heading" {
                 let level = entry.level().unwrap_or(1).clamp(1, 6);
                 return Some(format!("{}{}", "  ".repeat(level - 1), entry.line()));
@@ -262,7 +270,13 @@ fn cut(text: &str, most: usize) -> String {
 pub struct Refs {
     base: usize,
     pub(super) nodes: Vec<i64>,
-    index: HashMap<i64, usize>,
+    /// The frame each node is in, by its place in `frames` from 1; 0 for the page's own document.
+    held: Vec<usize>,
+    index: HashMap<(usize, i64), usize>,
+    /// The child frames whose nodes were numbered, each with its document, and the one being
+    /// read, as `held` gives it.
+    frames: Vec<Frame>,
+    reading: usize,
 }
 
 impl Refs {
@@ -283,24 +297,44 @@ impl Refs {
         }
     }
 
+    /// The nodes numbered from now on are the child frame `frame`'s, or with none the page's own
+    /// document's.
+    pub(super) fn enter(&mut self, frame: Option<&Frame>) {
+        self.reading = frame.map_or(0, |frame| {
+            let known = self.frames.iter().position(|held| held == frame);
+            known.unwrap_or_else(|| {
+                self.frames.push(frame.clone());
+                self.frames.len() - 1
+            }) + 1
+        });
+    }
+
+    /// The child frame the node `reference` names is in; none for the page's own document.
+    pub(super) fn frame(&self, reference: usize) -> Option<&Frame> {
+        let at = *self.held.get(reference.checked_sub(self.base + 1)?)?;
+        self.frames.get(at.checked_sub(1)?)
+    }
+
     /// The reference of the DOM node `backend`: the one it had, or the next, while fewer than
     /// [`MOST_REFS`] are numbered.
     pub(super) fn number(&mut self, backend: i64) -> Option<usize> {
-        if let Some(&reference) = self.index.get(&backend) {
+        if let Some(&reference) = self.index.get(&(self.reading, backend)) {
             return Some(reference);
         }
         if self.nodes.len() >= MOST_REFS {
             return None;
         }
         self.nodes.push(backend);
+        self.held.push(self.reading);
         let reference = self.base + self.nodes.len();
-        self.index.insert(backend, reference);
+        self.index.insert((self.reading, backend), reference);
         Some(reference)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::frames::Frame;
     use super::{Entry, Refs, elements, outline};
 
     fn entry(depth: usize, role: &str, name: &str, reference: Option<usize>) -> Entry {
@@ -312,6 +346,34 @@ mod tests {
             properties: Vec::new(),
             value: None,
         }
+    }
+
+    #[test]
+    fn a_ref_keeps_the_frame_its_node_is_in() {
+        let frame = |loader: &str| Frame {
+            id: "F1".into(),
+            loader: loader.into(),
+            host: "a.test".into(),
+            target: None,
+            depth: 1,
+        };
+        let (first, moved) = (frame("x"), frame("y"));
+        let mut refs = Refs::default();
+        refs.enter(None);
+        assert_eq!(refs.number(7), Some(1));
+        refs.enter(Some(&first));
+        assert_eq!(refs.number(7), Some(2), "another frame's node");
+        refs.enter(None);
+        assert_eq!(refs.number(7), Some(1));
+        refs.enter(Some(&first));
+        assert_eq!(refs.number(7), Some(2));
+        refs.enter(Some(&moved));
+        assert_eq!(refs.number(7), Some(3), "the frame's next document's");
+        assert_eq!((refs.frame(1), refs.frame(2)), (None, Some(&first)));
+        assert_eq!(refs.frame(3), Some(&moved));
+        assert_eq!(refs.frame(4), None);
+        let next = Refs::after(&refs);
+        assert_eq!(next.frame(2), None);
     }
 
     #[test]

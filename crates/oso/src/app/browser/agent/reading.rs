@@ -16,6 +16,7 @@
 //! - A read inside another call's reply (`browser_open`, an act) adds its fields to the call's;
 //!   one that cannot be made says why in `unread`, as the call itself was done, and ends by
 //!   [`READ_BY`] from the call's start, within the channel's wait.
+//! - The page's frames an agent may read are read after its own document (`framed`).
 //! - A node's ref lasts for the document (`documents`): each read of a tree numbers on from the
 //!   refs the reads of the same document gave.
 
@@ -32,6 +33,7 @@ use crate::channel::protocol::browser::{Ask, View, What};
 
 use super::super::super::App;
 use super::super::world::{Answered, Calls, nonce};
+use super::framed::{Frames, Stage};
 use super::shaping::{Body, Done, Kind, Shaping, name_of, part, shape_off_thread, unread};
 use super::views::Refs;
 use super::{NO_PAGE, WAIT, fence};
@@ -56,14 +58,24 @@ pub(super) const OUTLINE: Ask = Ask {
     limit: 2 << 10,
 };
 
+/// The most bytes of the list of a page's frames read, on the UI thread.
+const MOST_FRAMES_ANSWER: usize = 64 << 10;
+/// The most bytes of the list of the browser's frames of other processes, every page's.
+const MOST_TARGETS_ANSWER: usize = 256 << 10;
 /// The most bytes of the text script's answer read.
 const MOST_TEXT_ANSWER: usize = 16 << 20;
 /// The most bytes of a tree's answer read: read whole as JSON, it takes many times its size.
 const MOST_TREE_ANSWER: usize = 8 << 20;
 
-/// Which of the reading's own answers it awaits: the text script's, or the tree's.
+/// Which of the reading's own answers it awaits: the page's frames, the text script's, or the
+/// tree's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Step {
+pub(super) enum Step {
+    /// The page's frames, or a frame's, and those of other processes (`framed`).
+    Frames,
+    Targets,
+    /// A session in a frame.
+    Attach,
     Script,
     Tree,
 }
@@ -71,41 +83,53 @@ enum Step {
 /// The most bytes of the answer to `step` read.
 fn most(step: Step) -> usize {
     match step {
+        Step::Frames | Step::Attach => MOST_FRAMES_ANSWER,
+        Step::Targets => MOST_TARGETS_ANSWER,
         Step::Script => MOST_TEXT_ANSWER,
         Step::Tree => MOST_TREE_ANSWER,
     }
 }
 
+/// The request for the tree of the page's own document.
+const TREE: Request<'static> = Request::AxTree { frame: None };
+
 /// A reading on its way.
 pub(super) struct Reading {
     /// The calls to the page, and to its world for its text.
-    calls: Calls<Step>,
-    buffer: BufferId,
-    ask: Ask,
+    pub(super) calls: Calls<Step>,
+    pub(super) buffer: BufferId,
+    pub(super) ask: Ask,
     offset: usize,
     /// The fields of the call whose reply it goes in, if it is inside one, and by when it ends.
-    inside: Option<(Value, Instant)>,
+    pub(super) inside: Option<(Value, Instant)>,
     /// The number of the document it reads, and its refs so far, once it reads.
     document: u64,
     refs: Refs,
     /// The word the text script's answer must carry.
     word: String,
-    address: String,
+    pub(super) address: String,
     title: String,
-    reply: Sender<Reply>,
+    pub(super) reply: Sender<Reply>,
     /// The page is the person's, lent (B6c) or read unlent (ADR 0293): its fields' values are
     /// left out.
-    lent: bool,
+    pub(super) lent: bool,
     /// Since when it waits for its page's load to end, while it does.
     waits: Option<Instant>,
-    /// The text script's answer, kept while a `find` reads the tree too.
+    /// The page's own text script's answer and tree, kept while the rest is read.
     text: Option<Vec<u8>>,
+    tree: Option<Vec<u8>>,
+    /// The page's frames, read after its own document.
+    pub(super) frames: Frames,
+    /// The agent that reads it, if it holds the page: it is its own, or lent to it.
+    pub(super) held: Option<Connection>,
 }
 
 /// What was last read of a page, while it shows `address`.
 pub(super) struct Read {
     buffer: BufferId,
     kind: Kind,
+    /// The agent that read it, if it held the page: another's read gives none of it.
+    held: Option<Connection>,
     address: String,
     body: Body,
 }
@@ -124,7 +148,8 @@ impl App {
             return;
         };
         self.agent_read_unlent(connection, buffer, "browser_read");
-        self.agent_read_start(buffer, (ask, offset), None, reply);
+        let held = self.agent_page_of(connection, page).map(|_| connection);
+        self.agent_read_start((buffer, held), (ask, offset), None, reply);
     }
 
     /// The read `ask` of the page of `buffer`, inside the reply of a call that came at `since`
@@ -138,14 +163,16 @@ impl App {
     ) {
         let by = (since + READ_BY).max(Instant::now() + LEAST_READ);
         self.wake_after(by.saturating_duration_since(Instant::now()));
-        self.agent_read_start(buffer, (ask, 0), Some((fields, by)), reply);
+        // Only the agent that holds a page opens it or acts on it.
+        let held = self.agent_holder(buffer);
+        self.agent_read_start((buffer, held), (ask, 0), Some((fields, by)), reply);
     }
 
     /// Reads the page of `buffer` as `ask` asks, from `offset`, for `reply`, inside a call's
-    /// reply if `inside` gives its fields.
+    /// reply if `inside` gives its fields; `held` if the agent that reads it holds it.
     fn agent_read_start(
         &mut self,
-        buffer: BufferId,
+        (buffer, held): (BufferId, Option<Connection>),
         (ask, offset): (Ask, usize),
         inside: Option<(Value, Instant)>,
         reply: Sender<Reply>,
@@ -160,7 +187,8 @@ impl App {
         };
         let loading = self.agent_page_is_loading(buffer);
         let kept = (self.browser.agent.read.iter())
-            .find(|read| read.buffer == buffer && read.kind == kind && read.address == address);
+            .find(|read| (read.buffer, read.kind, read.held) == (buffer, kind, held))
+            .filter(|read| read.address == address);
         // What `find` and `section` give is kept for none: a later part reads again.
         if offset > 0
             && !loading
@@ -193,6 +221,9 @@ impl App {
             lent,
             waits: loading.then(Instant::now),
             text: None,
+            tree: None,
+            frames: Frames::default(),
+            held,
         });
         if loading {
             self.wake_after(LOAD_WAIT);
@@ -230,10 +261,23 @@ impl App {
             let reading = &mut self.browser.agent.reading[at];
             (reading.document, reading.refs) = (number, refs);
         }
-        match kind {
+        let held = self.browser.agent.reading[at].held;
+        let hosts = self.agent_frame_hosts(buffer, held.is_some());
+        self.agent_frames_ask(buffer, hosts);
+    }
+
+    /// The page's frames are listed: its own document is read.
+    pub(super) fn agent_document_ask(&mut self, buffer: BufferId) {
+        let Some(reading) =
+            (self.browser.agent.reading.iter_mut()).find(|reading| reading.buffer == buffer)
+        else {
+            return;
+        };
+        reading.frames.stage = Stage::Page;
+        match Kind::of(&reading.ask.what) {
             // The text first, in a world, then, for `find`, the tree.
             Kind::Text | Kind::Both => self.agent_ask(buffer, None),
-            Kind::Tree => self.agent_ask(buffer, Some((Request::AxTree, Step::Tree))),
+            Kind::Tree => self.agent_ask(buffer, Some((TREE, Step::Tree))),
         }
     }
 
@@ -265,7 +309,7 @@ impl App {
 
     /// Sends what the reading of the page `buffer` asks next: `request`, awaiting its answer as
     /// `step`, or with none, the main frame, to make the world.
-    fn agent_ask(&mut self, buffer: BufferId, ask: Option<(Request<'_>, Step)>) {
+    pub(super) fn agent_ask(&mut self, buffer: BufferId, ask: Option<(Request<'_>, Step)>) {
         let Some(at) =
             (self.browser.agent.reading.iter()).position(|reading| reading.buffer == buffer)
         else {
@@ -273,17 +317,47 @@ impl App {
         };
         let engine = self.browser.engine.borrow();
         let cef = engine.cef.as_ref();
-        let calls = &mut self.browser.agent.reading[at].calls;
+        let reading = &mut self.browser.agent.reading[at];
+        let session = reading.frames.session();
         let sent = match ask {
-            None => calls.make_world(cef),
-            Some((request, step)) => calls.call(cef, request, step),
+            None => reading.calls.make_world(cef),
+            Some((request, step)) => {
+                (reading.calls).call_via(cef, session.as_deref(), request, step)
+            }
         };
         drop(engine);
         if sent {
             self.wake_after(WAIT);
         } else {
-            self.agent_read_failed(at);
+            self.agent_read_unanswered(buffer);
         }
+    }
+
+    /// What the reading of the page of `buffer` asked last got no answer it could read: a frame
+    /// is left out, and so is the list of frames; the page's own document ends the reading.
+    pub(super) fn agent_read_unanswered(&mut self, buffer: BufferId) {
+        let Some(at) =
+            (self.browser.agent.reading.iter()).position(|reading| reading.buffer == buffer)
+        else {
+            return;
+        };
+        match self.browser.agent.reading[at].frames.stage {
+            Stage::Listing => self.agent_document_ask(buffer),
+            Stage::Page => self.agent_read_failed(at),
+            Stage::Opening | Stage::Frame | Stage::Checking => self.agent_frame_failed(buffer),
+        }
+    }
+
+    /// All that the reading of the page of `buffer` reads came: shaped on a thread of its own.
+    pub(super) fn agent_read_shape(&mut self, buffer: BufferId) {
+        let Some(at) =
+            (self.browser.agent.reading.iter()).position(|reading| reading.buffer == buffer)
+        else {
+            return;
+        };
+        let mut reading = self.browser.agent.reading.remove(at);
+        let (text, tree) = (reading.text.take(), reading.tree.take());
+        shape_off_thread(&self.waker, reading.into_shaping(), text, tree);
     }
 
     /// The answer `id` of `page`, if a reading awaits it; else gives it back.
@@ -293,6 +367,11 @@ impl App {
         id: u32,
         answer: Result<Vec<u8>, String>,
     ) -> Result<(), Result<Vec<u8>, String>> {
+        let answer = match self.lend_frames_answered(page, id, answer) {
+            Ok(()) => return Ok(()),
+            Err(answer) => answer,
+        };
+        self.agent_session_came(page, id, &answer);
         let found =
             (self.browser.agent.reading.iter()).position(|reading| reading.calls.awaits(page, id));
         let Some(at) = found else {
@@ -314,20 +393,32 @@ impl App {
             }
             Answered::Own(step, bytes) => {
                 let reading = &mut self.browser.agent.reading[at];
-                if step == Step::Script && Kind::of(&reading.ask.what) == Kind::Both {
-                    reading.text = Some(bytes);
-                    let buffer = reading.buffer;
-                    self.agent_ask(buffer, Some((Request::AxTree, Step::Tree)));
-                    return Ok(());
+                let buffer = reading.buffer;
+                let frame = reading.frames.current();
+                match (step, frame) {
+                    (Step::Frames | Step::Targets | Step::Attach, _) => {
+                        self.agent_frames_answered(buffer, step, &bytes);
+                        return Ok(());
+                    }
+                    (Step::Script, Some(frame)) => frame.text = Some(bytes),
+                    (Step::Script, None) => reading.text = Some(bytes),
+                    (Step::Tree, Some(frame)) => frame.tree = Some(bytes),
+                    (Step::Tree, None) => reading.tree = Some(bytes),
                 }
-                let mut reading = self.browser.agent.reading.remove(at);
-                let (text, tree) = match step {
-                    Step::Script => (Some(bytes), None),
-                    Step::Tree => (reading.text.take(), Some(bytes)),
-                };
-                shape_off_thread(&self.waker, reading.into_shaping(), text, tree);
+                if step == Step::Script && Kind::of(&reading.ask.what) == Kind::Both {
+                    let id = (reading.frames.current()).map(|held| held.frame.id.clone());
+                    let request = Request::AxTree {
+                        frame: id.as_deref(),
+                    };
+                    self.agent_ask(buffer, Some((request, Step::Tree)));
+                } else {
+                    self.agent_document_read_on(buffer);
+                }
             }
-            Answered::Failed => self.agent_read_failed(at),
+            Answered::Failed => {
+                let buffer = self.browser.agent.reading[at].buffer;
+                self.agent_read_unanswered(buffer);
+            }
         }
         Ok(())
     }
@@ -350,6 +441,7 @@ impl App {
             address,
             title,
             reply,
+            held,
             body,
         } = done;
         let mut body = match body {
@@ -373,10 +465,11 @@ impl App {
         }
         let kind = Kind::of(&ask.what);
         let read = &mut self.browser.agent.read;
-        read.retain(|read| !(read.buffer == buffer && read.kind == kind));
+        read.retain(|read| (read.buffer, read.kind, read.held) != (buffer, kind, held));
         read.push(Read {
             buffer,
             kind,
+            held,
             address,
             body,
         });
@@ -425,6 +518,16 @@ impl App {
             unread(reading.reply, reading.inside, why);
         }
         self.agent_reads_wait_over(None, now);
+        // A frame that does not answer is left out, and what was read is given.
+        let mut frames = Vec::new();
+        for reading in &mut self.browser.agent.reading {
+            if reading.frames.past_page() && reading.calls.give_up(now, WAIT).is_some() {
+                frames.push(reading.buffer);
+            }
+        }
+        for buffer in frames {
+            self.agent_read_unanswered(buffer);
+        }
         let (late, waiting): (Vec<Reading>, Vec<Reading>) =
             std::mem::take(&mut self.browser.agent.reading)
                 .into_iter()
@@ -483,6 +586,8 @@ impl Reading {
             title: self.title,
             reply: self.reply,
             lent: self.lent,
+            held: self.held,
+            frames: self.frames.taken(),
         }
     }
 }
