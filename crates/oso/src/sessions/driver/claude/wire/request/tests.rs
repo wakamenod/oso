@@ -18,6 +18,51 @@ fn field(name: &str, value: Shown) -> Part {
     Part::Field(name.to_owned(), value)
 }
 
+/// Only the very names ask questions or to approve a plan; any other, however near, asks to run a call,
+/// and what it says is never taken for a plan or a question.
+#[test]
+fn a_request_is_about_questions_a_plan_or_a_call_by_its_tools_whole_name() {
+    let asks = json!({
+        "questions": [{"question": "Which?", "options": [{"label": "A"}]}],
+        "plan": "Do it.",
+    });
+    let About::Questions(Ok(questions)) = about("AskUserQuestion", Some(&asks)) else {
+        panic!("questions");
+    };
+    assert_eq!(questions[0].question, "Which?");
+    let About::Plan(Some(plan)) = about("ExitPlanMode", Some(&asks)) else {
+        panic!("a plan");
+    };
+    assert_eq!((plan.text.as_str(), plan.cut), ("Do it.", false));
+    for tool in [
+        "Bash",
+        "Edit",
+        "EnterPlanMode",
+        "exitplanmode",
+        "ExitPlanMode2",
+        "mcp__x__ExitPlanMode",
+        "mcp__x__AskUserQuestion",
+        "askUserQuestion",
+        "",
+    ] {
+        let About::Call { kind, parts } = about(tool, Some(&asks)) else {
+            panic!("{tool:?} asks to run a call");
+        };
+        assert_eq!(kind, super::kind(tool));
+        assert_eq!(parts.map(|parts| parts.len()), Some(2), "{tool:?}");
+    }
+}
+
+/// An input too long to be shown shows nothing, and its questions and its plan are not asked.
+#[test]
+fn a_request_with_no_input_has_nothing_to_show() {
+    let large = About::Questions(Err(Unasked::Large));
+    assert_eq!(about("AskUserQuestion", None), large);
+    assert_eq!(about("ExitPlanMode", None), About::Plan(None));
+    let kind = Kind::Run;
+    assert_eq!(about("Bash", None), About::Call { kind, parts: None });
+}
+
 #[test]
 fn what_runs_is_first_then_why_then_every_other_field() {
     let input = json!({

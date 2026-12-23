@@ -9,6 +9,7 @@ use serde_json::json;
 use super::frame::{FENCE, FENCE_ON, SIDE, Shown};
 use super::{Card, Question, question};
 use crate::sessions::driver::claude::wire::card;
+use crate::sessions::driver::event::ask::{MAX_PLAN, Plan};
 use crate::sessions::native::render::Face;
 
 /// `card` as it is drawn first, `width` cells wide, with room for 40 rows.
@@ -82,29 +83,32 @@ fn oso_s_rows_hold_claude_s_fenced_between_them_one_row_a_line() {
 
 #[test]
 fn the_wire_reads_plans_bounded() {
+    let plan = |text: &str, cut| {
+        let text = text.to_owned();
+        Some(Plan { text, cut })
+    };
     assert_eq!(
         card::plan(&json!({"plan": "Do it.\n", "planFilePath": "/p"})),
-        Some(("Do it.\n".to_owned(), false))
+        plan("Do it.\n", false)
     );
+    let long = "x".repeat(MAX_PLAN + 1);
+    assert_eq!(card::plan(&json!({ "plan": long })), plan(&long[1..], true));
     assert_eq!(card::plan(&json!({})), None);
+    assert_eq!(card::plan(&json!({"plan": 7})), None);
 }
 
 #[test]
-fn questions_and_a_call_have_no_card_and_a_plan_is_the_requests() {
-    // Questions are asked in the conversation (ADR 0182).
-    let input = json!({"questions": [{"question": "Which?", "options": [{"label": "A"}]}]});
-    assert!(question("AskUserQuestion", Some(&input)).is_none());
-    let plan = json!({"plan": "Do it.", "planFilePath": "/p"});
-    let asked = question("ExitPlanMode", Some(&plan)).unwrap();
+fn a_plans_card_is_the_requests() {
+    let plan = Plan {
+        text: "Do it.".to_owned(),
+        cut: true,
+    };
+    let asked = question(&plan);
     assert!(
-        matches!(&asked.card, Card::Plan { plan, .. } if plan == "Do it."),
+        matches!(&asked.card, Card::Plan { plan, cut: true } if plan == "Do it."),
         "{:?}",
         asked.card
     );
-    // A call is no card.
-    let input = json!({"command": "ls"});
-    assert!(question("Bash", Some(&input)).is_none());
-    assert!(question("ExitPlanMode", Some(&input)).is_none());
 }
 
 #[test]

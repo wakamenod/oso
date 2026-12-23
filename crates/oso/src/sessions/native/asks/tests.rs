@@ -11,6 +11,7 @@ use super::{
     Outcome, Process, Question, Refused, RequestId,
 };
 use crate::channel::protocol::permission::Call;
+use crate::sessions::driver::event::call::Kind;
 use crate::sessions::native::card::Card;
 use crate::sessions::native::request::questions::{self, Unasked};
 
@@ -27,6 +28,8 @@ pub(crate) fn ask(from: u32, key: u64, id: &str, came: Instant) -> Ask {
             tool_use_id: id.into(),
             input: None,
         },
+        kind: Kind::Run,
+        plan: None,
         input: json!({}),
         person_only: false,
         came,

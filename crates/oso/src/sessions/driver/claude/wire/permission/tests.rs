@@ -9,6 +9,7 @@ use serde_json::{Map, Value, json};
 
 use super::{MAX_REQUEST_ID, Request, answer, cancel, refuse, request};
 use crate::channel::protocol::permission::{self, Call, MAX_INPUT, MAX_MESSAGE};
+use crate::sessions::driver::claude::wire::request::about;
 use crate::sessions::driver::claude::wire::{self, Event, MAX_NAME};
 use crate::sessions::driver::event::ask::Asked;
 
@@ -63,6 +64,7 @@ fn a_can_use_tool_reads_its_call_and_nothing_of_the_clis_words() {
                 tool_use_id: "toolu_01".to_owned(),
                 input: Some(bash()["input"].clone()),
             },
+            about: about("Bash", Some(&bash()["input"])),
             input: bash()["input"].clone(),
             person_only: false,
             classifier: false,

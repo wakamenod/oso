@@ -88,7 +88,7 @@ pub(super) fn sent_files<'a>(rows: &'a Rows, id: &str) -> Option<&'a [String]> {
 
 /// The plan `input` gives, and whether it was cut.
 pub(super) fn plan(input: &Value) -> Option<(String, bool)> {
-    card::plan(input)
+    card::plan(input).map(|plan| (plan.text, plan.cut))
 }
 
 /// The questions `requested` asks, as they were read.

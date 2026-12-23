@@ -27,8 +27,10 @@ pub use super::card::Question;
 use serde_json::Value;
 
 use super::request::questions::{self, Asking, Unasked};
-use super::request::{Block, COMPARE_WITHIN, Request, is_call};
+use super::request::{Block, COMPARE_WITHIN, Request};
 use crate::channel::protocol::permission::Call;
+use crate::sessions::driver::event::ask::{About, Plan};
+use crate::sessions::driver::event::call::Kind;
 use crate::sessions::worker::SessionKey;
 
 /// How long a request waits for its call to show in its session's stream: the CLI writes the
@@ -113,21 +115,22 @@ pub enum Made {
 }
 
 impl Made {
-    /// What a request about `tool` with `input` shows: a call's block, an `AskUserQuestion`'s block
-    /// or why it is not asked, and nothing of a plan, which its card shows. Made off the UI thread, by
-    /// whichever route the request came, as a change is compared for a call until a deadline and a
-    /// question's input may be 64 KiB.
-    pub fn of(tool: &str, input: Option<&Value>) -> Self {
-        match tool {
-            "AskUserQuestion" => match questions::read(input) {
+    /// What a request about a call of `tool` shows, which asks what `about` says: a call's block,
+    /// questions' block or why they are not asked, and nothing of a plan, which its card shows. Made
+    /// off the UI thread, by whichever route the request came, as a change is compared for a call
+    /// until a deadline and a question's input may be 64 KiB.
+    pub fn of(tool: &str, about: &About) -> Self {
+        match about {
+            About::Questions(asked) => match asked.clone().and_then(questions::made) {
                 Ok((picks, block)) => Self::Questions(Box::new(Asking::new(picks, block))),
                 Err(why) => Self::Unasked(why),
             },
-            tool if is_call(tool) => {
-                let block = Block::call(tool, input, Instant::now() + COMPARE_WITHIN);
+            About::Call { kind, parts } => {
+                let deadline = Instant::now() + COMPARE_WITHIN;
+                let block = Block::of_call(tool, *kind, parts.as_deref(), deadline);
                 Self::Call(Box::new(block))
             }
-            _ => Self::Nothing,
+            About::Plan(_) => Self::Nothing,
         }
     }
 }
@@ -142,6 +145,11 @@ pub struct Ask {
     pub from: Process,
     pub key: SessionKey,
     pub call: Call,
+    /// What its tool does, in oso's words: whether it asks questions, to approve a plan or to run a
+    /// call.
+    pub kind: Kind,
+    /// The plan it asks to approve, if it asks that and it could be read.
+    pub plan: Option<Plan>,
     /// The call's input whole, which an allow gives back.
     pub input: Value,
     /// The CLI marks it as needing the person (`requires_user_interaction`): no stand-in

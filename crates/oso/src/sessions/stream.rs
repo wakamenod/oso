@@ -124,7 +124,7 @@ pub struct Requested {
 impl Requested {
     /// `asked` of process `pid`, with its block or blocks made.
     fn of(asked: ask::Asked, pid: u32) -> Self {
-        let made = Made::of(&asked.call.tool_name, asked.call.input.as_ref());
+        let made = Made::of(&asked.call.tool_name, &asked.about);
         Self { asked, made, pid }
     }
 }

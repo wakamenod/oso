@@ -8,11 +8,14 @@
 use serde_json::Value;
 
 use super::capped;
-use crate::sessions::driver::event::ask::MAX_PLAN;
+use crate::sessions::driver::event::ask::{MAX_PLAN, Plan};
 
-/// The plan an `ExitPlanMode`'s `input` gives, cut to [`MAX_PLAN`], and whether it was cut.
-pub fn plan(input: &Value) -> Option<(String, bool)> {
+/// The plan an `ExitPlanMode`'s `input` gives.
+pub fn plan(input: &Value) -> Option<Plan> {
     let plan = input.get("plan")?.as_str()?;
     let (kept, cut) = capped(plan, MAX_PLAN);
-    Some((kept.to_owned(), cut))
+    Some(Plan {
+        text: kept.to_owned(),
+        cut,
+    })
 }
