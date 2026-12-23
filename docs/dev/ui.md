@@ -1583,7 +1583,7 @@ As Emacs's motion by balanced expressions
   the mark a sexp on and shows the region; again, or while the region shows, it moves the mark
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
-- Strings and comments are as the highlighting says; with none (LaTeX, Python, Fundamental, a
+- Strings and comments are as the highlighting says; with none (LaTeX, Fundamental, a
   buffer that may hold secrets, past 12 MiB (2 MiB in Markdown), or before the first report),
   each line is read on its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
@@ -1801,18 +1801,19 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (LaTeX, Python, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
+- With no highlights (LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
-- In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby, Bash, Emacs Lisp, Lua, Dart and Swift the highlighter's definitions
+- In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby, Bash, Emacs Lisp, Lua, Dart, Swift and Python the highlighter's definitions
   query finds the defuns once a buffer is highlighted whole (step 7): a class's methods with no
   keyword, an `impl`'s items, functions held in variables, C's functions and types with a body,
   C++'s namespaces, classes and methods, named in full when defined as `Box::run`, and Ruby's
   `def self.x` (ADR 0192); Emacs Lisp's `defun`, `defmacro`, `defvar`, `defcustom` and their kin
   at the top level, and Lua's functions declared or assigned (ADR 0228); Dart's types,
   extensions, functions and members, with a `=>` body, a body on the same line or none too, each
-  from after its annotations (ADR 0343); and Swift's types, protocols, extensions, functions,
+  from after its annotations (ADR 0343); Python's classes, methods and functions, each from its `def`, `async` or `class`
+  (ADR 0347); and Swift's types, protocols, extensions, functions,
   initializers, subscripts and computed properties, each from after its attributes (ADR 0346). The keys go by those, and stop where the lines
   would; until the first whole report, and in every other mode, by the lines.
 - `M-g i` (`imenu`) lists the buffer's defuns in the centred float, in the buffer's order, with
@@ -2034,14 +2035,16 @@ code in fences tagged `emacs-lisp` or `elisp`, and `lua` (ADR 0228): in Lisp the
 common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t`, numbers and
 characters constants, and a definition's name a function's or a variable's; an unclosed long
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
-has no highlighting yet: it is there for its language server (ADR 0138). Python (`.py`, `.pyi`,
-`.pyw`, and a script whose `#!` line runs `python` or `python3`) has none yet either, and no
-server (ADR 0347). Dart (`.dart`, and a script whose `#!` line runs `dart`) is highlighted too, and in
+has no highlighting yet: it is there for its language server (ADR 0138). Dart (`.dart`, and a script whose `#!` line runs `dart`) is highlighted too, and in
 fences tagged `dart` (ADR 0343): a string's text is a string and the code after its `$` or in
 its `${…}` is code, an annotation's name is a macro's, and a word such as `type` or `on` is a
 keyword only where Dart reads it as one. Swift (`.swift`, `.swiftinterface`) is highlighted too,
 and in fences tagged `swift` (ADR 0346): the code in a string's `\(…)` is code, and an attribute's,
-a macro's and a directive's name (`@State`, `#Preview`, `#if`) is a macro's.
+a macro's and a directive's name (`@State`, `#Preview`, `#if`) is a macro's. Python (`.py`, `.pyi`,
+`.pyw`, and a script whose `#!` line runs `python` or `python3`) is highlighted too, and in fences
+tagged `python`, `py` or `python3` (ADR 0347): the code in an f-string's `{…}` is code, a
+decorator's name is a macro's, and `match`, `case` and `type` are keywords only where Python reads
+them as ones. It has no server yet.
 Setting a mode again, the same one too, gives a
 buffer whose highlighting stopped another try. A file over 12 MiB, a Markdown file over 2 MiB
 (ADR 0111, as amended 2026-12-18), or a file with a line longer than 16 KiB (minified code),

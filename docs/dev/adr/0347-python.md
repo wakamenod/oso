@@ -1,7 +1,7 @@
 # 0347. Python
 
 - Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q7 below. Steps 1
-  and 2 built (2026-12-23).
+  to 3 built (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -268,12 +268,32 @@ gains `amended by 0347`.
 - **`Mode::Python` and `sexp::Table::Python`** (both public), with the names, extensions and
   interpreters above. A version after the interpreter's name is cut, as for the others.
 - **A defun's end is a rule of its own,** `Ends::Indented`: past the last line of the block, before
-  the first line that starts a statement no deeper than the head. A line inside brackets, after a
-  `\`, or in a string from a line before starts none. A comment ends nothing, and is the block's
-  only if it is deeper than the head, so one above the next function is that function's.
-- **`C-M-h` takes in the decorators just above by their lines,** without waiting for step 3: each
-  line that starts with `@`. One written over several lines is not taken in until the query is
-  there.
-- **Until step 3 a string over lines is not seen,** as there are no highlights: a `def` inside a
-  docstring is taken as a defun, and a docstring's line at the margin ends one.
+  the first line that starts a statement no deeper than the head. A line inside brackets or after a
+  `\` starts none. A comment ends nothing, and is the block's only if it is deeper than the head,
+  so one above the next function is that function's.
+- **`C-M-h` takes in the decorators just above by their lines,** without waiting for step 3.
+- **By lines, a string over several is not seen:** a `def` inside a docstring is taken as a defun,
+  and a docstring's line at the margin ends one. So it is in a buffer that is not highlighted, and
+  until a file is highlighted whole.
 - **Lines keep the indentation of the line before** until step 4.
+
+### Step 3: the grammar
+
+- **`tree-sitter-python =0.25.0`,** `Language::Python` (public), built from oso's copy in
+  `patches/tree-sitter-python`: the published package with the two changes above, and nothing else.
+  `cargo deny` passes, and RustSec, checked by hand, has nothing about it. It adds 0.45 MB to the
+  release binary (49.46 MB to 49.91 MB, on macOS).
+- **Tests hold both changes:** with the scanner as published, one ends the process and the other
+  reads 32 KiB of comments 8,000 times.
+- **`queries/python/highlights.scm`:** a capitalised name is a type, one called too (`Path("a")`),
+  and an all-caps one a constant. A name written as a type is one (`x: int`), attributes and
+  argument names are properties, and a decorator's `@` and name a macro's. `self`, parameters,
+  variables and built-in functions that are not called are plain.
+- **`queries/python/definitions.scm`:** a function right in a class's body is a method, and one
+  inside an `if` there, or in a function, a function. A definition starts at its `async`, `def` or
+  `class`.
+- **`C-M-h` takes in a decorator over several lines too,** by its lines: up from one that ends with
+  `)`, at most 100 of them, to its `@`, with no definition or blank line between.
+- **What it costs** (`syntax_perf`, a release build on a busy machine, 12 MiB of the library
+  against as much of oso's Rust): 1.1 s to parse and highlight against 1.7 s, and 0.06 s after a
+  key in the middle against 0.04 s. The first screen has its colour after 0.02 s, as Rust's.

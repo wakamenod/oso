@@ -49,6 +49,8 @@ pub enum Language {
     Dart,
     /// Swift (`tree-sitter-swift`, built from oso's copy).
     Swift,
+    /// Python (`tree-sitter-python`, built from oso's copy).
+    Python,
     /// Org (ADR 0228): read by `oso_core::org`'s line parser, with no tree-sitter grammar.
     Org,
     /// A unified diff (ADR 0334): read by `oso_core::diff`'s line reader, with no tree-sitter
@@ -59,7 +61,7 @@ pub enum Language {
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`] and
     /// [`Self::Diff`].
-    pub(crate) const ALL: [Self; 20] = [
+    pub(crate) const ALL: [Self; 21] = [
         Self::Rust,
         Self::Markdown,
         Self::MarkdownInline,
@@ -80,6 +82,7 @@ impl Language {
         Self::Lua,
         Self::Dart,
         Self::Swift,
+        Self::Python,
     ];
 
     /// The grammar a buffer in `mode` is parsed with, if any. Markdown's inline grammar is never
@@ -108,12 +111,12 @@ impl Language {
             Mode::Lua => Some(Self::Lua),
             Mode::Dart => Some(Self::Dart),
             Mode::Swift => Some(Self::Swift),
+            Mode::Python => Some(Self::Python),
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
             // LaTeX (ADR 0138) has no grammar yet.
             Mode::Fundamental
             | Mode::Latex
-            | Mode::Python
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -192,6 +195,7 @@ impl Language {
             Self::Lua => "lua",
             Self::Dart => "dart",
             Self::Swift => "swift",
+            Self::Python => "python",
             Self::Org => "org",
             Self::Diff => "diff",
         }
@@ -221,6 +225,7 @@ impl Language {
             Self::Lua => tree_sitter_lua::LANGUAGE.into(),
             Self::Dart => tree_sitter_dart::LANGUAGE.into(),
             Self::Swift => tree_sitter_swift::LANGUAGE.into(),
+            Self::Python => tree_sitter_python::LANGUAGE.into(),
             Self::Org | Self::Diff => return None,
         })
     }
@@ -268,9 +273,9 @@ mod tests {
         assert_eq!(Language::of(Mode::Org), Some(Language::Org));
         assert_eq!(Language::of(Mode::Swift), Some(Language::Swift));
         assert_eq!(Language::of(Mode::Dart), Some(Language::Dart));
+        assert_eq!(Language::of(Mode::Python), Some(Language::Python));
         for mode in [
             Mode::Latex,
-            Mode::Python,
             Mode::Fundamental,
             Mode::CopyList,
             Mode::CopyView,

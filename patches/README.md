@@ -157,3 +157,23 @@ bytes (`.gitattributes`), never with its line breaks converted.
   release, and has open issues for the fifth (664) and the sixth (673), as of 2026-12-23.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-swift` by
   hand, as for tree-sitter-yaml.
+
+## tree-sitter-python 0.25.0
+
+- **Source:** `tree-sitter-python-0.25.0.crate` from crates.io, sha256
+  `6bf85fd39652e740bf60f46f4cda9492c3a9ad75880575bf14960f775cb74a1c` (the checksum crates.io's
+  index gives it), from upstream commit `293fdc02038ee2bf0e2e206711b69c90ac0d413f`
+  (`.cargo_vcs_info.json`). Its C, `grammar.js`, `build.rs` and `lib.rs` are byte for byte those of
+  that commit. MIT, whose text in `LICENSE` is unchanged. The package's own `Cargo.lock` is kept as
+  published; nothing reads it.
+- **oso's changes** ([ADR 0347](../docs/dev/adr/0347-python.md)), in `src/scanner.c`, marked `oso:`
+  there:
+  - an indentation is saved only where both its bytes fit: some 510 levels wrote a byte past the
+    1,024 of the buffer, and tree-sitter ended the process;
+  - at most 4,096 characters of comments and of lines joined by `\` are read before an indent or a
+    dedent. Past that none is decided there, and the scanner is asked again after the next comment.
+    It read all of them again after each: 128 KiB of comments took more than a second. A block with
+    more comments than that after it may hold some of them.
+- **At a bump:** as for tree-sitter-yaml above.
+- `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-python` by
+  hand, as for tree-sitter-yaml.

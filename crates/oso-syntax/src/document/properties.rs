@@ -27,10 +27,11 @@ use crate::language::Language;
 /// YAML's item and key, and HTML's fence, C++'s template and raw string, C's directive and the
 /// C++ fence, Ruby's interpolation, heredoc, its word again, a block's end and Ruby's fence,
 /// Bash's command substitution, heredoc, its word line and fence, Dart's long string,
-/// interpolation, type arguments, an unclosed comment and its fence, and Swift's raw string,
-/// interpolation, a raw one's, directive and fence. New pieces go at the end,
+/// interpolation, type arguments, an unclosed comment and its fence, Swift's raw string,
+/// interpolation, a raw one's, directive and fence, and Python's f-string, deeper block, joined
+/// line and fence. New pieces go at the end,
 /// as do new seeds, so that each keeps its index.
-const PIECES: [&str; 57] = [
+const PIECES: [&str; 61] = [
     "fn ",
     "{",
     "}",
@@ -88,6 +89,10 @@ const PIECES: [&str; 57] = [
     "\\#(",
     "#if ",
     "swift\n",
+    "f'{",
+    ":\n    ",
+    "\\\n",
+    "python\n",
 ];
 
 /// One edit as drawn: where it starts, as a fraction of the text in ten-thousandths, how many
@@ -95,7 +100,7 @@ const PIECES: [&str; 57] = [
 pub(super) type Drawn = (u32, usize, Vec<usize>);
 
 /// Texts of a few kilobytes, so that the rope's chunks of 1008 bytes split them.
-pub(super) const SEEDS: [(Language, &str, usize); 28] = [
+pub(super) const SEEDS: [(Language, &str, usize); 30] = [
     (
         Language::Rust,
         "fn main() {\n    let s = \"日本\"; // note\n    if s.is_empty() { return; }\n}\n",
@@ -234,6 +239,16 @@ pub(super) const SEEDS: [(Language, &str, usize); 28] = [
     (
         Language::Markdown,
         "Text.\n\n```swift\nlet s = \"\"\"\n  a \\(b)\n  \"\"\" // c\n```\n\n- item\n\n  ```swift\n  f { $0 }\n  ```\n",
+        30,
+    ),
+    (
+        Language::Python,
+        "@a.b(1)\nasync def f(x: int = 1, *y) -> A[b]:\n    \"\"\"日本\n    c \"\"\"\n    if x:\n        return f\"{x!r:>{y}} \\n\" + \\\n            g(k=[1,\n  2])\n# d\n    # e\nclass C(B): pass\n",
+        30,
+    ),
+    (
+        Language::Markdown,
+        "Text.\n\n```python\ns = \"\"\"a\nb\"\"\"  # c\n```\n\n- item\n\n  ```py\n  if a:\n      f(b)\n  ```\n",
         30,
     ),
 ];

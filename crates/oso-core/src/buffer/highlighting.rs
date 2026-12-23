@@ -266,7 +266,7 @@ impl Buffer {
     /// point (ADR 0138) and a review's side (ADR 0122) are, and not one that may hold secrets.
     fn may_highlight(&self) -> bool {
         // The host highlights a commit's message, with no parser (ADR 0127). Org's is an engine with
-        // no grammar (ADR 0228); LaTeX (ADR 0138) and Python (ADR 0347) have none yet.
+        // no grammar (ADR 0228); LaTeX (ADR 0138) has none yet.
         let language = match self.mode {
             Mode::Rust
             | Mode::Markdown
@@ -287,13 +287,13 @@ impl Buffer {
             | Mode::Lua
             | Mode::Dart
             | Mode::Swift
+            | Mode::Python
             | Mode::GitCommit
             | Mode::Plan
             | Mode::Org
             | Mode::Diff => true,
             Mode::Fundamental
             | Mode::Latex
-            | Mode::Python
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
