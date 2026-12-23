@@ -228,6 +228,7 @@ impl App {
     ) {
         let crate::sessions::worker::Recalled {
             sessions: mut remembered,
+            foreign,
             spaces,
             deleted,
             migrated,
@@ -237,6 +238,7 @@ impl App {
             stranded,
         } = recalled;
         self.recall_pulls(pulls);
+        self.say_left_alone(&foreign);
         // Spaces made from the sessions are kept at once, with the sessions' spaces, so that
         // they are made once; with none made, nothing is written.
         let made = migrated && !spaces.is_empty();

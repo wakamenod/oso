@@ -15,6 +15,9 @@
 //! - A write replaces the file whole, through a `.part`, or leaves it as it was. It reads the
 //!   file first and keeps the sessions this instance never knew, so that two instances do not
 //!   drop each other's.
+//! - A line that names a driver this oso does not know (ADR 0341, step 4) is no session here:
+//!   it is kept as it stands and written back byte for byte (`foreign`), whatever it holds.
+//!   A session of Claude's names no driver.
 //! - As oso starts, [`stranded`] finds the sessions a worktree removed left behind, in a
 //!   directory gone under a repository's main checkout, for the app to archive (ADR 0121,
 //!   "Removal archives its sessions"); the worker runs it on a thread of its own.
@@ -33,6 +36,10 @@ use serde_json::{Map, Value, json};
 use super::identity::{Origin, SessionId, clean_name};
 use super::spaces::SpaceId;
 use crate::channel::protocol::sessions::is_model;
+
+pub mod foreign;
+
+use foreign::Foreign;
 
 /// The file's name in its directory.
 const FILE: &str = "sessions";
@@ -84,21 +91,29 @@ pub struct Remembered {
     pub wake: super::wake::Own,
 }
 
+/// What the record holds.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Kept {
+    pub sessions: Vec<Remembered>,
+    /// Those of drivers this oso does not know, which it leaves alone (ADR 0341).
+    pub foreign: Vec<Foreign>,
+}
+
 /// What is remembered in `state_dir`. Anything the rules above refuse gives nothing.
-pub fn read(state_dir: &Path) -> Vec<Remembered> {
+pub fn read(state_dir: &Path) -> Kept {
     match read_checked(state_dir) {
-        Ok(sessions) => sessions,
+        Ok(kept) => kept,
         Err(e) => {
             log::warn!("not reading the remembered sessions: {e}");
-            Vec::new()
+            Kept::default()
         }
     }
 }
 
 /// What is remembered in `state_dir`: nothing if there is no file, and an error if there is
 /// one that may not be read, which a write must then not replace.
-fn read_checked(state_dir: &Path) -> io::Result<Vec<Remembered>> {
-    Ok(read_file(state_dir, FILE, MAX_BYTES)?.map_or_else(Vec::new, |bytes| parse(&bytes)))
+fn read_checked(state_dir: &Path) -> io::Result<Kept> {
+    Ok(read_file(state_dir, FILE, MAX_BYTES)?.map_or_else(Kept::default, |bytes| parse(&bytes)))
 }
 
 /// The bytes of the file called `name` in `state_dir`: `None` if there is none, and an error
@@ -136,27 +151,36 @@ pub(crate) fn read_file(state_dir: &Path, name: &str, max: u64) -> io::Result<Op
 }
 
 /// The sessions in the file's bytes, the last of an id kept, at most [`MAX_SESSIONS`]: those
-/// that changed last.
-fn parse(bytes: &[u8]) -> Vec<Remembered> {
+/// that changed last. Those of drivers not known come apart, as many as the file holds.
+fn parse(bytes: &[u8]) -> Kept {
     let mut sessions: Vec<Remembered> = Vec::new();
+    let mut foreign: Vec<Foreign> = Vec::new();
     let mut bad = 0;
     for line in bytes.split(|&b| b == b'\n') {
         if line.iter().all(u8::is_ascii_whitespace) {
             continue;
         }
-        let Some(session) = parse_line(line) else {
-            bad += 1;
-            continue;
-        };
-        sessions.retain(|kept| kept.id != session.id);
-        sessions.push(session);
+        // The last line of an id wins, of either kind.
+        match parse_line(line) {
+            Some(Line::Session(session)) => {
+                sessions.retain(|kept| kept.id != session.id);
+                foreign.retain(|kept| kept.id != session.id);
+                sessions.push(*session);
+            }
+            Some(Line::Foreign(one)) => {
+                sessions.retain(|kept| kept.id != one.id);
+                foreign.retain(|kept| kept.id != one.id);
+                foreign.push(one);
+            }
+            None => bad += 1,
+        }
     }
     if bad > 0 {
         log::warn!("left out {bad} lines of the remembered sessions that hold no session");
     }
     newest_first(&mut sessions);
     sessions.truncate(MAX_SESSIONS);
-    sessions
+    Kept { sessions, foreign }
 }
 
 /// Sorts `sessions` by when they last changed, the latest first; ties keep their order.
@@ -164,10 +188,25 @@ fn newest_first(sessions: &mut [Remembered]) {
     sessions.sort_by_key(|session| std::cmp::Reverse(session.changed));
 }
 
-/// One line's session, if it is whole and valid.
-fn parse_line(line: &[u8]) -> Option<Remembered> {
+/// What a line of the file holds.
+enum Line {
+    Session(Box<Remembered>),
+    Foreign(Foreign),
+}
+
+/// What `line` holds, if it is whole and valid.
+fn parse_line(line: &[u8]) -> Option<Line> {
     let value: Value = serde_json::from_slice(line).ok()?;
     let object = value.as_object()?;
+    // Judged first: what else a newer oso's line says may not read here.
+    if foreign::is_foreign(object) {
+        return foreign::parse(object, line).map(Line::Foreign);
+    }
+    session(object).map(|session| Line::Session(Box::new(session)))
+}
+
+/// The session of a line's `object`, if it is whole and valid.
+fn session(object: &Map<String, Value>) -> Option<Remembered> {
     let text = |key: &str| object.get(key).and_then(Value::as_str);
     let path = |text: &str| {
         let path = PathBuf::from(text);
@@ -296,9 +335,10 @@ fn line(session: &Remembered) -> Option<String> {
 }
 
 /// Writes `sessions` in `state_dir`, which is made private if it is missing, with the sessions
-/// already there whose ids are not in `known`: another instance's. Those that changed last are
-/// kept, at most [`MAX_SESSIONS`] and [`MAX_BYTES`] in all, so that the file can always be
-/// read back. A file there that may not be read is not replaced.
+/// already there whose ids are not in `known`: another instance's, and with those of drivers this
+/// oso does not know, each line as it stands. Those that changed last are kept, at most
+/// [`MAX_SESSIONS`] and [`MAX_BYTES`] in all, so that the file can always be read back. A file
+/// there that may not be read is not replaced.
 pub fn write(
     state_dir: &Path,
     sessions: &[Remembered],
@@ -307,14 +347,16 @@ pub fn write(
     let theirs = read_checked(state_dir)?;
     let directory = PrivateDir::open(state_dir)?;
     let mut text = String::new();
-    let kept = theirs
-        .into_iter()
-        .filter(|session| !known.contains(&session.id))
-        .filter(|session| sessions.iter().all(|ours| ours.id != session.id));
-    let mut all: Vec<Remembered> = sessions.iter().cloned().chain(kept).collect();
-    newest_first(&mut all);
+    let new = |id: &SessionId| !known.contains(id) && sessions.iter().all(|ours| ours.id != *id);
+    let kept = theirs.sessions.iter().filter(|session| new(&session.id));
+    let foreign = theirs.foreign.into_iter().filter(|one| new(&one.id));
+    let mut all: Vec<(u64, String)> = (sessions.iter().chain(kept))
+        .filter_map(|session| Some((session.changed, line(session)?)))
+        .chain(foreign.map(|one| (one.changed, one.line)))
+        .collect();
+    all.sort_by_key(|(changed, _)| std::cmp::Reverse(*changed));
     let most = usize::try_from(MAX_BYTES).unwrap_or(usize::MAX);
-    for line in all.iter().filter_map(line).take(MAX_SESSIONS) {
+    for (_, line) in all.into_iter().take(MAX_SESSIONS) {
         if text.len() + line.len() + 1 > most {
             break;
         }
@@ -478,9 +520,21 @@ mod tests {
     use std::collections::HashSet;
     use std::path::PathBuf;
 
-    use super::{FILE, MAX_SESSIONS, Remembered, parse_line, read, write};
+    use super::{FILE, Line, MAX_SESSIONS, Remembered, write};
     use crate::sessions::identity::Origin;
     use crate::sessions::identity::SessionId;
+
+    /// The sessions read; the lines of drivers not known have tests of their own (`foreign`).
+    fn read(state_dir: &std::path::Path) -> Vec<Remembered> {
+        super::read(state_dir).sessions
+    }
+
+    fn parse_line(line: &[u8]) -> Option<Remembered> {
+        match super::parse_line(line)? {
+            Line::Session(session) => Some(*session),
+            Line::Foreign(_) => None,
+        }
+    }
 
     struct Scratch(PathBuf);
 

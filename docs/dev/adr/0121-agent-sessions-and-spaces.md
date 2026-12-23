@@ -10,7 +10,8 @@
   that a secret was yanked into, as amended" (2026-11-28); "A bridge slot is kept for its first
   process, as amended" (2026-11-29, twice; 2026-12-14); the permission slot by 0195 (2026-11-29); "A
   scrolled-back terminal's state, as amended" (2026-11-29); "A page of `session_list`, as
-  amended" (2026-12-09); "A start that shows no prompt, as amended" (2026-12-13)
+  amended" (2026-12-09); "A start that shows no prompt, as amended" (2026-12-13); "A record's line
+  of a driver not known, as amended" (2026-12-24)
 - Date: 2026-11-12
 
 ## Context
@@ -2243,6 +2244,14 @@ This amendment covers the dialogs no rule knows yet.
   person, and do not start it again in another mode. Their `mode` says a TUI session takes its
   brief once Claude Code's startup screens are answered. A space's orchestrator's fixed text
   says the same, and that a message to such a session waits too.
+
+## A record's line of a driver not known, as amended
+
+Amended on 2026-12-24 by [ADR 0341](0341-agent-drivers-per-session.md), step 4. The record dropped
+what it could not read, and every key it did not know, with its next write. Now a line that names a
+`driver` this oso does not know, a newer oso's session, is kept as it stands and written back byte
+for byte. It is no session here. ADR 0341, "As built, step 4", has the rules. Any other line is read
+and written as before.
 
 ## Consequences
 
