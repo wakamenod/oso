@@ -12,7 +12,7 @@ use std::sync::mpsc::{self, Receiver, SyncSender};
 
 use super::pause::Pausing;
 use super::{MAX_ANSWERS, MAX_WAITING, NotSent};
-use crate::sessions::driver::claude::wire::permission;
+use crate::sessions::driver::Driver;
 use crate::sessions::driver::event::ask::Reply;
 
 /// A line for the writer.
@@ -96,8 +96,9 @@ pub(super) fn offer(input: &Queue, line: Line) -> Result<(), NotSent> {
 
 /// Writes each line of `lines` on `stdin` until the queue goes, as the input closes, or a
 /// write fails, as when the process has ended; then `stdin` closes. An answer's line is made
-/// here. At a pause it stops, giving `pausing` a copy of `stdin` made by `copy`.
+/// here, by `driver`. At a pause it stops, giving `pausing` a copy of `stdin` made by `copy`.
 pub(super) fn write<W: Write>(
+    driver: Driver,
     mut stdin: W,
     lines: &Lines,
     pausing: &Pausing,
@@ -109,7 +110,7 @@ pub(super) fn write<W: Write>(
         }
         let text = match line {
             Line::Text(text) => text,
-            Line::Answer { request_id, reply } => permission::answer(&request_id, reply),
+            Line::Answer { request_id, reply } => driver.answer(&request_id, reply),
             Line::Pause(n) => {
                 pausing.writer_at(n, copy(&stdin));
                 continue;

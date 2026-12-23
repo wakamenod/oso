@@ -51,11 +51,11 @@ use std::time::Duration;
 use oso_platform::process::pty::{Waker, Wakeup, wake_pair};
 use oso_platform::process::{Child, Signal};
 
-use super::driver::claude::wire;
-use super::driver::claude::wire::control::{self, INITIALIZE, Request};
+use super::driver::Driver;
 use super::driver::claude::wire::remote::{Asked, Enable};
 use super::driver::event::Event;
 use super::driver::event::ask;
+use super::driver::request::Request;
 use super::native::asks::Made;
 use super::native::side;
 pub use kept::Kept;
@@ -128,10 +128,10 @@ impl Requested {
     }
 }
 
-/// The call's request `line` asks of process `pid`, read as the reader reads one (ADR 0195), if
+/// The call's request `line`, one of `driver`'s, asks of process `pid`, read as the reader reads one (ADR 0195), if
 /// it is one: a request carried over `oso-restart` as the CLI wrote it (ADR 0281).
-pub fn asked(line: &[u8], pid: u32) -> Option<Requested> {
-    match read::item(super::driver::claude::wire::parse(line), pid) {
+pub fn asked(driver: Driver, line: &[u8], pid: u32) -> Option<Requested> {
+    match read::item(driver.parse(line), pid) {
         read::Item::Asked(requested) => Some(*requested),
         _ => None,
     }
@@ -143,6 +143,8 @@ pub type Deliver = Box<dyn FnMut(Out) + Send>;
 /// A native session's running process.
 #[derive(Debug)]
 pub struct Stream {
+    /// What makes and reads its lines.
+    driver: Driver,
     process: Arc<Process>,
     /// The writer's queue, until standard input closes.
     input: Mutex<Option<Queue>>,
@@ -167,7 +169,12 @@ impl Stream {
     /// then writes `initialize` and `first` as the person's first message, if any. `child` was started with
     /// piped standard input, output and error, in a session of its own. On any error, its group
     /// is killed and it is reaped.
-    pub fn run(mut child: Child, first: Option<&str>, deliver: Deliver) -> std::io::Result<Self> {
+    pub fn run(
+        driver: Driver,
+        mut child: Child,
+        first: Option<&str>,
+        deliver: Deliver,
+    ) -> std::io::Result<Self> {
         let pipes = (child.stdin.take(), child.stdout.take(), child.stderr.take());
         let (Some(stdin), Some(stdout), Some(stderr)) = pipes else {
             process::end(&mut child);
@@ -181,14 +188,18 @@ impl Stream {
             stderr: process::file(stderr),
         };
         let process = Process::Child(Mutex::new(child));
-        let stream = Self::start(process, pipes, Vec::new(), deliver)?;
-        let started = (stream.request(INITIALIZE, Request::Initialize))
-            .and_then(|()| first.map_or(Ok(()), |first| stream.send(first)));
-        if started.is_err() {
+        let stream = Self::start(driver, process, pipes, Vec::new(), deliver)?;
+        if stream.begin(first).is_err() {
             stream.kill();
             return Err(std::io::ErrorKind::BrokenPipe.into());
         }
         Ok(stream)
+    }
+
+    /// Writes the driver's first line, then `first` as the person's first message, if any.
+    fn begin(&self, first: Option<&str>) -> Result<(), NotSent> {
+        self.offer_line(self.driver.first())?;
+        first.map_or(Ok(()), |first| self.send(first))
     }
 
     /// Reads and writes the pipes of `process`, which the instance before this one started and
@@ -197,6 +208,7 @@ impl Stream {
     /// one. If the threads cannot start, its group is killed.
     #[cfg(unix)]
     pub fn adopt(
+        driver: Driver,
         process: oso_platform::process::Carried,
         pipes: Pipes,
         rest: Vec<u8>,
@@ -211,11 +223,12 @@ impl Stream {
                 ));
             }
         }
-        Self::start(Process::Carried(process), pipes, rest, deliver)
+        Self::start(driver, Process::Carried(process), pipes, rest, deliver)
     }
 
     /// Starts the threads over `pipes`, the reader after `rest`.
     fn start(
+        driver: Driver,
         process: Process,
         pipes: Pipes,
         rest: Vec<u8>,
@@ -234,6 +247,7 @@ impl Stream {
         let reaped = Arc::new(AtomicBool::new(false));
         let (input, lines) = Queue::new();
         let stream = Self {
+            driver,
             process: Arc::clone(&process),
             input: Mutex::new(Some(input)),
             reaped: Arc::clone(&reaped),
@@ -268,12 +282,14 @@ impl Stream {
             };
             named("oso-native-read", move || {
                 let process = (&*process, &*reaped);
-                read::read(&mut stdout, rest, &queue, process, &err, &paused);
+                read::read(driver, &mut stdout, rest, &queue, process, &err, &paused);
             })
         })
         .and_then(|()| {
             named("oso-native-write", move || {
-                write::write(stdin, &lines, &pausing, |stdin| stdin.try_clone().ok());
+                write::write(driver, stdin, &lines, &pausing, |stdin| {
+                    stdin.try_clone().ok()
+                });
             })
         });
         if let Err(e) = started {
@@ -286,13 +302,13 @@ impl Stream {
     /// Hands `text` to the writer as the person's message, never waiting: refused if the
     /// writer's queue is full or the input closed.
     pub fn send(&self, text: &str) -> Result<(), NotSent> {
-        self.offer_line(wire::user_message(text))
+        self.offer_line(self.driver.message(text))
     }
 
     /// Hands the control request `request`, with id `id`, to the writer, never waiting:
     /// refused as [`Stream::send`] refuses.
     pub fn request(&self, id: u64, request: Request) -> Result<(), NotSent> {
-        self.offer_line(control::request(id, request))
+        self.offer_line(self.driver.request(id, request))
     }
 
     /// Hands a side question's line, its request or its cancel, to the writer, never waiting:
@@ -304,7 +320,7 @@ impl Stream {
     /// Hands the request `asked`, which connects the session to claude.ai as `enable` says, to
     /// the writer, never waiting: refused as [`Stream::send`] refuses (ADR 0181).
     pub fn enable(&self, asked: &Asked, enable: &Enable<'_>) -> Result<(), NotSent> {
-        self.offer_line(control::enable(asked, enable))
+        self.offer_line(self.driver.enable(asked, enable))
     }
 
     /// Hands `reply`, the answer to the CLI's request `request_id`, to the writer, in the answers'

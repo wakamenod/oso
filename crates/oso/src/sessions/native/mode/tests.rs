@@ -7,9 +7,10 @@ use std::time::Instant;
 
 use super::{ANSWER_WAIT, ModeState, Process, Refusal, Then};
 use crate::channel::protocol::mode::PermissionMode::{self, AcceptEdits, Auto, Default, Plan};
-use crate::sessions::driver::claude::wire::control::{self, INITIALIZE, Request};
+use crate::sessions::driver::claude::wire::control::{self, INITIALIZE};
 use crate::sessions::driver::claude::wire::{Own, parse};
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::request::Request;
 use crate::sessions::native::control::tests::{ok, on};
 use crate::sessions::native::control::{Answered, Control};
 

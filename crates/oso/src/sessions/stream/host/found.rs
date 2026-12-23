@@ -28,6 +28,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::sessions::driver::Driver;
 use oso_platform::process;
 use oso_session_host::attach::{Attached, NotAttached, attach, hosts};
 use oso_session_host::wire::{Attach, Claude, End, Refusal, StateDir, ToHost, write_frame};
@@ -340,7 +341,9 @@ fn look(
         log::info!("session host {pid}: let go: its session is not one this oso has stopped");
         return Err(Taken::Not(Some(hello.session), Why::NotStopped));
     }
-    let replay = replay::read(&mut connection, hello.floor, hello.pins.clone())
+    // A host does not say which driver its session has: every one runs `claude`.
+    let driver = Driver::Claude;
+    let replay = replay::read(driver, &mut connection, hello.floor, hello.pins.clone())
         .inspect_err(|e| log::info!("session host {pid}: let go: its replay did not read: {e}"))
         .map_err(|_| not(&hello.session))?;
     let (claude, started_ns) = match hello.claude {
@@ -372,7 +375,7 @@ fn look(
         claude,
         claude_started,
     };
-    let stream = Stream::start_through(connected, Some(replay), gate.deliver())
+    let stream = Stream::start_through(driver, connected, Some(replay), gate.deliver())
         .inspect_err(|e| log::warn!("session host {pid}: its stream did not start: {e}"))
         .map_err(|_| not(&hello.session))?;
     Ok(Looked::Found(Box::new(Found {

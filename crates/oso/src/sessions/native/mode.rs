@@ -40,9 +40,9 @@ use std::time::{Duration, Instant};
 
 use super::control::Control;
 use crate::channel::protocol::mode::PermissionMode;
-use crate::sessions::driver::claude::wire::control::Request;
 use crate::sessions::driver::claude::wire::status_line::{Kind, readable};
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::request::Request;
 
 /// How long a `set_permission_mode` request has to be answered.
 pub const ANSWER_WAIT: Duration = Duration::from_secs(2);

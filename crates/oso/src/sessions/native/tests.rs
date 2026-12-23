@@ -16,9 +16,9 @@ use super::render::{Face, render, tail, tokens};
 use super::rows::{Kind, RowChange, Rows, ToolState};
 use super::shown::LineStart;
 use super::turns::target;
-use crate::sessions::driver::claude::wire::{MAX_LINE, Own, parse, user_message};
+use crate::sessions::driver::claude::wire::{Own, parse, user_message};
 use crate::sessions::driver::event::Event;
-use crate::sessions::driver::event::{Block, MAX_TEXT};
+use crate::sessions::driver::event::{Block, MAX_LINE, MAX_TEXT};
 use crate::sessions::state::Target;
 
 mod answered;

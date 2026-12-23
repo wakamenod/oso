@@ -21,8 +21,9 @@ use std::time::Instant;
 
 use super::Native;
 use crate::app::App;
-use crate::sessions::driver::claude::wire::control::{Answer, Request};
+use crate::sessions::driver::claude::wire::control::Answer;
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::request::Request;
 use crate::sessions::native::mode::{Process, Refusal, Then};
 use crate::sessions::worker::SessionKey;
 

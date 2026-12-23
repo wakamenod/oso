@@ -21,10 +21,9 @@ use std::time::Duration;
 use oso_platform::control::ControlStream;
 use oso_session_host::limits::QUIET_PEER;
 use oso_session_host::wire::{FromHost, Kind, Line, read_frame};
-use serde_json::Value;
 
-use crate::sessions::driver::claude::wire::{self, control};
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::{Driver, Wrote};
 
 /// How long the connection is quiet between two frames once the replay is over.
 pub(super) const SETTLE: Duration = Duration::from_millis(250);
@@ -84,6 +83,7 @@ impl Settled {
 /// Reads what the host replays after its hello, whose floor is `floor` and pins `pins`, until
 /// the connection is quiet between two frames.
 pub(super) fn read(
+    driver: Driver,
     connection: &mut ControlStream,
     floor: u64,
     pins: Vec<u64>,
@@ -107,27 +107,27 @@ pub(super) fn read(
         }
     }
     connection.set_read_timeout(None)?;
-    Ok(settle(lines, floor, pins))
+    Ok(settle(driver, lines, floor, pins))
 }
 
-/// `lines`, the CLI's read, with what they say of the requests the oso before dealt with and
+/// `lines`, the CLI's read by `driver`, with what they say of the requests the oso before dealt with and
 /// wrote.
-fn settle(lines: Vec<Line>, floor: u64, pins: Vec<u64>) -> Replay {
+fn settle(driver: Driver, lines: Vec<Line>, floor: u64, pins: Vec<u64>) -> Replay {
     let mut open: Vec<String> = Vec::new();
     let mut ids = HashSet::new();
     let mut asked = None;
     let lines = (lines.into_iter())
         .map(|line| {
             let event = match line.kind {
-                Kind::Out => Some(wire::parse(&line.bytes)),
+                Kind::Out => Some(driver.parse(&line.bytes)),
                 Kind::In => {
-                    match written(&line.bytes) {
-                        Written::Answer(id) => {
+                    match driver.wrote(&line.bytes) {
+                        Wrote::Answer(id) => {
                             open.retain(|open| *open != id);
                             ids.insert(id);
                         }
-                        Written::Request(id) => asked = asked.max(Some(id)),
-                        Written::Other => {}
+                        Wrote::Request(id) => asked = asked.max(Some(id)),
+                        Wrote::Message | Wrote::Other => {}
                     }
                     None
                 }
@@ -150,40 +150,6 @@ fn settle(lines: Vec<Line>, floor: u64, pins: Vec<u64>) -> Replay {
         settled: Settled { ids, floor },
         pins,
         asked,
-    }
-}
-
-/// What a line oso wrote is, of what the replay needs.
-enum Written {
-    /// An answer to the CLI's request of this id.
-    Answer(String),
-    /// A request of oso's, by its number.
-    Request(u64),
-    Other,
-}
-
-fn written(line: &[u8]) -> Written {
-    let Ok(line) = serde_json::from_slice::<Value>(line) else {
-        return Written::Other;
-    };
-    let text = |value: Option<&Value>| value.and_then(Value::as_str).map(str::to_owned);
-    match line.get("type").and_then(Value::as_str) {
-        Some("control_response") => {
-            let id = text(line.get("response").and_then(|it| it.get("request_id")));
-            id.map_or(Written::Other, Written::Answer)
-        }
-        Some("control_request") => (text(line.get("request_id")))
-            .and_then(|id| control::id_of(&id))
-            .map_or(Written::Other, Written::Request),
-        _ => Written::Other,
-    }
-}
-
-/// The text of `line`, a message oso wrote, as the CLI's replay of it would say it.
-pub(super) fn wrote(line: &[u8]) -> Option<String> {
-    match wire::parse(line) {
-        Event::User { message, .. } => message.text,
-        _ => None,
     }
 }
 

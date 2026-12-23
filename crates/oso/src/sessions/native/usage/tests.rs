@@ -6,7 +6,8 @@
 use std::time::Instant;
 
 use super::{ANSWER_WAIT, GetUsage};
-use crate::sessions::driver::claude::wire::control::{self, INITIALIZE, Request};
+use crate::sessions::driver::claude::wire::control::{self, INITIALIZE};
+use crate::sessions::driver::request::Request;
 use crate::sessions::native::control::tests::{ok, on, refused};
 use crate::sessions::native::control::{Answered, Control};
 

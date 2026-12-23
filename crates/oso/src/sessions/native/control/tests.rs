@@ -6,9 +6,10 @@
 use std::time::Instant;
 
 use super::{Answered, Control, INIT_WAIT, RECEIPT};
-use crate::sessions::driver::claude::wire::control::{self, Answer, INITIALIZE, Request};
+use crate::sessions::driver::claude::wire::control::{self, Answer, INITIALIZE};
 use crate::sessions::driver::claude::wire::{self, Own};
 use crate::sessions::driver::event::{Event, MAX_NAME};
+use crate::sessions::driver::request::Request;
 
 pub(in crate::sessions::native) fn ok(id: u64) -> Answer {
     Answer {

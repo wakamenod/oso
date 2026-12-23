@@ -8,7 +8,7 @@
 //!   CLI adds changes nothing. A line that is not one JSON object, or nests deeper than
 //!   `serde_json`'s limit, is [`Event::Unreadable`]; a type or subtype not known here is
 //!   [`Event::Other`], which shows nothing.
-//! - A line is at most [`MAX_LINE`] bytes; the reader that splits the stream drops longer ones
+//! - A line is at most [`MAX_LINE`](crate::sessions::driver::event::MAX_LINE) bytes; the reader that splits the stream drops longer ones
 //!   as unreadable. Each text kept is cut to its own limit, so what an event holds is bounded
 //!   whatever the line.
 //! - Of the control protocol, the requests oso writes and the answers to them are `control`'s
@@ -45,6 +45,7 @@ pub mod usage_report;
 
 use serde_json::{Map, Value};
 
+use crate::sessions::driver::Wrote;
 use crate::sessions::driver::event::{
     Event, MAX_NAME, MAX_TEXT,
     call::Refused,
@@ -54,8 +55,6 @@ use crate::sessions::driver::event::{
 pub(crate) use crate::sessions::native::capped;
 use messages::{assistant, local_command, partial, rate_limit, turn_ended, user};
 
-/// The longest line read, in bytes (ADR 0165, "Code").
-pub const MAX_LINE: usize = 16 << 20;
 /// What [`whole`] gives for a field longer than [`MAX_NAME`]: no name's (part 3a).
 pub const TOO_LONG: &str = "\u{fffd}";
 
@@ -121,6 +120,26 @@ pub fn user_message(text: &str) -> String {
     let mut line = message.to_string();
     line.push('\n');
     line
+}
+
+/// What `line`, one oso wrote, is.
+#[cfg_attr(not(unix), allow(dead_code, reason = "hosts run on Unix only"))]
+pub fn wrote(line: &[u8]) -> Wrote {
+    let Ok(line) = serde_json::from_slice::<Value>(line) else {
+        return Wrote::Other;
+    };
+    let text = |value: Option<&Value>| value.and_then(Value::as_str).map(str::to_owned);
+    match line.get("type").and_then(Value::as_str) {
+        Some("user") => Wrote::Message,
+        Some("control_response") => {
+            let id = text(line.get("response").and_then(|it| it.get("request_id")));
+            id.map_or(Wrote::Other, Wrote::Answer)
+        }
+        Some("control_request") => (text(line.get("request_id")))
+            .and_then(|id| control::id_of(&id))
+            .map_or(Wrote::Other, Wrote::Request),
+        _ => Wrote::Other,
+    }
 }
 
 /// What `line`, one line of the stream without its `\n`, says.

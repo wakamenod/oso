@@ -19,7 +19,7 @@
 use std::time::{Duration, Instant};
 
 use super::control::Control;
-use crate::sessions::driver::claude::wire::control::Request;
+use crate::sessions::driver::request::Request;
 
 /// How long an `interrupt` request has to be answered.
 pub const ANSWER_WAIT: Duration = Duration::from_secs(2);

@@ -7,11 +7,12 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use super::{ANSWER_WAIT, MAX_COMING, Phase, RANDOM_ID, Refusal, Remote};
-use crate::sessions::driver::claude::wire::control::{self, Request};
+use crate::sessions::driver::claude::wire::control;
 use crate::sessions::driver::claude::wire::remote::Enabled;
 use crate::sessions::driver::claude::wire::{Own, parse};
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::incoming::Came;
+use crate::sessions::driver::request::Request;
 use crate::sessions::native::control::tests::on;
 use crate::sessions::native::control::{Answered, Control};
 use crate::sessions::native::rows::{Kind, Rows};

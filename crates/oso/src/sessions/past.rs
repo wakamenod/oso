@@ -18,7 +18,7 @@
 //!   moved to another directory since still reads; one that names none is not.
 //! - At most the last [`MAX_READ`] bytes are read, up to the length the file had when opened:
 //!   what the process writes meanwhile is its own. A line longer than `wire`'s
-//!   [`MAX_LINE`](crate::sessions::driver::claude::wire::MAX_LINE) does not read, nor does anything
+//!   [`MAX_LINE`](crate::sessions::driver::event::MAX_LINE) does not read, nor does anything
 //!   after [`DEADLINE`], nor a transcript of more lines than `native::past` places: then
 //!   nothing is shown, and the rows say why.
 //! - Each line is placed by its top-level fields only; then only the lines shown are read
@@ -36,7 +36,8 @@ use std::time::{Duration, Instant};
 use oso_platform::file_meta;
 use oso_platform::privacy::{has_one_name, is_this_users};
 
-use super::driver::claude::wire::{self, transcript};
+use super::driver::claude::wire::transcript;
+use super::driver::event::MAX_LINE;
 use super::history::{next_line_within, slug_of};
 use super::identity::SessionId;
 use super::native::past::{Index, Missing, Past, PastAsk};
@@ -253,7 +254,7 @@ fn place(
     let mut lines = 0usize;
     loop {
         line.clear();
-        let (ended, taken, skipped) = next_line_within(&mut reader, &mut line, wire::MAX_LINE)?;
+        let (ended, taken, skipped) = next_line_within(&mut reader, &mut line, MAX_LINE)?;
         // A line still being written is not read.
         if taken == 0 || !ended {
             // Lines that name no directory are not known to be the session's.
@@ -297,7 +298,7 @@ fn ran_here_at_start(
     let mut lines = 0usize;
     loop {
         line.clear();
-        let (ended, taken, skipped) = next_line_within(&mut reader, &mut line, wire::MAX_LINE)?;
+        let (ended, taken, skipped) = next_line_within(&mut reader, &mut line, MAX_LINE)?;
         if taken == 0 || !ended {
             return Ok(Some(false));
         }

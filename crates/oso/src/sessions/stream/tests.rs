@@ -13,9 +13,10 @@ use super::pause::Pausing;
 use super::read::{Item, Next, Pending};
 use super::write::{Line, Queue, offer};
 use super::{MAX_ANSWERS, MAX_WAITING, NotSent, Out};
-use crate::sessions::driver::claude::wire::{self, MAX_LINE};
-use crate::sessions::driver::event::Event;
+use crate::sessions::driver::Driver;
+use crate::sessions::driver::claude::wire;
 use crate::sessions::driver::event::ask::{Reply, Request, With};
+use crate::sessions::driver::event::{Event, MAX_LINE};
 use crate::sessions::native::asks::Made;
 
 #[cfg(unix)]
@@ -65,7 +66,7 @@ fn pausing() -> Pausing {
 
 /// Writes `lines` on `written`, as the writer does.
 fn write(written: Written, lines: &super::write::Lines) {
-    super::write::write(written, lines, &pausing(), |_| None);
+    super::write::write(Driver::Claude, written, lines, &pausing(), |_| None);
 }
 
 #[test]
@@ -380,13 +381,20 @@ fn a_carried_ask_is_read_as_a_live_one() {
         },
     })
     .to_string();
-    let requested = super::asked(line.as_bytes(), 42).unwrap();
+    let requested = super::asked(Driver::Claude, line.as_bytes(), 42).unwrap();
     assert_eq!(
         (requested.asked.request_id.as_str(), requested.pid),
         ("q7", 42)
     );
     assert!(matches!(requested.made, Made::Call(_)));
-    assert!(super::asked(br#"{"type":"system","subtype":"status"}"#, 42).is_none());
+    assert!(
+        super::asked(
+            Driver::Claude,
+            br#"{"type":"system","subtype":"status"}"#,
+            42
+        )
+        .is_none()
+    );
 }
 
 /// On a stream through a host, each line seen is acked only after a hand-on that holds every

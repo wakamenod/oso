@@ -66,8 +66,8 @@ use super::process::Process;
 use super::read::{Item, item};
 use super::write::Queue;
 use super::{Deliver, MAX_ERR, Stream, named};
-use crate::sessions::driver::claude::wire;
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::{Driver, Wrote};
 
 /// How long a frame may wait for the host to take it before the connection closes.
 const HOST_WRITE: Duration = Duration::from_secs(10);
@@ -323,17 +323,13 @@ impl Stream {
     /// read to `deliver`, then writes `initialize` and `first`, as [`Stream::run`] does. On any
     /// error, the host is sent `SIGTERM`.
     pub fn through(
+        driver: Driver,
         connected: Connected,
         first: Option<&str>,
         deliver: Deliver,
     ) -> io::Result<Self> {
-        let stream = Self::start_through(connected, None, deliver)?;
-        let started = (stream.request(
-            wire::control::INITIALIZE,
-            wire::control::Request::Initialize,
-        ))
-        .and_then(|()| first.map_or(Ok(()), |first| stream.send(first)));
-        if started.is_err() {
+        let stream = Self::start_through(driver, connected, None, deliver)?;
+        if stream.begin(first).is_err() {
             stream.kill();
             return Err(io::ErrorKind::BrokenPipe.into());
         }
@@ -342,6 +338,7 @@ impl Stream {
 
     /// The threads over `connected`'s connection, the reader's first lines `replay`'s.
     fn start_through(
+        driver: Driver,
         connected: Connected,
         replay: Option<Replay>,
         deliver: Deliver,
@@ -376,6 +373,7 @@ impl Stream {
         let reaped = Arc::new(AtomicBool::new(false));
         let (input, lines) = Queue::new();
         let stream = Self {
+            driver,
             process: Arc::clone(&hosted),
             input: Mutex::new(Some(input)),
             reaped: Arc::clone(&reaped),
@@ -403,7 +401,7 @@ impl Stream {
             let (hosted, pausing) = (Arc::clone(&hosted), Arc::clone(&pausing));
             named("oso-native-read", move || {
                 let mut reading = reading;
-                read(&mut reading, replay, &queue, &hosted, &pins);
+                read(driver, &mut reading, replay, &queue, &hosted, &pins);
                 reaped.store(true, Ordering::Release);
                 pausing.end();
             })
@@ -414,7 +412,7 @@ impl Stream {
                     frames,
                     line: Vec::new(),
                 };
-                super::write::write(input, &lines, &pausing, |_| None);
+                super::write::write(driver, input, &lines, &pausing, |_| None);
             })
         });
         if let Err(e) = started {
@@ -440,6 +438,7 @@ fn write_frames(mut connection: ControlStream, cut: &Cut, to_write: &Receiver<Ve
 /// connection does, handing on its output's events, each line's number after them, and its
 /// end with the end of its standard error; pinning in the log each line it keeps.
 fn read(
+    driver: Driver,
     connection: &mut Rereading,
     replay: Option<Replay>,
     queue: &Sender<Item>,
@@ -450,6 +449,7 @@ fn read(
         return;
     };
     let mut reader = Reader {
+        driver,
         pid: hosted.id(),
         kept: Kept::default(),
         pinned: Vec::new(),
@@ -490,6 +490,7 @@ fn read(
 
 /// What the reader holds between the host's lines.
 struct Reader {
+    driver: Driver,
     pid: u32,
     kept: Kept,
     pinned: Vec<u64>,
@@ -514,9 +515,10 @@ impl Reader {
     ) -> bool {
         let handed = match line.kind {
             Kind::Out => {
-                let event = event.unwrap_or_else(|| wire::parse(&line.bytes));
+                let event = event.unwrap_or_else(|| self.driver.parse(&line.bytes));
                 self.between_turns |= matches!(event, Event::TurnEnded { .. });
-                self.kept.note(&line.bytes, &event, Some(line.seq));
+                self.kept
+                    .note(self.driver, &line.bytes, &event, Some(line.seq));
                 pin(&self.kept, &mut self.pinned, pins);
                 let dealt = settled.is_some_and(|settled| settled.dealt_with(&event, line.seq));
                 (!dealt).then(|| item(event, self.pid))
@@ -528,14 +530,14 @@ impl Reader {
                 None
             }
             Kind::In => {
-                let message = is_message(&line.bytes);
+                let message = self.driver.wrote(&line.bytes) == Wrote::Message;
                 if self.between_turns && message {
                     self.between_turns = false;
                     let _ = pins.send(ToHost::Floor(line.seq).to_bytes());
                 }
                 // The oso before wrote it: the app shows it as sent, unless its transcript did.
                 (settled.is_some() && message)
-                    .then(|| replay::wrote(&line.bytes))
+                    .then(|| self.driver.text(&line.bytes))
                     .flatten()
                     .map(|text| Item::Event(Event::Wrote(text)))
             }
@@ -556,12 +558,6 @@ impl Reader {
         let gone = handed.is_some_and(|handed| queue.send(handed).is_err());
         !gone && queue.send(Item::Seen(line.seq)).is_ok()
     }
-}
-
-/// Whether `line`, one oso wrote to `claude`, is a message of the person's (`wire::user_message`).
-fn is_message(line: &[u8]) -> bool {
-    serde_json::from_slice::<serde_json::Value>(line)
-        .is_ok_and(|line| line.get("type").and_then(serde_json::Value::as_str) == Some("user"))
 }
 
 /// Pins in the host's log each line `kept` keeps that is not `pinned` yet, then unpins those
