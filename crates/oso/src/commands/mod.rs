@@ -44,6 +44,7 @@ pub use windows::COMMANDS as WINDOW_COMMANDS;
 mod buffer_float;
 pub(crate) mod enghi;
 mod files;
+pub(crate) mod flutter;
 pub(crate) mod fonts;
 mod format;
 pub(crate) mod help;
@@ -181,6 +182,7 @@ const TABLES: &[&[Command]] = &[
     indent::COMMANDS,
     isearch::COMMANDS,
     jejeje::COMMANDS,
+    flutter::COMMANDS,
     jump::COMMANDS,
     kill::COMMANDS,
     lines::COMMANDS,
@@ -483,6 +485,11 @@ mod tests {
         "dictation-forget-learned",
         "dictation-learning-log",
         "dictation-toggle",
+        // Flutter's tool, which a choice of a device starts, and what the person keeps for its
+        // packages (ADR 0343).
+        "flutter-forget",
+        "flutter-select-device",
+        "flutter-use-device",
         // `je`, which jejeje runs, and the system's opener (ADR 0191).
         "jejeje-browse-problem",
         "jejeje-info",

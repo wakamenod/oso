@@ -557,7 +557,16 @@ run its `flutter` once in a terminal, then `M-x lsp-restart`.
 ```toml
 [flutter]
 sdk = "~/flutter"                  # the SDK's directory; unset, oso looks for one
+env = ["HTTPS_PROXY"]              # more variables of oso's that Flutter's tool gets
 ```
+
+`M-x flutter-select-device` chooses the device a Flutter package runs on. The prompt lists the
+devices, then the emulators that are not running, and says which device is kept now; an emulator you
+choose is started, and becomes the device once it is up. oso asks the SDK's own `flutter daemon`,
+only in a project you trust, and stops it after 10 minutes with no question; an Android emulator it
+started stays open. The choice is kept over restarts, for the package in every worktree of the
+repository, in `flutter/projects` in oso's state directory. `M-x flutter-forget` forgets it, and
+`C-u M-x flutter-forget` forgets every package's.
 
 A server can be changed in `config.toml`:
 

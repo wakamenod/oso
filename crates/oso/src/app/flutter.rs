@@ -1,6 +1,40 @@
 //! Flutter and Dart in the app (ADR 0343): which SDK a project's language server comes from
-//! (step 4). Runs, tests and devices come in later steps.
+//! (step 4), the protocol of Flutter's tool (`wire`), `flutter daemon` (`daemon`, over `talk`),
+//! the devices chosen (`devices`) and what is kept for each package (`kept`, step 6). Runs and
+//! tests come in later steps.
 //!
 //! Must not depend on: the window system or the drawing.
 
+mod daemon;
+mod devices;
 pub(super) mod find;
+mod kept;
+pub(super) mod near;
+mod talk;
+mod wire;
+
+use super::App;
+
+/// Flutter's state in the app.
+#[derive(Default)]
+pub(super) struct Flutter {
+    kept: kept::Kept,
+    devices: devices::Devices,
+}
+
+/// What Flutter's threads did.
+#[derive(Debug)]
+pub enum Done {
+    Kept(kept::KeptEvent),
+    Told(daemon::Told),
+}
+
+impl App {
+    /// Carries out what Flutter's threads found.
+    pub(super) fn flutter_done(&mut self, done: Done) {
+        match done {
+            Done::Kept(event) => self.kept_event(event),
+            Done::Told(told) => self.flutter_told(told),
+        }
+    }
+}

@@ -2366,6 +2366,22 @@ impl core::fmt::Display for oso_core::editor::FloatRefused
 pub fn oso_core::editor::FloatRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::FloatRefused
 impl core::marker::StructuralPartialEq for oso_core::editor::FloatRefused
+pub enum oso_core::editor::FlutterRequest
+pub oso_core::editor::FlutterRequest::Forget
+pub oso_core::editor::FlutterRequest::Forget::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::FlutterRequest::ForgetAll
+pub oso_core::editor::FlutterRequest::SelectDevice
+pub oso_core::editor::FlutterRequest::SelectDevice::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::FlutterRequest::UseDevice
+pub oso_core::editor::FlutterRequest::UseDevice::answer: alloc::string::String
+impl core::clone::Clone for oso_core::editor::FlutterRequest
+pub fn oso_core::editor::FlutterRequest::clone(&self) -> oso_core::editor::FlutterRequest
+impl core::cmp::Eq for oso_core::editor::FlutterRequest
+impl core::cmp::PartialEq for oso_core::editor::FlutterRequest
+pub fn oso_core::editor::FlutterRequest::eq(&self, &oso_core::editor::FlutterRequest) -> bool
+impl core::fmt::Debug for oso_core::editor::FlutterRequest
+pub fn oso_core::editor::FlutterRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::FlutterRequest
 pub enum oso_core::editor::GitRequest
 pub oso_core::editor::GitRequest::Abort
 pub oso_core::editor::GitRequest::Abort::buffer: oso_core::buffer::BufferId
@@ -5422,6 +5438,7 @@ pub fn oso_core::editor::Editor::name_prompt_agent(&mut self, oso_core::minibuff
 pub fn oso_core::editor::Editor::prompt_sites_shown(&self, oso_core::minibuffer::PromptId) -> bool
 pub fn oso_core::editor::Editor::prompt_source(&self, oso_core::minibuffer::PromptId) -> core::option::Option<&str>
 pub fn oso_core::editor::Editor::prompt_source_chip(&self) -> core::option::Option<(oso_core::frame::CellRect, [&str; 2])>
+pub fn oso_core::editor::Editor::set_prompt_label(&mut self, oso_core::minibuffer::PromptId, &str)
 pub fn oso_core::editor::Editor::set_prompt_sites(&mut self, oso_core::minibuffer::PromptId, &[core::ops::range::Range<usize>])
 pub fn oso_core::editor::Editor::set_prompt_source(&mut self, oso_core::minibuffer::PromptId, &str, &str)
 pub fn oso_core::editor::Editor::shown_label<'a>(&'a self, &'a oso_core::minibuffer::Prompt) -> &'a str
@@ -5535,6 +5552,9 @@ pub fn oso_core::editor::Editor::replace_works(&self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_enghi(&mut self, oso_core::editor::EnghiRequest)
 pub fn oso_core::editor::Editor::take_enghi_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::EnghiRequest>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::request_flutter(&mut self, oso_core::editor::FlutterRequest)
+pub fn oso_core::editor::Editor::take_flutter_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::FlutterRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_image(&mut self, oso_core::editor::ImageRequest)
 pub fn oso_core::editor::Editor::set_prompt_low(&mut self, oso_core::minibuffer::PromptId, bool)

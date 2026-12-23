@@ -97,12 +97,12 @@ pub enum TaskListAct {
 impl Editor {
     /// Asks the host for `request`.
     pub fn request_enghi(&mut self, request: EnghiRequest) {
-        self.enghi_requests.push(request);
+        self.tools.enghi.push(request);
     }
 
     /// What commands asked of the host for enghi, oldest first.
     pub fn take_enghi_requests(&mut self) -> Vec<EnghiRequest> {
-        std::mem::take(&mut self.enghi_requests)
+        std::mem::take(&mut self.tools.enghi)
     }
 }
 

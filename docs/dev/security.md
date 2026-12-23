@@ -535,6 +535,15 @@ features beyond the browser (T11).
   changes or saves it, as a planted history would steer which item `RET` puts in; the log and
   messages carry no label. `completion-history-clear` (`Reach::Person`) takes it out of oso's
   memory and file, also what another instance would write back.
+- The device and the extra arguments of each Flutter package
+  ([ADR 0343](adr/0343-dart-and-flutter.md)) are kept in `flutter/projects` in oso's state
+  directory, private (`0600`), in clear text, with the paths of the repository and the package. It
+  is read and replaced as the `sessions` record is, merged under a lock, at most 1 MiB, and a file
+  that cannot be read is never replaced, not even by a clear. Arguments that can hold a key
+  (`--dart-define`, `--web-define`, `--web-header`) stay in memory, and the log carries none. The
+  agent channel never opens, changes or saves the file, as a planted argument would run at the
+  person's next command. `flutter-forget` (`Reach::Person`) takes a package, or with `C-u` every one,
+  out of oso's memory and file, also what another instance would write back.
 - The messages the person sent from native composers
   ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), "The composer's history, as amended")
   are kept in `prompt-history` in oso's state directory, private (`0600`), in clear text, so as
@@ -602,6 +611,15 @@ features beyond the browser (T11).
   the SDK's own `dart` program by absolute path, never the `flutter` or `dart` script that
   downloads it: with none there, no server starts. On Windows, which has no owners to check
   here, the link is not followed.
+- `flutter daemon` ([ADR 0343](adr/0343-dart-and-flutter.md)) starts only at the person's command,
+  for a trusted project, checked again just before, from the SDK found as Dart's server's is, by
+  absolute path, and runs in the SDK's directory. One serves every trusted project with that SDK,
+  and it ends once one of them is no longer trusted, after 10 minutes with no question, and with
+  oso. Signals go to it alone, so an emulator it started stays open. What it writes is bounded: 4 MiB
+  a line, 256 devices and 256 emulators; device names reach the prompt and the echo area, never the
+  log or `*Messages*`. It gets the base variables, the Flutter, Android, Java, Ruby and Xcode ones ADR
+  0343 names, `SSH_AUTH_SOCK`, and those the person names in `[flutter] env`. An answer that may be
+  secret is not given to it.
 - A language server starts only for a trusted project, on its own thread: before each start
   and restart, that thread checks again that the trust was not taken back and that the root
   is still the directory trusted, then finds the program. It runs in a process group of its

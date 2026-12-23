@@ -8,8 +8,8 @@ use oso_core::buffer::BufferId;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 use super::browser;
 use super::{
-    clipboard, conflicts, dictation, diff_visits, enghi, images, jejeje, migemo, org, reviews,
-    servers, sessions, shell_command, syntax, terminals, vcs,
+    clipboard, conflicts, dictation, diff_visits, enghi, flutter, images, jejeje, migemo, org,
+    reviews, servers, sessions, shell_command, syntax, terminals, vcs,
 };
 #[cfg(feature = "dev")]
 use crate::dev;
@@ -60,6 +60,8 @@ pub enum UserEvent {
     ConflictScan(conflicts::Done),
     /// jejeje's thread looked for `je` or carried out a command's request (ADR 0191).
     Jejeje(jejeje::Done),
+    /// Flutter's threads did something (ADR 0343).
+    Flutter(flutter::Done),
     /// A shell command's thread has output, a second gone, or its end (ADR 0261).
     Shell(shell_command::ShellEvent),
     /// enghi's thread carried out a command's request (ADR 0191).

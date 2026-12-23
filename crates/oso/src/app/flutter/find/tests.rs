@@ -7,6 +7,8 @@
 use super::*;
 use std::os::unix::fs::{PermissionsExt, symlink};
 
+type Find = fn(&Places<'_>, &mut Vec<String>) -> Result<Program, String>;
+
 /// A scratch directory with a home, a project and nothing on `PATH`.
 struct Scratch {
     dir: PathBuf,
@@ -58,14 +60,18 @@ impl Scratch {
         symlink(target, fvm.join("flutter_sdk")).unwrap();
     }
 
-    fn find(&self) -> (Result<Dart, String>, Vec<String>) {
+    fn find(&self) -> (Result<Program, String>, Vec<String>) {
+        self.find_by(dart)
+    }
+
+    fn find_by(&self, find: Find) -> (Result<Program, String>, Vec<String>) {
         let mut passed = Vec::new();
         let on_path = |name: &str| {
             let found = self.path.iter().find(|(known, _)| *known == name);
             found.map(|(_, path)| path.clone())
         };
         let root = self.at("proj");
-        let found = dart(
+        let found = find(
             &Places {
                 sdk: self.sdk.as_deref(),
                 from: self.from.as_deref(),
@@ -381,4 +387,51 @@ fn a_script_on_path_in_no_sdk_is_passed_over() {
     assert_eq!(found.unwrap().executable.path(), default);
     assert_eq!(passed.len(), 2, "{passed:?}");
     assert!(passed[0].ends_with("shims/bin/flutter is not used: it is in no Flutter or Dart SDK"));
+}
+
+/// `flutter` is the SDK's own script by the same places and the link's same checks, with the SDK
+/// it is in.
+#[test]
+fn flutter_is_found_as_the_dart_is() {
+    let mut s = Scratch::new("flutter");
+    s.flutter("home/fvm/versions/1.0.0");
+    let sdk = s.at("home/fvm/versions/1.0.0");
+    s.link("proj", &sdk);
+    let found = s.find_by(flutter).0.unwrap();
+    assert_eq!(found.executable.path(), sdk.join("bin/flutter"));
+    assert_eq!(found.sdk, sdk);
+    // It needs no Dart SDK yet: the person's command may fetch it.
+    fs::remove_dir_all(sdk.join("bin/cache")).unwrap();
+    assert!(s.find_by(flutter).0.is_ok());
+    mode(&sdk.join("bin/flutter"), 0o775);
+    let refused = s.find_by(flutter).0.unwrap_err();
+    assert!(
+        refused.contains("others can change what its flutter leads to"),
+        "{refused}"
+    );
+    fs::remove_dir_all(s.at("proj/.fvm")).unwrap();
+    // A plain Dart SDK has none.
+    let plain = program(&s.at("opt/dart/bin/dart"));
+    make_dir(&s.at("opt/dart/lib/core"));
+    s.path = vec![("dart", plain)];
+    let refused = s.find_by(flutter).0.unwrap_err();
+    assert!(refused.starts_with("no flutter in "), "{refused}");
+}
+
+#[test]
+fn a_file_s_package_is_the_nearest_one_up_to_the_root() {
+    let s = Scratch::new("own-package");
+    let root = s.at("proj");
+    make_dir(&root.join("packages/app/lib/src"));
+    let package = |from: &str| package(&root.join(from), &root);
+    assert_eq!(package("packages/app/lib/src"), None);
+    // One above the root is not the project's.
+    fs::write(s.at("pubspec.yaml"), "").unwrap();
+    assert_eq!(package("packages/app/lib/src"), None);
+    fs::write(root.join("pubspec.yaml"), "").unwrap();
+    assert_eq!(package("packages/app/lib/src"), Some(PathBuf::new()));
+    fs::write(root.join("packages/app/pubspec.yaml"), "").unwrap();
+    assert_eq!(package("packages/app/lib/src"), Some("packages/app".into()));
+    assert_eq!(package("packages"), Some(PathBuf::new()));
+    assert_eq!(super::package(&s.at("home"), &root), None);
 }

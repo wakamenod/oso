@@ -60,6 +60,7 @@ mod enghi;
 mod excerpt;
 mod file_preview;
 mod files;
+mod flutter;
 mod folds;
 mod follow;
 mod git;
@@ -144,6 +145,7 @@ pub use dictation::{
 pub use enghi::{EnghiRequest, TaskListAct};
 pub use file_preview::{Excerpt, FilePreviewRead, FilePreviewRequest, PreviewAt};
 pub use files::Looked;
+pub use flutter::FlutterRequest;
 pub use git::*;
 pub use global_marks::GlobalMarks;
 pub use gutter::Gutter;
@@ -406,12 +408,10 @@ pub struct Editor {
     listings: listings::Listings,
     git: git::Statuses,
     hidden_commands: Arc<[&'static str]>,
-    /// What commands asked of jejeje (ADR 0191).
-    jejeje_requests: Vec<JejejeRequest>,
+    /// What commands asked of jejeje, enghi and Flutter.
+    tools: tool_requests::ToolRequests,
     /// Shell commands' requests and the buffers they run in (ADR 0261).
     shells: shell_command::Shells,
-    /// What commands asked of enghi (ADR 0191).
-    enghi_requests: Vec<EnghiRequest>,
     /// What browser commands asked of the host (ADR 0206), in order.
     browser_requests: Vec<BrowserRequest>,
     /// What `org-babel-tangle` and `org-tangle-forget` asked of the host (ADR 0228), in order.
@@ -542,9 +542,8 @@ impl Editor {
             listings: listings::Listings::default(),
             git: git::Statuses::default(),
             hidden_commands: Arc::new([]),
-            jejeje_requests: Vec::new(),
+            tools: tool_requests::ToolRequests::default(),
             shells: shell_command::Shells::default(),
-            enghi_requests: Vec::new(),
             browser_requests: Vec::new(),
             tangle_requests: Vec::new(),
             views: images::Views::default(),
@@ -1131,6 +1130,7 @@ mod scaled_tests;
 mod starts_tests;
 #[cfg(test)]
 mod test_buffers;
+mod tool_requests;
 #[cfg(test)]
 mod trim_all_tests;
 #[cfg(test)]

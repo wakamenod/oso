@@ -4,7 +4,8 @@
 //! lets agents open or show them (ADR 0206) and the sites whose pages of theirs they let agents
 //! read (ADR 0293) and their own extensions they allowed (ADR 0311), in `browser/`, the Org files whose tangle targets the person said yes to
 //! (ADR 0228), in `org/`, and the items they chose from the completion popup (ADR 0295), in
-//! `completion/`.
+//! `completion/`, and the devices and arguments kept for their Flutter packages (ADR 0343), in
+//! `flutter/`.
 //!
 //! Must not depend on: the browser or Org; this knows the files' names and nothing of what they
 //! hold.
@@ -65,14 +66,23 @@ pub(in crate::app) const COMPLETION_HISTORY: Names = Names {
     part: "completion-history.part",
 };
 
+/// The device and the extra arguments kept for each Flutter package (ADR 0343): planted
+/// arguments would run with the person's next `flutter-run`.
+pub(in crate::app) const FLUTTER_PROJECTS: Names = Names {
+    directory: "flutter",
+    file: "projects",
+    part: "projects.part",
+};
+
 /// Every list.
-const LISTS: [&Names; 6] = [
+const LISTS: [&Names; 7] = [
     &AGENT_SITES,
     &SHOW_SITES,
     &READ_SITES,
     &OWN_EXTENSIONS,
     &TANGLE_FILES,
     &COMPLETION_HISTORY,
+    &FLUTTER_PROJECTS,
 ];
 
 /// Every list's file and its part in the state directory, which the agent channel never
@@ -138,7 +148,7 @@ mod tests {
     #[test]
     fn both_files_and_their_parts_are_never_saved_for_agents_in_any_build() {
         let files = files_in(Path::new("/x"));
-        assert_eq!(files.len(), 12);
+        assert_eq!(files.len(), 14);
         assert!(
             files.iter().all(|file| is_remembered_file(file)),
             "{files:?}"
@@ -185,6 +195,17 @@ mod tests {
         for name in ["completion-history", "completion-history.part"] {
             assert!(
                 is_remembered_file(&Path::new("/x/completion").join(name)),
+                "{name}"
+            );
+            assert!(
+                !is_remembered_file(&Path::new("/x/org").join(name)),
+                "{name}"
+            );
+        }
+        // What is kept for Flutter's packages, in `flutter/` alone (ADR 0343).
+        for name in ["projects", "projects.part"] {
+            assert!(
+                is_remembered_file(&Path::new("/x/flutter").join(name)),
                 "{name}"
             );
             assert!(

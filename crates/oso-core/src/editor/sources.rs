@@ -134,6 +134,17 @@ impl Editor {
         self.relayout_if_innermost(id);
     }
 
+    /// Makes `label` that of prompt `id`, if it is open, with its depth as the label it opened with
+    /// has: for what the host finds of the prompt's subject only once it is open.
+    pub fn set_prompt_label(&mut self, id: PromptId, label: &str) {
+        let Some(at) = self.prompts.iter().position(|prompt| prompt.id == id) else {
+            return;
+        };
+        let prompt = &mut self.prompts[at];
+        prompt.label = super::agent::prompt_label(label.to_owned(), prompt.kind, false, at + 1);
+        self.relayout_prompt();
+    }
+
     /// Says where the label of prompt `id`, whose asker [`Editor::set_prompt_source`] named, says
     /// a site: `sites`, ranges of [`Prompt::label`], in order. Each shows whole, or `…` in its
     /// place, never a part, which could read as another site.
@@ -290,6 +301,20 @@ mod tests {
         let label = editor.shown_label(editor.prompt().unwrap());
         let end = layout.label.last().map_or(0, |row| row.end);
         &label[..end]
+    }
+
+    /// The host may say later what the prompt is about; a prompt closed since is left alone.
+    #[test]
+    fn a_label_changes_while_its_prompt_is_open() {
+        let mut editor = sized(42, 120);
+        let text = Kind::Text { history: None };
+        let id = editor.open_prompt("Device: ".to_owned(), text).unwrap();
+        editor.set_prompt_label(id, "Device (now Pixel 8): ");
+        assert_eq!(editor.prompt().unwrap().label(), "Device (now Pixel 8): ");
+        assert_eq!(drawn(&editor), "Device (now Pixel 8): ");
+        editor.quit();
+        editor.set_prompt_label(id, "Device: ");
+        assert!(editor.prompt().is_none());
     }
 
     #[test]
