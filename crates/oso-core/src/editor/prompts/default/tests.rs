@@ -110,6 +110,22 @@ fn a_filled_answer_is_no_default_and_m_p_empties_it() {
 }
 
 #[test]
+fn a_prompt_filled_with_a_secret_answers_with_one() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", "let value = 1;\n"));
+    let prompt = editor
+        .open_prompt("Arguments: ", Kind::Text { history: None })
+        .unwrap();
+    editor.fill_prompt_with_secret(prompt, "--key abc");
+    assert_eq!(shown(&editor), "--key abc");
+    editor.submit_prompt().unwrap();
+    let outcome = editor.take_prompt_outcome();
+    assert!(
+        matches!(outcome, Some(Outcome::Answered { secret: true, .. })),
+        "{outcome:?}"
+    );
+}
+
+#[test]
 fn a_said_default_shows_but_an_empty_ret_gives_nothing_and_m_n_walks_the_history() {
     let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", "let value = 1;\n"));
     with_history(&mut editor, &["older"]);

@@ -128,7 +128,8 @@ impl App {
                 FlutterRequest::SelectDevice { buffer } => self.select_device(buffer, false),
                 FlutterRequest::UseDevice { answer } => self.use_device(&answer),
                 FlutterRequest::Forget { buffer } => self.forget_flutter(buffer),
-                FlutterRequest::Run { buffer } => self.run_flutter(buffer),
+                FlutterRequest::Run { buffer, ask } => self.run_flutter(buffer, ask),
+                FlutterRequest::RunWith { line, secret } => self.run_flutter_with(&line, secret),
                 FlutterRequest::Quit { buffer } => self.quit_flutter_app(buffer),
                 FlutterRequest::ShowLog { buffer } => self.show_flutter_log(buffer),
                 FlutterRequest::Reload { buffer, full } => self.reload_flutter_app(buffer, full),
@@ -334,7 +335,7 @@ impl App {
         let name = device.name.clone();
         let said = if self.keep_device(&place.package, device) {
             if let Some(buffer) = run {
-                return self.run_flutter(buffer);
+                return self.run_flutter(buffer, false);
             }
             format!("{} runs on {name}", place.name)
         } else {

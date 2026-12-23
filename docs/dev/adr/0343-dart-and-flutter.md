@@ -699,8 +699,7 @@ and errors (7c), arguments and what agents read (7d), the menu and `pub get` (7e
   - **`flutter-run` while the app runs** only says so and names what ends it (the author,
     2026-12-23).
   - **The log** is cleaned as `M-&`'s output is: controls and bidi characters are taken out. A
-    message oso does not know is passed over. Until 7d the log is withheld from agents, whatever
-    the run was given.
+    message oso does not know is passed over.
   - **Not tried with a real SDK yet:** that waits for the author.
 - **7c:** `flutter-hot-reload`, `flutter-hot-restart` and, in the log, `flutter-visit-place`,
   `flutter-next-place` and `flutter-previous-place`; `FlutterState` (public).
@@ -716,3 +715,18 @@ and errors (7c), arguments and what agents read (7d), the menu and `pub get` (7e
     it. It opens in the log's window, with `M-,` back to the log, and only a file under the
     project's root or the run's SDK: one in the package cache does not open.
   - **`n` and `p`** look at most 1 MiB of lines through for one press, then say so.
+- **7d:** `C-u flutter-run` reads the arguments, and agents read the log.
+  - **The prompt** opens once the package is found and what is kept is read, holding the arguments
+    kept, and only while the person is still where they asked. An empty line keeps none. It has no
+    history, as the arguments may hold a key.
+  - **The words** are parted by blanks; quotes and backslashes keep a blank in one, and nothing else
+    in the line means anything. `-d` and `--device-id` are refused: the choice of the device is
+    oso's. A line refused comes back in the prompt, which says why (the author, 2026-12-23).
+  - **Kept in memory only,** the arguments are used until oso quits, and the echo area says `with
+    arguments` in place of `with kept arguments`. Those a secret was yanked into still count as
+    secret when the prompt holds them again.
+  - **The channel** lists these logs in `state` and gives them by `text`, though they are internal
+    buffers, which it otherwise leaves out.
+  - **The log withheld** stays so for later runs that write in it, until it is killed. Its header says
+    `private`, and the echo area's line of a failure there is withheld too. A `--dart-define-from-file`
+    is judged by its name alone, not by where a link leads or by what the file holds.

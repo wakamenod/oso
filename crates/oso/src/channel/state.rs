@@ -62,15 +62,14 @@ pub fn state(
         "version": STATE_VERSION,
         // A buffer the channel is still opening is not there yet for the agent: its open
         // checks it first (ADR 0094).
-        "buffers": editor
-            .buffers()
+        "buffers": sight::buffers(editor)
             .filter(|(_, buffer)| !buffer.agent_pending())
             .skip(buffer_offset)
             .take(MAX_BUFFERS)
             .map(|(id, buffer)| buffer_state(id, buffer, shows_secret, server_of))
             .collect::<Vec<_>>(),
         "buffer_offset": buffer_offset,
-        "buffer_count": editor.buffers().filter(|(_, b)| !b.agent_pending()).count(),
+        "buffer_count": sight::buffers(editor).filter(|(_, b)| !b.agent_pending()).count(),
         "windows": editor
             .frame()
             .windows()
@@ -595,6 +594,20 @@ mod tests {
             .collect();
         assert_eq!(marked, [json!(area.get())]);
         assert_eq!(windows.len(), 2);
+    }
+
+    /// Of the internal buffers, only the logs of Flutter runs are there for an agent (ADR 0343).
+    #[test]
+    fn a_flutter_log_is_listed_and_no_other_internal_buffer() {
+        let mut editor = editor("one");
+        editor.add_flutter_log("*flutter: app*");
+        editor.add_internal_buffer("*other*", oso_core::buffer::Mode::Help);
+        let state = state(&editor, None, 0);
+        let names: Vec<_> = (state["buffers"].as_array().unwrap().iter())
+            .map(|buffer| buffer["name"].clone())
+            .collect();
+        assert_eq!(names, ["notes.md", "*flutter: app*"]);
+        assert_eq!(state["buffer_count"], 2);
     }
 
     #[test]

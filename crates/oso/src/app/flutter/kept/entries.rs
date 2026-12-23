@@ -82,11 +82,13 @@ pub(super) struct At<T> {
 }
 
 /// The extra arguments given: the words, or none after they were emptied.
-#[derive(Clone, PartialEq, Eq)]
-pub(super) struct Arguments {
-    pub(super) words: Vec<String>,
+#[derive(Clone, Default, PartialEq, Eq)]
+pub(in crate::app) struct Arguments {
+    pub(in crate::app) words: Vec<String>,
     /// They stay out of the file: they may hold a secret.
-    pub(super) memory_only: bool,
+    pub(in crate::app) memory_only: bool,
+    /// A secret was yanked into them.
+    pub(in crate::app) yanked: bool,
 }
 
 impl fmt::Debug for Arguments {
@@ -235,18 +237,11 @@ impl Entries {
     }
 
     /// The extra arguments last given for `package`, none after they were emptied.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the commands that take arguments, ADR 0343 step 7"
-        )
-    )]
-    pub(in crate::app) fn arguments(&self, package: &Package) -> &[String] {
+    pub(in crate::app) fn arguments(&self, package: &Package) -> Arguments {
         (self.entries.iter())
             .find(|entry| entry.package == *package)
             .and_then(|entry| entry.arguments.as_ref())
-            .map_or(&[], |arguments| &arguments.value.words)
+            .map_or_else(Arguments::default, |arguments| arguments.value.clone())
     }
 
     /// Notes that the person chose `device` for `package` at `now`; whether it may be kept.
@@ -264,13 +259,6 @@ impl Entries {
 
     /// Notes that the person gave `words` for `package` at `now`, `secret` if one was yanked into
     /// them; what became of them.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the commands that take arguments, ADR 0343 step 7"
-        )
-    )]
     pub(in crate::app) fn give(
         &mut self,
         package: &Package,
@@ -281,12 +269,18 @@ impl Entries {
         if !(package.may_be_kept() && are_arguments(&words)) {
             return Given::Refused;
         }
-        let memory_only = secret || !may_be_written(&words);
+        // Emptied, nothing of the secret is left.
+        let yanked = secret && !words.is_empty();
+        let memory_only = yanked || !may_be_written(&words);
         let at = self.stamp(now);
         let entry = self.entry(package);
         entry.used = at;
         entry.arguments = Some(At {
-            value: Arguments { words, memory_only },
+            value: Arguments {
+                words,
+                memory_only,
+                yanked,
+            },
             at,
         });
         self.settle();

@@ -21,6 +21,9 @@ pub const DEVICES_LIST: &str = "flutter-devices";
 /// The prompt the host opens for `flutter-select-device`, and fills as rows are found.
 pub const DEVICE_COMMAND: &str = "flutter-use-device";
 
+/// The prompt the host opens for `C-u flutter-run`, once the package and what is kept are known.
+pub const ARGUMENTS_COMMAND: &str = "flutter-use-arguments";
+
 /// Whether the prompt over `list` shows its rows in the order given: the devices before the
 /// emulators.
 pub fn listed_in_given_order(list: &str) -> bool {
@@ -38,10 +41,22 @@ pub fn listed_everywhere(name: &str) -> bool {
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "flutter-run",
-        doc: "Run the app of this buffer's Flutter package, the nearest directory with a `pubspec.yaml`.\n\nIt starts the Flutter SDK's own `flutter run`, in debug mode, on the device kept for the package, else on `[flutter] device`, else on the only one there is. With several, or when that device is not there, `flutter-select-device`'s prompt opens, and the app runs on what you choose.\n\nWhat the tool and the app write goes to `*flutter: PACKAGE*`, which `flutter-show-log` shows. One app runs for a project, and at most 4 in all. A run that fails, and the first error the app logs since its start or its last reload, show it. The headers of the project's Dart buffers say how the app does. `flutter-hot-reload` reloads its code, `flutter-quit` ends it, and so do killing its log and leaving oso. Only in a trusted project.",
+        doc: "Run the app of this buffer's Flutter package, the nearest directory with a `pubspec.yaml`.\n\nIt starts the Flutter SDK's own `flutter run`, in debug mode, on the device kept for the package, else on `[flutter] device`, else on the only one there is. With several, or when that device is not there, `flutter-select-device`'s prompt opens, and the app runs on what you choose.\n\nWhat the tool and the app write goes to `*flutter: PACKAGE*`, which `flutter-show-log` shows. One app runs for a project, and at most 4 in all. A run that fails, and the first error the app logs since its start or its last reload, show it. The headers of the project's Dart buffers say how the app does. `flutter-hot-reload` reloads its code, `flutter-quit` ends it, and so do killing its log and leaving oso. Only in a trusted project.\n\nWith `C-u`, read extra arguments for `flutter run` first, such as `--flavor dev -t lib/main_dev.dart`. They are kept for the package, over restarts, and later runs take them too; empty them with `C-u` again. No shell reads them, but quotes and backslashes keep blanks. Those that may hold a secret, such as a `--dart-define` with a value, last until oso quits, and agents never read that run's log, whose header says `private`.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run,
+        state: None,
+    },
+    Command {
+        name: ARGUMENTS_COMMAND,
+        doc: "Run the app with the arguments read in a prompt: what `C-u` flutter-run asks.\n\n`-d` is not taken: `flutter-select-device` chooses the device.",
+        args: ArgSpec::Text {
+            prompt: "Arguments of flutter run: ",
+            // None: they may hold a key.
+            history: "",
+        },
+        reach: Reach::Person,
+        run: use_arguments,
         state: None,
     },
     Command {
@@ -130,8 +145,18 @@ pub const COMMANDS: &[Command] = &[
     },
 ];
 
-fn run(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    ask(ctx, |buffer| FlutterRequest::Run { buffer })
+fn run(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let with = args.prefix().is_some();
+    ask(ctx, |buffer| FlutterRequest::Run { buffer, ask: with })
+}
+
+fn use_arguments(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let line = ctx.answer().unwrap_or_default().to_owned();
+    let secret = ctx.answer_secret();
+    ctx.editor
+        .request_flutter(FlutterRequest::RunWith { line, secret });
+    ctx.request_redraw();
+    Ok(())
 }
 
 fn quit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -270,6 +295,14 @@ mod tests {
         assert_eq!(
             requests("flutter-select-device", Args::NONE),
             [FlutterRequest::SelectDevice { buffer }]
+        );
+        assert_eq!(
+            requests("flutter-run", Args::NONE),
+            [FlutterRequest::Run { buffer, ask: false }]
+        );
+        assert_eq!(
+            requests("flutter-run", Args::numeric(4)),
+            [FlutterRequest::Run { buffer, ask: true }]
         );
     }
 }

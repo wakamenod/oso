@@ -11,13 +11,13 @@
 //! - `device.getDevices` gives `macOS` and `iPhone 16`, and what was started. `emulator.getEmulators`
 //!   gives `Pixel 8`, and `emulator.launch` starts it: the answer, then `device.added` with its
 //!   `emulatorId`. An emulator not known is an error.
-//! - `--suppress-analytics --no-version-check run --machine -d ID`, exactly, runs an app in the
-//!   directory it is started in: words, `app.start`, a step of the build, a debugger's address
+//! - `--suppress-analytics --no-version-check run --machine -d ID`, and any arguments after it, runs
+//!   an app in the directory it is started in: words, a line of those arguments, `app.start`, a step of the build, a debugger's address
 //!   with [`TOKEN`] in it, `app.started` and a line the app logs. `app.restart` is answered as done, or,
 //!   while the package has a file `broken`, as failed, after an error that names a place in
 //!   `lib/main.dart`. `app.stop` ends it: the answer, `app.stop`, and its exit.
 //! - Each request's method goes to `fake-flutter.log` beside it, a line each, after a line
-//!   `started`, or `run ID` for an app, and `closed` once its input ended, at which it ends, as the
+//!   `started`, or `run ID` and the arguments for an app, and `closed` once its input ended, at which it ends, as the
 //!   tool does.
 //!
 //! Anything else ends it with 2.
@@ -48,7 +48,8 @@ fn main() -> ExitCode {
             "--machine",
             "-d",
             device,
-        ] => run(device),
+            ref given @ ..,
+        ] => run(device, given),
         _ => {
             let _ = writeln!(
                 std::io::stderr(),
@@ -59,11 +60,15 @@ fn main() -> ExitCode {
     }
 }
 
-/// `flutter run --machine` on `device`.
-fn run(device: &str) -> ExitCode {
+/// `flutter run --machine` on `device`, with the arguments `given` besides.
+fn run(device: &str, given: &[&str]) -> ExitCode {
     let mut out = std::io::stdout();
-    note(&format!("run {device}"));
+    let given = given.join(" ");
+    note(format!("run {device} {given}").trim_end());
     let _ = writeln!(out, "Launching lib/main.dart in debug mode...");
+    if !given.is_empty() {
+        let _ = writeln!(out, "Given {given}");
+    }
     for message in app_starts(device) {
         let _ = writeln!(out, "{message}");
     }

@@ -36,9 +36,12 @@ fn a_device_and_arguments_are_kept_for_their_package_alone() {
     let given = entries.give(&package("app"), words("--flavor dev"), false, 20);
     assert_eq!(given, Given::Kept);
     assert_eq!(id(&entries, "app"), Some("macos"));
-    assert_eq!(entries.arguments(&package("app")), ["--flavor", "dev"]);
+    assert_eq!(
+        entries.arguments(&package("app")).words,
+        ["--flavor", "dev"]
+    );
     assert_eq!(id(&entries, ""), None);
-    assert!(entries.arguments(&package("")).is_empty());
+    assert!(entries.arguments(&package("")).words.is_empty());
 }
 
 #[test]
@@ -54,7 +57,10 @@ fn a_merge_takes_the_newer_of_each_field() {
     ours.merge(&theirs);
     for merged in [&ours, &back] {
         assert_eq!(id(merged, "app"), Some("new"));
-        assert_eq!(merged.arguments(&package("app")), ["-t", "lib/a.dart"]);
+        assert_eq!(
+            merged.arguments(&package("app")).words,
+            ["-t", "lib/a.dart"]
+        );
         assert_eq!(id(merged, "other"), Some("macos"));
     }
     assert_eq!(ours.entries, back.entries);
@@ -129,12 +135,21 @@ fn arguments_that_may_hold_a_secret_stay_in_memory() {
             let mut entries = Entries::default();
             let app = package("app");
             assert_eq!(entries.give(&app, words(text), false, 1), given, "{text}");
-            assert_eq!(entries.arguments(&app), words(text), "used until oso quits");
+            assert_eq!(
+                entries.arguments(&app).words,
+                words(text),
+                "used until oso quits"
+            );
         }
     }
     let mut entries = Entries::default();
     let given = entries.give(&package("app"), words("--flavor dev"), true, 1);
     assert_eq!(given, Given::MemoryOnly, "a secret was yanked in");
+    assert!(entries.arguments(&package("app")).yanked);
+    // Emptied, they hold none.
+    let given = entries.give(&package("app"), Vec::new(), true, 2);
+    assert_eq!(given, Given::Kept);
+    assert!(!entries.arguments(&package("app")).memory_only);
 }
 
 #[test]
@@ -164,7 +179,7 @@ fn what_may_not_be_kept_is_refused() {
     ] {
         assert_eq!(entries.give(&app, words, false, 2), Given::Refused);
     }
-    assert_eq!(entries.arguments(&app), fits, "as they were");
+    assert_eq!(entries.arguments(&app).words, fits, "as they were");
 }
 
 #[test]
