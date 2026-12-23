@@ -3,9 +3,9 @@
 //! Must not depend on: `control`, `oso-core` or the GPU. CoreText types do not
 //! leave this file.
 //!
-//! All `unsafe` code of the text system is in this file, `families` and `ligatures`: thin
-//! calls into CoreText and CoreGraphics through the objc2 bindings. The bindings mark
-//! even plain getters `unsafe`, so most blocks only need a valid object.
+//! All `unsafe` code of the text system is in this file, `families`, `full_forms` and
+//! `ligatures`: thin calls into CoreText and CoreGraphics through the objc2 bindings. The
+//! bindings mark even plain getters `unsafe`, so most blocks only need a valid object.
 //!
 //! Font fallback is CoreText's own: a `CTLine` splits text into runs, and a
 //! run whose characters the primary font lacks uses a font from the
@@ -23,8 +23,8 @@ use std::ptr::{self, NonNull};
 use unicode_segmentation::UnicodeSegmentation;
 
 use objc2_core_foundation::{
-    CFArray, CFAttributedString, CFBoolean, CFDictionary, CFIndex, CFNumber, CFRange, CFRetained,
-    CFString, CFType, CGFloat, CGPoint, CGRect, CGSize,
+    CFArray, CFBoolean, CFDictionary, CFIndex, CFNumber, CFRange, CFRetained, CFString, CFType,
+    CGFloat, CGPoint, CGRect, CGSize,
 };
 use objc2_core_graphics::{
     CGBitmapContextCreate, CGColorSpace, CGContext, CGGlyph, CGImageAlphaInfo,
@@ -37,10 +37,12 @@ use objc2_core_text::{
 
 mod direction;
 pub(super) mod families;
+mod full_forms;
 mod ligatures;
 mod monospace;
 
 use direction::{DirectionRun, SEPARATOR, is_right_to_left, push_bytes};
+use full_forms::LineFont;
 
 use super::{
     CellMetrics, FontId, FontRequest, FontStyle, GlyphBitmap, GlyphFormat, GlyphId, GlyphKey,
@@ -81,10 +83,10 @@ pub(super) struct CoreTextSystem {
     /// What text is shaped with, kept since `shape` runs per piece: the
     /// primary font, its bold, italic and bold italic ones once they are asked for, and the
     /// options of embedding level 0 and 1.
-    attributes: CFRetained<CFDictionary<CFString, CFType>>,
-    bold: Option<CFRetained<CFDictionary<CFString, CFType>>>,
-    italic: Option<CFRetained<CFDictionary<CFString, CFType>>>,
-    bold_italic: Option<CFRetained<CFDictionary<CFString, CFType>>>,
+    regular: LineFont,
+    bold: Option<LineFont>,
+    italic: Option<LineFont>,
+    bold_italic: Option<LineFont>,
     /// Whether the family's fonts join characters by their own rules (ADR 0339).
     ligatures: bool,
     level_0: CFRetained<CFDictionary<CFString, CFType>>,
@@ -130,7 +132,7 @@ impl CoreTextSystem {
         let font = ligatures::joining(font, request.ligatures);
         let metrics = cell_metrics(&font, size).with_line_height(size as f32, request.line_height);
         Self {
-            attributes: font_attributes(&font),
+            regular: LineFont::new(font.clone()),
             bold: None,
             italic: None,
             bold_italic: None,
@@ -248,8 +250,7 @@ impl CoreTextSystem {
     ) {
         self.bytes.clear();
         push_bytes(&mut self.bytes, text, 0);
-        let line = CFString::from_str(text);
-        self.shape_line(&line, (right_to_left, style), out);
+        self.shape_line(text, (right_to_left, style), out);
     }
 
     /// Appends the glyphs of the runs of `text` in one direction as one line.
@@ -267,8 +268,9 @@ impl CoreTextSystem {
             &mut self.bytes,
         );
         if !self.line.is_empty() {
-            let line = CFString::from_str(&self.line);
+            let line = std::mem::take(&mut self.line);
             self.shape_line(&line, (right_to_left, style), out);
+            self.line = line;
         }
     }
 
@@ -284,8 +286,7 @@ impl CoreTextSystem {
             let end = self.runs.get(index + 1).map_or(text.len(), |run| run.start);
             self.bytes.clear();
             push_bytes(&mut self.bytes, &text[start..end], start);
-            let line = CFString::from_str(&text[start..end]);
-            self.shape_line(&line, (right_to_left, style), out);
+            self.shape_line(&text[start..end], (right_to_left, style), out);
         }
     }
 
@@ -293,14 +294,14 @@ impl CoreTextSystem {
     /// the embedding level of its direction. `bytes` maps it to the row.
     fn shape_line(
         &mut self,
-        text: &CFString,
+        text: &str,
         (right_to_left, style): (bool, FontStyle),
         out: &mut Vec<ShapedGlyph>,
     ) {
         let primary = &self.fonts[0].font;
-        let styled = |traits| font_attributes(&ligatures::styled(primary, traits, self.ligatures));
-        let attributes = match style {
-            FontStyle::Regular => &self.attributes,
+        let styled = |traits| LineFont::new(ligatures::styled(primary, traits, self.ligatures));
+        let font = match style {
+            FontStyle::Regular => &mut self.regular,
             FontStyle::Bold => {
                 (self.bold).get_or_insert_with(|| styled(CTFontSymbolicTraits::TraitBold))
             }
@@ -311,11 +312,7 @@ impl CoreTextSystem {
                 styled(CTFontSymbolicTraits::TraitBold | CTFontSymbolicTraits::TraitItalic)
             }),
         };
-        // SAFETY: the default allocator, a valid string, and attributes that
-        // map the font attribute name to a font, as CoreText expects.
-        let attributed =
-            unsafe { CFAttributedString::new(None, Some(text), Some(attributes.as_ref())) };
-        let Some(attributed) = attributed else {
+        let Some(attributed) = font.line(text, self.ligatures) else {
             return;
         };
         let options = if right_to_left {
@@ -1182,7 +1179,7 @@ mod tests {
         features: &[(&'static str, i32)],
     ) -> CoreTextSystem {
         let font = ligatures::with_features(&system.fonts[0].font, features);
-        system.attributes = font_attributes(&font);
+        system.regular = LineFont::new(font.clone());
         system.fonts = vec![LoadedFont::new(font)];
         system
     }
@@ -1204,21 +1201,6 @@ mod tests {
         };
         assert_eq!(kana(&[("hwid", 0)]), 26.0);
         assert_eq!(kana(&[("hwid", 1)]), 13.0);
-    }
-
-    #[test]
-    fn narrow_forms_are_asked_for_with_and_without_ligatures() {
-        assert_eq!(ligatures::features(true), [("NWID", 1)]);
-        assert_eq!(
-            ligatures::features(false),
-            [
-                ("NWID", 1),
-                ("calt", 0),
-                ("liga", 0),
-                ("clig", 0),
-                ("dlig", 0)
-            ]
-        );
     }
 
     #[test]

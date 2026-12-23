@@ -17,6 +17,8 @@ use objc2_core_text::{
 /// gives it: the font's narrow forms (`NWID`), if it has any (ADR 0344). Always on; a font
 /// without the feature ignores it.
 const NARROW: (&str, i32) = ("NWID", 1);
+/// The same off, for the characters that have two cells.
+const FULL: (&str, i32) = ("NWID", 0);
 
 /// The OpenType features turned off without ligatures: contextual alternates, which coding
 /// fonts draw `=>` and `!=` with, and standard, contextual and discretionary ligatures. What a
@@ -26,12 +28,17 @@ const JOINING: [(&str, i32); 4] = [("calt", 0), ("liga", 0), ("clig", 0), ("dlig
 /// A copy of `font` that draws its narrow forms, and without `ligatures` joins no characters by
 /// its own rules.
 pub(super) fn joining(font: &CTFont, ligatures: bool) -> CFRetained<CTFont> {
-    with_features(font, &features(ligatures))
+    with_features(font, &features(NARROW, ligatures))
 }
 
-/// The OpenType features set, each with its value.
-pub(super) fn features(ligatures: bool) -> Vec<(&'static str, i32)> {
-    let mut features = vec![NARROW];
+/// A copy of `font`, one of [`joining`]'s or [`styled`]'s, without its narrow forms.
+pub(super) fn full(font: &CTFont, ligatures: bool) -> CFRetained<CTFont> {
+    with_features(font, &features(FULL, ligatures))
+}
+
+/// The OpenType features set, each with its value, with `width` for the narrow forms.
+fn features(width: (&'static str, i32), ligatures: bool) -> Vec<(&'static str, i32)> {
+    let mut features = vec![width];
     if !ligatures {
         features.extend(JOINING);
     }
@@ -81,4 +88,19 @@ pub(super) fn with_features(font: &CTFont, features: &[(&'static str, i32)]) -> 
     let descriptor = unsafe { CTFontDescriptor::with_attributes(attributes.as_ref()) };
     // SAFETY: a size of 0 is documented to keep the font's, and a null matrix its own.
     unsafe { font.copy_with_attributes(0.0, ptr::null(), Some(&descriptor)) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn narrow_forms_are_asked_for_with_and_without_ligatures_and_not_for_two_cells() {
+        for width in [NARROW, FULL] {
+            assert_eq!(features(width, true), [width]);
+            let off = ["calt", "liga", "clig", "dlig"].map(|tag| (tag, 0));
+            assert_eq!(features(width, false), [&[width][..], &off].concat());
+        }
+        assert_eq!([NARROW, FULL], [("NWID", 1), ("NWID", 0)]);
+    }
 }

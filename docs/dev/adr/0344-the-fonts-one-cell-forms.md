@@ -82,3 +82,21 @@ Measured on 2026-12-23 with CoreText on an Apple Silicon Mac, at 13 pt and scale
 - **Placing every glyph at its own advance, in pixels:** the author keeps the grid.
 - **Ambiguous width as two cells:** covers only 58 of the 328 characters, and widens Greek and
   Cyrillic letters that fit in one.
+
+## As built
+
+### The characters of two cells keep their full forms (2026-12-23)
+
+- **`⌚⌛⏩⏪⏫⏬⏰⏳◽◾❌` are shaped without `NWID`** (the author, 2026-12-23), so each fills its two
+  cells as before. The rest of the row keeps its one-cell forms.
+- **How:** the row stays one line of CoreText's. Each of these characters gets, for its range, a copy
+  of the style's font with `NWID` off (`coretext/full_forms.rs`), and CoreText splits its run there.
+  The copy is made when one is first shaped.
+- **The range is the whole grapheme.** With a font change inside one, `⏩` and U+FE0F would no longer
+  be an emoji.
+- **The list is fixed:** shaping does not know a character's cells, which `oso-core` decides, and
+  passing them in would change `TextSystem`. It is exact for the font measured. Another font with
+  `NWID` may need more characters in it.
+- **Cost:** a row with none of them is only searched for them. A row of 80
+  characters with four took 32 µs to shape in a trial outside oso, instead of 15, once for each
+  time it changes.
