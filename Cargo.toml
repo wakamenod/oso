@@ -8,6 +8,7 @@ exclude = [
     "patches/tree-sitter-dart",
     "patches/tree-sitter-lua",
     "patches/tree-sitter-ruby",
+    "patches/tree-sitter-swift",
     "patches/tree-sitter-yaml",
 ]
 resolver = "3"
@@ -157,6 +158,9 @@ tree-sitter-lua = "=0.5.0"
 # ADR 0343. Its external scanner keeps a flag and a column, five bytes. Built from oso's copy
 # in `patches/` (see `[patch.crates-io]`).
 tree-sitter-dart = "=0.3.0"
+# ADR 0346. Its external scanner keeps the count of a raw string's `#`, four bytes. Built from
+# oso's copy in `patches/` (see `[patch.crates-io]`).
+tree-sitter-swift = "=0.7.4"
 
 # Deflate for the PNG of a picture of the window, for the agent channel (ADR 0259) and the
 # dev socket's screenshot. Pure Rust, forbids `unsafe`.
@@ -207,4 +211,5 @@ tree-sitter-bash = { path = "patches/tree-sitter-bash" }
 tree-sitter-dart = { path = "patches/tree-sitter-dart" }
 tree-sitter-lua = { path = "patches/tree-sitter-lua" }
 tree-sitter-ruby = { path = "patches/tree-sitter-ruby" }
+tree-sitter-swift = { path = "patches/tree-sitter-swift" }
 tree-sitter-yaml = { path = "patches/tree-sitter-yaml" }

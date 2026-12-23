@@ -98,15 +98,15 @@ those two depends on another workspace crate. Only `oso-render` uses wgpu, only
 `oso-platform`, and only the tip crate uses it. It alone links libghostty-vt, which Zig 0.17
 builds from the release `crates/oso-term/ghostty-vt.lock` pins, with oso's patch in
 `crates/oso-term/patches/` applied and checked: run `just ghostty-vt` once to
-fetch and check its tarballs, with Zig 0.17, minisign and `patch` installed. Five grammars,
-tree-sitter-yaml, tree-sitter-ruby, tree-sitter-bash, tree-sitter-lua and tree-sitter-dart, are
-built from oso's copies in `patches/` through
+fetch and check its tarballs, with Zig 0.17, minisign and `patch` installed. Six grammars,
+tree-sitter-yaml, tree-sitter-ruby, tree-sitter-bash, tree-sitter-lua, tree-sitter-dart and
+tree-sitter-swift, are built from oso's copies in `patches/` through
 `[patch.crates-io]`: each the published crate with its scanner changed, each file's SHA-256
 listed beside it and checked by `crates/oso/tests/architecture`, and the directory gated as
 dependencies are ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
 [ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md),
 [ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md),
-[ADR 0343](adr/0343-dart-and-flutter.md)). All of its `unsafe` is in
+[ADR 0343](adr/0343-dart-and-flutter.md), [ADR 0346](adr/0346-swift.md)). All of its `unsafe` is in
 `engine/ghostty`'s `ffi` and `raw`. `oso-lsp` depends on `oso-core` and `oso-platform`, and only the
 tip crate uses it ([ADR 0138](adr/0138-language-servers.md)): `app/servers.rs` starts one
 server per project root and entry, and the fake server the tests run against is a binary of
@@ -1190,15 +1190,15 @@ The UI thread never blocks on I/O or parsing:
   then paints over ([ADR 0278](adr/0278-first-screen-colour-from-a-small-parse.md)). Colour is applied when glyph
   instances are built, so a highlight never reshapes a row, and a report draws a frame only
   if a window shows runs it changed. Markdown's inline text and its fenced Rust, TOML, Go,
-  JavaScript, TypeScript, TSX, HTML, CSS, JSON, YAML, C, C++, Ruby, Bash, Emacs Lisp, Lua and
-  Dart, and HTML's
+  JavaScript, TypeScript, TSX, HTML, CSS, JSON, YAML, C, C++, Ruby, Bash, Emacs Lisp, Lua,
+  Dart and Swift, and HTML's
   `<script>` and `<style>` as JavaScript, JSON or CSS, are parsed again, with their own grammars,
   wherever the worker highlights; a fence's or an element's grammar's query is compiled at the
   first one of it ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md),
   [ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
   [ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md),
   [ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md),
-  [ADR 0343](adr/0343-dart-and-flutter.md)). Buffers that may
+  [ADR 0343](adr/0343-dart-and-flutter.md), [ADR 0346](adr/0346-swift.md)). Buffers that may
   hold secrets, files over 12 MiB, or over 2 MiB in Markdown
   ([ADR 0111](adr/0111-tree-sitter-highlighting.md), as amended 2026-12-18), and text with a
   line longer than 16 KiB (ADR 0147) are not parsed. The same schedule takes documents no

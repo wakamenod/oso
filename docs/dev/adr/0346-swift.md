@@ -1,7 +1,7 @@
 # 0346. Swift
 
-- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Nothing is built
-  yet.
+- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Steps 1 and
+  2 built (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -82,7 +82,8 @@ question (Q), and the answers are under [Questions, answered](#questions-answere
 ### The grammar, from oso's copy (Q1, Q2)
 
 - **`tree-sitter-swift =0.7.4`, built from `patches/tree-sitter-swift`,** with the seven faults of
-  the scanner fixed. The package as published is one commit, and oso's change the next.
+  the scanner fixed. Every other file is as published. `patches/README.md` lists oso's changes, and
+  the pull request's text shows them as a diff against the published `scanner.c`.
 - **What the copy leaves:** a comment closed inside a string, after a blank, as in `" /* x */"`,
   still reads as a comment. The scanner cannot tell a string's text there from the code after a
   keyword such as `func`. The colours are wrong in that string only.
@@ -304,3 +305,49 @@ gains `amended by 0346`.
 - **The flag `--bypass-workspace-trust`:** it ends a server that does not know it.
 - **Reading `.xcodeproj` in oso:** a large format with no specification, and the compiler's flags
   are not in it.
+
+## As built
+
+### Step 2: the grammar
+
+- **`tree-sitter-swift =0.7.4`,** `Language::Swift` (public), built from oso's copy in
+  `patches/tree-sitter-swift`: the published package, and then `src/scanner.c` with the seven faults
+  fixed. `patches/README.md` lists the changes. `cargo deny` passes, and RustSec, checked by hand,
+  has nothing about it. It adds 4.23 MB
+  to the release binary (45.19 MB to 49.42 MB, on macOS).
+- **The fixes** (release build, 64 KiB of each, to parse):
+
+  | | As published | oso's copy |
+  |---|---|---|
+  | `/*` | gave up at 4 s | 0.2 ms |
+  | lines of `#"` | 2.9 s | 33 ms |
+  | `##` | 5.8 s | 40 ms |
+
+  A run of `#` is still counted again from each of its characters, up to 255 of them; a test bounds
+  what the others are read to 8 times their length. AddressSanitizer finds nothing in the changed
+  scanner on text that ends in `#if` or `#endif`.
+- **What it costs:** of 535 files of the server's own repository, 49 have an error before and after.
+  Six trees changed, where text in a string was read as a comment. A comment inside a string's text,
+  or after a keyword such as `func`, is a comment only if it closes within 1,024 characters.
+- **`queries/swift/highlights.scm`,** written from the grammar's node types. A capitalised name is a
+  type, one called too (`Text("a")`) and an imported module's; an all-caps one a constant, and so are
+  an enum's cases where they are declared. A type's own properties, members after a `.` and argument
+  labels are properties. `@` and an attribute's name, `#` and a macro's, and `#if` are macros.
+  Parameters and variables are plain.
+- **The grammar reads `a + f(1)` as a call of the sum, and `a[0]` as a call.** The query colours `f` as
+  a function and leaves `a` plain. `defer` and `fallthrough` are names to the grammar, and keywords by
+  the query.
+- **`queries/swift/definitions.scm`** finds types, actors, protocols, extensions by the type they
+  extend, type aliases, functions at any depth, initializers, `deinit`, subscripts, computed
+  properties and macros. Stored properties are no definitions.
+- **Attributes are in a definition's node,** so the defun starts after them, on the line its head is
+  on, as Dart's does. `C-M-h` takes in the lines just above that hold attributes alone.
+- **The lines of ADR 0190 stay** for a buffer with no tree.
+- **Fences** tagged `swift`, Org's `swift` blocks and `.swiftinterface` files are Swift's.
+- **Ordinary code costs more than Rust's** (`syntax_perf`, a release build on a busy machine, 12 MiB of
+  the server's own sources against as much of oso's): 2.1 s to parse and highlight against 1.4 s, in
+  slices of 20 ms, and 0.08 to 0.16 s after a key in the middle against 0.04 s. The highlight query
+  takes 67 ms to compile, once a session, so the first Swift file's first screen has its colour after
+  0.12 s, against 0.03 s.
+- **For step 7,** seen on the way: a block comment before code on its line, after a statement
+  (`f()` and then `/* a */ g()`), and a `;` after a function's `}`, are errors.

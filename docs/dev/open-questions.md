@@ -395,9 +395,10 @@ item notes when it must be settled.
   ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md)), and HTML, CSS, JSON and
   YAML ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)), C, C++, Ruby and
   Bash ([ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)), Emacs Lisp and Lua
-  ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)), and Dart
-  ([ADR 0343](adr/0343-dart-and-flutter.md)): LaTeX and Swift have modes
-  and no grammar, and keep the line before's indentation.
+  ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)), Dart
+  ([ADR 0343](adr/0343-dart-and-flutter.md)) and Swift ([ADR 0346](adr/0346-swift.md)): LaTeX has
+  a mode and no grammar. It and Swift keep the line before's indentation, Swift until step 5 of
+  ADR 0346.
 - Indentation rules for Emacs Lisp and Lua (ADR 0228, step 8): both keep the line before's
   indentation for now, two spaces a level. Lisp's would follow Emacs's `lisp-indent-function`
   and the forms' `indent` declarations.

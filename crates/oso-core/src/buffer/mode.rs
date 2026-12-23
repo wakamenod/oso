@@ -310,7 +310,7 @@ impl Mode {
             Self::Yaml
         } else if is("tex") || is("sty") || is("cls") || is("ltx") {
             Self::Latex
-        } else if is("swift") {
+        } else if is("swift") || is("swiftinterface") {
             Self::Swift
         } else if is("org") {
             Self::Org
@@ -474,6 +474,7 @@ mod tests {
             ("/p/a.cls", Mode::Latex),
             ("/p/a.ltx", Mode::Latex),
             ("/p/App.swift", Mode::Swift),
+            ("/p/UIKit.swiftinterface", Mode::Swift),
             ("/p/index.html", Mode::Html),
             ("/p/OLD.HTM", Mode::Html),
             ("/p/site.css", Mode::Css),

@@ -1,7 +1,7 @@
 //! Commands that set a buffer's major mode, which names its language, and turn highlighting on
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
-//! JavaScript have a grammar (ADR 0147); LaTeX and Swift have none yet. HTML, CSS, JSON and YAML
-//! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192), and Dart (ADR 0343).
+//! JavaScript have a grammar (ADR 0147); LaTeX has none yet. HTML, CSS, JSON and YAML
+//! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192), Dart (ADR 0343) and Swift (ADR 0346).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
@@ -158,7 +158,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "swift-mode",
-        doc: "Set the current buffer's major mode to Swift.\n\nIt has no highlighting yet. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.",
+        doc: "Set the current buffer's major mode to Swift.\n\nIts text is highlighted as Swift. Setting it again in a buffer whose highlighting stopped tries again. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: swift_mode,

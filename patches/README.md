@@ -127,3 +127,33 @@ bytes (`.gitattributes`), never with its line breaks converted.
   holds none. Upstream has not made the change as of 2026-12-05.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-lua` by
   hand, as for tree-sitter-yaml.
+
+## tree-sitter-swift 0.7.4
+
+- **Source:** `tree-sitter-swift-0.7.4.crate` from crates.io, sha256
+  `2688c06564afa397313e0db17d140a73e2c6a47f3884794614246167c9dd5dfd` (the checksum crates.io's
+  index gives it), from upstream commit `171fa3bc343233fe07f5e17205aaada33d778825`
+  (`.cargo_vcs_info.json`, which calls the tree dirty: upstream generates `src/parser.c` when it
+  publishes). Generated again from upstream's tag `0.7.4` with tree-sitter's CLI 0.27.1,
+  `src/parser.c` differs in one line, a pragma for GCC. MIT, whose text in `LICENSE` is unchanged.
+  The package's own `Cargo.lock`, and four `LICENSE` files of npm packages under `node_modules`
+  that it holds by mistake, are kept as published; nothing reads them.
+- **oso's changes** ([ADR 0346](../docs/dev/adr/0346-swift.md)), in `src/scanner.c`, marked `oso:`
+  there:
+  - a directive matched whole is looked at no further: text that ended in `#if` or `#endif` was
+    read past the end of a string constant;
+  - an unclosed `/*` runs to the text's end and is returned as a comment, as Swift reads it, where
+    the scanner read to the end and failed, from each place again;
+  - an empty saved state sets the count of a raw string's `#` to 0, where it stayed as it was;
+  - the count is read back through `uint8_t`, as one of 128 or more came back wrong;
+  - a `/*` that starts a string's text opens no comment, and one that may be a string's text is a
+    comment only if it closes within 1,024 characters;
+  - a raw string's last character is kept whole, as the low byte of some is a quote's;
+  - a raw string opened by one `"` ends its search at the line's end, one of several lines with no
+    closer runs to the text's end, and at most 255 `#` are counted.
+  - Left as it is: a comment closed inside a string after a blank, `" /* x */"`, reads as a
+    comment. Wrong colours only.
+- **At a bump:** as for tree-sitter-yaml above. Upstream has fixed the first and the fourth in no
+  release, and has open issues for the fifth (664) and the sixth (673), as of 2026-12-23.
+- `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-swift` by
+  hand, as for tree-sitter-yaml.
