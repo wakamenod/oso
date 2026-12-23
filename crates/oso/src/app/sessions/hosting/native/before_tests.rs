@@ -154,6 +154,13 @@ fn made_tools() {
     insta::assert_snapshot!(whole(&["Use every tool"], lines));
 }
 
+/// Which searches share a row, each tool's name alone and with its input, and the to-do calls.
+#[test]
+fn made_calls() {
+    let lines = include_str!("../../../../sessions/native/fixtures/made/calls.jsonl");
+    insta::assert_snapshot!(whole(&["Search", "Name them", "List them"], lines));
+}
+
 #[test]
 fn made_requests() {
     let lines = include_str!("../../../../sessions/native/fixtures/made/requests.jsonl");
