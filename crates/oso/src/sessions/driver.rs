@@ -31,6 +31,7 @@ use event::Event;
 use event::ask::Reply;
 use features::Features;
 use request::Request;
+use serde_json::Value;
 
 /// The driver a session runs on: what makes and reads each of its lines.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +53,27 @@ pub enum Wrote {
 }
 
 impl Driver {
+    const ALL: [Self; 1] = [Self::Claude];
+
+    /// Its name, as a session's record names it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+        }
+    }
+
+    /// The driver `named` says, the value of a session's `driver` as it was read: Claude's where
+    /// it says none, and `None` for one this oso does not know, whose session it leaves alone.
+    pub fn of(named: Option<&Value>) -> Option<Self> {
+        match named {
+            None | Some(Value::Null) => Some(Self::Claude),
+            Some(name) => {
+                let name = name.as_str()?;
+                Self::ALL.into_iter().find(|driver| driver.name() == name)
+            }
+        }
+    }
+
     /// What it can do.
     pub fn features(self) -> &'static Features {
         match self {

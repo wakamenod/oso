@@ -1,7 +1,8 @@
 # 0341. Agent drivers: a backend chosen per native session
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
-  run the same day. Built so far: steps 1a, 2a to 2e, 3 and 5a.
+  run the same day. Built so far: steps 1a, 2a to 2e, 3, the
+  record's part of 4, and 5a.
 - Date: 2026-12-22
 
 ## Context
@@ -566,6 +567,31 @@ A session's stream reads and writes through its driver, and a command asks the d
 - **Not in this step:** the JSON that `native::stand_in` and the check of a call against its request
   still read, and kinds of tools as words of `[spaces] orchestrator-answers`. Each was put off to a
   change of its own (the author, 2026-12-23).
+
+## As built, step 4 (2026-12-24)
+
+Built in parts. The choices are the author's (the author, 2026-12-23).
+
+**The record.**
+
+- **A line whose `driver` this oso does not know is no session here.** It is not listed, resumed,
+  archived or migrated. Its text is kept, and each write of the record puts it back byte for byte,
+  with every key it holds, `conversation` among them.
+- **What counts as not known:** any `driver` but `claude`, whatever its type. None, or `null`, is
+  Claude's. The line needs a session's id; nothing else of it is judged. So oso writes back text it
+  has not checked, and shows none of it but the driver's name. One with no such id is dropped, as
+  other bad lines are.
+- **Claude's sessions are written with no `driver`,** so their lines are as they were.
+- **It counts among the record's 256 sessions and 256 KiB,** by when it last changed. Past those, the
+  lines that changed longest ago go, whoever's they are.
+- **oso says so once as it starts:** "2 sessions left alone: this oso does not know their drivers
+  (opencode)". Archived ones are not counted. A name is said only if it is a short word of
+  lower-case letters, digits and dashes, and at most three are.
+- **An oso from before this step** takes such a line for a stopped session of Claude's, and drops
+  `driver` with its next write. Only the order of the releases guards against that, as section 8
+  says.
+- **A space whose orchestrator has a driver not known** shows none. Starting one there replaces it.
+- **`conversation`** is written from step 6 on.
 
 ## Changes to accepted ADRs
 

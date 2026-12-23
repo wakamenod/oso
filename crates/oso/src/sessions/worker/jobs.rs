@@ -25,7 +25,10 @@ const FRESH_SPACE_IDS: usize = 8;
 /// state directory, nothing: the spaces are then this instance's alone.
 fn recall(directory: Option<&Path>) -> Out {
     use spaces::record::Kept;
-    let mut sessions = directory
+    let crate::sessions::record::Kept {
+        mut sessions,
+        foreign,
+    } = directory
         .map(crate::sessions::record::read)
         .unwrap_or_default();
     let kept = directory.map_or(Kept::Read(Vec::new(), Vec::new()), spaces::record::read);
@@ -53,6 +56,7 @@ fn recall(directory: Option<&Path>) -> Out {
     let stranded = super::stranded_apart(candidates);
     Out::Recalled(super::Recalled {
         sessions,
+        foreign,
         spaces,
         deleted,
         migrated,

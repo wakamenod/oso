@@ -64,3 +64,22 @@ fn it_reads_what_the_drivers_own_reader_reads() {
     let line = br#"{"type":"system","subtype":"bridge_state","state":"ready"}"#;
     assert_eq!(CLAUDE.parse(line), wire::parse(line));
 }
+
+/// Each driver is read by the name it is written with, and no other value names one.
+#[test]
+fn a_driver_is_known_by_its_name_alone_and_none_named_is_claudes() {
+    for driver in Driver::ALL {
+        assert_eq!(Driver::of(Some(&json!(driver.name()))), Some(driver));
+    }
+    assert_eq!(Driver::of(None), Some(Driver::Claude));
+    assert_eq!(Driver::of(Some(&json!(null))), Some(Driver::Claude));
+    for other in [
+        json!("opencode"),
+        json!("Claude"),
+        json!(""),
+        json!(3),
+        json!(["claude"]),
+    ] {
+        assert_eq!(Driver::of(Some(&other)), None, "{other}");
+    }
+}

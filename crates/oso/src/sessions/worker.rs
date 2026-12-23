@@ -112,6 +112,8 @@ pub enum Job {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Recalled {
     pub sessions: Vec<super::record::Remembered>,
+    /// Those of drivers this oso does not know, which it leaves alone (ADR 0341).
+    pub foreign: Vec<super::record::foreign::Foreign>,
     pub spaces: Vec<super::spaces::Stored>,
     /// The spaces deleted (ADR 0275), which the spaces leave out.
     pub deleted: Vec<super::spaces::deleted::Deleted>,

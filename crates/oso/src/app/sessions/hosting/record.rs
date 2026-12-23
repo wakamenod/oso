@@ -9,6 +9,7 @@
 use crate::app::App;
 use crate::sessions::identity::SessionId;
 use crate::sessions::record::Remembered;
+use crate::sessions::record::foreign::{self, Foreign};
 use crate::sessions::worker::Job;
 
 /// How long an exit, or a restart's start, waits for the sessions worker to write the records:
@@ -16,6 +17,14 @@ use crate::sessions::worker::Job;
 const FLUSH_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
 impl App {
+    /// Says, once as oso starts, how many sessions of drivers this oso does not know it leaves
+    /// alone (ADR 0341, step 4).
+    pub(super) fn say_left_alone(&mut self, foreign: &[Foreign]) {
+        if let Some(said) = foreign::left_alone(foreign) {
+            self.editor.message(said);
+        }
+    }
+
     /// Archives the `remembered` sessions the worker found `stranded`, in a directory gone
     /// under a repository's main checkout (ADR 0121, "Removal archives its sessions"), before
     /// they come back; not one carried over a restart, which runs. Their images stay, to go
