@@ -156,6 +156,7 @@ impl Offer {
             | Mode::ReviewMessage
             | Mode::GitLog
             | Mode::ShellOutput
+            | Mode::FlutterLog
             | Mode::Jejeje
             | Mode::Usage
             | Mode::SideQuestion
@@ -177,11 +178,13 @@ impl Offer {
             | Mode::GitDiscarded
             | Mode::Sessions => None,
             Mode::CopyList => (line.checked_sub(HEADER_ROWS)).filter(|&at| at < self.rows.len()),
-            Mode::CopyView => {
-                let key = self.shown_key(editor)?;
-                self.rows.iter().position(|row| row.text == *key)
-            }
+            Mode::CopyView => self.shown_row(editor),
         }
+    }
+
+    fn shown_row(&self, editor: &Editor) -> Option<usize> {
+        let key = self.shown_key(editor)?;
+        self.rows.iter().position(|row| row.text == *key)
     }
 
     /// Which copy the window shows, if it shows one.

@@ -233,19 +233,7 @@ impl Keeper {
     /// Asks for the devices and the emulators, of a daemon of the project's SDK, started if none
     /// runs.
     fn ask(&mut self, number: u64, project: &Project) -> Result<(), String> {
-        project.trust.check()?;
-        if cfg!(not(unix)) {
-            return Err("flutter is not started on this system yet".into());
-        }
-        let mut passed = Vec::new();
-        let sdk = project.sdk.as_deref();
-        let root = project.trust.path();
-        let found = (project.near)
-            .sdk(sdk, root, &mut passed, find::flutter)
-            .map_err(|why| {
-                let all: Vec<String> = std::iter::once(why).chain(passed).collect();
-                all.join("; ")
-            })?;
+        let found = project.flutter()?;
         let same = |running: &Running| {
             running.program == found.executable.path() && running.env == project.env
         };

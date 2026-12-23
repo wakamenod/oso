@@ -620,6 +620,17 @@ features beyond the browser (T11).
   log or `*Messages*`. It gets the base variables, the Flutter, Android, Java, Ruby and Xcode ones ADR
   0343 names, `SSH_AUTH_SOCK`, and those the person names in `[flutter] env`. An answer that may be
   secret is not given to it.
+- `flutter run` ([ADR 0343](adr/0343-dart-and-flutter.md)) builds and runs the project's code, so it
+  starts only by `flutter-run` (`Reach::Person`), for a trusted project, checked again just before,
+  from the same SDK by absolute path, in the package's directory, with no shell and the same
+  variables. One runs a project root, and 4 in all. It ends with oso, when its log is killed, and
+  when the project is no longer trusted: `app.stop`, then `SIGTERM` to its group after 5 s, then
+  `SIGKILL` 5 s later; `SIGTERM` at once during a build. At oso's exit it is waited for at most 300 ms,
+  then gets `SIGTERM`. The group is signalled only before the tool is reaped. What it writes is
+  bounded: 4 MiB a line, 32 pieces waiting, 8 MiB kept in `*flutter: PACKAGE*`, in memory only. The
+  buffer is withheld from agents. The debugger's address, whose token lets a local program run code
+  in the app, is never written there: its events are passed over, and any loopback address in the
+  text loses what follows its port. The app itself runs with the person's rights, outside oso.
 - A language server starts only for a trusted project, on its own thread: before each start
   and restart, that thread checks again that the trust was not taken back and that the root
   is still the directory trusted, then finds the program. It runs in a process group of its

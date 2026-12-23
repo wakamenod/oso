@@ -350,7 +350,10 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `pipes.rs` reads what it writes. `flutter/daemon.rs` keeps one `flutter daemon` on `oso-flutter`,
   its protocol read by `wire.rs` and `talk.rs`; `devices.rs` is the prompt on the UI thread, filled
   with `give_rows` as the daemon tells; `kept.rs` keeps the choices in `flutter/projects`, on
-  `oso-flutter-kept`. The commands (`commands/flutter.rs`) ask the host through the editor's
+  `oso-flutter-kept`. `runs.rs` settles the device of `flutter-run`, keeps one app a project root and
+  its log; `run.rs` starts, reads and stops each `flutter run --machine` on a thread of its own,
+  `oso-flutter-run`, and `run/heard.rs` turns its lines into text for the log. The commands
+  (`commands/flutter.rs`) ask the host through the editor's
   `FlutterRequest`.
 - **enghi** (`app/enghi.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 4) is the
   client of the person's local wiki and GTD server. `app/enghi/api.rs` holds the calls of the first

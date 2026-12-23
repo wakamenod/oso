@@ -557,6 +557,7 @@ run its `flutter` once in a terminal, then `M-x lsp-restart`.
 ```toml
 [flutter]
 sdk = "~/flutter"                  # the SDK's directory; unset, oso looks for one
+device = "iPhone 16"               # the device, by id or name, where you chose none
 env = ["HTTPS_PROXY"]              # more variables of oso's that Flutter's tool gets
 ```
 
@@ -567,6 +568,20 @@ only in a project you trust, and stops it after 10 minutes with no question; an 
 started stays open. The choice is kept over restarts, for the package in every worktree of the
 repository, in `flutter/projects` in oso's state directory. `M-x flutter-forget` forgets it, and
 `C-u M-x flutter-forget` forgets every package's.
+
+`M-x flutter-run` runs the app of the file's package, the nearest directory with a `pubspec.yaml`, on
+the device kept for it, else on `[flutter] device`, else on the only one there is. With several, or
+when that one is not there, it asks for the device and runs on what you choose. Only in a project
+you trust.
+
+- What the tool and the app write goes to `*flutter: PACKAGE*`, its last 8 MiB, never on disk. `M-x
+  flutter-show-log` shows it in another window, and `q` there closes the window, not the app.
+- `M-x flutter-quit` ends the app: it is asked to stop, and what still runs 5 seconds later is ended.
+  A build under way is ended at once.
+- One app runs for a project, or a worktree, and at most 4 in all. `C-x k` on its log asks before it
+  ends the app. `C-x C-c` and `oso-restart` name the apps that run, and end them.
+- Agents never run or end an app through oso, nor read its log.
+- Not on Windows yet.
 
 A server can be changed in `config.toml`:
 

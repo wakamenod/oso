@@ -112,6 +112,7 @@ pub oso_core::buffer::Mode::Diff
 pub oso_core::buffer::Mode::Directory
 pub oso_core::buffer::Mode::EmacsLisp
 pub oso_core::buffer::Mode::Enghi
+pub oso_core::buffer::Mode::FlutterLog
 pub oso_core::buffer::Mode::Fundamental
 pub oso_core::buffer::Mode::GitBlame
 pub oso_core::buffer::Mode::GitCommit
@@ -2370,8 +2371,14 @@ pub enum oso_core::editor::FlutterRequest
 pub oso_core::editor::FlutterRequest::Forget
 pub oso_core::editor::FlutterRequest::Forget::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::FlutterRequest::ForgetAll
+pub oso_core::editor::FlutterRequest::Quit
+pub oso_core::editor::FlutterRequest::Quit::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::FlutterRequest::Run
+pub oso_core::editor::FlutterRequest::Run::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::FlutterRequest::SelectDevice
 pub oso_core::editor::FlutterRequest::SelectDevice::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::FlutterRequest::ShowLog
+pub oso_core::editor::FlutterRequest::ShowLog::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::FlutterRequest::UseDevice
 pub oso_core::editor::FlutterRequest::UseDevice::answer: alloc::string::String
 impl core::clone::Clone for oso_core::editor::FlutterRequest
@@ -4593,6 +4600,13 @@ pub fn oso_core::editor::Editor::add_buffer(&mut self, oso_core::buffer::Buffer)
 pub fn oso_core::editor::Editor::buffers_by_recency(&self) -> alloc::vec::Vec<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::restore_buffer_order(&mut self, &[oso_core::buffer::BufferId])
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::add_flutter_log(&mut self, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::Editor::append_flutter_log(&mut self, oso_core::buffer::BufferId, &str)
+pub fn oso_core::editor::Editor::flutter_runs(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
+pub fn oso_core::editor::Editor::request_flutter(&mut self, oso_core::editor::FlutterRequest)
+pub fn oso_core::editor::Editor::set_flutter_running(&mut self, oso_core::buffer::BufferId, bool)
+pub fn oso_core::editor::Editor::take_flutter_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::FlutterRequest>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_git_blame(&mut self, oso_core::project::ProjectId, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::add_git_graph(&mut self, oso_core::project::ProjectId, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::add_git_issue(&mut self, oso_core::project::ProjectId, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
@@ -5552,9 +5566,6 @@ pub fn oso_core::editor::Editor::replace_works(&self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_enghi(&mut self, oso_core::editor::EnghiRequest)
 pub fn oso_core::editor::Editor::take_enghi_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::EnghiRequest>
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::request_flutter(&mut self, oso_core::editor::FlutterRequest)
-pub fn oso_core::editor::Editor::take_flutter_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::FlutterRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_image(&mut self, oso_core::editor::ImageRequest)
 pub fn oso_core::editor::Editor::set_prompt_low(&mut self, oso_core::minibuffer::PromptId, bool)

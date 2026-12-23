@@ -73,6 +73,7 @@ impl Mode {
             | Self::GitCommit
             | Self::GitLog
             | Self::ShellOutput
+            | Self::FlutterLog
             | Self::Jejeje
             | Self::Usage
             | Self::SideQuestion
@@ -172,6 +173,7 @@ impl Mode {
             | Self::GitIssue
             | Self::GitLog
             | Self::ShellOutput
+            | Self::FlutterLog
             | Self::Jejeje
             | Self::Usage
             | Self::SideQuestion

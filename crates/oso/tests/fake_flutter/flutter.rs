@@ -1,18 +1,23 @@
-//! oso's fake `flutter`, for tests only (ADR 0343): it speaks `flutter daemon`'s protocol on its
-//! standard streams as Flutter's tool does, with made-up devices and emulators, and reaches no
-//! device, no emulator and no network. A binary of dev builds only, so it never ships
+//! oso's fake `flutter`, for tests only (ADR 0343): it speaks the protocol of `flutter daemon` and
+//! of `flutter run --machine` on its standard streams as Flutter's tool does, with made-up
+//! devices, emulators and apps, and reaches no device, no emulator and no network. A binary of dev builds only, so it never ships
 //! (`just release-safety`). Not `main.rs`, so that cargo does not take its directory for a test.
 //!
 //! Must not depend on: oso's reader of the protocol; its lines are written by hand, so a test of
 //! the reader can check the reader.
 //!
-//! - `--suppress-analytics --no-version-check daemon`, exactly, starts it. It first writes words
+//! - `--suppress-analytics --no-version-check daemon`, exactly, starts the daemon. It first writes words
 //!   that are no message, as the tool does at an upgrade, then `daemon.connected`.
 //! - `device.getDevices` gives `macOS` and `iPhone 16`, and what was started. `emulator.getEmulators`
 //!   gives `Pixel 8`, and `emulator.launch` starts it: the answer, then `device.added` with its
 //!   `emulatorId`. An emulator not known is an error.
-//! - Each request's method goes to `fake-flutter.log` beside it, a line each, after a line `started`,
-//!   and `closed` once its input ended, at which it ends, as the tool does.
+//! - `--suppress-analytics --no-version-check run --machine -d ID`, exactly, runs an app in the
+//!   directory it is started in: words, `app.start`, a step of the build, a debugger's address
+//!   with [`TOKEN`] in it, `app.started` and a line the app logs. `app.stop` ends it: the answer,
+//!   `app.stop`, and its exit.
+//! - Each request's method goes to `fake-flutter.log` beside it, a line each, after a line
+//!   `started`, or `run ID` for an app, and `closed` once its input ended, at which it ends, as the
+//!   tool does.
 //!
 //! Anything else ends it with 2.
 
@@ -25,16 +30,93 @@ use serde_json::{Value, json};
 /// The emulator there is, by its id.
 const EMULATOR: &str = "Pixel_8";
 
+/// The token in the debugger's address, which oso shows nowhere.
+const TOKEN: &str = "tOkEn-fake";
+/// The app's id.
+const APP: &str = "app-1";
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let known = ["--suppress-analytics", "--no-version-check", "daemon"];
-    if args != known {
-        let _ = writeln!(
-            std::io::stderr(),
-            "fake-flutter: not an invocation it knows"
-        );
-        return ExitCode::from(2);
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    match args[..] {
+        ["--suppress-analytics", "--no-version-check", "daemon"] => daemon(),
+        [
+            "--suppress-analytics",
+            "--no-version-check",
+            "run",
+            "--machine",
+            "-d",
+            device,
+        ] => run(device),
+        _ => {
+            let _ = writeln!(
+                std::io::stderr(),
+                "fake-flutter: not an invocation it knows"
+            );
+            ExitCode::from(2)
+        }
     }
+}
+
+/// `flutter run --machine` on `device`.
+fn run(device: &str) -> ExitCode {
+    let mut out = std::io::stdout();
+    note(&format!("run {device}"));
+    let _ = writeln!(out, "Launching lib/main.dart in debug mode...");
+    for message in app_starts(device) {
+        let _ = writeln!(out, "{message}");
+    }
+    for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+        let Some(request) = request(&line) else {
+            continue;
+        };
+        note(request["method"].as_str().unwrap_or("no method"));
+        let id = &request["id"];
+        if request["method"] == "app.stop" && request["params"]["appId"] == APP {
+            let _ = writeln!(out, "{}", json!([{"id": id, "result": true}]));
+            let _ = writeln!(out, "{}", event("app.stop", &json!({"appId": APP})));
+            return ExitCode::SUCCESS;
+        }
+        let _ = writeln!(
+            out,
+            "{}",
+            json!([{"id": id, "error": "command not understood"}])
+        );
+    }
+    note("closed");
+    ExitCode::SUCCESS
+}
+
+fn event(name: &str, params: &Value) -> Value {
+    json!([{"event": name, "params": params}])
+}
+
+/// What an app on its way writes, up to its first words.
+fn app_starts(device: &str) -> [Value; 5] {
+    let address = format!("http://127.0.0.1:52345/{TOKEN}=/");
+    [
+        event(
+            "app.start",
+            &json!({"appId": APP, "deviceId": device, "supportsRestart": true, "mode": "debug"}),
+        ),
+        event(
+            "app.progress",
+            &json!({"appId": APP, "id": "0", "message": "Building the app...", "finished": false}),
+        ),
+        event(
+            "app.debugPort",
+            &json!({"appId": APP, "port": 52345, "wsUri": address}),
+        ),
+        event("app.started", &json!({"appId": APP})),
+        event(
+            "app.log",
+            &json!({"appId": APP, "log": format!("hello, debugged at {address}")}),
+        ),
+    ]
+}
+
+/// `flutter daemon`.
+fn daemon() -> ExitCode {
     let mut out = std::io::stdout();
     note("started");
     let _ = writeln!(

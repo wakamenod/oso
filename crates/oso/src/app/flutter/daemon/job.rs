@@ -5,6 +5,7 @@
 
 use std::path::PathBuf;
 
+use super::super::find;
 use super::super::kept::Package;
 use super::super::near::Near;
 use super::super::wire::{Device, Emulator};
@@ -19,6 +20,24 @@ pub(in crate::app::flutter) struct Project {
     pub(in crate::app::flutter) sdk: Option<String>,
     /// `[flutter] env`: more variables it gets, by name.
     pub(in crate::app::flutter) env: Vec<String>,
+}
+
+impl Project {
+    /// The SDK's `flutter` for this project, whose trust is checked first; else why there is none.
+    pub(in crate::app::flutter) fn flutter(&self) -> Result<find::Program, String> {
+        self.trust.check()?;
+        if cfg!(not(unix)) {
+            return Err("flutter is not started on this system yet".into());
+        }
+        let mut passed = Vec::new();
+        let sdk = self.sdk.as_deref();
+        (self.near)
+            .sdk(sdk, self.trust.path(), &mut passed, find::flutter)
+            .map_err(|why| {
+                let all: Vec<String> = std::iter::once(why).chain(passed).collect();
+                all.join("; ")
+            })
+    }
 }
 
 /// What the thread is asked. Each has a number, which what it comes to is told by.

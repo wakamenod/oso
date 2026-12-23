@@ -224,6 +224,9 @@ pub enum Mode {
     /// ran wrote, which oso writes (ADR 0261): `q` quits the window, `C-c C-c` interrupts the
     /// command that runs.
     ShellOutput,
+    /// `*flutter: PACKAGE*`, what `flutter run` and the app it runs wrote, which oso writes
+    /// (ADR 0343): `q` quits the window, never the app.
+    FlutterLog,
     /// `*usage*`, Claude Code's plan usage as a CLI's `get_usage` answers it, which oso writes
     /// and a buffer float shows (ADR 0208): `g` asks again, `b` turns the breakdown on or off.
     Usage,
@@ -405,6 +408,7 @@ impl Mode {
             Self::GitCommit => "Git Commit",
             Self::GitLog => "Git Log",
             Self::ShellOutput => "Shell Output",
+            Self::FlutterLog => "Flutter Log",
             Self::GitDiscarded => "Git Discarded",
             Self::Conversation => "Conversation",
             Self::RenamePreview => "Rename",

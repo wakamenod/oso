@@ -1,6 +1,7 @@
-//! Flutter in the running app (ADR 0343, step 6): the device chosen from what `flutter daemon`
-//! tells is kept over a restart, an emulator chosen is started and becomes the device, and
-//! `flutter-forget` empties what is kept. `flutter` is the dev-only `fake-flutter`, in a made-up
+//! Flutter in the running app (ADR 0343, steps 6 and 7): the device chosen from what `flutter
+//! daemon` tells is kept over a restart, an emulator chosen is started and becomes the device,
+//! and `flutter-forget` empties what is kept; an app runs on the device chosen, writes in its
+//! log, and ends when asked and with oso. `flutter` is the dev-only `fake-flutter`, in a made-up
 //! SDK that the project's `.fvm` link leads to, with a home and a version manager's directory of
 //! the flow's own: no real SDK, device or emulator is reached.
 //!
@@ -167,9 +168,104 @@ fn an_emulator_chosen_starts_and_becomes_the_device_and_the_daemon_ends_with_oso
     }
 }
 
-/// The process of the SDK's `flutter`, if one runs.
+/// The process of the SDK's `flutter daemon`, if one runs.
 fn daemon(sdk: &Path) -> Option<String> {
-    let program = sdk.join("bin/flutter");
-    let found = super::harness::output_of("pgrep", &["-f", program.to_str()?]).ok()?;
+    running(sdk, "daemon")
+}
+
+/// The process of the SDK's `flutter` whose arguments end in `last`, if one runs.
+fn running(sdk: &Path, last: &str) -> Option<String> {
+    let pattern = format!("{} .*{last}$", sdk.join("bin/flutter").to_str()?);
+    let found = super::harness::output_of("pgrep", &["-f", &pattern]).ok()?;
     found.lines().next().map(str::to_owned)
+}
+
+/// Waits until the app the flow runs on macOS has gone.
+fn wait_until_the_app_is_gone(flow: &Flow) {
+    let started = Instant::now();
+    while running(&flow.sdk, "macos").is_some() {
+        assert!(started.elapsed() < Duration::from_secs(10), "it goes on");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Runs the package's app on macOS, chosen in the prompt that opens, as there are two devices.
+fn run_on_macos(app: &mut App) {
+    app.send_keys(&format!("M-x {} RET", typing("flutter-run")));
+    app.wait_for("the choice of a device", |state| {
+        listed(state, 3) && label(state) == "Device: "
+    });
+    app.send_keys(&format!("{} RET", typing("macos")));
+    echo_is(app, "app runs on macOS");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_app_runs_on_the_device_chosen_writes_its_log_and_ends_when_asked() {
+    let flow = Flow::new("flutter-run");
+    let mut app = flow.start();
+    run_on_macos(&mut app);
+    assert!(running(&flow.sdk, "macos").is_some());
+    let state = app.state();
+    assert_eq!(windows(&state), 1, "the log is not shown by itself");
+
+    // One a project: nothing is started again.
+    app.send_keys(&format!("M-x {} RET", typing("flutter-run")));
+    echo_is(
+        &mut app,
+        "app runs on macOS already: M-x flutter-quit ends it",
+    );
+    assert_eq!(flow.asked().matches("run macos").count(), 1);
+
+    app.send_keys(&format!("M-x {} RET", typing("flutter-show-log")));
+    app.wait_for("the log in another window", |state| windows(state) == 2);
+    app.send_keys("C-x o");
+    let state = app.wait_for("the log selected, with the app's first words", |state| {
+        state["buffer"]["name"] == "*flutter: app*" && state["text"]["rows"][2] != Value::Null
+    });
+    // This socket shows it to the flow; the agent channel withholds it.
+    assert_eq!(
+        state["text"]["rows"],
+        json!([
+            "Launching lib/main.dart in debug mode...",
+            "Building the app...",
+            "hello, debugged at http://127.0.0.1:52345",
+            "",
+        ]),
+        "the debugger's token is cut"
+    );
+    assert!(!state.to_string().contains("tOkEn"), "{state}");
+    app.send_keys("q");
+    app.wait_for("the log's window gone", |state| windows(state) == 1);
+
+    app.send_keys(&format!("M-x {} RET", typing("flutter-quit")));
+    echo_is(&mut app, "app stopped");
+    wait_until_the_app_is_gone(&flow);
+    assert_eq!(flow.asked().matches("app.stop").count(), 1);
+
+    // The device is kept, so the next run asks nothing.
+    app.send_keys(&format!("M-x {} RET", typing("flutter-run")));
+    echo_is(&mut app, "app runs on macOS");
+    quit(app);
+    wait_until_the_app_is_gone(&flow);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn c_x_c_c_names_the_app_that_runs_and_ends_it() {
+    let flow = Flow::new("flutter-exit");
+    let mut app = flow.start();
+    run_on_macos(&mut app);
+    app.send_keys("C-x C-c");
+    app.wait_for("the question", |state| {
+        label(state) == "1 Flutter app runs in *flutter: app*; exit anyway? (y, n or w)"
+    });
+    app.send_keys("y");
+    app.wait_for_exit();
+    wait_until_the_app_is_gone(&flow);
+    assert_eq!(flow.asked().matches("app.stop").count(), 1, "it was asked");
+}
+
+fn windows(state: &Value) -> usize {
+    state["windows"].as_array().map_or(0, Vec::len)
 }

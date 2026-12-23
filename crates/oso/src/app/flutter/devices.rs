@@ -52,12 +52,16 @@ struct Choosing {
     place: Option<Place>,
     /// What was chosen, while the package is not known yet.
     picked: Option<Pick>,
+    /// `flutter-run` asked: the buffer whose package's app runs once the device is chosen.
+    run: Option<BufferId>,
 }
 
 /// An emulator on its way up, and the package it is to be the device of.
 struct Launching {
     number: u64,
     place: Place,
+    /// As a choice's.
+    run: Option<BufferId>,
 }
 
 /// What a row stands for.
@@ -121,9 +125,12 @@ impl App {
             // Its first command reads what is kept (ADR 0343).
             self.read_flutter_projects();
             match request {
-                FlutterRequest::SelectDevice { buffer } => self.select_device(buffer),
+                FlutterRequest::SelectDevice { buffer } => self.select_device(buffer, false),
                 FlutterRequest::UseDevice { answer } => self.use_device(&answer),
                 FlutterRequest::Forget { buffer } => self.forget_flutter(buffer),
+                FlutterRequest::Run { buffer } => self.run_flutter(buffer),
+                FlutterRequest::Quit { buffer } => self.quit_flutter_app(buffer),
+                FlutterRequest::ShowLog { buffer } => self.show_flutter_log(buffer),
                 FlutterRequest::ForgetAll => {
                     self.forget_every_package();
                     self.editor
@@ -136,6 +143,7 @@ impl App {
         (self.flutter.devices.choosing)
             .take_if(|choosing| choosing.picked.is_none() && !open(choosing.prompt));
         self.stop_untrusted_daemon();
+        self.sync_apps();
     }
 
     fn stop_untrusted_daemon(&mut self) {
@@ -154,13 +162,16 @@ impl App {
         }
         devices.choosing = None;
         devices.launching = None;
-        if let Some(daemon) = &devices.daemon {
+        self.flutter.runs.starting_ends();
+        if let Some(daemon) = &self.flutter.devices.daemon {
             daemon.send(Job::Stop);
         }
     }
 
-    /// Ends the daemon at oso's exit, waiting for nothing.
+    /// Ends the apps that run at oso's exit, waiting at most 300 ms, and the daemon, waiting for
+    /// nothing.
     pub(in crate::app) fn leave_flutter(&mut self) {
+        self.leave_runs();
         if let Some(daemon) = self.flutter.devices.daemon.take() {
             daemon.leave();
         }
@@ -190,15 +201,48 @@ impl App {
         Some(number)
     }
 
-    /// Opens the prompt for the package of `buffer`, and asks for its rows.
-    fn select_device(&mut self, buffer: BufferId) {
+    /// The project of `buffer`, if it is trusted; else the echo area says why Flutter's tool is
+    /// not started.
+    pub(super) fn flutter_project(&mut self, buffer: BufferId) -> Option<TrustedRoot> {
         let project = self.editor.buffer(buffer).and_then(|shown| shown.project());
         let Some(project) = project else {
-            return self.editor.message("Not in a project");
+            self.editor.message("Not in a project");
+            return None;
         };
-        let Some(trust) = TrustedRoot::of(&self.editor, project) else {
-            return (self.editor)
+        let trust = TrustedRoot::of(&self.editor, project);
+        if trust.is_none() {
+            (self.editor)
                 .message("The project is not trusted: flutter is not started (M-x project-trust)");
+        }
+        trust
+    }
+
+    /// What Flutter's tool is started from for `buffer`'s package, in the project of `trust`.
+    pub(super) fn flutter_program(&self, buffer: BufferId, trust: &TrustedRoot) -> Project {
+        let settings = self.configuration.flutter();
+        Project {
+            trust: trust.clone(),
+            near: Near::of(&self.editor, buffer),
+            sdk: settings.sdk.clone(),
+            env: settings.env.clone(),
+        }
+    }
+
+    /// Asks the daemon for the package of `buffer` and the devices; the job's number.
+    pub(super) fn ask_for_devices(&mut self, buffer: BufferId, trust: &TrustedRoot) -> Option<u64> {
+        let project = Box::new(self.flutter_program(buffer, trust));
+        let number = self.send_flutter(|number| Job::Ask { number, project })?;
+        let served = &mut self.flutter.devices.served;
+        served.retain(|root| root.path() != trust.path());
+        served.push(trust.clone());
+        Some(number)
+    }
+
+    /// Opens the prompt for the package of `buffer`, and asks for its rows; with `run`, its app
+    /// runs on what is chosen.
+    pub(super) fn select_device(&mut self, buffer: BufferId, run: bool) {
+        let Some(trust) = self.flutter_project(buffer) else {
+            return;
         };
         let rows = self.device_candidates();
         let known = !rows.is_empty();
@@ -210,27 +254,16 @@ impl App {
             self.editor.await_rows(prompt);
         }
         self.editor.prompt_says(LOOKING);
-        let near = Near::of(&self.editor, buffer);
-        let settings = self.configuration.flutter();
-        let (sdk, env) = (settings.sdk.clone(), settings.env.clone());
-        let project = Box::new(Project {
-            trust: trust.clone(),
-            near,
-            sdk,
-            env,
-        });
-        let Some(number) = self.send_flutter(|number| Job::Ask { number, project }) else {
+        let Some(number) = self.ask_for_devices(buffer, &trust) else {
             return;
         };
-        let devices = &mut self.flutter.devices;
-        devices.served.retain(|root| root.path() != trust.path());
-        devices.served.push(trust.clone());
-        devices.choosing = Some(Choosing {
+        self.flutter.devices.choosing = Some(Choosing {
             number,
             prompt,
             trust,
             place: None,
             picked: None,
+            run: run.then_some(buffer),
         });
     }
 
@@ -260,7 +293,7 @@ impl App {
             return self.editor.message("That device is gone: choose again");
         };
         match choosing.place.take() {
-            Some(place) => self.take_pick(pick, place, &choosing.trust),
+            Some(place) => self.take_pick(pick, place, &choosing.trust, choosing.run),
             None => {
                 choosing.picked = Some(pick);
                 self.flutter.devices.choosing = Some(choosing);
@@ -268,9 +301,9 @@ impl App {
         }
     }
 
-    fn take_pick(&mut self, pick: Pick, place: Place, trust: &TrustedRoot) {
+    fn take_pick(&mut self, pick: Pick, place: Place, trust: &TrustedRoot, run: Option<BufferId>) {
         match pick {
-            Pick::Device(device) => self.take_device(&place, device),
+            Pick::Device(device) => self.take_device(&place, device, run),
             Pick::Emulator { id, name } => {
                 let trust = trust.clone();
                 let number = self.send_flutter(|number| Job::Launch {
@@ -279,19 +312,23 @@ impl App {
                     emulator: id,
                 });
                 if let Some(number) = number {
-                    self.flutter.devices.launching = Some(Launching { number, place });
+                    self.flutter.devices.launching = Some(Launching { number, place, run });
                     self.editor.echo(format!("Starting {name}…"));
                 }
             }
         }
     }
 
-    /// Keeps `device` for the package at `place`, and says so.
-    fn take_device(&mut self, place: &Place, device: Chosen) {
+    /// Keeps `device` for the package at `place`, and says so, or runs the app of `run`'s package
+    /// on it.
+    fn take_device(&mut self, place: &Place, device: Chosen, run: Option<BufferId>) {
         // The device chosen last is the one: an emulator still on its way is not taken after it.
         self.flutter.devices.launching = None;
         let name = device.name.clone();
         let said = if self.keep_device(&place.package, device) {
+            if let Some(buffer) = run {
+                return self.run_flutter(buffer);
+            }
             format!("{} runs on {name}", place.name)
         } else {
             format!("{name} cannot be kept for {}", place.name)
@@ -315,12 +352,16 @@ impl App {
     /// The daemon's thread told something.
     pub(super) fn flutter_told(&mut self, told: Told) {
         match told {
-            Told::Placed { number, place } => self.package_placed(number, place),
+            Told::Placed { number, place } => {
+                self.run_placed(number, &place);
+                self.package_placed(number, place);
+            }
             Told::Listed {
                 devices,
                 emulators,
                 whole,
             } => {
+                self.run_devices(devices.as_ref(), whole);
                 let known = &mut self.flutter.devices;
                 known.devices = devices.unwrap_or(std::mem::take(&mut known.devices));
                 known.emulators = emulators.unwrap_or(std::mem::take(&mut known.emulators));
@@ -333,13 +374,14 @@ impl App {
                         id: device.id,
                         name: device.name,
                     };
-                    self.take_device(&launched.place, device);
+                    self.take_device(&launched.place, device, launched.run);
                 }
             }
             Told::Failed { number, why } => {
                 let launching = &mut self.flutter.devices.launching;
                 let launched = launching.take_if(|wait| wait.number == number).is_some();
-                if launched || self.choosing_is(number) {
+                let running = self.run_not_placed(number);
+                if running || launched || self.choosing_is(number) {
                     self.device_prompt_fails(why);
                 }
             }
@@ -394,9 +436,9 @@ impl App {
             }
             Ok(place) => match choosing.picked.take() {
                 Some(pick) => {
-                    let trust = choosing.trust.clone();
+                    let (trust, run) = (choosing.trust.clone(), choosing.run);
                     devices.choosing = None;
-                    self.take_pick(pick, place, &trust);
+                    self.take_pick(pick, place, &trust, run);
                 }
                 None => {
                     choosing.place = Some(place);
