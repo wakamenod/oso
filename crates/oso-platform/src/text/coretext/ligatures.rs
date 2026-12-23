@@ -1,5 +1,6 @@
 //! The family's font as text is shaped in it, for the CoreText text system: its own rules join
-//! characters or do not (ADR 0339), and each style's font is found with the same.
+//! characters or do not (ADR 0339), its one-cell forms are drawn where it has them (ADR 0344),
+//! and each style's font is found with the same.
 //!
 //! Must not depend on: `control`, `oso-core` or the GPU. Its `unsafe` copies a font with
 //! feature settings or a style's traits; what is shaped with it is tested in the parent.
@@ -12,23 +13,34 @@ use objc2_core_text::{
     kCTFontOpenTypeFeatureTag, kCTFontOpenTypeFeatureValue,
 };
 
-/// The OpenType features turned off: contextual alternates, which coding fonts draw `=>` and
-/// `!=` with, and standard, contextual and discretionary ligatures. What a script needs to be
-/// read (`ccmp`, `rlig`, `locl`, marks) stays on.
-const FEATURES: [&str; 4] = ["calt", "liga", "clig", "dlig"];
+/// What draws a symbol the font makes two cells wide, such as `→` or `…`, in the one cell oso
+/// gives it: the font's narrow forms (`NWID`), if it has any (ADR 0344). Always on; a font
+/// without the feature ignores it.
+const NARROW: (&str, i32) = ("NWID", 1);
 
-/// `font` itself with `ligatures`, or a copy that joins no characters by its own rules.
+/// The OpenType features turned off without ligatures: contextual alternates, which coding
+/// fonts draw `=>` and `!=` with, and standard, contextual and discretionary ligatures. What a
+/// script needs to be read (`ccmp`, `rlig`, `locl`, marks) stays on.
+const JOINING: [(&str, i32); 4] = [("calt", 0), ("liga", 0), ("clig", 0), ("dlig", 0)];
+
+/// A copy of `font` that draws its narrow forms, and without `ligatures` joins no characters by
+/// its own rules.
 pub(super) fn joining(font: &CTFont, ligatures: bool) -> CFRetained<CTFont> {
-    if ligatures {
-        font.retain()
-    } else {
-        without(font)
+    with_features(font, &features(ligatures))
+}
+
+/// The OpenType features set, each with its value.
+pub(super) fn features(ligatures: bool) -> Vec<(&'static str, i32)> {
+    let mut features = vec![NARROW];
+    if !ligatures {
+        features.extend(JOINING);
     }
+    features
 }
 
 /// The font of `font`'s family with `style`, its one trait of bold and italic, or `font` if the
 /// family has none. A copy by traits kept the feature settings when tried, but nothing documents
-/// it, so they are set again without `ligatures`.
+/// it, so they are set again.
 pub(super) fn styled(
     font: &CTFont,
     style: CTFontSymbolicTraits,
@@ -43,10 +55,10 @@ pub(super) fn styled(
     }
 }
 
-/// `font` with [`FEATURES`] off. The fonts CoreText falls back to from it keep theirs.
-/// `kCTLigatureAttributeName` would not do: it leaves `calt` on.
-fn without(font: &CTFont) -> CFRetained<CTFont> {
-    let off = CFNumber::new_i32(0);
+/// A copy of `font` with each OpenType feature of `features` at its value, 0 for off. The fonts
+/// CoreText falls back to from it keep theirs. `kCTLigatureAttributeName` would not do for
+/// [`JOINING`]: it leaves `calt` on.
+pub(super) fn with_features(font: &CTFont, features: &[(&'static str, i32)]) -> CFRetained<CTFont> {
     // SAFETY: immutable constants CoreText exports.
     let (keys, attribute) = unsafe {
         (
@@ -54,10 +66,13 @@ fn without(font: &CTFont) -> CFRetained<CTFont> {
             kCTFontFeatureSettingsAttribute,
         )
     };
-    let settings = FEATURES.map(|tag| {
-        let tag = CFString::from_static_str(tag);
-        CFDictionary::<CFString, CFType>::from_slices(&keys, &[&tag, &off])
-    });
+    let settings: Vec<_> = features
+        .iter()
+        .map(|&(tag, value)| {
+            let (tag, value) = (CFString::from_static_str(tag), CFNumber::new_i32(value));
+            CFDictionary::<CFString, CFType>::from_slices(&keys, &[&tag, &value])
+        })
+        .collect();
     let settings = CFArray::from_retained_objects(&settings);
     let settings: &CFType = settings.as_ref();
     let attributes = CFDictionary::<CFString, CFType>::from_slices(&[attribute], &[settings]);

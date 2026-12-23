@@ -684,7 +684,9 @@ null text system: the cursor is drawn on the grid, and no text. See
   (`app/fonts/listing.rs`, `text::monospaced_families`,
   [ADR 0338](adr/0338-set-font-picks-an-installed-family.md)). Without `[ui] ligatures`, the
   family's fonts are opened with `calt`, `liga`, `clig` and `dlig` off
-  (`coretext/ligatures.rs`, [ADR 0339](adr/0339-ligatures-are-a-setting.md)).
+  (`coretext/ligatures.rs`, [ADR 0339](adr/0339-ligatures-are-a-setting.md)). They always have
+  `NWID` on, a font's one-cell forms of symbols it draws two cells wide
+  ([ADR 0344](adr/0344-the-fonts-one-cell-forms.md)).
 - **Shaping** returns glyphs with their cluster's byte offset and pen
   position. `oso-render` places them on the cell grid with the display
   model's cluster widths, so drawing and cursor motion agree: half-width
