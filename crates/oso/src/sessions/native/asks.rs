@@ -151,14 +151,14 @@ pub struct Ask {
     /// Its block or blocks, until it is asked.
     pub made: Made,
     /// What the person is asked, once the call was found.
-    pub asked: Option<Asked>,
+    pub asked: Option<Form>,
     /// When it was shown, once it was.
     pub shown: Option<Instant>,
 }
 
 /// What the person is asked: one form for one request.
 #[derive(Debug)]
-pub enum Asked {
+pub enum Form {
     /// A plan, on the session's card.
     Card(Question),
     /// A call, by its block in the conversation and its line.
@@ -172,47 +172,47 @@ impl Ask {
     /// What its card asks, if it has one: a plan.
     pub fn question(&self) -> Option<&Question> {
         match self.asked.as_ref()? {
-            Asked::Card(question) => Some(question),
-            Asked::Request(_) | Asked::Questions(_) => None,
+            Form::Card(question) => Some(question),
+            Form::Request(_) | Form::Questions(_) => None,
         }
     }
 
     pub fn question_mut(&mut self) -> Option<&mut Question> {
         match self.asked.as_mut()? {
-            Asked::Card(question) => Some(question),
-            Asked::Request(_) | Asked::Questions(_) => None,
+            Form::Card(question) => Some(question),
+            Form::Request(_) | Form::Questions(_) => None,
         }
     }
 
     /// What it shows in the conversation, a call's or a question's block, if it shows one there.
     pub fn request(&self) -> Option<&Request> {
         match self.asked.as_ref()? {
-            Asked::Request(request) => Some(request),
-            Asked::Questions(asking) => Some(asking.request()),
-            Asked::Card(_) => None,
+            Form::Request(request) => Some(request),
+            Form::Questions(asking) => Some(asking.request()),
+            Form::Card(_) => None,
         }
     }
 
     pub fn request_mut(&mut self) -> Option<&mut Request> {
         match self.asked.as_mut()? {
-            Asked::Request(request) => Some(request),
-            Asked::Questions(asking) => Some(asking.request_mut()),
-            Asked::Card(_) => None,
+            Form::Request(request) => Some(request),
+            Form::Questions(asking) => Some(asking.request_mut()),
+            Form::Card(_) => None,
         }
     }
 
     /// Its questions, if it asks some in the conversation.
     pub fn asking(&self) -> Option<&Asking> {
         match self.asked.as_ref()? {
-            Asked::Questions(asking) => Some(asking),
-            Asked::Request(_) | Asked::Card(_) => None,
+            Form::Questions(asking) => Some(asking),
+            Form::Request(_) | Form::Card(_) => None,
         }
     }
 
     pub fn asking_mut(&mut self) -> Option<&mut Asking> {
         match self.asked.as_mut()? {
-            Asked::Questions(asking) => Some(asking),
-            Asked::Request(_) | Asked::Card(_) => None,
+            Form::Questions(asking) => Some(asking),
+            Form::Request(_) | Form::Card(_) => None,
         }
     }
 }
@@ -403,18 +403,18 @@ impl Asks {
             let found = ask.asked.is_some();
             let denied = match find(&ask) {
                 Look::Found(question) if !found => {
-                    ask.asked = Some(Asked::Card(question));
+                    ask.asked = Some(Form::Card(question));
                     outcomes.push(Outcome::Found(ask.key));
                     None
                 }
                 Look::Made if !found => match std::mem::take(&mut ask.made) {
                     Made::Call(block) => {
-                        ask.asked = Some(Asked::Request(Box::new(Request::new(*block))));
+                        ask.asked = Some(Form::Request(Box::new(Request::new(*block))));
                         outcomes.push(Outcome::Found(ask.key));
                         None
                     }
                     Made::Questions(asking) => {
-                        ask.asked = Some(Asked::Questions(asking));
+                        ask.asked = Some(Form::Questions(asking));
                         outcomes.push(Outcome::Found(ask.key));
                         None
                     }

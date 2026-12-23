@@ -23,9 +23,8 @@ use std::time::Instant;
 use oso_core::display_map::text_clusters;
 
 use crate::review::diff::hunks;
-use crate::sessions::driver::claude::wire::card::Asked;
-use crate::sessions::driver::claude::wire::request::{Part, Shown};
 use crate::sessions::driver::claude::wire::tools::MAX_INPUT;
+use crate::sessions::driver::event::ask::{Choices, Part, Shown};
 use crate::sessions::native::render::{Face, Rendered};
 
 /// The most lines a block shows under its title, but for the one that says how many it does not.
@@ -137,8 +136,8 @@ pub(super) fn body(
 
 /// Whether a call's questions, `asked`, are within [`MAX_LINES`] lines together: each one's header, its
 /// text, and its options' labels and descriptions. Over them they are not asked (ADR 0310).
-pub(super) fn fits(asked: &[Asked]) -> bool {
-    let of = |asked: &Asked| {
+pub(super) fn fits(asked: &[Choices]) -> bool {
+    let of = |asked: &Choices| {
         let options = asked.options.iter().flat_map(|(label, says)| [label, says]);
         let texts = [&asked.header, &asked.question].into_iter().chain(options);
         let shown = texts.filter(|text| !text.is_empty());

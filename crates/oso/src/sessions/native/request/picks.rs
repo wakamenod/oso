@@ -16,7 +16,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::sessions::driver::claude::wire::card::Asked;
+use crate::sessions::driver::event::ask::Choices;
 use crate::sessions::native::rows::Answered;
 
 /// Where the float's mark is.
@@ -62,7 +62,7 @@ pub enum Step {
 /// A call's questions and what the person picked of them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Picks {
-    asked: Vec<Asked>,
+    asked: Vec<Choices>,
     /// Each question's options picked, by their index, in the options' order.
     picked: Vec<Vec<usize>>,
     /// Each question's own words: in place of a single-choice question's pick, after a multi one's
@@ -73,7 +73,7 @@ pub struct Picks {
 
 impl Picks {
     /// `asked`, nothing picked, the mark on the first option.
-    pub fn new(asked: Vec<Asked>) -> Self {
+    pub fn new(asked: Vec<Choices>) -> Self {
         let count = asked.len();
         Self {
             asked,
@@ -87,7 +87,7 @@ impl Picks {
     }
 
     /// The questions.
-    pub fn asked(&self) -> &[Asked] {
+    pub fn asked(&self) -> &[Choices] {
         &self.asked
     }
 

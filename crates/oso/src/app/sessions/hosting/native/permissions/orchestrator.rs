@@ -163,12 +163,12 @@ mod tests {
 
     use super::the_persons;
     use crate::channel::protocol::permission::Call;
-    use crate::sessions::native::asks::{Ask, Asked, Made, Process, RequestId};
+    use crate::sessions::native::asks::{Ask, Form, Made, Process, RequestId};
     use crate::sessions::native::card::{Card, Question};
     use crate::sessions::native::request::questions::{self, Asking};
     use crate::sessions::native::request::{Block, Request};
 
-    fn ask(tool: &str, asked: Asked) -> Ask {
+    fn ask(tool: &str, asked: Form) -> Ask {
         Ask {
             id: RequestId::default(),
             request_id: "q1".into(),
@@ -195,21 +195,18 @@ mod tests {
         let input = json!({"questions": [{"question": "Which?", "options": [{"label": "A"}]}]});
         let (picks, block) = questions::read(Some(&input)).unwrap();
         let asking = Asking::new(picks, block);
-        let question = ask("AskUserQuestion", Asked::Questions(Box::new(asking)));
+        let question = ask("AskUserQuestion", Form::Questions(Box::new(asking)));
         assert!(the_persons(&question), "a question in the conversation");
         let plan = Question::new(Card::Plan {
             plan: "Do it.".into(),
             cut: false,
         });
-        assert!(the_persons(&ask("ExitPlanMode", Asked::Card(plan))));
+        assert!(the_persons(&ask("ExitPlanMode", Form::Card(plan))));
         let block = Block::call("Bash", Some(&json!({"command": "ls"})), Instant::now());
-        let call = ask(
-            "Bash",
-            Asked::Request(Box::new(Request::new(block.clone()))),
-        );
+        let call = ask("Bash", Form::Request(Box::new(Request::new(block.clone()))));
         assert!(!the_persons(&call), "a call is the rules'");
         // One the CLI marks as needing the person is the person's (ADR 0195, Q5 (a)).
-        let mut marked = ask("Bash", Asked::Request(Box::new(Request::new(block))));
+        let mut marked = ask("Bash", Form::Request(Box::new(Request::new(block))));
         marked.person_only = true;
         assert!(the_persons(&marked));
     }

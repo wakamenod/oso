@@ -5,13 +5,13 @@
 //! Must not depend on: the app; the tests give the picks and the width.
 
 use super::{Float, Row, Says, float};
-use crate::sessions::driver::claude::wire::card::Asked;
+use crate::sessions::driver::event::ask::Choices;
 use crate::sessions::native::render::Face;
 use crate::sessions::native::request::picks::{Picks, Spot};
 use oso_core::minibuffer::cells_of;
 
-fn asked(header: &str, question: &str, options: &[(&str, &str)], multi: bool) -> Asked {
-    Asked {
+fn asked(header: &str, question: &str, options: &[(&str, &str)], multi: bool) -> Choices {
+    Choices {
         question: question.to_owned(),
         header: header.to_owned(),
         options: (options.iter())

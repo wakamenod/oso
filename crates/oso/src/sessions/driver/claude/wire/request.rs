@@ -11,56 +11,25 @@
 use serde_json::{Map, Value};
 
 use super::tools::{MAX_INPUT, fits, indented};
+use crate::sessions::driver::event::ask::{Part, Shown};
 
 /// The most line breaks of a value that is indented, as JSON.
 const MAX_INDENTED: usize = 400;
 
-/// A part of what a call asks for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Part {
-    /// What a shell runs.
-    Command(String),
-    /// The file it changes.
-    File(String),
-    /// Which of how many changes the parts after it are of, from 1.
-    Nth(usize, usize),
-    /// A text put in place of another.
-    Change { old: String, new: String },
-    /// A text written as a file's whole.
-    Written(String),
-    /// Why it runs, as Claude says.
-    Why(String),
-    /// Any other field: its name, and its value.
-    Field(String, Shown),
-    /// The parts after it are the call's again, after its changes'.
-    Call,
-}
-
-/// A field's value.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Shown {
-    /// A text, as it is: one that could be read as another value is JSON.
-    Text(String),
-    /// Any other, as JSON, in one line or more.
-    Json(String),
-}
-
-impl Shown {
-    /// `value`, indented where it nests and that takes at most `room` bytes, which it takes: all a
-    /// call's values take less together than its input would twice.
-    fn of(value: &Value, room: &mut usize) -> Self {
-        match value {
-            // One that says what another value does is told from it.
-            Value::String(text) if reads_as_json(text) => Self::Json(value.to_string()),
-            Value::String(text) => Self::Text(text.clone()),
-            Value::Array(_) | Value::Object(_) => {
-                let many = indented(value, *room)
-                    .filter(|many| many.matches('\n').count() <= MAX_INDENTED);
-                *room -= many.as_ref().map_or(0, String::len);
-                Self::Json(many.unwrap_or_else(|| value.to_string()))
-            }
-            Value::Null | Value::Bool(_) | Value::Number(_) => Self::Json(value.to_string()),
+/// `value` as a field shows it, indented where it nests and that takes at most `room` bytes, which it
+/// takes: all a call's values take less together than its input would twice.
+fn shown_as(value: &Value, room: &mut usize) -> Shown {
+    match value {
+        // One that says what another value does is told from it.
+        Value::String(text) if reads_as_json(text) => Shown::Json(value.to_string()),
+        Value::String(text) => Shown::Text(text.clone()),
+        Value::Array(_) | Value::Object(_) => {
+            let many =
+                indented(value, *room).filter(|many| many.matches('\n').count() <= MAX_INDENTED);
+            *room -= many.as_ref().map_or(0, String::len);
+            Shown::Json(many.unwrap_or_else(|| value.to_string()))
         }
+        Value::Null | Value::Bool(_) | Value::Number(_) => Shown::Json(value.to_string()),
     }
 }
 
@@ -156,7 +125,7 @@ fn change(
         return &[];
     };
     if let Some(all) = edit.get("replace_all") {
-        parts.push(Part::Field("replace_all".to_owned(), Shown::of(all, room)));
+        parts.push(Part::Field("replace_all".to_owned(), shown_as(all, room)));
     }
     parts.push(Part::Change { old, new });
     &["old_string", "new_string", "replace_all"]
@@ -166,7 +135,7 @@ fn change(
 fn fields(input: &Map<String, Value>, shown: &[&str], parts: &mut Vec<Part>, room: &mut usize) {
     for (name, value) in input {
         if !shown.contains(&name.as_str()) {
-            parts.push(Part::Field(name.clone(), Shown::of(value, room)));
+            parts.push(Part::Field(name.clone(), shown_as(value, room)));
         }
     }
 }

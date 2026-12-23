@@ -38,8 +38,8 @@ use serde_json::Value;
 use self::body::{Count, Hidden};
 use self::reading::Reading;
 use super::render::Rendered;
-use crate::sessions::driver::claude::wire::card::Asked;
 use crate::sessions::driver::claude::wire::request::{changes_a_file, parts};
+use crate::sessions::driver::event::ask::Choices;
 
 /// How long a call's changes may be compared, all of them together, off the UI thread.
 pub const COMPARE_WITHIN: Duration = Duration::from_millis(50);
@@ -125,7 +125,7 @@ impl Block {
     /// The block of a call's questions, `asked` (ADR 0310, as amended): its title alone, as their text
     /// is in their float; `None` if they are over [`body::MAX_LINES`], as questions are shown whole or
     /// not asked.
-    pub fn questions(asked: &[Asked]) -> Option<Self> {
+    pub fn questions(asked: &[Choices]) -> Option<Self> {
         body::fits(asked).then(|| Self {
             tool: "Claude".to_owned(),
             kind: Kind::Questions(asked.len()),

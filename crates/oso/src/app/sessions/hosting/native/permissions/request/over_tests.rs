@@ -20,7 +20,7 @@ use crate::app::draw::over::Over;
 use crate::app::draw::{Cells, statuses_into, with_frame};
 use crate::app::sessions::hosting::native::permissions::request::float::Floated;
 use crate::dispatch::{KeyListEntry, KeyListShown};
-use crate::sessions::driver::claude::wire::card::Asked;
+use crate::sessions::driver::event::ask::Choices;
 use crate::sessions::list::SpaceBands;
 use crate::sessions::native::request::float::{Says, float};
 use crate::sessions::native::request::picks::Picks;
@@ -387,7 +387,7 @@ fn a_call_can_be_read_to_its_end_in_a_window_of_any_size() {
 /// same answer says of a call's rows.
 #[test]
 fn questions_under_a_message_or_the_key_list_are_not_read() {
-    let question = Asked {
+    let question = Choices {
         question: "What should happen to a row with a bad date, which the loader skips now?".into(),
         header: String::new(),
         options: vec![("Stop and say which row".into(), String::new())],

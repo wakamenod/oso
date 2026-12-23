@@ -5,10 +5,10 @@
 //! Must not depend on: the app; the tests give the questions.
 
 use super::{Picks, Spot, Step};
-use crate::sessions::driver::claude::wire::card::Asked;
+use crate::sessions::driver::event::ask::Choices;
 
-fn asked(question: &str, options: &[&str], multi: bool) -> Asked {
-    Asked {
+fn asked(question: &str, options: &[&str], multi: bool) -> Choices {
+    Choices {
         question: question.to_owned(),
         header: String::new(),
         options: (options.iter())
