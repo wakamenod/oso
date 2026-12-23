@@ -41,6 +41,20 @@ fn change(before: DiskState, now: DiskState) -> Option<FileChangeKind> {
 }
 
 impl App {
+    /// Starts Swift's server again for the project at `root`, whose compile flags changed: the
+    /// one that follows `asked`, else the one that runs there.
+    pub(in crate::app) fn restart_xcode_server(&mut self, asked: BufferId, root: &Path) {
+        let follows = (self.server_key(asked)).is_some_and(|(_, _, entry)| entry.xcode);
+        let id = follows.then_some(asked).or_else(|| {
+            (self.servers.running.iter())
+                .filter(|running| running.root == root && running.entry.xcode)
+                .find_map(|running| running.documents.keys().next().copied())
+        });
+        if let Some(id) = id {
+            self.lsp_start(id, true);
+        }
+    }
+
     /// Whether a server asks for changes to `id`'s file.
     pub(super) fn file_is_watched(&self, id: BufferId) -> bool {
         self.editor.buffer(id).is_some_and(|buffer| {

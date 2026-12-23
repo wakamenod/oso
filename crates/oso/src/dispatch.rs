@@ -155,6 +155,8 @@ pub struct Dispatcher {
     /// A rename or a format waits for its server, or a rename for its preview: `C-g` stops it.
     rename_waits: bool,
     format_waits: bool,
+    /// An Xcode project is being bound, which `C-g` stops too (ADR 0346).
+    binding_waits: bool,
     /// What runs now was held until now, and answers no request (ADR 0182).
     runs_held: bool,
     /// The key being handled is the repeat of one held down.
@@ -233,6 +235,7 @@ impl Dispatcher {
             not_input: false,
             rename_waits: false,
             format_waits: false,
+            binding_waits: false,
             runs_held: false,
             key_repeats: false,
             ran_for_agent: false,

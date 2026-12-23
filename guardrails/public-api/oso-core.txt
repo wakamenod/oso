@@ -3830,6 +3830,7 @@ pub oso_core::editor::ServerRequest::RenameTo(alloc::boxed::Box<str>)
 pub oso_core::editor::ServerRequest::Restart(oso_core::buffer::BufferId)
 pub oso_core::editor::ServerRequest::ShutDown(oso_core::buffer::BufferId)
 pub oso_core::editor::ServerRequest::Start(oso_core::buffer::BufferId)
+pub oso_core::editor::ServerRequest::Xcode(oso_core::editor::XcodeRequest)
 impl core::clone::Clone for oso_core::editor::ServerRequest
 pub fn oso_core::editor::ServerRequest::clone(&self) -> oso_core::editor::ServerRequest
 impl core::cmp::Eq for oso_core::editor::ServerRequest
@@ -4206,6 +4207,20 @@ impl core::fmt::Debug for oso_core::editor::VisitTo
 pub fn oso_core::editor::VisitTo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::VisitTo
 impl core::marker::StructuralPartialEq for oso_core::editor::VisitTo
+pub enum oso_core::editor::XcodeRequest
+pub oso_core::editor::XcodeRequest::Again
+pub oso_core::editor::XcodeRequest::Bind(oso_core::buffer::BufferId)
+pub oso_core::editor::XcodeRequest::Project(alloc::string::String)
+pub oso_core::editor::XcodeRequest::Scheme(alloc::string::String)
+pub oso_core::editor::XcodeRequest::Stop
+impl core::clone::Clone for oso_core::editor::XcodeRequest
+pub fn oso_core::editor::XcodeRequest::clone(&self) -> oso_core::editor::XcodeRequest
+impl core::cmp::Eq for oso_core::editor::XcodeRequest
+impl core::cmp::PartialEq for oso_core::editor::XcodeRequest
+pub fn oso_core::editor::XcodeRequest::eq(&self, &oso_core::editor::XcodeRequest) -> bool
+impl core::fmt::Debug for oso_core::editor::XcodeRequest
+pub fn oso_core::editor::XcodeRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::XcodeRequest
 pub enum oso_core::editor::XrefKind
 pub oso_core::editor::XrefKind::Definitions
 pub oso_core::editor::XrefKind::Implementations

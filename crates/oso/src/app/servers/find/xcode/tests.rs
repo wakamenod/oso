@@ -24,7 +24,9 @@ fn an_xcode_project_that_nothing_serves_is_named() {
     fs::create_dir_all(root.join("Other.xcodeproj")).unwrap();
     // The nearest one, from the file's directory up.
     let said = |name: &str| {
-        format!("{name}: sourcekit-lsp reads no Xcode project without a buildServer.json")
+        format!(
+            "{name}: sourcekit-lsp reads no Xcode project without a buildServer.json: M-x swift-bind-xcode makes one"
+        )
     };
     assert_eq!(unserved(&sources, &root), Some(said("App.xcodeproj")));
     assert_eq!(unserved(&root, &root), Some(said("Other.xcodeproj")));

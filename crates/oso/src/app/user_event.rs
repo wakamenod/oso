@@ -9,7 +9,7 @@ use oso_core::buffer::BufferId;
 use super::browser;
 use super::{
     clipboard, conflicts, dictation, diff_visits, enghi, flutter, images, jejeje, migemo, org,
-    reviews, servers, sessions, shell_command, syntax, terminals, vcs,
+    reviews, servers, sessions, shell_command, syntax, terminals, vcs, xcode,
 };
 #[cfg(feature = "dev")]
 use crate::dev;
@@ -62,6 +62,8 @@ pub enum UserEvent {
     Jejeje(jejeje::Done),
     /// Flutter's threads did something (ADR 0343).
     Flutter(flutter::Done),
+    /// An Xcode project was looked for, or bound, or not (ADR 0346).
+    Xcode(xcode::Done),
     /// A shell command's thread has output, a second gone, or its end (ADR 0261).
     Shell(shell_command::ShellEvent),
     /// enghi's thread carried out a command's request (ADR 0191).

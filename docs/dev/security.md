@@ -628,6 +628,19 @@ features beyond the browser (T11).
   it would take is not there, by metadata alone, nothing starts, as it could open an installer. An
   Xcode project that nothing serves is told by names alone, from the file's directory up to the root.
 
+  `swift-bind-xcode` (`Reach::Person`) runs `xcode-build-server`, a program of others, which writes
+  `buildServer.json` in the project. It is found on `PATH`, never in the project, and starts only for
+  a trusted project, checked again just before, with no shell, its input closed, in a process group of
+  its own, and with the base variables, `DEVELOPER_DIR` and `TOOLCHAINS`. Its release 1.3.0 puts the
+  names it is given in a shell's command, between single quotes, so oso refuses a project's or a
+  scheme's name with a `'` or a control character, or that starts with a `-`. The prompts refuse what
+  may be secret. oso asks before a file that is there is written again, and refuses a link by its name
+  or anything at `buildServer.json.tmp`; both are looked at just before, not held. It runs Xcode's
+  `xcodebuild`, which may reach the network for the project's packages, so no visit to a file starts
+  it. `C-g`, 2 minutes, untrusting the project and leaving oso end its group. The last 64 KiB it wrote
+  go to `*LSP*`, withheld from agents. The file it writes names a program that the server runs: that
+  is so of any `buildServer.json`, as above.
+
   It is also told of files changed on disk: those the person saves under its root, and those that
   change under an open buffer, whoever wrote them, but for a name or a buffer that may hold secrets.
   Only paths go, no contents. Told that `Package.swift` changed, it runs it again. So an agent's save

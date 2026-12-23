@@ -107,6 +107,14 @@ const REFUSED: &[(&str, &str)] = &[
         "flutter-use-device",
         "What may be secret is not given to flutter",
     ),
+    (
+        "swift-use-xcode-project",
+        "What may be secret is not given to xcode-build-server",
+    ),
+    (
+        "swift-use-xcode-scheme",
+        "What may be secret is not given to xcode-build-server",
+    ),
 ];
 
 /// Runs `name` with `answer` as both its prompts' answers, which may hold a secret if
