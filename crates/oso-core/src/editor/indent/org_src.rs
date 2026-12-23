@@ -11,6 +11,8 @@
 //!   step, as one command's edits are.
 //! - `RET`, as Org's, takes the blanks before the break away and then indents the new line;
 //!   in a list item, a new line with text is indented as if empty, the text coming after.
+//! - A Python line that starts a statement goes to the deepest level it could have (ADR 0347):
+//!   it is put at the block's base first, so there is no cycle.
 //! - `C-M-\` takes Org's own columns first, then indents the whole code of every block it
 //!   reaches, as one edit after the other in one step.
 
@@ -229,7 +231,11 @@ impl Editor {
         let (native, rules) = self.native_of(&line, buffer.indent_settings().style());
         let settings = native.language;
         let text: String = rope.chunks_in_range(code.clone()).collect();
+        let python = src_mode(line.language.as_deref()) == Mode::Python;
         let column = |copy: &Rope, at: usize| {
+            if python && let Some(column) = super::python::deepest(copy, settings, at, budget) {
+                return Answer::Column(column);
+            }
             rules(copy, settings, &[Line::Row(at)], budget)
                 .first()
                 .copied()

@@ -12,7 +12,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use super::{SCAN, blanks_before, closing_words, endwise, reindenting, text_of};
+use super::{SCAN, blanks_before, closing_words, endwise, python, reindenting, text_of};
 use crate::buffer::{EditError, Mode, Replacement};
 use crate::editor::Editor;
 use crate::indent::{self, Answer, Budget, Line, MAX_COLUMN, Settings};
@@ -198,6 +198,7 @@ impl Editor {
         let Some((rules, closes)) = reindenting(buffer).zip(closing_words(buffer.mode())) else {
             return Ok(());
         };
+        let python = buffer.mode() == Mode::Python;
         let rope = buffer.text();
         let tab_width = buffer.tab_width();
         let mut word = [0; CLOSING_WORD];
@@ -220,6 +221,9 @@ impl Editor {
         rows.dedup();
         if rows.is_empty() {
             return Ok(());
+        }
+        if python {
+            return self.place_python_clauses(&rows, budget);
         }
         self.reindent_rows(rules, &rows, budget).map(|_| ())
     }
@@ -268,6 +272,7 @@ impl Editor {
             // The rules answer every line asked; were one missing, a plain break.
             let planned = match answers.next() {
                 Some(last) => {
+                    let last = python::pushed_down(rope, settings, mode, spot, last);
                     let planned = planned(breaks, ending, settings, (at, spot), middle, last);
                     match (end, last) {
                         (Some(column), Answer::Column(_)) => {
@@ -347,8 +352,8 @@ fn closed<'a>(
 /// Where `RET` breaks the line at each of `cursors`, in order, in a buffer in `mode`: the
 /// spaces and tabs around it, no further than the cursors beside it, and whether it is between
 /// an opener and its closer, which Rust, TOML's arrays and the languages of ADR 0164 open a line
-/// between (Ruby's, C's and C++'s too, and Bash's `{}` and `()`, ADR 0215; Dart's, ADR 0343; and
-/// Swift's, ADR 0346), in HTML and JSX a start tag and its end tag too.
+/// between (Ruby's, C's and C++'s too, and Bash's `{}` and `()`, ADR 0215; Dart's, ADR 0343;
+/// Swift's, ADR 0346; and Python's, ADR 0347), in HTML and JSX a start tag and its end tag too.
 pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
     let mut spots: Vec<Break> = Vec::with_capacity(cursors.len());
     for (index, &at) in cursors.iter().enumerate() {
@@ -386,7 +391,8 @@ pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
             | Mode::C
             | Mode::Cpp
             | Mode::Dart
-            | Mode::Swift => pair(&brackets),
+            | Mode::Swift
+            | Mode::Python => pair(&brackets),
             Mode::Bash => pair(&[(b'{', b'}'), (b'(', b')')]),
             Mode::JavaScript | Mode::Tsx => {
                 pair(&brackets) || tag_pair(rope, start, range.clone(), false)

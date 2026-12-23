@@ -8,7 +8,7 @@ use proptest::prelude::*;
 use super::pass::{MAX_COLUMN, measure};
 use super::{
     Answer, Budget, LINE_COST, LINE_LOOKBACK, Line, Settings, Style, fundamental, markdown,
-    markdown_stops, rust, toml, yaml_stops,
+    markdown_stops, python_places, rust, toml, yaml_stops,
 };
 use crate::display_map::TabWidth;
 use crate::rope::Rope;
@@ -547,6 +547,13 @@ proptest! {
             // Empty where the line keeps its indentation, past the reach.
             let stops = yaml_stops(&rope, Settings::default(), row, &mut Budget::new());
             prop_assert!(stops.last().is_none_or(|&last| last == 0));
+            // Python's, the deepest first.
+            let places = python_places(&rope, Settings::default(), &[row], &mut Budget::new());
+            if let Some(Some(places)) = places.first() {
+                prop_assert!(!places.stops.is_empty());
+                prop_assert!(places.stops.is_sorted_by(|a, b| a > b));
+                prop_assert_eq!(places.levels.last(), Some(&0));
+            }
         }
     }
 

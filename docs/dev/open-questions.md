@@ -397,8 +397,8 @@ item notes when it must be settled.
   Bash ([ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)), Emacs Lisp and Lua
   ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)), Dart
   ([ADR 0343](adr/0343-dart-and-flutter.md)), Swift ([ADR 0346](adr/0346-swift.md)) and Python
-  ([ADR 0347](adr/0347-python.md)): LaTeX has a mode and no grammar. It, Swift and Python keep the
-  line before's indentation, Swift until step 5 of ADR 0346, Python until step 4 of ADR 0347.
+  ([ADR 0347](adr/0347-python.md)): LaTeX has a mode and no grammar, and
+  keeps the line before's indentation.
 - Indentation rules for Emacs Lisp and Lua (ADR 0228, step 8): both keep the line before's
   indentation for now, two spaces a level. Lisp's would follow Emacs's `lisp-indent-function`
   and the forms' `indent` declarations.
@@ -410,7 +410,7 @@ item notes when it must be settled.
 - After ADR 0192 and ADR 0215's indentation rules for Ruby, C, C++ and Bash: range
   formatting; Ruby's `def … end` as one sexp; a configured table of file
   names to modes, for a C header.
-- After ADR 0164's indentation: rules for LaTeX and Swift; `style` attributes and Markdown's raw
+- After ADR 0164's indentation: rules for LaTeX; `style` attributes and Markdown's raw
   HTML as CSS and HTML; the layouts Prettier writes that the rules do not know (a long condition
   broken inside `if (`, a JSX attribute on the tag's line with the rest under it); a `/` after
   `)` that starts a regular expression; a TSX generic written `<T>` rather than `<T,>`

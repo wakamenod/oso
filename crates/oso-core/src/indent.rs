@@ -10,9 +10,9 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart and Swift, a level more after
-//! an opener and one less before a closer, ADR 0164, ADR 0215, ADR 0343 and ADR 0346), and an
-//! existing line keeps its own.
+//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart, Swift and Python, a level more
+//! after an opener and one less before a closer, ADR 0164, ADR 0215, ADR 0343, ADR 0346 and ADR
+//! 0347), and an existing line keeps its own.
 
 mod bash;
 mod c;
@@ -24,6 +24,7 @@ mod org;
 mod org_src;
 mod origin;
 mod pass;
+mod python;
 mod ruby;
 mod rust;
 mod swift;
@@ -321,6 +322,24 @@ pub fn swift(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budge
     pass::answers::<swift::Swift>(rope, settings, lines, budget)
 }
 
+/// The answers of Python's rules for `lines`, as [`rust`] (ADR 0347): a new line goes where the
+/// statement before it leaves it, and an existing one moves only if it goes on with a statement,
+/// as the indentation of one that starts a statement is what the program means.
+pub fn python(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<python::Python>(rope, settings, lines, budget)
+}
+
+/// The columns each of `rows`, ascending, of a Python buffer could take, in one pass; none
+/// inside a string, or past the budget.
+pub(crate) fn python_places(
+    rope: &Rope,
+    settings: Settings,
+    rows: &[usize],
+    budget: &mut Budget,
+) -> Vec<Option<PythonPlaces>> {
+    python::places(rope, settings, rows, budget)
+}
+
 /// The answers of Org's rules for `lines` (ADR 0228): the column Org's `org-indent-line`
 /// gives each line from the elements around it, with `org-adapt-indentation` nil; headings,
 /// an item's first line and a src block's code keep theirs. Each section asked about is read
@@ -401,6 +420,8 @@ mod fixed_point;
 #[cfg(test)]
 mod nesting_tests;
 #[cfg(test)]
+mod python_tests;
+#[cfg(test)]
 mod ruby_tests;
 #[cfg(test)]
 mod rust_tests;
@@ -408,6 +429,9 @@ pub(crate) use bash::starts_with_closing_word as bash_starts_with_closing_word;
 pub(crate) use nesting::{is_void, tag_name_of};
 pub(crate) use org_src::{CodeLine, Native, code_line, region_blocks};
 pub(crate) use pass::MAX_COLUMN;
+pub(crate) use python::{
+    Places as PythonPlaces, may_start_with_clause as python_may_start_with_clause,
+};
 #[cfg(test)]
 pub(crate) use ruby::ENDS_SCAN_READ as ruby_ends_scan_read;
 pub(crate) use ruby::ends as ruby_ends;

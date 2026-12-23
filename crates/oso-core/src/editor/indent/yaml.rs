@@ -36,20 +36,25 @@ impl Editor {
         for row in rows {
             let stops = indent::yaml_stops(rope, settings, row, &mut budget);
             let now = leading(rope, rope.line_start(row), settings.tab_width()).1;
-            let column = match stops.iter().position(|&stop| stop == now) {
-                Some(at) => stops[(at + 1) % stops.len()],
-                None => match stops.first() {
-                    Some(&first) => first,
-                    None => continue,
-                },
-            };
-            columns.push((row, column));
+            if let Some(column) = next_stop(&stops, now) {
+                columns.push((row, column));
+            }
         }
         self.set_columns(&columns)?;
         let cycled: Vec<usize> = columns.into_iter().map(|(row, _)| row).collect();
         self.cursors_past_indentation(&cycled);
         Ok(())
     }
+}
+
+/// Where `TAB` takes a line at column `now` among `stops`: to the next one, round to the first,
+/// or from none of them to the first.
+pub(super) fn next_stop(stops: &[usize], now: usize) -> Option<usize> {
+    let after = match stops.iter().position(|&stop| stop == now) {
+        Some(at) => (at + 1) % stops.len(),
+        None => 0,
+    };
+    stops.get(after).copied()
 }
 
 #[cfg(test)]

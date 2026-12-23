@@ -5145,6 +5145,8 @@ pub fn oso_core::editor::Editor::take_trim_jobs(&mut self) -> alloc::vec::Vec<os
 pub fn oso_core::editor::Editor::trim_failed(&mut self, oso_core::editor::TrimId)
 pub fn oso_core::editor::Editor::trim_reported(&mut self, oso_core::editor::TrimReport) -> core::option::Option<oso_core::editor::TrimOutcome>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::deletes_to_level(&self) -> alloc::vec::Vec<core::option::Option<(core::ops::range::Range<usize>, alloc::string::String)>>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::diagnostic_at_point(&self) -> core::option::Option<alloc::string::String>
 pub fn oso_core::editor::Editor::request_server(&mut self, oso_core::editor::ServerRequest)
 pub fn oso_core::editor::Editor::server_log<'a>(&mut self, &str, impl core::iter::traits::collect::IntoIterator<Item = &'a str>, usize)
@@ -7128,6 +7130,7 @@ pub fn oso_core::indent::json(&oso_core::rope::Rope, oso_core::indent::Settings,
 pub fn oso_core::indent::markdown(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::markdown_stops(&oso_core::rope::Rope, oso_core::indent::Settings, usize, &mut oso_core::indent::Budget) -> alloc::vec::Vec<usize>
 pub fn oso_core::indent::org(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
+pub fn oso_core::indent::python(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::ruby(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::rust(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
 pub fn oso_core::indent::swift(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>
