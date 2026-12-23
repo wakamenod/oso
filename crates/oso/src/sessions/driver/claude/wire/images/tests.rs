@@ -9,12 +9,10 @@ use std::sync::Arc;
 use oso_platform::clipboard::ImageKind;
 use serde_json::{Value, json};
 
-use super::{
-    Image, MAX_ID, MAX_IMAGE, MAX_IMAGES, Source, encoded_len, file_name, image, images,
-    is_kept_name,
-};
+use super::{Image, MAX_IMAGE, MAX_IMAGES, Source, encoded_len, file_name, image, images};
 use crate::carry::base64::base64;
 use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::event::images::MAX_ID;
 
 /// An `image` block of `media_type` holding `bytes`.
 fn block(media_type: &str, bytes: &[u8]) -> Value {
@@ -109,26 +107,6 @@ fn past_the_most_a_message_reads_the_others_are_counted() {
     assert_eq!(found.len(), MAX_IMAGES + 6);
     let last = found.read.last().unwrap();
     assert_eq!(last.name, Some(format!("id-{}.png", MAX_IMAGES - 1)));
-}
-
-#[test]
-fn only_names_file_name_makes_are_kept_names() {
-    for name in ["toolu_1-0.png", "a-12.jpg", "x_y-3.webp", "m-0.gif"] {
-        assert!(is_kept_name(name), "{name}");
-    }
-    for name in [
-        "a-0.tiff",
-        "a-0",
-        "a-.png",
-        "-0.png",
-        "a-x.png",
-        "../a-0.png",
-        "a/b-0.png",
-        ".png",
-        "a-0.png/",
-    ] {
-        assert!(!is_kept_name(name), "{name}");
-    }
 }
 
 #[test]

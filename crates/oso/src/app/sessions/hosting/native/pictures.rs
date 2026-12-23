@@ -28,9 +28,9 @@ use oso_core::editor::NativeAction;
 
 use super::drawing::draw;
 use crate::app::App;
-use crate::sessions::driver::claude::wire::images::{Image, Source, Why, take_bytes};
 use crate::sessions::driver::claude::wire::transcript::Said;
 use crate::sessions::driver::claude::wire::{Event, User};
+use crate::sessions::driver::event::images::{Image, Source, Why, take_bytes};
 use crate::sessions::images;
 use crate::sessions::native::point;
 use crate::sessions::native::render::{PictureLine, picture_at, picture_name, read_name};

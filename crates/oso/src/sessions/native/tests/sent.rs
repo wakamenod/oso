@@ -12,8 +12,9 @@ use serde_json::json;
 
 use super::pictures::{ended, png, reply, result, said};
 use super::{call, read, shown};
-use crate::sessions::driver::claude::wire::images::{Image, Images, SentFrom, Source, Why};
-use crate::sessions::driver::claude::wire::tools::{MAX_SENT, Sent, decode};
+use crate::sessions::driver::claude::wire::tools::decode;
+use crate::sessions::driver::event::call::{MAX_SENT, Sent};
+use crate::sessions::driver::event::images::{Image, Images, SentFrom, Source, Why};
 use crate::sessions::native::render::{PictureLine, render};
 use crate::sessions::native::rows::{Kind, RowChange, Rows, ToolState};
 

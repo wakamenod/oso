@@ -11,43 +11,7 @@
 use serde_json::{Map, Value};
 
 use super::{capped, string};
-
-/// The most items of a list kept.
-pub const MAX_ITEMS: usize = 100;
-/// The most of an item's text kept, in bytes.
-pub const MAX_ITEM: usize = 256;
-
-/// What a `TaskUpdate` call asks to change: the task, and its new subject, if it gives one.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Update {
-    pub task: String,
-    pub subject: Option<String>,
-}
-
-/// What a to-do tool gave back.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Done {
-    /// `TaskCreate`: `{task: {id, subject}}`.
-    Created { id: String, subject: String },
-    /// `TaskUpdate`: `{success, taskId, updatedFields, statusChange: {from, to}}`; a task
-    /// deleted says `deleted` in both.
-    Updated {
-        id: String,
-        /// Its subject was one of the fields changed.
-        subject: bool,
-        /// The status it went to, if it changed.
-        to: Option<String>,
-    },
-    /// `TodoWrite`: `{oldTodos, newTodos}`, the whole list as it is now.
-    Written(Vec<Written>),
-}
-
-/// An item of a `TodoWrite`'s list.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Written {
-    pub content: String,
-    pub status: String,
-}
+use crate::sessions::driver::event::call::{Done, MAX_ITEM, MAX_ITEMS, Update, Written};
 
 /// What a `TaskUpdate` call's `input` asks.
 pub fn update(input: Option<&Value>) -> Option<Update> {

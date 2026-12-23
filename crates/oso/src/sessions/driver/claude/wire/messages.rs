@@ -7,11 +7,9 @@ use serde_json::{Map, Value};
 
 use super::images::images;
 use super::tools::decode;
-use super::{
-    Hunk, MAX_DIFF_BYTES, MAX_DIFF_LINES, RateLimit, ToolResult, TurnResult, User, capped, name,
-    string, text,
-};
+use super::{RateLimit, TurnResult, User, capped, name, string, text};
 use crate::carry::host_blob::MAX_RESULT;
+use crate::sessions::driver::event::call::{Hunk, MAX_DIFF_BYTES, MAX_DIFF_LINES, ToolResult};
 use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, Partial};
 
 pub(super) fn partial(object: &Map<String, Value>) -> Option<Partial> {

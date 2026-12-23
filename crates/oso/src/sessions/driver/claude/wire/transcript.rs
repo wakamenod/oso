@@ -30,11 +30,11 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value};
 
-use super::images::Images;
 use super::messages::{assistant, user};
 use super::peer::{self, Peer};
 use super::{User, string};
 use crate::sessions::driver::event::Message;
+use crate::sessions::driver::event::images::Images;
 use crate::sessions::history::scan::fields;
 use crate::sessions::transcripts::MAX_CWD;
 

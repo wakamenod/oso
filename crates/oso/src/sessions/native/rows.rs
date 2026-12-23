@@ -45,8 +45,9 @@ use self::ends::Ends;
 use super::ending::{Ended, Spent};
 use super::render::first_line;
 use super::shown::{self, LineStart};
-use crate::sessions::driver::claude::wire::images::Images;
-use crate::sessions::driver::claude::wire::{Event, Task, ToolInput, ToolResult, TurnResult};
+use crate::sessions::driver::claude::wire::{Event, Task, TurnResult};
+use crate::sessions::driver::event::call::{Refused, ToolInput, ToolResult};
+use crate::sessions::driver::event::images::Images;
 use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, Partial};
 
 mod calls;
@@ -309,10 +310,10 @@ impl Rows {
             Event::Partial(partial) => self.partial(partial).into_iter().collect(),
             Event::Message(message) => self.assistant(message),
             Event::User(message) => self.user(message),
-            Event::Denied {
+            Event::Denied(Refused {
                 tool_use_id,
                 message,
-            } => self
+            }) => self
                 .update_call(&tool_use_id, |tool| tool.state = ToolState::Denied(message))
                 .into_iter()
                 .collect(),

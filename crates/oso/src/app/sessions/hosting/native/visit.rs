@@ -38,7 +38,7 @@ use oso_core::window::WindowId;
 use crate::app::opener::address::{Asked, MAX_SHOWN, Others};
 use crate::app::{App, UserEvent};
 use crate::git::printable;
-use crate::sessions::driver::claude::wire::images::Why;
+use crate::sessions::driver::event::images::Why;
 use crate::sessions::native::links::{self, Found};
 use crate::sessions::native::rows::{Kind, Row};
 use crate::sessions::worker::SessionKey;

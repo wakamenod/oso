@@ -7,7 +7,7 @@
 //!
 //! - Only what the tools gave back counts: a call's result, matched with its call by id, that
 //!   is no error. A subagent's calls are not the session's list.
-//! - At most [`MAX_ITEMS`] items, each text cut to `wire::todo`'s 256 bytes as read; a task
+//! - At most [`MAX_ITEMS`] items, each text cut to `event::call`'s 256 bytes as read; a task
 //!   past the limit is not kept.
 //! - The strip shows while any item is not completed, and once all are, until the turn ends:
 //!   then the list goes. Nothing is read of the CLI's own task files: a session resumed shows
@@ -24,10 +24,10 @@ use oso_core::minibuffer::{cells_of, cut_to};
 
 use super::render::Face;
 use crate::sessions::driver::claude::wire::Event;
-use crate::sessions::driver::claude::wire::todo::{Done, Update, Written};
 use crate::sessions::driver::event::Block;
+use crate::sessions::driver::event::call::{Done, Update, Written};
 
-pub use crate::sessions::driver::claude::wire::todo::MAX_ITEMS;
+pub use crate::sessions::driver::event::call::MAX_ITEMS;
 
 /// The most rows the strip opens to, its head among them (ADR 0170's strip).
 pub const OPEN_ROWS: usize = 6;

@@ -328,7 +328,7 @@ pub fn target(tool: &Tool, directory: &Path) -> String {
             (None, path) => path.unwrap_or_default(),
         },
         "Agent" | "Task" => {
-            let kind = input.kind.as_deref().unwrap_or("agent");
+            let kind = input.agent.as_deref().unwrap_or("agent");
             text.map_or_else(|| kind.to_owned(), |text| format!("{kind} · {text}"))
         }
         "AskUserQuestion" => {
