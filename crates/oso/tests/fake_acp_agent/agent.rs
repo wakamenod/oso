@@ -1,0 +1,71 @@
+//! oso's fake ACP agent, for tests only (ADR 0341, step 5): it speaks the Agent Client Protocol's
+//! JSON-RPC on its standard streams, a message a line, as `opencode acp` does, and does what its
+//! script says, misbehaviour included. It has no model, reaches no network, starts no process and
+//! writes no file. A binary of dev builds only, so it never ships (`just release-safety`). Not
+//! `main.rs`, so that cargo does not take its directory for a test.
+//!
+//! Must not depend on: oso's reader of the protocol; its lines are written by the script, so a
+//! test of the reader can check the reader.
+//!
+//! Run as `fake-acp-agent SCRIPT.json acp`, exactly; anything else, or a script it cannot read,
+//! ends it with 64. The end of its input ends it with 0, and a line that is not JSON, or a broken
+//! stream, with 2.
+
+mod script;
+
+use std::io::{self, BufRead, Write};
+use std::process::ExitCode;
+use std::time::Duration;
+
+use script::{Action, Script};
+
+fn main() -> ExitCode {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let [path, command] = &args[..] else {
+        return ExitCode::from(64);
+    };
+    let script = std::fs::read_to_string(path).map_err(|error| error.to_string());
+    let mut script = match script.and_then(|text| Script::parse(&text)) {
+        Ok(script) if command == "acp" => script,
+        Ok(_) => return ExitCode::from(64),
+        Err(why) => {
+            let _ = writeln!(io::stderr(), "fake-acp-agent: {why}");
+            return ExitCode::from(64);
+        }
+    };
+    if let Some(code) = perform(&script.start()) {
+        return code;
+    }
+    for line in io::stdin().lock().split(b'\n') {
+        let message = line
+            .ok()
+            .and_then(|line| serde_json::from_slice(&line).ok());
+        let Some(message) = message else {
+            return ExitCode::from(2);
+        };
+        if let Some(code) = perform(&script.answer(&message)) {
+            return code;
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+/// Carries out `actions`, and gives the code to end with if one ends the agent or a write fails.
+fn perform(actions: &[Action]) -> Option<ExitCode> {
+    let (mut out, mut err) = (io::stdout().lock(), io::stderr().lock());
+    for action in actions {
+        let written = match action {
+            Action::Out(bytes) => out.write_all(bytes).and_then(|()| out.flush()),
+            Action::Err(bytes) => err.write_all(bytes).and_then(|()| err.flush()),
+            Action::Sleep(ms) => {
+                std::thread::sleep(Duration::from_millis(*ms));
+                Ok(())
+            }
+            Action::Exit(code) => return Some(ExitCode::from(*code)),
+        };
+        if written.is_err() {
+            return Some(ExitCode::from(2));
+        }
+    }
+    None
+}
