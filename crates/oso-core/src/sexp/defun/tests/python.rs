@@ -52,32 +52,6 @@ fn a_python_defun_ends_by_its_indentation() {
 }
 
 #[test]
-fn a_python_string_over_lines_ends_nothing_where_highlights_say() {
-    let string = "\"\"\"B (\nc\n\"\"\"";
-    let case = format!("def a():\n    |{string}\n    d()\ne()\n");
-    let text = case.replacen('|', "", 1);
-    let parts = highlights(
-        &text,
-        &[(text.find(string).unwrap(), string, Highlight::String)],
-    );
-    assert_eq!(
-        go_in(Table::Python, &case, Some(&parts), END, 1),
-        format!("def a():\n    {string}\n    d()\n|e()\n")
-    );
-    // A string that starts its line starts a statement.
-    let case = "def a():\n    |b()\n\"c\"\n";
-    let text = case.replacen('|', "", 1);
-    let parts = highlights(
-        &text,
-        &[(text.find("\"c\"").unwrap(), "\"c\"", Highlight::String)],
-    );
-    assert_eq!(
-        go_in(Table::Python, case, Some(&parts), END, 1),
-        "def a():\n    b()\n|\"c\"\n"
-    );
-}
-
-#[test]
 fn bounds_take_in_pythons_decorators_just_above() {
     assert_eq!(
         bounds(
@@ -91,7 +65,7 @@ fn bounds_take_in_pythons_decorators_just_above() {
 /// What the lines alone cannot tell in Python, until the definitions query does (ADR 0347).
 #[test]
 fn pythons_lines_alone_miss_what_spans_them() {
-    // With no highlights, a docstring's line at the margin ends the defun.
+    // A docstring's line at the margin ends the defun.
     assert_eq!(
         go(
             Table::Python,
@@ -101,9 +75,22 @@ fn pythons_lines_alone_miss_what_spans_them() {
         ),
         "def a():\n    \"\"\"B\n|c\n\"\"\"\n    d()\n"
     );
-    // A decorator over several lines is not taken in.
+}
+
+/// One over several lines too, which ends with a bracket; a body that does is not one.
+#[test]
+fn bounds_take_in_pythons_decorators_over_lines() {
+    let bounds = |case| bounds(Table::Python, case);
     assert_eq!(
-        bounds(Table::Python, "@a(\n    b=1,\n)\ndef c():\n    |d()\n"),
-        "@a(\n    b=1,\n)\n[def c():\n    d()\n]"
+        bounds("b = 1\n# One.\n@c\n@d(\n    e=1,\n)\n@f(g,\n   h=(2))\ndef i():\n    |j()\n"),
+        "b = 1\n[# One.\n@c\n@d(\n    e=1,\n)\n@f(g,\n   h=(2))\ndef i():\n    j()\n]"
+    );
+    assert_eq!(
+        bounds("@a\ndef b():\n    c()\ndef d():\n    |e()\n"),
+        "@a\ndef b():\n    c()\n[def d():\n    e()\n]"
+    );
+    assert_eq!(
+        bounds("b = c(\n    1,\n)\ndef d():\n    |e()\n"),
+        "b = c(\n    1,\n)\n[def d():\n    e()\n]"
     );
 }

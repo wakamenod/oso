@@ -240,7 +240,8 @@ fn the_fence_lines_open_their_block_too() {
 #[test]
 fn the_info_strings_first_word_names_the_mode() {
     for (info, mode, name) in [
-        ("{.python}", Mode::Fundamental, "[python]"),
+        ("{.python}", Mode::Python, "[python]"),
+        ("{.perl}", Mode::Fundamental, "[perl]"),
         ("rust,ignore", Mode::Rust, "[rust]"),
         (" { .toml }", Mode::Toml, "[toml]"),
         ("RUST title=\"x\"", Mode::Rust, "[RUST]"),

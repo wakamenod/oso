@@ -53,6 +53,7 @@ const ELISP: &str = include_str!("../queries/elisp/highlights.scm");
 const LUA: &str = include_str!("../queries/lua/highlights.scm");
 const DART: &str = include_str!("../queries/dart/highlights.scm");
 const SWIFT: &str = include_str!("../queries/swift/highlights.scm");
+const PYTHON: &str = include_str!("../queries/python/highlights.scm");
 
 /// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own
 /// injection query does: the inline grammar's text, and fenced code blocks, whose info string
@@ -85,6 +86,7 @@ const ELISP_DEFINITIONS: &str = include_str!("../queries/elisp/definitions.scm")
 const LUA_DEFINITIONS: &str = include_str!("../queries/lua/definitions.scm");
 const DART_DEFINITIONS: &str = include_str!("../queries/dart/definitions.scm");
 const SWIFT_DEFINITIONS: &str = include_str!("../queries/swift/definitions.scm");
+const PYTHON_DEFINITIONS: &str = include_str!("../queries/python/definitions.scm");
 
 /// A query once compiled, with the class each of its captures names; or the note that it
 /// could not be.
@@ -135,11 +137,12 @@ pub(crate) enum Defined {
     Lua,
     Dart,
     Swift,
+    Python,
 }
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 13] = [
+    const ALL: [Self; 14] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
@@ -153,6 +156,7 @@ impl Defined {
         Self::Lua,
         Self::Dart,
         Self::Swift,
+        Self::Python,
     ];
 
     /// The one `language` is, if a query finds its defuns.
@@ -171,6 +175,7 @@ impl Defined {
             Language::Lua => Some(Self::Lua),
             Language::Dart => Some(Self::Dart),
             Language::Swift => Some(Self::Swift),
+            Language::Python => Some(Self::Python),
             Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
@@ -220,6 +225,7 @@ impl Host {
             | Language::Lua
             | Language::Dart
             | Language::Swift
+            | Language::Python
             | Language::Org
             | Language::Diff => None,
         }
@@ -357,6 +363,8 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Definitions(Defined::Dart) => 32,
         Kind::Highlights(Language::Swift) => 33,
         Kind::Definitions(Defined::Swift) => 34,
+        Kind::Highlights(Language::Python) => 35,
+        Kind::Definitions(Defined::Python) => 36,
         Kind::Highlights(Language::Org | Language::Diff) => return None,
     })
 }
@@ -399,6 +407,8 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Dart) => (Language::Dart, DART_DEFINITIONS),
         Kind::Highlights(Language::Swift) => (Language::Swift, SWIFT),
         Kind::Definitions(Defined::Swift) => (Language::Swift, SWIFT_DEFINITIONS),
+        Kind::Highlights(Language::Python) => (Language::Python, PYTHON),
+        Kind::Definitions(Defined::Python) => (Language::Python, PYTHON_DEFINITIONS),
         Kind::Highlights(Language::Org | Language::Diff) => return None,
     };
     Some((language.grammar()?, text))

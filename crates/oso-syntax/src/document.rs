@@ -452,6 +452,7 @@ impl Document {
             | Language::Lua
             | Language::Dart
             | Language::Swift
+            | Language::Python
             | Language::Org
             | Language::Diff => MAX_BYTES,
         }
@@ -546,6 +547,8 @@ mod highlight_tests;
 mod lisp_lua_tests;
 #[cfg(test)]
 mod properties;
+#[cfg(test)]
+mod python_tests;
 #[cfg(test)]
 mod ruby_tests;
 #[cfg(test)]

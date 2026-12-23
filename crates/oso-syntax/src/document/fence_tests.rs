@@ -173,7 +173,7 @@ fn a_fences_delimiters_and_info_string_are_markup() {
 fn other_fences_and_indented_code_stay_plain() {
     for text in [
         "```\nfn f() {}\n```\n",
-        "```python\nfn f() {}\n```\n",
+        "```pycon\nfn f() {}\n```\n",
         "```{.rust}\nfn f() {}\n```\n",
         "```markdown\nfn f() {}\n```\n",
         "```rustacean\nfn f() {}\n```\n",

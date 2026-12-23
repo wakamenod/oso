@@ -45,7 +45,7 @@ fn plain(text: &str, part: &str) -> bool {
 
 /// Each word Org names a language oso parses by, with a body and a run of it its grammar
 /// paints.
-const WORDS: [(&str, &str, &str, Highlight); 24] = [
+const WORDS: [(&str, &str, &str, Highlight); 27] = [
     ("emacs-lisp", "(defun f () nil)\n", "defun", Keyword),
     ("elisp", "(defun f () nil)\n", "defun", Keyword),
     ("sh", "echo a # c\n", "# c", Comment),
@@ -57,6 +57,9 @@ const WORDS: [(&str, &str, &str, Highlight); 24] = [
     ("lua", "local x = 1 -- c\n", "-- c", Comment),
     ("dart", "var a = 1; // c\n", "// c", Comment),
     ("swift", "let a = 1 // c\n", "// c", Comment),
+    ("python", "a = 1  # c\n", "# c", Comment),
+    ("py", "a = 1  # c\n", "# c", Comment),
+    ("python3", "a = 1  # c\n", "# c", Comment),
     ("js", "let a = 1; // c\n", "// c", Comment),
     ("javascript", "let a = 1; // c\n", "// c", Comment),
     ("ts", "type E = number;\n", "E", Type),
@@ -111,7 +114,7 @@ fn other_words_and_no_word_stay_plain() {
     for word in [
         "",
         "markdown",
-        "python",
+        "pycon",
         "lisp",
         "rs",
         "golang",

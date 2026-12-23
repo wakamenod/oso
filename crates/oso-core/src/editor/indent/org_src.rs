@@ -40,6 +40,7 @@ pub(in crate::editor) fn src_mode(word: Option<&str>) -> Mode {
         "lua" => Mode::Lua,
         "dart" => Mode::Dart,
         "swift" => Mode::Swift,
+        "python" | "py" | "python3" => Mode::Python,
         "js" | "javascript" => Mode::JavaScript,
         "ts" | "typescript" => Mode::TypeScript,
         "tsx" => Mode::Tsx,

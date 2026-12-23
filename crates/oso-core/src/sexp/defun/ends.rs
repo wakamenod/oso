@@ -7,9 +7,9 @@
 use super::lines::{LineAt, LinesAhead};
 use super::{ByLines, Found, indent, line_after};
 use crate::motion::WalkBudget;
+use crate::sexp::ScanError;
 use crate::sexp::heads::Ends;
 use crate::sexp::read::{self, Ahead};
-use crate::sexp::{Kind, ScanError};
 
 impl ByLines<'_> {
     /// Where the defun of `found` ends.
@@ -137,9 +137,10 @@ impl ByLines<'_> {
     }
 
     /// The end of a block told by its indentation: past its last line that is not blank, before
-    /// the first line that starts a statement no deeper than its head. A line in a bracket, in a
-    /// string from a line before, or after one that ends with a backslash starts none, nor does
-    /// a comment, which is the block's only when it is deeper than the head.
+    /// the first line that starts a statement no deeper than its head. A line in a bracket or
+    /// after one that ends with a backslash starts none, nor does a comment, which is the
+    /// block's only when it is deeper than the head. A string over lines is not seen, as each of
+    /// its lines is a run of its own: the definitions query knows better.
     fn end_of_indented(
         &mut self,
         found: &Found,
@@ -151,15 +152,9 @@ impl ByLines<'_> {
         let mut goes_on = true;
         while let Some(line) = lines.next(budget)? {
             let blanks = indent(lines.text());
-            let mut deeper = depth > 0 || goes_on || blanks > found.head.indent;
-            if !line.blank && !deeper {
-                // A string from a line before goes on here.
-                let around = read::around(&syntax, line.start + blanks, budget)?;
-                deeper =
-                    around.is_some_and(|(run, kind)| kind == Kind::Str && run.start < line.start);
-                if !deeper && lines.text().get(blanks) != Some(&b'#') {
-                    break;
-                }
+            let deeper = depth > 0 || goes_on || blanks > found.head.indent;
+            if !line.blank && !deeper && lines.text().get(blanks) != Some(&b'#') {
+                break;
             }
             if !line.blank && deeper {
                 kept = line.end;
@@ -178,15 +173,9 @@ impl ByLines<'_> {
         budget: &mut WalkBudget,
     ) -> Result<(usize, bool), ScanError> {
         let syntax = self.syntax;
-        // Past a string from a line before, whose reader would end with it.
-        let from =
-            read::around(&syntax, line.start, budget)?.map_or(line.start, |(run, _)| run.end);
-        if from >= line.end {
-            return Ok((depth, false));
-        }
         // Where a backslash just read ends: a comment's is not code, so it joins nothing.
         let mut backslash = None;
-        let mut reader = Ahead::new(&syntax, from, budget)?;
+        let mut reader = Ahead::new(&syntax, line.start, budget)?;
         while let Some((at, c)) = reader.code_char()? {
             if at >= line.end {
                 break;

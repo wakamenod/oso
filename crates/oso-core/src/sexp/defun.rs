@@ -7,12 +7,14 @@
 //! - A head holds the heads of a greater level that follow it while it lasts: nested items
 //!   are found by indentation, a Markdown section's by its level.
 //! - A defun's bounds are whole lines, from the comment just above it (and in Rust its
-//!   attributes, in Dart its annotations, in Swift its attributes) to the start of the line after its end.
+//!   attributes, in Dart its annotations, in Swift its attributes,
+//!   in Python its decorators) to the start of the line after its end.
 //! - What the commands ask goes through [`Find`]: the worker's ranges answer where the buffer
 //!   has them (step 7, `ranges`), and the lines elsewhere.
 //! - Each reads within its command's budget; past it, the motion stops at the last defun it
 //!   found whole.
 
+mod above;
 mod ends;
 mod finder;
 mod lines;
@@ -24,7 +26,7 @@ use finder::finder;
 use lines::{LineAt, LinesAhead, LinesBehind};
 
 use super::heads::{self, Ends, Head};
-use super::{Kind, ScanError, Syntax, Table, charge, lex};
+use super::{ScanError, Syntax, Table, charge};
 use crate::display_map::{DisplaySnapshot, TabPoint};
 use crate::motion::{self, Edge, SEEK_COST, WalkBudget};
 use crate::selection::Selection;
@@ -302,81 +304,6 @@ impl<'a> ByLines<'a> {
         }
         self.json_indent = Some(found);
         Ok(found)
-    }
-
-    /// Whether a line goes with the head below it: a comment alone, in Rust an attribute, or in
-    /// Dart an annotation or in Swift an attribute with no declaration after it.
-    fn is_above(
-        &self,
-        line: LineAt,
-        text: &[u8],
-        budget: &mut WalkBudget,
-    ) -> Result<bool, ScanError> {
-        let table = self.syntax.table;
-        let blanks = indent(text);
-        if line.blank {
-            return Ok(false);
-        }
-        if table == Table::Rust && text[blanks..].starts_with(b"#[") {
-            return Ok(true);
-        }
-        if table == Table::Dart && text[blanks..].starts_with(b"@") {
-            return Ok(!matches!(line.last, Some(b';' | b'{' | b'}' | b',')));
-        }
-        if table == Table::Python && text[blanks..].starts_with(b"@") {
-            return Ok(true);
-        }
-        if table == Table::Swift && text[blanks..].starts_with(b"@") {
-            return Ok(heads::swift_attributes(text));
-        }
-        if let Some(highlights) = self.syntax.highlights {
-            charge(budget, SEEK_COST)?;
-            let at = line.start + blanks;
-            return Ok(highlights
-                .run_at(at)
-                .is_some_and(|(_, highlight)| highlight == Some(Highlight::Comment)));
-        }
-        if !lex::lexes(table) {
-            return Ok(false);
-        }
-        let mut runs = Vec::new();
-        lex::lex(table, text, 0, &mut runs);
-        Ok(runs
-            .iter()
-            .find(|(range, _)| range.contains(&blanks))
-            .is_some_and(|(_, kind)| *kind == Kind::Comment))
-    }
-
-    /// Where the lines that go with `found` start above it, but not above `floor`.
-    fn above(
-        &self,
-        found: &Found,
-        floor: usize,
-        budget: &mut WalkBudget,
-    ) -> Result<usize, ScanError> {
-        self.above_line(found.line, floor, budget)
-    }
-
-    /// Where the lines that go with the line that starts at `line` start above it, but not
-    /// above `floor`: comments alone, and in Rust and Swift attributes, in Dart annotations.
-    fn above_line(
-        &self,
-        line: usize,
-        floor: usize,
-        budget: &mut WalkBudget,
-    ) -> Result<usize, ScanError> {
-        let mut start = line;
-        let mut lines = LinesBehind::new(self.display(), line);
-        while start > floor {
-            let Some(line) = lines.next(budget)? else {
-                break;
-            };
-            if line.start < floor || !self.is_above(line, lines.text(), budget)? {
-                break;
-            }
-            start = line.start;
-        }
-        Ok(start)
     }
 
     /// The nearest head on the lines before `lines`' place, nearest first.

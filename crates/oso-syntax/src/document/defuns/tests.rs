@@ -473,6 +473,34 @@ fn a_swift_definition_starts_after_its_attributes() {
     );
 }
 
+/// Decorators are outside a definition's node, so it starts on the line its head is on.
+#[test]
+fn python_classes_methods_and_functions() {
+    let text = "@a\n@b(\n    c=1,\n)\nclass D(E):\n    x = 1\n    def f(self): pass\n    \
+                @g\n    async def h(\n        self,\n    ) -> int:\n        def i(): pass\n        \
+                return 1\n    class J: pass\n    if x:\n        def k(self): pass\n\
+                @l\ndef m():\n    pass\nn = lambda: 1\n";
+    let document = highlighted(Language::Python, text);
+    assert_eq!(
+        named(&document),
+        of(&[
+            (Type, "D"),
+            (Method, "f"),
+            (Method, "h"),
+            (Function, "i"),
+            (Type, "J"),
+            (Function, "k"),
+            (Function, "m"),
+        ])
+    );
+    let heads: Vec<String> = defuns(&document)
+        .into_iter()
+        .map(|(_, _, head)| head)
+        .collect();
+    assert_eq!(heads[0], "class D(E):\n");
+    assert_eq!(heads[2], "async def h(");
+}
+
 #[test]
 fn a_language_no_query_finds_defuns_in_has_none() {
     for (language, text) in [
