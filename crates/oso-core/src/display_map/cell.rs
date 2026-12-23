@@ -6,7 +6,7 @@
 //!
 //! - A cluster takes the East Asian Width of its text: 1 cell for half
 //!   width, 2 for full width, with emoji sequences counted as one 2-cell
-//!   glyph. Ambiguous-width characters take 1 cell.
+//!   glyph. Ambiguous-width characters take 1 cell, but enclosed ones, as `①`, 2 (ADR 0345).
 //! - Every other cluster takes at least 1 cell and at most 2, but for the
 //!   boxes below.
 //! - Control characters are shown as escapes, as in Emacs: caret notation in
@@ -30,7 +30,7 @@
 use std::num::NonZeroU32;
 
 use unicode_segmentation::GraphemeCursor;
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthChar;
 
 use crate::decode::{InvalidBytes, InvalidIter, REPLACEMENT};
 
@@ -116,7 +116,7 @@ pub fn classify(cluster: &str) -> (CellKind, usize) {
             return (CellKind::Invisible(c), cells);
         }
     }
-    (CellKind::Text, cluster.width().clamp(1, 2))
+    (CellKind::Text, text_cells(cluster))
 }
 
 /// Whether `c` is one of the controls that make text read in another order than it
@@ -228,6 +228,8 @@ fn stands_alone(c: char) -> bool {
 
 mod first;
 pub(crate) use first::first_display_cluster;
+mod width;
+use width::text_cells;
 
 /// What a character past a display cluster's limits is on the cell grid. ASCII
 /// stays text: it can only follow a prepended character, and it reads the same.

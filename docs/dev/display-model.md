@@ -170,7 +170,9 @@ The rules in detail ([ADR 0035](adr/0035-sumtree-rope-and-cell-grid.md)):
   UAX #29 always breaks between two such characters (GB999), so the clusters are
   the same.
   Emoji sequences take 2.
-- Ambiguous-width characters take 1 cell.
+- Ambiguous-width characters take 1 cell, but the enclosed numbers and letters U+2460 to U+24FF and
+  U+2776 to U+277F (`①`, `⑴`, `Ⓐ`, `❶`) take 2
+  ([ADR 0345](adr/0345-enclosed-numbers-and-letters-take-two-cells.md)).
 - Bidi controls and invisible characters (ZWSP, ZWNJ, tag characters,
   U+2028) are boxed code points such as `U+202E`, one cell per label
   character. One that would extend a cluster is split out, except inside

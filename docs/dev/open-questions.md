@@ -594,8 +594,9 @@ item notes when it must be settled.
   `git worktree list` on the git pool, and since [ADR
   0132](adr/0132-a-session-mode-for-hosted-sessions.md) a session's own buffer is in its project,
   so only a session with no buffer still lacks one.
-- An option for East Asian Ambiguous characters to take 2 cells
-  ([ADR 0035](adr/0035-sumtree-rope-and-cell-grid.md)). It needs the
+- An option for all East Asian Ambiguous characters to take 2 cells
+  ([ADR 0035](adr/0035-sumtree-rope-and-cell-grid.md)), as enclosed numbers and letters do
+  ([ADR 0345](adr/0345-enclosed-numbers-and-letters-take-two-cells.md)). It needs the
   `cjk` feature of `unicode-width`.
 
 - Dev control socket and agent channel on Windows: a named pipe restricted to the current
