@@ -26,6 +26,10 @@ fn a_full_width_character_counts_two_cells() {
         aligned("| 名前 | x |\n|-|-|\n| ab | y |"),
         "| 名前 | x   |\n| ---- | --- |\n| ab   | y   |",
     );
+    assert_eq!(
+        aligned("| ① a | x |\n|-|-|\n| abcd | y |"),
+        "| ① a | x   |\n| ---- | --- |\n| abcd | y   |",
+    );
     assert_eq!(width("日本語"), 6);
     assert_eq!(width("e\u{301}"), 1);
 }
