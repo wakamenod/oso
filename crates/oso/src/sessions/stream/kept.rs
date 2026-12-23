@@ -128,8 +128,8 @@ impl Kept {
                     self.asks.push_back((asked.request_id.clone(), text, seq));
                 }
             }
-            Event::User(user) if user.parent.is_none() && user.todo.is_some() => {
-                let [result] = &user.results[..] else {
+            Event::User { message, .. } if message.parent.is_none() && message.todo.is_some() => {
+                let [result] = &message.results[..] else {
                     return;
                 };
                 let answers = (self.call.as_ref()).is_some_and(|(id, _)| *id == result.tool_use_id);

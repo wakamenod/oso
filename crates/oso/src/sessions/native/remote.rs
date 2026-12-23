@@ -39,8 +39,9 @@ use crate::git::printable;
 use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::claude::wire::control::Request;
 use crate::sessions::driver::claude::wire::remote::{
-    Asked, Came, Connection, ConnectionState, Enabled, Lifecycle, Origin, RemoteId, Stage,
+    Asked, Connection, ConnectionState, Enabled, Lifecycle, Origin, RemoteId, Stage,
 };
+use crate::sessions::driver::event::incoming::Came;
 
 pub mod off;
 pub mod refusal;
@@ -367,14 +368,17 @@ impl Remote {
     }
 
     /// Notes what `event` says, and judges how a message came
-    /// ([`User::came`](crate::sessions::driver::claude::wire::User::came)). Whether the canary says so.
+    /// ([`Incoming::came`](crate::sessions::driver::event::incoming::Incoming::came)). Whether the
+    /// canary says so.
     pub fn event(&mut self, event: &mut Event) -> bool {
         match event {
             Event::Connection(connection) => return self.connection(connection),
             Event::Lifecycle(lifecycle) => self.lifecycle(lifecycle),
-            Event::User(user) if self.watched() && user.replay && user.parent.is_none() => {
-                let came = user.uuid.as_deref().is_some_and(|uuid| self.came(uuid));
-                user.came = match (user.origin, came) {
+            Event::User { message, origin }
+                if self.watched() && message.taken && message.parent.is_none() =>
+            {
+                let came = message.uuid.as_deref().is_some_and(|uuid| self.came(uuid));
+                message.came = match (*origin, came) {
                     (Origin::Unsaid, false) => Came::AsSaid,
                     (Origin::Human, _) | (Origin::Unsaid, true) => Came::Remote,
                     (Origin::Other, _) => Came::Elsewhere,

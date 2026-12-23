@@ -54,7 +54,7 @@ fn uuids(events: &[Event]) -> Vec<String> {
 fn a_replay_drops_what_the_transcript_drew() {
     let seen: HashSet<String> = ["u1", "a1"].map(str::to_owned).into();
     let mut wrote = Vec::new();
-    assert!(matches!(message("u1", "first"), Event::User(ref user) if user.replay));
+    assert!(matches!(message("u1", "first"), Event::User { ref message, .. } if message.taken));
     let mut events = vec![
         Event::Wrote("first".into()),
         message("u1", "first"),

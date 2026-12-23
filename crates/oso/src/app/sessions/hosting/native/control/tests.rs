@@ -12,8 +12,8 @@ use oso_core::editor::Editor;
 use super::super::Native;
 use super::super::markdown::tests::native;
 use super::{Follow, control_event};
-use crate::sessions::driver::claude::wire::remote::Came;
 use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::event::incoming::Came;
 use crate::sessions::native::control::Control;
 use crate::sessions::native::mode::ModeState;
 use crate::sessions::native::remote::{Phase, Remote};
@@ -55,7 +55,7 @@ fn the_canary_is_said_once_and_turns_nothing_on() {
     read(&mut native, &initialize(false));
     assert_eq!(read(&mut native, &initialize(true)).1, Vec::new());
     let (event, _) = read(&mut native, REMOTE);
-    assert!(matches!(event, Event::User(user) if user.came == Came::AsSaid));
+    assert!(matches!(event, Event::User { message, .. } if message.came == Came::AsSaid));
 }
 
 #[test]
@@ -82,11 +82,11 @@ fn an_answer_reaches_the_request_that_waits_and_a_message_is_marked() {
     assert_eq!(read(&mut native, CONNECTED).1, Vec::new());
     assert_eq!(native.remote.phase(), &Phase::On);
     let (event, _) = read(&mut native, REMOTE);
-    assert!(matches!(event, Event::User(user) if user.came == Came::Remote));
+    assert!(matches!(event, Event::User { message, .. } if message.came == Came::Remote));
     // A batch read as its control layer went is judged too.
     native.control = None;
     let (event, _) = read(&mut native, REMOTE);
-    assert!(matches!(event, Event::User(user) if user.came == Came::Remote));
+    assert!(matches!(event, Event::User { message, .. } if message.came == Came::Remote));
 }
 
 /// The app tells the mode whether it may be from elsewhere, as `initialize` and the stream say it.

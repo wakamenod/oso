@@ -448,7 +448,7 @@ fn a_patch_keeps_within_its_bounds() {
         "message": {"content": [{"type": "tool_result", "tool_use_id": "t", "content": ""}]},
         "tool_use_result": {"structuredPatch": hunks},
     });
-    let Event::User(user) = parse(line.to_string().as_bytes()) else {
+    let Event::User { message: user, .. } = parse(line.to_string().as_bytes()) else {
         panic!("not read")
     };
     assert!(user.results[0].patch.len() <= crate::sessions::driver::event::call::MAX_DIFF_LINES);
@@ -458,7 +458,11 @@ fn a_patch_keeps_within_its_bounds() {
         "message": {"content": [{"type": "tool_result", "tool_use_id": "t", "content": ""}]},
         "tool_use_result": {"structuredPatch": [{"lines": lines}]},
     });
-    let Event::User(user) = parse(line.to_string().as_bytes()) else {
+    let Event::User {
+        message: user,
+        origin,
+    } = parse(line.to_string().as_bytes())
+    else {
         panic!("not read")
     };
     let bytes: usize = user.results[0].patch[0].lines.iter().map(String::len).sum();
@@ -467,7 +471,10 @@ fn a_patch_keeps_within_its_bounds() {
     let mut rows = Rows::new(PathBuf::from("/w"));
     let input = serde_json::json!({"command": "x"});
     read(&mut rows, &call("m", "t", "Bash", &input));
-    rows.apply(Event::User(user));
+    rows.apply(Event::User {
+        message: user,
+        origin,
+    });
     let Kind::Tools(tools) = &rows.rows()[0].kind else {
         panic!("no call")
     };

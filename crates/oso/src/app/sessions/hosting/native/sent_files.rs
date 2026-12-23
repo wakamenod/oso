@@ -8,9 +8,10 @@
 //! the view helper reads the pictures.
 
 use crate::app::{App, UserEvent};
+use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::claude::wire::transcript::Said;
-use crate::sessions::driver::claude::wire::{Event, User};
 use crate::sessions::driver::event::images::{Images, Source, take_bytes};
+use crate::sessions::driver::event::incoming::Incoming;
 use crate::sessions::images;
 use crate::sessions::native::rows::ToolState;
 use crate::sessions::sent_files::Job;
@@ -19,7 +20,7 @@ use crate::sessions::worker::SessionKey;
 use super::drawing::draw;
 
 /// The ids of the results that are not errors among `users`' tool results.
-fn results<'a>(users: impl Iterator<Item = &'a User>) -> Vec<String> {
+fn results<'a>(users: impl Iterator<Item = &'a Incoming>) -> Vec<String> {
     (users.flat_map(|user| &user.results))
         .filter(|result| !result.error)
         .map(|result| result.tool_use_id.clone())
@@ -29,7 +30,7 @@ fn results<'a>(users: impl Iterator<Item = &'a User>) -> Vec<String> {
 /// The ids of the results that are not errors among those `events` bring.
 pub(super) fn of_events(events: &[Event]) -> Vec<String> {
     results(events.iter().filter_map(|event| match event {
-        Event::User(user) => Some(user),
+        Event::User { message, .. } => Some(message),
         _ => None,
     }))
 }

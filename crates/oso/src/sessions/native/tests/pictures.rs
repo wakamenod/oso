@@ -293,7 +293,10 @@ fn an_earlier_turn_read_from_its_transcript_shows_them_too() {
     else {
         panic!("a call");
     };
-    let Event::User(answered) = parse(result("toolu_1", &[png(b"mock")]).as_bytes()) else {
+    let Event::User {
+        message: answered, ..
+    } = parse(result("toolu_1", &[png(b"mock")]).as_bytes())
+    else {
         panic!("a result");
     };
     let Event::Message(replied) = parse(reply("m2", "A mockup.").as_bytes()) else {

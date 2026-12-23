@@ -176,10 +176,12 @@ impl Todo {
                 }
                 false
             }
-            Event::User(user) if user.parent.is_none() => match (&user.results[..], &user.todo) {
-                ([result], Some(done)) if !result.error => self.done(&result.tool_use_id, done),
-                _ => false,
-            },
+            Event::User { message, .. } if message.parent.is_none() => {
+                match (&message.results[..], &message.todo) {
+                    ([result], Some(done)) if !result.error => self.done(&result.tool_use_id, done),
+                    _ => false,
+                }
+            }
             // A turn's end: a list all done goes.
             Event::TurnEnded { .. } => {
                 self.calls.clear();

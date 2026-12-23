@@ -3,9 +3,10 @@
 //!
 //! Must not depend on: the app or a process.
 
-use super::{Asked, Came, ConnectionState, Enable, Enabled, Origin, Stage};
+use super::{Asked, ConnectionState, Enable, Enabled, Origin, Stage};
 use crate::sessions::driver::claude::wire::control::{self, Request};
 use crate::sessions::driver::claude::wire::{Event, MAX_NAME, parse};
+use crate::sessions::driver::event::incoming::Came;
 
 const RECORDED: &str = include_str!("../../../../native/fixtures/2.1.330/remote.jsonl");
 const UUID: &str = "00000000-0000-4000-8000-00000000000a";
@@ -61,7 +62,12 @@ fn the_recorded_lines_read() {
     }
     for (at, origin) in [(5, Origin::Unsaid), (8, Origin::Human)] {
         match recorded(at) {
-            Event::User(user) => assert_eq!((user.origin, user.came), (origin, Came::AsSaid)),
+            Event::User {
+                message,
+                origin: said,
+            } => {
+                assert_eq!((said, message.came), (origin, Came::AsSaid));
+            }
             other => panic!("{other:?}"),
         }
     }

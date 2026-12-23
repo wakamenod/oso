@@ -93,7 +93,7 @@ impl TurnWatch {
                 }
                 None
             }
-            Event::User(message) if message.parent.is_none() => {
+            Event::User { message, .. } if message.parent.is_none() => {
                 for result in &message.results {
                     let Some(at) =
                         (self.calls.iter()).position(|(id, _)| *id == result.tool_use_id)

@@ -114,7 +114,7 @@ fn a_tool_results_pictures_and_the_persons_are_read_from_their_lines() {
     let result = json!({"type": "user", "uuid": "u-1", "message": {"role": "user", "content": [
         {"type": "tool_result", "tool_use_id": "toolu_9", "content": [block("image/png", b"png")]}
     ]}});
-    let Event::User(user) = parse(result.to_string().as_bytes()) else {
+    let Event::User { message: user, .. } = parse(result.to_string().as_bytes()) else {
         panic!("a user line");
     };
     let [result] = user.results.as_slice() else {
@@ -126,7 +126,7 @@ fn a_tool_results_pictures_and_the_persons_are_read_from_their_lines() {
     let said = json!({"type": "user", "uuid": "u-2", "message": {"role": "user", "content": [
         {"type": "text", "text": "look"}, block("image/jpeg", b"jpg"), block("image/png", b"png")
     ]}});
-    let Event::User(user) = parse(said.to_string().as_bytes()) else {
+    let Event::User { message: user, .. } = parse(said.to_string().as_bytes()) else {
         panic!("a user line");
     };
     assert_eq!(user.text.as_deref(), Some("look"));

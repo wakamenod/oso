@@ -5,7 +5,7 @@
 //! Must not depend on: files, threads or the person's own transcripts.
 
 use super::*;
-use crate::sessions::driver::claude::wire::peer::Peer;
+use crate::sessions::driver::event::incoming::Peer;
 
 #[test]
 fn a_message_queued_from_another_session_is_found_by_its_replays_id() {

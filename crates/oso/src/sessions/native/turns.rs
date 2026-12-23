@@ -19,7 +19,9 @@ use crate::sessions::state::Target;
 /// What `event` says of the session's state, if anything.
 pub fn target(event: &Event) -> Option<Target> {
     match event {
-        Event::User(user) if user.replay && !user.synthetic && user.parent.is_none() => {
+        Event::User { message, .. }
+            if message.taken && !message.synthetic && message.parent.is_none() =>
+        {
             Some(Target::Working)
         }
         Event::Status {
