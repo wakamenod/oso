@@ -14,6 +14,7 @@ use super::note::NativeState;
 use super::widths::Widths;
 use super::{Native, composer, draw, has_brief, interrupting, markdown, status, todo};
 use crate::app::{App, UserEvent};
+use crate::sessions::driver::Driver;
 use crate::sessions::hosted::Run;
 use crate::sessions::native::choice::Choice;
 use crate::sessions::native::control::Control;
@@ -194,6 +195,7 @@ impl App {
             None => None,
         };
         let native = Native {
+            driver: Driver::Claude,
             buffer,
             rows,
             placed: Placed::default(),

@@ -29,6 +29,7 @@ use crate::app::App;
 use crate::commands::side_question::{
     SIDE_QUESTION_SESSION, SIDE_QUESTION_TEXT, SIDE_SESSIONS_LIST,
 };
+use crate::sessions::driver::features::Feature;
 use crate::sessions::native::side::drawn::{Drawn, draw};
 use crate::sessions::native::side::{Changed, Refusal, Typed, typed};
 use crate::sessions::worker::SessionKey;
@@ -82,7 +83,7 @@ impl App {
             .map(|(rank, buffer)| (buffer, rank))
             .collect();
         let mut running: Vec<(usize, SessionKey, String)> = (self.hosting.natives.map.iter())
-            .filter(|(_, native)| native.stream.is_some())
+            .filter(|(_, native)| native.stream.is_some() && native.has(Feature::SideQuestions))
             .filter_map(|(key, native)| {
                 let name = self.hosting.table.get(*key)?.name.clone();
                 let rank = rank.get(&native.buffer).copied().unwrap_or(usize::MAX);
@@ -134,6 +135,9 @@ impl App {
 
     /// Opens session `key`'s side questions, or with none, reads one.
     fn side_open(&mut self, key: SessionKey) {
+        if self.lacks(key, Feature::SideQuestions) {
+            return;
+        }
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return;
         };
@@ -155,6 +159,7 @@ impl App {
     pub(super) fn side_from_composer(&mut self, key: SessionKey, text: &str) -> bool {
         match typed(text) {
             None => return false,
+            Some(_) if self.lacks(key, Feature::SideQuestions) => {}
             Some(Typed::Bare) => match self.hosting.natives.map.get(&key) {
                 Some(native) if native.side.exchanges().len() > 0 => self.side_show(key),
                 Some(native) if native.side.waiting().is_some() => self.side_show(key),

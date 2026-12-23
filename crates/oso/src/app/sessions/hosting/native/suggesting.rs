@@ -17,6 +17,7 @@ use crate::app::App;
 use crate::app::sessions::empty_composer;
 use crate::sessions::driver::claude::wire::Own;
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::features::Feature;
 use crate::sessions::native::suggest;
 use crate::sessions::native::turns;
 use crate::sessions::send;
@@ -45,6 +46,9 @@ impl App {
     /// `C-c C-s`: native session `key`'s suggestion, escaped, at the end of its composer, with
     /// point after it, or why not.
     pub(super) fn suggestion_to_composer(&mut self, key: SessionKey) {
+        if self.lacks(key, Feature::Suggestions) {
+            return;
+        }
         let text = (self.hosting.natives.map.get(&key))
             .and_then(|native| native.composing.suggestion.clone());
         let taken = match text {

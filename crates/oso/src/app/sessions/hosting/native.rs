@@ -67,6 +67,7 @@ mod holds;
 mod host_blob;
 mod interrupting;
 mod keys;
+mod lacking;
 mod markdown;
 mod mode;
 mod note;
@@ -121,6 +122,7 @@ pub(in crate::app) use self::windows::with_transcripts_shown;
 use super::Begin;
 use super::trust::starts_natively_in;
 use crate::app::App;
+use crate::sessions::driver::Driver;
 use crate::sessions::driver::event::Event;
 use crate::sessions::identity::Origin;
 use crate::sessions::native::choice::Choice;
@@ -188,6 +190,8 @@ pub(in crate::app) struct NativeSessions {
 /// A native session's buffer, rows and process.
 #[derive(Debug)]
 struct Native {
+    /// What it runs on.
+    driver: Driver,
     buffer: BufferId,
     rows: Rows,
     placed: Placed,

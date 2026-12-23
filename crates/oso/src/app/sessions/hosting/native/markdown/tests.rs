@@ -19,10 +19,10 @@ use serde_json::json;
 use super::super::composer::Composing;
 use super::super::interrupting::SIGNALS;
 use super::super::note::NativeState;
-use super::super::put_tail;
-use super::super::{Native, NativeSessions, draw};
+use super::super::{Native, NativeSessions, draw, put_tail};
 use super::{MAX_OPEN, MAX_WAITING, Marks, Opener, reported, sync};
 use crate::app::freer::Freer;
+use crate::sessions::driver::Driver;
 use crate::sessions::driver::claude::wire::parse;
 use crate::sessions::native::interrupt::Interrupt;
 use crate::sessions::native::placed::Placed;
@@ -75,6 +75,7 @@ const SESSION: u64 = 7;
 /// placeholder's tests take it too.
 pub(in crate::app::sessions::hosting::native) fn native(buffer: BufferId) -> Native {
     Native {
+        driver: Driver::Claude,
         tail: crate::sessions::native::tail::Tail::default(),
         sending: crate::app::sessions::hosting::native::sending::Drawn::default(),
         buffer,
