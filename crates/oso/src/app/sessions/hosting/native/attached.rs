@@ -286,8 +286,8 @@ fn drop_replayed(
             (_, Event::Partial(_)) => {}
             (Some(id), _) if seen.contains(id) => {
                 calls_of(&event, again);
-                if let Event::User(message) = &event
-                    && message.replay
+                if let Event::User { message, .. } = &event
+                    && message.taken
                     && let Some(at) = (message.text.as_ref())
                         .and_then(|text| wrote.iter().position(|wrote| wrote == text))
                 {

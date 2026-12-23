@@ -28,9 +28,10 @@ use oso_core::editor::NativeAction;
 
 use super::drawing::draw;
 use crate::app::App;
+use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::claude::wire::transcript::Said;
-use crate::sessions::driver::claude::wire::{Event, User};
 use crate::sessions::driver::event::images::{Image, Source, Why, take_bytes};
+use crate::sessions::driver::event::incoming::Incoming;
 use crate::sessions::images;
 use crate::sessions::native::point;
 use crate::sessions::native::render::{PictureLine, picture_at, picture_name, read_name};
@@ -150,8 +151,8 @@ fn card(image: &Image) -> Option<(String, Option<Why>)> {
 pub(super) fn of_events(events: &mut [Event]) -> Vec<File> {
     let mut files = Vec::new();
     for event in events {
-        if let Event::User(user) = event {
-            of_user(user, &mut files);
+        if let Event::User { message, .. } = event {
+            of_user(message, &mut files);
         }
     }
     files
@@ -171,7 +172,7 @@ pub(super) fn of_past(said: &mut [Said]) -> Vec<File> {
 }
 
 /// Takes the bytes of the pictures of `user` and of its tool results into `files`.
-fn of_user(user: &mut User, files: &mut Vec<File>) {
+fn of_user(user: &mut Incoming, files: &mut Vec<File>) {
     if let Some(images) = &mut user.images {
         take_bytes(images, files);
     }

@@ -10,9 +10,9 @@ use serde_json::json;
 use super::super::{RowChange, Rows};
 use super::short_name;
 use crate::sessions::driver::claude::wire::parse;
-use crate::sessions::driver::claude::wire::peer::Peer;
 use crate::sessions::driver::claude::wire::tools::called;
 use crate::sessions::driver::claude::wire::transcript::Said;
+use crate::sessions::driver::event::incoming::Peer;
 use crate::sessions::native::render::render;
 use crate::sessions::native::rows::Kind;
 

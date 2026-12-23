@@ -44,7 +44,7 @@ pub(super) fn created(rows: &Rows, events: &[Event]) -> bool {
                     }
                 }
             }
-            Event::User(user) => {
+            Event::User { message: user, .. } => {
                 let of_create = |id: &str| {
                     made.contains(&id) || rows.call(id).is_some_and(|c| creates(c.kind, &c.input))
                 };

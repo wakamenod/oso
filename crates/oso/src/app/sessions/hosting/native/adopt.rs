@@ -534,7 +534,7 @@ fn drop_repeats(seen: &HashSet<String>, events: &mut Vec<Event>, again: &mut Vec
 pub(super) fn uuid(event: &Event) -> Option<&str> {
     match event {
         Event::Message(message) => message.uuid.as_deref(),
-        Event::User(message) => message.uuid.as_deref(),
+        Event::User { message, .. } => message.uuid.as_deref(),
         Event::Compacted(compacted) => compacted.uuid.as_deref(),
         _ => None,
     }

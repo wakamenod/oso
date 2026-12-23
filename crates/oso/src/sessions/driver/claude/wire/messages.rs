@@ -7,9 +7,10 @@ use serde_json::{Map, Value};
 
 use super::images::images;
 use super::tools::{called, decode};
-use super::{LocalCommand, RateLimit, User, capped, name, string, text};
+use super::{LocalCommand, RateLimit, capped, name, string, text};
 use crate::carry::host_blob::MAX_RESULT;
 use crate::sessions::driver::event::call::{Hunk, MAX_DIFF_BYTES, MAX_DIFF_LINES, ToolResult};
+use crate::sessions::driver::event::incoming::Incoming;
 use crate::sessions::driver::event::turn::{How, MAX_WINDOWS, TurnEnded};
 use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, Partial};
 
@@ -141,30 +142,16 @@ fn windows(usage: Option<&Value>) -> Vec<(String, u64)> {
         .collect()
 }
 
-pub(super) fn user(object: &Map<String, Value>) -> Option<User> {
+/// What a `user` line gave the agent. Where it says it came from is [`super::remote::origin`]'s.
+pub(super) fn user(object: &Map<String, Value>) -> Option<Incoming> {
     let message = object.get("message")?.as_object()?;
-    let mut user = User {
+    let is = |key| object.get(key).and_then(Value::as_bool).unwrap_or(false);
+    let mut user = Incoming {
         parent: parent(object),
         uuid: uuid(object),
-        text: None,
-        replay: object
-            .get("isReplay")
-            .and_then(Value::as_bool)
-            .unwrap_or(false),
-        synthetic: object
-            .get("isSynthetic")
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-            || object
-                .get("isMeta")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-        origin: super::remote::origin(object),
-        peer: None,
-        came: super::remote::Came::default(),
-        results: Vec::new(),
-        images: None,
-        todo: None,
+        taken: is("isReplay"),
+        synthetic: is("isSynthetic") || is("isMeta"),
+        ..Incoming::default()
     };
     match message.get("content")? {
         Value::String(content) => user.text = Some(capped(content, MAX_TEXT).0.to_owned()),

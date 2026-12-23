@@ -181,7 +181,7 @@ fn written(line: &[u8]) -> Written {
 /// The text of `line`, a message oso wrote, as the CLI's replay of it would say it.
 pub(super) fn wrote(line: &[u8]) -> Option<String> {
     match wire::parse(line) {
-        Event::User(message) => message.text,
+        Event::User { message, .. } => message.text,
         _ => None,
     }
 }

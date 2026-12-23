@@ -8,8 +8,9 @@ use std::time::Instant;
 
 use super::{ANSWER_WAIT, MAX_COMING, Phase, RANDOM_ID, Refusal, Remote};
 use crate::sessions::driver::claude::wire::control::{self, Request};
-use crate::sessions::driver::claude::wire::remote::{Came, Enabled};
+use crate::sessions::driver::claude::wire::remote::Enabled;
 use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::event::incoming::Came;
 use crate::sessions::native::control::tests::on;
 use crate::sessions::native::control::{Answered, Control};
 use crate::sessions::native::rows::{Kind, Rows};
@@ -51,7 +52,7 @@ fn replay(text: &str, uuid: &str, more: &str) -> Event {
 fn came(remote: &mut Remote, mut event: Event) -> Came {
     assert!(!remote.event(&mut event));
     match event {
-        Event::User(user) => user.came,
+        Event::User { message, .. } => message.came,
         other => panic!("{other:?}"),
     }
 }
@@ -438,7 +439,7 @@ fn text_that_holds_the_lines_is_text() {
         let before = remote.clone();
         remote.event(&mut event);
         assert_eq!(remote, before);
-        assert!(!matches!(event, Event::User(user) if user.came != Came::AsSaid));
+        assert!(!matches!(event, Event::User { message, .. } if message.came != Came::AsSaid));
     }
 }
 

@@ -91,19 +91,6 @@ pub struct Enabled {
     pub id: Option<RemoteId>,
 }
 
-/// How a message a process replays came to it, as `native::remote` judged it, never by the line
-/// alone.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Came {
-    /// As the line reads: Remote Control is off.
-    #[default]
-    AsSaid,
-    /// From claude.ai: never the person's message at oso.
-    Remote,
-    /// From another session, or the CLI's own: never the person's message at oso.
-    Elsewhere,
-}
-
 /// A request to turn it on that `native::remote` began: only with one is its line written.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Asked(u64);

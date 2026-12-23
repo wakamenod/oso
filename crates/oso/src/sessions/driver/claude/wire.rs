@@ -47,8 +47,8 @@ use serde_json::{Map, Value};
 
 use crate::sessions::driver::event::{
     MAX_TEXT, Message, Partial,
-    call::{Done, Refused, ToolResult},
-    images::Images,
+    call::Refused,
+    incoming::Incoming,
     turn::{Compacted, Status, TurnEnded},
 };
 pub(crate) use crate::sessions::native::capped;
@@ -84,8 +84,13 @@ pub enum Event {
     Partial(Partial),
     /// An `assistant` message: its blocks, whole.
     Message(Message),
-    /// A `user` message: the person's, replayed, or tool results.
-    User(User),
+    /// A `user` message: one the CLI took, replayed, or tool results.
+    User {
+        message: Incoming,
+        /// Where its line says it came from: a claim, which `native::remote` judges and nothing
+        /// else reads (ADR 0181).
+        origin: remote::Origin,
+    },
     /// `result`: a turn ended, `local` where it was a command's that the CLI ran itself.
     TurnEnded {
         turn: TurnEnded,
@@ -147,33 +152,6 @@ pub struct Task {
     pub status: Option<String>,
 }
 
-/// A `user` message.
-#[derive(Clone, Debug, PartialEq)]
-pub struct User {
-    pub parent: Option<String>,
-    /// Its line's id in the conversation, which the transcript's line of it has too (step 5).
-    pub uuid: Option<String>,
-    /// Its text, for a message of the person's or the CLI's.
-    pub text: Option<String>,
-    /// The CLI echoes a message it took (`--replay-user-messages`).
-    pub replay: bool,
-    /// The CLI wrote it itself, such as a compaction's summary.
-    pub synthetic: bool,
-    /// Where it says it came from (ADR 0181).
-    pub origin: remote::Origin,
-    /// The message from another session it is, as its `origin` says (ADR 0200), of a message
-    /// with no tool results: with one, `origin` is [`remote::Origin::Other`].
-    pub peer: Option<peer::Peer>,
-    /// How it came, as `native::remote` judged it (ADR 0181).
-    pub came: remote::Came,
-    pub results: Vec<ToolResult>,
-    /// The pictures of the message itself, the person's, if any (ADR 0231, step 8): boxed, as
-    /// few messages have one.
-    pub images: Option<Box<Images>>,
-    /// What a to-do tool gave back, for a message of one result (part 3e).
-    pub todo: Option<Done>,
-}
-
 /// The command the CLI ran itself, such as `model` or `effort`, whose turn a `result` ends (part
 /// 3c). Claude's only: no other driver has one.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -218,7 +196,13 @@ pub fn parse(line: &[u8]) -> Event {
         "system" => system(&object),
         "stream_event" => partial(&object).map_or_else(|| other(&object), Event::Partial),
         "assistant" => assistant(&object).map_or_else(|| other(&object), Event::Message),
-        "user" => user(&object).map_or_else(|| other(&object), Event::User),
+        "user" => match user(&object) {
+            Some(message) => Event::User {
+                message,
+                origin: remote::origin(&object),
+            },
+            None => other(&object),
+        },
         "result" => Event::TurnEnded {
             turn: turn_ended(&object),
             local: local_command(&object),

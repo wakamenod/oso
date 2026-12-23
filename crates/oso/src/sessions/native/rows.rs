@@ -310,7 +310,7 @@ impl Rows {
         let mut changes = match event {
             Event::Partial(partial) => self.partial(partial).into_iter().collect(),
             Event::Message(message) => self.assistant(message),
-            Event::User(message) => self.user(message),
+            Event::User { message, .. } => self.user(message),
             Event::Denied(Refused {
                 tool_use_id,
                 message,

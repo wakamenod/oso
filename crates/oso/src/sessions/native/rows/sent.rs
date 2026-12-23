@@ -10,9 +10,8 @@
 use std::collections::VecDeque;
 
 use super::{Kind, Row, RowChange, Rows, ToolState};
-use crate::sessions::driver::claude::wire::User;
-use crate::sessions::driver::claude::wire::remote::Came;
 use crate::sessions::driver::event::call;
+use crate::sessions::driver::event::incoming::{Came, Incoming};
 use crate::sessions::native::render::one_line;
 use crate::sessions::transcripts::WRAPPERS;
 
@@ -296,7 +295,7 @@ impl Rows {
 
     /// A user message: its tool results land on their calls; a replay of the session's own is
     /// the person's, a brief, another session's message (ADR 0200), a note or nothing.
-    pub(super) fn user(&mut self, mut message: User) -> Vec<RowChange> {
+    pub(super) fn user(&mut self, mut message: Incoming) -> Vec<RowChange> {
         self.keep(message.uuid.take(), message.parent.is_none());
         let mut changes = Vec::new();
         for mut result in message.results {
@@ -333,7 +332,7 @@ impl Rows {
             }
         }
         // A subagent's prompt is its tool call's input, shown there.
-        if message.parent.is_some() || !message.replay {
+        if message.parent.is_some() || !message.taken {
             return changes;
         }
         // From another session as its line's origin says, whatever its text (ADR 0200).

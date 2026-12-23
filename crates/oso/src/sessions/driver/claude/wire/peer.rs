@@ -16,21 +16,13 @@ use serde_json::{Map, Value};
 
 use super::{capped, string};
 use crate::sessions::driver::event::MAX_TEXT;
+use crate::sessions::driver::event::incoming::Peer;
 
 /// What the CLI puts before a message from another session that starts a turn.
 const SENT: &str = "Another Claude session sent a message:\n";
 /// How the wrapper of the message's words starts, and how it ends.
 const OPEN: &str = "<cross-session-message";
 const CLOSE: &str = "\n</cross-session-message>";
-
-/// A message from another session.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Peer {
-    /// The name the sending session gave itself, if it gave one.
-    pub from: Option<String>,
-    /// What it says, cut to [`MAX_TEXT`].
-    pub body: String,
-}
 
 /// The message from another session that `origin`, a line's `origin`, says the line is, `text`
 /// the line's text if it has any: none unless its `kind` is `peer`.
