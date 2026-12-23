@@ -1,6 +1,6 @@
 # 0118. What an agent's open or save starts
 
-- Status: Accepted, amended by 0343 (two more kinds: format on save and hot reload)
+- Status: Accepted, amended by 0343 (two more kinds: format on save and hot reload) and 0350 (an agent's ask about a place does not wait)
 - Date: 2026-11-12
 
 ## Context
