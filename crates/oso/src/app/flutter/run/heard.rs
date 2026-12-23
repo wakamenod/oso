@@ -55,6 +55,15 @@ pub(super) struct Ear {
 }
 
 impl Ear {
+    /// What a line of the tool's stream `of` says: its errors, the second, hold no message.
+    pub(super) fn hear_of(&self, of: usize, line: &[u8]) -> Heard {
+        if of == 0 {
+            self.hear(line)
+        } else {
+            Heard::Text(self.shown(line))
+        }
+    }
+
     /// # Errors
     ///
     /// Never, as a test makes one; if it were, the run would not start, rather than show a token.

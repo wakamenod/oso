@@ -13,7 +13,8 @@
 //!   the tool that leads it is not waited for.
 //! - **A reload or a restart** is `app.restart`, one at a time: its answer is told once the text
 //!   before it is.
-//! - Once the tool has ended, what it left behind is read for [`LEFT`], then left running.
+//! - Once the tool has ended, all it wrote is read, however long that takes; what it left behind is
+//!   read for [`LEFT`] in all, then left running.
 //! - Pieces wait unread while the UI thread is behind, so the tool waits on its pipe.
 //! - Nothing it writes reaches oso's log, nor do its arguments.
 
@@ -35,7 +36,7 @@ use oso_platform::process::{Child, Signal};
 use serde_json::{Value, json};
 
 use super::daemon::Project;
-use super::pipes::Stream;
+use super::pipes::{Ender, Pipe, Stream};
 use super::tool;
 use super::wire::{self, Lines};
 use heard::{Ear, Heard};
@@ -46,7 +47,7 @@ const TICK: Duration = Duration::from_millis(30);
 /// How often a run that says nothing is looked at, as its tool can end while what it started
 /// holds its output.
 const LOOK: Duration = Duration::from_secs(1);
-/// How long what the tool left behind is read once it has ended.
+/// How long what the tool left behind is read.
 const LEFT: Duration = Duration::from_millis(200);
 /// The most bytes of text in one piece handed on.
 const MAX_PIECE: usize = 64 * 1024;
@@ -119,6 +120,8 @@ enum Input {
     Leave,
     Out(Vec<u8>),
     Err(Vec<u8>),
+    /// The tool ended, and all it wrote in one of its streams came before this.
+    Drained,
     /// One of its two streams ended.
     Closed,
 }
@@ -247,10 +250,12 @@ struct Runner<'a> {
     tell: &'a (dyn Fn(Ran) + Send),
     stdin: Option<ChildStdin>,
     /// Its output and its errors.
-    streams: [Stream; 2],
+    streams: [(Stream, Ender); 2],
     lines: [Lines; 2],
     ear: Ear,
     open: usize,
+    /// Those of which not all the tool wrote is known to be read.
+    undrained: usize,
     /// The pieces not read yet, each of the stream of this number.
     pieces: VecDeque<(usize, Vec<u8>)>,
     /// Text not handed on yet.
@@ -316,6 +321,7 @@ impl<'a> Runner<'a> {
                             lines: Default::default(),
                             ear,
                             open: 2,
+                            undrained: 2,
                             pieces: VecDeque::new(),
                             text: Piece::default(),
                             sent: Instant::now(),
@@ -336,7 +342,7 @@ impl<'a> Runner<'a> {
 
     /// Carries the run to its end.
     fn run(mut self, waiting: &Receiver<Input>) -> Ended {
-        // How it ended, and until when what it left is read.
+        // How, and until when what it left is read.
         let mut ended: Option<(Result<ExitStatus, String>, Instant)> = None;
         loop {
             match waiting.recv_timeout(self.wait(ended.is_some())) {
@@ -348,6 +354,9 @@ impl<'a> Runner<'a> {
             if ended.is_none() {
                 self.signal_if_due();
                 ended = self.exited().map(|how| (how, Instant::now() + LEFT));
+                if ended.is_some() {
+                    self.streams.iter().for_each(|(_, end)| end.tool_ended());
+                }
             }
             let Some((how, until)) = &mut ended else {
                 continue;
@@ -357,7 +366,8 @@ impl<'a> Runner<'a> {
                 *until = Instant::now() + LEFT;
                 continue;
             }
-            if (self.open == 0 && self.pieces.is_empty()) || Instant::now() >= *until {
+            let left = self.undrained == 0 && Instant::now() >= *until;
+            if (self.open == 0 && self.pieces.is_empty()) || left {
                 let how = how.clone();
                 self.finish();
                 return self.how_ended(how);
@@ -390,6 +400,7 @@ impl<'a> Runner<'a> {
             }
             Input::Out(piece) => self.pieces.push_back((0, piece)),
             Input::Err(piece) => self.pieces.push_back((1, piece)),
+            Input::Drained => self.undrained = self.undrained.saturating_sub(1),
             Input::Closed => self.open = self.open.saturating_sub(1),
         }
     }
@@ -483,13 +494,13 @@ impl<'a> Runner<'a> {
             && let Some((of, piece)) = self.pieces.pop_front()
         {
             self.read(of, &piece);
-            self.streams[of].handled();
+            self.streams[of].0.handled();
         }
     }
 
     fn read(&mut self, of: usize, piece: &[u8]) {
         let mut heard = Vec::new();
-        self.lines[of].feed(piece, |line| heard.push(hear(&self.ear, of, line)));
+        self.lines[of].feed(piece, |line| heard.push(self.ear.hear_of(of, line)));
         for heard in heard {
             self.heard(heard);
         }
@@ -540,7 +551,7 @@ impl<'a> Runner<'a> {
         }
         for of in 0..self.lines.len() {
             if let Some(line) = self.lines[of].rest() {
-                self.heard(hear(&self.ear, of, &line));
+                self.heard(self.ear.hear_of(of, &line));
             }
         }
         self.hand_on(true);
@@ -556,26 +567,18 @@ impl<'a> Runner<'a> {
     }
 }
 
-/// What a line of the stream `of` says: its errors hold no message.
-fn hear(ear: &Ear, of: usize, line: &[u8]) -> Heard {
-    if of == 0 {
-        ear.hear(line)
-    } else {
-        Heard::Text(ear.shown(line))
-    }
-}
-
 fn stream(
     name: &str,
-    from: impl io::Read + Send + 'static,
+    from: impl Pipe,
     input: &Sender<Input>,
     piece: fn(Vec<u8>) -> Input,
-) -> io::Result<Stream> {
-    let (pieces, end) = (input.clone(), input.clone());
-    Stream::read(
+) -> io::Result<(Stream, Ender)> {
+    let (pieces, drained, end) = (input.clone(), input.clone(), input.clone());
+    Stream::read_past_end(
         name,
         from,
         move |read| pieces.send(piece(read)).is_ok(),
+        move || drop(drained.send(Input::Drained)),
         move || drop(end.send(Input::Closed)),
     )
 }
