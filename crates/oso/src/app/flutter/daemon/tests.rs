@@ -9,6 +9,8 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::sync::mpsc::Receiver;
 
+use oso_platform::process;
+
 use super::super::near::Near;
 use super::super::wire::{Device, Emulator};
 use super::*;

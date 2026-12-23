@@ -18,7 +18,6 @@
 //! - Nothing it writes reaches the log.
 
 mod job;
-mod pipes;
 
 use std::ffi::OsString;
 use std::io::{self, Write as _};
@@ -29,34 +28,18 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use oso_platform::process::{self, Child, Sink, Source, Spawn};
+use oso_platform::process::Child;
 
 use super::find;
+use super::pipes::Pipes;
 use super::talk::{Heard, Question, Talk};
+use super::tool;
 use super::wire::{self, Lines};
 pub(super) use job::{Job, Project};
 pub(crate) use job::{Place, Told};
-use pipes::Pipes;
 
 /// How often one that is stopping is looked at.
 const POLL: Duration = Duration::from_millis(50);
-
-/// The variables a program of the SDK gets on top of the base set (ADR 0343, Safety).
-const VARIABLES: [&str; 13] = [
-    "FLUTTER_ROOT",
-    "PUB_CACHE",
-    "PUB_HOSTED_URL",
-    "FLUTTER_STORAGE_BASE_URL",
-    "ANDROID_HOME",
-    "ANDROID_SDK_ROOT",
-    "JAVA_HOME",
-    "GRADLE_USER_HOME",
-    "CHROME_EXECUTABLE",
-    "DEVELOPER_DIR",
-    "GEM_HOME",
-    "GEM_PATH",
-    "SSH_AUTH_SOCK",
-];
 
 /// How long things may take.
 #[derive(Debug, Clone, Copy)]
@@ -309,28 +292,8 @@ impl Keeper {
     /// Starts the daemon of the SDK `found`, for `project`.
     fn spawn(&mut self, found: &find::Program, project: &Project) -> Result<Running, String> {
         let args = ["--suppress-analytics", "--no-version-check", "daemon"].map(OsString::from);
-        let inherit: Vec<&str> = (VARIABLES.into_iter())
-            .chain(project.env.iter().map(String::as_str))
-            .collect();
-        // The last thing before the start.
-        project.trust.check()?;
-        let mut child = process::spawn(&Spawn {
-            executable: &found.executable,
-            args: &args,
-            cwd: Some(&found.sdk),
-            project: Some(project.trust.path()),
-            inherit: &inherit,
-            stdin: Source::Piped,
-            stdout: Sink::Piped,
-            stderr: Sink::Piped,
-            own_process_group: true,
-            own_session: false,
-            set: &[],
-            terminal: None,
-            pass_fd: None,
-            args_logged: false,
-        })
-        .map_err(|e| format!("flutter could not be started: {e}"))?;
+        let trust = &project.trust;
+        let mut child = tool::spawn(found, &args, &found.sdk, trust, &project.env)?;
         self.started += 1;
         let number = self.started;
         let piped = child
