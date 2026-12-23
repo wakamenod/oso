@@ -8,9 +8,9 @@
 //! the view helper reads the pictures.
 
 use crate::app::{App, UserEvent};
-use crate::sessions::driver::claude::wire::images::{Images, Source, take_bytes};
 use crate::sessions::driver::claude::wire::transcript::Said;
 use crate::sessions::driver::claude::wire::{Event, User};
+use crate::sessions::driver::event::images::{Images, Source, take_bytes};
 use crate::sessions::images;
 use crate::sessions::native::rows::ToolState;
 use crate::sessions::sent_files::Job;

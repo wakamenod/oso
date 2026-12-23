@@ -159,7 +159,7 @@ pub enum UserEvent {
     SentFiles(
         SessionKey,
         String,
-        Box<crate::sessions::driver::claude::wire::images::Images>,
+        Box<crate::sessions::driver::event::images::Images>,
     ),
     /// The viewer has answers to take (ADR 0231).
     #[cfg_attr(

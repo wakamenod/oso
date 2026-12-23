@@ -459,7 +459,7 @@ pub(super) fn says_the_same(tool: &Tool, input: Option<&Value>) -> bool {
     let sent = decode(&tool.name, Some(input));
     let kept = &tool.input;
     (sent.path == kept.path && sent.text == kept.text)
-        && (sent.kind == kept.kind && sent.items == kept.items)
+        && (sent.agent == kept.agent && sent.to == kept.to && sent.items == kept.items)
 }
 
 /// What the CLI is told of a request denied unasked.

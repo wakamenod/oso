@@ -84,7 +84,7 @@ impl TurnWatch {
                 for block in &message.blocks {
                     if let Block::ToolUse { id, name, input } = block
                         && name == "SendMessage"
-                        && let Some(to) = &input.kind
+                        && let Some(to) = &input.to
                         && self.calls.len() < MAX_SENDS
                     {
                         self.calls.push((id.clone(), to.clone()));

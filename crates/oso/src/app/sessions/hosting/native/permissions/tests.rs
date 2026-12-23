@@ -46,6 +46,20 @@ fn a_request_must_say_of_the_call_what_the_stream_does() {
     assert!(!says_the_same(&shown, None), "the stream read it whole");
 }
 
+/// All else a call's row shows of it is the same in both.
+#[test]
+fn a_subagents_type_and_a_messages_addressee_must_be_the_same_too() {
+    let agent = |kind: &str| json!({"description": "Look", "subagent_type": kind});
+    let shown = tool("Agent", &agent("Explore"));
+    assert!(says_the_same(&shown, Some(&agent("Explore"))));
+    assert!(!says_the_same(&shown, Some(&agent("deployer"))));
+    let message = |to: &str| json!({"a": "Hi", "to": to});
+    let shown = tool("SendMessage", &message("helper"));
+    assert_eq!(shown.input.text.as_deref(), Some("Hi"));
+    assert!(says_the_same(&shown, Some(&message("helper"))));
+    assert!(!says_the_same(&shown, Some(&message("other"))));
+}
+
 #[test]
 fn a_plans_stream_carries_none_so_its_id_and_tool_match() {
     let stream = tool("ExitPlanMode", &json!({}));

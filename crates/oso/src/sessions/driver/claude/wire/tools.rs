@@ -13,54 +13,12 @@
 use serde_json::Value;
 
 use super::{MAX_NAME, capped};
+use crate::sessions::driver::event::call::{
+    MAX_DETAIL, MAX_FIELD, MAX_PATH, MAX_SENT, Sent, ToolInput,
+};
 
 /// The longest input kept whole, as JSON, in bytes.
 pub const MAX_INPUT: usize = 64 << 10;
-/// The most of a command, a pattern or a query kept, in bytes.
-pub const MAX_FIELD: usize = 16 << 10;
-/// The most of a path kept, in bytes.
-pub const MAX_PATH: usize = 4096;
-/// The most of an unknown tool's input kept, as JSON, in bytes.
-pub const MAX_DETAIL: usize = 2048;
-/// The most files of one `SendUserFile` call read (ADR 0318); past them, only how many.
-pub const MAX_SENT: usize = 64;
-
-/// What a tool call works on.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ToolInput {
-    /// The file it reads or changes, or the directory it searches.
-    pub path: Option<String>,
-    /// Its command, pattern, URL, query, skill or description.
-    pub text: Option<String>,
-    /// An `AskUserQuestion`'s first question.
-    pub question: Option<String>,
-    /// A subagent's type; a `SendMessage`'s addressee, for a worker's wake (ADR 0302), whose row
-    /// is any tool's.
-    pub kind: Option<String>,
-    /// How many to-do items it writes.
-    pub items: Option<usize>,
-    /// A `TaskUpdate`'s task and new subject (part 3e).
-    pub task: Option<Box<super::todo::Update>>,
-    /// What a `SendUserFile` call sends the person (ADR 0318).
-    pub sent: Option<Box<Sent>>,
-    /// An unknown tool's input as JSON, cut to [`MAX_DETAIL`].
-    pub detail: Option<String>,
-    /// The input was longer than [`MAX_INPUT`] as JSON.
-    pub cut: bool,
-}
-
-/// What a `SendUserFile` call sends the person (ADR 0318).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Sent {
-    /// The first [`MAX_SENT`] paths, as the call wrote them, each cut to [`MAX_PATH`].
-    pub files: Vec<String>,
-    /// How many came past them.
-    pub more: usize,
-    /// Its caption, cut to [`MAX_FIELD`].
-    pub caption: Option<String>,
-    /// Its `display` is `attach`: no file is read, each is a card.
-    pub attach: bool,
-}
 
 /// What the input `value` of a call of `name` works on.
 pub fn decode(name: &str, value: Option<&Value>) -> ToolInput {
@@ -93,7 +51,7 @@ pub fn decode(name: &str, value: Option<&Value>) -> ToolInput {
         "WebSearch" => input.text = field("query", MAX_FIELD),
         "Skill" => input.text = field("skill", MAX_NAME).or_else(|| field("command", MAX_NAME)),
         "Agent" | "Task" => {
-            input.kind = field("subagent_type", MAX_NAME);
+            input.agent = field("subagent_type", MAX_NAME);
             input.text = field("description", MAX_FIELD);
         }
         // Its first question; the card shows them all (step 2e-2).
@@ -124,7 +82,7 @@ pub fn decode(name: &str, value: Option<&Value>) -> ToolInput {
     }
     // Shown as any tool's, and read for a wake too (ADR 0302).
     if name == "SendMessage" {
-        input.kind = field("to", MAX_NAME);
+        input.to = field("to", MAX_NAME);
     }
     // Shown as any tool's, and read for the to-do strip too (part 3e).
     if name == "TaskUpdate" {

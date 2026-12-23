@@ -25,7 +25,7 @@ use std::path::Path;
 
 use super::{Face, Rendered, capped, one_line};
 use crate::sessions::driver::claude::wire::MAX_NAME;
-use crate::sessions::driver::claude::wire::images::{Image, Images, Source};
+use crate::sessions::driver::event::images::{Image, Images, Source};
 use crate::sessions::native::rows::TurnPictures;
 
 /// The most pictures a call shows before `RET` on its `… N more images`.

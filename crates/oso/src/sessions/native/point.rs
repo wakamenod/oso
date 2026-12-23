@@ -152,7 +152,7 @@ mod tests {
     use super::super::placed::Placed;
     use super::super::rows::{Kind, Row, Tool, ToolState, TurnPictures, Worked};
     use super::{Wanted, call, first_line, markdown, slot, step, whole};
-    use crate::sessions::driver::claude::wire::{Hunk, ToolInput, ToolResult};
+    use crate::sessions::driver::event::call::{Hunk, ToolInput, ToolResult};
     use crate::sessions::native::render::render;
 
     fn row(kind: Kind) -> Row {

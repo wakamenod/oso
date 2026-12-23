@@ -10,8 +10,9 @@
 //! causes.
 
 use crate::app::App;
-use crate::sessions::driver::claude::wire::{Event, ToolInput};
+use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::event::Block;
+use crate::sessions::driver::event::call::ToolInput;
 use crate::sessions::native::rows::Rows;
 use crate::sessions::spaces::pulls::runs_pr_create;
 use crate::sessions::worker::SessionKey;

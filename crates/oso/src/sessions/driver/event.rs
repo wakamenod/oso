@@ -7,10 +7,13 @@
 //! - One line that holds a message is one [`Message`], whatever it holds: the message's id, its
 //!   line's id and its blocks stay together, in their order (ADR 0341, "As built, step 2b").
 //! - A driver whose backend numbers no blocks numbers them itself, as its reader may keep state.
-//! - Until ADR 0341's step 2c a tool call is a block with the input Claude's reader made of it,
-//!   the one type taken from there; until its step 2e a message holds its model and tokens.
+//! - `call` holds what a tool call and its result say, `images` the pictures messages bring.
+//! - Until ADR 0341's step 2e a message holds its model and tokens.
 
-use super::claude::wire::ToolInput;
+pub mod call;
+pub mod images;
+
+use call::ToolInput;
 
 /// The most of a message's text, a thinking block's or a tool result's kept, in bytes.
 pub const MAX_TEXT: usize = 1 << 20;
@@ -41,8 +44,8 @@ pub enum Block {
         text: String,
         millis: Option<u64>,
     },
-    /// A tool call: its id, its name and what its input works on. An event of its own from
-    /// step 2c on.
+    /// A tool call: its id, its name and what its input works on. It stays a block of its
+    /// message, as one line is one event.
     ToolUse {
         id: String,
         name: String,

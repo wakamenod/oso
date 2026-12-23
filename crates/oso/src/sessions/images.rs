@@ -18,7 +18,7 @@
 //!   walks their container and takes out the metadata (where, when and with what the image was
 //!   taken, names, comments, thumbnails), and refuses what it cannot walk (ADR 0264).
 //! - The pictures a native session's messages bring are kept in the same directory, named by
-//!   `wire::images` as `<id>-<n>.<ext>`, and written once: a file of that name is the same
+//!   `event::images` as `<id>-<n>.<ext>`, and written once: a file of that name is the same
 //!   picture, kept before (ADR 0231, step 8).
 //! - A session's directory goes when the session is archived or dropped from the record, and
 //!   files older than [`KEEP`] when oso starts and after each image is kept.
@@ -36,7 +36,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use oso_platform::clipboard::{Image, ImageKind};
 use oso_platform::privacy::PrivateDir;
 
-use super::driver::claude::wire::images::is_kept_name;
+use super::driver::event::images::is_kept_name;
 use super::identity::SessionId;
 
 mod convert;
@@ -350,7 +350,7 @@ pub fn save(
 }
 
 /// Writes each of `files`, pictures of session `id`'s transcript, as it is named, in the
-/// session's directory under `root`, made private first. A name `wire::images` would not make
+/// session's directory under `root`, made private first. A name `event::images` would not make
 /// is skipped, and a regular file there by that name is the picture, kept before. What goes
 /// wrong is logged without names. Returns the names of those kept, now or before, in order.
 pub fn keep_pictures(root: &Path, id: &SessionId, files: &[(String, Arc<[u8]>)]) -> Vec<String> {

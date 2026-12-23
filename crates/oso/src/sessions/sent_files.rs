@@ -28,10 +28,10 @@ use std::thread;
 use oso_core::buffer::{Buffer, ImageFormat};
 use oso_platform::clipboard::ImageKind;
 
-use super::driver::claude::wire::images::{
+use super::driver::event::call::Sent;
+use super::driver::event::images::{
     Image, Images, KEPT, MAX_IMAGE, SentFrom, Source, Why, sent_name,
 };
-use super::driver::claude::wire::tools::Sent;
 use super::paths::{self, Unresolved};
 
 /// The most bytes of pictures one call reads, in all.

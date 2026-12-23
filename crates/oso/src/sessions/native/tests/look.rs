@@ -11,8 +11,8 @@ use super::super::render::{
 };
 use super::super::rows::{Row, RowChange, Rows};
 use super::{call, read, shown};
-use crate::sessions::driver::claude::wire::{Hunk, ToolResult};
 use crate::sessions::driver::event::MAX_TEXT;
+use crate::sessions::driver::event::call::{Hunk, ToolResult};
 
 /// A result of `text`, whole as it came.
 fn result_of(text: String) -> ToolResult {

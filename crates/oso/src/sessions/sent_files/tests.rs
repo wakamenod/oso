@@ -11,8 +11,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use oso_platform::clipboard::ImageKind;
 
 use super::{Job, MAX_CALL, read};
-use crate::sessions::driver::claude::wire::images::{Image, MAX_IMAGE, SentFrom, Source, Why};
-use crate::sessions::driver::claude::wire::tools::Sent;
+use crate::sessions::driver::event::call::Sent;
+use crate::sessions::driver::event::images::{Image, MAX_IMAGE, SentFrom, Source, Why};
 
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n and the rest of it";
 const GIF: &[u8] = b"GIF89a, a small one";

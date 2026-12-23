@@ -451,7 +451,7 @@ fn a_patch_keeps_within_its_bounds() {
     let Event::User(user) = parse(line.to_string().as_bytes()) else {
         panic!("not read")
     };
-    assert!(user.results[0].patch.len() <= crate::sessions::driver::claude::wire::MAX_DIFF_LINES);
+    assert!(user.results[0].patch.len() <= crate::sessions::driver::event::call::MAX_DIFF_LINES);
     let lines = vec!["+".repeat(16 << 10); 200];
     let line = serde_json::json!({
         "type": "user",
@@ -462,7 +462,7 @@ fn a_patch_keeps_within_its_bounds() {
         panic!("not read")
     };
     let bytes: usize = user.results[0].patch[0].lines.iter().map(String::len).sum();
-    assert!(bytes <= crate::sessions::driver::claude::wire::MAX_DIFF_BYTES);
+    assert!(bytes <= crate::sessions::driver::event::call::MAX_DIFF_BYTES);
     // Only an edit's result shows a diff.
     let mut rows = Rows::new(PathBuf::from("/w"));
     let input = serde_json::json!({"command": "x"});

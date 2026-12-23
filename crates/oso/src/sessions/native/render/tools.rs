@@ -26,8 +26,8 @@ use super::columns::Columns;
 use super::{
     Face, GUIDE, Icon, MAX_TARGET, Rendered, blank_mark, capped, one_line, pictures, target,
 };
-use crate::sessions::driver::claude::wire::{Hunk, ToolResult};
 use crate::sessions::driver::event::MAX_TEXT;
+use crate::sessions::driver::event::call::{Hunk, ToolResult};
 use crate::sessions::native::rows::{Answered, Tool, ToolState};
 
 /// The most lines of a result a row shows, its first.

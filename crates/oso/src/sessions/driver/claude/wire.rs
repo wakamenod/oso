@@ -45,19 +45,18 @@ pub mod usage_report;
 
 use serde_json::{Map, Value};
 
-use crate::sessions::driver::event::{MAX_TEXT, Message, Partial};
+use crate::sessions::driver::event::{
+    MAX_TEXT, Message, Partial,
+    call::{Done, Refused, ToolResult},
+    images::Images,
+};
 pub(crate) use crate::sessions::native::capped;
 use messages::{assistant, partial, rate_limit, result, user};
-pub use tools::ToolInput;
 
 /// The longest line read, in bytes (ADR 0165, "Code").
 pub const MAX_LINE: usize = 16 << 20;
 /// The most of a name, an id, a model or a reason kept, in bytes.
 pub const MAX_NAME: usize = 256;
-/// The most diff lines kept of one tool result.
-pub const MAX_DIFF_LINES: usize = 20_000;
-/// The most bytes of diff lines kept of one tool result, in all.
-pub const MAX_DIFF_BYTES: usize = MAX_TEXT;
 /// What [`whole`] gives for a field longer than [`MAX_NAME`]: no name's (part 3a).
 pub const TOO_LONG: &str = "\u{fffd}";
 /// The most models whose context window a `result` gives that are kept (part 3a).
@@ -82,10 +81,7 @@ pub enum Event {
         uuid: Option<String>,
     },
     /// `system/permission_denied`: a tool call was refused before it ran.
-    Denied {
-        tool_use_id: String,
-        message: String,
-    },
+    Denied(Refused),
     /// A `system/task_*` line about a subagent or a background task.
     Task(Task),
     /// `system/background_tasks_changed`: how many tasks run in the background now, such as
@@ -190,38 +186,9 @@ pub struct User {
     pub results: Vec<ToolResult>,
     /// The pictures of the message itself, the person's, if any (ADR 0231, step 8): boxed, as
     /// few messages have one.
-    pub images: Option<Box<images::Images>>,
+    pub images: Option<Box<Images>>,
     /// What a to-do tool gave back, for a message of one result (part 3e).
-    pub todo: Option<todo::Done>,
-}
-
-/// A tool's result.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ToolResult {
-    pub tool_use_id: String,
-    pub error: bool,
-    pub text: String,
-    /// The text was cut to [`MAX_TEXT`].
-    pub cut: bool,
-    /// How many lines the text has, counted once as it came.
-    pub lines: usize,
-    /// The hunks of a file change, from the message's `tool_use_result.structuredPatch`.
-    pub patch: Vec<Hunk>,
-    /// The hunks' added and removed lines, counted once as they came.
-    pub changed: (usize, usize),
-    /// The pictures it gave back (ADR 0231, step 8).
-    pub images: images::Images,
-}
-
-/// One hunk of a file change.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Hunk {
-    pub old_start: u64,
-    pub old_lines: u64,
-    pub new_start: u64,
-    pub new_lines: u64,
-    /// Each line with its first character: ` `, `-` or `+`.
-    pub lines: Vec<String>,
+    pub todo: Option<Done>,
 }
 
 /// What `result` says of a turn.
@@ -355,10 +322,10 @@ fn system(object: &Map<String, Value>) -> Event {
             || other(object),
             |(id, progress)| Event::Progress { id, progress },
         ),
-        "permission_denied" => Event::Denied {
+        "permission_denied" => Event::Denied(Refused {
             tool_use_id: string(object, "tool_use_id"),
             message: text(object, "message", MAX_TEXT).0,
-        },
+        }),
         "background_tasks_changed" => match object.get("tasks").and_then(Value::as_array) {
             Some(tasks) => Event::Background { tasks: tasks.len() },
             None => other(object),
