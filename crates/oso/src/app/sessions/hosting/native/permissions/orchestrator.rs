@@ -13,8 +13,8 @@ use serde_json::Value;
 use super::card;
 use crate::app::App;
 use crate::sessions::driver::claude::wire::tools::decode;
+use crate::sessions::driver::event::call::Kind;
 use crate::sessions::native::asks::{Answerer, Ask, RequestId};
-use crate::sessions::native::request::is_call;
 use crate::sessions::native::stand_in::{self, Held};
 use crate::sessions::tools::answer::{self, Verdict};
 use crate::sessions::worker::SessionKey;
@@ -128,13 +128,14 @@ impl App {
 }
 
 /// Whose `ask` is whatever the rules say: questions and plans are the person's, judged by their
-/// tool and not by the form they show in (ADR 0186, "What stays with the person"), and so is a
-/// call Claude Code marks as needing the person (ADR 0195, Q5 (a)).
+/// tool's kind and not by the form they show in (ADR 0186, "What stays with the person"), and so is a
+/// call Claude Code marks as needing the person (ADR 0195, Q5 (a)). The rules judge the tool's name
+/// again, by themselves.
 fn held(ask: &Ask) -> Held {
-    match (is_call(&ask.call.tool_name), ask.person_only) {
-        (false, _) => Held::Card,
-        (true, true) => Held::Marked,
-        (true, false) => Held::Rules,
+    match (ask.kind, ask.person_only) {
+        (Kind::Question | Kind::Plan, _) => Held::Card,
+        (_, true) => Held::Marked,
+        (_, false) => Held::Rules,
     }
 }
 
@@ -167,7 +168,7 @@ mod tests {
     use crate::sessions::native::asks::{Ask, Form, Made, Process, RequestId};
     use crate::sessions::native::card::{Card, Question};
     use crate::sessions::native::request::questions::{self, Asking};
-    use crate::sessions::native::request::{Block, Request};
+    use crate::sessions::native::request::{Block, Request, is_call};
 
     fn ask(tool: &str, asked: Form) -> Ask {
         Ask {
@@ -212,5 +213,29 @@ mod tests {
         let mut marked = ask("Bash", Form::Request(Box::new(Request::new(block))));
         marked.person_only = true;
         assert!(the_persons(&marked));
+    }
+
+    /// Whose a request is goes by its kind, and the rules judge its name again: they say the same of
+    /// every name.
+    #[test]
+    fn a_tools_kind_and_its_name_say_the_same_of_whose_its_request_is() {
+        for tool in [
+            "AskUserQuestion",
+            "ExitPlanMode",
+            "EnterPlanMode",
+            "exitplanmode",
+            "mcp__x__ExitPlanMode",
+            "mcp__x__AskUserQuestion",
+            "Bash",
+            "Edit",
+            "Read",
+            "TodoWrite",
+            "Unheard",
+            "",
+        ] {
+            let block = Block::call("Bash", None, Instant::now());
+            let asked = ask(tool, Form::Request(Box::new(Request::new(block))));
+            assert_eq!(the_persons(&asked), !is_call(tool), "{tool:?}");
+        }
     }
 }

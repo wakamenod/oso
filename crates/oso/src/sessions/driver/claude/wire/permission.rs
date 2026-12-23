@@ -28,10 +28,6 @@ pub const MAX_REQUEST_ID: usize = 128;
 /// The key an answer never carries.
 const CALL_KEY: &str = "toolUseID";
 
-/// The tools oso has a place to ask in although the CLI marks them as needing the person
-/// (`requires_user_interaction`): its questions and its plans.
-const ASKED_HERE: [&str; 2] = ["AskUserQuestion", "ExitPlanMode"];
-
 /// A `control_request` of the CLI's, read.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Request {
@@ -42,16 +38,6 @@ pub enum Request {
     /// A request of another subtype, cut to [`super::MAX_NAME`]: refused at once, as oso
     /// registers no hook, SDK server or dialog.
     Unsupported { request_id: String, subtype: String },
-}
-
-impl Asked {
-    /// Whether oso has no place to ask it in, and denies it unasked (ADR 0195, Q5 (a)): a
-    /// request the CLI marks as needing the person, for a tool other than a question or a
-    /// plan, that the classifier did not hand over. An `allow` would answer what oso never
-    /// showed.
-    pub fn unaskable(&self) -> bool {
-        self.person_only && !self.classifier && !ASKED_HERE.contains(&self.call.tool_name.as_str())
-    }
 }
 
 /// What a `control_request` line, read into `object`, asks; `None` when it has no id oso

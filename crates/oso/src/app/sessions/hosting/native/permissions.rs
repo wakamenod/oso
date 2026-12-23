@@ -447,10 +447,10 @@ fn waits_for(kind: Kind) -> Target {
 
 /// Whether the request's `input` says of the call what the stream's `tool` does: the same
 /// target, as both are read the same way. A request with no input, as its input was too large
-/// to send, says the same only of a call whose input the stream found too large too. An
-/// `ExitPlanMode`'s stream carries no plan (measured): its id and tool are the match.
+/// to send, says the same only of a call whose input the stream found too large too. A plan's stream
+/// carries no plan (measured of `ExitPlanMode`): its id and tool are the match.
 pub(super) fn says_the_same(tool: &Tool, input: Option<&Value>) -> bool {
-    if tool.name == "ExitPlanMode" {
+    if tool.kind == Kind::Plan {
         return input.is_some();
     }
     let Some(input) = input else {

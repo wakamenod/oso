@@ -45,8 +45,9 @@ use crate::sessions::driver::event::call;
 /// How long a call's changes may be compared, all of them together, off the UI thread.
 pub const COMPARE_WITHIN: Duration = Duration::from_millis(50);
 
-/// Whether a request about `tool` is a call's: neither questions, which are shown by blocks of their
-/// own, nor a plan, which has a card; both are denied unasked if they cannot be read.
+/// Whether a request about `tool` is a call's, by its name, as the orchestrator's rules judge it:
+/// neither questions, which are shown by blocks of their own, nor a plan, which has a card; both are
+/// denied unasked if they cannot be read.
 pub fn is_call(tool: &str) -> bool {
     !matches!(tool, "AskUserQuestion" | "ExitPlanMode")
 }
