@@ -73,7 +73,7 @@ unsafe extern "C" fn on_dev_tools_message(
                 result.len()
             ))
         } else {
-            Ok(result)
+            Ok(result.into_owned())
         }
     });
     (hooks.events)(Event::Answered {

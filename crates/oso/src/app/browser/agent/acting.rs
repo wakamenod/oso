@@ -15,7 +15,7 @@
 //! - Answers are read in their expected shape only, carrying the word given the act; small
 //!   ones on the UI thread, at most [`MOST_SMALL`] (the frame's and the world's as `world`
 //!   reads them); the picture on `oso-agent-shot`, at most
-//!   [`MOST_SHOT`], given back only if its base64 is at most [`MOST_IMAGE`].
+//!   [`MOST_SHOT`] (`picture`).
 //! - One act a page at a time. Once its fixed act returned, it waits for the page to settle, and
 //!   follows a load that starts meanwhile to its end (`settling`, ADR 0276); a load before
 //!   then ends it.
@@ -33,9 +33,11 @@ use serde_json::{Value, json};
 
 use super::super::world::{Answered, Calls, carries, nonce, value};
 use super::filling::{Fill, REFUSALS};
+use super::frames::Frame;
 use super::lending::GUARD;
+use super::picture::{clip_of, shot_off_thread};
 use super::settling::{self, Settle};
-use super::{NO_PAGE, WAIT, fence};
+use super::{NO_PAGE, WAIT};
 use crate::app::App;
 use crate::channel::protocol::browser::Ask;
 use crate::channel::{Connection, Reply};
@@ -44,10 +46,6 @@ use crate::channel::{Connection, Reply};
 const MOST_SMALL: usize = 64 << 10;
 /// The most bytes of a picture's answer read.
 const MOST_SHOT: usize = 4 << 20;
-/// The most base64 bytes of a picture given back, within the channel's line of 1 MiB.
-const MOST_IMAGE: usize = 900 << 10;
-/// The widest picture, in its own pixels (the author's Q2 (a)).
-const WIDEST: f64 = 1280.0;
 /// The longest object id taken from an answer.
 const MOST_OBJECT: usize = 256;
 
@@ -66,6 +64,11 @@ pub(in crate::app) enum Act {
     },
     Shot,
     Fill(Box<Fill>),
+    /// The document moved to `fragment`, while its address without one is `base`.
+    Fragment {
+        base: String,
+        fragment: String,
+    },
 }
 
 impl Act {
@@ -76,7 +79,7 @@ impl Act {
                 std::slice::from_ref(node)
             }
             Self::Fill(fill) => &fill.nodes,
-            Self::ScrollPage { .. } | Self::Shot => &[],
+            Self::ScrollPage { .. } | Self::Shot | Self::Fragment { .. } => &[],
         }
     }
 }
@@ -84,6 +87,9 @@ impl Act {
 /// Which of the act's own answers it awaits, once its world is made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Step {
+    /// A session in its node's frame, and that frame's look (`sessions`).
+    Attach,
+    Look,
     Resolve,
     Act,
     Submit,
@@ -91,6 +97,12 @@ pub(super) enum Step {
     Capture,
     /// The wait for the page to settle (ADR 0276).
     Settle,
+}
+
+/// Where an act is done: in the page's own world, by its context if it is made, or in a frame.
+enum World {
+    Page(Option<i64>),
+    Frame(Frame),
 }
 
 /// The most bytes of the answer to `step` read.
@@ -104,6 +116,9 @@ fn most(step: Step) -> usize {
 
 /// An act on its way.
 pub(in crate::app) struct Acting {
+    /// The child frame its nodes are in, if in one, and the session it is reached through.
+    pub(super) frame: Option<Frame>,
+    pub(super) session: Option<String>,
     /// The calls to the page's world.
     pub(super) calls: Calls<Step>,
     pub(super) buffer: BufferId,
@@ -141,7 +156,11 @@ impl App {
         reply: Sender<Reply>,
     ) {
         match self.agent_act_start(connection, page, act, reference) {
-            Ok((id, buffer, act, context)) => {
+            Ok((id, buffer, act, world)) => {
+                let (context, frame) = match world {
+                    World::Page(context) => (context, None),
+                    World::Frame(frame) => (None, Some(frame)),
+                };
                 // An act but a screenshot changes the page (ADR 0313, L4).
                 if !matches!(act, Act::Shot) {
                     self.touch_page(buffer);
@@ -151,6 +170,8 @@ impl App {
                 let before = self.agent_page_address(buffer);
                 let refused_from = self.agent_refusals_noted();
                 self.browser.agent.acting.push(Acting {
+                    frame: frame.clone(),
+                    session: None,
                     calls: Calls::new(id, context, most),
                     buffer,
                     act,
@@ -168,9 +189,10 @@ impl App {
                     read,
                 });
                 let at = self.browser.agent.acting.len() - 1;
-                match first {
-                    Some(first) => self.act_send(at, first),
-                    None => {
+                match (first, frame) {
+                    (_, Some(frame)) => self.act_enter(at, &frame),
+                    (Some(first), None) => self.act_send(at, first),
+                    (None, None) => {
                         let engine = self.browser.engine.borrow();
                         let calls = &mut self.browser.agent.acting[at].calls;
                         let sent = calls.make_world(engine.cef.as_ref());
@@ -193,7 +215,7 @@ impl App {
         page: u64,
         act: Act,
         reference: Option<usize>,
-    ) -> Result<(PageId, BufferId, Act, Option<i64>), &'static str> {
+    ) -> Result<(PageId, BufferId, Act, World), &'static str> {
         let buffer = match self.agent_page_of(connection, page) {
             Some(buffer) => buffer,
             // A picture of a page of the person's agents may read (ADR 0293); no other act.
@@ -219,18 +241,21 @@ impl App {
         if (self.browser.agent.acting.iter()).any(|acting| acting.buffer == buffer) {
             return Err("the page is being acted on already: try again in a moment");
         }
+        let mut frames: Vec<Option<Frame>> = Vec::new();
         let act = match (act, reference) {
             (Act::Fill(mut fill), None) => {
                 let named: Vec<usize> = fill.named().collect();
                 for reference in named {
-                    fill.nodes
-                        .push(self.agent_tree_node(buffer, &address, reference)?);
+                    let (node, frame) = self.agent_tree_node(buffer, &address, reference)?;
+                    fill.nodes.push(node);
+                    frames.push(frame);
                 }
                 Act::Fill(fill)
             }
             (act, None) => act,
             (act, Some(reference)) => {
-                let node = self.agent_tree_node(buffer, &address, reference)?;
+                let (node, frame) = self.agent_tree_node(buffer, &address, reference)?;
+                frames.push(frame);
                 match act {
                     Act::Click(_) => Act::Click(node),
                     Act::Type { text, enter, .. } => Act::Type { node, text, enter },
@@ -238,10 +263,16 @@ impl App {
                 }
             }
         };
+        if frames.windows(2).any(|two| two[0] != two[1]) {
+            return Err("those nodes are in different frames: act on each frame's on its own");
+        }
+        if let Some(frame) = frames.into_iter().next().flatten() {
+            return Ok((id, buffer, act, World::Frame(frame)));
+        }
         let context = (self.browser.agent.worlds.iter())
             .find(|(world, _)| *world == buffer)
             .map(|(_, context)| *context);
-        Ok((id, buffer, act, context))
+        Ok((id, buffer, act, World::Page(context)))
     }
 
     /// Sends the request of `step` for the act at `at`, awaiting its answer.
@@ -292,6 +323,15 @@ impl App {
                 nonce: &word,
             }),
             (Step::Act, Act::ScrollTo(_)) => call_on(Script::AgentScroll { nonce: &word }),
+            (Step::Look, _) => Request::FrameTree,
+            (Step::Act, Act::Fragment { base, fragment }) => Request::Evaluate {
+                context,
+                call: Script::AgentFragment {
+                    base,
+                    fragment,
+                    nonce: &word,
+                },
+            },
             (Step::Submit, _) => call_on(Script::AgentSubmit { nonce: &word }),
             (Step::Act, Act::ScrollPage { down }) => Request::Evaluate {
                 context,
@@ -313,14 +353,15 @@ impl App {
         let engine = self.browser.engine.borrow();
         let acting = &mut self.browser.agent.acting[at];
         acting.step = Some(step);
-        let sent = acting.calls.call(engine.cef.as_ref(), request, step);
+        let session = acting.session.as_deref();
+        let sent = (acting.calls).call_via(engine.cef.as_ref(), session, request, step);
         drop(engine);
         self.act_sent(at, sent);
     }
 
     /// The act at `at` waits for the answer it asked, or, if it could not ask, ends; one that
     /// waits for its page to settle answers with what it knows.
-    fn act_sent(&mut self, at: usize, sent: bool) {
+    pub(super) fn act_sent(&mut self, at: usize, sent: bool) {
         if sent {
             self.wake_after(WAIT);
         } else {
@@ -362,12 +403,15 @@ impl App {
                 let acting = &self.browser.agent.acting[at];
                 let next = match acting.settle {
                     Some(_) => Step::Settle,
+                    None if acting.frame.is_some() => Step::Look,
                     None => after_world(&acting.act),
                 };
-                let buffer = acting.buffer;
-                let worlds = &mut self.browser.agent.worlds;
-                worlds.retain(|(world, _)| *world != buffer);
-                worlds.push((buffer, context));
+                if next != Step::Look {
+                    let buffer = acting.buffer;
+                    let worlds = &mut self.browser.agent.worlds;
+                    worlds.retain(|(world, _)| *world != buffer);
+                    worlds.push((buffer, context));
+                }
                 self.act_send(at, next);
             }
             Answered::Own(Step::Capture, bytes) => {
@@ -387,6 +431,9 @@ impl App {
 
     /// The act at `at` got `answer` to `step`: its next step, or its end.
     fn act_answered(&mut self, at: usize, step: Step, answer: &Value) {
+        if matches!(step, Step::Attach | Step::Look) {
+            return self.act_entered(at, step, answer);
+        }
         let acting = &mut self.browser.agent.acting[at];
         let next = match step {
             Step::Resolve => answer
@@ -406,7 +453,7 @@ impl App {
                 return self.act_done(at, step, answer);
             }
             Step::Settle => return self.settle_answered(at, answer),
-            Step::Capture => None,
+            Step::Capture | Step::Attach | Step::Look => None,
         };
         match next {
             Some(next) => self.act_send(at, next),
@@ -459,6 +506,7 @@ impl App {
                 format!("browser_type {done} ({} characters)", text.chars().count())
             }
             Act::Click(_) => "browser_click".to_owned(),
+            Act::Fragment { .. } => "browser_open of its own #fragment".to_owned(),
             _ => "browser_scroll".to_owned(),
         };
         let acting = &mut self.browser.agent.acting[at];
@@ -530,6 +578,7 @@ pub(super) fn done_of(step: Step, act: &Act) -> &'static str {
         (Step::Submit, _) => "submitted",
         (_, Act::Click(_)) => "clicked",
         (_, Act::Type { .. }) => "filled",
+        (_, Act::Fragment { .. }) => "moved",
         _ => "scrolled",
     }
 }
@@ -538,92 +587,7 @@ pub(super) fn done_of(step: Step, act: &Act) -> &'static str {
 fn after_world(act: &Act) -> Step {
     match act {
         Act::Click(_) | Act::Type { .. } | Act::ScrollTo(_) | Act::Fill(_) => Step::Resolve,
-        Act::ScrollPage { .. } => Step::Act,
+        Act::ScrollPage { .. } | Act::Fragment { .. } => Step::Act,
         Act::Shot => Step::Viewport,
-    }
-}
-
-/// The clip of a picture of the view `said` describes: its width and height in CSS pixels, and
-/// the scale that makes it at most [`WIDEST`] of its own pixels wide.
-fn clip_of(said: &Value) -> Option<(f64, f64, f64)> {
-    let number = |name: &str| {
-        said.get(name)
-            .and_then(Value::as_f64)
-            .filter(|n| n.is_finite() && *n > 0.0 && *n <= 100_000.0)
-    };
-    let (width, height, ratio) = (number("width")?, number("height")?, number("ratio")?);
-    let scale = (WIDEST / (width * ratio)).min(1.0);
-    Some((width, height, scale))
-}
-
-/// Reads a picture's answer, `bytes`, on a thread of its own, and replies to the agent with it
-/// in `fields`, or why not.
-fn shot_off_thread(reply: Sender<Reply>, fields: Reply, bytes: Vec<u8>) {
-    let spawned = std::thread::Builder::new()
-        .name("oso-agent-shot".into())
-        .spawn(move || {
-            let image = image_of(&bytes);
-            let _ = reply.send(fields.and_then(|mut fields| {
-                fields["image"] = json!(image?);
-                fields["untrusted"] = json!(fence::UNTRUSTED);
-                Ok(fields)
-            }));
-        });
-    if let Err(error) = spawned {
-        log::warn!("no thread to read an agent's picture: {error}");
-    }
-}
-
-/// The base64 JPEG a `Page.captureScreenshot` answer holds, if it is that and small enough.
-fn image_of(bytes: &[u8]) -> Result<String, String> {
-    let unread = || "the page could not be pictured".to_owned();
-    let answer: Value = serde_json::from_slice(bytes).map_err(|_| unread())?;
-    let data = answer
-        .get("data")
-        .and_then(Value::as_str)
-        .ok_or_else(unread)?;
-    let base64 = |b: u8| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'=';
-    if data.is_empty() || !data.bytes().all(base64) {
-        return Err(unread());
-    }
-    if data.len() > MOST_IMAGE {
-        return Err("the picture is too large to give".to_owned());
-    }
-    Ok(data.to_owned())
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::{MOST_IMAGE, clip_of, image_of};
-
-    #[test]
-    fn a_picture_is_at_most_1280_pixels_wide() {
-        let clip = clip_of(&json!({"width": 1600, "height": 900, "ratio": 2})).unwrap();
-        assert_eq!(clip, (1600.0, 900.0, 0.4));
-        let small = clip_of(&json!({"width": 800, "height": 600, "ratio": 1})).unwrap();
-        assert_eq!(small.2, 1.0);
-        for crafted in [
-            json!({"width": 0, "height": 600, "ratio": 1}),
-            json!({"width": 800, "height": -1, "ratio": 1}),
-            json!({"width": 1e9, "height": 600, "ratio": 1}),
-            json!({"width": "800", "height": 600, "ratio": 1}),
-        ] {
-            assert_eq!(clip_of(&crafted), None, "{crafted}");
-        }
-    }
-
-    #[test]
-    fn only_a_small_base64_picture_is_given() {
-        assert_eq!(
-            image_of(br#"{"data":"/9j/AA=="}"#).as_deref(),
-            Ok("/9j/AA==")
-        );
-        assert!(image_of(br#"{"data":"<script>"}"#).is_err());
-        assert!(image_of(br#"{"data":""}"#).is_err());
-        assert!(image_of(br#"{"other":"AAAA"}"#).is_err());
-        let large = format!(r#"{{"data":"{}"}}"#, "A".repeat(MOST_IMAGE + 4));
-        assert!(image_of(large.as_bytes()).is_err());
     }
 }

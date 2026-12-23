@@ -20,7 +20,7 @@ const HINTS: &str = include_str!("scripts/hints.js");
 /// The page-as-text script (B4c): an object kept in the isolated world, with `read`.
 const TEXT: &str = include_str!("scripts/text.js");
 /// The agent's acts (B6b): an object kept in the isolated world, with `click`, `fill`,
-/// `submit`, `scroll`, `scrollPage` and `viewport`.
+/// `submit`, `scroll`, `scrollPage`, `fragment` and `viewport`.
 const AGENT: &str = include_str!("scripts/agent.js");
 /// A find in the page ("Find in a page"): an object kept in the isolated world, with `set`,
 /// `step`, `at`, `tag`, `show` and `end`. Each script's members are named in
@@ -110,6 +110,19 @@ pub enum Call<'a> {
     /// Scroll the page by most of a screen, `down` or up; answers `{"nonce": …, "y": …,
     /// "height": …}`.
     AgentScrollPage { down: bool, nonce: &'a str },
+    /// Move the document to `fragment`, without its `#`, as its own `location.hash` does, with no
+    /// load and no user activation, only if its address without a fragment is still `base`;
+    /// answers `{"nonce": …, "moved": true, "origin": …}`, or `"elsewhere"` true and nothing
+    /// done.
+    AgentFragment {
+        base: &'a str,
+        fragment: &'a str,
+        nonce: &'a str,
+    },
+    /// The addresses of the document's frames that show, as their elements name them, the
+    /// largest first, at most 16, each at most 2 KiB; answers `{"nonce": …, "frames":
+    /// [address, …]}`. What the page says: no more than an order to name them in.
+    AgentFrames { nonce: &'a str },
     /// The page's view in CSS pixels and its device pixel ratio; answers `{"nonce": …,
     /// "width": …, "height": …, "ratio": …}`.
     AgentViewport { nonce: &'a str },
@@ -247,19 +260,11 @@ pub(crate) fn expression(call: &Call<'_>) -> String {
         Call::HintsType(typed) => (HINTS, format!("type({})", json_string(typed))),
         Call::HintsCancel => (HINTS, "cancel()".to_owned()),
         Call::PageText { nonce } => (TEXT, format!("read({})", json_string(nonce))),
-        Call::AgentScrollPage { down, nonce } => {
-            (AGENT, format!("scrollPage({down}, {})", json_string(nonce)))
-        }
-        Call::AgentViewport { nonce } => (AGENT, format!("viewport({})", json_string(nonce))),
-        Call::AgentSettle {
-            quiet,
-            first,
-            most,
-            nonce,
-        } => (
-            AGENT,
-            format!("settle({quiet}, {first}, {most}, {})", json_string(nonce)),
-        ),
+        Call::AgentScrollPage { .. }
+        | Call::AgentFragment { .. }
+        | Call::AgentFrames { .. }
+        | Call::AgentViewport { .. }
+        | Call::AgentSettle { .. } => (AGENT, agent_call(call)),
         Call::FindSet {
             strings,
             ignore_case,
@@ -308,6 +313,34 @@ pub(crate) fn expression(call: &Call<'_>) -> String {
         Call::FindTag { .. } => (FIND, "constructor".to_owned()),
     };
     format!("{}.{called}", script.trim_end().trim_end_matches(';'))
+}
+
+/// The member of the agent's acts `call` calls in the world, with its arguments.
+fn agent_call(call: &Call<'_>) -> String {
+    match *call {
+        Call::AgentScrollPage { down, nonce } => {
+            format!("scrollPage({down}, {})", json_string(nonce))
+        }
+        Call::AgentFragment {
+            base,
+            fragment,
+            nonce,
+        } => format!(
+            "fragment({}, {}, {})",
+            json_string(base),
+            json_string(fragment),
+            json_string(nonce)
+        ),
+        Call::AgentFrames { nonce } => format!("frames({})", json_string(nonce)),
+        Call::AgentViewport { nonce } => format!("viewport({})", json_string(nonce)),
+        Call::AgentSettle {
+            quiet,
+            first,
+            most,
+            nonce,
+        } => format!("settle({quiet}, {first}, {most}, {})", json_string(nonce)),
+        _ => "constructor".to_owned(),
+    }
 }
 
 /// Whether the call's answer is a promise, which its message awaits (`awaitPromise`): only
@@ -445,6 +478,15 @@ mod tests {
             nonce: "n3",
         });
         assert!(page.contains("osoAgent") && page.ends_with(r#".scrollPage(true, "n3")"#));
+        let moved = expression(&Call::AgentFragment {
+            base: "https://a.test/",
+            fragment: "x\");alert(1);(\"",
+            nonce: "n",
+        });
+        assert!(
+            moved.ends_with(r#".fragment("https://a.test/", "x\");alert(1);(\"", "n")"#),
+            "{moved}"
+        );
         let settle = expression(&Call::AgentSettle {
             quiet: 150,
             first: 500,
@@ -720,7 +762,7 @@ mod tests {
     }
 
     /// A call of each kind, with `strings` to find and `texts` to fill.
-    fn every_call<'a>(strings: &'a [Box<str>], texts: &'a [String]) -> [Call<'a>; 20] {
+    fn every_call<'a>(strings: &'a [Box<str>], texts: &'a [String]) -> [Call<'a>; 22] {
         [
             Call::HintsShow {
                 alphabet: "a",
@@ -748,6 +790,12 @@ mod tests {
             Call::AgentScroll { nonce: "n" },
             Call::AgentScrollPage {
                 down: true,
+                nonce: "n",
+            },
+            Call::AgentFrames { nonce: "n" },
+            Call::AgentFragment {
+                base: "b",
+                fragment: "f",
                 nonce: "n",
             },
             Call::AgentViewport { nonce: "n" },

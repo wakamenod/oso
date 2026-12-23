@@ -2563,6 +2563,17 @@ page opens within a second of the agent's act is dismissed, not asked (Q5).
   frame's world never reaches, and an element in it has no node in the main frame's tree. A
   lent page shown in no window goes on drawing and is never discarded, as an agent's page; once
   its loan ends it is hidden as any.
+  *Amended (the author, 2026-12-23, frames):* an agent reads and acts inside a page's frames
+  too, each node by a ref of its own, through the page or, for a frame of another process, a
+  DevTools session (ADR 0313, "Find in frames of other sites"). On a lent page these are the
+  frames at the page's own host and port and at those the question names: "Lend *web: HOST* to
+  AGENT? It acts as you on HOST and in the page's frames from HOST2, HOST3, and sees what the
+  page shows." It names at most four, those shown largest first, and only as many as it shows
+  whole; a frame at any other host is said to be there, not lent. A page read unlent (ADR 0293)
+  gives its own host's frames only, an agent's own page all of them, and an extension's frame
+  is never one. An act on the `iframe` element itself is still refused. `browser_open` in a
+  lent page takes the page's own address with another fragment, moved to by a fixed script with
+  no load and no user activation; any other address is refused as before.
 - **The guard.** From before each of the agent's acts on a lent page until a second after it
   ended (`Cef::guard_page`), CEF refuses the page's new windows, downloads (`can_download` and
   `on_before_download`), JavaScript dialogs, dismissed as an agent's page's are (an `alert`

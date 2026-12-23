@@ -22,7 +22,8 @@
 use serde_json::Value;
 
 use super::fence::{MOST_LINE, cleaned};
-use super::views::{self, Entry, Refs};
+use super::framed::Gave;
+use super::views::{self, Entry, FRAME, Refs};
 
 /// The most nodes of an answer read.
 const MOST_NODES: usize = 100_000;
@@ -85,6 +86,63 @@ pub(super) fn read(bytes: &[u8], hide_values: bool, refs: Refs) -> Result<Tree, 
         nodes.push(node);
     }
     let (entries, refs, cut) = walk(&ids, &nodes, &has_parent, refs);
+    Ok(laid_out(entries, refs, cut))
+}
+
+/// The tree of a page and of what its `frames` gave, each after the page's own rows under a
+/// `frame` row that names its host; then a row for each frame that was not read. As [`read`],
+/// with no values if `hide_values`.
+pub(super) fn read_all(
+    page: &[u8],
+    frames: &Gave,
+    (hide_values, mut refs): (bool, Refs),
+) -> Result<Tree, &'static str> {
+    refs.enter(None);
+    let mut tree = read(page, hide_values, refs)?;
+    if frames.read.is_empty() && frames.left.is_empty() {
+        return Ok(tree);
+    }
+    let mut cut = tree.rows.len() > tree.entries.len();
+    let mut entries = std::mem::take(&mut tree.entries);
+    let mut refs = std::mem::take(&mut tree.refs);
+    for held in &frames.read {
+        refs.enter(Some(&held.frame));
+        let inside =
+            (held.tree.as_ref()).and_then(|bytes| read(bytes, hide_values, refs.clone()).ok());
+        let Some(inside) = inside else {
+            entries.push(frame_entry(&held.frame.host, Some("not-read")));
+            continue;
+        };
+        refs = inside.refs;
+        entries.push(frame_entry(&held.frame.host, None));
+        entries.extend(inside.entries.into_iter().map(|mut entry| {
+            entry.depth += 1;
+            entry
+        }));
+    }
+    for (host, unlent) in &frames.left {
+        let why = if *unlent { "not-lent" } else { "not-read" };
+        entries.push(frame_entry(host, Some(why)));
+    }
+    cut |= entries.len() > MOST_ROWS;
+    entries.truncate(MOST_ROWS);
+    Ok(laid_out(entries, refs, cut))
+}
+
+/// The row that begins the frame at `host`, or says `why` it was not read.
+fn frame_entry(host: &str, why: Option<&str>) -> Entry {
+    Entry {
+        depth: 0,
+        role: FRAME.into(),
+        name: host.to_owned(),
+        reference: None,
+        properties: why.into_iter().map(str::to_owned).collect(),
+        value: None,
+    }
+}
+
+/// The tree `entries` make, numbered in `refs`, with a row that says so if they were `cut`.
+fn laid_out(entries: Vec<Entry>, refs: Refs, cut: bool) -> Tree {
     let mut tree = Tree {
         rows: entries
             .iter()
@@ -101,7 +159,7 @@ pub(super) fn read(bytes: &[u8], hide_values: bool, refs: Refs) -> Result<Tree, 
             rows.push(said.clone());
         }
     }
-    Ok(tree)
+    tree
 }
 
 /// The entries of `nodes`, with their `ids` and whether each `has_parent`, as their rows show,
@@ -278,7 +336,7 @@ mod tests {
     use serde_json::json;
 
     use super::super::views::Refs;
-    use super::{MOST_ROWS, read};
+    use super::{MOST_ROWS, read, read_all};
 
     fn node(id: &str, role: &str, name: &str, children: &[&str]) -> serde_json::Value {
         json!({
@@ -379,6 +437,50 @@ mod tests {
         );
         assert!(read(b"not json", false, Refs::default()).is_err());
         assert!(read(br#"{"nodes": 3}"#, false, Refs::default()).is_err());
+    }
+
+    #[test]
+    fn a_frame_s_rows_come_after_the_page_s_with_refs_of_its_own() {
+        use super::super::framed::{FrameRead, Gave};
+        use super::super::frames::Frame;
+        let page = json!({"nodes": [node("1", "RootWebArea", "Page", &[])]}).to_string();
+        let mut field = node("2", "textbox", "Name", &[]);
+        field["value"] = json!({"type": "string", "value": "typed"});
+        let inside = json!({"nodes": [node("1", "RootWebArea", "Doc", &["2"]), field]});
+        let frame = Frame {
+            id: "F".into(),
+            loader: "L".into(),
+            host: "doc.test".into(),
+            target: Some("T".into()),
+            depth: 1,
+        };
+        let gave = Gave {
+            read: vec![FrameRead {
+                frame: frame.clone(),
+                text: None,
+                tree: Some(inside.to_string().into_bytes()),
+            }],
+            left: vec![("ads.test".into(), true), ("slow.test".into(), false)],
+        };
+        let tree = read_all(page.as_bytes(), &gave, (true, Refs::default())).unwrap();
+        assert_eq!(
+            tree.rows,
+            [
+                "- RootWebArea \"Page\" [ref=1]",
+                "- frame \"doc.test\"",
+                "  - RootWebArea \"Doc\" [ref=2]",
+                "    - textbox \"Name\" [ref=3]",
+                "- frame \"ads.test\" not-lent",
+                "- frame \"slow.test\" not-read",
+            ]
+        );
+        assert_eq!(tree.elements, ["- textbox \"Name\" [ref=3]"]);
+        // Both roots have one backend id, each of its own process.
+        assert_eq!(tree.refs.nodes, [101, 101, 102]);
+        assert_eq!(
+            (tree.refs.frame(1), tree.refs.frame(3)),
+            (None, Some(&frame))
+        );
     }
 
     /// A node of any shape: ids, roles, names and children drawn from a few, so that they

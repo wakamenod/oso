@@ -154,7 +154,7 @@ pub(super) fn frame_targets(
 
 /// The session's id in the answer to `Target.attachToTarget`, if of a kept length and only
 /// of the letters and digits Chromium writes it with.
-pub(super) fn session_of(answer: &Value) -> Option<String> {
+pub(in crate::app::browser) fn session_of(answer: &Value) -> Option<String> {
     let session = answer.get("sessionId")?.as_str()?;
     let shaped = !session.is_empty()
         && session.len() <= MOST_SESSION
@@ -197,7 +197,7 @@ impl App {
     }
 
     /// Ends each of these sessions once its answer comes, the oldest dropped past [`MOST_LATE`].
-    pub(super) fn attaches_late(&mut self, late: Vec<(PageId, u32)>) {
+    pub(in crate::app::browser) fn attaches_late(&mut self, late: Vec<(PageId, u32)>) {
         let kept = &mut self.browser.late_attaches;
         kept.extend(late);
         let over = kept.len().saturating_sub(MOST_LATE);

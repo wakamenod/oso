@@ -2,7 +2,7 @@
 # expression, whose value is an object with these functions and nothing else. scripts.rs's tests
 # check that the calls oso makes name exactly these; `just page-scripts` evaluates each script
 # with node and checks its object has exactly these, each a function.
-agent.js: click fill fillAll submit scroll scrollPage viewport settle
+agent.js: click fill fillAll submit scroll scrollPage fragment frames viewport settle
 find.js: set step at tag show end
 hints.js: show type cancel
 judge.js: languages fill

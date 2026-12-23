@@ -9,6 +9,9 @@
 //!   ends when the page's main frame shows another, when the person ends it, when the page
 //!   closes, when its agent leaves or the channel stops; a restart carries none. Each act and
 //!   reading checks the site again.
+//! - The question names the hosts of the page's frames too, those shown largest first, as many as
+//!   it shows whole ([`MOST_NAMED`] at most): the agent reads and acts in frames at those and at
+//!   the page's own only.
 //! - The agent reads no field's value in the tree, types in no password or payment card field,
 //!   opens no address in the page and never closes it: `browser_close` ends the loan.
 //! - For [`GUARD`] after each of the agent's acts, CEF refuses the page's new windows,
@@ -29,12 +32,16 @@ use super::super::super::App;
 use super::super::names::{host_of, one_line};
 use super::super::pages::Page;
 use super::super::sites::Label;
+use super::lend_frames::Listing;
 use crate::channel::Connection;
 use crate::commands::browser::page::{LEND_ANSWER, LEND_YES};
 
 /// Said as a lending question has no room for all it says.
 const TOO_NARROW: &str =
     "The window is too narrow to ask the whole question: nothing was lent; widen it and lend again";
+
+/// The most hosts of a page's frames a lending names.
+const MOST_NAMED: usize = 4;
 
 /// How long after an agent's act on a lent page its new windows, downloads, dialogs, file
 /// choosers and sites for Brave are refused.
@@ -46,22 +53,27 @@ pub(in crate::app::browser) struct Loan {
     pub(in crate::app::browser) connection: Connection,
     /// The site it was lent at ([`lent_site`]).
     pub(in crate::app::browser) site: String,
+    /// The other hosts, as `site` is written, whose frames in the page its question named.
+    pub(in crate::app::browser) frames: Vec<String>,
 }
 
 /// A loan the person is being asked about.
 pub(super) struct Lending {
-    buffer: BufferId,
-    site: String,
-    stage: Stage,
+    pub(super) buffer: BufferId,
+    pub(super) site: String,
+    pub(super) stage: Stage,
 }
 
-enum Stage {
+pub(super) enum Stage {
+    /// The hosts of its frames are being listed, to name them in the question.
+    Listing(Listing),
     /// Several agents are connected: the person chooses one of these rows.
     Choosing(Vec<(String, Connection)>),
     /// The question whether to lend to `connection`, called `name`, and when it opened.
     Asking {
         connection: Connection,
         name: String,
+        frames: Vec<String>,
         prompt: PromptId,
         at: Instant,
     },
@@ -184,19 +196,27 @@ impl App {
         }
     }
 
-    /// Asks the person whether to lend `buffer`'s page, at `site`, to `connection`, `name`.
-    fn ask_to_lend(
+    /// Asks the person whether to lend `buffer`'s page, at `site`, to `connection`, `name`, with
+    /// its frames at `frames`.
+    pub(super) fn ask_to_lend_with(
         &mut self,
         buffer: BufferId,
         site: String,
-        connection: Connection,
-        name: String,
+        (connection, name): (Connection, String),
+        mut frames: Vec<String>,
     ) {
         let page = (self.editor.buffer(buffer))
             .map_or_else(|| "the page".to_owned(), |buffer| buffer.name().to_owned());
-        let question = format!(
-            "Lend {page} to {name}? It acts as you on {site} and sees what the page shows."
-        );
+        // As many of the frames' hosts as the question shows whole: only those are lent.
+        let fits = |editor: &Editor, named: &[String]| {
+            let question = question(&page, &name, &site, named);
+            editor.question_fits(&question, oso_core::minibuffer::VERBS)
+        };
+        frames.truncate(MOST_NAMED);
+        while !frames.is_empty() && !fits(&self.editor, &frames) {
+            frames.pop();
+        }
+        let question = question(&page, &name, &site, &frames);
         // A question cut with `…` could hide the site the agent would act on as the person
         // (the author, 2026-12-05).
         if !(self.editor).question_fits(&question, oso_core::minibuffer::VERBS) {
@@ -210,6 +230,7 @@ impl App {
                     stage: Stage::Asking {
                         connection,
                         name,
+                        frames,
                         prompt,
                         at: Instant::now(),
                     },
@@ -247,9 +268,13 @@ impl App {
         let Some(Lending {
             buffer,
             site,
-            stage: Stage::Asking {
-                connection, name, ..
-            },
+            stage:
+                Stage::Asking {
+                    connection,
+                    name,
+                    frames,
+                    ..
+                },
         }) = self.browser.agent.lending.take()
         else {
             return self
@@ -265,11 +290,23 @@ impl App {
                     && page.agent.is_none()
                     && lent_site(page.address()).as_deref() == Some(site.as_str())
             });
-            page.map(|page| page.loan = Some(Loan { connection, site }))
-                .is_some()
+            let frames = frames.clone();
+            page.map(|page| {
+                page.loan = Some(Loan {
+                    connection,
+                    site,
+                    frames,
+                });
+            })
+            .is_some()
         };
         if lent {
-            self.agent_logged(buffer, &format!("lent to {name}"), "");
+            let within = if frames.is_empty() {
+                String::new()
+            } else {
+                format!(", with its frames from {}", frames.join(", "))
+            };
+            self.agent_logged(buffer, &format!("lent to {name}{within}"), "");
             self.editor.echo(format!(
                 "Lent to {name}: a, or browser-end-loan, ends the loan"
             ));
@@ -322,6 +359,7 @@ impl App {
             return false;
         }
         self.agent_logged(buffer, &format!("loan ended: {why}"), "");
+        self.loan_reads_gone(buffer);
         let name = (self.editor.buffer(buffer))
             .map_or_else(|| "the page".to_owned(), |buffer| buffer.name().to_owned());
         let said = (Label::default().say("The loan of ").site(&name))
@@ -437,6 +475,21 @@ impl App {
     }
 }
 
+/// The question whether to lend `page` to `name`, which acts at `site` and in the frames at
+/// `frames`: it names every host the loan is of.
+fn question(page: &str, name: &str, site: &str, frames: &[String]) -> String {
+    if frames.is_empty() {
+        return format!(
+            "Lend {page} to {name}? It acts as you on {site} and sees what the page shows."
+        );
+    }
+    format!(
+        "Lend {page} to {name}? It acts as you on {site} and in the page's frames from {}, and \
+         sees what the page shows.",
+        frames.join(", ")
+    )
+}
+
 /// Whether `connection` may read and act on `page`: its own page, or one lent to it that still
 /// shows the site it was lent at.
 pub(super) fn holds(page: &Page, connection: Connection) -> bool {
@@ -479,7 +532,7 @@ mod tests {
     use oso_core::editor::Editor;
 
     use super::super::super::pages::Page;
-    use super::{Loan, holds, lent_site};
+    use super::{Loan, holds, lent_site, question};
     use crate::channel::Connection;
 
     #[test]
@@ -492,6 +545,7 @@ mod tests {
         page.loan = Some(Loan {
             connection: agent,
             site: "127.0.0.1:8765".into(),
+            frames: Vec::new(),
         });
         assert!(holds(&page, agent));
         assert!(!holds(&page, other), "another agent's");
@@ -501,6 +555,24 @@ mod tests {
         assert!(holds(&page, agent));
         page.gone = true;
         assert!(!holds(&page, agent), "closed");
+    }
+
+    #[test]
+    fn a_lending_names_every_host_it_is_of() {
+        assert_eq!(
+            question("*web: a.test*", "claude", "a.test", &[]),
+            "Lend *web: a.test* to claude? It acts as you on a.test and sees what the page shows."
+        );
+        let said = question(
+            "*web: a.test*",
+            "claude",
+            "a.test",
+            &["doc.test".into(), "pay.test:8443".into()],
+        );
+        assert!(
+            said.contains("on a.test and in the page's frames from doc.test, pay.test:8443, and"),
+            "{said}"
+        );
     }
 
     #[test]

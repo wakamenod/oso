@@ -160,8 +160,10 @@
     return tokens.some((token) => token.startsWith("cc-"));
   }
 
-  // The element `node` is, or, for text a tree named, the element it is in.
+  // The element `node` is, or, for text a tree named, the element it is in; none for a node of
+  // another document than this world's, as each frame's nodes are acted on in its own world.
   function element(node) {
+    if (node instanceof Node && node.ownerDocument !== document) return null;
     if (node instanceof Element) return node;
     return node instanceof Node ? node.parentElement : null;
   }
@@ -195,7 +197,7 @@
   // Why `text` cannot go in the field `el`, or "" if it can: with `guarded`, a password field
   // or a payment card's is never one.
   function unfillable(el, text, guarded) {
-    if (!(el instanceof Node) || !el.isConnected) return "gone";
+    if (!(el instanceof Node) || !el.isConnected || el.ownerDocument !== document) return "gone";
     if (!(el instanceof Element)) return "notField";
     if (FRAMES.has(el.localName)) return "frame";
     if (guarded === true && secretField(el)) return "guarded";
@@ -310,9 +312,29 @@
     return { nonce, y: window.scrollY, height: document.documentElement.scrollHeight, origin: origin() };
   }
 
+  // Moves the document to the fragment `hash`, only while its address without one is `base`: so
+  // it never loads anything, whatever the page did meanwhile.
+  function fragment(base, hash, nonce) {
+    if (location.href.split("#", 1)[0] !== base) return { nonce, elsewhere: true };
+    watchStart(null, true);
+    location.hash = hash;
+    return { nonce, moved: true, origin: origin() };
+  }
+
+  // The addresses of the frames that show, the largest first.
+  function frames(nonce) {
+    const shown = [...document.querySelectorAll("iframe, frame")].slice(0, 200).map((el) => {
+      const box = el.getBoundingClientRect();
+      return [box.width * box.height, String(el.src || "")];
+    });
+    const largest = shown.filter(([size, src]) => size > 1 && src && src.length <= 2048);
+    largest.sort(([a], [b]) => b - a);
+    return { nonce, frames: largest.slice(0, 16).map(([, src]) => src) };
+  }
+
   function viewport(nonce) {
     return { nonce, width: window.innerWidth, height: window.innerHeight, ratio: window.devicePixelRatio };
   }
 
-  return { click, fill, fillAll, submit, scroll, scrollPage, viewport, settle };
+  return { click, fill, fillAll, submit, scroll, scrollPage, fragment, frames, viewport, settle };
 })())

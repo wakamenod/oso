@@ -366,14 +366,24 @@ pub(super) fn agent_text(bytes: &[u8], read: &Read<'_>) -> Result<String, &'stat
     compose_read(bytes, read).map(|composed| composed.text)
 }
 
-/// [`compose`], over what `read` says of the reading.
-fn compose_read(bytes: &[u8], source: &Read<'_>) -> Result<Composed, &'static str> {
-    let unread = "The page's text could not be read";
+/// The text of a frame of the page, from the answer `bytes` of the script in the frame's world,
+/// carrying `nonce`: after a line that says it is the frame's, at `host`.
+pub(super) fn frame_text(bytes: &[u8], nonce: &str, host: &str) -> Result<String, &'static str> {
+    let unread = "The frame's text could not be read";
     let answer: Value = serde_json::from_slice(bytes).map_err(|_| unread)?;
-    let answer = (value(&answer).filter(|value| carries(value, source.nonce))).ok_or(unread)?;
-    if answer.get("address").and_then(Value::as_str) != Some(source.address) {
-        return Err("The page moved on while its text was read");
-    }
+    let said = value(&answer)
+        .filter(|value| carries(value, nonce))
+        .ok_or(unread)?;
+    let (text, _, _) = body_text(said, &format!("[Frame at {host}:]\n"))?;
+    Ok(text)
+}
+
+/// A text with its links' marks and list, the links' addresses, and where each mark is.
+type Marked = (String, Vec<String>, Vec<(Range<usize>, usize)>);
+
+/// The text the script's value `answer` holds, after `head`, with its marks and list of links.
+fn body_text(answer: &Value, head: &str) -> Result<Marked, &'static str> {
+    let unread = "The page's text could not be read";
     let parts = (answer.get("parts").and_then(Value::as_array)).ok_or(unread)?;
     let links: Vec<String> = (answer.get("links").and_then(Value::as_array))
         .ok_or(unread)?
@@ -382,10 +392,7 @@ fn compose_read(bytes: &[u8], source: &Read<'_>) -> Result<Composed, &'static st
         .collect();
     let cut = answer.get("cut").and_then(Value::as_bool) == Some(true);
     let mut text = Text::default();
-    text.push(&note_title(source.title));
-    text.push("\n");
-    text.push(source.address);
-    text.push("\n\n");
+    text.push(head);
     let mut marks = Vec::new();
     for part in parts {
         if text.cut {
@@ -418,6 +425,19 @@ fn compose_read(bytes: &[u8], source: &Read<'_>) -> Result<Composed, &'static st
             out.push('\n');
         }
     }
+    Ok((out, links, marks))
+}
+
+/// [`compose`], over what `read` says of the reading.
+fn compose_read(bytes: &[u8], source: &Read<'_>) -> Result<Composed, &'static str> {
+    let unread = "The page's text could not be read";
+    let answer: Value = serde_json::from_slice(bytes).map_err(|_| unread)?;
+    let answer = (value(&answer).filter(|value| carries(value, source.nonce))).ok_or(unread)?;
+    if answer.get("address").and_then(Value::as_str) != Some(source.address) {
+        return Err("The page moved on while its text was read");
+    }
+    let head = format!("{}\n{}\n\n", note_title(source.title), source.address);
+    let (out, links, marks) = body_text(answer, &head)?;
     let host = host_of(source.address).unwrap_or_else(|| "page".into());
     Ok(Composed {
         name: format!("*Page: {host}*"),

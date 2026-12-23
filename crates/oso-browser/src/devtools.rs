@@ -29,27 +29,42 @@ const SESSION_TAIL: usize = 128;
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
 const MOST_ERROR: usize = 256;
 
+/// The id of a session's answer, and its result's JSON or why there is none.
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+type SessionAnswer<'a> = (i32, Result<std::borrow::Cow<'a, [u8]>, String>);
+
+/// The most bytes of a session's message that is not of the shape Chromium writes that are
+/// parsed, on CEF's UI thread, to read it.
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+const MOST_PARSED: usize = 64 << 10;
+
 /// The id and the result of an answer from a frame's session (`"sessionId"` among its last
 /// [`SESSION_TAIL`] bytes, as Chromium appends it), or `None` for any other message: the
 /// result's JSON, or the error's message, cut to [`MOST_ERROR`] bytes.
 ///
 /// It looks at the tail first, so a long answer of the page's own target (a snapshot) is not
-/// parsed here; only a message whose tail names a session is parsed.
+/// looked through here. A result is taken as it stands between the message's start and its
+/// session's name, not parsed, as this runs on the UI thread and it may be a frame's whole text;
+/// who reads it parses it, and refuses what is no JSON. Only a short message of another shape, as
+/// an error's, is parsed.
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
-pub(crate) fn session_answer(bytes: &[u8]) -> Option<(i32, Result<Vec<u8>, String>)> {
+pub(crate) fn session_answer(bytes: &[u8]) -> Option<SessionAnswer<'_>> {
     const SESSION: &[u8] = b"\"sessionId\"";
-    let tail = &bytes[bytes.len().saturating_sub(SESSION_TAIL)..];
-    if !tail.windows(SESSION.len()).any(|at| at == SESSION) {
+    let from = bytes.len().saturating_sub(SESSION_TAIL);
+    let named = (bytes[from..].windows(SESSION.len())).rposition(|at| at == SESSION)? + from;
+    let last = ends_with_session(&bytes[named + SESSION.len()..]);
+    if let Some((id, result)) = plain_result(&bytes[..named]).filter(|_| last) {
+        return Some((id, Ok(result.into())));
+    }
+    if bytes.len() > MOST_PARSED {
         return None;
     }
     let message: serde_json::Value = serde_json::from_slice(bytes).ok()?;
     message.get("sessionId")?.as_str()?;
     let id = i32::try_from(message.get("id")?.as_i64()?).ok()?;
     if let Some(result) = message.get("result") {
-        return Some((
-            id,
-            serde_json::to_vec(result).map_err(|why| why.to_string()),
-        ));
+        let result = serde_json::to_vec(result).map_err(|why| why.to_string());
+        return Some((id, result.map(Into::into)));
     }
     let error = message.get("error")?;
     let said = (error.get("message").and_then(serde_json::Value::as_str))
@@ -59,6 +74,26 @@ pub(crate) fn session_answer(bytes: &[u8]) -> Option<(i32, Result<Vec<u8>, Strin
         cut -= 1;
     }
     Some((id, Err(said[..cut].to_owned())))
+}
+
+/// Whether `tail`, what follows `"sessionId"`, is a session's id and the message's end, so that
+/// the name is the message's own and not one inside its result.
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+fn ends_with_session(tail: &[u8]) -> bool {
+    (tail.strip_prefix(b":\""))
+        .and_then(|tail| tail.strip_suffix(b"\"}"))
+        .is_some_and(|id| !id.is_empty() && id.iter().all(u8::is_ascii_alphanumeric))
+}
+
+/// The id and the result's bytes of `head`, a message up to its session's name, if it is
+/// `{"id":N,"result":{…},` as Chromium writes one.
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+fn plain_result(head: &[u8]) -> Option<(i32, &[u8])> {
+    let rest = head.strip_prefix(b"{\"id\":")?;
+    let digits = rest.iter().take_while(|byte| byte.is_ascii_digit()).count();
+    let id = std::str::from_utf8(&rest[..digits]).ok()?.parse().ok()?;
+    let result = (rest[digits..].strip_prefix(b",\"result\":"))?.strip_suffix(b",")?;
+    (result.starts_with(b"{") && result.ends_with(b"}")).then_some((id, result))
 }
 
 /// How a snapshot is encoded.
@@ -90,9 +125,9 @@ pub enum Request<'a> {
         context: i64,
         call: crate::scripts::Call<'a>,
     },
-    /// The page's accessibility tree, every node of its main frame's
-    /// (`Accessibility.getFullAXTree`), which an agent reads (B6a).
-    AxTree,
+    /// The accessibility tree of the frame `frame`, one of the page's own process, or with none
+    /// of the page's main frame (`Accessibility.getFullAXTree`), which an agent reads (B6a).
+    AxTree { frame: Option<&'a str> },
     /// The DOM node of backend id `node` as an object of the world `context`
     /// (`DOM.resolveNode`), whose answer gives its object id (B6b).
     ResolveNode { node: i64, context: i64 },
@@ -135,8 +170,9 @@ pub enum Request<'a> {
     Attach { target: &'a str },
     /// The session `session` ended (`Target.detachFromTarget`).
     Detach { session: &'a str },
-    /// `request` asked in the frame session `session`: only a find's, its frame's tree, an
-    /// isolated world, a frame's owner, and oso's scripts in its isolated world; anything else,
+    /// `request` asked in the frame session `session`: only a find's and an agent's, its
+    /// frame's tree, an isolated world, a frame's owner, its accessibility tree, and oso's
+    /// scripts in its isolated world; anything else,
     /// a session's id of no use, or a session in a session writes no message.
     InSession {
         session: &'a str,
@@ -193,11 +229,10 @@ fn plain(request: &Request<'_>, mut next: impl FnMut() -> i32) -> Vec<(i32, Stri
             target_message(request, &mut next).into_iter().collect()
         }
         Request::InSession { .. } => Vec::new(),
-        Request::AxTree => vec![one("Accessibility.getFullAXTree", "{}".into())],
-        Request::FrameOwner { frame } => vec![one(
-            "DOM.getFrameOwner",
-            format!(r#"{{"frameId":{}}}"#, crate::scripts::json_string(frame)),
-        )],
+        Request::AxTree { .. } | Request::FrameOwner { .. } => {
+            let (method, params) = frame_request(request);
+            vec![one(method, params)]
+        }
         Request::CreateWorld { frame } => vec![one(
             "Page.createIsolatedWorld",
             format!(
@@ -258,6 +293,21 @@ fn plain(request: &Request<'_>, mut next: impl FnMut() -> i32) -> Vec<(i32, Stri
     }
 }
 
+/// The method and the parameters of a request that names a frame by its id alone, if any: its
+/// tree, or its element.
+fn frame_request(request: &Request<'_>) -> (&'static str, String) {
+    let (method, frame) = match *request {
+        Request::FrameOwner { frame } => ("DOM.getFrameOwner", Some(frame)),
+        Request::AxTree { frame } => ("Accessibility.getFullAXTree", frame),
+        _ => ("Accessibility.getFullAXTree", None),
+    };
+    let params = frame.map_or_else(
+        || "{}".into(),
+        |frame| format!(r#"{{"frameId":{}}}"#, crate::scripts::json_string(frame)),
+    );
+    (method, params)
+}
+
 /// The message of a request about the browser's frame targets, with the id `next` gives.
 fn target_message(request: &Request<'_>, next: &mut dyn FnMut() -> i32) -> Option<(i32, String)> {
     let (method, params) = match *request {
@@ -289,7 +339,7 @@ fn target_message(request: &Request<'_>, next: &mut dyn FnMut() -> i32) -> Optio
 }
 
 /// Whether `request` may be asked in the frame session `session`: only the requests a find
-/// in a frame of another process makes, and not for a session's id that is empty or longer
+/// or an agent makes in a frame of another process, and not for a session's id that is empty or longer
 /// than [`MOST_SESSION`] bytes.
 fn in_session(session: &str, request: &Request<'_>) -> bool {
     let allowed = matches!(
@@ -300,6 +350,7 @@ fn in_session(session: &str, request: &Request<'_>) -> bool {
             | Request::Evaluate { .. }
             | Request::ResolveNode { .. }
             | Request::CallOn { .. }
+            | Request::AxTree { .. }
     );
     allowed && !session.is_empty() && session.len() <= MOST_SESSION
 }
@@ -629,6 +680,23 @@ mod tests {
     }
 
     #[test]
+    fn a_frame_s_tree_names_the_frame_escaped() {
+        assert_eq!(
+            messages(
+                &Request::AxTree {
+                    frame: Some("F\"1")
+                },
+                || 9
+            ),
+            [(
+                9,
+                r#"{"id":9,"method":"Accessibility.getFullAXTree","params":{"frameId":"F\"1"}}"#
+                    .to_owned()
+            )]
+        );
+    }
+
+    #[test]
     fn only_the_fixed_requests_are_written_and_what_is_given_is_escaped() {
         let mut ids = 0;
         let mut next = || {
@@ -643,7 +711,7 @@ mod tests {
             )]
         );
         assert_eq!(
-            messages(&Request::AxTree, &mut next),
+            messages(&Request::AxTree { frame: None }, &mut next),
             [(
                 2,
                 r#"{"id":2,"method":"Accessibility.getFullAXTree","params":{}}"#.to_owned()
@@ -733,11 +801,13 @@ mod tests {
     #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
     #[test]
     fn only_an_answer_ending_with_a_session_is_read() {
-        use super::session_answer;
-        let read = |text: &str| session_answer(text.as_bytes());
+        use super::{SessionAnswer, session_answer};
+        fn read(text: &str) -> Option<SessionAnswer<'_>> {
+            session_answer(text.as_bytes())
+        }
         assert_eq!(
             read(r#"{"id":7,"result":{"a":[1,2]},"sessionId":"S1"}"#),
-            Some((7, Ok(br#"{"a":[1,2]}"#.to_vec())))
+            Some((7, Ok(br#"{"a":[1,2]}"#[..].into())))
         );
         assert_eq!(
             read(r#"{"id":-3,"error":{"code":-32000,"message":"No frame"},"sessionId":"S"}"#),
@@ -765,6 +835,15 @@ mod tests {
             None
         );
         assert_eq!(read(r#"not json "sessionId""#), None);
+        // A page's own answer whose result ends naming a session is no session's.
+        let inside = r#"{"id":1,"result":{"value":{"a":{},"sessionId":"S"}}}"#;
+        assert_eq!(read(inside), None);
+        // A long result is given as it stands, not parsed here.
+        let result = format!(r#"{{"t":"{}"}}"#, "x".repeat(200 << 10));
+        let whole = format!(r#"{{"id":5,"result":{result},"sessionId":"S"}}"#);
+        assert_eq!(read(&whole), Some((5, Ok(result.as_bytes().into()))));
+        let odd = format!(r#"{{"result":{result},"id":5,"sessionId":"S"}}"#);
+        assert_eq!(read(&odd), None);
         assert_eq!(read(""), None);
     }
 
@@ -803,6 +882,16 @@ mod tests {
         assert_eq!(sent.len(), 1);
         assert!(sent[0].1.contains(r#""method":"Page.createIsolatedWorld""#));
         assert!(sent[0].1.ends_with(r#","sessionId":"S\"x"}"#));
+        let tree = Request::AxTree { frame: Some("F") };
+        let sent = one(Request::InSession {
+            session: "S",
+            request: &tree,
+        });
+        assert!(
+            sent[0]
+                .1
+                .ends_with(r#""params":{"frameId":"F"},"sessionId":"S"}"#)
+        );
         // The page's own world, input, snapshots and a session in a session are refused, and so
         // is a session's id of no use.
         let refused = [
@@ -814,7 +903,6 @@ mod tests {
                 delta_y: 1.0,
             },
             Request::Capture(CaptureFormat::Png),
-            Request::AxTree,
             Request::FrameTargets,
             Request::Attach { target: "T" },
             Request::InSession {

@@ -17,7 +17,7 @@ use super::acting::Act;
 use crate::app::App;
 
 /// The refusals of a fixed act, by the name its answer gives, and what the agent is told.
-pub(super) const REFUSALS: [(&str, &str); 7] = [
+pub(super) const REFUSALS: [(&str, &str); 8] = [
     ("gone", "the node is gone: read the page again"),
     (
         "hidden",
@@ -34,7 +34,11 @@ pub(super) const REFUSALS: [(&str, &str); 7] = [
     ),
     (
         "frame",
-        "the node holds another document, which an act here does not reach",
+        "the node holds another document: act on a node inside it, if a read gives one",
+    ),
+    (
+        "elsewhere",
+        "the page shows another address now: see browser_pages",
     ),
     (
         "noOption",

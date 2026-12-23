@@ -17,12 +17,13 @@
 //! - An element is one of the `elements` view's rows whose name holds every word, at most
 //!   [`MOST_ELEMENTS`]; its role and state are not matched.
 //! - A section is the heading whose text holds the phrase, else all the words, the first so in
-//!   the page; then each row after it until a heading of its level or a higher one: a heading
+//!   the page; then each row after it, in its frame, until a heading of its level or a higher
+//!   one: a heading
 //!   as `#` marks and its text, what one acts on as its element's row, any other named row as
 //!   its text, unless an element of the section has that name (a field's label). With no such
 //!   heading, the page's outline.
 
-use super::views::{ACTIONABLE, Entry};
+use super::views::{ACTIONABLE, Entry, FRAME};
 use crate::channel::protocol::browser::MOST_FIND_WORDS;
 
 /// The most characters of a place given, and of the span all the words may take.
@@ -108,7 +109,9 @@ pub(super) fn section(heading: &str, entries: &[Entry], outline: &[String]) -> S
     let level = entries[at].level().unwrap_or(1);
     let rest = &entries[at + 1..];
     let end = (rest.iter())
-        .position(|entry| entry.role == "heading" && entry.level().unwrap_or(1) <= level)
+        .position(|entry| {
+            entry.role == FRAME || (entry.role == "heading" && entry.level().unwrap_or(1) <= level)
+        })
         .unwrap_or(rest.len());
     let acts =
         |entry: &Entry| ACTIONABLE.contains(&entry.role.as_str()) && entry.reference.is_some();

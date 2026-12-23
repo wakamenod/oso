@@ -93,6 +93,8 @@ impl App {
         let acting = &mut self.browser.agent.acting[at];
         acting.calls.forget();
         acting.step = None;
+        // The page's own document is what it waits for now.
+        acting.session = None;
         if let Some(settle) = &mut acting.settle {
             settle.loaded = true;
         }
