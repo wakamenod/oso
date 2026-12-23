@@ -938,16 +938,16 @@ release-safety:
         fi
     fi
 
-    # The fake language server, the fake TypeWhisper, the fake enghi and the fake je are
-    # binaries of dev builds only (ADR 0138, step 3; ADR 0175; ADR 0191): a dev build makes them,
-    # and the release build makes no such executable.
+    # The fake language server, the fake TypeWhisper, the fake enghi, the fake je and the fake
+    # flutter are binaries of dev builds only (ADR 0138, step 3; ADR 0175; ADR 0191; ADR 0343): a
+    # dev build makes them, and the release build makes no such executable.
     executables() {
         cargo build --locked --message-format=json-render-diagnostics "$@" \
             | sed -n 's|.*"executable":"\([^"]*\)".*|\1|p'
     }
     dev_executables=$(executables -p oso --features dev)
     release_executables=$(executables --workspace --release)
-    for fake in fake-lsp-server fake-typewhisper fake-enghi fake-je; do
+    for fake in fake-lsp-server fake-typewhisper fake-enghi fake-je fake-flutter; do
         grep -q "/$fake\$" <<<"$dev_executables" \
             || { echo "error: the dev build made no $fake; fix this check"; exit 1; }
         if grep "/$fake\$" <<<"$release_executables"; then
@@ -1042,7 +1042,7 @@ e2e-remote tests ref="":
         what="$ref at ${rev:0:9}"
     fi
     # cargo test builds the flows' bins too: oso, fake-lsp-server, fake-typewhisper,
-    # fake-enghi and fake-je.
+    # fake-enghi, fake-je and fake-flutter.
     exe=$(cargo test --locked --no-run --manifest-path "$manifest" --target-dir "$PWD/$target" \
             -p oso --features dev --test e2e --message-format=json-render-diagnostics \
         | jq -r 'select(.reason == "compiler-artifact" and .target.name == "e2e" and .profile.test) | .executable // empty' \
@@ -1137,9 +1137,10 @@ e2e-remote tests ref="":
     rsync -q "$exe" "$host:oso-e2e/$run/bin/e2e"
     bins=("$target/debug/oso" "$target/debug/fake-lsp-server" "$target/debug/fake-typewhisper")
     # A ref from before ADR 0191's E1 has no fake-enghi, and one before J2 no fake-je.
+    # One before ADR 0343's step 6 has no fake-flutter.
     # Nor has one before ADR 0231's step 3 the view helper, nor one before ADR 0312's step 2 the
     # session host.
-    for fake in fake-enghi fake-je oso-view-helper oso-session-host; do
+    for fake in fake-enghi fake-je fake-flutter oso-view-helper oso-session-host; do
         if [ -f "$target/debug/$fake" ]; then bins+=("$target/debug/$fake"); fi
     done
     rsync -q "${bins[@]}" "$host:oso-e2e/$run/bin/"

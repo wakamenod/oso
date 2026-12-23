@@ -344,6 +344,13 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   hands both to the browser (`app/browser/submit.rs`), which reads the page's languages in a
   world of oso's, asks for one, and fills the form with `oso-browser`'s `judge.js` in the
   page's main world.
+- **Flutter** (`app/flutter.rs`, [ADR 0343](adr/0343-dart-and-flutter.md)) finds the SDK
+  (`flutter/find.rs`, with `near.rs` for the file's package and a worktree's main repository) and
+  chooses a package's device. `flutter/daemon.rs` keeps one `flutter daemon` on `oso-flutter`, its
+  protocol read by `wire.rs` and `talk.rs`; `devices.rs` is the prompt on the UI thread, filled with
+  `give_rows` as the daemon tells; `kept.rs` keeps the choices in `flutter/projects`, on
+  `oso-flutter-kept`. The commands (`commands/flutter.rs`) ask the host through the editor's
+  `FlutterRequest`.
 - **enghi** (`app/enghi.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 4) is the
   client of the person's local wiki and GTD server. `app/enghi/api.rs` holds the calls of the first
   milestone and what an answer is taken to say; `app/enghi/route.rs` the pages oso opens. The

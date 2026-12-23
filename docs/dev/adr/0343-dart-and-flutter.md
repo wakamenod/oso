@@ -1,7 +1,7 @@
 # 0343. Dart and Flutter
 
 - Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Steps 1
-  to 5 built (2026-12-23).
+  to 6 built (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -638,4 +638,38 @@ disk and what agents read. `M-&`'s buffers stay withheld (ADR 0261).
 - **`waits: format`** is set only where the save would also have been told to a server that has the
   file open. A person's save there formats even an unmodified buffer. An older build that takes
   over in a restart reads the kind as every kind that runs a program, so no version changed.
+- **Not tried with a real SDK yet:** that waits for the author.
+
+### Step 6: `flutter daemon`, devices, and what is kept
+
+- **The protocol** is read in `app/flutter/wire.rs` and `talk.rs`. A line that starts with `[{` and
+  ends with `}]` is a message; any other is the tool's own words, and is passed over. A line longer
+  than 4 MiB is dropped to its end and counted in the log. At most 32 requests wait for an answer,
+  and at most 256 devices and 256 emulators are kept, with ids and names of a bounded length.
+- **One daemon serves every trusted project with the same SDK** (the author, 2026-12-23). It runs
+  in the SDK's directory, not in a project. Another SDK or a change of `[flutter] env` ends it and
+  starts another, and so does taking back the trust of a project it served.
+- **What starts** is the SDK's own `bin/flutter`, found as step 4 finds `dart`, with
+  `--suppress-analytics --no-version-check daemon`. Its three streams are pipes. The trust is checked
+  just before the start.
+- **It is stopped** by closing its input, at which it ends by itself, then by `SIGTERM` after 5 s,
+  then by `SIGKILL` 5 s later. **The signals go to the daemon alone, not to its group** (the author,
+  2026-12-23), as an Android emulator it started is its child, and is to stay open. oso's exit sends
+  `SIGTERM`, closes the input and waits for nothing.
+- **`M-x flutter-select-device`** opens the prompt at once with the rows last seen; its label says
+  which device is kept, `Device (now iPhone 16): ` (the author, 2026-12-23). Rows that would read the
+  same have their ids. An emulator chosen is waited for for 3 minutes, asking again every 5 s, and
+  then becomes the device. `d` on `C-c f` comes with the menu, in step 7.
+- **`flutter/projects`** starts with a line of the version and the time of the last clear of every
+  package, then has one line of JSON a package, the last used first: 200 packages, 1 MiB, `0600`. A
+  write reads the file again and merges it, under a lock, the later change of a device or of the
+  arguments winning. A clear is kept as its time, so that another instance does not write back what
+  was forgotten. A file that cannot be read, or of another version, is never replaced.
+- **The arguments' store is built and tested here,** and the first command that takes arguments
+  comes in step 7 (the author, 2026-12-23). Kept in memory only, beside `--dart-define` with a value:
+  `--web-define` and `--web-header`, whose values can be keys as well. `--dart-define-from-file`
+  names a file, and is kept.
+- **`C-u M-x flutter-forget`** clears every package without a question (the author, 2026-12-23).
+- **Windows:** `flutter` is a script there, which oso does not start (ADR 0138); the prompt says so.
+- **`fake-flutter`** is a binary of dev builds only, as the fake `je` is. No test runs a real SDK.
 - **Not tried with a real SDK yet:** that waits for the author.

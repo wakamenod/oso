@@ -161,6 +161,8 @@ pub struct App {
     dictations: dictation::Dictations,
     /// jejeje: whether `je` was found, and its thread (ADR 0191).
     jejeje: jejeje::Jejeje,
+    /// Flutter: what is kept for each package (ADR 0343).
+    flutter: flutter::Flutter,
     /// `diff-goto-source`'s looks for a hunk's file (ADR 0334).
     diff_visits: diff_visits::DiffVisits,
     /// The conflict scans under way (ADR 0335).
@@ -367,6 +369,7 @@ impl App {
             secret_copy: clipboard::SecretCopy::default(),
             dictations: dictation::Dictations::default(),
             jejeje: jejeje::Jejeje::default(),
+            flutter: flutter::Flutter::default(),
             diff_visits: diff_visits::DiffVisits::default(),
             conflict_scans: conflicts::ConflictScans::default(),
             shells: shell_command::Shells::default(),

@@ -40,6 +40,7 @@ pub enum Step {
     Shell,
     Dictation,
     Jejeje,
+    Flutter,
     BrowserPages,
     CefShutdown,
     BrowserRecords,
@@ -47,7 +48,7 @@ pub enum Step {
 }
 
 impl Step {
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 13] = [
         Self::Emergency,
         Self::Clipboard,
         Self::Records,
@@ -56,6 +57,7 @@ impl Step {
         Self::Shell,
         Self::Dictation,
         Self::Jejeje,
+        Self::Flutter,
         Self::BrowserPages,
         Self::CefShutdown,
         Self::BrowserRecords,
@@ -73,6 +75,7 @@ impl Step {
             Self::Shell => "shell",
             Self::Dictation => "dictation",
             Self::Jejeje => "jejeje",
+            Self::Flutter => "flutter",
             Self::BrowserPages => "browser-pages",
             Self::CefShutdown => "cef-shutdown",
             Self::BrowserRecords => "browser-records",

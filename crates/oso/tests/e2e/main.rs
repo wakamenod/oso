@@ -29,6 +29,8 @@ mod editorconfig;
 mod enghi;
 mod enghi_dates;
 mod files;
+#[cfg(unix)]
+mod flutter;
 mod folds;
 mod git_agent;
 mod git_annotate;

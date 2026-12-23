@@ -228,7 +228,7 @@ impl App {
     }
 
     /// Hands the sessions, the spaces, the recent files, the prompt and completion histories
-    /// (ADR 0295), the PDFs' places,
+    /// (ADR 0295), what is kept for Flutter's packages (ADR 0343), the PDFs' places,
     /// the reviews and the browser's history to their threads, if they changed, and waits at most [`FLUSH_WAIT`] in
     /// all until they are written: before the process goes, or a restart's new instance reads
     /// them (ADR 0121, ADR 0148, ADR 0122, ADR 0206). Past the wait it goes on, and says so in
@@ -241,6 +241,8 @@ impl App {
         let prompts = self.flush_prompt_history();
         // The completion history too (ADR 0295).
         let chosen = self.flush_completion_history();
+        // What is kept for Flutter's packages too (ADR 0343).
+        let flutter = self.flush_flutter_projects();
         // The PDFs' saved places too (ADR 0231, step 5c-2).
         let places = self.images.flush_places();
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -267,6 +269,10 @@ impl App {
         let left = FLUSH_WAIT.saturating_sub(started.elapsed());
         if chosen.is_some_and(|written| written.recv_timeout(left) != Ok(true)) {
             log::warn!("the completion history was not written within {FLUSH_WAIT:?}");
+        }
+        let left = FLUSH_WAIT.saturating_sub(started.elapsed());
+        if flutter.is_some_and(|written| written.recv_timeout(left) != Ok(true)) {
+            log::warn!("what is kept for Flutter's packages was not written within {FLUSH_WAIT:?}");
         }
         let left = FLUSH_WAIT.saturating_sub(started.elapsed());
         if places.is_some_and(|written| written.recv_timeout(left).is_err()) {

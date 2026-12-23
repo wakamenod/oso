@@ -82,6 +82,8 @@ impl App {
         // What commands asked of jejeje (ADR 0191). Before the browser's: a submit's language,
         // picked in its prompt, is taken here before `sync_submission` sees the prompt closed.
         self.sync_jejeje();
+        // And of Flutter (ADR 0343).
+        self.sync_flutter();
         // What `diff-goto-source` asked to look for (ADR 0334).
         self.serve_diff_visits();
         // The conflicts smerge-mode asked to find again (ADR 0335).
@@ -174,6 +176,7 @@ impl App {
             }
             UserEvent::DictationLog(text, forgets) => self.show_dictation_log(text, forgets),
             UserEvent::Jejeje(done) => self.jejeje_done(done),
+            UserEvent::Flutter(done) => self.flutter_done(done),
             UserEvent::Shell(event) => self.shell_event(event),
             UserEvent::Enghi(done) => self.enghi_done(done),
             UserEvent::Tangle(done) => self.tangle_done(event_loop, done),

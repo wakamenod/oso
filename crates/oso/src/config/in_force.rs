@@ -177,6 +177,8 @@ pub struct InForce {
     pub dictation: super::Dictation,
     /// `[jejeje]`, read when `je` is looked for and when a jejeje command runs (ADR 0191).
     pub jejeje: super::Jejeje,
+    /// `[flutter]`, read when a Flutter command runs (ADR 0343).
+    pub flutter: super::Flutter,
     /// `[enghi]`, read when enghi's commands are hidden or shown and when one runs (ADR 0191).
     pub enghi: super::Enghi,
     /// `[projects]`, read when `project-switch-project` looks for projects (ADR 0197).
@@ -280,6 +282,7 @@ impl InForce {
             sessions: super::settings::Sessions::default(),
             dictation: super::Dictation::default(),
             jejeje: super::Jejeje::default(),
+            flutter: super::Flutter::default(),
             enghi: super::Enghi::default(),
             projects: super::Projects::default(),
             terminal: super::Terminal::default(),
@@ -357,20 +360,15 @@ impl InForce {
             sessions: settings.sessions.clone(),
             dictation: settings.dictation.clone(),
             jejeje: settings.jejeje.clone(),
+            flutter: settings.flutter.clone(),
             enghi: settings.enghi.clone(),
             projects: settings.projects.clone(),
             terminal: settings.terminal.clone(),
             spaces: settings.spaces.clone(),
             lsp: settings.lsp.clone(),
             git: settings.git.clone(),
-            browser_daily_check: settings
-                .browser
-                .update
-                .unwrap_or(compiled.browser_daily_check),
-            hidden_pages: settings
-                .browser
-                .hidden_pages
-                .unwrap_or(compiled.hidden_pages),
+            browser_daily_check: (settings.browser.update).unwrap_or(compiled.browser_daily_check),
+            hidden_pages: (settings.browser.hidden_pages).unwrap_or(compiled.hidden_pages),
             browser_search: (settings.browser.search.clone()).unwrap_or(compiled.browser_search),
             browser_calendar: (settings.browser.calendar.clone())
                 .unwrap_or(compiled.browser_calendar),
@@ -628,6 +626,7 @@ mod tests {
                 sessions: crate::config::settings::Sessions::default(),
                 dictation: crate::config::Dictation::default(),
                 jejeje: crate::config::Jejeje::default(),
+                flutter: crate::config::Flutter::default(),
                 enghi: crate::config::Enghi::default(),
                 projects: crate::config::Projects::default(),
                 terminal: crate::config::Terminal::default(),
@@ -757,6 +756,7 @@ mod tests {
                 sessions: crate::config::settings::Sessions::default(),
                 dictation: crate::config::Dictation::default(),
                 jejeje: crate::config::Jejeje::default(),
+                flutter: crate::config::Flutter::default(),
                 enghi: crate::config::Enghi::default(),
                 projects: crate::config::Projects::default(),
                 terminal: crate::config::Terminal::default(),

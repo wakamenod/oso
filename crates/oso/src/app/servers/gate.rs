@@ -2,22 +2,19 @@
 //! 0138, Which servers; ADR 0192): the trust, the program, the programs it runs itself and the
 //! files it takes its flags from, with what each project has been told once.
 //!
-//! Must not depend on: the window system, and the editor only to say what a gate starts from; the
-//! gate runs on the server's thread and looks at files only through `find`, `flutter::find` and
-//! project detection.
+//! Must not depend on: the window system or the editor; the gate runs on the server's thread and
+//! looks at files only through `find` and `flutter::near`.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use oso_core::buffer::BufferId;
-use oso_core::editor::Editor;
 use oso_lsp::server::{Found, Gate, Start};
-use oso_platform::privacy;
 
 use super::find;
 use crate::app::flutter;
-use crate::config::{InSdk, LspEntry};
+use crate::app::flutter::near::Near;
+use crate::config::LspEntry;
 use crate::git::TrustedRoot;
 
 /// What the server of `entry` for `root` starts with.
@@ -29,63 +26,6 @@ pub(super) fn start_of(root: &std::path::Path, entry: &LspEntry, number: usize) 
         inherit: entry.env.clone(),
         section: entry.section.clone(),
         options: entry.options.clone(),
-    }
-}
-
-/// What a server's start knows of the buffer that asked for it, for a program found by the file's
-/// package (ADR 0343).
-#[derive(Debug, Clone, Default)]
-pub(super) struct Near {
-    /// The file's directory.
-    from: Option<PathBuf>,
-    /// The roots the record of trusted projects holds: the main repository of a worktree counts
-    /// only when it is one.
-    trusted: Vec<PathBuf>,
-}
-
-impl Near {
-    pub(super) fn of(editor: &Editor, id: BufferId) -> Self {
-        let path = editor.buffer(id).and_then(|buffer| buffer.path());
-        Self {
-            from: path.and_then(Path::parent).map(Path::to_owned),
-            trusted: (editor.trust_list().into_iter())
-                .flat_map(|list| list.roots().iter().map(|root| root.path.clone()))
-                .collect(),
-        }
-    }
-
-    /// The main repository of the worktree at `root`, if it is trusted and records the worktree
-    /// back, both read afresh.
-    fn main(&self, root: &Path, home: Option<&Path>) -> Option<PathBuf> {
-        let found = crate::project::detect_root(root, home, &self.trusted)?;
-        found.checked_main.map(|main| main.path)
-    }
-
-    /// The Dart program for the project at `root` (ADR 0343), with `passed` as
-    /// [`find::program`]'s.
-    fn dart(
-        &self,
-        in_sdk: &InSdk,
-        root: &Path,
-        passed: &mut Vec<String>,
-    ) -> Result<flutter::find::Dart, String> {
-        let real = |path: &Path| std::fs::canonicalize(path).ok();
-        let home = privacy::home();
-        let main = self.main(root, home.as_deref().and_then(real).as_deref());
-        // The root is where its path leads, so the file's directory is too.
-        let from = self.from.as_deref().and_then(real);
-        flutter::find::dart(
-            &flutter::find::Places {
-                sdk: in_sdk.sdk.as_deref(),
-                from: from.as_deref(),
-                root,
-                main: main.as_deref(),
-                home,
-                cache: std::env::var_os("FVM_CACHE_PATH"),
-                on_path: &|name| find::on_path_any(name, root),
-            },
-            passed,
-        )
     }
 }
 
@@ -117,11 +57,18 @@ pub(super) fn gate(
         // With no choice left, why each program inside the project was passed over goes with
         // the reason, so that it reaches `*LSP*` too.
         let found = match &in_sdk {
-            Some(in_sdk) => near.dart(in_sdk, &root, &mut notes).map(|dart| {
-                sdk_said = dart.said;
-                let args = how.command.iter().skip(1).map(Into::into).collect();
-                (dart.executable, args)
-            }),
+            Some(in_sdk) => near
+                .sdk(
+                    in_sdk.sdk.as_deref(),
+                    &root,
+                    &mut notes,
+                    flutter::find::dart,
+                )
+                .map(|dart| {
+                    sdk_said = dart.said;
+                    let args = how.command.iter().skip(1).map(Into::into).collect();
+                    (dart.executable, args)
+                }),
             None => find::program(&how, &root, &mut notes),
         };
         let (executable, args) = found.map_err(|why| {

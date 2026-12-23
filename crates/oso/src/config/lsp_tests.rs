@@ -531,3 +531,17 @@ fn dart_s_server_is_the_sdk_s() {
         "{said:?}"
     );
 }
+
+/// `[flutter] env` names variables, never values, and is Flutter's tool's alone.
+#[test]
+fn flutter_s_env_is_names() {
+    let f = Fixture::new();
+    let env = |text: &str| {
+        let loaded = f.parse(text);
+        let said = messages(&loaded).len();
+        (loaded.settings.flutter.env, said)
+    };
+    let given = env("[flutter]\nenv = [\"HTTPS_PROXY\"]\n");
+    assert_eq!(given, (vec!["HTTPS_PROXY".to_owned()], 0));
+    assert_eq!(env("[flutter]\nenv = [\"A=b\"]\n"), (Vec::new(), 1));
+}

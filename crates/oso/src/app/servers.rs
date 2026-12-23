@@ -32,8 +32,9 @@ use oso_core::editor::ServerRequest;
 use oso_core::project::ProjectId;
 use oso_lsp::server::{Server, State, Waits};
 
-use gate::{Near, gate, start_of};
+use gate::{gate, start_of};
 
+use super::flutter::near::Near;
 use super::{App, UserEvent};
 use crate::config::{LspEntry, StartWhen};
 use crate::git::TrustedRoot;

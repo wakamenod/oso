@@ -46,12 +46,12 @@ pub enum JejejeRequest {
 impl Editor {
     /// Asks the host for `request`.
     pub fn request_jejeje(&mut self, request: JejejeRequest) {
-        self.jejeje_requests.push(request);
+        self.tools.jejeje.push(request);
     }
 
     /// What commands asked of the host for jejeje, oldest first.
     pub fn take_jejeje_requests(&mut self) -> Vec<JejejeRequest> {
-        std::mem::take(&mut self.jejeje_requests)
+        std::mem::take(&mut self.tools.jejeje)
     }
 }
 

@@ -270,6 +270,8 @@ impl App {
         exit.step(Step::Dictation, || self.leave_dictation());
         // A test under way ends with its group, waiting at most 300 ms (ADR 0191).
         exit.step(Step::Jejeje, || self.leave_jejeje());
+        // Flutter's daemon is asked to end, with no wait (ADR 0343).
+        exit.step(Step::Flutter, || self.leave_flutter());
         // The browser's pages close, at most 1 s, and CEF ends (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.end_browser(&mut exit);

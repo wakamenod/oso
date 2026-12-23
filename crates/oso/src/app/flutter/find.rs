@@ -1,4 +1,5 @@
-//! Finding the Flutter or Dart SDK of a file's package (ADR 0343, Which SDK), on the thread that
+//! Finding the Flutter or Dart SDK of a file's package (ADR 0343, Which SDK), and the package
+//! itself, on the thread that
 //! starts a program of it, after the trust check: `[flutter] sdk`; then the link the version
 //! manager makes at `.fvm/flutter_sdk`, in the package's directory or one above it up to the
 //! root, or at the same place in a worktree's main repository; then the SDK that `flutter` or
@@ -47,10 +48,11 @@ pub(in crate::app) struct Places<'a> {
     pub(in crate::app) on_path: &'a dyn Fn(&str) -> Option<PathBuf>,
 }
 
-/// The Dart program found, and what the person is told of how, if anything.
+/// The program found, the SDK it is in, and what the person is told of how, if anything.
 #[derive(Debug)]
-pub(in crate::app) struct Dart {
+pub(in crate::app) struct Program {
     pub(in crate::app) executable: Executable,
+    pub(in crate::app) sdk: PathBuf,
     pub(in crate::app) said: Option<String>,
 }
 
@@ -86,30 +88,77 @@ impl Sdk {
             self.directory().display()
         ))
     }
+
+    /// Its `flutter`, a script, which downloads the SDK's own Dart when it is not there: only the
+    /// person's command runs it.
+    fn flutter(&self) -> Result<PathBuf, String> {
+        let program = self.directory().join("bin/flutter");
+        let is_file = || fs::metadata(&program).is_ok_and(|metadata| metadata.is_file());
+        if matches!(self, Self::Flutter(_)) && is_file() {
+            return Ok(program);
+        }
+        Err(format!("no flutter in {}", self.directory().display()))
+    }
 }
+
+/// Which program of an SDK is wanted.
+type Wanted = fn(&Sdk) -> Result<PathBuf, String>;
 
 /// The Dart program of the SDK `places` lead to, or why there is none, for a person. What was
 /// passed over on the way says why in `passed`.
-pub(in crate::app) fn dart(places: &Places<'_>, passed: &mut Vec<String>) -> Result<Dart, String> {
-    let absolute = |path: PathBuf| Executable::absolute(path).map_err(|error| error.to_string());
+pub(in crate::app) fn dart(
+    places: &Places<'_>,
+    passed: &mut Vec<String>,
+) -> Result<Program, String> {
+    program(places, passed, Sdk::dart)
+}
+
+/// The `flutter` of the SDK `places` lead to, as [`dart`] finds its Dart program.
+pub(in crate::app) fn flutter(
+    places: &Places<'_>,
+    passed: &mut Vec<String>,
+) -> Result<Program, String> {
+    program(places, passed, Sdk::flutter)
+}
+
+/// The directory of the package that a file in `from` is in, under `root`: the nearest one with a
+/// `pubspec.yaml`, if there is one.
+pub(in crate::app) fn package(from: &Path, root: &Path) -> Option<PathBuf> {
+    let inside = from.strip_prefix(root).ok()?;
+    (inside.ancestors())
+        .find(|directory| is_package(&root.join(directory)))
+        .map(Path::to_owned)
+}
+
+fn is_package(directory: &Path) -> bool {
+    fs::symlink_metadata(directory.join("pubspec.yaml")).is_ok()
+}
+
+fn program(
+    places: &Places<'_>,
+    passed: &mut Vec<String>,
+    wanted: Wanted,
+) -> Result<Program, String> {
+    let found = |sdk: &Sdk, program: PathBuf, said| {
+        Ok(Program {
+            executable: Executable::absolute(program).map_err(|error| error.to_string())?,
+            sdk: sdk.directory().to_owned(),
+            said,
+        })
+    };
     if let Some(written) = places.sdk {
         let sdk = expand(written, places.home.as_deref())
             .filter(|directory| directory.is_dir())
             .ok_or_else(|| format!("[flutter] sdk: no directory at {written}"))?;
-        return Ok(Dart {
-            executable: absolute(Sdk::Flutter(sdk).dart()?)?,
-            said: None,
-        });
+        let sdk = Sdk::Flutter(sdk);
+        return found(&sdk, wanted(&sdk)?, None);
     }
     let above = above(places);
     if let Some(link) = link(places, &above) {
         if cfg!(unix) {
-            let program = linked(&link, places)
+            let (sdk, program) = linked(&link, places, wanted)
                 .map_err(|why| format!("{} is not used: {why}", link.display()))?;
-            return Ok(Dart {
-                executable: absolute(program)?,
-                said: None,
-            });
+            return found(&sdk, program, None);
         }
         // No owner or access list is read on Windows (ADR 0138, Windows).
         passed.push(format!(
@@ -122,8 +171,7 @@ pub(in crate::app) fn dart(places: &Places<'_>, passed: &mut Vec<String>) -> Res
             PINS.iter()
                 .any(|pin| fs::symlink_metadata(places.root.join(directory).join(pin)).is_ok())
         });
-    let found = on_path(places, passed).or_else(|| default(places));
-    let Some(sdk) = found else {
+    let Some(sdk) = on_path(places, passed).or_else(|| default(places)) else {
         let nowhere = "no Flutter or Dart SDK (looked for .fvm/flutter_sdk, flutter and dart on \
                        PATH, and fvm's default); [flutter] sdk names one";
         return Err(if pinned {
@@ -132,15 +180,13 @@ pub(in crate::app) fn dart(places: &Places<'_>, passed: &mut Vec<String>) -> Res
             nowhere.into()
         });
     };
-    Ok(Dart {
-        executable: absolute(sdk.dart()?)?,
-        said: pinned.then(|| {
-            format!(
-                "{NO_LINK}; until then, the SDK is {}",
-                sdk.directory().display()
-            )
-        }),
-    })
+    let said = pinned.then(|| {
+        format!(
+            "{NO_LINK}; until then, the SDK is {}",
+            sdk.directory().display()
+        )
+    });
+    found(&sdk, wanted(&sdk)?, said)
 }
 
 /// The directories an SDK's link may be in, from the root: the package's, the nearest one with a
@@ -152,10 +198,7 @@ fn above(places: &Places<'_>) -> Vec<PathBuf> {
         .unwrap_or(Path::new(""));
     let mut above: Vec<PathBuf> = from
         .ancestors()
-        .skip_while(|directory| {
-            let pubspec = places.root.join(directory).join("pubspec.yaml");
-            fs::symlink_metadata(pubspec).is_err()
-        })
+        .skip_while(|directory| !is_package(&places.root.join(directory)))
         .map(Path::to_owned)
         .collect();
     if above.is_empty() {
@@ -174,8 +217,9 @@ fn link(places: &Places<'_>, above: &[PathBuf]) -> Option<PathBuf> {
         .find(|link| fs::symlink_metadata(link).is_ok())
 }
 
-/// The Dart program of the SDK `link` leads to, if both may be used; else why not, for a person.
-fn linked(link: &Path, places: &Places<'_>) -> Result<PathBuf, String> {
+/// The SDK `link` leads to and the program wanted of it, if both may be used; else why not, for a
+/// person.
+fn linked(link: &Path, places: &Places<'_>, wanted: Wanted) -> Result<(Sdk, PathBuf), String> {
     let versions = cache(places)?.join("versions");
     let elsewhere = || {
         format!(
@@ -193,11 +237,13 @@ fn linked(link: &Path, places: &Places<'_>) -> Result<PathBuf, String> {
     if !directory.is_dir() {
         return Err("it does not lead to a directory".into());
     }
-    let program = Sdk::Flutter(target).dart()?;
-    if !judge(&program, "its dart")?.is_file() {
-        return Err("its dart is not a regular file".into());
+    let sdk = Sdk::Flutter(target);
+    let program = wanted(&sdk)?;
+    let name = program.file_name().unwrap_or_default().to_string_lossy();
+    if !judge(&program, &format!("its {name}"))?.is_file() {
+        return Err(format!("its {name} is not a regular file"));
     }
-    Ok(program)
+    Ok((sdk, program))
 }
 
 /// The metadata of what is at `path`, links followed, if it is this user's and no one else can
