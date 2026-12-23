@@ -1,6 +1,6 @@
 # 0115. Indentation
 
-- Status: Accepted, amended by 0138, 0157, 0164, 0192, 0215 and 0343 (Dart)
+- Status: Accepted, amended by 0138, 0157, 0164, 0192, 0215, 0343 (Dart) and 0346 (Swift)
 - Date: 2026-11-12
 
 ## Context
