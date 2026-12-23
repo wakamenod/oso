@@ -534,6 +534,20 @@ fn dart_s_server_is_the_sdk_s() {
 
 /// `[flutter] env` names variables, never values, and is Flutter's tool's alone.
 #[test]
+fn flutter_s_device_is_an_id_or_a_name() {
+    let f = Fixture::new();
+    let device = |text: &str| {
+        let loaded = f.parse(text);
+        let said = messages(&loaded).len();
+        (loaded.settings.flutter.device, said)
+    };
+    let given = device("[flutter]\ndevice = \"iPhone 16\"\n");
+    assert_eq!(given, (Some("iPhone 16".to_owned()), 0));
+    assert_eq!(device("[flutter]\ndevice = \" \"\n"), (None, 1));
+    assert_eq!(device("[flutter]\ndevice = 3\n"), (None, 1));
+}
+
+#[test]
 fn flutter_s_env_is_names() {
     let f = Fixture::new();
     let env = |text: &str| {

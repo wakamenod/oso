@@ -69,12 +69,17 @@ impl App {
         let names = |ids: &[BufferId]| crate::commands::session::names(&self.editor, ids);
         // A shell command ends too: its pipe has no screen to carry (ADR 0261).
         let shells: Vec<BufferId> = self.editor.shell_runs().collect();
+        // A Flutter app too (ADR 0343).
+        let apps: Vec<BufferId> = self.editor.flutter_runs().collect();
         let mut said = Vec::new();
         if !runs.is_empty() {
             said.push(format!("git's runs in {}", names(&runs)));
         }
         if !shells.is_empty() {
             said.push(format!("shell commands in {}", names(&shells)));
+        }
+        if !apps.is_empty() {
+            said.push(format!("Flutter apps in {}", names(&apps)));
         }
         if !background.is_empty() {
             said.push(format!("background work in {}", names(&background)));

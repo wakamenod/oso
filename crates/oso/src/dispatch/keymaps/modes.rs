@@ -64,6 +64,8 @@ pub(super) struct Modes {
     jejeje: Keymap,
     /// A shell command's output buffer's own keys, above the global ones (ADR 0261).
     shell_output: Keymap,
+    /// A Flutter run's log's own keys, above the global ones (ADR 0343).
+    flutter_log: Keymap,
     /// `*usage*`'s own keys, above the float's (ADR 0208).
     usage: Keymap,
     /// `*btw: NAME*`'s own keys, above the float's (ADR 0239).
@@ -153,6 +155,7 @@ impl Modes {
             git_log: bindings::git_log_keymap(registry),
             // `t` runs the test again (ADR 0191). Empty for a registry without its command.
             jejeje: Keymap::from_table(registry, bindings::jejeje::KEYS).unwrap_or_default(),
+            flutter_log: Keymap::from_table(registry, bindings::flutter::LOG).unwrap_or_default(),
             shell_output: Keymap::from_table(registry, bindings::shell_command::OUTPUT)
                 .unwrap_or_default(),
             usage: bindings::usage_keymap(registry),
@@ -191,7 +194,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 57] {
+    pub(super) fn all(&self) -> [&Keymap; 58] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
@@ -213,6 +216,7 @@ impl Modes {
             git_log,
             jejeje,
             shell_output,
+            flutter_log,
             usage,
             side_question,
             conversations: [searching, conversation],
@@ -270,6 +274,7 @@ impl Modes {
             git_log,
             jejeje,
             shell_output,
+            flutter_log,
             usage,
             side_question,
             searching,
@@ -359,6 +364,7 @@ impl Modes {
             Mode::GitCommit => Some(&self.git_commit),
             Mode::GitLog => Some(&self.git_log),
             Mode::ShellOutput => Some(&self.shell_output),
+            Mode::FlutterLog => Some(&self.flutter_log),
             Mode::Jejeje => Some(&self.jejeje),
             Mode::Usage => Some(&self.usage),
             Mode::SideQuestion => Some(&self.side_question),

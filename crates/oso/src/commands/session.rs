@@ -143,6 +143,15 @@ fn shells_running(editor: &Editor, shells: &[BufferId]) -> Option<String> {
     }
 }
 
+/// What quitting says of the Flutter apps whose logs are `apps`, which end with oso (ADR 0343).
+fn apps_running(editor: &Editor, apps: &[BufferId]) -> Option<String> {
+    match apps.len() {
+        0 => None,
+        1 => Some(format!("1 Flutter app runs in {}", names(editor, apps))),
+        n => Some(format!("{n} Flutter apps run in {}", names(editor, apps))),
+    }
+}
+
 fn save_buffers_kill_terminal(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     // An exit that waited for the terminals asks again, and waits again only on `w`; a
     // restart that waited for the native sessions is cancelled (ADR 0165, part 4b).
@@ -151,6 +160,7 @@ fn save_buffers_kill_terminal(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandE
     let (turns, jobs) = busy(ctx.editor);
     let runs: Vec<BufferId> = ctx.editor.git_runs().collect();
     let shells: Vec<BufferId> = ctx.editor.shell_runs().collect();
+    let apps: Vec<BufferId> = ctx.editor.flutter_runs().collect();
     // Comments of the person's not sent yet are lost with the editor when their review could
     // not be saved, and a draft always (ADR 0122, step 6), and work and programs in terminals
     // end with it (ADR 0120,
@@ -181,7 +191,10 @@ fn save_buffers_kill_terminal(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandE
         lost.push(format!("git runs in {}", names(ctx.editor, &runs)));
     }
     lost.extend(shells_running(ctx.editor, &shells));
-    let work = !turns.is_empty() || !jobs.is_empty() || !runs.is_empty() || !shells.is_empty();
+    lost.extend(apps_running(ctx.editor, &apps));
+    let work = [&turns, &jobs, &runs, &shells, &apps]
+        .into_iter()
+        .any(|ends| !ends.is_empty());
     let more = if work { " more" } else { "" };
     // Native turns are named but are no running terminal: the busy terminals, not the turns,
     // are the running terminals named already.
@@ -585,6 +598,25 @@ mod tests {
             editor.prompt().unwrap().label(),
             "jobs run in *terminal*, *terminal*<2>, *terminal*<3> and 2 more; exit anyway? \
              (y, n or w)"
+        );
+    }
+
+    #[test]
+    fn an_exit_names_the_flutter_apps_that_run() {
+        let mut editor = editor("");
+        let label = |editor: &mut oso_core::editor::Editor| {
+            run(editor, "save-buffers-kill-terminal", Args::NONE)
+                .0
+                .unwrap();
+            editor.prompt().unwrap().label().to_owned()
+        };
+        for name in ["*flutter: a*", "*flutter: b*"] {
+            let log = editor.add_flutter_log(name);
+            editor.set_flutter_running(log, true);
+        }
+        assert_eq!(
+            label(&mut editor),
+            "2 Flutter apps run in *flutter: a*, *flutter: b*; exit anyway? (y, n or w)"
         );
     }
 

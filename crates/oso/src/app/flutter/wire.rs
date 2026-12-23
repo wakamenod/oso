@@ -72,6 +72,12 @@ impl Lines {
         self.part.extend_from_slice(bytes);
     }
 
+    /// The last line, which nothing ended, if there is one, once no more bytes come.
+    pub(super) fn rest(&mut self) -> Option<Vec<u8>> {
+        let rest = std::mem::take(&mut self.part);
+        (!rest.is_empty()).then_some(rest)
+    }
+
     /// How many lines were too long since this was last asked.
     pub(super) fn take_dropped(&mut self) -> usize {
         std::mem::take(&mut self.dropped)

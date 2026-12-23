@@ -1,8 +1,10 @@
 //! What commands asked of the outside tools the host drives, each kept until the host takes it:
-//! jejeje and enghi (ADR 0191), and Flutter (ADR 0343).
+//! jejeje and enghi (ADR 0191), and Flutter (ADR 0343), with the logs its apps run in.
 //!
 //! Must not depend on: what a request means, or the host's threads; `jejeje`, `enghi` and
 //! `flutter` add the requests and give them.
+
+use crate::buffer::BufferId;
 
 use super::{EnghiRequest, FlutterRequest, JejejeRequest};
 
@@ -12,4 +14,6 @@ pub(super) struct ToolRequests {
     pub(super) jejeje: Vec<JejejeRequest>,
     pub(super) enghi: Vec<EnghiRequest>,
     pub(super) flutter: Vec<FlutterRequest>,
+    /// The logs of the Flutter apps that run, in the order they began.
+    pub(super) flutter_runs: Vec<BufferId>,
 }

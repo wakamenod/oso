@@ -41,7 +41,7 @@ impl Decoder {
 }
 
 /// `text` with each line past [`MAX_LINE`] bytes broken into lines of at most that.
-fn broken(text: String) -> String {
+pub(in crate::app) fn broken(text: String) -> String {
     if text.len() <= MAX_LINE || !text.split('\n').any(|line| line.len() > MAX_LINE) {
         return text;
     }

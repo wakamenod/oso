@@ -325,6 +325,7 @@ impl Buffer {
             | Mode::ReviewMessage
             | Mode::GitLog
             | Mode::ShellOutput
+            | Mode::FlutterLog
             | Mode::Jejeje
             | Mode::Usage
             | Mode::SideQuestion

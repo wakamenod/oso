@@ -58,6 +58,8 @@ pub(super) struct Kept {
     entries: Entries,
     /// The file was asked for.
     asked: bool,
+    /// The file was read, or could not be.
+    read: bool,
     /// That it is not kept was said once.
     said: bool,
     jobs: Option<Sender<Job>>,
@@ -76,6 +78,11 @@ impl App {
         if !std::mem::replace(&mut self.flutter.kept.asked, true) {
             self.send_kept(Job::Read);
         }
+    }
+
+    /// Whether what the file holds is known: it was read, or cannot be, or there is none.
+    pub(super) fn kept_is_known(&self) -> bool {
+        self.flutter.kept.read || self.flutter.kept.jobs.is_none()
     }
 
     /// The device kept for `package`.
@@ -142,9 +149,12 @@ impl App {
 
     /// The thread did something.
     pub(super) fn kept_event(&mut self, event: KeptEvent) {
+        // The read is the first job, so whatever comes, it is over.
+        self.flutter.kept.read = true;
         let said = match event {
             KeptEvent::Known(entries) => {
                 self.flutter.kept.entries.merge(&entries);
+                self.settle_run();
                 return self.say_kept_device();
             }
             KeptEvent::NotRead(why) => {
@@ -158,6 +168,7 @@ impl App {
             }
             KeptEvent::NotWritten(why) => format!("What is chosen for Flutter is not kept: {why}"),
         };
+        self.settle_run();
         // Its writes fail for the reason its read did: said once.
         if !std::mem::replace(&mut self.flutter.kept.said, true) {
             self.editor.error(said);

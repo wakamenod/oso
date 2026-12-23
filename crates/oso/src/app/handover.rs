@@ -290,6 +290,14 @@ impl App {
                 "cannot hand over: a shell command runs in {names}; C-c C-c or C-x k there stops it"
             ));
         }
+        // A Flutter app is on pipes too (ADR 0343).
+        let apps: Vec<BufferId> = self.editor.flutter_runs().collect();
+        if !apps.is_empty() {
+            let names = crate::commands::session::names(&self.editor, &apps);
+            return Err(format!(
+                "cannot hand over: a Flutter app runs in {names}; M-x flutter-quit or C-x k there ends it"
+            ));
+        }
         let answer = carry::check(&self.editor, terminals)?;
         if terminals {
             let running: Vec<BufferId> = self.editor.running_terminals().collect();

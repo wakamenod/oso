@@ -673,3 +673,32 @@ disk and what agents read. `M-&`'s buffers stay withheld (ADR 0261).
 - **Windows:** `flutter` is a script there, which oso does not start (ADR 0138); the prompt says so.
 - **`fake-flutter`** is a binary of dev builds only, as the fake `je` is. No test runs a real SDK.
 - **Not tried with a real SDK yet:** that waits for the author.
+
+### Step 7: running an app
+
+Built in five parts, a pull request each: the shared start (7a), run and quit (7b), reload, restart
+and errors (7c), arguments and what agents read (7d), the menu and `pub get` (7e).
+
+- **7a:** `app/flutter/tool.rs` starts the SDK's `flutter` for the daemon and for runs, and
+  `pipes.rs` reads what it writes.
+- **7b:** `flutter-run`, `flutter-quit` and `flutter-show-log`, with no key yet; `[flutter] device`,
+  an id or a name; `Mode::FlutterLog` (public).
+  - **The device:** `flutter-run` always asks the daemon, and starts as soon as the device wanted is
+    listed. The choice opens once every device and emulator is told and that one is not there. It
+    opens only while the person is still in the buffer they asked from, with no prompt open and no
+    key sequence under way; else the echo area says to choose. A device chosen there is kept, and
+    the app runs on it.
+  - **The stop** (the author, 2026-12-23): the signals go to the run's whole group, unlike the
+    daemon's, as what the tool started builds the app or is the app. An app that runs gets
+    `app.stop`, then `SIGTERM` after 5 s, then `SIGKILL` 5 s later. Before `app.started` its input is
+    closed and `SIGTERM` sent at once, then `SIGKILL` after 5 s. At oso's exit all are asked to stop
+    and their input closed, are waited for at most 300 ms together, and then get `SIGTERM`, and no
+    `SIGKILL`. `C-x k` on the log asks, then ends the run; so does untrusting the project, without
+    a question. When the tool ends and something it started holds its output, that is read for
+    200 ms more.
+  - **`flutter-run` while the app runs** only says so and names what ends it (the author,
+    2026-12-23).
+  - **The log** is cleaned as `M-&`'s output is: controls and bidi characters are taken out. A
+    message oso does not know is passed over. Until 7d the log is withheld from agents, whatever
+    the run was given.
+  - **Not tried with a real SDK yet:** that waits for the author.

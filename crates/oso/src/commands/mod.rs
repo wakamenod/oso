@@ -485,10 +485,13 @@ mod tests {
         "dictation-forget-learned",
         "dictation-learning-log",
         "dictation-toggle",
-        // Flutter's tool, which a choice of a device starts, and what the person keeps for its
-        // packages (ADR 0343).
+        // Flutter's tool, which a run and a choice of a device start, the app it runs, and what
+        // the person keeps for its packages (ADR 0343).
         "flutter-forget",
+        "flutter-quit",
+        "flutter-run",
         "flutter-select-device",
+        "flutter-show-log",
         "flutter-use-device",
         // `je`, which jejeje runs, and the system's opener (ADR 0191).
         "jejeje-browse-problem",

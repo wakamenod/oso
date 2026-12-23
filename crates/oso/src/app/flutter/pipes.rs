@@ -1,5 +1,6 @@
-//! What a daemon writes, read on threads of its own (ADR 0343, Safety): its output in pieces, a
-//! bounded number of them waiting, and the start of its errors, to say why it ended.
+//! What Flutter's tool writes, read on threads of its own (ADR 0343, Safety): a stream in pieces, a
+//! bounded number of them waiting; and for the daemon, the start of its errors, to say why it
+//! ended.
 //!
 //! Must not depend on: what a piece holds, or the editor.
 
@@ -21,10 +22,38 @@ const MAX_ERRORS: usize = 4096;
 /// The most characters said of why it ended.
 const MAX_SAID: usize = 300;
 
-/// What the reading threads share with the daemon's thread.
-pub(super) struct Pipes {
+/// A stream read on a thread of its own.
+pub(super) struct Stream {
     /// One taken for each piece handled, which lets the reader send another.
     room: Receiver<()>,
+}
+
+impl Stream {
+    /// Starts the thread `name`, which reads `from`: `send` takes each piece, and says whether to
+    /// go on; `closed` is told of its end.
+    pub(super) fn read(
+        name: &str,
+        from: impl Read + Send + 'static,
+        send: impl Fn(Vec<u8>) -> bool + Send + 'static,
+        closed: impl FnOnce() + Send + 'static,
+    ) -> io::Result<Self> {
+        let (pass, room) = mpsc::sync_channel(PIECES);
+        thread::Builder::new().name(name.into()).spawn(move || {
+            read_pieces(from, &pass, send);
+            closed();
+        })?;
+        Ok(Self { room })
+    }
+
+    /// A piece was handled: another may come.
+    pub(super) fn handled(&self) {
+        let _ = self.room.try_recv();
+    }
+}
+
+/// What the reading threads share with the daemon's thread.
+pub(super) struct Pipes {
+    output: Stream,
     errors: Arc<Mutex<Vec<u8>>>,
     /// Ends once the errors were all read.
     reads_errors: JoinHandle<()>,
@@ -41,20 +70,14 @@ impl Pipes {
         let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
             return Err(io::Error::other("no output"));
         };
-        let (pass, room) = mpsc::sync_channel(PIECES);
-        thread::Builder::new()
-            .name("oso-flutter-read".into())
-            .spawn(move || {
-                read_pieces(stdout, &pass, send);
-                closed();
-            })?;
+        let output = Stream::read("oso-flutter-read", stdout, send, closed)?;
         let errors = Arc::new(Mutex::new(Vec::new()));
         let kept = Arc::clone(&errors);
         let reads_errors = thread::Builder::new()
             .name("oso-flutter-err".into())
             .spawn(move || keep_start(stderr, &kept))?;
         Ok(Self {
-            room,
+            output,
             errors,
             reads_errors,
         })
@@ -62,7 +85,7 @@ impl Pipes {
 
     /// A piece was handled: another may come.
     pub(super) fn handled(&self) {
-        let _ = self.room.try_recv();
+        self.output.handled();
     }
 
     /// Whether the errors were read to their end.

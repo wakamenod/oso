@@ -16,7 +16,7 @@
 //!   nor into `*Messages*`.
 
 mod run;
-mod text;
+pub(super) mod text;
 
 use std::path::PathBuf;
 use std::sync::Arc;

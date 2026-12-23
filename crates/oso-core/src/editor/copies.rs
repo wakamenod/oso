@@ -284,6 +284,7 @@ impl Editor {
             | Mode::ReviewMessage
             | Mode::GitLog
             | Mode::ShellOutput
+            | Mode::FlutterLog
             | Mode::Jejeje
             | Mode::Usage
             | Mode::SideQuestion
@@ -305,11 +306,13 @@ impl Editor {
             | Mode::GitDiscarded
             | Mode::Sessions => {}
             Mode::CopyList => self.leave_internal(),
-            Mode::CopyView => {
-                let list = self.copies_buffer();
-                self.show(list);
-            }
+            Mode::CopyView => self.show_copies_list(),
         }
+    }
+
+    fn show_copies_list(&mut self) {
+        let list = self.copies_buffer();
+        self.show(list);
     }
 
     /// Goes all the way back to where the window was before any internal buffer.

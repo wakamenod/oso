@@ -30,6 +30,7 @@ pub use diff::diff_keymaps;
 pub use dired::dired_keymaps;
 pub use help::help_keymap;
 pub use smerge::smerge_keymaps;
+pub(crate) mod flutter;
 pub(crate) mod images;
 mod indent;
 mod isearch;
@@ -80,10 +81,9 @@ use oso_core::key::KeySequence;
 use oso_core::keymap::Keymap;
 pub use prefix::prefix_keymaps;
 
-/// Every feature's bindings. A new feature adds a module and one line here, in
-/// alphabetical order and never joined with another, so that features added at
-/// the same time rarely touch the same line. The order does not change what a
-/// key does: a key bound twice fails to build the keymap, whichever comes first.
+/// Every feature's bindings. A new feature adds a module and one line here, in alphabetical order
+/// and never joined with another, so that features added at the same time rarely touch the same
+/// line. The order changes nothing: a key bound twice fails to build the keymap.
 #[rustfmt::skip]
 const TABLES: &[&[(&str, &str)]] = &[
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
