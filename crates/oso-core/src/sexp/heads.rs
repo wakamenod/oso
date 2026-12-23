@@ -20,6 +20,9 @@ pub(super) enum Ends {
     Group,
     /// Before the next head of its level or a higher one.
     Level,
+    /// Before the next line of code outside brackets that is indented no deeper than the head,
+    /// and before the blank lines above that one: a block told by its indentation.
+    Indented,
     /// After the line of the `\end{…}` that closes this `\begin{…}`.
     Env(Box<[u8]>),
 }
@@ -73,6 +76,11 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         Table::C => braces(indent == 0 && c(text, line.last)),
         Table::Ruby => ruby(text).then(|| level(indent)),
         Table::Dart => braces(dart(text, line.last)),
+        Table::Python => python(text).then_some(Head {
+            indent,
+            level: indent,
+            ends: Ends::Indented,
+        }),
         Table::Shell => braces(shell(text)),
         Table::Lua => lua(text).then(|| level(indent)),
         Table::Css => braces(!text.is_empty() && line.last == Some(b'{')),
@@ -413,6 +421,16 @@ fn ruby(mut text: &[u8]) -> bool {
         text = rest;
     }
     keyword(text, &[b"def", b"class", b"module"])
+}
+
+/// A `def`, an `async def` or a `class` with its name (ADR 0347).
+fn python(text: &[u8]) -> bool {
+    let text = after_word(text, b"async").unwrap_or(text);
+    [b"def".as_slice(), b"class"]
+        .iter()
+        .find_map(|word| after_word(text, word))
+        .and_then(|name| name.first())
+        .is_some_and(|&b| word_byte(b))
 }
 
 /// A function's definition (ADR 0192): `function NAME`, or `NAME()` with blanks allowed
@@ -775,6 +793,46 @@ mod tests {
                 indent: 2,
                 level: 2,
                 ends: Ends::Braces
+            })
+        );
+    }
+
+    #[test]
+    fn python_definitions_with_a_name() {
+        heads(
+            Table::Python,
+            &[
+                "def f():",
+                "    def f(self, a=1) -> int:",
+                "async  def f():",
+                "def f(",
+                "def f[T](a: T): return a",
+                "class A:",
+                "  class A(B, metaclass=C):",
+                "def é():",
+            ],
+            &[
+                "# def f():",
+                "define()",
+                "default = 1",
+                "classes = 1",
+                "class_ = 1",
+                "async with a:",
+                "async for a in b:",
+                "lambda: 1",
+                "if a:",
+                "@def",
+                "def",
+                "x = 'def f():'",
+                "",
+            ],
+        );
+        assert_eq!(
+            head(Table::Python, line("    def f():"), None),
+            Some(Head {
+                indent: 4,
+                level: 4,
+                ends: Ends::Indented
             })
         );
     }

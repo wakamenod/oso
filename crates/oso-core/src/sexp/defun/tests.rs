@@ -3,6 +3,8 @@
 //!
 //! Must not depend on: `window` or `word`.
 
+mod python;
+
 use proptest::prelude::*;
 
 use super::*;

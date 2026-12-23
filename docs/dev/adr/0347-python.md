@@ -1,7 +1,7 @@
 # 0347. Python
 
-- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q7 below. Nothing is built
-  yet.
+- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q7 below. Steps 1
+  and 2 built (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -260,3 +260,20 @@ gains `amended by 0347`.
   rust-analyzer run as much.
 - **Asking `python` where its packages are:** one more program to run, and `ty` finds them.
 - **Reindenting whole blocks with `C-M-\`:** no rule can tell which block a line was meant for.
+
+## As built
+
+### Step 2: the mode
+
+- **`Mode::Python` and `sexp::Table::Python`** (both public), with the names, extensions and
+  interpreters above. A version after the interpreter's name is cut, as for the others.
+- **A defun's end is a rule of its own,** `Ends::Indented`: past the last line of the block, before
+  the first line that starts a statement no deeper than the head. A line inside brackets, after a
+  `\`, or in a string from a line before starts none. A comment ends nothing, and is the block's
+  only if it is deeper than the head, so one above the next function is that function's.
+- **`C-M-h` takes in the decorators just above by their lines,** without waiting for step 3: each
+  line that starts with `@`. One written over several lines is not taken in until the query is
+  there.
+- **Until step 3 a string over lines is not seen,** as there are no highlights: a `def` inside a
+  docstring is taken as a defun, and a docstring's line at the margin ends one.
+- **Lines keep the indentation of the line before** until step 4.

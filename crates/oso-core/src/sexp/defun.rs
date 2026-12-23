@@ -323,6 +323,9 @@ impl<'a> ByLines<'a> {
         if table == Table::Dart && text[blanks..].starts_with(b"@") {
             return Ok(!matches!(line.last, Some(b';' | b'{' | b'}' | b',')));
         }
+        if table == Table::Python && text[blanks..].starts_with(b"@") {
+            return Ok(true);
+        }
         if table == Table::Swift && text[blanks..].starts_with(b"@") {
             return Ok(heads::swift_attributes(text));
         }

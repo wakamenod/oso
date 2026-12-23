@@ -1583,7 +1583,7 @@ As Emacs's motion by balanced expressions
   the mark a sexp on and shows the region; again, or while the region shows, it moves the mark
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
-- Strings and comments are as the highlighting says; with none (LaTeX, Fundamental, a
+- Strings and comments are as the highlighting says; with none (LaTeX, Python, Fundamental, a
   buffer that may hold secrets, past 12 MiB (2 MiB in Markdown), or before the first report),
   each line is read on its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
@@ -1604,13 +1604,13 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
 - `M-;` (`comment-dwim`) with the region shown comments its lines, or uncomments them if every
   line with text is commented. With none, on a line with code, it goes to the line's comment, or
   adds one a space after the code; on a blank line it indents as the mode's rules say (Markdown,
-  YAML, LaTeX and Swift keep the line's blanks) and starts a comment. `C-u M-;`
+  YAML, LaTeX, Swift and Python keep the line's blanks) and starts a comment. `C-u M-;`
   kills the line's comment (`comment-kill`), and `M-3 M-;` the comments of three lines.
 - `C-x C-;` (`comment-line`) toggles the line, or N lines, and moves to the next; with the region
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
-  Dart), `#` (Ruby, Bash, TOML, YAML), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua), or around each line `/* */` (CSS)
+  Dart), `#` (Ruby, Bash, Python, TOML, YAML), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua), or around each line `/* */` (CSS)
   and `<!-- -->` (HTML, Markdown). They go at the region's least indentation with one space after; uncommenting takes
   the marker and one space. JSON, Fundamental mode and the text buffers have none: "No comment
   syntax is defined in this mode".
@@ -1624,7 +1624,7 @@ As Emacs's `electric-pair-mode`, on by default
 
 - `(`, `[` and `{` bring their closer, the cursor between, but not before a letter, digit or
   `_`, nor after `\`. `"` pairs in every mode that pairs but LaTeX; `'` only in TOML, CSS,
-  HTML, YAML, C, C++, Go, JavaScript, TypeScript, Ruby, Bash, Lua and Dart, never after a
+  HTML, YAML, C, C++, Go, JavaScript, TypeScript, Ruby, Bash, Lua, Dart and Python, never after a
   letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby and Bash, and in a commit's,
   a pull request's and a review's message, a session's composer and a brief. No quote pairs
   inside a string, next to the same quote, or before a letter.
@@ -1782,24 +1782,26 @@ step 3):
   `namespace`, `extern`, `using` or `template` line, a label, or one ending with `,` or `\`; in
   Ruby `def`, `class` and `module`, after `private` and its kin, ending before the next of its
   level or above; in Bash `function NAME` and `NAME()`; in Lua `function`, after `local` or
-  `global`, ending as Ruby's; in Emacs Lisp `(` at the line's start; a CSS rule's line that ends with `{`; a
+  `global`, ending as Ruby's; in Python `def`, `async def` and `class`, ending by indentation; in Emacs Lisp `(` at the line's start; a CSS rule's line that ends with `{`; a
   TOML `[table]`; a YAML key at the line's start, and a JSON key at the top level; a Markdown heading; a LaTeX `\section` and
   its kin, and `\begin{…}`; in Fundamental, `(` or `{` at the line's start.
 - In the languages of braces a defun ends after the braces from its first `{`, or at a `;`
   before any, or before a blank line or the next defun if there is neither. A section ends
-  before the next of its level or above, a LaTeX environment at its `\end`, and a JSON key after
+  before the next of its level or above, a Python block after its last line, before the first
+  line of code indented no deeper than its head (one in brackets or after a `\` goes on, and a
+  comment ends nothing), a LaTeX environment at its `\end`, and a JSON key after
   its value. A defun indented under another, such as a method in an `impl`, is held by it:
   between two methods `C-M-e` goes past the next, and after the last past what holds them.
 - Every cursor moves, and Shift selects. The mark is set where the cursors were, with "Mark
   set", unless a region shows or the key repeats.
 - `C-M-h` (`mark-defun`) leaves one cursor at the start of the defun point is in, or of the one
-  after it, with the comment just above it (and in Rust and Swift its attributes, in Dart its annotations), and the mark past its
+  after it, with the comment just above it (and in Rust and Swift its attributes, in Dart its annotations, in Python its decorators), and the mark past its
   end, and shows the region. A count marks that many; repeated, or while a region shows, the
   mark goes on past the next defun.
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
+- With no highlights (LaTeX, Python, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
@@ -2016,7 +2018,7 @@ Dusk's are pale tints or the text's own, so it looks nearly plain. Off, it drops
 highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
-`json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `latex-mode`,
+`json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
@@ -2032,7 +2034,9 @@ code in fences tagged `emacs-lisp` or `elisp`, and `lua` (ADR 0228): in Lisp the
 common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t`, numbers and
 characters constants, and a definition's name a function's or a variable's; an unclosed long
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
-has no highlighting yet: it is there for its language server (ADR 0138). Dart (`.dart`, and a script whose `#!` line runs `dart`) is highlighted too, and in
+has no highlighting yet: it is there for its language server (ADR 0138). Python (`.py`, `.pyi`,
+`.pyw`, and a script whose `#!` line runs `python` or `python3`) has none yet either, and no
+server (ADR 0347). Dart (`.dart`, and a script whose `#!` line runs `dart`) is highlighted too, and in
 fences tagged `dart` (ADR 0343): a string's text is a string and the code after its `$` or in
 its `${…}` is code, an annotation's name is a macro's, and a word such as `type` or `on` is a
 keyword only where Dart reads it as one. Swift (`.swift`, `.swiftinterface`) is highlighted too,

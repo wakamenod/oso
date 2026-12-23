@@ -124,6 +124,7 @@ impl Offer {
             | Mode::Ruby
             | Mode::Bash
             | Mode::Dart
+            | Mode::Python
             | Mode::EmacsLisp
             | Mode::Lua
             | Mode::Brief

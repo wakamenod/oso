@@ -280,6 +280,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::Json, true),
         (Mode::Yaml, true),
         (Mode::Latex, false),
+        (Mode::Python, false),
         (Mode::Swift, true),
         (Mode::Dart, true),
         (Mode::C, true),

@@ -59,6 +59,9 @@ const RUBY_EXTENSIONS: [&str; 7] = [
 /// The extensions of shell scripts, zsh's among them (ADR 0192).
 const SHELL_EXTENSIONS: [&str; 4] = ["sh", "bash", "command", "zsh"];
 
+/// The extensions of Python's files: sources, stubs, and scripts with no console (ADR 0347).
+const PYTHON_EXTENSIONS: [&str; 3] = ["py", "pyi", "pyw"];
+
 /// Which keys a buffer takes, what its modeline calls it, and which language it holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Mode {
@@ -103,6 +106,8 @@ pub enum Mode {
     Bash,
     /// Dart source (ADR 0343).
     Dart,
+    /// Python source and its stubs (ADR 0347).
+    Python,
     /// Emacs Lisp, `.el` (ADR 0228). A compressed `.el.gz` is not opened as Lisp.
     EmacsLisp,
     /// Lua (ADR 0228).
@@ -320,22 +325,38 @@ impl Mode {
             Self::C
         } else if any(&CPP_EXTENSIONS) {
             Self::Cpp
-        } else if any(&RUBY_EXTENSIONS) {
-            Self::Ruby
-        } else if any(&SHELL_EXTENSIONS) {
-            Self::Bash
         } else if is("dart") {
             Self::Dart
-        } else if is("el") {
-            Self::EmacsLisp
-        } else if is("lua") {
-            Self::Lua
+        } else if let Some(mode) = Self::of_script_extension(extension) {
+            mode
         } else if let Some(format) = ImageFormat::of_extension(extension) {
             Self::Image(format)
         } else if is("pdf") {
             Self::Pdf
         } else {
             Self::Fundamental
+        }
+    }
+
+    /// The mode of a script by its extension, in a language that is run from its source.
+    fn of_script_extension(extension: &str) -> Option<Self> {
+        let any = |known: &[&str]| {
+            known
+                .iter()
+                .any(|known| extension.eq_ignore_ascii_case(known))
+        };
+        if any(&RUBY_EXTENSIONS) {
+            Some(Self::Ruby)
+        } else if any(&SHELL_EXTENSIONS) {
+            Some(Self::Bash)
+        } else if any(&PYTHON_EXTENSIONS) {
+            Some(Self::Python)
+        } else if any(&["el"]) {
+            Some(Self::EmacsLisp)
+        } else if any(&["lua"]) {
+            Some(Self::Lua)
+        } else {
+            None
         }
     }
 
@@ -379,6 +400,7 @@ impl Mode {
             Self::Ruby => "Ruby",
             Self::Bash => "Bash",
             Self::Dart => "Dart",
+            Self::Python => "Python",
             Self::EmacsLisp => "ELisp",
             Self::Lua => "Lua",
             Self::Brief => "Brief",
@@ -572,6 +594,29 @@ mod tests {
             crate::indent::Settings::new(2, crate::indent::Style::Spaces, 8).unwrap()
         );
         assert!(Mode::Dart.indent_rules().is_some());
+    }
+
+    #[test]
+    fn python_files_have_their_mode() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        for (path, expected) in [
+            ("/p/main.py", Mode::Python),
+            ("/p/MAIN.PY", Mode::Python),
+            ("/p/a.pyi", Mode::Python),
+            ("/p/a.pyw", Mode::Python),
+            ("/p/a.pyc", Mode::Fundamental),
+            ("/p/a.pyx", Mode::Fundamental),
+            ("/p/pyproject.toml", Mode::Toml),
+            ("/p/py", Mode::Fundamental),
+        ] {
+            assert_eq!(mode(path), expected, "{path}");
+        }
+        assert_eq!(Mode::Python.name(), "Python");
+        assert_eq!(
+            Mode::Python.default_indent(),
+            crate::indent::Settings::new(4, crate::indent::Style::Spaces, 8).unwrap()
+        );
+        assert!(Mode::Python.indent_rules().is_some());
     }
 
     #[test]

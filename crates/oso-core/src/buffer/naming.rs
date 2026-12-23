@@ -366,6 +366,10 @@ mod tests {
         );
         assert_eq!(
             loaded("/p/bin/run", "#!/usr/bin/env python3\n", true).file_mode(),
+            Mode::Python
+        );
+        assert_eq!(
+            loaded("/p/bin/run", "#!/usr/bin/env perl\n", true).file_mode(),
             Mode::Fundamental
         );
         assert_eq!(
@@ -412,7 +416,7 @@ mod tests {
         );
         // A name with an extension goes by its name alone, one oso knows or not (the author's
         // choice).
-        for name in ["/p/notes.txt", "/p/x.py", "/p/a.conf", "/p/run.sh-old"] {
+        for name in ["/p/notes.txt", "/p/x.pl", "/p/a.conf", "/p/run.sh-old"] {
             let script = loaded(name, zsh, true);
             assert_eq!(script.interpreter(), None, "{name}");
             assert_eq!(script.file_mode(), Mode::Fundamental, "{name}");

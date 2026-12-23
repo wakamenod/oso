@@ -337,6 +337,7 @@ impl Modes {
             | Mode::Ruby
             | Mode::Bash
             | Mode::Dart
+            | Mode::Python
             | Mode::EmacsLisp
             | Mode::Lua
             | Mode::SessionMove

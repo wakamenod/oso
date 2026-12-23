@@ -149,6 +149,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "python-mode",
+        doc: "Set the current buffer's major mode to Python.\n\nIt has no highlighting yet.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `python`, as `#!/usr/bin/env python3` does, unless it may hold secrets.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: python_mode,
+        state: None,
+    },
+    Command {
         name: "latex-mode",
         doc: "Set the current buffer's major mode to LaTeX.\n\nIt has no highlighting yet. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.",
         args: ArgSpec::None,
@@ -256,6 +264,10 @@ fn bash_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn dart_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Dart)
+}
+
+fn python_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Python)
 }
 
 fn latex_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
