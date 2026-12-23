@@ -476,3 +476,37 @@ fn c_o_is_undefined_in_a_prompt_of_one_line() {
     send(&mut dispatcher, &mut editor, "C-g");
     assert_eq!(marked(&editor), "a|b");
 }
+
+/// `DEL` in a Python line's indentation goes back a level (ADR 0347), but not with a count or
+/// another command's direction, in the text, or with a region shown, and undoes in one step.
+#[test]
+fn del_goes_back_a_level_in_python_only() {
+    let text = "if a:\n    if b:\n        |c";
+    let back = "if a:\n    if b:\n    |c";
+    let one = "if a:\n    if b:\n       |c";
+    let (mut dispatcher, mut editor) = at(Mode::Python, text);
+    send(&mut dispatcher, &mut editor, "DEL");
+    assert_eq!(marked(&editor), back);
+    send(&mut dispatcher, &mut editor, "C-z");
+    assert_eq!(marked(&editor), text);
+    run(
+        &mut dispatcher,
+        &mut editor,
+        "delete-backward-char",
+        Some(3),
+    );
+    assert_eq!(marked(&editor), "if a:\n    if b:\n     |c");
+    let (mut dispatcher, mut editor) = at(Mode::Python, text);
+    run(&mut dispatcher, &mut editor, "delete-char", Some(-1));
+    assert_eq!(marked(&editor), one);
+    let (mut dispatcher, mut editor) = at(Mode::Ruby, text);
+    send(&mut dispatcher, &mut editor, "DEL");
+    assert_eq!(marked(&editor), one);
+    let (mut dispatcher, mut editor) = at(Mode::Python, text);
+    send(&mut dispatcher, &mut editor, "C-SPC C-b C-b DEL");
+    assert_eq!(marked(&editor), "if a:\n    if b:\n      |c");
+    // One cursor in an indentation, one in the text.
+    let (mut dispatcher, mut editor) = at(Mode::Python, "if a:\n    if b|:\n        |c");
+    send(&mut dispatcher, &mut editor, "DEL");
+    assert_eq!(marked(&editor), "if a:\n    if |:\n    |c");
+}

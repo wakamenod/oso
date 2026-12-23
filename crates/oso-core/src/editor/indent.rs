@@ -8,7 +8,8 @@
 //! rules are the buffer's mode's, in `indent`; these apply their answers as one edit. The comment
 //! commands (`comment`, ADR 0224) live here too: they change a region's lines at its least
 //! indentation, read by `leads` within the region commands' bounds. So does aligning a
-//! Markdown table (`table`, ADR 0286), which lays out the blanks between its pipes.
+//! Markdown table (`table`, ADR 0286), which lays out the blanks between its pipes. Python's
+//! `TAB`, its `DEL` in a line's indentation and the clauses `RET` places are `python`'s (ADR 0347).
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 //!
@@ -37,6 +38,7 @@ mod markdown;
 mod newline;
 mod on_save;
 mod org_src;
+mod python;
 mod region;
 mod settings;
 mod table;
@@ -97,9 +99,9 @@ type Rules = fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>;
 
 /// The rules `TAB`, `indent-region` and a typed closer reindent a buffer's lines by, in a
 /// buffer of the person's: Rust's and TOML's, those of ADR 0164's languages of brackets and
-/// tags, Ruby's, C's, C++'s and Bash's (ADR 0215), Dart's (ADR 0343) and Swift's (ADR 0346).
-/// Markdown's and YAML's `TAB` cycle through their stops instead, and Fundamental mode keeps the
-/// tab stops.
+/// tags, Ruby's, C's, C++'s and Bash's (ADR 0215), Dart's (ADR 0343), Swift's (ADR 0346), and
+/// Python's, which move only lines that go on with a statement (ADR 0347). Markdown's, YAML's and
+/// Python's `TAB` cycle through their stops instead, and Fundamental mode keeps the tab stops.
 fn reindenting(buffer: &Buffer) -> Option<Rules> {
     let language = matches!(
         buffer.mode(),
@@ -118,6 +120,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::Bash
             | Mode::Dart
             | Mode::Swift
+            | Mode::Python
     ) && !buffer.is_internal();
     buffer.mode().indent_rules().filter(|_| language)
 }
@@ -132,11 +135,12 @@ fn org_rules(buffer: &Buffer) -> Option<Rules> {
 /// What tells, in a buffer in `mode`, a line that `RET` reindents as it leaves it: in Ruby, one
 /// that starts with `end` or a middle word such as `else`, in Bash with `fi`, `done`, `esac`,
 /// a middle word such as `then` or `;;` (ADR 0215), as Emacs's `electric-indent-mode`
-/// reindents it.
+/// reindents it; in Python with `else`, `case` or their kin (ADR 0347).
 fn closing_words(mode: Mode) -> Option<fn(&[u8]) -> bool> {
     match mode {
         Mode::Ruby => Some(indent::ruby_starts_with_closing_word),
         Mode::Bash => Some(indent::bash_starts_with_closing_word),
+        Mode::Python => Some(indent::python_may_start_with_clause),
         _ => None,
     }
 }
@@ -164,10 +168,13 @@ impl Editor {
     /// cursor inside the indentation goes to its end, and one in the text keeps its place in
     /// it. A line already right does not change. In Org, by `org-indent-line`'s rule (ADR 0228),
     /// which Org's `TAB` runs where it neither cycles nor moves anything. In Markdown it cycles each line through the
-    /// columns its list gives it, and in YAML through the levels the line before allows. In
+    /// columns its list gives it, and in YAML and Python through the levels the lines before allow. In
     /// Fundamental mode and internal buffers it runs [`Editor::tab_to_tab_stop`].
     pub fn indent_for_tab(&mut self) -> Result<(), EditError> {
         let (window, buffer) = self.current();
+        if buffer.mode() == Mode::Python && !buffer.is_internal() {
+            return self.python_tab();
+        }
         let Some(rules) = reindenting(buffer).or_else(|| org_rules(buffer)) else {
             if buffer.mode() == Mode::Markdown && !buffer.is_internal() {
                 return self.markdown_tab();

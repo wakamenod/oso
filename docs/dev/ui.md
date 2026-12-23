@@ -1597,6 +1597,25 @@ As Emacs's motion by balanced expressions
   to the wait at point (ADR 0138, as amended).
 - macOS may take `C-M-SPC` (Emoji & Symbols) and `C-M-d` (Look Up) before oso sees them.
 
+## Indentation in Python
+
+In Python a line's indentation is what it means, so oso offers a place and never moves a line that
+starts a statement ([ADR 0347](adr/0347-python.md)):
+
+- `RET` goes one level in after a `:` that ends a statement, back to the block around after
+  `return`, `pass`, `break`, `continue` or `raise`, and otherwise where the statement before starts.
+  Before a line's text, it moves the line down and keeps its indentation.
+- In a bracket that ends its line, what it holds goes one level in and the closer back out. In one
+  with more after it, the lines line up with what comes first.
+- An `else`, `elif`, `except`, `finally` or `case` that no block at its place can take goes, as
+  `RET` leaves it, to the nearest that can.
+- `TAB` puts the line at the deepest level it could have, then one level out each time, and from
+  column 0 at the deepest again. A line already at a level goes to the next one out.
+- `DEL` in a line's indentation goes back to the level before. In the text, in a string, with a
+  count or with a region shown, it deletes as everywhere.
+- `C-M-\` and `[save] indent` set only the lines that go on with a statement, and empty the blank
+  ones.
+
 ## Comments
 
 As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
@@ -1604,7 +1623,7 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
 - `M-;` (`comment-dwim`) with the region shown comments its lines, or uncomments them if every
   line with text is commented. With none, on a line with code, it goes to the line's comment, or
   adds one a space after the code; on a blank line it indents as the mode's rules say (Markdown,
-  YAML, LaTeX and Python keep the line's blanks) and starts a comment. `C-u M-;`
+  YAML and LaTeX keep the line's blanks) and starts a comment. `C-u M-;`
   kills the line's comment (`comment-kill`), and `M-3 M-;` the comments of three lines.
 - `C-x C-;` (`comment-line`) toggles the line, or N lines, and moves to the next; with the region
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always

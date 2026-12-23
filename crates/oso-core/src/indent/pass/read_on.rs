@@ -1,9 +1,10 @@
 //! Reading on past where a pass stands, apart from it, for what follows a line rather than
-//! what leads to it: Ruby's `end` that `RET` adds looks for the block's own (ADR 0217).
+//! what leads to it: Ruby's `end` that `RET` adds looks for the block's own (ADR 0217), and
+//! Python's places for a line depend on the word it starts with (ADR 0347).
 //!
 //! Must not depend on: `buffer`, `motion` or `search`; it reads a rope.
 
-use super::{Budget, Lexer, Pass, Reader, Settings, measure};
+use super::{Budget, Head, Lexer, Pass, Reader, Settings, measure};
 
 impl<'a, L: Lexer + Clone> Pass<'a, L> {
     /// A pass where this one is, in its state, to read on apart from it.
@@ -17,6 +18,11 @@ impl<'a, L: Lexer + Clone> Pass<'a, L> {
 }
 
 impl<L: Lexer> Pass<'_, L> {
+    /// The start of the line here, without passing it, or none past the budget.
+    pub(in crate::indent) fn head(&mut self, budget: &mut Budget) -> Option<Head> {
+        self.reader.head(budget)
+    }
+
     /// Reads on a line at a time, never starting afresh at an anchor, until `done` holds of
     /// the lexer after a line, given the line's indentation: true if it did, false at the end
     /// of the text, none past the budget.

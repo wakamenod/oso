@@ -1,7 +1,7 @@
 # 0347. Python
 
 - Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q7 below. Steps 1
-  to 3 built (2026-12-23).
+  to 4 built (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -297,3 +297,24 @@ gains `amended by 0347`.
 - **What it costs** (`syntax_perf`, a release build on a busy machine, 12 MiB of the library
   against as much of oso's Rust): 1.1 s to parse and highlight against 1.7 s, and 0.06 s after a
   key in the middle against 0.04 s. The first screen has its colour after 0.02 s, as Rust's.
+
+### Step 4: indentation, `TAB` and `DEL`
+
+- **`oso_core::indent::python`** (public), and `Editor::deletes_to_level` (public) for `DEL`.
+- **No key keeps a state for the next,** as in YAML: `TAB` takes a line that is at a level to the
+  next one out, the first time too, and one that is at none to the deepest.
+- **The levels are the text's own:** the columns of the blocks around, not multiples of the setting.
+- **A new line after a comment** goes to the comment's column, if a statement could be there and
+  the one before opens no block.
+- **`RET` before a line's text keeps the line's column,** so that a blank line put in above a
+  statement never takes it into the block before.
+- **`TAB` on `else` or its kin** goes only through the blocks that can take it, if there are any.
+- **`DEL` from a bracket's place** goes back to its statement's level, then out.
+- **A bracket left open ends before a word that only starts a statement,** such as `def` or
+  `return`, so that one being typed does not take in the lines below it.
+- **In an Org block, `TAB` goes to the deepest level and does not cycle:** Org puts the line at the
+  block's base first.
+- **An f-string is read as any other string.** A bracket or a `#` in a string of its own quotes
+  inside its `{}`, which Python takes since 3.12, is taken for code.
+- **Checked against Python's own tokenizer** over the 2,058 files of Python 3.15's library read: of
+  612,677 lines that start a statement, 6 would move, all in its tests of such f-strings.

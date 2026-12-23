@@ -59,7 +59,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "delete-backward-char",
-        doc: "Delete the N characters before every cursor (after it if N is negative), or the region if it shows.\n\nWith `electric-pair-mode` on and N of 1, a cursor between an empty pair, such as `()` or `\"\"`, deletes both. Characters are counted as in `forward-char`. A cursor with fewer than N characters before it deletes nothing and signals \"Beginning of buffer\"; other cursors still delete. So does one a count would read too much for, signaling \"Count too large\".\n\nIn an Org buffer, at a fold, Org's check comes first (`org-fold-catch-invisible-edits`): the entry there shows, and the edit goes on or is refused until repeated.",
+        doc: "Delete the N characters before every cursor (after it if N is negative), or the region if it shows.\n\nWith `electric-pair-mode` on and N of 1, a cursor between an empty pair, such as `()` or `\"\"`, deletes both. In Python, with N of 1, a cursor in its line's indentation goes back to the level before. Characters are counted as in `forward-char`. A cursor with fewer than N characters before it deletes nothing and signals \"Beginning of buffer\"; other cursors still delete. So does one a count would read too much for, signaling \"Count too large\".\n\nIn an Org buffer, at a fold, Org's check comes first (`org-fold-catch-invisible-edits`): the entry there shows, and the edit goes on or is refused until repeated.",
         args: ArgSpec::Count,
         reach: Reach::Change,
         run: delete_backward_char,
@@ -75,7 +75,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "tab-to-tab-stop",
-        doc: "Insert spaces at every cursor, up to the next tab stop.\n\nTab stops are every `tab-width` cells. Each cursor goes to its own next stop. `TAB` runs it in Markdown's fenced code, Fundamental mode, LaTeX, Swift, C, C++, Ruby, Bash and internal buffers; in Rust, TOML, CSS, JSON, HTML, JavaScript, TypeScript and Go it indents by mode, and in Markdown's lists and YAML it cycles (`indent-for-tab-command`).",
+        doc: "Insert spaces at every cursor, up to the next tab stop.\n\nTab stops are every `tab-width` cells. Each cursor goes to its own next stop. `TAB` runs it in Markdown's fenced code, Fundamental mode, LaTeX, Swift, C, C++, Ruby, Bash and internal buffers; in Rust, TOML, CSS, JSON, HTML, JavaScript, TypeScript and Go it indents by mode, and in Markdown's lists, YAML and Python it cycles (`indent-for-tab-command`).",
         args: ArgSpec::None,
         reach: Reach::Change,
         run: tab_to_tab_stop,
@@ -228,7 +228,8 @@ fn insert_full_width_space(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandE
 
 /// Deletes `n` display clusters at every cursor of the selected window, after
 /// it, or before it if `n` is negative; with `pairs` and an `n` of -1, a cursor between an
-/// empty pair deletes both (ADR 0218). A cursor that cannot pass them all
+/// empty pair deletes both (ADR 0218), and one in a Python line's indentation goes back to the
+/// level before (ADR 0347). A cursor that cannot pass them all
 /// deletes nothing, as Emacs's `delete-char` does, and the first such cursor's
 /// edge is reported after the others have deleted.
 fn delete_clusters(ctx: &mut Ctx<'_>, n: isize, pairs: bool) -> Result<(), CommandError> {
@@ -249,12 +250,25 @@ fn delete_clusters(ctx: &mut Ctx<'_>, n: isize, pairs: bool) -> Result<(), Comma
     let mut budget = WalkBudget::new();
     let mut edits = Vec::with_capacity(window.selections.len());
     let mut edge = None;
-    for selection in window.selections.iter() {
+    let back = pairs && n == -1;
+    let to_level = if back {
+        ctx.editor.deletes_to_level()
+    } else {
+        Vec::new()
+    };
+    for (index, selection) in window.selections.iter().enumerate() {
         // Between an empty pair, `DEL` deletes both (ADR 0218): each is one byte.
-        if pairs && n == -1 && ctx.editor.empty_pair_at(selection.cursor) {
+        if back && ctx.editor.empty_pair_at(selection.cursor) {
             edits.push(Replacement {
                 range: selection.cursor - 1..selection.cursor + 1,
                 text: "",
+            });
+            continue;
+        }
+        if let Some(Some((range, text))) = to_level.get(index) {
+            edits.push(Replacement {
+                range: range.clone(),
+                text,
             });
             continue;
         }
