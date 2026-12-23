@@ -11,7 +11,8 @@ use serde_json::{Value, json};
 
 use super::{Image, MAX_IMAGE, MAX_IMAGES, Source, encoded_len, file_name, image, images};
 use crate::carry::base64::base64;
-use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::claude::wire::parse;
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::images::MAX_ID;
 
 /// An `image` block of `media_type` holding `bytes`.

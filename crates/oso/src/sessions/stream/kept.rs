@@ -19,8 +19,9 @@ use oso_session_host::limits::MAX_PINS;
 
 use crate::carry::native_carried::MAX_ASKS;
 use crate::sessions::driver::claude::wire::control::INITIALIZE;
-use crate::sessions::driver::claude::wire::{Event, permission};
+use crate::sessions::driver::claude::wire::{Own, permission};
 use crate::sessions::driver::event::Block;
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::call::TodoCall;
 
 /// The most lines kept at once: the init, the answer to `initialize`, the to-do call waiting
@@ -101,7 +102,7 @@ impl Kept {
                     self.seqs.init = seq;
                 }
             }
-            Event::Answer(answer) if answer.id == Some(INITIALIZE) => {
+            Event::Claude(Own::Answer(answer)) if answer.id == Some(INITIALIZE) => {
                 if let Some(text) = text() {
                     self.control = Some(text);
                     self.seqs.control = seq;

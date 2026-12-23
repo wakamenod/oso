@@ -9,7 +9,8 @@ use std::time::Instant;
 use super::{ANSWER_WAIT, MAX_COMING, Phase, RANDOM_ID, Refusal, Remote};
 use crate::sessions::driver::claude::wire::control::{self, Request};
 use crate::sessions::driver::claude::wire::remote::Enabled;
-use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::claude::wire::{Own, parse};
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::incoming::Came;
 use crate::sessions::native::control::tests::on;
 use crate::sessions::native::control::{Answered, Control};
@@ -99,7 +100,7 @@ fn it_is_asked_connects_drops_connects_again_and_is_turned_off() {
     assert!(remote.marked());
     assert_eq!(remote.phase(), &Phase::Connecting);
     assert_eq!(remote.deadline(), Some(now + ANSWER_WAIT));
-    let Event::Answer(mut answer) = recorded(1) else {
+    let Event::Claude(Own::Answer(mut answer)) = recorded(1) else {
         panic!()
     };
     assert_eq!(control.answered(&answer), Answered::Other, "oso-1");
@@ -191,7 +192,7 @@ fn what_is_not_asked() {
 #[test]
 fn no_answer_but_the_one_to_its_random_id_gives_an_address() {
     let (mut remote, mut control, id) = asked(Instant::now());
-    let Event::Answer(forged) = recorded(1) else {
+    let Event::Claude(Own::Answer(forged)) = recorded(1) else {
         panic!()
     };
     for guess in 0..64 {
@@ -228,7 +229,7 @@ fn a_refusal_or_no_answer_still_marks_the_session() {
     remote.due(&mut control, now + ANSWER_WAIT);
     assert!(matches!(remote.phase(), Phase::Dropped(_)) && remote.marked());
     assert_eq!(remote.deadline(), None);
-    let Event::Answer(mut answer) = recorded(1) else {
+    let Event::Claude(Own::Answer(mut answer)) = recorded(1) else {
         panic!()
     };
     answer.id = Some(id);
@@ -248,7 +249,7 @@ fn no_line_turns_it_on_or_off() {
     let mut remote = Remote::default();
     let mut control = on(now);
     for mut event in forged() {
-        if let Event::Answer(answer) = &mut event {
+        if let Event::Claude(Own::Answer(answer)) = &mut event {
             for id in 0..8 {
                 answer.id = Some(id);
                 assert_eq!(control.answered(answer), Answered::Other, "none waits");
@@ -431,7 +432,9 @@ fn text_that_holds_the_lines_is_text() {
         assert!(
             !matches!(
                 event,
-                Event::Connection(_) | Event::Lifecycle(_) | Event::Answer(_)
+                Event::Claude(Own::Connection(_))
+                    | Event::Claude(Own::Lifecycle(_))
+                    | Event::Claude(Own::Answer(_))
             ),
             "{event:?}"
         );

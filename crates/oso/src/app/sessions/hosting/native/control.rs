@@ -15,8 +15,9 @@ use std::time::Instant;
 
 use super::{Native, mode, status, usage_view};
 use crate::app::App;
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::claude::wire::Own;
 use crate::sessions::driver::claude::wire::control::{Answer, Request};
+use crate::sessions::driver::event::Event;
 use crate::sessions::native::control::Answered;
 use crate::sessions::native::interrupt;
 use crate::sessions::native::remote::CANARY;
@@ -62,7 +63,7 @@ pub(super) fn control_event(
         Event::Ready { init, .. } => {
             follows.extend(control.system_init(&init.capabilities).map(log))
         }
-        Event::Answer(answer) => match control.answered(answer) {
+        Event::Claude(Own::Answer(answer)) => match control.answered(answer) {
             Answered::Initialize(said) => {
                 follows.extend(said.map(log));
                 // The slash commands it lists, moved: no row needs them (step 2d).
@@ -124,7 +125,7 @@ pub(super) fn control_event(
             Answered::Request { .. } | Answered::Other => {}
         },
         Event::TurnEnded { .. } => native.interrupt.turn_ended(),
-        Event::Progress { id, progress } => {
+        Event::Claude(Own::Progress { id, progress }) => {
             native.side.progress(*id, *progress);
         }
         _ => {}

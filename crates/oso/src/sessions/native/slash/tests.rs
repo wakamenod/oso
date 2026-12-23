@@ -5,7 +5,8 @@
 
 use super::{CLEAR_REFUSED, SlashCommands};
 use crate::sessions::driver::claude::wire::slash::{MAX_COMMANDS, SlashCommand};
-use crate::sessions::driver::claude::wire::{self, Event, MAX_NAME};
+use crate::sessions::driver::claude::wire::{self, MAX_NAME, Own};
+use crate::sessions::driver::event::Event;
 
 fn command(name: &str, aliases: &[&str]) -> SlashCommand {
     SlashCommand {
@@ -161,7 +162,7 @@ fn the_lists_are_read_as_the_wire_has_them_and_cut() {
         "response": {"subtype": "success", "request_id": "oso-0", "response": {"commands": listed}},
     })
     .to_string();
-    let Event::Answer(answer) = wire::parse(line.as_bytes()) else {
+    let Event::Claude(Own::Answer(answer)) = wire::parse(line.as_bytes()) else {
         panic!("an answer");
     };
     let commands = answer.commands.unwrap();
@@ -191,7 +192,7 @@ fn the_lists_are_read_as_the_wire_has_them_and_cut() {
     assert_eq!(init.terminal_commands, ["doctor"]);
 
     let line = r#"{"type":"control_response","response":{"subtype":"success","request_id":"oso-1","response":{"still_queued":[]}}}"#;
-    let Event::Answer(answer) = wire::parse(line.as_bytes()) else {
+    let Event::Claude(Own::Answer(answer)) = wire::parse(line.as_bytes()) else {
         panic!("an answer");
     };
     assert_eq!(answer.commands, None, "an interrupt's answer lists none");

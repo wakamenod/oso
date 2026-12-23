@@ -7,7 +7,8 @@ use oso_core::syntax::Highlight;
 
 use super::{Asked, Drawn, amount, count, draw, note, time_left};
 use crate::sessions::driver::claude::wire::usage_report::{Limit, Money, Report, Severity};
-use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::claude::wire::{Own, parse};
+use crate::sessions::driver::event::Event;
 
 /// A `get_usage` answer of CLI 2.1.332, scrubbed: its session's figures and a five-hour window
 /// past 90% put in, its agents', skills' and servers' names and its paths replaced.
@@ -17,7 +18,7 @@ const USAGE_2_1_332: &str = include_str!("../native/fixtures/2.1.332/usage.jsonl
 const NOW: i64 = 1_796_128_980;
 
 fn recorded() -> Report {
-    let Event::Answer(answer) = parse(USAGE_2_1_332.trim_end().as_bytes()) else {
+    let Event::Claude(Own::Answer(answer)) = parse(USAGE_2_1_332.trim_end().as_bytes()) else {
         panic!("not an answer");
     };
     *answer.report.expect("a report")

@@ -15,7 +15,7 @@ use oso_session_host::wire::{
 };
 
 use super::{ClaudeStart, Connected, Input, connect};
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Event;
 use crate::sessions::stream::{Out, Stream};
 
 /// How long a test waits for a frame or an end.

@@ -53,9 +53,10 @@ use oso_platform::process::{Child, Signal};
 
 use serde_json::Value;
 
+use super::driver::claude::wire;
 use super::driver::claude::wire::control::{self, INITIALIZE, Request};
 use super::driver::claude::wire::remote::{Asked, Enable};
-use super::driver::claude::wire::{self, Event};
+use super::driver::event::Event;
 use super::driver::event::ask;
 use super::native::asks::Made;
 use super::native::side;

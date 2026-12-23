@@ -37,7 +37,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::app::App;
 use crate::carry::host_blob::ToldEnd;
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Event;
 #[cfg(unix)]
 use crate::sessions::stream::host::may_attach;
 use crate::sessions::worker::SessionKey;

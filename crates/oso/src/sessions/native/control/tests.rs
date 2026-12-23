@@ -7,7 +7,8 @@ use std::time::Instant;
 
 use super::{Answered, Control, INIT_WAIT, RECEIPT};
 use crate::sessions::driver::claude::wire::control::{self, Answer, INITIALIZE, Request};
-use crate::sessions::driver::claude::wire::{self, Event, MAX_NAME};
+use crate::sessions::driver::claude::wire::{self, MAX_NAME, Own};
+use crate::sessions::driver::event::Event;
 
 pub(in crate::sessions::native) fn ok(id: u64) -> Answer {
     Answer {
@@ -144,7 +145,7 @@ fn the_requests_and_their_answers_go_through_the_wire() {
     assert_eq!(value["request"]["subtype"], "initialize");
 
     let answer = |line: &str| match wire::parse(line.as_bytes()) {
-        Event::Answer(answer) => answer,
+        Event::Claude(Own::Answer(answer)) => answer,
         other => panic!("{other:?}"),
     };
     assert_eq!(

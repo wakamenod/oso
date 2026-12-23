@@ -5,8 +5,9 @@
 use std::path::PathBuf;
 
 use super::{Doing, End, How, Tone, clock, price, took, tool_name, what_runs};
+use crate::sessions::driver::claude::wire::parse;
 use crate::sessions::driver::claude::wire::tools::called;
-use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::event::Event;
 use crate::sessions::native::ending::Ended;
 use crate::sessions::native::rows::Rows;
 

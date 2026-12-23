@@ -10,7 +10,8 @@ use serde_json::json;
 #[cfg(unix)]
 use super::Adopting;
 use super::{drop_repeats, uuid};
-use crate::sessions::driver::claude::wire::{self, Event};
+use crate::sessions::driver::claude::wire;
+use crate::sessions::driver::event::Event;
 
 /// A line of the CLI's, read as the stream reads it.
 fn event(line: &serde_json::Value) -> Event {

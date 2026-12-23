@@ -18,7 +18,8 @@ use std::time::Duration;
 
 use super::driver::claude::wire::control::{Request, request};
 use super::driver::claude::wire::usage_report::Report;
-use super::driver::claude::wire::{Event, parse};
+use super::driver::claude::wire::{Own, parse};
+use super::driver::event::Event;
 use super::oneshot::{self, Oneshot, Running, USAGE_PROBE};
 
 /// How long the answer may take: the run is killed past it.
@@ -85,7 +86,7 @@ pub fn run(ask: &Ask) -> Result<Report, String> {
 /// Why it holds no usage: no answer, a refusal, or an answer that says none.
 pub fn answer(output: &[u8]) -> Result<Report, String> {
     for line in output.split(|b| *b == b'\n') {
-        let Event::Answer(answer) = parse(line) else {
+        let Event::Claude(Own::Answer(answer)) = parse(line) else {
             continue;
         };
         if answer.id != Some(ASKED) {

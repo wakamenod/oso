@@ -11,8 +11,9 @@ use serde_json::{Value, json};
 
 use super::{call, read, shown};
 use crate::carry::base64::base64;
+use crate::sessions::driver::claude::wire::parse;
 use crate::sessions::driver::claude::wire::transcript::Said;
-use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::images::{Image, Images, Source};
 use crate::sessions::native::render::{PictureLine, render};
 use crate::sessions::native::rows::{Kind, RowChange, Rows};

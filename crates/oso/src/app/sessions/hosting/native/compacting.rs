@@ -17,7 +17,7 @@ use oso_core::editor::Editor;
 
 use super::{Native, draw, put_tail};
 use crate::app::App;
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Event;
 use crate::sessions::native::compacting::{self, Compacting, FAILED, Moved};
 use crate::sessions::native::tail::Part;
 use crate::sessions::worker::SessionKey;

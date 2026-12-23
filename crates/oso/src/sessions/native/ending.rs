@@ -18,8 +18,8 @@ mod tests;
 use std::time::Duration;
 
 use super::when::When;
-use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::event::Block;
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::turn::TurnEnded;
 use crate::sessions::wake::{Failure, State};
 

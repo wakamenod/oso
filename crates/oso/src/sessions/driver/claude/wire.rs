@@ -46,11 +46,10 @@ pub mod usage_report;
 use serde_json::{Map, Value};
 
 use crate::sessions::driver::event::{
-    MAX_TEXT, Message, Partial,
+    Event, MAX_TEXT,
     call::Refused,
-    incoming::Incoming,
     session::{Child, Ready},
-    turn::{Compacted, Status, TurnEnded},
+    turn::{Compacted, Status},
 };
 pub(crate) use crate::sessions::native::capped;
 use messages::{assistant, local_command, partial, rate_limit, turn_ended, user};
@@ -62,41 +61,9 @@ pub const MAX_NAME: usize = 256;
 /// What [`whole`] gives for a field longer than [`MAX_NAME`]: no name's (part 3a).
 pub const TOO_LONG: &str = "\u{fffd}";
 
-/// What one line says.
+/// What one line says that no other driver's could: an event's [`Event::Claude`].
 #[derive(Clone, Debug, PartialEq)]
-pub enum Event {
-    /// `system/init`, sent with each turn: the session is ready, and what only Claude says of it.
-    Ready { ready: Ready, init: Init },
-    /// `system/status`, and the permission mode it gives, if it gives one (part 3a).
-    Status {
-        status: Status,
-        mode: Option<String>,
-    },
-    /// `system/compact_boundary`: the conversation was compacted.
-    Compacted(Compacted),
-    /// `system/permission_denied`: a tool call was refused before it ran.
-    Denied(Refused),
-    /// A `system/task_*` line about a subagent or a background task.
-    Child(Child),
-    /// `system/background_tasks_changed`: how many tasks run in the background now, such as
-    /// a shell, an agent or a `Monitor` a tool call left running. Only the count is kept.
-    Background { tasks: usize },
-    /// A `stream_event`: part of a message as it streams.
-    Partial(Partial),
-    /// An `assistant` message: its blocks, whole.
-    Message(Message),
-    /// A `user` message: one the CLI took, replayed, or tool results.
-    User {
-        message: Incoming,
-        /// Where its line says it came from: a claim, which `native::remote` judges and nothing
-        /// else reads (ADR 0181).
-        origin: remote::Origin,
-    },
-    /// `result`: a turn ended, `local` where it was a command's that the CLI ran itself.
-    TurnEnded {
-        turn: TurnEnded,
-        local: Option<LocalCommand>,
-    },
+pub enum Own {
     /// `rate_limit_event`.
     RateLimit(RateLimit),
     /// `control_response`: the CLI's answer to a request oso wrote (step 2c).
@@ -104,13 +71,6 @@ pub enum Event {
     /// `system/control_request_progress`: where oso's request `id`, a side question, is
     /// (ADR 0239).
     Progress { id: u64, progress: side::Progress },
-    /// `control_request`: a request of the CLI's, a call that would ask among them (ADR 0195).
-    Request(Box<permission::Request>),
-    /// A `control_request` with no id oso can answer by.
-    RequestUnread,
-    /// `control_cancel_request`: the CLI withdrew its request of that id, `None` for one it
-    /// does not name readably (ADR 0195).
-    Cancel(Option<String>),
     /// `system/bridge_state`: where Remote Control's connection is (ADR 0181).
     Connection(remote::Connection),
     /// `command_lifecycle`: where a message with an id of its own is in the CLI's queue
@@ -119,13 +79,6 @@ pub enum Event {
     /// `prompt_suggestion`: what the person might send next, once a turn ended (part 3f), cut
     /// to [`MAX_NAME`]; never empty.
     Suggestion(String),
-    /// A message oso wrote to the CLI, as the host's log gives it back to the oso that attached
-    /// it (ADR 0312, step 4b): never a line of the CLI's.
-    Wrote(String),
-    /// A line of a known shape that shows nothing, named by its type and subtype.
-    Other(String),
-    /// A line that is not one JSON object: its length.
-    Unreadable { bytes: usize },
 }
 
 /// What `system/init` says that no other driver does.
@@ -193,20 +146,18 @@ pub fn parse(line: &[u8]) -> Event {
             turn: turn_ended(&object),
             local: local_command(&object),
         },
-        "rate_limit_event" => Event::RateLimit(rate_limit(&object)),
-        "control_response" => {
-            control::answer(&object).map_or_else(|| other(&object), Event::Answer)
-        }
+        "rate_limit_event" => Event::Claude(Own::RateLimit(rate_limit(&object))),
+        "control_response" => control::answer(&object)
+            .map_or_else(|| other(&object), |own| Event::Claude(Own::Answer(own))),
         "control_request" => permission::request(object).map_or(Event::RequestUnread, |request| {
             Event::Request(Box::new(request))
         }),
         "control_cancel_request" => Event::Cancel(permission::cancel(&object)),
-        "command_lifecycle" => {
-            remote::lifecycle(&object).map_or_else(|| other(&object), Event::Lifecycle)
-        }
+        "command_lifecycle" => remote::lifecycle(&object)
+            .map_or_else(|| other(&object), |own| Event::Claude(Own::Lifecycle(own))),
         "prompt_suggestion" => Some(string(&object, "suggestion"))
             .filter(|text| !text.trim().is_empty())
-            .map_or_else(|| other(&object), Event::Suggestion),
+            .map_or_else(|| other(&object), |own| Event::Claude(Own::Suggestion(own))),
         _ => other(&object),
     }
 }
@@ -261,12 +212,11 @@ fn system(object: &Map<String, Value>) -> Event {
                 uuid: Some(string(object, "uuid")).filter(|id| !id.is_empty()),
             })
         }
-        "bridge_state" => {
-            remote::connection(object).map_or_else(|| other(object), Event::Connection)
-        }
+        "bridge_state" => remote::connection(object)
+            .map_or_else(|| other(object), |own| Event::Claude(Own::Connection(own))),
         "control_request_progress" => side::progress(object).map_or_else(
             || other(object),
-            |(id, progress)| Event::Progress { id, progress },
+            |(id, progress)| Event::Claude(Own::Progress { id, progress }),
         ),
         "permission_denied" => Event::Denied(Refused {
             tool_use_id: string(object, "tool_use_id"),

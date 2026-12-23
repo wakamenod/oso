@@ -31,7 +31,7 @@ use std::time::{Duration, Instant};
 use super::Native;
 use crate::app::App;
 use crate::channel::protocol::sessions::RunMode;
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Event;
 use crate::sessions::hosted::Hosted;
 use crate::sessions::native::ending::{TurnEnd, TurnWatch};
 use crate::sessions::native::queue::Run;

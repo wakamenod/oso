@@ -45,7 +45,7 @@ use self::ends::Ends;
 use super::ending::{Ended, Spent};
 use super::render::first_line;
 use super::shown::{self, LineStart};
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::call::{self, Refused, Server, ToolInput, ToolResult};
 use crate::sessions::driver::event::images::Images;
 use crate::sessions::driver::event::turn::{Compacted, TurnEnded};
@@ -336,16 +336,11 @@ impl Rows {
             Event::Wrote(text) => self.sent(&text).into_iter().collect(),
             Event::Ready { .. }
             | Event::Background { .. }
-            | Event::RateLimit(_)
             | Event::Status { .. }
-            | Event::Answer(_)
-            | Event::Progress { .. }
             | Event::Request(_)
             | Event::RequestUnread
             | Event::Cancel(_)
-            | Event::Connection(_)
-            | Event::Lifecycle(_)
-            | Event::Suggestion(_)
+            | Event::Claude(_)
             | Event::Other(_) => Vec::new(),
         };
         changes.extend(self.time_of_end());

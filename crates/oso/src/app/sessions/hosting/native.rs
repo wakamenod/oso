@@ -121,7 +121,7 @@ pub(in crate::app) use self::windows::with_transcripts_shown;
 use super::Begin;
 use super::trust::starts_natively_in;
 use crate::app::App;
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Event;
 use crate::sessions::identity::Origin;
 use crate::sessions::native::choice::Choice;
 use crate::sessions::native::control::Control;

@@ -130,7 +130,8 @@ often, so it must rebuild within 2 s.
   session's start, for its earlier turns (`past`, ADR 0165, part 5a). The clipboard's images a session is given
   (`images`, ADR 0142) are stripped of their metadata (`images/strip`, ADR 0264), written, converted by `sips` and removed on one `oso-images` thread,
   never the worker's. A native session's stream (ADR 0165) is read, folded into rows and
-  rendered by pure functions (`native`), its messages, tool calls, results, pictures and requests of the types every driver gives (`driver/event.rs` and `event/`, ADR 0341),
+  rendered by pure functions (`native`), as the events every driver gives (`Event` in `driver/event.rs`, over `event/`, ADR 0341), what only Claude says in its `Claude`;
+  the files outside `driver/claude` that may still name it are listed in `tests/architecture/claude_names.rs`, a list that only shrinks;
   a call drawn by its kind, not its name, but where a kind is too coarse;
   questions and a plan told from a call's request by their kind, but by exact names in the orchestrator's rules;
   only `driver/claude/wire.rs` and its modules touch its JSON,

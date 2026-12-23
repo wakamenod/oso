@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use super::read::Item;
 use super::{BATCHES_PER_SECOND, Deliver, MAX_BATCH, Out};
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Event;
 
 /// What acks a host's log up to a line, on a stream through a host.
 pub(super) type Acks = Box<dyn FnMut(u64) + Send>;

@@ -14,7 +14,7 @@ use std::fmt;
 use std::time::{Duration, Instant};
 
 use super::{Runs, runs};
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::Part;
 use crate::sessions::driver::event::call::Kind;
 use crate::sessions::native::rows::{Row, Rows, Tool};

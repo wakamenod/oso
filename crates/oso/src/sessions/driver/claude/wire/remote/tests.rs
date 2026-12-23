@@ -5,7 +5,8 @@
 
 use super::{Asked, ConnectionState, Enable, Enabled, Origin, Stage};
 use crate::sessions::driver::claude::wire::control::{self, Request};
-use crate::sessions::driver::claude::wire::{Event, MAX_NAME, parse};
+use crate::sessions::driver::claude::wire::{MAX_NAME, Own, parse};
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::incoming::Came;
 
 const RECORDED: &str = include_str!("../../../../native/fixtures/2.1.330/remote.jsonl");
@@ -22,12 +23,12 @@ fn recorded(at: usize) -> Event {
 
 #[test]
 fn the_recorded_lines_read() {
-    let Event::Answer(answer) = recorded(0) else {
+    let Event::Claude(Own::Answer(answer)) = recorded(0) else {
         panic!()
     };
     assert_eq!(answer.remote_available, Some(true));
     assert_eq!(answer.remote, None);
-    let Event::Answer(answer) = recorded(1) else {
+    let Event::Claude(Own::Answer(answer)) = recorded(1) else {
         panic!()
     };
     assert_eq!((answer.id, &answer.error), (Some(1), &None));
@@ -47,7 +48,7 @@ fn the_recorded_lines_read() {
         "neither is logged: {said}"
     );
     let state = |at| match recorded(at) {
-        Event::Connection(bridge) => bridge,
+        Event::Claude(Own::Connection(bridge)) => bridge,
         other => panic!("{other:?}"),
     };
     assert_eq!(state(2).state, ConnectionState::Ready);
@@ -56,7 +57,9 @@ fn the_recorded_lines_read() {
     assert!(state(14).detail.starts_with("Remote Control is disabled"));
     for (at, stage) in [(6, Stage::Comes), (7, Stage::Comes), (12, Stage::Over)] {
         match recorded(at) {
-            Event::Lifecycle(said) => assert_eq!((said.uuid.as_str(), said.stage), (UUID, stage)),
+            Event::Claude(Own::Lifecycle(said)) => {
+                assert_eq!((said.uuid.as_str(), said.stage), (UUID, stage))
+            }
             other => panic!("{other:?}"),
         }
     }
@@ -73,7 +76,7 @@ fn the_recorded_lines_read() {
     }
     for at in [15, 16] {
         match recorded(at) {
-            Event::Answer(answer) => assert!(answer.error.is_some()),
+            Event::Claude(Own::Answer(answer)) => assert!(answer.error.is_some()),
             other => panic!("{other:?}"),
         }
     }
@@ -93,7 +96,7 @@ fn the_requests_lines() {
         assert_eq!(value["request_id"], "oso-7");
         value["request"].clone()
     };
-    let Event::Answer(answer) = recorded(1) else {
+    let Event::Claude(Own::Answer(answer)) = recorded(1) else {
         panic!()
     };
     let enable = Enable {
@@ -146,7 +149,9 @@ fn a_line_that_is_nearly_one_is_none() {
         assert!(
             !matches!(
                 line(text),
-                Event::Connection(_) | Event::Lifecycle(_) | Event::Answer(_)
+                Event::Claude(Own::Connection(_))
+                    | Event::Claude(Own::Lifecycle(_))
+                    | Event::Claude(Own::Answer(_))
             ),
             "{text}"
         );
@@ -162,7 +167,7 @@ fn a_line_that_is_nearly_one_is_none() {
     let long = serde_json::json!({"type": "system", "subtype": "bridge_state",
         "state": "failed", "detail": "é".repeat(10_000)});
     assert!(matches!(line(&long.to_string()),
-        Event::Connection(bridge) if bridge.detail.len() <= MAX_NAME));
+        Event::Claude(Own::Connection(bridge)) if bridge.detail.len() <= MAX_NAME));
 }
 
 #[test]
@@ -171,7 +176,7 @@ fn only_an_address_and_an_id_of_claude_ais_shape_are_kept() {
         let said = serde_json::json!({"type": "control_response", "response": {
             "subtype": "success", "request_id": "oso-1", "response": {key: value}}});
         match line(&said.to_string()) {
-            Event::Answer(answer) => answer.remote.map(|e| *e).unwrap_or_default(),
+            Event::Claude(Own::Answer(answer)) => answer.remote.map(|e| *e).unwrap_or_default(),
             other => panic!("{other:?}"),
         }
     };
@@ -229,7 +234,7 @@ fn only_an_address_and_an_id_of_claude_ais_shape_are_kept() {
             r#"{{"type":"control_response","response":{{"subtype":"success","request_id":"oso-0","response":{{"remote_control_available":{value}}}}}}}"#
         );
         assert!(
-            matches!(line(&said), Event::Answer(answer) if answer.remote_available.is_none()),
+            matches!(line(&said), Event::Claude(Own::Answer(answer)) if answer.remote_available.is_none()),
             "{value}"
         );
     }

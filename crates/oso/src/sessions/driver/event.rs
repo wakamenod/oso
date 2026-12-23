@@ -3,9 +3,11 @@
 //! streams, with its text and thinking, what it asks the person, how its turns end, and what the
 //! session says of itself.
 //!
-//! Must not depend on: JSON, but for the one value `ask` says it hands back; a backend's lines,
-//! threads or the UI; plain types.
+//! Must not depend on: JSON, but for the one value `ask` says it hands back; threads or the UI;
+//! a backend's lines, but for what [`Event`] says is Claude's; plain types.
 //!
+//! - [`Event`] is the one type a reader gives. What only Claude says is its [`Event::Claude`], or
+//!   a field that says so beside what is common, as one line is one event.
 //! - One line that holds a message is one [`Message`], whatever it holds: the message's id, its
 //!   line's id and its blocks stay together, in their order (ADR 0341, "As built, step 2b").
 //! - A driver whose backend numbers no blocks numbers them itself, as its reader may keep state.
@@ -22,10 +24,68 @@ pub mod incoming;
 pub mod session;
 pub mod turn;
 
-use call::{Called, ToolInput};
+use super::claude::wire::{Init, LocalCommand, Own, permission, remote};
+use call::{Called, Refused, ToolInput};
+use incoming::Incoming;
+use session::{Child, Ready};
+use turn::{Compacted, Status, TurnEnded};
 
 /// The most of a message's text, a thinking block's or a tool result's kept, in bytes.
 pub const MAX_TEXT: usize = 1 << 20;
+
+/// What one line of a session's stream says.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Event {
+    /// The session is ready for a turn, and what only Claude says of it.
+    Ready { ready: Ready, init: Init },
+    /// What the agent is at, and the permission mode it gives, if it gives one (ADR 0165, part 3a).
+    Status {
+        status: Status,
+        mode: Option<String>,
+    },
+    /// The conversation was compacted.
+    Compacted(Compacted),
+    /// A tool call was refused before it ran.
+    Denied(Refused),
+    /// What an agent or a task that a tool call started does.
+    Child(Child),
+    /// How many tasks run in the background now, such as a shell, an agent or a `Monitor` a tool
+    /// call left running.
+    Background { tasks: usize },
+    /// Part of a message as it streams.
+    Partial(Partial),
+    /// A message of the agent's, whole.
+    Message(Message),
+    /// What the agent was given: a message it took, or its tools' results.
+    User {
+        message: Incoming,
+        /// Where Claude's line says it came from: a claim, which `native::remote` judges and
+        /// nothing else reads (ADR 0181).
+        origin: remote::Origin,
+    },
+    /// A turn ended, `local` where it was a command's that Claude Code ran itself.
+    TurnEnded {
+        turn: TurnEnded,
+        local: Option<LocalCommand>,
+    },
+    /// A request of the agent's, a call that would ask among them (ADR 0195). Claude's type, until
+    /// the answers are written through the driver (ADR 0341, step 3).
+    Request(Box<permission::Request>),
+    /// A request with no id oso can answer by.
+    RequestUnread,
+    /// The agent withdrew its request of that id, `None` for one it does not name readably
+    /// (ADR 0195).
+    Cancel(Option<String>),
+    /// What only Claude says.
+    Claude(Own),
+    /// A message oso wrote to the agent, as the host's log gives it back to the oso that attached
+    /// it (ADR 0312, step 4b): never a line of the agent's.
+    Wrote(String),
+    /// A line of a known shape that shows nothing, named by its type and subtype.
+    Other(String),
+    /// A line that cannot be read: its length.
+    Unreadable { bytes: usize },
+}
 
 /// A message of the agent's, whole.
 #[derive(Clone, Debug, PartialEq)]

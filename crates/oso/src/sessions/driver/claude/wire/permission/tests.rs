@@ -10,7 +10,8 @@ use serde_json::{Map, Value, json};
 use super::{MAX_REQUEST_ID, Request, answer, cancel, refuse, request};
 use crate::channel::protocol::permission::{self, Call, MAX_INPUT, MAX_MESSAGE};
 use crate::sessions::driver::claude::wire::request::about;
-use crate::sessions::driver::claude::wire::{self, Event, MAX_NAME};
+use crate::sessions::driver::claude::wire::{self, MAX_NAME};
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::ask::Asked;
 
 const ID: &str = "11111111-1111-4111-8111-111111111111";
