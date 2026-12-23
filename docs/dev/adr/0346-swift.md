@@ -1,7 +1,7 @@
 # 0346. Swift
 
 - Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below; amended by
-  0347 (`ty` is told of file changes too). Steps 1 to 4 built (2026-12-23).
+  0347 (`ty` is told of file changes too). Steps 1 to 5 built (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -403,3 +403,48 @@ gains `amended by 0346`.
   began to build the module within a second and knew it at the import; the same when it was also told
   of the module's new file, and when `Package.swift` was open. Told nothing, it still said
   `No such module` 19 s after the change.
+
+### Step 5: indentation
+
+- **`oso_core::indent::swift`** (public) replaces `indent::fundamental` in `Mode::Swift`. It is a
+  lexer of its own over the shared pass of ADR 0115, line by line and with no tree. `TAB`, `RET`
+  (between brackets too), `C-M-\`, a typed closer, `M-;` on a blank line and `[save] indent` use it.
+- **The target is `swift-format`,** as Xcode 27.3 has it (6.4.4), at four spaces. Its default
+  indents what is between `#if` and `#endif` by a level; oso does not (the author, 2026-12-23).
+- **Brackets.** What one holds goes one level past the line it opens on, and its closer back there.
+  A `(` or `[` with an element after it on its line takes the next lines' elements under that one
+  (the author, 2026-12-23). A `<` is a bracket where it ends its line.
+- **Where a statement ends.** Swift needs no `;` there. A line goes on with the one before if that
+  ended with an operator, a `,`, or a word that needs more, or if it starts with an operator, a `.`,
+  `as`, `is`, `where` or `throws`. It goes one level in, once for the whole statement; but one of
+  the conditions between an `if`'s or `guard`'s `,`s, on a line of its own, goes on from there.
+- **Chains.** The Decision says that a `.` line goes one level in from the expression it continues.
+  After a line that starts with a closer it goes under the closer instead, so a view's modifiers
+  stay under its `}`, as `swift-format` writes them (the author, 2026-12-23). The first line after
+  an operator's line goes one level past that line. A chain's line commented out, as
+  `// .bold()`, stays in the chain.
+- **`RET` after a chain's line stays in the chain,** as another modifier often follows; after a
+  blank line, or before text that starts a statement, it goes back (the author, 2026-12-23).
+- **Heads.** The `{` of an `if`, `guard`, `func` or type, its `else`, `catch` and `where`, and its
+  body count from the statement's first line. `case` and the `#if` around it stay at the `switch`'s
+  column.
+- **Strings.** A line inside `"""` keeps its indentation. A new one takes that of the line before,
+  or a level in after the opening quotes; the closing quotes' indentation is taken off every line,
+  so this adds nothing to the text.
+- **Bounds:** 256 brackets are kept. The anchors are `}` and the words that start a declaration, at
+  column 0.
+- **Cost** (`text_perf`, 2 MiB): `RET` takes 2.5 µs at one cursor (p50), and 0.74 ms at most (p99)
+  on crafted text. As in Dart, 1,000 cursors spread over the file run out of what a command may
+  read.
+- **Left to the person,** as a pass forward cannot tell them: a comment before a `case` sits with
+  the lines of the case above, and one before a line that goes on with the statement; `#if` between
+  the lines of a case sits with the `case`s, and one in a chain with the statement; an operand split
+  before a looser operator on a later line; the first lines of a closure's parameters split over
+  lines.
+- **Checked** against the public source of `sourcekit-lsp` (branch `release/6.5.x`), read as data
+  and indented by `swift-format` at two spaces; the rules were tuned on it, so it is no independent
+  check. 46 of 127,891 lines would move. 39 are comments, 28 of them before a `case` and the rest
+  before a line that goes on; 5 are directives, between the lines of a case; the other two are a `?`
+  after an operand split inside parentheses, and a closure's parameter. There is no Swift in this
+  repository for `indent::fixed_point` to read, so the tables are the fixed point: each line is
+  asked with the others and alone.
