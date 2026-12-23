@@ -123,12 +123,12 @@ fn the_recording_says_the_turns() {
 #[test]
 fn the_session_and_its_rate_limit_read() {
     let events = events(TOOLS_2_1_330);
-    let Some(Event::Init(init)) = events.iter().find(|event| matches!(event, Event::Init(_)))
-    else {
+    let ready = (events.iter()).find(|event| matches!(event, Event::Ready { .. }));
+    let Some(Event::Ready { ready, init }) = ready else {
         panic!("no init")
     };
     assert_eq!(
-        (init.cwd.as_str(), init.version.as_str()),
+        (ready.directory.as_str(), ready.version.as_str()),
         ("/work/probe", "2.1.330")
     );
     assert!(

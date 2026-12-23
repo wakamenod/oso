@@ -41,8 +41,6 @@ use crate::sessions::driver::claude::wire::status_line::{Kind, Model, Usage, rea
 use crate::sessions::driver::event::turn::MAX_WINDOWS;
 use crate::sessions::usage_view::{CRITICAL_AT, WARN_AT};
 
-/// A synthetic answer's model: a local command's, which used no model.
-const SYNTHETIC: &str = "<synthetic>";
 /// What the parts are joined with, as oso-core's modeline drops them by (part 3a).
 pub const SEPARATOR: &str = " · ";
 /// The most a cost may be and be shown, in US dollars.
@@ -141,10 +139,13 @@ impl StatusLine {
     /// Notes what `event` says. Returns whether the line may read differently.
     pub fn event(&mut self, event: &Event) -> bool {
         match event {
-            Event::Init(init) => noted(&mut self.init_model, &init.model, Kind::Id),
-            Event::Message(answer) if answer.parent.is_none() && answer.model != SYNTHETIC => {
-                let model = noted(&mut self.answered, &answer.model, Kind::Id);
-                let context = answer.context_tokens.is_some_and(|tokens| {
+            Event::Ready { ready, .. } => noted(&mut self.init_model, &ready.model, Kind::Id),
+            Event::Message(answer) if answer.parent.is_none() => {
+                let Some(usage) = &answer.usage else {
+                    return false;
+                };
+                let model = noted(&mut self.answered, &usage.model, Kind::Id);
+                let context = usage.context_tokens.is_some_and(|tokens| {
                     let changed = self.context != Some(tokens);
                     self.context = Some(tokens);
                     changed

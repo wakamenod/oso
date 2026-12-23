@@ -12,7 +12,10 @@ use crate::carry::host_blob::MAX_RESULT;
 use crate::sessions::driver::event::call::{Hunk, MAX_DIFF_BYTES, MAX_DIFF_LINES, ToolResult};
 use crate::sessions::driver::event::incoming::Incoming;
 use crate::sessions::driver::event::turn::{How, MAX_WINDOWS, TurnEnded};
-use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, Partial};
+use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, Partial, Usage};
+
+/// The model a synthetic message names: a local command's reply, which used no model.
+const SYNTHETIC: &str = "<synthetic>";
 
 pub(super) fn partial(object: &Map<String, Value>) -> Option<Partial> {
     let event = object.get("event")?.as_object()?;
@@ -105,8 +108,16 @@ pub(super) fn assistant(object: &Map<String, Value>) -> Option<Message> {
         id: string(message, "id"),
         uuid: uuid(object),
         parent: parent(object),
-        model: super::whole(message, "model"),
         blocks,
+        usage: usage(message),
+    })
+}
+
+/// What `message` took of its model; `None` for a synthetic one, such as a local command's reply.
+fn usage(message: &Map<String, Value>) -> Option<Usage> {
+    let model = super::whole(message, "model");
+    (model != SYNTHETIC).then(|| Usage {
+        model,
         context_tokens: context(message.get("usage")),
     })
 }

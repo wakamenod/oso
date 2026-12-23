@@ -184,7 +184,7 @@ fn the_lists_are_read_as_the_wire_has_them_and_cut() {
         "terminal_slash_commands": ["doctor"],
     })
     .to_string();
-    let Event::Init(init) = wire::parse(line.as_bytes()) else {
+    let Event::Ready { init, .. } = wire::parse(line.as_bytes()) else {
         panic!("an init");
     };
     assert_eq!(init.slash_commands, ["model", "context"]);
