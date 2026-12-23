@@ -46,7 +46,7 @@ use super::ending::{Ended, Spent};
 use super::render::first_line;
 use super::shown::{self, LineStart};
 use crate::sessions::driver::claude::wire::{Event, Task, TurnResult};
-use crate::sessions::driver::event::call::{Refused, ToolInput, ToolResult};
+use crate::sessions::driver::event::call::{self, Refused, Server, ToolInput, ToolResult};
 use crate::sessions::driver::event::images::Images;
 use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, Partial};
 
@@ -63,9 +63,6 @@ pub use changes::{Changes, RowChange};
 pub use sent::Sending;
 use sent::Sent;
 pub use turns::{TurnPictures, Worked};
-
-/// The tools whose results carry a file's change to show as a diff.
-const EDITS: [&str; 4] = ["Edit", "MultiEdit", "Write", "NotebookEdit"];
 
 /// The width a session's rows are drawn for before a window shows it, in cells.
 pub const UNSHOWN_WIDTH: usize = 80;
@@ -137,7 +134,10 @@ pub enum Kind {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tool {
     pub id: String,
+    /// The tool's name as the backend gave it.
     pub name: String,
+    pub server: Option<Server>,
+    pub kind: call::Kind,
     /// What its input works on, once the whole message came.
     pub input: ToolInput,
     /// How many bytes of its input streamed so far.
@@ -396,8 +396,8 @@ impl Rows {
                         };
                         (self.push(kind, depth, true), self.rows.len() - 1, 0)
                     }
-                    BlockKind::ToolUse { id, name } => {
-                        let call = new_call(id, name, ToolInput::default(), ToolState::Streaming);
+                    BlockKind::ToolUse(call) => {
+                        let call = new_call(call, ToolInput::default(), ToolState::Streaming);
                         self.add_call(call, depth)
                     }
                     BlockKind::Other => return None,
@@ -477,8 +477,8 @@ impl Rows {
                     };
                     Some(self.fill(open.map(|open| open.row), kind, depth))
                 }
-                Block::ToolUse { id, name, input } => {
-                    let call = new_call(id, name, input, ToolState::Running);
+                Block::ToolUse { call, input } => {
+                    let call = new_call(call, *input, ToolState::Running);
                     changes.extend(self.fill_call(open, call, depth));
                     continue;
                 }
@@ -497,8 +497,8 @@ impl Rows {
                 && match (&self.rows[open.row].kind, block) {
                     (Kind::Reply { .. }, Block::Text(_))
                     | (Kind::Thinking { .. }, Block::Thinking { .. }) => true,
-                    (Kind::Tools(tools), Block::ToolUse { id, .. }) => {
-                        tools.get(open.slot).is_some_and(|tool| tool.id == *id)
+                    (Kind::Tools(tools), Block::ToolUse { call, .. }) => {
+                        tools.get(open.slot).is_some_and(|tool| tool.id == call.id)
                     }
                     _ => false,
                 }

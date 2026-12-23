@@ -14,16 +14,64 @@ use serde_json::Value;
 
 use super::{MAX_NAME, capped};
 use crate::sessions::driver::event::call::{
-    MAX_DETAIL, MAX_FIELD, MAX_PATH, MAX_SENT, Sent, ToolInput,
+    Called, Kind, MAX_DETAIL, MAX_FIELD, MAX_PATH, MAX_SENT, Sent, Server, TodoCall, ToolInput,
 };
 
 /// The longest input kept whole, as JSON, in bytes.
 pub const MAX_INPUT: usize = 64 << 10;
 
+/// Call `id` of the tool `name`: its kind, and the MCP server's tool it is, if it is one's.
+pub fn called(id: String, name: String) -> Called {
+    let parts = (name.strip_prefix("mcp__")).and_then(|rest| rest.split_once("__"));
+    Called {
+        id,
+        server: parts.map(|(server, tool)| Server {
+            name: server.to_owned(),
+            tool: tool.to_owned(),
+        }),
+        kind: kind(&name),
+        name,
+    }
+}
+
+/// What the tool `name` does; [`Kind::Other`] for a name not known here.
+pub fn kind(name: &str) -> Kind {
+    match name {
+        "Read" => Kind::Read,
+        "Edit" | "MultiEdit" | "Write" | "NotebookEdit" => Kind::Edit,
+        "Bash" => Kind::Run,
+        "Grep" | "Glob" => Kind::Search,
+        "WebFetch" | "WebSearch" => Kind::Fetch,
+        // `Task` is an older CLI's name of the same.
+        "Agent" | "Task" => Kind::Agent,
+        "AskUserQuestion" => Kind::Question,
+        "ExitPlanMode" => Kind::Plan,
+        "TodoWrite" | "TaskCreate" | "TaskUpdate" | "TaskList" | "TaskGet" => Kind::Todo,
+        // The name `--mcp-config` gives oso's channel.
+        name if name.starts_with("mcp__oso__") => Kind::Channel,
+        _ => Kind::Other,
+    }
+}
+
+/// How a call of `name` with the input `value` changes the to-do list, told by its name even
+/// with no input.
+fn todo(name: &str, value: Option<&Value>) -> Option<TodoCall> {
+    match name {
+        "TaskCreate" => Some(TodoCall::Create),
+        "TaskUpdate" => Some(TodoCall::Update(super::todo::update(value).map(Box::new))),
+        "TodoWrite" => Some(TodoCall::Write),
+        _ => None,
+    }
+}
+
 /// What the input `value` of a call of `name` works on.
 pub fn decode(name: &str, value: Option<&Value>) -> ToolInput {
+    let todo = todo(name, value);
     let Some(value) = value else {
-        return ToolInput::default();
+        return ToolInput {
+            todo,
+            ..ToolInput::default()
+        };
     };
     let field = |key: &str, max: usize| {
         value
@@ -33,6 +81,7 @@ pub fn decode(name: &str, value: Option<&Value>) -> ToolInput {
     };
     let mut input = ToolInput {
         cut: !fits(value, MAX_INPUT),
+        todo,
         ..ToolInput::default()
     };
     match name {
@@ -40,6 +89,7 @@ pub fn decode(name: &str, value: Option<&Value>) -> ToolInput {
         "NotebookEdit" => input.path = field("notebook_path", MAX_PATH),
         "Bash" => input.text = field("command", MAX_FIELD),
         "Grep" => {
+            input.matches_text = true;
             input.text = field("pattern", MAX_FIELD);
             input.path = field("path", MAX_PATH);
         }
@@ -83,10 +133,6 @@ pub fn decode(name: &str, value: Option<&Value>) -> ToolInput {
     // Shown as any tool's, and read for a wake too (ADR 0302).
     if name == "SendMessage" {
         input.to = field("to", MAX_NAME);
-    }
-    // Shown as any tool's, and read for the to-do strip too (part 3e).
-    if name == "TaskUpdate" {
-        input.task = super::todo::update(Some(value)).map(Box::new);
     }
     input
 }

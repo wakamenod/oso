@@ -238,11 +238,13 @@ fn a_windows_device_s_name_is_known() {
 
 #[test]
 fn the_calls_paths_come_newest_first_each_once() {
-    use crate::sessions::driver::event::call::ToolInput;
+    use crate::sessions::driver::event::call::{self, ToolInput};
     use crate::sessions::native::rows::{Kind, Row, Tool, ToolState};
     let tool = |path: &str| Tool {
         id: path.to_owned(),
         name: "Read".to_owned(),
+        server: None,
+        kind: call::Kind::Read,
         input: ToolInput {
             path: Some(path.to_owned()),
             ..ToolInput::default()

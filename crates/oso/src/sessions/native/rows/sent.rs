@@ -9,9 +9,10 @@
 
 use std::collections::VecDeque;
 
-use super::{EDITS, Kind, Row, RowChange, Rows, ToolState};
+use super::{Kind, Row, RowChange, Rows, ToolState};
 use crate::sessions::driver::claude::wire::User;
 use crate::sessions::driver::claude::wire::remote::Came;
+use crate::sessions::driver::event::call;
 use crate::sessions::native::render::one_line;
 use crate::sessions::transcripts::WRAPPERS;
 
@@ -310,7 +311,7 @@ impl Rows {
                         ToolState::Done
                     };
                 }
-                if !EDITS.contains(&tool.name.as_str()) {
+                if tool.kind != call::Kind::Edit {
                     result.patch.clear();
                     result.changed = (0, 0);
                 }

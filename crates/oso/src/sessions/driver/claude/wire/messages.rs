@@ -6,7 +6,7 @@
 use serde_json::{Map, Value};
 
 use super::images::images;
-use super::tools::decode;
+use super::tools::{called, decode};
 use super::{RateLimit, TurnResult, User, capped, name, string, text};
 use crate::carry::host_blob::MAX_RESULT;
 use crate::sessions::driver::event::call::{Hunk, MAX_DIFF_BYTES, MAX_DIFF_LINES, ToolResult};
@@ -21,10 +21,9 @@ pub(super) fn partial(object: &Map<String, Value>) -> Option<Partial> {
             let block = match string(block, "type").as_str() {
                 "text" => BlockKind::Text,
                 "thinking" | "redacted_thinking" => BlockKind::Thinking,
-                "tool_use" | "server_tool_use" => BlockKind::ToolUse {
-                    id: string(block, "id"),
-                    name: string(block, "name"),
-                },
+                "tool_use" | "server_tool_use" => {
+                    BlockKind::ToolUse(called(string(block, "id"), string(block, "name")))
+                }
                 _ => BlockKind::Other,
             };
             Part::Start {
@@ -94,9 +93,8 @@ pub(super) fn assistant(object: &Map<String, Value>) -> Option<Message> {
                 millis,
             },
             "tool_use" | "server_tool_use" => Block::ToolUse {
-                id: string(block, "id"),
-                name: string(block, "name"),
-                input: decode(&string(block, "name"), block.get("input")),
+                call: called(string(block, "id"), string(block, "name")),
+                input: Box::new(decode(&string(block, "name"), block.get("input"))),
             },
             _ => Block::Other,
         })

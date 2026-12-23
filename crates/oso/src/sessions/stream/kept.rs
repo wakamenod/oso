@@ -21,6 +21,7 @@ use crate::carry::native_carried::MAX_ASKS;
 use crate::sessions::driver::claude::wire::control::INITIALIZE;
 use crate::sessions::driver::claude::wire::{Event, permission};
 use crate::sessions::driver::event::Block;
+use crate::sessions::driver::event::call::TodoCall;
 
 /// The most lines kept at once: the init, the answer to `initialize`, the to-do call waiting
 /// for its result, the call and result kept, and the asks.
@@ -108,7 +109,9 @@ impl Kept {
             }
             Event::Message(assistant) if assistant.parent.is_none() => {
                 let called = assistant.blocks.iter().rev().find_map(|block| match block {
-                    Block::ToolUse { id, name, .. } if name == "TodoWrite" => Some(id),
+                    Block::ToolUse { call, input } if input.todo == Some(TodoCall::Write) => {
+                        Some(&call.id)
+                    }
                     _ => None,
                 });
                 if let (Some(id), Some(text)) = (called, text()) {

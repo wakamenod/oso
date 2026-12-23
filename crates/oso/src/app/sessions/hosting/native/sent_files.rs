@@ -18,9 +18,6 @@ use crate::sessions::worker::SessionKey;
 
 use super::drawing::draw;
 
-/// The tool whose calls send files.
-const SENDS: &str = "SendUserFile";
-
 /// The ids of the results that are not errors among `users`' tool results.
 fn results<'a>(users: impl Iterator<Item = &'a User>) -> Vec<String> {
     (users.flat_map(|user| &user.results))
@@ -56,7 +53,7 @@ impl App {
             .filter_map(|id| {
                 let call = native.rows.call(&id)?;
                 let sent = call.input.sent.as_deref()?;
-                (call.name == SENDS && call.state == ToolState::Done).then(|| Job {
+                (call.state == ToolState::Done).then(|| Job {
                     sent: sent.clone(),
                     id,
                     directory: native.rows.directory().to_path_buf(),

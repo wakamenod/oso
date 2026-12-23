@@ -16,7 +16,8 @@ use std::time::{Duration, Instant};
 use super::{Runs, runs};
 use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::event::Part;
-use crate::sessions::native::rows::{Row, Rows};
+use crate::sessions::driver::event::call::Kind;
+use crate::sessions::native::rows::{Row, Rows, Tool};
 
 /// The most cells it takes: `compacting`, `Agent ×99+`.
 pub const CELLS: usize = 10;
@@ -49,19 +50,20 @@ impl fmt::Display for Said {
     }
 }
 
-/// oso's word for the tool called `name`.
-fn word(name: &str) -> &'static str {
-    match name {
-        "Bash" => "Bash",
-        "Read" => "Read",
-        "Edit" | "MultiEdit" | "NotebookEdit" => "Edit",
-        "Write" => "Write",
-        "Grep" => "Grep",
-        "Glob" => "Glob",
-        "WebFetch" | "WebSearch" => "Web",
-        "Agent" | "Task" => "Agent",
-        "Skill" => "Skill",
-        _ => "tool",
+/// oso's word for `tool`: its kind's, but where tools of one kind have words of their own.
+fn word(tool: &Tool) -> &'static str {
+    match (tool.kind, tool.name.as_str()) {
+        (Kind::Run, _) => "Bash",
+        (Kind::Read, _) => "Read",
+        (Kind::Edit, "Write") => "Write",
+        (Kind::Edit, _) => "Edit",
+        (Kind::Search, "Grep") => "Grep",
+        (Kind::Search, "Glob") => "Glob",
+        (Kind::Search, _) => "Search",
+        (Kind::Fetch, _) => "Web",
+        (Kind::Agent, _) => "Agent",
+        (Kind::Other, "Skill") => "Skill",
+        (Kind::Question | Kind::Plan | Kind::Todo | Kind::Channel | Kind::Other, _) => "tool",
     }
 }
 

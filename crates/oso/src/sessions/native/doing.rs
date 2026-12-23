@@ -16,8 +16,9 @@ pub mod word;
 use oso_core::minibuffer::cells_of;
 
 use super::ending::Ended;
-use super::rows::{Kind, Row, ToolState};
+use super::rows::{Kind, Row, Tool, ToolState};
 use super::turns::interrupted;
+use crate::sessions::driver::event::call::{self, Server};
 
 /// The most cells of a tool's name.
 const NAME: usize = 24;
@@ -165,7 +166,7 @@ enum Runs<N> {
 
 /// What runs in the turn whose rows are `turn`, of the session's own: its tools, each called as
 /// `name` says, else what streams.
-fn runs<N: PartialEq>(turn: &[Row], name: impl Fn(&str) -> N) -> Runs<N> {
+fn runs<N: PartialEq>(turn: &[Row], name: impl Fn(&Tool) -> N) -> Runs<N> {
     let mut names: Vec<(N, usize)> = Vec::new();
     for row in turn.iter().filter(|row| row.depth == 0) {
         let Kind::Tools(tools) = &row.kind else {
@@ -173,7 +174,7 @@ fn runs<N: PartialEq>(turn: &[Row], name: impl Fn(&str) -> N) -> Runs<N> {
         };
         for tool in tools {
             if matches!(tool.state, ToolState::Streaming | ToolState::Running) {
-                let name = name(&tool.name);
+                let name = name(tool);
                 match names.iter_mut().find(|(known, _)| *known == name) {
                     Some((_, count)) => *count += 1,
                     None => names.push((name, 1)),
@@ -204,7 +205,9 @@ fn runs<N: PartialEq>(turn: &[Row], name: impl Fn(&str) -> N) -> Runs<N> {
 /// What runs in the turn whose rows are `turn`, of the session's own: its one tool, or how many,
 /// else what streams; none between events.
 pub fn what_runs(turn: &[Row]) -> Option<String> {
-    match runs(turn, tool_name) {
+    match runs(turn, |tool| {
+        tool_name(&tool.name, tool.server.as_ref(), tool.kind)
+    }) {
         Runs::Nothing => None,
         Runs::Tools(name, 1) => Some(name),
         Runs::Tools(name, count) => Some(format!("{name} ×{count}")),
@@ -215,21 +218,15 @@ pub fn what_runs(turn: &[Row]) -> Option<String> {
 
 /// A tool's name as oso says it beside its own words: `server:tool` of an MCP server's, cut at
 /// [`NAME`] cells; `tool` for one with more than ASCII letters, digits, `_`, `-`, `.` in it.
-fn tool_name(name: &str) -> String {
-    let name = match name {
-        // An older CLI's name of the same.
-        "Task" => "Agent",
-        name => name,
-    };
+fn tool_name(name: &str, server: Option<&Server>, kind: call::Kind) -> String {
     let plain = |part: &str| {
         let holds = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.');
         !part.is_empty() && part.chars().all(holds)
     };
-    let said = match name
-        .strip_prefix("mcp__")
-        .and_then(|rest| rest.split_once("__"))
-    {
-        Some((server, tool)) if plain(server) && plain(tool) => format!("{server}:{tool}"),
+    let said = match server {
+        // By whatever name a backend starts one.
+        _ if kind == call::Kind::Agent => "Agent".to_owned(),
+        Some(Server { name, tool }) if plain(name) && plain(tool) => format!("{name}:{tool}"),
         None if plain(name) => name.to_owned(),
         _ => return "tool".to_owned(),
     };

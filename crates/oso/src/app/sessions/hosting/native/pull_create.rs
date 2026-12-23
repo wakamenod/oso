@@ -12,7 +12,7 @@
 use crate::app::App;
 use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::event::Block;
-use crate::sessions::driver::event::call::ToolInput;
+use crate::sessions::driver::event::call::{Kind, ToolInput};
 use crate::sessions::native::rows::Rows;
 use crate::sessions::spaces::pulls::runs_pr_create;
 use crate::sessions::worker::SessionKey;
@@ -37,16 +37,16 @@ pub(super) fn created(rows: &Rows, events: &[Event]) -> bool {
         match event {
             Event::Message(message) => {
                 for block in &message.blocks {
-                    if let Block::ToolUse { id, name, input } = block
-                        && creates(name, input)
+                    if let Block::ToolUse { call, input } = block
+                        && creates(call.kind, input)
                     {
-                        made.push(id);
+                        made.push(&call.id);
                     }
                 }
             }
             Event::User(user) => {
                 let of_create = |id: &str| {
-                    made.contains(&id) || rows.call(id).is_some_and(|c| creates(&c.name, &c.input))
+                    made.contains(&id) || rows.call(id).is_some_and(|c| creates(c.kind, &c.input))
                 };
                 if user
                     .results
@@ -62,9 +62,9 @@ pub(super) fn created(rows: &Rows, events: &[Event]) -> bool {
     false
 }
 
-/// Whether a call of tool `name` with `input` runs `gh pr create`.
-fn creates(name: &str, input: &ToolInput) -> bool {
-    name == "Bash" && input.text.as_deref().is_some_and(runs_pr_create)
+/// Whether a call of a tool of `kind` with `input` runs `gh pr create`.
+fn creates(kind: Kind, input: &ToolInput) -> bool {
+    kind == Kind::Run && input.text.as_deref().is_some_and(runs_pr_create)
 }
 
 #[cfg(test)]

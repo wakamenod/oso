@@ -18,12 +18,13 @@ use oso_core::buffer::Buffer;
 use super::{Kind, MAX_GROUP, Open, Row, RowChange, Rows, Task, Tool, ToolInput, ToolState};
 use crate::sessions::driver::claude::wire::card::{MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS};
 use crate::sessions::driver::claude::wire::tools::MAX_INPUT;
+use crate::sessions::driver::event::call::{self, Called};
 use crate::sessions::driver::event::images::Images;
 use crate::sessions::native::capped;
 
-/// The tools whose calls one after another share a row: they read or search, and change
-/// nothing.
-const GROUPED: [&str; 3] = ["Read", "Grep", "Glob"];
+/// The kinds of tools whose calls one after another share a row, each with its own tool's alone:
+/// they read or search files, and change nothing.
+const GROUPED: [call::Kind; 2] = [call::Kind::Read, call::Kind::Search];
 
 /// A question the person answered, with all that was asked: what its call's row shows
 /// (ADR 0182, "Answered").
@@ -40,7 +41,7 @@ pub struct Answered {
 
 impl Rows {
     /// Adds a tool call: to the last row when it and every call there are calls of one tool
-    /// that [`GROUPED`] names and may share a row, else as a row of its own. Says what changed,
+    /// of a kind [`GROUPED`] names and may share a row, else as a row of its own. Says what changed,
     /// the row and the call's place in it.
     pub(super) fn add_call(&mut self, call: Tool, depth: u8) -> (RowChange, usize, usize) {
         let id = call.id.clone();
@@ -73,11 +74,11 @@ impl Rows {
     /// Whether `call` may share a row: a read or a search inside the session's directory, of
     /// nothing that may hold secrets.
     pub(super) fn may_share(&self, call: &Tool) -> bool {
-        if !GROUPED.contains(&call.name.as_str()) || call.input.cut {
+        if !GROUPED.contains(&call.kind) || call.input.cut {
             return false;
         }
-        // A Glob's pattern names paths; a Grep's matches text.
-        let pattern_inside = call.name == "Grep"
+        // One not known to match text may name paths.
+        let pattern_inside = call.input.matches_text
             || call
                 .input
                 .text
@@ -334,10 +335,12 @@ impl Rows {
 }
 
 /// A call not yet answered, folded.
-pub(super) fn new_call(id: String, name: String, input: ToolInput, state: ToolState) -> Tool {
+pub(super) fn new_call(call: Called, input: ToolInput, state: ToolState) -> Tool {
     Tool {
-        id,
-        name,
+        id: call.id,
+        name: call.name,
+        server: call.server,
+        kind: call.kind,
         input,
         streamed: 0,
         state,

@@ -1,7 +1,7 @@
 # 0341. Agent drivers: a backend chosen per native session
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
-  run the same day. Built so far: steps 1a, 2a, 2b and 5a.
+  run the same day. Built so far: steps 1a, 2a, 2b, 2c and 5a.
 - Date: 2026-12-22
 
 ## Context
@@ -253,10 +253,11 @@ Named for what the rows and the state need, not for either wire:
 | `Claude(…)` | suggestions, Remote Control, peer messages, limits, sent files | never |
 
 - **A tool call has a kind and a shown name.** The kind is oso's: read, edit, run, search, fetch,
-  agent, question, plan, channel, other. Its path, command and diff are fields of their own. Rows,
-  grouping, the secret check and the orchestrator's stand-in rules
+  agent, question, plan, todo, channel, other. Its path, command and diff are fields of their own.
+  Rows, grouping, the secret check and the orchestrator's stand-in rules
   ([ADR 0186](0186-a-spaces-orchestrator-answers-its-workers-tool-calls.md)) read the kind, never a
-  backend's name. An unknown name is `other`, which no rule allows.
+  backend's name. An unknown name is `other`, which no rule allows. Where a kind is too coarse to
+  keep what is shown or allowed today, the name is read beside it ("Tool calls, as amended").
 - **A sent message's row.** Claude replays what it took; ACP does not. The opencode driver makes the
   event itself once the line is written, and marks it unsent if the prompt is answered with an
   error.
@@ -458,14 +459,45 @@ Text and thinking are common events, in `sessions/driver/event.rs`.
 - A block's index and a message's id are required. ACP gives no index, and may give no id, so its
   reader, which keeps state, is to number the blocks itself (a proposal for step 6, not tried).
 
+## Tool calls, as amended (the author, 2026-12-23)
+
+- **`todo` is a kind:** a call that reads or writes the agent's to-do list. A skill's call stays
+  `other`, and its word comes from its name.
+- **The orchestrator's rules stay on exact tool names** in step 2c. `[spaces] orchestrator-answers`
+  means what it meant: a name of Claude's is that one tool. Kinds come later, as new words in the
+  setting beside the names, and no name comes to mean a kind. Nothing in step 2c lets a call run
+  unasked that asked before.
+
+## As built, step 2c (2026-12-23)
+
+A tool call, what its input works on and its result are common types, in
+`sessions/driver/event/call.rs`, and the pictures messages bring in `event/images.rs`. `event.rs`
+takes no type from a driver any more.
+
+- **Still one event a line,** as in step 2b. Section 2's `ToolStarted` is a block that starts to
+  stream, or a call's block in a whole `Message`; `ToolEnded` is a result in the person's line's
+  event, or a `Refused` for a call that never ran. `ToolChanged` is the rest of a call's streamed
+  input; its progress comes with `Child`, in step 2e.
+- **A call's kind comes from its name alone,** given once by Claude's driver, so a call that still
+  streams has it. Rows, badges, words and the to-do list read it, or a field of the input.
+- **Fetch is the web,** searching it too: `WebSearch` looks as `WebFetch` does, and shares no row.
+  Search is files alone.
+- **The name is still read** for which calls share a row, as `Grep` and `Glob` do not share one, for
+  the words of `Write`, `Grep`, `Glob` and `Skill`, and for a finished turn's counts.
+- **A search's pattern is taken to name paths** unless the driver says that it matches text, so a
+  search that may lead out of the session's directory keeps a row of its own.
+- **`channel` is a name's claim,** as any server can be called `oso`. Nothing reads it yet, and
+  nothing is allowed by it.
+- **Requests go by names** until step 2d, and the orchestrator's rules as said above.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for
   every driver.
 - **ADR 0121:** the record's fields; `*claude: NAME*`; the start tools' arguments.
 - **ADR 0165, step 2, and `sessions/bridge.rs`:** the bridge's depth, stated by the driver (Q8).
-- **ADR 0186:** the stand-in rules name kinds of tools; Claude's names in the configuration still
-  read.
+- **ADR 0186:** the stand-in rules may name kinds of tools, as new words in the setting; a name of
+  Claude's there goes on meaning that one tool (the author, 2026-12-23).
 - **ADR 0281 and ADR 0312:** what is kept and carried is the driver's to say; the blob gets
   `driver`.
 - **ADR 0302:** a turn's end is the common event's, held as section 10 says.

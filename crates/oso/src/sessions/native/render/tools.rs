@@ -27,7 +27,7 @@ use super::{
     Face, GUIDE, Icon, MAX_TARGET, Rendered, blank_mark, capped, one_line, pictures, target,
 };
 use crate::sessions::driver::event::MAX_TEXT;
-use crate::sessions::driver::event::call::{Hunk, ToolResult};
+use crate::sessions::driver::event::call::{Hunk, Kind, Server, ToolResult};
 use crate::sessions::native::rows::{Answered, Tool, ToolState};
 
 /// The most lines of a result a row shows, its first.
@@ -38,9 +38,6 @@ pub(in crate::sessions::native) const MAX_SHOWN_RESULT: usize = 8 << 10;
 pub(in crate::sessions::native) const MAX_DIFF_SHOWN: usize = 40;
 /// The most of a change's line a row shows, in bytes.
 pub(in crate::sessions::native) const MAX_DIFF_LINE: usize = 1 << 10;
-
-/// The tool whose call waits on a card, with no block under its row.
-const PLAN: &str = "ExitPlanMode";
 
 /// One call: its line, then, unfolded, its input and its result. Of answered questions, the
 /// line is cut to `width` cells.
@@ -66,7 +63,7 @@ pub(super) fn tool_row(
         (_, true, false) => ("▾ ", Face::Dim),
     };
     let start = out.text.len();
-    head(out, indent, (mark, face), &tool.name);
+    head(out, indent, (mark, face), tool.kind);
     let mut after: Vec<(String, Option<Face>)> = Vec::new();
     if tool.input.cut {
         after.push(("input cut".to_owned(), Some(Face::Error)));
@@ -81,7 +78,7 @@ pub(super) fn tool_row(
     after.extend(progress.map(|progress| (squeezed(&one_line(progress)), Some(Face::Dim))));
     after.extend(more_said(tool));
     let columns = Columns {
-        name: shown_name(&tool.name),
+        name: shown_name(tool),
         result: came_of(tool),
         target: match answered {
             Some(answered) => folded_answers(answered),
@@ -153,36 +150,36 @@ fn marked(out: &mut Rendered, (body, mark): (&str, &str), text: &str, words: &st
     }
 }
 
-/// How a tool row starts: its mark in its first column, and the badge of the tool `name`.
-fn head(out: &mut Rendered, indent: &str, (mark, face): (&str, Face), name: &str) {
+/// How a tool row starts: its mark in its first column, and the badge of a tool of `kind`.
+fn head(out: &mut Rendered, indent: &str, (mark, face): (&str, Face), kind: Kind) {
     out.put(indent, Some(Face::Dim));
     out.put(mark, Some(face));
-    let (badge, icon) = badge(name);
+    let (badge, icon) = badge(kind);
     out.put(badge, Some(Face::Icon(icon)));
 }
 
-/// The tool `name` as its row has it: `server:tool` of an MCP server's (ADR 0327).
-fn shown_name(name: &str) -> String {
-    let parts = (name.strip_prefix("mcp__")).and_then(|rest| rest.split_once("__"));
-    match parts.filter(|(server, tool)| !server.is_empty() && !tool.is_empty()) {
-        Some((server, tool)) => squeezed(&one_line(&format!("{server}:{tool}"))),
-        None => squeezed(&one_line(name)),
+/// The name of `tool` as its row has it: `server:tool` of an MCP server's (ADR 0327).
+fn shown_name(tool: &Tool) -> String {
+    let server = tool.server.as_ref();
+    match server.filter(|server| !server.name.is_empty() && !server.tool.is_empty()) {
+        Some(Server { name, tool }) => squeezed(&one_line(&format!("{name}:{tool}"))),
+        None => squeezed(&one_line(&tool.name)),
     }
 }
 
-/// The badge of the tool `name`, one plain character, one cell wide, with the
+/// The badge of a tool of `kind`, one plain character, one cell wide, with the
 /// space after it, which its chip is as wide as, and what the tool does.
-fn badge(name: &str) -> (&'static str, Icon) {
-    match name {
-        "Read" => ("≡ ", Icon::Read),
-        "Edit" | "MultiEdit" | "Write" | "NotebookEdit" => ("✎ ", Icon::Write),
-        "Bash" => ("$ ", Icon::Shell),
-        "Grep" | "Glob" => ("/ ", Icon::Search),
-        "Agent" | "Task" => ("@ ", Icon::Agent),
-        "WebFetch" | "WebSearch" => ("~ ", Icon::Web),
-        "TodoWrite" | "TaskCreate" | "TaskUpdate" | "TaskList" | "TaskGet" => ("☑ ", Icon::Task),
-        "AskUserQuestion" => ("? ", Icon::Other),
-        _ => ("* ", Icon::Other),
+fn badge(kind: Kind) -> (&'static str, Icon) {
+    match kind {
+        Kind::Read => ("≡ ", Icon::Read),
+        Kind::Edit => ("✎ ", Icon::Write),
+        Kind::Run => ("$ ", Icon::Shell),
+        Kind::Search => ("/ ", Icon::Search),
+        Kind::Agent => ("@ ", Icon::Agent),
+        Kind::Fetch => ("~ ", Icon::Web),
+        Kind::Todo => ("☑ ", Icon::Task),
+        Kind::Question => ("? ", Icon::Other),
+        Kind::Plan | Kind::Channel | Kind::Other => ("* ", Icon::Other),
     }
 }
 
@@ -214,7 +211,7 @@ fn call_body(out: &mut Rendered, tool: &Tool, body: &str) {
         out.lines(&note, body, Some(Face::Dim), None);
     }
     if !result.images.is_empty() {
-        let read = (tool.name == "Read")
+        let read = (tool.kind == Kind::Read)
             .then_some(tool.input.path.as_deref())
             .flatten()
             .and_then(pictures::read_name);
@@ -243,9 +240,11 @@ pub(super) fn group_row(
         (_, _, true) => ("▸ ", Face::Dim),
         (_, _, false) => ("▾ ", Face::Dim),
     };
-    let name = tools.first().map_or("", |tool| tool.name.as_str());
+    let Some(first) = tools.first() else {
+        return;
+    };
     let start = out.text.len();
-    head(out, indent, mark, name);
+    head(out, indent, mark, first.kind);
     let mut targets = String::new();
     for target in tools.iter().map(|tool| target(tool, directory)) {
         if target.is_empty() {
@@ -267,7 +266,7 @@ pub(super) fn group_row(
         (unfinished, "unfinished", None),
     ];
     let columns = Columns {
-        name: format!("{} ×{}", shown_name(name), tools.len()),
+        name: format!("{} ×{}", shown_name(first), tools.len()),
         target: squeezed(&one_line(&targets)),
         after: (counts.into_iter())
             .filter(|(n, ..)| *n > 0)
@@ -305,7 +304,7 @@ fn came_of(tool: &Tool) -> Option<(String, Option<Face>)> {
             }
             // A picture's label says what it read (ADR 0231, step 8).
             let pictures = result.text.is_empty() && !result.images.is_empty();
-            (tool.name == "Read" && !pictures).then(|| (counted(result.lines), None))
+            (tool.kind == Kind::Read && !pictures).then(|| (counted(result.lines), None))
         }
     }
 }
@@ -316,7 +315,7 @@ fn more_said(tool: &Tool) -> Option<(String, Option<Face>)> {
     let under_way = matches!(tool.state, ToolState::Running | ToolState::Done);
     // A plan's card is apart from its row; any other's block is under it, and says so itself
     // (ADR 0308, as amended).
-    if tool.waiting && tool.state == ToolState::Running && tool.name == PLAN {
+    if tool.waiting && tool.state == ToolState::Running && tool.kind == Kind::Plan {
         return Some(("waiting for you".to_owned(), Some(Face::Waiting)));
     }
     // The person's approval, on its card (part 3d), until it fails.
@@ -359,7 +358,7 @@ fn squeezed(text: &str) -> String {
 /// The input an unfolded call shows above its result: a command its line did not show whole,
 /// or an unknown tool's input.
 fn shown_input(tool: &Tool) -> Option<String> {
-    if tool.name == "Bash" {
+    if tool.kind == Kind::Run {
         let command = tool.input.text.as_deref()?;
         let long = command.contains('\n') || command.len() > MAX_TARGET;
         return long.then(|| format!("$ {command}"));

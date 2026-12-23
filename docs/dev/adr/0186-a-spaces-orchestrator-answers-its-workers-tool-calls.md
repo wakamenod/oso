@@ -4,7 +4,8 @@
   list adds to the defaults and a card takes no answer at all (the author, 2026-11-27, after step 1); amended by 0195 (the
   answer's route, `requires_user_interaction`, 2026-11-29), 0182 (questions in the conversation,
   judged by their tool, R2b, 2026-11-29) and 0327 (the words on a denied call's row, 2026-12-20);
-  amended by 0341 (the rules name kinds of tools, 2026-12-22, not built yet)
+  amended by 0341 (the rules may name kinds of tools too, and a tool's name goes on meaning that
+  one tool, 2026-12-23, not built yet)
 - Date: 2026-11-27
 
 ## Context

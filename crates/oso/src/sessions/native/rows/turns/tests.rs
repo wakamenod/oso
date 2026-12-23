@@ -11,6 +11,7 @@ use super::super::{RowChange, Rows};
 use super::short_name;
 use crate::sessions::driver::claude::wire::parse;
 use crate::sessions::driver::claude::wire::peer::Peer;
+use crate::sessions::driver::claude::wire::tools::called;
 use crate::sessions::driver::claude::wire::transcript::Said;
 use crate::sessions::native::render::render;
 use crate::sessions::native::rows::Kind;
@@ -430,11 +431,17 @@ fn an_earlier_one_queued_while_a_turn_ran_splits_it_by_when_its_lines_were_writt
 
 #[test]
 fn an_mcp_tool_is_named_without_its_server() {
-    assert_eq!(short_name("mcp__oso__worktree_remove"), "worktree_remove");
-    assert_eq!(short_name("mcp__plugin_a_b__c__d"), "c__d");
-    assert_eq!(short_name("mcp__oso__"), "mcp__oso__");
-    assert_eq!(short_name("mcp__"), "mcp__");
-    assert_eq!(short_name("Bash"), "Bash");
+    for (name, short) in [
+        ("mcp__oso__worktree_remove", "worktree_remove"),
+        ("mcp__plugin_a_b__c__d", "c__d"),
+        ("mcp____mix", "mix"),
+        ("mcp__oso__", "mcp__oso__"),
+        ("mcp__", "mcp__"),
+        ("Bash", "Bash"),
+    ] {
+        let call = called(String::new(), name.to_owned());
+        assert_eq!(short_name(&call.name, call.server.as_ref()), short);
+    }
 }
 
 /// The earlier turns of a session whose process came over `oso-restart` running its last leave

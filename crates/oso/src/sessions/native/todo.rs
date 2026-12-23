@@ -25,7 +25,7 @@ use oso_core::minibuffer::{cells_of, cut_to};
 use super::render::Face;
 use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::event::Block;
-use crate::sessions::driver::event::call::{Done, Update, Written};
+use crate::sessions::driver::event::call::{Done, TodoCall, Written};
 
 pub use crate::sessions::driver::event::call::MAX_ITEMS;
 
@@ -91,19 +91,11 @@ pub struct Item {
     pub status: Status,
 }
 
-/// A to-do call whose result has not come.
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum Call {
-    Create,
-    Update(Option<Update>),
-    Write,
-}
-
 /// A session's to-do list.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Todo {
     items: Vec<Item>,
-    calls: Vec<(String, Call)>,
+    calls: Vec<(String, TodoCall)>,
 }
 
 /// The strip as text, with faces over byte ranges of it.
@@ -176,8 +168,10 @@ impl Todo {
         match event {
             Event::Message(assistant) if assistant.parent.is_none() => {
                 for block in &assistant.blocks {
-                    if let Block::ToolUse { id, name, input } = block {
-                        self.called(id, name, input.task.as_deref().cloned());
+                    if let Block::ToolUse { call, input } = block
+                        && let Some(todo) = &input.todo
+                    {
+                        self.called(&call.id, todo.clone());
                     }
                 }
                 false
@@ -199,13 +193,7 @@ impl Todo {
         }
     }
 
-    fn called(&mut self, id: &str, name: &str, update: Option<Update>) {
-        let call = match name {
-            "TaskCreate" => Call::Create,
-            "TaskUpdate" => Call::Update(update),
-            "TodoWrite" => Call::Write,
-            _ => return,
-        };
+    fn called(&mut self, id: &str, call: TodoCall) {
         if id.is_empty() || self.calls.iter().any(|(called, _)| called == id) {
             return;
         }
@@ -222,8 +210,8 @@ impl Todo {
         };
         let (_, call) = self.calls.remove(at);
         match (call, done) {
-            (Call::Create, Done::Created { id, subject }) => self.created(id, subject),
-            (Call::Update(Some(update)), Done::Updated { id, subject, to })
+            (TodoCall::Create, Done::Created { id, subject }) => self.created(id, subject),
+            (TodoCall::Update(Some(update)), Done::Updated { id, subject, to })
                 if *id == update.task =>
             {
                 self.updated(
@@ -232,7 +220,7 @@ impl Todo {
                     to.as_deref(),
                 )
             }
-            (Call::Write, Done::Written(written)) => self.written(written),
+            (TodoCall::Write, Done::Written(written)) => self.written(written),
             _ => false,
         }
     }
