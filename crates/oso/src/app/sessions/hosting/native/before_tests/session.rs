@@ -438,8 +438,18 @@ fn listed(call: &Call, held: Held) -> String {
     listed.to_string().replace(&here, ours)
 }
 
-/// An orchestrator that may answer what the defaults never refuse.
+/// An orchestrator that may answer what the defaults never refuse, but for `NotebookEdit`, which the
+/// listed `Edit` is not.
 fn rules() -> Rules {
-    let tools = ["Bash", "Read", "Edit", "MultiEdit", "Write", "WebFetch"];
+    let tools = [
+        "Bash",
+        "Read",
+        "Edit",
+        "MultiEdit",
+        "Write",
+        "WebFetch",
+        "Glob",
+        "Grep",
+    ];
     Rules::new(&tools.map(str::to_owned), &[]).expect("the default patterns")
 }

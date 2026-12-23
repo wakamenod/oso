@@ -167,6 +167,14 @@ fn made_requests() {
     insta::assert_snapshot!(whole(&["Ask me first"], lines));
 }
 
+/// A request about every tool whose name is read, those that are not their call's, and those marked
+/// as the person's.
+#[test]
+fn made_asks() {
+    let lines = include_str!("../../../../sessions/native/fixtures/made/asks.jsonl");
+    insta::assert_snapshot!(whole(&["Ask me about every tool"], lines));
+}
+
 #[test]
 fn made_turns() {
     let lines = include_str!("../../../../sessions/native/fixtures/made/turns.jsonl");
