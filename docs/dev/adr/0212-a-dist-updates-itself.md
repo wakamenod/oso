@@ -320,7 +320,8 @@ Each its own pull request:
   dist if one is being downloaded. An ask during the daily look is answered by that look in a
   dist; in any other install it gets its own look after it, as the daily one may not read the
   token (ADR 0271).
-- The daily look says what it said before, and no progress.
+- The daily look says what it said before, and no progress. (Amended on 2026-12-23: the header
+  shows its download; see "As built (the header says how far an update is)".)
 
 #### As built (trying a failed check again, 2026-12-20)
 
@@ -351,6 +352,28 @@ Each its own pull request:
   beside `oso.app`, and checking it there. An install that fails says at which. `Step::place` says
   which step of how many, with the restart as the last.
 - Nothing of what is fetched, checked or refused changed.
+
+#### As built (the header says how far an update is, 2026-12-23)
+
+- The author chose it from mock-ups: the selected window's header says how far an update is, beside
+  the language server's state. A message was not enough, as the next key takes it away.
+- **Downloading:** `dist-31 ━━━━━─────── 42%`. The bar is full only once all of it is here.
+- **What has no share to show** has a mark that turns, as a working session's does (`[sessions]
+  spinner`): `⠹ looking for updates` once a check was asked for, `⠹ dist-31 verifying 3/4` and
+  `⠹ dist-31 installing 2/4`. Signing a CEF build, when macOS may ask for the key, is a warning:
+  `⚠ CEF 158 signing 5/7: keychain`.
+- **In colour:** the bar's filled part and the mark that turns are green, the colour of what runs
+  ([ADR 0326](0326-colours-by-role-and-the-selected-windows-edge.md)), as a working session's mark is.
+  The percent is in the text's colour, and the rest is dim. A modeline has no green.
+- **The daily look's download shows too,** a dist's or a CEF build's, as the author chose: only in
+  the header, with no message, sound or change of focus. A daily look that fetches nothing shows
+  nothing.
+- **Asked again meanwhile,** the check says the details: `oso: a check is already running; dist-31:
+  118 of 281 MiB downloaded (42%)`.
+- **What failed or was refused is an error** (ADR 0301), with its reason, where it was said aloud
+  as a message before. What was said in `*Messages*` only still is: a daily look that could not read
+  the index, and a dist refused again when a check is tried again by itself.
+- `Status`, `get-state` and the agent channel say nothing of it: the app gives it to the drawing.
 
 ## Changes to accepted ADRs
 

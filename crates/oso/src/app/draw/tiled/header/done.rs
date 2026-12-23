@@ -12,8 +12,8 @@ use oso_render::{Face, Span};
 
 use super::super::Looks;
 use super::{
-    AT_BETWEEN, BLANKS, GAP, GROUPS, HEADER_SPANS, PageShown, SEGMENTS, Segment, blank, has_header,
-    header, over_text, right_cells,
+    AT_BETWEEN, BLANKS, GAP, GROUPS, HEADER_SPANS, PageShown, SEGMENTS, Segment, UpdateShown,
+    blank, has_header, header, over_text, right_cells,
 };
 
 /// What a done word is drawn in: dim, as the mode is.
@@ -107,12 +107,12 @@ pub(in crate::app::draw) fn may_show(editor: &Editor, looks: Looks) -> bool {
 }
 
 /// Whether the selected tiled window's header shows `status`' done word in a frame drawn with
-/// `looks`, `help` its review's key, so no toast does: not on a web page, whose header says other
+/// `looks`, with its review's key and an update's progress, so no toast does: not on a web page, whose header says other
 /// things, nor in a window with no header.
 pub(in crate::app::draw) fn says_done(
     editor: &Editor,
     status: &Status,
-    help: Option<&str>,
+    (help, update): (Option<&str>, Option<&UpdateShown>),
     looks: Looks,
 ) -> bool {
     if !status.echo_is_done() || !may_show(editor, looks) {
@@ -127,5 +127,5 @@ pub(in crate::app::draw) fn says_done(
     let columns = over_text(editor, id, regions).header.columns;
     has_header(regions)
         && PageShown::in_window(editor, id).is_none()
-        && header(status, (help, true), columns).says_done
+        && header(status, (help, true, update), columns).says_done
 }

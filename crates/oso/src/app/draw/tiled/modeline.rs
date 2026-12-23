@@ -9,6 +9,8 @@ use oso_core::editor::{Editor, ServerFace, Status};
 use oso_core::window::WindowId;
 use oso_render::{Face, MarkedLines, PaneContent, Span};
 
+use super::header::update::{UpdateShown, in_modeline};
+
 /// The face of the frame's agent mark: an agent's question that waits for the person, `⚠ Agent
 /// asks`, in the face of a session that needs them (ADR 0315); else `Agent` bright while one is
 /// connected.
@@ -29,10 +31,14 @@ pub(in crate::app::draw) fn agent_face(status: &Status) -> Face {
 /// `● N` in their states' faces, as `*Spaces*` draws them (ADR 0121, ADR 0131), and the
 /// server's counts in their severities' faces (ADR 0138), a native session's usage in its
 /// severity's face (ADR 0165, part 3a, amended), and a web page's site bright and its path
-/// and title dim (ADR 0206, B2c). A name and the rest are shaped apart,
+/// and title dim (ADR 0206, B2c). How far an update of oso's is ends the selected window's
+/// (ADR 0212). A name and the rest are shaped apart,
 /// so that neither changes how the other reads. A window that is not selected has its modeline
 /// in [`Face::ModelineInactive`] (ADR 0112).
-pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
+pub(super) fn modeline_spans<'a>(
+    status: &'a Status,
+    update: Option<&'a UpdateShown>,
+) -> [Span<'a>; MODELINE_SPANS] {
     let span = |text, face| Span { text, face };
     let agent = agent_face(status);
     let face = modeline_face(status);
@@ -53,6 +59,8 @@ pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
     let [words, site, path, title, loading] = status
         .page_parts()
         .map(|(text, dim)| span(text, if dim { Face::Prompt } else { face }));
+    let update = update.filter(|_| status.selected);
+    let [gap, build, percent] = in_modeline(update, face);
     let dictation = if status.dictation.starts_with('●') {
         Face::Dictation
     } else {
@@ -97,6 +105,9 @@ pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
         path,
         title,
         loading,
+        gap,
+        build,
+        percent,
     ]
 }
 
@@ -111,7 +122,7 @@ pub(super) fn flutter_face(status: &Status) -> Face {
 }
 
 /// How many spans a modeline is drawn in.
-pub(super) const MODELINE_SPANS: usize = 24;
+pub(super) const MODELINE_SPANS: usize = 27;
 
 /// The spans of [`modeline_spans`] that begin with a sessions' mark, `⚠` or `●`, or a blank
 /// while the marks blink off: each its row and its index.
@@ -198,7 +209,7 @@ mod tests {
         let faces = |editor: &Editor| {
             let mut status = Status::default();
             editor.status_into(editor.window().id(), &mut status);
-            let spans = modeline_spans(&status);
+            let spans = modeline_spans(&status, None);
             (spans.iter())
                 .filter(|span| ["7d 93%", " · resets 16:30"].contains(&span.text))
                 .map(|span| (span.text.to_owned(), span.face))

@@ -3,8 +3,8 @@
 //! `browser/` under the state directory, then looks for new versions of the extensions
 //! (`extensions`, B5), and, in a dist, for a newer dist (`app`, ADR 0212). It sends what all of
 //! them found at once, at the end, to the UI thread, which says it in `*Messages*`, a dist's
-//! answer last, as the echo area keeps the last line; only a dist about to be downloaded is sent
-//! before. `asks` holds what the person asked and is not answered yet.
+//! answer last, as the echo area keeps the last line; how far it is with a build it fetches is sent
+//! as it goes, which the header says (`shown`). `asks` holds what the person asked and is not answered yet.
 //! A dist's check that failed is tried again by itself, quietly ([`DistRetry`]).
 //! Never on the UI thread: a check waits for curl and tar for minutes. At its start, and after each
 //! check, it also sends what `install` asks the person about.
@@ -19,7 +19,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use oso_browser::update::{self, Build, Progress, Report};
+use oso_browser::update::{self, Progress, Report};
 
 use super::browser::Told;
 use super::{App, UserEvent, Waker};
@@ -28,12 +28,14 @@ mod app;
 mod asks;
 mod extensions;
 mod install;
+mod shown;
 pub(super) use install::drops;
 
 use app::{AppChecked, Failure};
 use asks::Asks;
 use extensions::ExtensionsChecked;
 pub(super) use install::{BrowserInstall, Event as InstallEvent};
+pub(super) use shown::Mark;
 
 /// How long after start the first look waits, to keep off the start's work.
 const FIRST_WAIT: Duration = Duration::from_secs(5 * 60);
@@ -68,6 +70,29 @@ pub struct Looked {
     extensions: Option<ExtensionsChecked>,
     /// `None` when this oso is not a dist.
     app: Option<AppChecked>,
+}
+
+/// How the UI says a line of what a look found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Say {
+    /// In `*Messages*` only.
+    Note,
+    /// In the echo area too.
+    Message,
+    /// There too, as an error (ADR 0301).
+    Error,
+}
+
+impl Say {
+    /// Something found, `aloud` or in `*Messages*` only.
+    fn found(aloud: bool) -> Self {
+        if aloud { Self::Message } else { Self::Note }
+    }
+
+    /// Something that failed or was refused, `aloud` or in `*Messages*` only.
+    fn failed(aloud: bool) -> Self {
+        if aloud { Self::Error } else { Self::Note }
+    }
 }
 
 /// The updater's thread, as the UI thread holds it.
@@ -167,30 +192,26 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>
         if !(whole || (daily && dist.due(now))) {
             continue;
         }
+        // Heard once the event loop is gone too, when no one is left to tell.
+        let tell = |progress| {
+            waker.send(UserEvent::Browser(Told::Progress(progress)));
+        };
         let mut looked = Looked {
             cef: whole.then(|| Checked {
                 asked,
-                result: check(browser.as_deref(), now, asked),
+                result: check(browser.as_deref(), now, asked, &|p| tell(Some(p))),
             }),
             extensions: None,
             app: None,
         };
         if let Some(browser) = &browser {
             if whole {
+                // CEF's is over, whatever came of it.
+                tell(None);
                 let names = names.lock().unwrap_or_else(PoisonError::into_inner).clone();
                 looked.extensions = Some(extensions::check(browser, &names, asked, now));
             }
-            looked.app = app::check(browser, asked, now, &|progress| {
-                // Told first, once: none of it is here yet.
-                if let Progress::Downloading {
-                    build: Build::Dist(number),
-                    received: 0,
-                    ..
-                } = progress
-                {
-                    waker.send(UserEvent::Browser(Told::DistFound(number)));
-                }
-            });
+            looked.app = app::check(browser, asked, now, &|p| tell(Some(p)));
         }
         let failure = looked.app.as_ref().and_then(AppChecked::failure);
         dist.looked(whole, failure, now);
@@ -240,10 +261,9 @@ impl Looked {
         self.cef.as_ref().is_some_and(|cef| cef.asked)
     }
 
-    /// What the UI says of it: each line, and whether it goes to the echo area as well as
-    /// `*Messages*`. A dist's answer comes last, as the echo area keeps the last: before CEF's,
+    /// What the UI says of it: each line, and how. A dist's answer comes last, as the echo area keeps the last: before CEF's,
     /// it would be covered by "CEF … is the newest", which reads as the answer.
-    fn said(&self) -> Vec<(bool, String)> {
+    fn said(&self) -> Vec<(Say, String)> {
         let Some(cef) = &self.cef else {
             return self.app.iter().flat_map(app::said_again).collect();
         };
@@ -254,11 +274,17 @@ impl Looked {
     }
 }
 
-/// Runs a check in `browser`, `asked` for by the person or not, and marks the time once it read
+/// Runs a check in `browser`, `asked` for by the person or not, which tells `tell` how far it is
+/// with a build it fetches, and marks the time once it read
 /// the list.
-fn check(browser: Option<&Path>, now: SystemTime, asked: bool) -> Result<Report, String> {
+fn check(
+    browser: Option<&Path>,
+    now: SystemTime,
+    asked: bool,
+    tell: &dyn Fn(Progress),
+) -> Result<Report, String> {
     let browser = browser.ok_or("oso has no state directory")?;
-    let report = update::check(browser, now, asked, &|_| {}).map_err(|e| e.to_string())?;
+    let report = update::check(browser, now, asked, tell).map_err(|e| e.to_string())?;
     if let Err(e) = fs::write(browser.join(STAMP), "") {
         log::warn!("the browser's updater could not mark its check: {e}");
     }
@@ -314,14 +340,14 @@ impl DistRetry {
 /// What the UI says of the self-built build a dev install did not fetch, of the expired line of
 /// the one it holds, and of the token's last days (ADR 0271), from `report` of a check the
 /// person `asked` for or not.
-fn said_of_self(asked: bool, report: &Report) -> Vec<(bool, String)> {
+fn said_of_self(asked: bool, report: &Report) -> Vec<(Say, String)> {
     let mut said = Vec::new();
     if let Some(why) = &report.self_not_fetched {
-        said.push((asked, format!("Browser: {why}")));
+        said.push((Say::failed(asked), format!("Browser: {why}")));
     }
     if let Some((version, days)) = &report.self_expired {
         said.push((
-            *days >= LOUDER_AFTER_DAYS,
+            Say::found(*days >= LOUDER_AFTER_DAYS),
             format!(
                 "Browser: the line for this oso's CEF {version}, built by oso's maintainers, expired {days} days ago; it is kept, and a rebuild of oso from main brings its renewal"
             ),
@@ -329,7 +355,7 @@ fn said_of_self(asked: bool, report: &Report) -> Vec<(bool, String)> {
     }
     if let Some(days) = report.token_days {
         said.push((
-            false,
+            Say::Note,
             if days <= 0 {
                 "Browser: the token for the private repository of dists has expired; make a new one (docs/user/daily-use.md)".to_owned()
             } else {
@@ -342,14 +368,13 @@ fn said_of_self(asked: bool, report: &Report) -> Vec<(bool, String)> {
     said
 }
 
-/// What the UI says of `checked`: each line, and whether it goes to the echo area as well as
-/// `*Messages*`.
-fn said(checked: &Checked) -> Vec<(bool, String)> {
+/// What the UI says of `checked`: each line, and how.
+fn said(checked: &Checked) -> Vec<(Say, String)> {
     let report = match &checked.result {
         Ok(report) => report,
         Err(why) => {
             return vec![(
-                checked.asked,
+                Say::failed(checked.asked),
                 format!("Browser: looking for a CEF update failed: {why}"),
             )];
         }
@@ -357,7 +382,7 @@ fn said(checked: &Checked) -> Vec<(bool, String)> {
     let mut said = Vec::new();
     if report.broken_lines > 0 {
         said.push((
-            false,
+            Say::Note,
             format!(
                 "Browser: {} lines of the CEF builds list were not understood and were skipped",
                 report.broken_lines
@@ -365,18 +390,18 @@ fn said(checked: &Checked) -> Vec<(bool, String)> {
         ));
     }
     if let Some(why) = &report.failed {
-        said.push((true, format!("Browser: a CEF update failed: {why}")));
+        said.push((Say::Error, format!("Browser: a CEF update failed: {why}")));
     }
     if let Some(version) = &report.fetched {
         said.push((
-            true,
+            Say::Message,
             format!("Browser: CEF {version} was downloaded and verified; it waits to be installed"),
         ));
     }
     if let (Some(kept), Some((newest, days))) = (&report.kept, &report.behind) {
         let louder = *days >= LOUDER_AFTER_DAYS;
         said.push((
-            louder,
+            Say::found(louder),
             if report.whole_app && louder {
                 format!(
                     "Browser: this oso's CEF {kept} has been behind for {days} days, and gets no more of Chromium's fixes; a newer oso build brings CEF {newest}"
@@ -395,7 +420,7 @@ fn said(checked: &Checked) -> Vec<(bool, String)> {
     said.extend(said_of_self(checked.asked, report));
     if let Some(version) = &report.beyond {
         said.push((
-            false,
+            Say::Note,
             format!(
                 "Browser: the newest CEF, {version}, no longer serves the API version this oso was built for ({}); update oso to keep getting CEF's fixes",
                 oso_browser::API_VERSION
@@ -404,7 +429,7 @@ fn said(checked: &Checked) -> Vec<(bool, String)> {
     }
     if checked.asked && said.is_empty() {
         said.push((
-            true,
+            Say::Message,
             match &report.kept {
                 Some(kept) => format!("Browser: CEF {kept} is the newest build for this oso"),
                 None => "Browser: no CEF build serves this oso yet".to_owned(),
@@ -413,7 +438,7 @@ fn said(checked: &Checked) -> Vec<(bool, String)> {
     }
     if let (true, Some(sha)) = (checked.asked, &report.self_built) {
         said.push((
-            false,
+            Say::Note,
             format!(
                 "Browser: this oso's CEF was built by oso's maintainers, not taken from Spotify's CDN (ADR 0266); its tarball's SHA-256 is {sha}"
             ),
@@ -453,22 +478,26 @@ impl App {
         }
     }
 
-    /// The updater's thread is about to download and verify the dist `number`.
-    pub(super) fn browser_dist_found(&mut self, number: u32) {
-        if let Some(updates) = &mut self.browser.updates
-            && let Some(said) = updates.asked.found(number)
-        {
+    /// The updater's thread is as far with a build as `progress` says, or fetches none now.
+    pub(super) fn browser_update_progressed(&mut self, progress: Option<Progress>) {
+        let Some(updates) = &mut self.browser.updates else {
+            return;
+        };
+        if let Some(said) = updates.asked.progressed(progress) {
             self.editor.message(said);
         }
+        self.request_redraw();
     }
 
     /// The updater's thread ended while oso runs, as by a panic.
     pub(super) fn browser_updater_ended(&mut self) {
+        // What the header said of it goes.
+        self.request_redraw();
         if let Some(updates) = &mut self.browser.updates
             && updates.asked.stopped()
         {
             self.editor
-                .message("Browser: the updater stopped before its check ended; the log says why");
+                .error("Browser: the updater stopped before its check ended; the log says why");
         }
     }
 
@@ -480,13 +509,15 @@ impl App {
         if let Some(build) = looked.app.as_ref().and_then(AppChecked::waiting) {
             self.browser.install.offer_app(build.clone());
         }
-        for (loud, text) in looked.said() {
-            if loud {
-                self.editor.message(text);
-            } else {
-                self.editor.note(text);
+        for (say, text) in looked.said() {
+            match say {
+                Say::Note => self.editor.note(text),
+                Say::Message => self.editor.message(text),
+                Say::Error => self.editor.error(text),
             }
         }
+        // What the header said of it goes, also when nothing is said.
+        self.request_redraw();
     }
 }
 

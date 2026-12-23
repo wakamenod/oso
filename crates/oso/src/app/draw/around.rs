@@ -84,6 +84,14 @@ impl App {
         // Where a web page's view covers a window's text, and what shows there (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.give_page_draws();
+        // How far an update of oso's is (ADR 0212).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        {
+            let shown = self.turn_update_mark();
+            if let Some(view) = self.view.as_mut() {
+                view.cells.update = shown;
+            }
+        }
         // What the windows that show pictures draw (ADR 0231), and a transcript's thumbnails.
         self.give_image_draws();
         self.give_thumb_draws();

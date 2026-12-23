@@ -68,7 +68,7 @@ pub(super) use thumbs::{Room, ThumbDrawn, block_key, grid_key, room_of, rooms_of
 pub(super) use tiled::composer::below::below_at;
 pub(super) use tiled::composer::doing::has_row;
 pub(super) use tiled::composer::pill::pill_at;
-pub(super) use tiled::statuses_into;
+pub(super) use tiled::{UpdateShown, statuses_into};
 
 /// What a frame draws besides the editor's state, kept from frame to frame so that it is not
 /// allocated again: each tiled window's cells (ADR 0112), the rows of the innermost prompt's
@@ -113,6 +113,8 @@ pub(super) struct Cells {
     origins: Vec<(CellRect, [u32; 2])>,
     /// The keys the edge of the float that takes the keys names (ADR 0315).
     edge_keys: edges::EdgeKeys,
+    /// How far an update of oso's is, which the host gives (ADR 0212).
+    pub(super) update: Option<UpdateShown>,
     /// The key list after a prefix key, which the host gives (ADR 0117, step 6).
     pub(super) key_list: Option<std::sync::Arc<crate::dispatch::KeyListShown>>,
     /// What the frames keep of the marks of rows below a transcript's view (ADR 0308, as
@@ -222,7 +224,10 @@ pub(super) fn with_frame<R>(
     let foot_lines = tiled::footer::lines(&feet, &mut room.feet);
     let windows = editor.frame().windows();
     let done = tiled::header_may_say_done(editor, cells.looks);
-    let stated = (statuses, cells.edge_keys.help(), done);
+    let stated = (
+        statuses,
+        (cells.edge_keys.help(), done, cells.update.as_ref()),
+    );
     let mut spans = tiled::spans_of(editor, windows, stated, &cells.windows, &empty, &mut room);
     tiled::composer::said::mark(editor, natives, &cells.windows, &mut spans.1);
     let said = tiled::composer::said::rows(editor, natives);

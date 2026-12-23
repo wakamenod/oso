@@ -4,7 +4,9 @@
 //!
 //! Must not depend on: the app's state, files or threads; it names what it is given.
 
-use oso_browser::update::{AppBuild, Waiting};
+use oso_browser::update::{AppBuild, Build, Waiting};
+
+use crate::app::browser_update::shown::{Staging, short, short_cef};
 
 /// What waits to be installed: a CEF build, by its version, or a dist (ADR 0212).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,6 +50,20 @@ impl Asked {
         match self {
             Self::Cef(waiting) => format!("CEF {}", waiting.version),
             Self::App(build) => format!("oso {} (dist-{})", build.version, build.number),
+        }
+    }
+
+    /// It, as it is being installed, with no step reached; the header names it `CEF 158` or
+    /// `dist-N`.
+    pub(super) fn staging(&self) -> Staging {
+        Staging {
+            named: self.named(),
+            prefix: self.prefix(),
+            build: match self {
+                Self::Cef(waiting) => short_cef(&waiting.version),
+                Self::App(build) => short(&Build::Dist(build.number)),
+            },
+            step: None,
         }
     }
 

@@ -4,7 +4,7 @@
   chip, as amended" (2026-12-17); amended by 0323 (under `[ui] messages = "toast"`, a message
   over a selected page is a chip over it, and ADR 0301's B2 no longer waits), 0326 (the right
   group's order) and 0328 (a web page's window has a header row); "A done word, as amended"
-  (2026-12-21)
+  (2026-12-21); "An update's progress, as amended" (2026-12-23)
 - Date: 2026-12-13
 
 ## Context
@@ -247,3 +247,13 @@ Where the blanks do not hold it, it takes the place of the project and the space
 if that holds it with two blanks between the groups. It never takes the place of the warnings,
 the pill, the error and warning counts, the position or a waiting agent; where neither place holds
 it, a toast says it. A window not selected, and a web page's header, never say one.
+
+## An update's progress, as amended
+
+The author, 2026-12-23, from mock-ups ([ADR 0212](0212-a-dist-updates-itself.md), "As built (the
+header says how far an update is)"). While oso updates itself, the selected window's header says how
+far that is, last in the state's group: `dist-31 ━━━━━─────── 42%`, or `⠹ dist-31 verifying 3/4`. In a
+narrow row its bar goes first of all, before the encoding, and its percent stays until after the
+position, the last to go before the name is cut. A window not selected never says it. Under
+`window_line = "modeline"` it ends the selected window's modeline, without the bar, so that it moves
+nothing.

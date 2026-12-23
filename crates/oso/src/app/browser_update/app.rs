@@ -10,6 +10,8 @@ use std::time::SystemTime;
 
 use oso_browser::update::{self, AppBuild, AppError, AppReport, Progress};
 
+use super::Say;
+
 /// What a check of the private repository found.
 #[derive(Debug)]
 pub(super) struct AppChecked {
@@ -58,16 +60,15 @@ pub(super) fn check(
     Some(AppChecked { asked, result })
 }
 
-/// What the UI says of `checked`: each line, and whether it goes to the echo area as well as
-/// `*Messages*`.
-pub(super) fn said(checked: &AppChecked) -> Vec<(bool, String)> {
+/// What the UI says of `checked`: each line, and how.
+pub(super) fn said(checked: &AppChecked) -> Vec<(Say, String)> {
     let report = match &checked.result {
         Ok(report) => report,
         // A dist without a build number or a team looks for nothing; say so only when asked.
         Err(AppError::NotADist) if !checked.asked => return Vec::new(),
         Err(AppError::NoToken) => {
             return vec![(
-                checked.asked,
+                Say::failed(checked.asked),
                 format!(
                     "oso: no token for the private repository of dists is in the keychain (service {}); docs/user/daily-use.md, \"A dist that updates itself\", says how to add it",
                     update::TOKEN_SERVICE
@@ -76,7 +77,7 @@ pub(super) fn said(checked: &AppChecked) -> Vec<(bool, String)> {
         }
         Err(e) => {
             return vec![(
-                checked.asked,
+                Say::failed(checked.asked),
                 format!("oso: looking for a newer dist failed: {e}"),
             )];
         }
@@ -84,7 +85,7 @@ pub(super) fn said(checked: &AppChecked) -> Vec<(bool, String)> {
     let mut said = Vec::new();
     if let Some(days) = report.token_days {
         said.push((
-            true,
+            Say::Message,
             if days <= 0 {
                 "oso: the token for the private repository of dists has expired; make a new one (docs/user/daily-use.md)".to_owned()
             } else {
@@ -95,7 +96,7 @@ pub(super) fn said(checked: &AppChecked) -> Vec<(bool, String)> {
         ));
     }
     if let Some(why) = &report.failed {
-        said.push((true, format!("oso: a newer dist was refused: {why}")));
+        said.push((Say::Error, format!("oso: a newer dist was refused: {why}")));
     }
     if let Some(build) = &report.waiting {
         let text = format!(
@@ -104,18 +105,18 @@ pub(super) fn said(checked: &AppChecked) -> Vec<(bool, String)> {
         );
         if report.fetched {
             said.push((
-                true,
+                Say::Message,
                 format!(
                     "oso: {text} was downloaded and verified; oso asks whether to install it, and dist-update-install asks now"
                 ),
             ));
         } else if checked.asked {
-            said.push((true, format!("oso: {text} waits to be installed")));
+            said.push((Say::Message, format!("oso: {text} waits to be installed")));
         }
     }
     if checked.asked && said.is_empty() {
         said.push((
-            true,
+            Say::Message,
             match &report.newest {
                 Some(newest) if newest.number > report.own => format!(
                     "oso: dist-{} is newer than this oso, dist-{}, but was not fetched",
@@ -131,7 +132,7 @@ pub(super) fn said(checked: &AppChecked) -> Vec<(bool, String)> {
 /// What the UI says of a check tried again by itself: a dist it verified, and, in `*Messages*`
 /// only, one it refused, which happens at most once or twice a day. Not that the index failed
 /// again, nor that the token ends soon, as the look before it said both.
-pub(super) fn said_again(checked: &AppChecked) -> Vec<(bool, String)> {
+pub(super) fn said_again(checked: &AppChecked) -> Vec<(Say, String)> {
     let Ok(report) = &checked.result else {
         return Vec::new();
     };
@@ -143,7 +144,9 @@ pub(super) fn said_again(checked: &AppChecked) -> Vec<(bool, String)> {
         }),
     };
     let lines = said(&quiet).into_iter();
-    lines.map(|(_, text)| (report.fetched, text)).collect()
+    lines
+        .map(|(_, text)| (Say::found(report.fetched), text))
+        .collect()
 }
 
 #[cfg(test)]
@@ -152,7 +155,7 @@ mod tests {
 
     use oso_browser::update::{AppBuild, AppError, AppReport};
 
-    use super::{AppChecked, Failure, said, said_again};
+    use super::{AppChecked, Failure, Say, said, said_again};
 
     #[test]
     fn only_a_failure_that_may_pass_by_itself_is_tried_again() {
@@ -191,7 +194,7 @@ mod tests {
         assert_eq!(
             again(failed),
             [(
-                false,
+                Say::Note,
                 "oso: a newer dist was refused: dist-8: it is not notarized".to_owned()
             )]
         );
@@ -206,7 +209,7 @@ mod tests {
         };
         let lines = again(fetched);
         assert_eq!(lines.len(), 1);
-        assert!(lines[0].0 && lines[0].1.contains("dist-8"));
+        assert!(lines[0].0 == Say::Message && lines[0].1.contains("dist-8"));
     }
 
     fn build(number: u32) -> AppBuild {
@@ -233,7 +236,7 @@ mod tests {
         };
         let said = said(&checked(false, Ok(report)));
         assert_eq!(said.len(), 1);
-        assert!(said[0].0);
+        assert_eq!(said[0].0, Say::Message);
         assert!(said[0].1.starts_with(
             "oso: dist-8 (oso 0.1.0, CEF 146.0.6+gabcdef0+chromium-146.0.7680.65, SHA-256 aaaa"
         ));
@@ -254,12 +257,28 @@ mod tests {
         assert!(said(&checked(false, Ok(report.clone()))).is_empty());
         assert_eq!(
             said(&checked(true, Ok(report))),
-            [(true, "oso: this oso, dist-8, is the newest".to_owned())]
+            [(
+                Say::Message,
+                "oso: this oso, dist-8, is the newest".to_owned()
+            )]
         );
         assert!(said(&checked(false, Err(AppError::NotADist))).is_empty());
         let no_token = said(&checked(false, Err(AppError::NoToken)));
         assert_eq!(no_token.len(), 1);
-        assert!(!no_token[0].0, "only in *Messages* when not asked");
+        assert_eq!(
+            no_token[0].0,
+            Say::Note,
+            "only in *Messages* when not asked"
+        );
+        // Nor is an index a daily look could not read said aloud: one asked for is an error.
+        let unread = |asked| {
+            said(&checked(
+                asked,
+                Err(AppError::Index("no answer".to_owned())),
+            ))
+        };
+        assert_eq!(unread(false)[0].0, Say::Note);
+        assert_eq!(unread(true)[0].0, Say::Error);
     }
 
     #[test]
@@ -275,11 +294,11 @@ mod tests {
             said,
             [
                 (
-                    true,
+                    Say::Message,
                     "oso: the token for the private repository of dists expires in 3 days; make a new one (docs/user/daily-use.md)".to_owned()
                 ),
                 (
-                    true,
+                    Say::Error,
                     "oso: a newer dist was refused: dist-8: it is not notarized".to_owned()
                 ),
             ]

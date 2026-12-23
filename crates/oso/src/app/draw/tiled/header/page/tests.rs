@@ -77,7 +77,7 @@ fn laid_with<'a>(
         name: NAME,
         sessions,
     };
-    header(status, page, columns)
+    header(status, (page, None), columns)
 }
 
 fn laid<'a>(status: &'a Status, line: &PageLine, columns: usize) -> Header<'a> {

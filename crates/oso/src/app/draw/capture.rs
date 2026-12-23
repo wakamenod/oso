@@ -97,6 +97,8 @@ impl App {
         {
             self.page_draws(&mut cells.pages);
             self.page_list_icons(cells.float_icons());
+            // How far an update of oso's is (ADR 0212).
+            cells.update = self.update_shown();
         }
         // What the windows that show pictures draw, as the window's frame has them (ADR 0231).
         if let Some(view) = &self.view {
