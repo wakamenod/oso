@@ -1,6 +1,6 @@
 # 0138. Language servers
 
-- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red), 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band), 0343 (Dart's server, from an SDK that a link in the project names) and 0346 (Swift's server: its settings, files changed on disk, and binding an Xcode project); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21); "A TypeScript before 7 never runs `tsc --lsp`, as amended" (2026-12-22)
+- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red), 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band), 0343 (Dart's server, from an SDK that a link in the project names), 0346 (Swift's server: its settings, files changed on disk, and binding an Xcode project) and 0347 (Python's server, from the project's `.venv` first, and a second one beside it); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21); "A TypeScript before 7 never runs `tsc --lsp`, as amended" (2026-12-22)
 - Date: 2026-11-15
 
 ## Context
