@@ -170,19 +170,19 @@ impl Terminal {
     /// `End::Failed`. `wake` is called from that thread whenever a snapshot is ready. On
     /// Windows, which has no terminals yet (ADR 0120, Q3), this returns `Unsupported`.
     pub fn start(start: Start, wake: Box<dyn Fn() + Send>) -> io::Result<Terminal> {
-        Terminal::start_holding(start, wake, limits::RENDER_HOLD_MAX)
+        Terminal::start_waiting(start, wake, limits::WAITS)
     }
 
-    /// `start`, with synchronized updates held back for at most `hold_limit`; tests shorten it.
-    fn start_holding(
+    /// `start`, with snapshots waiting as `waits` says; tests give their own.
+    fn start_waiting(
         start: Start,
         wake: Box<dyn Fn() + Send>,
-        hold_limit: Duration,
+        waits: limits::Waits,
     ) -> io::Result<Terminal> {
         #[cfg(unix)]
-        let work = move |channels: thread::Channels<'_>| thread::run(start, hold_limit, channels);
+        let work = move |channels: thread::Channels<'_>| thread::run(start, waits, channels);
         #[cfg(not(unix))]
-        let work = move |_: ()| drop((start, hold_limit));
+        let work = move |_: ()| drop((start, waits));
         Terminal::spawn(work, wake)
     }
 

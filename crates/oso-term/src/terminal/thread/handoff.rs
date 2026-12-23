@@ -24,7 +24,7 @@ use crate::engine::Engine;
 use crate::engine::ghostty::Ghostty;
 use crate::engine::ghostty::carry::{self, Encoding as Written, NotEncoded};
 use crate::event::End;
-use crate::limits;
+use crate::limits::{self, Waits};
 use crate::policy;
 use crate::snapshot::Snapshot;
 use crate::terminal::Request;
@@ -205,7 +205,7 @@ fn not_exported(why: NotEncoded) -> NotExported {
 
 /// Runs a terminal the instance before exported, from its restored engine to its end, and
 /// sends the end as the last snapshot's event.
-pub(in crate::terminal) fn adopt(adopt: Adopt, hold_limit: Duration, channels: Channels<'_>) {
+pub(in crate::terminal) fn adopt(adopt: Adopt, waits: Waits, channels: Channels<'_>) {
     let size = limits::clamp(adopt.size);
     let mut last = Snapshot::new(size);
     let outcome = catch_unwind(AssertUnwindSafe(|| {
@@ -250,7 +250,7 @@ pub(in crate::terminal) fn adopt(adopt: Adopt, hold_limit: Duration, channels: C
             shared.pid.store(0, Ordering::Release);
             return Ok(Some(End::Closed));
         };
-        let mut running = Running::with(master, None, engine, size, hold_limit, channels);
+        let mut running = Running::with(master, None, engine, size, waits, channels);
         running.handoff.started = started;
         for request in kept {
             running.serve_request(request);

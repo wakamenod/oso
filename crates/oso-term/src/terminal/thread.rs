@@ -3,6 +3,7 @@
 //! before it looks at the UI's requests again, encodes and writes what is queued, judges each
 //! effect, looks at the PTY's flags for a password prompt around input and output (Q17), and
 //! at the same looks whether a job holds its foreground (ADR 0133), and sends a snapshot when the last one was taken and no synchronized update holds it back,
+//! nor output that has not settled (`settle`),
 //! with the live screen's rows while the view is scrolled back, as the UI asked (`live`), and
 //! a copy when it asks (`copy`, ADR 0203). When the PTY ends it reaps the child and sends the end.
 //!
@@ -16,6 +17,7 @@ mod inputs;
 mod judge;
 mod live;
 mod pointer;
+mod settle;
 mod write;
 
 use std::collections::VecDeque;
@@ -33,7 +35,7 @@ use super::{Input, Request, Shared, Start};
 use crate::engine::ghostty::Ghostty;
 use crate::engine::{Effect, Engine};
 use crate::event::{End, Event};
-use crate::limits;
+use crate::limits::{self, Waits};
 use crate::policy;
 use crate::snapshot::{Row, Snapshot};
 use echo::EchoWatch;
@@ -42,6 +44,7 @@ pub(super) use hold::Hold;
 pub(super) use inputs::Inputs;
 pub(super) use judge::{judge, keep};
 pub(super) use live::Live;
+use settle::Settle;
 use write::Chunk;
 
 /// How often, and for how long, a child is looked for after the PTY ended.
@@ -49,12 +52,13 @@ const REAP_EVERY: Duration = Duration::from_millis(50);
 const REAP_FOR: Duration = Duration::from_secs(2);
 
 /// Runs a terminal to its end, and sends the end as the last snapshot's event, whatever
-/// holds snapshots back. A synchronized update holds them for at most `hold_limit`.
-pub(super) fn run(start: Start, hold_limit: Duration, channels: Channels<'_>) {
+/// holds snapshots back. A synchronized update holds them for at most
+/// `waits.hold`, and output still coming for at most `waits.most`.
+pub(super) fn run(start: Start, waits: Waits, channels: Channels<'_>) {
     let size = limits::clamp(start.size);
     let mut last = Snapshot::new(size);
     let outcome = catch_unwind(AssertUnwindSafe(|| {
-        let opened = Running::open(start, size, hold_limit, channels);
+        let opened = Running::open(start, size, waits, channels);
         // The pid is set if the child runs: a caller waiting for it goes on now.
         channels.shared.mark_started();
         let mut running = opened?;
@@ -155,7 +159,9 @@ struct Running<'a> {
     /// Whether `next` holds anything worth sending.
     changed: bool,
     hold: Hold,
-    hold_limit: Duration,
+    /// The output no snapshot shows yet, which waits to settle.
+    settle: Settle,
+    waits: Waits,
     inputs: Inputs,
     /// What the thread knows of a password prompt.
     echo: EchoWatch,
@@ -179,7 +185,7 @@ impl<'a> Running<'a> {
     fn open(
         start: Start,
         size: Size,
-        hold_limit: Duration,
+        waits: Waits,
         channels: Channels<'a>,
     ) -> io::Result<Running<'a>> {
         // The engine first: once a child runs, an error must not leave it unreaped.
@@ -219,7 +225,7 @@ impl<'a> Running<'a> {
             Some(child),
             engine,
             size,
-            hold_limit,
+            waits,
             channels,
         ))
     }
@@ -230,7 +236,7 @@ impl<'a> Running<'a> {
         child: Option<Child>,
         engine: Ghostty,
         size: Size,
-        hold_limit: Duration,
+        waits: Waits,
         channels: Channels<'a>,
     ) -> Running<'a> {
         Running {
@@ -249,7 +255,8 @@ impl<'a> Running<'a> {
             recycled: None,
             changed: true,
             hold: Hold::default(),
-            hold_limit,
+            settle: Settle::default(),
+            waits,
             inputs: Inputs::new(),
             echo: EchoWatch::default(),
             job: Job::default(),
@@ -309,15 +316,19 @@ impl<'a> Running<'a> {
             let timeout = match slice {
                 Slice::Ended => return End::Closed,
                 Slice::Cut => Some(Duration::ZERO),
-                // An open hold is looked at again when it stops holding, and the flags when
-                // they are due.
+                // An open hold is looked at again when it stops holding, output once it is
+                // settled, and the flags when they are due.
                 Slice::Drained => {
                     let echo = self
                         .echo
                         .due()
                         .map(|due| due.saturating_duration_since(now));
-                    let hold = self.hold.left(now, self.hold_limit);
-                    hold.into_iter().chain(echo).min()
+                    let hold = self.hold.left(now, self.waits.hold);
+                    let settled = self
+                        .settle
+                        .due(now, &self.waits)
+                        .map(|due| due.saturating_duration_since(now));
+                    hold.into_iter().chain(echo).chain(settled).min()
                 }
             };
             let writable = !self.replies.is_empty() || !self.input.is_empty();
@@ -416,6 +427,7 @@ impl<'a> Running<'a> {
             return;
         }
         if !bytes.is_empty() {
+            self.settle.input(Instant::now());
             self.input.push_back(Chunk { bytes, unless_busy });
         }
     }
@@ -432,6 +444,7 @@ impl<'a> Running<'a> {
                     self.engine.feed(&self.read[..n]);
                     parsed += n;
                     self.fed = true;
+                    self.settle.output(Instant::now(), &self.waits);
                 }
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => return Ok(Slice::Drained),
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
@@ -439,20 +452,26 @@ impl<'a> Running<'a> {
             }
             let shared = self.channels.shared;
             let wanted = shared.requested.load(Ordering::Acquire)
-                || !(shared.in_flight.load(Ordering::Acquire)
-                    || self.hold.holds(Instant::now(), self.hold_limit));
+                || !(shared.in_flight.load(Ordering::Acquire) || self.waits(Instant::now()));
             if wanted || parsed >= limits::PARSE_SLICE || started.elapsed() >= limits::PARSE_TIME {
                 return Ok(Slice::Cut);
             }
         }
     }
 
-    /// Sends a snapshot if the UI took the last one, something changed since, and no
-    /// synchronized update holds it back: the hold's end sends all it held. A password prompt
-    /// coming or going is never held back, as the UI must hear of it at once (ADR 0120, Q17).
+    /// Whether a snapshot waits at `now`: for a synchronized update's end, or for output to
+    /// settle. Stopped for a restart, the thread reads nothing more that could settle.
+    fn waits(&self, now: Instant) -> bool {
+        self.hold.holds(now, self.waits.hold)
+            || (!self.handoff.paused() && self.settle.due(now, &self.waits).is_some())
+    }
+
+    /// Sends a snapshot if the UI took the last one, something changed since, and nothing
+    /// makes it wait: the next one sends all that waited. A password prompt
+    /// coming or going never waits, as the UI must hear of it at once (ADR 0120, Q17).
     fn publish(&mut self) {
         let shared = self.channels.shared;
-        let held = self.hold.holds(Instant::now(), self.hold_limit) && !self.echo.changed();
+        let held = self.waits(Instant::now()) && !self.echo.changed();
         if shared.in_flight.load(Ordering::Acquire) || held {
             return;
         }
@@ -481,6 +500,7 @@ impl<'a> Running<'a> {
         self.next.size = size;
         shared.in_flight.store(true, Ordering::Release);
         self.hold.published();
+        self.settle.published();
         if self.channels.snapshots.send(snapshot).is_ok() {
             (self.channels.wake)();
         }
