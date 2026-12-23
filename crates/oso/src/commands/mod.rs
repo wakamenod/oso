@@ -493,6 +493,7 @@ mod tests {
         "flutter-hot-restart",
         "flutter-next-place",
         "flutter-previous-place",
+        "flutter-pub-get",
         "flutter-quit",
         "flutter-run",
         "flutter-select-device",

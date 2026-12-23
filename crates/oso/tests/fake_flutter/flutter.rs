@@ -16,8 +16,11 @@
 //!   with [`TOKEN`] in it, `app.started` and a line the app logs. `app.restart` is answered as done, or,
 //!   while the package has a file `broken`, as failed, after an error that names a place in
 //!   `lib/main.dart`. `app.stop` ends it: the answer, `app.stop`, and its exit.
+//! - `--suppress-analytics --no-version-check pub get` says that it got the packages, or, while the
+//!   directory it is started in has a file `unresolved`, says why not, a made-up host in it, and ends
+//!   with 65.
 //! - Each request's method goes to `fake-flutter.log` beside it, a line each, after a line
-//!   `started`, or `run ID` and the arguments for an app, and `closed` once its input ended, at which it ends, as the
+//!   `started`, or `run ID` and the arguments for an app, or `pub get`, and `closed` once its input ended, at which it ends, as the
 //!   tool does.
 //!
 //! Anything else ends it with 2.
@@ -50,6 +53,7 @@ fn main() -> ExitCode {
             device,
             ref given @ ..,
         ] => run(device, given),
+        ["--suppress-analytics", "--no-version-check", "pub", "get"] => pub_get(),
         _ => {
             let _ = writeln!(
                 std::io::stderr(),
@@ -96,6 +100,22 @@ fn run(device: &str, given: &[&str]) -> ExitCode {
         );
     }
     note("closed");
+    ExitCode::SUCCESS
+}
+
+/// `flutter pub get`.
+fn pub_get() -> ExitCode {
+    note("pub get");
+    let mut out = std::io::stdout();
+    let _ = writeln!(out, "Resolving dependencies...");
+    if std::path::Path::new("unresolved").exists() {
+        let _ = writeln!(
+            std::io::stderr(),
+            "Because app depends on made_up from https://pub.example, version solving failed."
+        );
+        return ExitCode::from(65);
+    }
+    let _ = writeln!(out, "Got dependencies!");
     ExitCode::SUCCESS
 }
 

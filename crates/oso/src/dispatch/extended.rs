@@ -76,9 +76,7 @@ impl Dispatcher {
         self.registry
             .iter()
             .filter(|(id, command)| {
-                let listed = shortest.contains_key(id)
-                    || !bound.contains(id)
-                    || crate::commands::flutter::listed_everywhere(command.name);
+                let listed = shortest.contains_key(id) || !bound.contains(id);
                 every || command.args != ArgSpec::Key && listed
             })
             .filter(|(_, command)| self.lists(command.name) && !hidden.contains(&command.name))
@@ -473,10 +471,9 @@ mod tests {
         ] {
             assert!(find(name).is_none(), "{name}");
         }
-        // An app is reloaded from any buffer, though its log alone has the key (ADR 0343).
-        for name in ["flutter-hot-reload", "flutter-hot-restart"] {
-            assert_eq!(find(name).map(Candidate::binding), Some(""), "{name}");
-        }
+        // An app is reloaded from any buffer, by the menu's key, not its log's alone (ADR 0343).
+        let reload = find("flutter-hot-reload").map(Candidate::binding);
+        assert_eq!(reload, Some("C-c f r"));
         assert!(find("flutter-next-place").is_none());
     }
 
@@ -509,10 +506,8 @@ mod tests {
                 .map(|(_, id)| id),
         );
         for (id, command) in dispatcher.registry.iter() {
-            let runs = command.args != ArgSpec::Key
-                && (global.contains(&id)
-                    || !elsewhere.contains(&id)
-                    || crate::commands::flutter::listed_everywhere(command.name));
+            let runs =
+                command.args != ArgSpec::Key && (global.contains(&id) || !elsewhere.contains(&id));
             assert_eq!(listed.contains(command.name), runs, "{}", command.name);
         }
     }

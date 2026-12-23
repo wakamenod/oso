@@ -67,5 +67,8 @@ fn a_worktree_s_package_is_its_main_repository_s() {
     assert_eq!(Path::new(&own.package.root), tree);
     let none = near(&main, "packages", &[&main]).place(&main);
     assert!(none.unwrap_err().starts_with("No pubspec.yaml"));
+    assert!(in_package(&main.join(lib), &main));
+    assert!(!in_package(&main.join("packages"), &main));
+    assert!(!in_package(&main.join("gone"), &main));
     fs::remove_dir_all(dir).unwrap();
 }

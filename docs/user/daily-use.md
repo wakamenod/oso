@@ -564,6 +564,22 @@ device = "iPhone 16"               # the device, by id or name, where you chose 
 env = ["HTTPS_PROXY"]              # more variables of oso's that Flutter's tool gets
 ```
 
+Once you visit a file of a Dart or Flutter package, in a project you trust, `C-c f` opens the Flutter
+menu. Until then the key is unbound, and the commands are not in `M-x`.
+
+| Key | Does | Command |
+|---|---|---|
+| `f` | run the app | `flutter-run` |
+| `r`, `R` | reload its code, or restart it | `flutter-hot-reload`, `flutter-hot-restart` |
+| `k` | end it | `flutter-quit` |
+| `l` | show its log | `flutter-show-log` |
+| `d` | choose the device | `flutter-select-device` |
+| `g` | get the packages | `flutter-pub-get` |
+
+`flutter-pub-get` runs `flutter pub get` in the package's directory, which reaches the network. The echo
+area says how it ended. What it wrote is in `*flutter pub get: PACKAGE*`, which shows by itself only when
+it fails, and which agents cannot read. `C-u C-c f g` ends one that takes too long.
+
 `M-x flutter-select-device` chooses the device a Flutter package runs on. The prompt lists the
 devices, then the emulators that are not running, and says which device is kept now; an emulator you
 choose is started, and becomes the device once it is up. oso asks the SDK's own `flutter daemon`,
@@ -592,7 +608,7 @@ you trust.
   A build under way is ended at once.
 - One app runs for a project, or a worktree, and at most 4 in all. `C-x k` on its log asks before it
   ends the app. `C-x C-c` and `oso-restart` name the apps that run, and end them.
-- `C-u M-x flutter-run` asks for more arguments first, such as `--flavor dev -t lib/main_dev.dart`.
+- `C-u C-c f f` asks for more arguments first, such as `--flavor dev -t lib/main_dev.dart`.
   They are kept for the package as the device is, and later runs take them too; the echo area then
   says `with kept arguments`. `C-u` shows them again, to change or to empty. Quotes keep a blank in one
   argument, and no shell reads them. Those that give a value, with `--dart-define`, `--web-define` or

@@ -705,7 +705,6 @@ and errors (7c), arguments and what agents read (7d), the menu and `pub get` (7e
   `flutter-next-place` and `flutter-previous-place`; `FlutterState` (public).
   - **One reload at a time,** and none before `app.started`, while the app stops, or when `app.start`
     says that the device takes none. The answer is told after the text that came before it.
-    `M-x` lists both commands everywhere, though until 7e only the log binds them.
   - **An error** is what the tool marks as one, and an app's line with `EXCEPTION CAUGHT BY` or
     `Unhandled Exception:`, as a device's own log comes with no mark. The tool's error stream is
     drawn plain: it holds warnings too.
@@ -730,3 +729,18 @@ and errors (7c), arguments and what agents read (7d), the menu and `pub get` (7e
   - **The log withheld** stays so for later runs that write in it, until it is killed. Its header says
     `private`, and the echo area's line of a failure there is withheld too. A `--dart-define-from-file`
     is judged by its name alone, not by where a link leads or by what the file holds.
+- **7e:** the menu, and `flutter-pub-get`.
+  - **The menu** has the keys whose commands exist: `f`, `r`, `R`, `k`, `l`, `d` and `g`. The others
+    come with theirs. Until a package is found every Flutter command is hidden, `flutter-forget` too.
+  - **A package is looked for** off the UI thread where the selected buffer's file is, up to the
+    project's root, once a directory, and only in a trusted project. The directories are looked at again
+    once the window was left. Once one is found, the commands stay for as long as oso runs, though the
+    trust be taken back; each checks it.
+  - **`flutter pub get`** runs in the package's directory, one a project root and 4 in all. It takes
+    no input. `C-u` ends it, as do taking back the trust and oso's exit: `SIGTERM` to its group at once,
+    then `SIGKILL` after 5 s, or at the exit nothing more.
+  - **Its output** goes to `*flutter pub get: PACKAGE*`, in memory only, which shows only when it fails,
+    without being selected (the author, 2026-12-23). The echo area says how it ended, and none of its
+    words. **Agents never read it,** as they never read `M-&`'s (the author, 2026-12-23): it may name a
+    private host.
+  - **It is not named** by `C-x C-c`, as an app is: a `pub get` cut short is run again.

@@ -2371,6 +2371,9 @@ pub enum oso_core::editor::FlutterRequest
 pub oso_core::editor::FlutterRequest::Forget
 pub oso_core::editor::FlutterRequest::Forget::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::FlutterRequest::ForgetAll
+pub oso_core::editor::FlutterRequest::PubGet
+pub oso_core::editor::FlutterRequest::PubGet::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::FlutterRequest::PubGet::stop: bool
 pub oso_core::editor::FlutterRequest::Quit
 pub oso_core::editor::FlutterRequest::Quit::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::FlutterRequest::Reload

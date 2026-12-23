@@ -641,6 +641,14 @@ features beyond the browser (T11).
   `flutter-visit-place`, and only a regular file under the project's root or the run's SDK, its links
   followed: `.dart_tool/package_config.json`, which says where a package is, is outside text, read off
   the UI thread to at most 4 MiB, and a place on another computer is not looked at. The app itself runs with the person's rights, outside oso.
+- `flutter pub get` ([ADR 0343](adr/0343-dart-and-flutter.md)) reaches the network, so it starts only
+  by `flutter-pub-get` (`Reach::Person`), as `flutter run` does: for a trusted project, checked again
+  just before, from the same SDK by absolute path, in the package's directory, with no shell, no input
+  and the same variables. One runs a project root, and 4 in all. `C-u flutter-pub-get`, untrusting the
+  project and oso's exit send `SIGTERM` to its group, and the first two `SIGKILL` 5 s later. What it
+  writes is bounded as a run's is, and kept in memory in `*flutter pub get: PACKAGE*`, withheld from
+  agents; the echo area says none of it. Visiting a file of a trusted project only looks, by metadata,
+  whether a `pubspec.yaml` is beside it or above, to show the commands; it starts nothing.
 - A language server starts only for a trusted project, on its own thread: before each start
   and restart, that thread checks again that the trust was not taken back and that the root
   is still the directory trusted, then finds the program. It runs in a process group of its

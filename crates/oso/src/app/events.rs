@@ -66,6 +66,7 @@ impl App {
     pub(super) fn window_gained_focus(&mut self) {
         self.window_focused();
         self.look_at_configuration_again();
+        self.forget_flutter_looks();
         self.list_adoptable_on_focus();
         self.look_at_binary();
         self.reviews_look_now();

@@ -1,6 +1,6 @@
 //! What commands ask of the host for Flutter (ADR 0343): choosing the device an app runs on,
-//! forgetting what is kept for a package, running the app and ending it; and the logs that the
-//! runs write in.
+//! forgetting what is kept for a package, running the app and ending it, and getting its packages;
+//! and the logs that the runs write in.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or processes; the
 //! host finds the SDK, asks Flutter's tool and keeps the file off the UI thread.
@@ -44,6 +44,8 @@ pub enum FlutterRequest {
     ShowLog { buffer: BufferId },
     /// Reload the code of the app that runs for that project, or with `full` restart the app.
     Reload { buffer: BufferId, full: bool },
+    /// Get what the package that `buffer` is in depends on, or with `stop` end that under way.
+    PubGet { buffer: BufferId, stop: bool },
     /// Open the file that `place` in the log `log` names, at `line` and `column`, both from 1.
     Visit {
         log: BufferId,

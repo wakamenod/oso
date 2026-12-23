@@ -20,7 +20,7 @@ use super::super::arguments;
 use super::super::daemon::Place;
 use super::super::kept::{Arguments, Chosen, Given};
 use super::super::places::Base;
-use super::super::run::{self, Start, Times};
+use super::super::run::{self, Start, Times, What};
 use super::super::wire::Device;
 use super::{MAX_RUNS, Run, RunEvent};
 use crate::app::{App, UserEvent};
@@ -324,8 +324,10 @@ impl App {
         let start = Start {
             project: self.flutter_program(waiting.buffer, &trust),
             directory: directory.clone(),
-            device: device.id,
-            arguments: words,
+            what: What::App {
+                device: device.id,
+                arguments: words,
+            },
         };
         let base = Base {
             root: trust.path().to_owned(),

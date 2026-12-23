@@ -55,9 +55,9 @@ pub(super) struct Ear {
 }
 
 impl Ear {
-    /// What a line of the tool's stream `of` says: its errors, the second, hold no message.
-    pub(super) fn hear_of(&self, of: usize, line: &[u8]) -> Heard {
-        if of == 0 {
+    /// What a line says of a stream that holds `messages`, or words alone, as the tool's errors do.
+    pub(super) fn hear_of(&self, messages: bool, line: &[u8]) -> Heard {
+        if messages {
             self.hear(line)
         } else {
             Heard::Text(self.shown(line))

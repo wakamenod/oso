@@ -8,7 +8,6 @@
 //! Must not depend on: winit or the GPU; this only carries out what the thread brings.
 
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use oso_core::editor::Editor;
 use oso_core::keymap::Keymap;
@@ -21,6 +20,7 @@ use crate::sessions::native::stand_in::Rules;
 mod agents;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 mod browser;
+mod hidden;
 mod own_extensions;
 mod sessions;
 
@@ -388,49 +388,6 @@ impl App {
             #[cfg(feature = "dev")]
             self.dev_hide_commands();
         }
-    }
-
-    /// Hides the commands and menus of each feature not set up, in place of those hidden before
-    /// (ADR 0191): jejeje's while no `je` is found, enghi's while no `[enghi] url` is in force,
-    /// and in a dev build the stand-ins an end-to-end flow names.
-    pub(super) fn refresh_hidden(&mut self) {
-        let mut names: Vec<&'static str> = Vec::new();
-        if !self.jejeje.found() {
-            names.extend(crate::commands::jejeje::HIDDEN);
-        }
-        if self.configuration.enghi().port().is_none() {
-            names.extend(crate::commands::enghi::HIDDEN);
-        }
-        #[cfg(feature = "dev")]
-        names.extend(self.configuration.dev_hidden.iter().copied());
-        self.hide_commands(names.into());
-    }
-
-    /// Hides the commands and menus named in `names` until their feature is set up, in place of
-    /// those hidden before (ADR 0191), and forgets the keys drawn hints name, which may have
-    /// named theirs.
-    fn hide_commands(&mut self, names: Arc<[&'static str]>) {
-        if self.editor.hidden_commands()[..] == names[..] {
-            return;
-        }
-        self.editor.set_hidden_commands(names);
-        self.forget_named_keys();
-        self.request_redraw();
-    }
-
-    /// Hides the commands a dev build's end-to-end flow names, comma-separated, in
-    /// `OSO_DEV_HIDDEN_COMMANDS`, beside those of features not set up (ADR 0191).
-    #[cfg(feature = "dev")]
-    fn dev_hide_commands(&mut self) {
-        let Ok(asked) = std::env::var("OSO_DEV_HIDDEN_COMMANDS") else {
-            return;
-        };
-        let asked: Vec<&str> = asked.split(',').collect();
-        self.configuration.dev_hidden = (self.dispatcher.commands(&self.editor))
-            .map(|command| command.name)
-            .filter(|name| asked.contains(name))
-            .collect();
-        self.refresh_hidden();
     }
 
     /// Switches `electric-indent-mode` and `electric-pair-mode` where the file changed them (ADR
