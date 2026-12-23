@@ -1,6 +1,7 @@
 # 0261. `M-!` and `M-&`: a shell command from any buffer
 
-- Status: Accepted (the author, 2026-12-11, through the coordinator)
+- Status: Accepted (the author, 2026-12-11, through the coordinator), amended by 0349 (a recipe runs in
+  the buffers of `M-&`)
 - Date: 2026-12-11
 
 The author approved the draft with each recommended choice: a second `M-&` asks `Use a new
