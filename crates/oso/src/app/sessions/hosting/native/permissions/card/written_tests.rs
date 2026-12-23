@@ -1,7 +1,7 @@
 //! What each answer to a request comes to on the CLI's input, byte for byte (ADR 0341, step 3).
 //!
-//! Must not depend on: the app or a process. [`written`] goes the way of `App::answer_card`,
-//! `App::answer_ask` and the stream's writer.
+//! Must not depend on: the app or a process. [`written`] goes the way of `App::answer_card`
+//! and the stream's writer.
 //!
 //! - **A step-3 change leaves the snapshot as it is.** It may change [`written`], never what is
 //!   written: this is what lets a tool run.
@@ -12,17 +12,15 @@ use oso_core::editor::Approval;
 use serde_json::{Value, json};
 
 use super::{Answer, By, replied};
-use crate::channel::protocol::permission::{self, MAX_MESSAGE, MAX_PLAN};
+use crate::channel::protocol::permission::{MAX_MESSAGE, MAX_PLAN};
 use crate::sessions::driver::claude::wire;
 use crate::sessions::native::rows::Answered;
 use crate::sessions::tools::answer::{denial, denied_row};
 
 /// The line `answer` to a call of `tool` with `input` comes to, with no `\n`.
 fn written(tool: &str, input: Value, answer: Answer) -> String {
-    let (reply, _, _) = replied(answer);
-    let result = permission::result(input, tool, &reply)
-        .unwrap_or_else(|()| permission::deny("Denied: oso's answer was unreadable."));
-    let line = wire::permission::answer("11111111-1111-4111-8111-111111111111", &result);
+    let (reply, _, _) = replied((tool.to_owned(), input), answer);
+    let line = wire::permission::answer("11111111-1111-4111-8111-111111111111", reply);
     let line = line.strip_suffix('\n').expect("its end");
     assert!(!line.contains('\n'), "one line: {line}");
     line.to_owned()

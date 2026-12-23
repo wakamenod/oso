@@ -19,14 +19,10 @@
 
 use std::time::Instant;
 
-use serde_json::Value;
-
 use super::STOPPED;
 use crate::app::App;
-use crate::channel::protocol::permission;
-use crate::sessions::driver::claude::wire::permission::Request;
 use crate::sessions::driver::event::Event as Line;
-use crate::sessions::driver::event::ask::About;
+use crate::sessions::driver::event::ask::{About, Reply, Request};
 use crate::sessions::driver::event::call::Kind;
 use crate::sessions::native::asks::{Ask, Given, Process, Refused, RequestId};
 use crate::sessions::state::Target;
@@ -67,7 +63,7 @@ impl App {
                 let why = "oso cannot show this tool's question";
                 self.say_denied(key, &asked.call.tool_use_id, why);
                 let said = format!("Denied: oso did not ask the person, as {why}.");
-                self.write_answer(key, from, &asked.request_id, permission::deny(&said));
+                self.write_answer(key, from, &asked.request_id, Reply::Deny(said));
             }
             return;
         }
@@ -98,7 +94,7 @@ impl App {
                     }
                     Refused::Again => "Denied: oso was asked about this call already.",
                 };
-                self.write_answer(key, from, &ask.request_id, permission::deny(why));
+                self.write_answer(key, from, &ask.request_id, Reply::Deny(why.to_owned()));
             }
             Given::Twice(gone) => self.drop_ask(*gone, Gone::Twice),
             Given::Seen => {
@@ -157,7 +153,7 @@ impl App {
                     "A request of session {name} was denied: oso could not read it: {why}"
                 ));
                 let said = format!("Denied: oso could not read this request: {why}.");
-                self.write_answer(key, from, &request_id, permission::deny(&said));
+                self.write_answer(key, from, &request_id, Reply::Deny(said));
             }
             Request::Unsupported {
                 request_id,
@@ -175,7 +171,7 @@ impl App {
                 let why = format!("oso does not answer {subtype}");
                 self.agent_log(&format!("a native session's request refused: {why}"));
                 if let Some(stream) = self.native_stream(key, from) {
-                    let _ = stream.refuse(&request_id, &why);
+                    let _ = stream.answer(&request_id, Reply::Refuse(why));
                 }
             }
         }
@@ -205,34 +201,25 @@ impl App {
         (stream.pid() == Some(from.0)).then_some(stream)
     }
 
-    /// Writes `result` as the answer to the request `request_id` of native session `key`'s
+    /// Writes `reply` as the answer to the request `request_id` of native session `key`'s
     /// process `from`, if it still runs. Whether it went to the writer.
     pub(super) fn write_answer(
         &mut self,
         key: SessionKey,
         from: Process,
         request_id: &str,
-        result: Value,
+        reply: Reply,
     ) -> bool {
         let Some(stream) = self.native_stream(key, from) else {
             return false;
         };
-        let written = stream.answer(request_id, result).is_ok();
+        let written = stream.answer(request_id, reply).is_ok();
         if !written {
             log::warn!(
                 "native sessions: an answer could not be written, as the session does not read"
             );
         }
         written
-    }
-
-    /// Answers `ask` with `reply`, the person's or a stand-in's as the bridge's protocol says it:
-    /// its call's own input back on an allow, as the CLI's result (ADR 0195). Whether it went.
-    pub(super) fn answer_ask(&mut self, ask: &mut Ask, reply: &Value) -> bool {
-        let input = std::mem::take(&mut ask.input);
-        let result = permission::result(input, &ask.call.tool_name, reply)
-            .unwrap_or_else(|()| permission::deny("Denied: oso's answer was unreadable."));
-        self.write_answer(ask.key, ask.from, &ask.request_id, result)
     }
 
     /// The name of session `key`, or nothing.
@@ -294,7 +281,12 @@ impl App {
             Gone::Twice => "Denied: Claude Code gave this request's id twice.",
             Gone::Stopped | Gone::Cancelled => return,
         };
-        self.write_answer(ask.key, ask.from, &ask.request_id, permission::deny(why));
+        self.write_answer(
+            ask.key,
+            ask.from,
+            &ask.request_id,
+            Reply::Deny(why.to_owned()),
+        );
     }
 
     /// The row of `ask`'s call says that the CLI stopped waiting for the person's answer, in

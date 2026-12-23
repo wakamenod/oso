@@ -13,9 +13,9 @@ use super::pause::Pausing;
 use super::read::{Item, Next, Pending};
 use super::write::{Line, Queue, offer};
 use super::{MAX_ANSWERS, MAX_WAITING, NotSent, Out};
-use crate::sessions::driver::claude::wire::permission::Request;
 use crate::sessions::driver::claude::wire::{self, MAX_LINE};
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::event::ask::{Reply, Request, With};
 use crate::sessions::native::asks::Made;
 
 #[cfg(unix)]
@@ -238,22 +238,26 @@ fn an_answer_has_a_place_whatever_waits_and_its_line_is_made_by_the_writer() {
     for n in 0..MAX_WAITING {
         offer(&input, Line::Text(format!("{n}\n"))).unwrap();
     }
-    let allow = json!({ "behavior": "allow", "updatedInput": {}, "toolUseID": "toolu_1" });
+    let allow = Reply::Allow {
+        tool: "Bash".into(),
+        input: json!({}),
+        with: With::Nothing,
+    };
     for n in 0..MAX_ANSWERS - 1 {
         let answer = Line::Answer {
             request_id: format!("q{n}"),
-            result: allow.clone(),
+            reply: allow.clone(),
         };
         assert_eq!(offer(&input, answer), Ok(()));
     }
-    let refusal = Line::Refuse {
+    let refusal = Line::Answer {
         request_id: "r".into(),
-        why: "oso does not answer hook_callback".into(),
+        reply: Reply::Refuse("oso does not answer hook_callback".into()),
     };
     assert_eq!(offer(&input, refusal), Ok(()));
     let over = Line::Answer {
         request_id: "over".into(),
-        result: allow.clone(),
+        reply: allow.clone(),
     };
     assert_eq!(offer(&input, over), Err(NotSent::Full));
     assert_eq!(

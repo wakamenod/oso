@@ -13,6 +13,7 @@
 use serde_json::Value;
 
 use super::call::Kind;
+use crate::channel::protocol::mode::PermissionMode;
 use crate::channel::protocol::permission::Call;
 
 /// The most questions one call asks: Claude's tool takes 1 to 4.
@@ -23,6 +24,63 @@ pub const MAX_OPTIONS: usize = 9;
 pub const MAX_ASKED: usize = 8 << 10;
 /// The most of a plan kept, in bytes.
 pub const MAX_PLAN: usize = 64 << 10;
+
+/// A request of the agent's, read.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Request {
+    /// One about a call, which oso can ask the person about.
+    Asked(Asked),
+    /// One about a call that oso cannot read, but whose id it can: denied at once, saying `why`.
+    Unreadable { request_id: String, why: String },
+    /// One of another kind, which its backend calls `subtype`, cut to [`MAX_NAME`](super::MAX_NAME):
+    /// refused at once, as oso answers none.
+    Unsupported { request_id: String, subtype: String },
+}
+
+impl Request {
+    /// The backend's id of it, which its answer names.
+    #[cfg_attr(not(unix), allow(dead_code, reason = "hosts run on Unix only"))]
+    pub fn id(&self) -> &str {
+        match self {
+            Self::Asked(asked) => &asked.request_id,
+            Self::Unreadable { request_id, .. } | Self::Unsupported { request_id, .. } => {
+                request_id
+            }
+        }
+    }
+}
+
+/// What oso answers a request with. Its driver makes the line, and an [`Reply::Allow`] is what lets a
+/// call run.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Reply {
+    /// The call may run, this once: `tool`'s with `input`, [`Asked::input`] whole, but for what
+    /// `with` puts in it.
+    Allow {
+        tool: String,
+        input: Value,
+        with: With,
+    },
+    /// It may not, and the agent is told why.
+    Deny(String),
+    /// oso answers no request of its kind, and says why.
+    Refuse(String),
+}
+
+/// What the person gives a call that may run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum With {
+    /// Nothing: it runs as it was asked.
+    Nothing,
+    /// Each question it asks, and its answer.
+    Answers(Vec<(String, String)>),
+    /// The plan as the person edited it, if they did, and the session's mode after it, if it is not
+    /// to be the one in which each call that would ask, asks.
+    Plan {
+        edit: Option<String>,
+        mode: Option<PermissionMode>,
+    },
+}
 
 /// A request about a call: the call that would run, and what the backend says of who may answer.
 #[derive(Clone, Debug, PartialEq)]

@@ -25,8 +25,9 @@ use super::kept::Kept;
 use super::pause::Pausing;
 use super::process::Process;
 use super::{MAX_ERR, Requested};
-use crate::sessions::driver::claude::wire::{self, MAX_LINE, permission};
+use crate::sessions::driver::claude::wire::{self, MAX_LINE};
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::event::ask::Request;
 
 /// How much is read from standard output at a time, at most.
 const CHUNK: usize = 64 << 10;
@@ -54,7 +55,7 @@ pub(super) enum Item {
 pub(super) fn item(event: Event, pid: u32) -> Item {
     match event {
         Event::Request(request) => match *request {
-            permission::Request::Asked(asked) => Item::Asked(Box::new(Requested::of(asked, pid))),
+            Request::Asked(asked) => Item::Asked(Box::new(Requested::of(asked, pid))),
             other => Item::Event(Event::Request(Box::new(other))),
         },
         event => Item::Event(event),

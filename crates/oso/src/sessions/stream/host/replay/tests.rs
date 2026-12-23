@@ -12,6 +12,7 @@ use serde_json::json;
 use super::{SETTLE, read, settle, wrote};
 use crate::sessions::driver::claude::wire::{self, control};
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::event::ask::{Reply, With};
 
 pub(in crate::sessions::stream::host) fn ask(id: &str) -> String {
     json!({
@@ -28,8 +29,12 @@ pub(in crate::sessions::stream::host) fn ask(id: &str) -> String {
 }
 
 pub(in crate::sessions::stream::host) fn answer(id: &str) -> String {
-    let allow = json!({ "behavior": "allow", "updatedInput": {} });
-    wire::permission::answer(id, &allow).trim_end().to_owned()
+    let allow = Reply::Allow {
+        tool: "Bash".to_owned(),
+        input: json!({}),
+        with: With::Nothing,
+    };
+    wire::permission::answer(id, allow).trim_end().to_owned()
 }
 
 fn line(seq: u64, kind: Kind, bytes: &str) -> Line {

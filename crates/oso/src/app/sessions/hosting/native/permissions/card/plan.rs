@@ -39,6 +39,7 @@ use crate::app::sessions::hosting::native::permissions::request::gate::Pressed;
 use crate::app::sessions::withheld_draft;
 use crate::channel::protocol::mode::PermissionMode;
 use crate::channel::protocol::permission;
+use crate::sessions::driver::event::ask::With;
 use crate::sessions::native::card::Card;
 use crate::sessions::worker::SessionKey;
 
@@ -106,20 +107,22 @@ pub(super) fn answered_in_time(at: Instant, before: Option<Instant>, now: Instan
     now >= at + QUIET && before.is_none_or(|before| now >= before + QUIET)
 }
 
-/// The reply that approves a plan with `plan`, the person's edit if any, and `approval`, and
+/// What approves a plan with `edit`, the person's if any, and `approval`, or why it is denied, and
 /// what its row says: a denial, said so, for an edit too long to send, which is never cut.
 pub(super) fn answered(
-    plan: Option<&str>,
+    edit: Option<String>,
     approval: Approval,
-) -> (serde_json::Value, Mark, &'static str) {
-    match permission::allow_plan(plan, mode_after(approval)) {
-        Some(reply) => (reply, Mark::Approved(plan.is_some(), approval), "approved"),
-        None => (
-            permission::deny("Denied: the person's edit of the plan was too long to send."),
+) -> (Result<With, &'static str>, Mark, &'static str) {
+    if (edit.as_ref()).is_some_and(|edit| edit.len() > permission::MAX_PLAN) {
+        return (
+            Err("Denied: the person's edit of the plan was too long to send."),
             Mark::Denied("the edit was too long to send".to_owned()),
             "denied",
-        ),
+        );
     }
+    let mark = Mark::Approved(edit.is_some(), approval);
+    let mode = mode_after(approval);
+    (Ok(With::Plan { edit, mode }), mark, "approved")
 }
 
 impl App {
@@ -399,13 +402,11 @@ impl App {
 pub(super) mod tests {
     use std::time::{Duration, Instant};
 
-    use oso_core::editor::Approval;
-    use serde_json::json;
-
     use super::super::Mark;
     use oso_core::buffer::BufferId;
+    use oso_core::editor::Approval;
 
-    use super::{Edit, Plans, QUIET, SessionKey, answered, answered_in_time};
+    use super::{Edit, PermissionMode, Plans, QUIET, SessionKey, With, answered, answered_in_time};
     use crate::channel::protocol::permission::MAX_PLAN;
 
     /// Session `key`'s plan edited in `buffer`.
@@ -424,22 +425,23 @@ pub(super) mod tests {
 
     #[test]
     fn an_approval_says_its_edit_and_mode_and_a_long_edit_is_denied_never_cut() {
-        let (reply, mark, said) = answered(None, Approval::Manual);
-        assert_eq!(reply, json!({"behavior": "allow"}));
+        let plan = |edit: Option<&str>, mode| {
+            let edit = edit.map(str::to_owned);
+            Ok(With::Plan { edit, mode })
+        };
+        let (with, mark, said) = answered(None, Approval::Manual);
+        assert_eq!(with, plan(None, None));
         assert!(matches!(mark, Mark::Approved(false, Approval::Manual)));
         assert_eq!(said, "approved");
-        let (reply, mark, _) = answered(Some("Do it."), Approval::Auto);
-        assert_eq!(
-            reply,
-            json!({"behavior": "allow", "plan": "Do it.", "mode": "auto"})
-        );
+        let (with, mark, _) = answered(Some("Do it.".into()), Approval::Auto);
+        assert_eq!(with, plan(Some("Do it."), Some(PermissionMode::Auto)));
         assert!(matches!(mark, Mark::Approved(true, Approval::Auto)));
-        let (reply, _, _) = answered(None, Approval::AcceptEdits);
-        assert_eq!(reply["mode"], "acceptEdits");
-        let long = "x".repeat(MAX_PLAN + 1);
-        let (reply, mark, said) = answered(Some(&long), Approval::Auto);
-        assert_eq!(reply["behavior"], "deny");
-        assert!(reply.get("mode").is_none());
+        let (with, _, _) = answered(None, Approval::AcceptEdits);
+        assert_eq!(with, plan(None, Some(PermissionMode::AcceptEdits)));
+        let (with, _, _) = answered(Some("x".repeat(MAX_PLAN)), Approval::Manual);
+        assert!(with.is_ok(), "the longest goes");
+        let (with, mark, said) = answered(Some("x".repeat(MAX_PLAN + 1)), Approval::Auto);
+        assert!(with.is_err());
         assert!(matches!(mark, Mark::Denied(_)));
         assert_eq!(said, "denied");
     }
