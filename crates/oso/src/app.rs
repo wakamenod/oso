@@ -494,9 +494,10 @@ impl App {
 fn starting_editor() -> Editor {
     let mut editor = Editor::default();
     // jejeje is hidden until a look finds `je`, and enghi until `[enghi] url` is read
-    // (ADR 0191).
+    // (ADR 0191), and Flutter until a package is visited (ADR 0343).
     let hidden = (crate::commands::jejeje::HIDDEN.iter())
         .chain(&crate::commands::enghi::HIDDEN)
+        .chain(&crate::commands::flutter::HIDDEN)
         .copied();
     editor.set_hidden_commands(hidden.collect());
     editor.set_home(home());

@@ -139,6 +139,7 @@ impl App {
                     line,
                     column,
                 } => self.visit_flutter_place(log, place, (line, column)),
+                FlutterRequest::PubGet { buffer, stop } => self.flutter_pub_get(buffer, stop),
                 FlutterRequest::ForgetAll => {
                     self.forget_every_package();
                     self.editor
@@ -152,6 +153,8 @@ impl App {
             .take_if(|choosing| choosing.picked.is_none() && !open(choosing.prompt));
         self.stop_untrusted_daemon();
         self.sync_apps();
+        self.sync_gets();
+        self.look_for_flutter_package();
     }
 
     fn stop_untrusted_daemon(&mut self) {
@@ -176,9 +179,10 @@ impl App {
         }
     }
 
-    /// Ends the apps that run at oso's exit, waiting at most 300 ms, and the daemon, waiting for
-    /// nothing.
+    /// Ends at oso's exit the apps that run, waiting at most 300 ms, and each `pub get` and the
+    /// daemon, waiting for nothing.
     pub(in crate::app) fn leave_flutter(&mut self) {
+        self.leave_gets();
         self.leave_runs();
         if let Some(daemon) = self.flutter.devices.daemon.take() {
             daemon.leave();
@@ -187,7 +191,7 @@ impl App {
 
     /// Hands the thread, started at the first, the job that `make` makes of its number, which it
     /// gives.
-    fn send_flutter(&mut self, make: impl FnOnce(u64) -> Job) -> Option<u64> {
+    pub(super) fn send_flutter(&mut self, make: impl FnOnce(u64) -> Job) -> Option<u64> {
         if self.flutter.devices.daemon.is_none() {
             let waker = self.waker.clone();
             let started = Daemon::start(Times::default(), move |told| {
@@ -362,6 +366,7 @@ impl App {
         match told {
             Told::Placed { number, place } => {
                 self.run_placed(number, &place);
+                self.pub_get_placed(number, &place);
                 self.package_placed(number, place);
             }
             Told::Listed {

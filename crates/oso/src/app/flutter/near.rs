@@ -98,6 +98,12 @@ impl Near {
     }
 }
 
+/// Whether `from`, a directory of the project at `root`, is in a package. It follows links and reads
+/// metadata.
+pub(super) fn in_package(from: &Path, root: &Path) -> bool {
+    real(from).is_some_and(|from| find::package(&from, root).is_some())
+}
+
 fn real(path: &Path) -> Option<PathBuf> {
     std::fs::canonicalize(path).ok()
 }

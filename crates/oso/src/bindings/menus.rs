@@ -14,20 +14,22 @@ use oso_core::menu::{Describe, Menus};
 
 use crate::commands::agent_sessions::{ARCHIVE_LABEL, PIN_LABEL, agents_menu};
 
+mod tools;
 mod vcs;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 mod web;
 
 /// The keys bound to built-in menus in the default global keymap, as `(keys, menu)`: the
-/// toggles (ADR 0117, Q25), the Agents menu (ADR 0143) and jejeje's, bound only once `je` is
-/// found (ADR 0191); the rest are reached from another
-/// menu, with `M-x open-menu` or a key in `config.toml`. The review menu is the agents menu's
+/// toggles (ADR 0117, Q25), the Agents menu (ADR 0143), jejeje's, bound only once `je` is
+/// found (ADR 0191), and Flutter's, bound only once a package is visited (ADR 0343); the rest are
+/// reached from another menu, with `M-x open-menu` or a key in `config.toml`. The review menu is the agents menu's
 /// `V`, and opens from `review-layout`, its `v`, with `C-u`, or while no review was left or
 /// saved (ADR 0184).
 pub const MENU_KEYS: &[(&str, &str)] = &[
     ("C-c t", "toggles"),
     ("C-c a", "agents"),
     ("C-c j", "jejeje"),
+    ("C-c f", "flutter"),
 ];
 
 /// One head of a built-in menu: its keys, command (or switch's or menu's name), label, whether
@@ -402,35 +404,8 @@ const AGENTS: BuiltInMenu = BuiltInMenu {
     describe: Some(agents_menu),
 };
 
-/// jejeje's (ADR 0191), on `C-c j` once `je` is found: preparing a contest, the test, the
-/// contest's info, the problem's page, filling its submit page, the template and the version.
-const JEJEJE: BuiltInMenu = BuiltInMenu {
-    name: "jejeje",
-    title: "jejeje",
-    groups: &[
-        (
-            "Problem",
-            &[
-                exit("p", "jejeje-prepare", "prepare"),
-                exit("t", "jejeje-test", "test"),
-                exit("i", "jejeje-info", "info"),
-                exit("w", "jejeje-browse-problem", "problem's page"),
-                exit("s", "jejeje-submit", "submit"),
-            ],
-        ),
-        (
-            "je",
-            &[
-                exit("T", "jejeje-template", "template"),
-                exit("V", "jejeje-version", "version"),
-            ],
-        ),
-    ],
-    describe: None,
-};
-
 /// The built-in menus, in the order their ids are given.
-const BUILT_IN: [&BuiltInMenu; 21] = [
+const BUILT_IN: [&BuiltInMenu; 22] = [
     &TOGGLES,
     &WINDOWS,
     &JUMPS,
@@ -450,8 +425,9 @@ const BUILT_IN: [&BuiltInMenu; 21] = [
     &vcs::PULL_REQUEST_MERGE,
     &AGENTS,
     &REVIEW_START,
-    &JEJEJE,
+    &tools::JEJEJE,
     &vcs::GRAPH_FILTER,
+    &tools::FLUTTER,
 ];
 
 /// The built-in menus of a build with the browser (ADR 0253, ADR 0313), after the others, so

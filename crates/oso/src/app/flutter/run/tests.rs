@@ -10,6 +10,7 @@ use std::path::Path;
 
 use oso_platform::process;
 
+use super::super::daemon::Project;
 use super::super::near::Near;
 use super::*;
 use crate::git::TrustedRoot;
@@ -43,6 +44,14 @@ struct Scratch {
 
 impl Scratch {
     fn new(name: &str, script: &str, times: Times) -> Self {
+        let what = What::App {
+            device: "macos".into(),
+            arguments: vec!["--flavor".into(), "a b".into()],
+        };
+        Self::of(name, script, times, what)
+    }
+
+    fn of(name: &str, script: &str, times: Times, what: What) -> Self {
         let dir = fs::canonicalize(std::env::temp_dir())
             .unwrap()
             .join(format!("oso-run-{}-{name}", std::process::id()));
@@ -63,8 +72,7 @@ impl Scratch {
                     env: Vec::new(),
                 },
                 directory: dir.join("proj/packages/app"),
-                device: "macos".into(),
-                arguments: vec!["--flavor".into(), "a b".into()],
+                what,
             },
             times,
             move |ran| {
@@ -302,8 +310,7 @@ fn a_project_no_longer_trusted_starts_nothing() {
                 env: Vec::new(),
             },
             directory: run.dir.join("proj"),
-            device: "macos".into(),
-            arguments: Vec::new(),
+            what: What::PubGet,
         },
         NEVER,
         move |ran| drop(tell.send(ran)),
@@ -312,6 +319,31 @@ fn a_project_no_longer_trusted_starts_nothing() {
     let told = told.recv_timeout(WAIT).unwrap();
     assert!(matches!(told, Ran::Ended(Ended::NotStarted(_))), "{told:?}");
     assert!(!run.dir.join("sdk/bin/started").exists());
+}
+
+#[test]
+fn pub_get_reads_words_alone_and_is_terminated_at_once() {
+    // What looks like the protocol means nothing there, and its input is closed.
+    let message = r#"[{"event":"app.started","params":{"appId":"a-1"}}]"#;
+    let script = format!("cat\necho '{message}'\necho 'no such package' >&2\nexit 65\n");
+    let run = Scratch::of("pub-get", &script, NEVER, What::PubGet);
+    let (text, ended) = run.end();
+    assert!(
+        text.contains(message) && text.contains("no such package"),
+        "{text}"
+    );
+    assert!(matches!(ended, Ended::Failed(_)), "{ended:?}");
+    let started = run.noted("started");
+    let words = "4 --suppress-analytics --no-version-check pub get|";
+    assert!(
+        started.starts_with(words) && started.trim_end().ends_with("packages/app"),
+        "{started}"
+    );
+
+    let run = Scratch::of("pub-get-stop", "exec sleep 600\n", NEVER, What::PubGet);
+    run.noted("started");
+    run.handle.stop();
+    assert_eq!(run.end().1, Ended::Stopped);
 }
 
 #[test]

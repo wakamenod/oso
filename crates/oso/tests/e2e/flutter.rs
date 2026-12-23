@@ -2,7 +2,8 @@
 //! daemon` tells is kept over a restart, an emulator chosen is started and becomes the device,
 //! and `flutter-forget` empties what is kept; an app runs on the device chosen, writes in its
 //! log, and ends when asked and with oso; the arguments given it are kept, and agents read its log
-//! unless they may hold a secret. `flutter` is the dev-only `fake-flutter`, in a made-up
+//! unless they may hold a secret; the menu shows once a package is visited, and `flutter pub get`'s
+//! words when it fails. `flutter` is the dev-only `fake-flutter`, in a made-up
 //! SDK that the project's `.fvm` link leads to, with a home and a version manager's directory of
 //! the flow's own: no real SDK, device or emulator is reached.
 //!
@@ -60,11 +61,18 @@ impl Flow {
         }
     }
 
+    /// Starts oso at the package's file, and waits for Flutter's commands.
     fn start(&self) -> App {
+        let mut app = self.start_at(&self.file);
+        app.wait_for("Flutter's commands", |state| !hides_flutter(state));
+        app
+    }
+
+    fn start_at(&self, file: &Path) -> App {
         let home = self.scratch.path().join("home");
         let cache = home.join("fvm");
         let mut app = App::start_with_file_config_and_env(
-            &self.file,
+            file,
             self.scratch.path(),
             &self.config,
             &[
@@ -84,6 +92,10 @@ impl Flow {
     fn asked(&self) -> String {
         fs::read_to_string(self.sdk.join("bin/fake-flutter.log")).unwrap_or_default()
     }
+}
+
+fn hides_flutter(state: &Value) -> bool {
+    (state["hidden_commands"].as_array()).is_some_and(|names| names.contains(&json!("flutter")))
 }
 
 /// Quits `app` as the person does, its records written.
@@ -386,6 +398,56 @@ fn arguments_are_kept_and_agents_read_the_log_unless_they_may_hold_a_secret() {
     let mut app = flow.start();
     assert_eq!(arguments(&mut app)["prompts"][0]["text"], "");
     app.send_keys("C-g");
+    quit(app);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_menu_shows_once_a_package_is_visited_and_pub_get_its_words_when_it_fails() {
+    let flow = Flow::new("flutter-menu");
+    let root = flow.scratch.path().join("proj-flutter");
+    // A trusted project's file that is in no package.
+    let plain = flow.scratch.write("proj-flutter/plain.txt", b"text\n");
+    let mut app = flow.start_at(&plain);
+    app.send_keys("C-c f");
+    let state = app.state();
+    assert!(hides_flutter(&state) && state["menu"].is_null(), "{state}");
+    assert_eq!(flow.asked(), "", "a look starts nothing");
+    let file = typing("packages/app/lib/notes.txt");
+    app.send_keys(&format!("C-x C-f {file} RET"));
+    app.wait_for("Flutter's commands", |state| !hides_flutter(state));
+
+    app.send_keys("C-c f");
+    app.wait_for("the menu", |state| state["menu"] == "flutter");
+    app.send_keys("g");
+    app.wait_for("the packages got", |state| {
+        (state["echo"].as_str())
+            .is_some_and(|echo| echo.starts_with("app: flutter pub get done in "))
+    });
+    assert_eq!(windows(&app.state()), 1, "nothing failed");
+
+    // Its words show, not selected, and no agent reads them.
+    fs::write(root.join("packages/app/unresolved"), "").expect("the mark");
+    let mut agent = let_in(&mut app);
+    app.send_keys("C-c f g");
+    let state = app.wait_for("the output shown", |state| windows(state) == 2);
+    assert_eq!(state["buffer"]["name"], "notes.txt");
+    assert!(
+        (state["echo"].as_str())
+            .is_some_and(|echo| echo.starts_with("app: flutter pub get failed (")),
+        "{}",
+        state["echo"]
+    );
+    app.send_keys("C-x o");
+    let state = app.wait_for("the output selected", |state| {
+        state["buffer"]["name"] == "*flutter pub get: app*"
+    });
+    assert!(state["text"].to_string().contains("https://pub.example"));
+    let seen = agent.call("state", None).expect("the state");
+    assert!(!seen.to_string().contains("pub.example"), "{seen}");
+    let output = json!({ "buffer": state["buffer"]["id"] });
+    agent.call("text", Some(output)).unwrap_err();
+    assert_eq!(flow.asked(), "pub get\npub get\n", "and no daemon");
     quit(app);
 }
 

@@ -98,7 +98,7 @@ fn the_default_keys_open_their_built_in_menus() {
     assert_eq!(
         bound.len(),
         MENU_KEYS.len() + BROWSER_MENU_KEYS.len(),
-        "only the toggles, the Agents, the jejeje and the web menus have a key"
+        "only the toggles, the Agents, the jejeje, the Flutter and the web menus have a key"
     );
 }
 

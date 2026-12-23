@@ -414,6 +414,7 @@ const MENUS: &[(&str, &str, &str)] = &[
     ("toggles", "toggles", OTHER),
     ("web", "web", OTHER),
     ("jejeje", "jejeje", OTHER),
+    ("flutter", "flutter", OTHER),
 ];
 
 /// The title of the list of the prefix on `keys`, in Emacs notation.

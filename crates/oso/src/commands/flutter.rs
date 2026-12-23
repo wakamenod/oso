@@ -1,6 +1,6 @@
 //! Flutter's commands (ADR 0343): running a package's app, ending it and showing its log,
-//! reloading its code, going by the places its log names, choosing the device it runs on, and
-//! forgetting what oso keeps for a package. They only ask, but for the moves in a log:
+//! reloading its code, going by the places its log names, choosing the device it runs on,
+//! getting packages, and forgetting what oso keeps for one. They are hidden until one is visited. They only ask, but for the moves in a log:
 //! the host finds the SDK, runs Flutter's tool and keeps the file on threads of its own.
 //!
 //! Must not depend on: processes, the file system or `bindings`; a command asks the host through
@@ -30,11 +30,24 @@ pub fn listed_in_given_order(list: &str) -> bool {
     list == DEVICES_LIST
 }
 
-/// Whether `M-x` lists the command `name` everywhere, though only an app's log binds it: a reload
-/// is for the project's other buffers too. To go once a menu's keys run them (step 7e).
-pub fn listed_everywhere(name: &str) -> bool {
-    matches!(name, "flutter-hot-reload" | "flutter-hot-restart")
-}
+/// The names the host hides until a package was visited in a trusted project (ADR 0343, Keys):
+/// the commands and their menu.
+pub const HIDDEN: [&str; 14] = [
+    "flutter-run",
+    ARGUMENTS_COMMAND,
+    "flutter-hot-reload",
+    "flutter-hot-restart",
+    "flutter-visit-place",
+    "flutter-next-place",
+    "flutter-previous-place",
+    "flutter-quit",
+    "flutter-show-log",
+    "flutter-select-device",
+    DEVICE_COMMAND,
+    "flutter-pub-get",
+    "flutter-forget",
+    "flutter",
+];
 
 /// Flutter's commands. Each needs the person: it starts Flutter's tool, or changes what the
 /// person keeps.
@@ -133,6 +146,14 @@ pub const COMMANDS: &[Command] = &[
         },
         reach: Reach::Person,
         run: use_device,
+        state: None,
+    },
+    Command {
+        name: "flutter-pub-get",
+        doc: "Get what this buffer's Dart or Flutter package depends on: `flutter pub get`, in its directory.\n\nIt starts the Flutter SDK's own `flutter`, which reaches the network. The echo area says how it ended. What it wrote is in `*flutter pub get: PACKAGE*`, which shows in another window only when it fails, and which agents never read. One runs for a project, and `C-u` ends it. Only in a trusted project.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: pub_get,
         state: None,
     },
     Command {
@@ -240,6 +261,11 @@ fn ask(
     Ok(())
 }
 
+fn pub_get(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let stop = args.prefix().is_some();
+    ask(ctx, |buffer| FlutterRequest::PubGet { buffer, stop })
+}
+
 fn select_device(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, |buffer| FlutterRequest::SelectDevice { buffer })
 }
@@ -304,5 +330,24 @@ mod tests {
             requests("flutter-run", Args::numeric(4)),
             [FlutterRequest::Run { buffer, ask: true }]
         );
+    }
+
+    #[test]
+    fn getting_packages_is_ended_with_a_prefix() {
+        let buffer = Editor::default().window().buffer();
+        for (args, stop) in [(Args::NONE, false), (Args::numeric(4), true)] {
+            let asked = requests("flutter-pub-get", args);
+            assert_eq!(asked, [FlutterRequest::PubGet { buffer, stop }]);
+        }
+    }
+
+    #[test]
+    fn every_command_is_hidden_with_its_menu() {
+        let mut names: Vec<_> = COMMANDS.iter().map(|command| command.name).collect();
+        names.push("flutter");
+        names.sort_unstable();
+        let mut hidden = HIDDEN.to_vec();
+        hidden.sort_unstable();
+        assert_eq!(hidden, names);
     }
 }

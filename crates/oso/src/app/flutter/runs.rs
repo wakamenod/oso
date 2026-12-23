@@ -281,7 +281,7 @@ impl App {
     }
 
     /// The root that `buffer` is for: its project's, or that of the run whose log it is.
-    fn flutter_root(&self, buffer: BufferId) -> Option<PathBuf> {
+    pub(super) fn flutter_root(&self, buffer: BufferId) -> Option<PathBuf> {
         let log = (self.flutter.runs.logs.iter()).find(|log| log.id == buffer);
         log.map(|log| log.base.root.clone()).or_else(|| {
             let project = self.editor.buffer(buffer)?.project()?;

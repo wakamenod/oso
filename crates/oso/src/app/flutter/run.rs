@@ -1,5 +1,5 @@
-//! One `flutter run` (ADR 0343, `flutter run`): found, started, read and stopped on a thread of
-//! its own, `oso-flutter-run`, which tells the UI thread what it wrote and how it ended.
+//! One `flutter run` or `flutter pub get` (ADR 0343): found, started, read and stopped on a thread
+//! of its own, `oso-flutter-run`, which tells the UI thread what it wrote and how it ended.
 //!
 //! Must not depend on: the editor or how a frame is drawn; [`Shared::leave`] and [`Shared::end`]
 //! alone are for the UI thread, and wait at most as long as they are told.
@@ -8,7 +8,7 @@
 //!   before, from the SDK `find` gives, by absolute path, in the package's directory, with no shell.
 //! - **Its stop** (the author, 2026-12-23): an app that runs is asked to stop by `app.stop`, then
 //!   its group gets `SIGTERM` after [`Times::grace`] and `SIGKILL` as long after. One not started
-//!   yet has its input closed and `SIGTERM` at once. The signals go to its whole group, unlike the
+//!   yet, and `pub get`, have their input closed and `SIGTERM` at once. The signals go to its whole group, unlike the
 //!   daemon's: what it started builds the app, or is the app. A group is signalled only while
 //!   the tool that leads it is not waited for.
 //! - **A reload or a restart** is `app.restart`, one at a time: its answer is told once the text
@@ -20,9 +20,9 @@
 
 mod heard;
 mod piece;
+mod what;
 
 use std::collections::VecDeque;
-use std::ffi::OsString;
 use std::io::{self, Write as _};
 use std::path::PathBuf;
 use std::process::{ChildStdin, ExitStatus};
@@ -35,12 +35,12 @@ use std::time::{Duration, Instant};
 use oso_platform::process::{Child, Signal};
 use serde_json::{Value, json};
 
-use super::daemon::Project;
 use super::pipes::{Ender, Pipe, Stream};
 use super::tool;
 use super::wire::{self, Lines};
 use heard::{Ear, Heard};
 pub(super) use piece::Piece;
+pub(super) use what::{Start, What};
 
 /// How often the text waiting goes on, and a run that is stopping is looked at.
 const TICK: Duration = Duration::from_millis(30);
@@ -67,17 +67,6 @@ impl Default for Times {
             grace: Duration::from_secs(5),
         }
     }
-}
-
-/// What a run is started with.
-pub(super) struct Start {
-    pub(super) project: Project,
-    /// The package's directory.
-    pub(super) directory: PathBuf,
-    /// The device's id.
-    pub(super) device: String,
-    /// What the person gave besides.
-    pub(super) arguments: Vec<String>,
 }
 
 /// What a run's thread tells the UI thread.
@@ -251,6 +240,8 @@ struct Runner<'a> {
     times: Times,
     tell: &'a (dyn Fn(Ran) + Send),
     stdin: Option<ChildStdin>,
+    /// Whether its output holds messages.
+    talks: bool,
     /// Its output and its errors.
     streams: [(Stream, Ender); 2],
     lines: [Lines; 2],
@@ -285,20 +276,15 @@ impl<'a> Runner<'a> {
         let project = &start.project;
         let found = project.flutter()?;
         tell(Ran::From(found.sdk.clone()));
-        let fixed = ["--suppress-analytics", "--no-version-check", "run"];
-        let device = ["--machine", "-d", &start.device];
-        let args: Vec<OsString> = (fixed.into_iter().chain(device))
-            .chain(start.arguments.iter().map(String::as_str))
-            .map(OsString::from)
-            .collect();
         let mut child = tool::spawn(
             &found,
-            &args,
+            &start.what.arguments(),
             &start.directory,
             &project.trust,
             &project.env,
         )?;
-        let stdin = child.stdin.take();
+        let talks = start.what.talks();
+        let stdin = child.stdin.take().filter(|_| talks);
         match (child.stdout.take(), child.stderr.take()) {
             (Some(stdout), Some(stderr)) => {
                 let out = stream("oso-flutter-out", stdout, input, Input::Out);
@@ -316,6 +302,7 @@ impl<'a> Runner<'a> {
                             times,
                             tell,
                             stdin,
+                            talks,
                             streams: [out, err],
                             lines: Default::default(),
                             ear,
@@ -499,7 +486,8 @@ impl<'a> Runner<'a> {
 
     fn read(&mut self, of: usize, piece: &[u8]) {
         let mut heard = Vec::new();
-        self.lines[of].feed(piece, |line| heard.push(self.ear.hear_of(of, line)));
+        let messages = self.talks && of == 0;
+        self.lines[of].feed(piece, |line| heard.push(self.ear.hear_of(messages, line)));
         for heard in heard {
             self.heard(heard);
         }
@@ -550,7 +538,7 @@ impl<'a> Runner<'a> {
         }
         for of in 0..self.lines.len() {
             if let Some(line) = self.lines[of].rest() {
-                self.heard(self.ear.hear_of(of, &line));
+                self.heard(self.ear.hear_of(self.talks && of == 0, &line));
             }
         }
         self.hand_on(true);
