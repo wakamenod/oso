@@ -1,7 +1,7 @@
 # 0346. Swift
 
-- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Steps 1 and
-  2 built (2026-12-23).
+- Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below; amended by
+  0347 (`ty` is told of file changes too). Steps 1 and 2 built (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
