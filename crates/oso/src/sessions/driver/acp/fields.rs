@@ -83,6 +83,19 @@ pub enum Change<T> {
     To(T),
 }
 
+/// What `object` says of the field `key`: `null` clears it, and one that is absent, or that
+/// `read` cannot read, keeps its value.
+pub(super) fn change<T>(
+    object: &Map<String, Value>,
+    key: &str,
+    read: impl FnOnce() -> Option<T>,
+) -> Change<T> {
+    match object.get(key) {
+        Some(Value::Null) => Change::Cleared,
+        _ => read().map_or(Change::Same, Change::To),
+    }
+}
+
 /// A kind, a type or a name, cut to [`MAX_NAME`].
 pub(super) fn name(text: &str) -> String {
     text[..text.floor_char_boundary(MAX_NAME)].to_owned()

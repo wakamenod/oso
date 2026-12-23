@@ -155,10 +155,18 @@ proptest! {
 
         let answers = answers(&line);
         let asked = object && came.get("method").is_some() && came.get("id").is_some();
-        prop_assert_eq!(asked, !answers.is_empty() || line == Line::RequestUnread);
+        prop_assert_eq!(asked, !answers.is_empty());
+        // One whose id cannot be sent back is refused under `null`, and no other is.
+        let named = came["id"].is_i64()
+            || (came["id"].as_str()).is_some_and(|id| {
+                (1..=MAX_ID).contains(&id.len()) && id.chars().all(|c| matches!(c, ' '..='~'))
+            });
+        let unnamed = matches!(line, Line::Unserved { why: Why::Id, .. });
+        prop_assert_eq!(asked && !named, unnamed);
+        let id = if named { &came["id"] } else { &Value::Null };
         for answer in &answers {
             let answer = message(answer);
-            prop_assert_eq!(&answer["id"], &came["id"]);
+            prop_assert_eq!(answer.get("id"), Some(id));
             prop_assert!(answer.get("method").is_none());
             prop_assert!(answer.get("result").is_some() != answer.get("error").is_some());
         }

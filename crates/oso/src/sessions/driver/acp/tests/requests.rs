@@ -73,10 +73,23 @@ fn a_request_that_is_not_served_is_refused_by_its_id() {
         json!("é"),
         json!("x".repeat(MAX_ID + 1)),
     ] {
-        assert_eq!(
-            read(&json!({ "id": id, "method": "m" })),
-            Line::RequestUnread
-        );
+        // One that would be served is not either: whose an allow would be could not be told.
+        for method in ["m", "session/request_permission", "elicitation/create"] {
+            let line = read(&json!({ "id": id, "method": method, "params": {
+                "sessionId": "s",
+                "toolCall": { "toolCallId": "c" },
+                "options": [{ "optionId": "once", "kind": "allow_once", "name": "Once" }],
+                "mode": "form",
+                "requestedSchema": {},
+            }}));
+            let Line::Unserved { id, method, why } = line else {
+                panic!("served: {line:?}");
+            };
+            assert_eq!((&id, why), (&Id::Null, Why::Id));
+            let refused = wrote(&refuse(&id, &method, why));
+            assert_eq!(refused.get("id"), Some(&Value::Null));
+            assert_eq!(refused["error"]["code"], -32600);
+        }
     }
 }
 
