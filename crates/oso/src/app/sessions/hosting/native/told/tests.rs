@@ -3,8 +3,8 @@
 //! Must not depend on: a host or the app; the ends alone.
 
 use super::Told;
-use crate::carry::host_blob::ToldEnd;
-use crate::sessions::driver::claude::wire::TurnResult;
+use crate::carry::host_blob::{MAX_RESULT, ToldEnd};
+use crate::sessions::driver::claude::wire::{Event, TurnResult, parse};
 
 fn result(uuid: Option<&str>) -> TurnResult {
     TurnResult {
@@ -77,4 +77,25 @@ fn an_end_taken_over_is_named_unless_its_wake_waits_here() {
     assert_eq!(named(waits.end(false)), None);
     waits.settled();
     assert_eq!(named(waits.end(false)), Some("r1"));
+}
+
+/// The id read of a result's line is the line's own, whole: one no blob keeps names nothing, as a
+/// part of it would be another's.
+#[test]
+fn a_results_line_names_its_end_by_its_whole_id() {
+    let named_by = |uuid: serde_json::Value| {
+        let line = serde_json::json!({ "type": "result", "subtype": "success", "uuid": uuid });
+        let Event::Result(result) = parse(line.to_string().as_bytes()) else {
+            panic!("a turn's end");
+        };
+        let mut told = Told::default();
+        told.ended(&result);
+        told.settled();
+        named(told.end(false)).map(str::to_owned)
+    };
+    let longest = "r".repeat(MAX_RESULT);
+    assert_eq!(named_by(longest.clone().into()), Some(longest.clone()));
+    for none in [format!("{longest}r").into(), "".into(), 7.into()] {
+        assert_eq!(named_by(none), None);
+    }
 }

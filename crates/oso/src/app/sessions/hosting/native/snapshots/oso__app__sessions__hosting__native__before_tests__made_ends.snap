@@ -1,0 +1,627 @@
+---
+source: crates/oso/src/app/sessions/hosting/native/before_tests.rs
+expression: before.whole()
+---
+== 1 system init
+draws again: status
+commands: model effort
+conversation: Some("11111111-1111-4111-8111-111111111111"), moved: false
+mode: Some("default"), strayed: None
+status: "haiku-5-5 · default", beside "", None
+== sent "Who answers"
+sending:
+  | … Who answers
+  ^ 0-16 SessionQuiet
+== 2 user
+state: Working
+row 0 added
+  | 〉Who answers
+  ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
+busy: true
+sending: nothing
+== 3 assistant
+draws again: status
+row 1 added
+  |
+  |   Haiku does.
+  ^ 0-2 SessionQuiet
+== 4 assistant
+row 2 added
+  |
+  |   No model does.
+  ^ 0-2 SessionQuiet
+== 5 result success
+state: Idle { visible: true }
+draws again: status
+row 3 added
+  |
+turn's end: TurnEnded, took Some(1s), cost ?, sent to []
+busy: false
+ended: "done" Quiet, " 1.0 s" Quiet, " · $0.01" Quiet
+status: "haiku-5-5 · default · ctx 50% · $0.01", beside "ctx 50% · $0.01", None
+unseen: true
+== sent "Another model"
+sending:
+  | … Another model
+  ^ 0-18 SessionQuiet
+== 6 user
+state: Working
+row 3 changed
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+row 4 added
+  | 〉Another model
+  ^ 0-3 SessionPromptMark, 3-17 SessionPrompt
+busy: true
+ended: nothing
+sending: nothing
+unseen: false
+== 7 assistant
+draws again: status
+row 5 added
+  |
+  | … @ Agent               general-purpose · Look
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-49 SessionQuiet
+  fitted
+does: Agent
+runs: Agent
+status: "opus-5-5 · default · ctx 10% · $0.01", beside "ctx 10% · $0.01", None
+== 8 assistant
+row 6 added
+  |
+  | │   A subagent's words.
+  ^ 0-6 SessionQuiet
+== 9 user
+== 10 user
+row 5 changed
+  |
+  | ▸ @ Agent               general-purpose · Look
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 26-49 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 11 assistant
+row 7 added
+  |
+  |   No usage.
+  ^ 0-2 SessionQuiet
+== 12 assistant
+draws again: status
+row 8 added
+  |
+  |   Only some.
+  ^ 0-2 SessionQuiet
+status: "opus-5-5 · default · ctx 25% · $0.01", beside "ctx 25% · $0.01", None
+== 13 assistant
+row 9 added
+  |
+  |   No counts.
+  ^ 0-2 SessionQuiet
+== 14 result success
+state: Idle { visible: true }
+draws again: status
+row 4 changed
+  | 〉Another model
+  ^ 0-3 SessionPromptMark, 3-17 SessionPrompt
+  |
+  | ▸ Worked 1.0 s · 08:00 · 1 tool (Agent 1)
+  ^ 0-45 SessionQuiet
+  fitted
+row 5 changed: nothing
+row 6 changed: nothing
+row 10 added
+  |
+turn's end: TurnEnded, took Some(1s), cost 0.030000, sent to []
+busy: false
+ended: "done" Quiet, " 1.0 s" Quiet, " · $0.03" Quiet
+status: "opus-5-5 · default · ctx 50% · $0.04", beside "ctx 50% · $0.04", None
+unseen: true
+== sent "Costs"
+sending:
+  | … Costs
+  ^ 0-10 SessionQuiet
+== 15 user
+state: Working
+row 11 added
+  | 〉Costs
+  ^ 0-3 SessionPromptMark, 3-9 SessionPrompt
+busy: true
+ended: nothing
+sending: nothing
+unseen: false
+== 16 result success
+state: Idle { visible: true }
+draws again: status
+row 12 added
+  |
+turn's end: TurnEnded, took Some(1s), cost ?, sent to []
+busy: false
+ended: "done" Quiet, " 1.0 s" Quiet
+unseen: true
+== 17 result success
+state: Idle { visible: true }
+draws again: status
+row 13 added
+  |
+turn's end: TurnEnded, took Some(1s), cost 0.010000, sent to []
+ended: "done" Quiet, " 1.0 s" Quiet, " · $0.01" Quiet
+status: "opus-5-5 · default · ctx 50% · $0.05", beside "ctx 50% · $0.05", None
+== 18 result success
+state: Idle { visible: true }
+draws again: status
+row 14 added
+  |
+turn's end: TurnEnded, took Some(1s), cost ?, sent to []
+ended: "done" Quiet, " 1.0 s" Quiet
+status: "opus-5-5 · default · ctx 50% · $0.02", beside "ctx 50% · $0.02", None
+== 19 result success
+state: Idle { visible: true }
+draws again: status
+row 15 added
+  |
+turn's end: TurnEnded, took Some(1s), cost ?, sent to []
+== 20 result success
+state: Idle { visible: true }
+draws again: status
+row 16 added
+  |
+turn's end: TurnEnded, took None, cost 0.010000, sent to []
+ended: "done" Quiet, " · under $0.01" Quiet
+status: "opus-5-5 · default · ctx 50% · $0.03", beside "ctx 50% · $0.03", None
+== sent "Ends"
+sending:
+  | … Ends
+  ^ 0-9 SessionQuiet
+== 21 user
+state: Working
+row 16 changed
+  |   08:00
+  ^ 0-8 SessionQuiet
+  |
+row 17 added
+  | 〉Ends
+  ^ 0-3 SessionPromptMark, 3-8 SessionPrompt
+busy: true
+ended: nothing
+sending: nothing
+unseen: false
+== 22 result success
+state: Idle { visible: true }
+draws again: status
+row 18 added
+  |   ✗ interrupted
+  ^ 0-18 SessionQuiet
+  |
+busy: false
+ended: "interrupted" Quiet, " 1.0 s" Quiet, " · $0.01" Quiet
+status: "opus-5-5 · default · ctx 50% · $0.04", beside "ctx 50% · $0.04", None
+unseen: true
+== 23 result success
+state: Idle { visible: true }
+draws again: status
+row 19 added
+  |   ✗ interrupted · 1 denied
+  ^ 0-30 SessionQuiet
+  |
+status: "opus-5-5 · default · ctx 50% · $0.05", beside "ctx 50% · $0.05", None
+== 24 result error_during_execution
+state: Idle { visible: true }
+draws again: status
+row 20 added
+  |
+turn's end: TurnEnded, took Some(1s), cost 0.010000, sent to []
+ended: "done" Quiet, " 1.0 s" Quiet, " · under $0.01" Quiet
+status: "opus-5-5 · default · ctx 50% · $0.06", beside "ctx 50% · $0.06", None
+== 25 result error_max_turns
+state: Idle { visible: true }
+draws again: status
+row 21 added
+  |   ✗ error_max_turns (not_aborted) · 1 denied
+  ^ 0-48 SessionFailed
+  |
+turn's end: Failed(ApiError), took Some(1s), cost 0.010000, sent to []
+ended: "failed" Failed, " 1.0 s" Quiet, " · $0.01" Quiet
+status: "opus-5-5 · default · ctx 50% · $0.07", beside "ctx 50% · $0.07", None
+== 26 result unheard
+state: Idle { visible: true }
+draws again: status
+row 22 added
+  |
+turn's end: TurnEnded, took Some(1s), cost 0.010000, sent to []
+ended: "done" Quiet, " 1.0 s" Quiet, " · under $0.01" Quiet
+status: "opus-5-5 · default · ctx 50% · $0.08", beside "ctx 50% · $0.08", None
+== sent "/model sonnet"
+row 23 added
+  | 〉/model sonnet
+  ^ 0-3 SessionPromptMark, 3-17 SessionPrompt
+ended: nothing
+== 27 result error_during_execution
+state: Idle { visible: true }
+draws again: status
+row 24 added
+  |   ✗ interrupted
+  ^ 0-18 SessionQuiet
+  |
+== sent "/effort low"
+row 25 added
+  | 〉/effort low
+  ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
+== 28 result success
+state: Idle { visible: true }
+draws again: status
+row 26 added
+  |   ✗ success
+  ^ 0-14 SessionFailed
+  |
+== sent "/effort max"
+row 27 added
+  | 〉/effort max
+  ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
+== 29 result success
+state: Idle { visible: true }
+draws again: status
+row 28 added
+  |
+== sent "/effort high"
+row 29 added
+  | 〉/effort high
+  ^ 0-3 SessionPromptMark, 3-16 SessionPrompt
+== 30 result success
+state: Idle { visible: true }
+draws again: status
+row 30 added
+  |
+status: "opus-5-5 high · default · ctx 50% · $0.09", beside "ctx 50% · $0.09", None
+== sent "After the commands"
+sending:
+  | … After the commands
+  ^ 0-23 SessionQuiet
+== 31 user
+state: Working
+row 31 added
+  | 〉After the commands
+  ^ 0-3 SessionPromptMark, 3-22 SessionPrompt
+busy: true
+sending: nothing
+unseen: false
+== 32 result success
+state: Idle { visible: true }
+draws again: status
+row 32 added
+  |
+turn's end: TurnEnded, took Some(1s), cost 0.010000, sent to []
+busy: false
+ended: "done" Quiet, " 1.0 s" Quiet, " · $0.01" Quiet
+status: "opus-5-5 high · default · ctx 50% · $0.10", beside "ctx 50% · $0.10", None
+unseen: true
+== 33 system status
+state: Working
+draws again: status
+busy: true
+compacting: true
+does: compacting
+unseen: false
+== 34 system status
+state: Working
+== 35 system status
+== 36 system status
+== 37 system status
+state: Working
+draws again: status
+mode: Some("plan"), strayed: None
+status: "opus-5-5 high · plan · ctx 50% · $0.10", beside "ctx 50% · $0.10", None
+== 38 system compact_boundary
+draws again: status
+row 33 added
+  | ── compacted ──
+  ^ 0-24 SessionQuiet
+compacting: false
+does: nothing
+== 39 system status
+== 40 user
+state: Working
+== 41 system compact_boundary
+row 34 added
+  |
+  | ── compacted ──
+  ^ 0-24 SessionQuiet
+== 42 result success
+state: Idle { visible: true }
+draws again: status
+row 35 added
+  |
+turn's end: TurnEnded, took Some(1s), cost 0.010000, sent to []
+busy: false
+ended: "done" Quiet, " 1.0 s" Quiet, " · under $0.01" Quiet
+status: "opus-5-5 high · plan · ctx 50% · $0.11", beside "ctx 50% · $0.11", None
+unseen: true
+== sent "Three tasks"
+sending:
+  | … Three tasks
+  ^ 0-16 SessionQuiet
+== 43 user
+state: Working
+row 35 changed
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+row 36 added
+  | 〉Three tasks
+  ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
+busy: true
+ended: nothing
+sending: nothing
+unseen: false
+== 44 assistant
+draws again: status
+row 37 added
+  |
+  | … @ Agent               general-purpose · One
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-48 SessionQuiet
+  fitted
+row 38 added
+  | … @ Agent               general-purpose · Two
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-48 SessionQuiet
+  fitted
+row 39 added
+  | … @ Agent               general-purpose · Three
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-50 SessionQuiet
+  fitted
+does: Agent ×3
+runs: Agent ×3
+status: "haiku-5-5 high · plan · ctx 125% · $0.11", beside "ctx 125% · $0.11", None
+== 45 system task_started
+row 37 changed
+  |
+  | … @ Agent               general-purpose · One · Starting a1
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-63 SessionQuiet
+  fitted
+== 46 system task_started
+row 38 changed
+  | … @ Agent               general-purpose · Two · Starting a2
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-63 SessionQuiet
+  fitted
+== 47 system task_started
+row 39 changed
+  | … @ Agent               general-purpose · Three · Starting a3
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-65 SessionQuiet
+  fitted
+== 48 system background_tasks_changed
+background work: true
+== 49 system task_progress
+== 50 system task_progress
+== 51 system task_progress
+== 52 system task_updated
+== 53 system task_notification
+row 38 changed
+  | … @ Agent               general-purpose · Two · It failed
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-61 SessionQuiet
+  fitted
+== 54 system task_notification
+== 55 system background_tasks_changed
+== 56 system background_tasks_changed
+background work: false
+== 57 user
+row 37 changed
+  |
+  | ▸ @ Agent               general-purpose · One
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 26-48 SessionQuiet
+  fitted
+does: Agent ×2
+runs: Agent ×2
+== 58 user
+row 38 changed
+  | ✗ @ Agent    error      general-purpose · Two
+  ^ 0-4 SessionFailed, 4-6 SessionIconAgent, 6-11 SessionTool, 15-20 SessionFailed, 26-48 SessionQuiet
+  fitted
+does: Agent
+runs: Agent
+== 59 system task_progress
+row 37 changed: the same
+== 60 result success
+state: Idle { visible: true }
+draws again: status
+row 36 changed
+  | 〉Three tasks
+  ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
+  |
+  | ▸ Worked 1.0 s · 08:00 · 3 tools (Agent 3)
+  ^ 0-46 SessionQuiet
+  fitted
+row 37 changed: nothing
+row 38 changed: nothing
+row 39 changed: nothing
+row 40 added
+  |
+turn's end: TurnEnded, took Some(1s), cost 0.010000, sent to []
+busy: false
+does: nothing
+ended: "done" Quiet, " 1.0 s" Quiet, " · under $0.01" Quiet
+runs: nothing
+status: "haiku-5-5 high · plan · ctx 125% · $0.12", beside "ctx 125% · $0.12", None
+unseen: true
+== 61 system init
+draws again: status
+commands: compact
+mode: Some("acceptEdits"), strayed: None
+status: "haiku-5-5 high · acceptEdits · ctx 125% · $0.12", beside "ctx 125% · $0.12", None
+== 62 system init
+draws again: status
+commands: model effort
+mode: None, strayed: None
+status: "haiku-5-5 high · ctx 125% · $0.12", beside "ctx 125% · $0.12", None
+== 63 system init
+draws again: status
+row 41 added
+  |   Claude Code moved this conversation to a new session id, which oso does not follow: a resume would reach the conversation before, so it does not resume.
+  ^ 0-154 SessionQuiet
+conversation: Some("11111111-1111-4111-8111-111111111111"), moved: true
+mode: Some("default"), strayed: None
+status: "haiku-5-5 high · default · ctx 125% · $0.12", beside "ctx 125% · $0.12", None
+== the buffer
+  | 〉Who answers
+  ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
+  |
+  |   Haiku does.
+  ^ 0-2 SessionQuiet
+  |
+  |   No model does.
+  ^ 0-2 SessionQuiet
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+  | 〉Another model
+  ^ 0-3 SessionPromptMark, 3-17 SessionPrompt
+  |
+  | ▸ Worked 1.0 s · 08:00 · 1 tool (Agent 1)
+  ^ 0-45 SessionQuiet
+  |
+  |   No usage.
+  ^ 0-2 SessionQuiet
+  |
+  |   Only some.
+  ^ 0-2 SessionQuiet
+  |
+  |   No counts.
+  ^ 0-2 SessionQuiet
+  |
+  | 〉Costs
+  ^ 0-3 SessionPromptMark, 3-9 SessionPrompt
+  |
+  |
+  |
+  |
+  |   08:00
+  ^ 0-8 SessionQuiet
+  |
+  | 〉Ends
+  ^ 0-3 SessionPromptMark, 3-8 SessionPrompt
+  |   ✗ interrupted
+  ^ 0-18 SessionQuiet
+  |
+  |   ✗ interrupted · 1 denied
+  ^ 0-30 SessionQuiet
+  |
+  |
+  |   ✗ error_max_turns (not_aborted) · 1 denied
+  ^ 0-48 SessionFailed
+  |
+  |
+  | 〉/model sonnet
+  ^ 0-3 SessionPromptMark, 3-17 SessionPrompt
+  |   ✗ interrupted
+  ^ 0-18 SessionQuiet
+  |
+  | 〉/effort low
+  ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
+  |   ✗ success
+  ^ 0-14 SessionFailed
+  |
+  | 〉/effort max
+  ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
+  |
+  | 〉/effort high
+  ^ 0-3 SessionPromptMark, 3-16 SessionPrompt
+  |
+  | 〉After the commands
+  ^ 0-3 SessionPromptMark, 3-22 SessionPrompt
+  |
+  | ── compacted ──
+  ^ 0-24 SessionQuiet
+  |
+  | ── compacted ──
+  ^ 0-24 SessionQuiet
+  |   1.0 s · 08:00
+  ^ 0-17 SessionQuiet
+  |
+  | 〉Three tasks
+  ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
+  |
+  | ▸ Worked 1.0 s · 08:00 · 3 tools (Agent 3)
+  ^ 0-46 SessionQuiet
+  |
+  |   Claude Code moved this conversation to a new session id, which oso does not follow: a resume would reach the conversation before, so it does not resume.
+  ^ 0-154 SessionQuiet
+== open
+row 4
+  | 〉Another model
+  ^ 0-3 SessionPromptMark, 3-17 SessionPrompt
+  |
+  | ▾ Worked 1.0 s · 08:00 · 1 tool (Agent 1)
+  ^ 0-45 SessionQuiet
+  fitted
+row 5
+  |
+  | ▾ @ Agent               general-purpose · Look
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 26-49 SessionQuiet
+  |     Looked.
+  ^ 0-11 SessionQuiet
+  fitted
+row 6
+  |
+  | │   A subagent's words.
+  ^ 0-6 SessionQuiet
+row 36
+  | 〉Three tasks
+  ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
+  |
+  | ▾ Worked 1.0 s · 08:00 · 3 tools (Agent 3)
+  ^ 0-46 SessionQuiet
+  fitted
+row 37
+  |
+  | ▾ @ Agent               general-purpose · One
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 26-48 SessionQuiet
+  |     1
+  ^ 0-5 SessionQuiet
+  fitted
+row 38
+  | ✗ @ Agent    error      general-purpose · Two
+  ^ 0-4 SessionFailed, 4-6 SessionIconAgent, 6-11 SessionTool, 15-20 SessionFailed, 26-48 SessionQuiet
+  |     No.
+  ^ 0-4 SessionQuiet, 4-7 SessionFailed
+  fitted
+row 39
+  | · @ Agent    unfinished  general-purpose · Three
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 26-50 SessionQuiet
+  fitted
+== open, in a narrow window
+row 4
+  | 〉Another model
+  ^ 0-3 SessionPromptMark, 3-17 SessionPrompt
+  |
+  | ▾ Worked 1.0 s · 08:00 · 1 tool
+  ^ 0-35 SessionQuiet
+  fitted
+row 5
+  |
+  | ▾ @ Agent  general-purpose · Look
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 13-36 SessionQuiet
+  |     Looked.
+  ^ 0-11 SessionQuiet
+  fitted
+row 36
+  | 〉Three tasks
+  ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
+  |
+  | ▾ Worked 1.0 s · 08:00 · 3 tools
+  ^ 0-36 SessionQuiet
+  fitted
+row 37
+  |
+  | ▾ @ Agent  general-purpose · One
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 13-35 SessionQuiet
+  |     1
+  ^ 0-5 SessionQuiet
+  fitted
+row 38
+  | ✗ @ Agent  error  general-purpose · Two
+  ^ 0-4 SessionFailed, 4-6 SessionIconAgent, 6-11 SessionTool, 13-18 SessionFailed, 20-42 SessionQuiet
+  |     No.
+  ^ 0-4 SessionQuiet, 4-7 SessionFailed
+  fitted
+row 39
+  | · @ Agent  unfinished  general-purpose · Three
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 24-48 SessionQuiet
+  fitted
