@@ -611,6 +611,22 @@ features beyond the browser (T11).
   the SDK's own `dart` program by absolute path, never the `flutter` or `dart` script that
   downloads it: with none there, no server starts. On Windows, which has no owners to check
   here, the link is not followed.
+- sourcekit-lsp ([ADR 0346](adr/0346-swift.md)) starts for a trusted project alone, as every server
+  does, and **trusting a Swift project runs its code**: the server builds a package in the background,
+  which runs its `Package.swift` and its plugins, and may fetch its dependencies. oso sends it
+  `bypassWorkspaceTrust = true`, so it takes these files of the project with no question of its own:
+  - `.bsp/*.json` names any program, by path, and the server runs it as this user;
+  - `.sourcekit-lsp/config.json` sets where the server builds and what flags the compiler gets, and
+    can turn off the sandbox SwiftPM runs a package's manifest and plugins in.
+
+  `buildServer.json` names a program as `.bsp/` does, and the server runs it whatever that setting
+  is. An agent that can write in a trusted project can write all of these, as it can a build script.
+  With `bypassWorkspaceTrust = false` in `[lsp.servers.sourcekit-lsp.options]` the server asks, oso
+  answers with no choice, and it passes over `.bsp/` and `.sourcekit-lsp/`. From oso's environment it gets
+  the base variables, `DEVELOPER_DIR`, `SDKROOT`, `TOOLCHAINS`, `SOURCEKIT_TOOLCHAIN_PATH` and
+  `XDG_CONFIG_HOME`. When the program found is the system's `/usr/bin/sourcekit-lsp` and the toolchain
+  it would take is not there, by metadata alone, nothing starts, as it could open an installer. An
+  Xcode project that nothing serves is told by names alone, from the file's directory up to the root.
 - `flutter daemon` ([ADR 0343](adr/0343-dart-and-flutter.md)) starts only at the person's command,
   for a trusted project, checked again just before, from the SDK found as Dart's server's is, by
   absolute path, and runs in the SDK's directory. One serves every trusted project with that SDK,

@@ -54,6 +54,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         helpers: &[],
         skips: Skips::Nothing,
         flags_from: &[],
+        xcode: false,
     }
 }
 
@@ -124,7 +125,7 @@ pub(super) fn builtin() -> Vec<Entry> {
             )
         },
         entry("texlab", &[Mode::Latex], &["texlab"]),
-        entry("sourcekit-lsp", &[Mode::Swift], &["sourcekit-lsp"]),
+        sourcekit_lsp(),
         entry("taplo", &[Mode::Toml], &["taplo", "lsp", "stdio"]),
         entry("marksman", &[Mode::Markdown], &["marksman", "server"]),
         Entry {
@@ -171,6 +172,27 @@ fn dart() -> Entry {
                 env!("CARGO_PKG_VERSION"),
             ],
         )
+    }
+}
+
+/// sourcekit-lsp for Swift (ADR 0346).
+fn sourcekit_lsp() -> Entry {
+    Entry {
+        // The toolchain and SDK the person chose, and where the server's own settings are.
+        env: [
+            "DEVELOPER_DIR",
+            "SDKROOT",
+            "TOOLCHAINS",
+            "SOURCEKIT_TOOLCHAIN_PATH",
+            "XDG_CONFIG_HOME",
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+        // It starts only for a project the person trusted, so its own question would ask the
+        // same again. As a setting, not a flag: a server that does not know the flag ends.
+        options: Some(json!({"bypassWorkspaceTrust": true})),
+        xcode: true,
+        ..entry("sourcekit-lsp", &[Mode::Swift], &["sourcekit-lsp"])
     }
 }
 

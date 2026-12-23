@@ -73,6 +73,9 @@ pub struct Entry {
     /// The files under the root it takes its compile flags from: with none there, its start
     /// says so once a project (ADR 0192, Q7).
     pub flags_from: &'static [&'static str],
+    /// Its program may be the system's shim of Xcode's, and it reads no Xcode project itself: a
+    /// start judges the one and says the other (ADR 0346). Only a built-in entry has it.
+    pub xcode: bool,
 }
 
 impl Entry {

@@ -15,6 +15,7 @@ fn plain(command: &[&str], also: AlsoIn) -> Where {
         when_there: None,
         command: command.iter().map(|word| (*word).to_owned()).collect(),
         also_in: also,
+        xcode: false,
     }
 }
 

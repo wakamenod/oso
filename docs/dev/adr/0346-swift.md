@@ -1,7 +1,7 @@
 # 0346. Swift
 
 - Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below; amended by
-  0347 (`ty` is told of file changes too). Steps 1 and 2 built (2026-12-23).
+  0347 (`ty` is told of file changes too). Steps 1 to 3 built (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -351,3 +351,27 @@ gains `amended by 0346`.
   0.12 s, against 0.03 s.
 - **For step 7,** seen on the way: a block comment before code on its line, after a statement
   (`f()` and then `/* a */ g()`), and a `;` after a function's `}`, are errors.
+
+### Step 3: the server's entry
+
+- **The entry** has the five variables and `bypassWorkspaceTrust = true` in its settings, which
+  `[lsp.servers.sourcekit-lsp.options]` can set to `false`. It has no flag. The spawn is as every
+  server's: the base variables and these, in the project's root, in a process group of its own.
+- **The shim** (`servers/find/xcode.rs`): before each start, when the program found is
+  `/usr/bin/sourcekit-lsp` on macOS, the toolchain it would take must be a directory:
+  `DEVELOPER_DIR`'s; else the one `/var/db/xcode_select_link` leads to; else, with none chosen,
+  `/Applications/Xcode.app`'s or the Command Line Tools'. If not, nothing starts, and oso says
+  `sourcekit-lsp is not installed (neither Xcode nor the Command Line Tools is there)`. A person's
+  own `command` with that path is judged the same.
+- **The Xcode project** is looked for from the file's directory up to the root, by names, and the
+  nearest is said once a project: `App.xcodeproj: sourcekit-lsp reads no Xcode project without a
+  buildServer.json`. Nothing is said when one of those directories has a `buildServer.json`, a
+  `.bsp/*.json`, a `Package.swift` or a `compile_commands.json`. The command of step 6 joins the
+  message with that step.
+- **`security.md`** says what [Safety](#safety) lists, but for what step 6's commands add.
+- **Tried in the app** with Xcode's server and a small package of two modules: a type error shows
+  within about 5 seconds of the start, `M-.` goes to the other module, and the package's
+  `.sourcekit-lsp/config.json` is taken with no question. **Unexplained**: the first of six runs, with
+  the package in the system's temporary directory, showed no diagnostics in about 50 seconds. The
+  other five were elsewhere, and had SwiftPM's home redirected too, so what made the difference is not
+  known.

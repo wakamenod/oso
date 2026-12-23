@@ -40,6 +40,12 @@ impl Near {
         }
     }
 
+    /// The file's directory, its links followed, or `root` when it has none.
+    pub(in crate::app) fn directory(&self, root: &Path) -> PathBuf {
+        let from = self.from.as_deref().and_then(real);
+        from.unwrap_or_else(|| root.to_owned())
+    }
+
     /// The main repository of the worktree at `root`, if it is trusted and records the worktree
     /// back, both read afresh.
     fn main(&self, root: &Path, home: Option<&Path>) -> Option<PathBuf> {
