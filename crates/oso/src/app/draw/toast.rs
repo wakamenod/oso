@@ -115,10 +115,10 @@ impl Toast {
         }
         // A done word shows in the header, or nowhere once its while is over (ADR 0301, as
         // amended).
-        let help = cells.edge_keys.help();
+        let besides = (cells.edge_keys.help(), cells.update.as_ref());
         let looks = cells.looks;
         if status.echo_is_done()
-            && (looks.done_over || super::tiled::says_done(editor, status, help, looks))
+            && (looks.done_over || super::tiled::says_done(editor, status, besides, looks))
         {
             return None;
         }

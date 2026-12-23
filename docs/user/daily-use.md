@@ -158,8 +158,11 @@ A dist looks once a day for a newer dist in the private repository the author pu
 
 One `dist-update-check` is enough: it says at once that it looks for a newer oso and a new CEF
 build, says when it found a newer dist and downloads and verifies it, which can take minutes, and
-ends with what came of it, the dist's answer last. Asked again meanwhile, it starts no second
-check and says that one is running. The daily look says only what it found. If it could not read
+ends with what came of it, the dist's answer last. Meanwhile the header of the window you are in
+says how far it is, also while you type: `dist-31 ━━━━━─────── 42%` as it downloads, then
+`dist-31 verifying 3/4`, and `installing 2/4` once you said `yes`. Asked again meanwhile, it starts
+no second check and says how much is downloaded. The daily look shows a download there too, with no
+message, and otherwise says only what it found. If it could not read
 the index or fetch the dist, oso looks for the dist again after three hours, quietly, while it
 runs. A dist that failed to download or to verify is tried once more, then at the next daily look.
 

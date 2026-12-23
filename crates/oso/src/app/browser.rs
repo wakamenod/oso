@@ -84,12 +84,12 @@ mod zoom_file;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use oso_browser::{Cef, Event, PageId};
+use oso_browser::{Cef, Event, PageId, update};
 use oso_core::editor::BrowserRequest;
 use oso_platform::window::Pump;
 
 use super::App;
-use super::browser_update::{BrowserInstall, BrowserUpdates, InstallEvent, Looked};
+use super::browser_update::{BrowserInstall, BrowserUpdates, InstallEvent, Looked, Mark};
 
 pub(super) use ending::CLOSE_LIMIT;
 use pages::Page;
@@ -113,8 +113,8 @@ pub enum Told {
     /// The updater looked for a new CEF build (ADR 0206, step B7), new versions of the extensions
     /// (B5) and, in a dist, a newer dist (ADR 0212).
     Update(Box<Looked>),
-    /// The updater found a newer dist, this number, and downloads it now (ADR 0212).
-    DistFound(u32),
+    /// How far the updater is with a build it fetches, or that it fetches none now (ADR 0212).
+    Progress(Option<update::Progress>),
     /// The updater's thread ended.
     UpdaterEnded,
     /// An install moved, or what the updater found asks about one (step B7b).
@@ -150,6 +150,8 @@ pub(super) struct Browser {
     pub(super) updates: Option<BrowserUpdates>,
     /// Installing a build, and asking the person first (step B7b).
     pub(super) install: BrowserInstall,
+    /// The mark that turns while an update goes on.
+    pub(super) update_mark: Mark,
     engine: Rc<RefCell<Engine>>,
     /// `C-q` came in a page: the next key goes to it as it is.
     quoted: bool,
@@ -215,6 +217,7 @@ impl Browser {
         Self {
             updates,
             install: BrowserInstall::default(),
+            update_mark: Mark::default(),
             engine: Rc::default(),
             quoted: false,
             history: history::History::start(directory.clone()),
@@ -344,7 +347,7 @@ impl App {
     pub(super) fn browser_told(&mut self, told: Told) {
         match told {
             Told::Update(looked) => self.browser_update_checked(&looked),
-            Told::DistFound(number) => self.browser_dist_found(number),
+            Told::Progress(progress) => self.browser_update_progressed(progress),
             Told::UpdaterEnded => self.browser_updater_ended(),
             Told::Install(event) => self.browser_install_event(event),
             Told::Loaded(loaded) => self.browser_loaded(*loaded),

@@ -10,7 +10,7 @@ use oso_browser::update::{AppReport, Report};
 
 use super::app::{AppChecked, Failure};
 use super::extensions::ExtensionsChecked;
-use super::{Checked, DAILY, DistRetry, Looked, RETRY, due, said, until_ended};
+use super::{Checked, DAILY, DistRetry, Looked, RETRY, Say, due, said, until_ended};
 
 fn at(hours: u64) -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000 + hours * 3600)
@@ -84,14 +84,17 @@ fn nothing_new_is_said_only_when_asked() {
     assert_eq!(
         said(&checked(true, kept)),
         [(
-            true,
+            Say::Message,
             "Browser: CEF 158.0.6+g23f1736+chromium-158.0.8127.89 is the newest build for this oso"
                 .to_owned()
         )]
     );
     assert_eq!(
         said(&checked(true, Report::default())),
-        [(true, "Browser: no CEF build serves this oso yet".to_owned())]
+        [(
+            Say::Message,
+            "Browser: no CEF build serves this oso yet".to_owned()
+        )]
     );
 }
 
@@ -109,12 +112,12 @@ fn a_self_built_cef_is_named_only_when_asked() {
         said(&checked(true, report)),
         [
             (
-                true,
+                Say::Message,
                 "Browser: CEF 160.0.3+g958fac9+chromium-160.0.8195.7 is the newest build for this oso"
                     .to_owned()
             ),
             (
-                false,
+                Say::Note,
                 format!(
                     "Browser: this oso's CEF was built by oso's maintainers, not taken from Spotify's CDN (ADR 0266); its tarball's SHA-256 is {sha}"
                 )
@@ -130,8 +133,8 @@ fn a_failure_goes_to_the_echo_area_only_when_asked() {
         result: Err("fetching failed: it took too long".to_owned()),
     };
     let text = "Browser: looking for a CEF update failed: fetching failed: it took too long";
-    assert_eq!(said(&failed(false)), [(false, text.to_owned())]);
-    assert_eq!(said(&failed(true)), [(true, text.to_owned())]);
+    assert_eq!(said(&failed(false)), [(Say::Note, text.to_owned())]);
+    assert_eq!(said(&failed(true)), [(Say::Error, text.to_owned())]);
 }
 
 #[test]
@@ -150,7 +153,7 @@ fn a_build_fetched_a_failure_and_a_build_left_behind_are_said() {
         token_days: None,
     };
     let lines = said(&checked(false, report.clone()));
-    let louds: Vec<bool> = lines.iter().map(|(loud, _)| *loud).collect();
+    let louds: Vec<bool> = lines.iter().map(|(say, _)| *say != Say::Note).collect();
     assert_eq!(louds, [false, true, true, false, false]);
     let all: Vec<&str> = lines.iter().map(|(_, text)| text.as_str()).collect();
     assert_eq!(
@@ -172,7 +175,7 @@ fn a_build_fetched_a_failure_and_a_build_left_behind_are_said() {
     assert_eq!(
         lines[3],
         (
-            true,
+            Say::Message,
             "Browser: CEF 158.0.6 has been behind for 7 days, and gets no more of Chromium's fixes; CEF 158.0.10 has them"
                 .to_owned()
         )
@@ -190,7 +193,7 @@ fn a_distribution_says_a_newer_oso_build_brings_a_newer_cef() {
     assert_eq!(
         said(&checked(false, report.clone())),
         [(
-            false,
+            Say::Note,
             "Browser: CEF 158.0.10 is newer than this oso's 158.0.6; a newer oso build brings it"
                 .to_owned()
         )]
@@ -202,7 +205,7 @@ fn a_distribution_says_a_newer_oso_build_brings_a_newer_cef() {
     assert_eq!(
         said(&checked(false, later)),
         [(
-            true,
+            Say::Message,
             "Browser: this oso's CEF 158.0.6 has been behind for 7 days, and gets no more of Chromium's fixes; a newer oso build brings CEF 158.0.10"
                 .to_owned()
         )]
@@ -221,9 +224,9 @@ fn a_self_built_build_not_fetched_an_expired_line_and_the_token_s_days_are_said(
     assert_eq!(
         said(&checked(false, report.clone())),
         [
-            (false, format!("Browser: {why}")),
+            (Say::Note, format!("Browser: {why}")),
             (
-                false,
+                Say::Note,
                 "Browser: the token for the private repository of dists expires in 3 days; make a new one (docs/user/daily-use.md)"
                     .to_owned()
             ),
@@ -232,7 +235,7 @@ fn a_self_built_build_not_fetched_an_expired_line_and_the_token_s_days_are_said(
     // Asked: in the echo area too.
     assert_eq!(
         said(&checked(true, report))[0],
-        (true, format!("Browser: {why}"))
+        (Say::Error, format!("Browser: {why}"))
     );
     let expired = |days| Report {
         kept: Some("160.0.2".to_owned()),
@@ -242,9 +245,9 @@ fn a_self_built_build_not_fetched_an_expired_line_and_the_token_s_days_are_said(
     let line = "Browser: the line for this oso's CEF 160.0.2, built by oso's maintainers, expired 6 days ago; it is kept, and a rebuild of oso from main brings its renewal";
     assert_eq!(
         said(&checked(false, expired(6))),
-        [(false, line.to_owned())]
+        [(Say::Note, line.to_owned())]
     );
-    assert!(said(&checked(false, expired(7)))[0].0);
+    assert_eq!(said(&checked(false, expired(7)))[0].0, Say::Message);
 }
 
 /// A look that found nothing new, in a dist or not.
@@ -274,13 +277,19 @@ fn looked(asked: bool, dist: bool) -> Looked {
 }
 
 /// The lines of an asked look that found nothing new in dist-8.
-fn answered() -> [(bool, String); 3] {
+fn answered() -> [(Say, String); 3] {
     [
-        "Browser: CEF 158.0.6 is the newest build for this oso",
-        "Browser: an extension's update failed: 1Password: no answer",
-        "oso: this oso, dist-8, is the newest",
+        (
+            Say::Message,
+            "Browser: CEF 158.0.6 is the newest build for this oso",
+        ),
+        (
+            Say::Error,
+            "Browser: an extension's update failed: 1Password: no answer",
+        ),
+        (Say::Message, "oso: this oso, dist-8, is the newest"),
     ]
-    .map(|line| (true, line.to_owned()))
+    .map(|(say, line)| (say, line.to_owned()))
 }
 
 #[test]
@@ -294,7 +303,10 @@ fn an_ask_during_a_dist_s_daily_look_is_answered_by_it() {
     let mut daily = looked(false, true);
     daily.answer(&asks);
     assert!(!daily.answers());
-    assert!(daily.said().iter().all(|(loud, _)| !loud), "still quiet");
+    assert!(
+        daily.said().iter().all(|(say, _)| *say == Say::Note),
+        "still quiet"
+    );
     ask.send(()).unwrap();
     daily.answer(&asks);
     assert_eq!(daily.said(), answered());

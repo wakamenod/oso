@@ -7,13 +7,13 @@
 //!   drawn as a lock where marks are images), the name and the mode, dimmed.
 //! - **Right:** the frame's marks, then groups two blanks apart, a dot between the parts of one
 //!   (ADR 0326): the state (the language server and its counts, a terminal's title or a session's
-//!   usage, what waits for the person, a Flutter app); the position and the region's size while one shows; the
+//!   usage, what waits for the person, a Flutter app, an update of oso's); the position and the region's size while one shows; the
 //!   project and the space; the encoding unless it is `UTF-8 LF`; `Def`; and a review's key for
 //!   its keys.
 //! - **Between:** a hairline, over the blanks the two groups leave.
-//! - **A narrow row** drops the encoding or a review's key, what waits, the space, the project,
-//!   the note (cut at its end first), the mode, the server's state and the app's, the region's size and the
-//!   position, in that order. The warnings, the pill's name and mark, the counts and the frame's
+//! - **A narrow row** drops an update's bar, the encoding or a review's key, what waits, the space, the project,
+//!   the note (cut at its end first), the mode, the server's state and the app's, the region's size, the
+//!   position and the update, in that order. The warnings, the pill's name and mark, the counts and the frame's
 //!   marks stay.
 //! - **A done word** (ADR 0301, as amended) shows dim in the selected window's header under
 //!   toasts, left of the right group, or in place of the project and the space where the blanks
@@ -26,22 +26,25 @@
 //!   to its wrap's mark, as the composer's float is (ADR 0327, "The text's place, as amended"):
 //!   [`over_text`].
 
-use oso_core::editor::{Editor, ServerFace, Status};
+use oso_core::editor::{Editor, Status};
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::minibuffer::{cells_of, cut_middle};
 use oso_core::window::WindowId;
 use oso_render::{Bands, Face, Layer, MarkedLines, Pane, PaneContent, PaneRows, Rules, Span};
 
-use help::help_key;
 use note::cut_note;
+use right::right_group;
+use update::UpdateShown;
 
 use super::Looks;
 use super::ids::{Part, pane_id};
-use super::modeline::{MODELINE_SPANS, flutter_face, modeline_spans};
+use super::modeline::{MODELINE_SPANS, modeline_spans};
 
 pub(super) mod done;
 mod help;
 mod note;
+mod right;
+pub(in crate::app) mod update;
 
 /// The header's text, over its pill and its hairline.
 const OVER_TILED: Layer = Layer(Layer::TILED.0 + 1);
@@ -58,22 +61,21 @@ pub(in crate::app::draw) enum StatusRow<'a> {
 }
 
 impl<'a> StatusRow<'a> {
-    /// `status`' row in a window's `regions`, with `help`, the key that lists a review's keys,
-    /// and whether a done word may show in it, `done`; `page` is the web page the window shows,
+    /// `status`' row in a window's `regions`, with what a header has besides, `keys`; `page` is the web page the window shows,
     /// if it shows one.
     pub(super) fn of(
         status: &'a Status,
-        (help, done): (Option<&'a str>, bool),
+        keys: HeaderKeys<'a>,
         page: Option<PageShown<'a>>,
         regions: &WindowRegions,
     ) -> Self {
         if has_header(regions) {
             Self::Header(match page {
-                Some(page) => page::header(status, page, regions.header.columns),
-                None => header(status, (help, done), regions.header.columns),
+                Some(page) => page::header(status, (page, keys.2), regions.header.columns),
+                None => header(status, keys, regions.header.columns),
             })
         } else {
-            Self::Modeline(modeline_spans(status))
+            Self::Modeline(modeline_spans(status, keys.2))
         }
     }
 
@@ -202,28 +204,32 @@ const PER_SEGMENT: usize = SEGMENT_SPANS + 1;
 const SEGMENT_SPANS: usize = 4;
 
 /// The right group's segments.
-const SEGMENTS: usize = 13;
+const SEGMENTS: usize = 14;
 /// Where the note is among them.
 const NOTE_AT: usize = 2;
 /// Where the error and warning counts are among them, which a window not selected keeps.
 const COUNTS_AT: usize = 1;
+/// Where an update of oso's is among them (ADR 0212).
+const UPDATE_AT: usize = 5;
 /// The group each is in (ADR 0326): the state, the position, where the window belongs, the
 /// encoding, what comes after, and a review's key.
-const GROUPS: [u8; SEGMENTS] = [0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 5];
+const GROUPS: [u8; SEGMENTS] = [0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 5];
 
 /// The ranks of the segments in the order a narrow row drops them, from the first (ADR 0300);
 /// 0 never drops.
-const ENCODING: u8 = 1;
+const BAR: u8 = 1;
+const ENCODING: u8 = 2;
 /// A review has no encoding: its key for its keys goes in the encoding's turn.
 const HELP: u8 = ENCODING;
-const WAITS: u8 = 2;
-const SPACE: u8 = 3;
-const PROJECT: u8 = 4;
-const NOTE: u8 = 5;
-const MODE: u8 = 6;
-const SERVER: u8 = 7;
-const REGION: u8 = 8;
-const POSITION: u8 = 9;
+const WAITS: u8 = 3;
+const SPACE: u8 = 4;
+const PROJECT: u8 = 5;
+const NOTE: u8 = 6;
+const MODE: u8 = 7;
+const SERVER: u8 = 8;
+const REGION: u8 = 9;
+const POSITION: u8 = 10;
+const UPDATE: u8 = 11;
 
 /// `span` again: a [`Span`] is not `Copy`.
 fn again<'a>(span: &Span<'a>) -> Span<'a> {
@@ -268,9 +274,9 @@ pub(in crate::app::draw) struct Header<'a> {
     pub(super) says_done: bool,
 }
 
-/// What a header has besides its status: the key that lists a review's keys, and whether a
-/// done word may show in it.
-pub(super) type HeaderKeys<'a> = (Option<&'a str>, bool);
+/// What a header has besides its status: the key that lists a review's keys, whether a done word
+/// may show in it, and how far an update of oso's is.
+pub(super) type HeaderKeys<'a> = (Option<&'a str>, bool, Option<&'a UpdateShown>);
 
 /// The regions of the window `id` with its header where it is drawn: over its text's columns for
 /// a transcript whose text is centred and wraps, else as they are.
@@ -296,7 +302,7 @@ fn has_header(regions: &WindowRegions) -> bool {
 /// keys, while it is selected, and the echo line's done word if `done` lets it show and the row
 /// has room for it.
 pub(super) fn header<'a>(status: &'a Status, keys: HeaderKeys<'a>, columns: usize) -> Header<'a> {
-    let (help, done) = keys;
+    let (help, done, update) = keys;
     // A window not selected has its name as quiet as the rest of its header (ADR 0326).
     let (pill_face, name_face, plain) = if status.selected {
         (Face::Modeline, Face::Modeline, Face::Text)
@@ -308,7 +314,7 @@ pub(super) fn header<'a>(status: &'a Status, keys: HeaderKeys<'a>, columns: usiz
     let mark = mark_of(marker);
     let frame = frame_marks(status);
     let frame_cells: usize = frame.iter().map(|span| cells_of(span.text)).sum();
-    let mut segments = right_group(status, help, plain);
+    let mut segments = right_group(status, (help, update), plain);
     let name = match name {
         "" => name_in_note(status, &mut segments[NOTE_AT], plain),
         name => name,
@@ -330,11 +336,12 @@ pub(super) fn header<'a>(status: &'a Status, keys: HeaderKeys<'a>, columns: usiz
         warnings + 1 + pill + 2 + frame_cells + right_cells(segments)
     };
     // Drop what does not fit, the lowest rank first.
-    for rank in ENCODING..=POSITION {
+    for rank in BAR..=UPDATE {
         if width(&segments, mode, name_cells) <= columns {
             break;
         }
         match rank {
+            BAR => update::drop_bar(&mut segments[UPDATE_AT]),
             MODE => mode = "",
             NOTE => cut_note(&mut segments, plain, |segments| {
                 columns.saturating_sub(width(segments, mode, name_cells))
@@ -495,100 +502,6 @@ fn frame_marks(status: &Status) -> [Span<'_>; 4] {
             face: Face::SessionDone,
         },
     ]
-}
-
-/// The right group's segments, in their order (ADR 0326), each in its faces and with no blank at
-/// either end: the state, the position, then where the window belongs, quiet, its project and space
-/// said once when they have one name. A window not selected keeps only its error and warning counts
-/// (ADR 0314).
-fn right_group<'a>(
-    status: &'a Status,
-    help: Option<&'a str>,
-    plain: Face,
-) -> [Segment<'a>; SEGMENTS] {
-    let none = || Span {
-        text: "",
-        face: plain,
-    };
-    let one = |text: &'a str, face, rank| Segment {
-        spans: [
-            Span {
-                text: text.trim(),
-                face,
-            },
-            none(),
-            none(),
-            none(),
-        ],
-        rank,
-    };
-    let [errors, warnings, information] = status.count_parts().map(|(text, severity)| Span {
-        text,
-        face: super::severity_face(severity).unwrap_or(plain),
-    });
-    if !status.selected {
-        return std::array::from_fn(|at| match at {
-            COUNTS_AT => trimmed([again(&errors), again(&warnings), none(), none()], 0),
-            _ => Segment {
-                spans: blank(plain),
-                rank: 0,
-            },
-        });
-    }
-    let split = status.state_split();
-    let server = match status.lsp_face {
-        ServerFace::Dim => Face::Prompt,
-        ServerFace::Plain => plain,
-        ServerFace::Warning => Face::Warning,
-    };
-    let [a, toned, c] = split.note.map(|(text, severity)| Span {
-        text,
-        face: severity.and_then(super::severity_face).unwrap_or(plain),
-    });
-    let encoding = split.encoding.trim();
-    let encoding = if encoding == DEFAULT_ENCODING {
-        ""
-    } else {
-        encoding
-    };
-    let space = if status.space.trim() == status.project.trim() {
-        ""
-    } else {
-        &status.space
-    };
-    [
-        one(&status.lsp, server, SERVER),
-        trimmed([errors, warnings, information, none()], 0),
-        trimmed([a, toned, c, none()], NOTE),
-        one(&status.waits, Face::Prompt, WAITS),
-        one(&status.flutter, flutter_face(status), SERVER),
-        one(split.before, plain, POSITION),
-        one(&status.region, plain, REGION),
-        one(&status.project, Face::Prompt, PROJECT),
-        one(status.restricted, Face::Prompt, PROJECT),
-        one(space, Face::Prompt, SPACE),
-        one(encoding, plain, ENCODING),
-        one(split.after, plain, 0),
-        help_key(help, plain),
-    ]
-}
-
-/// A segment of `spans`, with no blank before its first text nor after its last.
-fn trimmed<'a>(mut spans: [Span<'a>; SEGMENT_SPANS], rank: u8) -> Segment<'a> {
-    if let Some(first) = spans.iter_mut().find(|span| !span.text.trim().is_empty()) {
-        first.text = first.text.trim_start();
-    }
-    if let Some(last) = spans
-        .iter_mut()
-        .rev()
-        .find(|span| !span.text.trim().is_empty())
-    {
-        last.text = last.text.trim_end();
-    }
-    for span in spans.iter_mut().filter(|span| span.text.trim().is_empty()) {
-        span.text = "";
-    }
-    Segment { spans, rank }
 }
 
 mod page;

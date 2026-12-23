@@ -116,7 +116,7 @@ top rows take clicks as any other row does
 - A window that shows a page has a header as any other, selected or not, so a page is never laid
   out again at a selection (ADR 0328). `app/draw/tiled/header/page.rs` fits it: the security and
   the site in the pill, the path and the title after it, and at the right the frame's marks, how
-  far it has loaded, where the keys go, the downloads, the zoom and the space. On a narrow page the
+  far it has loaded, where the keys go, the downloads, an update of oso's, the zoom and the space. On a narrow page the
   parts give way whole, but for the path and the title, which are cut first; whether the page is
   secure never goes. The site there and in the modeline shows whole or as `…`, never in part, which
   could be another site's name (ADR 0313, "A site is never cut, as amended"). `Status` holds the
@@ -1341,13 +1341,18 @@ plan.txt        2 days ago  exit      420 B  not open         /home/me/notes/pla
     words quiet, in `Face::Prompt` (ADR 0326).
   - At the right, the frame's marks, then groups two blanks apart, ` · ` between the parts of one
     (ADR 0326): the state (the server's and its counts, a terminal's or a session's note, what
-    waits); the position and the region's size; where the window belongs, dim (the project,
+    waits, how far an update of oso's is); the position and the region's size; where the window belongs, dim (the project,
     `restricted` and the space, a project and a space of one name said once); the encoding unless
     it is `UTF-8 LF`; and `Def`. A hairline, the cards' edge face or the divider's, runs between
     the left and the right.
-  - A narrow row drops the encoding, what waits, the space, the project, the note (cut at its
-    end first), the mode, the server's state, the region's size and the position, in that
-    order, then cuts the name in its middle, keeping its extension (`minibuffer::cut_middle`).
+  - A narrow row drops an update's bar, the encoding, what waits, the space, the project, the
+    note (cut at its end first), the mode, the server's state, the region's size, the position and
+    the update, in that order, then cuts the name in its middle, keeping its extension (`minibuffer::cut_middle`).
+  - An update of oso's (ADR 0212): `dist-31 ━━━━━─────── 42%` while it downloads, and
+    `⠹ dist-31 verifying 3/4` or `installing 2/4` after, its mark turning as `*Spaces*`' does. The
+    bar's filled part and the mark are green, as what runs is (ADR 0326). The app gives it to the
+    drawing (`app/browser_update/shown.rs`), so `Status` and get-state say nothing of it. A
+    modeline ends with it, without the bar.
   - A window not selected keeps its warnings, its pill and its error and warning counts.
   - A window that shows a page has a header of its own parts and order (ADR 0328); see "Windows"
     above.

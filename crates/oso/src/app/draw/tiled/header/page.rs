@@ -19,8 +19,8 @@ use oso_render::{Face, Span};
 
 use super::{
     AT_AFTER, AT_AGENT, AT_BETWEEN, AT_DONE, AT_LEAD, AT_MARK, AT_MODE, AT_MODE_GAP, AT_NAME,
-    AT_TRAIL, AT_WARNINGS, BLANKS, CUT, GAP, HEADER_SPANS, Header, SEGMENTS, Segment, blank,
-    frame_marks, place, right_cells,
+    AT_TRAIL, AT_WARNINGS, BLANKS, CUT, GAP, HEADER_SPANS, Header, SEGMENTS, Segment, UPDATE_AT,
+    UpdateShown, blank, frame_marks, place, right_cells, update,
 };
 
 /// The web page a window shows, beside what its status says.
@@ -59,9 +59,9 @@ const LEAST_CUT: usize = 6;
 const LOADING: usize = 0;
 const KEYS: usize = 1;
 const DOWNLOADS: usize = 2;
-const ZOOM: usize = 5;
-const SPACE: usize = 9;
-const AFTER: usize = 11;
+const ZOOM: usize = 6;
+const SPACE: usize = 10;
+const AFTER: usize = 12;
 
 /// What is left of an agent's question that waits as its mark gives way, lit and dark, as wide.
 const ASKS: [(&str, &str); 2] = [
@@ -72,11 +72,15 @@ const ASKS: [(&str, &str); 2] = [
 /// What gives way, the first to go first (ADR 0328).
 #[derive(Clone, Copy, Debug)]
 enum Step {
+    /// An update's bar, whose percent stays.
+    Bar,
     Space,
     Path,
     Title,
     Percent,
     Zoom,
+    /// An update of oso's, before the site, which matters more.
+    Update,
     /// The whole site, which leaves `…`.
     Site,
     Downloads,
@@ -99,12 +103,14 @@ enum Step {
     Recording,
 }
 
-const ORDER: [Step; 19] = [
+const ORDER: [Step; 21] = [
+    Step::Bar,
     Step::Space,
     Step::Path,
     Step::Title,
     Step::Percent,
     Step::Zoom,
+    Step::Update,
     Step::Site,
     Step::Downloads,
     Step::Loading,
@@ -230,6 +236,8 @@ impl Row<'_> {
             Step::Title => self.title = self.cut_by(self.title.0, columns),
             Step::Percent => self.segments[DOWNLOADS].spans[1].text = "",
             Step::Zoom => self.drop_segment(ZOOM),
+            Step::Bar => update::drop_bar(&mut self.segments[UPDATE_AT]),
+            Step::Update => self.drop_segment(UPDATE_AT),
             Step::Site if self.site.is_empty() => {}
             Step::Site => self.site = CUT,
             Step::Downloads => self.drop_segment(DOWNLOADS),
@@ -271,8 +279,13 @@ fn word<'a>(text: &'a str, face: Face) -> Segment<'a> {
 }
 
 /// The right group of a selected page: `tail`, what ends its page line, oso's words all, so that
-/// how each is written tells what it is, then the space and `Def`.
-fn right_group<'a>(status: &'a Status, tail: &'a str) -> [Segment<'a>; SEGMENTS] {
+/// how each is written tells what it is, then `shown`, an update of oso's, the space and
+/// `Def`.
+fn right_group<'a>(
+    status: &'a Status,
+    tail: &'a str,
+    shown: Option<&'a UpdateShown>,
+) -> [Segment<'a>; SEGMENTS] {
     let mut segments = std::array::from_fn(|_| word("", Face::Text));
     if !status.selected {
         return segments;
@@ -294,6 +307,7 @@ fn right_group<'a>(status: &'a Status, tail: &'a str) -> [Segment<'a>; SEGMENTS]
             segments[at].spans[1].text = &piece[blank..];
         }
     }
+    segments[UPDATE_AT] = update::segment(shown, Face::Text);
     segments[SPACE] = word(&status.space, Face::Prompt);
     // A page has no encoding for `Def` to come after, nor a note: it is where a note would be.
     segments[AFTER] = word(status.state_split().note[0].0, Face::Text);
@@ -314,8 +328,12 @@ fn marks(status: &Status, sessions: SessionMarks) -> [Span<'_>; 4] {
     marks
 }
 
-/// The header of the window of `status`, which shows `page`, in a row of `columns` cells.
-pub(super) fn header<'a>(status: &'a Status, page: PageShown<'a>, columns: usize) -> Header<'a> {
+/// The header of the window of `status`, which shows `page`, with an `update` of oso's, in a row of `columns` cells.
+pub(super) fn header<'a>(
+    status: &'a Status,
+    (page, update): (PageShown<'a>, Option<&'a UpdateShown>),
+    columns: usize,
+) -> Header<'a> {
     let [words, site, path, title, tail] = status.page_parts().map(|(text, _)| text);
     let mut whose = "";
     let mut secure = "";
@@ -337,7 +355,7 @@ pub(super) fn header<'a>(status: &'a Status, page: PageShown<'a>, columns: usize
         path: (path, ""),
         title: (title, ""),
         marks: marks(status, page.sessions),
-        segments: right_group(status, tail),
+        segments: right_group(status, tail, update),
     };
     if path.is_empty() {
         row.close_up();

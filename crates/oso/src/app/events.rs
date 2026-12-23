@@ -325,6 +325,8 @@ impl App {
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.browser_install_due();
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.update_mark_due();
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.page_shots_due();
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.page_calls_due();
@@ -513,6 +515,8 @@ impl App {
             self.browser_start_deadline(),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
             self.browser_install_deadline(),
+            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+            self.update_mark_deadline(),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
             self.page_shots_deadline(),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]

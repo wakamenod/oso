@@ -1,6 +1,7 @@
 # 0328. A web page's window has a header row
 
 - Status: Accepted (the author, 2026-12-20, from pictures of a draft): every choice as recommended
+- Amended: 2026-12-23, "An update's progress"
 - Date: 2026-12-20
 
 ## Context
@@ -165,3 +166,10 @@ trust change, and the agent channel says what it said.
   turned one down as a dependency.
 - **Less dim, not none:** the pale text of a page is at its floor already.
 - **The header's full look while a prompt is open:** a page would be the one window that keeps it.
+
+## An update's progress, as amended
+
+2026-12-23, with [ADR 0314](0314-what-the-pane-header-shows-beyond-0300.md), "An update's progress,
+as amended": the header of a selected page says how far an update of oso's is, after the downloads.
+In a narrow row its bar goes first of all, before the space, and the rest of it after the zoom,
+before the site, which matters more.

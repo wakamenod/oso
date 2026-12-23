@@ -57,7 +57,8 @@ pub(in crate::app) use modeline::{statuses_into, tiled_status};
 pub(super) use behind::Behind;
 use composer::{layers_of, panel_pane};
 pub(super) use header::done::{may_show as header_may_say_done, says_done};
-use header::{PageShown, StatusRow};
+pub(in crate::app) use header::update::UpdateShown;
+use header::{HeaderKeys, PageShown, StatusRow};
 pub(super) use ids::{Part, pane_id};
 use labels::{label_runs, labels_of};
 use modeline::{modeline_content, modeline_face, status_of};
@@ -211,13 +212,12 @@ pub(super) struct Room {
 }
 
 /// The spans of every window's modeline and gutter, and the fills behind its text, in
-/// `room`'s allocations. A window with no status has `empty`'s modeline; a review's header, the
-/// key `help`; the selected window's header, the echo line's done word where `done` lets it
-/// show.
+/// `room`'s allocations. A window with no status has `empty`'s modeline; a header has what
+/// `keys` gives it besides its status.
 pub(super) fn spans_of<'a>(
     editor: &'a Editor,
     windows: &[(WindowId, WindowRegions)],
-    (statuses, help, done): (&'a [(WindowId, Status)], Option<&'a str>, bool),
+    (statuses, keys): (&'a [(WindowId, Status)], HeaderKeys<'a>),
     cells: &'a [WindowCells],
     empty: &'a Status,
     room: &mut Room,
@@ -227,7 +227,7 @@ pub(super) fn spans_of<'a>(
         let status = status_of(statuses, (index, *id), empty);
         StatusRow::of(
             status,
-            (help, done),
+            keys,
             PageShown::in_window(editor, *id),
             &header::over_text(editor, *id, regions),
         )

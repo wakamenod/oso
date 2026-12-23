@@ -21,6 +21,7 @@ use crate::commands::browser::INSTALL_ANSWER;
 mod offer;
 mod swap;
 
+use super::shown::Staging;
 use offer::{Asked, Offer, named_installed};
 
 /// How long the person must have typed nothing before the question opens on its own.
@@ -85,8 +86,8 @@ pub(in crate::app) struct BrowserInstall {
     /// This oso is a distribution, updated as a whole app: no CEF build is installed by itself
     /// (ADR 0205).
     whole_app: bool,
-    /// What is being staged, for the person, and the step it reached.
-    staging: Option<(String, Option<Step>)>,
+    /// What is being staged, and the step it reached.
+    pub(super) staging: Option<Staging>,
     /// This process's executable as read at start, before any swap, for the loader's
     /// [`update::startup`].
     own: Option<Identity>,
@@ -162,24 +163,19 @@ impl App {
             }
             Event::Confirmed(result) => self.install_confirmed(result),
             Event::Step(step) => {
-                if let Some((named, at)) = &mut self.browser.install.staging {
-                    *at = Some(step);
+                if let Some(staging) = &mut self.browser.install.staging {
+                    staging.step = Some(step);
+                    let (named, prefix) = (&staging.named, staging.prefix);
                     self.editor
-                        .echo(format!("Browser: installing {named}: {step}…"));
+                        .echo(format!("{prefix}: installing {named}: {step}…"));
                 }
             }
             Event::Staged(result) => {
-                let (named, step) = self
-                    .browser
-                    .install
-                    .staging
-                    .take()
-                    .unwrap_or_else(|| ("the update".to_owned(), None));
-                let prefix = if named.starts_with("oso ") {
-                    "oso"
-                } else {
-                    "Browser"
-                };
+                let staging = self.browser.install.staging.take();
+                let (named, prefix, step) = staging.map_or_else(
+                    || ("the update".to_owned(), "Browser", None),
+                    |staging| (staging.named, staging.prefix, staging.step),
+                );
                 match result {
                     Ok(()) => {
                         self.browser.install.offered = None;
@@ -407,7 +403,7 @@ impl App {
                     "Browser: CEF {version} waits, but oso does not ask about it now: {why}"
                 );
                 if std::mem::take(&mut install.asked) {
-                    self.editor.message(said);
+                    self.editor.error(said);
                 } else {
                     self.editor.note(said);
                 }
@@ -509,7 +505,7 @@ impl App {
                 .message("Browser: this oso is not an installed oso.app; nothing is installed");
             return;
         };
-        let (named, prefix) = (waiting.named(), waiting.prefix());
+        let staging = waiting.staging();
         let waker = self.waker.clone();
         let started = std::thread::Builder::new()
             .name("oso-browser-install".into())
@@ -528,9 +524,10 @@ impl App {
             });
         match started {
             Ok(_) => {
+                let (prefix, named) = (staging.prefix, &staging.named);
                 self.editor
                     .message(format!("{prefix}: installing {named}…"));
-                self.browser.install.staging = Some((named, None));
+                self.browser.install.staging = Some(staging);
             }
             Err(e) => self
                 .editor
