@@ -6,14 +6,14 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::sessions::driver::claude::wire::card::Asked;
+use crate::sessions::driver::event::ask::Choices;
 use crate::sessions::native::render::Rendered;
 use crate::sessions::native::request::body::Hidden;
 use crate::sessions::native::request::body::MAX_LINES;
 
 /// A question of `options`, labels with no description.
-pub(crate) fn asked(question: &str, options: &[&str], multi: bool) -> Asked {
-    Asked {
+pub(crate) fn asked(question: &str, options: &[&str], multi: bool) -> Choices {
+    Choices {
         question: question.to_owned(),
         header: String::new(),
         options: (options.iter())
@@ -36,7 +36,7 @@ fn input(questions: &[(&str, &[&str])]) -> Value {
     json!({ "questions": questions })
 }
 
-fn read_of(input: &Value) -> Result<Vec<Asked>, Unasked> {
+fn read_of(input: &Value) -> Result<Vec<Choices>, Unasked> {
     read(Some(input)).map(|(picks, _)| picks.asked().to_vec())
 }
 
@@ -54,7 +54,7 @@ fn a_question_is_read_whole() {
         "multiSelect": true,
     }]});
     let asked = read_of(&input).unwrap();
-    let wanted = Asked {
+    let wanted = Choices {
         question: "Which?\nReally, which one".to_owned(),
         header: "Scope of it all, as long as Claude wants".to_owned(),
         options: vec![

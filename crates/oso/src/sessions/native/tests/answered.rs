@@ -10,8 +10,8 @@ use oso_core::minibuffer::cells_of;
 use super::super::render::{Face, render};
 use super::super::rows::{Answered, Kind, RowChange, Rows};
 use super::{call, read, shown};
-use crate::sessions::driver::claude::wire::card::{MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS};
 use crate::sessions::driver::claude::wire::tools::MAX_INPUT;
+use crate::sessions::driver::event::ask::{MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS};
 
 /// A call the space's orchestrator allowed says who on its row (ADR 0186), as it runs and once
 /// its result came, but not once it failed; one it denied says who too.

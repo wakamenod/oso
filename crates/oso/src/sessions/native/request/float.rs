@@ -31,7 +31,7 @@ use oso_core::minibuffer::cells_of;
 use super::body::{BASE, joins};
 use super::picks::{Picks, Spot};
 use super::title::cut;
-use crate::sessions::driver::claude::wire::card::Asked;
+use crate::sessions::driver::event::ask::Choices;
 use crate::sessions::native::render::{Face, Rendered};
 
 /// What stands before the row the mark is on, in oso's face.
@@ -438,7 +438,7 @@ const NAME_CELLS: usize = 32;
 
 /// How oso's words name `asked`, as the prompt for its own words does: its header, else the first
 /// line of its text, escaped and cut to [`NAME_CELLS`] cells.
-pub fn named(asked: &Asked) -> String {
+pub fn named(asked: &Choices) -> String {
     let text = match asked.header.trim().is_empty() {
         true => &asked.question,
         false => &asked.header,

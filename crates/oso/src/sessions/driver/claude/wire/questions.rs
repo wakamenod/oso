@@ -8,40 +8,22 @@
 //!   text, as the CLI looks an answer up by it, two options of the same label, as the answer is
 //!   the label, and a label that holds `, ` of a question that takes several, as the CLI joins
 //!   those taken by it.
+//! - A question is its answer's key, which the CLI looks up whole: one over [`MAX_ASKED`] bytes
+//!   cannot be asked, nor the call it is in (ADR 0180).
 
 use serde_json::Value;
 
-use super::card::{Asked, MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS};
-
-/// Why questions are denied unasked.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Unasked {
-    /// Its input is over what a request carries, or there is none.
-    Large,
-    /// Its input is not as the tool's.
-    Unread,
-    /// Two of its questions, or of a question's options, read the same.
-    Alike,
-    /// A question that takes several has a label that holds `, `, by which the CLI joins those
-    /// taken: one taken could read as several.
-    Joined,
-    /// It asks this many questions.
-    Questions(usize),
-    /// A question offers this many options.
-    Options(usize),
-    /// A question's text is over [`MAX_ASKED`].
-    Long,
-    /// A question's block would be over the lines a block shows.
-    Tall,
-}
+use crate::sessions::driver::event::ask::{
+    Choices, MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS, Unasked,
+};
 
 /// The questions of an `AskUserQuestion`'s `input`, whole, or why they are not asked.
-pub fn questions(input: &Value) -> Result<Vec<Asked>, Unasked> {
+pub fn questions(input: &Value) -> Result<Vec<Choices>, Unasked> {
     let listed = (input.get("questions").and_then(Value::as_array)).ok_or(Unasked::Unread)?;
     if listed.len() > MAX_QUESTIONS {
         return Err(Unasked::Questions(listed.len()));
     }
-    let mut asked: Vec<Asked> = Vec::with_capacity(listed.len());
+    let mut asked: Vec<Choices> = Vec::with_capacity(listed.len());
     for question in listed {
         let one = one(question)?;
         // Its answer is looked up by its text.
@@ -57,7 +39,7 @@ pub fn questions(input: &Value) -> Result<Vec<Asked>, Unasked> {
 }
 
 /// One question as the tool has it, whole: a text and options, each with a label, none the same.
-fn one(question: &Value) -> Result<Asked, Unasked> {
+fn one(question: &Value) -> Result<Choices, Unasked> {
     let text = |value: &Value, key: &str, needed: bool| match value.get(key) {
         Some(Value::String(text)) => Ok(text.clone()),
         None if !needed => Ok(String::new()),
@@ -93,7 +75,7 @@ fn one(question: &Value) -> Result<Asked, Unasked> {
     if asked.trim().is_empty() || options.is_empty() {
         return Err(Unasked::Unread);
     }
-    Ok(Asked {
+    Ok(Choices {
         question: asked,
         header: text(question, "header", false)?,
         options,

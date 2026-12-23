@@ -1,15 +1,18 @@
 //! The events every driver gives of its session, named for what the rows and the state need and
 //! not for a backend's lines (ADR 0341, section 2): today an agent's message, whole or as it
-//! streams, with its text and thinking.
+//! streams, with its text and thinking, and what it asks the person.
 //!
-//! Must not depend on: JSON, a backend's lines, threads or the UI; plain types.
+//! Must not depend on: JSON, but for the one value `ask` says it hands back; a backend's lines,
+//! threads or the UI; plain types.
 //!
 //! - One line that holds a message is one [`Message`], whatever it holds: the message's id, its
 //!   line's id and its blocks stay together, in their order (ADR 0341, "As built, step 2b").
 //! - A driver whose backend numbers no blocks numbers them itself, as its reader may keep state.
-//! - `call` holds what a tool call and its result say, `images` the pictures messages bring.
+//! - `call` holds what a tool call and its result say, `ask` what the person is asked, `images` the
+//!   pictures messages bring.
 //! - Until ADR 0341's step 2e a message holds its model and tokens.
 
+pub mod ask;
 pub mod call;
 pub mod images;
 

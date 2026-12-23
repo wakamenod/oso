@@ -10,13 +10,16 @@
 //! - Every id, name and call id is printable ASCII within its bound, as the bridge's
 //!   `permission` takes them ([`permission::parse`]). The input is kept whole, as an `allow`
 //!   gives it back, and shown only when it is at most [`permission::MAX_INPUT`] bytes as JSON.
+//! - Anything but `false` or nothing in `requires_user_interaction` leaves the answer to the person
+//!   alone.
 //! - An answer names only the id the CLI gave, and never carries `toolUseID`: the CLI runs an
 //!   unresolved call again for an answer no request waits for that names one (its "orphaned
 //!   permission" path, read in CLI 2.1.332).
 
 use serde_json::{Map, Value};
 
-use crate::channel::protocol::permission::{self, Call};
+use crate::channel::protocol::permission;
+use crate::sessions::driver::event::ask::Asked;
 
 /// The longest request id taken, in bytes: the CLI's are UUIDs.
 pub const MAX_REQUEST_ID: usize = 128;
@@ -38,23 +41,6 @@ pub enum Request {
     /// A request of another subtype, cut to [`super::MAX_NAME`]: refused at once, as oso
     /// registers no hook, SDK server or dialog.
     Unsupported { request_id: String, subtype: String },
-}
-
-/// A `can_use_tool`: the call that would run, and what the CLI says of who may answer.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Asked {
-    pub request_id: String,
-    /// The tool, the call's id, and its input when it is at most [`permission::MAX_INPUT`]
-    /// bytes as JSON: what the person is asked about.
-    pub call: Call,
-    /// The input whole, which an `allow` gives back.
-    pub input: Value,
-    /// `requires_user_interaction`: only the person answers it, never a stand-in. Anything but
-    /// `false` or nothing sets it.
-    pub person_only: bool,
-    /// Whether the auto mode's classifier handed the call to the person
-    /// (`decision_reason_type` `classifier`).
-    pub classifier: bool,
 }
 
 impl Asked {

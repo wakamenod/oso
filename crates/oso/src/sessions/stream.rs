@@ -54,9 +54,9 @@ use oso_platform::process::{Child, Signal};
 use serde_json::Value;
 
 use super::driver::claude::wire::control::{self, INITIALIZE, Request};
-use super::driver::claude::wire::permission;
 use super::driver::claude::wire::remote::{Asked, Enable};
 use super::driver::claude::wire::{self, Event};
+use super::driver::event::ask;
 use super::native::asks::Made;
 use super::native::side;
 pub use kept::Kept;
@@ -115,7 +115,7 @@ pub enum Out {
 /// A call's request of the CLI's, and what it shows, made as it was read.
 #[derive(Debug)]
 pub struct Requested {
-    pub asked: permission::Asked,
+    pub asked: ask::Asked,
     pub made: Made,
     /// The id of the process that asked, which its answer goes to.
     pub pid: u32,
@@ -123,7 +123,7 @@ pub struct Requested {
 
 impl Requested {
     /// `asked` of process `pid`, with its block or blocks made.
-    fn of(asked: permission::Asked, pid: u32) -> Self {
+    fn of(asked: ask::Asked, pid: u32) -> Self {
         let made = Made::of(&asked.call.tool_name, asked.call.input.as_ref());
         Self { asked, made, pid }
     }

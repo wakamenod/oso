@@ -1,0 +1,106 @@
+//! What a session's agent asks the person before it goes on (ADR 0341): a call that waits for their
+//! word, with what of it is shown, and questions to answer.
+//!
+//! Must not depend on: a backend's lines, threads or the UI; plain types.
+//!
+//! - All of it but the ids is the agent's text, untrusted.
+//! - [`Asked`] keeps the call's input as its backend wrote it, as an allow gives it back whole. It is
+//!   the one JSON among the events. What is common hands it back with the person's answer, shows or
+//!   lists it, and decides nothing by what it holds, but in two checks: `native::stand_in`
+//!   judges by its fields what a space's orchestrator may allow (ADR 0186), and the app compares it
+//!   with the call its session's stream shows.
+
+use serde_json::Value;
+
+use crate::channel::protocol::permission::Call;
+
+/// The most questions one call asks: Claude's tool takes 1 to 4.
+pub const MAX_QUESTIONS: usize = 4;
+/// The most options a question offers: Claude's tool takes 2 to 4, and its choices number 1 to 9.
+pub const MAX_OPTIONS: usize = 9;
+/// The most of a question's text, in bytes.
+pub const MAX_ASKED: usize = 8 << 10;
+/// The most of a plan kept, in bytes.
+pub const MAX_PLAN: usize = 64 << 10;
+
+/// A request about a call: the call that would run, and what the backend says of who may answer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Asked {
+    /// The backend's id of it, which its answer names.
+    pub request_id: String,
+    /// The tool, the call's id, and its input when it is at most
+    /// [`MAX_INPUT`](crate::channel::protocol::permission::MAX_INPUT) bytes as JSON: what the person
+    /// is asked about.
+    pub call: Call,
+    /// The input whole, which an `allow` gives back.
+    pub input: Value,
+    /// Only the person answers it, never a stand-in.
+    pub person_only: bool,
+    /// Whether the auto mode's classifier handed the call to the person.
+    pub classifier: bool,
+}
+
+/// One question and the options it offers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choices {
+    /// The question, whose text is also its answer's key.
+    pub question: String,
+    /// Its short label, if any.
+    pub header: String,
+    /// Each option's label and description.
+    pub options: Vec<(String, String)>,
+    /// It takes several options.
+    pub multi: bool,
+}
+
+/// Why questions are denied unasked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unasked {
+    /// Its input is over what a request carries, or there is none.
+    Large,
+    /// Its input is not as the tool's.
+    Unread,
+    /// Two of its questions, or of a question's options, read the same.
+    Alike,
+    /// A question that takes several has a label that holds `, `, by which the CLI joins those
+    /// taken: one taken could read as several.
+    Joined,
+    /// It asks this many questions.
+    Questions(usize),
+    /// A question offers this many options.
+    Options(usize),
+    /// A question's text is over [`MAX_ASKED`].
+    Long,
+    /// A question's block would be over the lines a block shows.
+    Tall,
+}
+
+/// A part of what a call asks for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Part {
+    /// What a shell runs.
+    Command(String),
+    /// The file it changes.
+    File(String),
+    /// Which of how many changes the parts after it are of, from 1.
+    Nth(usize, usize),
+    /// A text put in place of another.
+    Change { old: String, new: String },
+    /// A text written as a file's whole.
+    Written(String),
+    /// Why it runs, as the agent says.
+    Why(String),
+    /// Any other field: its name, and its value.
+    Field(String, Shown),
+    /// The parts after it are the call's again, after its changes'.
+    Call,
+}
+
+/// A field's value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Shown {
+    /// A text, as it is: one that could be read as another value is JSON.
+    Text(String),
+    /// Any other, as JSON, in one line or more.
+    Json(String),
+}

@@ -337,14 +337,14 @@ mod tests {
     use std::time::Instant;
 
     use super::{Ask, IN_FLOAT, elsewhere};
-    use crate::sessions::native::asks::Asked;
+    use crate::sessions::native::asks::Form;
     use crate::sessions::native::asks::tests::ask;
     use crate::sessions::native::card::{Card, Question};
     use crate::sessions::native::request::picks::Picks;
     use crate::sessions::native::request::questions::{Asking, tests::asked};
     use crate::sessions::native::request::{Block, Request};
 
-    fn shows(what: Asked) -> Ask {
+    fn shows(what: Form) -> Ask {
         let mut ask = ask(1, 7, "t1", Instant::now());
         ask.asked = Some(what);
         ask.shown = Some(Instant::now());
@@ -355,7 +355,7 @@ mod tests {
     /// nothing, the echo area says so.
     #[test]
     fn the_composer_answers_a_call_and_a_plan() {
-        let call = shows(Asked::Request(Box::new(Request::new(Block::call(
+        let call = shows(Form::Request(Box::new(Request::new(Block::call(
             "Bash",
             None,
             Instant::now(),
@@ -363,12 +363,12 @@ mod tests {
         assert_eq!(elsewhere(Some(&call), false), None);
         // Unread, its line alone asks.
         assert!(elsewhere(Some(&call), true).is_some_and(|said| said.contains("C-c C-j")));
-        let plan = shows(Asked::Card(Question::new(Card::Plan {
+        let plan = shows(Form::Card(Question::new(Card::Plan {
             plan: String::new(),
             cut: false,
         })));
         let which = vec![asked("Which?", &["a"], false)];
-        let questions = shows(Asked::Questions(Box::new(Asking::new(
+        let questions = shows(Form::Questions(Box::new(Asking::new(
             Picks::new(which.clone()),
             Block::questions(&which).unwrap(),
         ))));

@@ -16,8 +16,8 @@ use std::path::Path;
 use oso_core::buffer::Buffer;
 
 use super::{Kind, MAX_GROUP, Open, Row, RowChange, Rows, Task, Tool, ToolInput, ToolState};
-use crate::sessions::driver::claude::wire::card::{MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS};
 use crate::sessions::driver::claude::wire::tools::MAX_INPUT;
+use crate::sessions::driver::event::ask::{MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS};
 use crate::sessions::driver::event::call::{self, Called};
 use crate::sessions::driver::event::images::Images;
 use crate::sessions::native::capped;
