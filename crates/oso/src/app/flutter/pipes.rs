@@ -1,6 +1,6 @@
 //! What Flutter's tool writes, read on threads of its own (ADR 0343, Safety): a stream in pieces, a
-//! bounded number of them waiting; and for the daemon, the start of its errors, to say why it
-//! ended.
+//! bounded number of them waiting; for a run, word that all the tool wrote was read, once it has
+//! ended (`drain`); and for the daemon, the start of its errors, to say why it ended.
 //!
 //! Must not depend on: what a piece holds, or the editor.
 
@@ -12,6 +12,9 @@ use std::thread::{self, JoinHandle};
 use oso_platform::process::Child;
 
 use crate::git::printable;
+pub(super) use drain::{Drain, Ender, Pipe};
+
+mod drain;
 
 /// The most pieces of output read and not yet taken.
 const PIECES: usize = 16;
@@ -39,10 +42,32 @@ impl Stream {
     ) -> io::Result<Self> {
         let (pass, room) = mpsc::sync_channel(PIECES);
         thread::Builder::new().name(name.into()).spawn(move || {
-            read_pieces(from, &pass, send);
+            read_pieces(from, &pass, send, |_, _| {});
             closed();
         })?;
         Ok(Self { room })
+    }
+
+    /// As [`Stream::read`], for a tool whose end is told with the [`Ender`]: `drained` is called
+    /// once, after every piece the tool wrote was sent, though what it left behind still holds
+    /// the pipe.
+    pub(super) fn read_past_end(
+        name: &str,
+        from: impl Pipe,
+        send: impl Fn(Vec<u8>) -> bool + Send + 'static,
+        drained: impl FnOnce() + Send + 'static,
+        closed: impl FnOnce() + Send + 'static,
+    ) -> io::Result<(Self, Ender)> {
+        let (pass, room) = mpsc::sync_channel(PIECES);
+        let (mut drain, ender) = Drain::new(drained)?;
+        thread::Builder::new().name(name.into()).spawn(move || {
+            read_pieces(from, &pass, send, |from, read| {
+                drain.before_read(from, read)
+            });
+            drain.tell();
+            closed();
+        })?;
+        Ok((Self { room }, ender))
     }
 
     /// A piece was handled: another may come.
@@ -104,10 +129,18 @@ impl Pipes {
 }
 
 /// Hands `send` what `from` gives, a piece at a time, each once there is room for it, until it
-/// ends or nothing takes it.
-fn read_pieces(mut from: impl Read, room: &SyncSender<()>, send: impl Fn(Vec<u8>) -> bool) {
+/// ends or nothing takes it. `before` each read is given `from` and how much the last one gave,
+/// which was sent.
+fn read_pieces<R: Read>(
+    mut from: R,
+    room: &SyncSender<()>,
+    send: impl Fn(Vec<u8>) -> bool,
+    mut before: impl FnMut(&R, usize),
+) {
     let mut piece = vec![0; PIECE];
+    let mut last = 0;
     loop {
+        before(&from, std::mem::take(&mut last));
         let read = match from.read(&mut piece) {
             Ok(0) => return,
             Ok(read) => read,
@@ -117,6 +150,7 @@ fn read_pieces(mut from: impl Read, room: &SyncSender<()>, send: impl Fn(Vec<u8>
         if room.send(()).is_err() || !send(piece[..read].to_vec()) {
             return;
         }
+        last = read;
     }
 }
 

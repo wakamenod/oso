@@ -694,8 +694,8 @@ and errors (7c), arguments and what agents read (7d), the menu and `pub get` (7e
     closed and `SIGTERM` sent at once, then `SIGKILL` after 5 s. At oso's exit all are asked to stop
     and their input closed, are waited for at most 300 ms together, and then get `SIGTERM`, and no
     `SIGKILL`. `C-x k` on the log asks, then ends the run; so does untrusting the project, without
-    a question. When the tool ends and something it started holds its output, that is read for
-    200 ms more.
+    a question. When the tool ends, all it wrote is read, however busy the computer is. What
+    something it started, which holds its output, still writes is read for 200 ms.
   - **`flutter-run` while the app runs** only says so and names what ends it (the author,
     2026-12-23).
   - **The log** is cleaned as `M-&`'s output is: controls and bidi characters are taken out. A

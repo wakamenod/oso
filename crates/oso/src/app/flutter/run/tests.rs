@@ -14,14 +14,15 @@ use super::super::near::Near;
 use super::*;
 use crate::git::TrustedRoot;
 
-/// How long a test waits for what must come.
-const WAIT: Duration = Duration::from_secs(20);
+/// How long a test waits for what must come: long, as a busy computer can take half a minute.
+const WAIT: Duration = Duration::from_secs(150);
 /// A grace no test waits out: a signal after it would fail the test by its wait.
 const NEVER: Times = Times {
     grace: Duration::from_secs(600),
 };
+/// A grace a test waits out, in which a script on a busy computer can still answer a signal.
 const SHORT: Times = Times {
-    grace: Duration::from_millis(100),
+    grace: Duration::from_secs(1),
 };
 
 /// Notes how it was started, and in which directory.
