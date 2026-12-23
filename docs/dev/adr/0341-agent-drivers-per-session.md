@@ -1,7 +1,7 @@
 # 0341. Agent drivers: a backend chosen per native session
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
-  run the same day. Built so far: steps 1a, 2a, 2b, 2c and 5a.
+  run the same day. Built so far: steps 1a, 2a, 2b, 2c, 2d and 5a.
 - Date: 2026-12-22
 
 ## Context
@@ -489,6 +489,29 @@ takes no type from a driver any more.
 - **`channel` is a name's claim,** as any server can be called `oso`. Nothing reads it yet, and
   nothing is allowed by it.
 - **Requests go by names** until step 2d, and the orchestrator's rules as said above.
+
+## As built, step 2d (2026-12-23)
+
+What the agent asks the person is of common types, in `sessions/driver/event/ask.rs`.
+
+- **One event, `Asked`** (the author, 2026-12-23). Section 2's `Question` and `PlanReady` are not
+  events of their own: a request is about a call, questions or a plan (`About`), as Claude asks all
+  three with one line and one answer path serves them.
+- **The driver says once what a request is about,** as it reads the line: a call's kind and the parts
+  its block shows, the questions or why they are not asked, or the plan. The request's block, its
+  card, its session's state and oso's words read that.
+- **Questions and plans are the person's by their kind,** which is one name of Claude's each, and may
+  be asked though Claude Code marks them as needing the person.
+- **The orchestrator's rules stay on exact names.** Kinds are no words of `[spaces]
+  orchestrator-answers` yet; they come in a change of their own, or with opencode (the author,
+  2026-12-23). The rules also judge by the name themselves that questions and plans are the person's,
+  and that a name starting with `mcp__` is never allowed. Nothing is allowed by a kind.
+- **The name is still read** where a request must be its call's, for the names a title says well
+  enough, for what an `allow` carries, and in the agent log.
+- **The input stays JSON,** as an `allow` gives it back whole. What is common hands it back, shows or
+  lists it, and decides nothing by it, but in two checks: the orchestrator's rules, which look for
+  secrets, paths and denied commands in it, and the comparison of a request with its call. They read
+  Claude's fields. Moving them into the driver is a later step of its own.
 
 ## Changes to accepted ADRs
 

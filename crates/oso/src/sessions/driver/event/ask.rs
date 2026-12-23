@@ -43,6 +43,15 @@ pub struct Asked {
     pub classifier: bool,
 }
 
+impl Asked {
+    /// Whether oso has no place to ask it in, and denies it unasked (ADR 0195, Q5 (a)): a request to
+    /// run a call that the backend marks as needing the person, and that the classifier did not hand
+    /// over. An `allow` would answer what oso never showed.
+    pub fn unaskable(&self) -> bool {
+        self.person_only && !self.classifier && matches!(self.about, About::Call { .. })
+    }
+}
+
 /// What a request asks the person.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum About {
