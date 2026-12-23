@@ -578,6 +578,14 @@ mod tests {
     use std::io;
     use std::path::{Path, PathBuf};
 
+    /// A shell function: whether the shell holds the descriptor `$1`. On macOS a `stat` of
+    /// `/dev/fd/N` can fail with `EBADF` for an open N while other processes look up `/dev/fd`,
+    /// so a "no" is checked with a `dup`, which does not go through `/dev/fd`: to two numbers,
+    /// as a copy of a number to itself proves nothing.
+    #[cfg(unix)]
+    pub(super) const HOLDS: &str = "holds() { test -e /dev/fd/$1 || \
+         ([ $1 -lt 3 ] || exec 2>/dev/null; exec 8<&$1 9<&$1); }";
+
     /// A fresh directory for one test, with no links in its path.
     fn scratch_dir(name: &str) -> PathBuf {
         let name = format!("oso-process-test-{}-{name}", std::process::id());

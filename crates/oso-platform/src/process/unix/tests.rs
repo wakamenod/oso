@@ -11,6 +11,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::time::{Duration, Instant};
 
 use crate::process::pty::{self, Size};
+use crate::process::tests::HOLDS;
 use crate::process::{Child, Executable, PassedFd, Sink, Source, Spawn, spawn};
 
 const SIZE: Size = Size {
@@ -94,11 +95,11 @@ fn leaky() -> OwnedFd {
 }
 
 /// A script that lists which of the descriptors 0 to 63, and `extra`, it holds, to `out`
-/// (`>&3`, or nothing for its standard output). `test` runs in the shell, which opens nothing
-/// for it; the shell's own copy for a redirection lives only while what is redirected runs.
+/// (`>&3`, or nothing for its standard output). [`HOLDS`] opens nothing in the shell itself;
+/// the shell's own copy for a redirection lives only while what is redirected runs.
 fn list_open(extra: i32, out: &str) -> String {
     format!(
-        "for fd in $(seq 0 63) {extra}; do test -e /dev/fd/$fd && printf '%s ' $fd {out}; done; \
+        "{HOLDS}; for fd in $(seq 0 63) {extra}; do holds $fd && printf '%s ' $fd {out}; done; \
          echo {out}"
     )
 }
@@ -368,7 +369,12 @@ fn a_low_descriptor_passed_is_not_overwritten_by_a_stream_set_up_before_it() {
     // This process's standard error, at 2, passed while the child's standard error is a pipe:
     // were it placed after the pipe's `dup2` to 2, the child's 3 would be the pipe too.
     let sh = sh();
-    let script = "if [ /dev/fd/3 -ef /dev/fd/2 ]; then echo same; else echo apart; fi";
+    // `-ef` says no as well when it cannot look at one of them (see `HOLDS`), so it asks often.
+    let script = format!(
+        "{HOLDS}; holds 2 && holds 3 || echo missing; said=apart; \
+         for i in 1 2 3 4 5 6 7 8 9 10; do [ /dev/fd/3 -ef /dev/fd/2 ] && said=same; done; \
+         echo $said"
+    );
     let args = ["-c".into(), script.into()];
     let stderr = io::stderr();
     let child = spawn(&Spawn {
