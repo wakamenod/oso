@@ -1,7 +1,7 @@
 //! What a session's agent asks the person before it goes on (ADR 0341): a call that waits for their
 //! word, with what of it is shown, and questions to answer.
 //!
-//! Must not depend on: a backend's lines, threads or the UI; plain types.
+//! Must not depend on: a backend's lines, threads or the UI; plain types, and how that input is shown.
 //!
 //! - All of it but the ids is the agent's text, untrusted.
 //! - [`Asked`] keeps the call's input as its backend wrote it, as an allow gives it back whole. It is
@@ -149,4 +149,43 @@ pub enum Shown {
     Text(String),
     /// Any other, as JSON, in one line or more.
     Json(String),
+}
+
+/// A call's input `value` as indented JSON, cut to at most `max` bytes at a character, for the
+/// person to read whole (ADR 0165, step 2), and whether it was cut.
+pub fn pretty(value: &Value, max: usize) -> (String, bool) {
+    json(value, max, true)
+}
+
+/// `value` as JSON, indented if `indented`, cut to at most `max` bytes at a character, and whether
+/// it was cut.
+pub(in crate::sessions::driver) fn json(
+    value: &Value,
+    max: usize,
+    indented: bool,
+) -> (String, bool) {
+    struct Kept(Vec<u8>, usize);
+    impl std::io::Write for Kept {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            let room = self.1 - self.0.len();
+            self.0.extend_from_slice(&bytes[..bytes.len().min(room)]);
+            if bytes.len() > room {
+                return Err(std::io::ErrorKind::FileTooLarge.into());
+            }
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut kept = Kept(Vec::new(), max);
+    let written = if indented {
+        serde_json::to_writer_pretty(&mut kept, value)
+    } else {
+        serde_json::to_writer(&mut kept, value)
+    };
+    let valid = std::str::from_utf8(&kept.0).map_or_else(|error| error.valid_up_to(), str::len);
+    let text = String::from_utf8_lossy(&kept.0[..valid]).into_owned();
+    (text, written.is_err())
 }

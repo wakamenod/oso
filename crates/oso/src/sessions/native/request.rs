@@ -129,18 +129,6 @@ impl Block {
         }
     }
 
-    /// The block of a call of `tool` with `input`, as Claude's driver reads them.
-    #[cfg(test)]
-    pub fn call(tool: &str, input: Option<&Value>, deadline: Instant) -> Self {
-        use crate::sessions::driver::claude::wire::request::about;
-        use crate::sessions::driver::event::ask::About;
-
-        let About::Call { kind, parts } = about(tool, input) else {
-            panic!("{tool} is no call's");
-        };
-        Self::of_call(tool, kind, parts.as_deref(), deadline)
-    }
-
     /// The block of a call's questions, `asked` (ADR 0310, as amended): its title alone, as their text
     /// is in their float; `None` if they are over [`body::MAX_LINES`], as questions are shown whole or
     /// not asked.
@@ -193,5 +181,19 @@ impl Block {
             Kind::Questions(0 | 1) => Cow::Borrowed("asks"),
             Kind::Questions(asked) => Cow::Owned(format!("asks {asked} questions")),
         }
+    }
+}
+
+#[cfg(test)]
+impl Block {
+    /// The block of a call of `tool` with `input`, as Claude's driver reads them.
+    pub fn call(tool: &str, input: Option<&Value>, deadline: Instant) -> Self {
+        use crate::sessions::driver::claude::wire::request::about;
+        use crate::sessions::driver::event::ask::About;
+
+        let About::Call { kind, parts } = about(tool, input) else {
+            panic!("{tool} is no call's");
+        };
+        Self::of_call(tool, kind, parts.as_deref(), deadline)
     }
 }

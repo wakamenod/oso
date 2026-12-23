@@ -19,7 +19,7 @@ use crate::channel::protocol::mode::PermissionMode;
 /// The most native sessions a state resumes.
 pub const MAX_NATIVE_RESUMES: usize = 64;
 
-/// The longest model a state carries, as a session's choice keeps it (`wire::MAX_NAME`).
+/// The longest model a state carries, as a session's choice keeps it (`event::MAX_NAME`).
 const MAX_MODEL: usize = 256;
 
 /// The longest effort level a state carries: `--effort`'s are shorter.

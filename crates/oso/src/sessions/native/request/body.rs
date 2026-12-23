@@ -23,8 +23,8 @@ use std::time::Instant;
 use oso_core::display_map::text_clusters;
 
 use crate::review::diff::hunks;
-use crate::sessions::driver::claude::wire::tools::MAX_INPUT;
 use crate::sessions::driver::event::ask::{Choices, Part, Shown};
+use crate::sessions::driver::event::call::MAX_INPUT;
 use crate::sessions::native::render::{Face, Rendered};
 
 /// The most lines a block shows under its title, but for the one that says how many it does not.

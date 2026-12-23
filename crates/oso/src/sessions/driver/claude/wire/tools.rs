@@ -13,12 +13,11 @@
 use serde_json::Value;
 
 use super::{MAX_NAME, capped};
+use crate::sessions::driver::event::ask::{json, pretty};
 use crate::sessions::driver::event::call::{
-    Called, Kind, MAX_DETAIL, MAX_FIELD, MAX_PATH, MAX_SENT, Sent, Server, TodoCall, ToolInput,
+    Called, Kind, MAX_DETAIL, MAX_FIELD, MAX_INPUT, MAX_PATH, MAX_SENT, Sent, Server, TodoCall,
+    ToolInput,
 };
-
-/// The longest input kept whole, as JSON, in bytes.
-pub const MAX_INPUT: usize = 64 << 10;
 
 /// Call `id` of the tool `name`: its kind, and the MCP server's tool it is, if it is one's.
 pub fn called(id: String, name: String) -> Called {
@@ -181,48 +180,13 @@ pub(super) fn fits(value: &Value, max: usize) -> bool {
     serde_json::to_writer(Counter(max), value).is_ok()
 }
 
-/// A call's input `value` as indented JSON, cut to at most `max` bytes at a character, for the
-/// person to read whole (ADR 0165, step 2), and whether it was cut.
-pub fn pretty(value: &Value, max: usize) -> (String, bool) {
-    written(value, max, true)
-}
-
 /// `value` as indented JSON, if that takes at most `max` bytes.
 pub(super) fn indented(value: &Value, max: usize) -> Option<String> {
-    let (text, cut) = written(value, max, true);
+    let (text, cut) = pretty(value, max);
     (!cut).then_some(text)
 }
 
 /// `value` as JSON, cut to at most `max` bytes at a character, never written whole.
 fn json_cut(value: &Value, max: usize) -> String {
-    written(value, max, false).0
-}
-
-/// `value` as JSON, indented if `indented`, cut to at most `max` bytes at a character, and whether
-/// it was cut.
-fn written(value: &Value, max: usize, indented: bool) -> (String, bool) {
-    struct Kept(Vec<u8>, usize);
-    impl std::io::Write for Kept {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            let room = self.1 - self.0.len();
-            self.0.extend_from_slice(&bytes[..bytes.len().min(room)]);
-            if bytes.len() > room {
-                return Err(std::io::ErrorKind::FileTooLarge.into());
-            }
-            Ok(bytes.len())
-        }
-
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let mut kept = Kept(Vec::new(), max);
-    let written = if indented {
-        serde_json::to_writer_pretty(&mut kept, value)
-    } else {
-        serde_json::to_writer(&mut kept, value)
-    };
-    let valid = std::str::from_utf8(&kept.0).map_or_else(|error| error.valid_up_to(), str::len);
-    let text = String::from_utf8_lossy(&kept.0[..valid]).into_owned();
-    (text, written.is_err())
+    json(value, max, false).0
 }

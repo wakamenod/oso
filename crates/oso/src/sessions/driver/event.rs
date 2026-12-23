@@ -32,6 +32,8 @@ use turn::{Compacted, Status, TurnEnded};
 
 /// The most of a message's text, a thinking block's or a tool result's kept, in bytes.
 pub const MAX_TEXT: usize = 1 << 20;
+/// The most of a name, an id, a model or a reason kept, in bytes.
+pub const MAX_NAME: usize = 256;
 
 /// What one line of a session's stream says.
 #[derive(Clone, Debug, PartialEq)]
