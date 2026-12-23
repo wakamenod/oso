@@ -16,10 +16,11 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use super::driver::claude::wire::control::{Request, request};
+use super::driver::claude::wire::control::request;
 use super::driver::claude::wire::usage_report::Report;
 use super::driver::claude::wire::{Own, parse};
 use super::driver::event::Event;
+use super::driver::request::Request;
 use super::oneshot::{self, Oneshot, Running, USAGE_PROBE};
 
 /// How long the answer may take: the run is killed past it.

@@ -15,7 +15,7 @@
 use std::time::Instant;
 
 use crate::app::App;
-use crate::sessions::driver::claude::wire::control::Request;
+use crate::sessions::driver::request::Request;
 use crate::sessions::native::interrupt::{NotBegun, Then};
 use crate::sessions::worker::SessionKey;
 

@@ -30,7 +30,8 @@ use crate::app::App;
 use crate::carry::native_carried::NativeCarried;
 use crate::carry::natives::NativeResume;
 use crate::carry::{Passed, Reply};
-use crate::sessions::driver::claude::wire::{self, remote::RemoteId};
+use crate::sessions::driver::Driver;
+use crate::sessions::driver::claude::wire::remote::RemoteId;
 use crate::sessions::driver::event::Event;
 use crate::sessions::hosted::Run;
 use crate::sessions::native::choice::Choice;
@@ -46,6 +47,9 @@ use crate::sessions::worker::SessionKey;
 /// The note a session carried over a restart shows, after its earlier turns: with its pipes,
 /// or attached from its host (ADR 0312, step 5).
 pub(super) const CARRIED: &str = "Carried over oso-restart.";
+
+/// What a session carried runs on: the state does not say, as every one runs `claude`.
+const DRIVER: Driver = Driver::Claude;
 
 /// A native session the state carries running, with the CLI's own lines it carries.
 #[derive(Debug)]
@@ -358,7 +362,7 @@ impl App {
             native.remote_control = super::remote::RemoteControl::default();
         }
         let events = (lines.iter().flatten())
-            .map(|line| wire::parse(line.as_bytes()))
+            .map(|line| DRIVER.parse(line.as_bytes()))
             .collect();
         self.native_events(key, events);
         let buffer = self
@@ -407,7 +411,7 @@ impl App {
         };
         let mut todo_changed = false;
         for line in todo.into_iter().flat_map(str::lines) {
-            todo_changed |= native.todo.list.apply(&wire::parse(line.as_bytes()));
+            todo_changed |= native.todo.list.apply(&DRIVER.parse(line.as_bytes()));
         }
         let changes: Vec<_> = (sent.iter())
             .filter_map(|text| native.rows.sent(text))
@@ -442,7 +446,7 @@ impl App {
                 }
                 // Each card that was open shows again, made as a live one is (ADR 0195).
                 let asked = (under_way.asks.iter())
-                    .filter_map(|line| pid.and_then(|pid| stream::asked(line.as_bytes(), pid)));
+                    .filter_map(|line| stream::asked(DRIVER, line.as_bytes(), pid?));
                 for requested in asked.collect::<Vec<_>>() {
                     self.native_asked(key, requested);
                 }
@@ -578,7 +582,7 @@ fn adopt(
     rest: Vec<u8>,
     deliver: stream::Deliver,
 ) -> Result<Stream, String> {
-    Stream::adopt(process, pipes, rest, deliver).map_err(|e| e.to_string())
+    Stream::adopt(DRIVER, process, pipes, rest, deliver).map_err(|e| e.to_string())
 }
 
 #[cfg(not(unix))]

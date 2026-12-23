@@ -5,7 +5,7 @@
 //!
 //! - Only `initialize`, `interrupt` (step 2c), `get_usage` (part 3a, and ADR 0208 with or
 //!   without `skip_behaviors`),
-//!   `set_permission_mode` (part 3b, with one of [`PermissionMode`]'s) and `remote_control`
+//!   `set_permission_mode` (part 3b, with one of `PermissionMode`'s) and `remote_control`
 //!   (ADR 0181, at the person's command alone) are written, and `side_question` with its cancel
 //!   (ADR 0239, whose lines are `side`'s), each with an id of oso's, `oso-N`: an answer whose id
 //!   is not one of these is no answer of oso's.
@@ -29,30 +29,7 @@ use super::slash::{SlashCommand, commands};
 use super::status_line::{Model, Usage, models, usage};
 use super::usage_report::{Report, report};
 use super::{string, whole};
-use crate::channel::protocol::mode::PermissionMode;
-
-/// A request oso writes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Request {
-    /// Written first, as the process starts.
-    Initialize,
-    /// Ends the turn under way, keeping the process.
-    Interrupt,
-    /// Asks what the session cost and how much of the rate limits is used (part 3a).
-    GetUsage,
-    /// Asks the same for `*usage*` (ADR 0208), with the breakdown of what spends the limits
-    /// when `breakdown`: working it out costs the CLI a read of a week's transcripts.
-    UsageReport { breakdown: bool },
-    /// Puts the session in this permission mode (part 3b).
-    SetPermissionMode(PermissionMode),
-    /// Remote Control (ADR 0181): [`request`] writes only that it is turned off, before its
-    /// process is ended; [`enable`] alone turns it on.
-    RemoteControl,
-    /// A question asked beside the conversation (ADR 0239): [`side::request`] writes it with
-    /// its question and the exchanges before it; [`request`] writes one that asks nothing,
-    /// which oso never sends.
-    SideQuestion,
-}
+use crate::sessions::driver::request::Request;
 
 /// What a `control_response` says of a request.
 #[derive(Debug, Clone, Default, PartialEq)]

@@ -37,12 +37,12 @@ use std::time::{Duration, Instant};
 use super::control::Control;
 use crate::git::printable;
 use crate::sessions::driver::claude::wire::Own;
-use crate::sessions::driver::claude::wire::control::Request;
 use crate::sessions::driver::claude::wire::remote::{
     Asked, Connection, ConnectionState, Enabled, Lifecycle, Origin, RemoteId, Stage,
 };
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::incoming::Came;
+use crate::sessions::driver::request::Request;
 
 pub mod off;
 pub mod refusal;

@@ -6,6 +6,8 @@
 //!
 //! - A path that goes through a module `claude`, by any prefix, in a group or under another name,
 //!   names it. No other module of the tree is called so.
+//! - `sessions/driver.rs` may: it is the one door to the drivers, and says which of them a session
+//!   runs on (step 3).
 //! - The driver's own files may, and so may tests, which make lines for its reader to read: files
 //!   under a `tests` directory or whose name ends in `tests.rs`, and test items.
 //! - A type that comes on through a file that may name it is not seen: a method's result, or a
@@ -16,13 +18,14 @@ use crate::parallel;
 
 /// The driver's own files.
 const DRIVER: &str = "crates/oso/src/sessions/driver/claude";
+/// The door to every driver.
+const DOOR: &str = "crates/oso/src/sessions/driver.rs";
 
 /// The files that may still name it, in order. It may only shrink: a file that no longer names it
 /// must go, and adding one needs the author's word and an ADR.
 const ALLOWED: &[&str] = &[
     "crates/oso/src/app/sessions/hosting/native/adopt.rs",
     "crates/oso/src/app/sessions/hosting/native/control.rs",
-    "crates/oso/src/app/sessions/hosting/native/interrupting.rs",
     "crates/oso/src/app/sessions/hosting/native/mode.rs",
     "crates/oso/src/app/sessions/hosting/native/permissions.rs",
     "crates/oso/src/app/sessions/hosting/native/permissions/orchestrator.rs",
@@ -37,7 +40,6 @@ const ALLOWED: &[&str] = &[
     "crates/oso/src/sessions/driver/event.rs",
     "crates/oso/src/sessions/native/choice.rs",
     "crates/oso/src/sessions/native/control.rs",
-    "crates/oso/src/sessions/native/interrupt.rs",
     "crates/oso/src/sessions/native/mode.rs",
     "crates/oso/src/sessions/native/past.rs",
     "crates/oso/src/sessions/native/remote.rs",
@@ -45,15 +47,9 @@ const ALLOWED: &[&str] = &[
     "crates/oso/src/sessions/native/side.rs",
     "crates/oso/src/sessions/native/slash.rs",
     "crates/oso/src/sessions/native/status.rs",
-    "crates/oso/src/sessions/native/usage.rs",
     "crates/oso/src/sessions/past.rs",
     "crates/oso/src/sessions/start/connect.rs",
     "crates/oso/src/sessions/stream.rs",
-    "crates/oso/src/sessions/stream/host.rs",
-    "crates/oso/src/sessions/stream/host/replay.rs",
-    "crates/oso/src/sessions/stream/kept.rs",
-    "crates/oso/src/sessions/stream/read.rs",
-    "crates/oso/src/sessions/stream/write.rs",
     "crates/oso/src/sessions/usage_probe.rs",
     "crates/oso/src/sessions/usage_view.rs",
 ];
@@ -97,9 +93,10 @@ pub fn problems(files: &[(String, String)]) -> Vec<String> {
     found(files, ALLOWED)
 }
 
-/// Whether `at` may name the driver unlisted: its own file, or a test's.
+/// Whether `at` may name the driver unlisted: the door, its own file, or a test's.
 fn may(at: &str) -> bool {
-    at == format!("{DRIVER}.rs")
+    at == DOOR
+        || at == format!("{DRIVER}.rs")
         || at.starts_with(&format!("{DRIVER}/"))
         || at.ends_with("tests.rs")
         || at
@@ -167,6 +164,7 @@ mod tests {
     fn the_driver_tests_and_other_words_may() {
         let named = "use crate::sessions::driver::claude::wire::parse;";
         for at in [
+            "crates/oso/src/sessions/driver.rs",
             "crates/oso/src/sessions/driver/claude.rs",
             "crates/oso/src/sessions/driver/claude/wire.rs",
             "crates/oso/src/sessions/native/tests.rs",

@@ -1874,7 +1874,8 @@ Full details are in [`security.md`](security.md).
     `sessions::driver::claude::wire::permission` reads a `can_use_tool` and a `control_cancel_request`
     and writes the answer, which never names `toolUseID`; `sessions/stream/read.rs`'s reader makes
     a call's block as it reads it, and `write.rs`'s writer keeps a place for answers beside the messages and
-    makes their lines, by the driver, of the common `event::ask::Reply` (ADR 0341, step 3); the answer's
+    makes their lines of the common `event::ask::Reply`. A stream holds the `sessions::driver::Driver` that
+    makes and reads every line of its session, but for a side question's (ADR 0341, step 3); the answer's
     body is `channel::protocol::permission::result`'s. The queue
     of requests is `sessions::native::asks`, each with oso's `RequestId` and the CLI's id, which
     it answers once, never after a cancel; which a space's

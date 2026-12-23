@@ -14,6 +14,7 @@ use std::time::{Duration, Instant, SystemTime};
 use oso_platform::process::{self, Carried, Executable, Sink, Source, Spawn};
 
 use super::super::{MAX_MESSAGE, Out, Pipes, Stream};
+use crate::sessions::driver::Driver;
 
 /// How long a test waits for what must come.
 const WAIT: Duration = Duration::from_secs(5);
@@ -122,7 +123,7 @@ fn gone() -> Carried {
 #[test]
 fn a_pause_comes_after_every_event_before_it_and_a_resume_loses_nothing() {
     let (deliver, got) = delivered();
-    let stream = Stream::run(cat(), None, deliver).unwrap();
+    let stream = Stream::run(Driver::Claude, cat(), None, deliver).unwrap();
     stream.send("alpha").unwrap();
     // `initialize`, then the message, echoed.
     let before = events_until(&got, |texts| says(texts, "alpha") == 1);
@@ -142,7 +143,7 @@ fn a_pause_comes_after_every_event_before_it_and_a_resume_loses_nothing() {
 fn a_pause_part_way_through_a_line_hands_on_the_part_and_a_resume_reads_it_whole() {
     let (deliver, got) = delivered();
     let (pipes, mut cli) = pipes();
-    let stream = Stream::adopt(gone(), pipes, Vec::new(), deliver).unwrap();
+    let stream = Stream::adopt(Driver::Claude, gone(), pipes, Vec::new(), deliver).unwrap();
     let line = br#"{"type":"system","subtype":"status","said":"whole"}"#;
     let (part, end) = line.split_at(20);
     cli.stdout.write_all(part).unwrap();
@@ -166,7 +167,7 @@ fn a_pause_part_way_through_a_line_hands_on_the_part_and_a_resume_reads_it_whole
 fn the_writer_writes_what_waits_before_the_readers_stop() {
     let (deliver, got) = delivered();
     let (pipes, mut cli) = pipes();
-    let stream = Stream::adopt(gone(), pipes, Vec::new(), deliver).unwrap();
+    let stream = Stream::adopt(Driver::Claude, gone(), pipes, Vec::new(), deliver).unwrap();
     // More than a pipe holds: the writer waits for the CLI to read.
     let message = "x".repeat(MAX_MESSAGE / 2);
     for _ in 0..8 {
@@ -197,7 +198,7 @@ fn the_writer_writes_what_waits_before_the_readers_stop() {
 fn the_pipes_are_copied_once_and_only_while_paused() {
     let (deliver, got) = delivered();
     let (pipes, cli) = pipes();
-    let stream = Stream::adopt(gone(), pipes, Vec::new(), deliver).unwrap();
+    let stream = Stream::adopt(Driver::Claude, gone(), pipes, Vec::new(), deliver).unwrap();
     assert!(stream.take_pipes().is_none(), "not while it runs");
     stream.pause().unwrap();
     paused(&got);
@@ -229,7 +230,7 @@ fn a_stream_adopted_from_a_paused_one_reads_its_rest_and_writes_to_the_same_proc
     let (deliver, old_got) = delivered();
     let child = cat();
     let pid = child.id();
-    let old = Stream::run(child, None, deliver).unwrap();
+    let old = Stream::run(Driver::Claude, child, None, deliver).unwrap();
     old.send("alpha").unwrap();
     events_until(&old_got, |texts| says(texts, "alpha") == 1);
     old.pause().unwrap();
@@ -237,7 +238,14 @@ fn a_stream_adopted_from_a_paused_one_reads_its_rest_and_writes_to_the_same_proc
     let pipes = old.take_pipes().unwrap();
     let started = process::start_time(pid).unwrap().unwrap();
     let (deliver, got) = delivered();
-    let new = Stream::adopt(Carried::new(pid, started), pipes, rest, deliver).unwrap();
+    let new = Stream::adopt(
+        Driver::Claude,
+        Carried::new(pid, started),
+        pipes,
+        rest,
+        deliver,
+    )
+    .unwrap();
     assert_eq!(new.pid(), Some(pid));
     new.send("bravo").unwrap();
     let read = events_until(&got, |texts| says(texts, "bravo") == 1);
@@ -261,7 +269,7 @@ fn a_stream_adopted_from_a_paused_one_reads_its_rest_and_writes_to_the_same_proc
 #[test]
 fn a_stop_during_a_pause_ends_the_stream() {
     let (deliver, got) = delivered();
-    let stream = Stream::run(cat(), None, deliver).unwrap();
+    let stream = Stream::run(Driver::Claude, cat(), None, deliver).unwrap();
     events_until(&got, |texts| says(texts, "initialize") == 1);
     stream.pause().unwrap();
     paused(&got);
@@ -275,6 +283,6 @@ fn only_pipes_are_adopted() {
     let (deliver, _got) = delivered();
     let (mut pipes, _cli) = pipes();
     pipes.stderr = File::open("/dev/null").unwrap();
-    let refused = Stream::adopt(gone(), pipes, Vec::new(), deliver).unwrap_err();
+    let refused = Stream::adopt(Driver::Claude, gone(), pipes, Vec::new(), deliver).unwrap_err();
     assert_eq!(refused.kind(), std::io::ErrorKind::InvalidInput);
 }

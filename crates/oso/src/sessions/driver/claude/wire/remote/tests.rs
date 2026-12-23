@@ -4,10 +4,11 @@
 //! Must not depend on: the app or a process.
 
 use super::{Asked, ConnectionState, Enable, Enabled, Origin, Stage};
-use crate::sessions::driver::claude::wire::control::{self, Request};
+use crate::sessions::driver::claude::wire::control;
 use crate::sessions::driver::claude::wire::{MAX_NAME, Own, parse};
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::incoming::Came;
+use crate::sessions::driver::request::Request;
 
 const RECORDED: &str = include_str!("../../../../native/fixtures/2.1.330/remote.jsonl");
 const UUID: &str = "00000000-0000-4000-8000-00000000000a";

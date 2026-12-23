@@ -23,10 +23,11 @@ use oso_core::buffer::BufferId;
 
 use super::{Native, NativeSessions};
 use crate::app::App;
-use crate::sessions::driver::claude::wire::control::{Answer, Request};
+use crate::sessions::driver::claude::wire::control::Answer;
 use crate::sessions::driver::claude::wire::status_line::Usage;
 use crate::sessions::driver::claude::wire::usage_report::Report;
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::request::Request;
 use crate::sessions::native::doing::word::Word;
 use crate::sessions::native::footer::Footer;
 use crate::sessions::native::status::{StatusLine, Tone};

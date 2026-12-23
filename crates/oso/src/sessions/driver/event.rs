@@ -30,6 +30,9 @@ use incoming::Incoming;
 use session::{Child, Ready};
 use turn::{Compacted, Status, TurnEnded};
 
+/// The longest line read of an agent's, in bytes (ADR 0165, "Code"): as much as a session's host passes
+/// on (ADR 0312).
+pub const MAX_LINE: usize = 16 << 20;
 /// The most of a message's text, a thinking block's or a tool result's kept, in bytes.
 pub const MAX_TEXT: usize = 1 << 20;
 /// The most of a name, an id, a model or a reason kept, in bytes.

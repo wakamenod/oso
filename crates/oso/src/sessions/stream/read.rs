@@ -25,9 +25,9 @@ use super::kept::Kept;
 use super::pause::Pausing;
 use super::process::Process;
 use super::{MAX_ERR, Requested};
-use crate::sessions::driver::claude::wire::{self, MAX_LINE};
-use crate::sessions::driver::event::Event;
+use crate::sessions::driver::Driver;
 use crate::sessions::driver::event::ask::Request;
+use crate::sessions::driver::event::{Event, MAX_LINE};
 
 /// How much is read from standard output at a time, at most.
 const CHUNK: usize = 64 << 10;
@@ -189,12 +189,12 @@ impl Pending {
     }
 }
 
-/// What the reader hands on of `next`, read from process `pid`, noting in `kept` what it keeps.
-fn of(next: Next, pid: u32, kept: &mut Kept) -> Option<Item> {
+/// What the reader hands on of `next`, read by `driver` from process `pid`, noting in `kept` what it keeps.
+fn of(driver: Driver, next: Next, pid: u32, kept: &mut Kept) -> Option<Item> {
     match next {
         Next::Line(line) => {
-            let event = wire::parse(&line);
-            kept.note(&line, &event, None);
+            let event = driver.parse(&line);
+            kept.note(driver, &line, &event, None);
             Some(item(event, pid))
         }
         Next::Long(bytes) => Some(Item::Event(Event::Unreadable { bytes })),
@@ -205,6 +205,7 @@ fn of(next: Next, pid: u32, kept: &mut Kept) -> Option<Item> {
 /// Reads lines from `stdout`, after `rest`, until it ends, stopping between lines for a pause;
 /// then, once the process ended, says how it ended (see [`Process::ended`]).
 pub(super) fn read(
+    driver: Driver,
     stdout: &mut Waiting,
     rest: Vec<u8>,
     queue: &SyncSender<Item>,
@@ -232,7 +233,9 @@ pub(super) fn read(
                 false => Ok(None),
             }) {
                 Ok(Some(0)) => {
-                    if let Some(item) = (pending.last()).and_then(|last| of(last, pid, &mut kept)) {
+                    if let Some(item) =
+                        (pending.last()).and_then(|last| of(driver, last, pid, &mut kept))
+                    {
                         let _ = queue.send(item);
                     }
                     break;
@@ -242,7 +245,7 @@ pub(super) fn read(
                 Err(_) => break,
             }
         }
-        if of(next, pid, &mut kept).is_some_and(|item| queue.send(item).is_err()) {
+        if of(driver, next, pid, &mut kept).is_some_and(|item| queue.send(item).is_err()) {
             break;
         }
     }

@@ -10,6 +10,7 @@ use oso_core::buffer::BufferId;
 use oso_platform::process::{self, Sink, Source, Spawn};
 use oso_term::Terminal;
 
+use super::super::driver::Driver;
 use super::super::launch::{self, Launch};
 use super::super::past;
 use super::super::stream::{Out, Stream};
@@ -86,7 +87,7 @@ fn start_native(
             if let Some(ask) = &given.past {
                 out(Out::Past(Box::new(past::read(ask, directory))));
             }
-            let stream = Stream::through(connected, brief.as_deref(), out)?;
+            let stream = Stream::through(Driver::Claude, connected, brief.as_deref(), out)?;
             return Ok((given.buffer, Started::Native(stream)));
         }
         None => out,
@@ -112,7 +113,7 @@ fn start_native(
     if let Some(ask) = &given.past {
         out(Out::Past(Box::new(past::read(ask, directory))));
     }
-    let stream = Stream::run(child, brief.as_deref(), out)?;
+    let stream = Stream::run(Driver::Claude, child, brief.as_deref(), out)?;
     Ok((given.buffer, Started::Native(stream)))
 }
 

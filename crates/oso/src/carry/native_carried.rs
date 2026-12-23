@@ -33,7 +33,7 @@ pub const MAX_ASKS: usize = 16;
 /// (`stream::MAX_WAITING`).
 pub const MAX_SENT: usize = 16;
 
-/// The longest line of the CLI's that goes, as its stream reads them (`wire::MAX_LINE`).
+/// The longest line of the CLI's that goes, as its stream reads them (`event::MAX_LINE`).
 pub const MAX_CLI_LINE: usize = 16 << 20;
 
 /// The longest text sent that goes (`stream::MAX_MESSAGE`).

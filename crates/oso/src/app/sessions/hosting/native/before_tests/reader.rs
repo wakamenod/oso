@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::super::permissions::Asking;
 use crate::channel::protocol::permission::Call;
+use crate::sessions::driver::Driver;
 use crate::sessions::driver::claude::wire::transcript::{Said, said, written};
 use crate::sessions::driver::claude::wire::{card, parse};
 pub(super) use crate::sessions::driver::event::Event;
@@ -29,7 +30,7 @@ pub(super) enum Line {
 }
 
 pub(super) fn read(line: &str) -> Line {
-    match asked(line.as_bytes(), PID) {
+    match asked(Driver::Claude, line.as_bytes(), PID) {
         Some(requested) => Line::Asked(Box::new(requested)),
         None => Line::Events(vec![parse(line.as_bytes())]),
     }
