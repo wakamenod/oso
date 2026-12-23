@@ -94,8 +94,10 @@ often, so it must rebuild within 2 s.
   release builds, as it does `fake-typewhisper` (`tests/fake_typewhisper/`), the loopback
   TypeWhisper dictation's flows run against (ADR 0175), `fake-enghi` (`tests/fake_enghi/`),
   which checks `Host` and `Content-Type` as enghi does and a change's version (ADR 0191), `fake-je`
-  (`tests/fake_je/`), the `je` jejeje's test flows run against (ADR 0191), and `fake-flutter`
-  (`tests/fake_flutter/`), the `flutter` Flutter's flows run against (ADR 0343).
+  (`tests/fake_je/`), the `je` jejeje's test flows run against (ADR 0191), `fake-flutter`
+  (`tests/fake_flutter/`), the `flutter` Flutter's flows run against (ADR 0343), and
+  `fake-acp-agent` (`tests/fake_acp_agent/`), the ACP agent opencode's flows will run against
+  (ADR 0341, step 5; `tests/acp_agent.rs`).
 - `src/loopback.rs` is the one way oso calls an HTTP service on `127.0.0.1` (ADR 0191): a run
   of curl through `oso_platform::process`, its rules fixed in the module (the host, no proxy,
   `http` only, no redirect, the limits, everything on standard input), with the path checked

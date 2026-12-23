@@ -119,6 +119,21 @@ path = "tests/fake_flutter/flutter.rs"
 required-features = ["dev"]
 test = true
 
+# An ACP agent for tests that answers from a script and misbehaves on cue (ADR 0341, step 5). It
+# has no model and reaches no network. No test runs a real agent. Only a dev build has it, and
+# `just release-safety` checks that no release build does. `test = true` runs its script's unit
+# tests.
+[[bin]]
+name = "fake-acp-agent"
+path = "tests/fake_acp_agent/agent.rs"
+required-features = ["dev"]
+test = true
+
+# The fake ACP agent as a process, over its pipes (ADR 0341, step 5).
+[[test]]
+name = "acp_agent"
+required-features = ["dev"]
+
 # A server's life against the fake server: `oso-lsp`'s threads, spawn, restarts and stops
 # (ADR 0138, step 3).
 [[test]]
