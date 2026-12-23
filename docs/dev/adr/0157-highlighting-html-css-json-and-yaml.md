@@ -1,6 +1,6 @@
 # 0157. Highlighting HTML, CSS, JSON and YAML
 
-- Status: Accepted, amended by 0164 and 0192
+- Status: Accepted, amended by 0164, 0192 and 0349 (Makefile, Dockerfile and Justfile hold shell code)
 - Date: 2026-11-18
 
 ## Context

@@ -1,0 +1,348 @@
+# 0349. Makefile, Dockerfile and Justfile
+
+- Status: Accepted (the author, 2026-12-24), with the answers to Q1 to Q10 below. Nothing is built
+  yet.
+- Date: 2026-12-24
+
+## Context
+
+The author asked for Makefiles, Dockerfiles and Justfiles: a mode for each, highlighting, indentation
+where it matters, and a language server where a good one exists. All three open in Fundamental mode
+today.
+
+**In a Makefile that is worse than plain text.** A recipe line must start with a TAB. In Fundamental
+mode `TAB` inserts spaces, and `RET` after a recipe line indents with spaces unless EditorConfig asks
+for tabs. `make` refuses both.
+
+What is said below was read in the sources and documentation of the grammars and servers. What is
+marked *tried* was run on 2026-12-24, outside the workspace, on files written for it and on oso's own
+`Justfile`. The grammars were built with oso's copy of tree-sitter 0.27.1.
+
+### The grammars
+
+| | Dockerfile | Makefile | Justfile |
+|---|---|---|---|
+| Crate | `tree-sitter-containerfile =0.9.2` | `tree-sitter-make =1.1.1`, with upstream's later grammar | `codebook-tree-sitter-just =0.1.3` |
+| Released | 2026-07-04 | 2024-12-21; the later grammar 2026-02-26 | 2026-07-07 |
+| sha256 | `f4811d55…1627b65a2b` | `c5998dc7…c63810104` | `7ff91519…436b410c1` |
+| Licence | MIT | MIT | MIT |
+| `parser.c`, scanner | 0.50 MB, 25 KB | 0.95 MB, none | 0.84 MB, 17 KB |
+| ABI | 15 | 15 | 15 |
+| Object code (*tried*) | 105 KB | 147 KB | 120 KB |
+
+- **No memory fault was found** in either scanner by reading, nor by random edits under address and
+  undefined-behaviour checks (*tried*, 2,400 edits a file).
+- **`tree-sitter-make` 1.1.1 misreads** brackets in `$(shell …)`, and the functions `let` and
+  `intcmp` (*tried*). Upstream's main branch reads them, but dropped its Rust package, so no release
+  brings them.
+- **Both misread** `:::=`, `a: export X := 1`, `private override`, `.RECIPEPREFIX`, and a recipe line
+  at the end of a file with no newline (*tried*). The last is what a person sees while typing one.
+- **`codebook-tree-sitter-just` is little known,** with one author. Its parser, generated again from its
+  rules, is the same byte for byte (*tried*). It reads oso's `Justfile` with no error, in 1.1 ms.
+- **It has one slow case** (*tried*): an unclosed `{{` or `(` and then thousands of lines of one word
+  cost the square of their number, 1 s for 4,000 and over 20 s for 32,000. The time goes in
+  tree-sitter's error recovery. Ordinary recipes after such a bracket take 30 ms for 4,000 lines.
+
+### The servers
+
+| | Positions | Formats | Runs on | Network |
+|---|---|---|---|---|
+| `just-lsp` 0.13.1, CC0-1.0 | UTF-16 | by running `just --fmt` | itself | none |
+| `docker-langserver` 0.15.0, MIT | UTF-16 | yes | Node | in one case |
+| `docker-language-server` 0.20.2, Apache-2.0 | not read | not Dockerfiles | itself | yes |
+| `make-ls` 0.1.27, MIT | UTF-8 | yes | itself | none found |
+| another `make-ls`, 0.4.0, MIT | not read | no | Python | not read |
+
+**`just-lsp`** (*tried*, with no network):
+
+- It ran `just` once, to format, on a temporary file it writes beside the justfile and removes. With no
+  `just` on `PATH` it gives no formatting.
+- A backtick, a `shell()` and a recipe in the file never ran.
+- **Its code actions run recipes.** It offers one for each recipe, with the recipe's name alone as the
+  title, whose command is `just-lsp.run_recipe`. The trial sent none of these; what the server does
+  with one was read in its source.
+- It reads the files that `import` and `mod` name, outside the root too, and the first
+  `just-lsp.toml` beside the justfile or above it, which holds rules and an indentation.
+
+**`docker-langserver`** (*tried*, with no network):
+
+- It never starts a process, so it never talks to a Docker daemon.
+- **Completion with the cursor in the tag of a `FROM` asks Docker Hub** for the image's tags, on a
+  continued line too. For `private.example/team/app:v1` it asks for `team/app`. No setting turns that
+  off. No other request of oso's, at any place in the test file, tried the network.
+
+**`docker-language-server`** checks a Dockerfile with `docker buildx build --call=check`, asks Docker's
+services about images, and sends telemetry unless told not to.
+
+## Decision
+
+The author answered ten questions on 2026-12-24, through the coordinator. Each part names its
+question (Q), and the answers are under [Questions, answered](#questions-answered).
+
+### The modes
+
+| Mode | Configuration and protocol | Files | Interpreter |
+|---|---|---|---|
+| `Mode::Makefile` | `makefile` | `Makefile`, `makefile`, `GNUmakefile`, `*.mk`, `*.mak`, `Makefile.am`, `Makefile.in`, `Makefile.inc` | `make` |
+| `Mode::Dockerfile` | `dockerfile` | `Dockerfile`, `Containerfile`, `*.dockerfile`, `*.containerfile`, `Dockerfile.*`, `Containerfile.*` | none |
+| `Mode::Just` | `just` | `justfile` and `.justfile` in any case, `*.just` | `just` |
+
+- **`Dockerfile.*` is a rule on the start of a name,** the first in oso. It holds unless the ending is
+  one oso knows, as in `Dockerfile.md`, or is `dockerignore`.
+- **`makefile-mode`, `dockerfile-mode` and `just-mode`** set them by hand (reach `Look`). There is no
+  new key.
+- **Comments** with `# `. Strings and brackets move as in the shell.
+- **Defuns** by line where no tree is: a rule, a `FROM`, a recipe.
+
+### The grammars (Q2, Q3)
+
+- **`tree-sitter-containerfile` and `codebook-tree-sitter-just` as published.**
+- **`tree-sitter-make` from `patches/tree-sitter-make`:** 1.1.1 as published on one commit, and on the
+  next upstream's grammar and parser at `70613f3d`. The parser is generated again to check it.
+- **A recipe line being typed at the end of a file has its colours.** Step 4 settles how.
+- **The slow case of Just's grammar is held by the parse limits** of
+  [ADR 0111](0111-tree-sitter-highlighting.md): off the UI thread, and stopped after 5 s, or 1 s after
+  an edit. Such a file stays plain. A test holds that.
+- **Highlighting** by oso's own queries, written from the node types, in the classes the other
+  languages use. **Definitions queries** find Make's targets and `define`s, a Dockerfile's stages and a
+  Justfile's recipes.
+- **Fences and Org's blocks** named `make` or `makefile`; `dockerfile`, `docker` or `containerfile`;
+  `just` or `justfile` are highlighted.
+
+### Shell code (Q1)
+
+Recipes and `RUN` lines are highlighted as Bash, by oso's own rules, as a `<script>` in HTML is
+([ADR 0157](0157-highlighting-html-css-json-and-yaml.md)), and with the same limit of 16 KiB for each
+piece.
+
+- **Dockerfile:** `RUN`, `CMD` and `ENTRYPOINT` in shell form, and the heredocs of a `RUN`. Comment
+  lines between continued lines are left out.
+- **Make:** each recipe line with the lines it continues on, and `$(shell …)`. `$$x` is read as `$x`.
+- **Just:** each line likewise. A recipe that starts with `#!` is read whole, in its interpreter's
+  language if oso has it, and is plain if not.
+- **`$(CC)` and `{{name}}` keep their own colours.** The name inside stays in what Bash reads, so that
+  the word after it is not taken for the command.
+- **Each piece is parsed on its own:** an open quote in one does not spoil the next.
+- `SHELL` and `set shell` are not looked at. Shell code in a fence stays plain.
+
+### Indentation (Q4, Q5, Q6)
+
+Hand-written rules in `oso_core::indent`, as every mode's ([ADR 0115](0115-indentation.md), Q1).
+
+**A Makefile's recipe line** follows a rule's line, with only recipe lines, blank lines, comments or
+conditionals between. oso never turns its TAB into spaces, and never starts one without it, whatever
+`[modes.makefile]` or EditorConfig says.
+
+- **`RET` after a rule's line** starts a recipe line with one TAB (Q4). Not after `.PHONY:` and its
+  kin, nor after `target: VAR = x`.
+- **`RET` after a recipe line** starts another. After a `\`, it copies the indentation of the line
+  before as it is.
+- **`RET` on a line that holds only the TAB** takes it away and starts the new line at column 0: the
+  way out of a recipe (Q4).
+- **`TAB` on a recipe line with its TAB** changes nothing (Q5). With spaces before it, or nothing, the
+  line gets its TAB in their place.
+- **`M-i`** inserts a TAB in this mode, not spaces.
+- **`C-M-\` and `[save] indent`** put a TAB in place of a recipe line's leading spaces, and touch
+  nothing after a TAB.
+- **`C-x TAB`** moves what follows the first TAB.
+- **Left as they are:** a `define`'s body, and a directive or an assignment with spaces before it.
+- **A file that sets `.RECIPEPREFIX`** within 64 KiB above keeps every line as it is.
+- **Yanked text** is not changed.
+
+**A Justfile:**
+
+- `RET` after a recipe's header goes one level in, four spaces. In a body it copies the line before's
+  own spaces or TABs, as `just` refuses a recipe that mixes them.
+- `TAB` takes a line to its body's indentation, and leaves a deeper one.
+- In brackets, one level in. In a string or a backtick block, kept.
+
+**A Dockerfile:**
+
+- After a line that ends in `\`, or in what `# escape=` names, four spaces (Q6). Later lines take the
+  line before's, and the next instruction is at column 0.
+- `C-M-\` moves an instruction to column 0 and a continued line at column 0 to one level. A deeper line
+  and a heredoc's text are kept.
+
+### The servers (Q7, Q8, Q9)
+
+Two built-in entries, started only in a trusted project, and stopped and bounded as every server is
+([ADR 0138](0138-language-servers.md)). oso installs neither, and looks for neither inside the
+project.
+
+- **`just-lsp`** (Q7), on `PATH`, then in `~/.cargo/bin`. It is told of files changed on disk.
+  - **Its code actions that run a recipe are listed, and ask first,** as below.
+- **`docker-langserver --stdio`** (Q8), on `PATH`.
+  - **oso never asks it for completion inside a `FROM` instruction,** as typed or by a command: from the
+    word `FROM`, in any case, to the end of the instruction over its continued lines. What is lost is
+    tag names and `--platform`. A test holds it.
+- **No server for Makefiles** (Q9). Two programs are called `make-ls`, so an entry found on `PATH` could
+  start either, and both are young. A person can add one:
+  `[lsp.servers.make-ls] modes = ["makefile"]`, `command = ["make-ls"]`.
+
+### Running a recipe (Q7)
+
+`lsp-code-actions` in a justfile lists each recipe among the server's actions. Picking one runs
+nothing yet: oso asks, and only `y` runs it. **oso then runs `just` itself, and never sends the server
+its command:** the server would hand back the output as edits to a `just-recipe:` address, which oso
+refuses, as it does every edit to what is no file.
+
+**The question** is `Run recipe build in justfile? It runs this project's code (y or n)`.
+
+- The recipe and the file are those in the command's arguments, which are what will run, not the
+  action's title. oso refuses arguments that do not read so, a name that is none `just` allows, and a
+  file outside the project.
+- **With unsaved changes** it says `as last saved`, as `just` reads the file and not the buffer.
+- **`n`, `C-g` or anything else that closes it** runs nothing.
+- **It is the person's alone:** the commands are `Person`, the new one that `y` runs too, so an agent can
+  neither pick the action nor answer.
+- **The rule goes by the command's name,** `just-lsp.run_recipe`, whichever entry started the server, so
+  a person's own entry for it asks too.
+- **A recipe that the server says has a required parameter** is not run, and oso says so.
+
+**What runs** is `just --justfile <file> <recipe>`, by the ways of `M-&`
+([ADR 0261](0261-shell-command-and-async-shell-command.md)), but with no shell between: each argument is
+passed as it is. It is the project's own code: the recipe, those it depends on, and the backticks and
+`shell()` they need.
+
+- **Only in a trusted project,** looked at again when `y` is pressed.
+- **`just`** is found on `PATH`, never in the project. With none, oso says so and runs nothing.
+- **The directory** is the justfile's.
+- **The environment** is what `M-&` gives, which is not the whole of oso's:
+  - `PATH`, without the project's directories and relative ones;
+  - `HOME`, `USER`, `LOGNAME`, `TMPDIR` and `LANG`;
+  - `SSH_AUTH_SOCK`, and the names in `[terminal] env`;
+  - `SHELL`, the terminal's shell, and `TERM=dumb`, so that programs write no colours.
+
+  `just` adds what the justfile sets or loads, a `.env` file too.
+- **Standard input is closed.** A recipe that asks something gets no answer.
+- **It has a session and a process group of its own,** with no terminal.
+- **The log** has the number of arguments, not the recipe's name.
+- **Unix only,** as `M-&` is. On Windows oso says so and runs nothing.
+
+**The output** streams into `*Async Shell Command*`, shown in another window, within ADR 0261's limits
+and withheld from agents as there. If a command runs in that buffer, the recipe gets the next free one
+with no second question. At most 8 run at once, `M-&`'s counted.
+
+**What ends it:**
+
+- **`C-c C-c`** in the buffer sends `SIGINT` to its group.
+- **`C-x k`** on the buffer asks first, as it runs a program. Then the group gets `SIGTERM`, and `SIGKILL`
+  5 s later.
+- **`C-x C-c` and `oso-restart`** name it and ask. Then the group gets `SIGTERM`, and `SIGKILL` at once.
+- **Not `lsp-shutdown` or `lsp-restart`:** it is oso's child, not the server's.
+- A program that a recipe moves to a session of its own is not reached, as with `M-&`.
+
+Tests hold that picking the action runs nothing, that `n` and `C-g` run nothing, that `y` runs it once
+with the arguments the question named, that a project no longer trusted runs nothing, and that the
+server is never sent the command.
+
+### Formatting (Q7, Q10)
+
+`lsp-format-buffer` asks the two servers. Neither mode joins `[save] format`. Nothing formats a
+Makefile, and oso does not run `just --fmt` itself.
+
+### Safety
+
+[security.md](../security.md) will say, with the step that makes each so:
+
+- **In a trusted project `just-lsp` starts,** reads the files a justfile imports, wherever they are, and
+  runs `just` from `PATH` to format. No recipe, backtick or `shell()` runs by itself.
+- **oso runs a recipe, which is the project's code,** in a trusted project only, after the person picked
+  it and answered `y`. It runs in the justfile's directory, with `M-&`'s environment.
+- **In a trusted project `docker-langserver` starts.** It runs nothing, and by the rule about `FROM` no
+  image's name leaves the machine.
+
+## What is gated
+
+| Gate | What | Step |
+|---|---|---|
+| New dependencies | `Cargo.toml`, `Cargo.lock`, `deny.toml`; `patches/tree-sitter-make` | 3 to 5 |
+| Process spawning | `just-lsp` and `docker-langserver`; `just`, which oso starts itself to run a recipe | 7, 8; 7 |
+| Trust model | `security.md` | 3 to 5, 7, 8 |
+| Public API snapshots | `oso-core`; `oso-syntax`; `oso-lsp` | 2, 6, 7; 3 to 5; 7, perhaps 8 |
+| `crates/oso/tests/` | Flows with the fake server and a fake `just`; the list of `Person` commands | 7, 8; 7 |
+
+## Steps
+
+Each is one pull request, with its docs. Sizes are lines added without copied code, guessed from
+Python's and Dart's steps.
+
+| # | What | Size |
+|---|---|---|
+| 1 | This ADR | 330 |
+| 2 | The three modes, and a recipe's TAB kept by `RET`, `TAB`, `M-i` and `C-x TAB` | 900 |
+| 3 | Dockerfile's grammar and queries, fences, and `RUN` as Bash | 750 |
+| 4 | Make's grammar and queries, and recipes as Bash | 750 |
+| 5 | Just's grammar and queries, and recipes as Bash or their interpreter's language | 700 |
+| 6 | Indentation | 1,400 |
+| 7 | `just-lsp`'s entry, and running a recipe after a question | 700 |
+| 8 | `docker-langserver`'s entry, and the rule about `FROM` | 400 |
+
+3, 4 and 5 follow 2, one at a time, as they change the same files. 6, 7 and 8 need only 2.
+
+## Questions, answered
+
+Each by the author, 2026-12-24, through the coordinator.
+
+| Question | Chosen |
+|---|---|
+| Q1: colour the shell code in recipes and `RUN`? | Yes, as Bash |
+| Q2: which Just grammar? | `codebook-tree-sitter-just`, if the trial agreed |
+| Q3: which Make grammar? | oso's copy, with upstream's unreleased fixes |
+| Q4: `RET` after `target: deps`? | A line with a TAB; `RET` again leaves the recipe |
+| Q5: `TAB` on a recipe line that has its TAB? | It changes nothing |
+| Q6: a Dockerfile's continued lines? | Four spaces |
+| Q7: `just-lsp` built in? | Yes, in trusted projects; formatting by `lsp-format-buffer` only. Its actions that run a recipe are listed and ask first; oso then runs `just` and shows its output |
+| Q8: a Dockerfile server? | `docker-langserver`, never asked for completion inside `FROM` |
+| Q9: a Makefile server? | None |
+| Q10: format on save? | No |
+
+Not chosen: `tree-sitter-just` from a patched copy (Q2), better known but behind today's `just`; `TAB`
+that takes a recipe's TAB away and brings it back (Q5), as one key press would break a recipe; tag names
+from Docker Hub (Q8).
+
+## Changes to accepted ADRs
+
+Each passage stays in its ADR as written; what holds now follows it. The status of each ADR named
+gains `amended by 0349`.
+
+- [ADR 0138](0138-language-servers.md): the table gains `just-lsp` and `docker-langserver`. A command
+  that a server declared is sent to it when the person picks its action; now `just-lsp.run_recipe` never
+  is: oso asks, and runs `just` itself. An entry can also name places where completion is not asked for.
+- [ADR 0261](0261-shell-command-and-async-shell-command.md): the output buffers of `M-&` also take a
+  recipe's, a program that oso starts with no shell.
+- [ADR 0157](0157-highlighting-html-css-json-and-yaml.md): three more languages hold others.
+- [ADR 0111](0111-tree-sitter-highlighting.md), [ADR 0115](0115-indentation.md) and
+  [ADR 0190](0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md): the three grammars,
+  their indentation with `RET`, `TAB`, `M-i` and `C-x TAB` in a Makefile, and their defuns.
+
+## Consequences
+
+- The three kinds of file are in colour with their shell code, and a Makefile typed in oso works.
+- The binary grows by about 0.4 MB, to be measured in steps 3 to 5.
+- Recipes for another shell are coloured as Bash, wrongly in places.
+- Two of the grammars have one main author each. Make's is a copy to look after, until a release
+  carries its fixes.
+- Completion gives no image tags.
+- A recipe can be run from the list of actions, and its output read in a buffer. One that needs a terminal,
+  arguments or an answer is run in a terminal.
+- Formatting a justfile makes a file appear beside it for a moment.
+- `just`'s own style may change between its versions, so the same justfile may be formatted
+  differently.
+
+## Alternatives considered
+
+- **Three ADRs:** the modes, the shell code and the indentation share their rules and files.
+- **`tree-sitter-dockerfile`:** its last release is from 2024, and an empty `ARG FOO=` spoils the rest of
+  the file.
+- **`tree-sitter-just` as published:** it asks for its own tree-sitter 0.25, which cannot be linked beside
+  oso's.
+- **`tree-sitter-make` 1.1.1 as published:** wrong colours around brackets, in ordinary Makefiles.
+- **`docker-language-server`:** it needs a Docker builder, uses the network, and a Dockerfile's
+  `# syntax=` line can name an image that the builder fetches and runs.
+- **Running a recipe as soon as its action is picked:** its title is the recipe's name alone, so picking
+  `clean` would not look like running it.
+- **Letting the server run it:** its output would not be seen, and `C-c C-c` could not stop it.
+- **Taking the server's edits into a buffer of oso's:** an exception in the code that guards edits.
+- **Leaving those actions out:** the author chose to have them, behind a question.
+- **Running `just --fmt` from oso:** one more program to start, for what the server gives.
