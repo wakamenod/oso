@@ -630,6 +630,63 @@ fn syncing(encoding: &str) -> Value {
     })
 }
 
+/// The files changed on disk that the fake server was told of, as it wrote them.
+fn files_told(seen: &Seen) -> Vec<&str> {
+    (seen.log.iter())
+        .filter_map(|line| line.strip_prefix("stderr: file "))
+        .collect()
+}
+
+/// ADR 0346: files changed while the server initializes are told once it is ready, and later
+/// ones at once; one outside the root, or whose name may hold secrets, never is; and past the
+/// bound the rest are let go, which `*LSP*` says without their names.
+#[test]
+fn files_changed_on_disk_are_told_inside_the_root_and_the_bound() {
+    use oso_lsp::limits::FILE_CHANGES_MAX;
+    use oso_lsp::server::{FileChange, FileChangeKind as Kind};
+    let mut slow = syncing("utf-8");
+    let answer = slow["rules"][0]["do"][0].clone();
+    slow["rules"][0]["do"] = json!([{"sleep_ms": 300}, answer]);
+    let mut seen = started("files", &slow, open());
+    let dir = seen.dir.clone();
+    let uri = |name: &str| oso_lsp::uri::from_path(&dir.join(name)).unwrap();
+    let change = |name: &str, kind| FileChange {
+        path: dir.join(name),
+        kind,
+    };
+    seen.until(LIMIT, |seen| seen.logged("started "));
+    seen.server.files_changed(vec![
+        change("a.swift", Kind::Changed),
+        change(".env", Kind::Changed),
+        FileChange {
+            path: dir.parent().unwrap().join("outside.swift"),
+            kind: Kind::Changed,
+        },
+    ]);
+    seen.until(LIMIT, |seen| !files_told(seen).is_empty());
+    assert!(seen.logged("initialized"));
+    seen.server.files_changed(vec![
+        change("new é.swift", Kind::Created),
+        change("gone.swift", Kind::Deleted),
+    ]);
+    seen.until(LIMIT, |seen| files_told(seen).len() >= 3);
+    assert_eq!(
+        files_told(&seen),
+        [
+            format!("2 {}", uri("a.swift")),
+            format!("1 {}", uri("new é.swift")),
+            format!("3 {}", uri("gone.swift")),
+        ]
+    );
+
+    let many = (0..=FILE_CHANGES_MAX).map(|n| change(&format!("{n}.swift"), Kind::Changed));
+    seen.server.files_changed(many.collect());
+    seen.until(LIMIT, |seen| files_told(seen).len() >= 3 + FILE_CHANGES_MAX);
+    assert!(seen.logged("1 changed files not told, past 256 at once"));
+    assert_eq!(files_told(&seen).len(), 3 + FILE_CHANGES_MAX);
+    seen.server.shut_down();
+}
+
 /// A small generator of its own, so that a failure can be run again from its seed.
 struct Lcg(u64);
 

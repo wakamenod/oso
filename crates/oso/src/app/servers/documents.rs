@@ -167,7 +167,7 @@ fn follows(buffer: &Buffer, entry: &crate::config::LspEntry) -> bool {
 
 /// Whether the agent opened `buffer`, and the person has not let its open go (ADR 0118): only
 /// its own settling opens it with a server.
-fn the_agents(buffer: &Buffer) -> bool {
+pub(super) fn the_agents(buffer: &Buffer) -> bool {
     buffer.opened_by_agent() && !buffer.open_let_go()
 }
 
@@ -201,10 +201,12 @@ impl App {
         }
     }
 
-    /// Whether a save of `id` would tell a server: one has its document.
+    /// Whether a save of `id` would tell a server: one has its document, or asks for changes to
+    /// its file (ADR 0346).
     pub(in crate::app) fn would_tell_a_save(&self, id: BufferId) -> bool {
         self.running_for(id)
             .is_some_and(|index| self.servers.running[index].documents.contains_key(&id))
+            || self.file_is_watched(id)
     }
 
     /// Opens `id` with its server, if it fits and the server has it not.
@@ -277,13 +279,15 @@ impl App {
     }
 
     /// The person's save of `id` reached the server's thread's turn: `didSave`, or an open again
-    /// of a document kept from the server whose reason went (step 4's Q2).
+    /// of a document kept from the server whose reason went (step 4's Q2); and the file changed on
+    /// disk, for the servers that ask (ADR 0346).
     pub(in crate::app) fn tell_a_save(&mut self, id: BufferId) {
         if let Some(index) = self.running_for(id)
             && self.servers.running[index].documents.contains_key(&id)
         {
             self.servers.running[index].server.save(id.get());
         }
+        self.tell_a_file_saved(id, false);
     }
 
     /// After each event: a document whose buffer went, or no longer fits, as once it may hold

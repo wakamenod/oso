@@ -100,11 +100,16 @@ impl App {
         let (buffer, confirmed, wrote) =
             (report.buffer(), report.reached_the_disk(), report.wrote());
         let plainly = report.went_plainly();
+        let elsewhere = report.elsewhere();
         // What the save starts is settled first, so that the agent's reply says what waits.
-        let by = self.save_starts(buffer, failed, report.elsewhere());
+        let by = self.save_starts(buffer, failed, elsewhere);
         self.agent_save_ended(&report);
         saver::apply(&mut self.editor, report);
         super::agent::withhold_saved(&mut self.editor, buffer);
+        // The new file is the buffer's only now (ADR 0346).
+        if elsewhere && !failed && by == oso_core::buffer::Acted::Person {
+            self.tell_a_file_saved(buffer, true);
+        }
         self.say_not_formatted(buffer, by, (wrote, plainly));
         // The person's save puts its file first in the recent files: a new file's first, and
         // one `C-x C-w` named (ADR 0148).

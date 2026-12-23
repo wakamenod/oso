@@ -22,6 +22,9 @@ pub(super) struct Disk {
     files: Vec<(BufferId, PathBuf)>,
     /// What it last saw of them, sorted by buffer.
     seen: Vec<(BufferId, DiskState)>,
+    /// What a language server was last told of a file that is no longer as its buffer read it
+    /// (ADR 0346).
+    told: super::servers::watched::Seen,
     /// The files being read again. A read whose buffer has changed since runs to its end, and
     /// its text is refused then: so a read that hangs, as on a mount gone away, keeps its
     /// buffer from starting another.
@@ -128,6 +131,7 @@ impl App {
     /// save may have written it, and the file is looked at again and reported whatever it is.
     pub(super) fn look_again_after_save(&mut self, id: BufferId) {
         self.disk.seen.retain(|(buffer, _)| *buffer != id);
+        self.disk.told.remove(&id);
         self.disk.files_changed = true;
         if let Some(watcher) = &self.disk.watcher {
             self.disk.min_generation = watcher.look_again();
@@ -148,6 +152,11 @@ impl App {
             watcher.watch_directories(directories);
         }
         let fresh = std::mem::take(&mut self.disk.fresh);
+        if fresh {
+            let mut told = std::mem::take(&mut self.disk.told);
+            self.tell_files_seen(&self.disk.seen, &mut told);
+            self.disk.told = told;
+        }
         let disk = &self.disk;
         let reads = self
             .editor

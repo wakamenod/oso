@@ -55,6 +55,21 @@ use crate::protocol::{Published, Severity};
 use outbox::Outbox;
 use session::Session;
 
+/// A file changed on disk, for [`Server::files_changed`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileChange {
+    pub path: PathBuf,
+    pub kind: FileChangeKind,
+}
+
+/// What became of a file on disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileChangeKind {
+    Created,
+    Changed,
+    Deleted,
+}
+
 /// What reaches a session thread: the UI's asks, and its run's pipe threads' news, which
 /// name the run so that an earlier run's are told apart.
 enum Event {
@@ -65,6 +80,7 @@ enum Event {
     Change(Box<Change>),
     Close(u64),
     Save(u64),
+    FilesChanged(Vec<FileChange>),
     Ask(Ask),
     /// A rename, with its new name (step 14).
     Rename(Ask, Box<str>),
@@ -368,6 +384,12 @@ impl Server {
     /// the server for a reason that no longer holds.
     pub fn save(&self, id: u64) {
         let _ = self.events.send(Event::Save(id));
+    }
+
+    /// Tells the server of files changed on disk (ADR 0346), at once or as it is ready: those
+    /// inside its root whose name may not hold secrets. With none running nothing is kept.
+    pub fn files_changed(&self, changes: Vec<FileChange>) {
+        let _ = self.events.send(Event::FilesChanged(changes));
     }
 
     /// Asks the server about an open document: answered in a later report, at once if the

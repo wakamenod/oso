@@ -22,7 +22,8 @@
 //! With `"log_documents": true`, it keeps its own copy of each document the client opens,
 //! applying each change with positions in `"encoding"` (`"utf-8"`, or `"utf-16"` unless it says),
 //! and writes `doc <uri> v<version> len=<bytes> hash=<FNV-1a 64, hex>` after each open and
-//! change, and `closed <uri>` after a close. With `"log_positions": true`, a request with a
+//! change, `closed <uri>` after a close, and `file <type> <uri>` for each file changed on disk that
+//! it is told of. With `"log_positions": true`, a request with a
 //! `position` writes `asked <method> <line>:<character>`, one with a `range`, a code action's,
 //! `asked <method> <line>:<character>-<line>:<character> <count> diagnostics=<JSON>`, a format's
 //! `asked <method> tabSize=<n> insertSpaces=<bool>`, a pull of diagnostics
@@ -200,6 +201,14 @@ impl Script {
             "textDocument/didClose" => {
                 self.documents.remove(&uri);
                 return vec![Action::Err(format!("closed {uri}\n").into_bytes())];
+            }
+            "workspace/didChangeWatchedFiles" => {
+                let changes = params["changes"].as_array().into_iter().flatten();
+                let lines = changes.map(|change| {
+                    let uri = change["uri"].as_str().unwrap_or_default();
+                    format!("file {} {uri}\n", change["type"])
+                });
+                return vec![Action::Err(lines.collect::<String>().into_bytes())];
             }
             _ => return Vec::new(),
         }

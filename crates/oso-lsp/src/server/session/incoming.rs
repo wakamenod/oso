@@ -122,6 +122,7 @@ impl Session {
                 run.implementing = protocol::implementing(&result);
                 self.reporter.completing(completing);
                 self.open_documents(run)?;
+                self.send_changed(run)?;
                 let name = protocol::server_name(&result)
                     .map(|name| format!(" as {name}"))
                     .unwrap_or_default();

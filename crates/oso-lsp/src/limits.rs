@@ -172,6 +172,9 @@ pub const FLOOD_BYTES_MAX: usize = 256 << 20;
 
 /// The most bytes kept of a server's standard error, the last ones, for `*LSP*` (step 3).
 pub const STDERR_KEPT_BYTES: usize = 256 << 10;
+/// The most files changed on disk that a server is told of at once, or that wait for it to be
+/// ready; the rest are let go (ADR 0346).
+pub const FILE_CHANGES_MAX: usize = 256;
 /// The largest document opened with a server (step 4).
 pub const DOCUMENT_BYTES_MAX: usize = 8 << 20;
 

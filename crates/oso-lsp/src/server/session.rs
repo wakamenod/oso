@@ -29,6 +29,7 @@ mod apply;
 mod asks;
 mod edits;
 mod ending;
+mod files;
 mod format;
 mod incoming;
 mod pulls;
@@ -191,6 +192,8 @@ impl Session {
                         let _ = self.document(None, ask);
                     }
                 }
+                // The next run reads the files as they are.
+                Event::FilesChanged(..) => {}
                 Event::Ask(ask) | Event::Rename(ask, _) => self.ask_idle(ask),
                 // Nothing waits.
                 Event::Cancel(..) => {}
@@ -314,6 +317,7 @@ impl Session {
             look_at: now + LIVENESS_INTERVAL,
             encoding: crate::position::Encoding::Utf16,
             sync: run::NO_SYNC,
+            changed: Vec::new(),
             resolves: false,
             last_items: None,
             actions: run::Actions::default(),
@@ -455,6 +459,9 @@ impl Session {
                 if let Some(ask) = sync::Ask::of(event) {
                     return self.document(Some(run), ask).err().map(End::Crashed);
                 }
+            }
+            Event::FilesChanged(changes) => {
+                return self.files_changed(run, changes).err().map(End::Crashed);
             }
             Event::Ask(ask) => return self.ask(run, ask, None).err().map(End::Crashed),
             Event::Rename(ask, name) => {

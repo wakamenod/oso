@@ -55,6 +55,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         skips: Skips::Nothing,
         flags_from: &[],
         xcode: false,
+        watches: false,
     }
 }
 
@@ -192,6 +193,8 @@ fn sourcekit_lsp() -> Entry {
         // same again. As a setting, not a flag: a server that does not know the flag ends.
         options: Some(json!({"bypassWorkspaceTrust": true})),
         xcode: true,
+        // It builds a module again only once told that a file of it changed.
+        watches: true,
         ..entry("sourcekit-lsp", &[Mode::Swift], &["sourcekit-lsp"])
     }
 }

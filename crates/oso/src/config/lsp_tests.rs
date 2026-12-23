@@ -310,8 +310,13 @@ fn sourcekit_lsp_takes_a_trusted_project_s_settings() {
         ]
     );
     assert_eq!(swift.options, Some(json!({"bypassWorkspaceTrust": true})));
-    assert!(swift.xcode);
-    assert!(!lsp.for_mode(Mode::C).unwrap().xcode);
+    assert!(swift.xcode && swift.watches);
+    let others = lsp.servers.iter().filter(|entry| entry.name != swift.name);
+    assert!(
+        others
+            .into_iter()
+            .all(|entry| !entry.xcode && !entry.watches)
+    );
     let (lsp, said) = parsed("[lsp.servers.sourcekit-lsp.options]\nbypassWorkspaceTrust = false\n");
     assert!(said.is_empty());
     assert_eq!(

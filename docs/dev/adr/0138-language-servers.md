@@ -2449,3 +2449,12 @@ absolute path there, as no test may set `PATH`). End to end, `lsp.rs`: a project
 `tsserver.js` runs its typescript-language-server with `--stdio` and never its `tsc`; one with
 TypeScript 7's layout runs its `tsc` with `--lsp --stdio`; and one whose `tsserver.js` others
 can change starts nothing, and `*LSP*` says why.
+
+## Files changed on disk are told to a server whose entry asks, as amended
+
+Amended by [ADR 0346](0346-swift.md) (the author, 2026-12-23), its step 4. "The person's save sends
+`didSave`" (Document sync) holds, and a server whose entry asks, sourcekit-lsp for now, is also told
+with `workspace/didChangeWatchedFiles` of each file the person saves under its root, and of each
+change the watcher sees under an open buffer. An agent's save holds this with its `didSave`. "oso
+claims no file watching" (The protocol) holds for every server: the notification goes without a claim,
+and rust-analyzer still watches files itself.
