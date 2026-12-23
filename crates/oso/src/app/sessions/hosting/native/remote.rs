@@ -26,6 +26,7 @@ use super::Native;
 use crate::app::App;
 use crate::app::sessions::hosting::Hosting;
 use crate::sessions::driver::claude::wire::remote::Enable;
+use crate::sessions::driver::features::Feature;
 use crate::sessions::driver::request::Request;
 use crate::sessions::identity::SessionId;
 use crate::sessions::native::mode::Refusal;
@@ -186,6 +187,9 @@ impl App {
     /// `native-remote-control` and what goes with it, for the session whose transcript or composer
     /// is in front.
     pub(super) fn remote_key(&mut self, key: SessionKey, action: NativeAction, composer: bool) {
+        if self.lacks(key, Feature::RemoteControl) {
+            return;
+        }
         match action {
             NativeAction::RemoteControl if self.remote_marked(key) => self.remote_off(key),
             NativeAction::RemoteControl => self.ask_remote(key, composer),

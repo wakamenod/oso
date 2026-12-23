@@ -28,6 +28,7 @@ use oso_core::window::{Window, WindowId};
 
 use super::resume::How;
 use crate::app::App;
+use crate::sessions::driver::features::Feature;
 use crate::sessions::native::switch::{Then, Way};
 
 mod back;
@@ -54,6 +55,9 @@ impl App {
 
     /// Hands native session `key`, `name`, to the TUI: its process ends first if it runs.
     fn native_hand_to_tui(&mut self, key: SessionKey, name: &str) {
+        if self.lacks(key, Feature::Terminal) {
+            return;
+        }
         let Some(at) = self.native_switch_at(key) else {
             return;
         };

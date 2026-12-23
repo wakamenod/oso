@@ -13,6 +13,7 @@ use oso_core::buffer::BufferId;
 use super::adopt::Adoption;
 use crate::app::App;
 use crate::git::TrustedRoot;
+use crate::sessions::driver::features::Feature;
 use crate::sessions::hosted::Hosted;
 use crate::sessions::identity::SessionId;
 use crate::sessions::registry::shown_directory;
@@ -57,9 +58,13 @@ impl App {
         };
         // A conversation that moved to an id oso does not follow forks from before it
         // (ADR 0165, step 2d).
-        let moved = (self.hosting.table.iter())
+        let key = (self.hosting.table.iter())
             .find(|session| session.id == from.id)
-            .is_some_and(|session| self.hosting.natives.moved(session.key));
+            .map(|session| session.key);
+        if key.is_some_and(|key| self.lacks(key, Feature::Fork)) {
+            return;
+        }
+        let moved = key.is_some_and(|key| self.hosting.natives.moved(key));
         if moved {
             return self.editor.message(
                 "This conversation moved to a session id oso does not follow: a fork would copy \
@@ -95,9 +100,13 @@ impl App {
         };
         // A conversation that moved to an id oso does not follow forks from before it
         // (ADR 0165, step 2d).
-        let moved = (self.hosting.table.iter())
+        let key = (self.hosting.table.iter())
             .find(|session| session.id == from.id)
-            .is_some_and(|session| self.hosting.natives.moved(session.key));
+            .map(|session| session.key);
+        if key.is_some_and(|key| self.lacks(key, Feature::Fork)) {
+            return;
+        }
+        let moved = key.is_some_and(|key| self.hosting.natives.moved(key));
         if moved {
             return self.editor.message(
                 "This conversation moved to a session id oso does not follow: a fork would copy \

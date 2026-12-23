@@ -1,7 +1,7 @@
 //! The backends a native session can run on, a driver each (ADR 0341): `claude` reads and
 //! writes the lines of Claude Code's `claude -p`, `acp` those of the Agent Client Protocol
-//! alone, and `opencode` what is opencode's on top. `event` holds what they all give, and
-//! `request` what oso asks of them.
+//! alone, and `opencode` what is opencode's on top. `event` holds what they all give,
+//! `request` what oso asks of them, and `features` what each can do.
 //!
 //! Must not depend on: `app`, `dispatch`, threads or the UI; plain functions over lines.
 //!
@@ -15,6 +15,7 @@
 pub mod acp;
 pub mod claude;
 pub mod event;
+pub mod features;
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "opencode's sessions start in ADR 0341's step 6")
@@ -28,6 +29,7 @@ use claude::wire;
 use claude::wire::remote::{Asked, Enable};
 use event::Event;
 use event::ask::Reply;
+use features::Features;
 use request::Request;
 
 /// The driver a session runs on: what makes and reads each of its lines.
@@ -50,6 +52,13 @@ pub enum Wrote {
 }
 
 impl Driver {
+    /// What it can do.
+    pub fn features(self) -> &'static Features {
+        match self {
+            Self::Claude => &features::CLAUDE,
+        }
+    }
+
     /// What `line`, one of the agent's, says.
     pub fn parse(self, line: &[u8]) -> Event {
         match self {

@@ -1,7 +1,7 @@
 # 0341. Agent drivers: a backend chosen per native session
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
-  run the same day. Built so far: steps 1a, 2a to 2e and 5a.
+  run the same day. Built so far: steps 1a, 2a to 2e, 3 and 5a.
 - Date: 2026-12-22
 
 ## Context
@@ -539,6 +539,33 @@ read that. This ends step 2.
   files outside the driver that may name `sessions::driver::claude`, 43 today, tests aside. The list
   only shrinks, down to `event.rs`, whose `Claude` names it. The guard sees names, not a type that
   comes on through a file that may name it.
+
+## As built, step 3 (2026-12-24)
+
+A session's stream reads and writes through its driver, and a command asks the driver whether it can.
+
+- **The door is `sessions/driver.rs`:** `Driver`, an `enum` with a `match` in each function, and no
+  trait. It reads a line, knows again a line oso wrote, and makes each line the stream writes. A side
+  question's line is still made by `native::side`, and `usage_probe` writes its own.
+- **Every line written was held byte for byte first,** by snapshots that the steps after did not edit.
+- **An answer is a common decision,** `event::ask::Reply`: allow, with the call's input whole and what
+  the person gave it; deny, with why; or refuse, for a request oso answers none of. The driver makes
+  the line. An allow that would carry what oso does not send is a denial.
+- **What oso asks of an agent** is `sessions/driver/request.rs`'s, the same for every driver.
+- **The features are `sessions/driver/features.rs`'s:** section 3's list, and one function that says why
+  a command is refused. Its words are the author's (2026-12-23), and a made-up driver that can do
+  nothing tests them. Claude has them all, so nothing on screen changes.
+- **Five commands ask it today:** a side question, Remote Control, taking a suggestion, copying a
+  session and switching it to a terminal. `*usage*` asks only a session that can answer. Steering, plan
+  approval and messages from other sessions have no command that could refuse.
+- **A deny in the person's words** is a fact of its own in the list and refuses nothing. What the
+  request's line says of it comes with step 6, which sends the words.
+- **The guard has a rule for the door** (2026-12-23): `sessions/driver.rs` alone, outside the driver's
+  own files and tests, may name `sessions::driver::claude` without being listed. The list went from 43
+  files to 28 in this step, and still only shrinks.
+- **Not in this step:** the JSON that `native::stand_in` and the check of a call against its request
+  still read, and kinds of tools as words of `[spaces] orchestrator-answers`. Each was put off to a
+  change of its own (the author, 2026-12-23).
 
 ## Changes to accepted ADRs
 

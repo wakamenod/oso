@@ -28,6 +28,7 @@ use super::Native;
 use crate::app::{App, UserEvent};
 use crate::sessions::driver::claude::wire::control::Answer;
 use crate::sessions::driver::claude::wire::usage_report::Report;
+use crate::sessions::driver::features::Feature;
 use crate::sessions::driver::request::Request;
 use crate::sessions::oneshot::{self, Running};
 use crate::sessions::usage_probe;
@@ -195,6 +196,7 @@ impl App {
         let mut keys: Vec<SessionKey> = (natives.iter())
             .filter(|(_, native)| {
                 native.stream.is_some()
+                    && native.has(Feature::UsageLimits)
                     && (native.control.as_ref())
                         .is_some_and(|c| c.has(Request::UsageReport { breakdown: true }))
             })
