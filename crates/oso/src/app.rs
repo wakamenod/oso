@@ -78,6 +78,7 @@ mod utc_offset;
 mod vcs;
 mod walks;
 mod wraps;
+mod xcode;
 // The window system under one name: oso's own on macOS, winit elsewhere (ADR 0070, stage 3).
 #[cfg(target_os = "macos")]
 mod native;
@@ -163,6 +164,8 @@ pub struct App {
     jejeje: jejeje::Jejeje,
     /// Flutter: what is kept for each package (ADR 0343).
     flutter: flutter::Flutter,
+    /// The Xcode project being bound for Swift's server (ADR 0346).
+    xcode: xcode::Xcode,
     /// `diff-goto-source`'s looks for a hunk's file (ADR 0334).
     diff_visits: diff_visits::DiffVisits,
     /// The conflict scans under way (ADR 0335).
@@ -370,6 +373,7 @@ impl App {
             dictations: dictation::Dictations::default(),
             jejeje: jejeje::Jejeje::default(),
             flutter: flutter::Flutter::default(),
+            xcode: xcode::Xcode::default(),
             diff_visits: diff_visits::DiffVisits::default(),
             conflict_scans: conflicts::ConflictScans::default(),
             shells: shell_command::Shells::default(),

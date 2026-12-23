@@ -72,7 +72,7 @@ pub(in crate::app::servers) fn unserved(from: &Path, root: &Path) -> Option<Stri
     let project = project?;
     let name = printable(&project.file_name()?.to_string_lossy(), MAX_NAME);
     Some(format!(
-        "{name}: sourcekit-lsp reads no Xcode project without a buildServer.json"
+        "{name}: sourcekit-lsp reads no Xcode project without a buildServer.json: M-x swift-bind-xcode makes one"
     ))
 }
 

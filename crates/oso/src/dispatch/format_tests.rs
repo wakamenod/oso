@@ -65,6 +65,20 @@ fn c_g_stops_a_format_only_while_one_waits() {
     assert!(editor.take_server_requests().is_empty());
 }
 
+/// ADR 0346, step 6.
+#[test]
+fn c_g_stops_the_binding_of_an_xcode_project_only_while_one_waits() {
+    use oso_core::editor::XcodeRequest;
+    let (mut d, mut editor) = followed(Some(ServerMark::Ready));
+    d.set_binding_waits(true);
+    send(&mut d, &mut editor, "C-g");
+    let stop = ServerRequest::Xcode(XcodeRequest::Stop);
+    assert_eq!(editor.take_server_requests(), [stop]);
+    d.set_binding_waits(false);
+    send(&mut d, &mut editor, "C-g");
+    assert!(editor.take_server_requests().is_empty());
+}
+
 #[test]
 fn the_agent_formats_nothing() {
     use super::args::Given;

@@ -131,6 +131,23 @@ pub enum ServerRequest {
     FormatForSave(BufferId),
     /// `C-g` while a format waits, a save's too: stop it, and tell the server (ADR 0192, step 5).
     CancelFormat,
+    /// What `swift-bind-xcode` and its prompts ask (ADR 0346, step 6).
+    Xcode(XcodeRequest),
+}
+
+/// What binding an Xcode project asks of the host (ADR 0346, step 6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum XcodeRequest {
+    /// `swift-bind-xcode`: bind the Xcode project near this buffer's file.
+    Bind(BufferId),
+    /// Take the project whose row its prompt gave.
+    Project(String),
+    /// Take the scheme its prompt gave, a row's or one typed.
+    Scheme(String),
+    /// The `y` of the question before a `buildServer.json` there is written again.
+    Again,
+    /// `C-g` while the project is looked for or bound: stop it.
+    Stop,
 }
 
 impl Editor {

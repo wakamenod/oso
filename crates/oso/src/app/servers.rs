@@ -279,6 +279,7 @@ impl App {
                 ServerRequest::Format(id) => self.lsp_format(id),
                 ServerRequest::FormatForSave(id) => self.format_for_save(id),
                 ServerRequest::CancelFormat => self.cancel_format(),
+                ServerRequest::Xcode(request) => self.xcode_asked(request),
             }
         }
         self.step_save_formats();

@@ -88,6 +88,7 @@ mod sexp;
 pub(crate) mod shell_command;
 pub mod side_question;
 mod smerge;
+pub(crate) mod swift;
 pub(crate) mod terminal;
 mod text_motion;
 mod text_size;
@@ -187,6 +188,7 @@ const TABLES: &[&[Command]] = &[
     kill::COMMANDS,
     lines::COMMANDS,
     lsp::COMMANDS,
+    swift::COMMANDS,
     popup::COMMANDS,
     macros::COMMANDS,
     mark::COMMANDS,
@@ -1129,6 +1131,11 @@ mod tests {
         "lsp-restart",
         "lsp-shutdown",
         "lsp-start",
+        // They run a program of others that writes a file in the project (ADR 0346).
+        "swift-bind-xcode",
+        "swift-bind-xcode-again",
+        "swift-use-xcode-project",
+        "swift-use-xcode-scheme",
         // The size of the frame's text and its font, the person's too (ADR 0324, ADR 0338).
         "set-font",
         "text-scale-decrease",

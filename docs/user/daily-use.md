@@ -553,8 +553,11 @@ Swift package needs no settings: the server builds it in the background, under `
 the package's own code, so trust only what you would build. It also takes the settings a trusted
 project keeps for it in `.sourcekit-lsp/` and `.bsp/`, without asking again; to have it pass them
 over, set `bypassWorkspaceTrust = false` under `[lsp.servers.sourcekit-lsp.options]`. It reads no
-`.xcodeproj` or `.xcworkspace`: such a project needs a `buildServer.json`, as `xcode-build-server`
-writes, and oso says once a project that there is none. oso tells it of each file you save, and of
+`.xcodeproj` or `.xcworkspace`: such a project needs a `buildServer.json`, and oso says once a
+project that there is none. `M-x swift-bind-xcode` makes one: install `xcode-build-server` first, build
+the project once in Xcode, then run the command and choose the scheme (`M-RET` takes a name as you typed
+it). The file holds this computer's paths, so you may want git to ignore it. The command asks Xcode for
+the project's settings, which may use the network, and `C-g` stops it. oso tells it of each file you save, and of
 each open file that another program changes, so it builds that module again; errors in your other
 open files go at your next key there. After a new file made outside oso, use `M-x lsp-restart`.
 

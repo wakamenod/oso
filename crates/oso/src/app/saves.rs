@@ -264,8 +264,12 @@ impl App {
         // The sessions, spaces and recent files changed last are written before the process goes
         // (ADR 0121, ADR 0148).
         exit.step(Step::Records, || self.flush_records());
-        // Servers end with oso, with no wait (ADR 0138).
-        exit.step(Step::Servers, || self.quit_servers());
+        // Servers end with oso, with no wait (ADR 0138), and so does the program that binds an
+        // Xcode project (ADR 0346).
+        exit.step(Step::Servers, || {
+            self.quit_servers();
+            self.leave_xcode();
+        });
         // git's runs end with oso, a hook and what it started too (ADR 0127, Q7).
         exit.step(Step::Git, || self.end_git_runs());
         // So do shell commands, and what they started (ADR 0261).

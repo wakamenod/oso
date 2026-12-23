@@ -129,6 +129,9 @@ impl App {
         // After both: a finish waits for the sessions it stopped to end (ADR 0275).
         self.sync_finish();
         self.sync_servers();
+        // After the servers', which take its prompts' answers: a prompt of the binding of an Xcode
+        // project that closed with none ends it (ADR 0346).
+        self.sync_xcode();
         self.sync_pane_directory();
         // After what may change what its window shows.
         self.sync_requests();
@@ -178,6 +181,7 @@ impl App {
             UserEvent::DictationLog(text, forgets) => self.show_dictation_log(text, forgets),
             UserEvent::Jejeje(done) => self.jejeje_done(done),
             UserEvent::Flutter(done) => self.flutter_done(done),
+            UserEvent::Xcode(done) => self.xcode_done(done),
             UserEvent::Shell(event) => self.shell_event(event),
             UserEvent::Enghi(done) => self.enghi_done(done),
             UserEvent::Tangle(done) => self.tangle_done(event_loop, done),

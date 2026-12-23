@@ -1,7 +1,8 @@
 # 0346. Swift
 
 - Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below; amended by
-  0347 (`ty` is told of file changes too). Steps 1 to 5 built (2026-12-23).
+  0347 (`ty` is told of file changes too). Steps 1 to 5 built, and step 6 but for the
+  first build (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -166,8 +167,9 @@ from the expression it continues, and `case` stays at its `switch`'s column.
 - **It asks Xcode's `xcodebuild` for the build's settings,** which can fetch the project's packages
   over the network. That is why no visit to a file starts it.
 - **It writes `buildServer.json` in that directory.** Where one is there already, oso asks first. A
-  link by that name, or anything at `buildServer.json.tmp`, which the program writes through, is
-  refused.
+  link by that name is refused: release 1.3.0 writes the file itself, so it would write where the
+  link leads. Anything at `buildServer.json.tmp` is refused too: the program's source after that
+  release writes there first, then renames.
 - **The file holds this computer's paths** (Q9). oso says so once it is written, and leaves it to
   the person whether git ignores it.
 - **Then the server starts again.**
@@ -367,8 +369,8 @@ gains `amended by 0346`.
 - **The Xcode project** is looked for from the file's directory up to the root, by names, and the
   nearest is said once a project: `App.xcodeproj: sourcekit-lsp reads no Xcode project without a
   buildServer.json`. Nothing is said when one of those directories has a `buildServer.json`, a
-  `.bsp/*.json`, a `Package.swift` or a `compile_commands.json`. The command of step 6 joins the
-  message with that step.
+  `.bsp/*.json`, a `Package.swift` or a `compile_commands.json`. Step 6 added
+  `: M-x swift-bind-xcode makes one` to the message.
 - **`security.md`** says what [Safety](#safety) lists, but for what step 6's commands add.
 - **Tried in the app** with Xcode's server and a small package of two modules: a type error shows
   within about 5 seconds of the start, `M-.` goes to the other module, and the package's
@@ -448,3 +450,26 @@ gains `amended by 0346`.
   after an operand split inside parentheses, and a closure's parameter. There is no Swift in this
   repository for `indent::fixed_point` to read, so the tables are the fixed point: each line is
   asked with the others and alone.
+
+### Step 6a: binding an Xcode project
+
+- **Four commands,** all `Person`: `swift-bind-xcode`; `swift-use-xcode-project` and
+  `swift-use-xcode-scheme`, its prompts; and `swift-bind-xcode-again`, the `y` of its question. No
+  prompt takes what may be secret.
+- **Order:** the trust; then, on a thread, the program on `PATH` and the nearest directory with a
+  project; the project's prompt, if there are several; the scheme's; the run. Without the program,
+  oso says so before it asks anything.
+- **The look** reads names alone, up to 10,000 a directory. A link is no project. An `.xcodeproj`
+  holds a workspace of its own, which is passed over. A workspace's schemes are its own and those of
+  the projects beside it, shared ones and each person's.
+- **The run** gets the base variables, `DEVELOPER_DIR` and `TOOLCHAINS`, and no `SSH_AUTH_SOCK`. The
+  trust is checked last, just before the start. What is at `buildServer.json` and
+  `buildServer.json.tmp` is looked at just before, not held: a program that can write in the project
+  at that moment could put a link there, as it could run anything a build runs.
+- **Its end:** `C-g`, 2 minutes, untrusting the project or leaving oso. `SIGTERM` goes to the group,
+  then `SIGKILL` 5 s later, or at once as oso leaves. One project is bound at a time.
+- **What it wrote** goes to `*LSP*` as it ends, its last 64 KiB. The program hides the errors of
+  `xcodebuild`, so a scheme that is not there shows as a failure to read its answer.
+- **Tried** with release 1.3.0 and Xcode 27.3 on a small project written for it: the program took
+  the names as said here and wrote the file, and one macOS build with `-resultBundlePath` left the
+  `LogStoreManifest.plist` that the first build looks for. oso itself was tested with a fake program.
