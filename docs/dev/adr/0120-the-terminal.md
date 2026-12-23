@@ -4,7 +4,8 @@
   0261 and 0324 (semi-char mode keeps `M-=`, `M-+`, `M--` and `M-0`);
   0121's "A scrolled-back terminal's state, as amended" (2026-11-29); "The archive's CPU, as
   amended" (2026-12-06); "OSC 52 writes and links, as amended" (2026-12-12);
-  0133's "Scrollback that does not fit, as amended" (2026-12-20)
+  0133's "Scrollback that does not fit, as amended" (2026-12-20); "Output settles before a
+  snapshot, as amended" (2026-12-23)
 - Date: 2026-11-12
 
 ## Context
@@ -173,7 +174,8 @@ the coordinator with it. The steps are under [Steps](#steps).
   shape, which rows changed, the title, whether echo is off, and the search's matches on those rows.
   It is built from the rows the engine marks damaged, and sent through the wake-up path the loader and
   workers use. **At most one snapshot is in flight:** a new one is built only after the UI took the
-  last, so bulk output costs the UI one snapshot per frame however fast it comes.
+  last, so bulk output costs the UI one snapshot per frame however fast it comes. *Amended on
+  2026-12-23: output settles first; see "Output settles before a snapshot, as amended".*
 - **Keys are encoded on the terminal's thread,** against the modes current there, so a key never
   misses a mode the program just set.
 - **Drawing** puts each cell at its column, as the grid placed it; oso does not measure widths again.
@@ -1760,3 +1762,37 @@ Changes to accepted ADRs, each staying as written:
   the openers' callers: `open_link_unlogged` is named once in `app/opener/address.rs`, the one
   rule for an address a person asks to open, which a native session's reply and a terminal's
   link share, in place of the reply's `visit.rs` (C).
+
+## Output settles before a snapshot, as amended
+
+Amended on 2026-12-23, with the author's answers (the author, 2026-12-23) through the
+orchestrator.
+
+A program's spinner line flickered. Such programs clear the line and draw it again in two
+writes, which arrive about 0.02 ms apart, and the terminal's thread sent a snapshot as soon as
+a read found nothing more, so often between the two. The next snapshot then waited until the UI
+took that one, and the cleared line stayed for one or two frames. A program that uses
+synchronized updates (mode 2026) had no such flicker, but many use none.
+
+- **After output, a snapshot waits until none came for 1 ms, and at most 4 ms** from the first
+  output that no snapshot shows yet. The PTY's `poll` counts whole milliseconds, so the wait is
+  1 to 2 ms.
+- **The first output within 50 ms of input waits for nothing,** so what is typed echoes as fast
+  as before.
+- **What never waits so:** a password prompt coming or going (Q17), the terminal's end, a
+  snapshot with no new output (a scroll, a resize), and output read before a restart stopped the
+  reading. Synchronized updates hold snapshots as they did.
+- **What it does not cover:** a program that pauses longer than 1 ms between the two writes, and
+  one that clears and draws again in answer to a key, may still be shown between them. An echo
+  that takes longer than 50 ms, as over a slow connection, comes 1 to 2 ms later.
+
+Measured on the terminal's thread, in a debug build on a Mac under other load, without drawing:
+
+| What | Before | After |
+|---|---|---|
+| Blank snapshots in 1,600 frames of a spinner | 779 | 0 |
+| Input to the snapshot with its echo, p50 / p99 of 400 | 0.17 / 0.36 ms | 0.12 / 0.22 ms |
+| Partial screens in 300 full redraws at 60 a second | 42 | 1 |
+| Output every 0.3 ms without pause: time between snapshots, p50 | 0.3 ms | 4.5 ms |
+
+The two echo figures come from separate runs; the difference between them is noise.

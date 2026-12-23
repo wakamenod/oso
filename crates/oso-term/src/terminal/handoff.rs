@@ -191,7 +191,7 @@ impl Terminal {
     pub fn adopt(adopt: Adopt, wake: Box<dyn Fn() + Send>) -> io::Result<Terminal> {
         #[cfg(unix)]
         let work = move |channels: super::thread::Channels<'_>| {
-            super::thread::adopt(adopt, crate::limits::RENDER_HOLD_MAX, channels);
+            super::thread::adopt(adopt, crate::limits::WAITS, channels);
         };
         #[cfg(not(unix))]
         let work = move |_: ()| drop(adopt);

@@ -1,7 +1,7 @@
 //! A terminal's thread end to end, with `/bin/sh` in a real PTY: output reaches snapshots,
 //! input reaches the program, a resize reaches it, the end carries the exit status, at most
 //! one snapshot is in flight, and the input queue is bounded. Keys, pastes, focus, scrolls
-//! and synchronized updates are in `input`.
+//! and synchronized updates are in `input`, output that has not settled in `settle`.
 //!
 //! Must not depend on: the UI.
 
@@ -9,6 +9,7 @@
 
 mod handoff;
 mod input;
+mod settle;
 
 use std::ffi::OsString;
 use std::sync::Arc;
@@ -60,16 +61,25 @@ pub(super) struct Seen {
 
 impl Seen {
     pub fn start(start: Start) -> Seen {
-        Seen::start_holding(start, limits::RENDER_HOLD_MAX)
+        Seen::start_waiting(start, limits::WAITS)
     }
 
-    /// A terminal whose synchronized updates hold snapshots for at most `hold_limit`.
-    pub fn start_holding(start: Start, hold_limit: Duration) -> Seen {
+    /// A terminal whose synchronized updates hold snapshots for at most `hold`.
+    pub fn start_holding(start: Start, hold: Duration) -> Seen {
+        let waits = limits::Waits {
+            hold,
+            ..limits::WAITS
+        };
+        Seen::start_waiting(start, waits)
+    }
+
+    /// A terminal whose snapshots wait as `waits` says.
+    pub fn start_waiting(start: Start, waits: limits::Waits) -> Seen {
         let (tx, woken) = mpsc::channel();
         let wake = Box::new(move || {
             let _ = tx.send(());
         });
-        let terminal = Terminal::start_holding(start, wake, hold_limit).expect("start");
+        let terminal = Terminal::start_waiting(start, wake, waits).expect("start");
         Seen {
             terminal,
             woken,
@@ -250,21 +260,31 @@ fn a_program_reading_keys_raw_is_not_a_password_prompt() {
 
 /// A file a script makes once a step of it is done, which a test waits for instead of timing
 /// it: what the thread sees must not hang on how fast a runner forks.
-struct Marker(std::path::PathBuf);
+pub(super) struct Marker(std::path::PathBuf);
 
 impl Marker {
-    fn new(name: &str) -> Marker {
+    pub fn new(name: &str) -> Marker {
         let path = std::env::temp_dir().join(format!("oso-term-{}-{name}", std::process::id()));
         let _ = std::fs::remove_file(&path);
         Marker(path)
     }
 
     /// The shell command that makes it.
-    fn touch(&self) -> String {
+    pub fn touch(&self) -> String {
         format!(": > '{}'", self.0.display())
     }
 
-    fn wait(&self) {
+    /// The shell command that waits until [`Marker::make`] made it.
+    pub fn awaited(&self) -> String {
+        format!("while [ ! -e '{}' ]; do sleep 0.01; done", self.0.display())
+    }
+
+    /// Makes it, for a script that waits for it.
+    pub fn make(&self) {
+        std::fs::write(&self.0, []).expect("a marker");
+    }
+
+    pub fn wait(&self) {
         let deadline = Instant::now() + Duration::from_secs(10);
         while !self.0.exists() {
             assert!(Instant::now() < deadline, "no {}", self.0.display());

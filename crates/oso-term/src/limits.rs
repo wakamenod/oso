@@ -1,6 +1,6 @@
 //! The bounds every terminal keeps, whatever a program prints (ADR 0120): scrollback, queues,
 //! the sizes of what a sequence may carry and what a key encodes to, how long a synchronized
-//! update may hold the view, the grid's size, the live rows a snapshot carries and the text
+//! update or output still coming may hold the view, the grid's size, the live rows a snapshot carries and the text
 //! copy mode reads.
 //!
 //! Must not depend on: anything else in the crate.
@@ -26,6 +26,26 @@ pub(crate) const KEY_BYTES_MAX: usize = 128;
 /// limit. Past it a terminal sends snapshots as if no hold were open, until the program ends
 /// that hold.
 pub(crate) const RENDER_HOLD_MAX: std::time::Duration = std::time::Duration::from_secs(1);
+/// How long snapshots wait; tests give a terminal waits of their own.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Waits {
+    /// At most this long while a synchronized update is open.
+    pub hold: std::time::Duration,
+    /// After output, until none came for this long.
+    pub quiet: std::time::Duration,
+    /// But at most this long after the first output no snapshot shows yet.
+    pub most: std::time::Duration,
+    /// The first output this soon after input does not wait for quiet.
+    pub after_input: std::time::Duration,
+}
+/// Every terminal's waits (ADR 0120, Q4 as amended). The PTY's `poll` counts whole
+/// milliseconds, so a shorter quiet would wait no less.
+pub(crate) const WAITS: Waits = Waits {
+    hold: RENDER_HOLD_MAX,
+    quiet: std::time::Duration::from_millis(1),
+    most: std::time::Duration::from_millis(4),
+    after_input: std::time::Duration::from_millis(50),
+};
 
 /// The most rows of the live screen a snapshot carries while the view is scrolled back
 /// (`Terminal::read_live`), the rows a hosted session's state is read from (ADR 0121).
