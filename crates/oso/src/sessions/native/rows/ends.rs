@@ -6,7 +6,7 @@
 //! - One place says the time. A turn that folded to one line has it there. Of any other its row
 //!   says it, once a message follows: until then the row above the composer does.
 
-use super::{Ended, Kind, RowChange, Rows, TurnResult};
+use super::{Ended, Kind, RowChange, Rows, TurnEnded};
 use crate::sessions::native::status::Clock;
 use crate::sessions::native::when::Days;
 
@@ -24,20 +24,22 @@ impl Rows {
         self.ends.days.set(clock);
     }
 
-    /// Folds the turn that `result` ends, now, and adds its end's row. The rows that changed.
-    pub(super) fn end_turn(&mut self, result: TurnResult) -> Vec<RowChange> {
+    /// Folds the turn that `result` ends, now, and adds its end's row: `command` if it was one's
+    /// that the CLI ran itself. The rows that changed.
+    pub(super) fn end_turn(&mut self, result: TurnEnded, command: bool) -> Vec<RowChange> {
         let to = self.rows.len();
         let from = std::mem::replace(&mut self.turn_from, to + 1);
         let now = self.ends.days.now();
         let (mut changes, said) = self.fold_split_turn(from, to, (result.millis, now));
         // A command the CLI ran itself, such as `/model`, is no turn whose time matters.
-        let waits = !said && result.local_command.is_none();
+        let waits = !said && !command;
         let ended = Ended {
             when: now
                 .filter(|_| waits)
                 .and_then(|at| self.ends.days.show(Some(at))),
             cost_usd: self.spent.turn(&result),
             result,
+            command,
             says_time: false,
         };
         let added = self.push(Kind::Result(Box::new(ended)), 0, false);
@@ -57,7 +59,7 @@ impl Rows {
     /// itself, such as `/model`.
     pub fn newest_end(&self) -> Option<&Ended> {
         match &self.rows[self.newest_end_row()?].kind {
-            Kind::Result(ended) if ended.result.local_command.is_none() => Some(&**ended),
+            Kind::Result(ended) if !ended.command => Some(&**ended),
             _ => None,
         }
     }

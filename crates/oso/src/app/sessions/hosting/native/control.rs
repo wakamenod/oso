@@ -125,7 +125,7 @@ pub(super) fn control_event(
             }
             Answered::Request { .. } | Answered::Other => {}
         },
-        Event::Result(_) => native.interrupt.turn_ended(),
+        Event::TurnEnded { .. } => native.interrupt.turn_ended(),
         Event::Progress { id, progress } => {
             native.side.progress(*id, *progress);
         }

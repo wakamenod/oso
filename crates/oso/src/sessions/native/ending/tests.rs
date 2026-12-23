@@ -5,7 +5,8 @@
 use std::time::Duration;
 
 use super::{Spent, TurnEnd, TurnWatch};
-use crate::sessions::driver::claude::wire::{TurnResult, parse};
+use crate::sessions::driver::claude::wire::parse;
+use crate::sessions::driver::event::turn::TurnEnded;
 use crate::sessions::wake::{Failure, State};
 
 fn call(id: &str, name: &str, to: &str, parent: Option<&str>) -> String {
@@ -91,9 +92,9 @@ fn a_turns_own_cost_is_the_difference_from_the_one_before() {
 #[test]
 fn a_turn_s_cost_is_none_where_the_total_before_it_is_not_known() {
     let turns = |mut spent: Spent, totals: &[Option<f64>]| -> Vec<Option<f64>> {
-        let said = |cost_usd| TurnResult {
+        let said = |cost_usd| TurnEnded {
             cost_usd,
-            ..TurnResult::default()
+            ..TurnEnded::default()
         };
         (totals.iter())
             .map(|total| spent.turn(&said(*total)))

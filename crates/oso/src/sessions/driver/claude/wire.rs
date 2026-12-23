@@ -49,9 +49,10 @@ use crate::sessions::driver::event::{
     MAX_TEXT, Message, Partial,
     call::{Done, Refused, ToolResult},
     images::Images,
+    turn::{Compacted, Status, TurnEnded},
 };
 pub(crate) use crate::sessions::native::capped;
-use messages::{assistant, partial, rate_limit, result, user};
+use messages::{assistant, local_command, partial, rate_limit, turn_ended, user};
 
 /// The longest line read, in bytes (ADR 0165, "Code").
 pub const MAX_LINE: usize = 16 << 20;
@@ -59,8 +60,6 @@ pub const MAX_LINE: usize = 16 << 20;
 pub const MAX_NAME: usize = 256;
 /// What [`whole`] gives for a field longer than [`MAX_NAME`]: no name's (part 3a).
 pub const TOO_LONG: &str = "\u{fffd}";
-/// The most models whose context window a `result` gives that are kept (part 3a).
-pub const MAX_WINDOWS: usize = 16;
 
 /// What one line says.
 #[derive(Clone, Debug, PartialEq)]
@@ -73,13 +72,7 @@ pub enum Event {
         mode: Option<String>,
     },
     /// `system/compact_boundary`: the conversation was compacted.
-    Compacted {
-        pre_tokens: Option<u64>,
-        post_tokens: Option<u64>,
-        manual: bool,
-        /// Its line's id in the conversation (part 5b).
-        uuid: Option<String>,
-    },
+    Compacted(Compacted),
     /// `system/permission_denied`: a tool call was refused before it ran.
     Denied(Refused),
     /// A `system/task_*` line about a subagent or a background task.
@@ -93,8 +86,11 @@ pub enum Event {
     Message(Message),
     /// A `user` message: the person's, replayed, or tool results.
     User(User),
-    /// `result`: a turn ended.
-    Result(TurnResult),
+    /// `result`: a turn ended, `local` where it was a command's that the CLI ran itself.
+    TurnEnded {
+        turn: TurnEnded,
+        local: Option<LocalCommand>,
+    },
     /// `rate_limit_event`.
     RateLimit(RateLimit),
     /// `control_response`: the CLI's answer to a request oso wrote (step 2c).
@@ -140,19 +136,6 @@ pub struct Init {
     pub terminal_commands: Vec<String>,
 }
 
-/// What `system/status` says.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Status {
-    Requesting,
-    Compacting,
-    /// Compacting ended, well or not.
-    Compacted {
-        ok: bool,
-    },
-    /// No status, or one not known here.
-    Other,
-}
-
 /// A `system/task_*` line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Task {
@@ -191,29 +174,16 @@ pub struct User {
     pub todo: Option<Done>,
 }
 
-/// What `result` says of a turn.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct TurnResult {
-    /// Its line's id, whole, as a host's blob names it; none for one longer than a blob keeps.
-    pub uuid: Option<String>,
-    /// `success`, `error_during_execution`, `error_max_turns` and the like.
-    pub subtype: String,
-    pub error: bool,
-    /// Why it ended, such as `completed` or `aborted_streaming`.
-    pub reason: Option<String>,
-    pub millis: Option<u64>,
-    /// What the session cost so far, its earlier turns and processes counted: not the turn's own.
-    pub cost_usd: Option<f64>,
-    pub turns: Option<u64>,
-    pub denials: usize,
-    /// The session id it ended in, which a `/clear` changes (step 2d).
-    pub session_id: String,
-    /// Each model's context window, in tokens, as `modelUsage` gives them (part 3a).
-    pub windows: Vec<(String, u64)>,
-    /// The local command whose turn it ends, such as `model` or `effort`, cut to
-    /// [`MAX_NAME`], and the start of its reply, its first line cut to [`MAX_NAME`] (part 3c).
-    pub local_command: Option<String>,
+/// The command the CLI ran itself, such as `model` or `effort`, whose turn a `result` ends (part
+/// 3c). Claude's only: no other driver has one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LocalCommand {
+    /// Its name, cut to [`MAX_NAME`].
+    pub name: String,
+    /// The first line of its reply, cut to [`MAX_NAME`].
     pub reply: String,
+    /// It ran to its end with no error, whether or not its turn was interrupted.
+    pub went: bool,
 }
 
 /// What `rate_limit_event` says.
@@ -249,7 +219,10 @@ pub fn parse(line: &[u8]) -> Event {
         "stream_event" => partial(&object).map_or_else(|| other(&object), Event::Partial),
         "assistant" => assistant(&object).map_or_else(|| other(&object), Event::Message),
         "user" => user(&object).map_or_else(|| other(&object), Event::User),
-        "result" => Event::Result(result(&object)),
+        "result" => Event::TurnEnded {
+            turn: turn_ended(&object),
+            local: local_command(&object),
+        },
         "rate_limit_event" => Event::RateLimit(rate_limit(&object)),
         "control_response" => {
             control::answer(&object).map_or_else(|| other(&object), Event::Answer)
@@ -308,12 +281,11 @@ fn system(object: &Map<String, Value>) -> Event {
         "compact_boundary" => {
             let meta = object.get("compact_metadata").and_then(Value::as_object);
             let number = |key| meta.and_then(|meta| meta.get(key)).and_then(Value::as_u64);
-            Event::Compacted {
+            Event::Compacted(Compacted {
                 pre_tokens: number("pre_tokens"),
                 post_tokens: number("post_tokens"),
-                manual: meta.is_some_and(|meta| string(meta, "trigger") == "manual"),
                 uuid: Some(string(object, "uuid")).filter(|id| !id.is_empty()),
-            }
+            })
         }
         "bridge_state" => {
             remote::connection(object).map_or_else(|| other(object), Event::Connection)

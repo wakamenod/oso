@@ -13,7 +13,8 @@
 use std::time::{Duration, Instant};
 
 use super::render::{Face, Rendered};
-use crate::sessions::driver::claude::wire::{Event, Status};
+use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::turn::Status;
 
 /// What the line says, after its mark.
 const SAID: &str = " Compacting the conversation";
@@ -57,7 +58,7 @@ impl Compacting {
                 status: Status::Compacted { ok },
                 ..
             } => self.end(!ok),
-            Event::Compacted { .. } | Event::Result(_) => self.end(false),
+            Event::Compacted(_) | Event::TurnEnded { .. } => self.end(false),
             _ => Moved::Nothing,
         }
     }

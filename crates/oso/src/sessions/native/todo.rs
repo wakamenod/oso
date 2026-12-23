@@ -181,7 +181,7 @@ impl Todo {
                 _ => false,
             },
             // A turn's end: a list all done goes.
-            Event::Result(_) => {
+            Event::TurnEnded { .. } => {
                 self.calls.clear();
                 let done = self
                     .items

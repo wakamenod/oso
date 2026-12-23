@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use super::{Doing, End, How, Tone, clock, price, took, tool_name, what_runs};
 use crate::sessions::driver::claude::wire::tools::called;
-use crate::sessions::driver::claude::wire::{TurnResult, parse};
+use crate::sessions::driver::claude::wire::{Event, parse};
 use crate::sessions::native::ending::Ended;
 use crate::sessions::native::rows::Rows;
 
@@ -74,15 +74,18 @@ fn a_turns_end_says_how_how_long_and_its_price() {
 #[test]
 fn a_result_gives_the_end() {
     let of = |error, reason: &str| {
-        let result = TurnResult {
-            error,
-            reason: Some(reason.to_owned()),
-            millis: Some(5),
-            cost_usd: Some(9.0),
-            ..TurnResult::default()
+        let line = serde_json::json!({
+            "type": "result",
+            "is_error": error,
+            "terminal_reason": reason,
+            "duration_ms": 5,
+            "total_cost_usd": 9.0,
+        });
+        let Event::TurnEnded { turn, .. } = parse(line.to_string().as_bytes()) else {
+            panic!("a turn's end");
         };
         End::of(&Ended {
-            result,
+            result: turn,
             cost_usd: Some(0.5),
             ..Ended::default()
         })

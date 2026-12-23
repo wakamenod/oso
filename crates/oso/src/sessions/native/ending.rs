@@ -17,10 +17,10 @@ mod tests;
 
 use std::time::Duration;
 
-use super::turns;
 use super::when::When;
-use crate::sessions::driver::claude::wire::{Event, TurnResult};
+use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::event::Block;
+use crate::sessions::driver::event::turn::TurnEnded;
 use crate::sessions::wake::{Failure, State};
 
 /// The most `SendMessage` calls one turn keeps.
@@ -39,7 +39,9 @@ pub struct TurnEnd {
 /// A turn's end as its row keeps it: its result, and what the turn alone cost, where that is known.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ended {
-    pub result: TurnResult,
+    pub result: TurnEnded,
+    /// It was a command's that the backend ran itself, such as `/model`: no turn of the agent's.
+    pub command: bool,
     pub cost_usd: Option<f64>,
     /// When it ended, by the local clock, where its row is to say it.
     pub when: Option<When>,
@@ -60,7 +62,7 @@ impl Spent {
 
     /// What the turn that `result` ends cost alone: the difference from the total before it, and
     /// none with no total before it, or with one that went back, as another conversation's.
-    pub fn turn(&mut self, result: &TurnResult) -> Option<f64> {
+    pub fn turn(&mut self, result: &TurnEnded) -> Option<f64> {
         let now = (result.cost_usd).filter(|cost| cost.is_finite() && *cost >= 0.0)?;
         let before = self.0.replace(now)?;
         (now >= before).then_some(now - before)
@@ -105,14 +107,17 @@ impl TurnWatch {
                 }
                 None
             }
-            Event::Result(result) => {
+            Event::TurnEnded {
+                turn: result,
+                local,
+            } => {
                 let own = self.spent.turn(result);
                 self.calls.clear();
                 let sent_to = std::mem::take(&mut self.sent_to);
-                if turns::interrupted(result) || result.local_command.is_some() {
+                if result.interrupted() || local.is_some() {
                     return None;
                 }
-                let state = match result.error {
+                let state = match result.failed() {
                     true => State::Failed(Failure::ApiError),
                     false => State::TurnEnded,
                 };
