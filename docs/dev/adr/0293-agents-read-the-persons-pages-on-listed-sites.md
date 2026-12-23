@@ -91,7 +91,7 @@ read, and a page that leaves the site is no longer readable.
 | `browser_read` | text and tree, no field's value | the same |
 | `browser_screenshot` | yes, values show | yes, values show (Q2) |
 | `browser_click`, `browser_type`, `browser_fill`, `browser_scroll` | yes, no password or card field | refused: "ask the person to lend it" |
-| `browser_open` in it, `browser_close` | refused; close ends the loan | refused |
+| `browser_open` in it, `browser_close` | only its own address with another `#fragment` (ADR 0206, B6c, as amended 2026-12-23); close ends the loan | refused |
 
 `browser_pages` also gives `read_sites`, the list that applies. A lent page stays as B6c has it:
 a loan is to one connection and allows acts. Its guard is unchanged, and nothing here guards a
