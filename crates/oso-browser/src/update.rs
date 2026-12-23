@@ -19,6 +19,7 @@ mod aside;
 mod install;
 mod list;
 mod note;
+mod progress;
 mod repository;
 mod self_fetch;
 mod self_list;
@@ -33,6 +34,7 @@ pub use install::{
     stage, waiting,
 };
 pub use note::{Identity, own_identity};
+pub use progress::{Build, Progress};
 pub use repository::TOKEN_SERVICE;
 pub use trial::{
     Startup, Swapped, Trial, installed_by_oso, release_trial, roll_back, startup, swap_in,
@@ -51,6 +53,7 @@ use crate::fetching::{Curl, Fetch, Work, hex};
 use crate::loader::API_VERSION;
 
 use list::{BUILD_LIMIT, Entry, LIST_LIMIT};
+use progress::Teller;
 use self_fetch::Private;
 use self_list::SelfLine;
 use store::Store;
@@ -164,13 +167,18 @@ fn sweep_kept(browser: &Path) {
 /// self-built build from the keychain whatever signed this oso (ADR 0271, decision 7). First it
 /// removes the bundles kept aside that no process runs from any more (ADR 0320), so that an
 /// oso that runs for days does not keep them until its next start. It takes minutes at most,
-/// so only on a worker thread.
+/// so only on a worker thread. `tell` hears how far it is with a build it fetches.
 ///
 /// # Errors
 ///
 /// Why the check failed before the list was read, as an [`UpdateError`]. A failure with the
 /// chosen build is in [`Report::failed`] instead. What was half fetched is removed.
-pub fn check(browser: &Path, now: SystemTime, asked: bool) -> Result<Report, UpdateError> {
+pub fn check(
+    browser: &Path,
+    now: SystemTime,
+    asked: bool,
+    tell: &dyn Fn(Progress),
+) -> Result<Report, UpdateError> {
     sweep_kept(browser);
     let lines = self_list::compiled();
     let item = || repository::token_item().map_err(|e| e.to_string());
@@ -187,6 +195,7 @@ pub fn check(browser: &Path, now: SystemTime, asked: bool) -> Result<Report, Upd
         browser,
         now,
         install::own_bundle().as_deref(),
+        tell,
     )
 }
 
@@ -206,18 +215,19 @@ fn check_with(
         may_read: false,
         asked: false,
     };
-    check_private(fetcher, &private, browser, now, app)
+    check_private(fetcher, &private, browser, now, app, &|_| {})
 }
 
 /// [`check`], fetching with `fetcher` and from the private repository as `private` allows, for
 /// the bundle `app` this oso came from, if any. In a distribution it only reads the list: what
-/// it reports goes by the build the bundle holds.
+/// it reports goes by the build the bundle holds. `tell` hears how far a build it fetches is.
 fn check_private(
     fetcher: &dyn Fetch,
     private: &Private<'_>,
     browser: &Path,
     now: SystemTime,
     app: Option<&Path>,
+    tell: &dyn Fn(Progress),
 ) -> Result<Report, UpdateError> {
     let whole_app = app.is_some_and(install::is_distribution);
     let store = Store::open(browser).map_err(UpdateError::State)?;
@@ -243,7 +253,7 @@ fn check_private(
     let newest_self =
         self_fetch::candidate(private.lines, &entries, api, &bad, kept.as_ref(), today);
     if let Some(line) = newest_self.filter(|_| !whole_app)
-        && fetch_self(private, &store, &work, line, now, &mut report)
+        && fetch_self(private, (&store, &work), line, now, tell, &mut report)
     {
         tried = 0;
     }
@@ -251,7 +261,7 @@ fn check_private(
         .into_iter()
         .take(tried)
     {
-        match fetch_build(fetcher, &store, &work, entry) {
+        match fetch_build(fetcher, &store, &work, entry, tell) {
             Ok(true) => report.fetched = Some(entry.version.to_string()),
             Ok(false) => {}
             Err(e) => {
@@ -310,13 +320,13 @@ fn self_expired(lines: &[SelfLine], app: &Path, today: i64) -> Option<(String, u
 
 /// Tries the self-built build `line` through `work`, as `private` allows: gives whether it is
 /// kept now, fetched by this check or another. What keeps it from being fetched, and the
-/// token's days left, go in `report`.
+/// token's days left, go in `report`; `tell` hears how far it is.
 fn fetch_self(
     private: &Private<'_>,
-    store: &Store,
-    work: &Work,
+    (store, work): (&Store, &Work),
     line: &SelfLine,
     now: SystemTime,
+    tell: &dyn Fn(Progress),
     report: &mut Report,
 ) -> bool {
     let (located, token_days) = self_fetch::locate(private, work.path(), line, now);
@@ -329,11 +339,12 @@ fn fetch_self(
         }
     };
     let entry = line.entry();
+    let teller = teller(&entry, tell);
     let download = |tarball: &Path| {
-        self_fetch::download(private.get, work.path(), &located, line, tarball)
+        self_fetch::download(private.get, work.path(), &located, line, tarball, &teller)
             .map_err(UpdateError::Verify)
     };
-    match keep_build(store, work, &entry, true, &download) {
+    match keep_build(store, work, &entry, true, &download, &teller) {
         Ok(fresh) => {
             if fresh {
                 report.fetched = Some(line.version.to_string());
@@ -375,7 +386,7 @@ fn add_failure(report: &mut Report, why: String) {
 fn fetch_list(fetcher: &dyn Fetch, work: &Path) -> Result<(Vec<Entry>, usize), UpdateError> {
     let list_path = work.join("cef-builds.txt");
     fetcher
-        .fetch(LIST, LIST_LIMIT, LIST_SECONDS, &list_path)
+        .fetch(LIST, LIST_LIMIT, LIST_SECONDS, &list_path, &|_| {})
         .map_err(UpdateError::Fetch)?;
     let text = read_list(&list_path)?;
     let (entries, broken_lines) = list::parse(&text);
@@ -409,17 +420,25 @@ fn read_list(path: &Path) -> Result<String, UpdateError> {
     String::from_utf8(bytes).map_err(|e| UpdateError::List(e.to_string()))
 }
 
+/// What tells `tell` how far the build of `entry` is.
+fn teller<'a>(entry: &Entry, tell: &'a dyn Fn(Progress)) -> Teller<'a> {
+    Teller::new(tell, Build::Cef(entry.version.to_string()), entry.size)
+}
+
 /// Fetches the build of `entry` into `work`, verifies it, takes its framework out once to check
 /// it, and keeps the tarball. Gives false if another instance kept it meanwhile. What a failure
-/// left in `work` is removed at once, as a build is hundreds of megabytes.
+/// left in `work` is removed at once, as a build is hundreds of megabytes. `tell` hears how far
+/// it is.
 fn fetch_build(
     fetcher: &dyn Fetch,
     store: &Store,
     work: &Work,
     entry: &Entry,
+    tell: &dyn Fn(Progress),
 ) -> Result<bool, UpdateError> {
-    let download = |tarball: &Path| from_cdn(fetcher, entry, tarball);
-    keep_build(store, work, entry, false, &download)
+    let teller = teller(entry, tell);
+    let download = |tarball: &Path| from_cdn(fetcher, entry, tarball, &teller);
+    keep_build(store, work, entry, false, &download, &teller)
 }
 
 /// Fetches the build of `entry` into `work` with `download`, which checks its size and
@@ -432,10 +451,14 @@ fn keep_build(
     entry: &Entry,
     self_built: bool,
     download: &dyn Fn(&Path) -> Result<(), UpdateError>,
+    teller: &Teller<'_>,
 ) -> Result<bool, UpdateError> {
     let tarball = work.path().join(entry.file_name());
     let unpacked = work.path().join(format!("unpack-{}", entry.version));
-    let kept = download(&tarball).and_then(|()| check_unpacked(entry, &tarball, &unpacked));
+    let kept = download(&tarball).and_then(|()| {
+        teller.verifying(2);
+        check_unpacked(entry, &tarball, &unpacked)
+    });
     // The framework was taken out only to check it.
     let _ = fs::remove_dir_all(&unpacked);
     if let Err(e) = kept {
@@ -449,11 +472,19 @@ fn keep_build(
 
 /// Fetches the build of `entry` from Spotify's host into `tarball`, and checks it against the
 /// list.
-fn from_cdn(fetcher: &dyn Fetch, entry: &Entry, tarball: &Path) -> Result<(), UpdateError> {
+fn from_cdn(
+    fetcher: &dyn Fetch,
+    entry: &Entry,
+    tarball: &Path,
+    teller: &Teller<'_>,
+) -> Result<(), UpdateError> {
     let limit = entry.size.min(BUILD_LIMIT);
     fetcher
-        .fetch(&entry.address, limit, BUILD_SECONDS, tarball)
+        .fetch(&entry.address, limit, BUILD_SECONDS, tarball, &|bytes| {
+            teller.received(bytes);
+        })
         .map_err(UpdateError::Fetch)?;
+    teller.verifying(1);
     let size = fs::symlink_metadata(tarball)
         .map_err(|e| UpdateError::Verify(e.to_string()))?
         .len();

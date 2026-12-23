@@ -337,6 +337,21 @@ Each its own pull request:
 - A check tried again says a dist it verified, as the daily look does, and one it refused in
   `*Messages*` only. It says nothing of an index not read again, nor of the token's last days.
 
+#### As built (how far it is, 2026-12-23)
+
+- A check tells its caller how far it is with a build it fetches, a dist or a CEF build
+  (`update::Progress`): the bytes here of the size the index or the list gives, at most once a
+  percent, then which of its checks runs. A dist has four: its SHA-256, the unpacking, its
+  signature with the notarization, and Gatekeeper. A CEF build has the first two. The bytes are
+  those the bounded run of curl already looks at to stop a file that grows too large, so curl and
+  its arguments are unchanged.
+- `check_app` told of a newer dist before the download; now it tells first that none of its bytes
+  are here, which says the same.
+- Staging a dist says its steps, as staging a CEF build does (`Step`): checking it again, moving it
+  beside `oso.app`, and checking it there. An install that fails says at which. `Step::place` says
+  which step of how many, with the restart as the last.
+- Nothing of what is fetched, checked or refused changed.
+
 ## Changes to accepted ADRs
 
 - [ADR 0205](0205-developer-id-signing-and-notarization.md), "`just dist` with the browser":

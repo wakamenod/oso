@@ -19,7 +19,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use oso_browser::update::{self, Report};
+use oso_browser::update::{self, Build, Progress, Report};
 
 use super::browser::Told;
 use super::{App, UserEvent, Waker};
@@ -180,8 +180,16 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>
                 let names = names.lock().unwrap_or_else(PoisonError::into_inner).clone();
                 looked.extensions = Some(extensions::check(browser, &names, asked, now));
             }
-            looked.app = app::check(browser, asked, now, &|build| {
-                waker.send(UserEvent::Browser(Told::DistFound(build.number)));
+            looked.app = app::check(browser, asked, now, &|progress| {
+                // Told first, once: none of it is here yet.
+                if let Progress::Downloading {
+                    build: Build::Dist(number),
+                    received: 0,
+                    ..
+                } = progress
+                {
+                    waker.send(UserEvent::Browser(Told::DistFound(number)));
+                }
             });
         }
         let failure = looked.app.as_ref().and_then(AppChecked::failure);
@@ -250,7 +258,7 @@ impl Looked {
 /// the list.
 fn check(browser: Option<&Path>, now: SystemTime, asked: bool) -> Result<Report, String> {
     let browser = browser.ok_or("oso has no state directory")?;
-    let report = update::check(browser, now, asked).map_err(|e| e.to_string())?;
+    let report = update::check(browser, now, asked, &|_| {}).map_err(|e| e.to_string())?;
     if let Err(e) = fs::write(browser.join(STAMP), "") {
         log::warn!("the browser's updater could not mark its check: {e}");
     }

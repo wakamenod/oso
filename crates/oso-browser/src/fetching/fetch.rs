@@ -9,7 +9,7 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::time::Duration;
 
-use super::run::{Ended, run, run_with};
+use super::run::{Ended, Watch, run_with};
 
 /// The one curl the updater starts: the system's, never one on `PATH`.
 const CURL: &str = "/usr/bin/curl";
@@ -20,12 +20,19 @@ const CONNECT_SECONDS: u32 = 20;
 /// What fetches a file: curl, or a stand-in in the tests.
 pub(crate) trait Fetch {
     /// Fetches `address` into `into`, a path in a new empty directory, at most `limit` bytes
-    /// in at most `seconds`.
+    /// in at most `seconds`, telling `grew` now and then how many are there.
     ///
     /// # Errors
     ///
     /// Why it could not, in words for the person.
-    fn fetch(&self, address: &str, limit: u64, seconds: u32, into: &Path) -> Result<(), String>;
+    fn fetch(
+        &self,
+        address: &str,
+        limit: u64,
+        seconds: u32,
+        into: &Path,
+        grew: &dyn Fn(u64),
+    ) -> Result<(), String>;
 }
 
 /// `/usr/bin/curl`, killed a few seconds past its own time limit, or once its file is larger
@@ -33,11 +40,23 @@ pub(crate) trait Fetch {
 pub(crate) struct Curl;
 
 impl Fetch for Curl {
-    fn fetch(&self, address: &str, limit: u64, seconds: u32, into: &Path) -> Result<(), String> {
+    fn fetch(
+        &self,
+        address: &str,
+        limit: u64,
+        seconds: u32,
+        into: &Path,
+        grew: &dyn Fn(u64),
+    ) -> Result<(), String> {
         let args = arguments(address, limit, seconds, into);
         let cwd = into.parent().ok_or("no directory to fetch into")?;
         let most = Duration::from_secs(u64::from(seconds) + 10);
-        match run(CURL, &args, cwd, into, limit, most)? {
+        let watch = Watch {
+            path: into,
+            most: limit,
+            grew,
+        };
+        match run_with(CURL, &args, cwd, &watch, most, None)? {
             Ended::Exited(0) => Ok(()),
             Ended::Exited(code) => Err(format!("{} (curl {code})", reason(code))),
             Ended::Signalled => Err("curl was ended by a signal".to_owned()),
@@ -52,7 +71,7 @@ impl Fetch for Curl {
 /// `limit` bytes in at most `seconds`, with the answer's headers written to `headers`. The
 /// configuration goes to curl's standard input, never its arguments or environment, and
 /// curl's arguments are kept out of the log. A redirect is not followed: the caller reads it
-/// from `headers`.
+/// from `headers`. `grew` is told now and then how many bytes are there.
 ///
 /// # Errors
 ///
@@ -63,11 +82,17 @@ pub(crate) fn fetch_configured(
     seconds: u32,
     into: &Path,
     headers: &Path,
+    grew: &dyn Fn(u64),
 ) -> Result<(), String> {
     let args = configured_arguments(limit, seconds, into, headers);
     let cwd = into.parent().ok_or("no directory to fetch into")?;
     let most = Duration::from_secs(u64::from(seconds) + 10);
-    match run_with(CURL, &args, cwd, into, limit, most, Some(config))? {
+    let watch = Watch {
+        path: into,
+        most: limit,
+        grew,
+    };
+    match run_with(CURL, &args, cwd, &watch, most, Some(config))? {
         Ended::Exited(0) => Ok(()),
         Ended::Exited(code) => Err(format!("{} (curl {code})", reason(code))),
         Ended::Signalled => Err("curl was ended by a signal".to_owned()),

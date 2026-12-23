@@ -50,7 +50,7 @@ const DISTRIBUTION: &str = "Contents/Resources/distribution";
 pub const DISTRIBUTION_SAYS: &str =
     "this oso is a distribution, updated as a whole app: CEF is not installed by itself";
 
-/// A step of staging, said to the person as it starts.
+/// A step of staging, said to the person as it starts: a CEF build's six, or a dist's three.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     /// Fetching the list again and finding the build in it.
@@ -65,6 +65,31 @@ pub enum Step {
     Sign,
     /// Checking the copy's signatures.
     Check,
+    /// A dist's first: checking the dist that waits again.
+    Again,
+    /// Moving the dist beside `oso.app`.
+    Move,
+    /// Checking the dist there.
+    Beside,
+}
+
+impl Step {
+    /// Which step of an install it is, counted from 1, and of how many: the restart, which swaps
+    /// the copy in, is the last.
+    #[must_use]
+    pub fn place(self) -> (u8, u8) {
+        match self {
+            Self::List => (1, 7),
+            Self::Tarball => (2, 7),
+            Self::Unpack => (3, 7),
+            Self::Copy => (4, 7),
+            Self::Sign => (5, 7),
+            Self::Check => (6, 7),
+            Self::Again => (1, 4),
+            Self::Move => (2, 4),
+            Self::Beside => (3, 4),
+        }
+    }
 }
 
 impl fmt::Display for Step {
@@ -76,6 +101,9 @@ impl fmt::Display for Step {
             Self::Copy => "copying oso.app",
             Self::Sign => "signing the copy (the keychain may ask)",
             Self::Check => "checking the copy",
+            Self::Again => "checking it again",
+            Self::Move => "moving it beside oso.app",
+            Self::Beside => "checking it there",
         })
     }
 }
@@ -213,7 +241,7 @@ pub(super) fn confirm_with(
 fn listed(fetcher: &dyn Fetch, work: &Path, version: &str) -> Result<list::Entry, String> {
     let list_path = work.join("cef-builds.txt");
     fetcher
-        .fetch(LIST, LIST_LIMIT, LIST_SECONDS, &list_path)
+        .fetch(LIST, LIST_LIMIT, LIST_SECONDS, &list_path, &|_| {})
         .map_err(|e| {
             format!("the list of builds could not be fetched, so nothing is signed: {e}")
         })?;

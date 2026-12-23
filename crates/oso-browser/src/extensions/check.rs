@@ -125,7 +125,7 @@ fn one(
 ) -> Result<Found, String> {
     let asked = work.path().join(format!("{}.xml", extension.name));
     let address = answer::address(extension.id, chromium);
-    fetcher.fetch(&address, MOST_ANSWER, ANSWER_SECONDS, &asked)?;
+    fetcher.fetch(&address, MOST_ANSWER, ANSWER_SECONDS, &asked, &|_| {})?;
     let text = read_answer(&asked)?;
     let offer = match answer::read(&text, extension.id)? {
         Answer::Offer(offer) => offer,
@@ -186,7 +186,13 @@ fn fetch_package(
     package: &Path,
     publishers: &[[u8; 32]],
 ) -> Result<Manifest, String> {
-    fetcher.fetch(&offer.address, offer.size, PACKAGE_SECONDS, package)?;
+    fetcher.fetch(
+        &offer.address,
+        offer.size,
+        PACKAGE_SECONDS,
+        package,
+        &|_| {},
+    )?;
     let size = fs::symlink_metadata(package)
         .map_err(|e| e.to_string())?
         .len();

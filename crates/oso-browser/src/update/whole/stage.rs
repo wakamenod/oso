@@ -13,7 +13,7 @@ use std::io;
 use std::path::Path;
 use std::time::SystemTime;
 
-use super::super::install;
+use super::super::install::{self, Step};
 use super::super::list::Version;
 use super::super::note::{self, Note, State, identity, new_of};
 use super::super::store::Store;
@@ -23,15 +23,21 @@ use crate::fetching::remove_tree;
 
 /// Stages the dist numbered `number`, waiting in `browser`, into `oso.app.new` beside the
 /// bundle `app`, this process's. Gives what the note names it, `dist-N`. It reads and hashes the
-/// app twice, hundreds of megabytes: never on the UI thread.
+/// app twice, hundreds of megabytes: never on the UI thread. `progress` hears each step as it
+/// starts.
 ///
 /// # Errors
 ///
 /// Why not, in words for the person; `oso.app` is untouched, and `oso.app.new` holds no part of
 /// the dist.
-pub fn stage_app(browser: &Path, app: &Path, number: u32) -> Result<String, String> {
+pub fn stage_app(
+    browser: &Path,
+    app: &Path,
+    number: u32,
+    progress: &mut dyn FnMut(Step),
+) -> Result<String, String> {
     let own = own(app).map_err(|e| e.to_string())?;
-    stage_with(&Signed, browser, app, &own, number)
+    stage_with(&Signed, browser, app, &own, number, progress)
 }
 
 /// [`stage_app`], with `verify` checking signatures and `own` this install.
@@ -41,6 +47,7 @@ pub(super) fn stage_with(
     app: &Path,
     own: &Own,
     number: u32,
+    progress: &mut dyn FnMut(Step),
 ) -> Result<String, String> {
     let named = format!("dist-{number}");
     let store = Store::open(browser).map_err(|e| format!("the state directory: {e}"))?;
@@ -70,14 +77,17 @@ pub(super) fn stage_with(
     let checked = |app: &Path, name: &str| -> Result<(), String> {
         let place = work.path().join(name);
         fs::create_dir(&place).map_err(|e| format!("the state directory: {e}"))?;
-        check_app_bundle(verify, app, own, &expected, &place)
+        check_app_bundle(verify, app, own, &expected, &place, &|| {})
     };
+    progress(Step::Again);
     checked(&kept, "before")?;
+    progress(Step::Move);
     let lock = note::lock(browser).map_err(|e| e.to_string())?;
     let new = new_of(app);
     install::clear_new(browser, app, &new)?;
     let at_app = identity(app).ok_or("this oso is not an app bundle with a main executable")?;
     fs::rename(&kept, &new).map_err(|e| moved(&e, app))?;
+    progress(Step::Beside);
     let staged = checked(&new, "after").and_then(|()| {
         let at_new = identity(&new).ok_or("the dist has no main executable")?;
         let note = Note {

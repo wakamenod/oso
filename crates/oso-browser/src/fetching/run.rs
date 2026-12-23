@@ -93,10 +93,25 @@ pub(crate) fn run(
     bytes: u64,
     limit: Duration,
 ) -> Result<Ended, String> {
-    run_with(program, args, cwd, watched, bytes, limit, None)
+    let watch = Watch {
+        path: watched,
+        most: bytes,
+        grew: &|_| {},
+    };
+    run_with(program, args, cwd, &watch, limit, None)
 }
 
-/// As [`run`], with `input`, when given, written to the program's standard input and closed;
+/// What a run writes, looked at while it runs: at first after 2 ms, then up to every [`POLL`].
+pub(crate) struct Watch<'a> {
+    /// The file or directory it writes.
+    pub(crate) path: &'a Path,
+    /// The most bytes that may hold.
+    pub(crate) most: u64,
+    /// Told how many bytes it holds, at each look.
+    pub(crate) grew: &'a dyn Fn(u64),
+}
+
+/// As [`run`], looking at what `watch` says, with `input`, when given, written to the program's standard input and closed;
 /// and then its arguments kept out of the log, as they may name what only the person should
 /// see (a private repository, an address signed for one download).
 ///
@@ -107,12 +122,11 @@ pub(crate) fn run_with(
     program: &str,
     args: &[OsString],
     cwd: &Path,
-    watched: &Path,
-    bytes: u64,
+    watch: &Watch<'_>,
     limit: Duration,
     input: Option<&[u8]>,
 ) -> Result<Ended, String> {
-    bounded(program, args, cwd, watched, bytes, limit, input, false).map(|(ended, _)| ended)
+    bounded(program, args, cwd, watch, limit, input, false).map(|(ended, _)| ended)
 }
 
 /// The most of a program's standard error [`run_said`] keeps.
@@ -131,21 +145,21 @@ pub(crate) fn run_said(
     cwd: &Path,
     limit: Duration,
 ) -> Result<(Ended, Vec<u8>), String> {
-    bounded(program, args, cwd, cwd, u64::MAX, limit, None, true)
+    let watch = Watch {
+        path: cwd,
+        most: u64::MAX,
+        grew: &|_| {},
+    };
+    bounded(program, args, cwd, &watch, limit, None, true)
 }
 
 /// Runs `program` bounded, as [`run`] says, with `input` written to it and its standard error
 /// kept if `said`.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the bounds and the program's ends, each its own"
-)]
 fn bounded(
     program: &str,
     args: &[OsString],
     cwd: &Path,
-    watched: &Path,
-    bytes: u64,
+    watch: &Watch<'_>,
     limit: Duration,
     input: Option<&[u8]>,
     said: bool,
@@ -201,9 +215,11 @@ fn bounded(
             }
             return Ok((status.code().map_or(Ended::Signalled, Ended::Exited), kept));
         }
+        let holds = size(watch.path);
+        (watch.grew)(holds);
         let over = if started.elapsed() > limit {
             Some(Ended::TooLong)
-        } else if size(watched) > bytes {
+        } else if holds > watch.most {
             Some(Ended::TooLarge)
         } else {
             None
@@ -258,7 +274,7 @@ mod tests {
     use std::ffi::OsString;
     use std::time::{Duration, Instant};
 
-    use super::{Ended, FIRST_POLL, POLL, later, run, size};
+    use super::{Ended, FIRST_POLL, POLL, Watch, later, run, run_with, size};
 
     #[test]
     fn the_waits_between_looks_double_from_2_ms_up_to_200_ms() {
@@ -340,6 +356,23 @@ mod tests {
             Duration::from_secs(60),
         );
         assert_eq!(big, Ok(Ended::TooLarge));
+        // The same looks tell how much is there.
+        let most = std::cell::Cell::new(0);
+        let watch = Watch {
+            path: &file,
+            most: u64::MAX,
+            grew: &|bytes| most.set(bytes),
+        };
+        let looked = run_with(
+            "/bin/sleep",
+            &args(&["0.05"]),
+            &dir,
+            &watch,
+            Duration::from_secs(10),
+            None,
+        );
+        assert_eq!(looked, Ok(Ended::Exited(0)));
+        assert_eq!(most.get(), size(&file));
         assert_eq!(
             run(
                 "/usr/bin/false",

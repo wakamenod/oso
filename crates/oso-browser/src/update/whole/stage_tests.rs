@@ -13,7 +13,11 @@ fn a_waiting_dist_is_moved_beside_the_running_one_and_noted_staged() {
     let dir = scratch("stage");
     let browser = dir.join("browser");
     let (app, _) = waiting_and_running(&dir, &browser);
-    let staged = super::stage_with(&Passes(true), &browser, &app, &own(5), 8);
+    let mut steps = Vec::new();
+    let staged = super::stage_with(&Passes(true), &browser, &app, &own(5), 8, &mut |step| {
+        steps.push(step.place());
+    });
+    assert_eq!(steps, [(1, 4), (2, 4), (3, 4)], "the restart is the fourth");
     assert_eq!(staged, Ok("dist-8".to_owned()));
     let new = new_of(&app);
     assert!(new.join("Contents/Info.plist").is_file());
@@ -25,7 +29,7 @@ fn a_waiting_dist_is_moved_beside_the_running_one_and_noted_staged() {
     assert_eq!(Some(note.at_app), identity(&app));
     assert_eq!(Some(note.at_new), identity(&new));
     // Nothing waits any more.
-    let again = super::stage_with(&Passes(true), &browser, &app, &own(5), 8);
+    let again = super::stage_with(&Passes(true), &browser, &app, &own(5), 8, &mut |_| {});
     assert_eq!(
         again,
         Err("dist-8 no longer waits; dist-update-check looks again".to_owned())
@@ -40,7 +44,14 @@ fn a_dist_is_not_staged_unless_it_waits_checks_out_and_oso_app_new_is_oso_s() {
     let browser = dir.join("browser");
     let (app, _) = waiting_and_running(&dir, &browser);
     let stage = |verify: &Passes, own_number: u32, number: u32| {
-        super::stage_with(verify, &browser, &app, &own(own_number), number)
+        super::stage_with(
+            verify,
+            &browser,
+            &app,
+            &own(own_number),
+            number,
+            &mut |_| {},
+        )
     };
     assert_eq!(
         stage(&Passes(true), 5, 9),
@@ -82,7 +93,7 @@ fn swapped_in(
 ) -> (std::path::PathBuf, Option<(u64, u64)>) {
     use crate::update::note::{self, State, identity, new_of};
     let (app, _) = waiting_and_running(dir, browser);
-    super::stage_with(&Passes(true), browser, &app, &own(5), 8).unwrap();
+    super::stage_with(&Passes(true), browser, &app, &own(5), 8, &mut |_| {}).unwrap();
     let new = new_of(&app);
     oso_platform::file_meta::swap(&app, &new).unwrap();
     let staged = note::read(browser).unwrap().unwrap();
