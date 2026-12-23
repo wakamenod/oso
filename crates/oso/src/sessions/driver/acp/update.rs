@@ -7,7 +7,7 @@
 
 use serde_json::{Map, Value};
 
-use super::fields::{Change, List, MAX_FIELD, Raw, Text, id, list, raw, string, text};
+use super::fields::{Change, List, MAX_FIELD, Raw, Text, change, id, list, raw, string, text};
 use super::options::{self, Command, ConfigOption};
 use super::tools::{self, Block, ToolCall};
 use super::{MAX_NAME, name};
@@ -77,14 +77,14 @@ pub struct Cost {
     pub currency: String,
 }
 
-/// A compaction of the conversation.
+/// A compaction of the conversation, or what changed of one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Compaction {
     pub id: String,
     pub stage: Stage,
-    /// Its summary whole, if this update gives it.
-    pub summary: Option<List<Block>>,
-    pub error: Option<Text>,
+    /// Its summary whole, in place of what came of it before.
+    pub summary: Change<List<Block>>,
+    pub error: Change<Text>,
 }
 
 /// Where a compaction is.
@@ -119,10 +119,7 @@ pub(in crate::sessions::driver) fn update(object: &Map<String, Value>) -> Update
         "available_commands_update" => options::commands(object).map(Update::Commands),
         "config_option_update" => options::read(object).map(Update::Options),
         "session_info_update" => Some(Update::Info {
-            title: match object.get("title") {
-                Some(Value::Null) => Change::Cleared,
-                _ => text(object, "title", MAX_FIELD).map_or(Change::Same, Change::To),
-            },
+            title: change(object, "title", || text(object, "title", MAX_FIELD)),
         }),
         "usage_update" => usage(object),
         "compaction_update" => compaction(object).map(Update::Compaction),
@@ -171,9 +168,11 @@ fn compaction(object: &Map<String, Value>) -> Option<Compaction> {
             "cancelled" => Stage::Cancelled,
             other => Stage::Other(name(other)),
         },
-        summary: list(object, "summary", MAX_BLOCKS, |block| {
-            Some(tools::block(block))
+        summary: change(object, "summary", || {
+            list(object, "summary", MAX_BLOCKS, |block| {
+                Some(tools::block(block))
+            })
         }),
-        error: text(object, "error", 4 * MAX_NAME),
+        error: change(object, "error", || text(object, "error", 4 * MAX_NAME)),
     })
 }

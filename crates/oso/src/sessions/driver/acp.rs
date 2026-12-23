@@ -1,5 +1,6 @@
 //! One line of the Agent Client Protocol, version 1, read into what it says, and the lines oso
 //! writes: JSON-RPC 2.0, a message a line, on an agent's standard input and output (ADR 0341).
+//! It follows the protocol's schema as released in `schema-v1.39.1` (2026-12-22).
 //!
 //! Must not depend on: threads, files, processes or the UI; plain functions over a line's bytes.
 //!
@@ -13,6 +14,8 @@
 //!   an update or a value not known here is an `Other` with its name. A request not known here,
 //!   or that cannot be read, is [`Line::Unserved`], for [`refuse`] to answer: oso offers no
 //!   file system and no terminal, and leaves no request without an answer.
+//! - A request whose id is `null`, or none that can be sent back, is refused under the id `null`,
+//!   as JSON-RPC does. It is never served, as an answer to `null` could be to any such request.
 //! - A line that is not one JSON object, is longer than [`MAX_LINE`], or nests deeper than
 //!   `serde_json`'s limit is [`Line::Unreadable`]. No line ends a session.
 //! - Text is cut to its limit and says so ([`Text`]). An id is taken whole or not at all, as a
@@ -50,6 +53,8 @@ pub const MAX_ID: usize = 256;
 
 /// JSON-RPC's code for a method that is not served.
 const NO_METHOD: i64 = -32601;
+/// JSON-RPC's code for a request that is not a valid one.
+const BAD_REQUEST: i64 = -32600;
 /// JSON-RPC's code for a request whose parameters cannot be read.
 const BAD_PARAMS: i64 = -32602;
 
@@ -71,8 +76,6 @@ pub enum Line {
     },
     /// A request oso does not serve or cannot read: [`refuse`] answers it.
     Unserved { id: Id, method: String, why: Why },
-    /// A request with no id that can be answered.
-    RequestUnread,
     /// A message not known here: its method, empty when it has none, and its parameters, for
     /// the driver of the agent that sent it.
     Other {
@@ -90,6 +93,8 @@ pub enum Why {
     Method,
     /// Its parameters cannot be read.
     Params,
+    /// Its id is `null`, or none that can be sent back.
+    Id,
 }
 
 /// A request's id, which its answer gives back as it came.
@@ -97,6 +102,8 @@ pub enum Why {
 pub enum Id {
     Number(i64),
     Text(String),
+    /// That of a request refused for its id ([`Why::Id`]); never read from an answer.
+    Null,
 }
 
 impl Id {
@@ -112,6 +119,7 @@ impl Id {
         match self {
             Self::Number(number) => (*number).into(),
             Self::Text(text) => text.as_str().into(),
+            Self::Null => Value::Null,
         }
     }
 }
@@ -149,9 +157,14 @@ pub fn parse(line: &[u8]) -> Line {
         _ => Map::new(),
     };
     match object.get("id") {
-        Some(id) => {
-            Id::read(id).map_or(Line::RequestUnread, |id| request(id, method, &params, line))
-        }
+        Some(id) => match Id::read(id) {
+            Some(id) => request(id, method, &params, line),
+            None => Line::Unserved {
+                id: Id::Null,
+                method: name(method),
+                why: Why::Id,
+            },
+        },
         None => notification(method, params),
     }
 }
@@ -219,6 +232,7 @@ pub fn refuse(id: &Id, method: &str, why: Why) -> String {
     let (code, message) = match why {
         Why::Method => (NO_METHOD, "Method not found"),
         Why::Params => (BAD_PARAMS, "Invalid params"),
+        Why::Id => (BAD_REQUEST, "Invalid request"),
     };
     line(&json!({
         "jsonrpc": "2.0",

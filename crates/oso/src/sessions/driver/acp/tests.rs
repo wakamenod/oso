@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-use super::fields::{Change, MAX_FIELD, MAX_PATH, MAX_RAW, Raw, Text};
+use super::fields::{Change, List, MAX_FIELD, MAX_PATH, MAX_RAW, Raw, Text};
 use super::handshake::{self, Open};
 use super::options::{self, About, Setting};
 use super::prompt::{self, Stop};
@@ -97,7 +97,7 @@ fn every_recorded_line_is_known() {
             Line::Update(notice) => {
                 assert!(!matches!(notice.update, Update::Other(_)), "{line}");
             }
-            Line::Unserved { .. } | Line::RequestUnread | Line::Unreadable { .. } => {
+            Line::Unserved { .. } | Line::Unreadable { .. } => {
                 panic!("not read: {line}")
             }
             _ => {}
@@ -216,19 +216,44 @@ fn a_compaction_is_read_as_published() {
     };
     assert_eq!(
         (&compaction.stage, &compaction.summary),
-        (&Stage::Running, &None)
+        (&Stage::Running, &Change::Same)
     );
     assert!(matches!(&updates[3], Update::Summary { id, .. } if id == "msg_04"));
     let Update::Compaction(compaction) = &updates[4] else {
         panic!("no compaction");
     };
     assert_eq!(compaction.stage, Stage::Completed);
-    assert_eq!(compaction.summary.as_ref().unwrap().read.len(), 1);
+    let whole = Block::Text(text("So far, a file."));
+    assert!(matches!(&compaction.summary, Change::To(summary) if summary.read == [whole]));
+    assert_eq!(compaction.error, Change::Same);
     let Update::Compaction(compaction) = &updates[5] else {
         panic!("no compaction");
     };
     assert_eq!(compaction.stage, Stage::Failed);
-    assert_eq!(compaction.error, Some(text("No room")));
+    assert_eq!(compaction.summary, Change::Cleared);
+    assert_eq!(compaction.error, Change::To(text("No room")));
+}
+
+#[test]
+fn what_a_compactions_update_leaves_out_or_clears_is_told_apart() {
+    let read = |mut fields: Value| {
+        fields["sessionUpdate"] = json!("compaction_update");
+        fields["compactionId"] = json!("c");
+        fields["status"] = json!("completed");
+        match update(fields) {
+            Update::Compaction(compaction) => (compaction.summary, compaction.error),
+            other => panic!("no compaction: {other:?}"),
+        }
+    };
+    assert_eq!(read(json!({})), (Change::Same, Change::Same));
+    let cleared = json!({ "summary": null, "error": null });
+    assert_eq!(read(cleared), (Change::Cleared, Change::Cleared));
+    // No blocks are a summary of none, which clears it too.
+    let empty = read(json!({ "summary": [] })).0;
+    assert_eq!(empty, Change::To(List::default()));
+    // One that cannot be read must not take away what there was.
+    let odd = json!({ "summary": "text", "error": 3 });
+    assert_eq!(read(odd), (Change::Same, Change::Same));
 }
 
 #[test]
