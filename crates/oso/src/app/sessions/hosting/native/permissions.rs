@@ -45,7 +45,6 @@ use stdio::Gone;
 pub(super) use stdio::{Asking, split};
 
 use crate::app::{App, UserEvent};
-use crate::channel::protocol::permission;
 use crate::channel::{self, Connection, Event, Reply};
 use crate::sessions::bridge::Starts;
 use crate::sessions::hosted::Claim;
@@ -54,6 +53,7 @@ use crate::sessions::native::asks::{Ask, Asks, Denied, Look, Made, Outcome};
 use crate::sessions::native::card::question;
 
 use crate::sessions::driver::claude::wire::tools::decode;
+use crate::sessions::driver::event::ask;
 use crate::sessions::driver::event::call::Kind;
 use crate::sessions::native::rows::Tool;
 use crate::sessions::state::{Reason, Target};
@@ -362,7 +362,7 @@ impl App {
                             ask.key,
                             ask.from,
                             &ask.request_id,
-                            permission::deny(&said),
+                            ask::Reply::Deny(said.into_owned()),
                         );
                     }
                 }

@@ -18,10 +18,11 @@ use std::collections::VecDeque;
 use oso_session_host::limits::MAX_PINS;
 
 use crate::carry::native_carried::MAX_ASKS;
+use crate::sessions::driver::claude::wire::Own;
 use crate::sessions::driver::claude::wire::control::INITIALIZE;
-use crate::sessions::driver::claude::wire::{Own, permission};
 use crate::sessions::driver::event::Block;
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::event::ask::Request;
 use crate::sessions::driver::event::call::TodoCall;
 
 /// The most lines kept at once: the init, the answer to `initialize`, the to-do call waiting
@@ -121,7 +122,7 @@ impl Kept {
                 }
             }
             Event::Request(request) => {
-                if let (permission::Request::Asked(asked), Some(text)) = (&**request, text()) {
+                if let (Request::Asked(asked), Some(text)) = (&**request, text()) {
                     self.asks.retain(|(id, _, _)| *id != asked.request_id);
                     if self.asks.len() == MAX_ASKS {
                         self.asks.pop_front();

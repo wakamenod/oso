@@ -47,6 +47,7 @@ use crate::app::App;
 use crate::channel::protocol::permission;
 use crate::commands::agent_sessions::CARD_NOTE;
 use crate::git::printable;
+use crate::sessions::driver::event::ask::{Reply, With};
 use crate::sessions::native::asks::Answerer;
 use crate::sessions::native::card::Shown;
 use crate::sessions::native::rows::Answered;
@@ -398,7 +399,8 @@ impl App {
         let Some(mut ask) = self.hosting.natives.permissions.asks.take_shown(key, by) else {
             return;
         };
-        let (reply, mark, said) = replied(answer);
+        let call = (ask.call.tool_name.clone(), std::mem::take(&mut ask.input));
+        let (reply, mark, said) = replied(call, answer);
         self.agent_log(&format!(
             "a native session's {}: {said}",
             ask.call.tool_name
@@ -421,7 +423,7 @@ impl App {
             super::super::draw(&mut self.editor, native, change);
         }
         self.tell_tracker(key, Target::Working);
-        let sent = self.answer_ask(&mut ask, &reply);
+        let sent = self.write_answer(key, ask.from, &ask.request_id, reply);
         if let (true, Some(mode), Some(native)) =
             (sent, chosen, self.hosting.natives.map.get_mut(&key))
         {
@@ -475,39 +477,55 @@ fn answerer(answer: &Answer) -> Answerer {
     }
 }
 
-/// What `answer` tells the CLI, in the form `permission::result` takes, what the call's row
-/// says of it, if anything, and what the agent log says. An allow, whoever gives it, is the one
-/// allow with no `updatedPermissions`.
-fn replied(answer: Answer) -> (serde_json::Value, Option<Mark>, &'static str) {
+/// What `answer` tells the agent of the call of `tool` with `input`, what the call's row says of it,
+/// if anything, and what the agent log says. An allow, whoever gives it, is the one allow, with
+/// nothing beside the call.
+fn replied(
+    (tool, input): (String, serde_json::Value),
+    answer: Answer,
+) -> (Reply, Option<Mark>, &'static str) {
+    let allow = |with| Reply::Allow { tool, input, with };
     match answer {
-        Answer::Allow(By::Person) => (permission::allow(), None, "allowed"),
+        Answer::Allow(By::Person) => (allow(With::Nothing), None, "allowed"),
         Answer::Allow(By::Stand(name)) => (
-            permission::allow(),
+            allow(With::Nothing),
             Some(Mark::Allowed(format!("allowed by {name}"))),
             "allowed by the space's orchestrator",
         ),
         Answer::Answers(answered) => {
-            let answers: Vec<(String, String)> = (answered.iter())
+            let answers = (answered.iter())
                 .map(|asked| (asked.question.clone(), asked.answer.clone()))
                 .collect();
-            let reply = permission::allow_answering(&answers);
+            let reply = allow(With::Answers(answers));
             (reply, Some(Mark::Answered(answered)), "answered")
         }
         Answer::Plan(edit, approval) => {
-            let (reply, mark, said) = plan::answered(edit.as_deref(), approval);
+            let (with, mark, said) = plan::answered(edit, approval);
+            let reply = with.map_or_else(|why| Reply::Deny(why.to_owned()), allow);
             (reply, Some(mark), said)
         }
-        Answer::Deny(why, row, _) => (permission::deny(&why), Some(Mark::Denied(row)), "denied"),
+        Answer::Deny(why, row, _) => (Reply::Deny(why), Some(Mark::Denied(row)), "denied"),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Answer, Approval, By, Mark, NativeAction, answerer, from_composer, replied};
-    use crate::channel::protocol::permission;
+    use crate::sessions::driver::event::ask::{Reply, With};
     use crate::sessions::native::asks::Answerer;
     use crate::sessions::native::rows::Answered;
     use crate::sessions::tools::answer::{denial, denied_row};
+
+    /// A call, its tool and its input.
+    fn call() -> (String, serde_json::Value) {
+        ("Bash".into(), serde_json::json!({ "command": "ls" }))
+    }
+
+    /// The allow of [`call`], `with` that.
+    fn allow(with: With) -> Reply {
+        let (tool, input) = call();
+        Reply::Allow { tool, input, with }
+    }
 
     /// A plan takes `y`, `n` and `N`'s answers from the composer, and nothing that grants a mode, opens its
     /// edit or turns it (ADR 0308).
@@ -522,14 +540,12 @@ mod tests {
 
     #[test]
     fn the_orchestrators_allow_is_exactly_the_one_allow_and_marks_its_row() {
-        let (person, mark, _) = replied(Answer::Allow(By::Person));
-        assert_eq!(person, permission::allow());
+        let (person, mark, _) = replied(call(), Answer::Allow(By::Person));
+        assert_eq!(person, allow(With::Nothing));
         assert_eq!(mark, None);
-        let (stand_in, mark, _) = replied(Answer::Allow(By::Stand("fix-login".into())));
-        // No `updatedPermissions`, nor anything else: nothing changes for later calls.
-        assert_eq!(stand_in, permission::allow());
-        assert_eq!(stand_in, serde_json::json!({ "behavior": "allow" }));
-        assert!(stand_in.get("updatedPermissions").is_none());
+        let (stand_in, mark, _) = replied(call(), Answer::Allow(By::Stand("fix-login".into())));
+        // Nothing beside the call: nothing changes for later calls.
+        assert_eq!(stand_in, allow(With::Nothing));
         assert_eq!(mark, Some(Mark::Allowed("allowed by fix-login".into())));
     }
 
@@ -543,9 +559,9 @@ mod tests {
             options: vec![("Workspace".into(), "Every crate".into())],
             answer: "Workspace".into(),
         }];
-        let (reply, mark, said) = replied(Answer::Answers(answered.clone()));
-        let pairs = [("Which part?".to_owned(), "Workspace".to_owned())];
-        assert_eq!(reply, permission::allow_answering(&pairs));
+        let (reply, mark, said) = replied(call(), Answer::Answers(answered.clone()));
+        let pairs = vec![("Which part?".to_owned(), "Workspace".to_owned())];
+        assert_eq!(reply, allow(With::Answers(pairs)));
         assert_eq!(mark, Some(Mark::Answered(answered)));
         assert_eq!(said, "answered");
     }
@@ -564,13 +580,11 @@ mod tests {
     #[test]
     fn the_orchestrators_deny_reason_reaches_the_bridge() {
         let why = denial("fix-login", Some("run the tests first"));
-        let (reply, mark, said) = replied(Answer::Deny(
-            why,
-            denied_row("fix-login"),
-            By::Stand("fix-login".into()),
-        ));
-        assert_eq!(reply["behavior"], "deny");
-        let message = reply["message"].as_str().unwrap();
+        let deny = Answer::Deny(why, denied_row("fix-login"), By::Stand("fix-login".into()));
+        let (reply, mark, said) = replied(call(), deny);
+        let Reply::Deny(message) = reply else {
+            panic!("{reply:?}")
+        };
         assert!(message.contains("run the tests first"), "{message}");
         assert!(message.contains("fix-login"), "{message}");
         assert_eq!(mark, Some(Mark::Denied("by fix-login".into())));

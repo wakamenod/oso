@@ -51,8 +51,6 @@ use std::time::Duration;
 use oso_platform::process::pty::{Waker, Wakeup, wake_pair};
 use oso_platform::process::{Child, Signal};
 
-use serde_json::Value;
-
 use super::driver::claude::wire;
 use super::driver::claude::wire::control::{self, INITIALIZE, Request};
 use super::driver::claude::wire::remote::{Asked, Enable};
@@ -309,22 +307,13 @@ impl Stream {
         self.offer_line(control::enable(asked, enable))
     }
 
-    /// Hands the answer to the CLI's request `request_id`, the permission result `result`, to
-    /// the writer, in the answers' place, never waiting: refused if [`MAX_ANSWERS`] wait or the
-    /// input closed (ADR 0195). The writer makes its line.
-    pub fn answer(&self, request_id: &str, result: Value) -> Result<(), NotSent> {
+    /// Hands `reply`, the answer to the CLI's request `request_id`, to the writer, in the answers'
+    /// place, never waiting: refused if [`MAX_ANSWERS`] wait or the input closed (ADR 0195). The
+    /// writer makes its line.
+    pub fn answer(&self, request_id: &str, reply: ask::Reply) -> Result<(), NotSent> {
         self.offer(Line::Answer {
             request_id: request_id.to_owned(),
-            result,
-        })
-    }
-
-    /// Hands the refusal of the CLI's request `request_id`, saying `why`, to the writer, as
-    /// [`Stream::answer`] does.
-    pub fn refuse(&self, request_id: &str, why: &str) -> Result<(), NotSent> {
-        self.offer(Line::Refuse {
-            request_id: request_id.to_owned(),
-            why: why.to_owned(),
+            reply,
         })
     }
 

@@ -23,7 +23,7 @@ use oso_session_host::limits::QUIET_PEER;
 use oso_session_host::wire::{FromHost, Kind, Line, read_frame};
 use serde_json::Value;
 
-use crate::sessions::driver::claude::wire::{self, control, permission};
+use crate::sessions::driver::claude::wire::{self, control};
 use crate::sessions::driver::event::Event;
 
 /// How long the connection is quiet between two frames once the replay is over.
@@ -73,7 +73,7 @@ impl Settled {
     /// a withdrawal.
     pub(super) fn dealt_with(&self, event: &Event, seq: u64) -> bool {
         match event {
-            Event::Request(request) => seq < self.floor || self.ids.contains(request_id(request)),
+            Event::Request(request) => seq < self.floor || self.ids.contains(request.id()),
             Event::RequestUnread => seq < self.floor,
             Event::Cancel(_) => true,
             _ => false,
@@ -134,7 +134,7 @@ fn settle(lines: Vec<Line>, floor: u64, pins: Vec<u64>) -> Replay {
                 _ => None,
             };
             match &event {
-                Some(Event::Request(request)) => open.push(request_id(request).to_owned()),
+                Some(Event::Request(request)) => open.push(request.id().to_owned()),
                 Some(Event::Cancel(Some(id))) => {
                     open.retain(|open| open != id);
                     ids.insert(id.clone());
@@ -184,14 +184,6 @@ pub(super) fn wrote(line: &[u8]) -> Option<String> {
     match wire::parse(line) {
         Event::User { message, .. } => message.text,
         _ => None,
-    }
-}
-
-fn request_id(request: &permission::Request) -> &str {
-    match request {
-        permission::Request::Asked(asked) => &asked.request_id,
-        permission::Request::Unreadable { request_id, .. }
-        | permission::Request::Unsupported { request_id, .. } => request_id,
     }
 }
 

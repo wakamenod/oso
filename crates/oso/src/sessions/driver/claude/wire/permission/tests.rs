@@ -7,12 +7,13 @@
 use proptest::prelude::*;
 use serde_json::{Map, Value, json};
 
-use super::{MAX_REQUEST_ID, Request, answer, cancel, refuse, request};
-use crate::channel::protocol::permission::{self, Call, MAX_INPUT, MAX_MESSAGE};
+use super::{MAX_REQUEST_ID, answer, cancel, refused, request, told};
+use crate::channel::protocol::mode::PermissionMode;
+use crate::channel::protocol::permission::{self, Call, MAX_INPUT, MAX_MESSAGE, MAX_PLAN};
 use crate::sessions::driver::claude::wire::request::about;
 use crate::sessions::driver::claude::wire::{self, MAX_NAME};
 use crate::sessions::driver::event::Event;
-use crate::sessions::driver::event::ask::Asked;
+use crate::sessions::driver::event::ask::{Asked, Reply, Request, With};
 
 const ID: &str = "11111111-1111-4111-8111-111111111111";
 
@@ -192,6 +193,24 @@ fn a_request_oso_cannot_read_is_denied_by_its_id() {
     }
 }
 
+/// An answer, and a replay after a restart, go by the id, whatever the request is.
+#[test]
+fn every_request_says_its_id() {
+    let mut unread = bash();
+    unread["input"] = json!("make");
+    let hook = json!({ "subtype": "hook_callback" });
+    let read = [bash(), unread, hook].map(|body| request(asking(body)).unwrap());
+    assert!(matches!(
+        read,
+        [
+            Request::Asked(_),
+            Request::Unreadable { .. },
+            Request::Unsupported { .. }
+        ]
+    ));
+    assert!(read.iter().all(|request| request.id() == ID), "{read:?}");
+}
+
 #[test]
 fn another_subtype_is_refused_by_its_id() {
     for (subtype, named) in [
@@ -269,14 +288,14 @@ fn read(line: &str) -> Value {
 fn an_answer_is_the_clis_result_for_that_id() {
     let allow = json!({ "behavior": "allow", "updatedInput": bash()["input"] });
     assert_eq!(
-        read(&answer(ID, &allow)),
+        read(&told(ID, &allow)),
         json!({
             "type": "control_response",
             "response": { "subtype": "success", "request_id": ID, "response": allow },
         })
     );
     let deny = permission::deny("no");
-    assert_eq!(read(&answer(ID, &deny))["response"]["response"], deny);
+    assert_eq!(read(&told(ID, &deny))["response"]["response"], deny);
 }
 
 #[test]
@@ -286,14 +305,14 @@ fn an_answer_never_names_a_call() {
         "updatedInput": { "command": "ls" },
         "toolUseID": "toolu_01",
     });
-    let sent = read(&answer(ID, &named));
+    let sent = read(&told(ID, &named));
     assert_eq!(
         sent["response"]["response"],
         json!({ "behavior": "allow", "updatedInput": { "command": "ls" } })
     );
     // A result that is no object denies.
     for result in [json!("allow"), json!(null), json!(["allow"])] {
-        let sent = read(&answer(ID, &result));
+        let sent = read(&told(ID, &result));
         assert_eq!(sent["response"]["response"]["behavior"], "deny", "{result}");
     }
 }
@@ -301,7 +320,7 @@ fn an_answer_never_names_a_call() {
 #[test]
 fn a_refusal_says_why_cut_at_a_character() {
     assert_eq!(
-        read(&refuse(ID, "oso does not answer hook_callback")),
+        read(&refused(ID, "oso does not answer hook_callback")),
         json!({
             "type": "control_response",
             "response": {
@@ -312,9 +331,42 @@ fn a_refusal_says_why_cut_at_a_character() {
         })
     );
     let long = "é".repeat(MAX_MESSAGE);
-    let sent = read(&refuse(ID, &long));
+    let sent = read(&refused(ID, &long));
     let error = sent["response"]["error"].as_str().unwrap();
     assert!(error.len() <= MAX_MESSAGE && long.starts_with(error));
+}
+
+/// What the person gives a call changes only the call it is for, and only a plan sets a mode.
+#[test]
+fn an_allow_gives_a_call_only_what_is_its_own() {
+    let input = json!({ "command": "ls", "answers": { "Q?": "the model's" }, "plan": "Claude's" });
+    let allow = |tool: &str, with| {
+        let (tool, input) = (tool.to_owned(), input.clone());
+        read(&answer(ID, Reply::Allow { tool, input, with }))["response"]["response"].clone()
+    };
+    let as_asked = json!({ "behavior": "allow", "updatedInput": input });
+    let answers = || With::Answers(vec![("Q?".to_owned(), "mine".to_owned())]);
+    let plan = |edit: &str, mode| With::Plan {
+        edit: Some(edit.to_owned()),
+        mode: Some(mode),
+    };
+    let auto = PermissionMode::Auto;
+    for with in [With::Nothing, answers(), plan("mine", auto)] {
+        assert_eq!(allow("Bash", with), as_asked);
+    }
+    let asked = allow("AskUserQuestion", plan("mine", auto));
+    assert!(asked["updatedInput"].get("answers").is_none(), "{asked}");
+    assert_eq!(asked["updatedInput"]["plan"], "Claude's");
+    assert!(asked.get("updatedPermissions").is_none(), "{asked}");
+    assert_eq!(allow("ExitPlanMode", answers()), as_asked);
+    // One that no approval leaves a session in is not sent, and an edit past the bound denies.
+    let modes = allow("ExitPlanMode", plan("mine", PermissionMode::Plan));
+    assert!(modes.get("updatedPermissions").is_none(), "{modes}");
+    let long = "x".repeat(MAX_PLAN + 1);
+    assert_eq!(
+        allow("ExitPlanMode", plan(&long, auto)),
+        permission::deny("Denied: oso's answer was unreadable.")
+    );
 }
 
 /// Any JSON value, `toolUseID` and the fields read among its keys.
@@ -373,13 +425,13 @@ proptest! {
         result in value(),
         why in ".{0,64}",
     ) {
-        let sent = read(&answer(&id, &result));
+        let sent = read(&told(&id, &result));
         prop_assert_eq!(&sent["type"], "control_response");
         prop_assert_eq!(&sent["response"]["subtype"], "success");
         prop_assert_eq!(&sent["response"]["request_id"], &Value::String(id.clone()));
         let body = sent["response"]["response"].as_object().unwrap();
         prop_assert!(!body.contains_key("toolUseID"));
-        let refused = read(&refuse(&id, &why));
+        let refused = read(&refused(&id, &why));
         prop_assert_eq!(&refused["response"]["request_id"], &Value::String(id));
         prop_assert!(refused["response"].get("response").is_none());
     }

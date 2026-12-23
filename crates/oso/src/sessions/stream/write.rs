@@ -10,21 +10,18 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 
-use serde_json::Value;
-
 use super::pause::Pausing;
 use super::{MAX_ANSWERS, MAX_WAITING, NotSent};
 use crate::sessions::driver::claude::wire::permission;
+use crate::sessions::driver::event::ask::Reply;
 
 /// A line for the writer.
 #[derive(Debug)]
 pub(super) enum Line {
     /// A message or one of oso's requests, ending in `\n`.
     Text(String),
-    /// The answer to the CLI's request `request_id`: its permission result.
-    Answer { request_id: String, result: Value },
-    /// The refusal of the CLI's request `request_id`, saying why.
-    Refuse { request_id: String, why: String },
+    /// The answer to the CLI's request `request_id`.
+    Answer { request_id: String, reply: Reply },
     /// Pause number `n`: what waited before it is written; the writer stops here.
     Pause(u64),
 }
@@ -34,7 +31,7 @@ impl Line {
     fn place(&self) -> Option<usize> {
         match self {
             Self::Text(_) => Some(0),
-            Self::Answer { .. } | Self::Refuse { .. } => Some(1),
+            Self::Answer { .. } => Some(1),
             Self::Pause(_) => None,
         }
     }
@@ -112,8 +109,7 @@ pub(super) fn write<W: Write>(
         }
         let text = match line {
             Line::Text(text) => text,
-            Line::Answer { request_id, result } => permission::answer(&request_id, &result),
-            Line::Refuse { request_id, why } => permission::refuse(&request_id, &why),
+            Line::Answer { request_id, reply } => permission::answer(&request_id, reply),
             Line::Pause(n) => {
                 pausing.writer_at(n, copy(&stdin));
                 continue;

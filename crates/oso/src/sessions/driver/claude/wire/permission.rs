@@ -20,25 +20,13 @@ use serde_json::{Map, Value};
 
 use super::request::about;
 use crate::channel::protocol::permission;
-use crate::sessions::driver::event::ask::Asked;
+use crate::sessions::driver::event::ask::{Asked, Reply, Request, With};
 
 /// The longest request id taken, in bytes: the CLI's are UUIDs.
 pub const MAX_REQUEST_ID: usize = 128;
 
 /// The key an answer never carries.
 const CALL_KEY: &str = "toolUseID";
-
-/// A `control_request` of the CLI's, read.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Request {
-    /// A `can_use_tool` oso can ask about.
-    Asked(Asked),
-    /// A `can_use_tool` oso cannot read, but whose id it can: denied at once, saying `why`.
-    Unreadable { request_id: String, why: String },
-    /// A request of another subtype, cut to [`super::MAX_NAME`]: refused at once, as oso
-    /// registers no hook, SDK server or dialog.
-    Unsupported { request_id: String, subtype: String },
-}
 
 /// What a `control_request` line, read into `object`, asks; `None` when it has no id oso
 /// can answer, as it cannot be answered at all.
@@ -94,10 +82,32 @@ pub fn cancel(object: &Map<String, Value>) -> Option<String> {
     id(object)
 }
 
-/// The line that answers the request `request_id` with `result`, the CLI's permission result
-/// ([`permission::result`]), ending in `\n`. A `toolUseID` in it is left out; a result that is
-/// no object denies.
-pub fn answer(request_id: &str, result: &Value) -> String {
+/// The line that answers the request `request_id` with `reply`, ending in `\n`. An allow that would
+/// carry what oso does not send denies.
+pub fn answer(request_id: &str, reply: Reply) -> String {
+    let result = match reply {
+        Reply::Allow { tool, input, with } => allowed(&tool, input, with)
+            .unwrap_or_else(|| permission::deny("Denied: oso's answer was unreadable.")),
+        Reply::Deny(why) => permission::deny(&why),
+        Reply::Refuse(why) => return refused(request_id, &why),
+    };
+    told(request_id, &result)
+}
+
+/// The CLI's permission result ([`permission::result`]) that lets the call of `tool` with `input`
+/// run, `with` what the person gave it.
+fn allowed(tool: &str, input: Value, with: With) -> Option<Value> {
+    let allow = match with {
+        With::Nothing => permission::allow(),
+        With::Answers(answers) => permission::allow_answering(&answers),
+        With::Plan { edit, mode } => permission::allow_plan(edit.as_deref(), mode)?,
+    };
+    permission::result(input, tool, &allow).ok()
+}
+
+/// The line that answers the request `request_id` with `result`, a permission result, ending in
+/// `\n`. A `toolUseID` in it is left out; a result that is no object denies.
+fn told(request_id: &str, result: &Value) -> String {
     let mut body = match result {
         Value::Object(body) => body.clone(),
         _ => match permission::deny("oso's answer was unreadable") {
@@ -115,7 +125,7 @@ pub fn answer(request_id: &str, result: &Value) -> String {
 
 /// The line that refuses the request `request_id`, saying `why`, cut to
 /// [`permission::MAX_MESSAGE`], ending in `\n`.
-pub fn refuse(request_id: &str, why: &str) -> String {
+fn refused(request_id: &str, why: &str) -> String {
     let end = why.floor_char_boundary(permission::MAX_MESSAGE);
     line(serde_json::json!({
         "subtype": "error",

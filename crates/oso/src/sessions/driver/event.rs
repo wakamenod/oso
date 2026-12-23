@@ -24,7 +24,7 @@ pub mod incoming;
 pub mod session;
 pub mod turn;
 
-use super::claude::wire::{Init, LocalCommand, Own, permission, remote};
+use super::claude::wire::{Init, LocalCommand, Own, remote};
 use call::{Called, Refused, ToolInput};
 use incoming::Incoming;
 use session::{Child, Ready};
@@ -70,9 +70,9 @@ pub enum Event {
         turn: TurnEnded,
         local: Option<LocalCommand>,
     },
-    /// A request of the agent's, a call that would ask among them (ADR 0195). Claude's type, until
-    /// the answers are written through the driver (ADR 0341, step 3).
-    Request(Box<permission::Request>),
+    /// A request of the agent's, a call that would ask among them (ADR 0195). A [`Reply`](ask::Reply)
+    /// answers it.
+    Request(Box<ask::Request>),
     /// A request with no id oso can answer by.
     RequestUnread,
     /// The agent withdrew its request of that id, `None` for one it does not name readably

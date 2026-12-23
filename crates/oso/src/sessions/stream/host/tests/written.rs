@@ -19,6 +19,7 @@ use crate::channel::protocol::permission::MAX_MESSAGE;
 use crate::sessions::driver::claude::wire::control::{Answer, INITIALIZE, Request};
 use crate::sessions::driver::claude::wire::remote::{Asked, Enable, RemoteId};
 use crate::sessions::driver::claude::wire::side::{Fallback, SideAnswer};
+use crate::sessions::driver::event::ask::{Reply, With};
 use crate::sessions::native::control::Control;
 use crate::sessions::native::side::{ANSWER_WAIT, Side};
 use crate::sessions::stream::{NotSent, Stream};
@@ -155,19 +156,27 @@ fn side_questions() {
 fn answers_and_refusals() {
     let mut lines = Lines::started();
     let input = json!({ "zeta": 1, "command": ODD, "alpha": [null, 1.5, -0.0, 1e300] });
-    let allow = json!({ "behavior": "allow", "updatedInput": input, "toolUseID": "toolu_1" });
+    // The names say what these were when a stream was given a result as JSON.
     lines.of("a result, but the call it names", |stream| {
+        let allow = Reply::Allow {
+            tool: "Bash".to_owned(),
+            input,
+            with: With::Nothing,
+        };
         stream.answer("11111111-1111-4111-8111-111111111111", allow)
     });
     lines.of("a result that is no object", |stream| {
-        stream.answer("q1", json!("allow"))
+        let why = "oso's answer was unreadable".to_owned();
+        stream.answer("q1", Reply::Deny(why))
     });
-    lines.of("a refusal", |stream| stream.refuse("q2", ODD));
+    lines.of("a refusal", |stream| {
+        stream.answer("q2", Reply::Refuse(ODD.to_owned()))
+    });
     // Cut at a character's start: too long for a snapshot.
     let shown = lines.said.clone();
     let long = "é".repeat(MAX_MESSAGE);
     let line = lines.of("a long refusal", |stream| {
-        stream.refuse("q3", &format!("x{long}"))
+        stream.answer("q3", Reply::Refuse(format!("x{long}")))
     });
     let kept = "é".repeat((MAX_MESSAGE - 1) / 2);
     assert_eq!(
