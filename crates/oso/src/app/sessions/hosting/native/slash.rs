@@ -51,11 +51,11 @@ pub(super) fn commands_event(native: &mut Native, event: &mut Event) -> Vec<RowC
 /// the control layer gives `initialize`'s commands. The row that says it moved, once.
 fn listed(native: &mut Native, event: &mut Event) -> Option<RowChange> {
     let id = match event {
-        Event::Init(init) => {
+        Event::Ready { ready, init } => {
             let names = std::mem::take(&mut init.slash_commands);
             let terminal = std::mem::take(&mut init.terminal_commands);
             native.commands.system_init(names, terminal);
-            &init.session_id
+            &ready.conversation
         }
         // A `/clear`'s own turn ends in the new id, though no turn may follow it.
         Event::TurnEnded { turn, .. } => &turn.conversation,

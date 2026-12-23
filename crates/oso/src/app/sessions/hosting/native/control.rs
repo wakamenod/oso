@@ -16,7 +16,7 @@ use std::time::Instant;
 use super::{Native, mode, status, usage_view};
 use crate::app::App;
 use crate::sessions::driver::claude::wire::Event;
-use crate::sessions::driver::claude::wire::control::Request;
+use crate::sessions::driver::claude::wire::control::{Answer, Request};
 use crate::sessions::native::control::Answered;
 use crate::sessions::native::interrupt;
 use crate::sessions::native::remote::CANARY;
@@ -59,7 +59,9 @@ pub(super) fn control_event(
     };
     let log = |why: String| Follow::Interrupt(interrupt::Then::Log(why));
     match event {
-        Event::Init(init) => follows.extend(control.system_init(&init.capabilities).map(log)),
+        Event::Ready { init, .. } => {
+            follows.extend(control.system_init(&init.capabilities).map(log))
+        }
         Event::Answer(answer) => match control.answered(answer) {
             Answered::Initialize(said) => {
                 follows.extend(said.map(log));
@@ -118,11 +120,7 @@ pub(super) fn control_event(
                 request: Request::RemoteControl,
                 id,
                 error,
-            } => {
-                let enabled = answer.remote.take().map(|enabled| *enabled);
-                let other = (native.remote).answered(id, error.as_deref(), enabled);
-                follows.push(Follow::Remote(other));
-            }
+            } => follows.push(remote_answered(native, id, error.as_deref(), answer)),
             Answered::Request { .. } | Answered::Other => {}
         },
         Event::TurnEnded { .. } => native.interrupt.turn_ended(),
@@ -132,6 +130,17 @@ pub(super) fn control_event(
         _ => {}
     }
     false
+}
+
+/// The CLI answered request `id` of Remote Control's, refused with `error` if `Some`.
+fn remote_answered(
+    native: &mut Native,
+    id: u64,
+    error: Option<&str>,
+    answer: &mut Answer,
+) -> Follow {
+    let enabled = answer.remote.take().map(|enabled| *enabled);
+    Follow::Remote(native.remote.answered(id, error, enabled))
 }
 
 impl App {

@@ -45,7 +45,7 @@ use self::ends::Ends;
 use super::ending::{Ended, Spent};
 use super::render::first_line;
 use super::shown::{self, LineStart};
-use crate::sessions::driver::claude::wire::{Event, Task};
+use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::event::call::{self, Refused, Server, ToolInput, ToolResult};
 use crate::sessions::driver::event::images::Images;
 use crate::sessions::driver::event::turn::{Compacted, TurnEnded};
@@ -318,7 +318,7 @@ impl Rows {
                 .update_call(&tool_use_id, |tool| tool.state = ToolState::Denied(message))
                 .into_iter()
                 .collect(),
-            Event::Task(task) => self.task(task).into_iter().collect(),
+            Event::Child(child) => self.child(child).into_iter().collect(),
             Event::Compacted(Compacted {
                 pre_tokens,
                 post_tokens,
@@ -334,7 +334,7 @@ impl Rows {
             Event::TurnEnded { turn, local } => self.result(turn, local.is_some()),
             Event::Unreadable { bytes } => vec![self.push(Kind::Unreadable(bytes), 0, false)],
             Event::Wrote(text) => self.sent(&text).into_iter().collect(),
-            Event::Init(_)
+            Event::Ready { .. }
             | Event::Background { .. }
             | Event::RateLimit(_)
             | Event::Status { .. }

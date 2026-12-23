@@ -1,6 +1,7 @@
 //! The events every driver gives of its session, named for what the rows and the state need and
 //! not for a backend's lines (ADR 0341, section 2): today an agent's message, whole or as it
-//! streams, with its text and thinking, what it asks the person, and how its turns end.
+//! streams, with its text and thinking, what it asks the person, how its turns end, and what the
+//! session says of itself.
 //!
 //! Must not depend on: JSON, but for the one value `ask` says it hands back; a backend's lines,
 //! threads or the UI; plain types.
@@ -9,13 +10,16 @@
 //!   line's id and its blocks stay together, in their order (ADR 0341, "As built, step 2b").
 //! - A driver whose backend numbers no blocks numbers them itself, as its reader may keep state.
 //! - `call` holds what a tool call and its result say, `ask` what the person is asked, `images` the
-//!   pictures messages bring, `incoming` what the agent was given, `turn` how a turn goes and ends.
-//! - Until ADR 0341's step 2e a message holds its model and tokens.
+//!   pictures messages bring, `incoming` what the agent was given, `turn` how a turn goes and ends, `session` that a
+//!   session is ready and what an agent it started does.
+//! - A message holds its [`Usage`], as one line is one event; a driver whose backend says it in a
+//!   line of its own gives it in an event of its own.
 
 pub mod ask;
 pub mod call;
 pub mod images;
 pub mod incoming;
+pub mod session;
 pub mod turn;
 
 use call::{Called, ToolInput};
@@ -33,10 +37,17 @@ pub struct Message {
     /// The tool call whose subagent it comes from, if any.
     pub parent: Option<String>,
     pub blocks: Vec<Block>,
-    /// Usage's, from step 2e on.
+    /// `None` for one no model wrote, such as the reply of a command the backend ran itself.
+    pub usage: Option<Usage>,
+}
+
+/// What a message took of its model.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Usage {
+    /// The model that wrote it; empty where the backend does not say.
     pub model: String,
-    /// The tokens its request read: its usage's input, cache creation and cache read counts,
-    /// where it says them (ADR 0165, part 3a). Usage's, from step 2e on.
+    /// The tokens the conversation held as its request read it, where it says them (ADR 0165,
+    /// part 3a).
     pub context_tokens: Option<u64>,
 }
 

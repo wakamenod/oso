@@ -257,7 +257,7 @@ impl ModeState {
     /// the caller gives [`ModeState::said`].
     pub fn event(&mut self, event: &Event, remote: bool) -> bool {
         match event {
-            Event::Init(init) => self.said(&init.permission_mode, remote),
+            Event::Ready { init, .. } => self.said(&init.permission_mode, remote),
             Event::Status {
                 mode: Some(mode), ..
             } => self.said_as(mode, remote, false),

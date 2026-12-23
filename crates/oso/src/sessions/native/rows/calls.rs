@@ -15,11 +15,12 @@ use std::path::Path;
 
 use oso_core::buffer::Buffer;
 
-use super::{Kind, MAX_GROUP, Open, Row, RowChange, Rows, Task, Tool, ToolInput, ToolState};
+use super::{Kind, MAX_GROUP, Open, Row, RowChange, Rows, Tool, ToolInput, ToolState};
 use crate::sessions::driver::claude::wire::tools::MAX_INPUT;
 use crate::sessions::driver::event::ask::{MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS};
 use crate::sessions::driver::event::call::{self, Called};
 use crate::sessions::driver::event::images::Images;
+use crate::sessions::driver::event::session::Child;
 use crate::sessions::native::capped;
 
 /// The kinds of tools whose calls one after another share a row, each with its own tool's alone:
@@ -141,10 +142,10 @@ impl Rows {
         vec![RowChange::Changed(open.row)]
     }
 
-    pub(super) fn task(&mut self, task: Task) -> Option<RowChange> {
-        let id = task.tool_use_id?;
-        let description = task.description?;
-        self.update_call(&id, |tool| tool.progress = Some(description))
+    pub(super) fn child(&mut self, child: Child) -> Option<RowChange> {
+        let id = child.call?;
+        let doing = child.doing?;
+        self.update_call(&id, |tool| tool.progress = Some(doing))
     }
 
     /// Turns the row at `index` between folded and not, or with `slot` that call of the row

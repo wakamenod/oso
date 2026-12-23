@@ -95,7 +95,7 @@ impl Kept {
     pub(super) fn note(&mut self, line: &[u8], event: &Event, seq: Option<u64>) {
         let text = || String::from_utf8(line.to_vec()).ok();
         match event {
-            Event::Init(_) => {
+            Event::Ready { .. } => {
                 if let Some(text) = text() {
                     self.init = Some(text);
                     self.seqs.init = seq;

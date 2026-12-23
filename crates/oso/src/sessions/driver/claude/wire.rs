@@ -49,6 +49,7 @@ use crate::sessions::driver::event::{
     MAX_TEXT, Message, Partial,
     call::Refused,
     incoming::Incoming,
+    session::{Child, Ready},
     turn::{Compacted, Status, TurnEnded},
 };
 pub(crate) use crate::sessions::native::capped;
@@ -64,8 +65,8 @@ pub const TOO_LONG: &str = "\u{fffd}";
 /// What one line says.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
-    /// `system/init`, sent with each turn.
-    Init(Init),
+    /// `system/init`, sent with each turn: the session is ready, and what only Claude says of it.
+    Ready { ready: Ready, init: Init },
     /// `system/status`, and the permission mode it gives, if it gives one (part 3a).
     Status {
         status: Status,
@@ -76,7 +77,7 @@ pub enum Event {
     /// `system/permission_denied`: a tool call was refused before it ran.
     Denied(Refused),
     /// A `system/task_*` line about a subagent or a background task.
-    Task(Task),
+    Child(Child),
     /// `system/background_tasks_changed`: how many tasks run in the background now, such as
     /// a shell, an agent or a `Monitor` a tool call left running. Only the count is kept.
     Background { tasks: usize },
@@ -127,29 +128,14 @@ pub enum Event {
     Unreadable { bytes: usize },
 }
 
-/// What `system/init` says.
+/// What `system/init` says that no other driver does.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Init {
-    pub session_id: String,
-    pub cwd: String,
-    pub model: String,
     pub permission_mode: String,
-    pub version: String,
     pub capabilities: Vec<String>,
     /// The slash commands' names, and those only a terminal's TUI runs (step 2d).
     pub slash_commands: Vec<String>,
     pub terminal_commands: Vec<String>,
-}
-
-/// A `system/task_*` line.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Task {
-    /// The tool call that started the task, if it says.
-    pub tool_use_id: Option<String>,
-    /// What it is doing now, or its description.
-    pub description: Option<String>,
-    /// `completed`, `failed`, `stopped` and the like, once it says.
-    pub status: Option<String>,
 }
 
 /// The command the CLI ran itself, such as `model` or `effort`, whose turn a `result` ends (part
@@ -237,27 +223,31 @@ fn other(object: &Map<String, Value>) -> Event {
 
 fn system(object: &Map<String, Value>) -> Event {
     match string(object, "subtype").as_str() {
-        "init" => Event::Init(Init {
-            session_id: string(object, "session_id"),
-            cwd: text(object, "cwd", MAX_TEXT).0,
-            model: whole(object, "model"),
-            permission_mode: whole(object, "permissionMode"),
-            version: string(object, "claude_code_version"),
-            capabilities: object
-                .get("capabilities")
-                .and_then(Value::as_array)
-                .map(|names| {
-                    names
-                        .iter()
-                        .filter_map(Value::as_str)
-                        .take(256)
-                        .map(name)
-                        .collect()
-                })
-                .unwrap_or_default(),
-            slash_commands: slash::names(object, "slash_commands"),
-            terminal_commands: slash::names(object, "terminal_slash_commands"),
-        }),
+        "init" => Event::Ready {
+            ready: Ready {
+                conversation: string(object, "session_id"),
+                directory: text(object, "cwd", MAX_TEXT).0,
+                model: whole(object, "model"),
+                version: string(object, "claude_code_version"),
+            },
+            init: Init {
+                permission_mode: whole(object, "permissionMode"),
+                capabilities: object
+                    .get("capabilities")
+                    .and_then(Value::as_array)
+                    .map(|names| {
+                        names
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .take(256)
+                            .map(name)
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                slash_commands: slash::names(object, "slash_commands"),
+                terminal_commands: slash::names(object, "terminal_slash_commands"),
+            },
+        },
         "status" => Event::Status {
             status: status_of(object),
             mode: Some(whole(object, "permissionMode")).filter(|mode| !mode.is_empty()),
@@ -287,15 +277,10 @@ fn system(object: &Map<String, Value>) -> Event {
             None => other(object),
         },
         "task_started" | "task_progress" | "task_updated" | "task_notification" => {
-            let status = object
-                .get("patch")
-                .and_then(Value::as_object)
-                .map_or_else(|| string(object, "status"), |patch| string(patch, "status"));
-            Event::Task(Task {
-                tool_use_id: Some(string(object, "tool_use_id")).filter(|id| !id.is_empty()),
-                description: Some(text(object, "description", MAX_NAME * 4).0)
+            Event::Child(Child {
+                call: Some(string(object, "tool_use_id")).filter(|id| !id.is_empty()),
+                doing: Some(text(object, "description", MAX_NAME * 4).0)
                     .filter(|text| !text.is_empty()),
-                status: Some(status).filter(|status| !status.is_empty()),
             })
         }
         _ => other(object),
