@@ -46,7 +46,7 @@ pub mod usage_report;
 use serde_json::{Map, Value};
 
 use crate::sessions::driver::event::{
-    Event, MAX_TEXT,
+    Event, MAX_NAME, MAX_TEXT,
     call::Refused,
     session::{Child, Ready},
     turn::{Compacted, Status},
@@ -56,8 +56,6 @@ use messages::{assistant, local_command, partial, rate_limit, turn_ended, user};
 
 /// The longest line read, in bytes (ADR 0165, "Code").
 pub const MAX_LINE: usize = 16 << 20;
-/// The most of a name, an id, a model or a reason kept, in bytes.
-pub const MAX_NAME: usize = 256;
 /// What [`whole`] gives for a field longer than [`MAX_NAME`]: no name's (part 3a).
 pub const TOO_LONG: &str = "\u{fffd}";
 

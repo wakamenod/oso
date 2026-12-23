@@ -13,9 +13,9 @@ pub(crate) mod tests;
 use super::body::MAX_LINES;
 use super::picks::Picks;
 use super::{Block, Request};
-use crate::sessions::driver::claude::wire::tools::MAX_INPUT;
 use crate::sessions::driver::event::ask::{Choices, MAX_OPTIONS, MAX_QUESTIONS};
 pub use crate::sessions::driver::event::ask::{MAX_ASKED, Unasked};
+use crate::sessions::driver::event::call::MAX_INPUT;
 
 impl Unasked {
     /// Why, in oso's words: the bounds of a block are a request's.

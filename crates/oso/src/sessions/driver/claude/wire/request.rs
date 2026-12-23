@@ -5,7 +5,7 @@
 //! Must not depend on: `rows`, `render` or the UI; plain functions over a parsed value.
 //!
 //! - All of it is Claude's text, untrusted, and none of it is cut: an input past
-//!   [`MAX_INPUT`](super::tools::MAX_INPUT) as JSON, which no request carries, is not read at all.
+//!   [`MAX_INPUT`] as JSON, which no request carries, is not read at all.
 //! - Every field is in exactly one part. One of a known name that does not hold what the tool's
 //!   does (a command that is no text) is shown as any other field, as JSON.
 
@@ -13,9 +13,9 @@ use serde_json::{Map, Value};
 
 use super::card::plan;
 use super::questions::questions;
-use super::tools::{MAX_INPUT, fits, indented, kind};
+use super::tools::{fits, indented, kind};
 use crate::sessions::driver::event::ask::{About, Part, Shown, Unasked};
-use crate::sessions::driver::event::call::Kind;
+use crate::sessions::driver::event::call::{Kind, MAX_INPUT};
 
 /// The most line breaks of a value that is indented, as JSON.
 const MAX_INDENTED: usize = 400;

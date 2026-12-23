@@ -12,6 +12,8 @@
 use super::MAX_TEXT;
 use super::images::Images;
 
+/// The longest input kept whole, as JSON, in bytes.
+pub const MAX_INPUT: usize = 64 << 10;
 /// The most of a command, a pattern or a query kept, in bytes.
 pub const MAX_FIELD: usize = 16 << 10;
 /// The most of a path kept, in bytes.

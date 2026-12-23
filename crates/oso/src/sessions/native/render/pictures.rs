@@ -24,7 +24,7 @@ use std::ops::Range;
 use std::path::Path;
 
 use super::{Face, Rendered, capped, one_line};
-use crate::sessions::driver::claude::wire::MAX_NAME;
+use crate::sessions::driver::event::MAX_NAME;
 use crate::sessions::driver::event::images::{Image, Images, Source};
 use crate::sessions::native::rows::TurnPictures;
 

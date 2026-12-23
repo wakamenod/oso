@@ -22,7 +22,7 @@ use super::line::{Point, Says, line};
 use super::reading::Reading;
 use super::tests::{block, later};
 use super::*;
-use crate::sessions::driver::claude::wire::tools::MAX_INPUT;
+use crate::sessions::driver::event::call::MAX_INPUT;
 use crate::sessions::native::render::Face;
 
 /// A text of pieces that are read, or drawn, as something else somewhere.
