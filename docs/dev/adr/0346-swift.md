@@ -140,7 +140,7 @@ from the expression it continues, and `case` stays at its `switch`'s column.
 
 - **oso tells the server of a file changed on disk:** each file oso saves, and each change its
   watcher already sees under an open buffer. It goes to a server whose entry asks for it,
-  sourcekit-lsp alone for now, and only for a file under the server's root whose name may not hold
+  sourcekit-lsp alone for now (`ty` too since [ADR 0347](0347-python.md)'s step 5), and only for a file under the server's root whose name may not hold
   secrets.
 - **After it, oso asks nothing.** The errors of another open file go at its next key.
 - **A file oso does not have open is not seen,** such as a new one a session writes. `lsp-restart`

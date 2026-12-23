@@ -590,9 +590,9 @@ features beyond the browser (T11).
   ([ADR 0046](adr/0046-performance-regression-checks.md)).
 - Executables resolve from absolute paths in user config, or from `PATH` with
   the current directory and the project directory removed. Language servers also come from
-  oso's built-in table: on `PATH`, in a toolchain's directory under the home (`~/.cargo/bin`,
-  `~/go/bin`), or, in a trusted project only, from fixed names under its root, such as
-  `node_modules/.bin`, whose link must lead to a regular file of this user's inside the root
+  oso's built-in table: on `PATH`, in a directory for programs under the home (`~/.cargo/bin`,
+  `~/go/bin`, `~/.local/bin`), or, in a trusted project only, from fixed names under its root, such as
+  `node_modules/.bin` and `.venv/bin`, whose link must lead to a regular file of this user's inside the root
   ([ADR 0138](adr/0138-language-servers.md)). Only an `.exe` starts one on Windows.
 - Dart's server comes from a Flutter SDK or a Dart SDK
   ([ADR 0343](adr/0343-dart-and-flutter.md)), looked for on the server's thread after the trust
@@ -633,6 +633,26 @@ features beyond the browser (T11).
   Only paths go, no contents. Told that `Package.swift` changed, it runs it again. So an agent's save
   through the channel is not told until the person saves there (ADR 0118), while a change that a
   program outside oso makes is told at once: that program could run the project's code itself.
+- ty ([ADR 0347](adr/0347-python.md)), Python's server, starts for a trusted project alone, as every
+  server does. **Trusting a Python project lets it choose a program:** its own `.venv/bin/ty` runs
+  before `PATH`'s, under the checks above. ty runs no Python itself, but a trusted project's settings
+  for it (`ty.toml`, or `pyproject.toml`) can make it run `uv`, from its `PATH`, which leaves the
+  project out. `uv` can fetch packages and build them, which runs their code. oso leaves this to the
+  trust, and does not turn it off. An agent that can write in a trusted project can write these
+  settings and the program, as it can a build script.
+
+  From oso's environment ty gets the base variables and `XDG_CONFIG_HOME`, never `VIRTUAL_ENV`,
+  unless the person's `[lsp.servers.ty] env` names it. In a worktree with nothing at `.venv`, oso
+  sets `VIRTUAL_ENV` to its main repository's. That repository must record the worktree
+  back, read before each start, and be trusted, as the list was when the person's visit or command
+  last started the server: a start after a crash uses the same list. Untrusting it stops no server
+  of the worktree's, which has a trust of its own. Its `.venv` must be a directory inside it, with
+  a `pyvenv.cfg`, both this user's, and no one else may be able to change them or anything on the way
+  to them. oso tells this by metadata alone. The worktree's ty reads the packages there, and the `ty` in
+  it does not run for the worktree. It does for the main repository: a jump from the worktree into one
+  of those packages visits a file of that trusted project, which starts its server as any visit does.
+  On Windows, which has no owners to check here, nothing in a `.venv` is run or given. ty is told of
+  files changed on disk, as sourcekit-lsp is.
 - `flutter daemon` ([ADR 0343](adr/0343-dart-and-flutter.md)) starts only at the person's command,
   for a trusted project, checked again just before, from the SDK found as Dart's server's is, by
   absolute path, and runs in the SDK's directory. One serves every trusted project with that SDK,

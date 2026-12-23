@@ -56,6 +56,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         flags_from: &[],
         xcode: false,
         watches: false,
+        main_venv: false,
     }
 }
 
@@ -115,6 +116,7 @@ pub(super) fn builtin() -> Vec<Entry> {
                 means_in_package: "the tsc on PATH is TypeScript older than 7, which has no --lsp",
             }),
             in_project: vec![InProject {
+                dir: "node_modules/.bin",
                 program: "tsc",
                 args: &["--lsp", "--stdio"],
             }],
@@ -138,6 +140,7 @@ pub(super) fn builtin() -> Vec<Entry> {
         clangd(),
         bash_language_server(),
         dart(),
+        ty(),
     ]
 }
 
@@ -196,6 +199,26 @@ fn sourcekit_lsp() -> Entry {
         // It builds a module again only once told that a file of it changed.
         watches: true,
         ..entry("sourcekit-lsp", &[Mode::Swift], &["sourcekit-lsp"])
+    }
+}
+
+/// ty for Python (ADR 0347).
+fn ty() -> Entry {
+    Entry {
+        // The version the project pins.
+        in_project: vec![InProject {
+            dir: ".venv/bin",
+            program: "ty",
+            args: &["server"],
+        }],
+        also_in: AlsoIn::LocalBin,
+        // Where the person's own settings for it are. Never `VIRTUAL_ENV`: an oso started in a
+        // shell with one active would give it to every project.
+        env: vec!["XDG_CONFIG_HOME".into()],
+        // It does not see a file changed on disk until told.
+        watches: true,
+        main_venv: true,
+        ..entry("ty", &[Mode::Python], &["ty", "server"])
     }
 }
 

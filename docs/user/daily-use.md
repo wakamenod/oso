@@ -499,7 +499,7 @@ typescript-language-server for a TypeScript before 7 (the project's in `node_mod
 one on `PATH`) or `tsc --lsp` for TypeScript 7 or a project with none (the project's, or the one
 on `PATH`, unless that one is before 7, when typescript-language-server on `PATH` runs instead),
 texlab, sourcekit-lsp, taplo, marksman, ruby-lsp, clangd for C and C++, and bash-language-server
-for shell scripts but zsh's, and the Dart SDK's own server (below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
+for shell scripts but zsh's, ty for Python and the Dart SDK's own server (both below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
 installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
 runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
 installed. clangd reads the project's `compile_commands.json` (CMake writes one with
@@ -557,6 +557,20 @@ over, set `bypassWorkspaceTrust = false` under `[lsp.servers.sourcekit-lsp.optio
 writes, and oso says once a project that there is none. oso tells it of each file you save, and of
 each open file that another program changes, so it builds that module again; errors in your other
 open files go at your next key there. After a new file made outside oso, use `M-x lsp-restart`.
+
+For a Python file, the server is `ty`: the project's own `.venv/bin/ty`, then the one on `PATH`, then
+`~/.local/bin/ty`, where `uv tool install ty` puts it. It finds the project's packages in `.venv` at
+the project's root. A worktree with no `.venv` uses its main repository's packages, when you trust
+that repository too; `*LSP*` says so. The `VIRTUAL_ENV` of the shell oso was started in is not used.
+After you make or change an environment, use `M-x lsp-restart`. Trust only a project whose `.venv` you
+would run: its `ty` runs, and its settings can have `ty` run `uv`, which can fetch and build packages.
+For another server, such as basedpyright, which then replaces `ty`:
+
+```toml
+[lsp.servers.basedpyright]
+modes = ["python"]
+command = ["basedpyright-langserver", "--stdio"]
+```
 
 For a `.dart` file, the server is the `dart` of the first SDK found: the one `[flutter] sdk` names;
 the project's fvm one, by the link `.fvm/flutter_sdk` that `fvm use` makes, in the package's
@@ -2595,7 +2609,7 @@ file opens, and opening a file reads none of the pictures it names.
 default `org-src-tab-acts-natively`: a `#+begin_src sh` block's code as a shell script in oso, a
 `#+begin_src go` block's as Go, with tabs. `RET` in a block indents the new line the same way,
 and `C-M-\` indents the whole code of every block its region reaches.
-The languages are those whose code oso highlights in src blocks; any other, such as Python, takes
+The languages are those whose code oso highlights in src blocks; any other, such as Perl, takes
 the indentation of the line before.
 
 As in Org, the code sits a few columns past the block's first line, 2 unless your configuration

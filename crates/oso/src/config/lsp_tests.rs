@@ -7,6 +7,8 @@
 use oso_core::buffer::Mode;
 use serde_json::json;
 
+mod swift_python;
+
 use super::lsp::{Lsp, StartWhen};
 use super::tests::{Fixture, messages};
 
@@ -233,7 +235,8 @@ fn bad_values_are_reported_and_left_out() {
             "ruby-lsp",
             "clangd",
             "bash-language-server",
-            "dart"
+            "dart",
+            "ty"
         ],
         "only the built-in table: none of the bad ones"
     );
@@ -287,41 +290,6 @@ fn a_bad_name_is_reported() {
         said.iter()
             .any(|line| line.contains("a server's name takes letters")),
         "{said:?}"
-    );
-}
-
-/// ADR 0346, step 3: sourcekit-lsp with no flag, the toolchain's variables, and its own question
-/// of trust answered by a setting the person can change.
-#[test]
-fn sourcekit_lsp_takes_a_trusted_project_s_settings() {
-    let (lsp, said) = parsed("");
-    assert!(said.is_empty());
-    let swift = lsp.for_mode(Mode::Swift).unwrap();
-    assert_eq!(swift.name, "sourcekit-lsp");
-    assert_eq!(swift.command, ["sourcekit-lsp"], "no flag");
-    assert_eq!(
-        swift.env,
-        [
-            "DEVELOPER_DIR",
-            "SDKROOT",
-            "TOOLCHAINS",
-            "SOURCEKIT_TOOLCHAIN_PATH",
-            "XDG_CONFIG_HOME"
-        ]
-    );
-    assert_eq!(swift.options, Some(json!({"bypassWorkspaceTrust": true})));
-    assert!(swift.xcode && swift.watches);
-    let others = lsp.servers.iter().filter(|entry| entry.name != swift.name);
-    assert!(
-        others
-            .into_iter()
-            .all(|entry| !entry.xcode && !entry.watches)
-    );
-    let (lsp, said) = parsed("[lsp.servers.sourcekit-lsp.options]\nbypassWorkspaceTrust = false\n");
-    assert!(said.is_empty());
-    assert_eq!(
-        lsp.for_mode(Mode::Swift).unwrap().options,
-        Some(json!({"bypassWorkspaceTrust": false}))
     );
 }
 

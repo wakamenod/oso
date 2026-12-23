@@ -41,6 +41,16 @@ fn a_missing_program_says_where_it_was_looked_for() {
     .unwrap_err();
     assert!(error.starts_with("oso-no-such-server is not installed (looked on PATH and in "));
     let error = program(
+        &plain(&["oso-no-such-server"], AlsoIn::LocalBin),
+        &root,
+        &mut passed,
+    )
+    .unwrap_err();
+    assert!(
+        Path::new(error.trim_end_matches(')')).ends_with(".local/bin"),
+        "{error}"
+    );
+    let error = program(
         &plain(&["oso-no-such-server"], AlsoIn::GoBin),
         &root,
         &mut passed,

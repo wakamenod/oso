@@ -78,6 +78,9 @@ pub struct Entry {
     pub xcode: bool,
     /// It is told of files changed on disk (ADR 0346). Only a built-in entry has it.
     pub watches: bool,
+    /// In a worktree with no `.venv` it is given the main repository's, by `VIRTUAL_ENV`
+    /// (ADR 0347), unless `env` names that variable. Only a built-in entry has it.
+    pub main_venv: bool,
 }
 
 impl Entry {
@@ -144,9 +147,10 @@ impl Skips {
     }
 }
 
-/// A program in the project's `node_modules/.bin`, run with `args`.
+/// A program in the project's directory `dir`, such as `node_modules/.bin`, run with `args`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InProject {
+    pub dir: &'static str,
     pub program: &'static str,
     pub args: &'static [&'static str],
 }
@@ -185,6 +189,8 @@ pub enum AlsoIn {
     CargoBin,
     /// `$GOBIN`, else the first `$GOPATH` entry's `bin`, else `~/go/bin`.
     GoBin,
+    /// `~/.local/bin`, where `uv tool install` puts programs (ADR 0347).
+    LocalBin,
 }
 
 /// `[lsp]`, with the table it leads to.

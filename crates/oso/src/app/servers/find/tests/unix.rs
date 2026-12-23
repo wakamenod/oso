@@ -30,6 +30,7 @@ fn program_at(path: &Path, mode: u32) {
 fn typescript_with(server: &'static str, tsc: &str) -> Where {
     Where {
         in_project: vec![InProject {
+            dir: "node_modules/.bin",
             program: "tsc",
             args: &["--lsp", "--stdio"],
         }],
@@ -334,4 +335,43 @@ fn an_absolute_path_or_a_name_on_path_is_found() {
         )
         .is_err()
     );
+}
+
+/// ty's entry (ADR 0347): the project's `.venv/bin/ty` first, under every check, then the command.
+#[test]
+fn a_project_s_own_ty_comes_before_path_s_and_must_stay_inside() {
+    let root = project("ty");
+    let ty = Where {
+        in_project: vec![InProject {
+            dir: ".venv/bin",
+            program: "ty",
+            args: &["server"],
+        }],
+        ..plain(&["sh", "server"], AlsoIn::LocalBin)
+    };
+    let mut passed = Vec::new();
+    let (found, args) = program(&ty, &root, &mut passed).unwrap();
+    assert_eq!(found.path(), sh_on_path(&root));
+    assert_eq!(args, ["server"]);
+    assert_eq!(
+        passed,
+        ["the project's .venv/bin/ty is not used: it is not there"]
+    );
+
+    let own = root.join(".venv/bin/ty");
+    program_at(&own, 0o755);
+    let (found, args) = program(&ty, &root, &mut passed).unwrap();
+    assert_eq!((found.path(), args), (&*own, vec!["server".into()]));
+
+    // One that others can change, and one that leads out of the project.
+    fs::set_permissions(&own, fs::Permissions::from_mode(0o777)).unwrap();
+    let (found, _) = program(&ty, &root, &mut passed).unwrap();
+    assert_eq!(found.path(), sh_on_path(&root));
+    assert!(passed[1].contains("others can change it"), "{passed:?}");
+    fs::remove_file(&own).unwrap();
+    symlink("/bin/sh", &own).unwrap();
+    let (found, _) = program(&ty, &root, &mut passed).unwrap();
+    assert_eq!(found.path(), sh_on_path(&root));
+    assert!(passed[2].contains("it leads outside"), "{passed:?}");
+    fs::remove_dir_all(root).unwrap();
 }

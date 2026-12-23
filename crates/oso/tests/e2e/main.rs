@@ -69,6 +69,8 @@ mod pdfs;
 mod png;
 mod projects;
 mod prompts;
+#[cfg(unix)]
+mod python;
 mod recent_files;
 mod recovery;
 mod registers;

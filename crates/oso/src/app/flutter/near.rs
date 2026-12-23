@@ -53,6 +53,12 @@ impl Near {
         found.checked_main.map(|main| main.path)
     }
 
+    /// The main repository of the worktree at `root`, if it was trusted as this was made and
+    /// records the worktree back, which is read afresh.
+    pub(in crate::app) fn main_repository(&self, root: &Path) -> Option<PathBuf> {
+        self.main(root, privacy::home().as_deref().and_then(real).as_deref())
+    }
+
     /// The program that `wanted` finds of the SDK of the project at `root`, `sdk` being
     /// `[flutter] sdk`; what was passed over on the way says why in `passed`.
     pub(in crate::app) fn sdk(

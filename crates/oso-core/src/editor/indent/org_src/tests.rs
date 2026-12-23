@@ -48,6 +48,12 @@ fn tab_indents_a_code_line_by_its_language_and_the_block_by_its_base() {
         // A language with no mode: the line before's indentation.
         (
             0,
+            "#+begin_src perl\nsub f {\n    a\n|b\n#+end_src\n",
+            "#+begin_src perl\nsub f {\n    a\n    |b\n#+end_src\n",
+        ),
+        // Python: the deepest level the line could have (ADR 0347).
+        (
+            0,
             "#+begin_src python\ndef f():\n    a\n|b\n#+end_src\n",
             "#+begin_src python\ndef f():\n    a\n    |b\n#+end_src\n",
         ),
