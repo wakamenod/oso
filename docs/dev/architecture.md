@@ -1607,7 +1607,8 @@ read. See [ADR 0019](adr/0019-configuration.md).
   lexer's nesting and the lines' indentation within the command's budget
   ([ADR 0217](adr/0217-ruby-s-end-on-ret.md)). Dart has a lexer and rules of its own, as
   `dart format` writes: a statement that goes on is laid out by how tightly its operators bind
-  ([ADR 0343](adr/0343-dart-and-flutter.md)).
+  ([ADR 0343](adr/0343-dart-and-flutter.md)). So has Swift, as `swift-format` writes at four
+  spaces, a chain's line after a closer going under it ([ADR 0346](adr/0346-swift.md)).
 
 ### Persistence
 

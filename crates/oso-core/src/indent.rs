@@ -10,9 +10,9 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, and in Ruby, C, C++, Bash and Dart, a level more after an
-//! opener and one less before a closer, ADR 0164, ADR 0215 and ADR 0343), and an existing line keeps its
-//! own.
+//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart and Swift, a level more after
+//! an opener and one less before a closer, ADR 0164, ADR 0215, ADR 0343 and ADR 0346), and an
+//! existing line keeps its own.
 
 mod bash;
 mod c;
@@ -26,6 +26,7 @@ mod origin;
 mod pass;
 mod ruby;
 mod rust;
+mod swift;
 mod toml;
 mod yaml;
 
@@ -313,6 +314,13 @@ pub fn dart(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget
     pass::answers::<dart::Dart>(rope, settings, lines, budget)
 }
 
+/// The answers of Swift's rules for `lines`, as [`rust`] (ADR 0346): a bracket's contents one
+/// level past its line, a statement that goes on one, a chain's line under the closer or the
+/// chain's line before it, `case` at its `switch`'s column, and a line inside a string kept.
+pub fn swift(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<swift::Swift>(rope, settings, lines, budget)
+}
+
 /// The answers of Org's rules for `lines` (ADR 0228): the column Org's `org-indent-line`
 /// gives each line from the elements around it, with `org-adapt-indentation` nil; headings,
 /// an item's first line and a src block's code keep theirs. Each section asked about is read
@@ -435,5 +443,7 @@ pub(crate) fn indentation<'a>(
     pass::lead(pieces, tab_width)
 }
 
+#[cfg(test)]
+mod swift_tests;
 #[cfg(test)]
 mod tests;

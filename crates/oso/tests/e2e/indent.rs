@@ -3,7 +3,7 @@
 //! typed `}` goes under its opener, and a keyboard macro that types code replays with the same
 //! indentation; `C-M-\` reindents a region, `C-x TAB`'s arrows shift one as one undo step, and
 //! `M-m` goes past a line's indentation. In a Dart file (ADR 0343), `RET`, `TAB` and a typed
-//! closer go by Dart's rules, at two spaces.
+//! closer go by Dart's rules, at two spaces, and in a Swift file (ADR 0346) by Swift's, at four.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The rules and
 //! each command's cases have their own tests.
@@ -131,6 +131,30 @@ fn ret_tab_and_a_typed_closer_indent_a_dart_file() {
     assert_eq!(rows(&mut app, 5)[4], "    ..a");
     app.send_keys("C-e RET . . b ; TAB");
     assert_eq!(rows(&mut app, 6)[5], "    ..b;");
+
+    // A typed closer first on its line goes under its opener's line.
+    app.send_keys("C-e C-j SPC SPC SPC SPC SPC }");
+    assert_eq!(rows(&mut app, 7)[6], "}");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn ret_tab_and_a_typed_closer_indent_a_swift_file() {
+    let scratch = Scratch::new("indent-swift");
+    let file = scratch.write("main.swift", b"Group {}\n");
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+
+    // Between the braces, and a chain's line one level in, the next one with it.
+    app.send_keys("C-e C-b RET A RET . b TAB RET . c");
+    assert_eq!(
+        rows(&mut app, 5),
+        json!(["Group {", "    A", "        .b", "        .c", "}"])
+    );
+
+    // A chain after a closer goes under it.
+    app.send_keys("C-n C-e C-j SPC SPC . d TAB");
+    assert_eq!(rows(&mut app, 6)[5], ".d");
 
     // A typed closer first on its line goes under its opener's line.
     app.send_keys("C-e C-j SPC SPC SPC SPC SPC }");
