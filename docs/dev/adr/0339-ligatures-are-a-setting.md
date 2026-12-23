@@ -1,6 +1,7 @@
 # 0339. Ligatures are a setting
 
-- Status: Accepted (the author, 2026-12-22)
+- Status: Accepted (the author, 2026-12-22), amended by 0344 (the font's one-cell forms are
+  always on)
 - Date: 2026-12-22
 
 ## Context

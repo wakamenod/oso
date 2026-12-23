@@ -1176,6 +1176,63 @@ mod tests {
         }
     }
 
+    /// `system` shaping regular text in its font with `features` alone.
+    fn with_features(
+        mut system: CoreTextSystem,
+        features: &[(&'static str, i32)],
+    ) -> CoreTextSystem {
+        let font = ligatures::with_features(&system.fonts[0].font, features);
+        system.attributes = font_attributes(&font);
+        system.fonts = vec![LoadedFont::new(font)];
+        system
+    }
+
+    /// No family every Mac has comes with `NWID`, which oso turns on. Hiragino Sans has `hwid`,
+    /// its half-width forms, and shows that a feature turned on reaches the glyphs.
+    #[test]
+    fn a_feature_turned_on_draws_the_fonts_narrower_forms() {
+        let kana = |features: &[(&'static str, i32)]| {
+            let request = FontRequest {
+                families: &["Hiragino Sans"],
+                ..REQUEST
+            };
+            let system = CoreTextSystem::load(&request, 2.0).expect("ships with macOS");
+            let mut out = Vec::new();
+            with_features(system, features).shape("カ", FontStyle::Regular, &mut out);
+            assert_eq!(out.len(), 1, "{out:?}");
+            out[0].advance
+        };
+        assert_eq!(kana(&[("hwid", 0)]), 26.0);
+        assert_eq!(kana(&[("hwid", 1)]), 13.0);
+    }
+
+    #[test]
+    fn narrow_forms_are_asked_for_with_and_without_ligatures() {
+        assert_eq!(ligatures::features(true), [("NWID", 1)]);
+        assert_eq!(
+            ligatures::features(false),
+            [
+                ("NWID", 1),
+                ("calt", 0),
+                ("liga", 0),
+                ("clig", 0),
+                ("dlig", 0)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_font_without_narrow_forms_and_its_fallback_are_drawn_as_before() {
+        let text = "a → b ⇒ … — ■ ○ ※ 「かなカナ」漢字 ① 🍣";
+        let shaped = |features| {
+            let mut system = with_features(menlo(2.0), features);
+            let mut out = Vec::new();
+            system.shape(text, FontStyle::Regular, &mut out);
+            (out, names(&mut system, text, FontStyle::Regular))
+        };
+        assert_eq!(shaped(&[("NWID", 1)]), shaped(&[("NWID", 0)]));
+    }
+
     #[test]
     fn coding_fonts_are_monospaced_and_text_fonts_not() {
         let load = |family| {

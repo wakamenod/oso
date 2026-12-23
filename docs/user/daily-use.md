@@ -2208,6 +2208,10 @@ ligatures = true  # false by default
 A change applies at once, to a font picked with `set-font` too. Such forms may lose their edges for
 now, as oso draws each character within its own cell. Fonts macOS falls back to are not affected.
 
+Some fonts draw symbols such as `→` and `…` two characters wide. oso gives them the width of one,
+so it uses the font's narrow forms of them if it has any (the OpenType feature `NWID`). A symbol
+with no such form is cut at its edges.
+
 To try a font without editing `config.toml`, `M-x set-font` lists the installed monospaced
 families, those `[ui] font` names first, then the rest from A to Z, and draws in the one you pick
 at once. It stays through a zoom and a restart of oso's own, until oso starts again or `[ui] font`
