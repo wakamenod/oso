@@ -32,7 +32,14 @@ impl Store_ {
 }
 
 impl Fetch for Store_ {
-    fn fetch(&self, address: &str, limit: u64, _: u32, into: &Path) -> Result<(), String> {
+    fn fetch(
+        &self,
+        address: &str,
+        limit: u64,
+        _: u32,
+        into: &Path,
+        _: &dyn Fn(u64),
+    ) -> Result<(), String> {
         self.asked.borrow_mut().push(address.to_owned());
         let bytes = if address == PACKAGE_ADDRESS {
             self.package.clone()
@@ -146,7 +153,7 @@ fn a_package_that_fails_is_not_kept_and_says_why() {
 struct Withdrawn;
 
 impl Fetch for Withdrawn {
-    fn fetch(&self, _: &str, _: u64, _: u32, into: &Path) -> Result<(), String> {
+    fn fetch(&self, _: &str, _: u64, _: u32, into: &Path, _: &dyn Fn(u64)) -> Result<(), String> {
         let answer = format!(
             r#"<?xml version="1.0"?><gupdate protocol="2.0"><app appid="{}" status="error-unknownApplication"></app></gupdate>"#,
             TEST.id

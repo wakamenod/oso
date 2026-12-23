@@ -520,9 +520,8 @@ impl App {
                 };
                 let result = match &waiting {
                     Asked::Cef(cef) => update::stage(&browser, &app, cef, &mut progress),
-                    // A dist is checked again and moved, not signed: no steps to tell.
                     Asked::App(build) => {
-                        update::stage_app(&browser, &app, build.number).map(|_| ())
+                        update::stage_app(&browser, &app, build.number, &mut progress).map(|_| ())
                     }
                 };
                 waker.send(UserEvent::Browser(Told::Install(Event::Staged(result))));

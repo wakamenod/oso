@@ -8,7 +8,7 @@
 use std::path::Path;
 use std::time::SystemTime;
 
-use oso_browser::update::{self, AppBuild, AppError, AppReport};
+use oso_browser::update::{self, AppBuild, AppError, AppReport, Progress};
 
 /// What a check of the private repository found.
 #[derive(Debug)]
@@ -46,15 +46,15 @@ impl AppChecked {
 }
 
 /// Checks for a newer dist, with `browser/` under the state directory: `None` when this oso is
-/// not a dist, which never looks. `found` is told of a newer dist before it is downloaded.
+/// not a dist, which never looks. `tell` hears how far a newer dist is, first that none is here.
 pub(super) fn check(
     browser: &Path,
     asked: bool,
     now: SystemTime,
-    found: &dyn Fn(&AppBuild),
+    tell: &dyn Fn(Progress),
 ) -> Option<AppChecked> {
     let app = update::own_bundle().filter(|app| update::is_distribution(app))?;
-    let result = update::check_app(browser, &app, now, found);
+    let result = update::check_app(browser, &app, now, tell);
     Some(AppChecked { asked, result })
 }
 

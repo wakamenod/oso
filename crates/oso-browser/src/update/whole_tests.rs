@@ -16,6 +16,7 @@ use super::stand_ins::{
     zipped,
 };
 use super::{AppError, Verify, check_telling, check_with, dist_number, plist_string};
+use crate::update::progress::{Build, Progress};
 use crate::update::repository::{day_of, is_assets_address, is_repository, parse_headers};
 
 #[test]
@@ -127,33 +128,44 @@ fn a_dist_to_fetch_is_told_once_after_the_index_and_before_its_download() {
         account: REPO.to_owned(),
         secret: token(),
     };
-    // The dist told of, and how many addresses were asked by then.
+    // How far it was told to be, and how many addresses were asked by then.
     let told = RefCell::new(Vec::new());
     let check = |verify: &Passes, number: u32| {
         server.asked.borrow_mut().clear();
-        let found = |dist: &super::AppBuild| {
+        let tell = |progress: Progress| {
             let asked = server.asked.borrow().len();
-            told.borrow_mut().push((dist.clone(), asked));
+            told.borrow_mut().push((progress, asked));
         };
-        check_telling(
-            &server,
-            verify,
-            &browser,
-            &own(number),
-            &item,
-            now(),
-            &found,
-        )
-        .unwrap()
+        check_telling(&server, verify, &browser, &own(number), &item, now(), &tell).unwrap()
     };
+    let come = |received| Progress::Downloading {
+        build: Build::Dist(8),
+        received,
+        size,
+    };
+    let checks = |step| Progress::Verifying {
+        build: Build::Dist(8),
+        step,
+        of: 4,
+    };
+    // Told before the download that none is here, then its bytes, then each check.
+    let all = [
+        (come(0), 1),
+        (come(size / 2), 3),
+        (come(size), 3),
+        (checks(1), 3),
+        (checks(2), 3),
+        (checks(3), 3),
+        (checks(4), 3),
+    ];
     // Not newer: nothing to tell.
     assert_eq!(check(&Passes(true), 8).waiting, None);
     assert!(told.take().is_empty());
-    // Told before the download, also of one that is then refused.
+    // Also of one that is then refused, up to the check that refuses it.
     assert!(check(&Passes(false), 5).failed.is_some());
-    assert_eq!(told.take(), [(build(8, &sha), 1)]);
+    assert_eq!(told.take(), all[..6]);
     assert!(check(&Passes(true), 5).fetched);
-    assert_eq!(told.take(), [(build(8, &sha), 1)]);
+    assert_eq!(told.take(), all);
     // It already waits: nothing is downloaded, nor told.
     assert!(!check(&Passes(true), 5).fetched);
     assert!(told.take().is_empty());

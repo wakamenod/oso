@@ -46,7 +46,14 @@ pub(super) type Files = Vec<(String, Vec<u8>)>;
 pub(super) struct Served(pub(super) Files);
 
 impl Fetch for Served {
-    fn fetch(&self, address: &str, limit: u64, _: u32, into: &Path) -> Result<(), String> {
+    fn fetch(
+        &self,
+        address: &str,
+        limit: u64,
+        _: u32,
+        into: &Path,
+        grew: &dyn Fn(u64),
+    ) -> Result<(), String> {
         let (_, bytes) = self
             .0
             .iter()
@@ -55,7 +62,9 @@ impl Fetch for Served {
         if bytes.len() as u64 > limit {
             return Err("it was larger than expected".to_owned());
         }
-        fs::write(into, bytes).map_err(|e| e.to_string())
+        fs::write(into, bytes).map_err(|e| e.to_string())?;
+        grew(bytes.len() as u64);
+        Ok(())
     }
 }
 

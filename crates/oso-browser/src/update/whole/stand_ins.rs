@@ -115,6 +115,7 @@ impl Get for Server {
         _seconds: u32,
         into: &Path,
         headers: &Path,
+        grew: &dyn Fn(u64),
     ) -> Result<(), String> {
         let config = std::str::from_utf8(config.expose()).unwrap();
         let address = config
@@ -139,6 +140,9 @@ impl Get for Server {
             if bytes.len() as u64 > limit {
                 return Err("it was larger than expected".to_owned());
             }
+            // As curl's file is seen to grow: half of it, then all.
+            grew(bytes.len() as u64 / 2);
+            grew(bytes.len() as u64);
             fs::write(into, bytes).unwrap();
         } else {
             return Err(format!("no such address {address}"));
@@ -167,6 +171,11 @@ impl Verify for Passes {
         } else {
             Err("it is not notarized".to_owned())
         }
+    }
+
+    fn assess(&self, _: &Path, _: &Path) -> Result<(), String> {
+        assert!(self.0, "Gatekeeper is asked last");
+        Ok(())
     }
 }
 

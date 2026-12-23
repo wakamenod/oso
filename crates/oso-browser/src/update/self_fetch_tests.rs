@@ -56,6 +56,7 @@ impl Get for GitHub {
         _: u32,
         into: &Path,
         headers: &Path,
+        _: &dyn Fn(u64),
     ) -> Result<(), String> {
         let config = std::str::from_utf8(config.expose()).unwrap();
         let address = config
@@ -167,7 +168,7 @@ fn check(
         may_read,
         asked,
     };
-    check_private(served, &private, browser, now(), app).unwrap()
+    check_private(served, &private, browser, now(), app, &|_| {}).unwrap()
 }
 
 fn browser(scratch: &Scratch) -> PathBuf {

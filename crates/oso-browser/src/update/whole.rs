@@ -31,6 +31,7 @@ use oso_platform::keychain::Secret;
 use oso_platform::signature::{self, Signer};
 
 use super::list::Version;
+use super::progress::{Build, Progress, Teller};
 use super::repository::{self, Asset, Curl, Get, TOKEN_SERVICE};
 use super::sign::{self, IDENTIFIER};
 use super::store::Store;
@@ -145,6 +146,13 @@ pub(super) trait Verify {
     ///
     /// What is wrong, in words for the person.
     fn verify(&self, app: &Path, team: &str, work: &Path) -> Result<(), String>;
+
+    /// Asks Gatekeeper whether it takes `app` as a notarized app, once [`Self::verify`] passed.
+    ///
+    /// # Errors
+    ///
+    /// That it does not, in words for the person.
+    fn assess(&self, app: &Path, work: &Path) -> Result<(), String>;
 }
 
 /// The real checks: B7b's of the bundle, with the team and notarization asked, then spctl.
@@ -158,7 +166,10 @@ impl Verify for Signed {
         };
         sign::check_as(app, developer_id, work, &|path, identifier| {
             signature::check_notarized_by_team(path, team, identifier).map_err(|e| e.to_string())
-        })?;
+        })
+    }
+
+    fn assess(&self, app: &Path, work: &Path) -> Result<(), String> {
         let args = ["--assess", "--type", "execute", "-vv"]
             .map(std::ffi::OsString::from)
             .into_iter()
@@ -181,8 +192,9 @@ impl Verify for Signed {
 
 /// Checks the private repository for a dist newer than the bundle `app`, this process's, with
 /// `browser/` under the state directory, at `now`. Reads the keychain, which may ask the
-/// person, and waits for the network for half an hour at most: never on the UI thread. `found` is
-/// told of a newer dist the index lists, before it is downloaded; not of one that already waits.
+/// person, and waits for the network for half an hour at most: never on the UI thread. `tell`
+/// hears how far a newer dist is, first that none of it is here, before it is downloaded; nothing
+/// of one that already waits.
 ///
 /// # Errors
 ///
@@ -192,13 +204,13 @@ pub fn check_app(
     browser: &Path,
     app: &Path,
     now: SystemTime,
-    found: &dyn Fn(&AppBuild),
+    tell: &dyn Fn(Progress),
 ) -> Result<AppReport, AppError> {
     let own = own(app)?;
     let item = repository::token_item()
         .map_err(|e| AppError::Keychain(e.to_string()))?
         .ok_or(AppError::NoToken)?;
-    check_telling(&Curl, &Signed, browser, &own, &item, now, found)
+    check_telling(&Curl, &Signed, browser, &own, &item, now, tell)
 }
 
 /// The dist waiting in `browser` to be installed into the bundle `app`, this process's: one a
@@ -284,7 +296,7 @@ fn check_telling(
     own: &Own,
     item: &Item,
     now: SystemTime,
-    found: &dyn Fn(&AppBuild),
+    tell: &dyn Fn(Progress),
 ) -> Result<AppReport, AppError> {
     let repository = item.account.as_str();
     let token = repository::access(repository, &item.secret).map_err(AppError::Keychain)?;
@@ -331,10 +343,14 @@ fn check_telling(
         report.waiting = Some(waiting);
         return Ok(report);
     }
-    found(&AppBuild::from(line));
+    let teller = Teller::new(tell, Build::Dist(line.number), line.size);
+    teller.received(0);
     let run = || -> Result<(), String> {
-        let app = fetch(get, work.path(), repository, token, line)?;
-        check_app_bundle(verify, &app, own, &Expected::of(line), work.path())?;
+        let app = fetch(get, work.path(), repository, token, line, &teller)?;
+        teller.verifying(3);
+        check_app_bundle(verify, &app, own, &Expected::of(line), work.path(), &|| {
+            teller.verifying(4)
+        })?;
         keep(&dir, &app, line)
     };
     match run() {
@@ -347,13 +363,15 @@ fn check_telling(
     Ok(report)
 }
 
-/// Fetches `line`'s zip into `work`, checks it against the line, and unpacks it: the app.
+/// Fetches `line`'s zip into `work`, checks it against the line, and unpacks it: the app. `teller`
+/// hears how far it is.
 fn fetch(
     get: &dyn Get,
     work: &Path,
     repository: &str,
     token: &str,
     line: &Line,
+    teller: &Teller<'_>,
 ) -> Result<PathBuf, String> {
     let zip = work.join("dist.zip");
     let asset = line.asset.to_string();
@@ -368,10 +386,12 @@ fn fetch(
             sha256: &line.sha256,
             what: "the zip",
             of: "the index's",
+            teller,
         },
         ZIP_SECONDS,
         &zip,
     )?;
+    teller.verifying(2);
     let unpacked = work.join("unpacked");
     fs::DirBuilder::new()
         .mode(0o700)
@@ -417,13 +437,15 @@ impl<'a> Expected<'a> {
     }
 }
 
-/// Checks the unpacked `app` against `own` and its index `line`.
+/// Checks the unpacked `app` against `own` and its index `line`, calling `assessing` before
+/// Gatekeeper is asked, last.
 pub(super) fn check_app_bundle(
     verify: &dyn Verify,
     app: &Path,
     own: &Own,
     line: &Expected<'_>,
     work: &Path,
+    assessing: &dyn Fn(),
 ) -> Result<(), String> {
     let plist = read_plist(app).map_err(|e| format!("its Info.plist could not be read: {e}"))?;
     let says = |key: &str| plist_string(&plist, key);
@@ -454,7 +476,9 @@ pub(super) fn check_app_bundle(
         .mode(0o700)
         .create(&checks)
         .map_err(|e| e.to_string())?;
-    verify.verify(app, &own.team, &checks)
+    verify.verify(app, &own.team, &checks)?;
+    assessing();
+    verify.assess(app, &checks)
 }
 
 #[cfg(test)]

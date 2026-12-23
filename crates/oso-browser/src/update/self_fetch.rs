@@ -17,6 +17,7 @@ use std::time::SystemTime;
 use oso_platform::keychain::Item;
 
 use super::list::{Entry, Version};
+use super::progress::Teller;
 use super::repository::{self, Asset, Get, TOKEN_SERVICE};
 use super::self_list::{self, INDEX_LIMIT, SelfLine};
 
@@ -131,7 +132,7 @@ pub(super) fn locate(
 }
 
 /// Fetches the tarball of `line` from where `located` says into `tarball`, through `work`,
-/// checked against the compiled line's size and SHA-256.
+/// checked against the compiled line's size and SHA-256, `teller` hearing how far it is.
 ///
 /// # Errors
 ///
@@ -142,6 +143,7 @@ pub(super) fn download(
     located: &Located,
     line: &SelfLine,
     tarball: &Path,
+    teller: &Teller<'_>,
 ) -> Result<(), String> {
     let token = repository::access(&located.item.account, &located.item.secret)?;
     repository::fetch_asset(
@@ -155,6 +157,7 @@ pub(super) fn download(
             sha256: &line.sha256,
             what: "the tarball",
             of: "the compiled line's",
+            teller,
         },
         TARBALL_SECONDS,
         tarball,

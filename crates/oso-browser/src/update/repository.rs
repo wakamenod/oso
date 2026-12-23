@@ -19,6 +19,7 @@ use std::time::SystemTime;
 use oso_platform::keychain::{self, Item, KeychainError, Secret};
 use oso_platform::signature;
 
+use super::progress::Teller;
 use crate::fetching::hex;
 
 use answer::{ASSETS, is_token, request};
@@ -43,7 +44,8 @@ const WARN_DAYS: i64 = 14;
 /// Fetches a request: curl, or a stand-in in the tests.
 pub(super) trait Get {
     /// Fetches what `config` (a curl configuration) asks into `into`, at most `limit` bytes in
-    /// `seconds`, with the answer's headers in `headers`.
+    /// `seconds`, with the answer's headers in `headers`, telling `grew` now and then how many
+    /// are there.
     ///
     /// # Errors
     ///
@@ -55,6 +57,7 @@ pub(super) trait Get {
         seconds: u32,
         into: &Path,
         headers: &Path,
+        grew: &dyn Fn(u64),
     ) -> Result<(), String>;
 }
 
@@ -69,8 +72,9 @@ impl Get for Curl {
         seconds: u32,
         into: &Path,
         headers: &Path,
+        grew: &dyn Fn(u64),
     ) -> Result<(), String> {
-        crate::fetching::fetch_configured(config.expose(), limit, seconds, into, headers)
+        crate::fetching::fetch_configured(config.expose(), limit, seconds, into, headers, grew)
     }
 }
 
@@ -126,7 +130,8 @@ pub(super) fn fetch_file(
         Some(token),
     );
     let headers = work.join(format!("{name}.headers"));
-    let fetched = get.get(&config, limit, SMALL_SECONDS, &work.join(name), &headers);
+    let into = work.join(name);
+    let fetched = get.get(&config, limit, SMALL_SECONDS, &into, &headers, &|_| {});
     let answer = read_headers(&headers);
     if let Err(why) = fetched {
         return Err(match answer.status {
@@ -145,7 +150,7 @@ pub(super) fn fetch_file(
         .map(|day| day - days_since_epoch(now))
         .filter(|left| *left <= WARN_DAYS);
     Ok(Fetched {
-        path: work.join(name),
+        path: into,
         token_days,
     })
 }
@@ -158,6 +163,8 @@ pub(super) struct Asset<'a> {
     pub(super) sha256: &'a str,
     pub(super) what: &'a str,
     pub(super) of: &'a str,
+    /// Hears how far it has come: its bytes, then that its SHA-256 is checked.
+    pub(super) teller: &'a Teller<'a>,
 }
 
 /// Fetches `asset` of `repository` into `into`, within `seconds`, through its one redirect,
@@ -183,7 +190,14 @@ pub(super) fn fetch_asset(
         Some("application/octet-stream"),
         Some(token),
     );
-    get.get(&config, REDIRECT_LIMIT, SMALL_SECONDS, &redirect, &headers)?;
+    get.get(
+        &config,
+        REDIRECT_LIMIT,
+        SMALL_SECONDS,
+        &redirect,
+        &headers,
+        &|_| {},
+    )?;
     let answer = read_headers(&headers);
     if answer.status != Some(302) {
         return Err("GitHub did not answer the asset with a redirect".to_owned());
@@ -202,7 +216,9 @@ pub(super) fn fetch_asset(
         seconds,
         into,
         &headers,
+        &|bytes| asset.teller.received(bytes),
     )?;
+    asset.teller.verifying(1);
     let size = fs::symlink_metadata(into).map_err(|e| e.to_string())?.len();
     if size != asset.size {
         return Err(format!(
