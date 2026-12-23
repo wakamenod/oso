@@ -43,6 +43,7 @@ fn typescript_with(server: &'static str, tsc: &str) -> Where {
         }),
         command: vec![tsc.into(), "--lsp".into(), "--stdio".into()],
         also_in: AlsoIn::Nowhere,
+        xcode: false,
     }
 }
 

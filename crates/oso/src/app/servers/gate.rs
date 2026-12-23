@@ -1,6 +1,6 @@
 //! What a language server starts with, and the gate its thread runs before each start (ADR
 //! 0138, Which servers; ADR 0192): the trust, the program, the programs it runs itself and the
-//! files it takes its flags from, with what each project has been told once.
+//! files it takes its flags from, or an Xcode project nothing serves (ADR 0346), with what each project has been told once.
 //!
 //! Must not depend on: the window system or the editor; the gate runs on the server's thread and
 //! looks at files only through `find` and `flutter::near`.
@@ -46,6 +46,7 @@ pub(super) fn gate(
         when_there: entry.when_there.clone(),
         command: entry.command.clone(),
         also_in: entry.also_in,
+        xcode: entry.xcode,
     };
     let in_sdk = entry.in_sdk.clone();
     let near = near.clone();
@@ -81,6 +82,9 @@ pub(super) fn gate(
             find::helpers(helpers, options.as_ref(), |name| find::on_path(name, &root));
         missing.extend(find::no_flags(flags_from, &root));
         missing.extend(sdk_said);
+        if how.xcode {
+            missing.extend(find::unserved(&near.directory(&root), &root));
+        }
         missing.retain(|line| said.first(&root, line));
         Ok(Found {
             executable,

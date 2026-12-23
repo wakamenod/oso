@@ -7,7 +7,8 @@
 //! package, as its metadata tells, holds the same file gives way to the program the file picks, on
 //! `PATH`. On Windows only an `.exe` starts. Then the programs the server runs itself, found on
 //! `PATH` the same way and named in its settings, and whether a file it takes its flags from is
-//! under the root (ADR 0192).
+//! under the root (ADR 0192). The system's shim of Xcode's server is no program without a toolchain
+//! (ADR 0346).
 //!
 //! Must not depend on: the UI thread or the editor; this looks at the file system, reading no
 //! file's contents.
@@ -23,6 +24,10 @@ use serde_json::{Map, Value};
 
 use crate::config::{AlsoIn, Helper, InProject, WhenThere};
 
+mod xcode;
+
+pub(super) use xcode::unserved;
+
 /// What an entry says of where its program is.
 #[derive(Debug, Clone)]
 pub(super) struct Where {
@@ -31,6 +36,8 @@ pub(super) struct Where {
     /// The program and its arguments, after those inside the project.
     pub(super) command: Vec<String>,
     pub(super) also_in: AlsoIn,
+    /// The program may be the system's shim of Xcode's (ADR 0346).
+    pub(super) xcode: bool,
 }
 
 /// The program `how` names for the project at `root`, with its arguments, or why there is
@@ -63,6 +70,11 @@ pub(super) fn program(
         Executable::from_path(name, Some(root)).or_else(|_| also_in(name, how.also_in, root))
     }?;
     only_exe(&found)?;
+    if how.xcode
+        && let Some(why) = xcode::no_toolchain(found.path())
+    {
+        return Err(why);
+    }
     if let Some(there) = &how.when_there
         && in_package(found.path(), there.in_package)
     {

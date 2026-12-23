@@ -290,6 +290,36 @@ fn a_bad_name_is_reported() {
     );
 }
 
+/// ADR 0346, step 3: sourcekit-lsp with no flag, the toolchain's variables, and its own question
+/// of trust answered by a setting the person can change.
+#[test]
+fn sourcekit_lsp_takes_a_trusted_project_s_settings() {
+    let (lsp, said) = parsed("");
+    assert!(said.is_empty());
+    let swift = lsp.for_mode(Mode::Swift).unwrap();
+    assert_eq!(swift.name, "sourcekit-lsp");
+    assert_eq!(swift.command, ["sourcekit-lsp"], "no flag");
+    assert_eq!(
+        swift.env,
+        [
+            "DEVELOPER_DIR",
+            "SDKROOT",
+            "TOOLCHAINS",
+            "SOURCEKIT_TOOLCHAIN_PATH",
+            "XDG_CONFIG_HOME"
+        ]
+    );
+    assert_eq!(swift.options, Some(json!({"bypassWorkspaceTrust": true})));
+    assert!(swift.xcode);
+    assert!(!lsp.for_mode(Mode::C).unwrap().xcode);
+    let (lsp, said) = parsed("[lsp.servers.sourcekit-lsp.options]\nbypassWorkspaceTrust = false\n");
+    assert!(said.is_empty());
+    assert_eq!(
+        lsp.for_mode(Mode::Swift).unwrap().options,
+        Some(json!({"bypassWorkspaceTrust": false}))
+    );
+}
+
 /// ADR 0192, step 3: clangd for C and C++, with no arguments and no settings.
 #[test]
 fn clangd_serves_c_and_cpp_with_no_arguments() {
