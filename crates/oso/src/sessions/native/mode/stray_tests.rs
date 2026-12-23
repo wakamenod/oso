@@ -7,7 +7,8 @@ use std::time::Instant;
 
 use super::{MAX_STRAY_ROWS, ModeState, Process, Then};
 use crate::channel::protocol::mode::PermissionMode::{AcceptEdits, Auto, Default};
-use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::claude::wire::parse;
+use crate::sessions::driver::event::Event;
 use crate::sessions::native::control::tests::on;
 
 const IDLE: Process = Process {

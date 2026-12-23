@@ -25,7 +25,8 @@ use super::kept::Kept;
 use super::pause::Pausing;
 use super::process::Process;
 use super::{MAX_ERR, Requested};
-use crate::sessions::driver::claude::wire::{self, Event, MAX_LINE, permission};
+use crate::sessions::driver::claude::wire::{self, MAX_LINE, permission};
+use crate::sessions::driver::event::Event;
 
 /// How much is read from standard output at a time, at most.
 const CHUNK: usize = 64 << 10;

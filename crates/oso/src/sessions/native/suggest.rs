@@ -24,7 +24,8 @@ pub fn suggestion(text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sessions::driver::claude::wire::{Event, parse};
+    use crate::sessions::driver::claude::wire::{Own, parse};
+    use crate::sessions::driver::event::Event;
 
     /// `wire`'s reading of the line, tested here to keep part 3f's tests together.
     #[test]
@@ -37,13 +38,13 @@ mod tests {
         });
         assert_eq!(
             parse(line.to_string().as_bytes()),
-            Event::Suggestion("run the tests".to_owned())
+            Event::Claude(Own::Suggestion("run the tests".to_owned()))
         );
         let long = serde_json::json!({
             "type": "prompt_suggestion",
             "suggestion": "é".repeat(400),
         });
-        let Event::Suggestion(text) = parse(long.to_string().as_bytes()) else {
+        let Event::Claude(Own::Suggestion(text)) = parse(long.to_string().as_bytes()) else {
             panic!("not read");
         };
         assert!(text.len() <= 256);

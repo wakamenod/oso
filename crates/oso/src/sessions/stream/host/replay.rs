@@ -23,7 +23,8 @@ use oso_session_host::limits::QUIET_PEER;
 use oso_session_host::wire::{FromHost, Kind, Line, read_frame};
 use serde_json::Value;
 
-use crate::sessions::driver::claude::wire::{self, Event, control, permission};
+use crate::sessions::driver::claude::wire::{self, control, permission};
+use crate::sessions::driver::event::Event;
 
 /// How long the connection is quiet between two frames once the replay is over.
 pub(super) const SETTLE: Duration = Duration::from_millis(250);

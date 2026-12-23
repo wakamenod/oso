@@ -8,6 +8,8 @@ use std::time::Instant;
 use super::{ANSWER_WAIT, ModeState, Process, Refusal, Then};
 use crate::channel::protocol::mode::PermissionMode::{self, AcceptEdits, Auto, Default, Plan};
 use crate::sessions::driver::claude::wire::control::{self, INITIALIZE, Request};
+use crate::sessions::driver::claude::wire::{Own, parse};
+use crate::sessions::driver::event::Event;
 use crate::sessions::native::control::tests::{ok, on};
 use crate::sessions::native::control::{Answered, Control};
 
@@ -347,22 +349,14 @@ fn a_new_process_ends_a_request_that_waited() {
 
 #[test]
 fn initialize_says_the_mode_the_session_is_in() {
-    let answer = |line: &str| match crate::sessions::driver::claude::wire::parse(line.as_bytes()) {
-        crate::sessions::driver::claude::wire::Event::Answer(answer) => answer.mode,
+    let answer = |line: &str| match parse(line.as_bytes()) {
+        Event::Claude(Own::Answer(answer)) => answer.mode,
         other => panic!("{other:?}"),
     };
-    assert_eq!(
-        answer(
-            r#"{"type":"control_response","response":{"subtype":"success","request_id":"oso-0","response":{"current_permission_mode":"plan"}}}"#
-        ),
-        Some("plan".to_owned())
-    );
-    assert_eq!(
-        answer(
-            r#"{"type":"control_response","response":{"subtype":"success","request_id":"oso-0","response":{}}}"#
-        ),
-        None
-    );
+    let plan = r#"{"type":"control_response","response":{"subtype":"success","request_id":"oso-0","response":{"current_permission_mode":"plan"}}}"#;
+    assert_eq!(answer(plan), Some("plan".to_owned()));
+    let none = r#"{"type":"control_response","response":{"subtype":"success","request_id":"oso-0","response":{}}}"#;
+    assert_eq!(answer(none), None);
 }
 
 #[test]

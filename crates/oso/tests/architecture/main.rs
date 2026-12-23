@@ -4,7 +4,7 @@
 //! spawning outside one module, where foreign code may be reached, where the control
 //! directory may be used, which one caller each of a service's openers has, the one reader of
 //! the person's keychain, the one caller of a question whose `n`
-//! runs a command, the module
+//! runs a command, the files that may name Claude's driver, the module
 //! headers, conflict markers in any file, and oso's copies of third-party crates in `patches/`. The rules live in `guardrails/`; the format is described at the top of
 //! each file there.
 //!
@@ -16,6 +16,7 @@
 //! workspace.
 
 mod agent_tools;
+mod claude_names;
 mod ffi;
 mod headers;
 mod keychain;
@@ -162,6 +163,13 @@ fn only_enghi_s_task_list_and_wdired_ask_a_question_whose_n_runs_a_command() {
     let workspace = Workspace::current();
     let files = workspace.rust_sources();
     assert_none(&questions::problems(&files));
+}
+
+#[test]
+fn only_the_listed_files_name_claude_s_driver() {
+    let workspace = Workspace::current();
+    let files = workspace.rust_sources();
+    assert_none(&claude_names::problems(&files));
 }
 
 #[test]

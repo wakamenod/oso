@@ -12,7 +12,7 @@
 //! - The tracker as ADR 0121 has it holds back what a new session's screen says for a grace
 //!   period and debounces idleness; a stream needs neither, which step 1b's entry for it says.
 
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::turn::Status;
 use crate::sessions::state::Target;
 

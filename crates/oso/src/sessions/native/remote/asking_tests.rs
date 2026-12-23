@@ -8,7 +8,8 @@ use std::time::Instant;
 use super::{MAX_ROWS, Phase, Remote};
 use crate::sessions::driver::claude::wire::control::INITIALIZE;
 use crate::sessions::driver::claude::wire::remote::{Enabled, RemoteId};
-use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::claude::wire::{Own, parse};
+use crate::sessions::driver::event::Event;
 use crate::sessions::native::control::Control;
 use crate::sessions::native::control::tests::{on, refused};
 
@@ -17,7 +18,7 @@ fn enabled(id: &str) -> Enabled {
         r#"{{"type":"control_response","response":{{"subtype":"success","request_id":"oso-1","response":{{"bridge_session_id":"{id}"}}}}}}"#
     );
     match parse(line.as_bytes()) {
-        Event::Answer(answer) => answer.remote.map(|e| *e).unwrap_or_default(),
+        Event::Claude(Own::Answer(answer)) => answer.remote.map(|e| *e).unwrap_or_default(),
         other => panic!("{other:?}"),
     }
 }

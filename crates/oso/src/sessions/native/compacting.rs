@@ -13,7 +13,7 @@
 use std::time::{Duration, Instant};
 
 use super::render::{Face, Rendered};
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::turn::Status;
 
 /// What the line says, after its mark.
@@ -115,7 +115,8 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::{Compacting, Moved, line};
-    use crate::sessions::driver::claude::wire::{Event, parse};
+    use crate::sessions::driver::claude::wire::parse;
+    use crate::sessions::driver::event::Event;
 
     fn event(json: &str) -> Event {
         parse(json.as_bytes())

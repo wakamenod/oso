@@ -8,7 +8,8 @@ use std::time::{Duration, SystemTime};
 
 use super::{Again, Retold, again, credible, drop_replayed, kept_running};
 use crate::carry::host_blob::ToldEnd;
-use crate::sessions::driver::claude::wire::{self, Event};
+use crate::sessions::driver::claude::wire;
+use crate::sessions::driver::event::Event;
 use crate::sessions::native::rows::{Kind, Row, Rows};
 
 fn message(uuid: &str, text: &str) -> Event {

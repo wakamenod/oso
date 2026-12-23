@@ -36,11 +36,12 @@ use std::time::{Duration, Instant};
 
 use super::control::Control;
 use crate::git::printable;
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::claude::wire::Own;
 use crate::sessions::driver::claude::wire::control::Request;
 use crate::sessions::driver::claude::wire::remote::{
     Asked, Connection, ConnectionState, Enabled, Lifecycle, Origin, RemoteId, Stage,
 };
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::incoming::Came;
 
 pub mod off;
@@ -372,8 +373,8 @@ impl Remote {
     /// canary says so.
     pub fn event(&mut self, event: &mut Event) -> bool {
         match event {
-            Event::Connection(connection) => return self.connection(connection),
-            Event::Lifecycle(lifecycle) => self.lifecycle(lifecycle),
+            Event::Claude(Own::Connection(connection)) => return self.connection(connection),
+            Event::Claude(Own::Lifecycle(lifecycle)) => self.lifecycle(lifecycle),
             Event::User { message, origin }
                 if self.watched() && message.taken && message.parent.is_none() =>
             {

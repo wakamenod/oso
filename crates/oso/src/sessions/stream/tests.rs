@@ -14,7 +14,8 @@ use super::read::{Item, Next, Pending};
 use super::write::{Line, Queue, offer};
 use super::{MAX_ANSWERS, MAX_WAITING, NotSent, Out};
 use crate::sessions::driver::claude::wire::permission::Request;
-use crate::sessions::driver::claude::wire::{self, Event, MAX_LINE};
+use crate::sessions::driver::claude::wire::{self, MAX_LINE};
+use crate::sessions::driver::event::Event;
 use crate::sessions::native::asks::Made;
 
 #[cfg(unix)]

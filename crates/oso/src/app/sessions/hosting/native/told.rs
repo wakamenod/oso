@@ -19,7 +19,7 @@ use super::attached::{Again, Retold};
 use super::{Native, note, recap, wakes};
 use crate::app::App;
 use crate::carry::host_blob::ToldEnd;
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::turn::TurnEnded;
 use crate::sessions::native::status::Clock;
 use crate::sessions::state::State;

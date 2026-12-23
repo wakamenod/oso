@@ -11,7 +11,8 @@ use oso_core::diagnostic::Severity;
 
 use super::{Clock, StatusLine, display_name, dollars};
 use crate::sessions::driver::claude::wire::status_line::{Model, Usage};
-use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::claude::wire::{Own, parse};
+use crate::sessions::driver::event::Event;
 use crate::sessions::native::mode::ModeState;
 
 const STATUS_2_1_330: &str = include_str!("../fixtures/2.1.330/status.jsonl");
@@ -50,7 +51,7 @@ fn folded(lines: &str) -> Line {
 
 fn fold(line: &mut Line, event: Event) {
     match event {
-        Event::Answer(answer) => {
+        Event::Claude(Own::Answer(answer)) => {
             if let Some(mode) = answer.mode {
                 line.modes.said(&mode, false);
             }
@@ -325,7 +326,7 @@ fn a_listed_model_that_could_pass_for_another_is_left_out() {
         {\"value\":\"z\",\"resolvedModel\":\"claude-z\",\"displayName\":\"Z  plan\"},\
         {\"value\":\"w w\",\"resolvedModel\":\"claude-w\",\"displayName\":\"W\"},\
         {\"value\":\"sonnet\",\"resolvedModel\":\"claude-sonnet-5-5\",\"displayName\":\"Sonnet 5.5\"}]}}}";
-    let Event::Answer(answer) = parse(answer.as_bytes()) else {
+    let Event::Claude(Own::Answer(answer)) = parse(answer.as_bytes()) else {
         panic!("not an answer");
     };
     let models = answer.models.unwrap();

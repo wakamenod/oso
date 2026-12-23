@@ -13,7 +13,7 @@
 
 use super::Native;
 use crate::app::App;
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Event;
 use crate::sessions::native::recap;
 use crate::sessions::native::turns;
 use crate::sessions::state::Target;

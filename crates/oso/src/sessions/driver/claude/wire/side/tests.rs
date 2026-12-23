@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 
 use super::{Fallback, MAX_ANSWER, MAX_NOTICE, Past, Progress, SideAnswer, request};
 use crate::sessions::driver::claude::wire::control::{Answer, cancel};
-use crate::sessions::driver::claude::wire::{Event, TOO_LONG, parse};
+use crate::sessions::driver::claude::wire::{Own, TOO_LONG, parse};
+use crate::sessions::driver::event::Event;
 
 const RECORDED: &str = include_str!("../../../../native/fixtures/2.1.337/side_question.jsonl");
 const WRITTEN: &str = include_str!("../../../../native/fixtures/2.1.337/side_question.input.jsonl");
@@ -21,7 +22,7 @@ fn events(lines: &str) -> Vec<Event> {
 fn answer_to(events: &[Event], id: u64) -> &Answer {
     (events.iter())
         .find_map(|event| match event {
-            Event::Answer(answer) if answer.id == Some(id) => Some(answer),
+            Event::Claude(Own::Answer(answer)) if answer.id == Some(id) => Some(answer),
             _ => None,
         })
         .unwrap_or_else(|| panic!("no answer to oso-{id}"))
@@ -36,10 +37,10 @@ fn the_recorded_answers_progress_and_cancel_are_read() {
     let events = events(RECORDED);
     let started: Vec<u64> = (events.iter())
         .filter_map(|event| match event {
-            Event::Progress {
+            Event::Claude(Own::Progress {
                 id,
                 progress: Progress::Started,
-            } => Some(*id),
+            }) => Some(*id),
             _ => None,
         })
         .collect();
@@ -78,10 +79,10 @@ fn signed_out_the_api_error_is_a_synthetic_success() {
     let events = events(SIGNED_OUT);
     assert_eq!(
         events[0],
-        Event::Progress {
+        Event::Claude(Own::Progress {
             id: 1,
             progress: Progress::Started
-        }
+        })
     );
     let answer = answer_to(&events, 1);
     assert_eq!(answer.error, None);
@@ -142,7 +143,7 @@ fn answer_of(body: Value) -> Option<SideAnswer> {
         "response": {"subtype": "success", "request_id": "oso-3", "response": body},
     });
     match parse(line.to_string().as_bytes()) {
-        Event::Answer(answer) => answer.side.map(|side| *side),
+        Event::Claude(Own::Answer(answer)) => answer.side.map(|side| *side),
         other => panic!("{other:?}"),
     }
 }
@@ -211,36 +212,36 @@ fn progress_is_read_for_oso_s_requests_only() {
             "status": "api_retry", "attempt": 2, "max_retries": 10, "retry_delay_ms": 500,
             "error_status": 529,
         })),
-        Event::Progress {
+        Event::Claude(Own::Progress {
             id: 2,
             progress: Progress::Retry {
                 attempt: Some(2),
                 max: Some(10)
             }
-        }
+        })
     );
     assert_eq!(
         progress(json!({
             "type": "system", "subtype": "control_request_progress", "request_id": "oso-2",
             "status": "api_retry", "attempt": "two",
         })),
-        Event::Progress {
+        Event::Claude(Own::Progress {
             id: 2,
             progress: Progress::Retry {
                 attempt: None,
                 max: None
             }
-        }
+        })
     );
     assert_eq!(
         progress(json!({
             "type": "system", "subtype": "control_request_progress", "request_id": "oso-2",
             "status": "done",
         })),
-        Event::Progress {
+        Event::Claude(Own::Progress {
             id: 2,
             progress: Progress::Other
-        }
+        })
     );
     for id in [json!("req_1"), json!("oso-x"), json!(2), Value::Null] {
         assert_eq!(

@@ -36,8 +36,9 @@ use std::ops::Range;
 
 use oso_core::diagnostic::Severity;
 
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::claude::wire::Own;
 use crate::sessions::driver::claude::wire::status_line::{Kind, Model, Usage, readable};
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::turn::MAX_WINDOWS;
 use crate::sessions::usage_view::{CRITICAL_AT, WARN_AT};
 
@@ -161,7 +162,7 @@ impl StatusLine {
                 }
                 true
             }
-            Event::RateLimit(limit) => {
+            Event::Claude(Own::RateLimit(limit)) => {
                 let Some(window) = Window::of(&limit.kind) else {
                     return false;
                 };

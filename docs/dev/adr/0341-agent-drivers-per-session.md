@@ -1,7 +1,7 @@
 # 0341. Agent drivers: a backend chosen per native session
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
-  run the same day. Built so far: steps 1a, 2a, 2b, 2c, 2d and 5a.
+  run the same day. Built so far: steps 1a, 2a to 2e and 5a.
 - Date: 2026-12-22
 
 ## Context
@@ -512,6 +512,33 @@ What the agent asks the person is of common types, in `sessions/driver/event/ask
   lists it, and decides nothing by it, but in two checks: the orchestrator's rules, which look for
   secrets, paths and denied commands in it, and the comparison of a request with its call. They read
   Claude's fields. Moving them into the driver is a later step of its own.
+
+## As built, step 2e (2026-12-23)
+
+Claude's reader gives the common `Event` of `sessions/driver/event.rs`, and the rows and the state
+read that. This ends step 2.
+
+- **No `TurnStarted`** (the author, 2026-12-23). Claude's stream has no line for it, so the state is
+  worked out from the person's message and what the agent says that it is at, as before. The event
+  comes with opencode, in step 6.
+- **`TurnEnded` says how,** once, as the driver reads the line: done, interrupted or failed, and why.
+- **`PersonMessage` is `User`,** and never says that a message is the person's. Its `Incoming` says how
+  the message came, which `native::remote` alone judges; the rows make it the person's only when oso
+  sent its text (ADR 0181, ADR 0200). What the line claims of its origin stays outside `Incoming`.
+- **`Usage` is no event:** a message holds the model and the tokens it took, as one line is one event.
+  Claude gives none for a message no model wrote. A driver whose backend says it in a line of its own
+  gives an event for it, from step 6 on.
+- **`Child` is what a subagent does now.** That one ended is still its call's result. How many tasks
+  run in the background is `Background`.
+- **`Claude` holds what only Claude says:** rate limits, suggestions, Remote Control's connection, where
+  a message is in the CLI's queue, the control protocol's answers and a side question's progress.
+- **Some of Claude's stands beside what is common,** as a line is one event: what else `system/init`
+  says, a message's origin, and the command whose turn ended. Requests are still of Claude's type,
+  until step 3 writes their answers through the driver.
+- **A guard test holds the door** (the author, 2026-12-23): `crates/oso/tests/architecture` lists the
+  files outside the driver that may name `sessions::driver::claude`, 43 today, tests aside. The list
+  only shrinks, down to `event.rs`, whose `Claude` names it. The guard sees names, not a type that
+  comes on through a file that may name it.
 
 ## Changes to accepted ADRs
 

@@ -15,7 +15,8 @@
 use super::Native;
 use crate::app::App;
 use crate::app::sessions::empty_composer;
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::claude::wire::Own;
+use crate::sessions::driver::event::Event;
 use crate::sessions::native::suggest;
 use crate::sessions::native::turns;
 use crate::sessions::send;
@@ -28,7 +29,7 @@ pub(super) fn suggestion_event(native: &mut Native, event: &Event) -> bool {
     let before = native.composing.suggestion.is_some();
     match event {
         // Only an idle session's: one that comes after a turn started is old.
-        Event::Suggestion(text) if !native.composing.busy => {
+        Event::Claude(Own::Suggestion(text)) if !native.composing.busy => {
             native.composing.suggestion = suggest::suggestion(text);
             return before || native.composing.suggestion.is_some();
         }
@@ -99,7 +100,7 @@ mod tests {
         let mut native = native();
         assert!(suggestion_event(
             &mut native,
-            &Event::Suggestion("run it".into())
+            &Event::Claude(Own::Suggestion("run it".into()))
         ));
         assert_eq!(native.composing.suggestion.as_deref(), Some("run it"));
         // A turn's end changes nothing; one that starts clears it.
@@ -121,20 +122,20 @@ mod tests {
         native.composing.busy = true;
         assert!(!suggestion_event(
             &mut native,
-            &Event::Suggestion("old".into())
+            &Event::Claude(Own::Suggestion("old".into()))
         ));
         assert_eq!(native.composing.suggestion, None);
         native.composing.busy = false;
         assert!(!suggestion_event(
             &mut native,
-            &Event::Suggestion("a\nb".into())
+            &Event::Claude(Own::Suggestion("a\nb".into()))
         ));
         assert_eq!(native.composing.suggestion, None);
         // A hidden one replaces one kept.
-        suggestion_event(&mut native, &Event::Suggestion("kept".into()));
+        suggestion_event(&mut native, &Event::Claude(Own::Suggestion("kept".into())));
         assert!(suggestion_event(
             &mut native,
-            &Event::Suggestion("a\u{202e}b".into())
+            &Event::Claude(Own::Suggestion("a\u{202e}b".into()))
         ));
         assert_eq!(native.composing.suggestion, None);
     }

@@ -220,7 +220,8 @@ fn only_under_the_trust_of_the_directory_itself() {
 }
 
 fn remote_id() -> RemoteId {
-    use crate::sessions::driver::claude::wire::{Event, parse};
+    use crate::sessions::driver::claude::wire::{Own, parse};
+    use crate::sessions::driver::event::Event;
     let line = json!({
         "type": "control_response",
         "response": {
@@ -229,7 +230,7 @@ fn remote_id() -> RemoteId {
             "response": {"bridge_session_id": "cse_abc"},
         },
     });
-    let Event::Answer(answer) = parse(line.to_string().as_bytes()) else {
+    let Event::Claude(Own::Answer(answer)) = parse(line.to_string().as_bytes()) else {
         panic!("no answer");
     };
     answer.remote.unwrap().id.unwrap()

@@ -23,8 +23,8 @@ use oso_core::display_map::text_clusters;
 use oso_core::minibuffer::{cells_of, cut_to};
 
 use super::render::Face;
-use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::event::Block;
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::call::{Done, TodoCall, Written};
 
 pub use crate::sessions::driver::event::call::MAX_ITEMS;

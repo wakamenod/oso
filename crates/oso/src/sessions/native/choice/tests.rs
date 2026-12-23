@@ -7,7 +7,8 @@ use proptest::prelude::*;
 
 use super::{Choice, EFFORTS};
 use crate::sessions::driver::claude::wire::slash::SlashCommand;
-use crate::sessions::driver::claude::wire::{Event, LocalCommand, parse};
+use crate::sessions::driver::claude::wire::{LocalCommand, Own, parse};
+use crate::sessions::driver::event::Event;
 use crate::sessions::native::slash::SlashCommands;
 
 fn command(name: &str, builtin: bool) -> SlashCommand {
@@ -263,7 +264,7 @@ fn the_recorded_models_say_their_descriptions_and_levels() {
     const STATUS: &str = include_str!("../fixtures/2.1.330/status.jsonl");
     let answer = (STATUS.lines().map(|line| parse(line.as_bytes())))
         .find_map(|event| match event {
-            Event::Answer(answer) => answer.models,
+            Event::Claude(Own::Answer(answer)) => answer.models,
             _ => None,
         })
         .unwrap();
@@ -282,7 +283,7 @@ fn a_models_levels_are_words_and_its_description_one_line() {
         {"value":"b","resolvedModel":"claude-b","displayName":"B","supportsEffort":false,"supportedEffortLevels":["low"]},
         {"value":"c","resolvedModel":"claude-c","displayName":"C"}]}}}"#;
     let line = line.replace('\n', "");
-    let Event::Answer(answer) = parse(line.as_bytes()) else {
+    let Event::Claude(Own::Answer(answer)) = parse(line.as_bytes()) else {
         panic!("not an answer");
     };
     let models = answer.models.unwrap();

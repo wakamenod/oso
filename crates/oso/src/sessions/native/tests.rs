@@ -16,7 +16,8 @@ use super::render::{Face, render, tail, tokens};
 use super::rows::{Kind, RowChange, Rows, ToolState};
 use super::shown::LineStart;
 use super::turns::target;
-use crate::sessions::driver::claude::wire::{Event, MAX_LINE, parse, user_message};
+use crate::sessions::driver::claude::wire::{MAX_LINE, Own, parse, user_message};
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::{Block, MAX_TEXT};
 use crate::sessions::state::Target;
 
@@ -136,9 +137,9 @@ fn the_session_and_its_rate_limit_read() {
             .iter()
             .any(|name| name == "interrupt_receipt_v1")
     );
-    let Some(Event::RateLimit(limit)) = events
+    let Some(Event::Claude(Own::RateLimit(limit))) = events
         .iter()
-        .find(|event| matches!(event, Event::RateLimit(_)))
+        .find(|event| matches!(event, Event::Claude(Own::RateLimit(_))))
     else {
         panic!("no rate limit")
     };

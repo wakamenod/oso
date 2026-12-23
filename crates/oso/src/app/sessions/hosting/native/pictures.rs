@@ -28,8 +28,8 @@ use oso_core::editor::NativeAction;
 
 use super::drawing::draw;
 use crate::app::App;
-use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::claude::wire::transcript::Said;
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::images::{Image, Source, Why, take_bytes};
 use crate::sessions::driver::event::incoming::Incoming;
 use crate::sessions::images;

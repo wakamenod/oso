@@ -8,7 +8,7 @@ use super::attached::Again;
 use super::permissions::{Asking, split};
 use super::pictures::File;
 use super::{Native, control, mode, pictures, pull_create, sent_files, slash, status, suggesting};
-use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::Event;
 use crate::sessions::native::rows::{Changes, Rows};
 use crate::sessions::native::status::Clock;
 use crate::sessions::native::turns;

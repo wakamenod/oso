@@ -4,7 +4,8 @@
 
 use super::Told;
 use crate::carry::host_blob::{MAX_RESULT, ToldEnd};
-use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::claude::wire::parse;
+use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::turn::TurnEnded;
 
 fn result(uuid: Option<&str>) -> TurnEnded {
