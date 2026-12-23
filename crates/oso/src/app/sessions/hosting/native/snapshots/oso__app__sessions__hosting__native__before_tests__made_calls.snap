@@ -1,0 +1,1749 @@
+---
+source: crates/oso/src/app/sessions/hosting/native/before_tests.rs
+expression: "whole(&[\"Search\", \"Name them\", \"List them\"], lines)"
+---
+== sent "Search"
+sending:
+  | … Search
+  ^ 0-11 SessionQuiet
+== 1 user
+state: Working
+row 0 added
+  | 〉Search
+  ^ 0-3 SessionPromptMark, 3-10 SessionPrompt
+busy: true
+sending: nothing
+== 2 assistant
+draws again: status
+row 1 added
+  |
+  | … / Glob                "*.rs"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  fitted
+does: Glob
+runs: Glob
+status: "haiku-5-5", beside "", None
+== 3 user
+row 1 changed
+  |
+  | ▸ / Glob                "*.rs"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 4 assistant
+row 1 changed
+  |
+  | … / Glob ×2             "*.rs", "src/*.rs"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool, 27-45 SessionQuiet
+  fitted
+does: Glob
+runs: Glob
+== 5 user
+row 1 changed
+  |
+  | ▸ / Glob ×2             "*.rs", "src/*.rs"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-45 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 6 assistant
+row 2 added
+  | … / Glob                "/etc/*"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-34 SessionQuiet
+  fitted
+does: Glob
+runs: Glob
+== 7 user
+row 2 changed
+  | ▸ / Glob                "/etc/*"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-34 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 8 assistant
+row 3 added
+  | … / Glob                "../x"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  fitted
+does: Glob
+runs: Glob
+== 9 user
+row 3 changed
+  | ▸ / Glob                "../x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 10 assistant
+row 4 added
+  | … / Glob                "~/x"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-31 SessionQuiet
+  fitted
+does: Glob
+runs: Glob
+== 11 user
+row 4 changed
+  | ▸ / Glob                "~/x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-31 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 12 assistant
+row 5 added
+  | … / Glob                "*.md"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  fitted
+does: Glob
+runs: Glob
+== 13 user
+row 5 changed
+  | ▸ / Glob                "*.md"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 14 assistant
+row 6 added
+  | … / Grep                "red"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-31 SessionQuiet
+  fitted
+does: Grep
+runs: Grep
+== 15 user
+row 6 changed
+  | ▸ / Grep                "red"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-31 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 16 assistant
+row 6 changed
+  | … / Grep ×2             "red", "/etc/*"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool, 27-42 SessionQuiet
+  fitted
+does: Grep
+runs: Grep
+== 17 user
+row 6 changed
+  | ▸ / Grep ×2             "red", "/etc/*"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-42 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 18 assistant
+row 6 changed
+  | … / Grep ×3             "red", "/etc/*", "../x"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool, 27-50 SessionQuiet
+  fitted
+does: Grep
+runs: Grep
+== 19 user
+row 6 changed
+  | ▸ / Grep ×3             "red", "/etc/*", "../x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-50 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 20 assistant
+row 6 changed
+  | … / Grep ×4             "red", "/etc/*", "../x", "~/x"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool, 27-57 SessionQuiet
+  fitted
+does: Grep
+runs: Grep
+== 21 user
+row 6 changed
+  | ▸ / Grep ×4             "red", "/etc/*", "../x", "~/x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-57 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 22 assistant
+row 7 added
+  | … / Grep                "red" in /etc
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-39 SessionQuiet
+  fitted
+does: Grep
+runs: Grep
+== 23 user
+row 7 changed
+  | ▸ / Grep                "red" in /etc
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-39 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 24 assistant
+row 8 added
+  | … / Grep                "red"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-31 SessionQuiet
+  fitted
+does: Grep
+runs: Grep
+== 25 user
+row 8 changed
+  | ▸ / Grep                "red"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-31 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 26 assistant
+row 9 added
+  | … / Glob                "*.rs"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  fitted
+does: Glob
+runs: Glob
+== 27 user
+row 9 changed
+  | ▸ / Glob                "*.rs"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 28 assistant
+row 10 added
+  | … / Grep                "red"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-31 SessionQuiet
+  fitted
+does: Grep
+runs: Grep
+== 29 user
+row 10 changed
+  | ▸ / Grep                "red"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-31 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 30 assistant
+row 11 added
+  | … ≡ Read                a.rs
+  ^ 0-4 SessionRunning, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+does: Read
+runs: Read
+== 31 user
+row 11 changed
+  | ▸ ≡ Read     1 line     a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 32 stream_event content_block_start
+row 12 added
+  | … / Glob                0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 10-26 SessionQuiet
+  fitted
+does: Glob
+runs: Glob
+== 33 stream_event content_block_start
+row 12 changed
+  | … / Glob ×2
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool
+  fitted
+does: Glob ×2
+runs: Glob ×2
+== 34 stream_event content_block_start
+row 12 changed
+  | … / Glob ×3
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool
+  fitted
+does: Glob ×3
+runs: Glob ×3
+== 35 assistant
+row 12 changed
+  | … / Glob ×3             "/etc/*" · 1 outside the project
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool, 27-39 SessionQuiet, 39-60 SessionFailed
+  fitted
+== 36 assistant
+row 12 changed
+  | … / Glob ×3             "/etc/*", "*.rs" · 1 outside the project
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool, 27-47 SessionQuiet, 47-68 SessionFailed
+  fitted
+== 37 assistant
+row 12 changed
+  | … / Glob ×2             "/etc/*", "*.rs" · 1 outside the project
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool, 27-47 SessionQuiet, 47-68 SessionFailed
+  fitted
+row 13 added
+  | … / Glob                "../x"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  fitted
+== 38 user
+row 12 changed: the same
+does: Glob ×2
+runs: Glob ×2
+== 39 user
+row 12 changed
+  | ▸ / Glob ×2             "/etc/*", "*.rs" · 1 outside the project
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-47 SessionQuiet, 47-68 SessionFailed
+  fitted
+does: Glob
+runs: Glob
+== 40 user
+row 13 changed
+  | ▸ / Glob                "../x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 41 stream_event content_block_start
+row 14 added
+  | … / Grep                0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 10-26 SessionQuiet
+  fitted
+does: Grep
+runs: Grep
+== 42 stream_event content_block_start
+row 14 changed
+  | … / Grep ×2
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool
+  fitted
+does: Grep ×2
+runs: Grep ×2
+== 43 stream_event content_block_start
+row 14 changed
+  | … / Grep ×3
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool
+  fitted
+does: Grep ×3
+runs: Grep ×3
+== 44 assistant
+row 14 changed
+  | … / Grep ×3             "/etc/*"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool, 27-35 SessionQuiet
+  fitted
+== 45 assistant
+row 14 changed
+  | … / Grep ×3             "/etc/*", "*.rs"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool, 27-43 SessionQuiet
+  fitted
+== 46 assistant
+row 14 changed
+  | … / Grep ×3             "/etc/*", "*.rs", "../x"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool, 27-51 SessionQuiet
+  fitted
+== 47 user
+row 14 changed: the same
+does: Grep ×2
+runs: Grep ×2
+== 48 user
+row 14 changed: the same
+does: Grep
+runs: Grep
+== 49 user
+row 14 changed
+  | ▸ / Grep ×3             "/etc/*", "*.rs", "../x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-51 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 50 assistant
+row 15 added
+  | … ~ WebSearch           red
+  ^ 0-4 SessionRunning, 4-6 SessionIconWeb, 6-15 SessionTool, 26-29 SessionQuiet
+  fitted
+does: Web
+runs: WebSearch
+== 51 user
+row 15 changed
+  | ▸ ~ WebSearch           red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-15 SessionTool, 26-29 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 52 assistant
+row 16 added
+  | … ~ WebSearch           blue
+  ^ 0-4 SessionRunning, 4-6 SessionIconWeb, 6-15 SessionTool, 26-30 SessionQuiet
+  fitted
+does: Web
+runs: WebSearch
+== 53 user
+row 16 changed
+  | ▸ ~ WebSearch           blue
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-15 SessionTool, 26-30 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 54 assistant
+row 17 added
+  | … ~ WebFetch            https://example.com/red
+  ^ 0-4 SessionRunning, 4-6 SessionIconWeb, 6-14 SessionTool, 26-49 SessionQuiet
+  fitted
+does: Web
+runs: WebFetch
+== 55 user
+row 17 changed
+  | ▸ ~ WebFetch            https://example.com/red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool, 26-49 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 56 assistant
+row 18 added
+  | … ~ WebFetch            https://example.com/blue
+  ^ 0-4 SessionRunning, 4-6 SessionIconWeb, 6-14 SessionTool, 26-50 SessionQuiet
+  fitted
+does: Web
+runs: WebFetch
+== 57 user
+row 18 changed
+  | ▸ ~ WebFetch            https://example.com/blue
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool, 26-50 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 58 result success
+state: Idle { visible: true }
+draws again: status
+row 0 changed
+  | 〉Search
+  ^ 0-3 SessionPromptMark, 3-10 SessionPrompt
+  |
+  | ▸ Worked 9.0 s · 08:00 · 25 tools (Glob 10, Grep 10, WebSearch 2, WebFetch 2, …)
+  ^ 0-86 SessionQuiet
+  fitted
+row 1 changed: nothing
+row 2 changed: nothing
+row 3 changed: nothing
+row 4 changed: nothing
+row 5 changed: nothing
+row 6 changed: nothing
+row 7 changed: nothing
+row 8 changed: nothing
+row 9 changed: nothing
+row 10 changed: nothing
+row 11 changed: nothing
+row 12 changed: nothing
+row 13 changed: nothing
+row 14 changed: nothing
+row 15 changed: nothing
+row 16 changed: nothing
+row 17 changed: nothing
+row 18 changed: nothing
+row 19 added
+  |
+turn's end: TurnEnded, took Some(9s), cost ?, sent to []
+busy: false
+conversation: Some("11111111-1111-4111-8111-111111111111"), moved: false
+ended: "done" Quiet, " 9.0 s" Quiet
+unseen: true
+== sent "Name them"
+sending:
+  | … Name them
+  ^ 0-14 SessionQuiet
+== 59 user
+state: Working
+row 20 added
+  | 〉Name them
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+busy: true
+ended: nothing
+sending: nothing
+unseen: false
+== 60 stream_event content_block_start
+row 21 added
+  |
+  | … @ Task                agent · 0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-10 SessionTool, 26-35 SessionQuiet
+  fitted
+does: Agent
+runs: Agent
+== 61 assistant
+row 21 changed
+  |
+  | … @ Task                Explore · Look
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-10 SessionTool, 26-41 SessionQuiet
+  fitted
+== 62 user
+row 21 changed
+  |
+  | ▸ @ Task                Explore · Look
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-10 SessionTool, 26-41 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 63 stream_event content_block_start
+row 22 added
+  | … @ Agent               agent · 0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-35 SessionQuiet
+  fitted
+does: Agent
+runs: Agent
+== 64 assistant
+row 22 changed
+  | … @ Agent               agent · Look
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-39 SessionQuiet
+  fitted
+== 65 user
+row 22 changed
+  | ▸ @ Agent               agent · Look
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 26-39 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 66 stream_event content_block_start
+row 23 added
+  | … ☑ TaskList            0 bytes
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-16 SessionTool, 16-28 SessionQuiet
+  fitted
+does: tool
+runs: TaskList
+== 67 assistant
+row 23 changed
+  | … ☑ TaskList
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-16 SessionTool
+  fitted
+== 68 user
+row 23 changed
+  | ▸ ☑ TaskList
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-16 SessionTool
+  fitted
+does: nothing
+runs: nothing
+== 69 stream_event content_block_start
+row 24 added
+  | … ☑ TaskGet             0 bytes
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-15 SessionTool, 15-28 SessionQuiet
+  fitted
+does: tool
+runs: TaskGet
+== 70 assistant
+row 24 changed
+  | … ☑ TaskGet             1
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-15 SessionTool, 28-29 SessionQuiet
+  fitted
+== 71 user
+row 24 changed
+  | ▸ ☑ TaskGet             1
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-15 SessionTool, 28-29 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 72 stream_event content_block_start
+row 25 added
+  | … * Skill               0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-11 SessionTool, 11-26 SessionQuiet
+  fitted
+does: Skill
+runs: Skill
+== 73 assistant
+row 25 changed
+  | … * Skill               paint
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-11 SessionTool, 26-31 SessionQuiet
+  fitted
+== 74 user
+row 25 changed
+  | ▸ * Skill               paint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-11 SessionTool, 26-31 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 75 stream_event content_block_start
+row 26 added
+  | … ✎ Write               0 bytes
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-13 SessionTool, 13-28 SessionQuiet
+  fitted
+does: Write
+runs: Write
+== 76 assistant
+row 26 changed
+  | … ✎ Write               w.txt
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-13 SessionTool, 28-33 SessionQuiet
+  fitted
+== 77 user
+row 26 changed
+  | ▸ ✎ Write               w.txt
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-13 SessionTool, 28-33 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 78 stream_event content_block_start
+row 27 added
+  | … ✎ NotebookEdit        0 bytes
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-20 SessionTool, 20-28 SessionQuiet
+  fitted
+does: Edit
+runs: NotebookEdit
+== 79 assistant
+row 27 changed
+  | … ✎ NotebookEdit        n.ipynb
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-20 SessionTool, 28-35 SessionQuiet
+  fitted
+== 80 user
+row 27 changed
+  | ▸ ✎ NotebookEdit        n.ipynb
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-20 SessionTool, 28-35 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 81 stream_event content_block_start
+row 28 added
+  | … * ExitPlanMode        0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-18 SessionTool, 18-26 SessionQuiet
+  fitted
+does: tool
+runs: ExitPlanMode
+== 82 assistant
+row 28 changed
+  | … * ExitPlanMode
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-18 SessionTool
+  fitted
+== 83 user
+row 28 changed
+  | ▸ * ExitPlanMode
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  fitted
+does: nothing
+runs: nothing
+== 84 stream_event content_block_start
+row 29 added
+  | … ? AskUserQuestion     0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-21 SessionTool, 21-26 SessionQuiet
+  fitted
+does: tool
+runs: AskUserQuestion
+== 85 assistant
+row 29 changed
+  | … ? AskUserQuestion     Which?
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-21 SessionTool, 26-32 SessionQuiet
+  fitted
+== 86 user
+row 29 changed
+  | ▸ ? AskUserQuestion     Which?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-32 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 87 stream_event content_block_start
+row 30 added
+  | … * Monitor             0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-13 SessionTool, 13-26 SessionQuiet
+  fitted
+does: tool
+runs: Monitor
+== 88 assistant
+row 30 changed
+  | … * Monitor             sleep 5
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-13 SessionTool, 26-33 SessionQuiet
+  fitted
+== 89 user
+row 30 changed
+  | ▸ * Monitor             sleep 5
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 26-33 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 90 stream_event content_block_start
+row 31 added
+  | … * oso:state           0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-15 SessionTool, 15-26 SessionQuiet
+  fitted
+does: tool
+runs: oso:state
+== 91 assistant
+row 31 changed
+  | … * oso:state
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-15 SessionTool
+  fitted
+== 92 user
+row 31 changed
+  | ▸ * oso:state
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool
+  fitted
+does: nothing
+runs: nothing
+== 93 stream_event content_block_start
+row 32 added
+  | … * paint:Read          0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-16 SessionTool, 16-26 SessionQuiet
+  fitted
+does: tool
+runs: paint:Read
+== 94 assistant
+row 32 changed
+  | … * paint:Read          /work/probe/a.rs
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-16 SessionTool, 26-42 SessionQuiet
+  fitted
+== 95 user
+row 32 changed
+  | ▸ * paint:Read          /work/probe/a.rs
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 26-42 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 96 stream_event content_block_start
+row 33 added
+  | … * mcp____mix          0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-16 SessionTool, 16-26 SessionQuiet
+  fitted
+does: tool
+runs: tool
+== 97 assistant
+row 33 changed
+  | … * mcp____mix          b
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-16 SessionTool, 26-27 SessionQuiet
+  fitted
+== 98 user
+row 33 changed
+  | ▸ * mcp____mix          b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 26-27 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 99 stream_event content_block_start
+row 34 added
+  | … * mcp__paint__        0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-18 SessionTool, 18-26 SessionQuiet
+  fitted
+does: tool
+runs: tool
+== 100 assistant
+row 34 changed
+  | … * mcp__paint__        b
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-18 SessionTool, 26-27 SessionQuiet
+  fitted
+== 101 user
+row 34 changed
+  | ▸ * mcp__paint__        b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 26-27 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 102 stream_event content_block_start
+row 35 added
+  | … * mcp__paint          0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-16 SessionTool, 16-26 SessionQuiet
+  fitted
+does: tool
+runs: mcp__paint
+== 103 assistant
+row 35 changed
+  | … * mcp__paint          b
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-16 SessionTool, 26-27 SessionQuiet
+  fitted
+== 104 user
+row 35 changed
+  | ▸ * mcp__paint          b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 26-27 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 105 stream_event content_block_start
+row 36 added
+  | … * paint:mix two       0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-19 SessionTool, 19-26 SessionQuiet
+  fitted
+does: tool
+runs: tool
+== 106 assistant
+row 36 changed
+  | … * paint:mix two       b
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-19 SessionTool, 26-27 SessionQuiet
+  fitted
+== 107 user
+row 36 changed
+  | ▸ * paint:mix two       b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool, 26-27 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 108 stream_event content_block_start
+row 37 added
+  | … * read                0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-10 SessionTool, 10-26 SessionQuiet
+  fitted
+does: tool
+runs: read
+== 109 assistant
+row 37 changed
+  | … * read                /work/probe/a.rs
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-10 SessionTool, 26-42 SessionQuiet
+  fitted
+== 110 user
+row 37 changed
+  | ▸ * read                /work/probe/a.rs
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 26-42 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 111 stream_event content_block_start
+row 38 added
+  | … *                     0 bytes
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-26 SessionQuiet
+  fitted
+does: tool
+runs: tool
+== 112 assistant
+row 38 changed
+  | … *                     b
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 26-27 SessionQuiet
+  fitted
+== 113 user
+row 38 changed
+  | ▸ *                     b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 26-27 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 114 assistant
+row 39 added
+  | … @ Agent               agent
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-31 SessionQuiet
+  fitted
+does: Agent
+runs: Agent
+== 115 assistant
+row 40 added
+  | … @ Task                agent
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-10 SessionTool, 26-31 SessionQuiet
+  fitted
+does: Agent ×2
+runs: Agent ×2
+== 116 user
+row 39 changed
+  | ▸ @ Agent               agent
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 26-31 SessionQuiet
+  fitted
+does: Agent
+runs: Agent
+== 117 user
+row 40 changed
+  | ▸ @ Task                agent
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-10 SessionTool, 26-31 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+== 118 assistant
+row 41 added
+  | … / Grep
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool
+  fitted
+does: Grep
+runs: Grep
+== 119 assistant
+row 42 added
+  | … / Glob
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool
+  fitted
+does: 2 tools
+runs: 2 tools
+== 120 user
+row 41 changed
+  | ▸ / Grep
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool
+  fitted
+does: Glob
+runs: Glob
+== 121 user
+row 42 changed
+  | ▸ / Glob
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool
+  fitted
+does: nothing
+runs: nothing
+== 122 assistant
+row 43 added
+  | … ✎ Edit
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-12 SessionTool
+  fitted
+does: Edit
+runs: Edit
+== 123 assistant
+row 44 added
+  | … ✎ Write
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-13 SessionTool
+  fitted
+does: 2 tools
+runs: 2 tools
+== 124 user
+row 43 changed
+  | ▸ ✎ Edit
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool
+  fitted
+does: Write
+runs: Write
+== 125 user
+row 44 changed
+  | ▸ ✎ Write
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-13 SessionTool
+  fitted
+does: nothing
+runs: nothing
+== 126 assistant
+row 45 added
+  | … ~ WebFetch
+  ^ 0-4 SessionRunning, 4-6 SessionIconWeb, 6-14 SessionTool
+  fitted
+does: Web
+runs: WebFetch
+== 127 assistant
+row 46 added
+  | … ~ WebSearch
+  ^ 0-4 SessionRunning, 4-6 SessionIconWeb, 6-15 SessionTool
+  fitted
+does: Web ×2
+runs: 2 tools
+== 128 user
+row 45 changed
+  | ▸ ~ WebFetch
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool
+  fitted
+does: Web
+runs: WebSearch
+== 129 user
+row 46 changed
+  | ▸ ~ WebSearch
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-15 SessionTool
+  fitted
+does: nothing
+runs: nothing
+== 130 result success
+state: Idle { visible: true }
+draws again: status
+row 20 changed
+  | 〉Name them
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+  |
+  | ▸ Worked 9.0 s · 08:00 · 26 tools (Task 2, Agent 2, Write 2, TaskList 1, …)
+  ^ 0-81 SessionQuiet
+  fitted
+row 21 changed: nothing
+row 22 changed: nothing
+row 23 changed: nothing
+row 24 changed: nothing
+row 25 changed: nothing
+row 26 changed: nothing
+row 27 changed: nothing
+row 28 changed: nothing
+row 29 changed: nothing
+row 30 changed: nothing
+row 31 changed: nothing
+row 32 changed: nothing
+row 33 changed: nothing
+row 34 changed: nothing
+row 35 changed: nothing
+row 36 changed: nothing
+row 37 changed: nothing
+row 38 changed: nothing
+row 39 changed: nothing
+row 40 changed: nothing
+row 41 changed: nothing
+row 42 changed: nothing
+row 43 changed: nothing
+row 44 changed: nothing
+row 45 changed: nothing
+row 46 changed: nothing
+row 47 added
+  |
+turn's end: TurnEnded, took Some(9s), cost ?, sent to []
+busy: false
+ended: "done" Quiet, " 9.0 s" Quiet
+unseen: true
+== sent "List them"
+sending:
+  | … List them
+  ^ 0-14 SessionQuiet
+== 131 user
+state: Working
+row 48 added
+  | 〉List them
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+busy: true
+ended: nothing
+sending: nothing
+unseen: false
+== 132 assistant
+row 49 added
+  |
+  | … ☑ TaskCreate
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-18 SessionTool
+  fitted
+does: tool
+runs: TaskCreate
+== 133 user
+draws again: to-do list
+row 49 changed
+  |
+  | ▸ ☑ TaskCreate
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool
+  fitted
+does: nothing
+runs: nothing
+to-do:
+  | ▸ Tasks (0/1)  [ ] Mix                                              C-c C-t list¬
+  ^ 17-20 String, 21-24 String, 70-82 CommentPerson
+  | ▾ Tasks (0/1)                                                       C-c C-t fold
+  ^ 70-82 CommentPerson
+  |     [ ] Mix¬
+  ^ 4-7 String, 8-11 String
+== 134 assistant
+row 50 added
+  | … ☑ TaskUpdate
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-18 SessionTool
+  fitted
+does: tool
+runs: TaskUpdate
+== 135 user
+row 50 changed
+  | ▸ ☑ TaskUpdate
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool
+  fitted
+does: nothing
+runs: nothing
+== 136 assistant
+row 51 added
+  | … ☑ TaskUpdate          in_progress
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-18 SessionTool, 28-39 SessionQuiet
+  fitted
+does: tool
+runs: TaskUpdate
+== 137 user
+draws again: to-do list
+row 51 changed
+  | ▸ ☑ TaskUpdate          in_progress
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 28-39 SessionQuiet
+  fitted
+does: nothing
+runs: nothing
+to-do:
+  | ▸ Tasks (0/1)  [/] Mix                                              C-c C-t list¬
+  ^ 17-20 SessionWorking, 21-24 SessionWorking, 70-82 CommentPerson
+  | ▾ Tasks (0/1)                                                       C-c C-t fold
+  ^ 70-82 CommentPerson
+  |     [/] Mix¬
+  ^ 4-7 SessionWorking, 8-11 SessionWorking
+== 138 assistant
+row 52 added
+  | … ☑ TaskList
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-16 SessionTool
+  fitted
+does: tool
+runs: TaskList
+== 139 user
+row 52 changed
+  | ▸ ☑ TaskList
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-16 SessionTool
+  fitted
+does: nothing
+runs: nothing
+== 140 assistant
+row 53 added
+  | … ☑ TodoWrite
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-17 SessionTool
+  fitted
+does: tool
+runs: TodoWrite
+== 141 user
+draws again: to-do list
+row 53 changed
+  | ▸ ☑ TodoWrite
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-17 SessionTool
+  fitted
+does: nothing
+runs: nothing
+to-do:
+  | ▸ Tasks (0/1)  [/] Paint                                            C-c C-t list¬
+  ^ 17-20 SessionWorking, 21-26 SessionWorking, 70-82 CommentPerson
+  | ▾ Tasks (0/1)                                                       C-c C-t fold
+  ^ 70-82 CommentPerson
+  |     [/] Paint¬
+  ^ 4-7 SessionWorking, 8-13 SessionWorking
+== 142 result success
+state: Idle { visible: true }
+draws again: status
+row 48 changed
+  | 〉List them
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+  |
+  | ▸ Worked 9.0 s · 08:00 · 5 tools (TaskUpdate 2, TaskCreate 1, TaskList 1, …)
+  ^ 0-82 SessionQuiet
+  fitted
+row 49 changed: nothing
+row 50 changed: nothing
+row 51 changed: nothing
+row 52 changed: nothing
+row 53 changed: nothing
+row 54 added
+  |
+turn's end: TurnEnded, took Some(9s), cost ?, sent to []
+busy: false
+ended: "done" Quiet, " 9.0 s" Quiet
+unseen: true
+== the buffer
+  | 〉Search
+  ^ 0-3 SessionPromptMark, 3-10 SessionPrompt
+  |
+  | ▸ Worked 9.0 s · 08:00 · 25 tools (Glob 10, Grep 10, WebSearch 2, WebFetch 2, …)
+  ^ 0-86 SessionQuiet
+  |
+  | 〉Name them
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+  |
+  | ▸ Worked 9.0 s · 08:00 · 26 tools (Task 2, Agent 2, Write 2, TaskList 1, …)
+  ^ 0-81 SessionQuiet
+  |
+  | 〉List them
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+  |
+  | ▸ Worked 9.0 s · 08:00 · 5 tools (TaskUpdate 2, TaskCreate 1, TaskList 1, …)
+  ^ 0-82 SessionQuiet
+  |
+== open
+row 0
+  | 〉Search
+  ^ 0-3 SessionPromptMark, 3-10 SessionPrompt
+  |
+  | ▾ Worked 9.0 s · 08:00 · 25 tools (Glob 10, Grep 10, WebSearch 2, WebFetch 2, …)
+  ^ 0-86 SessionQuiet
+  fitted
+row 1
+  |
+  | ▾ / Glob ×2             "*.rs", "src/*.rs"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-45 SessionQuiet
+  | │ ▸ / Glob                "*.rs"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 30-36 SessionQuiet
+  | │ ▸ / Glob                "src/*.rs"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 30-40 SessionQuiet
+  call 0 at 47..84
+  call 1 at 84..125
+  fitted
+row 2
+  | ▾ / Glob                "/etc/*"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-34 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 3
+  | ▾ / Glob                "../x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 4
+  | ▾ / Glob                "~/x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-31 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 5
+  | ▾ / Glob                "*.md"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 6
+  | ▾ / Grep ×4             "red", "/etc/*", "../x", "~/x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-57 SessionQuiet
+  | │ ▸ / Grep                "red"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 30-35 SessionQuiet
+  | │ ▸ / Grep                "/etc/*"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 30-38 SessionQuiet
+  | │ ▸ / Grep                "../x"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 30-36 SessionQuiet
+  | │ ▸ / Grep                "~/x"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 30-35 SessionQuiet
+  call 0 at 58..94
+  call 1 at 94..133
+  call 2 at 133..170
+  call 3 at 170..206
+  fitted
+row 7
+  | ▾ / Grep                "red" in /etc
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-39 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 8
+  | ▾ / Grep                "red"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-31 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 9
+  | ▾ / Glob                "*.rs"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 10
+  | ▾ / Grep                "red"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-31 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 11
+  | ▾ ≡ Read     1 line     a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 12
+  | ▾ / Glob ×2             "/etc/*", "*.rs" · 1 outside the project
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-47 SessionQuiet, 47-68 SessionFailed
+  | │ ▸ / Glob                "/etc/*" · outside the project
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 30-42 SessionQuiet, 42-61 SessionFailed
+  | │ ▸ / Glob                "*.rs"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 30-36 SessionQuiet
+  call 0 at 69..131
+  call 1 at 131..168
+  fitted
+row 13
+  | ▾ / Glob                "../x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-32 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 14
+  | ▾ / Grep ×3             "/etc/*", "*.rs", "../x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-51 SessionQuiet
+  | │ ▸ / Grep                "/etc/*"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 30-38 SessionQuiet
+  | │ ▸ / Grep                "*.rs"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 30-36 SessionQuiet
+  | │ ▸ / Grep                "../x"
+  ^ "
+  call 0 at 52..91
+  call 1 at 91..128
+  call 2 at 128..165
+  fitted
+row 15
+  | ▾ ~ WebSearch           red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-15 SessionTool, 26-29 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 16
+  | ▾ ~ WebSearch           blue
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-15 SessionTool, 26-30 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 17
+  | ▾ ~ WebFetch            https://example.com/red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool, 26-49 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 18
+  | ▾ ~ WebFetch            https://example.com/blue
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool, 26-50 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 20
+  | 〉Name them
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+  |
+  | ▾ Worked 9.0 s · 08:00 · 26 tools (Task 2, Agent 2, Write 2, TaskList 1, …)
+  ^ 0-81 SessionQuiet
+  fitted
+row 21
+  |
+  | ▾ @ Task                Explore · Look
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-10 SessionTool, 26-41 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 22
+  | ▾ @ Agent               agent · Look
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 26-39 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 23
+  | ▾ ☑ TaskList
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-16 SessionTool
+  |     {}
+  ^ 0-6 SessionQuiet
+  |     ok
+  ^ "
+  fitted
+row 24
+  | ▾ ☑ TaskGet             1
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-15 SessionTool, 28-29 SessionQuiet
+  |     {"taskId":"1"}
+  ^ 0-18 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 25
+  | ▾ * Skill               paint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-11 SessionTool, 26-31 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 26
+  | ▾ ✎ Write               w.txt
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-13 SessionTool, 28-33 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 27
+  | ▾ ✎ NotebookEdit        n.ipynb
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-20 SessionTool, 28-35 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 28
+  | ▾ * ExitPlanMode
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  |     {}
+  ^ 0-6 SessionQuiet
+  |     ok
+  ^ "
+  fitted
+row 29
+  | ▾ ? AskUserQuestion     Which?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-32 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 30
+  | ▾ * Monitor             sleep 5
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 26-33 SessionQuiet
+  |     {"command":"sleep 5"}
+  ^ 0-25 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 31
+  | ▾ * oso:state
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool
+  |     {}
+  ^ 0-6 SessionQuiet
+  |     ok
+  ^ "
+  fitted
+row 32
+  | ▾ * paint:Read          /work/probe/a.rs
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 26-42 SessionQuiet
+  |     {"file_path":"/work/probe/a.rs"}
+  ^ 0-36 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 33
+  | ▾ * mcp____mix          b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 26-27 SessionQuiet
+  |     {"a":"b"}
+  ^ 0-13 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 34
+  | ▾ * mcp__paint__        b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 26-27 SessionQuiet
+  |     {"a":"b"}
+  ^ 0-13 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 35
+  | ▾ * mcp__paint          b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 26-27 SessionQuiet
+  |     {"a":"b"}
+  ^ 0-13 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 36
+  | ▾ * paint:mix two       b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool, 26-27 SessionQuiet
+  |     {"a":"b"}
+  ^ 0-13 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 37
+  | ▾ * read                /work/probe/a.rs
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 26-42 SessionQuiet
+  |     {"file_path":"/work/probe/a.rs"}
+  ^ 0-36 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 38
+  | ▾ *                     b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 26-27 SessionQuiet
+  |     {"a":"b"}
+  ^ 0-13 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 39
+  | ▾ @ Agent               agent
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 26-31 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 40
+  | ▾ @ Task                agent
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-10 SessionTool, 26-31 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 41
+  | ▾ / Grep
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 42
+  | ▾ / Glob
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 43
+  | ▾ ✎ Edit
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 44
+  | ▾ ✎ Write
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-13 SessionTool
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 45
+  | ▾ ~ WebFetch
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 46
+  | ▾ ~ WebSearch
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-15 SessionTool
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 48
+  | 〉List them
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+  |
+  | ▾ Worked 9.0 s · 08:00 · 5 tools (TaskUpdate 2, TaskCreate 1, TaskList 1, …)
+  ^ 0-82 SessionQuiet
+  fitted
+row 49
+  |
+  | ▾ ☑ TaskCreate
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool
+  |     Task #1 created
+  ^ 0-19 SessionQuiet
+  fitted
+row 50
+  | ▾ ☑ TaskUpdate
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool
+  |     Updated
+  ^ 0-11 SessionQuiet
+  fitted
+row 51
+  | ▾ ☑ TaskUpdate          in_progress
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 28-39 SessionQuiet
+  |     {"status":"in_progress","taskId":"1"}
+  ^ 0-41 SessionQuiet
+  |     Updated
+  ^ 0-11 SessionQuiet
+  fitted
+row 52
+  | ▾ ☑ TaskList
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-16 SessionTool
+  |     {}
+  ^ 0-6 SessionQuiet
+  |     none
+  ^ 0-8 SessionQuiet
+  fitted
+row 53
+  | ▾ ☑ TodoWrite
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-17 SessionTool
+  |     Written
+  ^ 0-11 SessionQuiet
+  fitted
+== open, in a narrow window
+row 0
+  | 〉Search
+  ^ 0-3 SessionPromptMark, 3-10 SessionPrompt
+  |
+  | ▾ Worked 9.0 s · 08:00 · 25 tools
+  ^ 0-37 SessionQuiet
+  fitted
+row 1
+  |
+  | ▾ / Glob ×2  "*.rs", "src/*.rs"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 16-34 SessionQuiet
+  | │ ▸ / Glob  "*.rs"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 16-22 SessionQuiet
+  | │ ▸ / Glob  "src/*.rs"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 16-26 SessionQuiet
+  call 0 at 36..59
+  call 1 at 59..86
+  fitted
+row 2
+  | ▾ / Glob  "/etc/*"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 12-20 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 3
+  | ▾ / Glob  "../x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 12-18 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 4
+  | ▾ / Glob  "~/x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 12-17 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 5
+  | ▾ / Glob  "*.md"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 12-18 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 6
+  | ▾ / Grep ×4  "red", "/etc/*", "../x", "~/x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 16-46 SessionQuiet
+  | │ ▸ / Grep  "red"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 16-21 SessionQuiet
+  | │ ▸ / Grep  "/etc/*"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 16-24 SessionQuiet
+  | │ ▸ / Grep  "../x"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 16-22 SessionQuiet
+  | │ ▸ / Grep  "~/x"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 16-21 SessionQuiet
+  call 0 at 47..69
+  call 1 at 69..94
+  call 2 at 94..117
+  call 3 at 117..139
+  fitted
+row 7
+  | ▾ / Grep  "red" in /etc
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 12-25 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 8
+  | ▾ / Grep  "red"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 12-17 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 9
+  | ▾ / Glob  "*.rs"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 12-18 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 10
+  | ▾ / Grep  "red"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 12-17 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 11
+  | ▾ ≡ Read  1 line  a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 22-26 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 12
+  | ▾ / Glob ×2  "/etc/*", "*.rs" · 1 outside the project
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 16-36 SessionQuiet, 36-57 SessionFailed
+  | │ ▸ / Glob  "/etc/*" · outside the project
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 16-28 SessionQuiet, 28-47 SessionFailed
+  | │ ▸ / Glob  "*.rs"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 16-22 SessionQuiet
+  call 0 at 58..106
+  call 1 at 106..129
+  fitted
+row 13
+  | ▾ / Glob  "../x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 12-18 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 14
+  | ▾ / Grep ×3  "/etc/*", "*.rs", "../x"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 16-40 SessionQuiet
+  | │ ▸ / Grep  "/etc/*"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 16-24 SessionQuiet
+  | │ ▸ / Grep  "*.rs"
+  ^ 0-8 SessionQuiet, 8-10 SessionIconSearch, 10-14 SessionTool, 16-22 SessionQuiet
+  | │ ▸ / Grep  "../x"
+  ^ "
+  call 0 at 41..66
+  call 1 at 66..89
+  call 2 at 89..112
+  fitted
+row 15
+  | ▾ ~ WebSearch  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-15 SessionTool, 17-20 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 16
+  | ▾ ~ WebSearch  blue
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-15 SessionTool, 17-21 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 17
+  | ▾ ~ WebFetch  https://example.com/red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool, 16-39 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 18
+  | ▾ ~ WebFetch  https://example.com/blue
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool, 16-40 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 20
+  | 〉Name them
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+  |
+  | ▾ Worked 9.0 s · 08:00 · 26 tools
+  ^ 0-37 SessionQuiet
+  fitted
+row 21
+  |
+  | ▾ @ Task  Explore · Look
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-10 SessionTool, 12-27 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 22
+  | ▾ @ Agent  agent · Look
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 13-26 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 24
+  | ▾ ☑ TaskGet  1
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-15 SessionTool, 17-18 SessionQuiet
+  |     {"taskId":"1"}
+  ^ 0-18 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 25
+  | ▾ * Skill  paint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-11 SessionTool, 13-18 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 26
+  | ▾ ✎ Write  w.txt
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-13 SessionTool, 15-20 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 27
+  | ▾ ✎ NotebookEdit  n.ipynb
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-20 SessionTool, 22-29 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 29
+  | ▾ ? AskUserQuestion  Which?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 23-29 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 30
+  | ▾ * Monitor  sleep 5
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-22 SessionQuiet
+  |     {"command":"sleep 5"}
+  ^ 0-25 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 32
+  | ▾ * paint:Read  /work/probe/a.rs
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-34 SessionQuiet
+  |     {"file_path":"/work/probe/a.rs"}
+  ^ 0-36 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 33
+  | ▾ * mcp____mix  b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-19 SessionQuiet
+  |     {"a":"b"}
+  ^ 0-13 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 34
+  | ▾ * mcp__paint__  b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-21 SessionQuiet
+  |     {"a":"b"}
+  ^ 0-13 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 35
+  | ▾ * mcp__paint  b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-19 SessionQuiet
+  |     {"a":"b"}
+  ^ 0-13 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 36
+  | ▾ * paint:mix two  b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool, 21-22 SessionQuiet
+  |     {"a":"b"}
+  ^ 0-13 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 37
+  | ▾ * read  /work/probe/a.rs
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 12-28 SessionQuiet
+  |     {"file_path":"/work/probe/a.rs"}
+  ^ 0-36 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 38
+  | ▾ *   b
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 8-9 SessionQuiet
+  |     {"a":"b"}
+  ^ 0-13 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 39
+  | ▾ @ Agent  agent
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 13-18 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 40
+  | ▾ @ Task  agent
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-10 SessionTool, 12-17 SessionQuiet
+  |     ok
+  ^ 0-6 SessionQuiet
+  fitted
+row 48
+  | 〉List them
+  ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
+  |
+  | ▾ Worked 9.0 s · 08:00 · 5 tools
+  ^ 0-36 SessionQuiet
+  fitted
+row 51
+  | ▾ ☑ TaskUpdate  in_progress
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 20-31 SessionQuiet
+  |     {"status":"in_progress","taskId":"1"}
+  ^ 0-41 SessionQuiet
+  |     Updated
+  ^ 0-11 SessionQuiet
+  fitted
