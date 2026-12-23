@@ -41,7 +41,18 @@ impl Session {
             return self.fail(ask, CHANGED.to_owned());
         }
         let edits = match protocol::formatted(result) {
-            Ok(edits) => edits,
+            Ok(Some(edits)) => edits,
+            Ok(None) => {
+                self.reporter
+                    .log(format!("request {id} gave no formatting in {took} ms"));
+                return self.reporter.answer(Answer {
+                    serial: ask.serial,
+                    document: ask.document,
+                    kind: ask.kind,
+                    revision: ask.revision,
+                    outcome: Ok(Answered::NotFormatted),
+                });
+            }
             Err(why) => return self.fail(ask, why.to_owned()),
         };
         let Some((_, text)) = self.documents.as_sent(ask.document, ask.revision) else {

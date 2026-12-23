@@ -60,14 +60,14 @@ fn the_ask_names_the_document_and_the_buffers_indentation() {
 fn an_answer_is_its_edits_in_the_servers_order_and_null_is_none() {
     let answer = json!([edit(2, "let"), edit(0, "fn")]);
     assert_eq!(
-        formatted(&answer).unwrap(),
+        formatted(&answer).unwrap().unwrap(),
         [
             (Position::new(2, 0), Position::new(2, 4), "let".to_owned()),
             (Position::new(0, 0), Position::new(0, 4), "fn".to_owned()),
         ]
     );
-    assert_eq!(formatted(&json!(null)).unwrap(), []);
-    assert_eq!(formatted(&json!([])).unwrap(), []);
+    assert_eq!(formatted(&json!(null)).unwrap(), None);
+    assert_eq!(formatted(&json!([])).unwrap(), Some(Vec::new()));
 }
 
 #[test]
@@ -92,7 +92,7 @@ fn an_answer_is_at_most_65536_edits_and_16_mib_of_new_text() {
     assert_eq!(FORMAT_BYTES_MAX, 16 << 20);
     let edits = |count: usize| Value::Array(vec![edit(0, ""); count]);
     assert_eq!(
-        formatted(&edits(FORMAT_EDITS_MAX)).unwrap().len(),
+        formatted(&edits(FORMAT_EDITS_MAX)).unwrap().unwrap().len(),
         FORMAT_EDITS_MAX
     );
     assert!(
@@ -135,7 +135,7 @@ proptest::proptest! {
     /// Any answer reads whole within the bounds, or not at all, and never panics.
     #[test]
     fn fuzz(result in answer()) {
-        if let Ok(edits) = formatted(&result) {
+        if let Ok(Some(edits)) = formatted(&result) {
             proptest::prop_assert!(edits.len() <= FORMAT_EDITS_MAX);
             let bytes: usize = edits.iter().map(|(_, _, text)| text.len()).sum();
             proptest::prop_assert!(bytes <= FORMAT_BYTES_MAX);

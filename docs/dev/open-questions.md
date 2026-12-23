@@ -347,7 +347,8 @@ item notes when it must be settled.
 
 - After indentation: a query-based indenter on the worker for `indent-region` in more languages;
   fenced code in Markdown indented by its language's rules; detecting a file's indentation when
-  nothing gives it; formatting on save with a program the person approved; a batched splice for
+  nothing gives it; formatting on save with a program the person approved, where no language
+  server formats (ADR 0343 formats with the server); a batched splice for
   edits of many thousand lines, which would lift `indent-region`'s 30,000 changed lines (its own
   ADR); `M-RET`'s counts (`C-u` to the parent item, `C-u C-u` a level in) and renumbering the
   items after a new one ([ADR 0115](adr/0115-indentation.md)).
@@ -406,7 +407,7 @@ item notes when it must be settled.
   (`#define LP '('`), where step 1's lexing of the line had it right. A fix would lex the plain
   runs of a directive's value with C's table.
 - After ADR 0192 and ADR 0215's indentation rules for Ruby, C, C++ and Bash: range
-  formatting and format on save; Ruby's `def … end` as one sexp; a configured table of file
+  formatting; Ruby's `def … end` as one sexp; a configured table of file
   names to modes, for a C header.
 - After ADR 0164's indentation: rules for LaTeX and Swift; `style` attributes and Markdown's raw
   HTML as CSS and HTML; the layouts Prettier writes that the rules do not know (a long condition

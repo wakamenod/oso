@@ -487,6 +487,7 @@ impl App {
             self.diagnostic_at_point_deadline(),
             self.xrefs_deadline(),
             self.completion_deadline(),
+            self.save_format_deadline(),
             self.reload_deadline(),
             self.quiet_walk_deadline(),
             self.slice_deadline(),

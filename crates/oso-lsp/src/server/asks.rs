@@ -189,6 +189,9 @@ pub enum Answered {
     /// bytes of the revision asked about, in the server's order; none for a document that
     /// needs none.
     Formatted(super::OpenEdit),
+    /// The server gave no formatting (`null`), as Dart's does for a file with syntax errors
+    /// (ADR 0343).
+    NotFormatted,
 }
 
 /// What a rename's check of the place said (step 14): the range it would rename, in bytes of the

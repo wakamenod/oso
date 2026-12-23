@@ -39,16 +39,17 @@ pub(crate) fn formatting_params(uri: &str, tab_size: u32, spaces: bool) -> Value
     })
 }
 
-/// What a formatting answer gives: its edits in the server's order, none for `null`, or why it
-/// cannot be applied.
-pub(crate) fn formatted(result: &Value) -> Result<Vec<Extra>, &'static str> {
+/// What a formatting answer gives: its edits in the server's order, `None` for `null`, or why
+/// it cannot be applied.
+pub(crate) fn formatted(result: &Value) -> Result<Option<Vec<Extra>>, &'static str> {
     if result.is_null() {
-        return Ok(Vec::new());
+        return Ok(None);
     }
     text_edits(
         Some(result),
         &mut Budget::new(FORMAT_EDITS_MAX, FORMAT_BYTES_MAX),
     )
+    .map(Some)
 }
 
 #[cfg(test)]

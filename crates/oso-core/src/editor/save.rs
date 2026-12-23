@@ -13,6 +13,8 @@
 //! asks a question, and the answer runs it again, confirmed (ADR 0072). A buffer whose file
 //! changed on disk asks the same way before a save goes over it.
 
+mod format;
+
 use std::fmt;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -22,6 +24,9 @@ use super::follow::clip_selections;
 use super::trim::{Then, Trimmed};
 use crate::buffer::{Baseline, Buffer, BufferId, ContentId, FileStamp, ReadOnly, Replacement};
 use crate::rope::Rope;
+
+pub(super) use format::FormatSaves;
+pub use format::FormattedSave;
 
 /// What a save cleans, `[save] trim-whitespace` (ADR 0113).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -213,7 +218,8 @@ impl Editor {
     /// Starts saving the selected window's buffer: ensures its final newline, as an
     /// edit of its own that undoes as one step, and queues a job with a snapshot of
     /// the result for the host. Returns whether the text changed. The cursors stay
-    /// before the new line break, as Emacs's do.
+    /// before the new line break, as Emacs's do. In a mode `[save] format` names, the person's
+    /// save first waits for [`Editor::save_formatted`] (ADR 0343).
     ///
     /// # Errors
     ///
@@ -284,11 +290,14 @@ impl Editor {
             }
             return Err(SaveRefused::ChangedOnDisk);
         }
+        if asking && self.wait_for_format(id, over) {
+            return Ok(false);
+        }
         let (cleaned, kept) = if only_if_gone {
             // Its text goes back as it was: nothing to reindent or clean.
             (false, Vec::new())
         } else {
-            match self.trim_for_save(id, Then::Save { over }, reindent) {
+            match self.trim_for_save(id, Then::Save { over }, reindent, None) {
                 Trimmed::Done { changed, kept } => (changed, kept),
                 Trimmed::Waiting => return Ok(false),
             }

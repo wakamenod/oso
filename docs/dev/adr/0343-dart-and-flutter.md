@@ -1,7 +1,7 @@
 # 0343. Dart and Flutter
 
 - Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below. Steps 1
-  to 4 built (2026-12-23).
+  to 5 built (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -613,4 +613,29 @@ disk and what agents read. `M-&`'s buffers stay withheld (ADR 0261).
     program.
 - **The flow** does not set `PATH`, which no child may be given: each of its projects has a link,
   which decides before `PATH` is looked at, and its home and `$FVM_CACHE_PATH` are its own.
+- **Not tried with a real SDK yet:** that waits for the author.
+
+### Step 5: format on save
+
+- **The wait** is oso-core's (`editor/save/format.rs`): the person's save of the selected window's
+  buffer queues `ServerRequest::FormatForSave` and counts as saving until the host calls
+  `Editor::save_formatted`, so a second save, a kill and a restart are refused as during a write.
+  The host's half is `app/servers/format/on_save.rs`: one deadline in the event loop, no thread.
+- **The order:** the server's edits, the reindent if there were none to be had, the cleanup, the
+  final newline, the write, then `didSave`. One undo step, apart from the typing before it; a
+  cleanup on its own thread joins it by the undo mark the reindent uses.
+- **"Already formatted" counts as formatted,** so `[save] indent` does nothing there either.
+- **Chosen while building** (the author, 2026-12-23): an edit made during the wait ends it, and is
+  written with the text, unformatted, as the cleanup's wait already did.
+- **`null` is told from no edits:** `oso-lsp` gained `Answered::NotFormatted`, as Dart's server
+  answers `null` for a file with syntax errors. Of another server the echo area says
+  `NAME gave no formatting`; `lsp-format-buffer` still says `already formatted` of both.
+- **The reason is said after the write,** in place of `Wrote FILE`. A write that failed, or that
+  the disk did not confirm, keeps its own message.
+- **Leaving oso and the end of the session** end the wait too. While an undo goes on in steps
+  (ADR 0119) the save waits for its end, past the second if need be, so that no text between two
+  steps is written.
+- **`waits: format`** is set only where the save would also have been told to a server that has the
+  file open. A person's save there formats even an unmodified buffer. An older build that takes
+  over in a restart reads the kind as every kind that runs a program, so no version changed.
 - **Not tried with a real SDK yet:** that waits for the author.

@@ -457,6 +457,24 @@ waits, an edit made while it waits keeps them apart). An `.editorconfig`'s `inde
 about 6 MB, only its first part is reindented, as `C-M-\` can reindent no more at once; the save
 goes on either way.
 
+In a trusted project, a save can first have the file's language server format it. Dart files are
+formatted this way unless you say otherwise:
+
+```toml
+[save]
+format = ["dart"]           # the default
+# format = ["dart", "go"]   # any mode whose server formats
+# format = []               # nothing
+```
+
+The save waits at most a second for the server, and you can type on meanwhile. The file is written
+whatever comes: if it could not be formatted, the echo area says why, such as `Saved, not
+formatted: syntax errors`. `C-g` writes it at once as it is, and so does an edit made while it
+waits, which is written with the rest. A formatted buffer is not reindented as well; the cleanup
+and the final newline follow, and one `C-z` puts back all three. A buffer that may hold secrets,
+and `C-x C-w` to a new name, are not formatted. A file an agent saves through oso is written as the
+agent left it, and shows `waits: format` until your next `C-x C-s` there.
+
 ## Switch projects
 
 `C-c p p` lists the projects oso knows: those of your spaces, sessions and open buffers, then

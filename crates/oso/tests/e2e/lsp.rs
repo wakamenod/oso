@@ -2194,6 +2194,179 @@ fn the_buffer_is_formatted_whole_as_one_change_or_left_as_it_is() {
     lsp_log_with(&mut app, "main.rs", "stderr: cancel ", 1);
 }
 
+/// A trusted project's Dart file, which holds `var a=1;` on its second line, open in the app with
+/// the fake server as `dart`, whose formattings are answered by `formats`, each what the server
+/// does of the first, the second and so on.
+fn dart_formatting(name: &str, formats: &[Value]) -> (Scratch, PathBuf, App) {
+    let scratch = Scratch::new(name);
+    set_mode(scratch.path(), 0o700);
+    let mut rules = vec![
+        json!({"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+            "documentFormattingProvider": true,
+        }}}]}),
+        json!({"method": "shutdown", "do": [{"reply": null}]}),
+    ];
+    for (n, does) in formats.iter().enumerate() {
+        rules.push(json!({"method": "textDocument/formatting", "nth": n + 1, "do": does}));
+    }
+    let script = json!({"rules": rules, "log_positions": true});
+    let script = scratch.write("conf/fake-lsp.json", script.to_string().as_bytes());
+    let toml = format!(
+        "[lsp.servers.dart]\ncommand = [{:?}, {:?}]\n",
+        super::harness::bin(env!("CARGO_BIN_EXE_fake-lsp-server")),
+        script.to_str().expect("a UTF-8 scratch path"),
+    );
+    let config = scratch.write("conf/config.toml", toml.as_bytes());
+    set_mode(&scratch.path().join("conf"), 0o700);
+    set_mode(&config, 0o644);
+    let file = scratch.write("proj-dart/main.dart", b"void main() {\n  var a=1;\n}\n");
+    let root = project(&scratch, "proj-dart", &[]);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app = App::start_with_file_config_and_env(&file, scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    lsp_log_with(&mut app, "main.dart", "] initialized in ", 1);
+    (scratch, file, app)
+}
+
+/// The fake server's edit that spaces the `=` of [`dart_formatting`]'s second line.
+fn spaced_equals() -> Value {
+    json!([{
+        "range": {"start": {"line": 1, "character": 7}, "end": {"line": 1, "character": 8}},
+        "newText": " = ",
+    }])
+}
+
+/// Waits until the save ended and the echo area says `said`.
+fn saved_saying(app: &mut App, said: &'static str) -> Value {
+    app.wait_for(said, move |state| {
+        state["buffer"]["modified"] == false
+            && state["echo"]
+                .as_str()
+                .is_some_and(|echo| echo.contains(said))
+    })
+}
+
+/// ADR 0343, step 5: `C-x C-s` in a Dart buffer writes the text as its server formats it, with
+/// the final newline, and one `C-z` takes both back; a file the server gives no formatting for is
+/// written as it is, and the echo area says why, as it does with the server stopped.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_dart_save_is_formatted_before_it_is_written_and_undoes_as_one_step() {
+    let formats = [
+        json!([{"reply": spaced_equals()}]),
+        json!([{"reply": null}]),
+    ];
+    let (_scratch, file, mut app) = dart_formatting("lsp-format-save", &formats);
+    app.send_keys("M-> x C-x C-s");
+    saved_saying(&mut app, "Wrote ");
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "void main() {\n  var a = 1;\n}\nx\n"
+    );
+    app.send_keys("C-z");
+    let undone = app.call("get-text", Some(json!({ "start_row": 0, "rows": 5 })));
+    assert_eq!(
+        undone["rows"],
+        json!(["void main() {", "  var a=1;", "}", "x"]),
+        "{undone}"
+    );
+    app.send_keys("C-x C-s");
+    saved_saying(&mut app, "Saved, not formatted: syntax errors");
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "void main() {\n  var a=1;\n}\nx\n"
+    );
+
+    app.send_keys(&format!("M-x {} RET", super::typing("lsp-shutdown")));
+    lsp_log_with(&mut app, "main.dart", "] ended: ", 1);
+    app.send_keys("M-> y C-x C-s");
+    saved_saying(
+        &mut app,
+        "Saved, not formatted: no language server follows it",
+    );
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "void main() {\n  var a=1;\n}\nx\ny\n"
+    );
+}
+
+/// ADR 0343, step 5: a server that does not answer within a second is told to stop, and the file
+/// is written as it is; the keys go on meanwhile, and `C-g` writes it at once.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_save_whose_server_is_slow_is_written_as_it_is_after_a_second() {
+    let formats = [
+        json!([{"sleep_ms": 3000}, {"reply": spaced_equals()}]),
+        json!([{"hang": true}]),
+    ];
+    let (_scratch, file, mut app) = dart_formatting("lsp-format-slow", &formats);
+    app.send_keys("M-> x C-x C-s");
+    app.wait_for("the wait said", |state| {
+        state["echo"] == "Formatting\u{2026}"
+    });
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "void main() {\n  var a=1;\n}\n",
+        "not written yet"
+    );
+    app.send_keys("M-<");
+    assert_eq!(app.state()["cursor"]["row"], 0);
+    saved_saying(&mut app, "Saved, not formatted: dart did not answer in 1 s");
+    let written = "void main() {\n  var a=1;\n}\nx\n";
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), written);
+    // The late answer changes nothing.
+    lsp_log_with(&mut app, "main.dart", "stderr: cancel ", 1);
+    assert_eq!(app.state()["buffer"]["modified"], false);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), written);
+
+    // `C-g` ends the wait, and the file is written at once. Sent apart, as a person's keys are:
+    // the wait begins once the save's own event ends.
+    app.send_keys("M-> y C-x C-s");
+    app.send_keys("C-g");
+    saved_saying(&mut app, "Saved, not formatted: stopped");
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        format!("{written}y\n")
+    );
+}
+
+/// ADR 0343, step 5, and ADR 0118: an agent's save writes at once, asks the server nothing and
+/// says that the format waits; the person's `C-x C-s` then formats the buffer, unmodified as it
+/// is, and lets the mark go.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_agents_dart_save_leaves_its_format_to_the_persons_next_save() {
+    let formats = [json!([{"reply": spaced_equals()}])];
+    let (_scratch, file, mut app) = dart_formatting("lsp-format-agent", &formats);
+    app.send_keys("M->");
+    let mut agent = super::agent::let_in(&mut app);
+    super::agent::insert(&mut agent, "x\n");
+    let saved = agent.run("save-buffer", None, "change").unwrap();
+    assert_eq!(saved["saved"], true, "{saved}");
+    assert_eq!(
+        saved["waits"],
+        "server, format waits for the person in main.dart"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "void main() {\n  var a=1;\n}\nx\n"
+    );
+    modeline_has(&mut app, "what waits", "waits: server, format");
+    let log = lsp_log(&mut app, "main.dart");
+    assert!(!log.contains("asked textDocument/formatting"), "{log}");
+
+    app.send_keys("C-x C-s");
+    let state = saved_saying(&mut app, "Wrote ");
+    assert!(!state["modeline"].to_string().contains("waits"), "{state}");
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "void main() {\n  var a = 1;\n}\nx\n"
+    );
+}
+
 /// Three trusted projects with `node_modules`, in a scratch directory with an empty
 /// configuration: TypeScript 6's, with its own server and a tsc that fails; TypeScript 7's,
 /// with its own tsc and a server not to use; and TypeScript 6's whose tsserver.js anyone can

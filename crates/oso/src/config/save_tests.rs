@@ -1,8 +1,9 @@
 //! The tests of `[save]` in [`parse`](super::parse): `trim-whitespace`'s and `indent`'s three
-//! values, and what is reported of another (ADR 0113, ADR 0216).
+//! values, `format`'s modes, and what is reported of another (ADR 0113, ADR 0216, ADR 0343).
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
 
+use oso_core::buffer::Mode;
 use oso_core::editor::{IndentOnSave, TrimOnSave};
 
 use super::tests::{Fixture, messages};
@@ -55,4 +56,33 @@ fn indent_takes_true_false_or_all() {
         loaded.settings.save.trim_whitespace,
         Some(TrimOnSave::Edited)
     );
+}
+
+#[test]
+fn format_takes_a_list_of_modes_and_an_empty_one_turns_it_off() {
+    let f = Fixture::new();
+    for (value, expected) in [
+        ("[]", vec![]),
+        ("[\"dart\", \"go\", \"dart\"]", vec![Mode::Dart, Mode::Go]),
+    ] {
+        let loaded = f.parse(&format!("[save]\nformat = {value}\n"));
+        assert_eq!(messages(&loaded), Vec::<String>::new(), "{value}");
+        assert_eq!(loaded.settings.save.format, Some(expected), "{value}");
+    }
+    // A name that is no mode is skipped, and the others count.
+    let loaded = f.parse("[save]\nformat = [\"fundamental\", \"dart\"]\n");
+    let said = messages(&loaded);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].starts_with("2:11: [save] format takes rust, "),
+        "{said:?}"
+    );
+    assert_eq!(loaded.settings.save.format, Some(vec![Mode::Dart]));
+    let loaded = f.parse("[save]\nformat = true\n");
+    let said = messages(&loaded);
+    assert!(
+        said[0].contains("[save] format takes a list of modes"),
+        "{said:?}"
+    );
+    assert_eq!(loaded.settings.save.format, None, "the default stays");
 }

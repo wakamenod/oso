@@ -17,6 +17,8 @@ pub enum Start {
     /// A running language server learns of a save (`didSave`), which for rust-analyzer runs
     /// `cargo check`.
     ServerSave,
+    /// The buffer's language server formats it before a save writes it (ADR 0343).
+    Format,
 }
 
 /// Whether a [`Start`] runs a program, so that it waits when an agent's open or save would start
@@ -31,12 +33,17 @@ pub enum Runs {
 
 impl Start {
     /// Every kind, in the order a set lists them.
-    pub const ALL: [Self; 3] = [Self::ServerStart, Self::ServerOpen, Self::ServerSave];
+    pub const ALL: [Self; 4] = [
+        Self::ServerStart,
+        Self::ServerOpen,
+        Self::ServerSave,
+        Self::Format,
+    ];
 
     /// Whether it runs a program. Every kind says so, with no default.
     pub const fn runs(self) -> Runs {
         match self {
-            Self::ServerStart | Self::ServerOpen | Self::ServerSave => Runs::Program,
+            Self::ServerStart | Self::ServerOpen | Self::ServerSave | Self::Format => Runs::Program,
         }
     }
 
@@ -46,6 +53,7 @@ impl Start {
             Self::ServerStart => "server-start",
             Self::ServerOpen => "server-open",
             Self::ServerSave => "server-save",
+            Self::Format => "format",
         }
     }
 
@@ -59,6 +67,7 @@ impl Start {
     pub const fn shown(self) -> &'static str {
         match self {
             Self::ServerStart | Self::ServerOpen | Self::ServerSave => "server",
+            Self::Format => "format",
         }
     }
 
@@ -216,6 +225,7 @@ mod tests {
                 Start::ServerStart => 0,
                 Start::ServerOpen => 1,
                 Start::ServerSave => 2,
+                Start::Format => 3,
             };
             assert_eq!(place, expected, "{start:?}");
             assert_eq!(start as usize, place, "a bit of its own");
@@ -227,7 +237,7 @@ mod tests {
         for start in Start::ALL {
             assert_eq!(Start::from_id(start.id()), Some(start));
         }
-        assert_eq!(Start::from_id("format"), None);
+        assert_eq!(Start::from_id("reload"), None);
     }
 
     #[test]

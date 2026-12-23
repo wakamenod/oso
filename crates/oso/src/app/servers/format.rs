@@ -1,11 +1,10 @@
 //! A buffer's formatting on the UI thread (ADR 0192, step 5, as `eglot-format-buffer`): the
 //! buffer's server is asked to format it with the buffer's indentation, and its answer applies
-//! whole or not at all.
+//! whole or not at all. The person's saves that format first are `on_save` (ADR 0343).
 //!
 //! Must not depend on: the window system or the drawing; nothing here waits on a server.
 //!
-//! - Only the person formats (Q13): `lsp-format-buffer` is `Person`, with no key, and never runs
-//!   on a save (Q14).
+//! - Only the person formats (Q13): `lsp-format-buffer` is `Person`, with no key.
 //! - The ask sends `tabSize` and `insertSpaces` from the buffer's indentation: a level's columns
 //!   of spaces, or a tab's width with tabs.
 //! - It waits 30 s (`FORMAT_WAIT`); `C-g` stops it, and the server is told, as it is when a
@@ -25,6 +24,10 @@ use oso_lsp::server::{Answered, AskContext, AskFailure, AskKind, OpenEdit};
 
 use super::super::App;
 use super::asks::{Asker, Who};
+
+mod on_save;
+
+pub(super) use on_save::SaveFormats;
 
 /// What the echo area says of a format whose buffer changed while the server answered.
 pub(super) const CHANGED: &str = "Buffer changed while formatting; format again";
@@ -60,6 +63,11 @@ impl App {
         let Some(shown) = self.editor.buffer(buffer) else {
             return;
         };
+        if self.servers.save_formats.waits_for(buffer) {
+            self.editor
+                .message("The buffer is being formatted and saved");
+            return;
+        }
         if shown.read_only().is_some() {
             self.editor.message("Buffer is read-only");
             return;
@@ -86,8 +94,7 @@ impl App {
             revision: at.revision,
             serial: self.servers.serial,
         });
-        // `C-g` stops it while it waits.
-        self.dispatcher.set_format_waits(true);
+        self.sync_format_waits();
     }
 
     /// Takes the format under way if `taken`, server `index`'s answer, is its own.
@@ -105,20 +112,40 @@ impl App {
     }
 
     /// What the server answered to a format, for who asked, `taken`: its edit or its failure
-    /// goes to the format, if it is its own, wherever the person is now.
+    /// goes to the save or the format it is the answer of, wherever the person is now.
     pub(super) fn format_answered(
         &mut self,
         index: usize,
         taken: Option<(BufferId, Asker)>,
         outcome: Result<Answered, AskFailure>,
     ) {
+        let Some(outcome) = self.save_format_answered(index, taken.as_ref(), outcome) else {
+            return;
+        };
         match outcome {
+            Ok(Answered::NotFormatted) => self.not_formatted(index, taken),
             Ok(Answered::Formatted(edit)) => self.formatted(index, taken, edit),
             Ok(other) => self.freer.free(other),
             Err(why) => self.format_failed(index, taken, &why),
         }
-        let waits = self.servers.format.is_some();
+        self.sync_format_waits();
+    }
+
+    /// Tells the dispatcher whether a format or a save's waits, which `C-g` then stops.
+    fn sync_format_waits(&mut self) {
+        let waits = self.servers.format.is_some() || self.servers.save_formats.wait();
         self.dispatcher.set_format_waits(waits);
+    }
+
+    /// The server gave no formatting, for who asked, `taken`.
+    fn not_formatted(&mut self, index: usize, taken: Option<(BufferId, Asker)>) {
+        if let Some(format) = self.take_format(index, taken.as_ref())
+            && self.editor.buffer(format.buffer).is_some()
+        {
+            let name = format.server.1;
+            self.editor.message(format!("{name}: already formatted"));
+            self.request_redraw();
+        }
     }
 
     /// The server's formatting came for who asked, `taken`: it applies if the buffer is still
@@ -185,19 +212,18 @@ impl App {
             != Some(format.revision);
         let said = match why {
             _ if changed => CHANGED.to_owned(),
-            AskFailure::Other(why) if why == "it does not format" => {
-                format!("{name} does not format")
-            }
-            why => super::places::failed(name, AskKind::Format, why),
+            why => failure(name, why),
         };
         // The server's text may quote what it read: shown, not logged.
         self.editor.message_unlogged(said);
         self.request_redraw();
     }
 
-    /// `C-g` while a format waits: it stops, and the server is told.
+    /// `C-g` while a format waits: it stops, and the server is told; a save that waits for one
+    /// goes on without it.
     pub(super) fn cancel_format(&mut self) {
         self.drop_format(Some("stopped"));
+        self.end_save_formats();
         self.request_redraw();
     }
 
@@ -207,16 +233,29 @@ impl App {
         let Some(format) = self.servers.format.take() else {
             return;
         };
-        self.dispatcher.set_format_waits(false);
-        if let Some(index) = self.servers.find(&format.server.0, &format.server.1) {
-            let running = &mut self.servers.running[index];
-            running.server.cancel(format.buffer.get(), AskKind::Format);
-            running.asked.remove(&(format.buffer, AskKind::Format));
-        }
+        self.sync_format_waits();
+        self.cancel_format_ask(&format.server, format.buffer);
         if let Some(said) = said {
             self.editor
                 .message(format!("{}: format {said}", format.server.1));
         }
+    }
+
+    /// Cancels `server`'s ask to format `buffer`, and tells it.
+    fn cancel_format_ask(&mut self, server: &(PathBuf, String), buffer: BufferId) {
+        if let Some(index) = self.servers.find(&server.0, &server.1) {
+            let running = &mut self.servers.running[index];
+            running.server.cancel(buffer.get(), AskKind::Format);
+            running.asked.remove(&(buffer, AskKind::Format));
+        }
+    }
+}
+
+/// Why `name` did not format, from its failure.
+fn failure(name: &str, why: &AskFailure) -> String {
+    match why {
+        AskFailure::Other(why) if why == "it does not format" => format!("{name} does not format"),
+        why => super::places::failed(name, AskKind::Format, why),
     }
 }
 
