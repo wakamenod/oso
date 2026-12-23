@@ -140,8 +140,10 @@ fn a_secret_is_judged_before_the_rules_so_its_listing_never_shows_it() {
 
 #[test]
 fn mcp_tools_are_never_answerable_even_listed() {
-    let rules = rules(&["mcp__oso__open", "mcp__github__merge"]);
-    for tool in ["mcp__oso__open", "mcp__github__merge"] {
+    // The last names no tool of its server's, and is still an MCP tool's by its prefix.
+    let tools = ["mcp__oso__open", "mcp__github__merge", "mcp__github"];
+    let rules = rules(&tools);
+    for tool in tools {
         assert_eq!(
             eligible(tool, Some(&json!({})), Held::Rules, &directory(), &rules),
             Err(PersonOnly::Tool),

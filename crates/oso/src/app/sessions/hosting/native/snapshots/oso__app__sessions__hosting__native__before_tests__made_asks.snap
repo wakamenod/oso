@@ -1,0 +1,1617 @@
+---
+source: crates/oso/src/app/sessions/hosting/native/before_tests.rs
+expression: "whole(&[\"Ask me about every tool\"], lines)"
+---
+== sent "Ask me about every tool"
+sending:
+  | … Ask me about every tool
+  ^ 0-28 SessionQuiet
+== 1 user
+state: Working
+row 0 added
+  | 〉Ask me about every tool
+  ^ 0-3 SessionPromptMark, 3-27 SessionPrompt
+busy: true
+sending: nothing
+== 2 assistant
+draws again: status
+row 1 added
+  |
+  | … / Glob                "**/*.rs" in /work/probe
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-50 SessionQuiet
+  fitted
+does: Glob
+runs: Glob
+status: "haiku-5-5", beside "", None
+== 3 control_request
+asks req-a1 about a1 of Glob, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":true,"id":"r0","input":{"path":"/work/probe","pattern":"**/*.rs"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Glob"}
+a block
+  | ⚠ Glob asks to run
+  ^ 0-21 CardTitle
+  |   path /work/probe
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  |   pattern **/*.rs
+  ^ 0-2 RequestBody, 17-18 RequestBody
+row 1 changed
+  |
+  | … / Glob                "**/*.rs" in /work/probe
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-50 SessionQuiet
+  fitted
+== 4 assistant
+row 1 changed
+  |
+  | … / Glob ×2             "**/*.rs" in /work/probe, "**/*.rs"
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool, 27-62 SessionQuiet
+  fitted
+does: Glob ×2
+runs: Glob ×2
+== 5 control_request
+asks req-a2 about a2 of Glob, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"pattern":"**/*.rs"},"input_cut":false,"person_only":"it names a path outside the worker's directory, or in .git, .claude or .mcp.json","shown_s":0,"tool":"Glob"}
+a block
+  | ⚠ Glob asks to run
+  ^ 0-21 CardTitle
+  |   pattern **/*.rs
+  ^ 0-2 RequestBody, 17-18 RequestBody
+row 1 changed
+  |
+  | … / Glob ×2             "**/*.rs" in /work/probe, "**/*.rs"
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-62 SessionQuiet
+  fitted
+== 6 assistant
+row 2 added
+  | … / Glob                "../*" in /work/probe
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-47 SessionQuiet
+  fitted
+does: Glob ×3
+runs: Glob ×3
+== 7 control_request
+asks req-a3 about a3 of Glob, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"path":"/work/probe","pattern":"../*"},"input_cut":false,"person_only":"it names a path outside the worker's directory, or in .git, .claude or .mcp.json","shown_s":0,"tool":"Glob"}
+a block
+  | ⚠ Glob asks to run
+  ^ 0-21 CardTitle
+  |   path /work/probe
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  |   pattern ../*
+  ^ 0-2 RequestBody, 14-15 RequestBody
+row 2 changed
+  | … / Glob                "../*" in /work/probe
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-47 SessionQuiet
+  fitted
+== 8 assistant
+row 3 added
+  | … / Glob                ".e*" in /work/probe
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-46 SessionQuiet
+  fitted
+does: Glob ×4
+runs: Glob ×4
+== 9 control_request
+asks req-a4 about a4 of Glob, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"it names a file that may hold secrets","shown_s":0,"tool":"Glob"}
+a block
+  | ⚠ Glob asks to run
+  ^ 0-21 CardTitle
+  |   path /work/probe
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  |   pattern .e*
+  ^ 0-2 RequestBody, 13-14 RequestBody
+row 3 changed
+  | … / Glob                ".e*" in /work/probe
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-46 SessionQuiet
+  fitted
+== 10 assistant
+row 3 changed
+  | … / Glob ×2             ".e*" in /work/probe, "*.rs" in /work/probe
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool, 27-70 SessionQuiet
+  fitted
+does: Glob ×5
+runs: Glob ×5
+== 11 control_request
+asks req-a5 about a5 of Glob, person only: false, unaskable: false
+its call says the same: Some(false)
+listed: {"answerable":true,"id":"r0","input":{"path":"/work/probe","pattern":"*.md"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Glob"}
+a block
+  | ⚠ Glob asks to run
+  ^ 0-21 CardTitle
+  |   path /work/probe
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  |   pattern *.md
+  ^ 0-2 RequestBody, 14-15 RequestBody
+== 12 assistant
+row 4 added
+  | … / Grep                "red" in /work/probe
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-46 SessionQuiet
+  fitted
+does: 6 tools
+runs: 6 tools
+== 13 control_request
+asks req-a6 about a6 of Grep, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":true,"id":"r0","input":{"glob":"*.rs","path":"/work/probe","pattern":"red"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Grep"}
+a block
+  | ⚠ Grep asks to run
+  ^ 0-21 CardTitle
+  |   glob *.rs
+  ^ 0-2 RequestBody, 11-12 RequestBody
+  |   path /work/probe
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  |   pattern red
+  ^ 0-2 RequestBody, 13-14 RequestBody
+row 4 changed
+  | … / Grep                "red" in /work/probe
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-46 SessionQuiet
+  fitted
+== 14 assistant
+row 5 added
+  | … / Grep                "red" in /etc
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-39 SessionQuiet
+  fitted
+does: 7 tools
+runs: 7 tools
+== 15 control_request
+asks req-a7 about a7 of Grep, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"path":"/etc","pattern":"red"},"input_cut":false,"person_only":"it names a path outside the worker's directory, or in .git, .claude or .mcp.json","shown_s":0,"tool":"Grep"}
+a block
+  | ⚠ Grep asks to run
+  ^ 0-21 CardTitle
+  |   path /etc
+  ^ 0-2 RequestBody, 11-12 RequestBody
+  |   pattern red
+  ^ 0-2 RequestBody, 13-14 RequestBody
+row 5 changed
+  | … / Grep                "red" in /etc
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-39 SessionQuiet
+  fitted
+== 16 assistant
+row 6 added
+  | … / Grep                "../red" in /work/probe
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-10 SessionTool, 26-49 SessionQuiet
+  fitted
+does: 8 tools
+runs: 8 tools
+== 17 control_request
+asks req-a8 about a8 of Grep, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":true,"id":"r0","input":{"path":"/work/probe","pattern":"../red"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Grep"}
+a block
+  | ⚠ Grep asks to run
+  ^ 0-21 CardTitle
+  |   path /work/probe
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  |   pattern ../red
+  ^ 0-2 RequestBody, 16-17 RequestBody
+row 6 changed
+  | … / Grep                "../red" in /work/probe
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-49 SessionQuiet
+  fitted
+== 18 assistant
+row 6 changed
+  | … / Grep ×2             "../red" in /work/probe, "red" in /work/probe
+  ^ 0-4 SessionRunning, 4-6 SessionIconSearch, 6-14 SessionTool, 27-72 SessionQuiet
+  fitted
+does: 9 tools
+runs: 9 tools
+== 19 control_request
+asks req-a9 about a9 of Grep, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"glob":"../*","path":"/work/probe","pattern":"red"},"input_cut":false,"person_only":"it names a path outside the worker's directory, or in .git, .claude or .mcp.json","shown_s":0,"tool":"Grep"}
+a block
+  | ⚠ Grep asks to run
+  ^ 0-21 CardTitle
+  |   glob ../*
+  ^ 0-2 RequestBody, 11-12 RequestBody
+  |   path /work/probe
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  |   pattern red
+  ^ 0-2 RequestBody, 13-14 RequestBody
+row 6 changed
+  | … / Grep ×2             "../red" in /work/probe, "red" in /work/probe
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-72 SessionQuiet
+  fitted
+== 20 assistant
+row 7 added
+  | … ~ WebSearch           mixing colours
+  ^ 0-4 SessionRunning, 4-6 SessionIconWeb, 6-15 SessionTool, 26-40 SessionQuiet
+  fitted
+does: 10 tools
+runs: 10 tools
+== 21 control_request
+asks req-a10 about a10 of WebSearch, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"query":"mixing colours"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"WebSearch"}
+a block
+  | ⚠ WebSearch asks to run
+  ^ 0-26 CardTitle
+  |   query mixing colours
+  ^ 0-2 RequestBody, 22-23 RequestBody
+row 7 changed
+  | … ~ WebSearch           mixing colours
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-15 SessionTool, 26-40 SessionQuiet
+  fitted
+== 22 assistant
+row 8 added
+  | … ~ WebFetch            https://example.com/a
+  ^ 0-4 SessionRunning, 4-6 SessionIconWeb, 6-14 SessionTool, 26-47 SessionQuiet
+  fitted
+does: 11 tools
+runs: 11 tools
+== 23 control_request
+asks req-a11 about a11 of WebFetch, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":true,"id":"r0","input":{"prompt":"Count them","url":"https://example.com/a"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"WebFetch"}
+a block
+  | ⚠ WebFetch asks to run
+  ^ 0-25 CardTitle
+  |   prompt Count them
+  ^ 0-2 RequestBody, 19-20 RequestBody
+  |   url https://example.com/a
+  ^ 0-2 RequestBody, 27-28 RequestBody
+row 8 changed
+  | … ~ WebFetch            https://example.com/a
+  ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool, 26-47 SessionQuiet
+  fitted
+== 24 assistant
+row 9 added
+  | … ✎ NotebookEdit        a.ipynb
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-20 SessionTool, 28-35 SessionQuiet
+  fitted
+does: 12 tools
+runs: 12 tools
+== 25 control_request
+asks req-a12 about a12 of NotebookEdit, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"cell_id":"c1","new_source":"red = 1","notebook_path":"/work/probe/a.ipynb"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"NotebookEdit"}
+a block
+  | ⚠ NotebookEdit asks to change a file
+  ^ 0-39 CardTitle
+  |   /work/probe/a.ipynb
+  ^ 0-2 RequestBody, 21-22 RequestBody
+  |   cell_id c1
+  ^ 0-2 RequestBody, 12-13 RequestBody
+  |   new_source red = 1
+  ^ 0-2 RequestBody, 20-21 RequestBody
+row 9 changed
+  | … ✎ NotebookEdit        a.ipynb
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-20 SessionTool, 28-35 SessionQuiet
+  fitted
+== 26 assistant
+row 10 added
+  | … ✎ Write               new.txt
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-13 SessionTool, 28-35 SessionQuiet
+  fitted
+does: 13 tools
+runs: 13 tools
+== 27 control_request
+asks req-a13 about a13 of Write, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":true,"id":"r0","input":{"content":"red\nblue\n","file_path":"/work/probe/new.txt"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Write"}
+a block
+  | ⚠ Write asks to change a file                                     writes 2 lines
+  ^ 0-83 CardTitle
+  |   /work/probe/new.txt
+  ^ 0-2 RequestBody, 21-22 RequestBody
+  | + red
+  ^ 0-6 DiffAdded
+  | + blue
+  ^ 0-7 DiffAdded
+row 10 changed
+  | … ✎ Write               new.txt
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-13 SessionTool, 28-35 SessionQuiet
+  fitted
+== 28 assistant
+row 11 added
+  | … ✎ Edit                a.rs
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+does: 14 tools
+runs: 14 tools
+== 29 control_request
+asks req-a14 about a14 of Edit, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":true,"id":"r0","input":{"file_path":"/work/probe/a.rs","new_string":"blue","old_string":"red","replace_all":true},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Edit"}
+a block
+  | ⚠ Edit asks to change a file                              adds 1 line, removes 1
+  ^ 0-83 CardTitle
+  |   /work/probe/a.rs
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  |   replace_all true
+  ^ "
+  | The change
+  ^ 0-11 RequestBody
+  | - red
+  ^ 0-6 DiffRemoved
+  | + blue
+  ^ 0-7 DiffAdded
+row 11 changed
+  | … ✎ Edit                a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+== 30 assistant
+row 12 added
+  | … ✎ Edit                a.rs
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+does: 15 tools
+runs: 15 tools
+== 31 control_request
+asks req-a15 about a15 of Edit, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":true,"id":"r0","input":{"file_path":"/work/probe/a.rs","new_string":"blue","old_string":7},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Edit"}
+a block
+  | ⚠ Edit asks to change a file
+  ^ 0-31 CardTitle
+  |   /work/probe/a.rs
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  |   new_string blue
+  ^ 0-2 RequestBody, 17-18 RequestBody
+  |   old_string 7
+  ^ 0-2 RequestBody, 14-15 RequestBody
+row 12 changed
+  | … ✎ Edit                a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+== 32 assistant
+row 13 added
+  | … ✎ MultiEdit           a.rs
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-17 SessionTool, 28-32 SessionQuiet
+  fitted
+does: 16 tools
+runs: 16 tools
+== 33 control_request
+asks req-a16 about a16 of MultiEdit, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":true,"id":"r0","input":{"edits":[],"file_path":"/work/probe/a.rs"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"MultiEdit"}
+a block
+  | ⚠ MultiEdit asks to change a file
+  ^ 0-36 CardTitle
+  |   /work/probe/a.rs
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  |   edits []
+  ^ 0-2 RequestBody, 10-11 RequestBody
+row 13 changed
+  | … ✎ MultiEdit           a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-17 SessionTool, 28-32 SessionQuiet
+  fitted
+== 34 assistant
+row 14 added
+  | … ✎ Edit                a.rs
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+does: 17 tools
+runs: 17 tools
+== 35 control_request
+asks req-a17 about a17 of Edit, person only: false, unaskable: false
+its call says the same: Some(false)
+listed: {"answerable":true,"id":"r0","input":{"file_path":"/work/probe/b.rs","new_string":"b","old_string":"a"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Edit"}
+a block
+  | ⚠ Edit asks to change a file                              adds 1 line, removes 1
+  ^ 0-83 CardTitle
+  |   /work/probe/b.rs
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  | - a
+  ^ 0-4 DiffRemoved
+  | + b
+  ^ 0-4 DiffAdded
+== 36 assistant
+row 15 added
+  | … @ Agent               painter · Count the tins
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-51 SessionQuiet
+  fitted
+does: 18 tools
+runs: 18 tools
+== 37 control_request
+asks req-a18 about a18 of Agent, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"description":"Count the tins","prompt":"Count them","subagent_type":"painter"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"Agent"}
+a block
+  | ⚠ Agent asks to run
+  ^ 0-22 CardTitle
+  |   description Count the tins
+  ^ 0-2 RequestBody, 28-29 RequestBody
+  |   prompt Count them
+  ^ 0-2 RequestBody, 19-20 RequestBody
+  |   subagent_type painter
+  ^ 0-2 RequestBody, 23-24 RequestBody
+row 15 changed
+  | … @ Agent               painter · Count the tins
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 26-51 SessionQuiet
+  fitted
+== 38 assistant
+row 16 added
+  | … @ Agent               painter · Count the tins
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-11 SessionTool, 26-51 SessionQuiet
+  fitted
+does: 19 tools
+runs: 19 tools
+== 39 control_request
+asks req-a19 about a19 of Agent, person only: false, unaskable: false
+its call says the same: Some(false)
+listed: {"answerable":false,"id":"r0","input":{"description":"Count the tins","prompt":"Count them","subagent_type":"mixer"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"Agent"}
+a block
+  | ⚠ Agent asks to run
+  ^ 0-22 CardTitle
+  |   description Count the tins
+  ^ 0-2 RequestBody, 28-29 RequestBody
+  |   prompt Count them
+  ^ 0-2 RequestBody, 19-20 RequestBody
+  |   subagent_type mixer
+  ^ 0-2 RequestBody, 21-22 RequestBody
+== 40 assistant
+row 17 added
+  | … @ Task                agent · Count the brushes
+  ^ 0-4 SessionRunning, 4-6 SessionIconAgent, 6-10 SessionTool, 26-52 SessionQuiet
+  fitted
+does: 20 tools
+runs: 20 tools
+== 41 control_request
+asks req-a20 about a20 of Task, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"description":"Count the brushes","prompt":"Count them"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"Task"}
+a block
+  | ⚠ Task asks to run
+  ^ 0-21 CardTitle
+  |   description Count the brushes
+  ^ 0-2 RequestBody, 31-32 RequestBody
+  |   prompt Count them
+  ^ 0-2 RequestBody, 19-20 RequestBody
+row 17 changed
+  | … @ Task                agent · Count the brushes
+  ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-10 SessionTool, 26-52 SessionQuiet
+  fitted
+== 42 assistant
+row 18 added
+  | … * Skill               paint
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-11 SessionTool, 26-31 SessionQuiet
+  fitted
+does: 21 tools
+runs: 21 tools
+== 43 control_request
+asks req-a21 about a21 of Skill, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"args":"the hall","skill":"paint"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"Skill"}
+a block
+  | ⚠ Skill asks to run
+  ^ 0-22 CardTitle
+  |   args the hall
+  ^ 0-2 RequestBody, 15-16 RequestBody
+  |   skill paint
+  ^ 0-2 RequestBody, 13-14 RequestBody
+row 18 changed
+  | … * Skill               paint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-11 SessionTool, 26-31 SessionQuiet
+  fitted
+== 44 assistant
+row 19 added
+  | … * SendMessage         Mix the red
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-17 SessionTool, 26-37 SessionQuiet
+  fitted
+does: 22 tools
+runs: 22 tools
+== 45 control_request
+asks req-a22 about a22 of SendMessage, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"message":"Mix the red","to":"helper"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"SendMessage"}
+a block
+  | ⚠ SendMessage asks to run
+  ^ 0-28 CardTitle
+  |   SendMessage
+  ^ 0-2 RequestBody, 13-14 RequestBody
+  |   message Mix the red
+  ^ 0-2 RequestBody, 21-22 RequestBody
+  |   to helper
+  ^ 0-2 RequestBody, 11-12 RequestBody
+row 19 changed
+  | … * SendMessage         Mix the red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 26-37 SessionQuiet
+  fitted
+== 46 assistant
+row 20 added
+  | … * SendMessage         Mix the red
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-17 SessionTool, 26-37 SessionQuiet
+  fitted
+does: 23 tools
+runs: 23 tools
+== 47 control_request
+asks req-a23 about a23 of SendMessage, person only: false, unaskable: false
+its call says the same: Some(false)
+listed: {"answerable":false,"id":"r0","input":{"message":"Mix the red","to":"other"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"SendMessage"}
+a block
+  | ⚠ SendMessage asks to run
+  ^ 0-28 CardTitle
+  |   SendMessage
+  ^ 0-2 RequestBody, 13-14 RequestBody
+  |   message Mix the red
+  ^ 0-2 RequestBody, 21-22 RequestBody
+  |   to other
+  ^ 0-2 RequestBody, 10-11 RequestBody
+== 48 assistant
+row 21 added
+  | … ☑ TodoWrite           1 items
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-17 SessionTool, 28-35 SessionQuiet
+  fitted
+does: 24 tools
+runs: 24 tools
+== 49 control_request
+asks req-a24 about a24 of TodoWrite, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"todos":[{"activeForm":"Painting","content":"Paint","status":"pending"}]},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"TodoWrite"}
+a block
+  | ⚠ TodoWrite asks to run
+  ^ 0-26 CardTitle
+  |   TodoWrite
+  ^ 0-2 RequestBody, 11-12 RequestBody
+  |   todos
+  ^ 0-2 RequestBody, 7-8 RequestBody
+  |     [
+  ^ 0-4 RequestBody, 5-6 RequestBody
+  |       {
+  ^ 0-4 RequestBody, 7-8 RequestBody
+  |         "activeForm": "Painting",
+  ^ 0-4 RequestBody, 33-34 RequestBody
+  |         "content": "Paint",
+  ^ 0-4 RequestBody, 27-28 RequestBody
+  |         "status": "pending"
+  ^ "
+  |       }
+  ^ 0-4 RequestBody, 7-8 RequestBody
+  |     ]
+  ^ 0-4 RequestBody, 5-6 RequestBody
+row 21 changed
+  | … ☑ TodoWrite           1 items
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-17 SessionTool, 28-35 SessionQuiet
+  fitted
+== 50 assistant
+row 22 added
+  | … ☑ TodoWrite           1 items
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-17 SessionTool, 28-35 SessionQuiet
+  fitted
+does: 25 tools
+runs: 25 tools
+== 51 control_request
+asks req-a25 about a25 of TodoWrite, person only: false, unaskable: false
+its call says the same: Some(false)
+listed: {"answerable":false,"id":"r0","input":{"todos":[]},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"TodoWrite"}
+a block
+  | ⚠ TodoWrite asks to run
+  ^ 0-26 CardTitle
+  |   TodoWrite
+  ^ 0-2 RequestBody, 11-12 RequestBody
+  |   todos []
+  ^ 0-2 RequestBody, 10-11 RequestBody
+== 52 assistant
+row 23 added
+  | … ☑ TaskCreate          Mix the red
+  ^ 0-4 SessionRunning, 4-8 SessionIconTask, 8-18 SessionTool, 28-39 SessionQuiet
+  fitted
+does: 26 tools
+runs: 26 tools
+== 53 control_request
+asks req-a26 about a26 of TaskCreate, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"description":"Mix the red","subject":"Mix"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"TaskCreate"}
+a block
+  | ⚠ TaskCreate asks to run
+  ^ 0-27 CardTitle
+  |   TaskCreate
+  ^ 0-2 RequestBody, 12-13 RequestBody
+  |   description Mix the red
+  ^ 0-2 RequestBody, 25-26 RequestBody
+  |   subject Mix
+  ^ 0-2 RequestBody, 13-14 RequestBody
+row 23 changed
+  | … ☑ TaskCreate          Mix the red
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 28-39 SessionQuiet
+  fitted
+== 54 assistant
+row 24 added
+  | … * mcp__paint          red
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-16 SessionTool, 26-29 SessionQuiet
+  fitted
+does: 27 tools
+runs: 27 tools
+== 55 control_request
+asks req-a27 about a27 of mcp__paint, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"first":"red"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"mcp__paint"}
+a block
+  | ⚠ mcp__paint asks to run
+  ^ 0-27 CardTitle
+  |   mcp__paint
+  ^ 0-2 RequestBody, 12-13 RequestBody
+  |   first red
+  ^ 0-2 RequestBody, 11-12 RequestBody
+row 24 changed
+  | … * mcp__paint          red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 26-29 SessionQuiet
+  fitted
+== 56 assistant
+row 25 added
+  | … * oso:space_status    paint
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-22 SessionTool, 26-31 SessionQuiet
+  fitted
+does: 28 tools
+runs: 28 tools
+== 57 control_request
+asks req-a28 about a28 of mcp__oso__space_status, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"space":"paint"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"mcp__oso__space_status"}
+a block
+  | ⚠ mcp__oso__space_status asks to run
+  ^ 0-39 CardTitle
+  |   mcp__oso__space_status
+  ^ 0-2 RequestBody, 24-25 RequestBody
+  |   space paint
+  ^ 0-2 RequestBody, 13-14 RequestBody
+row 25 changed
+  | … * oso:space_status    paint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-22 SessionTool, 26-31 SessionQuiet
+  fitted
+== 58 assistant
+row 26 added
+  | … * mcp__oso__
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-16 SessionTool
+  fitted
+does: 29 tools
+runs: 29 tools
+== 59 control_request
+asks req-a29 about a29 of mcp__oso__, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"mcp__oso__"}
+a block
+  | ⚠ mcp__oso__ asks to run
+  ^ 0-27 CardTitle
+  |   mcp__oso__
+  ^ 0-2 RequestBody, 12-13 RequestBody
+  | It has no input
+  ^ 0-16 RequestBody
+row 26 changed
+  | … * mcp__oso__
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool
+  fitted
+== 60 assistant
+row 27 added
+  | … * paint:mix the red   red
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-23 SessionTool, 26-29 SessionQuiet
+  fitted
+does: 30 tools
+runs: 30 tools
+== 61 control_request
+answered unasked: req-a30 unreadable: permission needs "tool_name": printable ASCII of at most 256 bytes
+== 62 assistant
+row 28 added
+  | … * read                /work/probe/a.rs
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-10 SessionTool, 26-42 SessionQuiet
+  fitted
+does: 31 tools
+runs: 31 tools
+== 63 control_request
+asks req-a31 about a31 of read, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"file_path":"/work/probe/a.rs"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"read"}
+a block
+  | ⚠ read asks to run
+  ^ 0-21 CardTitle
+  |   read
+  ^ 0-2 RequestBody, 6-7 RequestBody
+  |   file_path /work/probe/a.rs
+  ^ 0-2 RequestBody, 28-29 RequestBody
+row 28 changed
+  | … * read                /work/probe/a.rs
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 26-42 SessionQuiet
+  fitted
+== 64 assistant
+row 29 added
+  | … * Monitor             make watch
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-13 SessionTool, 26-36 SessionQuiet
+  fitted
+does: 32 tools
+runs: 32 tools
+== 65 control_request
+asks req-a32 about a32 of Monitor, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"command":"make watch"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"Monitor"}
+a block
+  | ⚠ Monitor asks to run
+  ^ 0-24 CardTitle
+  |   Monitor
+  ^ 0-2 RequestBody, 9-10 RequestBody
+  |   command make watch
+  ^ 0-2 RequestBody, 20-21 RequestBody
+row 29 changed
+  | … * Monitor             make watch
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 26-36 SessionQuiet
+  fitted
+== 66 assistant
+row 30 added
+  | … * EnterPlanMode
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-19 SessionTool
+  fitted
+does: 33 tools
+runs: 33 tools
+== 67 control_request
+asks req-a33 about a33 of EnterPlanMode, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"EnterPlanMode"}
+a block
+  | ⚠ EnterPlanMode asks to run
+  ^ 0-30 CardTitle
+  |   EnterPlanMode
+  ^ 0-2 RequestBody, 15-16 RequestBody
+  | It has no input
+  ^ 0-16 RequestBody
+row 30 changed
+  | … * EnterPlanMode
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool
+  fitted
+== 68 assistant
+row 31 added
+  | … ✎ Edit                a.rs
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+does: 34 tools
+runs: 34 tools
+== 69 control_request
+asks req-a34 about a34 of Write, person only: false, unaskable: false
+its call says the same: None
+listed: {"answerable":true,"id":"r0","input":{"file_path":"/work/probe/a.rs","new_string":"b","old_string":"a"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Write"}
+a block
+  | ⚠ Write asks to change a file
+  ^ 0-32 CardTitle
+  |   /work/probe/a.rs
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  |   new_string b
+  ^ 0-2 RequestBody, 14-15 RequestBody
+  |   old_string a
+  ^ "
+== 70 assistant
+row 32 added
+  | … $ Bash                ls
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 26-28 SessionQuiet
+  fitted
+does: 35 tools
+runs: 35 tools
+== 71 control_request
+asks req-a35 about a35 of Read, person only: false, unaskable: false
+its call says the same: None
+listed: {"answerable":true,"id":"r0","input":{"command":"ls"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Read"}
+a block
+  | ⚠ Read asks to run
+  ^ 0-21 CardTitle
+  |   command ls
+  ^ 0-2 RequestBody, 12-13 RequestBody
+== 72 assistant
+row 33 added
+  | … * ExitPlanMode
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-18 SessionTool
+  fitted
+does: 36 tools
+runs: 36 tools
+== 73 control_request
+asks req-a36 about a36 of Bash, person only: false, unaskable: false
+its call says the same: None
+listed: {"answerable":false,"id":"r0","input":{"plan":"# Plan"},"input_cut":false,"person_only":"its input is not listed whole","shown_s":0,"tool":"Bash"}
+a block
+  | ⚠ Bash asks to run
+  ^ 0-21 CardTitle
+  |   plan # Plan
+  ^ 0-2 RequestBody, 13-14 RequestBody
+== 74 assistant
+row 34 added
+  | … $ Bash                ls
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 26-28 SessionQuiet
+  fitted
+does: 37 tools
+runs: 37 tools
+== 75 control_request
+asks req-a37 about a37 of ExitPlanMode, person only: false, unaskable: false
+its call says the same: None
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"ExitPlanMode"}
+a card
+  | ╭─ Claude's plan, as its request gives it ─────────────────────────────────────╮
+  ^ 0-160 CardTitle
+  | │ # Plan                                                                       │
+  ^ 0-4 CardTitle, 4-10 String, 10-80 SessionQuiet, 80-84 CardTitle
+  | ╰─  y  approve  a  accept edits  A  auto  e  edit  n  no  N  note  RET  all ───╯¬
+  ^ 0-7 CardTitle, 7-10 CardKey, 10-19 CardTitle, 19-22 CardKey, 22-36 CardTitle, 36-39 CardKey, 39-45 CardTitle, 45-48 CardKey, 48-54 CardTitle, 54-57 CardKey, 57-61 CardTitle, 61-64 CardKey, 64-70 CardTitle, 70-75 CardKey, 75-92 CardTitle
+== 76 assistant
+row 35 added
+  | … ✎ Edit                a.rs
+  ^ 0-4 SessionRunning, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+does: 38 tools
+runs: 38 tools
+== 77 control_request
+asks req-a38 about a38 of Edit, person only: true, unaskable: true
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"file_path":"/work/probe/a.rs","new_string":"b","old_string":"a"},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"Edit"}
+a block
+  | ⚠ Edit asks to change a file                              adds 1 line, removes 1
+  ^ 0-83 CardTitle
+  |   /work/probe/a.rs
+  ^ 0-2 RequestBody, 18-19 RequestBody
+  | - a
+  ^ 0-4 DiffRemoved
+  | + b
+  ^ 0-4 DiffAdded
+row 35 changed
+  | … ✎ Edit                a.rs
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
+  fitted
+== 78 assistant
+row 36 added
+  | … * paint:mix           red
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-15 SessionTool, 26-29 SessionQuiet
+  fitted
+does: 39 tools
+runs: 39 tools
+== 79 control_request
+asks req-a39 about a39 of mcp__paint__mix, person only: true, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"first":"red"},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"mcp__paint__mix"}
+a block
+  | ⚠ mcp__paint__mix asks to run
+  ^ 0-32 CardTitle
+  |   mcp__paint__mix
+  ^ 0-2 RequestBody, 17-18 RequestBody
+  |   first red
+  ^ 0-2 RequestBody, 11-12 RequestBody
+row 36 changed
+  | … * paint:mix           red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 26-29 SessionQuiet
+  fitted
+== 80 assistant
+row 37 added
+  | … * paint:mix           red
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-15 SessionTool, 26-29 SessionQuiet
+  fitted
+does: 40 tools
+runs: 40 tools
+== 81 control_request
+asks req-a40 about a40 of mcp__paint__mix, person only: true, unaskable: true
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"first":"red"},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"mcp__paint__mix"}
+a block
+  | ⚠ mcp__paint__mix asks to run
+  ^ 0-32 CardTitle
+  |   mcp__paint__mix
+  ^ 0-2 RequestBody, 17-18 RequestBody
+  |   first red
+  ^ 0-2 RequestBody, 11-12 RequestBody
+row 37 changed
+  | … * paint:mix           red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 26-29 SessionQuiet
+  fitted
+== 82 assistant
+row 38 added
+  | … * Unheard
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-13 SessionTool
+  fitted
+does: 41 tools
+runs: 41 tools
+== 83 control_request
+asks req-a41 about a41 of Unheard, person only: true, unaskable: true
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"count":3},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"Unheard"}
+a block
+  | ⚠ Unheard asks to run
+  ^ 0-24 CardTitle
+  |   Unheard
+  ^ 0-2 RequestBody, 9-10 RequestBody
+  |   count 3
+  ^ "
+row 38 changed
+  | … * Unheard
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool
+  fitted
+== 84 assistant
+row 39 added
+  | … $ Bash                make
+  ^ 0-4 SessionRunning, 4-6 SessionIconShell, 6-10 SessionTool, 26-30 SessionQuiet
+  fitted
+does: 42 tools
+runs: 42 tools
+== 85 control_request
+asks req-a42 about a42 of Bash, person only: true, unaskable: true
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":{"command":"make"},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"Bash"}
+a block
+  | ⚠ Bash asks to run
+  ^ 0-21 CardTitle
+  | $ make
+  ^ 0-2 RequestBody, 6-7 RequestBody
+row 39 changed
+  | … $ Bash                make
+  ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-30 SessionQuiet
+  fitted
+== 86 assistant
+row 40 added
+  | … ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  fitted
+does: 43 tools
+runs: 43 tools
+== 87 control_request
+asks req-a43 about a43 of AskUserQuestion, person only: true, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
+questions
+  asks [Colour] Which colour?
+  | ⚠ Claude asks · C-c C-j opens it
+  ^ 0-36 CardTitle
+  |  Colour  Which colour?
+  ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
+  | › ○  1 Red
+  ^ 0-11 CommentPerson
+  |   ○  2 Blue
+  ^ 0-9 CommentPerson
+  |   ✎    Other…¬
+  ^ 0-9 CommentPerson, 9-17 SessionQuiet
+row 40 changed
+  | … ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  fitted
+== 88 assistant
+row 41 added
+  | … ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  fitted
+does: 44 tools
+runs: 44 tools
+== 89 control_request
+asks req-a44 about a44 of AskUserQuestion, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
+denied unasked: two of its questions, or of a question's options, are the same
+row 41 changed
+  | … ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  fitted
+== 90 assistant
+row 42 added
+  | … ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  fitted
+does: 45 tools
+runs: 45 tools
+== 91 control_request
+asks req-a45 about a45 of AskUserQuestion, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
+denied unasked: it asks 5 questions, more than 4
+row 42 changed
+  | … ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  fitted
+== 92 assistant
+row 43 added
+  | … ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  fitted
+does: 46 tools
+runs: 46 tools
+== 93 control_request
+asks req-a46 about a46 of AskUserQuestion, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
+denied unasked: a question that takes several has a label that holds ", ", which joins them
+row 43 changed
+  | … ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  fitted
+== 94 assistant
+row 44 added
+  | … ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  fitted
+does: 47 tools
+runs: 47 tools
+== 95 control_request
+asks req-a47 about a47 of AskUserQuestion, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
+questions
+  asks [Colour] Which room?
+  | ⚠ Claude asks · C-c C-j opens it
+  ^ 0-36 CardTitle
+  |  Colour  Which room?
+  ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
+  | › ○  1 Red
+  ^ 0-11 CommentPerson
+  |   ○  2 Blue
+  ^ 0-9 CommentPerson
+  |   ✎    Other…¬
+  ^ 0-9 CommentPerson, 9-17 SessionQuiet
+row 44 changed
+  | … ? AskUserQuestion     Which colour?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
+  fitted
+== 96 assistant
+row 45 added
+  | … * ExitPlanMode
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-18 SessionTool
+  fitted
+does: 48 tools
+runs: 48 tools
+== 97 control_request
+asks req-a48 about a48 of ExitPlanMode, person only: true, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"ExitPlanMode"}
+a card
+  | ╭─ Claude's plan, as its request gives it ─────────────────────────────────────╮
+  ^ 0-160 CardTitle
+  | │ # Plan                                                                       │
+  ^ 0-4 CardTitle, 4-10 String, 10-80 SessionQuiet, 80-84 CardTitle
+  | │                                                                              │
+  ^ 0-4 CardTitle, 4-80 SessionQuiet, 80-84 CardTitle
+  | │ Paint the hall.                                                              │
+  ^ 0-4 CardTitle, 4-19 String, 19-80 SessionQuiet, 80-84 CardTitle
+  | ╰─  y  approve  a  accept edits  A  auto  e  edit  n  no  N  note  RET  all ───╯¬
+  ^ 0-7 CardTitle, 7-10 CardKey, 10-19 CardTitle, 19-22 CardKey, 22-36 CardTitle, 36-39 CardKey, 39-45 CardTitle, 45-48 CardKey, 48-54 CardTitle, 54-57 CardKey, 57-61 CardTitle, 61-64 CardKey, 64-70 CardTitle, 70-75 CardKey, 75-92 CardTitle
+row 45 changed
+  | … * ExitPlanMode        waiting for you
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 18-26 SessionQuiet, 26-41 SessionAlert
+  fitted
+== 98 control_cancel_request
+answered unasked: cancel req-a48
+row 45 changed
+  | … * ExitPlanMode
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-18 SessionTool
+  fitted
+== 99 assistant
+row 46 added
+  | … ? AskUserQuestion     Which brush?
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-21 SessionTool, 26-38 SessionQuiet
+  fitted
+does: 49 tools
+runs: 49 tools
+== 100 control_request
+asks req-a49 about a49 of AskUserQuestion, person only: false, unaskable: false
+its call says the same: Some(true)
+listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
+questions
+  asks [Colour] Which brush?
+  | ⚠ Claude asks · C-c C-j opens it
+  ^ 0-36 CardTitle
+  |  Colour  Which brush?
+  ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
+  | › ○  1 Red
+  ^ 0-11 CommentPerson
+  |   ○  2 Blue
+  ^ 0-9 CommentPerson
+  |   ✎    Other…¬
+  ^ 0-9 CommentPerson, 9-17 SessionQuiet
+row 46 changed
+  | … ? AskUserQuestion     Which brush?
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-38 SessionQuiet
+  fitted
+== 101 control_cancel_request
+answered unasked: cancel req-a49
+row 46 changed
+  | … ? AskUserQuestion     Which brush?
+  ^ 0-4 SessionRunning, 4-6 SessionIconOther, 6-21 SessionTool, 26-38 SessionQuiet
+  fitted
+== 102 result success
+state: Idle { visible: true }
+draws again: status
+row 1 changed
+  |
+  | ▸ / Glob ×2             "**/*.rs" in /work/probe, "**/*.rs" · 2 unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-66 SessionQuiet
+  fitted
+row 2 changed
+  | · / Glob     unfinished  "../*" in /work/probe
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 26-47 SessionQuiet
+  fitted
+row 3 changed
+  | ▸ / Glob ×2             ".e*" in /work/probe, "*.rs" in /work/probe · 2 unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-74 SessionQuiet
+  fitted
+row 4 changed
+  | · / Grep     unfinished  "red" in /work/probe
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 26-46 SessionQuiet
+  fitted
+row 5 changed
+  | · / Grep     unfinished  "red" in /etc
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 26-39 SessionQuiet
+  fitted
+row 6 changed
+  | ▸ / Grep ×2             "../red" in /work/probe, "red" in /work/probe · 2 unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-76 SessionQuiet
+  fitted
+row 7 changed
+  | · ~ WebSearch  unfinished  mixing colours
+  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-14 SessionTool, 28-42 SessionQuiet
+  fitted
+row 8 changed
+  | · ~ WebFetch  unfinished  https://example.com/a
+  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-13 SessionTool, 27-48 SessionQuiet
+  fitted
+row 9 changed
+  | · ✎ NotebookEdit  unfinished  a.ipynb
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-19 SessionTool, 33-40 SessionQuiet
+  fitted
+row 10 changed
+  | · ✎ Write    unfinished  new.txt
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 28-35 SessionQuiet
+  fitted
+row 11 changed
+  | · ✎ Edit     unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 28-32 SessionQuiet
+  fitted
+row 12 changed
+  | · ✎ Edit     unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 28-32 SessionQuiet
+  fitted
+row 13 changed
+  | · ✎ MultiEdit  unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-16 SessionTool, 30-34 SessionQuiet
+  fitted
+row 14 changed
+  | · ✎ Edit     unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 28-32 SessionQuiet
+  fitted
+row 15 changed
+  | · @ Agent    unfinished  painter · Count the tins
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 26-51 SessionQuiet
+  fitted
+row 16 changed
+  | · @ Agent    unfinished  painter · Count the tins
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 26-51 SessionQuiet
+  fitted
+row 17 changed
+  | · @ Task     unfinished  agent · Count the brushes
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-9 SessionTool, 26-52 SessionQuiet
+  fitted
+row 18 changed
+  | · * Skill    unfinished  paint
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-10 SessionTool, 26-31 SessionQuiet
+  fitted
+row 19 changed
+  | ▸ * SendMessage  unfinished  Mix the red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 31-42 SessionQuiet
+  fitted
+row 20 changed
+  | ▸ * SendMessage  unfinished  Mix the red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 31-42 SessionQuiet
+  fitted
+row 21 changed
+  | · ☑ TodoWrite  unfinished  1 items
+  ^ 0-3 SessionQuiet, 3-7 SessionIconTask, 7-16 SessionTool, 30-37 SessionQuiet
+  fitted
+row 22 changed
+  | · ☑ TodoWrite  unfinished  1 items
+  ^ 0-3 SessionQuiet, 3-7 SessionIconTask, 7-16 SessionTool, 30-37 SessionQuiet
+  fitted
+row 23 changed
+  | ▸ ☑ TaskCreate  unfinished  Mix the red
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 32-43 SessionQuiet
+  fitted
+row 24 changed
+  | ▸ * mcp__paint  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 30-33 SessionQuiet
+  fitted
+row 25 changed
+  | ▸ * oso:space_status  unfinished  paint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-22 SessionTool, 36-41 SessionQuiet
+  fitted
+row 26 changed
+  | ▸ * mcp__oso__  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool
+  fitted
+row 27 changed
+  | ▸ * paint:mix the red  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-23 SessionTool, 37-40 SessionQuiet
+  fitted
+row 28 changed
+  | ▸ * read     unfinished  /work/probe/a.rs
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 27-43 SessionQuiet
+  fitted
+row 29 changed
+  | ▸ * Monitor  unfinished  make watch
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 27-37 SessionQuiet
+  fitted
+row 30 changed
+  | ▸ * EnterPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool
+  fitted
+row 31 changed
+  | · ✎ Edit     unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 28-32 SessionQuiet
+  fitted
+row 32 changed
+  | · $ Bash     unfinished  ls
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-28 SessionQuiet
+  fitted
+row 33 changed
+  | ▸ * ExitPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  fitted
+row 34 changed
+  | · $ Bash     unfinished  ls
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-28 SessionQuiet
+  fitted
+row 35 changed
+  | · ✎ Edit     unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 28-32 SessionQuiet
+  fitted
+row 36 changed
+  | ▸ * paint:mix  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 29-32 SessionQuiet
+  fitted
+row 37 changed
+  | ▸ * paint:mix  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 29-32 SessionQuiet
+  fitted
+row 38 changed
+  | ▸ * Unheard  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool
+  fitted
+row 39 changed
+  | · $ Bash     unfinished  make
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-30 SessionQuiet
+  fitted
+row 40 changed
+  | · ? AskUserQuestion  unfinished  Which colour?
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 34-47 SessionQuiet
+  fitted
+row 41 changed
+  | · ? AskUserQuestion  unfinished  Which colour?
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 34-47 SessionQuiet
+  fitted
+row 42 changed
+  | · ? AskUserQuestion  unfinished  Which colour?
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 34-47 SessionQuiet
+  fitted
+row 43 changed
+  | · ? AskUserQuestion  unfinished  Which colour?
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 34-47 SessionQuiet
+  fitted
+row 44 changed
+  | · ? AskUserQuestion  unfinished  Which colour?
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 34-47 SessionQuiet
+  fitted
+row 45 changed
+  | ▸ * ExitPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  fitted
+row 46 changed
+  | · ? AskUserQuestion  unfinished  Which brush?
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 34-46 SessionQuiet
+  fitted
+row 47 added
+  |
+turn's end: TurnEnded, took Some(5s), cost ?, sent to []
+busy: false
+conversation: Some("11111111-1111-4111-8111-111111111111"), moved: false
+does: nothing
+ended: "done" Quiet, " 5.0 s" Quiet
+runs: nothing
+unseen: true
+== the buffer
+  | 〉Ask me about every tool
+  ^ 0-3 SessionPromptMark, 3-27 SessionPrompt
+  |
+  | ▸ / Glob ×2             "**/*.rs" in /work/probe, "**/*.rs" · 2 unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-66 SessionQuiet
+  | · / Glob     unfinished  "../*" in /work/probe
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 26-47 SessionQuiet
+  | ▸ / Glob ×2             ".e*" in /work/probe, "*.rs" in /work/probe · 2 unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-74 SessionQuiet
+  | · / Grep     unfinished  "red" in /work/probe
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 26-46 SessionQuiet
+  | · / Grep     unfinished  "red" in /etc
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 26-39 SessionQuiet
+  | ▸ / Grep ×2             "../red" in /work/probe, "red" in /work/probe · 2 unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-76 SessionQuiet
+  | · ~ WebSearch  unfinished  mixing colours
+  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-14 SessionTool, 28-42 SessionQuiet
+  | · ~ WebFetch  unfinished  https://example.com/a
+  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-13 SessionTool, 27-48 SessionQuiet
+  | · ✎ NotebookEdit  unfinished  a.ipynb
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-19 SessionTool, 33-40 SessionQuiet
+  | · ✎ Write    unfinished  new.txt
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 28-35 SessionQuiet
+  | · ✎ Edit     unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 28-32 SessionQuiet
+  | · ✎ Edit     unfinished  a.rs
+  ^ "
+  | · ✎ MultiEdit  unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-16 SessionTool, 30-34 SessionQuiet
+  | · ✎ Edit     unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 28-32 SessionQuiet
+  | · @ Agent    unfinished  painter · Count the tins
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 26-51 SessionQuiet
+  | · @ Agent    unfinished  painter · Count the tins
+  ^ "
+  | · @ Task     unfinished  agent · Count the brushes
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-9 SessionTool, 26-52 SessionQuiet
+  | · * Skill    unfinished  paint
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-10 SessionTool, 26-31 SessionQuiet
+  | ▸ * SendMessage  unfinished  Mix the red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 31-42 SessionQuiet
+  | ▸ * SendMessage  unfinished  Mix the red
+  ^ "
+  | · ☑ TodoWrite  unfinished  1 items
+  ^ 0-3 SessionQuiet, 3-7 SessionIconTask, 7-16 SessionTool, 30-37 SessionQuiet
+  | · ☑ TodoWrite  unfinished  1 items
+  ^ "
+  | ▸ ☑ TaskCreate  unfinished  Mix the red
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 32-43 SessionQuiet
+  | ▸ * mcp__paint  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 30-33 SessionQuiet
+  | ▸ * oso:space_status  unfinished  paint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-22 SessionTool, 36-41 SessionQuiet
+  | ▸ * mcp__oso__  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool
+  | ▸ * paint:mix the red  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-23 SessionTool, 37-40 SessionQuiet
+  | ▸ * read     unfinished  /work/probe/a.rs
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 27-43 SessionQuiet
+  | ▸ * Monitor  unfinished  make watch
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 27-37 SessionQuiet
+  | ▸ * EnterPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool
+  | · ✎ Edit     unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 28-32 SessionQuiet
+  | · $ Bash     unfinished  ls
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-28 SessionQuiet
+  | ▸ * ExitPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  | · $ Bash     unfinished  ls
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-28 SessionQuiet
+  | · ✎ Edit     unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 28-32 SessionQuiet
+  | ▸ * paint:mix  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 29-32 SessionQuiet
+  | ▸ * paint:mix  unfinished  red
+  ^ "
+  | ▸ * Unheard  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool
+  | · $ Bash     unfinished  make
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-30 SessionQuiet
+  | · ? AskUserQuestion  unfinished  Which colour?
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 34-47 SessionQuiet
+  | · ? AskUserQuestion  unfinished  Which colour?
+  ^ "
+  | · ? AskUserQuestion  unfinished  Which colour?
+  ^ "
+  | · ? AskUserQuestion  unfinished  Which colour?
+  ^ "
+  | · ? AskUserQuestion  unfinished  Which colour?
+  ^ "
+  | ▸ * ExitPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  | · ? AskUserQuestion  unfinished  Which brush?
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 34-46 SessionQuiet
+  |
+== open
+row 1
+  |
+  | ▾ / Glob ×2             "**/*.rs" in /work/probe, "**/*.rs" · 2 unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-66 SessionQuiet
+  | │ · / Glob     unfinished  "**/*.rs" in /work/probe
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 30-54 SessionQuiet
+  | │ · / Glob     unfinished  "**/*.rs"
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 30-39 SessionQuiet
+  call 0 at 80..135
+  call 1 at 135..175
+  fitted
+row 3
+  | ▾ / Glob ×2             ".e*" in /work/probe, "*.rs" in /work/probe · 2 unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-74 SessionQuiet
+  | │ · / Glob     unfinished  ".e*" in /work/probe
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 30-50 SessionQuiet
+  | │ · / Glob     unfinished  "*.rs" in /work/probe
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 30-51 SessionQuiet
+  call 0 at 87..138
+  call 1 at 138..190
+  fitted
+row 6
+  | ▾ / Grep ×2             "../red" in /work/probe, "red" in /work/probe · 2 unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-76 SessionQuiet
+  | │ · / Grep     unfinished  "../red" in /work/probe
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 30-53 SessionQuiet
+  | │ · / Grep     unfinished  "red" in /work/probe
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 30-50 SessionQuiet
+  call 0 at 89..143
+  call 1 at 143..194
+  fitted
+row 19
+  | ▾ * SendMessage  unfinished  Mix the red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 31-42 SessionQuiet
+  |     {"message":"Mix the red","to":"helper"}
+  ^ 0-43 SessionQuiet
+  fitted
+row 20
+  | ▾ * SendMessage  unfinished  Mix the red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 31-42 SessionQuiet
+  |     {"message":"Mix the red","to":"helper"}
+  ^ 0-43 SessionQuiet
+  fitted
+row 23
+  | ▾ ☑ TaskCreate  unfinished  Mix the red
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 32-43 SessionQuiet
+  |     {"description":"Mix the red","subject":"Mix"}
+  ^ 0-49 SessionQuiet
+  fitted
+row 24
+  | ▾ * mcp__paint  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 30-33 SessionQuiet
+  |     {"first":"red"}
+  ^ 0-19 SessionQuiet
+  fitted
+row 25
+  | ▾ * oso:space_status  unfinished  paint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-22 SessionTool, 36-41 SessionQuiet
+  |     {"space":"paint"}
+  ^ 0-21 SessionQuiet
+  fitted
+row 26
+  | ▾ * mcp__oso__  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool
+  |     {}
+  ^ 0-6 SessionQuiet
+  fitted
+row 27
+  | ▾ * paint:mix the red  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-23 SessionTool, 37-40 SessionQuiet
+  |     {"first":"red"}
+  ^ 0-19 SessionQuiet
+  fitted
+row 28
+  | ▾ * read     unfinished  /work/probe/a.rs
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 27-43 SessionQuiet
+  |     {"file_path":"/work/probe/a.rs"}
+  ^ 0-36 SessionQuiet
+  fitted
+row 29
+  | ▾ * Monitor  unfinished  make watch
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 27-37 SessionQuiet
+  |     {"command":"make watch"}
+  ^ 0-28 SessionQuiet
+  fitted
+row 30
+  | ▾ * EnterPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool
+  |     {}
+  ^ 0-6 SessionQuiet
+  fitted
+row 33
+  | ▾ * ExitPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  |     {}
+  ^ 0-6 SessionQuiet
+  fitted
+row 36
+  | ▾ * paint:mix  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 29-32 SessionQuiet
+  |     {"first":"red"}
+  ^ 0-19 SessionQuiet
+  fitted
+row 37
+  | ▾ * paint:mix  unfinished  red
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 29-32 SessionQuiet
+  |     {"first":"red"}
+  ^ 0-19 SessionQuiet
+  fitted
+row 38
+  | ▾ * Unheard  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool
+  |     {"count":3}
+  ^ 0-15 SessionQuiet
+  fitted
+row 45
+  | ▾ * ExitPlanMode  unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  |     {}
+  ^ 0-6 SessionQuiet
+  fitted
+== open, in a narrow window
+row 1
+  |
+  | ▾ / Glob ×2  "**/*.rs" in /work/probe, "**/*.rs" · 2 unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 16-55 SessionQuiet
+  | │ · / Glob  unfinished  "**/*.rs" in /work/probe
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 27-51 SessionQuiet
+  | │ · / Glob  unfinished  "**/*.rs"
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 27-36 SessionQuiet
+  call 0 at 69..121
+  call 1 at 121..158
+  fitted
+row 2
+  | · / Glob  unfinished  "../*" in /work/probe
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 23-44 SessionQuiet
+  fitted
+row 3
+  | ▾ / Glob ×2  ".e*" in /work/probe, "*.rs" in /work/probe · 2 unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 16-63 SessionQuiet
+  | │ · / Glob  unfinished  ".e*" in /work/probe
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 27-47 SessionQuiet
+  | │ · / Glob  unfinished  "*.rs" in /work/probe
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 27-48 SessionQuiet
+  call 0 at 76..124
+  call 1 at 124..173
+  fitted
+row 4
+  | · / Grep  unfinished  "red" in /work/probe
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 23-43 SessionQuiet
+  fitted
+row 5
+  | · / Grep  unfinished  "red" in /etc
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 23-36 SessionQuiet
+  fitted
+row 6
+  | ▾ / Grep ×2  "../red" in /work/probe, "red" in /work/probe · 2 unfinished
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 16-65 SessionQuiet
+  | │ · / Grep  unfinished  "../red" in /work/probe
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 27-50 SessionQuiet
+  | │ · / Grep  unfinished  "red" in /work/probe
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 27-47 SessionQuiet
+  call 0 at 78..129
+  call 1 at 129..177
+  fitted
+row 10
+  | · ✎ Write  unfinished  new.txt
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 26-33 SessionQuiet
+  fitted
+row 11
+  | · ✎ Edit  unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 25-29 SessionQuiet
+  fitted
+row 12
+  | · ✎ Edit  unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 25-29 SessionQuiet
+  fitted
+row 14
+  | · ✎ Edit  unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 25-29 SessionQuiet
+  fitted
+row 15
+  | · @ Agent  unfinished  painter · Count the tins
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 24-49 SessionQuiet
+  fitted
+row 16
+  | · @ Agent  unfinished  painter · Count the tins
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 24-49 SessionQuiet
+  fitted
+row 17
+  | · @ Task  unfinished  agent · Count the brushes
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-9 SessionTool, 23-49 SessionQuiet
+  fitted
+row 18
+  | · * Skill  unfinished  paint
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-10 SessionTool, 24-29 SessionQuiet
+  fitted
+row 28
+  | ▾ * read  unfinished  /work/probe/a.rs
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 24-40 SessionQuiet
+  |     {"file_path":"/work/probe/a.rs"}
+  ^ 0-36 SessionQuiet
+  fitted
+row 31
+  | · ✎ Edit  unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 25-29 SessionQuiet
+  fitted
+row 32
+  | · $ Bash  unfinished  ls
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 23-25 SessionQuiet
+  fitted
+row 34
+  | · $ Bash  unfinished  ls
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 23-25 SessionQuiet
+  fitted
+row 35
+  | · ✎ Edit  unfinished  a.rs
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 25-29 SessionQuiet
+  fitted
+row 39
+  | · $ Bash  unfinished  make
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 23-27 SessionQuiet
+  fitted
