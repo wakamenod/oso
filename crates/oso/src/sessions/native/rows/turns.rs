@@ -29,6 +29,7 @@ use std::ops::Range;
 
 use super::{Kind, Row, RowChange, Rows, Tool, ToolState, close, ends};
 use crate::sessions::driver::claude::wire::peer::Peer;
+use crate::sessions::driver::event::call::{self, Server};
 use crate::sessions::driver::event::images::{AtPoint, Image};
 use crate::sessions::native::when::When;
 
@@ -95,7 +96,7 @@ impl TurnPictures {
         let Some(images) = tool.result.as_ref().map(|result| &result.images) else {
             return;
         };
-        let read = (tool.name == "Read" && images.read.len() == 1)
+        let read = (tool.kind == call::Kind::Read && images.read.len() == 1)
             .then(|| tool.input.path.clone())
             .flatten();
         for image in &images.read {
@@ -402,7 +403,7 @@ fn count(rows: &[Row]) -> (usize, Vec<(String, usize)>) {
         };
         for tool in called {
             calls += 1;
-            let name = short_name(&tool.name);
+            let name = short_name(&tool.name, tool.server.as_ref());
             if let Some((_, count)) = tools.iter_mut().find(|(known, _)| known == name) {
                 *count += 1;
             } else if tools.len() < MAX_NAMES {
@@ -415,11 +416,10 @@ fn count(rows: &[Row]) -> (usize, Vec<(String, usize)>) {
     (calls, tools)
 }
 
-/// A tool's name without an MCP server's `mcp__SERVER__` before it.
-pub(crate) fn short_name(name: &str) -> &str {
-    name.strip_prefix("mcp__")
-        .and_then(|rest| rest.split_once("__"))
-        .map(|(_, tool)| tool)
+/// A tool's `name` without its MCP `server`'s before it.
+fn short_name<'a>(name: &'a str, server: Option<&'a Server>) -> &'a str {
+    server
+        .map(|server| server.tool.as_str())
         .filter(|tool| !tool.is_empty())
         .unwrap_or(name)
 }

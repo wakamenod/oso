@@ -1,10 +1,13 @@
-//! A tool call as every driver gives it (ADR 0341): what its input works on, what came of it, and
-//! what a to-do call did.
+//! A tool call as every driver gives it (ADR 0341): what kind it is, what its input works on, what
+//! came of it, and what a to-do call did.
 //!
 //! Must not depend on: JSON, a backend's lines, threads or the UI; plain types.
 //!
 //! - A driver's reader cuts each text to the limits here, so that what an event holds is bounded
 //!   whatever the line.
+//! - What is drawn of a call goes by its [`Kind`], and by its name only where a kind is too coarse:
+//!   for its own word, and for which calls share a row.
+//! - A kind is a name's alone, and any server can give its tool any name: nothing is allowed by it.
 
 use super::MAX_TEXT;
 use super::images::Images;
@@ -26,6 +29,49 @@ pub const MAX_ITEMS: usize = 100;
 /// The most of an item's text kept, in bytes.
 pub const MAX_ITEM: usize = 256;
 
+/// Which tool a call is of, all known from its name, before its input came.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Called {
+    pub id: String,
+    /// The tool's name as the backend gave it, which ties a request to its call.
+    pub name: String,
+    /// The MCP server's tool the name is of, if it is one's.
+    pub server: Option<Server>,
+    pub kind: Kind,
+}
+
+/// An MCP server's tool, as its name was split: either part may be empty.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Server {
+    pub name: String,
+    pub tool: String,
+}
+
+/// What a tool does, in oso's words (ADR 0341, section 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Read,
+    Edit,
+    /// Runs a command.
+    Run,
+    /// Searches files, never the web.
+    Search,
+    /// Reads or searches the web.
+    Fetch,
+    /// Starts a subagent.
+    Agent,
+    /// Asks the person.
+    Question,
+    /// Says a plan is ready.
+    Plan,
+    /// Reads or writes the agent's to-do list.
+    Todo,
+    /// Named as a tool of oso's channel, which does not prove that it is one.
+    Channel,
+    /// Any other, and any name not known.
+    Other,
+}
+
 /// What a tool call works on.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ToolInput {
@@ -33,6 +79,9 @@ pub struct ToolInput {
     pub path: Option<String>,
     /// Its command, pattern, URL, query, skill or description.
     pub text: Option<String>,
+    /// The pattern in `text` matches what files hold. Unset, it is taken to name paths, which may
+    /// lead out of the session's directory.
+    pub matches_text: bool,
     /// An `AskUserQuestion`'s first question.
     pub question: Option<String>,
     /// A subagent's type.
@@ -41,8 +90,8 @@ pub struct ToolInput {
     pub to: Option<String>,
     /// How many to-do items it writes.
     pub items: Option<usize>,
-    /// A `TaskUpdate`'s task and new subject (part 3e).
-    pub task: Option<Box<Update>>,
+    /// What it does to the to-do list, if it changes it (part 3e).
+    pub todo: Option<TodoCall>,
     /// What a `SendUserFile` call sends the person (ADR 0318).
     pub sent: Option<Box<Sent>>,
     /// An unknown tool's input as JSON, cut to [`MAX_DETAIL`].
@@ -99,6 +148,17 @@ pub struct Refused {
     pub tool_use_id: String,
     /// The backend's reason.
     pub message: String,
+}
+
+/// How a call changes the to-do list (part 3e).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TodoCall {
+    /// Adds a task.
+    Create,
+    /// Changes a task: which and how, if it says.
+    Update(Option<Box<Update>>),
+    /// Writes the whole list.
+    Write,
 }
 
 /// What a `TaskUpdate` call asks to change: the task, and its new subject, if it gives one.

@@ -13,7 +13,7 @@
 pub mod call;
 pub mod images;
 
-use call::ToolInput;
+use call::{Called, ToolInput};
 
 /// The most of a message's text, a thinking block's or a tool result's kept, in bytes.
 pub const MAX_TEXT: usize = 1 << 20;
@@ -44,12 +44,12 @@ pub enum Block {
         text: String,
         millis: Option<u64>,
     },
-    /// A tool call: its id, its name and what its input works on. It stays a block of its
+    /// A tool call: which tool it is of and what its input works on. It stays a block of its
     /// message, as one line is one event.
     ToolUse {
-        id: String,
-        name: String,
-        input: ToolInput,
+        call: Called,
+        /// Boxed, as it is much larger than any other block.
+        input: Box<ToolInput>,
     },
     Other,
 }
@@ -82,6 +82,6 @@ pub enum Part {
 pub enum BlockKind {
     Text,
     Thinking,
-    ToolUse { id: String, name: String },
+    ToolUse(Called),
     Other,
 }

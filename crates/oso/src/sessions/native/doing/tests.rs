@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 
 use super::{Doing, End, How, Tone, clock, price, took, tool_name, what_runs};
+use crate::sessions::driver::claude::wire::tools::called;
 use crate::sessions::driver::claude::wire::{TurnResult, parse};
 use crate::sessions::native::ending::Ended;
 use crate::sessions::native::rows::Rows;
@@ -193,6 +194,7 @@ fn what_streams_is_said_while_no_tool_runs() {
 fn a_tools_name_is_plain_or_not_said() {
     for (name, said) in [
         ("Bash", "Bash"),
+        ("Task", "Agent"),
         ("mcp__github__create_issue", "github:create_issue"),
         ("mcp__a__b__c", "a:b__c"),
         ("mcp__a", "mcp__a"),
@@ -204,7 +206,9 @@ fn a_tools_name_is_plain_or_not_said() {
         ("a23456789012345678901234", "a23456789012345678901234"),
         ("a234567890123456789012345", "a2345678901234567890123…"),
     ] {
-        assert_eq!(tool_name(name), said, "{name:?}");
+        let call = called(String::new(), name.to_owned());
+        let named = tool_name(&call.name, call.server.as_ref(), call.kind);
+        assert_eq!(named, said, "{name:?}");
     }
 }
 

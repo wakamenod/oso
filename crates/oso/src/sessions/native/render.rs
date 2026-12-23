@@ -58,6 +58,7 @@ use super::rows::{Kind, Row, Tool};
 use super::shown::{LineStart, Style};
 use super::turns::interrupted;
 use super::when::When;
+use crate::sessions::driver::event::call;
 
 /// What stands in the first two columns of a nested row, a subagent's or an open row's call.
 pub(super) const GUIDE: &str = "│ ";
@@ -321,24 +322,21 @@ pub fn target(tool: &Tool, directory: &Path) -> String {
         .text
         .as_deref()
         .map(|text| capped(text, MAX_TARGET + 4).0);
-    let shown = match tool.name.as_str() {
-        "Grep" | "Glob" => match (text, path) {
+    let shown = match tool.kind {
+        call::Kind::Search => match (text, path) {
             (Some(pattern), Some(path)) => format!("\"{pattern}\" in {path}"),
             (Some(pattern), None) => format!("\"{pattern}\""),
             (None, path) => path.unwrap_or_default(),
         },
-        "Agent" | "Task" => {
+        call::Kind::Agent => {
             let kind = input.agent.as_deref().unwrap_or("agent");
             text.map_or_else(|| kind.to_owned(), |text| format!("{kind} · {text}"))
         }
-        "AskUserQuestion" => {
+        call::Kind::Question => {
             let question = input.question.as_deref().unwrap_or_default();
             capped(question, MAX_TARGET + 4).0.to_owned()
         }
-        "TodoWrite" => input
-            .items
-            .map(|items| format!("{items} items"))
-            .unwrap_or_default(),
+        _ if let Some(items) = input.items => format!("{items} items"),
         _ => path.or_else(|| text.map(str::to_owned)).unwrap_or_default(),
     };
     one_line(&shown)

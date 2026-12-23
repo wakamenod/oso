@@ -82,12 +82,11 @@ impl TurnWatch {
         match event {
             Event::Message(message) if message.parent.is_none() => {
                 for block in &message.blocks {
-                    if let Block::ToolUse { id, name, input } = block
-                        && name == "SendMessage"
+                    if let Block::ToolUse { call, input } = block
                         && let Some(to) = &input.to
                         && self.calls.len() < MAX_SENDS
                     {
-                        self.calls.push((id.clone(), to.clone()));
+                        self.calls.push((call.id.clone(), to.clone()));
                     }
                 }
                 None

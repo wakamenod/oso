@@ -255,8 +255,8 @@ impl App {
 pub(super) fn calls_of(event: &Event, into: &mut Vec<String>) {
     if let Event::Message(message) = event {
         for block in &message.blocks {
-            if let crate::sessions::driver::event::Block::ToolUse { id, .. } = block {
-                into.push(id.clone());
+            if let crate::sessions::driver::event::Block::ToolUse { call, .. } = block {
+                into.push(call.id.clone());
             }
         }
     }

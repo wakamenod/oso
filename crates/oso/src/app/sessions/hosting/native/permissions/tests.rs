@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::stdio::{ELSEWHERE, Gone, row_words};
 use super::{Denied, STOPPED, denial, says_the_same};
-use crate::sessions::driver::claude::wire::tools::decode;
+use crate::sessions::driver::claude::wire::tools::{decode, kind};
 use crate::sessions::native::asks::Made;
 use crate::sessions::native::request::questions::Unasked;
 use crate::sessions::native::rows::{Tool, ToolState};
@@ -15,6 +15,8 @@ fn tool(name: &str, input: &serde_json::Value) -> Tool {
     Tool {
         id: "t".into(),
         name: name.into(),
+        server: None,
+        kind: kind(name),
         input: decode(name, Some(input)),
         streamed: 0,
         state: ToolState::Running,

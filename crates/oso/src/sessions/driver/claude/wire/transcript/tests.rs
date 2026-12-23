@@ -254,7 +254,7 @@ fn a_line_shown_says_what_the_streams_would() {
         panic!("not a call");
     };
     assert_eq!(input.path.as_deref(), Some("/w/proj/note.txt"));
-    assert_ne!(*input, ToolInput::default());
+    assert_ne!(**input, ToolInput::default());
 }
 
 #[test]
