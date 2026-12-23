@@ -630,7 +630,10 @@ features beyond the browser (T11).
   bounded: 4 MiB a line, 32 pieces waiting, 8 MiB kept in `*flutter: PACKAGE*`, in memory only. The
   buffer is withheld from agents. The debugger's address, whose token lets a local program run code
   in the app, is never written there: its events are passed over, and any loopback address in the
-  text loses what follows its port. The app itself runs with the person's rights, outside oso.
+  text loses what follows its port. A place the log names opens only by the person's
+  `flutter-visit-place`, and only a regular file under the project's root or the run's SDK, its links
+  followed: `.dart_tool/package_config.json`, which says where a package is, is outside text, read off
+  the UI thread to at most 4 MiB, and a place on another computer is not looked at. The app itself runs with the person's rights, outside oso.
 - A language server starts only for a trusted project, on its own thread: before each start
   and restart, that thread checks again that the trust was not taken back and that the root
   is still the directory trusted, then finds the program. It runs in a process group of its

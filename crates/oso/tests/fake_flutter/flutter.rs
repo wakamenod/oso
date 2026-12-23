@@ -13,8 +13,9 @@
 //!   `emulatorId`. An emulator not known is an error.
 //! - `--suppress-analytics --no-version-check run --machine -d ID`, exactly, runs an app in the
 //!   directory it is started in: words, `app.start`, a step of the build, a debugger's address
-//!   with [`TOKEN`] in it, `app.started` and a line the app logs. `app.stop` ends it: the answer,
-//!   `app.stop`, and its exit.
+//!   with [`TOKEN`] in it, `app.started` and a line the app logs. `app.restart` is answered as done, or,
+//!   while the package has a file `broken`, as failed, after an error that names a place in
+//!   `lib/main.dart`. `app.stop` ends it: the answer, `app.stop`, and its exit.
 //! - Each request's method goes to `fake-flutter.log` beside it, a line each, after a line
 //!   `started`, or `run ID` for an app, and `closed` once its input ended, at which it ends, as the
 //!   tool does.
@@ -77,6 +78,12 @@ fn run(device: &str) -> ExitCode {
             let _ = writeln!(out, "{}", event("app.stop", &json!({"appId": APP})));
             return ExitCode::SUCCESS;
         }
+        if request["method"] == "app.restart" && request["params"]["appId"] == APP {
+            for message in reloaded(id, std::path::Path::new("broken").exists()) {
+                let _ = writeln!(out, "{message}");
+            }
+            continue;
+        }
         let _ = writeln!(
             out,
             "{}",
@@ -85,6 +92,21 @@ fn run(device: &str) -> ExitCode {
     }
     note("closed");
     ExitCode::SUCCESS
+}
+
+/// What the tool says to a reload, `broken` or not.
+fn reloaded(id: &Value, broken: bool) -> Vec<Value> {
+    if !broken {
+        return vec![json!([{"id": id, "result": {"code": 0, "message": "Reloaded 1 library"}}])];
+    }
+    let error = "Error: made up (package:app/main.dart:2:3)";
+    vec![
+        event(
+            "app.log",
+            &json!({"appId": APP, "log": error, "error": true}),
+        ),
+        json!([{"id": id, "result": {"code": 1, "message": "made-up refusal"}}]),
+    ]
 }
 
 fn event(name: &str, params: &Value) -> Value {

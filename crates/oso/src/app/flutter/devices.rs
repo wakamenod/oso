@@ -131,6 +131,13 @@ impl App {
                 FlutterRequest::Run { buffer } => self.run_flutter(buffer),
                 FlutterRequest::Quit { buffer } => self.quit_flutter_app(buffer),
                 FlutterRequest::ShowLog { buffer } => self.show_flutter_log(buffer),
+                FlutterRequest::Reload { buffer, full } => self.reload_flutter_app(buffer, full),
+                FlutterRequest::Visit {
+                    log,
+                    place,
+                    line,
+                    column,
+                } => self.visit_flutter_place(log, place, (line, column)),
                 FlutterRequest::ForgetAll => {
                     self.forget_every_package();
                     self.editor

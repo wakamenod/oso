@@ -59,9 +59,9 @@ const LEAST_CUT: usize = 6;
 const LOADING: usize = 0;
 const KEYS: usize = 1;
 const DOWNLOADS: usize = 2;
-const ZOOM: usize = 4;
-const SPACE: usize = 8;
-const AFTER: usize = 10;
+const ZOOM: usize = 5;
+const SPACE: usize = 9;
+const AFTER: usize = 11;
 
 /// What is left of an agent's question that waits as its mark gives way, lit and dark, as wide.
 const ASKS: [(&str, &str); 2] = [

@@ -20,6 +20,7 @@ use std::ops::Range;
 
 pub(super) use self::cut::{keep_end, keep_end_from, keep_start_from};
 use self::cut::{keep_middle_from, push_cut, text_cells};
+use self::flutter::push_flutter;
 pub use self::parts::StateSplit;
 use self::server::push_server;
 use self::state::{StateAt, push_copy_state, push_state};
@@ -126,6 +127,11 @@ pub struct Status {
     pub counts: Counts,
     /// Where [`Self::lsp_counts`]' warnings and information start.
     count_starts: [usize; 2],
+    /// How the project's Flutter app does, `flutter: iPhone 16`, in its Dart buffers, or nothing
+    /// (ADR 0343). The agent channel is not told.
+    pub flutter: String,
+    /// The app's last reload failed, so the host draws [`Self::flutter`] as a warning.
+    pub flutter_failed: bool,
     /// `waits: server` while what an agent's open or save would have started waits for the
     /// person, which the host draws dim, or nothing (ADR 0118). It comes from the buffer's marks
     /// alone.
@@ -202,7 +208,7 @@ impl Status {
     /// The modeline as one string.
     pub fn modeline(&self) -> String {
         format!(
-            "{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             self.agent,
             self.dictation,
             self.sessions,
@@ -213,6 +219,7 @@ impl Status {
             self.space,
             self.lsp,
             self.lsp_counts,
+            self.flutter,
             self.waits,
             self.state,
             self.region,
@@ -379,7 +386,7 @@ impl Editor {
             for part in [&mut status.lsp_counts, &mut status.waits, &mut status.name] {
                 part.clear();
             }
-            for part in [&mut status.region, &mut status.page] {
+            for part in [&mut status.region, &mut status.page, &mut status.flutter] {
                 part.clear();
             }
             // Read-only, as nothing of it can be changed here, its name cut to leave the state.
@@ -417,6 +424,22 @@ impl Editor {
         let shown = (window, self.view_note(window.id()));
         let footer = self.shows_footer(id);
         (push_state(out, shown, buffer, (footer, at)), buffer)
+    }
+
+    /// The name of `buffer`'s project and `restricted` while it is not trusted, or nothing in both
+    /// (ADR 0114).
+    fn push_project(&self, status: &mut Status, buffer: &Buffer) {
+        status.project.clear();
+        status.restricted = "";
+        if let Some(id) = buffer.project()
+            && let Some(project) = self.project(id)
+        {
+            push_cut(&mut status.project, project.name(), PROJECT_CELLS);
+            status.project.push_str(GAP);
+            if !self.project_trusted(id) {
+                status.restricted = RESTRICTED;
+            }
+        }
     }
 
     /// The status of the window `id`, as `found`, it with the buffer it shows and its regions,
@@ -470,21 +493,11 @@ impl Editor {
         if id == tiled && self.macro_recording() {
             status.state.push_str(DEFINING);
         }
-        status.project.clear();
-        status.restricted = "";
-        if let Some(id) = buffer.project()
-            && let Some(project) = self.project(id)
-        {
-            push_cut(&mut status.project, project.name(), PROJECT_CELLS);
-            status.project.push_str(GAP);
-            if !self.project_trusted(id) {
-                status.restricted = RESTRICTED;
-            }
-        }
-
+        self.push_project(status, buffer);
         self.push_front_space(&mut status.space, frame_segments);
 
         push_server(status, buffer);
+        push_flutter(status, self.flutter_state_for(buffer));
         push_waits(&mut status.waits, buffer);
         status.region.clear();
         if id == tiled {
@@ -504,6 +517,7 @@ impl Editor {
             + text_cells(&status.space)
             + status.lsp.len()
             + status.lsp_counts.len()
+            + text_cells(&status.flutter)
             + status.waits.len()
             + status.region.len()
             + text_cells(&status.state);
@@ -569,6 +583,7 @@ impl Editor {
 
 mod cut;
 mod echo;
+mod flutter;
 mod note;
 mod page;
 mod parts;

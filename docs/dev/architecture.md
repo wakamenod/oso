@@ -352,7 +352,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   with `give_rows` as the daemon tells; `kept.rs` keeps the choices in `flutter/projects`, on
   `oso-flutter-kept`. `runs.rs` settles the device of `flutter-run`, keeps one app a project root and
   its log; `run.rs` starts, reads and stops each `flutter run --machine` on a thread of its own,
-  `oso-flutter-run`, and `run/heard.rs` turns its lines into text for the log. The commands
+  `oso-flutter-run`, and `run/heard.rs` turns its lines into text for the log, its errors marked (`run/piece.rs`).
+  `places.rs` finds the file a place in the log names, on `oso-flutter-place`. The commands
   (`commands/flutter.rs`) ask the host through the editor's
   `FlutterRequest`.
 - **enghi** (`app/enghi.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 4) is the

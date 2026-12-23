@@ -145,7 +145,7 @@ pub use dictation::{
 pub use enghi::{EnghiRequest, TaskListAct};
 pub use file_preview::{Excerpt, FilePreviewRead, FilePreviewRequest, PreviewAt};
 pub use files::Looked;
-pub use flutter::FlutterRequest;
+pub use flutter::{FlutterRequest, FlutterState};
 pub use git::*;
 pub use global_marks::GlobalMarks;
 pub use gutter::Gutter;

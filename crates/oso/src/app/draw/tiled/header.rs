@@ -7,12 +7,12 @@
 //!   drawn as a lock where marks are images), the name and the mode, dimmed.
 //! - **Right:** the frame's marks, then groups two blanks apart, a dot between the parts of one
 //!   (ADR 0326): the state (the language server and its counts, a terminal's title or a session's
-//!   usage, what waits for the person); the position and the region's size while one shows; the
+//!   usage, what waits for the person, a Flutter app); the position and the region's size while one shows; the
 //!   project and the space; the encoding unless it is `UTF-8 LF`; `Def`; and a review's key for
 //!   its keys.
 //! - **Between:** a hairline, over the blanks the two groups leave.
 //! - **A narrow row** drops the encoding or a review's key, what waits, the space, the project,
-//!   the note (cut at its end first), the mode, the server's state, the region's size and the
+//!   the note (cut at its end first), the mode, the server's state and the app's, the region's size and the
 //!   position, in that order. The warnings, the pill's name and mark, the counts and the frame's
 //!   marks stay.
 //! - **A done word** (ADR 0301, as amended) shows dim in the selected window's header under
@@ -37,7 +37,7 @@ use note::cut_note;
 
 use super::Looks;
 use super::ids::{Part, pane_id};
-use super::modeline::{MODELINE_SPANS, modeline_spans};
+use super::modeline::{MODELINE_SPANS, flutter_face, modeline_spans};
 
 pub(super) mod done;
 mod help;
@@ -202,14 +202,14 @@ const PER_SEGMENT: usize = SEGMENT_SPANS + 1;
 const SEGMENT_SPANS: usize = 4;
 
 /// The right group's segments.
-const SEGMENTS: usize = 12;
+const SEGMENTS: usize = 13;
 /// Where the note is among them.
 const NOTE_AT: usize = 2;
 /// Where the error and warning counts are among them, which a window not selected keeps.
 const COUNTS_AT: usize = 1;
 /// The group each is in (ADR 0326): the state, the position, where the window belongs, the
 /// encoding, what comes after, and a review's key.
-const GROUPS: [u8; SEGMENTS] = [0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 5];
+const GROUPS: [u8; SEGMENTS] = [0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 5];
 
 /// The ranks of the segments in the order a narrow row drops them, from the first (ADR 0300);
 /// 0 never drops.
@@ -561,6 +561,7 @@ fn right_group<'a>(
         trimmed([errors, warnings, information, none()], 0),
         trimmed([a, toned, c, none()], NOTE),
         one(&status.waits, Face::Prompt, WAITS),
+        one(&status.flutter, flutter_face(status), SERVER),
         one(split.before, plain, POSITION),
         one(&status.region, plain, REGION),
         one(&status.project, Face::Prompt, PROJECT),
