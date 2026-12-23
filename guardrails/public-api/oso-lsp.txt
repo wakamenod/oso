@@ -574,6 +574,7 @@ pub oso_lsp::server::Answered::Completion(oso_lsp::server::Completions)
 pub oso_lsp::server::Answered::Executed
 pub oso_lsp::server::Answered::Formatted(oso_lsp::server::OpenEdit)
 pub oso_lsp::server::Answered::Hover(core::option::Option<oso_lsp::protocol::Hover>)
+pub oso_lsp::server::Answered::NotFormatted
 pub oso_lsp::server::Answered::Places(alloc::vec::Vec<oso_lsp::server::Location>)
 pub oso_lsp::server::Answered::Prepared(oso_lsp::server::Prepared)
 pub oso_lsp::server::Answered::Renamed(oso_lsp::server::ServerEdit)

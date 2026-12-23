@@ -582,12 +582,13 @@ pub(super) fn theme_names() -> Vec<(&'static str, &'static str)> {
 }
 
 /// What `editor` takes of the settings `in_force` as they are, from the next edit, save or
-/// search: whitespace trimmed and indentation on save, whether a search starts with migemo
+/// search: whitespace trimmed, indentation and formatting on save, whether a search starts with migemo
 /// (ADR 0116), and whether its line reads in the search card under `[ui] messages = "toast"`
 /// (ADR 0301, B2b).
 fn plain_settings(editor: &mut Editor, in_force: &InForce) {
     editor.set_trim_whitespace(in_force.trim_whitespace);
     editor.set_indent_on_save(in_force.indent_on_save);
+    editor.set_format_on_save(in_force.format_on_save.clone());
     editor.set_migemo(in_force.migemo);
     editor.set_toasts(in_force.toasts);
 }

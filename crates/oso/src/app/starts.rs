@@ -153,6 +153,12 @@ impl App {
         } else {
             self.would_start(id, true)
         };
+        // The person's was formatted before it was written, so only the agent's waits (ADR 0343).
+        let would = if by == Acted::Agent && !would.is_empty() && self.editor.formats_on_save(id) {
+            would.with(Start::Format)
+        } else {
+            would
+        };
         let runs = self.editor.starts_on_save(id, would, by);
         match by {
             Acted::Person if !held.is_empty() => self.log_let_go(id, held),
@@ -268,7 +274,7 @@ mod tests {
 
     /// Every kind that runs a program, so waits after an agent's open or save (ADR 0118, Q2). A
     /// new kind, or one that changes sides, shows in review here.
-    const PROGRAM: &[&str] = &["server-start", "server-open", "server-save"];
+    const PROGRAM: &[&str] = &["server-start", "server-open", "server-save", "format"];
 
     #[test]
     fn the_kinds_that_run_a_program_are_these() {

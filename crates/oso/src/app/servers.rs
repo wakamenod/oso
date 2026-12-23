@@ -76,6 +76,7 @@ pub(super) struct Servers {
     /// The rename and the format under way (step 14, ADR 0192), and the rename's preview's.
     rename: Option<rename::Renaming>,
     format: Option<format::Formatting>,
+    save_formats: format::SaveFormats,
     preview_generation: rename::Generation,
     /// What the gates have told each project once, such as a helper not installed (ADR 0192).
     said: gate::Said,
@@ -274,9 +275,11 @@ impl App {
                 ServerRequest::ApplyRename => self.apply_rename(),
                 ServerRequest::CancelRename => self.cancel_rename(),
                 ServerRequest::Format(id) => self.lsp_format(id),
+                ServerRequest::FormatForSave(id) => self.format_for_save(id),
                 ServerRequest::CancelFormat => self.cancel_format(),
             }
         }
+        self.step_save_formats();
         // A rename whose prompt closed with no name, or whose preview went (step 14).
         self.step_rename();
         // After the edits went to the server: what the person typed may ask by itself.

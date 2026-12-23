@@ -307,11 +307,12 @@ pub fn oso_core::buffer::ServerMark::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::marker::Copy for oso_core::buffer::ServerMark
 impl core::marker::StructuralPartialEq for oso_core::buffer::ServerMark
 pub enum oso_core::buffer::Start
+pub oso_core::buffer::Start::Format
 pub oso_core::buffer::Start::ServerOpen
 pub oso_core::buffer::Start::ServerSave
 pub oso_core::buffer::Start::ServerStart
 impl oso_core::buffer::Start
-pub const oso_core::buffer::Start::ALL: [Self; 3]
+pub const oso_core::buffer::Start::ALL: [Self; 4]
 pub fn oso_core::buffer::Start::from_id(&str) -> core::option::Option<Self>
 pub const fn oso_core::buffer::Start::id(self) -> &'static str
 pub const fn oso_core::buffer::Start::runs(self) -> oso_core::buffer::Runs
@@ -3768,6 +3769,7 @@ pub oso_core::editor::ServerRequest::ConfirmCodeAction
 pub oso_core::editor::ServerRequest::Definition(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::Describe(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::Format(oso_core::buffer::BufferId)
+pub oso_core::editor::ServerRequest::FormatForSave(oso_core::buffer::BufferId)
 pub oso_core::editor::ServerRequest::GoToXref
 pub oso_core::editor::ServerRequest::Implementation(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::References(oso_core::editor::AskAt)
@@ -5256,6 +5258,10 @@ pub fn oso_core::editor::Editor::recent_files(&self) -> &[std::path::PathBuf]
 pub fn oso_core::editor::Editor::remember_recent_files(&mut self, impl core::iter::traits::collect::IntoIterator<Item = std::path::PathBuf>)
 pub fn oso_core::editor::Editor::take_recent_changes(&mut self) -> oso_core::editor::RecentChanges
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::formats_on_save(&self, oso_core::buffer::BufferId) -> bool
+pub fn oso_core::editor::Editor::save_formatted(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::editor::BufferEdit>) -> core::option::Option<oso_core::editor::FormattedSave>
+pub fn oso_core::editor::Editor::set_format_on_save(&mut self, alloc::vec::Vec<oso_core::buffer::Mode>)
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::global_marks(&self) -> &oso_core::editor::GlobalMarks
 pub fn oso_core::editor::Editor::pop_global_mark(&mut self) -> core::result::Result<(), &'static str>
 impl oso_core::editor::Editor
@@ -5653,6 +5659,18 @@ pub fn oso_core::editor::FirstVisit::eq(&self, &oso_core::editor::FirstVisit) ->
 impl core::fmt::Debug for oso_core::editor::FirstVisit
 pub fn oso_core::editor::FirstVisit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::FirstVisit
+pub struct oso_core::editor::FormattedSave
+pub oso_core::editor::FormattedSave::refused: core::option::Option<oso_core::editor::SaveRefused>
+pub oso_core::editor::FormattedSave::unapplied: core::option::Option<&'static str>
+impl core::clone::Clone for oso_core::editor::FormattedSave
+pub fn oso_core::editor::FormattedSave::clone(&self) -> oso_core::editor::FormattedSave
+impl core::cmp::Eq for oso_core::editor::FormattedSave
+impl core::cmp::PartialEq for oso_core::editor::FormattedSave
+pub fn oso_core::editor::FormattedSave::eq(&self, &oso_core::editor::FormattedSave) -> bool
+impl core::fmt::Debug for oso_core::editor::FormattedSave
+pub fn oso_core::editor::FormattedSave::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::FormattedSave
+impl core::marker::StructuralPartialEq for oso_core::editor::FormattedSave
 pub struct oso_core::editor::GitHeading
 pub oso_core::editor::GitHeading::depth: u8
 pub oso_core::editor::GitHeading::line: usize

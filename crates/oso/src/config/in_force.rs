@@ -7,6 +7,7 @@
 
 use std::time::Duration;
 
+use oso_core::buffer::Mode;
 use oso_core::editor::{IndentOnSave, TrimOnSave, VisualAids};
 use oso_core::frame::WindowLine;
 use oso_core::indent;
@@ -135,6 +136,8 @@ pub struct InForce {
     /// What a save reindents: nothing, the lines edited since, or every line (ADR 0216). It
     /// has no run-time switch either.
     pub indent_on_save: IndentOnSave,
+    /// The modes whose language server formats a buffer the person saves (ADR 0343).
+    pub format_on_save: Vec<Mode>,
     /// Whether isearch starts with migemo on, and jumps match by it (ADR 0116). `M-m` turns it
     /// for one search, so the value in force is the one that applies.
     pub migemo: bool,
@@ -255,6 +258,7 @@ impl InForce {
             agent_channel_start: false,
             trim_whitespace: TrimOnSave::Off,
             indent_on_save: IndentOnSave::Off,
+            format_on_save: vec![Mode::Dart],
             migemo: true,
             migemo_dictionary: None,
             jump: JumpInForce {
@@ -327,6 +331,7 @@ impl InForce {
                 .unwrap_or(compiled.agent_channel_start),
             trim_whitespace: (settings.save.trim_whitespace).unwrap_or(compiled.trim_whitespace),
             indent_on_save: settings.save.indent.unwrap_or(compiled.indent_on_save),
+            format_on_save: (settings.save.format.clone()).unwrap_or(compiled.format_on_save),
             migemo: or(settings.search.migemo, compiled.migemo),
             migemo_dictionary: settings.search.migemo_dictionary.clone(),
             jump: JumpInForce {
@@ -560,6 +565,7 @@ fn launch_switch(
 
 #[cfg(test)]
 mod tests {
+    use oso_core::buffer::Mode;
     use oso_core::editor::{IndentOnSave, TrimOnSave, VisualAids};
     use oso_core::indent;
 
@@ -601,6 +607,7 @@ mod tests {
                 agent_channel_start: false,
                 trim_whitespace: TrimOnSave::Off,
                 indent_on_save: IndentOnSave::Off,
+                format_on_save: vec![Mode::Dart],
                 migemo: true,
                 migemo_dictionary: None,
                 jump: JumpInForce {
@@ -686,6 +693,7 @@ mod tests {
             save: Save {
                 trim_whitespace: Some(TrimOnSave::All),
                 indent: Some(IndentOnSave::Edited),
+                format: Some(vec![Mode::Go]),
             },
             search: Search {
                 migemo: Some(false),
@@ -728,6 +736,7 @@ mod tests {
                 agent_channel_start: true,
                 trim_whitespace: TrimOnSave::All,
                 indent_on_save: IndentOnSave::Edited,
+                format_on_save: vec![Mode::Go],
                 migemo: false,
                 migemo_dictionary: Some("~/dict/migemo-dict".to_owned()),
                 jump: JumpInForce {

@@ -158,34 +158,39 @@ impl App {
     /// The server to ask about `buffer`: one that follows it and runs. Otherwise the echo area
     /// says why not, and `None`.
     pub(super) fn server_to_ask(&mut self, buffer: BufferId) -> Option<usize> {
-        let shown = self.editor.buffer(buffer)?;
-        if shown.is_secret() {
+        if self.editor.buffer(buffer)?.is_secret() {
             self.editor
                 .message("No server for a buffer that may hold secrets");
             return None;
         }
+        let why = match self.asked_server(buffer) {
+            Ok(index) => return Some(index),
+            Err(Some(why)) => why,
+            // A review's side says which version it is, and how to reach the file (ADR 0321).
+            Err(None) => (self.side_has_no_server(buffer))
+                .unwrap_or_else(|| "No language server follows this buffer".to_owned()),
+        };
+        self.editor.message(why);
+        None
+    }
+
+    /// The server that follows `buffer` and runs, or why it cannot be asked: `None` for no
+    /// server that follows it.
+    pub(super) fn asked_server(&self, buffer: BufferId) -> Result<usize, Option<String>> {
         let followed = self.running_for(buffer).filter(|index| {
             self.servers.running[*index]
                 .documents
                 .get(&buffer)
                 .is_some_and(|open| open.closed.is_none())
         });
-        let Some(index) = followed else {
-            // A review's side says which version it is, and how to reach the file (ADR 0321).
-            let why = (self.side_has_no_server(buffer))
-                .unwrap_or_else(|| "No language server follows this buffer".to_owned());
-            self.editor.message(why);
-            return None;
-        };
+        let index = followed.ok_or(None)?;
         let running = &self.servers.running[index];
         let why = match running.state {
-            State::Ready | State::Working(_) => return Some(index),
+            State::Ready | State::Working(_) => return Ok(index),
             State::Starting | State::Waiting => "is starting",
             State::Stopped | State::NotStarted | State::Ended => "does not run",
         };
-        let name = running.entry.name.clone();
-        self.editor.message(format!("{name} {why}"));
-        None
+        Err(Some(format!("{} {why}", running.entry.name)))
     }
 
     /// What server `index` answered. The places go to the freeing thread, as up to 1000 paths

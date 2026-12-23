@@ -99,11 +99,13 @@ impl App {
         let failed = report.failed();
         let (buffer, confirmed, wrote) =
             (report.buffer(), report.reached_the_disk(), report.wrote());
+        let plainly = report.went_plainly();
         // What the save starts is settled first, so that the agent's reply says what waits.
         let by = self.save_starts(buffer, failed, report.elsewhere());
         self.agent_save_ended(&report);
         saver::apply(&mut self.editor, report);
         super::agent::withhold_saved(&mut self.editor, buffer);
+        self.say_not_formatted(buffer, by, (wrote, plainly));
         // The person's save puts its file first in the recent files: a new file's first, and
         // one `C-x C-w` named (ADR 0148).
         if by == oso_core::buffer::Acted::Person && !failed {
@@ -176,6 +178,7 @@ impl App {
                 }
             }
             QuitReason::SessionEnd => {
+                self.end_save_formats();
                 match self.leaving.begin_session_end(&self.editor, Instant::now()) {
                     Some(_) => {
                         self.set_wake(event_loop);
@@ -206,6 +209,8 @@ impl App {
     ///
     /// `anyway` is for the socket's `exit`, which means to go whatever the buffers hold.
     pub(super) fn leave(&mut self, event_loop: &Loop<'_>, anyway: bool) {
+        // A save that waits for its formatting is written now, as it is (ADR 0343).
+        self.end_save_formats();
         if self
             .leaving
             .begin(&self.editor, anyway, Instant::now())

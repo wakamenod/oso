@@ -53,6 +53,8 @@ pub(crate) const SERVER_LOG: &str = "*LSP*";
 #[derive(Debug, Default)]
 pub(super) struct Servers {
     requests: Vec<ServerRequest>,
+    /// The modes a save formats, and the saves that wait for it (ADR 0343).
+    pub(super) format_saves: super::save::FormatSaves,
     /// The list of a project's diagnostics, `M-g d` (step 6b).
     pub(super) list: diagnostics_list::DiagnosticsList,
     /// The list of a server's places, `M-.`'s and `M-?`'s (step 8b), and what it lists.
@@ -124,7 +126,10 @@ pub enum ServerRequest {
     /// `lsp-format-buffer`: ask the buffer's server to format it, and apply the answer
     /// (ADR 0192, step 5).
     Format(BufferId),
-    /// `C-g` while a format waits: stop it, and tell the server (ADR 0192, step 5).
+    /// The person's save of this buffer waits for its formatting: ask its server, and answer with
+    /// [`Editor::save_formatted`] within a second, whatever comes (ADR 0343).
+    FormatForSave(BufferId),
+    /// `C-g` while a format waits, a save's too: stop it, and tell the server (ADR 0192, step 5).
     CancelFormat,
 }
 

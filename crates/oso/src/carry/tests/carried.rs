@@ -383,12 +383,15 @@ fn what_waits_for_the_person_is_carried_by_kind_and_an_unknown_kind_holds_every_
     assert_eq!(parse(&state).unwrap().buffers[1].waits, Default::default());
     let (open, save) = (
         Starts::of(Start::ServerStart),
-        Starts::of(Start::ServerSave),
+        Starts::of(Start::ServerSave).with(Start::Format),
     );
     editor.buffer_mut(id).unwrap().carry_waits(open, save);
     let state = export(&editor, &[], None, None).unwrap();
     assert_eq!(state["buffers"][1]["waits_open"], json!(["server-start"]));
-    assert_eq!(state["buffers"][1]["waits_save"], json!(["server-save"]));
+    assert_eq!(
+        state["buffers"][1]["waits_save"],
+        json!(["server-save", "format"])
+    );
     let waits = parse(&state).unwrap().buffers[1].waits;
     assert_eq!(
         (waits.open, waits.save, waits.open_let_go),
@@ -398,8 +401,9 @@ fn what_waits_for_the_person_is_carried_by_kind_and_an_unknown_kind_holds_every_
     let state = export(&editor, &[], None, None).unwrap();
     assert_eq!(state["buffers"][1]["open_let_go"], true);
     assert!(parse(&state).unwrap().buffers[1].waits.open_let_go);
-    let newer =
-        carrying(|state| state["buffers"][1]["waits_open"] = json!(["format", "server-open"]));
+    let newer = carrying(|state| {
+        state["buffers"][1]["waits_open"] = json!(["no-such-kind", "server-open"])
+    });
     let every = Start::ALL.into_iter().fold(Starts::NONE, Starts::with);
     assert_eq!(
         parse(&newer).unwrap().buffers[1].waits.open,

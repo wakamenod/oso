@@ -249,13 +249,22 @@ impl Editor {
     /// the lines edited since its file was read or saved or the whole text, for `then`, a
     /// save. The scan sees the reindented text, and a cleanup that waits for it joins the
     /// reindent's undo step. The cursors of the windows showing it keep what is before them on
-    /// their lines. The save forgets where the buffer was edited once it takes the text.
-    pub(super) fn trim_for_save(&mut self, id: BufferId, then: Then, reindent: bool) -> Trimmed {
+    /// their lines. The save forgets where the buffer was edited once it takes the text. A
+    /// save its server formatted gives the undo state `before` it, whose step the cleanup joins
+    /// too (ADR 0343).
+    pub(super) fn trim_for_save(
+        &mut self,
+        id: BufferId,
+        then: Then,
+        reindent: bool,
+        before: Option<UndoMark>,
+    ) -> Trimmed {
         let reindented = if reindent {
             self.reindent_for_save(id)
         } else {
             None
         };
+        let reindented = before.or(reindented);
         let Some(buffer) = self.buffer(id) else {
             return Trimmed::NOTHING;
         };

@@ -177,6 +177,15 @@ impl SaveReport {
         matches!(&self.outcome, Ok(Some(written)) if written.unsynced.is_none())
     }
 
+    /// Whether its message says nothing more than that it wrote, or had nothing to write.
+    pub fn went_plainly(&self) -> bool {
+        match &self.outcome {
+            Ok(Some(written)) => written.unsynced.is_none() && written.quarantine_lost.is_none(),
+            Ok(None) => true,
+            Err(_) => false,
+        }
+    }
+
     /// The report of a save whose thread could not start.
     pub fn not_started(buffer: BufferId, path: PathBuf, error: io::Error) -> Self {
         Self {

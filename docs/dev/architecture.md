@@ -1635,7 +1635,11 @@ break. `C-x C-c` and the window's close button ask before exiting while a buffer
 or a save runs, and on oso's own macOS layer so does a person's request to quit, from the Dock
 or another app, while the end of the session is never refused
 ([ADR 0084](adr/0084-a-persons-quit-asks-as-c-x-c-c-does.md)), and a save still running at exit gets to finish. A save that found its file
-changed asks before going over it, and replaces it only if it is still what that save found. See
+changed asks before going over it, and replaces it only if it is still what that save found.
+In a mode of `[save] format`, the person's save first waits at most 1 s for the buffer's language
+server to format it, on a deadline of the event loop, and is written whatever comes
+(`Editor::save_formatted`, `app/servers/format/on_save.rs`,
+[ADR 0343](adr/0343-dart-and-flutter.md)). See
 [ADR 0059](adr/0059-safe-save-and-the-exit-guard.md) and
 [ADR 0072](adr/0072-floating-windows-the-minibuffer-and-questions.md).
 

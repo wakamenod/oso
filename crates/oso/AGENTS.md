@@ -86,7 +86,9 @@ often, so it must rebuild within 2 s.
   thread, before `y` applies them there (`servers/rename.rs`, `servers/rename/preview.rs`,
   `commands/rename.rs`, step 14), its keys in the same transient place. `M-x lsp-format-buffer`
   asks the buffer's server to format it and applies the answer as one change, or says the buffer
-  changed meanwhile (`servers/format.rs`, `commands/format.rs`, ADR 0192 step 5); `C-g` stops
+  changed meanwhile (`servers/format.rs`, `commands/format.rs`, ADR 0192 step 5), and the person's
+  save in a mode of `[save] format` waits at most 1 s for the same (`servers/format/on_save.rs`,
+  ADR 0343 step 5); `C-g` stops
   it through the same transient place. The fake server the tests run against is the dev-only binary
   `fake-lsp-server` (`tests/fake_lsp_server/`), which `just release-safety` keeps out of
   release builds, as it does `fake-typewhisper` (`tests/fake_typewhisper/`), the loopback
