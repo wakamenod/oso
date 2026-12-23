@@ -4,12 +4,13 @@
 
 use super::Told;
 use crate::carry::host_blob::{MAX_RESULT, ToldEnd};
-use crate::sessions::driver::claude::wire::{Event, TurnResult, parse};
+use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::event::turn::TurnEnded;
 
-fn result(uuid: Option<&str>) -> TurnResult {
-    TurnResult {
+fn result(uuid: Option<&str>) -> TurnEnded {
+    TurnEnded {
         uuid: uuid.map(str::to_owned),
-        ..TurnResult::default()
+        ..TurnEnded::default()
     }
 }
 
@@ -85,11 +86,11 @@ fn an_end_taken_over_is_named_unless_its_wake_waits_here() {
 fn a_results_line_names_its_end_by_its_whole_id() {
     let named_by = |uuid: serde_json::Value| {
         let line = serde_json::json!({ "type": "result", "subtype": "success", "uuid": uuid });
-        let Event::Result(result) = parse(line.to_string().as_bytes()) else {
+        let Event::TurnEnded { turn, .. } = parse(line.to_string().as_bytes()) else {
             panic!("a turn's end");
         };
         let mut told = Told::default();
-        told.ended(&result);
+        told.ended(&turn);
         told.settled();
         named(told.end(false)).map(str::to_owned)
     };

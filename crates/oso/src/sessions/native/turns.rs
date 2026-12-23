@@ -12,7 +12,8 @@
 //! - The tracker as ADR 0121 has it holds back what a new session's screen says for a grace
 //!   period and debounces idleness; a stream needs neither, which step 1b's entry for it says.
 
-use crate::sessions::driver::claude::wire::{Event, Status, TurnResult};
+use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::turn::Status;
 use crate::sessions::state::Target;
 
 /// What `event` says of the session's state, if anything.
@@ -25,15 +26,7 @@ pub fn target(event: &Event) -> Option<Target> {
             status: Status::Requesting | Status::Compacting,
             ..
         } => Some(Target::Working),
-        Event::Result(_) => Some(Target::Idle { visible: true }),
+        Event::TurnEnded { .. } => Some(Target::Idle { visible: true }),
         _ => None,
     }
-}
-
-/// Whether the turn ended because it was interrupted.
-pub fn interrupted(result: &TurnResult) -> bool {
-    result
-        .reason
-        .as_deref()
-        .is_some_and(|reason| reason.starts_with("aborted"))
 }

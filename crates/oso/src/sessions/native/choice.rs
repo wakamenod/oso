@@ -76,30 +76,29 @@ impl Choice {
 
     /// Notes what `event` says of the command asked: whether the effort noted changed.
     pub fn event(&mut self, event: &Event) -> bool {
-        let Event::Result(result) = event else {
+        let Event::TurnEnded { local, .. } = event else {
             return false;
         };
         let Some(asked) = self.asked.take() else {
             return false;
         };
-        if result.error || result.subtype != "success" {
+        let Some(local) = local.as_ref().filter(|local| local.went) else {
             return false;
-        }
-        let local = result.local_command.as_deref();
+        };
         match asked {
-            Asked::Model(Some(model)) if local == Some("model") => {
-                if result.reply.starts_with(MODEL_SET) {
+            Asked::Model(Some(model)) if local.name == "model" => {
+                if local.reply.starts_with(MODEL_SET) {
                     self.model = Some(model);
                 }
                 false
             }
-            Asked::Effort(Some(effort)) if local == Some("effort") => {
+            Asked::Effort(Some(effort)) if local.name == "effort" => {
                 let was = self.effort;
                 match effort {
-                    Effort::Level(level) if names(&result.reply, level) => {
+                    Effort::Level(level) if names(&local.reply, level) => {
                         self.effort = Some(level);
                     }
-                    Effort::Auto if result.reply.starts_with(EFFORT_AUTO) => self.effort = None,
+                    Effort::Auto if local.reply.starts_with(EFFORT_AUTO) => self.effort = None,
                     _ => {}
                 }
                 was != self.effort

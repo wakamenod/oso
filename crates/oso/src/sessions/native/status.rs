@@ -36,8 +36,9 @@ use std::ops::Range;
 
 use oso_core::diagnostic::Severity;
 
+use crate::sessions::driver::claude::wire::Event;
 use crate::sessions::driver::claude::wire::status_line::{Kind, Model, Usage, readable};
-use crate::sessions::driver::claude::wire::{Event, MAX_WINDOWS};
+use crate::sessions::driver::event::turn::MAX_WINDOWS;
 use crate::sessions::usage_view::{CRITICAL_AT, WARN_AT};
 
 /// A synthetic answer's model: a local command's, which used no model.
@@ -150,7 +151,7 @@ impl StatusLine {
                 });
                 model || context
             }
-            Event::Result(result) => {
+            Event::TurnEnded { turn: result, .. } => {
                 for (model, window) in &result.windows {
                     self.window_of(model, *window);
                 }

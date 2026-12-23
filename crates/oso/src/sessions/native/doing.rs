@@ -17,7 +17,6 @@ use oso_core::minibuffer::cells_of;
 
 use super::ending::Ended;
 use super::rows::{Kind, Row, Tool, ToolState};
-use super::turns::interrupted;
 use crate::sessions::driver::event::call::{self, Server};
 
 /// The most cells of a tool's name.
@@ -124,9 +123,9 @@ impl Doing {
 impl End {
     /// The turn's whose result is `ended`.
     pub fn of(ended: &Ended) -> Self {
-        let how = if interrupted(&ended.result) {
+        let how = if ended.result.interrupted() {
             How::Interrupted
-        } else if ended.result.error {
+        } else if ended.result.failed() {
             How::Failed
         } else {
             How::Done

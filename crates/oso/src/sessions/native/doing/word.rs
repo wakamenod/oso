@@ -93,7 +93,7 @@ impl Word {
     /// `event` came: the rows are to be read again. The turn's end ends what is said.
     pub fn event(&mut self, event: &Event) {
         match event {
-            Event::Result(_) => *self = Self::default(),
+            Event::TurnEnded { .. } => *self = Self::default(),
             // More of a block that streams already.
             Event::Partial(partial) if matches!(partial.part, Part::Delta { .. }) => {}
             _ => self.unread = true,

@@ -7,9 +7,10 @@ use serde_json::{Map, Value};
 
 use super::images::images;
 use super::tools::{called, decode};
-use super::{RateLimit, TurnResult, User, capped, name, string, text};
+use super::{LocalCommand, RateLimit, User, capped, name, string, text};
 use crate::carry::host_blob::MAX_RESULT;
 use crate::sessions::driver::event::call::{Hunk, MAX_DIFF_BYTES, MAX_DIFF_LINES, ToolResult};
+use crate::sessions::driver::event::turn::{How, MAX_WINDOWS, TurnEnded};
 use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, Partial};
 
 pub(super) fn partial(object: &Map<String, Value>) -> Option<Partial> {
@@ -136,7 +137,7 @@ fn windows(usage: Option<&Value>) -> Vec<(String, u64)> {
             let window = used.get("contextWindow").and_then(Value::as_u64)?;
             Some((super::name(model), window))
         })
-        .take(super::MAX_WINDOWS)
+        .take(MAX_WINDOWS)
         .collect()
 }
 
@@ -321,33 +322,57 @@ fn patch(result: Option<&Value>) -> Vec<Hunk> {
     patch
 }
 
-pub(super) fn result(object: &Map<String, Value>) -> TurnResult {
-    TurnResult {
+/// The end of a turn that a `result` says.
+pub(super) fn turn_ended(object: &Map<String, Value>) -> TurnEnded {
+    TurnEnded {
         uuid: (object.get("uuid").and_then(Value::as_str))
             .filter(|uuid| !uuid.is_empty() && uuid.len() <= MAX_RESULT)
             .map(str::to_owned),
-        subtype: string(object, "subtype"),
-        error: object
-            .get("is_error")
-            .and_then(Value::as_bool)
-            .unwrap_or(false),
-        reason: Some(string(object, "terminal_reason")).filter(|reason| !reason.is_empty()),
+        how: how(object),
         millis: object.get("duration_ms").and_then(Value::as_u64),
         cost_usd: object.get("total_cost_usd").and_then(Value::as_f64),
-        turns: object.get("num_turns").and_then(Value::as_u64),
         denials: object
             .get("permission_denials")
             .and_then(Value::as_array)
             .map_or(0, Vec::len),
-        session_id: string(object, "session_id"),
+        conversation: string(object, "session_id"),
         windows: windows(object.get("modelUsage")),
-        local_command: Some(string(object, "local_command")).filter(|name| !name.is_empty()),
+    }
+}
+
+fn is_error(object: &Map<String, Value>) -> bool {
+    (object.get("is_error").and_then(Value::as_bool)).unwrap_or(false)
+}
+
+/// How the turn ended: interrupted where its reason, such as `aborted_streaming`, says so, whatever
+/// else it says; else as `is_error` says. Its subtype alone, such as `error_during_execution`, makes
+/// it no failure.
+fn how(object: &Map<String, Value>) -> How {
+    let reason = string(object, "terminal_reason");
+    if reason.starts_with("aborted") {
+        How::Interrupted
+    } else if is_error(object) {
+        How::Failed {
+            kind: string(object, "subtype"),
+            why: Some(reason).filter(|why| !why.is_empty() && why != "completed"),
+        }
+    } else {
+        How::Done
+    }
+}
+
+/// The command the CLI ran itself whose turn a `result` ends, if it was one's.
+pub(super) fn local_command(object: &Map<String, Value>) -> Option<LocalCommand> {
+    let command = string(object, "local_command");
+    (!command.is_empty()).then(|| LocalCommand {
+        name: command,
         // Cut first, so that a reply with no newline is not read to its end.
         reply: (object.get("result").and_then(Value::as_str))
             .map(name)
             .and_then(|reply| reply.lines().next().map(str::to_owned))
             .unwrap_or_default(),
-    }
+        went: !is_error(object) && string(object, "subtype") == "success",
+    })
 }
 
 pub(super) fn rate_limit(object: &Map<String, Value>) -> RateLimit {

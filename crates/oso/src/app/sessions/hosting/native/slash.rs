@@ -58,7 +58,7 @@ fn listed(native: &mut Native, event: &mut Event) -> Option<RowChange> {
             &init.session_id
         }
         // A `/clear`'s own turn ends in the new id, though no turn may follow it.
-        Event::Result(result) => &result.session_id,
+        Event::TurnEnded { turn, .. } => &turn.conversation,
         _ => return None,
     };
     // A command that got by, as a `/clear` would, gave it a new id: oso follows the one it

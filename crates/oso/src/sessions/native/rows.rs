@@ -45,9 +45,10 @@ use self::ends::Ends;
 use super::ending::{Ended, Spent};
 use super::render::first_line;
 use super::shown::{self, LineStart};
-use crate::sessions::driver::claude::wire::{Event, Task, TurnResult};
+use crate::sessions::driver::claude::wire::{Event, Task};
 use crate::sessions::driver::event::call::{self, Refused, Server, ToolInput, ToolResult};
 use crate::sessions::driver::event::images::Images;
+use crate::sessions::driver::event::turn::{Compacted, TurnEnded};
 use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, Partial};
 
 mod calls;
@@ -318,12 +319,11 @@ impl Rows {
                 .into_iter()
                 .collect(),
             Event::Task(task) => self.task(task).into_iter().collect(),
-            Event::Compacted {
+            Event::Compacted(Compacted {
                 pre_tokens,
                 post_tokens,
                 uuid,
-                ..
-            } => {
+            }) => {
                 self.keep(uuid, true);
                 let kind = Kind::Compacted {
                     pre: pre_tokens,
@@ -331,7 +331,7 @@ impl Rows {
                 };
                 vec![self.push(kind, 0, false)]
             }
-            Event::Result(result) => self.result(result),
+            Event::TurnEnded { turn, local } => self.result(turn, local.is_some()),
             Event::Unreadable { bytes } => vec![self.push(Kind::Unreadable(bytes), 0, false)],
             Event::Wrote(text) => self.sent(&text).into_iter().collect(),
             Event::Init(_)
@@ -554,12 +554,12 @@ impl Rows {
 
     /// A turn ended: what still streams or runs is closed, and the result is a row. The calls
     /// stay known by their ids, so a late result or task still finds its call.
-    fn result(&mut self, result: TurnResult) -> Vec<RowChange> {
+    fn result(&mut self, result: TurnEnded, command: bool) -> Vec<RowChange> {
         let mut changes = self.close_turn();
         self.goes_on = false;
         self.sending_turn_ended();
         // What the turn did folds to one line, before its result (ADR 0200).
-        changes.extend(self.end_turn(result));
+        changes.extend(self.end_turn(result, command));
         changes
     }
 }

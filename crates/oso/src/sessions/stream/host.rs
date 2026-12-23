@@ -514,7 +514,7 @@ impl Reader {
         let handed = match line.kind {
             Kind::Out => {
                 let event = event.unwrap_or_else(|| wire::parse(&line.bytes));
-                self.between_turns |= matches!(event, Event::Result(_));
+                self.between_turns |= matches!(event, Event::TurnEnded { .. });
                 self.kept.note(&line.bytes, &event, Some(line.seq));
                 pin(&self.kept, &mut self.pinned, pins);
                 let dealt = settled.is_some_and(|settled| settled.dealt_with(&event, line.seq));

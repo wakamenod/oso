@@ -56,9 +56,9 @@ use super::doing::took;
 use super::ending::Ended;
 use super::rows::{Kind, Row, Tool};
 use super::shown::{LineStart, Style};
-use super::turns::interrupted;
 use super::when::When;
 use crate::sessions::driver::event::call;
+use crate::sessions::driver::event::turn::How;
 
 /// What stands in the first two columns of a nested row, a subagent's or an open row's call.
 pub(super) const GUIDE: &str = "│ ";
@@ -253,8 +253,11 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
         Kind::Peer { .. } | Kind::Wake { .. } => not_the_persons(&mut out, row, width),
         Kind::Compacted { pre, post } => compacted(&mut out, *pre, *post),
         Kind::Result(ended) => {
-            let failed = ended.result.error && !interrupted(&ended.result);
-            let face = if failed { Face::Error } else { Face::Dim };
+            let face = if ended.result.failed() {
+                Face::Error
+            } else {
+                Face::Dim
+            };
             let end = end_row(ended);
             if !end.is_empty() {
                 out.put(&format!("  {end}\n"), Some(face));
@@ -292,17 +295,14 @@ fn compacted(out: &mut Rendered, pre: Option<u64>, post: Option<u64>) {
 fn end_row(ended: &Ended) -> String {
     let result = &ended.result;
     let mut parts = Vec::new();
-    if interrupted(result) {
-        parts.push("✗ interrupted".to_owned());
-    } else if result.error {
-        let subtype = match result.subtype.as_str() {
-            "" => "error",
-            subtype => subtype,
-        };
-        let reason = (result.reason.as_deref())
-            .filter(|reason| *reason != "completed")
-            .map_or(String::new(), |reason| format!(" ({})", one_line(reason)));
-        parts.push(format!("✗ {}{reason}", one_line(subtype)));
+    match &result.how {
+        How::Done => {}
+        How::Interrupted => parts.push("✗ interrupted".to_owned()),
+        How::Failed { kind, why } => {
+            let kind = if kind.is_empty() { "error" } else { kind };
+            let why = (why.as_deref()).map_or(String::new(), |why| format!(" ({})", one_line(why)));
+            parts.push(format!("✗ {}{why}", one_line(kind)));
+        }
     }
     if ended.says_time {
         parts.extend(result.millis.map(took));

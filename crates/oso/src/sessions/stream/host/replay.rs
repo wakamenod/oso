@@ -44,7 +44,7 @@ impl Replay {
     pub(super) fn results(&self) -> Vec<String> {
         (self.lines.iter())
             .filter_map(|line| match &line.event {
-                Some(Event::Result(result)) => result.uuid.clone(),
+                Some(Event::TurnEnded { turn, .. }) => turn.uuid.clone(),
                 _ => None,
             })
             .collect()
@@ -138,7 +138,7 @@ fn settle(lines: Vec<Line>, floor: u64, pins: Vec<u64>) -> Replay {
                     open.retain(|open| open != id);
                     ids.insert(id.clone());
                 }
-                Some(Event::Result(_)) => ids.extend(open.drain(..)),
+                Some(Event::TurnEnded { .. }) => ids.extend(open.drain(..)),
                 _ => {}
             }
             Replayed { line, event }

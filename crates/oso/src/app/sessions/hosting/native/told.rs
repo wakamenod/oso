@@ -19,7 +19,8 @@ use super::attached::{Again, Retold};
 use super::{Native, note, recap, wakes};
 use crate::app::App;
 use crate::carry::host_blob::ToldEnd;
-use crate::sessions::driver::claude::wire::{Event, TurnResult};
+use crate::sessions::driver::claude::wire::Event;
+use crate::sessions::driver::event::turn::TurnEnded;
 use crate::sessions::native::status::Clock;
 use crate::sessions::state::State;
 use crate::sessions::stream::Stream;
@@ -40,7 +41,7 @@ pub(super) struct Told {
 
 impl Told {
     /// Its turn ended now, by `result`.
-    pub(super) fn ended(&mut self, result: &TurnResult) {
+    pub(super) fn ended(&mut self, result: &TurnEnded) {
         if let Some(uuid) = &result.uuid {
             self.owed = Some(ToldEnd {
                 result: uuid.clone(),
@@ -104,8 +105,8 @@ pub(super) fn watch(
     wakes::watch_turn(native, event, new);
     match (told, event) {
         (Retold::No, event) => {
-            if let Event::Result(result) = event {
-                native.told.ended(result);
+            if let Event::TurnEnded { turn, .. } = event {
+                native.told.ended(turn);
             }
             recap::recap_event(native, event, seen);
         }

@@ -535,7 +535,7 @@ pub(super) fn uuid(event: &Event) -> Option<&str> {
     match event {
         Event::Message(message) => message.uuid.as_deref(),
         Event::User(message) => message.uuid.as_deref(),
-        Event::Compacted { uuid, .. } => uuid.as_deref(),
+        Event::Compacted(compacted) => compacted.uuid.as_deref(),
         _ => None,
     }
 }

@@ -152,8 +152,8 @@ impl Again {
         if self.over {
             return Retold::No;
         }
-        self.over = matches!(event, Event::Result(result)
-            if result.uuid.as_deref() == Some(&self.end.result));
+        self.over = matches!(event, Event::TurnEnded { turn, .. }
+            if turn.uuid.as_deref() == Some(&self.end.result));
         if self.over {
             Retold::Last(self.end.clone())
         } else {

@@ -7,7 +7,7 @@ use proptest::prelude::*;
 
 use super::{Choice, EFFORTS};
 use crate::sessions::driver::claude::wire::slash::SlashCommand;
-use crate::sessions::driver::claude::wire::{Event, parse};
+use crate::sessions::driver::claude::wire::{Event, LocalCommand, parse};
 use crate::sessions::native::slash::SlashCommands;
 
 fn command(name: &str, builtin: bool) -> SlashCommand {
@@ -295,15 +295,22 @@ fn a_models_levels_are_words_and_its_description_one_line() {
 
 #[test]
 fn a_result_says_its_local_command_and_its_replys_first_line() {
-    let Event::Result(result) = result("model", "Set model to Sonnet 5.5\nmore", false) else {
-        panic!("not a result");
+    let local = |event| match event {
+        Event::TurnEnded { local, .. } => local,
+        _ => panic!("not a result"),
     };
-    assert_eq!(result.local_command.as_deref(), Some("model"));
-    assert_eq!(result.reply, "Set model to Sonnet 5.5");
-    let Event::Result(result) = parse(br#"{"type":"result","result":"hi"}"#) else {
-        panic!("not a result");
+    let command = |went| LocalCommand {
+        name: "model".to_owned(),
+        reply: "Set model to Sonnet 5.5".to_owned(),
+        went,
     };
-    assert_eq!(result.local_command, None);
+    let reply = "Set model to Sonnet 5.5\nmore";
+    assert_eq!(local(result("model", reply, false)), Some(command(true)));
+    assert_eq!(local(result("model", reply, true)), Some(command(false)));
+    // A subtype but `success` is no success, though it says no error.
+    let cut = br#"{"type":"result","subtype":"error_max_turns","is_error":false,"local_command":"model","result":"Set model to Sonnet 5.5"}"#;
+    assert_eq!(local(parse(cut)), Some(command(false)));
+    assert_eq!(local(parse(br#"{"type":"result","result":"hi"}"#)), None);
 }
 
 #[test]
