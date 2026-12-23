@@ -351,6 +351,13 @@ which ends every login on that Mac. Log every user out and in again, or restart 
 run it again. The count is printed before and after each run; if one run adds tens of thousands,
 look for a new leak ([ADR 0049](adr/0049-end-to-end-test-harness.md)).
 
+After every 100 instances the flows have started and ended, the run prints a line with the medians
+of those 100: from the spawn until the socket answers, from the spawn until the window has its
+surface, and from the flow's end until the instance is gone. `cargo test` does not hide it, so it
+also shows in a run that passes or is stopped later; a run of fewer instances prints none. Compare
+it with earlier runs on the same machine. If the times grow by seconds from run to run while Linux's
+do not, the Mac is slow and not oso: restart it before runs take longer than their job may.
+
 `just e2e-remote "TESTS" REF` runs chosen flows on the Mac in `OSO_PERF_HOST` instead, as
 `just perf-remote` does, so that their windows and input source switches stay off the Mac
 you work at. TESTS are one or more test names, space-separated, given to the test binary as

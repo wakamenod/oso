@@ -1,6 +1,6 @@
 # 0049. End-to-end test harness
 
-- Status: Accepted, amended by 0166, 0174 and 0188; "WindowServer's Mach ports, as amended" (2026-12-20)
+- Status: Accepted, amended by 0166, 0174 and 0188; "WindowServer's Mach ports, as amended" (2026-12-20); "How long starts take, as amended" (2026-12-23)
 - Date: 2026-11-04
 
 ## Context
@@ -136,3 +136,19 @@ and on the CI Mac today's runs left at most about 2,500 each.
 - `cargo test --test e2e -- --ignored` run by hand checks nothing. It is for a few flows.
 
 The limit does not cure the leak; what sets it off is in `open-questions.md`.
+
+## How long starts take, as amended
+
+Amended on 2026-12-23. On the Mac that runs the macOS jobs, each start of oso came to cost about
+6 s more within two days, and full runs went from about 30 minutes to past their job's limit of
+45 minutes. Once that Mac had restarted, a run on main took 29 minutes again. The slowdown began
+with WindowServer well under the limit above, and the logs did not say which part of a start was
+slow.
+
+- **The harness times each instance it starts** and prints the medians after every 100: until the
+  socket answers, until the window has its surface, and from the flow's end until the instance is
+  gone. Three numbers, so that the next slowdown shows where it is.
+- **They go straight to stderr**, past `cargo test`'s capture, so they also show in a run that
+  passes or is stopped at its limit.
+- **They fail nothing.** A limit needs medians from ordinary runs first.
+- An instance that `oso-restart` starts is not timed: the harness does not see it begin.

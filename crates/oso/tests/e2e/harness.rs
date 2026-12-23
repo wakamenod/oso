@@ -28,6 +28,7 @@ use oso_platform::process::{
 use serde_json::{Value, json};
 
 use crate::png::Png;
+use crate::start_times::{self, Times};
 
 /// The text of the secret-pattern files, which must not leave the editor. A fake
 /// one: these tests never read a real key.
@@ -212,6 +213,10 @@ pub struct App {
     cwd: Option<PathBuf>,
     /// The screenshots it took, which a failed flow keeps ([`keep_screenshots`]).
     shots: Vec<PathBuf>,
+    /// Just before it was spawned, or when the harness reached one it did not start.
+    spawned: Instant,
+    /// How long it took so far, for one the harness started ([`start_times`]).
+    times: Option<Times>,
     /// Dropped after everything else, once `drop` has asked it to exit.
     process: Process,
 }
@@ -292,6 +297,7 @@ impl App {
             file.iter()
                 .flat_map(|file| [OsString::from("--"), file.into()]),
         );
+        let spawned = Instant::now();
         let mut process = Process::start(oso, &args, cwd, set);
         let (dir, stream) = process.connect();
         stream
@@ -309,6 +315,8 @@ impl App {
             dir,
             cwd: Some(cwd.to_owned()),
             shots: Vec::new(),
+            spawned,
+            times: None,
             process,
         };
         let version = app.call("version", None);
@@ -317,6 +325,11 @@ impl App {
             app.pid(),
             "the socket leads to another instance"
         );
+        app.times = Some(Times {
+            answers: spawned.elapsed(),
+            window: None,
+            quit: None,
+        });
         app
     }
 
@@ -398,6 +411,8 @@ impl App {
             dir,
             cwd: None,
             shots: Vec::new(),
+            spawned: Instant::now(),
+            times: None,
             process: Process {
                 child: None,
                 pid,
@@ -769,6 +784,9 @@ impl App {
             let last = match self.try_call("get-state", None) {
                 Ok(state) if !state["surface"].is_null() => {
                     self.surface_seen = true;
+                    if let Some(times) = &mut self.times {
+                        times.window = Some(self.spawned.elapsed());
+                    }
                     return;
                 }
                 Ok(_) => "showed no surface",
@@ -956,11 +974,17 @@ impl Drop for App {
         // Before it exits: a host is its child only while it runs.
         #[cfg(target_os = "macos")]
         let stray = self.process.hosts_with_no_runtime();
+        let running = !self.process.exited();
+        let ending = Instant::now();
         self.process.let_the_autofill_helper_start();
         let _ = writeln!(self.writer, r#"{{"method":"exit"}}"#);
         let started = Instant::now();
         while started.elapsed() < EXIT_TIMEOUT && !self.process.exited() {
             thread::sleep(POLL);
+        }
+        if let Some(mut times) = self.times.take() {
+            times.quit = running.then(|| ending.elapsed());
+            start_times::note(times);
         }
         #[cfg(target_os = "macos")]
         end_stray_hosts(self.process.pid, &stray);
