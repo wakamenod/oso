@@ -516,6 +516,70 @@ fn helper_on_path(name: &str, root: &std::path::Path) -> String {
         .unwrap_or_default()
 }
 
+/// ADR 0346, step 4: sourcekit-lsp is told of a file the person saves, one another program
+/// changes, removes or makes under its buffer, and a new one the person saves; an agent's save
+/// waits for the person's.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_swift_server_is_told_of_the_files_changed_on_disk() {
+    let scratch = Scratch::new("lsp-files");
+    set_mode(scratch.path(), 0o700);
+    let rules = json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+        }}}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]);
+    let config = fake_as(&scratch, "sourcekit-lsp", &rules);
+    let app_file = scratch.write("proj-swift/App.swift", b"let a = 1\n");
+    let lib = scratch.write("proj-swift/Lib.swift", b"let b = 1\n");
+    let root = project(&scratch, "proj-swift", &[]);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app = App::start_with_file_config_and_env(&app_file, scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    app.open_file(&lib);
+    app.open_file(&app_file);
+    lsp_log_with(&mut app, "App.swift", "stderr: doc ", 2);
+
+    // The person's save, once.
+    app.send_keys("x C-x C-s");
+    saved_saying(&mut app, "Wrote ");
+    lsp_log_with(&mut app, "App.swift", "/App.swift v2", 1);
+    let log = lsp_log_with(&mut app, "App.swift", "stderr: file 2 ", 1);
+    assert!(log.contains("/proj-swift/App.swift"), "{log}");
+
+    // Another program, under a buffer no window shows: each change once.
+    std::fs::write(&lib, "let b = 22\n").unwrap();
+    lsp_log_with(&mut app, "App.swift", "stderr: file 2 ", 2);
+    std::fs::remove_file(&lib).unwrap();
+    lsp_log_with(&mut app, "App.swift", "stderr: file 3 ", 1);
+    std::fs::write(&lib, "let b = 333\n").unwrap();
+    lsp_log_with(&mut app, "App.swift", "stderr: file 1 ", 1);
+
+    // The agent's save waits, and the watcher does not tell it either, over two of its looks.
+    let mut agent = super::agent::let_in(&mut app);
+    super::agent::insert(&mut agent, "y");
+    let saved = agent.run("save-buffer", None, "change").unwrap();
+    assert_eq!(saved["saved"], true, "{saved}");
+    assert_eq!(saved["waits"], "server waits for the person in App.swift");
+    std::thread::sleep(Duration::from_millis(2500));
+    let log = lsp_log(&mut app, "App.swift");
+    assert_eq!(log.matches("stderr: file ").count(), 4, "{log}");
+    app.send_keys("C-x C-s");
+    lsp_log_with(&mut app, "App.swift", "stderr: file 2 ", 3);
+
+    // A new file, made by its first save.
+    app.open_file(&root.join("New.swift"));
+    app.send_keys("z C-x C-s");
+    saved_saying(&mut app, "Wrote ");
+    let log = lsp_log_with(&mut app, "New.swift", "stderr: file 1 ", 2);
+    assert_eq!(log.matches("stderr: file ").count(), 6, "{log}");
+    assert!(log.contains("/proj-swift/New.swift"), "{log}");
+}
+
 /// ADR 0192, step 3: a zsh file visited first starts nothing; a `.sh` of the project then
 /// starts bash-language-server, which is told ShellCheck's and shfmt's absolute paths, as found
 /// on `PATH`, or `""` for one not installed, which `*LSP*` and `*Messages*` say once; the zsh

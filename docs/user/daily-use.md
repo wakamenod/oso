@@ -554,7 +554,9 @@ the package's own code, so trust only what you would build. It also takes the se
 project keeps for it in `.sourcekit-lsp/` and `.bsp/`, without asking again; to have it pass them
 over, set `bypassWorkspaceTrust = false` under `[lsp.servers.sourcekit-lsp.options]`. It reads no
 `.xcodeproj` or `.xcworkspace`: such a project needs a `buildServer.json`, as `xcode-build-server`
-writes, and oso says once a project that there is none.
+writes, and oso says once a project that there is none. oso tells it of each file you save, and of
+each open file that another program changes, so it builds that module again; errors in your other
+open files go at your next key there. After a new file made outside oso, use `M-x lsp-restart`.
 
 For a `.dart` file, the server is the `dart` of the first SDK found: the one `[flutter] sdk` names;
 the project's fvm one, by the link `.fvm/flutter_sdk` that `fvm use` makes, in the package's

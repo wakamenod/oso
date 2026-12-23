@@ -20,6 +20,7 @@ mod gate;
 pub(in crate::app) mod hover;
 mod places;
 mod rename;
+pub(in crate::app) mod watched;
 
 pub(crate) use rename::PlacedEdits;
 mod xrefs;

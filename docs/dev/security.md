@@ -627,6 +627,12 @@ features beyond the browser (T11).
   `XDG_CONFIG_HOME`. When the program found is the system's `/usr/bin/sourcekit-lsp` and the toolchain
   it would take is not there, by metadata alone, nothing starts, as it could open an installer. An
   Xcode project that nothing serves is told by names alone, from the file's directory up to the root.
+
+  It is also told of files changed on disk: those the person saves under its root, and those that
+  change under an open buffer, whoever wrote them, but for a name or a buffer that may hold secrets.
+  Only paths go, no contents. Told that `Package.swift` changed, it runs it again. So an agent's save
+  through the channel is not told until the person saves there (ADR 0118), while a change that a
+  program outside oso makes is told at once: that program could run the project's code itself.
 - `flutter daemon` ([ADR 0343](adr/0343-dart-and-flutter.md)) starts only at the person's command,
   for a trusted project, checked again just before, from the SDK found as Dart's server's is, by
   absolute path, and runs in the SDK's directory. One serves every trusted project with that SDK,

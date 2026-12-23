@@ -46,6 +46,8 @@ pub(super) struct Run {
     pub(super) encoding: crate::position::Encoding,
     /// How the server wants documents synced, once `initialize` said.
     pub(super) sync: protocol::Sync,
+    /// The files changed on disk while it initializes, told once it is ready (ADR 0346).
+    pub(super) changed: Vec<super::super::FileChange>,
     /// It resolves completions, as `initialize` said (step 9b).
     pub(super) resolves: bool,
     /// The items of the last completions it gave, as it gave them, for their resolve (9b).

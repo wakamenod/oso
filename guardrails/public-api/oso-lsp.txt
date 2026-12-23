@@ -105,6 +105,7 @@ pub const oso_lsp::limits::EDIT_EDITS_MAX: usize
 pub const oso_lsp::limits::EDIT_FILES_MAX: usize
 pub const oso_lsp::limits::EXIT_WAIT: core::time::Duration
 pub const oso_lsp::limits::EXTRA_EDIT_LINES_MAX: u32
+pub const oso_lsp::limits::FILE_CHANGES_MAX: usize
 pub const oso_lsp::limits::FLOOD_BYTES_MAX: usize
 pub const oso_lsp::limits::FLOOD_MESSAGES_MAX: usize
 pub const oso_lsp::limits::FLOOD_WINDOW: core::time::Duration
@@ -679,6 +680,19 @@ pub fn oso_lsp::server::Diagnosed::eq(&self, &oso_lsp::server::Diagnosed) -> boo
 impl core::fmt::Debug for oso_lsp::server::Diagnosed
 pub fn oso_lsp::server::Diagnosed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_lsp::server::Diagnosed
+pub enum oso_lsp::server::FileChangeKind
+pub oso_lsp::server::FileChangeKind::Changed
+pub oso_lsp::server::FileChangeKind::Created
+pub oso_lsp::server::FileChangeKind::Deleted
+impl core::clone::Clone for oso_lsp::server::FileChangeKind
+pub fn oso_lsp::server::FileChangeKind::clone(&self) -> oso_lsp::server::FileChangeKind
+impl core::cmp::Eq for oso_lsp::server::FileChangeKind
+impl core::cmp::PartialEq for oso_lsp::server::FileChangeKind
+pub fn oso_lsp::server::FileChangeKind::eq(&self, &oso_lsp::server::FileChangeKind) -> bool
+impl core::fmt::Debug for oso_lsp::server::FileChangeKind
+pub fn oso_lsp::server::FileChangeKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_lsp::server::FileChangeKind
+impl core::marker::StructuralPartialEq for oso_lsp::server::FileChangeKind
 pub enum oso_lsp::server::Prepared
 pub oso_lsp::server::Prepared::At
 pub oso_lsp::server::Prepared::At::end: usize
@@ -857,6 +871,17 @@ impl core::clone::Clone for oso_lsp::server::Document
 pub fn oso_lsp::server::Document::clone(&self) -> oso_lsp::server::Document
 impl core::fmt::Debug for oso_lsp::server::Document
 pub fn oso_lsp::server::Document::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_lsp::server::FileChange
+pub oso_lsp::server::FileChange::kind: oso_lsp::server::FileChangeKind
+pub oso_lsp::server::FileChange::path: std::path::PathBuf
+impl core::clone::Clone for oso_lsp::server::FileChange
+pub fn oso_lsp::server::FileChange::clone(&self) -> oso_lsp::server::FileChange
+impl core::cmp::Eq for oso_lsp::server::FileChange
+impl core::cmp::PartialEq for oso_lsp::server::FileChange
+pub fn oso_lsp::server::FileChange::eq(&self, &oso_lsp::server::FileChange) -> bool
+impl core::fmt::Debug for oso_lsp::server::FileChange
+pub fn oso_lsp::server::FileChange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_lsp::server::FileChange
 pub struct oso_lsp::server::Found
 pub oso_lsp::server::Found::args: alloc::vec::Vec<std::ffi::os_str::OsString>
 pub oso_lsp::server::Found::executable: oso_platform::process::Executable
@@ -925,6 +950,7 @@ pub fn oso_lsp::server::Server::ask(&self, oso_lsp::server::Ask)
 pub fn oso_lsp::server::Server::cancel(&self, u64, oso_lsp::server::AskKind)
 pub fn oso_lsp::server::Server::change(&self, oso_lsp::server::Change)
 pub fn oso_lsp::server::Server::close(&self, u64)
+pub fn oso_lsp::server::Server::files_changed(&self, alloc::vec::Vec<oso_lsp::server::FileChange>)
 pub fn oso_lsp::server::Server::open(&self, oso_lsp::server::Document)
 pub fn oso_lsp::server::Server::quit(&self)
 pub fn oso_lsp::server::Server::rename(&self, oso_lsp::server::Ask, alloc::boxed::Box<str>)

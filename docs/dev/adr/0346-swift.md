@@ -1,7 +1,7 @@
 # 0346. Swift
 
 - Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q10 below; amended by
-  0347 (`ty` is told of file changes too). Steps 1 to 3 built (2026-12-23).
+  0347 (`ty` is told of file changes too). Steps 1 to 4 built (2026-12-23).
 - Date: 2026-12-23
 
 ## Context
@@ -246,8 +246,9 @@ from Dart's steps.
 
 - **Order:** 2 and 3 side by side; 4 and 6 after 3; 5 and 7 after 2. Step 3's message names the
   command only once step 6 is in.
-- **Step 4 settles** what a change to `Package.swift` needs. Told of that file alone, with a module
-  added, the server had not taken it up 16 s later (*tried* once).
+- **Step 4 settled** what a change to `Package.swift` needs: to be told of that file alone, as its
+  "As built" says. An earlier try, in which the server had not taken up a new module 16 s later, was
+  not borne out.
 
 ## Questions, answered
 
@@ -375,3 +376,30 @@ gains `amended by 0346`.
   the package in the system's temporary directory, showed no diagnostics in about 50 seconds. The
   other five were elsewhere, and had SwiftPM's home redirected too, so what made the difference is not
   known.
+
+### Step 4: files changed on disk
+
+- **`oso-lsp` gains** `Server::files_changed`, with `FileChange` and `FileChangeKind`, and
+  `limits::FILE_CHANGES_MAX`: 256 files at once, the rest let go with a line in `*LSP*`. The session
+  thread sends `workspace/didChangeWatchedFiles` for those inside the root whose name may not hold
+  secrets. Changes that come while the server initializes are told once it is ready; with none
+  running nothing is kept, as the next run reads the files as they are. oso claims no file watching
+  in `initialize`: sourcekit-lsp takes the notification without.
+- **The entry's `watches`** says that a server is told; sourcekit-lsp's alone has it, until `ty`'s.
+- **A save** (`app/servers/watched.rs`) tells the servers whose root holds the file, whether or not
+  they follow its mode: as made, when the buffer had no file or was written to another, else as
+  changed.
+- **An agent's save waits for the person's next save there**, as `didSave` does
+  ([ADR 0118](0118-what-an-agents-open-or-save-starts.md)): the server may build and run the
+  project's code once told. It is the same start, so the modeline and the agent's reply say it.
+- **The watcher's looks** tell what changed under an open buffer since it was read or last told:
+  changed, gone, or there again; each once, and those of one look together. Edits not saved, or a
+  prompt that holds back the reload, do not hold this back. A buffer only the agent opened, or one
+  that may hold secrets, is not told of.
+- **A change another program makes under an open buffer waits for no one**, an agent's session
+  included: such a program could run the project's code itself.
+- **`Package.swift` needs nothing more** (*tried* with Xcode's server, four times side by side). A
+  module was added on disk and imported 6 s later. Told only that `Package.swift` changed, the server
+  began to build the module within a second and knew it at the import; the same when it was also told
+  of the module's new file, and when `Package.swift` was open. Told nothing, it still said
+  `No such module` 19 s after the change.

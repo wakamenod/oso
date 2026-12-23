@@ -76,6 +76,8 @@ pub struct Entry {
     /// Its program may be the system's shim of Xcode's, and it reads no Xcode project itself: a
     /// start judges the one and says the other (ADR 0346). Only a built-in entry has it.
     pub xcode: bool,
+    /// It is told of files changed on disk (ADR 0346). Only a built-in entry has it.
+    pub watches: bool,
 }
 
 impl Entry {
