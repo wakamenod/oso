@@ -1,0 +1,30 @@
+---
+source: crates/oso/src/sessions/stream/host/tests/written.rs
+expression: lines.said
+---
+== initialize
+{"request":{"subtype":"initialize"},"request_id":"oso-0","type":"control_request"}
+== message
+{"message":{"content":"Do it.","role":"user"},"type":"user"}
+== message, odd
+{"message":{"content":" \n a \"quote\" \\ and\na line\ttab \u001b[2J  é 日本   </script>\n ","role":"user"},"type":"user"}
+== message, empty
+{"message":{"content":"","role":"user"},"type":"user"}
+== interrupt
+{"request":{"subtype":"interrupt"},"request_id":"oso-1","type":"control_request"}
+== usage
+{"request":{"subtype":"get_usage"},"request_id":"oso-2","type":"control_request"}
+== usage report, breakdown true
+{"request":{"subtype":"get_usage"},"request_id":"oso-3","type":"control_request"}
+== usage report, breakdown false
+{"request":{"skip_behaviors":true,"subtype":"get_usage"},"request_id":"oso-4","type":"control_request"}
+== mode Default
+{"request":{"mode":"default","subtype":"set_permission_mode"},"request_id":"oso-5","type":"control_request"}
+== mode AcceptEdits
+{"request":{"mode":"acceptEdits","subtype":"set_permission_mode"},"request_id":"oso-6","type":"control_request"}
+== mode Plan
+{"request":{"mode":"plan","subtype":"set_permission_mode"},"request_id":"oso-7","type":"control_request"}
+== mode Auto
+{"request":{"mode":"auto","subtype":"set_permission_mode"},"request_id":"oso-8","type":"control_request"}
+== the largest id
+{"request":{"subtype":"interrupt"},"request_id":"oso-18446744073709551615","type":"control_request"}

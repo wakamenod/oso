@@ -18,6 +18,8 @@ use super::{ClaudeStart, Connected, Input, connect};
 use crate::sessions::driver::event::Event;
 use crate::sessions::stream::{Out, Stream};
 
+mod written;
+
 /// How long a test waits for a frame or an end.
 const PATIENCE: Duration = Duration::from_secs(10);
 /// `claude`'s id, as the host played here says.

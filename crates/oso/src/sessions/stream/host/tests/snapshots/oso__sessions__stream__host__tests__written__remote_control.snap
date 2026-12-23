@@ -1,0 +1,14 @@
+---
+source: crates/oso/src/sessions/stream/host/tests/written.rs
+expression: lines.said
+---
+== initialize
+{"request":{"subtype":"initialize"},"request_id":"oso-0","type":"control_request"}
+== on
+{"request":{"enabled":true,"subtype":"remote_control"},"request_id":"oso-7","type":"control_request"}
+== on, named
+{"request":{"enabled":true,"name":" \n a \"quote\" \\ and\na line\ttab \u001b[2J  é 日本   </script>\n ","subtype":"remote_control"},"request_id":"oso-8","type":"control_request"}
+== on, named, attached again and kept
+{"request":{"enabled":true,"keep_session_on_exit":true,"name":"fix-login","reattach_session_id":"cse_01AbCdEfGhIjKlMnOpQrStUv","subtype":"remote_control"},"request_id":"oso-9","type":"control_request"}
+== off
+{"request":{"enabled":false,"subtype":"remote_control"},"request_id":"oso-10","type":"control_request"}

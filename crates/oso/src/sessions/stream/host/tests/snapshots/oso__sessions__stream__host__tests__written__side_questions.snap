@@ -1,0 +1,16 @@
+---
+source: crates/oso/src/sessions/stream/host/tests/written.rs
+expression: lines.said
+---
+== initialize
+{"request":{"subtype":"initialize"},"request_id":"oso-0","type":"control_request"}
+== first
+{"request":{"question":"a \"quote\" \\ and\na line\ttab \u001b[2J  é 日本   </script>","subtype":"side_question"},"request_id":"oso-1","type":"control_request"}
+== with an exchange before it
+{"request":{"history":[{"question":"a \"quote\" \\ and\na line\ttab \u001b[2J  é 日本   </script>","response":" \n a \"quote\" \\ and\na line\ttab \u001b[2J  é 日本   </script>\n "}],"question":"And then?","subtype":"side_question"},"request_id":"oso-2","type":"control_request"}
+== after another model's answer
+{"request":{"history":[{"question":"a \"quote\" \\ and\na line\ttab \u001b[2J  é 日本   </script>","response":" \n a \"quote\" \\ and\na line\ttab \u001b[2J  é 日本   </script>\n "},{"fallback_notice":"answered by b","question":"And then?","response":"Nothing."}],"question":"Why?","subtype":"side_question"},"request_id":"oso-3","type":"control_request"}
+== cancelled
+{"request_id":"oso-3","type":"control_cancel_request"}
+== given up
+{"request_id":"oso-4","type":"control_cancel_request"}
