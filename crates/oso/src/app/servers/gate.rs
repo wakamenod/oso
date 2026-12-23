@@ -1,11 +1,13 @@
 //! What a language server starts with, and the gate its thread runs before each start (ADR
 //! 0138, Which servers; ADR 0192): the trust, the program, the programs it runs itself and the
-//! files it takes its flags from, or an Xcode project nothing serves (ADR 0346), with what each project has been told once.
+//! files it takes its flags from, or an Xcode project nothing serves (ADR 0346), with what each
+//! project has been told once, and a worktree's Python environment (ADR 0347).
 //!
 //! Must not depend on: the window system or the editor; the gate runs on the server's thread and
 //! looks at files only through `find` and `flutter::near`.
 
 use std::collections::HashSet;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -16,6 +18,9 @@ use crate::app::flutter;
 use crate::app::flutter::near::Near;
 use crate::config::LspEntry;
 use crate::git::TrustedRoot;
+
+/// The variable that names a Python environment.
+const VIRTUAL_ENV: &str = "VIRTUAL_ENV";
 
 /// What the server of `entry` for `root` starts with.
 pub(super) fn start_of(root: &std::path::Path, entry: &LspEntry, number: usize) -> Start {
@@ -49,6 +54,8 @@ pub(super) fn gate(
         xcode: entry.xcode,
     };
     let in_sdk = entry.in_sdk.clone();
+    // The person's own choice of it stands.
+    let main_venv = entry.main_venv && !entry.env.iter().any(|name| name == VIRTUAL_ENV);
     let near = near.clone();
     let root = root.to_owned();
     Box::new(move || {
@@ -86,9 +93,17 @@ pub(super) fn gate(
             missing.extend(find::unserved(&near.directory(&root), &root));
         }
         missing.retain(|line| said.first(&root, line));
+        let mut set: Vec<(String, OsString)> = Vec::new();
+        if main_venv
+            && let Some(venv) =
+                find::main_venv(&root, near.main_repository(&root).as_deref(), &mut notes)
+        {
+            set.push((VIRTUAL_ENV.into(), venv.into()));
+        }
         Ok(Found {
             executable,
             args,
+            set,
             notes,
             options,
             said: missing,

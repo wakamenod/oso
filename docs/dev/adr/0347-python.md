@@ -1,7 +1,7 @@
 # 0347. Python
 
 - Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q7 below. Steps 1
-  to 4 built (2026-12-23).
+  to 4 built (2026-12-23), and step 5 (2026-12-24).
 - Date: 2026-12-23
 
 ## Context
@@ -318,3 +318,31 @@ gains `amended by 0347`.
   inside its `{}`, which Python takes since 3.12, is taken for code.
 - **Checked against Python's own tokenizer** over the 2,058 files of Python 3.15's library read: of
   612,677 lines that start a statement, 6 would move, all in its tests of such f-strings.
+
+### Step 5: `ty`'s entry, and a worktree's environment
+
+- **The entry** is `ty server`, found in the three places above. It is told of files changed on disk.
+  From oso's environment it takes `XDG_CONFIG_HOME` too, where the person's own ty settings may be.
+- **A program inside the project** names its directory now (`InProject::dir`): `node_modules/.bin` for
+  TypeScript, `.venv/bin` for `ty`. The checks are the same.
+- **`oso-lsp`'s `server::Found` gains `set`** (public): variables the gate gives a run, over those of
+  oso's environment. The log names them and leaves out their values.
+- **The main repository's `.venv`** (`servers/find/venv.rs`) is given when nothing at all is at the
+  worktree's `.venv`; a link that leads nowhere counts as something. It is looked for again at each
+  start, with the projects trusted at the last start that was not after a crash, as for Dart's SDK.
+- **It must hold a `pyvenv.cfg` too** (*tried*): given a `.venv` without one, `ty` goes on, but tells
+  the person that it failed to load the project.
+- **`*LSP*` says** which environment was given, or why one that is there was not.
+- **`VIRTUAL_ENV` in the person's `[lsp.servers.ty] env`** is their choice: oso then sets none itself.
+- **A `command` of the person's** for `ty` replaces where it is looked for, and a worktree is still
+  given the environment.
+- **When the main repository's environment holds the project itself,** installed to be edited in
+  place, the worktree's own code still comes first (*tried*, with a `src` directory and without). A
+  second package of the repository, installed so, would be read from the main repository.
+- **`M-.` from a worktree into such a package** visits a file of the main repository, a project of its
+  own, so that project's server starts too, with its own `.venv/bin/ty` first.
+- **Tried in the app** with `ty` 1.5.0 on a small project written for it and a worktree of it: the type
+  error shows in both, and `M-.` goes into the environment's package. `uv` was not run, and looked at
+  once a run, `ty` had no child process and no socket.
+- **On Windows** no `.venv/bin/ty` runs and no environment is given, as no owner is read there
+  ([ADR 0138](0138-language-servers.md), Windows).

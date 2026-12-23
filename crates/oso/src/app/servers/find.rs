@@ -3,7 +3,7 @@
 //! file under the root picks, when it is there, and nothing else (ADR 0138, as amended 2026-12-22);
 //! else the programs inside the project the entry names, each judged by its metadata alone; then an
 //! absolute path as it is, or a name on `PATH` without the project; then Cargo's or Go's `bin`
-//! directory, found from oso's own environment and home, never from the project. A command whose
+//! directory, or `~/.local/bin`, found from oso's own environment and home, never from the project. A command whose
 //! package, as its metadata tells, holds the same file gives way to the program the file picks, on
 //! `PATH`. On Windows only an `.exe` starts. Then the programs the server runs itself, found on
 //! `PATH` the same way and named in its settings, and whether a file it takes its flags from is
@@ -24,8 +24,10 @@ use serde_json::{Map, Value};
 
 use crate::config::{AlsoIn, Helper, InProject, WhenThere};
 
+mod venv;
 mod xcode;
 
+pub(super) use venv::main_venv;
 pub(super) use xcode::unserved;
 
 /// What an entry says of where its program is.
@@ -132,9 +134,10 @@ fn picked(
     }
     fs::canonicalize(root)
         .map_err(|_| "the root cannot be read".to_owned())
-        .and_then(|root| judge(&root, file))
+        .and_then(|root| judge(&root, file, Kind::File))
         .map_err(|why| format!("{means}, and its {file} is not used: {why}"))?;
     let choice = InProject {
+        dir: "node_modules/.bin",
         program: there.program,
         args: there.args,
     };
@@ -156,6 +159,7 @@ fn also_in(name: &str, also: AlsoIn, root: &Path) -> Result<Executable, String> 
         AlsoIn::Nowhere => None,
         AlsoIn::CargoBin => cargo_bin(),
         AlsoIn::GoBin => go_bin(),
+        AlsoIn::LocalBin => local_bin(),
     };
     // Never the project's own, nor the current directory's, as `PATH` leaves them out: a
     // shell started there may set `GOBIN` or `CARGO_HOME` to one.
@@ -173,12 +177,11 @@ fn also_in(name: &str, also: AlsoIn, root: &Path) -> Result<Executable, String> 
     }
 }
 
-/// The program `choice` names in the project's `node_modules/.bin`, if it may run: the link is
-/// followed, and where it leads is a regular file under the root, owned by this user, that no one
+/// The program `choice` names in its directory of the project, if it may run: a link is followed, and where it leads is a regular file under the root, owned by this user, that no one
 /// else can change, nor any directory or link on the way. Never on Windows yet, where no owner or
 /// access list is read: npm's programs there are `.cmd` files anyway (ADR 0138, Windows).
 fn in_project(choice: &InProject, root: &Path) -> Result<Executable, String> {
-    let named = format!("node_modules/.bin/{}", choice.program);
+    let named = format!("{}/{}", choice.dir, choice.program);
     let not = |why: &str| format!("the project's {named} is not used: {why}");
     if cfg!(not(unix)) {
         return Err(not(
@@ -186,16 +189,24 @@ fn in_project(choice: &InProject, root: &Path) -> Result<Executable, String> {
         ));
     }
     let root = fs::canonicalize(root).map_err(|_| not("the root cannot be read"))?;
-    let target = judge(&root, &named).map_err(|why| not(&why))?;
+    let target = judge(&root, &named, Kind::File).map_err(|why| not(&why))?;
     let found = Executable::absolute(&target).map_err(|error| not(&error.to_string()))?;
     only_exe(&found).map_err(|why| not(&why))?;
     Ok(found)
 }
 
+/// What is looked for in a project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    File,
+    Directory,
+}
+
 /// Where `relative`, under the canonical `root`, leads, if it may be used: links followed, a
-/// regular file under the root, this user's, that no one else can change, nor any directory or
-/// link on the way to it (ADR 0108's check); what a check finds otherwise, for a person.
-fn judge(root: &Path, relative: &str) -> Result<PathBuf, String> {
+/// regular file or a directory, as `kind` says, under the root, this user's, that no one else can
+/// change, nor any directory or link on the way to it (ADR 0108's check); what a check finds
+/// otherwise, for a person.
+fn judge(root: &Path, relative: &str, kind: Kind) -> Result<PathBuf, String> {
     let path = root.join(relative);
     let target = fs::canonicalize(&path).map_err(|_| "it is not there".to_owned())?;
     if !target.starts_with(root) {
@@ -204,8 +215,14 @@ fn judge(root: &Path, relative: &str) -> Result<PathBuf, String> {
     // Through the links, so that each directory on the way is judged.
     let judged =
         oso_platform::privacy::who_can_change(&path).map_err(|_| "it cannot be read".to_owned())?;
-    if !judged.metadata.is_file() {
-        return Err("it is not a regular file".into());
+    match kind {
+        Kind::File if !judged.metadata.is_file() => {
+            return Err("it is not a regular file".into());
+        }
+        Kind::Directory if !judged.metadata.is_dir() => {
+            return Err("it is not a directory".into());
+        }
+        Kind::File | Kind::Directory => {}
     }
     if !oso_platform::privacy::is_this_users(&judged.metadata) {
         return Err("another user owns it".into());
@@ -225,6 +242,11 @@ fn cargo_bin() -> Option<PathBuf> {
         return Some(home.join("bin"));
     }
     oso_platform::privacy::home().map(|home| home.join(".cargo").join("bin"))
+}
+
+/// `~/.local/bin`, from oso's own home.
+fn local_bin() -> Option<PathBuf> {
+    oso_platform::privacy::home().map(|home| home.join(".local").join("bin"))
 }
 
 /// Go's `bin` directory: `$GOBIN`, else the first `$GOPATH` entry's `bin`, else `~/go/bin`,

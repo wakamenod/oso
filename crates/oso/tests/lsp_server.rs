@@ -119,6 +119,7 @@ fn open() -> Gate {
         Ok(Found {
             executable: fake(),
             args: vec!["script.json".into()],
+            set: Vec::new(),
             notes: Vec::new(),
             options: None,
             said: Vec::new(),
@@ -415,6 +416,7 @@ fn a_gate_s_settings_are_the_run_s_and_what_it_says_is_shown() {
             Ok(Found {
                 executable: fake(),
                 args: vec!["script.json".into()],
+                set: Vec::new(),
                 notes: vec!["a note".into()],
                 options: Some(json!({"answer": 7, "inner": {"x": "found"}})),
                 said: vec!["shellcheck is not installed: no lint".into()],
@@ -561,6 +563,7 @@ fn a_crash_ends_what_the_server_left_in_its_group() {
             Ok(Found {
                 executable: Executable::absolute("/bin/sh").unwrap(),
                 args: vec!["-c".into(), shell.clone().into()],
+                set: Vec::new(),
                 notes: Vec::new(),
                 options: None,
                 said: Vec::new(),
@@ -604,6 +607,37 @@ fn a_crash_ends_what_the_server_left_in_its_group() {
         );
         std::thread::sleep(Duration::from_millis(20));
     }
+    seen.server.shut_down();
+}
+
+/// The variables the gate gives a run stand over those of oso's environment (ADR 0347).
+#[cfg(unix)]
+#[test]
+fn a_run_has_the_variables_its_gate_gives() {
+    let shell = format!(
+        "echo \"given $VIRTUAL_ENV $HOME\" >&2; exec '{}' script.json",
+        env!("CARGO_BIN_EXE_fake-lsp-server"),
+    );
+    let mut seen = started(
+        "variables",
+        &script(json!([]), json!([])),
+        Box::new(move || {
+            Ok(Found {
+                executable: Executable::absolute("/bin/sh").unwrap(),
+                args: vec!["-c".into(), shell.clone().into()],
+                set: vec![
+                    ("VIRTUAL_ENV".into(), "/made/up/.venv".into()),
+                    ("HOME".into(), "/made/up".into()),
+                ],
+                notes: Vec::new(),
+                options: None,
+                said: Vec::new(),
+            })
+        }),
+    );
+    seen.until(LIMIT, |seen| {
+        seen.logged("stderr: given /made/up/.venv /made/up")
+    });
     seen.server.shut_down();
 }
 

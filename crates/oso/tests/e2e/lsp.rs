@@ -54,7 +54,7 @@ fn started(name: &str, rules: &Value) -> (Scratch, PathBuf, App) {
     (scratch, root, app)
 }
 
-fn modeline_has(app: &mut App, what: &str, part: &'static str) -> Value {
+pub(super) fn modeline_has(app: &mut App, what: &str, part: &'static str) -> Value {
     app.wait_for(what, move |state| {
         state["modeline"]
             .as_str()
@@ -95,7 +95,7 @@ fn lsp_log(app: &mut App, back: &str) -> String {
 /// The rows of `*LSP*` once `count` of them hold `part`, which must exist. The modeline's
 /// `lsp` reads the same while a server starts as when it is ready, so a flow waits on what it
 /// reads.
-fn lsp_log_with(app: &mut App, back: &str, part: &str, count: usize) -> String {
+pub(super) fn lsp_log_with(app: &mut App, back: &str, part: &str, count: usize) -> String {
     let started = Instant::now();
     loop {
         let log = lsp_log(app, back);

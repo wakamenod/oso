@@ -2458,3 +2458,16 @@ with `workspace/didChangeWatchedFiles` of each file the person saves under its r
 change the watcher sees under an open buffer. An agent's save holds this with its `didSave`. "oso
 claims no file watching" (The protocol) holds for every server: the notification goes without a claim,
 and rust-analyzer still watches files itself.
+
+## Python's server is `ty`, as amended
+
+Amended by [ADR 0347](0347-python.md) (the author, 2026-12-23), its step 5. The table (Which servers)
+gains a row:
+
+| Modes | Server | Found | Settings oso sends |
+|---|---|---|---|
+| Python | `ty server` | the project's `.venv/bin`, `PATH`, then `~/.local/bin` | none |
+
+"A server inside the project" holds for `.venv/bin/ty` as for `node_modules/.bin`. In a worktree with
+no `.venv`, `ty` is given its trusted main repository's, by `VIRTUAL_ENV`. `ty` is told of files
+changed on disk too.

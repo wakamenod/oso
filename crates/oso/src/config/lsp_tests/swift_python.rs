@@ -1,0 +1,78 @@
+//! Tests of Swift's and Python's servers in the built-in table, the two told of files changed on
+//! disk.
+//!
+//! Must not depend on: the file system, as the tests beside it.
+
+use super::*;
+
+/// ADR 0346, step 3: sourcekit-lsp with no flag, the toolchain's variables, and its own question
+/// of trust answered by a setting the person can change.
+#[test]
+fn sourcekit_lsp_takes_a_trusted_project_s_settings() {
+    let (lsp, said) = parsed("");
+    assert!(said.is_empty());
+    let swift = lsp.for_mode(Mode::Swift).unwrap();
+    assert_eq!(swift.name, "sourcekit-lsp");
+    assert_eq!(swift.command, ["sourcekit-lsp"], "no flag");
+    assert_eq!(
+        swift.env,
+        [
+            "DEVELOPER_DIR",
+            "SDKROOT",
+            "TOOLCHAINS",
+            "SOURCEKIT_TOOLCHAIN_PATH",
+            "XDG_CONFIG_HOME"
+        ]
+    );
+    assert_eq!(swift.options, Some(json!({"bypassWorkspaceTrust": true})));
+    assert!(swift.xcode && swift.watches);
+    let others = lsp.servers.iter().filter(|entry| entry.name != swift.name);
+    assert!(
+        others
+            .into_iter()
+            .all(|entry| !entry.xcode && entry.watches == (entry.name == "ty"))
+    );
+    let (lsp, said) = parsed("[lsp.servers.sourcekit-lsp.options]\nbypassWorkspaceTrust = false\n");
+    assert!(said.is_empty());
+    assert_eq!(
+        lsp.for_mode(Mode::Swift).unwrap().options,
+        Some(json!({"bypassWorkspaceTrust": false}))
+    );
+}
+
+/// ADR 0347, step 5: the project's `.venv/bin/ty`, then `PATH`'s, then `~/.local/bin`'s, with no
+/// settings, and never oso's own `VIRTUAL_ENV`; in a worktree the main repository's.
+#[test]
+fn ty_comes_from_the_project_s_environment_first() {
+    let (lsp, said) = parsed("");
+    assert!(said.is_empty());
+    let ty = lsp.for_mode(Mode::Python).unwrap();
+    assert_eq!(ty.name, "ty");
+    let own: Vec<_> = (ty.in_project.iter())
+        .map(|own| (own.dir, own.program, own.args))
+        .collect();
+    assert_eq!(own, [(".venv/bin", "ty", &["server"][..])]);
+    assert_eq!(ty.command, ["ty", "server"]);
+    assert_eq!(ty.also_in, super::super::lsp::AlsoIn::LocalBin);
+    assert_eq!(ty.env, ["XDG_CONFIG_HOME"], "not VIRTUAL_ENV");
+    assert_eq!((ty.section.as_deref(), &ty.options), (Some("ty"), &None));
+    assert!(ty.watches && ty.main_venv);
+    assert_eq!(lsp.servers.iter().filter(|e| e.main_venv).count(), 1);
+
+    // A command of the person's is run as it says, with a worktree's environment still.
+    let (lsp, said) = parsed("[lsp.servers.ty]\ncommand = [\"/opt/ty\", \"server\"]\n");
+    assert!(said.is_empty());
+    let ty = lsp.for_mode(Mode::Python).unwrap();
+    assert!(ty.in_project.is_empty() && ty.main_venv);
+    assert_eq!(ty.also_in, super::super::lsp::AlsoIn::Nowhere);
+
+    // Another server of the person's takes the mode.
+    let (lsp, said) = parsed(
+        "[lsp.servers.basedpyright]\nmodes = [\"python\"]\n\
+         command = [\"basedpyright-langserver\", \"--stdio\"]\n",
+    );
+    assert!(said.is_empty());
+    let other = lsp.for_mode(Mode::Python).unwrap();
+    assert_eq!(other.name, "basedpyright");
+    assert!(!other.main_venv);
+}

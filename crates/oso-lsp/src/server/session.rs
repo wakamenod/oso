@@ -8,6 +8,7 @@
 //! the events and the outbox cross to the UI.
 
 use std::collections::HashMap;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -218,7 +219,7 @@ impl Session {
         self.reporter.found(found.notes, found.said);
         // A gate that completes the settings does so at each start, so each run has its own.
         self.start.options = found.options.or(self.start.options.take());
-        let run = match self.spawn(&found.executable, &found.args) {
+        let run = match self.spawn(&found.executable, &found.args, &found.set) {
             Ok(run) => run,
             Err(error) => {
                 self.say(format!("could not start: {error}"));
@@ -270,9 +271,14 @@ impl Session {
     }
 
     /// Spawns the process and its pipe threads, and sends `initialize`.
-    fn spawn(&mut self, executable: &Executable, args: &[std::ffi::OsString]) -> io::Result<Run> {
+    fn spawn(
+        &mut self,
+        executable: &Executable,
+        args: &[OsString],
+        set: &[(String, OsString)],
+    ) -> io::Result<Run> {
         let start = &self.start;
-        let mut child = spawn_server(start, executable, args)?;
+        let mut child = spawn_server(start, executable, args, set)?;
         let pipes = match (child.stdin.take(), child.stdout.take(), child.stderr.take()) {
             (Some(stdin), Some(stdout), Some(stderr)) => (stdin, stdout, stderr),
             _ => {
@@ -501,13 +507,17 @@ impl Session {
 }
 
 /// Starts the server's process at `start`'s root, with its pipes and in a process group of its
-/// own, where Unix has one.
+/// own, where Unix has one, with the variables of `set` over those it inherits.
 fn spawn_server(
     start: &Start,
     executable: &Executable,
-    args: &[std::ffi::OsString],
+    args: &[OsString],
+    set: &[(String, OsString)],
 ) -> io::Result<process::Child> {
     let inherit: Vec<&str> = start.inherit.iter().map(String::as_str).collect();
+    let set: Vec<(&str, &OsStr)> = (set.iter())
+        .map(|(name, value)| (name.as_str(), value.as_os_str()))
+        .collect();
     process::spawn(&Spawn {
         executable,
         args,
@@ -519,7 +529,7 @@ fn spawn_server(
         stderr: Sink::Piped,
         own_process_group: cfg!(unix),
         own_session: false,
-        set: &[],
+        set: &set,
         terminal: None,
         pass_fd: None,
         args_logged: true,
