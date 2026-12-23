@@ -577,3 +577,6 @@ mod tests {
         assert_eq!(said, "denied");
     }
 }
+
+#[cfg(test)]
+mod written_tests;

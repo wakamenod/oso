@@ -107,25 +107,18 @@ pub fn answer(output: &[u8]) -> Result<Report, String> {
 mod tests {
     use super::{answer, input};
 
+    /// Byte for byte (ADR 0341, step 3).
     #[test]
     fn the_input_is_initialize_then_get_usage() {
-        let lines = String::from_utf8(input(false)).unwrap();
-        let lines: Vec<&str> = lines.lines().collect();
-        assert_eq!(lines.len(), 2);
-        assert!(lines[0].contains(r#""request_id":"oso-0""#), "{}", lines[0]);
-        assert!(
-            lines[0].contains(r#""subtype":"initialize""#),
-            "{}",
-            lines[0]
-        );
-        assert!(lines[1].contains(r#""request_id":"oso-1""#), "{}", lines[1]);
-        assert!(
-            lines[1].contains(r#""skip_behaviors":true"#),
-            "{}",
-            lines[1]
-        );
-        let asked = String::from_utf8(input(true)).unwrap();
-        assert!(!asked.contains("skip_behaviors"), "{asked}");
+        let initialize =
+            r#"{"request":{"subtype":"initialize"},"request_id":"oso-0","type":"control_request"}"#;
+        let short = r#"{"request":{"skip_behaviors":true,"subtype":"get_usage"},"request_id":"oso-1","type":"control_request"}"#;
+        let whole =
+            r#"{"request":{"subtype":"get_usage"},"request_id":"oso-1","type":"control_request"}"#;
+        for (breakdown, asked) in [(false, short), (true, whole)] {
+            let input = String::from_utf8(input(breakdown)).unwrap();
+            assert_eq!(input, format!("{initialize}\n{asked}\n"));
+        }
     }
 
     #[test]
