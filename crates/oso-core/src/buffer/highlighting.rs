@@ -539,13 +539,12 @@ impl Buffer {
         taken
     }
 
-    /// Whether the host generates this buffer's text and highlights: a review, or
-    /// `*Spaces*`, a directory's listing (ADR 0134), a git status (ADR 0127) or a native
-    /// session's conversation and what is docked under it but its composer (ADR 0165), or a
-    /// terminal's copy (ADR 0203), a web page's text, its links drawn (ADR 0206, B4c), or a
-    /// PDF's occur list, its matches drawn (ADR 0231, step 6c), or a space's pull requests (ADR
-    /// 0243), or a server's description (ADR 0138), which are internal; or a web page's buffer
-    /// (ADR 0206).
+    /// Whether the host generates this buffer's text and highlights: a review, or, of the internal
+    /// ones, `*Spaces*`, a directory's listing (ADR 0134), a git status (ADR 0127), a native
+    /// session's conversation and what is docked under it but its composer (ADR 0165), a
+    /// terminal's copy (ADR 0203), a web page's text (ADR 0206, B4c), a PDF's occur list (ADR
+    /// 0231, step 6c), a space's pull requests (ADR 0243), a Flutter app's log (ADR 0343) or a
+    /// server's description (ADR 0138); or a web page's buffer (ADR 0206).
     fn generated(&self) -> bool {
         if self.page || self.described {
             return true;
@@ -577,6 +576,7 @@ impl Buffer {
                     | Mode::PageText
                     | Mode::PdfOccur
                     | Mode::SpacePulls
+                    | Mode::FlutterLog
             ) && self.internal)
     }
 

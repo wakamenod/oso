@@ -1,7 +1,8 @@
 //! Flutter and Dart in the app (ADR 0343): which SDK a project's language server comes from
 //! (step 4), Flutter's tool started (`tool`), read (`pipes`) and its protocol (`wire`),
 //! `flutter daemon` (`daemon`, over `talk`), the devices chosen (`devices`) and what is kept for
-//! each package (`kept`, step 6), and an app run (`runs`, each on a thread of `run`, step 7).
+//! each package (`kept`, step 6), an app run (`runs`, each on a thread of `run`, step 7), and the
+//! places its log names (`places`).
 //! Tests come in a later step.
 //!
 //! Must not depend on: the window system or the drawing.
@@ -12,6 +13,7 @@ pub(super) mod find;
 mod kept;
 pub(super) mod near;
 mod pipes;
+mod places;
 mod run;
 mod runs;
 mod talk;
@@ -26,6 +28,7 @@ pub(super) struct Flutter {
     kept: kept::Kept,
     devices: devices::Devices,
     runs: runs::Runs,
+    looks: places::Looks,
 }
 
 /// What Flutter's threads did.
@@ -34,6 +37,7 @@ pub enum Done {
     Kept(kept::KeptEvent),
     Told(daemon::Told),
     Ran(runs::RunEvent),
+    Looked(places::Looked),
 }
 
 impl App {
@@ -43,6 +47,7 @@ impl App {
             Done::Kept(event) => self.kept_event(event),
             Done::Told(told) => self.flutter_told(told),
             Done::Ran(event) => self.flutter_ran(event),
+            Done::Looked(looked) => self.flutter_looked(looked),
         }
     }
 }

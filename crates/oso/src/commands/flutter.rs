@@ -1,13 +1,20 @@
 //! Flutter's commands (ADR 0343): running a package's app, ending it and showing its log,
-//! choosing the device it runs on, and forgetting what oso keeps for a package. They only ask:
+//! reloading its code, going by the places its log names, choosing the device it runs on, and
+//! forgetting what oso keeps for a package. They only ask, but for the moves in a log:
 //! the host finds the SDK, runs Flutter's tool and keeps the file on threads of its own.
 //!
 //! Must not depend on: processes, the file system or `bindings`; a command asks the host through
 //! the editor.
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{BufferId, Mode};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::FlutterRequest;
+use oso_core::rope::Rope;
+use oso_core::selection::SelectionSet;
+
+use places::Place;
+
+mod places;
 
 /// The list `flutter-use-device` completes over: the devices, then the emulators not running.
 pub const DEVICES_LIST: &str = "flutter-devices";
@@ -20,15 +27,61 @@ pub fn listed_in_given_order(list: &str) -> bool {
     list == DEVICES_LIST
 }
 
+/// Whether `M-x` lists the command `name` everywhere, though only an app's log binds it: a reload
+/// is for the project's other buffers too. To go once a menu's keys run them (step 7e).
+pub fn listed_everywhere(name: &str) -> bool {
+    matches!(name, "flutter-hot-reload" | "flutter-hot-restart")
+}
+
 /// Flutter's commands. Each needs the person: it starts Flutter's tool, or changes what the
 /// person keeps.
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "flutter-run",
-        doc: "Run the app of this buffer's Flutter package, the nearest directory with a `pubspec.yaml`.\n\nIt starts the Flutter SDK's own `flutter run`, in debug mode, on the device kept for the package, else on `[flutter] device`, else on the only one there is. With several, or when that device is not there, `flutter-select-device`'s prompt opens, and the app runs on what you choose.\n\nWhat the tool and the app write goes to `*flutter: PACKAGE*`, which `flutter-show-log` shows. One app runs for a project, and at most 4 in all. `flutter-quit` ends it, and so do killing its log and leaving oso. Only in a trusted project.",
+        doc: "Run the app of this buffer's Flutter package, the nearest directory with a `pubspec.yaml`.\n\nIt starts the Flutter SDK's own `flutter run`, in debug mode, on the device kept for the package, else on `[flutter] device`, else on the only one there is. With several, or when that device is not there, `flutter-select-device`'s prompt opens, and the app runs on what you choose.\n\nWhat the tool and the app write goes to `*flutter: PACKAGE*`, which `flutter-show-log` shows. One app runs for a project, and at most 4 in all. A run that fails, and the first error the app logs since its start or its last reload, show it. The headers of the project's Dart buffers say how the app does. `flutter-hot-reload` reloads its code, `flutter-quit` ends it, and so do killing its log and leaving oso. Only in a trusted project.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run,
+        state: None,
+    },
+    Command {
+        name: "flutter-hot-reload",
+        doc: "Reload the code of the Flutter app that runs for this buffer's project, or that writes in this log.\n\nThe app keeps its state. The echo area says how long it took, or why it failed, and a failure shows the log. It takes files as they are on disk: save first.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: hot_reload,
+        state: None,
+    },
+    Command {
+        name: "flutter-hot-restart",
+        doc: "Restart the Flutter app that runs for this buffer's project, or that writes in this log, with its code as it is on disk.\n\nThe app starts afresh, without its state, and is not built again.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: hot_restart,
+        state: None,
+    },
+    Command {
+        name: "flutter-visit-place",
+        doc: "Open the file that this line of a Flutter app's log names, at its line.\n\nIt takes the place at the cursor, else the line's first: `package:app/main.dart:34:12`, a `file:` one, or `lib/main.dart:34:12`. Only a file of the project or of the Flutter SDK opens. `xref-go-back` goes back to the log.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: visit_place,
+        state: None,
+    },
+    Command {
+        name: "flutter-next-place",
+        doc: "Go to the next line of this Flutter app's log that names a place in a file.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: next_place,
+        state: None,
+    },
+    Command {
+        name: "flutter-previous-place",
+        doc: "Go to the previous line of this Flutter app's log that names a place in a file.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: previous_place,
         state: None,
     },
     Command {
@@ -41,7 +94,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "flutter-show-log",
-        doc: "Show in another window what the last `flutter-run` of this buffer's project wrote.\n\nThe log keeps its last 8 MiB, never on disk. A debugger's address in it has no token. `q` there closes the window, and the app runs on.",
+        doc: "Show in another window what the last `flutter-run` of this buffer's project wrote.\n\nThe log keeps its last 8 MiB, never on disk. A debugger's address in it has no token. There `r` reloads the app and `R` restarts it, `n` and `p` go by the places that lines name, `RET` opens one, and `q` closes the window, and the app runs on.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: show_log,
@@ -87,6 +140,67 @@ fn quit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn show_log(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, |buffer| FlutterRequest::ShowLog { buffer })
+}
+
+fn hot_reload(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, |buffer| FlutterRequest::Reload {
+        buffer,
+        full: false,
+    })
+}
+
+fn hot_restart(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, |buffer| FlutterRequest::Reload { buffer, full: true })
+}
+
+/// The log in the selected window, its text and the cursor's offset.
+fn log(ctx: &Ctx<'_>) -> Result<(BufferId, Rope, usize), CommandError> {
+    let (window, buffer) = ctx.editor.current();
+    if buffer.mode() != Mode::FlutterLog {
+        return Err(CommandError::new("Not a Flutter app's log"));
+    }
+    let cursor = window.selections.primary().cursor;
+    Ok((window.buffer(), buffer.text().clone(), cursor))
+}
+
+fn visit_place(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    let (log, text, cursor) = log(ctx)?;
+    let place =
+        places::at(&text, cursor).ok_or(CommandError::new("This line names no place in a file"))?;
+    let Place {
+        name, line, column, ..
+    } = place;
+    ctx.editor.request_flutter(FlutterRequest::Visit {
+        log,
+        place: name,
+        line,
+        column,
+    });
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn next_place(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    go_by_places(ctx, true)
+}
+
+fn previous_place(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    go_by_places(ctx, false)
+}
+
+fn go_by_places(ctx: &mut Ctx<'_>, forward: bool) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    let (_, text, cursor) = log(ctx)?;
+    let (to, refused) = match places::next(&text, cursor, forward) {
+        places::Next::At(at) => (at, None),
+        places::Next::Far(at) => (at, Some("No place near: press again to look on")),
+        places::Next::None if forward => return Err(CommandError::new("No later place")),
+        places::Next::None => return Err(CommandError::new("No earlier place")),
+    };
+    ctx.editor.current_mut().0.selections = SelectionSet::new(to);
+    ctx.request_redraw();
+    refused.map_or(Ok(()), |why| Err(CommandError::new(why)))
 }
 
 /// Asks the host for what `request` makes of the selected window's buffer.

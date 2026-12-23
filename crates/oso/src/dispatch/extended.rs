@@ -9,7 +9,8 @@
 //! Emacs's `command-completion-default-include-p` does. The binding shown is the shortest
 //! in the layers active now that no higher layer shadows, and that no shorter part of it cuts
 //! short, as `where-is` finds it. A global binding the user's keys shadow binds nothing, so a
-//! command the user left without a key is listed with none (ADR 0108, ADR 0110).
+//! command the user left without a key is listed with none (ADR 0108, ADR 0110). A Flutter app's
+//! reload, which only its log binds, is listed everywhere (ADR 0343).
 //!
 //! [`Dispatcher::where_is`] names the key a message tells the person to press, the same way, and
 //! through the menus those layers open too (ADR 0143), which `M-x` lists as well.
@@ -75,7 +76,9 @@ impl Dispatcher {
         self.registry
             .iter()
             .filter(|(id, command)| {
-                let listed = shortest.contains_key(id) || !bound.contains(id);
+                let listed = shortest.contains_key(id)
+                    || !bound.contains(id)
+                    || crate::commands::flutter::listed_everywhere(command.name);
                 every || command.args != ArgSpec::Key && listed
             })
             .filter(|(_, command)| self.lists(command.name) && !hidden.contains(&command.name))
@@ -470,6 +473,11 @@ mod tests {
         ] {
             assert!(find(name).is_none(), "{name}");
         }
+        // An app is reloaded from any buffer, though its log alone has the key (ADR 0343).
+        for name in ["flutter-hot-reload", "flutter-hot-restart"] {
+            assert_eq!(find(name).map(Candidate::binding), Some(""), "{name}");
+        }
+        assert!(find("flutter-next-place").is_none());
     }
 
     #[test]
@@ -501,8 +509,10 @@ mod tests {
                 .map(|(_, id)| id),
         );
         for (id, command) in dispatcher.registry.iter() {
-            let runs =
-                command.args != ArgSpec::Key && (global.contains(&id) || !elsewhere.contains(&id));
+            let runs = command.args != ArgSpec::Key
+                && (global.contains(&id)
+                    || !elsewhere.contains(&id)
+                    || crate::commands::flutter::listed_everywhere(command.name));
             assert_eq!(listed.contains(command.name), runs, "{}", command.name);
         }
     }

@@ -57,6 +57,17 @@ fn with_none_wanted_only_a_lone_device_runs_once_all_are_told() {
 }
 
 #[test]
+fn a_reload_says_how_long_it_took_or_why_it_failed() {
+    let said =
+        |full, result, millis| said_of_reload("app", full, &result, Duration::from_millis(millis));
+    assert_eq!(said(false, Ok(()), 340), "Reloaded app in 340 ms");
+    assert_eq!(said(true, Ok(()), 1240), "Restarted app in 1.2 s");
+    let why = Err("no".to_owned());
+    assert_eq!(said(false, why.clone(), 1), "app: reload failed: no");
+    assert_eq!(said(true, why, 1), "app: restart failed: no");
+}
+
+#[test]
 fn an_end_says_how() {
     let said = |ended| said_at_end("app", &ended);
     assert_eq!(said(Ended::Stopped), "app stopped");

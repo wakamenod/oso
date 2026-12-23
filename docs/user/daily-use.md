@@ -575,7 +575,16 @@ when that one is not there, it asks for the device and runs on what you choose. 
 you trust.
 
 - What the tool and the app write goes to `*flutter: PACKAGE*`, its last 8 MiB, never on disk. `M-x
-  flutter-show-log` shows it in another window, and `q` there closes the window, not the app.
+  flutter-show-log` shows it in another window. It also shows by itself, without taking the cursor,
+  when the app does not start or fails, when a reload fails, and at the app's first error since its
+  start or the last reload. Errors are in the error colour.
+- In the log, `r` reloads the app and `R` restarts it; `n` and `p` go by the lines that name a place
+  such as `package:app/main.dart:34:12`, `RET` opens it, if it is in the project or the Flutter SDK, and
+  `M-,` comes back; `q` closes the window, not the app.
+- `M-x flutter-hot-reload` and `M-x flutter-hot-restart` do so from the project's other buffers. They
+  take the files on disk, so save first. The echo area says how long it took.
+- The headers of the project's Dart files say how the app does: `flutter: building`, `flutter: iPhone
+  16`, `flutter: reload failed`.
 - `M-x flutter-quit` ends the app: it is asked to stop, and what still runs 5 seconds later is ended.
   A build under way is ended at once.
 - One app runs for a project, or a worktree, and at most 4 in all. `C-x k` on its log asks before it

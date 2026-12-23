@@ -11,11 +11,14 @@
 //!   yet has its input closed and `SIGTERM` at once. The signals go to its whole group, unlike the
 //!   daemon's: what it started builds the app, or is the app. A group is signalled only while
 //!   the tool that leads it is not waited for.
+//! - **A reload or a restart** is `app.restart`, one at a time: its answer is told once the text
+//!   before it is.
 //! - Once the tool has ended, what it left behind is read for [`LEFT`], then left running.
 //! - Pieces wait unread while the UI thread is behind, so the tool waits on its pipe.
 //! - Nothing it writes reaches oso's log, nor do its arguments.
 
 mod heard;
+mod piece;
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -29,13 +32,14 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use oso_platform::process::{Child, Signal};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::daemon::Project;
 use super::pipes::Stream;
 use super::tool;
 use super::wire::{self, Lines};
 use heard::{Ear, Heard};
+pub(super) use piece::Piece;
 
 /// How often the text waiting goes on, and a run that is stopping is looked at.
 const TICK: Duration = Duration::from_millis(30);
@@ -76,10 +80,19 @@ pub(super) struct Start {
 /// What a run's thread tells the UI thread.
 #[derive(Debug)]
 pub(crate) enum Ran {
+    /// The SDK it is started from.
+    From(PathBuf),
     /// The app runs.
     Started,
     /// Whole lines for its log.
-    Text(String),
+    Text(Piece),
+    /// The reload asked for last, or with `full` the restart, is done, or why not; `took` is how
+    /// long it took.
+    Reloaded {
+        full: bool,
+        result: Result<(), String>,
+        took: Duration,
+    },
     Ended(Ended),
 }
 
@@ -98,6 +111,10 @@ pub(crate) enum Ended {
 
 enum Input {
     Stop,
+    /// Reload the app, or restart it.
+    Reload {
+        full: bool,
+    },
     /// oso exits: the app is asked to stop, and the tool's input closes.
     Leave,
     Out(Vec<u8>),
@@ -147,6 +164,12 @@ impl Handle {
     /// Ends the run, by the rule of the module; asking again changes nothing.
     pub(super) fn stop(&self) {
         let _ = self.input.send(Input::Stop);
+    }
+
+    /// Has the app's code reloaded, or with `full` the app restarted: [`Ran::Reloaded`] tells how
+    /// it went, unless the run ends first.
+    pub(super) fn reload(&self, full: bool) {
+        let _ = self.input.send(Input::Reload { full });
     }
 
     /// The UI thread took a piece of text.
@@ -204,6 +227,13 @@ pub(super) fn start(
     Ok(Handle { input, shared })
 }
 
+/// A reload or a restart not answered yet, by its request's number.
+struct Reloading {
+    id: u64,
+    full: bool,
+    asked: Instant,
+}
+
 /// A run asked to end.
 struct Stopping {
     /// When the next signal is due.
@@ -224,11 +254,15 @@ struct Runner<'a> {
     /// The pieces not read yet, each of the stream of this number.
     pieces: VecDeque<(usize, Vec<u8>)>,
     /// Text not handed on yet.
-    text: String,
+    text: Piece,
     sent: Instant,
-    /// The app's id, and whether it runs.
+    /// The app's id, whether its code can be reloaded, and whether it runs.
     app: Option<String>,
+    reloads: bool,
     started: bool,
+    /// How many requests were made.
+    requests: u64,
+    reloading: Option<Reloading>,
     stopping: Option<Stopping>,
 }
 
@@ -243,6 +277,7 @@ impl<'a> Runner<'a> {
         let ear = Ear::new()?;
         let project = &start.project;
         let found = project.flutter()?;
+        tell(Ran::From(found.sdk.clone()));
         let args = [
             "--suppress-analytics",
             "--no-version-check",
@@ -282,10 +317,13 @@ impl<'a> Runner<'a> {
                             ear,
                             open: 2,
                             pieces: VecDeque::new(),
-                            text: String::new(),
+                            text: Piece::default(),
                             sent: Instant::now(),
                             app: None,
+                            reloads: false,
                             started: false,
+                            requests: 0,
+                            reloading: None,
                             stopping: None,
                         })
                     }
@@ -332,7 +370,7 @@ impl<'a> Runner<'a> {
         let soon = ended
             || self.stopping.is_some()
             || self.open == 0
-            || !self.text.is_empty()
+            || !self.text.text.is_empty()
             || !self.pieces.is_empty();
         if soon { TICK } else { LOOK }
     }
@@ -345,6 +383,7 @@ impl<'a> Runner<'a> {
     fn take(&mut self, input: Input) {
         match input {
             Input::Stop => self.stop(),
+            Input::Reload { full } => self.reload(full),
             Input::Leave => {
                 self.ask_to_stop();
                 self.stdin = None;
@@ -357,12 +396,43 @@ impl<'a> Runner<'a> {
 
     /// Asks the app to stop, if it runs and the tool takes it; whether it was asked.
     fn ask_to_stop(&mut self) -> bool {
-        let (true, Some(app), Some(stdin)) = (self.started, &self.app, &mut self.stdin) else {
-            return false;
+        let app = self.app.clone();
+        self.started && self.ask("app.stop", json!({ "appId": app })).is_some()
+    }
+
+    /// Asks the tool to do `method`; the request's number, if it takes it.
+    fn ask(&mut self, method: &str, params: Value) -> Option<u64> {
+        self.requests += 1;
+        let line = wire::request(self.requests, method, Some(params));
+        let taken = self.stdin.as_mut()?.write_all(&line).is_ok();
+        taken.then_some(self.requests)
+    }
+
+    fn reload(&mut self, full: bool) {
+        if self.stopping.is_some() || self.reloading.is_some() {
+            return;
+        }
+        let asked = Instant::now();
+        let params = json!({
+            "appId": self.app, "fullRestart": full, "pause": false, "reason": "manual",
+        });
+        let refused = if !self.started {
+            "it does not run yet"
+        } else if !self.reloads {
+            "this device takes no new code"
+        } else if let Some(id) = self.ask("app.restart", params) {
+            self.reloading = Some(Reloading { id, full, asked });
+            return;
+        } else {
+            "Flutter's tool takes no more requests"
         };
-        // The one request of a run, so its number is told from no other.
-        let line = wire::request(1, "app.stop", Some(json!({ "appId": app })));
-        stdin.write_all(&line).is_ok()
+        self.reloaded(full, Err(refused.to_owned()), Duration::ZERO);
+    }
+
+    fn reloaded(&mut self, full: bool, result: Result<(), String>, took: Duration) {
+        // What the tool said on the way goes first.
+        self.hand_on(true);
+        (self.tell)(Ran::Reloaded { full, result, took });
     }
 
     fn stop(&mut self) {
@@ -408,7 +478,7 @@ impl<'a> Runner<'a> {
 
     /// Reads the pieces there are, as long as the UI thread takes what they say.
     fn read_pieces(&mut self) {
-        while self.text.len() < MAX_PIECE
+        while self.text.text.len() < MAX_PIECE
             && !self.behind()
             && let Some((of, piece)) = self.pieces.pop_front()
         {
@@ -424,35 +494,41 @@ impl<'a> Runner<'a> {
             self.heard(heard);
         }
         for _ in 0..self.lines[of].take_dropped() {
-            self.text
-                .push_str("(oso left out a line longer than 4 MiB)\n");
+            self.text.push("(oso left out a line longer than 4 MiB)\n");
         }
     }
 
     fn heard(&mut self, heard: Heard) {
         match heard {
             Heard::Nothing => {}
-            Heard::Begun(app) => self.app = Some(app),
+            Heard::Begun { app, reloads } => (self.app, self.reloads) = (Some(app), reloads),
             Heard::Started => {
                 if !std::mem::replace(&mut self.started, true) {
                     (self.tell)(Ran::Started);
                 }
             }
-            Heard::Text(text) => self.text.push_str(&text),
+            Heard::Text(text) => self.text.push(&text),
+            Heard::Error(text) => self.text.push_error(&text),
+            Heard::Answer { id, result } => {
+                if let Some(done) = self.reloading.take_if(|reloading| reloading.id == id) {
+                    self.reloaded(done.full, result, done.asked.elapsed());
+                } else if let Err(why) = result {
+                    self.text.push_error(&format!("{why}\n"));
+                }
+            }
         }
     }
 
     /// Hands on the text there is, a piece at a time: with `all` whatever waits, else as the UI
     /// thread takes it.
     fn hand_on(&mut self, all: bool) {
-        if !all && self.sent.elapsed() < TICK && self.text.len() < MAX_PIECE {
+        if !all && self.sent.elapsed() < TICK && self.text.text.len() < MAX_PIECE {
             return;
         }
-        while !self.text.is_empty() && (all || !self.behind()) {
-            let at = self.text.floor_char_boundary(MAX_PIECE);
-            let rest = self.text.split_off(at.min(self.text.len()));
+        while !self.text.text.is_empty() && (all || !self.behind()) {
+            let piece = self.text.take(MAX_PIECE);
             self.shared.in_flight.fetch_add(1, Ordering::SeqCst);
-            (self.tell)(Ran::Text(std::mem::replace(&mut self.text, rest)));
+            (self.tell)(Ran::Text(piece));
             self.sent = Instant::now();
         }
     }

@@ -213,7 +213,7 @@ fn an_app_runs_on_the_device_chosen_writes_its_log_and_ends_when_asked() {
     app.send_keys(&format!("M-x {} RET", typing("flutter-run")));
     echo_is(
         &mut app,
-        "app runs on macOS already: M-x flutter-quit ends it",
+        "app runs on macOS already: M-x flutter-hot-reload or flutter-quit",
     );
     assert_eq!(flow.asked().matches("run macos").count(), 1);
 
@@ -246,6 +246,64 @@ fn an_app_runs_on_the_device_chosen_writes_its_log_and_ends_when_asked() {
     // The device is kept, so the next run asks nothing.
     app.send_keys(&format!("M-x {} RET", typing("flutter-run")));
     echo_is(&mut app, "app runs on macOS");
+    quit(app);
+    wait_until_the_app_is_gone(&flow);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_reload_that_fails_shows_the_log_whose_places_open_and_a_later_one_works() {
+    let flow = Flow::new("flutter-reload");
+    let package = flow
+        .file
+        .parent()
+        .and_then(Path::parent)
+        .expect("a package");
+    fs::write(package.join("lib/main.dart"), "one\ntwo words\n").expect("the file");
+    fs::create_dir(package.join(".dart_tool")).expect("the directory");
+    let packages = json!({"configVersion": 2, "packages": [
+        {"name": "app", "rootUri": "../", "packageUri": "lib/"},
+    ]});
+    let config = package.join(".dart_tool/package_config.json");
+    fs::write(config, packages.to_string()).expect("the configuration");
+    let mut app = flow.start();
+    run_on_macos(&mut app);
+
+    app.send_keys(&format!("M-x {} RET", typing("flutter-hot-reload")));
+    app.wait_for("the reload to be done", |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.starts_with("Reloaded app in "))
+    });
+    assert_eq!(windows(&app.state()), 1, "nothing failed");
+
+    fs::write(package.join("broken"), "").expect("the mark");
+    app.send_keys(&format!("M-x {} RET", typing("flutter-hot-restart")));
+    echo_is(&mut app, "app: restart failed: made-up refusal");
+    let state = app.wait_for("the log shown", |state| windows(state) == 2);
+    assert_eq!(state["buffer"]["name"], "notes.txt", "and not selected");
+
+    // The place opens in the log's window, and `M-,` goes back.
+    app.send_keys("C-x o");
+    app.wait_for("the log selected", |state| {
+        state["buffer"]["name"] == "*flutter: app*"
+    });
+    app.send_keys("M-< n RET");
+    let state = app.wait_for("the file at its place", |state| {
+        state["buffer"]["name"] == "main.dart" && state["cursor"]["row"] == 1
+    });
+    assert_eq!(state["cursor"]["column"], 2, "{}", state["cursor"]);
+    let line = state["modeline"].as_str().expect("a modeline");
+    assert!(line.contains("flutter: reload failed"), "{line}");
+    app.send_keys("M-,");
+    app.wait_for("the log again", |state| {
+        state["buffer"]["name"] == "*flutter: app*"
+    });
+
+    fs::remove_file(package.join("broken")).expect("the mark");
+    app.send_keys("r");
+    app.wait_for("the reload from the log", |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.starts_with("Reloaded app in "))
+    });
+    assert_eq!(flow.asked().matches("app.restart").count(), 3);
     quit(app);
     wait_until_the_app_is_gone(&flow);
 }

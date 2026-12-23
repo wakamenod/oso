@@ -702,3 +702,17 @@ and errors (7c), arguments and what agents read (7d), the menu and `pub get` (7e
     message oso does not know is passed over. Until 7d the log is withheld from agents, whatever
     the run was given.
   - **Not tried with a real SDK yet:** that waits for the author.
+- **7c:** `flutter-hot-reload`, `flutter-hot-restart` and, in the log, `flutter-visit-place`,
+  `flutter-next-place` and `flutter-previous-place`; `FlutterState` (public).
+  - **One reload at a time,** and none before `app.started`, while the app stops, or when `app.start`
+    says that the device takes none. The answer is told after the text that came before it.
+    `M-x` lists both commands everywhere, though until 7e only the log binds them.
+  - **An error** is what the tool marks as one, and an app's line with `EXCEPTION CAUGHT BY` or
+    `Unhandled Exception:`, as a device's own log comes with no mark. The tool's error stream is
+    drawn plain: it holds warnings too.
+  - **The header** also says `flutter: stopping`. `reload failed` stays until a reload or a restart is
+    done. Agents are not told of any of it.
+  - **A place** is `package:`, `file:` or a path from the package's directory, as compilers write
+    it. It opens in the log's window, with `M-,` back to the log, and only a file under the
+    project's root or the run's SDK: one in the package cache does not open.
+  - **`n` and `p`** look at most 1 MiB of lines through for one press, then say so.

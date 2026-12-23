@@ -82,6 +82,8 @@ pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
         span(errors.0, errors.1),
         span(warnings.0, warnings.1),
         span(information.0, information.1),
+        // How the project's Flutter app does (ADR 0343).
+        span(&status.flutter[..], flutter_face(status)),
         // Dim too: what an agent's open or save left for the person (ADR 0118).
         span(&status.waits[..], Face::Prompt),
         before,
@@ -98,8 +100,18 @@ pub(super) fn modeline_spans(status: &Status) -> [Span<'_>; MODELINE_SPANS] {
     ]
 }
 
+/// The face of how a project's Flutter app does: dim, and a warning once a reload failed
+/// (ADR 0343).
+pub(super) fn flutter_face(status: &Status) -> Face {
+    if status.flutter_failed {
+        Face::Warning
+    } else {
+        Face::Prompt
+    }
+}
+
 /// How many spans a modeline is drawn in.
-pub(super) const MODELINE_SPANS: usize = 23;
+pub(super) const MODELINE_SPANS: usize = 24;
 
 /// The spans of [`modeline_spans`] that begin with a sessions' mark, `⚠` or `●`, or a blank
 /// while the marks blink off: each its row and its index.

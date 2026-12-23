@@ -2373,6 +2373,9 @@ pub oso_core::editor::FlutterRequest::Forget::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::FlutterRequest::ForgetAll
 pub oso_core::editor::FlutterRequest::Quit
 pub oso_core::editor::FlutterRequest::Quit::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::FlutterRequest::Reload
+pub oso_core::editor::FlutterRequest::Reload::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::FlutterRequest::Reload::full: bool
 pub oso_core::editor::FlutterRequest::Run
 pub oso_core::editor::FlutterRequest::Run::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::FlutterRequest::SelectDevice
@@ -2381,6 +2384,11 @@ pub oso_core::editor::FlutterRequest::ShowLog
 pub oso_core::editor::FlutterRequest::ShowLog::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::FlutterRequest::UseDevice
 pub oso_core::editor::FlutterRequest::UseDevice::answer: alloc::string::String
+pub oso_core::editor::FlutterRequest::Visit
+pub oso_core::editor::FlutterRequest::Visit::column: usize
+pub oso_core::editor::FlutterRequest::Visit::line: usize
+pub oso_core::editor::FlutterRequest::Visit::log: oso_core::buffer::BufferId
+pub oso_core::editor::FlutterRequest::Visit::place: alloc::string::String
 impl core::clone::Clone for oso_core::editor::FlutterRequest
 pub fn oso_core::editor::FlutterRequest::clone(&self) -> oso_core::editor::FlutterRequest
 impl core::cmp::Eq for oso_core::editor::FlutterRequest
@@ -2389,6 +2397,19 @@ pub fn oso_core::editor::FlutterRequest::eq(&self, &oso_core::editor::FlutterReq
 impl core::fmt::Debug for oso_core::editor::FlutterRequest
 pub fn oso_core::editor::FlutterRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::FlutterRequest
+pub enum oso_core::editor::FlutterState
+pub oso_core::editor::FlutterState::Building
+pub oso_core::editor::FlutterState::ReloadFailed
+pub oso_core::editor::FlutterState::Runs(alloc::string::String)
+pub oso_core::editor::FlutterState::Stopping
+impl core::clone::Clone for oso_core::editor::FlutterState
+pub fn oso_core::editor::FlutterState::clone(&self) -> oso_core::editor::FlutterState
+impl core::cmp::Eq for oso_core::editor::FlutterState
+impl core::cmp::PartialEq for oso_core::editor::FlutterState
+pub fn oso_core::editor::FlutterState::eq(&self, &oso_core::editor::FlutterState) -> bool
+impl core::fmt::Debug for oso_core::editor::FlutterState
+pub fn oso_core::editor::FlutterState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::FlutterState
 pub enum oso_core::editor::GitRequest
 pub oso_core::editor::GitRequest::Abort
 pub oso_core::editor::GitRequest::Abort::buffer: oso_core::buffer::BufferId
@@ -4601,10 +4622,11 @@ pub fn oso_core::editor::Editor::buffers_by_recency(&self) -> alloc::vec::Vec<os
 pub fn oso_core::editor::Editor::restore_buffer_order(&mut self, &[oso_core::buffer::BufferId])
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_flutter_log(&mut self, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
-pub fn oso_core::editor::Editor::append_flutter_log(&mut self, oso_core::buffer::BufferId, &str)
+pub fn oso_core::editor::Editor::append_flutter_log(&mut self, oso_core::buffer::BufferId, &str, &[core::ops::range::Range<usize>])
 pub fn oso_core::editor::Editor::flutter_runs(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
 pub fn oso_core::editor::Editor::request_flutter(&mut self, oso_core::editor::FlutterRequest)
 pub fn oso_core::editor::Editor::set_flutter_running(&mut self, oso_core::buffer::BufferId, bool)
+pub fn oso_core::editor::Editor::set_flutter_state(&mut self, &std::path::Path, core::option::Option<oso_core::editor::FlutterState>)
 pub fn oso_core::editor::Editor::take_flutter_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::FlutterRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_git_blame(&mut self, oso_core::project::ProjectId, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
@@ -6355,6 +6377,8 @@ pub oso_core::editor::Status::counts: oso_core::diagnostic::Counts
 pub oso_core::editor::Status::dictation: &'static str
 pub oso_core::editor::Status::echo: alloc::string::String
 pub oso_core::editor::Status::echo_error: bool
+pub oso_core::editor::Status::flutter: alloc::string::String
+pub oso_core::editor::Status::flutter_failed: bool
 pub oso_core::editor::Status::lsp: alloc::string::String
 pub oso_core::editor::Status::lsp_counts: alloc::string::String
 pub oso_core::editor::Status::lsp_face: oso_core::editor::ServerFace
