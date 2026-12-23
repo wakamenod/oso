@@ -2,7 +2,10 @@
 //!
 //! Must not depend on: the daemon, a run's thread or the window.
 
+use super::start::{Settled, Wanted, settle};
 use super::*;
+use crate::app::flutter::kept::Chosen;
+use crate::app::flutter::wire::Device;
 
 fn device(id: &str, name: &str) -> Device {
     Device {

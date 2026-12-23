@@ -39,6 +39,19 @@ impl Editor {
         }
     }
 
+    /// [`Editor::fill_prompt`] with a text that holds a secret yanked before: the prompt's buffer
+    /// may hold secrets from then on, as if it were yanked there again.
+    pub fn fill_prompt_with_secret(&mut self, prompt: PromptId, text: impl Into<String>) {
+        self.fill_prompt(prompt, text);
+        let buffer = (self.prompts.last()).filter(|open| open.id == prompt);
+        if let Some(buffer) = buffer
+            .map(|open| open.buffer)
+            .and_then(|id| self.buffer_mut(id))
+        {
+            buffer.treat_as_secret();
+        }
+    }
+
     /// Says `text` as what an empty answer of the open prompt `prompt` stands for, shown dim
     /// while the answer is empty; `RET` gives the empty answer still, for its command to take
     /// its default, and `M-n` walks the history. Nothing changes for a prompt not open, or one

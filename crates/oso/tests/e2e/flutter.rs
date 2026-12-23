@@ -1,7 +1,8 @@
 //! Flutter in the running app (ADR 0343, steps 6 and 7): the device chosen from what `flutter
 //! daemon` tells is kept over a restart, an emulator chosen is started and becomes the device,
 //! and `flutter-forget` empties what is kept; an app runs on the device chosen, writes in its
-//! log, and ends when asked and with oso. `flutter` is the dev-only `fake-flutter`, in a made-up
+//! log, and ends when asked and with oso; the arguments given it are kept, and agents read its log
+//! unless they may hold a secret. `flutter` is the dev-only `fake-flutter`, in a made-up
 //! SDK that the project's `.fvm` link leads to, with a home and a version manager's directory of
 //! the flow's own: no real SDK, device or emulator is reached.
 //!
@@ -14,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use super::agent::let_in;
 use super::config::set_mode;
 use super::harness::{App, Scratch};
 use super::starts::{project, record_line};
@@ -183,7 +185,8 @@ fn running(sdk: &Path, last: &str) -> Option<String> {
 /// Waits until the app the flow runs on macOS has gone.
 fn wait_until_the_app_is_gone(flow: &Flow) {
     let started = Instant::now();
-    while running(&flow.sdk, "macos").is_some() {
+    // With the arguments it was given.
+    while running(&flow.sdk, "-d macos.*").is_some() {
         assert!(started.elapsed() < Duration::from_secs(10), "it goes on");
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -306,6 +309,84 @@ fn a_reload_that_fails_shows_the_log_whose_places_open_and_a_later_one_works() {
     assert_eq!(flow.asked().matches("app.restart").count(), 3);
     quit(app);
     wait_until_the_app_is_gone(&flow);
+}
+
+/// Asks to run the app with arguments, and gives the state once their prompt is open.
+fn arguments(app: &mut App) -> Value {
+    app.send_keys(&format!("C-u M-x {} RET", typing("flutter-run")));
+    app.wait_for("the arguments' prompt", |state| {
+        label(state) == "Arguments of flutter run: "
+    })
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn arguments_are_kept_and_agents_read_the_log_unless_they_may_hold_a_secret() {
+    let flow = Flow::new("flutter-arguments");
+    let kept = || fs::read_to_string(flow.scratch.path().join("state/flutter/projects"));
+    let mut app = flow.start();
+    assert_eq!(arguments(&mut app)["prompts"][0]["text"], "");
+    // A line not taken comes back, to be put right.
+    app.send_keys(&format!("{} SPC x RET", typing("-d")));
+    let state = app.wait_for("the refusal in the prompt", |state| {
+        (state["prompts"][0]["message"].as_str())
+            .is_some_and(|said| said.starts_with("-d is not taken here"))
+    });
+    assert_eq!(label(&state), "Arguments of flutter run: ");
+    assert_eq!(state["prompts"][0]["text"], "-d x");
+    app.send_keys(&format!("C-a C-k {} RET", typing("--flavor")));
+    echo_is(&mut app, "Looking for the device…");
+    app.wait_for("the choice of a device", |state| {
+        listed(state, 3) && label(state) == "Device: "
+    });
+    app.send_keys(&format!("{} RET", typing("macos")));
+    echo_is(&mut app, "app runs on macOS");
+    assert!(
+        flow.asked().contains("run macos --flavor\n"),
+        "{}",
+        flow.asked()
+    );
+
+    // An agent let in reads the log, but ends nothing.
+    let mut agent = let_in(&mut app);
+    app.send_keys(&format!("M-x {} RET", typing("flutter-show-log")));
+    app.wait_for("the log in another window", |state| windows(state) == 2);
+    app.send_keys("C-x o");
+    let state = app.wait_for("the log selected", |state| {
+        state["buffer"]["name"] == "*flutter: app*"
+    });
+    let log = json!({ "buffer": state["buffer"]["id"] });
+    let text = agent.call("text", Some(log.clone())).expect("the log");
+    assert!(text.to_string().contains("Given --flavor"), "{text}");
+    assert!(!text.to_string().contains("tOkEn"), "{text}");
+    let line = app.state()["modeline"].to_string();
+    assert!(!line.contains("private"), "{line}");
+    agent.run("flutter-quit", None, "change").unwrap_err();
+    assert_eq!(flow.asked().matches("app.stop").count(), 0);
+    app.send_keys("C-x o");
+    app.send_keys(&format!("M-x {} RET", typing("flutter-quit")));
+    echo_is(&mut app, "app stopped");
+
+    // The kept ones are there to edit. A value is not kept on disk, and no agent reads that run.
+    assert_eq!(arguments(&mut app)["prompts"][0]["text"], "--flavor");
+    app.send_keys(&format!("SPC {} RET", typing("--dart-define=KEY=hunter2")));
+    echo_is(&mut app, "app runs on macOS");
+    assert!(flow.asked().contains("--dart-define=KEY=hunter2"));
+    assert!(!kept().expect("the file").contains("hunter2"));
+    let refused = agent.call("text", Some(log)).unwrap_err();
+    assert!(refused.contains("only the person reads"), "{refused}");
+    app.send_keys("C-x o");
+    app.wait_for("the header to say so", |state| {
+        (state["modeline"].as_str()).is_some_and(|line| line.contains("private"))
+    });
+    quit(app);
+    wait_until_the_app_is_gone(&flow);
+
+    // So after a restart there are none.
+    let mut app = flow.start();
+    assert_eq!(arguments(&mut app)["prompts"][0]["text"], "");
+    app.send_keys("C-g");
+    quit(app);
 }
 
 #[test]

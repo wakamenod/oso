@@ -86,7 +86,7 @@ fn a_secret_argument_is_never_in_the_file_and_takes_the_old_ones_out() {
     assert_eq!(given, Given::MemoryOnly);
     let merged = write(&scratch.directory(), &ours, NOTHING).unwrap();
     ours.merge(&merged);
-    assert_eq!(ours.arguments(&app), ["--dart-define=KEY=hunter2"]);
+    assert_eq!(ours.arguments(&app).words, ["--dart-define=KEY=hunter2"]);
     let text = fs::read_to_string(scratch.directory().join(FILE)).unwrap();
     assert!(
         !text.contains("hunter2") && !text.contains("flavor"),
@@ -96,6 +96,7 @@ fn a_secret_argument_is_never_in_the_file_and_takes_the_old_ones_out() {
         read(&scratch.directory())
             .unwrap()
             .arguments(&app)
+            .words
             .is_empty()
     );
 }

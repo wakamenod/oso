@@ -22,7 +22,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::super::{App, UserEvent};
 use entries::Entries;
-pub(super) use entries::{Chosen, Package};
+pub(super) use entries::{Arguments, Chosen, Given, Package};
 use file::Clears;
 
 /// How long until a file that another instance held is tried again.
@@ -97,6 +97,27 @@ impl App {
             self.write_kept(Clears::Nothing);
         }
         kept
+    }
+
+    /// The extra arguments last given for `package`.
+    pub(super) fn kept_arguments(&self, package: &Package) -> Arguments {
+        self.flutter.kept.entries.arguments(package)
+    }
+
+    /// Keeps `words` as the arguments given for `package`, `secret` if one was yanked into them;
+    /// what became of them.
+    pub(super) fn keep_arguments(
+        &mut self,
+        package: &Package,
+        words: Vec<String>,
+        secret: bool,
+    ) -> Given {
+        let entries = &mut self.flutter.kept.entries;
+        let given = entries.give(package, words, secret, now());
+        if given != Given::Refused {
+            self.write_kept(Clears::Nothing);
+        }
+        given
     }
 
     /// Takes out what is kept for `package`, here and in the file, which other instances' next

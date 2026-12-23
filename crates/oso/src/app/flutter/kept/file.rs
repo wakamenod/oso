@@ -172,6 +172,7 @@ fn parse_line(line: &[u8]) -> Option<Entry> {
                         .map(|word| word.as_str().map(str::to_owned))
                         .collect::<Option<_>>()?,
                     memory_only: false,
+                    yanked: false,
                 },
                 at: stamp(arguments, "at")?,
             })

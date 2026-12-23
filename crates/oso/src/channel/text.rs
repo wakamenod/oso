@@ -112,8 +112,7 @@ pub fn start(editor: &Editor, screen_of: ScreenOf<'_>, of: TextOf) -> Result<Tex
             start_row,
             rows,
         } => {
-            let id = editor
-                .buffers()
+            let id = super::sight::buffers(editor)
                 .map(|(id, _)| id)
                 .find(|id| id.get() == buffer)
                 .ok_or("no buffer with that id")?;
@@ -320,7 +319,7 @@ mod tests {
     use super::{ECHO_OFF, MAX_REGION, PERSONS, TERMINAL, row_range, row_texts, start};
     use super::{ScreenAsk, TerminalScreen};
     use crate::channel::protocol::TextOf;
-    use oso_core::buffer::{Buffer, Mode};
+    use oso_core::buffer::{Buffer, BufferId, Mode};
     use oso_core::editor::Editor;
     use oso_core::selection::{MarkActive, Selection, SelectionSet};
     use oso_core::window::ViewSize;
@@ -349,6 +348,29 @@ mod tests {
             row_texts(text, all, 8),
             (vec!["one".into(), "two".into()], true)
         );
+    }
+
+    /// An agent reads a Flutter run's log until it is withheld, and no other internal buffer (ADR
+    /// 0343, Q9).
+    #[test]
+    fn a_flutter_log_is_read_until_it_is_withheld() {
+        let mut editor = editor("text");
+        let log = editor.add_flutter_log("*flutter: app*");
+        editor.append_flutter_log(log, "hello\n", &[]);
+        let other = editor.add_internal_buffer("*other*", Mode::Help);
+        let read = |editor: &Editor, id: BufferId| {
+            let rows = TextOf::Rows {
+                buffer: id.get(),
+                start_row: 0,
+                rows: 9,
+            };
+            start(editor, &|_, _| None, rows).and_then(|job| job.run())
+        };
+        assert_eq!(read(&editor, log).unwrap()["rows"][0], "hello");
+        let refused = read(&editor, other).unwrap_err();
+        assert_eq!(refused, "no buffer with that id");
+        editor.withhold_flutter_log(log);
+        assert_eq!(read(&editor, log).unwrap_err(), PERSONS);
     }
 
     /// An active region from `mark` to `cursor`.

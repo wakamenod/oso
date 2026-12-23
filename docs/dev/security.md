@@ -627,8 +627,15 @@ features beyond the browser (T11).
   when the project is no longer trusted: `app.stop`, then `SIGTERM` to its group after 5 s, then
   `SIGKILL` 5 s later; `SIGTERM` at once during a build. At oso's exit it is waited for at most 300 ms,
   then gets `SIGTERM`. The group is signalled only before the tool is reaped. What it writes is
-  bounded: 4 MiB a line, 32 pieces waiting, 8 MiB kept in `*flutter: PACKAGE*`, in memory only. The
-  buffer is withheld from agents. The debugger's address, whose token lets a local program run code
+  bounded: 4 MiB a line, 32 pieces waiting, 8 MiB kept in `*flutter: PACKAGE*`, in memory only.
+  Agents read that buffer, as outside text: of the internal buffers, only these logs are in the
+  channel's `state` and given by its `text`, while they are not shown too. But not when the run was given what may be a secret: a
+  value (`--dart-define`, `--web-define`, `--web-header`), a `--dart-define-from-file` whose name may
+  hold secrets, or words a secret was yanked into. Then it is withheld for as long as it lives, before
+  the tool starts, and so is what the echo area says of a failure there. oso does not look for secrets
+  in what the app prints, nor in a file of values with an ordinary name. The person's extra arguments
+  go to the tool as separate words, after oso's own, never through a shell and never to oso's log; as
+  any program's, other programs of the computer can see them while it runs. The debugger's address, whose token lets a local program run code
   in the app, is never written there: its events are passed over, and any loopback address in the
   text loses what follows its port. A place the log names opens only by the person's
   `flutter-visit-place`, and only a regular file under the project's root or the run's SDK, its links

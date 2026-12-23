@@ -127,8 +127,8 @@ pub struct Status {
     pub counts: Counts,
     /// Where [`Self::lsp_counts`]' warnings and information start.
     count_starts: [usize; 2],
-    /// How the project's Flutter app does, `flutter: iPhone 16`, in its Dart buffers, or nothing
-    /// (ADR 0343). The agent channel is not told.
+    /// How the project's Flutter app does, `flutter: iPhone 16`, in its Dart buffers, `private` in
+    /// a log that agents may not read, or nothing (ADR 0343). The agent channel is not told.
     pub flutter: String,
     /// The app's last reload failed, so the host draws [`Self::flutter`] as a warning.
     pub flutter_failed: bool,
@@ -497,7 +497,7 @@ impl Editor {
         self.push_front_space(&mut status.space, frame_segments);
 
         push_server(status, buffer);
-        push_flutter(status, self.flutter_state_for(buffer));
+        push_flutter(status, self.flutter_state_for(buffer), buffer);
         push_waits(&mut status.waits, buffer);
         status.region.clear();
         if id == tiled {

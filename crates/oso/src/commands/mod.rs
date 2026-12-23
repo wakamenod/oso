@@ -488,6 +488,7 @@ mod tests {
         // Flutter's tool, which a run and a choice of a device start, the app it runs, and what
         // the person keeps for its packages (ADR 0343).
         "flutter-forget",
+        "flutter-use-arguments",
         "flutter-hot-reload",
         "flutter-hot-restart",
         "flutter-next-place",

@@ -589,7 +589,15 @@ you trust.
   A build under way is ended at once.
 - One app runs for a project, or a worktree, and at most 4 in all. `C-x k` on its log asks before it
   ends the app. `C-x C-c` and `oso-restart` name the apps that run, and end them.
-- Agents never run or end an app through oso, nor read its log.
+- `C-u M-x flutter-run` asks for more arguments first, such as `--flavor dev -t lib/main_dev.dart`.
+  They are kept for the package as the device is, and later runs take them too; the echo area then
+  says `with kept arguments`. `C-u` shows them again, to change or to empty. Quotes keep a blank in one
+  argument, and no shell reads them. Those that give a value, with `--dart-define`, `--web-define` or
+  `--web-header`, or into which you yanked a secret, are not written to disk and last until oso quits.
+- Agents can read the log, but never run, reload or end an app through oso. They cannot read it once
+  a run there was given such an argument, or a `--dart-define-from-file` with a name such as `.env`:
+  the log's header then says `private`, until you kill the log. oso does not look for secrets in what
+  the app prints, nor in a file of values with another name.
 - Not on Windows yet.
 
 A server can be changed in `config.toml`:

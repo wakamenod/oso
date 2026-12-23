@@ -3,6 +3,7 @@
 //!
 //! Must not depend on: sockets, threads or `app`; these are plain functions of the editor.
 //!
+//! - [`buffers`]: the buffers that are there for an agent, listed by `state` and read by `text`.
 //! - [`window`]: whether a window's rows may be shown, and, if not, its kind alone. A window
 //!   the agent may read is one whose buffer `text` gives; a web page's and a native session's
 //!   transcript never are, and a docked window of a withheld buffer is left out altogether, as
@@ -14,12 +15,19 @@
 //! - [`prompt`] and [`echo`]: what of a prompt and of the echo area may be told, as `state`
 //!   tells them.
 
-use oso_core::buffer::{Buffer, Mode};
+use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::editor::{Editor, Status};
 use oso_core::minibuffer::Prompt;
 use oso_core::window::Window;
 
 use super::text;
+
+/// The buffers `state` lists and `text` finds by id: the person's, and of the internal ones the logs
+/// of Flutter runs alone (ADR 0343, Q9), named here so that no other is added by itself. Whether
+/// the text may be read is [`text`]'s to say.
+pub fn buffers(editor: &Editor) -> impl Iterator<Item = (BufferId, &Buffer)> {
+    editor.buffers().chain(editor.flutter_logs())
+}
 
 /// What an agent may see of a window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

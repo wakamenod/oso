@@ -6,7 +6,9 @@
 //! host finds the SDK, asks Flutter's tool and keeps the file off the UI thread.
 //!
 //! - A run's log is internal, read-only and of [`Mode::FlutterLog`]. It keeps its last
-//!   8 MiB, in whole lines, its errors in the error face. It is withheld from agents.
+//!   8 MiB, in whole lines, its errors in the error face.
+//! - Agents read it, unless a run that wrote there was given what may be a secret: then it is
+//!   withheld for as long as it lives, and its headers say `private`.
 //! - While the app runs, `C-x k` asks before its log goes, `C-x C-c` names it, and the host ends
 //!   the run once the log is gone.
 
@@ -31,8 +33,11 @@ pub enum FlutterRequest {
     Forget { buffer: BufferId },
     /// Forget those kept for every package.
     ForgetAll,
-    /// Run the app of the package that `buffer` is in.
-    Run { buffer: BufferId },
+    /// Run the app of the package that `buffer` is in; with `ask`, read its extra arguments first.
+    Run { buffer: BufferId, ask: bool },
+    /// Run the app that waits for its arguments with those `line` holds, into which a secret was
+    /// yanked if `secret`.
+    RunWith { line: String, secret: bool },
     /// End the app that runs for the project `buffer` is in, or that writes in it.
     Quit { buffer: BufferId },
     /// Show the log of the app run last for that project.
@@ -70,13 +75,25 @@ impl Editor {
         std::mem::take(&mut self.tools.flutter)
     }
 
-    /// Adds a run's log named `name`: internal, read-only, and withheld from agents.
+    /// Adds a run's log named `name`: internal, read-only, and read by agents.
     pub fn add_flutter_log(&mut self, name: impl Into<String>) -> BufferId {
-        let id = self.add_internal_buffer(name, Mode::FlutterLog);
-        if let Some(buffer) = self.buffer_mut(id) {
+        self.add_internal_buffer(name, Mode::FlutterLog)
+    }
+
+    /// The runs' logs, in the order they were added. [`Editor::buffers`] leaves them out, as every
+    /// internal buffer.
+    pub fn flutter_logs(&self) -> impl Iterator<Item = (BufferId, &Buffer)> {
+        (self.buffers.iter())
+            .filter(|(_, buffer)| is_flutter_log(buffer))
+            .map(|(id, buffer)| (*id, buffer))
+    }
+
+    /// Withholds the log `id` from agents for as long as it lives: what writes there may tell a
+    /// secret. Nothing happens to another buffer.
+    pub fn withhold_flutter_log(&mut self, id: BufferId) {
+        if let Some(buffer) = self.buffer_mut(id).filter(|buffer| is_flutter_log(buffer)) {
             buffer.withhold_from_agents();
         }
-        id
     }
 
     /// Adds `text` at the end of the log `id`, its byte ranges `errors`, in order, in the error
@@ -190,7 +207,6 @@ mod tests {
     fn a_running_app_s_log_asks_before_it_goes_and_is_named() {
         let mut editor = Editor::default();
         let id = editor.add_flutter_log("*flutter: app*");
-        assert!(editor.buffer(id).unwrap().withheld_from_agents());
         editor.set_flutter_running(id, true);
         assert_eq!(editor.flutter_runs().collect::<Vec<_>>(), [id]);
         assert_eq!(editor.kill_by_person(id, false), Err(KillRefused::Running));
@@ -200,6 +216,27 @@ mod tests {
         assert_eq!(editor.kill_by_person(id, false), Err(KillRefused::Running));
         assert_eq!(editor.kill_by_person(id, true), Ok(()));
         assert_eq!(editor.flutter_runs().count(), 0);
+    }
+
+    #[test]
+    fn a_log_is_read_by_agents_until_it_is_withheld_which_its_header_says() {
+        let mut editor = Editor::default();
+        let id = editor.add_flutter_log("*flutter: app*");
+        editor.show(id);
+        let shown = |editor: &Editor| {
+            let mut status = crate::editor::Status::default();
+            editor.status_into(editor.window().id(), &mut status);
+            status.flutter
+        };
+        assert!(!editor.buffer(id).unwrap().withheld_from_agents());
+        assert_eq!(shown(&editor), "");
+        editor.withhold_flutter_log(id);
+        editor.set_internal_text(id, "");
+        assert!(editor.buffer(id).unwrap().withheld_from_agents());
+        assert_eq!(shown(&editor), "private  ");
+        let other = editor.add_internal_buffer("*other*", Mode::Help);
+        editor.withhold_flutter_log(other);
+        assert!(!editor.buffer(other).unwrap().withheld_from_agents());
     }
 
     #[test]
@@ -218,6 +255,7 @@ mod tests {
         assert_eq!(editor.buffer(other).unwrap().text().to_string(), before);
         assert_eq!(editor.flutter_runs().count(), 0);
     }
+
     #[test]
     fn errors_keep_their_face_as_lines_come_and_the_oldest_go() {
         let mut editor = Editor::default();
@@ -251,6 +289,7 @@ mod tests {
         editor.append_flutter_log(id, "new\n", &[]);
         assert!(failed(&editor).is_empty());
     }
+
     #[test]
     fn the_dart_buffers_of_a_project_say_how_its_app_does() {
         use std::path::{Path, PathBuf};

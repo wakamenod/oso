@@ -26,7 +26,7 @@ const SHORT: Times = Times {
 };
 
 /// Notes how it was started, and in which directory.
-const HEAD: &str = "#!/bin/sh\nhere=$(dirname \"$0\")\necho \"$*|$(pwd)\" > \"$here/started\"\n";
+const HEAD: &str = "#!/bin/sh\nhere=$(dirname \"$0\")\necho \"$# $*|$(pwd)\" > \"$here/started\"\n";
 /// An app on its way, then running.
 const APP: &str = r#"
 echo 'Launching a made-up app'
@@ -64,6 +64,7 @@ impl Scratch {
                 },
                 directory: dir.join("proj/packages/app"),
                 device: "macos".into(),
+                arguments: vec!["--flavor".into(), "a b".into()],
             },
             times,
             move |ran| {
@@ -149,7 +150,8 @@ fn an_app_starts_in_its_package_writes_and_ends_when_asked() {
     assert_eq!(
         started.trim_end(),
         format!(
-            "--suppress-analytics --no-version-check run --machine -d macos|{}",
+            // The words given go last, a blank in one kept in it.
+            "8 --suppress-analytics --no-version-check run --machine -d macos --flavor a b|{}",
             run.dir.join(directory).display()
         )
     );
@@ -301,6 +303,7 @@ fn a_project_no_longer_trusted_starts_nothing() {
             },
             directory: run.dir.join("proj"),
             device: "macos".into(),
+            arguments: Vec::new(),
         },
         NEVER,
         move |ran| drop(tell.send(ran)),

@@ -76,6 +76,8 @@ pub(super) struct Start {
     pub(super) directory: PathBuf,
     /// The device's id.
     pub(super) device: String,
+    /// What the person gave besides.
+    pub(super) arguments: Vec<String>,
 }
 
 /// What a run's thread tells the UI thread.
@@ -283,15 +285,12 @@ impl<'a> Runner<'a> {
         let project = &start.project;
         let found = project.flutter()?;
         tell(Ran::From(found.sdk.clone()));
-        let args = [
-            "--suppress-analytics",
-            "--no-version-check",
-            "run",
-            "--machine",
-            "-d",
-            &start.device,
-        ]
-        .map(OsString::from);
+        let fixed = ["--suppress-analytics", "--no-version-check", "run"];
+        let device = ["--machine", "-d", &start.device];
+        let args: Vec<OsString> = (fixed.into_iter().chain(device))
+            .chain(start.arguments.iter().map(String::as_str))
+            .map(OsString::from)
+            .collect();
         let mut child = tool::spawn(
             &found,
             &args,
