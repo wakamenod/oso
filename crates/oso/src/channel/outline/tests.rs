@@ -77,6 +77,7 @@ fn each_language_with_a_query_has_an_outline() {
             "1-2 module b",
         ),
         ("Makefile", "a: b\n\tc\n\n", "1-2 fn a"),
+        ("justfile", "a: b\n  c\n\n", "1-2 fn a"),
         ("a.sql", "CREATE TABLE a (\n  b int\n);\n", "1-3 table a"),
         ("b.sql", "CREATE VIEW a AS SELECT 1;\n", "1-1 view a"),
     ] {

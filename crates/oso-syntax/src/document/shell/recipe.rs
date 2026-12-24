@@ -21,6 +21,7 @@ use tree_sitter::Node;
 
 use super::super::nested::{Found, included};
 use super::{MAX_SHELL_BYTES, bytes};
+use crate::language::Language;
 
 /// The most parts one text is read in: a parser looks for its place among them again and again, so
 /// that thousands on a line cost more than a slice.
@@ -31,12 +32,7 @@ pub(in super::super) fn found<'tree>(text: &Rope, node: Node<'tree>) -> Found<'t
     if node.byte_range().len() > MAX_SHELL_BYTES {
         return Found::Skip;
     }
-    let mut reading = Reading {
-        text,
-        from: node.start_byte(),
-        parts: Vec::new(),
-        kept: Vec::new(),
-    };
+    let mut reading = Reading::new(text, node.start_byte());
     if node.kind() == "shell_text" {
         reading.from += bytes(text, node.byte_range())
             .take_while(|byte| matches!(byte, b'@' | b'-' | b'+' | b' ' | b'\t'))
@@ -53,30 +49,51 @@ pub(in super::super) fn found<'tree>(text: &Rope, node: Node<'tree>) -> Found<'t
             }
         }
     }
-    reading.cut(node.end_byte()..node.end_byte());
-    let Reading {
-        parts, mut kept, ..
-    } = reading;
-    if parts.is_empty() || parts.len() > MAX_PARTS {
-        return Found::Skip;
+    match reading.finish(node.end_byte()) {
+        Some((ranges, kept)) => Found::Within((ranges, Language::Bash), kept, node.byte_range()),
+        None => Found::Skip,
     }
-    kept.sort_unstable_by_key(|range| range.start);
-    let ranges = parts.into_iter().flat_map(|part| included(text, part));
-    Found::Shell(ranges.collect(), kept)
 }
 
-/// What Bash reads of a text, as far as its tree is walked.
-struct Reading<'text> {
+/// What Bash, or a script's grammar, reads of a text, as far as its tree is walked.
+pub(super) struct Reading<'text> {
     text: &'text Rope,
     /// The start of what is not yet in a part.
     from: usize,
     parts: Vec<Range<usize>>,
-    kept: Vec<Range<usize>>,
+    /// What keeps the host's colours.
+    pub(super) kept: Vec<Range<usize>>,
 }
 
-impl Reading<'_> {
+impl<'text> Reading<'text> {
+    /// Reads from `from` on.
+    pub(super) fn new(text: &'text Rope, from: usize) -> Self {
+        Self {
+            text,
+            from,
+            parts: Vec::new(),
+            kept: Vec::new(),
+        }
+    }
+
+    /// The ranges read up to `end`, and those kept, in order; none if nothing is read, or too
+    /// many parts.
+    pub(super) fn finish(
+        mut self,
+        end: usize,
+    ) -> Option<(Vec<tree_sitter::Range>, Vec<Range<usize>>)> {
+        self.cut(end..end);
+        if self.parts.is_empty() || self.parts.len() > MAX_PARTS {
+            return None;
+        }
+        self.kept.sort_unstable_by_key(|range| range.start);
+        let text = self.text;
+        let ranges = self.parts.into_iter().flat_map(|part| included(text, part));
+        Some((ranges.collect(), self.kept))
+    }
+
     /// Leaves `range` out.
-    fn cut(&mut self, range: Range<usize>) {
+    pub(super) fn cut(&mut self, range: Range<usize>) {
         if self.from < range.start {
             self.parts.push(self.from..range.start);
         }

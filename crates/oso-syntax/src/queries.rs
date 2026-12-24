@@ -56,6 +56,7 @@ const SWIFT: &str = include_str!("../queries/swift/highlights.scm");
 const PYTHON: &str = include_str!("../queries/python/highlights.scm");
 const DOCKERFILE: &str = include_str!("../queries/dockerfile/highlights.scm");
 const MAKE: &str = include_str!("../queries/make/highlights.scm");
+const JUST: &str = include_str!("../queries/just/highlights.scm");
 
 /// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own
 /// injection query does: the inline grammar's text, and fenced code blocks, whose info string
@@ -70,6 +71,11 @@ const HTML_INJECTIONS: &str = "[(script_element) (style_element)] @embedded";
 /// Finds, in a Dockerfile's tree, the instructions that may run a shell command (ADR 0349).
 const DOCKERFILE_INJECTIONS: &str =
     "[(run_instruction) (cmd_instruction) (entrypoint_instruction)] @command";
+
+/// Finds, in a Justfile's tree, the text a shell or a recipe's interpreter runs (ADR 0349): a
+/// recipe's lines, its whole body, which may start with `#!`, and a backtick's command. The rule of
+/// `document/shell/just.rs` says what in it is read.
+const JUST_INJECTIONS: &str = "[(recipe_body) (recipe_line) (backtick)] @code";
 
 /// Finds, in a Makefile's tree, the text a shell runs (ADR 0349): a recipe's line, `$(shell …)`
 /// and the value of `!=`.
@@ -99,6 +105,7 @@ const SWIFT_DEFINITIONS: &str = include_str!("../queries/swift/definitions.scm")
 const PYTHON_DEFINITIONS: &str = include_str!("../queries/python/definitions.scm");
 const DOCKERFILE_DEFINITIONS: &str = include_str!("../queries/dockerfile/definitions.scm");
 const MAKE_DEFINITIONS: &str = include_str!("../queries/make/definitions.scm");
+const JUST_DEFINITIONS: &str = include_str!("../queries/just/definitions.scm");
 
 /// A query once compiled, with the class each of its captures names; or the note that it
 /// could not be.
@@ -152,11 +159,12 @@ pub(crate) enum Defined {
     Python,
     Dockerfile,
     Make,
+    Just,
 }
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 16] = [
+    const ALL: [Self; 17] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
@@ -173,6 +181,7 @@ impl Defined {
         Self::Python,
         Self::Dockerfile,
         Self::Make,
+        Self::Just,
     ];
 
     /// The one `language` is, if a query finds its defuns.
@@ -194,6 +203,7 @@ impl Defined {
             Language::Python => Some(Self::Python),
             Language::Dockerfile => Some(Self::Dockerfile),
             Language::Make => Some(Self::Make),
+            Language::Just => Some(Self::Just),
             Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
@@ -219,11 +229,19 @@ pub(crate) enum Host {
     Dockerfile,
     /// Recipes and `$(shell …)` (ADR 0349).
     Make,
+    /// Recipes and backticks (ADR 0349).
+    Just,
 }
 
 impl Host {
     /// Every host, once each.
-    const ALL: [Self; 4] = [Self::Markdown, Self::Html, Self::Dockerfile, Self::Make];
+    const ALL: [Self; 5] = [
+        Self::Markdown,
+        Self::Html,
+        Self::Dockerfile,
+        Self::Make,
+        Self::Just,
+    ];
 
     /// The host `language` is, if its tree holds text other grammars parse.
     pub(crate) fn of(language: Language) -> Option<Self> {
@@ -232,6 +250,7 @@ impl Host {
             Language::Html => Some(Self::Html),
             Language::Dockerfile => Some(Self::Dockerfile),
             Language::Make => Some(Self::Make),
+            Language::Just => Some(Self::Just),
             Language::Rust
             | Language::MarkdownInline
             | Language::Toml
@@ -397,6 +416,9 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Highlights(Language::Make) => 40,
         Kind::Injections(Host::Make) => 41,
         Kind::Definitions(Defined::Make) => 42,
+        Kind::Highlights(Language::Just) => 43,
+        Kind::Injections(Host::Just) => 44,
+        Kind::Definitions(Defined::Just) => 45,
         Kind::Highlights(Language::Org | Language::Diff | Language::Sql) => return None,
     })
 }
@@ -447,6 +469,9 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Highlights(Language::Make) => (Language::Make, MAKE),
         Kind::Injections(Host::Make) => (Language::Make, MAKE_INJECTIONS),
         Kind::Definitions(Defined::Make) => (Language::Make, MAKE_DEFINITIONS),
+        Kind::Highlights(Language::Just) => (Language::Just, JUST),
+        Kind::Injections(Host::Just) => (Language::Just, JUST_INJECTIONS),
+        Kind::Definitions(Defined::Just) => (Language::Just, JUST_DEFINITIONS),
         Kind::Highlights(Language::Org | Language::Diff | Language::Sql) => return None,
     };
     Some((language.grammar()?, text))

@@ -283,7 +283,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::Latex, false),
         (Mode::Makefile, true),
         (Mode::Dockerfile, true),
-        (Mode::Just, false),
+        (Mode::Just, true),
         (Mode::Sql, true),
         (Mode::Swift, true),
         (Mode::Python, true),

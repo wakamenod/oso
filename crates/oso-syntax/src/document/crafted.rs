@@ -27,7 +27,7 @@ use crate::language::Language;
 use crate::queries::Queries;
 
 /// What the texts are made of: openers and fillers of each grammar.
-const ATOMS: [&str; 102] = [
+const ATOMS: [&str; 106] = [
     "[",
     "a",
     "](",
@@ -130,6 +130,10 @@ const ATOMS: [&str; 102] = [
     "'",
     "begin ",
     "create table ",
+    "a:\n  ",
+    "{{",
+    "f'{{",
+    "```just\n",
 ];
 
 /// The stack of the thread the texts are highlighted on: an eighth of the 8 MiB step 4 gives

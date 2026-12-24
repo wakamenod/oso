@@ -397,10 +397,10 @@ item notes when it must be settled.
   Bash ([ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)), Emacs Lisp and Lua
   ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)), Dart
   ([ADR 0343](adr/0343-dart-and-flutter.md)), Swift ([ADR 0346](adr/0346-swift.md)), Python
-  ([ADR 0347](adr/0347-python.md)), and Dockerfiles and Makefiles
+  ([ADR 0347](adr/0347-python.md)), and Dockerfiles, Makefiles and Justfiles
   ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)): LaTeX has a mode and no grammar, and
-  keeps the line before's indentation. So do Justfiles until steps 5 and 6 of ADR 0349, and
-  Makefiles, but for a recipe's TAB, and Dockerfiles until step 6.
+  keeps the line before's indentation. So do Justfiles, Dockerfiles and
+  Makefiles, but for a recipe's TAB, until step 6 of ADR 0349.
   So does SQL, until step 4 of [ADR 0348](adr/0348-sql.md).
 - Indentation rules for Emacs Lisp and Lua (ADR 0228, step 8): both keep the line before's
   indentation for now, two spaces a level. Lisp's would follow Emacs's `lisp-indent-function`

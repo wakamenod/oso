@@ -420,3 +420,25 @@ gains `amended by 0349`.
   a recipe in the rule: one that holds rules or assignments is left out.
 - **An ordinary Makefile takes about 0.3 s for each MB** in a release build, as each recipe line is a parse
   of its own. So one of more than about 6 MB stops at highlighting's limit of 2 s, and is plain.
+
+### Step 5: Just's grammar
+
+- **`codebook-tree-sitter-just =0.1.3` as published,** `Language::Just` (public). It adds no other package.
+- **`document/shell/just.rs` says what Bash reads.** The grammar has a node for each line, so the lines
+  joined by a `\` are gathered there. A line that another goes on in keeps the `-` or `@` it starts with.
+- **A backtick's command is Bash too,** which "Shell code" does not name.
+- **Of `{{…}}` Bash reads the first letter or digit in it,** as an interpolation may hold any expression.
+- **A recipe that starts with `#!`** is read without its indentation and its blank lines. One in a language
+  oso does not parse has no colours but those of its interpolations and its `#!` line. The attribute
+  `[script]` is not looked at.
+- **The limits are Make's:** 16 KiB and 1,024 parts, for joined lines, for a whole `#!` recipe and for a
+  backtick. When an edit cuts joined lines past the limit in two, those after it stay plain until they are
+  edited.
+- **The slow case needs more than "The grammars" says:** a closed part before the bracket, as in
+  `f'{{a}}{{a`. A test holds that the parse limits stop it, and that the file stays plain.
+- **Many interpolations on one recipe line** cost the square of the line's length, as the scanner asks for its
+  column. A file with a line over 16 KiB is not highlighted, which bounds it.
+- **`queries/just/definitions.scm`:** the recipes. One starts after its attributes and ends with its last
+  line.
+- **An ordinary Justfile takes about 0.25 s for each MB** in a release build, so one of more than about 8 MB
+  stops at highlighting's limit of 2 s, and is plain.

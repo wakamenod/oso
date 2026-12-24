@@ -57,6 +57,9 @@ pub enum Language {
     /// Makefiles (`tree-sitter-make`, built from oso's copy); the recipes in them are parsed with
     /// Bash's grammar.
     Make,
+    /// Justfiles (`codebook-tree-sitter-just`); the recipes in them are parsed with Bash's
+    /// grammar, or their interpreter's.
+    Just,
     /// Org (ADR 0228): read by `oso_core::org`'s line parser, with no tree-sitter grammar.
     Org,
     /// A unified diff (ADR 0334): read by `oso_core::diff`'s line reader, with no tree-sitter
@@ -70,7 +73,7 @@ pub enum Language {
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
     /// [`Self::Diff`] and [`Self::Sql`].
-    pub(crate) const ALL: [Self; 23] = [
+    pub(crate) const ALL: [Self; 24] = [
         Self::Rust,
         Self::Markdown,
         Self::MarkdownInline,
@@ -94,6 +97,7 @@ impl Language {
         Self::Python,
         Self::Dockerfile,
         Self::Make,
+        Self::Just,
     ];
 
     /// The grammar a buffer in `mode` is parsed with, if any. Markdown's inline grammar is never
@@ -129,14 +133,13 @@ impl Language {
             Mode::Python => Some(Self::Python),
             Mode::Dockerfile => Some(Self::Dockerfile),
             Mode::Makefile => Some(Self::Make),
+            Mode::Just => Some(Self::Just),
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
             Mode::Sql => Some(Self::Sql),
-            // LaTeX (ADR 0138) has no grammar yet, nor have Justfiles until step 5 of ADR
-            // 0349.
+            // LaTeX (ADR 0138) has no grammar yet.
             Mode::Fundamental
             | Mode::Latex
-            | Mode::Just
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -218,6 +221,7 @@ impl Language {
             Self::Python => "python",
             Self::Dockerfile => "dockerfile",
             Self::Make => "makefile",
+            Self::Just => "just",
             Self::Org => "org",
             Self::Diff => "diff",
             Self::Sql => "sql",
@@ -251,6 +255,7 @@ impl Language {
             Self::Python => tree_sitter_python::LANGUAGE.into(),
             Self::Dockerfile => tree_sitter_containerfile::LANGUAGE.into(),
             Self::Make => tree_sitter_make::LANGUAGE.into(),
+            Self::Just => codebook_tree_sitter_just::LANGUAGE.into(),
             Self::Org | Self::Diff | Self::Sql => return None,
         })
     }
@@ -287,6 +292,7 @@ mod tests {
     fn build_files_have_their_grammars() {
         assert_eq!(Language::of(Mode::Dockerfile), Some(Language::Dockerfile));
         assert_eq!(Language::of(Mode::Makefile), Some(Language::Make));
+        assert_eq!(Language::of(Mode::Just), Some(Language::Just));
     }
 
     #[test]
@@ -314,7 +320,6 @@ mod tests {
         assert_eq!(Language::of(Mode::Python), Some(Language::Python));
         for mode in [
             Mode::Latex,
-            Mode::Just,
             Mode::Fundamental,
             Mode::CopyList,
             Mode::CopyView,
