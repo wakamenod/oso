@@ -143,6 +143,7 @@ pub(super) fn builtin() -> Vec<Entry> {
         dart(),
         ty(),
         ruff(),
+        sql_language_server(),
     ]
 }
 
@@ -221,6 +222,24 @@ fn ty() -> Entry {
         watches: true,
         main_venv: true,
         ..entry("ty", &[Mode::Python], &["ty", "server"])
+    }
+}
+
+/// sql-language-server for SQL (ADR 0348). It cannot connect to a database, and no entry of
+/// this table may (Q3).
+fn sql_language_server() -> Entry {
+    Entry {
+        also_in: AlsoIn::LocalBin,
+        section: Some("sqlLanguageServer".into()),
+        // It would write keywords in upper case (Q6).
+        options: Some(json!({"format": {"keywordCase": "preserve"}})),
+        // It knows the tables from the project's `.sql` files, and asks to be told of changes.
+        watches: true,
+        ..entry(
+            "sql-language-server",
+            &[Mode::Sql],
+            &["sql-language-server", "--stdio"],
+        )
     }
 }
 

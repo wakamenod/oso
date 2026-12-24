@@ -2494,3 +2494,16 @@ server" (Overrides) holds for a mode's own server. A built-in entry can stand be
 one for each mode: a buffer then has both, both report diagnostics and offer code actions, and the one
 beside formats. An entry of the person's replaces the mode's own server, and never stands beside one.
 Its one user is `ruff`, beside `ty`. `C-g` stops the wait for code actions, with one server too.
+
+## SQL's server, and no built-in entry that connects to a database, as amended
+
+Amended by [ADR 0348](0348-sql.md) (the author, 2026-12-24), its step 5. The table (Which servers)
+gains a row:
+
+| Modes | Server | Found | Settings oso sends |
+|---|---|---|---|
+| SQL | `sql-language-server --stdio` | `PATH`, then `~/.local/bin` | `format.keywordCase = "preserve"` |
+
+Its `languageId` is the buffer's dialect, or `sql` with none, and a document whose dialect changes is
+closed at the server and opened again. It is told of files changed on disk too. No built-in entry
+connects to a database; a person's own may.

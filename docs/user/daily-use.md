@@ -616,6 +616,20 @@ each. To have no ruff:
 enabled = false
 ```
 
+For an SQL file, the server is `sql-language-server`, the one on `PATH`, then `~/.local/bin`'s, never
+one from the project. It is the program from
+[basmilius/language-server-sql](https://github.com/basmilius/language-server-sql); an older program of
+the same name does not work here, and `*LSP*` then shows what it says as it ends. oso does not install
+it. It is source-available, not open source, and has no build for Macs with Intel processors. It
+completes and finds the tables your project's `.sql` files create, reports errors in the buffer's
+dialect, so set that first (see [SQL files](#sql-files)), and formats with `M-x lsp-format-buffer`. It
+never connects to a database. Formatting keeps your keywords as you wrote them; for upper case:
+
+```toml
+[lsp.servers.sql-language-server.options.format]
+keywordCase = "upper"
+```
+
 For a `.dart` file, the server is the `dart` of the first SDK found: the one `[flutter] sdk` names;
 the project's fvm one, by the link `.fvm/flutter_sdk` that `fvm use` makes, in the package's
 directory or above it, or in the main repository for a worktree; the one `flutter` or `dart` on

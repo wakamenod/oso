@@ -677,6 +677,19 @@ features beyond the browser (T11).
   when tried, it was not seen to start another program or open a socket. It edits a buffer as any
   server does: by an action the person picked, or by formatting that the person asked for or turned on
   for saves.
+- sql-language-server ([ADR 0348](adr/0348-sql.md)), SQL's server, starts for a trusted project alone,
+  as every server does, from `PATH` or `~/.local/bin`, never from the project, with the base variables
+  alone. It reads the project's `.sql` files. By its documentation it reads no settings from the
+  project, and 0.3.1, tried in a sandbox, used no network, started no process and wrote no file. It is
+  told of files changed on disk, as sourcekit-lsp is.
+
+  **No built-in server connects to a database.** One that did would let a trusted project choose where
+  credentials go, let a hostile database answer it, change live data through a code action, and bring
+  a private schema into diagnostics that agents can read. An entry the person writes in
+  `[lsp.servers.*]` may connect: a server that reads its connection from the project's files then
+  connects where a trusted project says.
+
+  SQL adds no C: its colours, its outline and its indentation are read in safe Rust, in `oso-core`.
 - `flutter daemon` ([ADR 0343](adr/0343-dart-and-flutter.md)) starts only at the person's command,
   for a trusted project, checked again just before, from the SDK found as Dart's server's is, by
   absolute path, and runs in the SDK's directory. One serves every trusted project with that SDK,

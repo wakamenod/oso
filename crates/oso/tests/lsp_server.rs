@@ -1038,6 +1038,81 @@ fn many_large_documents_open_as_room_comes() {
     seen.server.shut_down();
 }
 
+/// ADR 0348, step 5: documents closed and opened again under another language while the writer's
+/// queue has no room for a whole text. One the server has closes before it opens again, with the
+/// text it has by then; one whose first open still waited opens once, in its new language.
+#[test]
+fn a_document_opened_again_with_a_full_queue_closes_first_and_opens_in_its_new_language() {
+    use oso_core::rope::Rope;
+    use oso_lsp::server::{Change, Document};
+    let mut script = syncing("utf-8");
+    script["rules"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"method": "textDocument/didOpen", "nth": 1, "do": [{"sleep_ms": 3000}]}));
+    let mut seen = started("again", &script, open());
+    let text = Rope::from("x".repeat(7 << 20).as_str());
+    let document = |id: u64, language: &str| Document {
+        id,
+        uri: format!("file:///w/p/a{id}.sql"),
+        language_id: language.into(),
+        text: text.clone(),
+        revision: 0,
+    };
+    for id in 0..12 {
+        seen.server.open(document(id, "postgres"));
+    }
+    // The server reads its first and then nothing for a while, so those after fill the queue.
+    seen.until(LIMIT, |seen| seen.logged("/a0.sql v1 "));
+    for id in [0, 11] {
+        seen.server.close(id);
+        seen.server.open(document(id, "mysql"));
+    }
+    let longer = Rope::from("x".repeat((7 << 20) + 1).as_str());
+    seen.server.change(Change {
+        id: 0,
+        before: text.clone(),
+        after: longer,
+        splices: None,
+        revision: 1,
+    });
+    let opened =
+        |id: u64, language: &str| format!("stderr: language {language} file:///w/p/a{id}.sql");
+    seen.until(Duration::from_secs(60), |seen| {
+        (1..11).all(|id| seen.logged(&opened(id, "postgres")))
+            && [0, 11].iter().all(|&id| seen.logged(&opened(id, "mysql")))
+    });
+    let places = |part: &str| -> Vec<usize> {
+        (seen.log.iter().enumerate())
+            .filter(|(_, line)| line.contains(part))
+            .map(|(place, _)| place)
+            .collect()
+    };
+    let closed = places("stderr: closed file:///w/p/a0.sql");
+    let (before, after) = (places(&opened(0, "postgres")), places(&opened(0, "mysql")));
+    assert_eq!([before.len(), closed.len(), after.len()], [1, 1, 1]);
+    assert!(
+        before[0] < closed[0] && closed[0] < after[0],
+        "{:?}",
+        seen.log
+    );
+    // There was no room as it closed: an open asked before that went after.
+    assert!(
+        places(&opened(10, "postgres"))[0] > closed[0],
+        "{:?}",
+        seen.log
+    );
+    // The change came while the new open waited, and went with it.
+    assert_eq!(
+        places(&format!("/a0.sql v1 len={} ", (7 << 20) + 1)).len(),
+        1
+    );
+    assert!(places(&opened(11, "postgres")).is_empty(), "{:?}", seen.log);
+    assert!(places("stderr: closed file:///w/p/a11.sql").is_empty());
+    assert!(!seen.logged("crashed: "), "{:?}", seen.log);
+    seen.server.shut_down();
+}
+
 /// Random edits before a word, made by the editor, then a report for the version the document
 /// opened as, which the server sends on the save after them: placed against that text on the
 /// session thread, mapped forward through each batch, and taken by the buffer, it covers the

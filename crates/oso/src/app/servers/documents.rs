@@ -10,8 +10,9 @@
 use std::path::PathBuf;
 
 use oso_core::buffer::{Buffer, BufferId, Mode, ReadOnly};
+use oso_core::editor::Editor;
 use oso_core::rope::Rope;
-use oso_lsp::server::{Change, Closed, Document};
+use oso_lsp::server::{Change, Closed, Document, Server};
 
 use super::{App, Running};
 
@@ -21,11 +22,44 @@ pub(super) struct Open {
     /// The file it is, as it was opened: a buffer written elsewhere is another document.
     path: PathBuf,
     mode: Mode,
+    /// The language it was opened as: SQL's is the buffer's dialect, which can change.
+    language: &'static str,
     /// The revision and text last handed over.
     revision: u64,
     text: Rope,
     /// Kept from the server, and why, as its thread reported.
     pub(super) closed: Option<Closed>,
+}
+
+impl Open {
+    /// Closes the document at `server` and opens it again as `language`, with `buffer`'s text: the
+    /// protocol has no other way to say it. The server had the file already, so nothing is asked
+    /// of who changed the dialect.
+    fn again(&mut self, server: &Server, id: BufferId, buffer: &Buffer, language: &'static str) {
+        let Some(uri) = oso_lsp::uri::from_path(&self.path) else {
+            return;
+        };
+        server.close(id.get());
+        self.language = language;
+        self.text = buffer.text().clone();
+        self.revision = buffer.revision();
+        server.open(Document {
+            id: id.get(),
+            uri,
+            language_id: language.to_owned(),
+            text: self.text.clone(),
+            revision: self.revision,
+        });
+    }
+}
+
+/// The language `buffer`, visiting `path`, holds, as a server is told: its dialect's name in SQL
+/// with one said (ADR 0348), else its mode's.
+fn language_of(editor: &Editor, buffer: &Buffer, path: &std::path::Path) -> &'static str {
+    match editor.sql_dialect(buffer) {
+        Some(dialect) => dialect.name(),
+        None => language_id(buffer.mode(), path),
+    }
 }
 
 /// The language a buffer of `mode` visiting `path` holds, as the protocol names it: JSX is
@@ -65,7 +99,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::Makefile => "makefile",
         Mode::Dockerfile => "dockerfile",
         Mode::Just => "just",
-        // Its dialect, once a server follows it (ADR 0348, step 5).
+        // With no dialect said.
         Mode::Sql => "sql",
         Mode::Fundamental
         | Mode::Org
@@ -265,16 +299,14 @@ impl App {
         let Some(uri) = fits(id, buffer, running) else {
             return;
         };
-        let (path, mode) = (
-            buffer.path().map(PathBuf::from).unwrap_or_default(),
-            buffer.mode(),
-        );
+        let path = buffer.path().map(PathBuf::from).unwrap_or_default();
+        let (mode, language) = (buffer.mode(), language_of(&self.editor, buffer, &path));
         let text = buffer.text().clone();
         let revision = buffer.revision();
         running.server.open(Document {
             id: id.get(),
             uri,
-            language_id: language_id(mode, &path).to_owned(),
+            language_id: language.to_owned(),
             text: text.clone(),
             revision,
         });
@@ -283,6 +315,7 @@ impl App {
             Open {
                 path,
                 mode,
+                language,
                 revision,
                 text,
                 closed: None,
@@ -307,13 +340,14 @@ impl App {
 
     /// After each event: a document whose buffer went, or no longer fits, as once it may hold
     /// secrets or is set to another mode, is closed; one written to another file is closed and
-    /// its open settled again, as a new visit's is; each other whose text moved gets the batch
-    /// since.
+    /// its open settled again, as a new visit's is; one whose dialect of SQL changed is closed and
+    /// opened again at once (ADR 0348); each other whose text moved gets the batch since.
     /// One pass over the buffers for each server with documents. Returns whether a document
     /// closed, for the modeline.
     pub(super) fn sync_documents(&mut self) -> bool {
         let mut resettle = Vec::new();
         let mut unfollow = Vec::new();
+        let mut reopened = Vec::new();
         let editor = &self.editor;
         for running in &mut self.servers.running {
             // A buffer that joined leaves with its document, or once killed (step 8).
@@ -347,6 +381,12 @@ impl App {
                     gone.push(id);
                     continue;
                 }
+                let language = language_of(editor, buffer, &open.path);
+                if language != open.language {
+                    open.again(&running.server, id, buffer, language);
+                    reopened.push((running.entry.name.clone(), id));
+                    continue;
+                }
                 if buffer.revision() == open.revision {
                     continue;
                 }
@@ -378,7 +418,11 @@ impl App {
                 unfollow.push((running.entry.name.clone(), id));
             }
         }
-        let closed = !unfollow.is_empty();
+        let closed = !unfollow.is_empty() || !reopened.is_empty();
+        // What it reported was of the other dialect.
+        for (server, id) in reopened {
+            super::diagnostics::clear(&mut self.editor, id, &server);
+        }
         for (server, id) in unfollow {
             self.unfollow(&server, [id]);
         }
