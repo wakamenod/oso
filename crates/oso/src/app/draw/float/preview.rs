@@ -185,6 +185,7 @@ fn hollow<'a>(
         flash: None,
         highlights,
         styled,
+        bold: false,
         marks: TextMarks::NONE,
         sprites: Default::default(),
         pictures: &[],

@@ -12,9 +12,9 @@ keys: M-x
 │                                                                                │
 "                                                                                "
 float at row 1, column 2: 5 x 76
-│ 1/28  M-x                                                                  │
-:           ^                                                                :
-│>undo (C-z)     Undo the last N changes to the buffer (redo them if N is n… │
-│ yank (C-y)     Insert the newest kill at every cursor, or what another ap… │
-│ insert         Insert text at every cursor, as one undo step.              │
-│ newline (RET)  Insert a line break at every cursor, N times, and with `el… │
+│ M-x                                                                   1/28 │
+:     ^                                                                      :
+│>undo  C-z     Undo the last N changes to the buffer (redo them if N is ne… │
+│ yank  C-y     Insert the newest kill at every cursor, or what another app… │
+│ insert        Insert text at every cursor, as one undo step.               │
+│ newline  RET  Insert a line break at every cursor, N times, and with `ele… │

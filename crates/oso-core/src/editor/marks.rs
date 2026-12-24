@@ -167,6 +167,7 @@ mod tests {
         selections.push_primary_mark(8);
         selections.move_primary(2);
         editor.open_mark_list("Go to mark:").unwrap();
+        assert!(editor.lists_text(), "its rows are text (ADR 0354)");
         let rows: Vec<String> = {
             let candidates = editor.prompt().unwrap().candidates().unwrap();
             candidates

@@ -30,8 +30,8 @@ keys: C-x b
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
 │                                                                                                │
-│ 1/2 Switch to buffer:                                                                          │
-:                       ^                                                                        :
+│ Switch to buffer:                                                                          1/2 │
+:                   ^                                                                            :
 │>*Messages*  log                                                                                │
 │ test        no file                                                                            │
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
@@ -64,8 +64,8 @@ keys: t e
 "                                                                                                    "
 float at row 1, column 2: 5 x 96
 │                                                                                                │
-│ 1/1 Switch to buffer: te                                                                       │
-:                         ^                                                                      :
+│ Switch to buffer: te                                                                       1/1 │
+:                     ^                                                                          :
 │>test  no file                                                                                  │
 : **                                                                                             :
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
@@ -98,8 +98,8 @@ keys: C-p
 "                                                                                                    "
 float at row 1, column 2: 5 x 96
 │                                                                                                │
-│ 0/1 Switch to buffer: te                                                                       │
-:                         ^                                                                      :
+│ Switch to buffer: te                                                                       0/1 │
+:                     ^                                                                          :
 │ test  no file                                                                                  │
 : **                                                                                             :
 └────────────────────────────────────────────────────────────────────────────────────────────────┘

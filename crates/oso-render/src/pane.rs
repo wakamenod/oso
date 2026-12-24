@@ -147,6 +147,9 @@ pub struct TextView<'a> {
     /// Whether its highlights give its text bold, italic and underlines too: a native session's
     /// transcript (ADR 0165). No other view has any, and none looks for them.
     pub styled: bool,
+    /// Whether all its text is bold, as what is typed over a list is (ADR 0354): its highlights'
+    /// styles are not looked for. A change shapes the rows in view again.
+    pub bold: bool,
     /// A terminal's copy's looks (ADR 0268, step 2): runs of the frame's cells, one row each,
     /// sorted by row and then column and not overlapping, each drawn as a terminal's cell of
     /// that look is but its `ch`, which is not looked at. The theme's fills draw over their

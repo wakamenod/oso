@@ -669,7 +669,7 @@ mod git_status_tests;
 #[cfg(test)]
 mod global_mark_tests;
 #[cfg(test)]
-mod grid_tests;
+pub(crate) mod grid_tests;
 #[cfg(test)]
 mod held_tests;
 #[cfg(test)]

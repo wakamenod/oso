@@ -723,6 +723,7 @@ mod tests {
             highlights: None,
             marks: TextMarks::NONE,
             styled: false,
+            bold: false,
             sprites: Default::default(),
             pictures,
             secret: false,

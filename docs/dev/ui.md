@@ -258,7 +258,7 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   rows has it, so as the matches change only its bottom edge moves. While a list is on its way (a
   listing, a walk, a search, a server's answer, a worker's match) it keeps the rows it had and only
   grows, and with a preview beside the list it has all 18 while anything matches
-  (`Editor::list_rows`). The other prompts open with their top on the same row (ADR 0241). A count such as `3/57`, the label and the answer share
+  (`Editor::list_rows`). The other prompts open with their top on the same row (ADR 0241). The label, the answer, in bold, and a faint count such as `3/57` at the right end share
   the first row, with 6 points of room above and below it, no field around the answer, and a thin
   line under it; the candidates follow below the line, 10 points in from each side (ADR 0299, as
   amended). Every float has the same frame
@@ -266,14 +266,15 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   derived from the theme's fills, and the prompt's shadow. Completion, the date prompt, menus,
   the popup at point and hover are filled a step above the text's background; buffer floats
   and floating terminals keep the text's. The selected candidate is a rounded band across
-  the float, a little inside its edges.
+  the float, a little inside its edges, and its name is bold. A row that is text, as a search's, a kill's or a
+  mark's is, has no name and stays regular (ADR 0354).
 
 ```
 │Agenda   ╭────────────────────────────────────────────────────────────╮        │
-│- budget │ 2/2     M-x forw█                                          │        │
+│- budget │ M-x forw█                                              2/2 │        │
 │         ├────────────────────────────────────────────────────────────┤        │
-│- hiring │(forward-char (C-f)   Move point N characters forward (…   )│        │
-│- office │ forward-word (M-f)   Move point to the end of the next…    │        │
+│- hiring │(forward-char  C-f   Move point N characters forward (ba…  )│        │
+│- office │ forward-word  M-f   Move point to the end of the next w…   │        │
 │         │ RET choose  TAB insert  C-g leave                          │        │
 │         ╰────────────────────────────────────────────────────────────╯        │
 │Decisions                                                                      │
@@ -283,7 +284,7 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - **Words on a float's edges** ([ADR 0315](adr/0315-where-floats-appear-and-how-they-are-answered.md),
   step 5): a title and a source cost no row of their own, each centred on the top edge, half on the
   float's row of padding along it and half past it. The keys are inside the frame.
-  - **The keys:** the float that takes the keys names them on its last row, at the left, as
+  - **The keys:** the float that takes the keys names them on its last row, in bold, at the left, as
     they are bound where the person types: `RET answer · C-g leave` for a prompt,
     `RET choose · TAB insert · C-g leave` for a list, `C-c C-c keep · C-g leave` for a draft,
     `C-g leave` for a question, left of its answers, which keep their chips, and `? details · C-g leave`

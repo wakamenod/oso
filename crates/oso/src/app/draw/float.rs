@@ -35,7 +35,7 @@ pub(super) mod popup;
 mod preview;
 mod row;
 
-use answer::{DEFAULT_AROUND, answer_row_panes, shown_default};
+use answer::{DEFAULT_AROUND, answer_row_panes, count_cells, shown_default};
 pub(super) use buffer::{CONTENT, CopyDrawn, buffer_float_panes, question_boxes};
 pub(super) use hover::hover_panes;
 pub(super) use picture::side_panes;
@@ -63,6 +63,8 @@ pub(super) struct Parts<'a> {
     kill: Vec<String>,
     /// Whether the rows are kills, whose line breaks show as [`row::LINE_BREAK`] (ADR 0091).
     breaks: bool,
+    /// Whether the rows are text and no names, none of them bold (ADR 0354).
+    texts: bool,
     /// For a project's search, each row shown: how much of it is its path and line, and where
     /// it matches (ADR 0114); for a server's code actions, all of a disabled one's (ADR 0138).
     search_rows: Option<Vec<(usize, Vec<Range<usize>>)>>,
@@ -147,6 +149,7 @@ impl<'a> Parts<'a> {
             region,
             kill,
             breaks: editor.kill_list_open(),
+            texts: editor.lists_text(),
             search_rows,
             chips: layout.keys.map(|key| (letter(key), Face::MenuKey)),
         })
@@ -496,7 +499,7 @@ fn list_panes<'a>(parts: &'a Parts<'a>, lines: &'a Lines<'a>, list: &mut Vec<Pan
     let regions = layout.regions;
     let count = Pane {
         id: PaneId(8),
-        region: layout.count,
+        region: count_cells(parts),
         layer: Layer::FLOAT_CONTENT,
         origin: None,
         background: None,

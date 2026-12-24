@@ -183,6 +183,7 @@ pub(super) fn draw_fills(
 /// it draws whitespace and sprites. Another buffer's rows go to `store` (ADR 0274).
 fn begin_rows(rows: &mut Rows, view: &TextView, store: &mut Store) {
     rows.set_whitespace(view.whitespace);
+    rows.set_bold(view.bold);
     rows.set_sprites(&view.sprites);
     rows.begin_buffer((view.buffer, view.revision, view.secret), store);
     rows.set_folds(view.display.fold_revision());
@@ -226,7 +227,7 @@ pub(super) fn draw_text<G: GlyphSource>(
     let mut plain = std::mem::take(&mut draws.plain);
     let mut faded = std::mem::take(&mut draws.faded);
     faded.read_cells(view.marks.faded.iter(), region);
-    let styles = view.highlights.filter(|_| view.styled);
+    let styles = view.highlights.filter(|_| view.styled && !view.bold);
     if view.highlights.is_some() || !faded.is_empty() || !view.looks.is_empty() {
         plain.read(view, region);
     }

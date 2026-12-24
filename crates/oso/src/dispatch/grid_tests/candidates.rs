@@ -71,8 +71,8 @@ fn candidate_spans(
         used += 1;
     }
     if let Some(column) = row.binding {
-        spans.push(" ".repeat(column - used) + "(" + binding + ")");
-        used = column + minibuffer::cells_of(binding) + 2;
+        spans.push(" ".repeat(column - used) + binding);
+        used = column + minibuffer::cells_of(binding);
     }
     let mut matched_aside = Vec::new();
     if let (Some(at), Some(aside)) = (aside_at, candidate.aside()) {

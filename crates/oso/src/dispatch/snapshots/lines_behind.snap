@@ -30,8 +30,8 @@ keys: M-s l
 "                                                                                                    "
 float at row 1, column 2: 4 x 96
 │                                                                                                │
-│ …/… Go to line:                                                                                │
-:                 ^                                                                              :
+│ Go to line:                                                                                …/… │
+:             ^                                                                                  :
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 keys: n e e d l e
@@ -62,8 +62,8 @@ keys: n e e d l e
 "                                                                                                    "
 float at row 1, column 2: 4 x 96
 │                                                                                                │
-│ …/… Go to line: needle                                                                         │
-:                       ^                                                                        :
+│ Go to line: needle                                                                         …/… │
+:                   ^                                                                            :
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 keys: search
@@ -94,8 +94,8 @@ keys: search
 "                                                                                                    "
 float at row 1, column 2: 7 x 96
 │                                                                                                │
-│ 1/3 Go to line: needle                                                                         │
-:                       ^                                                                        :
+│ Go to line: needle                                                                         1/3 │
+:                   ^                                                                            :
 │>12: line 12 needle                                                                             │
 │ 24: line 24 needle                                                                             │
 │ 36: line 36 needle                                                                             │
@@ -129,8 +129,8 @@ keys: C-n
 "                                                                                                    "
 float at row 1, column 2: 7 x 96
 │                                                                                                │
-│ 2/3 Go to line: needle                                                                         │
-:                       ^                                                                        :
+│ Go to line: needle                                                                         2/3 │
+:                   ^                                                                            :
 │ 12: line 12 needle                                                                             │
 │>24: line 24 needle                                                                             │
 │ 36: line 36 needle                                                                             │
@@ -164,8 +164,8 @@ keys: C-n
 "                                                                                                    "
 float at row 1, column 2: 7 x 96
 │                                                                                                │
-│ 3/3 Go to line: needle                                                                         │
-:                       ^                                                                        :
+│ Go to line: needle                                                                         3/3 │
+:                   ^                                                                            :
 │ 12: line 12 needle                                                                             │
 │ 24: line 24 needle                                                                             │
 │>36: line 36 needle                                                                             │

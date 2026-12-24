@@ -19,8 +19,8 @@ step: C-x p f, nothing walked yet
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 2 x 96
-│ …/… Find file in oso:                                                                          │
-:                       ^                                                                        :
+│ Find file in oso:                                                                          …/… │
+:                   ^                                                                            :
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 step: a batch
@@ -40,8 +40,8 @@ step: a batch
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 5 x 96
-│ …/… Find file in oso:                                                                          │
-:                       ^                                                                        :
+│ Find file in oso:                                                                          …/… │
+:                   ^                                                                            :
 │>Cargo.toml                                                                                     │
 │ ui.md       docs                                                                               │
 │ main.rs     src                                                                                │
@@ -64,8 +64,8 @@ step: C-n, then a batch: the row moved to stays
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 8 x 96
-│ …/… Find file in oso:                                                                          │
-:                       ^                                                                        :
+│ Find file in oso:                                                                          …/… │
+:                   ^                                                                            :
 │ a.rs                                                                                           │
 │ Cargo.toml                                                                                     │
 │>ui.md       docs                                                                               │
@@ -91,8 +91,8 @@ step: the last batch, and the walk ends
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 9 x 96
-│ 4/7 Find file in oso:                                                                          │
-:                       ^                                                                        :
+│ Find file in oso:                                                                          4/7 │
+:                   ^                                                                            :
 │ a.rs                                                                                           │
 │ build.rs                                                                                       │
 │ Cargo.toml                                                                                     │
@@ -119,8 +119,8 @@ step: r s
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
-│ 1/4 Find file in oso: rs                                                                       │
-:                         ^                                                                      :
+│ Find file in oso: rs                                                                       1/4 │
+:                     ^                                                                          :
 │>a.rs                                                                                           │
 :   **                                                                                           :
 │ build.rs                                                                                       │

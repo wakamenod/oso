@@ -173,6 +173,15 @@ fn flashing_grid(editor: &Editor, flashing: bool) -> String {
     lines.join("\n")
 }
 
+/// The rows of cells of the innermost prompt's float, with its edges and without the lines that mark
+/// cells, for the app's own test that it draws a list as this grid does.
+pub(crate) fn float_rows(editor: &Editor) -> Vec<String> {
+    let mut lines = Vec::new();
+    draw_float(editor, &mut lines);
+    lines.retain(|line| line.starts_with(['│', '|']));
+    lines
+}
+
 /// The innermost prompt's float, if one is open: where it is, then its cells. The answer's
 /// field shows as `[` and `]` in the padding beside it, and a key's chip as `[y]`. A list's
 /// rows follow, the selected one with `>` beside it and what matched marked `*` below.
@@ -283,7 +292,7 @@ fn draw_keys(
     }
 }
 
-/// A list's count, such as `3/57`, at the start of its cells, from the inner cells' left.
+/// A list's count, such as `3/57`, at the end of its cells, from the inner cells' left.
 fn draw_count(
     editor: &Editor,
     prompt: &Prompt,
@@ -297,9 +306,10 @@ fn draw_count(
     } else {
         format!("{place}/{}{more}", candidates.len())
     };
-    let (text, marks) = spans_row(&[&count], layout.count.columns);
+    let columns = minibuffer::cells_of(&count).min(layout.count.columns);
+    let (text, marks) = spans_row(&[&count], columns);
     Some((
-        layout.count.column - layout.regions.inner.column,
+        layout.count.column + layout.count.columns - columns - layout.regions.inner.column,
         text,
         marks,
     ))

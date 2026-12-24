@@ -42,6 +42,18 @@ pub(super) fn answer_row_panes<'a>(
     }
 }
 
+/// The cells of a list's count: the end of its room, which is as wide as the widest count (ADR 0354).
+pub(super) fn count_cells(parts: &Parts<'_>) -> CellRect {
+    let room = parts.layout.count;
+    let said = (parts.list.as_ref()).map_or(0, |(_, count)| minibuffer::cells_of(count));
+    let columns = said.min(room.columns);
+    CellRect {
+        column: room.column + room.columns - columns,
+        columns,
+        ..room
+    }
+}
+
 /// The pane of a prompt's default, past every tiled window's (`tiled::ids`).
 const DEFAULT_PANE: u32 = 1 << 19;
 
@@ -111,6 +123,10 @@ fn answer<'a>(
         highlights: None,
         marks: TextMarks::NONE,
         styled: false,
+        // What is typed over a list (ADR 0354).
+        bold: editor
+            .prompt()
+            .is_some_and(|prompt| prompt.candidates().is_some()),
         sprites: Default::default(),
         pictures: &[],
         secret: buffer.is_secret(),

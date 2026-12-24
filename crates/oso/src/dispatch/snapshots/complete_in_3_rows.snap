@@ -8,5 +8,5 @@ keys: M-x
 :o                                                                               :
 "                                                                                "
 float at row 1, column 2: 1 x 76
-│ 1/28  M-x                                                                  │
-:           ^                                                                :
+│ M-x                                                                   1/28 │
+:     ^                                                                      :

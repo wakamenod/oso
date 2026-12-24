@@ -111,6 +111,7 @@ fn text_pane<'a>(
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            bold: false,
             sprites: Default::default(),
             pictures: &[],
             secret: false,
@@ -187,40 +188,37 @@ fn completion_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
         span("[changed on disk]", Face::Warning),
     ]];
     let echo: [&[Span<'_>]; 1] = [&[span("Mark set", Face::Text)]];
-    let answer: [&[Span<'_>]; 1] = [&[
-        span("4/12 ", Face::CompletionPrompt),
-        span("M-x ", Face::CompletionPrompt),
-        span("the", Face::Text),
-    ]];
-    // As main's float lays a candidate out: its binding in parentheses at one column, and what
-    // is said of it at the next.
+    let answer = answer_row("4/12");
+    let answer: [&[Span<'_>]; 1] = [&answer];
+    // As main's float lays a candidate out, the second selected.
     let candidates: [&[Span<'_>]; 4] = [
         &[
             span("load-", Face::Text),
             span("the", Face::CompletionMatch),
-            span("me                  ", Face::Text),
+            span("me               ", Face::Text),
             span("Pick a theme by its name", Face::CompletionAnnotation),
         ],
         &[
-            span("toggle-", Face::Text),
-            span("the", Face::CompletionMatch),
-            span("me      ", Face::Text),
-            span("(<f5>)", Face::CompletionBinding),
-            span("    ", Face::Text),
+            span("toggle-", Face::CompletionName),
+            span("the", Face::CompletionNameMatch),
+            span("me", Face::CompletionName),
+            span("  ", Face::Text),
+            span("<f5>", Face::CompletionBinding),
+            span("       ", Face::Text),
             span("Switch between the pair", Face::CompletionAnnotation),
         ],
         &[
             span("describe-", Face::Text),
             span("the", Face::CompletionMatch),
-            span("me              ", Face::Text),
+            span("me           ", Face::Text),
             span("Show a theme's faces", Face::CompletionAnnotation),
         ],
         &[
             span("customize-", Face::Text),
             span("the", Face::CompletionMatch),
             span("mes  ", Face::Text),
-            span("(C-c t)", Face::CompletionBinding),
-            span("   ", Face::Text),
+            span("C-c t", Face::CompletionBinding),
+            span("  ", Face::Text),
             span("Not a command yet", Face::CompletionAnnotation),
         ],
     ];
@@ -248,6 +246,17 @@ fn completion_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
         lines(5, cells(13, 12, 4, 56), Layer::FLOAT_CONTENT, &candidates),
     ];
     draw(&panes, theme)
+}
+
+/// A list's first row in 56 cells: its label, what is typed and, at its end, its `count` of 4 cells.
+fn answer_row(count: &str) -> [Span<'_>; 4] {
+    const ROOM: &str = "                                             ";
+    [
+        span("M-x ", Face::CompletionPrompt),
+        span("the", Face::Text),
+        span(ROOM, Face::Text),
+        span(count, Face::CompletionCount),
+    ]
 }
 
 /// The buffer with a question on the panel at the frame's top edge, line numbers in a gutter,
@@ -402,6 +411,7 @@ fn split_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            bold: false,
             sprites: Default::default(),
             pictures: &[],
             secret: false,

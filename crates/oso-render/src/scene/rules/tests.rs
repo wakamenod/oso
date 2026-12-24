@@ -39,6 +39,7 @@ fn view(buffer: &Buffer) -> TextView<'static> {
         flash: None,
         highlights: None,
         styled: false,
+        bold: false,
         marks: TextMarks::NONE,
         sprites: Default::default(),
         pictures: &[],
@@ -264,6 +265,7 @@ fn a_links_line_is_inside() {
     let content = || TextView {
         highlights: Some(&highlights),
         styled: true,
+        bold: false,
         ..view(&buffer)
     };
     let under = |rows| {
@@ -285,6 +287,7 @@ fn orgs_struck_text_has_a_line_through_its_cells_middle_in_the_texts_colour() {
     let content = TextView {
         highlights: Some(&highlights),
         styled: true,
+        bold: false,
         ..view(&buffer)
     };
     let scene = scene_of(&[ruled(PaneContent::Text(content), 2)]);

@@ -50,6 +50,7 @@ fn scene_of(pictures: &[RowPicture<'_>], (height, wheel): (u32, isize), beside: 
         highlights: None,
         marks: TextMarks::NONE,
         styled: false,
+        bold: false,
         sprites: Default::default(),
         pictures,
         secret: false,

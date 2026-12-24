@@ -198,6 +198,8 @@ pub(crate) struct Rows {
     secret: bool,
     /// Whether a buffer's rows mark whitespace (ADR 0097).
     whitespace: bool,
+    /// Whether a buffer's text is all bold (ADR 0354).
+    bold: bool,
     /// Which marks a buffer's rows draw as images (ADR 0231).
     sprites: SpriteRule,
     /// The graphemes just read that draw as a mark, by index, in order.
@@ -239,6 +241,16 @@ impl Rows {
     pub(crate) fn set_whitespace(&mut self, whitespace: bool) {
         if self.whitespace != whitespace {
             self.whitespace = whitespace;
+            self.rows.clear();
+            self.pieces.clear();
+        }
+    }
+
+    /// Draws a buffer's text all bold, or not. A change shapes every row again, as the revision
+    /// says nothing of it.
+    pub(crate) fn set_bold(&mut self, bold: bool) {
+        if self.bold != bold {
+            self.bold = bold;
             self.rows.clear();
             self.pieces.clear();
         }
@@ -442,8 +454,10 @@ impl Rows {
         if let Some(column) = mark {
             self.push_mark(column);
         }
-        // A row with a preedit, which no view of styles has, stays regular.
-        if let Some(highlights) = styles.filter(|_| preedit.is_none()) {
+        // A row with a preedit, which no view of styles has, stays regular but in a bold view.
+        if self.bold {
+            self.put_bold();
+        } else if let Some(highlights) = styles.filter(|_| preedit.is_none()) {
             self.put_looks(highlights);
         }
         let store = (!self.secret).then_some(store);

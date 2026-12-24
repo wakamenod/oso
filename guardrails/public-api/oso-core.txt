@@ -5007,6 +5007,7 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::candidate_rows(&self) -> usize
 pub fn oso_core::editor::Editor::insert_completion(&mut self) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::keep_out_of_history(&mut self, oso_core::minibuffer::PromptId)
+pub fn oso_core::editor::Editor::lists_text(&self) -> bool
 pub fn oso_core::editor::Editor::match_completion(&mut self)
 pub fn oso_core::editor::Editor::move_completion(&mut self, isize) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::open_completion(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, alloc::sync::Arc<[oso_core::complete::Candidate]>) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
@@ -8156,8 +8157,6 @@ impl core::fmt::Debug for oso_core::minibuffer::Third
 pub fn oso_core::minibuffer::Third::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::minibuffer::Third
 impl core::marker::StructuralPartialEq for oso_core::minibuffer::Third
-pub const oso_core::minibuffer::BINDING_CLOSE: &str
-pub const oso_core::minibuffer::BINDING_OPEN: &str
 pub const oso_core::minibuffer::CUT: &str
 pub const oso_core::minibuffer::HISTORY_LENGTH: usize
 pub const oso_core::minibuffer::KEYS: [&str; 3]

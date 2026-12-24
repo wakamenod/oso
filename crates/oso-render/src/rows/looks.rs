@@ -71,8 +71,8 @@ impl ShapedRow {
 
     /// Takes `looks`, as it was read with them.
     pub(super) fn keep_looks(&mut self, looks: &RowLooks) {
-        // No change means no style, no underline and no strike.
-        if looks.changes.is_empty() {
+        // No change means no underline and no strike, and no style but a bold view's.
+        if looks.changes.is_empty() && looks.styles.is_empty() {
             self.looks = None;
         } else {
             let kept = self.looks.get_or_insert_default();
@@ -128,17 +128,43 @@ impl Rows {
         }
     }
 
+    /// Puts bold on the text of the row just read, in a view whose text is all bold (ADR 0354),
+    /// cutting its pieces around what stays regular, as [`Rows::put_looks`] does.
+    pub(super) fn put_bold(&mut self) {
+        let mut stretches = Stretches::default();
+        let (mut last, read) = (FontStyle::Regular, self.breaks.len());
+        for grapheme in &self.graphemes {
+            let style = if grapheme.face == Face::Text {
+                stretches.next(FontStyle::Bold)
+            } else {
+                stretches.next(FontStyle::Regular)
+            };
+            if style != last {
+                last = style;
+                self.looks.styles.push((grapheme.byte, style));
+                self.breaks.push(grapheme.byte);
+            }
+        }
+        if self.breaks.len() > read {
+            self.breaks.sort_unstable();
+            self.breaks.dedup();
+        }
+    }
+
     /// Puts the styles the faces of the line just read have in a line: a key's and a group's name in
-    /// the key list (ADR 0326, as amended), and the selected window's name in its header (ADR 0354),
-    /// alone. A piece starts wherever a face does.
+    /// the key list (ADR 0326, as amended), and the selected window's name in its header, a key to
+    /// press, and a list's selected name (ADR 0354), alone. A piece starts wherever a face does.
     pub(super) fn put_line_styles(&mut self) {
         let mut stretches = Stretches::default();
         let mut last = FontStyle::Regular;
         for grapheme in &self.graphemes {
             let look = match grapheme.face {
-                Face::KeyListKey | Face::KeyListGroup | Face::HeaderName => {
-                    Look::of_face(grapheme.face)
-                }
+                Face::KeyListKey
+                | Face::KeyListGroup
+                | Face::HeaderName
+                | Face::Key
+                | Face::CompletionName
+                | Face::CompletionNameMatch => Look::of_face(grapheme.face),
                 _ => Look::default(),
             };
             let style = stretches.next(look.style);

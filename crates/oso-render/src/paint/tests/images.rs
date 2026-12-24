@@ -290,6 +290,7 @@ fn a_tiles_picture_is_over_its_box_and_the_line_around_the_one_at_point_past_its
         highlights: None,
         marks: TextMarks::NONE,
         styled: false,
+        bold: false,
         sprites: Default::default(),
         pictures: &pictures,
         secret: false,

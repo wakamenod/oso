@@ -17,23 +17,23 @@ keys: M-x b u f
 │                                            │
 "                                            "
 float at row 1, column 2: 10 x 40
-│ 1/10  M-x buf                          │
-:              ^                         :
-│>kill-buffer (C-x k)  Kill a buffer, r… │
+│ M-x buf                           1/10 │
+:        ^                               :
+│>kill-buffer  C-x k  Kill a buffer, re… │
 :      ***                               :
-│ next-buffer (M-/)  Go the other way f… │
+│ next-buffer  M-/   Go the other way f… │
 :      ***                               :
-│ save-buffer (C-x C-s)  Save the buffe… │
+│ save-buffer  C-x C-s  Save the buffer… │
 :      ***                               :
-│ end-of-buffer (M->)  Move point to th… │
+│ end-of-buffer  M->  Move point to the… │
 :        ***                             :
-│ revert-buffer (C-x x g)  Read the buf… │
+│ revert-buffer  C-x x g  Read the buff… │
 :        ***                             :
-│ previous-buffer (M-,)  Show the buffe… │
+│ previous-buffer  M-,  Show the buffer… │
 :          ***                           :
-│ switch-to-buffer (C-x b)  Show a buff… │
+│ switch-to-buffer  C-x b  Show a buffe… │
 :           ***                          :
-│ mark-whole-buffer (C-x h)  Put one cu… │
+│ mark-whole-buffer  C-x h  Put one cur… │
 :            ***                         :
 │ kill-buffer-anyway  Kill the buffer a… │
 :      ***                               :

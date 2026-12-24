@@ -75,6 +75,7 @@ pub(in crate::app::draw) fn hover_panes<'a>(
         flash: None,
         highlights: buffer.highlights(),
         styled: true,
+        bold: false,
         marks: TextMarks {
             faded: named,
             ..TextMarks::NONE

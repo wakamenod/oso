@@ -1131,6 +1131,7 @@ mod tests {
                 highlights: None,
                 marks: crate::pane::TextMarks::NONE,
                 styled: false,
+                bold: false,
                 sprites: Default::default(),
                 pictures: &[],
                 secret: false,
@@ -1207,6 +1208,7 @@ mod tests {
                 flash: None,
                 highlights: None,
                 styled: false,
+                bold: false,
                 marks: crate::pane::TextMarks {
                     underlines: &underlines,
                     ..crate::pane::TextMarks::NONE

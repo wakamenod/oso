@@ -547,6 +547,7 @@ fn text<'a>(
         // None while font-lock is off, and in a buffer that may hold secrets (ADR 0111).
         highlights: buffer.highlights(),
         styled: super::transcript::styled(buffer),
+        bold: false,
         marks: TextMarks {
             underlines: drawn
                 .behind

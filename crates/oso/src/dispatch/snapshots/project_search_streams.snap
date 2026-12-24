@@ -19,8 +19,8 @@ step: M-s r, nothing typed
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 2 x 96
-│ 0/0 Search oso:                                                                                │
-:                 ^                                                                              :
+│ Search oso:                                                                                0/0 │
+:             ^                                                                                  :
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 step: f n, nothing found yet
@@ -40,8 +40,8 @@ step: f n, nothing found yet
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 2 x 96
-│ …/… Search oso: fn                                                                             │
-:                   ^                                                                            :
+│ Search oso: fn                                                                             …/… │
+:               ^                                                                                :
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 step: a file's rows, a control boxed
@@ -61,8 +61,8 @@ step: a file's rows, a control boxed
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 4 x 96
-│ …/… Search oso: fn                                                                             │
-:                   ^                                                                            :
+│ Search oso: fn                                                                             …/… │
+:               ^                                                                                :
 │>src/main.rs:1: fn main() {                                                                     │
 │ src/main.rs:9: fn run(U+202Ex) {}                                                              │
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
@@ -84,8 +84,8 @@ step: C-n, then more: the row moved to stays, a secret row has no text
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
-│ …/… Search oso: fn                                                                             │
-:                   ^                                                                            :
+│ Search oso: fn                                                                             …/… │
+:               ^                                                                                :
 │ src/main.rs:1: fn main() {                                                                     │
 │>src/main.rs:9: fn run(U+202Ex) {}                                                              │
 │ .env:2                                         may hold secrets                                │
@@ -109,8 +109,8 @@ step: the search ends at a limit
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
-│ 2/4+ Search oso: fn                                                                            │
-:                    ^                                                                           :
+│ Search oso: fn                                                                            2/4+ │
+:               ^                                                                                :
 │ src/main.rs:1: fn main() {                                                                     │
 │>src/main.rs:9: fn run(U+202Ex) {}                                                              │
 │ .env:2                                         may hold secrets                                │
