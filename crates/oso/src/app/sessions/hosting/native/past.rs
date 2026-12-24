@@ -303,18 +303,18 @@ pub(super) fn draw_newest(
     drawn.sort_unstable_by_key(|(at, ..)| *at);
     let start = native.placed.end();
     let lengths = put_rendered(editor, native, start..start, &drawn, false);
-    let rows: Vec<usize> = drawn.iter().map(|(at, ..)| *at).collect();
-    let mut drawn = rows.iter().copied().zip(lengths).peekable();
+    let mut placed = (drawn.iter().map(|(at, ..)| *at)).zip(lengths).peekable();
     let mut at = start;
     for row in from..len {
-        let length = drawn
+        let length = placed
             .next_if(|(drawn, _)| *drawn == row)
             .map_or(0, |(_, l)| l);
         native.placed.put(row, at..at, length);
         at += length;
     }
-    for at in rows {
-        super::pictures::set_row_blocks(editor, native, at);
+    for (at, rendered, _) in &drawn {
+        super::room::set_below_headings(editor, native, *at, &rendered.headings);
+        super::pictures::set_row_blocks(editor, native, *at);
     }
     if head < split {
         native.earlier.waiting.push(head..split);
@@ -356,7 +356,8 @@ pub(super) fn draw_slice(editor: &mut Editor, native: &mut Native, slice: &mut u
     let range = native.placed.start(first)..native.placed.start(rows.end);
     let lengths = put_rendered(editor, native, range.clone(), &drawn, true);
     native.placed.put_run(first, range, &lengths);
-    for (at, ..) in &drawn {
+    for (at, rendered, _) in &drawn {
+        super::room::set_below_headings(editor, native, *at, &rendered.headings);
         super::pictures::set_row_blocks(editor, native, *at);
     }
     match native.earlier.waiting.last_mut() {

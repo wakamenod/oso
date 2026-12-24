@@ -97,6 +97,8 @@ pub struct Piece<'a> {
     pub code: Option<usize>,
     /// A name, as `__init__`, which a parse reads as emphasis and is drawn as written.
     pub name: bool,
+    /// Of a heading, whatever its style, as code in one has another.
+    pub heading: bool,
 }
 
 /// Draws `text` from `at` on, its tables at most `width` cells wide: gives `line` each line drawn,
@@ -263,6 +265,7 @@ impl<'a> Line<'a> {
                 style,
                 code,
                 name: false,
+                heading: false,
             });
         }
     }
@@ -310,6 +313,7 @@ impl<'a> Line<'a> {
                         style: *style,
                         code: None,
                         name: false,
+                        heading: false,
                     }));
                     let (table, bytes) = (Some(mark.from), mark.from..from);
                     line(&pieces, Of { table, bytes });
@@ -420,6 +424,7 @@ impl<'a> Line<'a> {
             style: Some(Style::Code),
             code: Some(fence.start),
             name: false,
+            heading: false,
         });
         Draws {
             gap: false,
@@ -537,6 +542,7 @@ impl<'a> Line<'a> {
                 style: drawn.style,
                 code: None,
                 name: drawn.name,
+                heading: self.inline.of_heading(),
             };
             if !piece.text.is_empty() {
                 self.pieces.push(piece);

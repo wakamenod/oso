@@ -81,6 +81,7 @@ mod remote;
 mod restarting;
 mod resume;
 mod resumed;
+mod room;
 mod sending;
 mod sent_files;
 mod side;
@@ -202,6 +203,8 @@ struct Native {
     sending: sending::Drawn,
     /// Its rows that a window's width changes, and the width each was drawn for last.
     widths: widths::Widths,
+    /// The scale its room is set for (ADR 0354).
+    room: room::Scale,
     stream: Option<Stream>,
     /// It was given a first message, so a turn is under way once it runs.
     first: bool,

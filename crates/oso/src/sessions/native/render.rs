@@ -140,6 +140,11 @@ pub struct Rendered {
     /// about what they took to draw, in cells.
     pub tables: Vec<Range<usize>>,
     pub cells: usize,
+    /// The lines of a reply's headings among its row's, which have room below them (ADR 0354).
+    pub headings: Vec<usize>,
+    /// The lines of each of the person's messages being sent, which have room around them as the
+    /// row they become has.
+    pub said: Vec<Range<usize>>,
     /// A line of it is cut to the width it was drawn for, so that another width draws it again:
     /// an answered question's (ADR 0182).
     pub fitted: bool,

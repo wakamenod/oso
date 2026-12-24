@@ -104,6 +104,11 @@ impl<'a> Marks<'a> {
         }
     }
 
+    /// Whether the line read last is a heading.
+    pub(super) fn of_heading(&self) -> bool {
+        self.style == Some(Style::Heading)
+    }
+
     /// Reads the marks of `line` from byte `from` on, whose text is of `style` outside any;
     /// `may_hide` unless what is beside the line could read as a link's target.
     pub(super) fn read(
