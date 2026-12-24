@@ -263,6 +263,8 @@ pub enum Hold {
     Usual,
     /// Up to this long: its job's calls are bounded.
     Job(Duration),
+    /// As long as an outline may take (ADR 0350).
+    Outline,
     /// As long as the person takes to answer its question, as the connection's question waits
     /// (ADR 0121, the author's choice): the client going ends it.
     Person,

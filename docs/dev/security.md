@@ -2214,6 +2214,19 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   holds is judged off the UI thread by where its path really leads, links and all, as the
   loader judges a buffer's, so that a project's `conf.ts` linked to a credentials file gives
   nothing. `state`'s counts follow the same check.
+- The agent channel's `outline` ([ADR 0350](adr/0350-code-outlines-and-symbol-places-for-agents.md))
+  reads a source file from disk for the agent without opening it in a buffer, so the person does
+  not see it: only the names of its definitions and their lines are given, never its text.
+  - Only a file in a project, trusted or not, with one name, of at most 2 MiB. Nothing of the
+    project runs.
+  - It is judged once open, on the file opened, by its name and every place its links lead
+    through, as the loader judges a buffer's. One that may hold secrets, one a buffer that may
+    hold secrets or that only the person reads holds, by path or by device and inode, and
+    oso's own lists of what the person allowed (sites, extensions) give nothing.
+  - The names are the file's text, so they are escaped as a server's text is and stay on one
+    line. `*Agent*` says how a call ended, never the path or a name.
+  - The agent program's own rules on which files it may read do not reach this tool, as they do
+    not reach `text` or `diagnostics`; the limits above are oso's own.
 - `state`'s `list` (ADR 0138, step 15) gives the agent the list of a server's places or of a
   project's diagnostics that the person has open, as a frame shows it: the rows shown and the
   preview's rows as drawn, at most the float's rows and 256 bytes a row. It gives nothing while

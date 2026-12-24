@@ -96,7 +96,7 @@ pub(in crate::app) fn files_agents_never_save() -> Vec<PathBuf> {
 }
 
 /// Every list's file and its part in `state`, the state directory.
-fn files_in(state: &Path) -> Vec<PathBuf> {
+pub(super) fn files_in(state: &Path) -> Vec<PathBuf> {
     (LISTS.iter())
         .flat_map(|list| [(list.directory, list.file), (list.directory, list.part)])
         .map(|(directory, name)| state.join(directory).join(name))

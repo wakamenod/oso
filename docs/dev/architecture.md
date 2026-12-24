@@ -1847,7 +1847,8 @@ Full details are in [`security.md`](security.md).
   takes only native sessions' bridges' early claims (below).
   - `crates/oso/src/channel/` serves `<pid>-agent.sock` in the same private directory through
     `oso-platform::control`, which is built in every build. Its methods are `version`, `state`,
-    `commands`, `run`, `cancel`, `open`, `text` and `diagnostics` (ADR 0138, step 11), and the session tools' methods
+    `commands`, `run`, `cancel`, `open`, `text`, `diagnostics` (ADR 0138, step 11) and `outline`
+    (below), and the session tools' methods
     (`channel/protocol/sessions.rs`, ADR 0121), over the JSON Lines framing in
     `channel::wire`, which the dev socket shares, and no dev method. A session tool that asks
     the person holds its reply until they answer (`channel/server/held.rs`).
@@ -1866,6 +1867,13 @@ Full details are in [`security.md`](security.md).
     rule both it and the picture follow: which windows may be read (`sight::window`), when no
     window's rows may be given (`sight::hold`), the modeline's segments (`sight::modeline`), and
     what of a prompt and the echo area is told, which `state` follows too.
+  - The definitions of a file for agents (`outline`;
+    [ADR 0350](adr/0350-code-outlines-and-symbol-places-for-agents.md)): `app/agent/code.rs`
+    takes from the open buffers, on the UI thread, which files they withhold and which have
+    unsaved edits. The `oso-agent-code` thread, started at the first call, opens and judges the
+    file (`loader/agent.rs`), reads it from disk, parses it and writes the rows
+    (`channel/outline.rs`). One at a time, 8 waiting, within 8 s; a second thread starts only
+    while the first hangs.
   - The same server serves `<pid>-session.sock` (`channel::start_sessions`,
     `server::Policy::Sessions`) while a native session runs or starts
     ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), step 2): only a native
@@ -1912,7 +1920,7 @@ Full details are in [`security.md`](security.md).
     messages being sent (`sessions::native::render::sending_rows`), the queue's and the block, is
     `sessions::native::tail`'s.
   - `oso mcp` (`channel/mcp.rs`) is a subcommand of the oso binary that opens no window: MCP's
-    JSON-RPC on stdin and stdout, with the tools `state`, `text`, `diagnostics`, `commands`, `look`,
+    JSON-RPC on stdin and stdout, with the tools `state`, `text`, `diagnostics`, `outline`, `commands`, `look`,
     `change`, `open` and `cancel`, which takes back a question the agent's change opened
     (ADR 0093), `permission` for a native session's bridge only (ADR 0165), and the session tools (`channel/mcp/session_tools.rs`, ADR 0121). It connects on the first tool call, asks the channel's `version`
     first, and connects again after oso restarts. A call caught in a restart's gap

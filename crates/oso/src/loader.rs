@@ -50,12 +50,14 @@ use oso_core::display_map::TabWidth;
 use oso_core::load::{Builder, LoadSnapshot, Reloaded};
 use oso_core::rope::Rope;
 
+mod agent;
 mod editorconfig;
 mod error;
 mod identity;
 mod resolve;
 mod watch;
 
+pub use agent::{NotForTheAgent, open_for_the_agent};
 pub use editorconfig::{EditorConfigFound, EditorConfigReader, Home, Visit};
 pub use error::LoadError;
 #[cfg(test)]

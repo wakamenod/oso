@@ -30,6 +30,8 @@ pub(super) enum Waited {
 pub(super) const PERSON: &str = "wait: the person has not answered yet";
 /// What it is told of one it sends while a job runs.
 const JOB: &str = "wait: the last call has not finished";
+/// What it is told when the reply does not come in time.
+const LATE: &str = "the editor did not reply in time";
 
 /// Waits for the reply on `replied` as `hold` says.
 pub(super) fn wait(
@@ -42,10 +44,17 @@ pub(super) fn wait(
     match hold {
         Hold::Usual => Waited::Replied(match replied.recv_timeout(REPLY_TIMEOUT) {
             Ok(reply) => Ok(reply),
-            Err(mpsc::RecvTimeoutError::Timeout) => Err("the editor did not reply in time"),
+            Err(mpsc::RecvTimeoutError::Timeout) => Err(LATE),
             Err(mpsc::RecvTimeoutError::Disconnected) => Err("the editor dropped the request"),
         }),
         Hold::Job(within) => watching(replied, Some(within), JOB, (lines, writer, shared)),
+        Hold::Outline => {
+            let within = Some(protocol::OUTLINE_WITHIN);
+            match watching(replied, within, JOB, (lines, writer, shared)) {
+                Waited::Replied(Err(LATE)) => Waited::Replied(Err(protocol::NO_OUTLINE)),
+                waited => waited,
+            }
+        }
         Hold::Person => watching(replied, None, PERSON, (lines, writer, shared)),
     }
 }
@@ -73,7 +82,7 @@ pub(super) fn watching(
             return Waited::Gone;
         }
         if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
-            return Waited::Replied(Err("the editor did not reply in time"));
+            return Waited::Replied(Err(LATE));
         }
         match lines.try_recv() {
             Ok(Line::Text(_)) if extra >= MAX_WAITING_LINES => return Waited::Gone,

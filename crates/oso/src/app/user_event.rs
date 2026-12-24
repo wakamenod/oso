@@ -143,6 +143,8 @@ pub enum UserEvent {
     /// A picture of the window the agent channel took has ended, with its row for `*Agent*`
     /// (ADR 0259).
     AgentPicture(String),
+    /// An outline for an agent ended (ADR 0350), with how, for `*Agent*`: never its path.
+    AgentOutline(&'static str),
     /// Something from a connection of the sessions' socket (ADR 0165, step 2): a bridge's claim,
     /// or its end (ADR 0195).
     SessionSocket(crate::channel::Request),
