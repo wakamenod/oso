@@ -1,7 +1,7 @@
 # 0354. The strength, weight and size of oso's own text
 
 - Status: Accepted (the author, 2026-12-24, from drawings, through the orchestrator); "A language server that starts, as
-  amended" (2026-12-24)
+  amended" (2026-12-24), "Larger titles before a second scale, as amended" (2026-12-25)
 - Date: 2026-12-24
 
 ## Context
@@ -109,6 +109,15 @@ that starts from one that runs. As the header's state is quiet now, the two are 
 Turned down: `lsp…`, which takes a cell more; a fainter `lsp` alone; the spinner's arc before `lsp`; `lsp` fading in and
 out; and a light along the hairline, which needs 30 frames a second.
 
+## Larger titles before a second scale, as amended
+
+Amended on 2026-12-25, by the author. "Pull requests" puts 7 to 9 after ADR 0351's step 5, a second scale of rows. Only a
+reply's level 2 needs that step.
+
+- **7 and 8 come first,** then 9 for level 1 alone, at 1.2. Until there is a second scale, a reply's level 2 is bold at the
+  text's size.
+- **ADR 0351's steps 5 and 6 wait.** The author decides on 1.1 once they have seen a git status.
+
 ## Step 3, as built
 
 2026-12-25. A conversation's colours are as "The places" says, but for one row and with one class more:
@@ -175,6 +184,20 @@ out; and a light along the hairline, which needs 30 frames a second.
 - **The blank row above the first space stays,** as it parts the list from its header.
 - **The room is a block of ADR 0246,** no line of the text: point, a search and what an agent reads do not meet it, and a click
   on it chooses no row. The list grouped by state has the same.
+
+## Steps 7 and 8, as built
+
+2026-12-25, in one pull request.
+
+- **Who writes a text says which lines are its titles,** as it puts the text in. They are drawn at the scale of 1.2, as a
+  level-1 heading in a file is. A title moves with its text, and an empty line is never one.
+- **A git status's sections are its titles,** folded or not. The whole line is larger, the count and an upstream's name
+  too, as a row has one size. Files, hunks and commits keep the text's size.
+- **A graph and the pages of pull requests and issues keep it too.** They share the headings' weight, not their size.
+- **Room.** At 13 points on a display at scale 2, a title is 37 pixels high where a row is 31. A status with five sections
+  shows 35 whole rows where it showed 36.
+- **Cost.** In a release build, a window of 102 rows with titles is laid out in 12 to 19 µs a frame where it was 5 to 9. A
+  new text of 20,000 lines goes in in 14 µs where it was 2, and one of 100,000 in 35 where it was 6.
 
 ## Pull requests
 

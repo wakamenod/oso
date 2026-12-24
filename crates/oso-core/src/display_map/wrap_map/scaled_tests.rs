@@ -1,4 +1,4 @@
-//! Tests of the rows of scaled lines (ADR 0246): a level-1 heading's rows wrap at the scaled
+//! Tests of the rows of scaled lines (ADR 0246): a level-1 heading's rows, and a title's, wrap at the scaled
 //! width, each counted as scaled and as tall as a scaled cell, and rows kept through folds and
 //! edits are those a wrap from scratch gives, as a reference made of two uniform wraps says.
 //!
@@ -64,6 +64,55 @@ fn scaled_map(text: &str) -> (Rope, DisplayMap) {
     let mut map = DisplayMap::new(&rope, TabWidth::new(4));
     assert!(map.set_scaled(&rope, Some(crate::display_map::Headings::Org)));
     (rope, map)
+}
+
+/// A map of `text` whose lines `titles` its writer named as titles (ADR 0354).
+fn titled_map(text: &str, titles: &[usize]) -> (Rope, DisplayMap) {
+    let rope = Rope::from(text);
+    let mut map = DisplayMap::new(&rope, TabWidth::new(4));
+    map.set_titles(&rope, titles.iter().copied());
+    (rope, map)
+}
+
+#[test]
+fn a_title_is_scaled_and_moves_with_its_text() {
+    let scaled = |map: &DisplayMap| {
+        let display = map.snapshot();
+        (0..display.row_count())
+            .filter(|line| display.line_scaled(*line))
+            .collect::<Vec<_>>()
+    };
+    // The last line, and one past it, which is left out, as an empty one is.
+    let (_, map) = titled_map("a\n\r\n\n", &[1, 2, 3, 9]);
+    assert!(!map.snapshot().has_scaled_lines());
+    let (mut rope, mut map) = titled_map("a\nTitle\nb\n題", &[3, 1, 9]);
+    assert_eq!(scaled(&map), [1, 3]);
+    let starts: Vec<_> = map.snapshot().scaled_lines_from(3).collect();
+    assert_eq!(starts, [(3, 10)]);
+    let edit = |rope: &mut Rope, map: &mut DisplayMap, at: std::ops::Range<usize>, text: &str| {
+        let edit = rope.replace(at.clone(), text);
+        map.sync_replaced(rope, &edit, at, text.len(), EditKind::Spliced);
+    };
+    edit(&mut rope, &mut map, 0..0, "new\n");
+    assert_eq!(scaled(&map), [2, 4]);
+    // Joined to the line above it, it is no line's start.
+    edit(&mut rope, &mut map, 5..6, "");
+    assert_eq!(scaled(&map), [3]);
+    let (mut rope, mut map) = titled_map("a\nTitle\nb", &[1]);
+    edit(&mut rope, &mut map, 2..8, "x\n");
+    assert!(!map.snapshot().has_scaled_lines(), "it was replaced");
+    let _ = rope;
+}
+
+#[test]
+fn new_titles_take_the_place_of_the_old() {
+    let (rope, mut map) = titled_map("a\nb\nc", &[0, 2]);
+    assert!(!map.set_titles(&rope, [2, 0].into_iter()), "the same");
+    assert!(map.set_titles(&rope, [1].into_iter()));
+    let starts: Vec<_> = map.snapshot().scaled_lines_from(0).collect();
+    assert_eq!(starts, [(1, 2)]);
+    assert!(map.set_titles(&rope, std::iter::empty()));
+    assert!(!map.snapshot().has_scaled_lines());
 }
 
 #[test]
@@ -193,6 +242,7 @@ proptest! {
     #[test]
     fn scaled_rows_follow_folds_and_edits_as_a_reference(
         text in "(\\* )?[*ab \n日]{0,50}",
+        titles in prop::option::of(prop::collection::vec(0usize..8, 0..5)),
         changes in prop::collection::vec(change(), 1..8),
         columns in prop_oneof![
             Just(None),
@@ -206,7 +256,10 @@ proptest! {
     ) {
         let weights = Weights { row, scaled: row + scaled };
         let mut text = text;
-        let (mut rope, mut map) = scaled_map(&text);
+        let (mut rope, mut map) = match &titles {
+            Some(titles) => titled_map(&text, titles),
+            None => scaled_map(&text),
+        };
         let mut wrap = wrap_of(&map.snapshot(), columns);
         prop_assert_eq!(shape(&wrap, &map.snapshot()), reference(&map.snapshot(), columns));
         let mut budgeted = wrap.clone();

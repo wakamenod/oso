@@ -10,7 +10,8 @@
 //! - Its text comes whole, with its display map, and goes in at O(1), as a file's load does.
 //! - What a line names (a section, a file, a hunk) is the host's: the editor keeps only the
 //!   outline, the line and depth of each heading, which the commands that move between headings
-//!   read, and a command sends the lines it means.
+//!   read, and a command sends the lines it means. A status's sections, of depth 0, are its
+//!   titles, drawn at the scale (ADR 0354, step 8).
 //! - A status is named as given, told apart from another buffer of that name by `<2>`, `<3>`…
 //! - A commit's message is the person's to write, in a buffer of [`Mode::GitCommit`]; what the
 //!   commit menu's head asks for comes to the host with the switches that were on (step 1b).
@@ -321,6 +322,11 @@ impl Editor {
         // Taken first, as the load would drop them here, on the UI thread.
         let old = buffer.take_generated_highlights();
         buffer.apply_load(text);
+        // Before the windows take the text below, so that they lay it out once.
+        if is_git_status(buffer) {
+            let sections = outline.iter().filter(|heading| heading.depth == 0);
+            buffer.set_titles(sections.map(|heading| heading.line));
+        }
         let refused = if buffer.text().len() == highlights.len() {
             buffer.set_generated_highlights(highlights).or(old)
         } else {
@@ -486,3 +492,5 @@ pub(super) fn is_git_log(buffer: &Buffer) -> bool {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod titles_tests;

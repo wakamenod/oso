@@ -77,6 +77,7 @@ pub(crate) use opened::Opened;
 pub use preedit::{Preedit, row_clusters};
 pub(crate) use prefixed::LinePrefix;
 pub(crate) use scaled::Headings;
+use scaled::Titles;
 pub(crate) use tab_map::{Piece, PiecesAfter, PiecesBefore};
 pub use tab_map::{TabMap, TabPoint};
 
@@ -278,6 +279,8 @@ pub struct DisplayMap {
     prefixes: LinePrefixes,
     /// Where a Markdown buffer's level-1 headings are, while they are scaled (ADR 0246).
     markdown: MarkdownHeadings,
+    /// The titles whoever wrote the text named, scaled too (ADR 0354).
+    titles: Titles,
     /// What shows nothing inside lines (ADR 0244).
     conceals: ConcealMap,
     /// How many times the conceals changed (ADR 0244).
@@ -304,6 +307,7 @@ impl DisplayMap {
             opened: Vec::new(),
             prefixes: LinePrefixes::default(),
             markdown: MarkdownHeadings::default(),
+            titles: Titles::default(),
             conceals: ConcealMap::new(buffer.len()),
             conceal_revision: 0,
             conceal_watch: ConcealWatch::default(),
@@ -355,6 +359,7 @@ impl DisplayMap {
             self.conceal_watch.dirty(section);
         }
         self.blocks.edit(replaced.clone(), inserted);
+        self.titles.edit(replaced.clone(), inserted);
         self.folds.edit(replaced, inserted, kind, &self.tab_map);
         rescaled
     }
@@ -394,6 +399,7 @@ impl DisplayMap {
             revision: 0,
             prefixes: self.prefixes.clone(),
             markdown: self.markdown.clone(),
+            titles: self.titles.clone(),
             conceals: self.conceals.clone(),
             conceal_revision: self.conceal_revision,
             blocks: self.blocks.clone(),
@@ -427,6 +433,7 @@ pub struct DisplaySnapshot {
     revision: u64,
     prefixes: LinePrefixes,
     markdown: MarkdownHeadings,
+    titles: Titles,
     conceals: ConcealMap,
     conceal_revision: u64,
     blocks: BlockMap,

@@ -5,6 +5,8 @@
 //! becomes a heading as it is typed, and a long heading wrapped at the scaled width.
 //! Markdown's (PR 7): `#` and setext level-1 headings scaled outside fenced code, a fence typed
 //! far below taking a heading above into code, and an underline typed scaling the line over it.
+//! And a git status's sections (ADR 0354): each as tall as a scaled cell, and no other row, with
+//! clicks, `C-n`, `C-p` and a region right on and beside one.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which lines scale,
 //! how they wrap and how a goal crosses scales are in oso-core's tests, and how the renderer
@@ -13,6 +15,7 @@
 use serde_json::{Value, json};
 
 use super::cursor;
+use super::git_status::{has, project, rows_until, trusted_status};
 use super::harness::{App, Scratch};
 use super::row_heights::{grid, numbers};
 
@@ -172,4 +175,66 @@ fn a_markdown_level_one_heading_is_drawn_at_a_scale_outside_fenced_code() {
     assert_eq!(first(&mut app)[8], sh, "a setext heading now");
     app.send_keys("DEL DEL");
     assert_eq!(first(&mut app)[8], h, "a line again");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_git_statuss_sections_are_drawn_at_a_scale_and_clicks_and_motion_follow_them() {
+    let scratch = Scratch::new("scaled-status");
+    let file = project(&scratch);
+    let mut app = trusted_status(&scratch, &file);
+    let shown = rows_until(&mut app, |rows| has(rows, "Unstaged changes (1)  +2 -2"));
+    let sections: Vec<usize> = (shown.iter().enumerate())
+        .filter(|(_, row)| {
+            ["Untracked files", "Unstaged changes", "Recent commits"]
+                .iter()
+                .any(|name| row.starts_with(name))
+        })
+        .map(|(index, _)| index)
+        .collect();
+    assert_eq!(sections.len(), 3, "{shown:?}");
+    let state = app.state();
+    let (_, [_, h]) = grid(&state);
+    let [sw, sh] = scaled_cell(&state);
+    let (h, sh) = (h.round() as u64, sh.round() as u64);
+    let (tops, heights) = (numbers(&state, "tops"), numbers(&state, "heights"));
+    let last = *sections.last().expect("a section");
+    for row in 0..=last {
+        let tall = if sections.contains(&row) { sh } else { h };
+        assert_eq!(heights[row], tall, "row {row}: {state}");
+        assert_eq!(tops[row + 1], tops[row] + tall, "row {row}: {state}");
+    }
+
+    // The last pixel of the row above, the section's first and last, and the first below it.
+    let title = sections[1];
+    let (top, end) = (tops[title], tops[title + 1]);
+    for (y, row) in [
+        (top - 1, title - 1),
+        (top, title),
+        (end - 1, title),
+        (end, title + 1),
+    ] {
+        click_px(&mut app, y as f64 + 0.5, 0.5);
+        assert_eq!(cursor(&app.state()), (row as u64, 0), "pixel {y}");
+    }
+    click_px(&mut app, (top + sh / 2) as f64, 3.5 * sw);
+    assert_eq!(cursor(&app.state()), (title as u64, 3), "its fourth cell");
+
+    // Down over the section and back, and a region from the row above it to the one below.
+    click_px(&mut app, (top - 1) as f64 + 0.5, 0.5);
+    for row in [title, title + 1, title + 2] {
+        app.send_keys("C-n");
+        assert_eq!(cursor(&app.state()), (row as u64, 0));
+    }
+    app.send_keys("C-p C-p");
+    assert_eq!(cursor(&app.state()), (title as u64, 0));
+    app.send_keys("C-SPC C-n");
+    let state = app.state();
+    assert_eq!(cursor(&state), (title as u64 + 1, 0));
+    let windows = state["windows"].as_array().expect("windows");
+    let window = (windows.iter())
+        .find(|window| window["selected"] == true)
+        .expect("a selected window");
+    assert_eq!(window["mark_active"], true, "{window}");
+    assert_eq!(window["selections"][0]["mark"]["row"], title, "{window}");
 }
