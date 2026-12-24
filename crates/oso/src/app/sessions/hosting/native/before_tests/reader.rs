@@ -6,13 +6,11 @@
 
 use std::fmt::Write as _;
 
-use serde_json::Value;
-
 use super::super::permissions::Asking;
 use crate::channel::protocol::permission::Call;
 use crate::sessions::driver::Driver;
 use crate::sessions::driver::claude::wire::transcript::{Said, said, written};
-use crate::sessions::driver::claude::wire::{card, parse, request, tools};
+use crate::sessions::driver::claude::wire::{parse, request, tools};
 pub(super) use crate::sessions::driver::event::Event;
 pub(super) use crate::sessions::driver::event::MAX_TEXT;
 use crate::sessions::driver::event::ask::{Acts, Request};
@@ -67,8 +65,6 @@ pub(super) struct Ask<'a> {
     pub(super) call: &'a Call,
     /// What the call works on, as the request says it.
     pub(super) sent: Option<&'a ToolInput>,
-    /// Its input whole.
-    pub(super) input: &'a Value,
     pub(super) person_only: bool,
     pub(super) unaskable: bool,
 }
@@ -79,7 +75,6 @@ pub(super) fn ask(requested: &Requested) -> Ask<'_> {
         request_id: &asked.request_id,
         call: &asked.call,
         sent: asked.acts.as_deref().map(|acts| &acts.input),
-        input: &asked.input,
         person_only: asked.person_only,
         unaskable: asked.unaskable(),
     }
@@ -96,11 +91,6 @@ pub(super) fn acts(call: &Call) -> (Kind, Option<Acts>) {
 pub(super) fn sent_files<'a>(rows: &'a Rows, id: &str) -> Option<&'a [String]> {
     let sent = rows.call(id)?.input.sent.as_deref()?;
     Some(&sent.files)
-}
-
-/// The plan `input` gives, and whether it was cut.
-pub(super) fn plan(input: &Value) -> Option<(String, bool)> {
-    card::plan(input).map(|plan| (plan.text, plan.cut))
 }
 
 /// The questions `requested` asks, as they were read.

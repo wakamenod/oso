@@ -119,6 +119,10 @@ pub const REQUEST: &[(&str, &str)] = &[
     ("M-v", "native-request-read-back"),
     ("M-<", "native-request-first"),
     ("M->", "native-request-last"),
+    // A plan's alone (ADR 0353): approved with the mode after it, as the TUI offers, or edited.
+    ("a", "native-card-approve-accept-edits"),
+    ("A", "native-card-approve-auto"),
+    ("e", "native-card-edit-plan"),
     ("i", "native-session-compose"),
     ("C-c C-o", "native-request-leave"),
     ("C-g", "native-request-leave"),

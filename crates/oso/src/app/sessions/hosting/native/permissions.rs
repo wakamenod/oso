@@ -13,10 +13,10 @@
 //!   only if the request's input says the same of it: nothing a request says is drawn unless
 //!   the stream says it too, but what only the request carries: an `ExitPlanMode`'s plan, and
 //!   the fields the stream's reading of a call leaves out (a description, an edit's strings, a
-//!   question's text). A call and questions are asked in their session's conversation, by a block
-//!   and the line (ADR 0182, `request`), a plan on the session's card (step 2e-2, `card`); all are
-//!   withheld from agents, and answered only from the window after a quiet moment.
-//! - A call's block, and a question's blocks, are made on the stream's reader thread, as a change
+//!   question's text). A call, questions and a plan are asked in their session's conversation, by a
+//!   block and the line (ADR 0182, ADR 0353, `request`); all are withheld from agents, and answered
+//!   only from the window after a quiet moment.
+//! - A call's block, a question's and a plan's are made on the stream's reader thread, as a change
 //!   is compared for a call and questions over their bounds are denied unasked.
 //! - Each session shows one request at a time; while one waits,
 //!   its session is `needs input` with reason `permission`, `question` or `plan`.
@@ -51,7 +51,6 @@ use crate::sessions::bridge::Starts;
 use crate::sessions::hosted::Claim;
 use crate::sessions::identity::SessionId;
 use crate::sessions::native::asks::{Ask, Asks, Denied, Look, Made, Outcome};
-use crate::sessions::native::card::question;
 
 use crate::sessions::driver::event::ask;
 use crate::sessions::driver::event::call::{Kind, ToolInput};
@@ -59,7 +58,7 @@ use crate::sessions::native::rows::Tool;
 use crate::sessions::state::{Reason, Target};
 use crate::sessions::worker::SessionKey;
 
-/// What a call's row says, after `denied: `, and the echo area of its card, once the CLI stopped
+/// What a call's row says, after `denied: `, and the echo area, once the CLI stopped
 /// waiting for the person's answer: it cancelled the call, ended its bridge or gave the call its
 /// result (ADR 0165, part 2).
 const STOPPED: &str = "Claude Code stopped waiting before you answered";
@@ -78,13 +77,11 @@ pub(in crate::app) struct Permissions {
     asks: Asks,
     /// When the loop is woken next to deny a request whose call has not shown.
     wake_at: Option<Instant>,
-    /// What each session's call that waits shows, as drawn.
+    /// What each session's request that waits shows, as drawn.
     requests: request::Requests,
-    /// Each shown card's width as drawn, and the rows it had if it grows.
-    drawn: Vec<(SessionKey, (usize, usize))>,
     /// Whether the person can see oso's window.
     sight: sight::Sight,
-    /// Where an answer to a card may come from now, and since when.
+    /// Where an answer to a request may come from now, and since when.
     current: Option<card::Current>,
     /// Whether a prompt an agent opened is open, and when the last one closed.
     agents_prompt: bool,
@@ -346,10 +343,7 @@ impl App {
             if !matches!(ask.made, Made::Nothing) {
                 return Look::Made(native.rows.subagent_of(tool));
             }
-            match &ask.plan {
-                Some(plan) => Look::Found(question(plan)),
-                None => Look::Unreadable,
-            }
+            Look::Unreadable
         });
         self.hosting.natives.permissions.asks = asks;
         if outcomes.iter().any(|o| matches!(o, Outcome::Found(_))) {
@@ -422,9 +416,18 @@ impl App {
 
     /// Each call found to wait for the person says so on its row.
     fn say_calls_wait(&mut self) {
-        let asked: Vec<(SessionKey, String)> = (self.hosting.natives.permissions.asks.asked())
+        let asks = &self.hosting.natives.permissions.asks;
+        let asked: Vec<(SessionKey, String)> = (asks.asked())
             .map(|(key, id)| (key, id.to_owned()))
             .collect();
+        let plans: Vec<_> = asks.plans().collect();
+        for (key, id, lines) in plans {
+            if let Some(native) = self.hosting.natives.map.get_mut(&key)
+                && let Some(change) = native.rows.plan_of(&id, lines)
+            {
+                super::draw(&mut self.editor, native, Some(change));
+            }
+        }
         for (key, id) in asked {
             self.call_waits(key, &id, true);
         }

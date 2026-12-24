@@ -254,7 +254,7 @@ impl Rows {
         })
     }
 
-    /// The person denied call `id` on its card (step 2e-2): its row says so, with `note`.
+    /// The person denied call `id` (step 2e-2): its row says so, with `note`.
     pub fn denied(&mut self, id: &str, note: &str) -> Option<RowChange> {
         let note = note.to_owned();
         self.update_call(id, |tool| tool.state = ToolState::Denied(note))
@@ -266,7 +266,7 @@ impl Rows {
         self.update_call(id, |tool| tool.allowed = Some(row))
     }
 
-    /// The person approved call `id`, a plan, on its card (part 3d), `edited` or not, with
+    /// The person approved call `id`, a plan (part 3d), `edited` or not, with
     /// `after` the mode after it: its row says so.
     pub fn approved(
         &mut self,
@@ -275,6 +275,13 @@ impl Rows {
         after: oso_core::editor::Approval,
     ) -> Option<RowChange> {
         self.update_call(id, |tool| tool.approved = Some((edited, after)))
+    }
+
+    /// Call `id` asks to approve a plan of `lines` lines: its row says so, as what it works on (ADR 0353).
+    /// None when it said the same already.
+    pub fn plan_of(&mut self, id: &str, lines: usize) -> Option<RowChange> {
+        self.call(id).filter(|tool| tool.plan != Some(lines))?;
+        self.update_call(id, |tool| tool.plan = Some(lines))
     }
 
     /// The person answered call `id`'s questions as `answered` says: its row keeps them, within
@@ -359,6 +366,7 @@ pub(super) fn new_call(call: Called, input: ToolInput, state: ToolState) -> Tool
         progress: None,
         folded: true,
         apart: false,
+        plan: None,
         approved: None,
         allowed: None,
         waiting: false,

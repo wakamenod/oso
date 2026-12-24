@@ -4,8 +4,8 @@
 //! Must not depend on: key presses, or who asks.
 //!
 //! - In front: the selected window, or the one beneath the prompts, shows the session's
-//!   transcript, its composer or its plan's edit, or is docked under its transcript, as its card
-//!   or its line is, or a call's whole input or result, while its request waits.
+//!   transcript, its composer or its plan's edit, or is docked under its transcript, as its
+//!   line is, or a call's whole input or result, while its request waits.
 //! - In sight: a window of the frame shows one of those.
 //! - Anywhere: one a window shows, and one of a session no window shows.
 //! - With the side window selected, a buffer shown goes to a window of the tree, which may be a
@@ -63,14 +63,13 @@ fn waiting_at(natives: &NativeSessions, window: &Window) -> Option<SessionKey> {
 }
 
 /// The native session `window` shows: its transcript, its composer or its plan's edit, or one
-/// docked under its transcript, its card, its line, or a call's whole input or result.
+/// docked under its transcript, its line, or a call's whole input or result.
 fn session_at(natives: &NativeSessions, window: &Window) -> Option<SessionKey> {
     let shown = window.buffer();
     let host = window.docked().map_or(shown, |(host, _)| host);
     let its = (natives.map.iter()).find_map(|(key, native)| {
         let here = native.buffer == host
             || native.composing.buffer == Some(shown)
-            || native.card == Some(shown)
             || native.line == Some(shown)
             || native.questions == Some(shown)
             // A call's whole input, as its line shows it, in the transcript's place.
@@ -142,7 +141,6 @@ mod tests {
             acts: None,
             input: serde_json::json!({}),
             kind: Kind::Run,
-            plan: None,
             person_only: false,
             came: Instant::now(),
             made: Made::Nothing,
@@ -158,7 +156,6 @@ mod tests {
         let transcript = editor.add_native_session_buffer("*claude: s*");
         let other = editor.add_native_session_buffer("*claude: t*");
         let mut add = |name: &str, mode| editor.add_internal_buffer(name.to_owned(), mode);
-        let card = add("*card: s*", Mode::Card);
         let composer = add("*compose: s*", Mode::Composer);
         let strip = add("*todo: s*", Mode::Fundamental);
         let plan = add("*plan: s*", Mode::Plan);
@@ -166,7 +163,6 @@ mod tests {
         let result = add("*result: s*", Mode::Fundamental);
         let mut natives = NativeSessions::default();
         let mut its = native(transcript);
-        its.card = Some(card);
         its.line = Some(line);
         its.result = Some(result);
         its.composing.buffer = Some(composer);
@@ -174,7 +170,7 @@ mod tests {
         natives.map.insert(KEY + 1, native(other));
         natives.permissions.plans = editing(KEY, plan);
         editor.show(transcript);
-        editor.set_dock(transcript, DockSlot::Card, Some(card));
+        editor.set_dock(transcript, DockSlot::Card, Some(line));
         editor.set_dock(transcript, DockSlot::Strip, Some(strip));
         let docked = [DockSlot::Card, DockSlot::Strip]
             .map(|slot| editor.dock_window(transcript, slot).unwrap());
@@ -203,10 +199,6 @@ mod tests {
         assert!(natives.permissions.asks.any_shown());
         editor.show(transcript);
         assert_eq!(look(&natives, &mut editor), [Some(KEY); 7]);
-        // Its line, docked in the card's place.
-        editor.show(transcript);
-        editor.set_dock(transcript, DockSlot::Card, Some(line));
-        assert_eq!(look(&natives, &mut editor)[0], Some(KEY));
         for elsewhere in [notes, other] {
             editor.show(elsewhere);
             assert_eq!(waiting_at(&natives, editor.tiled().0), None);

@@ -226,7 +226,7 @@ impl App {
     fn request_since(&self, key: SessionKey, current: Current) -> Option<Instant> {
         let permissions = &self.hosting.natives.permissions;
         let ask = permissions.asks.shown(key)?;
-        let shown = ask.shown.filter(|_| ask.request().is_some())?;
+        let shown = ask.shown.filter(|_| ask.asked.is_some())?;
         // A question's block came as it was put in, which the one before it answered did not.
         let came = (permissions.requests.of(key)).map_or(shown, |waiting| waiting.came.max(shown));
         let since = since(current.since, came, self.window_seen_since()?);
@@ -396,9 +396,9 @@ impl App {
                 waiting.first().map(|waiting| waiting.key)
             })?;
         let ask = self.hosting.natives.permissions.asks.shown(key)?;
-        let request = ask.request()?;
+        let shown = ask.in_block()?;
         let pressed = Pressed::next(self.person_typed_at(), Instant::now());
-        let (read, of) = request.reading.lines();
+        let (read, of) = shown.reading.lines();
         if ask.asking().is_some() {
             return self.questions_state(key, pressed);
         }
@@ -408,11 +408,17 @@ impl App {
             "seen": self.window_seen_since().is_some(),
             "takes_answer": refusal.is_none(),
             "refusal": refusal.map(|refusal| format!("{refusal:?}")),
-            "allows": refusal.is_none() && request.allows_call(),
-            "may_ask": refusal.is_none() && request.may_ask_unread(),
+            "plan": ask.plan().is_some(),
+            // What its first rows say, none of them long.
+            "text": (shown.body.text.lines().take(4))
+                .map(|row| row.chars().take(80).collect::<String>())
+                .collect::<Vec<_>>()
+                .join("\n"),
+            "allows": refusal.is_none() && shown.reading.allows(),
+            "may_ask": refusal.is_none() && shown.reading.may_ask(),
             "read": read,
             "of": of,
-            "last_in_view": request.reading.last_in_view(),
+            "last_in_view": shown.reading.last_in_view(),
             "line": self.hosting.natives.permissions.requests.of(key)
                 .and_then(|waiting| waiting.drawn.line.as_ref())
                 .map(|(_, _, line)| line.shown.text.clone()),

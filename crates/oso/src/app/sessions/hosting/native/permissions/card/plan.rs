@@ -1,10 +1,10 @@
-//! A plan's card in the app (ADR 0165, part 3d, the author's (a) on Q-D1 and Q-D2): `y`
+//! A plan's approvals in the app (ADR 0165, part 3d, the author's (a) on Q-D1 and Q-D2; ADR 0353): `y`
 //! approves the plan as Claude wrote it, `a` with accept edits after it and `A` with auto, as
 //! the TUI offers; `e` edits it in `*plan: NAME*`, in the session's window in place of its
-//! transcript, where `C-c C-c` approves the edit and `C-c C-k` gives it up, back to the card,
+//! transcript, where `C-c C-c` approves the edit and `C-c C-k` gives it up, back to the plan's line,
 //! which waits all the while.
 //!
-//! Must not depend on: key presses; the card's and the edit's commands ask, and this carries
+//! Must not depend on: key presses; the line's and the edit's commands ask, and this carries
 //! out.
 //!
 //! - `*plan: NAME*` is the person's draft, as a composer is: editable, withheld from agents,
@@ -14,15 +14,15 @@
 //!   [`permission::MAX_PLAN`] bytes, and never once a yank made it secret.
 //! - Only a key in it sends the edit: `C-c C-c`, manual after it, `C-c C-a` with accept edits
 //!   and `C-c C-A` with auto, and only for the call it was made for, never from a macro, and
-//!   only after [`QUIET`] since the edit became the selected buffer, as a card's keys (`focus`;
+//!   only after [`QUIET`] since the edit became the selected buffer, as a line's keys (`focus`;
 //!   not since the key before, as the person writes the edit and then approves it).
-//! - While an edit that differs waits, the card's approvals are refused, as they would approve
+//! - While an edit that differs waits, the line's approvals are refused, as they would approve
 //!   the plan the person changed.
-//! - The card closing otherwise (denied, its call gone) takes an edit the person never
+//! - The plan going otherwise (denied, its call gone) takes an edit the person never
 //!   changed with it; a changed one stays, stale, for the person to copy, and says so once. A
 //!   later plan's `e` is refused until `C-c C-k` gave the stale one up: it is never lost
 //!   unasked.
-//! - Auto, an edit that differs, and a plan not all read on its card ask y or n first (`ask`).
+//! - Auto, an edit that differs, and a plan not all read ask y or n first (`ask`).
 
 mod ask;
 
@@ -30,7 +30,6 @@ use std::time::Instant;
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{Approval, NativeAction};
-use oso_core::window::DockSlot;
 
 use super::{Answer, Mark};
 use crate::app::App;
@@ -40,7 +39,6 @@ use crate::app::sessions::withheld_draft;
 use crate::channel::protocol::mode::PermissionMode;
 use crate::channel::protocol::permission;
 use crate::sessions::driver::event::ask::With;
-use crate::sessions::native::card::Card;
 use crate::sessions::worker::SessionKey;
 
 /// What the echo area says while a plan is edited.
@@ -55,7 +53,7 @@ pub(in crate::app::sessions::hosting::native) struct Plans {
 }
 
 /// Session `key`'s plan's edit in `buffer`, made for its call `of` from Claude's `plan`; `stale`
-/// once that call's card closed with the edit changed.
+/// once that call went with the edit changed.
 #[derive(Debug)]
 struct Edit {
     key: SessionKey,
@@ -101,7 +99,7 @@ pub(super) fn mode_after(approval: Approval) -> Option<PermissionMode> {
 }
 
 /// Whether an answer at `now` counts for what was put before the person `at`, a question or
-/// a card: [`QUIET`] passed since then and since `before`, the person's key or text before
+/// an edit: [`QUIET`] passed since then and since `before`, the person's key or text before
 /// the answer.
 pub(super) fn answered_in_time(at: Instant, before: Option<Instant>, now: Instant) -> bool {
     now >= at + QUIET && before.is_none_or(|before| now >= before + QUIET)
@@ -126,20 +124,25 @@ pub(super) fn answered(
 }
 
 impl App {
-    /// `y`, `a` or `A` on session `key`'s plan card: the plan approved as Claude wrote it,
+    /// `y`, `a` or `A` on session `key`'s plan's line: the plan approved as Claude wrote it,
     /// once all of it was read, unless an edit of it that differs waits; with auto, once `y`
     /// answered the question.
-    pub(super) fn approve_plan_card(
+    pub(in super::super) fn approve_plan(
         &mut self,
         key: SessionKey,
         approval: Approval,
         pressed: Pressed,
     ) {
-        self.approve_card_plan(key, approval, Some(pressed));
+        self.approve_waiting_plan(key, approval, Some(pressed));
     }
 
-    /// As [`Self::approve_plan_card`], or, with no key `pressed`, as `y` confirmed.
-    fn approve_card_plan(&mut self, key: SessionKey, approval: Approval, pressed: Option<Pressed>) {
+    /// As [`Self::approve_plan`], or, with no key `pressed`, as `y` confirmed.
+    fn approve_waiting_plan(
+        &mut self,
+        key: SessionKey,
+        approval: Approval,
+        pressed: Option<Pressed>,
+    ) {
         if self.plan_edited(key) {
             let name = self.plan_name(key);
             return self.editor.message(format!(
@@ -158,11 +161,11 @@ impl App {
         self.answer_card(key, Answer::Plan(None, approval));
     }
 
-    /// `e` on session `key`'s plan card: its edit, made the first time for this call, shown in
-    /// the window that carries the card, in place of the transcript.
-    pub(super) fn edit_plan(&mut self, key: SessionKey) {
+    /// `e` on session `key`'s plan's line: its edit, made the first time for this call, shown in
+    /// the window that carries the line, in place of the transcript.
+    pub(in super::super) fn edit_plan(&mut self, key: SessionKey) {
         let Some((of, plan, cut)) = self.waiting_plan(key) else {
-            return self.editor.message("This card holds no plan");
+            return self.editor.message("No plan waits for you here");
         };
         if cut {
             return self
@@ -200,7 +203,7 @@ impl App {
                 id
             }
         };
-        // The card's window is docked in the one that shows the transcript.
+        // The line's window is docked in the one that shows the transcript.
         self.composer_go(key, false);
         let transcript = (self.hosting.natives.map.get(&key)).map(|native| native.buffer);
         let window = self.editor.window();
@@ -221,14 +224,14 @@ impl App {
         self.hosting.natives.permissions.plans.session(buffer)
     }
 
-    /// The session whose plan's edit `buffer` is, if its call still waits on its card.
+    /// The session whose plan's edit `buffer` is, if its call still waits.
     pub(super) fn waiting_edit(&self, buffer: BufferId) -> Option<SessionKey> {
         let plans = &self.hosting.natives.permissions.plans.edits;
         let edit = plans.iter().find(|edit| edit.buffer == buffer)?;
         self.edit_waits(edit).then_some(edit.key)
     }
 
-    /// Whether the call `edit` was made for still waits on its card.
+    /// Whether the call `edit` was made for still waits.
     fn edit_waits(&self, edit: &Edit) -> bool {
         let shown = self.hosting.natives.permissions.asks.shown(edit.key);
         !edit.stale && shown.is_some_and(|ask| ask.call.tool_use_id == edit.of)
@@ -311,21 +314,17 @@ impl App {
         self.composer_go(key, true);
     }
 
-    /// `C-c C-k` in session `key`'s plan's edit: the edit goes, and point to the card, if its
-    /// call still waits.
+    /// `C-c C-k` in session `key`'s plan's edit: the edit goes, and point to the plan's line, if
+    /// its call still waits.
     fn give_up_edit(&mut self, key: SessionKey) {
         let Some(edit) = self.hosting.natives.permissions.plans.take(key) else {
             return;
         };
         self.leave_edit(key, edit.buffer);
-        let card = (self.hosting.natives.map.get(&key))
-            .and_then(|native| self.editor.dock_window(native.buffer, DockSlot::Card));
-        match card {
-            Some(window) if self.plan_waits(key) => {
-                self.editor.select_window(window);
-                self.note_current_card();
-            }
-            _ => self.composer_go(key, true),
+        if self.plan_waits(key) && self.select_line(key) {
+            self.note_current_card();
+        } else {
+            self.composer_go(key, true);
         }
         self.request_redraw();
     }
@@ -340,9 +339,9 @@ impl App {
         self.editor.kill_buffer(buffer);
     }
 
-    /// Session `key`'s card closed: an edit of its plan the person never changed goes with it;
+    /// Session `key`'s request went: an edit of its plan the person never changed goes with it;
     /// a changed one stays, stale, and the echo area says where, once.
-    pub(super) fn plan_card_closed(&mut self, key: SessionKey) {
+    pub(in super::super) fn plan_gone(&mut self, key: SessionKey) {
         let Some(edit) = self.hosting.natives.permissions.plans.of(key) else {
             return;
         };
@@ -362,14 +361,11 @@ impl App {
         let Some(edit) = self.hosting.natives.permissions.plans.take(key) else {
             return;
         };
-        log::debug!(
-            "native sessions: the edit of plan {} goes with its card",
-            edit.of
-        );
+        log::debug!("native sessions: the edit of plan {} goes with it", edit.of);
         self.leave_edit(key, edit.buffer);
     }
 
-    /// Whether session `key`'s plan has an edit, for the call its card asks about, that
+    /// Whether session `key`'s plan has an edit, for the call that waits, that
     /// differs from Claude's.
     pub(super) fn plan_edited(&self, key: SessionKey) -> bool {
         let Some(edit) = self.hosting.natives.permissions.plans.of(key) else {
@@ -382,15 +378,15 @@ impl App {
     /// approve a plan.
     fn waiting_plan(&self, key: SessionKey) -> Option<(String, String, bool)> {
         let ask = self.hosting.natives.permissions.asks.shown(key)?;
-        let Card::Plan { plan, cut } = &ask.question()?.card;
-        Some((ask.call.tool_use_id.clone(), plan.clone(), *cut))
+        let plan = ask.plan()?.plan();
+        let of = ask.call.tool_use_id.clone();
+        Some((of, plan.source().to_owned(), plan.cut()))
     }
 
     /// Whether session `key`'s shown call asks to approve a plan.
     fn plan_waits(&self, key: SessionKey) -> bool {
-        (self.hosting.natives.permissions.asks.shown(key))
-            .and_then(|ask| ask.question())
-            .is_some_and(|question| matches!(question.card, Card::Plan { .. }))
+        let shown = self.hosting.natives.permissions.asks.shown(key);
+        shown.is_some_and(|ask| ask.plan().is_some())
     }
 
     fn plan_name(&self, key: SessionKey) -> String {

@@ -256,6 +256,7 @@ fn the_calls_paths_come_newest_first_each_once() {
         progress: None,
         folded: true,
         apart: false,
+        plan: None,
         approved: None,
         allowed: None,
         waiting: false,

@@ -20,10 +20,10 @@
 
 use oso_core::minibuffer::cells_of;
 
-use super::Block;
 use super::body::Hidden;
 use super::reading::Reading;
 use super::title::{GAP, MARK, cut, said};
+use super::{Block, Kind, Other};
 use crate::sessions::native::render::{Face, Rendered};
 
 /// The narrowest window a line takes an answer in, in cells.
@@ -53,7 +53,7 @@ pub struct Says {
 pub enum Point {
     /// On the line, whose letters answer.
     Line,
-    /// In the session's composer, whose chords answer a call.
+    /// In the session's composer, whose chords answer a call or a plan.
     Composer,
     Elsewhere,
 }
@@ -106,6 +106,21 @@ enum Key {
     /// `C-c C-j`, to a question's float, or several questions' (ADR 0310).
     GoIt,
     GoThem,
+    /// A plan's: approved, with accept edits or auto after it, or unread; edited, or shown the other way.
+    Approve,
+    Edits,
+    Auto,
+    ApproveUnread,
+    Edit,
+    Written,
+    Drawn,
+    Keep,
+    KeepWhy,
+    /// The composer's of a plan, and `C-c C-j` to the keys that are its line's alone.
+    ApproveChord,
+    KeepChord,
+    KeepWhyChord,
+    More,
 }
 
 impl Key {
@@ -122,6 +137,19 @@ impl Key {
             Self::Go => ("C-c C-j", "then", "then"),
             Self::GoIt => ("C-c C-j", "answers it", "answers"),
             Self::GoThem => ("C-c C-j", "answers them", "answers"),
+            Self::Approve => ("y", "approve", "approve"),
+            Self::Edits => ("a", "+edits", "+edits"),
+            Self::Auto => ("A", "+auto", "+auto"),
+            Self::ApproveUnread => ("C-u y", "approve unread", "unread"),
+            Self::Edit => ("e", "edit", "edit"),
+            Self::Written => ("RET", "as written", "written"),
+            Self::Drawn => ("RET", "as drawn", "drawn"),
+            Self::Keep => ("n", "keep planning", "no"),
+            Self::KeepWhy => ("N", "say why", "why"),
+            Self::ApproveChord => ("C-c y", "approve", "approve"),
+            Self::KeepChord => ("C-c d", "keep planning", "no"),
+            Self::KeepWhyChord => ("C-c D", "say why", "why"),
+            Self::More => ("C-c C-j", "more", "more"),
         }
     }
 }
@@ -161,7 +189,59 @@ impl Keys {
     }
 
     /// The keys it shows of `block`, the first the main one.
-    fn keys(self, block: &Block) -> &'static [Key] {
+    fn keys(self, block: &Block) -> Vec<Key> {
+        let call = match block.kind {
+            Kind::Plan(other) => return self.plans_keys(other),
+            Kind::Call { .. } | Kind::Questions(_) => self.calls_keys(block),
+        };
+        call.to_vec()
+    }
+
+    /// Those of a plan, which `RET` shows as `other`: what approves with a mode after it, edits it or
+    /// shows it the other way is its line's alone (ADR 0308).
+    fn plans_keys(self, other: Option<Other>) -> Vec<Key> {
+        let mut keys = match self {
+            Self::Narrow => Vec::new(),
+            Self::Go => vec![Key::Go, Key::Approve, Key::Keep, Key::KeepWhy],
+            Self::Allow => vec![
+                Key::Approve,
+                Key::Edits,
+                Key::Auto,
+                Key::Edit,
+                Key::Keep,
+                Key::KeepWhy,
+            ],
+            Self::ToEnd => vec![Key::ReadOn, Key::Edit, Key::Keep, Key::KeepWhy],
+            Self::ReadOn => vec![
+                Key::ReadOn,
+                Key::Edit,
+                Key::Keep,
+                Key::KeepWhy,
+                Key::ApproveUnread,
+            ],
+            Self::Unread => vec![Key::ApproveUnread, Key::Edit, Key::Keep, Key::KeepWhy],
+            Self::Chords => vec![
+                Key::ApproveChord,
+                Key::KeepChord,
+                Key::KeepWhyChord,
+                Key::More,
+            ],
+            Self::ChordsUnread => vec![Key::GoIt, Key::KeepChord, Key::KeepWhyChord],
+        };
+        if !matches!(
+            self,
+            Self::Narrow | Self::Go | Self::Chords | Self::ChordsUnread
+        ) {
+            keys.extend(other.map(|other| match other {
+                Other::Written => Key::Written,
+                Other::Drawn => Key::Drawn,
+            }));
+        }
+        keys
+    }
+
+    /// Those of a call, or of questions.
+    fn calls_keys(self, block: &Block) -> &'static [Key] {
         match (self, block.questions_asked()) {
             (Self::Narrow, _) => &[],
             (_, Some(1)) => &[Key::GoIt],
@@ -194,10 +274,11 @@ pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line 
     // What a key needs: point where it answers, but for going there, an answer taken now, and what its
     // answer needs to have been read.
     let lit = |key| match key {
-        Key::Go | Key::GoIt | Key::GoThem => true,
+        Key::Go | Key::GoIt | Key::GoThem | Key::More => true,
         _ if keys == Keys::Go || !says.answers => false,
         Key::Allow | Key::AllowChord => reading.allows(),
-        Key::Unread => reading.may_ask(),
+        Key::Approve | Key::Edits | Key::Auto | Key::ApproveChord => reading.allows(),
+        Key::Unread | Key::ApproveUnread => reading.may_ask(),
         _ => true,
     };
     let of = reading.count();
@@ -277,10 +358,11 @@ fn rows_read((read, of): (usize, usize), short: bool) -> String {
 
 /// What asks, in the fewest words: the tool's name, or how many questions.
 fn few(block: &Block) -> String {
-    match block.questions_asked() {
-        Some(1) => format!("{MARK}1 question"),
-        Some(of) => format!("{MARK}{of} questions"),
-        None => format!("{MARK}{}", cut(&block.tool, MAX_NAME)),
+    match block.kind {
+        Kind::Questions(1) => format!("{MARK}1 question"),
+        Kind::Questions(of) => format!("{MARK}{of} questions"),
+        Kind::Plan(_) => format!("{MARK}A plan"),
+        Kind::Call { .. } => format!("{MARK}{}", cut(&block.tool, MAX_NAME)),
     }
 }
 
@@ -401,6 +483,10 @@ fn right(block: &Block, reading: &Reading, short: bool) -> String {
     match reading.hidden() {
         Hidden::All => not_shown(short).to_owned(),
         _ if reading.all_read() => "all read".to_owned(),
+        // A plan its request cut: how much of it is not known.
+        Hidden::Lines(0) if reading.shown_read() => {
+            (if short { "not all" } else { "not all shown" }).to_owned()
+        }
         Hidden::Lines(lines) if reading.shown_read() && short => format!("{lines} not shown"),
         Hidden::Lines(lines) if reading.shown_read() => {
             format!("{} not shown", super::body::lines(lines))

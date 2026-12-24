@@ -57,7 +57,6 @@
 //!   and to whom it sent a `SendMessage` (ADR 0302).
 
 pub mod asks;
-pub mod card;
 pub mod choice;
 pub mod compacting;
 pub mod control;
@@ -72,10 +71,6 @@ pub mod marks;
 pub mod mode;
 pub mod past;
 pub mod placed;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the plan's block takes it in step 6 of ADR 0353")
-)]
 pub mod plan;
 pub mod point;
 pub mod queue;

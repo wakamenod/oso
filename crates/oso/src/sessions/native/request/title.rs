@@ -98,7 +98,7 @@ pub(super) fn title(block: &Block, (at, of): (usize, usize), width: usize) -> Re
     let text = row(&said, &right, width);
     title.put(&text, Some(Face::RequestTitle));
     // With nothing under it, it is the transcript's last row (ADR 0353).
-    if !block.body.text.is_empty() {
+    if block.has_body() {
         title.put("\n", Some(Face::RequestTitle));
     }
     title
@@ -128,6 +128,7 @@ fn row(left: &str, right: &str, width: usize) -> String {
 fn counted(count: Count) -> String {
     match count {
         Count::Written(lines) => format!("writes {}", super::body::lines(lines)),
+        Count::Plan(lines) => super::body::lines(lines),
         Count::Changed { added, removed } => {
             format!("adds {}, removes {removed}", super::body::lines(added))
         }

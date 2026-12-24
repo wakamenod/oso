@@ -92,7 +92,6 @@ pub(in crate::app::sessions::hosting::native) fn native(buffer: BufferId) -> Nat
         pictures: Default::default(),
         composing: Composing::starting(false),
         state: NativeState::Running,
-        card: None,
         line: None,
         questions: None,
         control: None,

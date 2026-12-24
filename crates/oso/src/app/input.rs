@@ -551,6 +551,10 @@ mod tests {
             (Mode::Request, false, false, "y"),
             (Mode::Request, false, false, "n"),
             (Mode::Request, false, false, "N"),
+            // A plan's own (ADR 0353).
+            (Mode::Request, false, false, "a"),
+            (Mode::Request, false, false, "A"),
+            (Mode::Request, false, false, "e"),
             (Mode::Request, false, false, "RET"),
             (Mode::Request, false, true, "C-k"),
             (Mode::Request, false, true, "C-u"),

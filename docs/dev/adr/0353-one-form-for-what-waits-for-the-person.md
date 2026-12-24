@@ -1,7 +1,7 @@
 # 0353. One form for what waits for the person
 
 - Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers below. Steps 1 to
-  4 of "Order" are built (steps 1 and 2 on 2026-12-24, steps 3 and 4 on 2026-12-25).
+  6 of "Order" are built (steps 1 and 2 on 2026-12-24, steps 3 to 6 on 2026-12-25).
 - Date: 2026-12-24
 
 ## Context
@@ -204,3 +204,29 @@ not yet decided on them.
 - **What was read** is judged by the rows as drawn and goes through the plan's bytes to another width's rows. A table is
   read once all its rows were, and what is not sure to have been shown is not read.
 - **A plan's text never changes.** Another text, after an edit or in a new request, is another plan, nothing of it read.
+
+## Step 6, as built
+
+Built on 2026-12-25.
+
+- **A plan is a form of its own,** beside a call and questions, and every place that acts on a request names all
+  three. What a key does of each is decided in one place. An answer that is not of the request's form is dropped
+  before the request leaves the queue, so that a plan never gets a call's allow, with neither its edit nor its mode.
+- **It has a call's gate and a call's way to say what is left:** what was not read comes into view and its line says
+  so. The card's own gate is gone.
+- **Its title** is `Claude asks to approve a plan`, with the count of its lines at the right.
+- **There is one text for all windows on the session,** drawn for the narrowest, as a reply's tables are. Going from one
+  window to another changes nothing of it.
+- **Another width draws it anew only where it has a table.** Either way its quiet wait starts again, as it does with
+  `RET`, so that no key answers rows that changed just before it; a question open before an
+  approval waits anew too. What was read stays read, and a window in the middle
+  of it stays at its place.
+- **What waits behind it** is counted (`1 of 2`), and is shown only once the plan is answered, nothing of it read.
+- **Reading is kept** as rows above it fold or open, with `RET`, and with `e` and back. It is not over a restart: the
+  request is made again and read again.
+- **Two things differ from the card.** With the conversation scrolled up the plan goes out of view, as a call does, and
+  its keys' row names it. And `C-u y` counts rows as drawn, not the lines Claude wrote.
+- **`SPC` and `DEL` page by the rows in view,** of a call too: before, by the window's, which passed over the rows
+  under the line and the composer.
+- **Its tool's row** says `a plan of 60 lines · waiting for you`, and then `approved`.
+- **Not built:** a fence's code has no colours of its language.

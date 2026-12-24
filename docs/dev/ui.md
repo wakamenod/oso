@@ -169,7 +169,7 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   cursors to its buffer's ends: they set the mark there first, and put the line in the window's
   middle. `C-M-S-l` recenters it as `C-l` does. Its cursors move into view, as `C-v` moves them,
   and the selected window stays selected. With one window they say "No other window to scroll".
-  Of a session it is the conversation, also from its composer, its card or its other docked lines. In a
+  Of a session it is the conversation, also from its composer or its other docked lines. In a
   composer that shows its whole draft, `C-v` and `M-v` scroll the conversation too (ADR 0308, "Between the
   composer and the conversation, as amended").
 - `C-x <` scrolls the text left by the window's width less 2 columns, and `C-x >` scrolls it
@@ -2517,32 +2517,30 @@ a switch made with its command stands until that setting changes in the file
   lacks. In a call of one single-choice question a pick sends at once, under the same gate.
   `C-c C-k` declines, `C-v` and `M-v` scroll the float, and `q`, `C-g` and `C-c C-o` hide it, the
   picks kept, until `C-c C-j`.
-  Plans are asked on the session's card (step 2e-2), `*card: NAME*`, docked between the
-  transcript and the composer and withheld from agents, on an amber background of its own
-  (ADR 0180): oso's title on a band, the frame's top, and its keys, on chips, the bottom, around
-  Claude's text, each row of it between `│ ` and ` │`. Point moves to it as it appears, while the
-  person is in that session, its composer holds no draft and they are in the middle of nothing
-  (else once that holds, after 500 ms with no key), and a key answers only after a quiet
-  moment since the last key and since the card came in front. `n` keeps planning, `N`
-  with a note, `RET` shows the whole plan in the card. In the session's composer, whatever is written
-  there, `C-c y`, `C-c d` and `C-c D` do what `y`, `n` and `N` do here, under the same quiet wait, and a
-  letter is text (ADR 0308, "A plan answered from the composer"); the keys row says those chords and
-  `C-c C-j more` while point is there. A plan's card
-  grows to what it says, up to the window less 4 rows of transcript, and pages past that with `SPC`
-  and `DEL`.
-  On a plan's card (part 3d) `y` approves it once all of it was on screen, half a second each page, by a
-  call's rule (ADR 0182, "Reading"), and shows what was not before; `C-u y` approves it unread, after a
-  question. `a`, once all was read too, approves it and leaves the session in accept
+  A plan is asked in the conversation as a call is (ADR 0353, "A plan"), with the same block and the same line of
+  keys above the composer: `⚠ Claude asks to approve a plan`, amber and bold, `48 lines` at its right, over the plan
+  drawn as a reply is (ADR 0351): its marks go, but never a word, a link's target, which stands after it in
+  parentheses, or a mark that nothing else tells. Every row of it starts after two cells. `RET` shows it as written,
+  and drawn again, as it is with `global-font-lock-mode` off. Its request's other fields stand under it, after
+  `Its request also gives, beside the plan:`. It is drawn for the narrowest window on the session. Another width
+  changes only its tables; what was read stays read, and a window in the middle of it stays at its place, but the
+  half second before an answer starts again.
+  Its line says `y  approve  a +edits  A +auto  e edit  n keep planning  N say why  RET as written`, and in the
+  composer, whatever is written there, `C-c y  approve  C-c d keep planning  C-c D say why  C-c C-j more`, under the
+  same gate as a call's, and a letter there is text (ADR 0308, "A plan answered from the composer"). `y` approves it
+  once all of it was read, by a call's rule (ADR 0182, "Reading"), a table once all its rows were, and shows what was
+  not before; `C-u y` approves it unread, after a question that says how many of its rows were not read. `a`, once
+  all was read too, approves it and leaves the session in accept
   edits, `A` in auto, after a y-or-n question, as Claude Code's own dialog offers; `e` edits it
   in `*plan: NAME*`, in the session's window in place of the transcript, Markdown, withheld
   from agents, where `C-c C-c` approves the plan as edited, `C-c C-a` with accept edits and
-  `C-c C-A` with auto, and `C-c C-k` gives the edit up, back to the card, which waits. The
+  `C-c C-A` with auto, and `C-c C-k` gives the edit up, back to the plan, which waits. The
   approvals there wait half a second from when the edit came in front; an edit that differs
   from Claude's plan asks first, `(+2 −1 lines)`, and an unchanged one only for auto, or
-  where the plan was not all read on its card.
-  While an edit that differs waits, the card's approvals say to use `C-c C-c` there. A plan
+  where the plan was not all read.
+  While an edit that differs waits, the line's approvals say to use `C-c C-c` there. A plan
   holding secret text a yank brought, over 64 KiB, or empty is not approved, and a restart is
-  refused while an edit the person changed waits. The plan's row then says `approved`,
+  refused while an edit the person changed waits. The plan's row says `a plan of 48 lines · waiting for you`, then `approved`,
   `approved, edited` or with the mode after it.
   The transcript's modeline says, after the run's state, the session's status (part 3a):
   `Sonnet 5.5 · acceptEdits · ctx 25% · $1.20 · 7d 28% · resets Fri 14:00`, the model that
@@ -2567,7 +2565,7 @@ a switch made with its command stands until that setting changes in the file
   keep the mode, `acceptEdits` and `auto` only when the person chose them with `S-TAB`. `bypassPermissions` and `dontAsk` are never set, and no agent changes the
   mode.
   While the session's to-do list has an item (part 3e), `*todo: NAME*`, withheld from agents,
-  is docked above the card or the request's line and the composer: one line, `▸ Tasks (2/5)  [/] ITEM` and `C-c C-t list`
+  is docked above the request's line and the composer: one line, `▸ Tasks (2/5)  [/] ITEM` and `C-c C-t list`
   at its right edge, Claude's text after oso's mark in its state's face, cut to the width;
   `C-c C-t` in the transcript or the composer opens it to its head, `▾ Tasks (2/5)`, and a row an
   item (`[x]`, `[/]`, `[ ]`), at most 6 rows in all, the head saying `… N more`, and folds it back. It goes at the end of a turn that left every item completed, and

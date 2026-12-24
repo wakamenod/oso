@@ -535,7 +535,7 @@ fn a_reply_summarizes_only_what_the_listing_could_show() {
     ] {
         assert!(shows_summary(Err(shown)), "{shown:?}");
     }
-    // Neither a card's, a secret's, nor an input not listed whole, which may name one past
+    // Neither a plan's, a secret's, nor an input not listed whole, which may name one past
     // its first 8 KiB.
     for withheld in [PersonOnly::Card, PersonOnly::Secret, PersonOnly::NotShown] {
         assert!(!shows_summary(Err(withheld)), "{withheld:?}");

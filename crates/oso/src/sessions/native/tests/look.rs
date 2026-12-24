@@ -137,8 +137,8 @@ fn a_long_change_shows_its_first_lines_each_cut() {
     assert!(text.lines().count() <= 2 * MAX_DIFF_SHOWN + 2);
 }
 
-/// A call that waits has its block under its row, which says so itself; a plan's card is apart from
-/// its row, which says so.
+/// A call that waits has its block under its row, which says so itself; a plan's row, which
+/// says only how long the plan is, says so too.
 #[test]
 fn only_a_plan_that_waits_says_so_on_its_row() {
     let mut rows = Rows::new(PathBuf::from("/w"));
@@ -164,6 +164,14 @@ fn only_a_plan_that_waits_says_so_on_its_row() {
     );
     rows.waits("p", true);
     assert!(shown(&rows).ends_with("ExitPlanMode        waiting for you\n"));
+    assert_eq!(rows.plan_of("p", 60), Some(RowChange::Changed(0)));
+    assert_eq!(rows.plan_of("p", 60), None, "said already");
+    assert!(shown(&rows).ends_with("ExitPlanMode        a plan of 60 lines · waiting for you\n"));
+    rows.waits("p", false);
+    rows.approved("p", false, oso_core::editor::Approval::Manual);
+    assert!(shown(&rows).ends_with("ExitPlanMode        a plan of 60 lines · approved\n"));
+    rows.plan_of("p", 1);
+    assert!(shown(&rows).contains("a plan of 1 line ·"));
 }
 
 #[test]

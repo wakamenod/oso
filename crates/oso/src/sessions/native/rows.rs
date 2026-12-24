@@ -154,7 +154,9 @@ pub struct Tool {
     /// It shares a row though it names a path outside the session's directory, or one that
     /// may hold secrets: its row says so.
     pub apart: bool,
-    /// The person approved it, a plan, on its card: whether edited, and the mode after (part 3d).
+    /// How many lines the plan has that its request gave, if it is a plan's: the stream gives none.
+    pub plan: Option<usize>,
+    /// The person approved it, a plan: whether edited, and the mode after (part 3d).
     pub approved: Option<(bool, oso_core::editor::Approval)>,
     /// What its row says of the space's orchestrator's allow: "allowed by NAME" (ADR 0186).
     pub allowed: Option<String>,

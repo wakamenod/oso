@@ -1619,62 +1619,58 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     the minibuffer's, never written to disk.
     Questions stay the person's whatever form they show in: a space's orchestrator is judged by the
     tool, never by the form, and answers them neither way (ADR 0186).
-  - **Plans** are asked on the session's card (step 2e-2), withheld from agents: oso's title
-    and keys around Claude's text, fenced row by row after `│ ` in a face of its own, each of
-    Claude's line feeds a row, a long row broken at the card's width as the display measures
-    it, the rows it goes on to fenced `┊ `, so that no text of Claude's runs off the card,
-    stands as a key row or passes for oso's words; no agent command runs with the request in
-    front, a look included (below); `RET` shows a plan whole in the
-    card. Every other field of its request that holds something is under it, by name and value, after a row
-    in the title's face, a text with a control character as JSON, as an approval gives them back too: they
-    are read as the plan is, and where not all are shown the plan is never all read. A plan is approved only once every row of it was read there, by the rule of a call's rows above, with
-    what lies over them counted; what was not, or a plan oso cut, only by `C-u y` or from its edit, after a
-    question that says how much that is (ADR 0182, "Reading"). The frame, oso's words and the keys' chips are in faces that only oso's own spans take,
-    and what is drawn behind them comes from those, never from what a text holds; an option's
-    number and mark are oso's too (ADR 0180). Its keys are `Person`, and answer only from the
-    keyboard, after 500 ms with no key and
-    since the card became the selected buffer, however point came, or oso's window came in front
-    again, or the card's came to show all of it (longer after a prompt an agent opened closed);
-    never from a macro, nor from a window that shows less than all of
-    the card from its start, unwrapped, or is under 20 cells wide; a held key answers once, `RET`
-    and a plan's chords among them. From the session's composer no letter answers a plan.
-    `C-c y`, `C-c d` and `C-c D` do (ADR 0308, "A plan answered from the composer"), whatever is written
-    there, under the same gate, which looks at the card's window, and also not within 500 ms of a
-    composition or a dictated text, nor during one; never from a held key's repeat, nor what a
-    macro replays. Never a plan's `a`, `A` or `e`. Point moves
-    to it only from that session's transcript, or its composer with no draft, at once as it
-    appears and never in the middle of a key sequence, a prompt, a search, a composition or a
-    drag. Whatever goes
-    wrong, the bridge denies: a call runs only on the person's `y` or answers, an `allow`
+  - **Plans** are asked in the conversation too (ADR 0353, "A plan"): a block, the transcript's last text, and
+    the same line of keys, both withheld from agents, and no agent command runs with it in front, a look included
+    (below). Its title is oso's words alone. Its text is drawn as a reply is, with every word, every link's target
+    and every mark that nothing else tells; `RET` shows it as written, and so it is with highlighting off or with a
+    carriage return in it. Every line of Claude's starts after two of oso's cells, one that would join them after a
+    base of its own, and what shows as nothing is boxed or escaped, so that none of it stands where oso's words do;
+    the bar, the ground and the chips come only from oso's own spans. Every other field of its request that holds
+    something is under it, by name and value, after a row of oso's, a text with a control character as JSON, as an
+    approval gives them back too: they are read as the plan is, and where not all are shown the plan is never all
+    read. A plan is no call: what answers it is decided by what the request is, in one place, so that no key, no
+    command and no space's orchestrator ever gives a call's allow to a plan, an approval to a call, or either to
+    questions, and an answer that is not of the request's kind is dropped before the request leaves the queue.
+    `y`, `a` and `A` approve only once every row of it was read, by the rule of a call's rows above, with what lies
+    over them counted; what was not, or a plan oso cut, only by `C-u y` or from its edit, after a question that says
+    how much that is. What was read is kept in the plan's own bytes: another width, or as written and back, reads
+    nothing that was not shown, and a table is read only once all its rows were. There is one text for all windows
+    on the session, for the narrowest, and only the window that carries the line reads it. Its keys are `Person` and
+    pass a call's gate above, from its line and, for `C-c y`, `C-c d` and `C-c D` alone, from the composer: the
+    500 ms, the key before, oso in front, no macro, held key, composition or dictation, and a line shown whole. A
+    plan drawn anew, or in rows of another width, starts the 500 ms again, so that no key answers a text the person
+    had not seen so, and nor does the `y` of a question open before its approval. `a`, `A`, `e` and `C-u y` are
+    the line's alone, and no letter in the composer answers. Whatever goes wrong, the bridge denies: a call runs
+    only on the person's `y` or answers, an `allow`
     gives the CLI back the input it sent, and only an `AskUserQuestion`'s takes answers, the
-    person's alone, and an `ExitPlanMode`'s the person's edit and mode (part 3d, below). A
+    person's alone, and an `ExitPlanMode`'s the person's edit and mode (below). A
     note holding a yanked secret is refused, as `session-send`'s note is.
-  - A plan's card (part 3d) also approves with a mode after it, `acceptEdits` or `auto`, the
+  - A plan (part 3d) is also approved with a mode after it, `acceptEdits` or `auto`, the
     only two the protocol and the bridge carry: an answer naming any other mode, or a plan
     that is not a string within 64 KiB, denies, and only an `ExitPlanMode`'s `allow` takes
     either, so no other call's answer sets a mode. `auto` lets the CLI's classifier run what it
-    judges safe unasked; it is the person's `A` (or `C-c C-A` in the edit), after the card's
-    quiet wait, as on any card, and then `y` to a question, as `A` begins many a typed
+    judges safe unasked; it is the person's `A` (or `C-c C-A` in the edit), after the plan's
+    quiet wait, as any key of its line, and then `y` to a question, as `A` begins many a typed
     sentence. The question is kept for the call it asked about, and its `y` approves only that
-    call while it still waits, its edit checked again, and only after the card's quiet moment
+    call while it still waits, its edit checked again, and only after a quiet moment
     since the question opened, or oso's window came in front again, and since the key before
     it, as a question takes other keys
     without closing; a question closed otherwise is dropped.
     An edit of the plan, `*plan: NAME*`, is the person's draft: withheld from agents, which may
     not change it (`Mode::Plan`, kept as a composer's mode is), approved only by the person's
-    keys there, after the same quiet wait as its card, since the edit became the selected buffer,
+    keys there, after the same quiet wait as its line, since the edit became the selected buffer,
     never from a macro, and only for the call it was made for. One that differs from Claude's
     plan asks y or n first, saying how many lines differ; that question is as auto's, and its `y`
     approves only the edit as it was when asked. No agent command
     runs while it is selected, a look included, as cursors or a region would steer the
     person's typing into what they approve. It is sent
     only if it differs from Claude's plan, never cut, and never once a yank made it secret.
-    While an edit that differs waits, the card's approvals are refused, so that a `y` never
+    While an edit that differs waits, the line's approvals are refused, so that a `y` never
     approves a plan the person changed. Claude's plan text in it is shown as an editor shows
-    any text; what goes back unedited is the CLI's own plan, as the card showed it, and an
+    any text; what goes back unedited is the CLI's own plan, as its request gave it, and an
     edited one goes back whole as the person's, any of Claude's text left in it included.
   - A session's to-do strip (step 3, part 3e), `*todo: NAME*`, is withheld from agents too, and
-    fences Claude's text as the card does: each item's text after oso's mark, in its state's
+    holds Claude's text apart from oso's: each item's text after oso's mark, in its state's
     face, which no word of oso's there but the mark has, its control characters as spaces, cut to
     the strip's width, so that none of it runs off the strip or stands where oso's keys show. (Until
     2026-11-24 the faces were not drawn, and the place alone told it.) Its list comes only from the main thread's
@@ -1735,7 +1731,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     minute and 2 are open at once (a hosted session's bridge apart, below), and a refusal holds off new connections for 60 s. One let
     in sends at most 30 requests a second. The modeline shows `Agent` while it is on, and
     `*Agent*` lists each request without its text.
-  - While a native session's request waits in front of the person (its card or line, composer,
+  - While a native session's request waits in front of the person (its line, composer,
     transcript, plan's edit, or a call's whole input or result selected), `open` shows no file, one it is loading among them, which is
     dropped, and no command runs, a look included. With one in a window of the frame, no
     command that changes the windows or how they are drawn (line numbers, the current line's

@@ -1,6 +1,6 @@
 //! A native session's request in its conversation (ADR 0182): what a call or a question that
 //! waits for the person shows, as text and faces, the line that says its keys, and what of it has
-//! been read. Plans keep their cards until R3.
+//! been read. A plan's text is `native::plan`'s (ADR 0353).
 //!
 //! Must not depend on: threads, the stream or the UI; the caller gives what the call says, the
 //! widths, what its window shows and the times, and puts the text in the session's buffer.
@@ -49,8 +49,8 @@ use crate::sessions::driver::event::call;
 pub const COMPARE_WITHIN: Duration = Duration::from_millis(50);
 
 /// Whether a request about `tool` is a call's, by its name, as the orchestrator's rules judge it:
-/// neither questions, which are shown by blocks of their own, nor a plan, which has a card; both are
-/// denied unasked if they cannot be read.
+/// neither questions nor a plan, which are shown by blocks of their own and denied unasked if they
+/// cannot be read.
 pub fn is_call(tool: &str) -> bool {
     !matches!(tool, "AskUserQuestion" | "ExitPlanMode")
 }
@@ -75,12 +75,12 @@ impl Request {
     /// Whether `y` allows its call, the wait aside: all of the call's block read, its last row in
     /// view. Never questions', which their float alone answers.
     pub fn allows_call(&self) -> bool {
-        self.block.questions_asked().is_none() && self.reading.allows()
+        self.block.is_call() && self.reading.allows()
     }
 
     /// Whether `C-u y` may ask to allow its call unread, the wait aside: never a question's.
     pub fn may_ask_unread(&self) -> bool {
-        self.block.questions_asked().is_none() && self.reading.may_ask()
+        self.block.is_call() && self.reading.may_ask()
     }
 }
 
@@ -91,6 +91,17 @@ enum Kind {
     Call { changes: bool },
     /// This many questions of a call (ADR 0310).
     Questions(usize),
+    /// To approve a plan, whose text is no part of the block (ADR 0353), and what `RET` shows of it.
+    Plan(Option<Other>),
+}
+
+/// How `RET` shows a plan next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Other {
+    /// As its text is written.
+    Written,
+    /// As a reply is drawn.
+    Drawn,
 }
 
 /// The block of a request that waits: its text under the title, which never changes, and what its
@@ -163,6 +174,31 @@ impl Block {
         })
     }
 
+    /// The block of a plan of `lines` lines, which `RET` shows as `other` (ADR 0353): its title alone, as
+    /// its text, drawn anew as its window's width changes, is a [`Plan`](super::plan::Plan)'s.
+    pub fn plan(lines: usize, other: Option<Other>) -> Self {
+        Self {
+            tool: "Claude".to_owned(),
+            kind: Kind::Plan(other),
+            count: Some(Count::Plan(lines)),
+            body: Rendered::default(),
+            hidden: Hidden::Nothing,
+            subagent: false,
+        }
+    }
+
+    /// `RET` shows the plan as `other` now.
+    pub fn set_other(&mut self, other: Option<Other>) {
+        if let Kind::Plan(now) = &mut self.kind {
+            *now = other;
+        }
+    }
+
+    /// Whether anything is under its title.
+    fn has_body(&self) -> bool {
+        matches!(self.kind, Kind::Plan(_)) || !self.body.text.is_empty()
+    }
+
     /// Its text under the title and its faces: what is read and what keeps its place are counted
     /// in its bytes. Its last line has no break, unless it is empty.
     pub fn body(&self) -> &Rendered {
@@ -178,8 +214,13 @@ impl Block {
     pub fn questions_asked(&self) -> Option<usize> {
         match self.kind {
             Kind::Questions(asked) => Some(asked),
-            Kind::Call { .. } => None,
+            Kind::Call { .. } | Kind::Plan(_) => None,
         }
+    }
+
+    /// Whether it is a call's, which `y` allows: no questions' and no plan's.
+    pub fn is_call(&self) -> bool {
+        matches!(self.kind, Kind::Call { .. })
     }
 
     /// What of the call it does not show.
@@ -209,6 +250,7 @@ impl Block {
             }),
             Kind::Call { changes: true } => Cow::Borrowed("asks to change a file"),
             Kind::Call { changes: false } => Cow::Borrowed("asks to run"),
+            Kind::Plan(_) => Cow::Borrowed("asks to approve a plan"),
             Kind::Questions(0 | 1) => Cow::Borrowed("asks"),
             Kind::Questions(asked) => Cow::Owned(format!("asks {asked} questions")),
         }

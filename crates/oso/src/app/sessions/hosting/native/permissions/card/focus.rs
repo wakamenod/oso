@@ -1,17 +1,17 @@
-//! Since when a native session's card, the
-//! session's composer, its plan's edit or a call's line is where an answer may come from (ADR
+//! Since when a request's line, its
+//! session's composer or its plan's edit is where an answer may come from (ADR
 //! 0165, step 2e-2 and part 3d; ADR 0182, ADR 0308): since it came in front, and since the person could
 //! see oso's window, as the loop says.
 //!
 //! Must not depend on: key presses or how a frame is drawn; the loop says when an event ended
 //! and what is due.
 //!
-//! - Point goes to a card only as the person goes there, by `C-c C-j`, `C-x o` or a click, never by
-//!   itself as it appears (ADR 0315). The card takes no answer until [`QUIET`] passed since, with no
+//! - Point goes to a line only as the person goes there, by `C-c C-j`, `C-x o` or a click, never by
+//!   itself as it appears (ADR 0315). The line takes no answer until [`QUIET`] passed since, with no
 //!   key, so a key typed as point comes there never answers it.
-//! - A card cut by its window takes no answer. The wait starts again as a window comes to show all
-//!   of a card, shows it at another size, or is in front again: it is measured from when the person
-//!   could see what they answer.
+//! - A line cut by its window takes no answer. The wait starts again as a window comes to show all of
+//!   it, as a plan is drawn anew or for another width, or as oso's window is in front again: it is
+//!   measured from when the person could see what they answer.
 
 use std::time::{Duration, Instant};
 
@@ -21,7 +21,7 @@ use super::Current;
 use crate::app::App;
 use crate::sessions::worker::SessionKey;
 
-/// How much longer a card waits once a prompt an agent opened closed.
+/// How much longer a request waits once a prompt an agent opened closed.
 const AFTER_AGENT: Duration = Duration::from_millis(1500);
 
 /// When what came in front of the person at `now` waits from, a prompt an agent opened having
@@ -31,8 +31,8 @@ fn waits_from(now: Instant, closed: Option<Instant>) -> Instant {
 }
 
 impl App {
-    /// After each event: where an answer to a card may come from now, if anywhere, and since
-    /// when: the place coming to be one, a prompt over it closing, its card's window coming to
+    /// After each event: where an answer to a request may come from now, if anywhere, and since
+    /// when: the place coming to be one, a prompt over it closing, its line's window coming to
     /// show all of it, or an agent's prompt closing, longer.
     pub(in crate::app::sessions::hosting::native) fn note_current_card(&mut self) {
         self.note_agents_prompt();
@@ -62,8 +62,8 @@ impl App {
         }
     }
 
-    /// After each event, with a card or with none: when a prompt an agent opened last closed. A key
-    /// the person meant for it may come just after, so a card waits longer then.
+    /// After each event, with a request or with none: when a prompt an agent opened last closed. A key
+    /// the person meant for it may come just after, so a request waits longer then.
     pub(in crate::app::sessions::hosting::native) fn note_agents_prompt(&mut self) {
         let open = (self.editor.prompts().iter()).any(|prompt| prompt.from_agent());
         let permissions = &mut self.hosting.natives.permissions;
@@ -73,7 +73,7 @@ impl App {
         permissions.agents_prompt = open;
     }
 
-    /// What session `key`'s card shows is new to the person, or they come back to oso's window: if
+    /// What session `key`'s request shows is new to the person, or they come back to oso's window: if
     /// it is the one in front, its wait starts again.
     pub(in super::super) fn wait_on_card_again(&mut self, key: SessionKey) {
         if let Some(current) = &mut self.hosting.natives.permissions.current
@@ -125,7 +125,7 @@ impl App {
         self.hosting.natives.permissions.sight.since()
     }
 
-    /// oso's window came in front, or in sight, again: the card in front, or a question before an
+    /// oso's window came in front, or in sight, again: the request in front, or a question before an
     /// answer, waits again, as the person may see it only now.
     fn card_seen_again(&mut self) {
         self.unread_question_waits_again();
@@ -137,21 +137,18 @@ impl App {
         }
     }
 
-    /// Whether what session `key`'s request is answered from, its line, its questions' float or its
-    /// card, shows all of it.
+    /// Whether what session `key`'s request is answered from, its line or its questions' float, shows all
+    /// of it.
     pub(super) fn place_shows_all(&self, key: SessionKey) -> bool {
-        let shown = self.hosting.natives.permissions.asks.shown(key);
-        match shown.and_then(|ask| ask.request()) {
-            Some(_) if shown.is_some_and(|ask| ask.asking().is_some()) => self.questions_shown(key),
-            Some(_) => self.line_shows_all(key),
-            None => self.card_shows_all(key),
+        match self.asks_question(key) {
+            true => self.questions_shown(key),
+            false => self.line_shows_all(key),
         }
     }
 
     /// The selected tiled buffer, or the one beneath the prompts, if a request may be answered from
-    /// it, and its session: a card, the composer of a session whose call or card shows, whatever is
-    /// written there, the edit of a plan that waits, or a call's line; or a call's questions' float,
-    /// while it shows.
+    /// it, and its session: a call's or a plan's line, the composer of its session, whatever is written
+    /// there, or the edit of a plan that waits; or a call's questions' float, while it shows.
     fn answering_place(&self) -> Option<(SessionKey, BufferId)> {
         let float = self
             .editor
@@ -164,7 +161,6 @@ impl App {
         let (window, buffer) = self.editor.tiled();
         let selected = window.buffer();
         match buffer.mode() {
-            Mode::Card => Some((self.card_session(selected)?, selected)),
             Mode::Request if window.docked().is_some() => {
                 Some((self.line_session(selected)?, selected))
             }
@@ -210,7 +206,7 @@ mod tests {
         let now = Instant::now();
         assert_eq!(waits_from(now, None), now);
         assert_eq!(waits_from(now, Some(now)), now + AFTER_AGENT);
-        // A card that comes a little later waits for what is left of it.
+        // A request that comes a little later waits for what is left of it.
         let later = now + Duration::from_secs(1);
         assert_eq!(waits_from(later, Some(now)), now + AFTER_AGENT);
         let long = now + 2 * AFTER_AGENT;

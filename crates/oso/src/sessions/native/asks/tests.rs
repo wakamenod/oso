@@ -8,11 +8,12 @@ use serde_json::json;
 
 use super::{
     Answerer, Ask, Asks, Block, Denied, FIND_WITHIN, Given, Look, MAX_GIVEN, MAX_PER_SESSION, Made,
-    Outcome, Process, Question, Refused, RequestId,
+    Outcome, Process, Refused, RequestId,
 };
 use crate::channel::protocol::permission::Call;
+use crate::sessions::driver::event::ask::Plan;
 use crate::sessions::driver::event::call::Kind;
-use crate::sessions::native::card::Card;
+use crate::sessions::native::plan::Approving;
 use crate::sessions::native::request::questions::{self, Unasked};
 
 /// Process `from`'s request of session `key` about the call `id`, which the CLI names by all
@@ -29,22 +30,14 @@ pub(crate) fn ask(from: u32, key: u64, id: &str, came: Instant) -> Ask {
             input: None,
         },
         kind: Kind::Run,
-        plan: None,
         acts: None,
         input: json!({}),
         person_only: false,
         came,
-        made: Made::Nothing,
+        made: Made::Call(Box::new(Block::call("Bash", None, came))),
         asked: None,
         shown: None,
     }
-}
-
-fn question(label: &str) -> Question {
-    Question::new(Card::Plan {
-        plan: label.into(),
-        cut: false,
-    })
 }
 
 fn denied(outcomes: &[Outcome]) -> Vec<(String, Denied)> {
@@ -150,7 +143,7 @@ fn a_sessions_requests_on_two_connections_are_shown_one_at_a_time_in_turn() {
     asks.push(ask(1, 7, "t1", start));
     asks.push(ask(2, 7, "t2", start));
     assert!(asks.asked().next().is_none(), "none is found yet");
-    let found = |ask: &Ask| Look::Found(question(&ask.call.tool_use_id));
+    let found = |_: &Ask| Look::Made(None);
     asks.look(start, found);
     let first: Vec<String> = (asks.unshown())
         .map(|a| a.call.tool_use_id.clone())
@@ -161,7 +154,7 @@ fn a_sessions_requests_on_two_connections_are_shown_one_at_a_time_in_turn() {
         |asks: &Asks| -> Vec<String> { asks.asked().map(|(_, id)| id.to_owned()).collect() };
     assert_eq!(asked(&asks), ["t1", "t2"]);
     asks.unshown().next().unwrap().shown = Some(start);
-    // The second waits while the first card is shown, and is not shown with it.
+    // The second waits while the first is shown, and is not shown with it.
     assert!(asks.unshown().next().is_none());
     assert_eq!(
         asks.take_shown(7, Answerer::Person)
@@ -185,7 +178,7 @@ fn a_call_that_does_not_show_in_time_is_denied_and_one_found_is_asked_in_turn() 
     asks.push(ask(2, 8, "t2", start));
     assert_eq!(asks.deadline(), Some(start + FIND_WITHIN));
     let found = |ask: &Ask| match ask.call.tool_use_id.as_str() {
-        "t2" => Look::Found(question("run make?")),
+        "t2" => Look::Made(None),
         _ => Look::NotWaiting,
     };
     let outcomes = asks.look(start + Duration::from_millis(10), found);
@@ -194,11 +187,9 @@ fn a_call_that_does_not_show_in_time_is_denied_and_one_found_is_asked_in_turn() 
     assert_eq!(denied(&late), [("t1".to_owned(), Denied::NotFound)]);
     assert_eq!(asks.deadline(), None, "only found ones wait");
     let next = asks.unshown().next().unwrap();
-    assert!(
-        matches!(&next.question().unwrap().card, Card::Plan { plan, .. } if plan == "run make?")
-    );
+    assert!(next.to_allow().is_some());
     next.shown = Some(start);
-    assert!(asks.unshown().next().is_none(), "its card is shown");
+    assert!(asks.unshown().next().is_none(), "it is shown");
     assert!(asks.shown(7).is_none(), "another session's");
     let answered = asks.take_shown(8, Answerer::Person).unwrap();
     assert_eq!(answered.call.tool_use_id, "t2");
@@ -219,7 +210,7 @@ fn a_found_call_that_stops_waiting_or_differs_is_denied_before_it_is_asked() {
     asks.push(ask(3, 9, "t3", now));
     asks.look(now, |ask| match ask.call.tool_use_id.as_str() {
         "t3" => Look::Differs,
-        _ => Look::Found(question("q")),
+        _ => Look::Made(None),
     });
     let outcomes = asks.look(now, |ask| match ask.key {
         7 => Look::NotWaiting,
@@ -239,7 +230,7 @@ fn a_found_call_that_stops_waiting_or_differs_is_denied_before_it_is_asked() {
 }
 
 /// A shown request whose call got its result meanwhile, as when the CLI stopped waiting for
-/// the bridge, leaves the queue: the app closes its card or its request. One whose call still
+/// the bridge, leaves the queue: the app closes its request. One whose call still
 /// waits stays shown.
 #[test]
 fn a_shown_call_that_got_its_result_leaves() {
@@ -247,7 +238,7 @@ fn a_shown_call_that_got_its_result_leaves() {
     let mut asks = Asks::default();
     asks.push(ask(1, 7, "t1", now));
     asks.push(ask(2, 8, "t2", now));
-    asks.look(now, |_| Look::Found(question("q")));
+    asks.look(now, |_| Look::Made(None));
     for ask in asks.unshown() {
         ask.shown = Some(now);
     }
@@ -275,13 +266,16 @@ fn a_call_is_shown_by_the_block_made_of_it_and_denied_with_none() {
     let mut made = ask(1, 7, "t1", now);
     made.made = Made::Call(Box::new(block.clone()));
     asks.push(made);
-    asks.push(ask(2, 7, "t2", now));
-    asks.push(ask(3, 8, "t3", now));
+    let mut none = ask(2, 7, "t2", now);
+    none.made = Made::Nothing;
+    asks.push(none);
+    let mut plan = ask(3, 8, "t3", now);
+    let (text, cut, others) = ("Do it.".to_owned(), false, Vec::new());
+    let approving = Approving::new(&Plan { text, cut, others }, 80);
+    plan.made = Made::Plan(Box::new(approving));
+    asks.push(plan);
     assert_eq!(asks.count(7), 0);
-    let outcomes = asks.look(now, |ask| match ask.key {
-        7 => Look::Made(None),
-        _ => Look::Found(question("q")),
-    });
+    let outcomes = asks.look(now, |_| Look::Made(None));
     assert_eq!(denied(&outcomes), [("t2".to_owned(), Denied::Unreadable)]);
     // Found, it is as it was made.
     asks.look(now, |_| Look::Made(None));
@@ -290,14 +284,17 @@ fn a_call_is_shown_by_the_block_made_of_it_and_denied_with_none() {
         ask.shown = Some(now);
     }
     let shown = asks.shown(7).unwrap();
-    assert_eq!(shown.request().unwrap().block, block);
-    assert!(shown.question().is_none() && matches!(shown.made, Made::Nothing));
+    assert_eq!(shown.to_allow().unwrap().block, block);
+    assert!(shown.plan().is_none() && matches!(shown.made, Made::Nothing));
     assert!(shown.asking().is_none(), "a call asks no question");
-    let card = asks.shown(8).unwrap();
-    assert!(card.request().is_none() && card.question().is_some());
+    // A plan is no call, whatever it shows in the conversation (ADR 0353).
+    let plan = asks.shown(8).unwrap();
+    assert!(plan.to_allow().is_none() && plan.asking().is_none());
+    assert_eq!(plan.plan().unwrap().plan().source(), "Do it.");
+    assert_eq!(plan.in_block().unwrap().body.text, "  Do it.");
 }
 
-/// An `AskUserQuestion` is asked in the conversation by the block made of it, never on a card, and
+/// An `AskUserQuestion` is asked in the conversation by the block made of it, never as a call, and
 /// one whose questions were not to be asked is denied with why.
 #[test]
 fn questions_are_asked_by_their_block_and_unasked_ones_are_denied_saying_why() {
@@ -326,9 +323,9 @@ fn questions_are_asked_by_their_block_and_unasked_ones_are_denied_saying_why() {
         ask.shown = Some(now);
     }
     let shown = asks.shown(7).unwrap();
-    assert!(shown.question().is_none(), "no card");
+    assert!(shown.to_allow().is_none() && shown.plan().is_none());
     assert_eq!(
-        shown.request().unwrap().block,
+        *shown.in_block().unwrap().block,
         whole,
         "the block of every question"
     );
@@ -393,7 +390,7 @@ fn each_request_taken_gets_an_id_of_osos_that_reads_back() {
     let mut asks = Asks::default();
     asks.push(ask(1, 7, "t1", now));
     asks.push(ask(2, 8, "t1", now));
-    let found = |_: &Ask| Look::Found(question("q"));
+    let found = |_: &Ask| Look::Made(None);
     asks.look(now, found);
     for ask in asks.unshown() {
         ask.shown = Some(now);
@@ -443,7 +440,7 @@ fn ids_count_on_from_where_the_app_starts_them_so_that_a_restart_names_none_agai
     // Only the first start counts: ids never go back.
     asks.ids_after(5);
     asks.push(ask(1, 7, "t1", now));
-    asks.look(now, |_: &Ask| Look::Found(question("q")));
+    asks.look(now, |_: &Ask| Look::Made(None));
     for ask in asks.unshown() {
         ask.shown = Some(now);
     }
@@ -452,4 +449,64 @@ fn ids_count_on_from_where_the_app_starts_them_so_that_a_restart_names_none_agai
         RequestId::parse("r1000001"),
         Some(asks.shown(7).unwrap().id)
     );
+}
+
+/// A call that comes while a plan waits is behind it, in its count: the plan's answer takes the plan
+/// alone, and the call is shown next, nothing of it read (ADR 0353).
+#[test]
+fn a_plans_answer_leaves_the_call_behind_it_unread() {
+    let now = Instant::now();
+    let mut asks = Asks::default();
+    let mut plan = ask(1, 7, "t1", now);
+    let (text, cut, others) = ("Do it.".to_owned(), false, Vec::new());
+    let approving = Approving::new(&Plan { text, cut, others }, 80);
+    plan.made = Made::Plan(Box::new(approving));
+    asks.push(plan);
+    asks.push(ask(1, 7, "t2", now));
+    asks.look(now, |_| Look::Made(None));
+    assert_eq!(asks.count(7), 2);
+    let shown: Vec<&mut Ask> = asks.unshown().collect();
+    assert_eq!(shown.len(), 1, "one at a time");
+    for ask in shown {
+        ask.shown = Some(now);
+    }
+    let taken = asks.take_shown(7, Answerer::Person).unwrap();
+    assert!(taken.plan().is_some() && taken.call.tool_use_id == "t1");
+    assert_eq!(asks.count(7), 1);
+    assert!(asks.shown(7).is_none(), "not shown by it");
+    // The same key again answers nothing.
+    assert!(asks.take_shown(7, Answerer::Person).is_none());
+    let next = asks.unshown().next().unwrap();
+    assert_eq!(next.call.tool_use_id, "t2");
+    let call = next.to_allow().unwrap();
+    assert!(!call.reading.may_ask() && !call.allows_call());
+}
+
+/// With a plan behind a call, what answers the call takes the call alone: the plan is then shown, nothing
+/// of it read, and no question asked before it was shown is of it.
+#[test]
+fn a_calls_answer_leaves_the_plan_behind_it_unread() {
+    let now = Instant::now();
+    let mut asks = Asks::default();
+    asks.push(ask(1, 7, "t1", now));
+    let mut plan = ask(1, 7, "t2", now);
+    let (text, cut, others) = ("Do it.".to_owned(), false, Vec::new());
+    let approving = Approving::new(&Plan { text, cut, others }, 80);
+    plan.made = Made::Plan(Box::new(approving));
+    asks.push(plan);
+    asks.look(now, |_| Look::Made(None));
+    for ask in asks.unshown() {
+        ask.shown = Some(now);
+    }
+    let shown = asks.shown(7).unwrap();
+    assert!(shown.to_allow().is_some() && shown.plan().is_none());
+    assert_eq!(asks.count(7), 2);
+    let taken = asks.take_shown(7, Answerer::Person).unwrap();
+    assert_eq!(taken.call.tool_use_id, "t1");
+    assert!(asks.shown(7).is_none(), "the plan is not shown by it");
+    // The same key again answers nothing.
+    assert!(asks.take_shown(7, Answerer::Person).is_none());
+    let next = asks.unshown().next().unwrap();
+    let reading = next.plan().unwrap().plan().reading();
+    assert!(!reading.may_ask() && !reading.allows());
 }

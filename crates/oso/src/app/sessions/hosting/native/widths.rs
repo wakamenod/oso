@@ -133,7 +133,7 @@ impl App {
 /// Keeps the width of the narrowest window that shows `native`, and draws again what was drawn
 /// for another: in view, as `shown` says, then of the newest tables until `slice` bytes are.
 /// Whether any was, so that a frame is due, after which the next event comes.
-fn lay(
+pub(super) fn lay(
     editor: &mut Editor,
     native: &mut Native,
     shown: &[(BufferId, Range<usize>)],

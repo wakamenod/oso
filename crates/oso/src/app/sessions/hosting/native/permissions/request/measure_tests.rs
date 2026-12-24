@@ -190,3 +190,45 @@ fn what_a_question_costs_the_ui_thread() {
         }
     }
 }
+
+#[test]
+#[ignore = "a timing to read, run by hand in release"]
+#[expect(clippy::disallowed_macros, reason = "the timing is printed to be read")]
+fn what_a_plan_costs_the_ui_thread() {
+    use crate::sessions::native::plan::measure_tests::plans;
+    use crate::sessions::native::plan::{Asked, Look, Plan};
+    for columns in [40, 100] {
+        let (mut editor, mut natives) = transcript(columns);
+        for (what, plan) in plans() {
+            let asked = Asked {
+                plan,
+                cut: false,
+                others: None,
+            };
+            let plan = Plan::new(
+                asked,
+                Look {
+                    width: columns - 1,
+                    written: false,
+                },
+            );
+            let mut screen = Screen::default();
+            let window = editor.window().id();
+            let put = times(|| {
+                let native = natives.map.get_mut(&KEY).unwrap();
+                editor.refill_wraps();
+                put_tail(&mut editor, native, Part::Body, String::new(), Vec::new());
+                let text = plan.text();
+                put_tail(
+                    &mut editor,
+                    native,
+                    Part::Body,
+                    text.text.clone(),
+                    runs(text),
+                );
+                editor.screen_of(window, &mut screen);
+            });
+            eprintln!("{what} at {columns}: taken away, put and laid out {put}");
+        }
+    }
+}

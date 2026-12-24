@@ -12,7 +12,7 @@
 //!   or uncovered, is another view.
 //! - What was read is never taken back, and is the block's: a new block has a new [`Reading`].
 //! - A block that does not show all of its call is never all read, whatever was.
-//! - A plan on its card is read by the same rule, its rows the card's (`card::Question::reading`).
+//! - A plan is read by the same rule, its rows those of its text as drawn (`native::plan`).
 
 pub mod rows;
 
@@ -129,16 +129,6 @@ impl Reading {
     /// Nothing of `block` read.
     pub fn new(block: &Block) -> Self {
         Self::of(ends(&block.body.text), block.hidden)
-    }
-
-    /// Nothing of `plan` read, its last line ended or not.
-    pub fn plan(plan: &str) -> Self {
-        let mut ends = ends(plan);
-        // With nothing in it, it is one row, empty.
-        if ends.is_empty() {
-            ends.push(1);
-        }
-        Self::of(ends, Hidden::Nothing)
     }
 
     /// Nothing in view of `text`, a plan's as drawn anew, that does not show what `hidden` says, with
@@ -337,12 +327,6 @@ impl Reading {
     pub fn unread_under_a_message(&self) -> bool {
         (self.view.whole(self.len()))
             .any(|(bytes, under)| under == Some(Under::Message) && !self.covers(&bytes))
-    }
-
-    /// Whether all of it was read but what of `shown`, some of its bytes, was not.
-    pub fn read_but(&self, shown: Range<usize>) -> bool {
-        let rows = [(shown, None)];
-        self.read_with(rows.into_iter())
     }
 
     /// Whether all that is left to read is in view, where it can be, or could once the message or

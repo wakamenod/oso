@@ -35,9 +35,8 @@ pub(super) struct Asked {
 impl Asked {
     /// Whether the call it asked about is the one its session shows.
     fn waits(&self, asks: &Asks) -> bool {
-        (asks.shown(self.key)).is_some_and(|ask| {
-            ask.request().is_some() && ask.asking().is_none() && ask.call.tool_use_id == self.of
-        })
+        (asks.shown(self.key))
+            .is_some_and(|ask| ask.to_allow().is_some() && ask.call.tool_use_id == self.of)
     }
 }
 
@@ -59,8 +58,8 @@ impl App {
         let Some(ask) = self.hosting.natives.permissions.asks.shown(key) else {
             return;
         };
-        // Never of a question: its choices alone answer it.
-        let Some(request) = ask.request().filter(|_| ask.asking().is_none()) else {
+        // Never of a question, whose choices alone answer it, nor of a plan, which has its own.
+        let Some(request) = ask.to_allow() else {
             return;
         };
         let name = (self.hosting.table.get(key)).map_or("", |s| s.name.as_str());
@@ -208,7 +207,6 @@ mod tests {
                 acts: None,
                 input: serde_json::json!({}),
                 kind: Kind::Run,
-                plan: None,
                 person_only: false,
                 came: now,
                 made: Made::Call(Box::new(Block::call("Bash", None, now))),

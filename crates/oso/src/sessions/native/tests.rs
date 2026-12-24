@@ -559,7 +559,7 @@ fn a_waiting_call_is_one_whose_whole_message_came_and_that_has_no_result() {
     assert!(rows.waiting_call("t").is_none());
 }
 
-/// A plan the person approved on its card says how on its row (ADR 0165, part 3d), as it runs
+/// A plan the person approved says how on its row (ADR 0165, part 3d), as it runs
 /// and once its result came, but not once it failed.
 #[test]
 fn an_approved_plan_says_how_on_its_row() {

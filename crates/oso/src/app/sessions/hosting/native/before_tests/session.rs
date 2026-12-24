@@ -20,7 +20,6 @@ use super::reader::{self, Line};
 use super::say;
 use crate::channel::protocol::permission::Call;
 use crate::sessions::native::asks::{Made, RequestId};
-use crate::sessions::native::card::{Card, Question};
 use crate::sessions::native::control::Control;
 use crate::sessions::native::doing::{Doing, End, what_runs};
 use crate::sessions::native::render::{render, sending_rows, tail};
@@ -249,14 +248,12 @@ impl Before {
         let listed = listed(asked.call, held);
         let _ = writeln!(self.out, "listed: {listed}");
         match &requested.made {
-            Made::Nothing => {
-                if let Some((plan, cut)) = reader::plan(asked.input) {
-                    let shown = Question::new(Card::Plan { plan, cut }).shown(WIDTH, 40);
-                    self.out.push_str("a card\n");
-                    self.out.push_str(&say::faced(&shown.text, &shown.faces));
-                } else {
-                    self.out.push_str("no card\n");
-                }
+            Made::Nothing => self.out.push_str("nothing to show\n"),
+            Made::Plan(plan) => {
+                self.out.push_str("a plan\n");
+                self.out
+                    .push_str(&say::rendered(&plan.block().title((1, 1), WIDTH)));
+                self.out.push_str(&say::rendered(plan.plan().text()));
             }
             Made::Call(block) => {
                 self.out.push_str("a block\n");

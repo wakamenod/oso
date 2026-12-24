@@ -1,12 +1,12 @@
 //! A native session's to-do strip in the app (ADR 0165, part 3e; ADR 0170's `Strip` dock):
-//! `*todo: NAME*`, docked between the session's transcript and its composer, under its card,
+//! `*todo: NAME*`, docked between the session's transcript and its composer, above its request's line,
 //! while the session's list has an item. Its text is `sessions::native::todo`'s, folded to one
 //! line or opened by `C-c C-t` to at most six rows; this docks it at its window's width.
 //!
 //! Must not depend on: key presses or how a frame is drawn; the stream's events give the list,
 //! and `native-session-todo` asks to open or fold it.
 //!
-//! - The buffer is internal, read-only and withheld from agents, as the card is: what it shows
+//! - The buffer is internal, read-only and withheld from agents, as the request's line is: what it shows
 //!   is what the session's calls say.
 //! - It is drawn again when its list changes, when it opens or folds, and when its window's
 //!   width changes, as its rows are cut at it; text the same as drawn last is not written

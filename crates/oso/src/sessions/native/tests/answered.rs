@@ -57,7 +57,7 @@ fn a_call_the_orchestrator_answered_says_who_on_its_row() {
     );
 }
 
-/// What the person answered to a question, as the card gives it.
+/// What the person answered to a question, as their float gives it.
 fn answer(header: &str, question: &str, options: &[(&str, &str)], said: &str) -> Answered {
     Answered {
         header: header.to_owned(),

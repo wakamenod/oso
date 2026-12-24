@@ -226,10 +226,9 @@ struct Native {
     spoke: bool,
     /// Where its process is, as its modeline says it.
     state: NativeState,
-    /// Its card, `*card: NAME*`, once a plan asked (step 2e-2), its request's line,
+    /// Its request's line,
     /// `*request: NAME*`, once a call or a question did (ADR 0182), and its questions' float's
     /// buffer, `*questions: NAME*`, once the person went to a call's questions (ADR 0310).
-    card: Option<BufferId>,
     line: Option<BufferId>,
     questions: Option<BufferId>,
     /// Its process's control layer, while it runs, and its interrupt (step 2c).

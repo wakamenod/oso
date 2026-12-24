@@ -1,7 +1,7 @@
 //! The permission requests of native sessions, from their coming to their answer (ADR 0165,
 //! step 2; ADR 0195): each comes on its session's own stream, waits until its call is found
 //! there, is shown, a call in its session's conversation (ADR 0182), questions there too one at
-//! a time, and a plan on its card (step 2e-2), and is answered there.
+//! a time, and a plan by a block too (ADR 0353), and is answered there.
 //!
 //! Must not depend on: threads, processes, the editor or the UI; the app finds the calls, shows
 //! them and writes the answers.
@@ -23,13 +23,15 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-pub use super::card::Question;
 use serde_json::Value;
 
+use super::plan::Approving;
+use super::render::Rendered;
 use super::request::questions::{self, Asking, Unasked};
+use super::request::reading::{Reading, View};
 use super::request::{Block, COMPARE_WITHIN, Request, Subagent};
 use crate::channel::protocol::permission::Call;
-use crate::sessions::driver::event::ask::{About, Acts, Plan};
+use crate::sessions::driver::event::ask::{About, Acts};
 use crate::sessions::driver::event::call::Kind;
 use crate::sessions::worker::SessionKey;
 
@@ -103,22 +105,23 @@ impl std::fmt::Display for RequestId {
 }
 
 /// What is made of a request off the UI thread as it came: a call's block, or its questions' block,
-/// or why its questions are not asked; nothing of a plan.
+/// a plan's block, or why its questions are not asked; nothing of a plan that could not be read.
 #[derive(Debug, Default)]
 pub enum Made {
     #[default]
     Nothing,
     Call(Box<Block>),
     Questions(Box<Asking>),
+    Plan(Box<Approving>),
     /// Its questions are denied unasked, for this.
     Unasked(Unasked),
 }
 
 impl Made {
     /// What a request about a call of `tool` shows, which asks what `about` says: a call's block,
-    /// questions' block or why they are not asked, and nothing of a plan, which its card shows. Made
-    /// off the UI thread, by whichever route the request came, as a change is compared for a call
-    /// until a deadline and a question's input may be 64 KiB.
+    /// questions' block or why they are not asked, or a plan's block. Made off the UI thread, by
+    /// whichever route the request came, as a change is compared for a call until a deadline, and a
+    /// question's input and a plan may each be 64 KiB.
     pub fn of(tool: &str, about: &About) -> Self {
         match about {
             About::Questions(asked) => match asked.clone().and_then(questions::made) {
@@ -130,7 +133,10 @@ impl Made {
                 let block = Block::of_call(tool, *kind, parts.as_deref(), deadline);
                 Self::Call(Box::new(block))
             }
-            About::Plan(_) => Self::Nothing,
+            About::Plan(None) => Self::Nothing,
+            About::Plan(Some(plan)) => {
+                Self::Plan(Box::new(Approving::new(plan, super::rows::UNSHOWN_WIDTH)))
+            }
         }
     }
 }
@@ -148,8 +154,6 @@ pub struct Ask {
     /// What its tool does, in oso's words: whether it asks questions, to approve a plan or to run a
     /// call.
     pub kind: Kind,
-    /// The plan it asks to approve, if it asks that and it could be read.
-    pub plan: Option<Plan>,
     /// What the call acts on, as its driver read it; none where `call` has no input.
     pub acts: Option<Box<Acts>>,
     /// The call's input whole, which an allow gives back.
@@ -166,48 +170,91 @@ pub struct Ask {
     pub shown: Option<Instant>,
 }
 
-/// What the person is asked: one form for one request.
+/// What the person is asked: one form for one request. What answers one never answers another, so each
+/// place that tells them apart names all three.
 #[derive(Debug)]
 pub enum Form {
-    /// A plan, on the session's card.
-    Card(Question),
     /// A call, by its block in the conversation and its line.
     Request(Box<Request>),
     /// A call's questions, by the block of all of them, its line, and the float they are answered
     /// in (ADR 0310).
     Questions(Box<Asking>),
+    /// A plan, by its block in the conversation and its line (ADR 0353).
+    Plan(Box<Approving>),
+}
+
+/// What a request shows in the conversation, whatever it asks: to draw it and to say what of it was
+/// read, and never to answer by.
+#[derive(Debug, Clone, Copy)]
+pub struct InBlock<'a> {
+    pub block: &'a Block,
+    /// Its text under its title.
+    pub body: &'a Rendered,
+    pub reading: &'a Reading,
+}
+
+impl Request {
+    fn in_block(&self) -> InBlock<'_> {
+        InBlock {
+            block: &self.block,
+            body: self.block.body(),
+            reading: &self.reading,
+        }
+    }
+}
+
+impl Form {
+    fn in_block(&self) -> InBlock<'_> {
+        match self {
+            Self::Request(request) => request.in_block(),
+            Self::Questions(asking) => asking.request().in_block(),
+            Self::Plan(plan) => InBlock {
+                block: plan.block(),
+                body: plan.plan().text(),
+                reading: plan.plan().reading(),
+            },
+        }
+    }
 }
 
 impl Ask {
-    /// What its card asks, if it has one: a plan.
-    pub fn question(&self) -> Option<&Question> {
+    /// What it shows in the conversation, once its call was found.
+    pub fn in_block(&self) -> Option<InBlock<'_>> {
+        self.asked.as_ref().map(Form::in_block)
+    }
+
+    /// As [`Reading::look`], at what it shows.
+    pub fn look(&mut self, view: &View, presented: bool, now: Instant) -> bool {
+        match &mut self.asked {
+            Some(Form::Request(request)) => request.reading.look(view, presented, now),
+            Some(Form::Questions(asking)) => {
+                asking.request_mut().reading.look(view, presented, now)
+            }
+            Some(Form::Plan(plan)) => plan.plan_mut().look(view, presented, now),
+            None => false,
+        }
+    }
+
+    /// The call it asks to allow, if it asks that: never questions or a plan.
+    pub fn to_allow(&self) -> Option<&Request> {
         match self.asked.as_ref()? {
-            Form::Card(question) => Some(question),
+            Form::Request(request) => Some(request),
+            Form::Questions(_) | Form::Plan(_) => None,
+        }
+    }
+
+    /// The plan it asks to approve, if it asks that.
+    pub fn plan(&self) -> Option<&Approving> {
+        match self.asked.as_ref()? {
+            Form::Plan(plan) => Some(plan),
             Form::Request(_) | Form::Questions(_) => None,
         }
     }
 
-    pub fn question_mut(&mut self) -> Option<&mut Question> {
+    pub fn plan_mut(&mut self) -> Option<&mut Approving> {
         match self.asked.as_mut()? {
-            Form::Card(question) => Some(question),
+            Form::Plan(plan) => Some(plan),
             Form::Request(_) | Form::Questions(_) => None,
-        }
-    }
-
-    /// What it shows in the conversation, a call's or a question's block, if it shows one there.
-    pub fn request(&self) -> Option<&Request> {
-        match self.asked.as_ref()? {
-            Form::Request(request) => Some(request),
-            Form::Questions(asking) => Some(asking.request()),
-            Form::Card(_) => None,
-        }
-    }
-
-    pub fn request_mut(&mut self) -> Option<&mut Request> {
-        match self.asked.as_mut()? {
-            Form::Request(request) => Some(request),
-            Form::Questions(asking) => Some(asking.request_mut()),
-            Form::Card(_) => None,
         }
     }
 
@@ -215,14 +262,14 @@ impl Ask {
     pub fn asking(&self) -> Option<&Asking> {
         match self.asked.as_ref()? {
             Form::Questions(asking) => Some(asking),
-            Form::Request(_) | Form::Card(_) => None,
+            Form::Request(_) | Form::Plan(_) => None,
         }
     }
 
     pub fn asking_mut(&mut self) -> Option<&mut Asking> {
         match self.asked.as_mut()? {
             Form::Questions(asking) => Some(asking),
-            Form::Request(_) | Form::Card(_) => None,
+            Form::Request(_) | Form::Plan(_) => None,
         }
     }
 }
@@ -230,8 +277,6 @@ impl Ask {
 /// What the app finds of a request's call.
 #[derive(Debug)]
 pub enum Look {
-    /// It waits in the stream, and says what the request says: what its card asks.
-    Found(Question),
     /// It waits in the stream, and says what the request says: what was made of it shows it, as this
     /// subagent's, if one made the call.
     Made(Option<Subagent>),
@@ -413,11 +458,6 @@ impl Asks {
             }
             let found = ask.asked.is_some();
             let denied = match find(&ask) {
-                Look::Found(question) if !found => {
-                    ask.asked = Some(Form::Card(question));
-                    outcomes.push(Outcome::Found(ask.key));
-                    None
-                }
                 Look::Made(subagent) if !found => match std::mem::take(&mut ask.made) {
                     Made::Call(block) => {
                         let block = match subagent {
@@ -433,10 +473,15 @@ impl Asks {
                         outcomes.push(Outcome::Found(ask.key));
                         None
                     }
+                    Made::Plan(plan) => {
+                        ask.asked = Some(Form::Plan(plan));
+                        outcomes.push(Outcome::Found(ask.key));
+                        None
+                    }
                     Made::Unasked(why) => Some(Denied::Unasked(why)),
                     Made::Nothing => Some(Denied::Unreadable),
                 },
-                Look::Found(_) | Look::Made(_) | Look::Waits => None,
+                Look::Made(_) | Look::Waits => None,
                 Look::NotWaiting if found => Some(Denied::NoLonger),
                 Look::NotWaiting if now.saturating_duration_since(ask.came) >= FIND_WITHIN => {
                     Some(Denied::NotFound)
@@ -480,6 +525,14 @@ impl Asks {
         (self.waiting.iter())
             .filter(|ask| ask.asked.is_some())
             .map(|ask| (ask.key, ask.call.tool_use_id.as_str()))
+    }
+
+    /// The plans found, which wait for the person: the session, the call, and how many lines each has.
+    pub fn plans(&self) -> impl Iterator<Item = (SessionKey, String, usize)> {
+        (self.waiting.iter()).filter_map(|ask| {
+            let lines = ask.plan()?.lines();
+            Some((ask.key, ask.call.tool_use_id.clone(), lines))
+        })
     }
 
     /// Session `key`'s requests that wait, the oldest first.

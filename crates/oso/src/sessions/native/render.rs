@@ -102,9 +102,7 @@ pub enum Face {
     Working,
     /// Of a reply, by its Markdown.
     Reply(Style),
-    /// A permission card's frame and title: oso's words alone, never Claude's (ADR 0180).
-    CardTitle,
-    /// A key of a permission card, or the one that answers a request, on its chip: oso's alone too.
+    /// The key that answers a request, on its chip: oso's words alone, never Claude's (ADR 0180).
     CardKey,
     /// A request's title, and what names it or says why a key did not answer (ADR 0353): oso's alone.
     RequestTitle,
@@ -360,6 +358,10 @@ pub fn target(tool: &Tool, directory: &Path) -> String {
             capped(question, MAX_TARGET + 4).0.to_owned()
         }
         _ if let Some(items) = input.items => format!("{items} items"),
+        _ if let Some(lines) = tool.plan => match lines {
+            1 => "a plan of 1 line".to_owned(),
+            lines => format!("a plan of {lines} lines"),
+        },
         _ => path.or_else(|| text.map(str::to_owned)).unwrap_or_default(),
     };
     one_line(&shown)

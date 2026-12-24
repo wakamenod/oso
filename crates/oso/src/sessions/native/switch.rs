@@ -11,7 +11,7 @@
 //!   conversation elsewhere (`live`), as every resume does.
 //! - **When.** A native session switches while it is idle, done or stopped: not while its
 //!   process starts, a turn is under way, it is being interrupted, its permission mode is
-//!   being changed, it asks the person (a permission, question or plan card, a plan's edit
+//!   being changed, it asks the person (a call, questions or a plan, a plan's edit
 //!   among them), or messages are queued, which would be lost to the TUI. A session never
 //!   given a message has no conversation to resume, one whose conversation moved to an id oso
 //!   does not follow would resume the one before, and none switches while a resume is held: a
@@ -65,7 +65,7 @@ pub struct NativeAt {
     pub starting: bool,
     /// A turn is under way, as its stream says.
     pub turn: bool,
-    /// It asks the person: a permission, question or plan card, or a plan being edited.
+    /// It asks the person about a call, questions or a plan, or a plan being edited.
     pub card: bool,
     /// It is being interrupted (step 2c).
     pub interrupting: bool,
@@ -418,7 +418,7 @@ mod tests {
             (idle_but(|at| at.spoke = false), Refusal::Unspoken),
             (idle_but(|at| at.moved = true), Refusal::Moved),
             (idle_but(|at| at.held = true), Refusal::Held),
-            // A card waits on a stopped session's stand-in too: it is answered first.
+            // A request waits on a stopped session's stand-in too: it is answered first.
             (
                 idle_but(|at| (at.runs, at.card) = (false, true)),
                 Refusal::Card,

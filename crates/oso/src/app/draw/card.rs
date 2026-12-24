@@ -104,55 +104,6 @@ mod tests {
     use oso_core::syntax::Highlights;
 
     use super::*;
-    use crate::sessions::native::card::{Card, Question};
-
-    #[test]
-    fn a_cards_title_has_a_band_and_only_osos_keys_have_chips() {
-        let mut editor = Editor::default();
-        editor.set_frame_size(FrameSize {
-            rows: 24,
-            columns: 80,
-        });
-        let host = editor.add_native_session_buffer("*claude: s*");
-        editor.show(host);
-        let id = editor.add_internal_buffer("*card: s*", Mode::Card);
-        // Claude's text says what a card's keys say.
-        let card = Card::Plan {
-            plan: " y  approve   n  no".into(),
-            cut: false,
-        };
-        let shown = Question::new(card).shown(80, 12);
-        editor.set_internal_text(id, &shown.text);
-        let mut highlights = Highlights::new(shown.text.len());
-        for (range, face) in &shown.faces {
-            highlights.replace(range.clone(), [(range.len(), Some(face.highlight()))]);
-        }
-        let _ = editor.set_internal_highlights(id, highlights);
-        editor.set_dock(host, DockSlot::Card, Some(id));
-        let window = editor.dock_window(host, DockSlot::Card).unwrap();
-        let text = editor.regions(window).unwrap().text;
-        let mut screen = Screen::default();
-        editor.screen_of(window, &mut screen);
-        let (mut fills, mut band) = (CardFills::default(), vec![text]);
-        fills.fill(&editor, (window, &screen), &mut band);
-        assert!(band.is_empty(), "no current line's band");
-        assert_eq!(fills.title.len(), 1);
-        assert_eq!(
-            (fills.title[0].row, fills.title[0].columns),
-            (text.row, text.columns)
-        );
-        let keys: Vec<_> = (fills.keys.iter())
-            .map(|r| (r.row - text.row, r.column - text.column, r.columns))
-            .collect();
-        // `╰─  y  approve  a  accept edits …`: each key's cells with a space on each side.
-        assert_eq!(keys[..2], [(2, 3, 3), (2, 15, 3)]);
-        assert_eq!(keys.len(), 7, "each key of a plan's card: {keys:?}");
-        assert!(keys.iter().all(|(row, ..)| *row == 2), "{keys:?}");
-        // Another window draws none.
-        let tree = editor.window().id();
-        fills.fill(&editor, (tree, &screen), &mut Vec::new());
-        assert!(fills.title.is_empty() && fills.keys.is_empty() && fills.bar.is_empty());
-    }
 
     #[test]
     fn a_requests_line_has_a_bar_beside_every_row_and_a_chip_on_its_main_key() {

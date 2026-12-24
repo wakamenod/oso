@@ -43,7 +43,7 @@ const MIN_ITEM: usize = 8;
 /// The most calls waiting for their result that are kept.
 const MAX_CALLS: usize = 64;
 /// What a character that would join oso's text around an item's goes on, as a lone mark is
-/// shown (`◌`), as the card does.
+/// shown (`◌`), as a request's block does.
 const BASE: char = '\u{25cc}';
 
 /// Where an item is.

@@ -1,5 +1,5 @@
 //! A native worker's request as its space's orchestrator sees and answers it (ADR 0186): what
-//! it is listed, what `session_answer` judges, and its answer carried out as the person's card
+//! it is listed, what `session_answer` judges, and its answer carried out as the person's key
 //! carries one out. The rules are `sessions::native::stand_in`'s and `sessions::tools::answer`'s.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
@@ -170,8 +170,9 @@ mod tests {
     use super::the_persons;
     use crate::channel::protocol::permission::Call;
     use crate::sessions::driver::claude::wire::tools::kind;
+    use crate::sessions::driver::event::ask::Plan;
     use crate::sessions::native::asks::{Ask, Form, Made, Process, RequestId};
-    use crate::sessions::native::card::{Card, Question};
+    use crate::sessions::native::plan::Approving;
     use crate::sessions::native::request::questions::{self, Asking};
     use crate::sessions::native::request::{Block, Request, is_call};
 
@@ -189,7 +190,6 @@ mod tests {
             acts: None,
             input: json!({}),
             kind: kind(tool),
-            plan: None,
             person_only: false,
             came: Instant::now(),
             made: Made::Nothing,
@@ -198,7 +198,7 @@ mod tests {
         }
     }
 
-    /// Questions stay the person's in the conversation as on a card: the orchestrator is listed no
+    /// Questions stay the person's in the conversation: the orchestrator is listed no
     /// verdict for them, and `session_answer` answers them neither way; a call is judged by the rules.
     #[test]
     fn questions_and_plans_stay_the_persons_whatever_form_they_show_in() {
@@ -207,11 +207,13 @@ mod tests {
         let asking = Asking::new(picks, block);
         let question = ask("AskUserQuestion", Form::Questions(Box::new(asking)));
         assert!(the_persons(&question), "a question in the conversation");
-        let plan = Question::new(Card::Plan {
-            plan: "Do it.".into(),
+        let plan = Plan {
+            text: "Do it.".into(),
             cut: false,
-        });
-        assert!(the_persons(&ask("ExitPlanMode", Form::Card(plan))));
+            others: Vec::new(),
+        };
+        let plan = Form::Plan(Box::new(Approving::new(&plan, 80)));
+        assert!(the_persons(&ask("ExitPlanMode", plan)));
         let block = Block::call("Bash", Some(&json!({"command": "ls"})), Instant::now());
         let call = ask("Bash", Form::Request(Box::new(Request::new(block.clone()))));
         assert!(!the_persons(&call), "a call is the rules'");

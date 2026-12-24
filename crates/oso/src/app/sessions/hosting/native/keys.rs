@@ -4,7 +4,7 @@
 //! (`visit`, ADR 0198) or shows a call's whole result in `*result: NAME*`, `w` copies a reply's
 //! Markdown, and `n`/`p`, `]`/`[` move to the start of a prompt's row or a tool row. The composer's keys and the queue's (step 2) go to `composer` first: from
 //! the composer, for the session it is docked under; from the transcript, at point's line. A
-//! plan's edit's keys (part 3d) and a card's (step 2e-2) go to `permissions` first.
+//! plan's edit's keys (part 3d) go to `permissions` first.
 //!
 //! Must not depend on: key presses; the command gave the line point is on, and `Placed` says
 //! which row it is in.
@@ -119,13 +119,6 @@ impl App {
         // To what waits, from the transcript or the composer, and from a request's line (ADR 0182).
         if let Some(key) = self.line_session(buffer) {
             if !self.request_key(key, buffer, action) {
-                self.composer_key(key, None, action);
-            }
-            return;
-        }
-        // From a permission card, the session it asks for (step 2e-2).
-        if let Some(key) = self.card_session(buffer) {
-            if !self.card_key(key, buffer, action) {
                 self.composer_key(key, None, action);
             }
             return;

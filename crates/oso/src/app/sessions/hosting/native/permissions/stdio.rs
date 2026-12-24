@@ -22,9 +22,8 @@ use std::time::Instant;
 use super::STOPPED;
 use crate::app::App;
 use crate::sessions::driver::event::Event as Line;
-use crate::sessions::driver::event::ask::{About, Reply, Request};
-use crate::sessions::driver::event::call::Kind;
-use crate::sessions::native::asks::{Ask, Given, Process, Refused, RequestId};
+use crate::sessions::driver::event::ask::{Reply, Request};
+use crate::sessions::native::asks::{Ask, Form, Given, Process, Refused, RequestId};
 use crate::sessions::state::Target;
 use crate::sessions::stream::{Requested, Stream};
 use crate::sessions::worker::SessionKey;
@@ -75,10 +74,6 @@ impl App {
             call: asked.call,
             acts: asked.acts,
             kind: asked.about.kind(),
-            plan: match asked.about {
-                About::Plan(plan) => plan,
-                About::Call { .. } | About::Questions(_) => None,
-            },
             input: asked.input,
             person_only: asked.person_only,
             came: Instant::now(),
@@ -242,7 +237,7 @@ impl App {
     }
 
     /// `ask` goes unanswered here, as `gone` says: what shows it closes, and its session no
-    /// longer waits on it. Its call's row says why, as the echo area does of a card; the CLI is
+    /// longer waits on it. Its call's row says why, as the echo area does; the CLI is
     /// denied only where it still waits and did not withdraw it.
     pub(super) fn drop_ask(&mut self, ask: Ask, gone: Gone) {
         let interrupting = (self.hosting.natives.map.get(&ask.key))
@@ -250,22 +245,14 @@ impl App {
         let connected =
             (self.hosting.natives.map.get(&ask.key)).is_some_and(|native| native.remote.marked());
         let words = row_words(gone, interrupting, connected);
-        match (ask.shown, ask.request()) {
-            (Some(_), Some(request)) => {
-                // oso's words, or the tool's name as the block's title says it.
-                let what = match ask.asking() {
-                    Some(_) => "Claude's question",
-                    None => request.block.tool(),
-                };
-                self.request_gone(ask.key, what);
-            }
-            (Some(_), None) => {
-                self.close_card(ask.key);
-                if let Some(words) = words {
-                    self.say_card_stopped(&ask, words);
-                }
-            }
-            (None, _) => {}
+        if let (Some(_), Some(form)) = (ask.shown, &ask.asked) {
+            // oso's words, or the tool's name as the block's title says it.
+            let what = match form {
+                Form::Questions(_) => "Claude's question",
+                Form::Plan(_) => "Claude's plan",
+                Form::Request(request) => request.block.tool(),
+            };
+            self.request_gone(ask.key, what);
         }
         if let (Some(words), Some(_)) = (words, &ask.asked) {
             self.say_stopped(&ask, words);
@@ -303,18 +290,6 @@ impl App {
             super::super::draw(&mut self.editor, native, change);
             self.request_redraw();
         }
-    }
-
-    /// The echo area says that `ask`'s card closed, as `words` say.
-    fn say_card_stopped(&mut self, ask: &Ask, words: &str) {
-        let name = self.session_name(ask.key);
-        let what = if ask.kind == Kind::Plan {
-            "plan"
-        } else {
-            "question"
-        };
-        self.editor
-            .message(format!("Session {name}'s {what} closed: {words}"));
     }
 }
 

@@ -255,7 +255,7 @@ pub fn eligible(request: Judged<'_>, directory: &Path, rules: &Rules) -> Result<
 
 /// `request`, whose id is `id`, shown `shown_s` seconds ago to the person, of a worker in
 /// `directory`, as its space's orchestrator is listed it under `rules`: whether it
-/// may allow it, and why not, and its input but where it names a secret, is a card's, or is
+/// may allow it, and why not, and its input but where it names a secret, is a question's or a plan's, or is
 /// longer than [`MAX_LISTED`].
 pub fn listing(
     id: RequestId,
@@ -278,7 +278,7 @@ pub fn listing(
     })
 }
 
-/// Whether a reply may say what a request of `verdict` works on: not a card's, a secret's, nor
+/// Whether a reply may say what a request of `verdict` works on: not a question's, a plan's, a secret's, nor
 /// one whose input is not listed whole, which may name a secret past what was judged.
 pub fn shows_summary(verdict: Result<(), PersonOnly>) -> bool {
     !matches!(
