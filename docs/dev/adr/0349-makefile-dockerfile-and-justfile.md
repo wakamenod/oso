@@ -484,3 +484,18 @@ question and the run: until then no recipe runs from oso.
 - **Which recipe it names** is read by `protocol::Recipe` (`oso-lsp`, public) for the second pull request:
   exactly a name, a file's URI and whether a parameter must be given, as `just-lsp` 0.13.1 writes them. A
   name that `just` does not allow is refused, so none can read as an option.
+
+### Step 8: the Dockerfile's server
+
+In two pull requests. The first makes the rule about `FROM`. The second will add the entry for
+`docker-langserver`: until then a Dockerfile has a server only if the person's own entry names one.
+
+- **The rule holds for every server asked in a Dockerfile** (the author, 2026-12-25), so that a person's own
+  entry for the same program has it too. It goes by the buffer's mode, not by the entry.
+- **It stands in the one function that every ask goes through,** so typing, a trigger character, an incomplete
+  list and `completion-at-point` all meet it.
+- **It errs toward not asking.** oso reads up from the cursor over the lines that may join its line, by a `\` or
+  a backtick whatever `# escape=` says, and over blank lines and comments between. If one of them may start
+  a `FROM`, after `ONBUILD` too, or the instruction starts more than 64 KiB back, no server is asked. So a line of
+  a heredoc that starts with `FROM` gets no completion either.
+- **`completion-at-point` there says why** in the echo area. As the person types, nothing is said.

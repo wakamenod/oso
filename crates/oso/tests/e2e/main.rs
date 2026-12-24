@@ -25,6 +25,7 @@ mod dictation;
 mod diff_mode;
 mod dired;
 mod dired_ops;
+mod dockerfile;
 mod editorconfig;
 mod enghi;
 mod enghi_dates;

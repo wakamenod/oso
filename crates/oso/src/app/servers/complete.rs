@@ -13,6 +13,8 @@
 //!   character's, answered with no items or failed while nothing moved, asks once more at once:
 //!   a server may answer from the text before the character went in, as ruby-lsp does while its
 //!   worker is busy, and by then it has the character.
+//! - No server is asked in what may be a Dockerfile's `FROM` (`dockerfile`, ADR 0349): the person's
+//!   own ask says why, and what the typing asks says nothing.
 //! - An answer for another revision, cursor, window or buffer, or once a prompt opened, is
 //!   dropped: the editor judges it, as it opens the popup.
 //! - A row shows its label, then its kind's word and its detail's first line, which the editor
@@ -20,9 +22,11 @@
 //! - A stale answer goes to the freeing thread; the editor frees one it drops, and a popup's
 //!   items once it closes, on its worker.
 
+mod dockerfile;
+
 use std::time::{Duration, Instant};
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{AskAt, CompletionPopupAnswer, CompletionPopupItem};
 use oso_lsp::protocol::{Invoked, kind_name};
 use oso_lsp::server::{AskContext, AskKind, Completions, Resolved, State};
@@ -216,6 +220,24 @@ impl App {
     fn ask_completions(&mut self, index: usize, at: AskAt, invoked: Invoked) {
         let context = AskContext::Completion(invoked);
         self.send_ask(index, (at, AskKind::Completion, context), Who::Host);
+    }
+
+    /// Whether no server is asked for the completions at `at`, as a Dockerfile's `FROM` may be there
+    /// (ADR 0349); said, unless the host asks by itself, `quiet`.
+    pub(super) fn completion_withheld(&mut self, at: AskAt, quiet: bool) -> bool {
+        let Some(shown) = self.editor.buffer(at.buffer) else {
+            return false;
+        };
+        if shown.mode() != Mode::Dockerfile || !dockerfile::may_be_in_from(shown.text(), at.offset)
+        {
+            return false;
+        }
+        if !quiet {
+            (self.editor)
+                .message("No completion in a FROM: a server may look its image up on the network");
+            self.request_redraw();
+        }
+        true
     }
 
     /// Asks server `index` to resolve the popup's selected item, if it resolves and the item

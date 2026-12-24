@@ -2513,3 +2513,9 @@ connects to a database; a person's own may.
 Amended by [ADR 0349](0349-makefile-dockerfile-and-justfile.md) (the author, 2026-12-24), its step 7. A
 command that a server declared is sent to it when the person picks its action (Q5).
 `just-lsp.run_recipe` never is, whichever server declared it.
+
+## No completion in a Dockerfile's `FROM`, as amended
+
+Amended by [ADR 0349](0349-makefile-dockerfile-and-justfile.md) (the author, 2026-12-25), its step 8. No
+server is asked for completions in a Dockerfile's `FROM`, typed or by `completion-at-point`, as one may look the
+image up on the network.

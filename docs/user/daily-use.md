@@ -630,6 +630,9 @@ never connects to a database. Formatting keeps your keywords as you wrote them; 
 keywordCase = "upper"
 ```
 
+For a Dockerfile, oso asks no server for completions in a `FROM`, as a server may look the image up on the
+network, which sends its name out. `C-M-i` there says so.
+
 For a `.dart` file, the server is the `dart` of the first SDK found: the one `[flutter] sdk` names;
 the project's fvm one, by the link `.fvm/flutter_sdk` that `fvm use` makes, in the package's
 directory or above it, or in the main repository for a worktree; the one `flutter` or `dart` on
