@@ -7,6 +7,7 @@
 use oso_core::buffer::Mode;
 use serde_json::json;
 
+mod docker;
 mod just;
 mod sql;
 mod swift_python;
@@ -241,7 +242,8 @@ fn bad_values_are_reported_and_left_out() {
             "ty",
             "ruff",
             "sql-language-server",
-            "just-lsp"
+            "just-lsp",
+            "docker-langserver"
         ],
         "only the built-in table: none of the bad ones"
     );

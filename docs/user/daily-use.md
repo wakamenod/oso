@@ -630,8 +630,9 @@ never connects to a database. Formatting keeps your keywords as you wrote them; 
 keywordCase = "upper"
 ```
 
-For a Dockerfile, oso asks no server for completions in a `FROM`, as a server may look the image up on the
-network, which sends its name out. `C-M-i` there says so.
+For a Dockerfile, the server is `docker-langserver`, the one on `PATH`, never one from the project. oso does
+not install it: `npm install -g dockerfile-language-server-nodejs` does. oso asks no server for completions in
+a `FROM`, as a server may look the image up on the network, which sends its name out. `C-M-i` there says so.
 
 For a Justfile, the server is `just-lsp`, the one on `PATH`, then Cargo's (`cargo install just-lsp` puts it
 in `~/.cargo/bin`), never one from the project. oso does not install it. `C-c C-r` lists the file's

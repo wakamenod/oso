@@ -2521,8 +2521,14 @@ It is told of files changed on disk too. A command that a server declared is sen
 picks its action (Q5). `just-lsp.run_recipe` never is, whichever server declared it: oso asks the person, and
 then runs `just` itself.
 
-## No completion in a Dockerfile's `FROM`, as amended
+## Dockerfiles' server, and no completion in a `FROM`, as amended
 
-Amended by [ADR 0349](0349-makefile-dockerfile-and-justfile.md) (the author, 2026-12-25), its step 8. No
-server is asked for completions in a Dockerfile's `FROM`, typed or by `completion-at-point`, as one may look the
-image up on the network.
+Amended by [ADR 0349](0349-makefile-dockerfile-and-justfile.md) (the author, 2026-12-25), its step 8. The
+table (Which servers) gains a row:
+
+| Modes | Server | Found | Settings oso sends |
+|---|---|---|---|
+| Dockerfile | `docker-langserver --stdio` | `PATH` | none |
+
+No server is asked for completions in a Dockerfile's `FROM`, typed or by `completion-at-point`, as one may look
+the image up on the network.

@@ -710,6 +710,15 @@ features beyond the browser (T11).
   A recipe marked `[confirm]` does not run: that is `just`'s own refusal when its input is closed, seen with
   1.52.0. Untrusting the project ends a recipe that runs, as `C-x k` in its buffer does; what the recipe did
   before stays. The log has the number of arguments alone, and what the recipe wrote is withheld from agents.
+- docker-langserver ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)), Dockerfiles' server, starts
+  for a trusted project alone, as every server does, from `PATH`, never from the project, with the base
+  variables alone. When 0.15.0 was tried, it started no process.
+
+  **It asks Docker Hub for an image's tags** when it is asked for completion in the tag of a `FROM`, which
+  sends the image's name out, a private registry's too, and no setting turns that off. So oso asks no server
+  for completion where a Dockerfile's `FROM` may be, a person's own entry's neither. In the trial no other
+  request of oso's tried the network. oso does not hold the server's network back, so a later release that
+  looks an image up for another request would send its name out unseen.
 - `flutter daemon` ([ADR 0343](adr/0343-dart-and-flutter.md)) starts only at the person's command,
   for a trusted project, checked again just before, from the SDK found as Dart's server's is, by
   absolute path, and runs in the SDK's directory. One serves every trusted project with that SDK,
