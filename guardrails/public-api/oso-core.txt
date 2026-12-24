@@ -9981,6 +9981,7 @@ impl core::marker::StructuralPartialEq for oso_core::syntax::Splice
 pub const oso_core::syntax::MAX_BYTES: usize
 pub const oso_core::syntax::MAX_MARKDOWN_BYTES: usize
 pub fn oso_core::syntax::compose(&[oso_core::syntax::Splice], &[oso_core::syntax::Splice]) -> core::option::Option<alloc::vec::Vec<oso_core::syntax::Splice>>
+pub fn oso_core::syntax::is_upright(char) -> bool
 pub mod oso_core::window
 pub enum oso_core::window::DockSlot
 pub oso_core::window::DockSlot::Card

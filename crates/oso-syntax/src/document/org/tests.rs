@@ -9,7 +9,8 @@ use std::ops::Range;
 use oso_core::rope::Rope;
 use oso_core::syntax::Highlight::{
     self, Bullet, Checkbox, Code, Comment, Date, Done, Emphasis, Keyword, Link, Markup, OrgHeading,
-    OrgMeta, OrgProperty, OrgTitle, Strike, Strong, Table, Tag, Todo, Underline, Verbatim,
+    OrgMeta, OrgProperty, OrgTitle, PlainEmphasis, Strike, Strong, Table, Tag, Todo, Underline,
+    Verbatim,
 };
 use oso_core::syntax::{OrgClass, OrgLooks, Splice};
 use proptest::prelude::*;
@@ -76,9 +77,32 @@ fn keywords_are_dim_but_for_the_titles_value() {
             ("#+title:", OrgMeta),
             (" My notes", OrgTitle),
             ("#+PROPERTY: header-args :tangle no", OrgMeta),
-            ("#+author: someone", OrgMeta),
+            ("#+author:", OrgMeta),
         ],
     );
+}
+
+#[test]
+fn a_keywords_value_that_a_person_reads_is_text() {
+    let text = "#+CAPTION: A long one\n  #+Subtitle: B\n#+date:\n\
+                #+authors: D\n#+options: toc:nil\n#+title: T\n";
+    assert_runs(
+        &org(text),
+        &[
+            ("#+CAPTION:", OrgMeta),
+            ("  #+Subtitle:", OrgMeta),
+            ("#+date:", OrgMeta),
+            // Another key, and a setting.
+            ("#+authors: D", OrgMeta),
+            ("#+options: toc:nil", OrgMeta),
+            ("#+title:", OrgMeta),
+            (" T", OrgTitle),
+        ],
+    );
+    let document = highlighted(Language::Org, text);
+    for read in ["A long", "B\n"] {
+        assert_eq!(at(&document, text, read), None, "{read}");
+    }
 }
 
 #[test]
@@ -196,7 +220,7 @@ fn emphasis_and_code_with_their_markers_dim() {
         &[
             ("*", OrgMeta),
             ("b", Strong),
-            ("c", Emphasis),
+            ("c", PlainEmphasis),
             ("d", Underline),
             ("e", Strike),
             ("f", Verbatim),
@@ -206,7 +230,7 @@ fn emphasis_and_code_with_their_markers_dim() {
             (
                 "y",
                 Highlight::OrgNested {
-                    class: OrgClass::Emphasis,
+                    class: OrgClass::PlainEmphasis,
                     around: OrgLooks {
                         strong: true,
                         ..OrgLooks::default()
@@ -214,6 +238,33 @@ fn emphasis_and_code_with_their_markers_dim() {
                 },
             ),
             (" z", Strong),
+        ],
+    );
+}
+
+#[test]
+fn emphasis_with_a_letter_no_font_slants_keeps_a_colour() {
+    let within = |class, strong, emphasis| Highlight::OrgNested {
+        class,
+        around: OrgLooks {
+            strong,
+            emphasis,
+            ..OrgLooks::default()
+        },
+    };
+    let text = "a /\u{4fdd}/ *b /\u{7559}/ c* /\u{65e5} *d* e/ \u{672c} /f/\n";
+    assert_runs(
+        &org(text),
+        &[
+            ("\u{4fdd}", Emphasis),
+            ("b ", Strong),
+            ("\u{7559}", within(OrgClass::Emphasis, true, false)),
+            ("\u{65e5} ", Emphasis),
+            // Strong text in it keeps its colour, and is bold and italic.
+            ("d", within(OrgClass::Emphasis, true, true)),
+            (" e", Emphasis),
+            // A letter outside it says nothing of it.
+            ("f", PlainEmphasis),
         ],
     );
 }

@@ -8,6 +8,8 @@ mod compose;
 mod defuns;
 mod highlights;
 
+use std::ops::RangeInclusive;
+
 pub use compose::compose;
 pub use defuns::{Defun, DefunKind, Defuns};
 pub(crate) use highlights::RunsBefore;
@@ -58,9 +60,9 @@ pub enum Highlight {
     Macro,
     /// A heading in Markdown, drawn bold (ADR 0351).
     Heading,
-    /// Emphasis in Markdown that a font can slant: drawn in italic, in the text's colour. One with
-    /// a Chinese, Japanese or Korean letter, which no font slants, is [`Highlight::Emphasis`]
-    /// (ADR 0351).
+    /// Emphasis in Markdown, Org or a reply that a font can slant: drawn in italic, in the text's
+    /// colour. One with a letter no font slants ([`is_upright`]) is [`Highlight::Emphasis`], or a
+    /// reply's [`Highlight::SessionEmphasis`] (ADR 0351).
     PlainEmphasis,
     /// A link or a reference in Markdown.
     Link,
@@ -152,7 +154,8 @@ pub enum Highlight {
     SessionStrong,
     /// Inline code in strong text or a heading.
     SessionStrongCode,
-    /// Emphasis in a reply, drawn in italic.
+    /// Emphasis in a reply with a letter no font slants, drawn in italic, in a colour that tells it
+    /// (ADR 0351).
     SessionEmphasis,
     /// A link in a reply, drawn underlined.
     SessionLink,
@@ -297,7 +300,8 @@ pub enum Highlight {
     Code,
     /// Org's `*strong*` text and Markdown's `**strong**`, drawn in bold.
     Strong,
-    /// Org's `/emphasis/`, drawn in italic, in a colour that tells it where a script has none.
+    /// Emphasis in Org or Markdown with a letter no font slants, drawn in italic, in a colour that
+    /// tells it (ADR 0351).
     Emphasis,
     /// Org's `_underlined_` text.
     Underline,
@@ -327,6 +331,25 @@ pub enum Highlight {
         /// The looks of the spans that hold it.
         around: OrgLooks,
     },
+}
+
+/// Where Unicode has Chinese, Japanese and Korean letters and their marks, which fonts have no
+/// italic of (ADR 0351).
+const UPRIGHT: [RangeInclusive<char>; 8] = [
+    '\u{1100}'..='\u{11ff}',
+    '\u{2e80}'..='\u{a4cf}',
+    '\u{a960}'..='\u{a97f}',
+    '\u{ac00}'..='\u{d7ff}',
+    '\u{f900}'..='\u{faff}',
+    '\u{fe30}'..='\u{fe6f}',
+    '\u{ff00}'..='\u{ffef}',
+    '\u{20000}'..='\u{3ffff}',
+];
+
+/// Whether no font slants `c`: a Chinese, Japanese or Korean letter, or a full-width form (ADR
+/// 0351).
+pub fn is_upright(c: char) -> bool {
+    c >= *UPRIGHT[0].start() && UPRIGHT.iter().any(|range| range.contains(&c))
 }
 
 /// What Org or Markdown markup inside a span of emphasis is ([`Highlight::OrgNested`]): a span

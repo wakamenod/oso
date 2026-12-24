@@ -725,8 +725,8 @@ pub(crate) mod tests {
         (Face::Card, 7.0),
     ];
 
-    /// Quiet highlighted text, Org's markers and what it says of its text (ADR 0228), is read
-    /// where highlighted text is, as a label.
+    /// Quiet highlighted text, a heading's `DONE` and tags in Org (ADR 0228), is read where
+    /// highlighted text is, as a label.
     const QUIET_SYNTAX_PAIRS: [(Face, f32); 11] = [
         (Face::Text, 4.5),
         (SYNTAX_FILLS[0], 4.5),
@@ -741,7 +741,7 @@ pub(crate) mod tests {
         (Face::Card, 4.5),
     ];
 
-    /// Markdown's marks (ADR 0351) are read as a label where text is written, and are marks to
+    /// Markdown's and Org's marks (ADR 0351) are read as a label where text is written, and are marks to
     /// notice on a review's bands, as whitespace's are.
     const FAINT_SYNTAX_PAIRS: [(Face, f32); 11] = [
         (Face::Text, 4.5),
@@ -948,9 +948,9 @@ pub(crate) mod tests {
             | Face::SyntaxHeading
             | Face::SyntaxEmphasis
             | Face::SyntaxLink => &SYNTAX_PAIRS,
-            Face::SyntaxMarkup => &FAINT_SYNTAX_PAIRS,
-            // Org's text is read as highlighted text is (ADR 0228); what it says of the text
-            // and what is struck, dim, as a quiet label.
+            Face::SyntaxMarkup | Face::OrgMeta | Face::OrgBullet => &FAINT_SYNTAX_PAIRS,
+            // Org's text is read as highlighted text is (ADR 0228); what it says of a heading, dim,
+            // as a quiet label.
             Face::OrgHeading1
             | Face::OrgHeading2
             | Face::OrgHeading3
@@ -967,12 +967,11 @@ pub(crate) mod tests {
             | Face::OrgEmphasis
             | Face::OrgUnderline
             | Face::OrgStrike
-            | Face::OrgBullet
             | Face::OrgTable
             | Face::OrgTodo
             | Face::OrgDate
             | Face::OrgCheckbox => &SYNTAX_PAIRS,
-            Face::OrgMeta | Face::OrgDone | Face::OrgTag => &QUIET_SYNTAX_PAIRS,
+            Face::OrgDone | Face::OrgTag => &QUIET_SYNTAX_PAIRS,
             // A fold's placeholder, on whatever a buffer's text is on (ADR 0229).
             Face::FoldPlaceholder => &QUIET_SYNTAX_PAIRS,
             // A jump's label is read on its own fill (ADR 0116). Nothing else is drawn on it, as
