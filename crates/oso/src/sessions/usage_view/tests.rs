@@ -63,12 +63,7 @@ fn an_api_key_s_session_has_no_plan_limits() {
 #[test]
 fn a_note_says_what_is_waited_for() {
     let drawn = note("Asking the CLI\u{2026}");
-    assert!(
-        drawn
-            .text
-            .starts_with("Claude Code usage\n  Asking the CLI")
-    );
-    assert!(drawn.text.ends_with("q closes\n"));
+    assert_eq!(drawn.text, "Claude Code usage\n  Asking the CLI\u{2026}\n");
 }
 
 #[test]

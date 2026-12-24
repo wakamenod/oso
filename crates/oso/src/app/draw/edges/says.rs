@@ -67,6 +67,12 @@ pub(super) const PULLS: &[Says] = &[
 pub(super) const ON_ONE: [&str; 4] = ["open", "view", "copy", "forget"];
 /// A float that shows a buffer (ADR 0193).
 pub(super) const VIEW: &[Says] = &[("q", "buffer-float-close", "close")];
+/// `*usage*` (ADR 0208): a narrow edge keeps the key that closes it.
+pub(super) const USAGE: &[Says] = &[
+    ("g", "usage-refresh", "ask again"),
+    ("b", "usage-toggle-breakdown", "breakdown"),
+    ("q", "buffer-float-close", "close"),
+];
 /// The lists of web pages, of this run's downloads and of the bookmarks, which share a mode and
 /// its commands (ADR 0206, ADR 0253, ADR 0313), by their buffers' names.
 pub(super) const LISTS: [(&str, &[Says]); 3] = [

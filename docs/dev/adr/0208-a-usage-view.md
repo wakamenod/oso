@@ -1,7 +1,8 @@
 # 0208. A usage view
 
 - Status: Accepted (the author, 2026-12-01); "Its looks": a window's pace, by "The pace, as
-  amended" (the author, 2026-12-12); amended by 0326 (`UsageCritical` in the error's red)
+  amended" (the author, 2026-12-12); amended by 0326 (`UsageCritical` in the error's red); "What
+  it shows": the keys, by "The keys, as amended" (the author, 2026-12-24)
 - Date: 2026-12-01
 
 ## Context
@@ -51,7 +52,12 @@ model is called.
     said to be approximate: this machine's sessions only. Its recommendations and the message
     it offers to fix them are not shown: they are instructions for a session and name the
     person's paths;
-  - the keys, last.
+  - the keys, last (moved to the float's keys' row, below).
+- **The keys, as amended** (the author, 2026-12-24): the float's last row, inside its frame, names
+  them (ADR 0315): `g ask again  b breakdown  q close`. The text's own last line, which said them a
+  second time, is gone. In a float too narrow for all three, `b` leaves first and then `g`; `q close`
+  stays, as on the list of pull requests. A frame too short for that row names none. `*usage*` is
+  only ever in its float, so no other place needs them.
 - **Its looks.** A bar's used part is `UsageBar` (a terminal's bright green), `UsageWarning`
   (the warning's amber) from 70% or when the CLI grades it a warning, `UsageCritical` (bright
   red) from 90% or when graded critical; the share in the same look past 70%. The free part,

@@ -30,8 +30,6 @@ What spends the limits
     agents        reviewer 6% · architect 3% · profiler 2%
     skills        checker 2% · scaffold 1% · notes 1% · deps 1%
     MCP servers   editor 2%
-
-g asks again · b breakdown on or off · q closes
 ---
 SessionHeading: Claude Code usage · max
 UsageCritical:  91%

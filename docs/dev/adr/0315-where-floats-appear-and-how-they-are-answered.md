@@ -615,7 +615,8 @@ not all fit, the last left first.
 - **An edge names up to eight keys.** The other floats name those they did.
 - **That list's keys that do nothing now are dim,** by what is chosen in it, in the line numbers' grey.
 - **On that list, the key that closes it stays** where the keys do not all fit: the others leave from the
-  end. The other floats drop their last key first, as before.
+  end. `*usage*` keeps its own too (the author, 2026-12-24, ADR 0208). The other floats drop their last
+  key first, as before.
 
 ## Where an asker has no room, as amended
 

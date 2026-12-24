@@ -293,7 +293,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
     and `C-M-p move`. A key the person rebound shows as rebound, and a command no key runs is
     left out. The lists of
     pages, downloads and bookmarks share a mode and name their keys there by what each does in
-    that list, `RET go  k close  q quit`, and nowhere in their text. A space's list of pull requests
+    that list, `RET go  k close  q quit`, and nowhere in their text. `*usage*` says
+    `g ask again  b breakdown  q close` there, and on a narrow float `q close` stays (ADR 0208). A space's list of pull requests
     ([ADR 0243](adr/0243-a-spaces-pull-requests.md)) names all eight of its keys, dim where one does
     nothing on what is chosen; on a narrow float keys leave from the end, and there `q close` stays.
   - **A view's title:** a buffer float's and the floating terminal's buffer name is on its top
