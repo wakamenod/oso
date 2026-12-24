@@ -33,11 +33,9 @@ pub(crate) struct Capture {
 
 /// The runs of `piece`, as lengths with what each is, from `captures`, which may reach past it.
 pub(crate) fn paint(text: &Rope, piece: Range<usize>, mut captures: Vec<Capture>) -> Vec<Run> {
-    for capture in &mut captures {
-        capture.range.start = capture.range.start.max(piece.start);
-        capture.range.end = capture.range.end.min(piece.end);
-    }
-    captures.retain(|capture| capture.range.start < capture.range.end);
+    captures
+        .retain(|capture| capture.range.start.max(piece.start) < capture.range.end.min(piece.end));
+    // By their own spans: cut to the piece first, an outer and an inner one could be the same.
     captures.sort_unstable_by_key(|capture| {
         (
             capture.range.start,
@@ -46,6 +44,10 @@ pub(crate) fn paint(text: &Rope, piece: Range<usize>, mut captures: Vec<Capture>
             Reverse(capture.pattern),
         )
     });
+    for capture in &mut captures {
+        capture.range.start = capture.range.start.max(piece.start);
+        capture.range.end = capture.range.end.min(piece.end);
+    }
     // The piece's line breaks, read once: the sweep only goes forward.
     let mut breaks = Vec::new();
     // Where its letters no font slants are, read only if it has emphasis.

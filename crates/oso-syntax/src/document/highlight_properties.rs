@@ -19,6 +19,7 @@ use super::highlight_tests::highlighted;
 use super::properties::{Drawn, SEEDS, batches, splices_of};
 use super::tests::{LONG, apply, cases};
 use super::{Document, Failure, Highlighted, wall};
+use crate::language::Language;
 use crate::queries::Queries;
 
 type Runs = Vec<(Range<usize>, Option<Highlight>)>;
@@ -50,6 +51,26 @@ fn line_breaks_plain(document: &Document, text: &Rope) -> Result<(), TestCaseErr
         prop_assert_eq!(document.highlights().at(at), None, "line break at {}", at);
     }
     Ok(())
+}
+
+/// The first failure the properties found by chance (Windows, 2026-12-24): a command's name of many
+/// lines, a quoted string in it but for its first bytes, and a line of it highlighted again alone.
+#[test]
+fn a_line_inside_two_nested_captures_keeps_the_inner_ones_highlight() {
+    let (language, unit, times) = SEEDS[19];
+    assert_eq!(language, Language::Bash);
+    let mut text = Rope::from(unit.repeat(times).as_str());
+    let mut document = highlighted(language, &text.to_string());
+    let mut queries = Queries::new();
+    let quotes = vec![(8974, 54, vec![47]), (1500, 0, vec![47])];
+    for drawn in [quotes, vec![(1547, 0, vec![])]] {
+        text = edit(&mut document, &text, &drawn);
+        let done = document.highlight(&mut queries, &[], LONG, wall);
+        assert_eq!(done, Highlighted::Done);
+        let fresh = highlighted(language, &text.to_string());
+        assert!(clean(&document) && clean(&fresh));
+        assert_eq!(all_runs(&document), all_runs(&fresh));
+    }
 }
 
 proptest! {
