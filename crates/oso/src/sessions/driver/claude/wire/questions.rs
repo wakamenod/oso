@@ -10,12 +10,17 @@
 //!   those taken by it.
 //! - A question is its answer's key, which the CLI looks up whole: one over [`MAX_ASKED`] bytes
 //!   cannot be asked, nor the call it is in (ADR 0180).
+//! - The answers give the whole input back, so every other field that holds something is read, of an
+//!   option, a question or the request. Not Claude's own `answers`, nor its `annotations`
+//!   on them, which are never sent.
 
 use serde_json::Value;
 
+use super::request::holding;
 use crate::sessions::driver::event::ask::{
-    Choices, MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS, Unasked,
+    Choices, MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS, Of, Part, Unasked,
 };
+use crate::sessions::driver::event::call::MAX_INPUT;
 
 /// The questions of an `AskUserQuestion`'s `input`, whole, or why they are not asked.
 pub fn questions(input: &Value) -> Result<Vec<Choices>, Unasked> {
@@ -24,22 +29,34 @@ pub fn questions(input: &Value) -> Result<Vec<Choices>, Unasked> {
         return Err(Unasked::Questions(listed.len()));
     }
     let mut asked: Vec<Choices> = Vec::with_capacity(listed.len());
+    let mut room = MAX_INPUT;
     for question in listed {
-        let one = one(question)?;
+        let one = one(question, &mut room)?;
         // Its answer is looked up by its text.
         if asked.iter().any(|other| other.question == one.question) {
             return Err(Unasked::Alike);
         }
         asked.push(one);
     }
-    match asked.is_empty() {
-        true => Err(Unasked::Unread),
-        false => Ok(asked),
-    }
+    let last = asked.last_mut().ok_or(Unasked::Unread)?;
+    let own = ["questions", "answers", "annotations"];
+    (last.others).extend(others(input, &own, Of::Request, &mut room));
+    Ok(asked)
+}
+
+/// The fields of `value` but its `own` that hold something, each `of` it.
+fn others(
+    value: &Value,
+    own: &[&str],
+    of: Of,
+    room: &mut usize,
+) -> impl Iterator<Item = (Of, Part)> {
+    let fields = value.as_object().map(|value| holding(value, own, room));
+    (fields.unwrap_or_default().into_iter()).map(move |field| (of, field))
 }
 
 /// One question as the tool has it, whole: a text and options, each with a label, none the same.
-fn one(question: &Value) -> Result<Choices, Unasked> {
+fn one(question: &Value, room: &mut usize) -> Result<Choices, Unasked> {
     let text = |value: &Value, key: &str, needed: bool| match value.get(key) {
         Some(Value::String(text)) => Ok(text.clone()),
         None if !needed => Ok(String::new()),
@@ -54,7 +71,9 @@ fn one(question: &Value) -> Result<Choices, Unasked> {
         return Err(Unasked::Options(listed.len()));
     }
     let mut options: Vec<(String, String)> = Vec::with_capacity(listed.len());
-    for option in listed {
+    let own = ["question", "header", "options", "multiSelect"];
+    let mut beside: Vec<(Of, Part)> = others(question, &own, Of::Question, room).collect();
+    for (at, option) in listed.iter().enumerate() {
         let label = text(option, "label", true)?;
         if label.trim().is_empty() {
             return Err(Unasked::Unread);
@@ -63,6 +82,8 @@ fn one(question: &Value) -> Result<Choices, Unasked> {
             return Err(Unasked::Alike);
         }
         options.push((label, text(option, "description", false)?));
+        let own = ["label", "description"];
+        beside.extend(others(option, &own, Of::Option(at), room));
     }
     let multi = match question.get("multiSelect") {
         None => false,
@@ -80,5 +101,6 @@ fn one(question: &Value) -> Result<Choices, Unasked> {
         header: text(question, "header", false)?,
         options,
         multi,
+        others: beside,
     })
 }

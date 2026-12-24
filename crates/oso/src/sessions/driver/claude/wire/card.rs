@@ -11,7 +11,7 @@
 use serde_json::Value;
 
 use super::capped;
-use super::request::fields;
+use super::request::holding;
 use crate::sessions::driver::event::ask::{MAX_PLAN, Part, Plan, Shown};
 use crate::sessions::driver::event::call::MAX_INPUT;
 
@@ -31,12 +31,8 @@ fn others(input: &Value) -> Vec<Part> {
     let Some(input) = input.as_object() else {
         return Vec::new();
     };
-    let mut left_out: Vec<&str> = (input.iter())
-        .filter_map(|(name, value)| empty(value).then_some(name.as_str()))
-        .collect();
-    left_out.push("plan");
-    let (mut others, mut room) = (Vec::new(), MAX_INPUT);
-    fields(input, &left_out, &mut others, &mut room);
+    let mut room = MAX_INPUT;
+    let mut others = holding(input, &["plan"], &mut room);
     for other in &mut others {
         // The card draws a tab as a space, and a line's last carriage return not at all.
         if let Part::Field(_, shown) = other
@@ -47,15 +43,4 @@ fn others(input: &Value) -> Vec<Part> {
         }
     }
     others
-}
-
-/// Whether `value` holds nothing.
-fn empty(value: &Value) -> bool {
-    match value {
-        Value::Null => true,
-        Value::String(text) => text.is_empty(),
-        Value::Array(items) => items.is_empty(),
-        Value::Object(fields) => fields.is_empty(),
-        Value::Bool(_) | Value::Number(_) => false,
-    }
 }

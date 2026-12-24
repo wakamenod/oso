@@ -1530,6 +1530,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     included, as a mark or a scroll moved there would steer what is sent; oso's marks stand before
     Claude's label and
     description, which are escaped there, a line's start that would read as oso's mark on `◌`.
+    Every other field of the request that holds something is there by name and value, after oso's
+    `also`, as the answers give it back too, and is read with its question; Claude's own `answers`
+    never go back, nor its `annotations`, the notes on them, which would read as the person's.
     Picks are free: `RET`, `SPC` and a digit take or toggle an option and send nothing, though a
     digit picks nothing in the float's first 500 ms. The send is the one gated act, and so is
     declining: `C-c C-c`, or `RET` on `Send`, sends every answer in the call's one reply only once

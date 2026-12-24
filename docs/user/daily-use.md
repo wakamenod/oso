@@ -1998,7 +1998,8 @@ header, the whole question and its options, numbered. The line under the convers
 `Claude asks 2 questions   C-c C-j  answers them`, above the composer. As with a call, you stay
 where you are: `C-c C-j`, from the conversation, the composer or that line, opens a float over the
 conversation with every question in it, and nothing opens it by itself. Each option has `○`, or
-`☐` where several may be taken, its number, its label and its whole description; under each
+`☐` where several may be taken, its number, its label and its whole description. Anything else Claude Code
+sends with an option, a question or the request, as an option's preview, is listed with it after `also`; under each
 question's options is `✎ Other…`, and at the bottom `↵ Send`. `C-n` and `C-p` (or the arrows) move
 the mark (`›`) across every row, `M-n` and `M-p` from question to question, and the conversation
 shows the marked option. `RET` or `SPC` takes an option (`●`), or ticks it (`☑`) where several may

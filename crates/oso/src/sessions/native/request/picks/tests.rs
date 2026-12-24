@@ -15,6 +15,7 @@ fn asked(question: &str, options: &[&str], multi: bool) -> Choices {
             .map(|label| ((*label).to_owned(), String::new()))
             .collect(),
         multi,
+        others: Vec::new(),
     }
 }
 

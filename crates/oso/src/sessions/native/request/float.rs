@@ -14,6 +14,9 @@
 //!   `◌`, as is a row's that would join the spaces before it. A header and a description are dim.
 //! - An option's description stands beside its label, the question's labels lined up, where
 //!   they are short and the row has room; under the label otherwise.
+//! - Every other field a question gives, or an option of it, is under it, and the request's under the last
+//!   question, each after oso's `also`: they are sent with the answers, so they are among the rows that
+//!   are read before.
 //! - The person's own words stand on their `Other` row, escaped as Claude's are.
 
 #[cfg(test)]
@@ -28,10 +31,10 @@ use std::ops::Range;
 use oso_core::display_map::text_clusters;
 use oso_core::minibuffer::cells_of;
 
-use super::body::{BASE, joins};
+use super::body::{self, BASE, joins};
 use super::picks::{Picks, Spot};
 use super::title::cut;
-use crate::sessions::driver::event::ask::Choices;
+use crate::sessions::driver::event::ask::{Choices, Of, Part, Shown};
 use crate::sessions::native::render::{Face, Rendered};
 
 /// What stands before the row the mark is on, in oso's face.
@@ -40,6 +43,10 @@ pub const MARK: &str = "›";
 const SEVERAL: &str = "(several may be taken)";
 /// What the `Other` row says while it holds no words.
 const OTHER: &str = "Other…";
+/// What stands before a field a request gives beside what it asks, in oso's face.
+const ALSO: &str = "also ";
+/// What is over the request's own fields.
+const REQUESTS: &str = "Its request also gives, beside the questions:";
 /// The cells between a label and its description, and before oso's words at a row's right.
 const GAP: usize = 2;
 /// The widest label a description stands beside.
@@ -300,6 +307,31 @@ impl Writer {
             }
         }
         self.rows(&rows, 1, of);
+        self.others(asked, Of::Question, 3, of);
+    }
+
+    /// The fields beside `asked` that are `whose`, each from a row of its own of `of`, after `lead` cells:
+    /// its name, then its value, further in where it goes on, and on the next row where it is of several
+    /// lines.
+    fn others(&mut self, asked: &Choices, whose: Of, lead: usize, of: Row) {
+        for (_, other) in asked.others.iter().filter(|(whom, _)| *whom == whose) {
+            let Part::Field(name, Shown::Text(value) | Shown::Json(value)) = other else {
+                continue;
+            };
+            let name = body::named(name);
+            let apart = if value.contains('\n') { "\n" } else { " " };
+            let runs = [
+                Run::osos(ALSO),
+                Run::theirs(&name, Some(Face::Dim)),
+                Run::osos(apart),
+                Run::theirs(value, Some(Face::Dim)),
+            ];
+            self.row(of);
+            self.shown.put(&" ".repeat(lead - 1), None);
+            let further = lead + 2;
+            let rows = wrap(&runs, lead, further, self.width);
+            self.rows(&rows, further, of);
+        }
     }
 
     fn options(&mut self, picks: &Picks, question: usize) {
@@ -331,11 +363,10 @@ impl Writer {
                 .put(&format!(" {mark}  {} ", option + 1), Some(Face::Prompt));
             let rows = wrap(&[Run::theirs(label, None)], lead, lead, self.width);
             self.rows(&rows, lead, of);
-            if description.is_empty() {
-                continue;
-            }
+            let described = !description.is_empty();
             let description = [Run::theirs(description, Some(Face::Dim))];
             match beside {
+                _ if !described => {}
                 true => {
                     let column = lead + widest + GAP;
                     self.shown
@@ -350,6 +381,7 @@ impl Writer {
                     self.rows(&rows, lead, of);
                 }
             }
+            self.others(asked, Of::Option(option), lead, of);
         }
         let of = Row::Spot(Spot::Other(question));
         self.row(of);
@@ -368,6 +400,13 @@ impl Writer {
                 );
                 self.rows(&rows, lead, of);
             }
+        }
+        if asked.others.iter().any(|(of, _)| *of == Of::Request) {
+            let of = Row::Question(question);
+            self.row(of);
+            let rows = wrap(&[Run::osos(REQUESTS)], 1, 1, self.width);
+            self.rows(&rows, 1, of);
+            self.others(asked, Of::Request, 3, of);
         }
     }
 

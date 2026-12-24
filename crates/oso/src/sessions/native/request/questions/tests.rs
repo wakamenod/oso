@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::sessions::driver::event::ask::Choices;
+use crate::sessions::driver::event::ask::{Choices, Of, Part, Shown};
 use crate::sessions::native::render::Rendered;
 use crate::sessions::native::request::body::Hidden;
 use crate::sessions::native::request::body::MAX_LINES;
@@ -20,6 +20,7 @@ pub(crate) fn asked(question: &str, options: &[&str], multi: bool) -> Choices {
             .map(|label| ((*label).to_owned(), String::new()))
             .collect(),
         multi,
+        others: Vec::new(),
     }
 }
 
@@ -62,6 +63,7 @@ fn a_question_is_read_whole() {
             ("B\nwith a second line".to_owned(), String::new()),
         ],
         multi: true,
+        others: Vec::new(),
     };
     assert_eq!(asked, [wanted]);
 }
@@ -129,6 +131,56 @@ fn a_question_over_its_blocks_lines_is_denied() {
     let over = "x\n".repeat(MAX_LINES - 3);
     let input = input(&[(over.as_str(), &["a", "b"])]);
     assert_eq!(read_of(&input), Err(Unasked::Tall));
+}
+
+/// What a question's request gives beside what is asked: every field that holds something, of an option, a
+/// question or the request, but Claude's own answers and notes on them, which
+/// are never sent.
+#[test]
+fn every_other_field_that_holds_something_is_read() {
+    let input = json!({
+        "questions": [
+            {"question": "One?", "options": [{"label": "a", "preview": "x\ny", "none": null}]},
+            {
+                "question": "Two?",
+                "options": [{"label": "a"}, {"label": "b", "n": 0}],
+                "multi": true,
+                "no": [],
+            },
+        ],
+        "answers": {"One?": "a"},
+        "annotations": {"One?": {"notes": "n"}},
+        "metadata": {"source": "s"},
+        "empty": {},
+    });
+    let asked = read_of(&input).unwrap();
+    let field = |name: &str, value: Shown| Part::Field(name.to_owned(), value);
+    let json = |text: &str| Shown::Json(text.to_owned());
+    let preview = field("preview", Shown::Text("x\ny".to_owned()));
+    assert_eq!(asked[0].others, [(Of::Option(0), preview)]);
+    assert_eq!(
+        asked[1].others,
+        [
+            (Of::Question, field("multi", json("true"))),
+            (Of::Option(1), field("n", json("0"))),
+            (
+                Of::Request,
+                field("metadata", json("{\n  \"source\": \"s\"\n}"))
+            ),
+        ]
+    );
+}
+
+/// They are shown whole or not asked, as the rest is.
+#[test]
+fn other_fields_count_among_a_questions_lines() {
+    let of = |lines: usize| {
+        let preview = vec!["x"; lines].join("\n");
+        json!({"questions": [{"question": "Q", "options": [{"label": "a", "preview": preview}]}]})
+    };
+    // The question, the label and the field's name.
+    assert!(read_of(&of(MAX_LINES - 3)).is_ok());
+    assert_eq!(read_of(&of(MAX_LINES - 2)), Err(Unasked::Tall));
 }
 
 #[test]

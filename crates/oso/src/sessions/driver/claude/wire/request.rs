@@ -173,16 +173,32 @@ fn change(
 }
 
 /// Adds every field of `input` but those `shown` to `parts`.
-pub(super) fn fields(
-    input: &Map<String, Value>,
-    shown: &[&str],
-    parts: &mut Vec<Part>,
-    room: &mut usize,
-) {
+fn fields(input: &Map<String, Value>, shown: &[&str], parts: &mut Vec<Part>, room: &mut usize) {
     for (name, value) in input {
         if !shown.contains(&name.as_str()) {
             parts.push(Part::Field(name.clone(), shown_as(value, room)));
         }
+    }
+}
+
+/// Every field of `input` but those `shown` that holds something, in its order: what a plan or a question
+/// gives beside what is asked.
+pub(super) fn holding(input: &Map<String, Value>, shown: &[&str], room: &mut usize) -> Vec<Part> {
+    let mut left_out = shown.to_vec();
+    left_out.extend((input.iter()).filter_map(|(name, value)| empty(value).then_some(&**name)));
+    let mut parts = Vec::new();
+    fields(input, &left_out, &mut parts, room);
+    parts
+}
+
+/// Whether `value` holds nothing.
+fn empty(value: &Value) -> bool {
+    match value {
+        Value::Null => true,
+        Value::String(text) => text.is_empty(),
+        Value::Array(items) => items.is_empty(),
+        Value::Object(fields) => fields.is_empty(),
+        Value::Bool(_) | Value::Number(_) => false,
     }
 }
 

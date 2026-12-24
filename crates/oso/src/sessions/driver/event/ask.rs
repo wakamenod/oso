@@ -182,6 +182,19 @@ pub struct Choices {
     pub options: Vec<(String, String)>,
     /// It takes several options.
     pub multi: bool,
+    /// Every other field of it, and after the last question the request's, that holds something, each a
+    /// [`Part::Field`], and what it is of: the answers give them back too.
+    pub others: Vec<(Of, Part)>,
+}
+
+/// What a field beside a question's own is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Of {
+    /// The question's option at this place.
+    Option(usize),
+    Question,
+    /// The whole request.
+    Request,
 }
 
 /// Why questions are denied unasked.
