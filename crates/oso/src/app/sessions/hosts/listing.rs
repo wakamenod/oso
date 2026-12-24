@@ -95,8 +95,8 @@ impl App {
         self.request_redraw();
     }
 
-    /// What a row needs besides its host: `state_dir`, the hosts attached here, and the names
-    /// of the sessions the record has.
+    /// What a row needs besides its host: `state_dir`, the hosts attached here, the names of the
+    /// sessions the record has, and those of drivers this oso does not know.
     fn known(&self, state_dir: Option<StateDir>) -> Known {
         Known {
             state_dir,
@@ -104,6 +104,7 @@ impl App {
             names: (self.hosting.table.iter())
                 .map(|session| (session.id.as_str().to_owned(), session.name.clone()))
                 .collect(),
+            foreign: self.hosting.hosts.foreign.clone(),
         }
     }
 
@@ -117,7 +118,8 @@ impl App {
             return;
         };
         let (pid, here) = (seen.pid, self.hosting.natives.hosts_here());
-        let about = about(&seen, &self.known(None));
+        let known = self.known(None);
+        let (about, agent) = (about(&seen, &known), known.agent(&seen));
         if let Some(&key) = here.get(&pid) {
             let name = (self.hosting.table.get(key)).map_or("", |session| session.name.as_str());
             let question = format!("Stop session {name}? Its host {pid} ends with it.");
@@ -126,7 +128,7 @@ impl App {
         let Some(started) = seen.stoppable() else {
             return (self.editor).message(not_proven(pid));
         };
-        let question = format!("Stop session host {pid} ({about})? It ends its claude.");
+        let question = format!("Stop session host {pid} ({about})? It ends its {agent}.");
         self.ask_host_stop(question, Stop::Host { pid, started });
     }
 

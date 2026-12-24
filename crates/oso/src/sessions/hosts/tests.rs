@@ -50,6 +50,7 @@ fn a_row_says_the_session_its_place_its_owner_and_its_claude() {
         state_dir: Some(OURS),
         here: HashSet::from([41]),
         names: HashMap::from([("1b2c-session".to_owned(), "fix\u{7}-it".to_owned())]),
+        foreign: HashMap::new(),
     };
     assert_eq!(
         row(&seen(41, Ok(looked(Some(7), 0, RUNNING))), &known),
@@ -146,4 +147,24 @@ fn an_unverified_host_is_named_by_the_session_whose_claude_runs_under_it() {
         ..entry
     };
     assert_eq!(under(this, &stopped, &again), None);
+}
+
+/// The host of a newer oso's session (ADR 0341): what runs in it is not called `claude`.
+#[test]
+fn a_row_says_that_its_sessions_driver_is_not_known() {
+    let known = |driver: Option<&str>| Known {
+        foreign: HashMap::from([("1b2c-session".to_owned(), driver.map(str::to_owned))]),
+        ..Known::default()
+    };
+    let host = seen(41, Ok(looked(None, 9_000, RUNNING)));
+    let row_of = |driver| row(&host, &known(driver));
+    let start = "     41  1b2c-session  another state directory  orphaned 9 s  agent running  ";
+    assert_eq!(
+        row_of(Some("opencode")),
+        format!("{start}its driver is not known here (opencode)")
+    );
+    assert_eq!(row_of(None), format!("{start}its driver is not known here"));
+    assert_eq!(known(None).agent(&host), "agent");
+    assert_eq!(Known::default().agent(&host), "claude");
+    assert_eq!(known(None).agent(&seen(41, Err(Unseen::Older))), "claude");
 }
