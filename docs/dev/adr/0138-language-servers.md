@@ -1,6 +1,6 @@
 # 0138. Language servers
 
-- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red), 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band), 0343 (Dart's server, from an SDK that a link in the project names), 0346 (Swift's server: its settings, files changed on disk, and binding an Xcode project), 0347 (Python's server, from the project's `.venv` first, and a second one beside it), 0348 (SQL's server, and no built-in entry that connects to a database), 0349 (servers for Justfiles and Dockerfiles, a command oso asks about and runs itself, and places where completion is not asked for) and 0350 (the author's answer to Q24, as an agent gets places as data and may ask the person to start a server, and when such a server ends); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21); "A TypeScript before 7 never runs `tsc --lsp`, as amended" (2026-12-22)
+- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red), 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band), 0343 (Dart's server, from an SDK that a link in the project names), 0346 (Swift's server: its settings, files changed on disk, and binding an Xcode project), 0347 (Python's server, from the project's `.venv` first, and a second one beside it), 0348 (SQL's server, and no built-in entry that connects to a database), 0349 (servers for Justfiles and Dockerfiles, a command oso asks about and runs itself, and places where completion is not asked for) and 0350 (the author's answer to Q24, as an agent gets places as data and may ask the person to start a server, and when such a server ends); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21); "A TypeScript before 7 never runs `tsc --lsp`, as amended" (2026-12-22); "An answer of `diagnostics` has at most 40 KiB of entries, as amended" (2026-12-24)
 - Date: 2026-11-15
 
 ## Context
@@ -2471,3 +2471,16 @@ gains a row:
 "A server inside the project" holds for `.venv/bin/ty` as for `node_modules/.bin`. In a worktree with
 no `.venv`, `ty` is given its trusted main repository's, by `VIRTUAL_ENV`. `ty` is told of files
 changed on disk too.
+
+## An answer of `diagnostics` has at most 40 KiB of entries, as amended
+
+Amended on 2026-12-24, the author's choice. An answer held up to 512 KiB of the entries' text, which
+an agent program may cut or put in a file, as ADR 0085's amendment of the same day says of `text`.
+What holds now:
+
+- **`ANSWER_BYTES` is 40 KiB,** counted as the entries are written in JSON, their keys included, not
+  only their texts: the keys are most of a short entry.
+- **`more` says how many were left out,** as before. The first entry is always given, whatever its
+  length, which its texts' own bounds limit.
+- **The limit of 500 entries stays, and is almost never reached:** with their keys counted, 40 KiB
+  holds about 300 of the shortest entries.

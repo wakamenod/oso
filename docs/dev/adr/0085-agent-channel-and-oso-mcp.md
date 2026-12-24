@@ -1,6 +1,6 @@
 # 0085. An agent channel in release builds, and the `oso mcp` bridge
 
-- Status: Accepted, amended by 0082, 0087, 0093, 0094, 0112, 0113, 0116, 0118, 0119, 0121, 0122, 0133, 0135, 0138, 0151, 0165, 0195, 0206, 0230, 0259, 0281, 0292, 0294 and 0350 (two more tools, one of which may ask the person to start a language server), and on 2026-12-05 (oso's own IME end)
+- Status: Accepted, amended by 0082, 0087, 0093, 0094, 0112, 0113, 0116, 0118, 0119, 0121, 0122, 0133, 0135, 0138, 0151, 0165, 0195, 0206, 0230, 0259, 0281, 0292, 0294 and 0350 (two more tools, one of which may ask the person to start a language server), and on 2026-12-05 (oso's own IME end); "A reply of `text` has at most 40 KiB of rows, as amended" (2026-12-24)
 - Date: 2026-11-08
 
 ## Context
@@ -333,3 +333,16 @@ These ADRs stay as they are; this one changes the following:
 - **Serving the channel on the dev socket's file, with fewer methods per connection:** a dev
   build could not test the channel as shipped, and one mistake in the split would expose dev
   methods.
+
+## A reply of `text` has at most 40 KiB of rows, as amended
+
+Amended on 2026-12-24, the author's choice. `text` gave up to 512 KiB of rows. An agent program may
+cut an answer that long, or put it in a file and give the agent the file's path, so the agent read
+nothing of what it asked for, or did not know that a part was missing. What holds now:
+
+- **At most 40 KiB of rows** a call, of a terminal's too (ADR 0120, Q16). `truncated` says that some
+  were left out, as before, and the agent asks again from the row after the last one given.
+- **A first row longer than that comes alone, cut at a character,** with `cut_row_bytes`, its whole
+  length in bytes. Before, it gave no row at all, however often it was asked for. The agent reads
+  the rest of it with its own tools, or goes on from the next row.
+- The 2,000 rows and the region's 64 KiB stay.

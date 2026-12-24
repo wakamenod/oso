@@ -2208,7 +2208,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     or the ask that follow. Neither sends anything of a buffer that may hold secrets.
 - The agent channel's `diagnostics` (ADR 0138, step 11) gives the servers' text to the agent
   escaped as above, the messages, sources and codes and the paths a server names alike, at most
-  500 entries and 512 KiB, made off the UI thread. It refuses a buffer that may hold secrets or
+  500 entries and 40 KiB, made off the UI thread. It refuses a buffer that may hold secrets or
   that only the person reads, as `text` does, and leaves such buffers, those an agent's open
   still waits on, and the servers' reports of their files out of a project's. A file no buffer
   holds is judged off the UI thread by where its path really leads, links and all, as the

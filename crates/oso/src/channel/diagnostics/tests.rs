@@ -222,8 +222,11 @@ fn past_the_bound_the_rest_are_counted() {
         project: false,
     };
     let answer = diagnostics(&editor, &[], of).unwrap();
-    assert_eq!(answer["entries"].as_array().unwrap().len(), MAX_ENTRIES);
-    assert_eq!(answer["more"], 20);
+    // Entries this short count with their keys, which are most of what an agent is sent.
+    let made = answer["entries"].as_array().unwrap().len();
+    assert!((200..=MAX_ENTRIES).contains(&made), "{made}");
+    assert_eq!(answer["more"], MAX_ENTRIES + 20 - made);
+    assert!(answer["entries"].to_string().len() <= ANSWER_BYTES + 2);
 }
 
 #[test]
@@ -285,8 +288,9 @@ fn an_answer_holds_no_more_than_its_bytes_and_counts_the_rest() {
     let made = answer["entries"].as_array().unwrap().len();
     assert!(made < MAX_ENTRIES, "{made}");
     assert_eq!(answer["more"], MAX_ENTRIES - made);
-    assert!(answer.to_string().len() < 1 << 20, "it fits a reply line");
-    assert!(answer.to_string().len() > ANSWER_BYTES / 2);
+    let entries = answer["entries"].to_string().len();
+    assert!(entries <= ANSWER_BYTES + 2, "{entries}, in its brackets");
+    assert!(entries > ANSWER_BYTES / 2, "{entries}");
 }
 
 #[test]
