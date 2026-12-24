@@ -555,7 +555,8 @@ impl Editor {
         }
     }
 
-    /// The buffer `id` goes: a host's docks go with it, and a docked window showing it too.
+    /// The buffer `id` goes: a host's docks go with it, and a docked window showing it too. The frame
+    /// is laid out again without them, so that nothing draws a window that is gone.
     pub(in crate::editor) fn forget_docks_of(&mut self, id: BufferId) {
         let gone: Vec<WindowId> = self.windows[..self.tiled_count()]
             .iter()
@@ -566,12 +567,16 @@ impl Editor {
             })
             .map(Window::id)
             .collect();
+        if gone.is_empty() {
+            return;
+        }
         for docked in gone {
             if self.tiled_id() == docked {
                 self.leave_side();
             }
             self.drop_window(docked);
         }
+        self.lay_out(self.frame.size());
     }
 
     /// Whether `window` hides its docks, having too few rows for them, for its modeline.

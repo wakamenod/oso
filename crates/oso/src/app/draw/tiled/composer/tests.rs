@@ -319,3 +319,65 @@ fn a_composer_cut_by_a_short_host_floats_at_the_rows_that_show() {
     assert_eq!(float.row, editor.regions(tree).unwrap().text.row + 4);
     assert_floats(&editor, composer, false);
 }
+
+/// In no frame do two panes of one layer overlap as a session's buffers go, one after another, as the
+/// renderer asks: the composer, its host, and with a request's line or a strip docked too.
+#[test]
+fn no_panes_of_a_layer_overlap_as_a_sessions_buffers_go() {
+    fn apart(editor: &Editor, when: &str) {
+        let (terminals, bands) = (Terminals::default(), SpaceBands::default());
+        let natives = NativeSessions::saying("", None);
+        let mut statuses = Vec::new();
+        statuses_into(editor, &mut statuses);
+        let shown = (editor, &terminals, &bands, Some(&natives));
+        with_frame(shown, None, &statuses, &mut Cells::default(), |panes| {
+            for (at, a) in panes.iter().enumerate() {
+                for b in panes[..at].iter().filter(|b| b.layer == a.layer) {
+                    let (a_cells, b_cells) = (a.region, b.region);
+                    let along = |a: usize, a_len: usize, b: usize, b_len: usize| {
+                        a < b + b_len && b < a + a_len
+                    };
+                    let meet = along(a_cells.row, a_cells.rows, b_cells.row, b_cells.rows)
+                        && along(
+                            a_cells.column,
+                            a_cells.columns,
+                            b_cells.column,
+                            b_cells.columns,
+                        );
+                    assert!(!meet, "{when}: {:?} is on {:?}", a.id, b.id);
+                }
+            }
+        });
+    }
+    let others = [
+        None,
+        Some((DockSlot::Card, Mode::Request)),
+        Some((DockSlot::Strip, Mode::Fundamental)),
+    ];
+    for rows in [4, 6, 8, 10, 14, 24, 40] {
+        for columns in (10..130).step_by(17) {
+            for other in others {
+                for host_first in [false, true] {
+                    let (mut editor, host) = session(rows, columns);
+                    let window = dock(&mut editor, (host, DockSlot::Composer), Mode::Composer, "");
+                    let draft = editor.window_by_id(window).unwrap().buffer();
+                    if let Some((slot, mode)) = other {
+                        dock(&mut editor, (host, slot), mode, "keys");
+                    }
+                    let when = format!("{rows} by {columns}, {other:?}, host first {host_first}");
+                    apart(&editor, &when);
+                    let gone = if host_first {
+                        [host, draft]
+                    } else {
+                        [draft, host]
+                    };
+                    for id in gone {
+                        editor.kill_buffer(id);
+                        apart(&editor, &when);
+                    }
+                    assert!(editor.dock_window(host, DockSlot::Composer).is_none());
+                }
+            }
+        }
+    }
+}
