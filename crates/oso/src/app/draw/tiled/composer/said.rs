@@ -16,7 +16,7 @@ use oso_core::minibuffer::cells_of;
 use oso_core::window::WindowId;
 use oso_render::{Bands, Face, Pane, PaneContent, PaneRows, Rules, Span};
 
-use super::{OVER_TEXT, band_of, holder_of, is_composer};
+use super::{OVER_TEXT, band_of, is_composer};
 use crate::app::draw::tiled::{Part, WindowCells, footer, pane_id};
 use crate::app::sessions::{NativeSessions, Says};
 use crate::sessions::native::footer::{BETWEEN, Band, Footer, SIDE, Sends, warning};
@@ -197,12 +197,12 @@ pub(in crate::app::draw::tiled) fn footer(
     Some(format!("{mode}  {side}{gap}{}", parts.model))
 }
 
-/// The face of composer `id`'s float's edge: the card in use's while the keys go to it, or to the
-/// request's line in it, and oso has the `focus`, so that the side of the conversation they go to is
-/// plain to see; else a card's beside it (ADR 0308, as amended). The mode's colour is its words' alone.
+/// The face of composer `id`'s float's edge: the card in use's while the keys go to it and oso has the
+/// `focus`, so that the side of the conversation they go to is plain to see; else a card's beside it
+/// (ADR 0308), also while they go to the request's line above it (ADR 0353). The mode's colour is its
+/// words' alone.
 pub(super) fn edge_face(editor: &Editor, focus: bool, id: WindowId) -> Face {
-    let keys = editor.window().id();
-    if focus && (keys == id || holder_of(editor, keys) == Some(id)) {
+    if focus && editor.window().id() == id {
         Face::PaneEdgeFocused
     } else {
         Face::PaneEdge

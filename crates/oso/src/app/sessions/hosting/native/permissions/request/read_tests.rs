@@ -310,9 +310,9 @@ fn a_frame_not_presented_whole_reads_nothing() {
     assert!(!setup.reading.allows());
 }
 
-/// What is under the composer's float, its text or its request's line, is not in view, however many
-/// rows the draft and the line have (ADR 0308, as amended): the rows read are those above the float
-/// and no others, and a call with a row under it is not read whole.
+/// What is under the composer's float, or under its request's line right above that (ADR 0353), is not
+/// in view, however many rows the draft and the line have: the rows read are those above the line and
+/// no others, and a call with a row under either is not read whole.
 #[test]
 fn what_is_under_the_composer_or_its_line_is_not_read() {
     let long: String = (0..60).map(|n| format!("echo {n}\n")).collect();
@@ -332,12 +332,12 @@ fn what_is_under_the_composer_or_its_line_is_not_read() {
         let text = setup.editor.regions(window).unwrap().text;
         let docked = |slot| setup.editor.dock_window(setup.transcript, slot).unwrap();
         let float = (setup.editor.frame().floated(docked(DockSlot::Composer))).unwrap();
-        // The draft, the line under it and the float's edges, over the transcript's last rows.
-        assert_eq!(float.rows, draft + keys + 2, "{what}");
+        // The line, the draft and the float's edges, over the transcript's last rows.
+        assert_eq!(float.rows, draft + 2, "{what}");
         assert_eq!(float.row + float.rows, text.row + text.rows, "{what}");
-        let above = float.row - text.row;
-        let under = setup.editor.regions(docked(DockSlot::Card)).unwrap().text;
-        assert_eq!((under.row, under.rows), (float.row + draft + 1, keys));
+        let line = setup.editor.regions(docked(DockSlot::Card)).unwrap().text;
+        assert_eq!((line.row + line.rows, line.rows), (float.row, keys));
+        let above = line.row - text.row;
 
         let (natives, editor) = (&setup.natives, &mut setup.editor);
         assert!(head::show(editor, &natives.map[&KEY], window), "{what}");
@@ -347,8 +347,8 @@ fn what_is_under_the_composer_or_its_line_is_not_read() {
         setup.seen();
         assert_eq!(setup.reading.lines(), (seen, 60), "{what}");
 
-        // At the call's end the last row is in view, over the float: scrolled a row back, it is
-        // under the float's edge, and nothing is allowed though every other row was read.
+        // At the call's end the last row is in view, over the line: scrolled a row back, it is
+        // under the line, and nothing is allowed though every other row was read.
         for _ in 0..60 {
             setup.seen();
             setup.editor.scroll_view(window, 1);
@@ -387,6 +387,38 @@ fn what_was_read_stays_read_as_the_draft_grows_and_shrinks() {
         assert_eq!(setup.reading.lines(), (2, 2), "{draft:?}");
     }
     assert!(setup.reading.allows());
+}
+
+/// A call whose last row alone is under its request's line, and not under the float, is not read whole:
+/// no row the line lies on counts, though the float leaves it free. One a row shorter is.
+#[test]
+fn a_row_under_the_line_alone_is_not_read() {
+    for keys in 1..4 {
+        // A call of `rows` rows from its window's top, and how far its last row is under the line's
+        // first, once seen.
+        let seen = |rows: usize| {
+            let mut setup = Setup::new((30, 80), &vec!["ls"; rows].join("\n"));
+            let line = setup.natives.map[&KEY].line.unwrap();
+            (setup.editor).set_internal_text(line, &vec!["keys"; keys].join("\n"));
+            let window = setup.carrier().unwrap();
+            setup.editor.scroll_view(window, -200);
+            let docked = setup.editor.dock_window(setup.transcript, DockSlot::Card);
+            let top = |id| setup.editor.regions(id).unwrap().text.row;
+            let first = top(docked.unwrap()) - top(window);
+            let mut screen = Screen::default();
+            setup.editor.screen_of(window, &mut screen);
+            let body = setup.natives.map[&KEY].part_place(Part::Body);
+            let last = (screen.rows().iter()).rposition(|row| body.contains(&row.start));
+            setup.seen();
+            (last.unwrap().checked_sub(first), setup.reading)
+        };
+        let rows = (1..30).find(|&rows| seen(rows).0 == Some(0)).unwrap();
+        let (_, under) = seen(rows);
+        assert_eq!(under.lines(), (rows - 1, rows), "{keys}");
+        assert!(!under.allows(), "{keys}");
+        let (_, above) = seen(rows - 1);
+        assert!(above.allows(), "{keys}: all of it above the line");
+    }
 }
 
 /// With a picture of the turn's above a waiting call, as the person scrolled up to see it, the call's

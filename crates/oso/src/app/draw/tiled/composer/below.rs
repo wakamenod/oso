@@ -8,8 +8,8 @@
 //! - It shows in every window on a native transcript whose rows below its view, or under its
 //!   composer's float, are not all blank: never while the window follows the end, as the rows
 //!   kept under the last are blank.
-//! - It stands on the row above the composer's float where the float is over the window, centred
-//!   over it, else on the window's last text row, centred over the text's width; left of a hidden
+//! - It stands on the row above the composer's float, or above the request's line there (ADR 0353),
+//!   where the float is over the window, centred over it, else on the window's last text row, centred over the text's width; left of a hidden
 //!   composer's pill there that it would touch. It says no words: what the session does while
 //!   text has that row, the header says (ADR 0327).
 //! - It is drawn in the done sessions' face while the transcript grew since the window left its
@@ -26,6 +26,7 @@ use oso_render::{
     Span,
 };
 
+use super::covered_from;
 use super::pill::{PILL_PANES, Pill};
 use crate::app::sessions::NativeSessions;
 
@@ -96,18 +97,20 @@ fn rows_below(editor: &Editor, id: WindowId) -> Option<(usize, usize)> {
 }
 
 /// The rows at the bottom of the text `area` of the window `id`, on `host`, that its composer's
-/// float covers.
+/// float covers, and a request's line above it.
 fn covered(editor: &Editor, host: BufferId, id: WindowId, area: CellRect) -> usize {
-    float_over(editor, host, id).map_or(0, |float| (area.row + area.rows).saturating_sub(float.row))
+    float_over(editor, host, id).map_or(0, |(top, _)| (area.row + area.rows).saturating_sub(top))
 }
 
-/// The cells of `host`'s composer's float, while it floats over the window `id`.
-fn float_over(editor: &Editor, host: BufferId, id: WindowId) -> Option<CellRect> {
+/// The cells of `host`'s composer's float, while it floats over the window `id`, and the first row that
+/// it or a request's line above it covers.
+fn float_over(editor: &Editor, host: BufferId, id: WindowId) -> Option<(usize, CellRect)> {
     if editor.dock_carrier(host) != Some(id) {
         return None;
     }
     let composer = editor.dock_window(host, DockSlot::Composer)?;
-    editor.frame().floated(composer)
+    let float = editor.frame().floated(composer)?;
+    Some((covered_from(editor, host)?, float))
 }
 
 /// The mark of the window `id`, `rows` below its view and `grown` since it left its end, beside
@@ -122,8 +125,8 @@ fn mark(
     let area = Some(editor.regions(id)?.text).filter(|area| area.rows > 0)?;
     // Centred over the composer, or where it would be: as wide as the text and its wrap's mark.
     let (row, over) = match float_over(editor, host, id) {
-        Some(float) => (
-            float.row.checked_sub(1).filter(|&row| row >= area.row)?,
+        Some((top, float)) => (
+            top.checked_sub(1).filter(|&row| row >= area.row)?,
             (float.column, float.columns),
         ),
         None => {

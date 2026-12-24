@@ -368,10 +368,8 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
         .filter(|window| window.docked().is_some())
         .map(oso_core::window::Window::id)
         .collect();
-    // A floating composer's text is on its panel, with no background of its own, and so is a
-    // request's line in its float, a little below the text as the footer it stands for is.
-    let in_float = |id: WindowId| composer::holder_of(editor, id).is_some();
-    let floats = |id: WindowId| composer::float_of(editor, id).is_some() || in_float(id);
+    // A floating composer's text is on its panel, with no background of its own.
+    let floats = |id: WindowId| composer::float_of(editor, id).is_some();
     let docked_face = |id: WindowId| super::card::dock_face(editor, id).filter(|_| !floats(id));
     // The selected window's text last, or the text of the one beneath the prompts.
     let tiled = editor.tiled().0.id();
@@ -386,11 +384,7 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
                 let content = text(editor, (*id, *id == selected), cells, drawn, labels);
                 let background = docked_face(*id);
                 let its = (pane_id(*id, Part::Text), layers_of(editor, *id)[0]);
-                let mut pane = layered(its, regions.text, background, content);
-                if in_float(*id) {
-                    pane.rows = PaneRows::Lowered;
-                }
-                list.push(pane);
+                list.push(layered(its, regions.text, background, content));
             }
         }
     }
@@ -530,8 +524,8 @@ fn text<'a>(
             CursorStyle::None
         } else if selected {
             CursorStyle::Box
-        } else if composer::holder_of(editor, id).is_some() {
-            // The row under the composer's text is no second place to type in.
+        } else if composer::is_line_above(editor, id) {
+            // The row above the composer is no second place to type in.
             CursorStyle::None
         } else {
             CursorStyle::Hollow

@@ -1,5 +1,5 @@
-//! The text of a request's line (ADR 0182; ADR 0308, "A request in the row", as amended), the row in
-//! the composer's float while its call waits: what asks, the keys that answer it, the first on a chip,
+//! The text of a request's line (ADR 0182, ADR 0353), the row right above the composer's float while its
+//! call waits: what asks, the keys that answer it, the first on a chip,
 //! and at the right what of it was read.
 //!
 //! Must not depend on: the app or the UI; plain functions over a block and what it was read.
@@ -24,8 +24,7 @@ use crate::sessions::native::render::{Face, Rendered};
 
 /// The narrowest window a line takes an answer in, in cells.
 pub const NARROWEST: usize = 20;
-/// The cells before a line's words, the cursor's among them: they are in line with the composer's
-/// text.
+/// The cells before a line's words, the cursor's among them: they are in line with a block's text.
 const BEFORE: usize = 2;
 /// The cells after them.
 const AFTER: usize = 1;

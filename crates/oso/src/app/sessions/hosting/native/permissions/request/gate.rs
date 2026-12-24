@@ -19,18 +19,13 @@ use crate::app::sessions::hosting::native::carrier::carrier;
 use crate::sessions::native::request::line::{NARROWEST, Point, Says};
 use crate::sessions::worker::SessionKey;
 
-/// The columns of a host that the composer's float and its edges keep from a line inside it
-/// (ADR 0308).
-const IN_FLOAT: usize = 4;
-
-/// The columns a line inside the composer's float has in the window of `host`, a conversation whose
-/// text is at most `most` cells wide: the float is as wide as that with the wrap's mark (ADR 0327).
-/// A conversation's gutter is only the margin that centres it, which the float is not over ("The
+/// The columns a line above the composer's float has in the window of `host`, a conversation whose
+/// text is at most `most` cells wide: as many as that text, with the wrap's mark (ADR 0327, ADR 0353).
+/// A conversation's gutter is only the margin that centres it, which the line is not over ("The
 /// text's place, as amended").
-fn in_float(host: &WindowRegions, most: Option<usize>) -> usize {
+fn over_text(host: &WindowRegions, most: Option<usize>) -> usize {
     let text = host.text.columns;
-    let text = most.map_or(text, |most| text.min(most.saturating_add(1)));
-    text.saturating_sub(IN_FLOAT)
+    most.map_or(text, |most| text.min(most.saturating_add(1)))
 }
 
 /// Why a line takes no answer now.
@@ -347,13 +342,13 @@ impl App {
             && (scroll.start, scroll.left) == (0, 0)
     }
 
-    /// The width session `key`'s line is written at, if a window carries it: that inside the
-    /// composer's float, also where it is carved, so that its rows, which say whether the float has
+    /// The width session `key`'s line is written at, if a window carries it: that of the text it lies
+    /// over, also where it is carved, so that its rows, which say whether the float has
     /// room, never turn on whether it shows.
     pub(super) fn line_width(&self, key: SessionKey) -> Option<usize> {
         let native = self.hosting.natives.map.get(&key)?;
         let (_, regions) = carrier(&self.editor, native.buffer, DockSlot::Card)?;
-        Some(in_float(regions, self.editor.session_text_width()))
+        Some(over_text(regions, self.editor.session_text_width()))
     }
 
     /// What session `key`'s line, `line`, says now.
@@ -476,17 +471,18 @@ mod tests {
 
     use super::super::float::Floated;
     use super::{
-        Pressed, QUIET, Refusal, Typed, answer_since, in_float, lit_at, pick_refusal, send_refusal,
-        send_since, since, waited,
+        Pressed, QUIET, Refusal, Typed, answer_since, lit_at, over_text, pick_refusal,
+        send_refusal, send_since, since, waited,
     };
     use crate::sessions::native::request::float::{Says, float};
     use crate::sessions::native::request::picks::Picks;
     use crate::sessions::native::request::questions::tests::asked;
 
-    /// A request's line is written as wide as the composer's float is inside, in a window of any
-    /// width, so that its answers' keys and how much was read of its call are all in it (ADR 0327).
+    /// A request's line is written as wide as it is laid out above the composer's float, in a window of
+    /// any width, so that its answers' keys and how much was read of its call are all in it: over the
+    /// text and past the margin that centres it (ADR 0327, ADR 0353).
     #[test]
-    fn a_line_is_as_wide_as_the_composers_float_is_inside() {
+    fn a_line_is_as_wide_as_the_text_it_lies_over() {
         use oso_core::buffer::Mode;
         use oso_core::editor::Editor;
         use oso_core::frame::FrameSize;
@@ -496,7 +492,8 @@ mod tests {
         editor.show(host);
         let input = editor.add_internal_buffer("*compose: s*".to_owned(), Mode::Composer);
         editor.set_dock(host, DockSlot::Composer, Some(input));
-        // Centred too: the float is over the text, past the margin (ADR 0327, as amended).
+        let line = editor.add_internal_buffer("*request: s*".to_owned(), Mode::Request);
+        editor.set_dock(host, DockSlot::Card, Some(line));
         for (most, centred) in [None, Some(40), Some(100)]
             .into_iter()
             .flat_map(|most| [(most, false), (most, true)])
@@ -506,20 +503,24 @@ mod tests {
             for columns in [30, 41, 42, 45, 100, 101, 102, 240] {
                 editor.set_frame_size(FrameSize { rows: 30, columns });
                 let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
-                let inside = editor.regions(composer).unwrap();
+                let line = editor.dock_window(host, DockSlot::Card).unwrap();
+                let its = editor.regions(line).unwrap().text;
                 let carrier = editor.regions(editor.window().id()).unwrap();
-                let wide = in_float(carrier, most);
+                let wide = over_text(carrier, most);
                 assert_eq!(
-                    wide,
-                    inside.gutter.columns + inside.text.columns,
-                    "{columns}"
-                );
-                assert!(wide <= columns - 4);
-                assert!(
-                    most.is_none_or(|most| wide <= most - 3),
+                    (its.column, its.columns),
+                    (carrier.text.column, wide),
                     "{most:?} {columns}"
                 );
-                assert!(inside.gutter.column > carrier.text.column, "{columns}");
+                assert!(
+                    most.is_none_or(|most| wide <= most + 1),
+                    "{most:?} {columns}"
+                );
+                let float = editor.frame().floated(composer).unwrap();
+                assert_eq!(
+                    (its.row + its.rows, its.columns),
+                    (float.row, float.columns + 2)
+                );
             }
         }
     }

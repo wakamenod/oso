@@ -2320,7 +2320,7 @@ a switch made with its command stands until that setting changes in the file
   on under their row's text, and take at most 120 cells unless `[sessions] text_width` says otherwise
   (ADR 0327), in the middle of a wider window unless `text_align = "left"`, with the header and the
   changes' bands over the text alone (ADR 0327, "The text's place, as amended"), and the composer's
-  float, with the request's line in it, is no wider and over the text. A
+  float, with the request's line above it, is no wider and over the text. A
   start with no brief starts at once, with its composer selected, where the person writes the
   first message (step 2); a session stopped or killed before it was given one leaves nothing
   to resume, and goes (one that failed, or holds a draft, stays, saying why). Its state comes from its stream. In its buffer, `TAB` folds or unfolds
@@ -2425,15 +2425,15 @@ a switch made with its command stands until that setting changes in the file
   permission is asked in the conversation ([ADR 0182](adr/0182-a-native-sessions-requests-in-its-conversation.md)):
   a block at its end, oso's title on a band (`⚠ Bash asks to run`, and at the right
   `adds 60 lines, removes 40`) over all it asks for on a tint, a change as a diff, `$ `, `+ ` and `- `
-  oso's, white space marked. Its line, `*request: NAME*`, is the row under the composer's text, inside its float, in the
-  place of the mode and the model (ADR 0308, "A request in the row"), or carved from the window's rows where the float has no room: while point is
+  oso's, white space marked. Its line, `*request: NAME*`, is the row right above the composer's
+  float, on the card's ground and as wide as the conversation's text, and the composer's own row stays as it is (ADR 0353), or carved from the window's rows where the float has no room: while point is
   elsewhere, `⚠ Bash asks to run   C-c C-j  then  y allow  n deny  N deny, saying why`, the answers
   dim; on it, the key that answers on a chip, dim while it would be refused; in the composer, whatever
   is written there, its chords, `C-c y  allow  C-c d deny  C-c D deny, saying why`, as dim (ADR 0308,
   "An approval answered from the composer"); and at the right what was
   read, `34 of 202 rows read`. In a narrow window it takes 2 or 3 rows, with every answer, and says
   `34/202 read`, the tool's name cut if it must be. What is under
-  the float does not count as read. Point goes there by `C-c C-j` (in the
+  the float or the line does not count as read. Point goes there by `C-c C-j` (in the
   transcript and the composer), a click, or `C-x o` where the session is the only window or point was there last, never by itself (ADR 0315): what the person
   types meanwhile is theirs, and a letter in the composer is text.
   A block taller than its window shows its head
@@ -2445,7 +2445,7 @@ a switch made with its command stands until that setting changes in the file
   An `AskUserQuestion` is asked in the conversation too, in one row (ADR 0182,
   R2b; ADR 0310; ADR 0308, "A request in the row"): `⚠ Claude asks 2 questions · C-c C-j opens them`
   (`⚠ Claude asks · C-c C-j opens it` for one) on the band, `1 of 2` at the right. The line says
-  `⚠ Claude asks 2 questions   C-c C-j  answers them` under the composer's text, and on it `y`, `n`, `N` and
+  `⚠ Claude asks 2 questions   C-c C-j  answers them` above the composer, and on it `y`, `n`, `N` and
   `C-c C-k` answer nothing. `C-c C-j`, from the transcript, the composer or the line, opens the
   questions' float, `*questions: NAME*`, never by itself (ADR 0315): a request float
   (`FloatFamily::Request`) centred on the session's window, at most 80 columns wide and as tall as
@@ -2504,7 +2504,7 @@ a switch made with its command stands until that setting changes in the file
   and red from 90%, and when it resets by the local clock, each once known; a resumed session shows
   its cost and window before its first turn, where the CLI answers `get_usage`. A narrow
   window drops them from the right. A window that shows the session's footer leaves the model and the
-  mode to it: a row under the composer's text, inside its float, unless a request's line is there, or under the docks while the float is
+  mode to it: a row under the composer's text, inside its float, or under the docks while the float is
   hidden (ADR 0165, "The footer, as built"; ADR 0308), `▶▶ accept edits on
   (S-TAB to cycle)` in the mode's colour, dim after it, and the model. It says
   what the running `claude` said: no mode before, `⚠ mode not shown` of one it cannot show, `(changing…)` from `S-TAB` until it says

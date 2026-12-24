@@ -66,6 +66,7 @@ pub(super) use pages::{PageAsk, PageShows, PageTell, page_dress};
 pub(super) use thumbs::THUMB_IDS;
 pub(super) use thumbs::{Room, ThumbDrawn, block_key, grid_key, room_of, rooms_of};
 pub(super) use tiled::composer::below::below_at;
+pub(super) use tiled::composer::covered_from;
 pub(super) use tiled::composer::doing::has_row;
 pub(super) use tiled::composer::pill::pill_at;
 pub(super) use tiled::{UpdateShown, statuses_into};

@@ -19,6 +19,8 @@
 //!   of the host's rows. While the host's window follows its transcript's end, the view keeps as
 //!   many blank rows under the last as the float is high, or one for the pill a hidden composer
 //!   with a draft leaves, and one more, so the newest row shows above it with a row between.
+//! - A request's line lies over the host's text right above that float (ADR 0353), on the row that
+//!   is blank else, and what counts the rows the float covers counts the line's with them.
 //! - The person may hide the composer ([`Editor::set_dock_hidden`]): it keeps its buffer,
 //!   selections and view, and is laid out nowhere until it is shown again.
 //! - A host whose buffer has a footer ([`Editor::set_footer`]) has a row under its carved docks.
@@ -186,12 +188,14 @@ impl Editor {
             .find_map(|&(docked, host)| (docked == id).then_some(host))
     }
 
-    /// The cells of the dock that floats over `host`'s text, its edges among them, if one does
-    /// (ADR 0308): its composer's.
-    pub(in crate::editor) fn floating_dock(&self, host: WindowId) -> Option<CellRect> {
+    /// The first row of what lies over the bottom of `host`'s text, if a dock does: its composer's
+    /// float (ADR 0308), or a request's line above that (ADR 0353).
+    pub(in crate::editor) fn covered_from(&self, host: WindowId) -> Option<usize> {
         (self.sessions.docks.carried.iter())
             .filter(|&&(_, carrier)| carrier == host)
-            .find_map(|&(docked, _)| self.frame.floated(docked))
+            .filter_map(|&(docked, _)| self.frame.floated(docked))
+            .map(|cells| cells.row)
+            .min()
     }
 
     /// Lays out every host's docks inside the window that carries them, once the tree's windows
@@ -286,11 +290,16 @@ impl Editor {
     /// The blank rows the window that carries `host`'s docks, laid out from `asks`, keeps under
     /// its transcript's last row while it follows the end (ADR 0308): the float's height, or one
     /// for the pill of a composer hidden with a draft, by the person or by a short host, and
-    /// [`ABOVE_END`] more between the last row and either.
+    /// [`ABOVE_END`] more between the last row and either, whose place a request's line above the
+    /// float takes (ADR 0353), so that a line of one row moves nothing as it comes.
     fn float_room(&self, host: BufferId, asks: &[DockAsk]) -> usize {
-        let floated = asks.iter().find(|ask| ask.floats);
-        if let Some(cells) = floated.and_then(|ask| self.frame.floated(ask.window)) {
-            return cells.rows + ABOVE_END;
+        let cells = |of: fn(&DockAsk) -> bool| {
+            let ask = asks.iter().find(|ask| of(ask))?;
+            self.frame.floated(ask.window)
+        };
+        if let Some(float) = cells(|ask| ask.floats) {
+            let line = cells(|ask| ask.above_float).map_or(0, |line| line.rows);
+            return float.rows + line.max(ABOVE_END);
         }
         let composer = self.dock_index(host, DockSlot::Composer);
         let draft = composer.filter(|&at| {
@@ -310,16 +319,20 @@ impl Editor {
     }
 
     /// The rows at the bottom of the text of the window at `index` that its composer's float
-    /// covers, while one floats over it (ADR 0308, as amended): none otherwise.
+    /// covers, while one floats over it (ADR 0308, as amended), with those of a request's line
+    /// above it (ADR 0353): none otherwise.
     pub(in crate::editor) fn float_rows(&self, index: usize) -> usize {
         let window = &self.windows[index];
         let host = window.buffer();
         if self.carrier(host) != Some(window.id()) {
             return 0;
         }
-        let composer = self.dock_index(host, DockSlot::Composer);
-        let floated = composer.and_then(|at| self.frame.floated(self.windows[at].id()));
-        floated.map_or(0, |cells| cells.rows)
+        let docked = |slot| {
+            let at = self.dock_index(host, slot)?;
+            self.frame.floated(self.windows[at].id())
+        };
+        let rows = |cells: Option<CellRect>| cells.map_or(0, |cells| cells.rows);
+        rows(docked(DockSlot::Composer)) + rows(docked(DockSlot::Card))
     }
 
     /// How many of the rows of the text of tiled window `id` are under its transcript's last row as
@@ -375,7 +388,7 @@ impl Editor {
     }
 
     /// The rows of the selected window the person sees: its rows less those its composer's
-    /// float covers (ADR 0308, as amended), as `move-to-window-line-top-bottom` counts them.
+    /// float, and a request's line above it, cover, as `move-to-window-line-top-bottom` counts them.
     pub fn rows_seen(&self) -> usize {
         let rows = self.windows[self.selected].size().rows;
         rows.saturating_sub(self.float_rows(self.selected))
@@ -453,7 +466,7 @@ impl Editor {
             within,
             from,
             floats,
-            in_band: buffer.mode() == Mode::Request,
+            above_float: buffer.mode() == Mode::Request,
         }
     }
 

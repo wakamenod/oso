@@ -538,6 +538,43 @@ fn following_keeps_the_last_row_above_the_composers_float() {
     assert_eq!(last + 2, float, "back at the end");
 }
 
+/// A request's line above the float (ADR 0353) takes the blank row between that and the transcript's
+/// last row: one of one row moves nothing, and one of more moves the end up by the rest. A screen down
+/// skips no row under it, and the cursor stays above it.
+#[test]
+fn a_requests_line_takes_the_blank_row_above_the_composers_float() {
+    for rows in 1..4 {
+        let (mut editor, id) = following(60);
+        let window = editor.window().id();
+        let composer = floating(&mut editor, id, "");
+        let before = (
+            last_and_float(&editor, window, composer),
+            editor.rows_seen(),
+        );
+        let line = editor.add_internal_buffer("*request: oso*", crate::buffer::Mode::Request);
+        editor.set_internal_text(line, &vec!["keys"; rows].join("\n"));
+        editor.set_dock(id, DockSlot::Card, Some(line));
+        assert!(at_end(&editor, window));
+        let ((last, float), seen) = before;
+        assert_eq!(
+            last_and_float(&editor, window, composer),
+            (last - (rows - 1), float),
+            "{rows}"
+        );
+        let line = editor.dock_window(id, DockSlot::Card).unwrap();
+        let above = editor.regions(line).unwrap().text.row;
+        assert_eq!((above, editor.rows_seen()), (float - rows, seen - rows));
+        assert!(editor.scroll_view(window, -10));
+        assert_eq!(cursor_frame_row(&editor, window), above - 1, "{rows}");
+        editor.scroll_view(window, -100);
+        assert!(editor.scroll_screen(true).unwrap());
+        assert_eq!(top(&editor, window), editor.rows_seen() - 2, "{rows}");
+        // Answered, it is as before.
+        editor.set_dock(id, DockSlot::Card, None);
+        assert_eq!(editor.rows_seen(), seen);
+    }
+}
+
 /// The frame row of the primary cursor of the window `id`.
 fn cursor_frame_row(editor: &Editor, id: WindowId) -> usize {
     let window = editor.window_by_id(id).unwrap();

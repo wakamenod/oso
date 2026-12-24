@@ -5,10 +5,11 @@
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
-//! - The float is the composer's, so that it shows where a text to send is written, with its
-//!   session's request's line in the footer's place under its text while one waits: a card, the strip,
-//!   a line with no float and any other buffer docked in the composer's place are carved rows of
-//!   their host.
+//! - The float is the composer's, so that it shows where a text to send is written: a card, the
+//!   strip, a line with no float and any other buffer docked in the composer's place are carved rows
+//!   of their host.
+//! - Its session's request's line lies over the host's text right above the float while one waits
+//!   (ADR 0353), on a card's face, as nothing of the host's may show through it.
 //! - Its layers are under every other float's and over its host's panes and its card's edge: it is
 //!   part of its host's window, on its host's grid (ADR 0298), and a prompt, a view or a toast goes
 //!   over it.
@@ -19,7 +20,7 @@
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
-use oso_core::window::{DockSlot, WindowId};
+use oso_core::window::{DockSlot, Window, WindowId};
 use oso_render::{Bands, FloatFill, Layer, Pane, PaneContent, PaneRows, Panel, Rules};
 
 use super::{Drawn, Part, pane_id};
@@ -80,9 +81,29 @@ pub(super) fn is_composer(editor: &Editor, id: WindowId) -> bool {
         .is_some_and(|window| editor.shown(window).mode() == Mode::Composer)
 }
 
-/// The cells of the float window `id` lies in, if it floats (ADR 0308).
+/// The cells of the float window `id` lies in, if it floats (ADR 0308): a composer's.
 pub(super) fn float_of(editor: &Editor, id: WindowId) -> Option<CellRect> {
-    editor.frame().floated(id)
+    let (_, slot) = editor.window_by_id(id)?.docked()?;
+    (editor.frame().floated(id)).filter(|_| matches!(slot, DockSlot::Composer))
+}
+
+/// Whether window `id` is a request's line that lies over its host's text, above the composer's float
+/// (ADR 0353).
+pub(super) fn is_line_above(editor: &Editor, id: WindowId) -> bool {
+    let docked = editor.window_by_id(id).and_then(Window::docked);
+    docked.is_some_and(|(_, slot)| matches!(slot, DockSlot::Card))
+        && editor.frame().floated(id).is_some()
+}
+
+/// The first row of what lies over the bottom of the text of the window that carries what is docked
+/// under `host`: its composer's float, or its request's line above that. None where neither does. The
+/// one answer for what is drawn above them and for what of a request was read.
+pub(in crate::app) fn covered_from(editor: &Editor, host: BufferId) -> Option<usize> {
+    [DockSlot::Card, DockSlot::Composer]
+        .into_iter()
+        .filter_map(|slot| editor.frame().floated(editor.dock_window(host, slot)?))
+        .map(|cells| cells.row)
+        .min()
 }
 
 /// The cells of `host`'s session's footer where it is inside its composer's float, under its text
@@ -96,26 +117,12 @@ pub(super) fn band_of(editor: &Editor, host: BufferId) -> Option<CellRect> {
         .then_some(row)
 }
 
-/// The composer whose float window `id` is in, if it is a request's line there, in the footer's place
-/// (ADR 0308, as amended).
-pub(super) fn holder_of(editor: &Editor, id: WindowId) -> Option<WindowId> {
-    let (host, _) =
-        (editor.window_by_id(id)?.docked()).filter(|(_, slot)| matches!(slot, DockSlot::Card))?;
-    let composer = editor.dock_window(host, DockSlot::Composer)?;
-    let float = float_of(editor, composer)?;
-    let line = editor.regions(id)?.text;
-    let inside = (float.row..float.row + float.rows).contains(&line.row);
-    (line.rows > 0 && inside).then_some(composer)
-}
-
-/// The layer of window `id`'s text, gutter and placeholder: over its panel if it floats, its request's
-/// line just over its text, which it is drawn a little below; else as a tiled window's, its
-/// placeholder just over its text.
+/// The layer of window `id`'s text, gutter and placeholder: over its panel if it floats, a request's
+/// line above it over the panel's shadow too; else as a tiled window's, its placeholder just over its
+/// text.
 pub(super) fn layers_of(editor: &Editor, id: WindowId) -> [Layer; 2] {
-    if float_of(editor, id).is_some() {
+    if float_of(editor, id).is_some() || is_line_above(editor, id) {
         [TEXT, OVER_TEXT]
-    } else if holder_of(editor, id).is_some() {
-        [OVER_TEXT; 2]
     } else {
         [Layer::TILED, Layer(Layer::TILED.0 + 1)]
     }
