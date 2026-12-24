@@ -1,7 +1,7 @@
 # 0180. A permission card that stands out and is read as it is
 
 - Status: Accepted, amended by 0182, 0315 (point no longer goes to the card by itself) and 0308 (no letter
-  answers from the composer, chords do)
+  answers from the composer, chords do) and 0353 ("The look": no band and no frame)
 - Date: 2026-11-24
 
 ## Context
