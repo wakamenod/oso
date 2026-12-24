@@ -1,10 +1,14 @@
 // oso's plugin for opencode (ADR 0341, section 10). It runs inside the server that `opencode acp`
 // starts, and talks to oso over the Unix socket named in its options, one JSON value a line:
-//   to oso:   {"oso":1,"hook":true,"running":["ses_…"]}   first, each time, once the hook stands
+//   to oso:   {"oso":1,"hook":true,"directory":"/…","running":["ses_…"]}
+//                                                 first, each time, once the hook stands
 //             {"type":"session.execution.started","session":"ses_…"}      a turn began, or ended
 //             {"type":"idle","session":"ses_…"}   a turn named in "running" is over
+//             {"type":"moved","session":"ses_…","directory":"/…"}   it works in another directory
+//             {"type":"asked","session":"ses_…"}  a request of its waits for an answer
 //   from oso: {"interrupt":"ses_…"}               stop that session's turn
-// It never sends text of a conversation, and it reads and writes no file.
+// opencode loads it once for each directory it works in, and each one hears of every session.
+// It never sends text of a conversation or what a request is for, and it reads and writes no file.
 import net from "node:net"
 
 const VERSION = 1
@@ -47,8 +51,10 @@ export default {
     const stop = new AbortController()
     void (async () => {
       for await (const event of ctx.event.subscribe({ signal: stop.signal })) {
+        const session = event.data?.sessionID
+        if (event.type === "session.moved") say({ type: "moved", session, directory: event.data?.location?.directory })
+        if (event.type === "permission.asked") say({ type: "asked", session })
         if (!event.type.startsWith("session.execution.")) continue
-        const session = event.data.sessionID
         if (event.type === "session.execution.started") running.set(session, {})
         else running.delete(session)
         say({ type: event.type, session })
@@ -57,7 +63,7 @@ export default {
       .catch(() => {})
       .finally(() => oso.end()) // with no events oso must not take it for a plugin that stands
 
-    say({ oso: VERSION, hook: !!hook, running: [...running.keys()] })
+    say({ oso: VERSION, hook: !!hook, directory: ctx.location.directory, running: [...running.keys()] })
     for (const [session, turn] of running) {
       const over = () => {
         if (stop.signal.aborted || running.get(session) !== turn) return

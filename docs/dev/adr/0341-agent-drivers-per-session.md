@@ -351,9 +351,11 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
   plugin's word that its hook stands. When its socket closes while the process runs, oso sends
   no message and waits 10 s for a new word. If none comes, it ends the process and says why. A turn
   under way goes on meanwhile.
-  - This was "at once" before (as amended, the author, 2026-12-24). An ordinary reload of the
-    configuration closes the socket too. In the fourth probe the new word came 769 ms later at the
-    longest, mostly within 1.2 ms. opencode held each request made in a gap until the new word.
+  - This was "at once" before (as amended, the author, 2026-12-24). A reload closes the socket too:
+    opencode loads the plugins again when the configuration names other ones, or when a plugin's file
+    changes, but not for a changed command or agent. In the fourth probe the new word came
+    769 ms later at the longest, mostly within 1.2 ms. opencode held each request made in a gap until
+    the new word.
   - A project that undoes both rules, as below, has those 10 s as well.
   - opencode unloads a directory after an hour with no work, and the plugin with it, so oso would end
     an idle session. oso's configuration for the process turns that off
@@ -366,8 +368,20 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
     then. At a session's start the same project gets no turn, as the plugin's word is missing.
   - **Shell blocks in command files** (`` !`command` ``). When the person sends such a command,
     opencode runs its blocks with no request at all. Neither the hook nor the policies see them.
-- With `"own"`, neither the hook nor the policies are set; the plugin only reports turns and
-  interrupts.
+- **opencode's own tools for sessions, worktrees and automations do not ask,** but for a move to another
+  project, and no policy shuts them (sixth probe): they start and move sessions, make worktrees and start
+  prompts later. Making a worktree runs the repository's `post-checkout` hook with no request. A request
+  of a session that they start reaches nobody.
+  - **They are off in a session an agent started and in a space's orchestrator, and on in one the person
+    started** (the author, 2026-12-24). oso turns off the four plugins of opencode's that bring them.
+  - A session counts as an agent's also when the person said `y` to its start. The person's own is one
+    whose recorded origin is the person, with no parent, and that no space has or had as its orchestrator.
+  - It is read from the session's record each time its process starts, so a resume keeps the first answer,
+    whoever resumes it. The person typing in it changes nothing.
+  - **What this cannot do:** the record is a file that an agent can write. One that makes itself the
+    person's there has the tools from the next start.
+- With `"own"`, neither the hook nor the policies are set, and no tool is turned off; the plugin only
+  reports turns and interrupts.
 - **"Always" is never offered.** It would save a lasting rule for the whole project in opencode's
   database, out of the person's sight.
 - A subagent's requests come on its root session and are shown with the subagent's name. The hook
@@ -465,6 +479,23 @@ So oso loads **a small plugin of its own** (Q11):
 - It connects to a Unix socket of oso's and writes a line for each `session.execution.*` event of
   any session: its type and the session's id, never text. It takes one command, to interrupt the
   session. It also holds section 5's hook.
+- It also says when a session moved, with the new directory, and that a request of a session waits, with
+  the session's id alone (the author, 2026-12-24). ACP tells oso neither for a session that opencode
+  started itself.
+- **opencode loads it once for each directory it works in, and its first line names that directory** (the
+  author, 2026-12-24). Every directory that came must stand: one that has no connection for 10 s ends the
+  session.
+  - A connection stands for its own directory only, so a new one never covers one that is lost.
+  - When oso refuses a first line from the session's own process (it cannot read it, or it is of another
+    version or without the hook), a directory is not heard, so the session ends. A project's own plugin
+    can bring this about, on purpose or by a mistake: that is the safe side.
+  - Two connections for one directory for more than 1 s end the session. A reload has two for a moment.
+  - At most 32 directories; one more ends the session.
+  - A directory is absolute, at most 4,096 bytes and without control characters, and oso shows it only
+    escaped and cut.
+  - **What this cannot do:** a project's own plugin runs in the same process and can pose as oso's. When
+    oso's is gone it can send the lost directory's line itself, and oso cannot tell. No word from inside
+    that process can prove otherwise; trust in the project is what guards against it.
 - **It uses the sessions' socket** that the bridges use, as oso can tell the two apart at a
   connection's first line (the author, 2026-12-24; step 6.4). So the places where the architecture test
   lets oso listen stay as they are (`crates/oso/tests/architecture/listening.rs`).
@@ -890,8 +921,8 @@ oso takes the plugin's connection and holds what it says. No session waits for a
   new line come within 1 ms, on two threads, in either order. An older connection's close changes nothing.
 - **Only the newest connection is listened to.** Each one reports every turn of the process, and a first
   line names all that run: a turn it does not name is over. An older one may still say how.
-- **Open until 6.6:** opencode loads the plugin once for each directory it works in, and this step does not
-  tell them apart. The first line will name the directory, and each one that came must stand.
+- opencode loads the plugin once for each directory it works in, and this step did not tell them apart.
+  Section 10 has the rule since.
 - **Bounds:** 1,024 turns at once, 8 connections of one plugin, and the socket's own limits on a first line.
   What oso says goes through a thread of its own, so a plugin that does not read holds nobody up.
 
