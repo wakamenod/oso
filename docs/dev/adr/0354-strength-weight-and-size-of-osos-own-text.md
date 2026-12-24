@@ -200,6 +200,19 @@ reply's level 2 needs that step.
 - **Cost.** In a release build, a window of 102 rows with titles is laid out in 12 to 19 µs a frame where it was 5 to 9. A
   new text of 20,000 lines goes in in 14 µs where it was 2, and one of 100,000 in 35 where it was 6.
 
+## Step 9, as built (level 1)
+
+2026-12-25.
+
+- **A reply's `#` heading is drawn at 1.2,** in a subagent's reply too, once its line is whole. `##` and below, and a
+  heading in a quote, are bold at the text's size.
+- **Its line is larger from its first cell,** so its words start a little further right than the text under them, by two
+  cells' difference: 3 points at a font of 13.
+- **A request, its plan and its questions have none.** Only the rows of a session have titles, and tests hold that a
+  plan's headings stay one cell high.
+- **The room above a request** is what the rows leave in their own pixels, so that it stays at its keys' row under a
+  larger heading.
+
 ## What is not faint in a conversation, as amended
 
 Amended on 2026-12-25 (the author, from pictures of the running app, through the orchestrator). "The places" has a result, `done` and

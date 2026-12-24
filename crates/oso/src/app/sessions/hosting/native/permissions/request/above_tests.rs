@@ -175,6 +175,26 @@ fn a_picture_of_any_height_above_leaves_the_request_at_its_keys_row() {
     }
 }
 
+/// A reply's title is taller than a cell (ADR 0354, step 9): the room is what its own pixels leave.
+#[test]
+fn a_larger_heading_above_leaves_the_request_at_its_keys_row() {
+    for titles in [&[0][..], &[0, 2, 4]] {
+        let mut setup = setup((30, 80), "ls\npwd");
+        (setup.editor).set_pixel_grid(PixelGrid::new(8.0, 10.0).with_scaled(10.0, 13.0));
+        setup.put_above(6);
+        assert!(setup.fit());
+        let room = setup.room();
+        assert!((setup.editor).set_native_titles(setup.transcript, 0..6, titles));
+        assert!(setup.fit());
+        let taller = u32::try_from(titles.len() * 3).unwrap();
+        assert_eq!(setup.room(), room - taller);
+        setup.assert_at_keys(&format!("{titles:?}"));
+        assert!(!setup.fit());
+        setup.seen();
+        assert!(setup.reading.allows(), "{titles:?}");
+    }
+}
+
 /// The count goes from `1 of 2` to `1 of 1` while the person reads or presses `y`: what looks next
 /// finds each row where it was, so the wait goes on, and the frame shows no other place.
 #[test]

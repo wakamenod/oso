@@ -16,7 +16,6 @@
 //!   after each event, before what is in view is looked at, and before each frame.
 
 use oso_core::display_map::Block;
-use oso_core::display_map::wrap_map::WrapSnapshot;
 use oso_core::editor::Editor;
 use oso_core::selection::MarkActive;
 use oso_core::window::{DockSlot, Scroll, Window, WindowId};
@@ -37,11 +36,11 @@ pub(super) const KEY: u64 = 1 << 59;
 /// between (ADR 0308).
 const PILL_ROWS: usize = 2;
 
-/// The pixels left of `seen` rows of `cell` pixels under `rows` rows of text and `blocks` pixels of
-/// blocks among them: 0 where they do not fit.
-fn left(seen: usize, cell: u32, rows: usize, blocks: u32) -> u32 {
-    let free = u32::try_from(seen.saturating_sub(rows)).unwrap_or(u32::MAX);
-    free.saturating_mul(cell).saturating_sub(blocks)
+/// The pixels left of `seen` rows of `cell` pixels under `used` pixels of rows: 0 where they do not
+/// fit.
+fn left(seen: usize, cell: u32, used: usize) -> u32 {
+    let seen = u32::try_from(seen).unwrap_or(u32::MAX).saturating_mul(cell);
+    seen.saturating_sub(u32::try_from(used).unwrap_or(u32::MAX))
 }
 
 /// The display line of `native`'s transcript that the room is below, and the room's height as its
@@ -58,19 +57,10 @@ fn fitted(editor: &Editor, native: &Native) -> Option<(usize, u32, Option<Window
     };
     let pill = hidden_draft(editor, native.buffer).map_or(0, |_| PILL_ROWS);
     let seen = uncovered(editor, native.buffer, regions).saturating_sub(pill);
-    // The rows of text: a window's own count has the blocks among them.
-    let rows = (editor.window_by_id(id)?.wrap_of(&display))
-        .map_or_else(|| display.row_count(), WrapSnapshot::row_count);
-    // A longer one is not looked through: as many lines at most as the window has rows.
-    let height = if rows < seen {
-        let others = (0..display.row_count()).filter(|other| *other != line);
-        let blocks = others.fold(0_u32, |sum, other| {
-            sum.saturating_add(display.block_height_below(other))
-        });
-        left(seen, editor.frame().cell_height(), rows, blocks)
-    } else {
-        0
-    };
+    // Every row as tall as it is, a title's too, but for the room there is now.
+    let now = display.block_height_below(line) as usize;
+    let used = editor.rows_px(id)?.saturating_sub(now);
+    let height = left(seen, editor.frame().cell_height(), used);
     Some((line, height, Some(id)))
 }
 

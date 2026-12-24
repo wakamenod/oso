@@ -337,10 +337,10 @@ fn a_question_open_as_the_plan_is_drawn_anew_waits_again() {
     assert!(plans.question_answers(later + READ_AFTER));
 }
 
-/// A plan's headings have no room below them, as those of a reply have (ADR 0354): each row of it is one
-/// row of the keys' and the reading's count.
+/// A plan's headings have no room below them and are not larger, as those of a reply are (ADR 0354): each
+/// row of it is one row of the keys' and the reading's count, and one cell high.
 #[test]
-fn a_plans_headings_have_no_room() {
+fn a_plans_headings_have_no_room_and_the_texts_size() {
     let mut plan = Plans::new((60, 80), "# One\n\nWords.\n\n## Two\nMore.");
     for turn in [false, true] {
         if turn {
@@ -353,7 +353,7 @@ fn a_plans_headings_have_no_room() {
         plan.setup.editor.screen_of(window, &mut screen);
         let mut rows = (screen.rows().iter()).filter(|row| row.start >= body.start);
         assert!(rows.clone().count() >= 6);
-        assert!(rows.all(|row| row.block.is_none()));
+        assert!(rows.all(|row| row.block.is_none() && !row.scaled));
         assert!(plan.plan.plan().text().headings.is_empty());
     }
 }

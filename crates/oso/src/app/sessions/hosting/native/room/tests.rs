@@ -121,6 +121,69 @@ impl Setup {
 /// A window that shows all of a test's transcript.
 const WHOLE: usize = 200;
 
+impl Setup {
+    /// The lines drawn larger.
+    fn titles(&self) -> Vec<String> {
+        let display = self.editor.buffer(self.id()).unwrap().display();
+        (self.text().lines().enumerate())
+            .filter(|(line, _)| display.line_scaled(*line))
+            .map(|(_, line)| line.trim().to_owned())
+            .collect()
+    }
+
+    fn streams(&mut self, event: &Value) {
+        self.feed(&json!({"type": "stream_event", "api_message_id": "m", "event": event}));
+    }
+
+    fn grows(&mut self, text: &str) {
+        let delta = json!({"type": "text_delta", "text": text});
+        self.streams(&json!({"type": "content_block_delta", "index": 0, "delta": delta}));
+    }
+}
+
+#[test]
+fn a_replys_level_1_headings_alone_are_drawn_larger() {
+    let mut setup = Setup::new(WHOLE);
+    setup.says("# Mine");
+    let text = "# One\n\ntext\n\n## Two\n\n> # Quoted\n\n```\n# code\n```\n\n#\n\n#tag\n\n\
+                #  `Code` alone\n\n- # item\n\n# 日本語の見出し";
+    setup.replies("a", text);
+    assert_eq!(
+        setup.titles(),
+        ["One", "Code alone", "日本語の見出し"],
+        "{}",
+        setup.text()
+    );
+    // One drawn again as another text, whose start is the same.
+    setup.ends();
+    let titles = setup.titles();
+    let changes = setup.native.rows.toggle_turn(0);
+    draw(&mut setup.editor, &mut setup.native, changes);
+    let changes = setup.native.rows.toggle_turn(0);
+    draw(&mut setup.editor, &mut setup.native, changes);
+    assert_eq!(setup.titles(), titles);
+}
+
+#[test]
+fn a_heading_that_streams_is_larger_once_its_line_ends_and_stays_so() {
+    let mut setup = Setup::new(WHOLE);
+    setup.streams(&json!({"type": "message_start", "message": {"id": "m"}}));
+    let block = json!({"type": "text", "text": ""});
+    setup.streams(&json!({"type": "content_block_start", "index": 0, "content_block": block}));
+    let text = "# One\n\ntext\n\n## Two\n\n# Three\n\n#tag\n\nend\n";
+    for at in 0..text.len() {
+        setup.grows(&text[at..=at]);
+        let whole = &text[..=at];
+        let wanted: Vec<&str> = (["# One\n", "# Three\n"].iter())
+            .filter(|line| whole.contains(**line))
+            .map(|line| line[2..].trim_end())
+            .collect();
+        assert_eq!(setup.titles(), wanted, "{whole:?}: {}", setup.text());
+    }
+    setup.replies("m", text);
+    assert_eq!(setup.titles(), ["One", "Three"]);
+}
+
 fn run(editor: &mut Editor, name: &str) {
     let registry = crate::commands::registry();
     let id = registry.lookup(name).unwrap();

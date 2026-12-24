@@ -2,7 +2,7 @@
 //! what stands after the rows, put a part at a time: the messages being sent, the queue's and the
 //! block of the call that waits, one tail (ADR 0182). A row with pictures sets its thumbnails'
 //! blocks again once drawn, as drawing it took them with its line breaks (ADR 0231, step 8), and a
-//! message and a heading their room (ADR 0354).
+//! message and a heading their room, and a title its size (ADR 0354).
 //!
 //! Must not depend on: key presses or how a frame is drawn; the rows and the tail say what stands
 //! where.
@@ -81,7 +81,10 @@ fn draw_one(editor: &mut Editor, native: &mut Native, change: RowChange) -> bool
     kept_drawn(native, at, &rendered, grew);
     let runs = rendered.runs();
     editor.replace_native_rows(native.buffer, range.clone(), &rendered.text, &runs);
+    let drawn = range.start..range.start + rendered.text.len();
     native.placed.put(at, range, rendered.text.len());
+    let start = native.placed.start(at);
+    room::set_titles(editor, native, (start, drawn), &rendered.titles);
     room::set_below_headings(editor, native, at, &rendered.headings);
     set_row_blocks(editor, native, at);
     debug_assert_eq!(
@@ -122,11 +125,12 @@ fn draw_run(editor: &mut Editor, native: &mut Native, rows: Range<usize>) -> boo
         }
         text.push_str(&rendered.text);
         lengths.push(rendered.text.len());
-        headings.push(rendered.headings);
+        headings.push((rendered.headings, rendered.titles));
     }
     editor.replace_native_rows(native.buffer, range.clone(), &text, &runs);
     native.placed.put_run(rows.start, range, &lengths);
-    for (at, headings) in rows.zip(headings) {
+    for (at, (headings, titles)) in rows.zip(headings) {
+        room::set_titles_of(editor, native, at, &titles);
         room::set_below_headings(editor, native, at, &headings);
         set_row_blocks(editor, native, at);
     }

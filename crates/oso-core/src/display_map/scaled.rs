@@ -16,6 +16,8 @@
 //!   text is before it on its line. So a title's line has text, as a heading's does, which
 //!   provisional rows count on for the empty line after a last line break.
 
+use std::ops::Range;
+
 use super::blocks::{BlockMap, Placed};
 use super::{DisplayMap, DisplayPoint, DisplaySnapshot};
 use crate::rope::Rope;
@@ -30,6 +32,12 @@ impl Titles {
     /// Holds the lines that start at `starts` of a text `len` bytes long, instead of those it
     /// held. Whether they changed.
     fn set(&mut self, len: usize, starts: impl Iterator<Item = usize>) -> bool {
+        self.set_in(0..len + 1, starts)
+    }
+
+    /// Holds the lines that start at `starts`, in `range`, instead of those it held there. Whether
+    /// they changed.
+    fn set_in(&mut self, range: Range<usize>, starts: impl Iterator<Item = usize>) -> bool {
         let placed: Vec<Placed> = starts
             .map(|anchor| Placed {
                 anchor,
@@ -37,11 +45,11 @@ impl Titles {
                 key: 0,
             })
             .collect();
-        self.0.set(0..len + 1, &placed)
+        self.0.set(range, &placed)
     }
 
     /// Follows an edit that replaced `replaced` with `inserted` bytes. O(1) with none.
-    pub(super) fn edit(&mut self, replaced: std::ops::Range<usize>, inserted: usize) {
+    pub(super) fn edit(&mut self, replaced: Range<usize>, inserted: usize) {
         self.0.edit(replaced, inserted);
     }
 
@@ -95,6 +103,32 @@ impl DisplayMap {
             .map(|line| buffer.line_start(line));
         self.titles.set(buffer.len(), starts)
     }
+
+    /// As [`DisplayMap::set_titles`], among buffer lines `lines` alone, for a text written a part at
+    /// a time. The offsets of those lines if their titles changed, which the windows wrap again.
+    /// O(1) with none before or after, else O(log n) each.
+    pub(crate) fn set_titles_in(
+        &mut self,
+        buffer: &Rope,
+        lines: Range<usize>,
+        titles: &[usize],
+    ) -> Option<Range<usize>> {
+        if lines.is_empty() || (titles.is_empty() && !self.titles.any()) {
+            return None;
+        }
+        // Past the last line, one past the end, as an empty last line starts at the end.
+        let at = |line: usize| match line > buffer.max_point().row {
+            true => buffer.len() + 1,
+            false => buffer.line_start(line),
+        };
+        let range = at(lines.start)..at(lines.end);
+        let starts = (titles.iter().copied())
+            .filter(|line| lines.contains(line) && at(*line) < buffer.len())
+            .filter(|line| buffer.line_len(*line) > 0)
+            .map(at);
+        let changed = self.titles.set_in(range.clone(), starts);
+        changed.then(|| range.start.min(buffer.len())..range.end.min(buffer.len()))
+    }
 }
 
 impl DisplaySnapshot {
@@ -106,7 +140,7 @@ impl DisplaySnapshot {
 
     /// Whether display line `line` is drawn at the scale: its first buffer line is a level-1
     /// heading the mode scales, or a title. O(1) with none, else O(log n).
-    pub(crate) fn line_scaled(&self, line: usize) -> bool {
+    pub fn line_scaled(&self, line: usize) -> bool {
         if !self.has_scaled_lines() || line >= self.row_count() {
             return false;
         }

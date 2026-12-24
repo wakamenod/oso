@@ -7,7 +7,7 @@ use super::{Face, GUIDE, Rendered, blank_mark};
 use crate::sessions::driver::event::MAX_TEXT;
 use crate::sessions::native::marks::Marker;
 use crate::sessions::native::rows::{Kind, Row};
-use crate::sessions::native::shown::{self, LineStart, Piece, Style};
+use crate::sessions::native::shown::{self, Heading, LineStart, Piece, Style};
 
 /// What a reply row draws from `at` on, for a window `width` cells wide: what [`RowChange::Grew`](crate::sessions::native::rows::RowChange::Grew)
 /// says to draw again, from the last line only. With what is before `at`, it draws what
@@ -36,8 +36,11 @@ pub fn tail(row: &Row, at: LineStart, width: usize) -> Rendered {
     let mut marker = Marker::default();
     let end = reply_lines(row, text, at, streams, width, |mark, pieces, table| {
         out.reply_line(mark, pieces, &mut marker);
-        if pieces.iter().any(|piece| piece.heading) {
+        if let Some(heading) = pieces.iter().find_map(|piece| piece.heading) {
             out.headings.push(number);
+            if heading == Heading::Title {
+                out.titles.push(number);
+            }
         }
         if table.is_some() {
             out.table_line(number, table != last);
