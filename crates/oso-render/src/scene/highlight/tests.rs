@@ -51,6 +51,7 @@ fn view<'a>(buffer: &Buffer, revision: u64, look: Look<'a>) -> PaneContent<'a> {
         flash: look.flash,
         highlights: look.highlights,
         styled: look.styled,
+        bold: false,
         ..text_view(buffer)
     })
 }

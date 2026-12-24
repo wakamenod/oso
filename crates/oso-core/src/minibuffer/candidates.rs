@@ -1,5 +1,5 @@
-//! Where the parts of a candidate's row go: its text, its binding after it in parentheses, and
-//! its annotation in a column the rows shown share, cut where the row is narrow (ADR 0076).
+//! Where the parts of a candidate's row go: its text, its binding two cells after it, and its
+//! annotation in a column the rows shown share, cut where the row is narrow (ADR 0076, ADR 0354).
 //!
 //! Must not depend on: `editor`, `command` or `keymap`; it places text in cells.
 //!
@@ -20,16 +20,10 @@ use super::{CUT, cells_of, cut_middle, cut_to};
 pub(crate) const MIN_ANNOTATION: usize = 8;
 
 /// The cells between a candidate's text and its binding.
-const BINDING_GAP: usize = 1;
+const BINDING_GAP: usize = 2;
 
 /// The fewest cells between what is on the left of a row and its annotation.
 const ANNOTATION_GAP: usize = 2;
-
-/// What opens a binding shown after a candidate: `(C-x C-s)`.
-pub const BINDING_OPEN: &str = "(";
-
-/// What closes it.
-pub const BINDING_CLOSE: &str = ")";
 
 /// Where the parts of one candidate's row go, in columns from the row's first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,19 +32,19 @@ pub struct CandidateRow {
     pub text: usize,
     /// Whether the text was cut, and a `…` follows what shows of it.
     pub text_cut: bool,
-    /// The column of its binding's opening parenthesis, if it shows.
+    /// The column of its binding, if it shows.
     pub binding: Option<usize>,
     /// The column of its annotation, how many bytes of it show and whether a `…` follows
     /// them, if it shows.
     pub annotation: Option<(usize, usize, bool)>,
 }
 
-/// The cells of `text` and of `binding` after it, in parentheses.
+/// The cells of `text` and of `binding` after it.
 fn keyed_cells(text: &str, binding: &str) -> usize {
     let binding = cells_of(binding);
     cells_of(text)
         + if binding > 0 {
-            BINDING_GAP + binding + 2
+            BINDING_GAP + binding
         } else {
             0
         }
@@ -269,8 +263,8 @@ mod tests {
             ("save-buffer", "C-x C-s"),
             ("recover-session", ""),
         ];
-        // `save-buffer (C-x C-s)` is 21 cells, and 2 more before the annotation.
-        assert_eq!(annotation_column(rows, 100), 23);
+        // `save-buffer  C-x C-s` is 20 cells, and 2 more before the annotation.
+        assert_eq!(annotation_column(rows, 100), 22);
         assert_eq!(annotation_column(rows, 30), 15, "at most halfway");
         assert_eq!(annotation_column([], 100), 2);
     }
@@ -278,23 +272,23 @@ mod tests {
     #[test]
     fn a_wide_row_shows_all_with_the_annotation_at_the_column() {
         let row = candidate_row("save-buffer", "C-x C-s", DOC, 80, 30);
-        assert_eq!(row.binding, Some(12));
+        assert_eq!(row.binding, Some(13));
         assert_eq!(row.annotation, Some((30, DOC.len(), false)));
         assert_eq!((row.text, row.text_cut), ("save-buffer".len(), false));
         // A row whose text reaches past the column starts its annotation further on.
         let row = candidate_row("save-buffer", "C-x C-s", DOC, 80, 10);
-        assert_eq!(row.annotation.map(|(at, ..)| at), Some(23));
+        assert_eq!(row.annotation.map(|(at, ..)| at), Some(22));
     }
 
     #[test]
     fn a_narrow_row_cuts_the_annotation_then_drops_it_then_the_binding_then_cuts_the_text() {
-        // 11 + 1 + 9 + 2 = 23 cells before the annotation.
-        let row = candidate_row("save-buffer", "C-x C-s", DOC, 23 + MIN_ANNOTATION, 0);
+        // 11 + 2 + 7 + 2 = 22 cells before the annotation.
+        let row = candidate_row("save-buffer", "C-x C-s", DOC, 22 + MIN_ANNOTATION, 0);
         let (column, bytes, cut) = row.annotation.unwrap();
-        assert!(cut && column == 23 && column + bytes + 1 == 23 + MIN_ANNOTATION);
-        let row = candidate_row("save-buffer", "C-x C-s", DOC, 23 + MIN_ANNOTATION - 1, 0);
-        assert_eq!((row.annotation, row.binding), (None, Some(12)));
-        let row = candidate_row("save-buffer", "C-x C-s", DOC, 20, 0);
+        assert!(cut && column == 22 && column + bytes + 1 == 22 + MIN_ANNOTATION);
+        let row = candidate_row("save-buffer", "C-x C-s", DOC, 22 + MIN_ANNOTATION - 1, 0);
+        assert_eq!((row.annotation, row.binding), (None, Some(13)));
+        let row = candidate_row("save-buffer", "C-x C-s", DOC, 19, 0);
         assert_eq!((row.binding, row.text, row.text_cut), (None, 11, false));
         let row = candidate_row("save-buffer", "C-x C-s", DOC, 6, 0);
         assert_eq!((row.text, row.text_cut), (5, true));
@@ -442,7 +436,7 @@ mod tests {
             proptest::prop_assert!(end <= columns || columns == 0 && end == 0);
             if let Some(at) = at {
                 proptest::prop_assert!(at > end - usize::from(text_cut));
-                end = at + cells_of(&binding) + 2;
+                end = at + cells_of(&binding);
                 proptest::prop_assert!(end <= columns);
             }
             if let Some((at, bytes, cut)) = note {

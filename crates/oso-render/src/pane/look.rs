@@ -52,7 +52,10 @@ impl Look {
     /// The look of text in `face`. A test over every face says which have one.
     pub(crate) fn of_face(face: Face) -> Self {
         let style = match face {
-            Face::KeyListKey
+            Face::Key
+            | Face::CompletionName
+            | Face::CompletionNameMatch
+            | Face::KeyListKey
             | Face::KeyListGroup
             | Face::SessionHeading
             | Face::SessionFront

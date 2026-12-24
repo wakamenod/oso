@@ -60,12 +60,18 @@ pub enum Face {
     CompletionSelected,
     /// What the input matched in a candidate.
     CompletionMatch,
-    /// What is said of a candidate at the end of its row, and a list's count.
+    /// What is said of a candidate at the end of its row.
     CompletionAnnotation,
     /// A key sequence after a candidate, such as a command's binding.
     CompletionBinding,
-    /// A completion's count and label, at the start of its answer's row.
+    /// A completion's label, at the start of its answer's row, and a group's title in its list.
     CompletionPrompt,
+    /// A list's count, at the end of its answer's row (ADR 0354).
+    CompletionCount,
+    /// The selected candidate's name, in bold (ADR 0354).
+    CompletionName,
+    /// What the input matched in it, in bold too.
+    CompletionNameMatch,
     /// An isearch match in view, drawn as the region is (ADR 0082).
     SearchMatch,
     /// The current isearch match, which stands out from the others.

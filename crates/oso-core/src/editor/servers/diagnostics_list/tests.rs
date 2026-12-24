@@ -42,6 +42,7 @@ fn listing(text: &str) -> (Editor, DiagnosticsRequest) {
         columns: 160,
     });
     editor.open_diagnostics_list("Diagnostics").unwrap();
+    assert!(editor.lists_text(), "its rows are text (ADR 0354)");
     let request = editor.take_diagnostics_request().unwrap();
     (editor, request)
 }

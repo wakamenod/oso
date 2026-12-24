@@ -13,7 +13,7 @@ use oso_render::{
     Bands, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
 };
 
-use super::row::{annotation_column, candidate_spans, lead_of};
+use super::row::{Named, annotation_column, candidate_spans, lead_of};
 
 /// The popup's panes' ids, apart from the windows', the floats' and the menus' (`1 << 21`),
 /// as the menus' are: its panel's and its rows'.
@@ -50,7 +50,7 @@ impl<'a> PopupSpans<'a> {
                     row,
                     (0, &highlights),
                     (text.columns, column, lead),
-                    false,
+                    (Named::of(chosen), false),
                     None,
                 )
             })

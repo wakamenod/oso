@@ -26,15 +26,15 @@ fn highlights(text: &str, runs: &[(Range<usize>, Highlight)]) -> Highlights {
 }
 
 /// One buffer's line 0, drawn again and again in one row cache.
-struct Setup {
-    rows: Rows,
+pub(super) struct Setup {
+    pub(super) rows: Rows,
     buffer: Buffer,
     revision: u64,
     system: Recorder,
 }
 
 impl Setup {
-    fn new(text: &str) -> Self {
+    pub(super) fn new(text: &str) -> Self {
         Self {
             rows: Rows::default(),
             buffer: Buffer::from_text("t", text),
@@ -59,7 +59,7 @@ impl Setup {
     }
 
     /// What drawing the row shaped, and each in which style.
-    fn shaped(&mut self, styles: Option<&Highlights>) -> Vec<(String, FontStyle)> {
+    pub(super) fn shaped(&mut self, styles: Option<&Highlights>) -> Vec<(String, FontStyle)> {
         self.row(styles);
         let shaped = std::mem::take(&mut self.system.shaped);
         shaped

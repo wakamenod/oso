@@ -142,6 +142,7 @@ fn frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
             highlights: Some(&highlights),
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            bold: false,
             sprites: Default::default(),
             pictures: &[],
             secret: false,

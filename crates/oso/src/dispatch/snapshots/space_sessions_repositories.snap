@@ -17,8 +17,8 @@ keys: C-c a l
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
-│ 1/4 Session in space:                                                                          │
-:                       ^                                                                        :
+│ Session in space:                                                                          1/4 │
+:                   ^                                                                            :
 │>rain-parser       weather       done                                                           │
 │ rain-chart        weather-site  done                                                           │
 │ landing-copy      weather-site  needs input (permission)                                       │
@@ -40,8 +40,8 @@ keys: s i t e
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 4 x 96
-│ 1/2 Session in space: site                                                                     │
-:                           ^                                                                    :
+│ Session in space: site                                                                     1/2 │
+:                       ^                                                                        :
 │>rain-chart    weather-site  done                                                               │
 :                       ****                                                                     :
 │ landing-copy  weather-site  needs input (permission)                                           │
@@ -63,8 +63,8 @@ keys: C-a C-k ! s i t e
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 4 x 96
-│ 1/2 Session in space: !site                                                                    │
-:                            ^                                                                   :
+│ Session in space: !site                                                                    1/2 │
+:                        ^                                                                       :
 │>rain-parser       weather  done                                                                │
 │ fix-the-forecast           idle · orchestrator                                                 │
 └────────────────────────────────────────────────────────────────────────────────────────────────┘

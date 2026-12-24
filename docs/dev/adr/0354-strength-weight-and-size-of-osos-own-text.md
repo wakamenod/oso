@@ -117,7 +117,24 @@ out; and a light along the hairline, which needs 30 frames a second.
   current line's band while point is there. In `light` the faint colour measures 4.44:1 there, under the floor of 4.5:1.
   A test holds the row's contrast at that place in every theme.
 - **`Highlight::SessionFaint` and `Face::SessionFaint`** are for what came of a call, a finished turn's line and the footer.
-- **The footer's keys are not bold yet.**
+- **The footer's keys are not bold yet.** Step 5 makes them so.
+
+## Step 5, as built
+
+2026-12-25.
+
+- **A name is bold, a line of text is not.** Of the selected row, the name of a command, a file, a buffer, a page, a
+  session or an item of the completion popup is bold, with what matched in it. A row that is text stays regular: what a search of a
+  project or a buffer found, a kill or a past prompt, and a place with its line, as a mark's, a definition's, a
+  reference's or a diagnostic's is.
+- **What is typed is bold over a list,** and in no other prompt.
+- **A key to press is bold on every row outside a buffer:** on a float's last row, in the composer's footer and the row
+  above it, on a hidden draft's pill, on a picture's float, in a replace's keys and on the key list's last row. A
+  question's `y`, `n` and `w` and a menu's keys keep their chips, regular, and a key inside a phrase stays as the
+  phrase is: the footer's `(S-TAB to cycle)` and a header's words.
+- **The count is faint** on the prompt's row, which has no band.
+- **A binding is two cells after the name,** as with no parentheses one cell would let them run together.
+- **The label stays in its teal.**
 
 ## Pull requests
 

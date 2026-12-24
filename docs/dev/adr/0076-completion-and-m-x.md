@@ -156,12 +156,16 @@ A completion's float, unlike every other prompt's:
   matches, as `vertico-count-format` does, kept as wide as the widest count; then the label, cut with
   `…` to a third of the row at most; then what is typed, with a message at its end. Both the count and
   the label are in `Face::CompletionPrompt`, a teal accent. There is no field around the answer.
+  - As amended by [ADR 0354](0354-strength-weight-and-size-of-osos-own-text.md): the label is first, then what is typed, in
+    bold, with a message at its end; the count is at the row's right end, faint, in `Face::CompletionCount`.
 - **A plain panel:** filled with the text's background, framed by a 5-point border in a muted slate a
   little lighter than it (`PanelStyle::border`, read every frame as the theme's other values are),
   with square corners and no shadow. `Panel::border` asks for it.
 - **A row:** the candidate from the inner cells' first column, in the text's color; its binding one
   cell after it, in parentheses, `(C-x C-s)`, in `Face::CompletionBinding`, a light blue; then its annotation,
   in `Face::CompletionAnnotation`, a dim blue-grey.
+  - As amended by ADR 0354: the binding is two cells after the candidate, with no parentheses, `C-x C-s`. The selected
+    row's name is bold.
 - **Annotations form a column:** they start at one column, two cells after the longest candidate and
   binding among the rows shown, at most halfway across the row. A row whose own candidate and binding
   reach past it starts its annotation two cells after them.

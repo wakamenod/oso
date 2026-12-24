@@ -77,7 +77,14 @@ fn with_no_defuns_from_the_worker_the_lines_heads_are_listed() {
     buffer.set_mode(Mode::Markdown);
     let mut editor = Editor::with_buffer(buffer);
     editor.open_definition_list("Imenu: ").unwrap();
+    assert!(editor.lists_text(), "its rows are text (ADR 0354)");
     assert_eq!(rows(&editor), ["1: # Title", "5: ## Part"]);
+    editor.quit();
+    // A list of names, and one the ended prompt's rows say nothing of.
+    editor
+        .open_completion("M-x", "extended-command", std::sync::Arc::from([]))
+        .unwrap();
+    assert!(!editor.lists_text());
     editor.quit();
     assert!(editor.go_to_listed_definition("5: ## Part"));
     assert_eq!(

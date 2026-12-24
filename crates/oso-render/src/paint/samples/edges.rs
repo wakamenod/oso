@@ -9,7 +9,7 @@ use std::path::Path;
 use oso_core::buffer::Buffer;
 use oso_core::frame::CellRect;
 
-use super::{TEXT, cells, draw, lines, sample_screen, span, text_pane, write};
+use super::{TEXT, answer_row, cells, draw, lines, sample_screen, span, text_pane, write};
 use crate::pane::{Edge, EdgeChip, Face, FloatFill, Layer, Pane, PaneRows, Panel, Span};
 use crate::theme::Theme;
 
@@ -90,11 +90,8 @@ fn frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
         },
     ];
     // An ask with a list, at rows 12 to 19.
-    let answer: [&[Span<'_>]; 1] = [&[
-        span("2/12 ", Face::CompletionPrompt),
-        span("M-x ", Face::CompletionPrompt),
-        span("the", Face::Text),
-    ]];
+    let answer = answer_row("2/12");
+    let answer: [&[Span<'_>]; 1] = [&answer];
     let candidates: [&[Span<'_>]; 3] = [
         &[span("load-theme", Face::Text)],
         &[span("toggle-theme", Face::Text)],

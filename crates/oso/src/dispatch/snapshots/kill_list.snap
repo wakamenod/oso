@@ -58,8 +58,8 @@ keys: M-y
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
 │                                                                                                │
-│ 1/2 Yank from kill ring:                                                                       │
-:                          ^                                                                     :
+│ Yank from kill ring:                                                                       1/2 │
+:                      ^                                                                         :
 │>econd                                                                                          │
 │ first⤶  2 lines                                                                                │
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
@@ -93,8 +93,8 @@ keys: C-n
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
 │                                                                                                │
-│ 2/2 Yank from kill ring:                                                                       │
-:                          ^                                                                     :
+│ Yank from kill ring:                                                                       2/2 │
+:                      ^                                                                         :
 │ econd                                                                                          │
 │>first⤶  2 lines                                                                                │
 └────────────────────────────────────────────────────────────────────────────────────────────────┘

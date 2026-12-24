@@ -1,5 +1,5 @@
 //! Where the parts of a prompt that completes go in its float, centered in its anchor
-//! (ADR 0076): the count, the label and the answer on one row, with the candidates' rows right
+//! (ADR 0076): the label, the answer and the count on one row, with the candidates' rows right
 //! below it, and a date prompt's, with its calendar's rows there (ADR 0193).
 //!
 //! Must not depend on: `editor`, `command` or `keymap`; it places text in cells.
@@ -12,7 +12,7 @@ use crate::frame::{CellRect, FloatRegions, completion_regions, list_regions};
 /// weekdays' and six weeks, so that it keeps one height whatever the month.
 pub(crate) const CALENDAR_ROWS: usize = 8;
 
-/// The cells between the count, the label and the answer.
+/// The cells between the label and the answer, and before the count.
 const GAP: usize = 1;
 
 /// The cells a list's count takes at most, `total/total`, and `+` after it for a list that left
@@ -23,8 +23,9 @@ fn count_cells(total: usize, cut: bool) -> usize {
 
 /// Where a prompt that says `label` and completes over `total` candidates goes in `area`, its
 /// anchor (ADR 0315), with `message` at the end of its answer, `cut` if the list left some out. The
-/// answer's row holds the count first, kept as wide as the widest count, then the label, cut with `…` to a third of the row
-/// at most, then the answer with a message at its end, which leaves it at least 8 columns.
+/// answer's row holds the label first, cut with `…` to a third of the row at most, then the answer
+/// with a message at its end, which leaves it at least 8 columns, then the count at the row's end,
+/// kept as wide as the widest count (ADR 0354).
 /// There is no field around the answer. The float has [`ROWS`] candidate rows below, however
 /// many match.
 pub(crate) fn completion_layout(
@@ -48,8 +49,8 @@ pub(crate) fn date_layout(area: CellRect, label: &str, message: Option<&str>) ->
     centred_layout((area, regions), label, message, 0)
 }
 
-/// The parts of a float at the center in `regions` of `anchor`: a count of `count` cells, the
-/// label and the answer on its first row.
+/// The parts of a float at the center in `regions` of `anchor`: the label, the answer and a count
+/// of `count` cells on its first row.
 fn centred_layout(
     (anchor, regions): (CellRect, FloatRegions),
     label: &str,
@@ -71,12 +72,12 @@ fn centred_layout(
         }
     };
     let count = count.min(inner.columns.saturating_sub(MIN_INPUT_COLUMNS));
-    let at_label = (count + usize::from(count > 0) * GAP).min(inner.columns);
+    // Where the answer and its message end.
+    let end = inner.columns - (count + usize::from(count > 0) * GAP).min(inner.columns);
     let (shown, cut) = cut_to(label, inner.columns / 3);
     let label_columns = cells_of(shown) + cells_of(cut);
-    let start =
-        (at_label + label_columns + usize::from(label_columns > 0) * GAP).min(inner.columns);
-    let left = inner.columns - start;
+    let start = (label_columns + usize::from(label_columns > 0) * GAP).min(end);
+    let left = end - start;
     let message_columns = message.map_or(0, |message| {
         (cells_of(message) + 3).min(left.saturating_sub(MIN_INPUT_COLUMNS))
     });
@@ -89,14 +90,14 @@ fn centred_layout(
             Vec::new()
         },
         label_cut: !cut.is_empty(),
-        label_cells: rect(at_label, label_columns),
+        label_cells: rect(0, label_columns),
         input: rect(start, left - message_columns),
         field: rect(0, 0),
         field_room: rect(0, 0),
         message: rect(start + left - message_columns, message_columns),
         keys: [rect(0, 0); 3],
         verbs: [rect(0, 0); 3],
-        count: rect(0, count),
+        count: rect(inner.columns - count, count),
     }
 }
 
@@ -121,7 +122,7 @@ mod tests {
     }
 
     #[test]
-    fn the_count_the_label_and_the_answer_share_its_row_in_that_order() {
+    fn the_label_the_answer_and_the_count_share_its_row_in_that_order() {
         let frame = frame_layout(
             FrameSize {
                 rows: 42,
@@ -141,14 +142,15 @@ mod tests {
         assert_eq!(
             layout.count,
             CellRect {
+                column: end(inner) - 7,
                 columns: 7,
                 ..inner
             }
         );
-        assert_eq!(layout.label_cells.column, inner.column + 8);
+        assert_eq!(layout.label_cells.column, inner.column);
         assert_eq!(layout.label_cells.columns, 3);
-        assert_eq!(layout.input.column, inner.column + 12);
-        assert_eq!(end(layout.message), end(inner));
+        assert_eq!(layout.input.column, inner.column + 4);
+        assert_eq!(end(layout.message) + 1, layout.count.column);
         assert_eq!(end(layout.input), layout.message.column);
         assert_eq!(layout.field.columns, 0, "no field around the answer");
         assert_eq!(layout.regions.candidates.rows, 18);

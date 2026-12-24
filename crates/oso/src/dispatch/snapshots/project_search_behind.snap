@@ -19,8 +19,8 @@ step: the list takes the float's width, and nothing shows behind it
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
-│ 1/4 Search oso: fn                                                                             │
-:                   ^                                                                            :
+│ Search oso: fn                                                                             1/4 │
+:               ^                                                                                :
 │>src/main.rs:2: fn                                                                              │
 │ src/lib.rs:3: fn                                                                               │
 │ .env:2             may hold secrets                                                            │
@@ -44,8 +44,8 @@ step: C-M-n: the open buffer at the row's place
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
-│ 1/4 Search oso: fn                                                                             │
-:                   ^                                                                            :
+│ Search oso: fn                                                                             1/4 │
+:               ^                                                                                :
 │>src/main.rs:2: fn                                                                              │
 │ src/lib.rs:3: fn                                                                               │
 │ .env:2             may hold secrets                                                            │
@@ -69,8 +69,8 @@ step: C-n: what C-M-n drew stays
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
-│ 2/4 Search oso: fn                                                                             │
-:                   ^                                                                            :
+│ Search oso: fn                                                                             2/4 │
+:               ^                                                                                :
 │ src/main.rs:2: fn                                                                              │
 │>src/lib.rs:3: fn                                                                               │
 │ .env:2             may hold secrets                                                            │
@@ -94,8 +94,8 @@ step: C-M-n: the window's own until the read comes
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
-│ 2/4 Search oso: fn                                                                             │
-:                   ^                                                                            :
+│ Search oso: fn                                                                             2/4 │
+:               ^                                                                                :
 │ src/main.rs:2: fn                                                                              │
 │>src/lib.rs:3: fn                                                                               │
 │ .env:2             may hold secrets                                                            │
@@ -119,8 +119,8 @@ step: the read came: its lines, the row's match first
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
-│ 2/4 Search oso: fn                                                                             │
-:                   ^                                                                            :
+│ Search oso: fn                                                                             2/4 │
+:               ^                                                                                :
 │ src/main.rs:2: fn                                                                              │
 │>src/lib.rs:3: fn                                                                               │
 │ .env:2             may hold secrets                                                            │
@@ -144,8 +144,8 @@ step: C-n C-M-n: a file that may hold secrets
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
-│ 3/4 Search oso: fn                                                          [may hold secrets] │
-:                   ^                                                                            :
+│ Search oso: fn                                                          [may hold secrets] 3/4 │
+:               ^                                                                                :
 │ src/main.rs:2: fn                                                                              │
 │ src/lib.rs:3: fn                                                                               │
 │>.env:2             may hold secrets                                                            │
@@ -169,8 +169,8 @@ step: C-n C-M-n: a match past the window's width scrolls into view
 │                                                                                                    │
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
-│ 4/4 Search oso: fn                                                                             │
-:                   ^                                                                            :
+│ Search oso: fn                                                                             4/4 │
+:               ^                                                                                :
 │ src/main.rs:2: fn                                                                              │
 │ src/lib.rs:3: fn                                                                               │
 │ .env:2             may hold secrets                                                            │

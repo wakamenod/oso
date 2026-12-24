@@ -550,6 +550,7 @@ mod tests {
             ]
         );
         assert!(editor.kill_list_open());
+        assert!(editor.lists_text(), "its rows are text (ADR 0354)");
     }
 
     #[test]

@@ -32,7 +32,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::Region => (FgMain, BgRegion),
         // A completion's float is filled with the text's background (ADR 0076).
         Face::CompletionSelected => (FgMain, BgSelected),
-        Face::CompletionMatch => (Gold, BgMain),
+        Face::CompletionMatch | Face::CompletionNameMatch => (Gold, BgMain),
         Face::CompletionAnnotation => (Slate, BgMain),
         Face::CompletionBinding => (Accent, BgMain),
         Face::CompletionPrompt => (Teal, BgMain),
@@ -48,7 +48,8 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::LineNumberCurrent => (FgLineNumberCurrent, BgMain),
         Face::WrapMark => (FgWrapMark, BgMain),
         Face::ModelineInactive => (FgModeInactive, BgModeInactive),
-        Face::HeaderFaint => (FgFaint, BgMain),
+        Face::HeaderFaint | Face::CompletionCount => (FgFaint, BgMain),
+        Face::CompletionName => (FgMain, BgMain),
         // A line, drawn as a fill.
         Face::Divider => (Divider, Divider),
         // A foreground only: the text's background is behind it (ADR 0111).

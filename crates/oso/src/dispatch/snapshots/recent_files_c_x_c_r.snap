@@ -30,8 +30,8 @@ keys: C-x C-r
 "                                                                                                    "
 float at row 1, column 2: 6 x 96
 │                                                                                                │
-│ 1/2 Open recent file:                                                                          │
-:                       ^                                                                        :
+│ Open recent file:                                                                          1/2 │
+:                   ^                                                                            :
 │>todo.md  ~/notes                                                                               │
 │ main.rs  ~/src                                                                                 │
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
@@ -64,8 +64,8 @@ keys: m a i n
 "                                                                                                    "
 float at row 1, column 2: 5 x 96
 │                                                                                                │
-│ 1/1 Open recent file: main                                                                     │
-:                           ^                                                                    :
+│ Open recent file: main                                                                     1/1 │
+:                       ^                                                                        :
 │>main.rs  ~/src                                                                                 │
 : ****                                                                                           :
 └────────────────────────────────────────────────────────────────────────────────────────────────┘

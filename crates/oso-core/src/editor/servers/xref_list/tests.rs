@@ -83,6 +83,7 @@ fn shown(editor: &Editor) -> Vec<String> {
 fn the_list_opens_waiting_with_its_kind_s_label_one_at_a_time() {
     let mut editor = listing("x\n", XrefKind::Definitions);
     assert_eq!(editor.prompt().unwrap().label(), "Definitions:");
+    assert!(editor.lists_text(), "its rows are text (ADR 0354)");
     assert!(editor.files_pending());
     assert_eq!(
         editor.open_xref_list(XrefKind::References, LIST + 1, PathBuf::from("/w/oso")),

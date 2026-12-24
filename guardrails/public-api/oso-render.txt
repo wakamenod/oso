@@ -96,7 +96,10 @@ pub oso_render::Face::Card
 pub oso_render::Face::CardTitle
 pub oso_render::Face::CompletionAnnotation
 pub oso_render::Face::CompletionBinding
+pub oso_render::Face::CompletionCount
 pub oso_render::Face::CompletionMatch
+pub oso_render::Face::CompletionName
+pub oso_render::Face::CompletionNameMatch
 pub oso_render::Face::CompletionPrompt
 pub oso_render::Face::CompletionSelected
 pub oso_render::Face::CurrentLine
@@ -861,6 +864,7 @@ impl<'a> core::default::Default for oso_render::TextMarks<'a>
 pub fn oso_render::TextMarks<'a>::default() -> oso_render::TextMarks<'a>
 impl<'a> core::marker::Copy for oso_render::TextMarks<'a>
 pub struct oso_render::TextView<'a>
+pub oso_render::TextView::bold: bool
 pub oso_render::TextView::buffer: oso_core::buffer::BufferId
 pub oso_render::TextView::cursor: oso_core::display_map::DisplayPoint
 pub oso_render::TextView::cursor_style: oso_render::CursorStyle

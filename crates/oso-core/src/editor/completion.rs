@@ -44,6 +44,26 @@ pub struct CompletionStyle {
 }
 
 impl Editor {
+    /// Whether the innermost prompt's rows are text and no names (ADR 0354): what a search of a
+    /// project or a buffer found, a kill or a past prompt, or a place with its line, as a mark's,
+    /// a definition's, a reference's and a diagnostic's is.
+    ///
+    /// A list not named here is one of names, as most are: a new one of text that is forgotten has
+    /// its selected row in bold, which hides nothing and changes no answer. The other way round, a
+    /// new list would lose the look of the others with nothing to show why. No type names every
+    /// kind of list, so a new one is not made to choose.
+    pub fn lists_text(&self) -> bool {
+        let places = self.place_list.as_ref().is_some_and(|list| {
+            self.prompt()
+                .is_some_and(|prompt| prompt.id() == list.prompt)
+        });
+        places
+            || self.searches_project()
+            || self.kill_list_open()
+            || self.lists_xrefs()
+            || self.lists_diagnostics()
+    }
+
     /// Opens a prompt that says `label` and completes over `items`, kept in the history
     /// `history`. They show in its order first, unless a buffer that may hold secrets is
     /// shown now.

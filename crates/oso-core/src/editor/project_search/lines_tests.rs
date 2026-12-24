@@ -270,6 +270,7 @@ fn a_buffer_that_may_hold_secrets_lists_its_lines_but_previews_and_keeps_nothing
     let mut editor = Editor::with_buffer(buffer);
     editor.set_view_size(ViewSize::new(30, 100));
     editor.open_line_search("consult-line").unwrap();
+    assert!(editor.lists_text(), "its rows are text (ADR 0354)");
     search(&mut editor);
     typing(&mut editor, "OTHER");
     search(&mut editor);

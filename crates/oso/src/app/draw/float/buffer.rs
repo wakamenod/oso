@@ -107,6 +107,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         flash: None,
         highlights: buffer.highlights(),
         styled: false,
+        bold: false,
         marks: TextMarks::NONE,
         sprites: Sprites {
             boxes,

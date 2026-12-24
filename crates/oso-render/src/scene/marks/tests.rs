@@ -43,6 +43,7 @@ fn view<'a>(
         flash: None,
         highlights,
         styled: false,
+        bold: false,
         marks,
         sprites: Default::default(),
         pictures: &[],

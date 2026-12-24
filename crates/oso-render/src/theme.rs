@@ -911,6 +911,8 @@ pub(crate) mod tests {
                 (Face::ModelineInactive, LABEL),
             ],
             Face::CompletionMatch => &[(LIST[0], READ), (LIST[1], READ)],
+            // On the selected row alone (ADR 0354).
+            Face::CompletionName | Face::CompletionNameMatch => &[(LIST[1], READ)],
             Face::Escape => &ESCAPE_PAIRS,
             Face::Boxed => &[(Face::Boxed, LABEL)],
             // A prompt's label, and the dim `Agent` on a modeline (ADR 0085, ADR 0112).
@@ -928,7 +930,8 @@ pub(crate) mod tests {
             Face::CompletionAnnotation | Face::CompletionBinding | Face::MenuNote => {
                 &[(LIST[0], LABEL), (LIST[1], LABEL)]
             }
-            Face::CompletionPrompt => &[(Face::Float, LABEL)],
+            // Faint, so never on a selected row (ADR 0354).
+            Face::CompletionPrompt | Face::CompletionCount => &[(Face::Float, LABEL)],
             // The gutter has no band, and a menu's titles are on a surface's fill (ADR 0299).
             // A composer's mark is in a line number's face, on the float's background (ADR 0170).
             Face::LineNumber => &[(Face::Text, LABEL), (Face::Float, MARK)],
@@ -1274,8 +1277,8 @@ pub(crate) mod tests {
 
     /// Of every face, only a session's own six (ADR 0165), Org's five (ADR 0228), Markdown's
     /// bold headings (ADR 0246), the space in front's name (ADR 0140), the key list's keys and
-    /// groups' names (ADR 0326), a git status's headings and branch and a header's name (ADR 0354)
-    /// have a font style or a line.
+    /// groups' names (ADR 0326), a git status's headings and branch, a header's name, a key to press
+    /// and a list's selected name (ADR 0354) have a font style or a line.
     #[test]
     fn only_a_replys_classes_orgs_markdowns_the_key_lists_and_titles_have_a_look() {
         use crate::pane::Look;
@@ -1288,6 +1291,7 @@ pub(crate) mod tests {
         assert_eq!(
             looks,
             [
+                (Face::Key, Bold, false, false),
                 (Face::SyntaxHeading, Bold, false, false),
                 (Face::SessionFront, Bold, false, false),
                 (Face::GitSectionHeading, Bold, false, false),
@@ -1308,6 +1312,8 @@ pub(crate) mod tests {
                 (Face::GitBranchHead, Bold, false, false),
                 (Face::HeaderName, Bold, false, false),
                 (Face::RequestTitle, Bold, false, false),
+                (Face::CompletionName, Bold, false, false),
+                (Face::CompletionNameMatch, Bold, false, false),
             ]
         );
     }
@@ -1971,7 +1977,7 @@ pub(crate) mod tests {
         for theme in &themes() {
             let name = theme.name();
             let faint = theme.foreground(Face::GitHash);
-            for face in [Face::HeaderFaint, Face::SessionFaint] {
+            for face in [Face::HeaderFaint, Face::SessionFaint, Face::CompletionCount] {
                 assert_eq!(theme.foreground(face), faint, "{name}: {face:?}");
             }
             for behind in [Face::Text, Face::CurrentLine, Face::Float, Face::Card] {
