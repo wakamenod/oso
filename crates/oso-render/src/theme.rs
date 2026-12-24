@@ -1115,8 +1115,13 @@ pub(crate) mod tests {
             Face::SessionTool | Face::SessionRunning => {
                 &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)]
             }
-            // On a transcript's rows, and under a composer's text, whose float has the text's background.
-            Face::SessionFaint => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
+            // On a transcript's rows, and under a composer's text, whose float has the text's background;
+            // and in `*Spaces*`, but not on the row at point, where it is quiet.
+            Face::SessionFaint => &[
+                (Face::Text, LABEL),
+                (Face::CurrentLine, LABEL),
+                (Face::SessionFrontTint, LABEL),
+            ],
             Face::SessionBullet => &[
                 (Face::Text, LABEL),
                 (Face::CurrentLine, LABEL),
@@ -2000,6 +2005,29 @@ pub(crate) mod tests {
                 assert!(ratios.is_sorted_by(|a, b| a > b), "{name}: {ratios:?}");
             }
         }
+    }
+
+    /// An age in `*Spaces*` is quiet on the row at point (ADR 0354, step 6): its fill is too near the
+    /// faint text in some theme, and the quiet text is read on it in each.
+    #[test]
+    fn an_age_is_read_on_every_row_of_spaces() {
+        let on = |theme: &Theme, face, behind| {
+            contrast(theme.foreground(face), theme.background(behind))
+        };
+        for theme in &themes() {
+            let name = theme.name();
+            for behind in [Face::Text, Face::SessionFrontTint] {
+                let ratio = on(theme, Face::SessionFaint, behind);
+                assert!(ratio >= 4.5, "{name}: faint on {behind:?} {ratio:.2}");
+            }
+            let ratio = on(theme, Face::SessionQuiet, Face::SessionPoint);
+            assert!(ratio >= 4.5, "{name}: quiet on the row at point {ratio:.2}");
+        }
+        let near = |theme: &Theme| on(theme, Face::SessionFaint, Face::SessionPoint) < 4.5;
+        assert!(
+            themes().iter().any(near),
+            "the row at point needs no other face"
+        );
     }
 
     #[test]

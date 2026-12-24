@@ -153,6 +153,17 @@ out; and a light along the hairline, which needs 30 frames a second.
 - **A binding is two cells after the name,** as with no parentheses one cell would let them run together.
 - **The label stays in its teal.**
 
+## Step 6, as built (faint)
+
+2026-12-25. The room between two spaces comes in a pull request of its own.
+
+- **An age is faint,** a worktree's with no session too, and so is the dot before it. The state's word before an age, or what
+  a session at work does, stays quiet: `failed · 4m`.
+- **A plain count at a heading's right edge is faint:** `3`, `1 more`. A count beside a state's mark, `⚠  1`, keeps its
+  colours, and a tag such as `3 nested` or `1 other worktree` stays quiet, as it says what the row is.
+- **On the row at point they are quiet,** while the pane is selected. Point's fill is a list's selected row, where faint
+  text is 3.9:1 in `dark` and in `light`. On the session shown they are faint, as its fill is the current line's.
+
 ## Pull requests
 
 Each leaves main usable and shows the author pictures of the running app.

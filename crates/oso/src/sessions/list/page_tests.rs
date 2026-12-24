@@ -220,6 +220,34 @@ fn by_state_a_row_says_where_it_runs_and_that_it_is_pinned() {
     assert!(row.starts_with("   ○  fix  oso  pinned "), "{row:?}");
 }
 
+/// Of a right edge, an age and a plain count are faint, with the dot before an age; the state's word,
+/// a tag and a count beside a state's mark are as they were (ADR 0354, step 6).
+#[test]
+fn an_age_and_a_plain_count_are_faint_and_the_word_before_an_age_is_quiet() {
+    let faces = |right: &str, looked_up: &str| {
+        let [word, looked_up] =
+            crate::sessions::list::push::edge_faces(10..10 + right.len(), right, looked_up);
+        assert_eq!(
+            (word.1, looked_up.1),
+            (Highlight::SessionQuiet, Highlight::SessionFaint)
+        );
+        [word.0, looked_up.0].map(|at| right[at.start - 10..at.end - 10].to_owned())
+    };
+    assert_eq!(faces("4m", "4m"), ["", "4m"]);
+    assert_eq!(faces("failed · 4m", "4m"), ["failed", " · 4m"]);
+    assert_eq!(faces("old?", "4m"), ["old?", ""]);
+    assert_eq!(faces("1 more", "1 more"), ["", "1 more"]);
+    assert_eq!(faces("", ""), ["", ""]);
+    // On the page: a group's count, and a row's age.
+    let t = Instant::now();
+    let shown = List::by_state().render(&[entry(1, "fix", State::Idle, t)], 44, t);
+    let faint: Vec<&str> = (shown.highlights.iter())
+        .filter(|(_, face)| *face == Highlight::SessionFaint)
+        .map(|(range, _)| &shown.text[range.clone()])
+        .collect();
+    assert_eq!(faint, ["1", "now"], "{}", shown.text);
+}
+
 #[test]
 fn an_external_session_is_quiet_throughout_and_never_spins() {
     let t = Instant::now();
@@ -233,7 +261,13 @@ fn an_external_session_is_quiet_throughout_and_never_spins() {
     let start = shown.text.find(row).unwrap();
     for (at, c) in row.char_indices().filter(|(_, c)| *c != ' ') {
         let face = (shown.highlights.iter()).find(|(range, _)| range.contains(&(start + at)));
-        assert_eq!(face.map(|(_, f)| *f), Some(Highlight::SessionQuiet), "{c}");
+        // Its age is only looked up (ADR 0354).
+        let wanted = if at < row.rfind("now").unwrap() {
+            Highlight::SessionQuiet
+        } else {
+            Highlight::SessionFaint
+        };
+        assert_eq!(face.map(|(_, f)| *f), Some(wanted), "{c}");
     }
     assert!(shown.spinning.is_empty());
 }

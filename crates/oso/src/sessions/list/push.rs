@@ -9,6 +9,25 @@ use oso_core::syntax::{Highlight, Highlights};
 
 use super::{Line, MARKS, Rendered};
 
+/// The faces of a right edge that says `right`, at `range` of its row: what is only looked up,
+/// `looked_up`, faint with the dot before it, and a word before that quiet (ADR 0354).
+pub(super) fn edge_faces(
+    range: Range<usize>,
+    right: &str,
+    looked_up: &str,
+) -> [(Range<usize>, Highlight); 2] {
+    let word = match right.strip_suffix(looked_up) {
+        Some(word) => word.strip_suffix(" · ").unwrap_or(word),
+        // Too narrow a row for the age, as `old?` alone.
+        None => right,
+    };
+    let split = range.start + word.len();
+    [
+        (range.start..split, Highlight::SessionQuiet),
+        (split..range.end, Highlight::SessionFaint),
+    ]
+}
+
 impl Rendered {
     /// What each part of the text is drawn as, whole. The faces are in order, so they go in at
     /// once: one by one, they cost a spinner's tick several times what rendering does.

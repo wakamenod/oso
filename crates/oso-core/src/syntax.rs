@@ -152,7 +152,8 @@ pub enum Highlight {
     SessionBriefMark,
     /// A tool's name on its row, which no reply's text is in.
     SessionTool,
-    /// What is looked up on a row of the host's and not read, such as how long a turn took (ADR 0354).
+    /// What is looked up on a row of the host's and not read, such as how long a turn took or a
+    /// session's age (ADR 0354).
     SessionFaint,
     /// Inline code in a reply, and a fence's in no language oso reads.
     SessionCode,

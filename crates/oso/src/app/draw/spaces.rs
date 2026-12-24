@@ -9,9 +9,10 @@
 
 use std::ops::Range;
 
-use oso_core::buffer::Mode;
+use oso_core::buffer::{Buffer, Mode};
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
+use oso_core::syntax::{Highlight, Highlights};
 use oso_core::window::{Screen, ScreenRow, WindowId};
 use oso_render::Face;
 
@@ -28,6 +29,8 @@ pub(super) struct SpacesFills {
     /// For each row of the text, the accent bar at its edge, if it has one; empty in a window
     /// with none.
     pub(super) bars: Vec<Option<Face>>,
+    /// The list's faces with those of the row at point in place, while the pane is selected.
+    at_point: Option<Highlights>,
 }
 
 impl SpacesFills {
@@ -44,6 +47,7 @@ impl SpacesFills {
         self.point.clear();
         self.lit.clear();
         self.bars.clear();
+        self.at_point = None;
         if editor.side_window() != Some(id) {
             return;
         }
@@ -69,6 +73,7 @@ impl SpacesFills {
         let selected = editor.tiled().0.id() == id;
         if selected {
             self.point.append(band);
+            self.at_point = quiet_at_point(editor);
         }
         band.clear();
         let barred = if selected { &self.point } else { &self.shown };
@@ -82,6 +87,13 @@ impl SpacesFills {
         }
     }
 
+    /// The faces `buffer` is drawn in: its own, or, for the list with point in it, those with the
+    /// row at point's.
+    pub(super) fn faces<'a>(&'a self, buffer: &'a Buffer) -> Option<&'a Highlights> {
+        let list = buffer.mode() == Mode::Sessions;
+        (self.at_point.as_ref().filter(|_| list)).or_else(|| buffer.highlights())
+    }
+
     /// The bar over the text in `text`, where the window has one: the cells it is drawn in, the
     /// first of each row, which the list leaves blank for it, and the rows that have it.
     pub(super) fn bar(&self, text: CellRect) -> Option<(CellRect, &[Option<Face>])> {
@@ -91,6 +103,31 @@ impl SpacesFills {
         };
         (!self.bars.is_empty()).then_some((edge, &self.bars))
     }
+}
+
+/// The faces of the selected tiled window's buffer with what is faint on the line at point quiet: point's
+/// fill is too light behind the faint text (ADR 0354). `None` where nothing there is faint. A copy
+/// of the faces, which is O(1), as moving point does not make the list again.
+fn quiet_at_point(editor: &Editor) -> Option<Highlights> {
+    let (window, buffer) = editor.tiled();
+    let (text, faces) = (buffer.text(), buffer.highlights()?);
+    let line = text.offset_to_point(window.selections.primary().cursor).row;
+    let its = text.line_start(line)..text.line_end(line);
+    let faint = Some(Highlight::SessionFaint);
+    if !faces.runs(its.clone()).any(|(_, face)| face == faint) {
+        return None;
+    }
+    let quiet = |(range, face): (Range<usize>, Option<Highlight>)| {
+        let face = if face == faint {
+            Some(Highlight::SessionQuiet)
+        } else {
+            face
+        };
+        (range.len(), face)
+    };
+    let mut at_point = faces.clone();
+    at_point.replace(its.clone(), faces.runs(its).map(quiet));
+    Some(at_point)
 }
 
 /// Adds the cells of `lit` that `row`, at frame row `at` of the text area `text`, shows to
@@ -132,7 +169,6 @@ fn push_row(rects: &mut Vec<CellRect>, text: CellRect, at: usize) {
 
 #[cfg(test)]
 mod tests {
-    use oso_core::buffer::{Buffer, Mode};
     use oso_core::frame::FrameSize;
     use oso_render::PaneContent;
 
@@ -205,6 +241,40 @@ mod tests {
         let (fills, _) = filled(&editor, side, &bands);
         assert_eq!(rows(&fills.point, text), [3]);
         assert_eq!(barred(&fills), [3]);
+    }
+
+    /// Point's fill is under the floor of the faint text's contrast in some themes (ADR 0354).
+    #[test]
+    fn what_is_faint_is_quiet_on_the_row_at_point_alone_and_only_while_the_pane_is_selected() {
+        let (mut editor, side, bands) = shown(1);
+        let list = editor.tiled().0.buffer();
+        let text = editor.tiled().1.text().to_string();
+        let count = text.find("1\n").unwrap();
+        let age = text.find("2m").unwrap();
+        let mut faces = Highlights::new(text.len());
+        faces.replace(count..count + 1, [(1, Some(Highlight::SessionFaint))]);
+        faces.replace(age..age + 2, [(2, Some(Highlight::SessionFaint))]);
+        assert!(editor.set_internal_highlights(list, faces).is_none());
+        let (faint, quiet) = (Highlight::SessionFaint, Highlight::SessionQuiet);
+        let drawn = |editor: &Editor| {
+            let (fills, _) = filled(editor, side, &bands);
+            let faces = fills.faces(editor.buffer(list).unwrap()).unwrap();
+            assert_eq!(faces.len(), text.len());
+            [count, age].map(|at| faces.at(at).unwrap())
+        };
+        assert_eq!(drawn(&editor), [quiet, faint]);
+        // A file drawn in the list's place, as beneath a prompt, has its own faces: none.
+        let (fills, _) = filled(&editor, side, &bands);
+        assert!(fills.faces(&Buffer::from_text("t", &text)).is_none());
+        // Point goes, and nothing is written to the list.
+        for (line, wanted) in [(3, [faint, quiet]), (2, [faint; 2]), (4, [faint; 2])] {
+            let offset = editor.current().1.text().line_start(line);
+            editor.current_mut().0.selections = oso_core::selection::SelectionSet::new(offset);
+            assert_eq!(drawn(&editor), wanted, "point on line {line}");
+        }
+        editor.current_mut().0.selections = oso_core::selection::SelectionSet::new(count);
+        editor.other_window(1);
+        assert_eq!(drawn(&editor), [faint; 2]);
     }
 
     #[test]

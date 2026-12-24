@@ -76,6 +76,7 @@ impl Page<'_> {
     pub(super) fn bare(&mut self, space: &SpaceRows, worktree: &Worktree, depth: usize) {
         let name = name(worktree, &dir_name(&worktree.path));
         let quiet = Some(Highlight::SessionQuiet);
+        let age = self.changed(worktree);
         self.row(&Row {
             line: Line::Worktree(space.id.clone(), worktree.path.clone()),
             at: under(depth),
@@ -86,9 +87,9 @@ impl Page<'_> {
             name: &name,
             name_face: quiet,
             tags: &self.worktree_tags(space, worktree, &name),
-            right: self.changed(worktree).as_slice(),
+            right: age.as_slice(),
             place: 0,
-            right_face: quiet,
+            looked_up: age.as_deref().unwrap_or_default(),
             rolled: &[],
             lit: false,
         });
