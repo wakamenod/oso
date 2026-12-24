@@ -141,6 +141,24 @@ impl Reading {
         Self::of(ends, Hidden::Nothing)
     }
 
+    /// Nothing in view of `text`, a plan's as drawn anew, that does not show what `hidden` says, with
+    /// `read` of it read as it was drawn before, in order and apart, and `seen` if some of it was
+    /// ([`Self::may_ask`]).
+    pub fn begun(text: &str, hidden: Hidden, read: Vec<Range<usize>>, seen: bool) -> Self {
+        let mut reading = Self::of(ends(text), hidden);
+        debug_assert!(read.iter().all(|bytes| bytes.start < bytes.end));
+        debug_assert!(read.windows(2).all(|pair| pair[0].end < pair[1].start));
+        debug_assert!(read.last().is_none_or(|last| last.end <= reading.len()));
+        reading.read = read;
+        reading.seen = seen;
+        reading
+    }
+
+    /// The bytes read, in order and apart.
+    pub fn ranges(&self) -> &[Range<usize>] {
+        &self.read
+    }
+
     fn of(ends: Vec<usize>, hidden: Hidden) -> Self {
         Self {
             ends,

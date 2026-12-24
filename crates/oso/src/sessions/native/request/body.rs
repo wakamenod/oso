@@ -38,7 +38,7 @@ const DEEPER: &str = "    ";
 /// The most characters of a value beside its field's name.
 const MAX_BESIDE: usize = 40;
 /// What a mark of Claude's goes on where it would join what is before it.
-pub(super) const BASE: &str = "\u{25cc}";
+pub(in crate::sessions::native) const BASE: &str = "\u{25cc}";
 /// What says that the line before it ends in white space.
 pub(super) const SPACE: &str = "\\ white space at its end";
 /// What says that the line before it has no line break, as the other text of its change has.
@@ -71,7 +71,7 @@ pub(super) fn lines(count: usize) -> String {
 /// `body` without its last line break, so that its last row is the last of its transcript and what
 /// comes under it is right there (ADR 0353). One whose last line is empty keeps it: that line is a row
 /// as any other, and would have no byte to be read by.
-pub(super) fn unended(mut body: Rendered) -> Rendered {
+pub(in crate::sessions::native) fn unended(mut body: Rendered) -> Rendered {
     let kept = (body.text.strip_suffix('\n'))
         .filter(|kept| !kept.is_empty() && !ends(kept))
         .map(str::len);
@@ -465,7 +465,7 @@ fn index(number: u32) -> usize {
 }
 
 /// Whether `text`'s first character would join a space before it, as the display has it.
-pub(super) fn joins(text: &str) -> bool {
+pub(in crate::sessions::native) fn joins(text: &str) -> bool {
     let Some(first) = text.chars().next().filter(|c| !c.is_ascii()) else {
         return false;
     };

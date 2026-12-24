@@ -230,8 +230,14 @@ fn align(cell: &str) -> Option<Align> {
 }
 
 /// Lays `text`, the lines of `whole`, out in at most `width` cells, with what it takes of
-/// `budget`; `None` for a table that is to be drawn as written.
-pub(super) fn lay(text: &str, whole: Whole, width: usize, budget: &mut Budget) -> Option<Layout> {
+/// `budget`, with `every` word of it or as a reply's; `None` for a table that is to be drawn as written.
+pub(super) fn lay(
+    text: &str,
+    whole: Whole,
+    width: usize,
+    budget: &mut Budget,
+    every: bool,
+) -> Option<Layout> {
     let mut lines = text.split_inclusive('\n').map(trimmed);
     let header = lines.next()?;
     let indent = piped(header)?;
@@ -246,6 +252,7 @@ pub(super) fn lay(text: &str, whole: Whole, width: usize, budget: &mut Budget) -
     let mut grid = Grid {
         widest: vec![(0, 0); columns],
         cells: Vec::with_capacity(columns * whole.rows),
+        every,
         ..Grid::default()
     };
     for (number, line) in std::iter::once(header).chain(lines).enumerate() {

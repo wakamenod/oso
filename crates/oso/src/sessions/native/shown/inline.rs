@@ -45,6 +45,8 @@ pub(super) struct Marks<'a> {
     style: Option<Style>,
     /// A link's target may be hidden.
     may_hide: bool,
+    /// Every word is drawn, and each mark that nothing else would tell.
+    every: bool,
     cuts: Vec<Cut>,
     /// The emphasis opened and not closed: where, how many of its character, and which.
     open: Vec<(usize, usize, u8)>,
@@ -94,6 +96,14 @@ pub(super) struct Stretch {
 }
 
 impl<'a> Marks<'a> {
+    /// Those of a text whose every word is drawn ([`walk_every`](super::walk_every)).
+    pub(super) fn every() -> Self {
+        Self {
+            every: true,
+            ..Self::default()
+        }
+    }
+
     /// Reads the marks of `line` from byte `from` on, whose text is of `style` outside any;
     /// `may_hide` unless what is beside the line could read as a link's target.
     pub(super) fn read(
@@ -272,7 +282,7 @@ impl<'a> Marks<'a> {
         // A mark in the text is not drawn, or may not be once its partner is read.
         let marked = (self.cuts.last()).is_some_and(|cut| cut.range.start > open)
             || (self.open.last()).is_some_and(|(at, ..)| *at > open);
-        let words = if !marked && self.same(text, target.clone()) {
+        let words = if !self.every && !marked && self.same(text, target.clone()) {
             Span::Target
         } else {
             Span::Link
@@ -306,6 +316,7 @@ impl<'a> Marks<'a> {
         let address = &self.line[target.clone()];
         let web = address.starts_with("https://") || address.starts_with("http://");
         self.may_hide
+            && !self.every
             && web
             && text.chars().all(plain)
             && self.line.matches("://").nth(1).is_none()
@@ -348,12 +359,21 @@ impl<'a> Marks<'a> {
                 });
             }
             if let Some((span, starts)) = cut.span {
-                let depth = &mut depth[span as usize];
-                *depth = if starts {
-                    *depth + 1
+                let deep = &mut depth[span as usize];
+                *deep = if starts {
+                    *deep + 1
                 } else {
-                    depth.saturating_sub(1)
+                    deep.saturating_sub(1)
                 };
+                let emphasis = matches!(span, Span::Strong | Span::PlainEmphasis | Span::Emphasis);
+                if self.every && emphasis && style_of(&depth, self.style) == style {
+                    pending = Some(Stretch {
+                        range: cut.range.clone(),
+                        put: None,
+                        style: Some(Style::Mark),
+                        name: false,
+                    });
+                }
             }
             Some(drawn(piece))
         })

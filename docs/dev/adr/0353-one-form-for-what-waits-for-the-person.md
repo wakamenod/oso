@@ -189,3 +189,18 @@ and the author approves each. Step 7 changes oso-core's public API; others may, 
 - **The bar with no ground.** Where the agent's text ends is then less plain.
 - **A plan opened in a buffer to approve it,** as ADR 0182 decided. It is one more step, and the card's letters under
   the gate do the same.
+
+## Step 5, as built
+
+Built on 2026-12-25. Nothing shows it before step 6. The first three are not in the decision above, and the author has
+not yet decided on them.
+
+- **The language a fence names** is on a row of its own above the code, faint.
+- **A link whose words are its target** shows both, as any link does.
+- **A mark is hidden only where something still tells it.** A heading keeps its `#`s, faint, as nothing else says its
+  level, and so do the marks of emphasis inside a heading or inside other emphasis. `~~` and a task's box stand as
+  they are written. Two are not told: emphasis around nothing but code or a link, and `***` from `**`.
+- **A plan with a carriage return, or of marks alone,** is drawn as written.
+- **What was read** is judged by the rows as drawn and goes through the plan's bytes to another width's rows. A table is
+  read once all its rows were, and what is not sure to have been shown is not read.
+- **A plan's text never changes.** Another text, after an edit or in a new request, is another plan, nothing of it read.

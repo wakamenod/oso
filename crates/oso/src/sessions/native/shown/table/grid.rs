@@ -36,6 +36,8 @@ pub(super) struct Grid {
     pub(super) widest: Vec<(usize, usize)>,
     /// Room to put a cluster between spaces in.
     pub(super) between: String,
+    /// Every word is drawn.
+    pub(super) every: bool,
 }
 
 impl Grid {
@@ -83,7 +85,10 @@ impl Grid {
                 ..Cell::default()
             };
         }
-        let mut marks = Marks::default();
+        let mut marks = match self.every {
+            true => Marks::every(),
+            false => Marks::default(),
+        };
         marks.read(source, 0, style, hides);
         let mut before: Option<char> = None;
         let mut joined = false;

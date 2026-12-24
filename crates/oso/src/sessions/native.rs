@@ -16,6 +16,7 @@
 //! - `doing`: what the session does now, in the words of the row above its composer (ADR 0327)
 //!   and in the one its row of `*Spaces*` says (ADR 0306).
 //! - `card`: a permission card's text and an `AskUserQuestion`'s answers (step 2e-2).
+//! - `plan`: a plan's text drawn whole, and what of it was read (ADR 0353).
 //! - `request`: a request's block, the line of its keys and what of it was read (ADR 0182); a
 //!   change in it is compared until the time the caller gives.
 //! - `asks`: the permission requests of the sessions' bridges, from their coming to their
@@ -71,6 +72,11 @@ pub mod marks;
 pub mod mode;
 pub mod past;
 pub mod placed;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the plan's block takes it in step 6 of ADR 0353")
+)]
+pub mod plan;
 pub mod point;
 pub mod queue;
 pub mod recap;
