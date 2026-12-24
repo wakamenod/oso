@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use super::super::checks::{self, Held, HostedSession};
+use super::super::foreign::{ForeignSession, foreign_in};
 
 /// What the UI thread holds when a job is asked for, for every worktree it may meet: buffers
 /// with unsaved changes, unsent briefs and hosted sessions, by path.
@@ -21,6 +22,8 @@ pub struct Snapshot {
     pub sessions: Vec<HostedSession>,
     /// The process ids of the `claude`s oso hosts.
     pub hosted: Vec<u32>,
+    /// The sessions of drivers this oso does not know (ADR 0341, step 4).
+    pub foreign: Vec<ForeignSession>,
 }
 
 impl Snapshot {
@@ -57,6 +60,7 @@ impl Snapshot {
             busy: names(busy),
             shell: names(shells),
             review,
+            foreign: foreign_in(&self.foreign, path),
         }
     }
 }

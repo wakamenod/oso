@@ -24,6 +24,7 @@
 //! - `forecast`: whether a branch not landed would merge into its landing branch cleanly
 //!   (ADR 0287).
 //! - `checks`: what is known of a worktree, and the five checks of a removal.
+//! - `foreign`: the sessions of drivers this oso does not know, which hold a worktree (ADR 0341).
 //! - `patch`: a worktree's uncommitted work saved before an orchestrator's unasked removal (ADR
 //!   0331).
 //! - `create`: making a worktree for a session.
@@ -37,6 +38,7 @@ pub mod checks;
 pub mod create;
 pub mod facts;
 pub mod forecast;
+pub mod foreign;
 pub mod git;
 pub mod include;
 pub mod jobs;

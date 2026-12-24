@@ -37,6 +37,12 @@ pub(in crate::app) struct Hosts {
 }
 
 impl Hosts {
+    /// Whether the host left at start of stopped session `key` said a driver this oso does not
+    /// know.
+    pub(in crate::app::sessions) fn left_foreign(&self, key: SessionKey) -> bool {
+        self.left.get(&key).is_some_and(|left| left.foreign)
+    }
+
     /// What a row, or a stop's question, needs besides its host: `here`, the hosts attached here,
     /// `names`, those of the record's sessions, and, of what is kept here, this oso's state
     /// directory and the sessions of drivers it does not know: the record's, and those of `stopped`
@@ -49,7 +55,7 @@ impl Hosts {
     ) -> Known {
         let mut foreign = self.foreign.clone();
         for (id, key) in stopped {
-            if self.left.get(key).is_some_and(|left| left.foreign) {
+            if self.left_foreign(*key) {
                 foreign.entry((*id).to_owned()).or_default();
             }
         }

@@ -2257,6 +2257,9 @@ what it could not read, and every key it did not know, with its next write. Now 
 for byte. It is no session here. ADR 0341, "As built, step 4", has the rules. Any other line is read
 and written as before.
 
+`worktree-remove`'s check 4 refuses too when such a session, not archived, is in the worktree, as oso
+cannot tell whether it runs. The refusal names the driver.
+
 ## Consequences
 
 - A session needs no hook and no change to Claude Code's settings; its identity and MCP server come

@@ -1416,7 +1416,8 @@ The UI thread never blocks on I/O or parsing:
   `registry::activity`, which check 4 reads too, then is stopped as `k` stops it
   (`App::stop_quietly`, in `app/sessions/watch/requests.rs`, outside the tools' files) and its
   row archived. Check 4 names a
-  session busy only by a background shell apart (`Check::Shell`, `RepoFacts::hosted_shell`).
+  session busy only by a background shell apart (`Check::Shell`, `RepoFacts::hosted_shell`), and
+  refuses for a session of a driver this oso does not know (`Check::Foreign`, ADR 0341).
   `space_close` ([ADR 0219](adr/0219-agents-close-spaces.md)) is
   `app/sessions/tools/close.rs`, its rules and words `sessions/tools/close.rs`': the running
   sessions of the space are read in one `oso-session-idle` look (`registry_look::spawn_looks`),

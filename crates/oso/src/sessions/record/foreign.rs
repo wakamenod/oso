@@ -9,6 +9,8 @@
 //!   what this one cannot read.
 //! - It is never taken for a session: it is not listed, resumed or archived here.
 
+use std::path::PathBuf;
+
 use serde_json::{Map, Value};
 
 use crate::sessions::driver::Driver;
@@ -27,6 +29,8 @@ pub struct Foreign {
     /// Its driver's name, if it is a short, plain word, which may be said.
     pub driver: Option<String>,
     pub archived: bool,
+    /// Where it runs, if its line gives an absolute path: a worktree that holds it is not removed.
+    pub directory: Option<PathBuf>,
     /// When it last changed, as the record's other lines say it; 0 if it does not read.
     pub changed: u64,
     /// Its line, as it stands in the file.
@@ -46,6 +50,9 @@ pub(super) fn parse(object: &Map<String, Value>, line: &[u8]) -> Option<Foreign>
             .filter(|name| is_plain(name))
             .map(str::to_owned),
         archived: object.get("archived").and_then(Value::as_bool) == Some(true),
+        directory: (object.get("directory").and_then(Value::as_str))
+            .map(PathBuf::from)
+            .filter(|directory| directory.is_absolute()),
         changed: object.get("changed").and_then(Value::as_u64).unwrap_or(0),
         line: std::str::from_utf8(line).ok()?.to_owned(),
     })
@@ -58,21 +65,24 @@ fn is_plain(name: &str) -> bool {
         && (name.bytes()).all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
+/// The drivers' `names` as they are said after a refusal or a count, each once: ` (opencode)`, or
+/// nothing for none.
+pub fn named<'a>(names: impl Iterator<Item = &'a str>) -> String {
+    let mut names: Vec<&str> = names.collect();
+    names.sort_unstable();
+    names.dedup();
+    match names.len() {
+        0 => String::new(),
+        n if n > MAX_NAMED => format!(" ({}, …)", names[..MAX_NAMED].join(", ")),
+        _ => format!(" ({})", names.join(", ")),
+    }
+}
+
 /// What oso says as it starts of the `foreign` sessions it leaves alone, archived ones aside;
 /// `None` for none.
 pub fn left_alone(foreign: &[Foreign]) -> Option<String> {
     let left: Vec<&Foreign> = foreign.iter().filter(|one| !one.archived).collect();
-    let mut names: Vec<&str> = left
-        .iter()
-        .filter_map(|one| one.driver.as_deref())
-        .collect();
-    names.sort_unstable();
-    names.dedup();
-    let named = match names.len() {
-        0 => String::new(),
-        n if n > MAX_NAMED => format!(" ({}, …)", names[..MAX_NAMED].join(", ")),
-        _ => format!(" ({})", names.join(", ")),
-    };
+    let named = named(left.iter().filter_map(|one| one.driver.as_deref()));
     match left.len() {
         0 => None,
         1 => Some(format!(

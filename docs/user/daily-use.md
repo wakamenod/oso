@@ -1159,7 +1159,8 @@ have to run it. In `*Worktrees*`, `g` lists them again and `D` removes the workt
 
 - it has no uncommitted or untracked files,
 - no buffer under it has unsaved changes and no brief for it is unsent,
-- and no session in it is busy.
+- no session in it is busy,
+- and no session in it is one that oso left alone because it does not know the session's driver.
 
 It asks first, naming the git-ignored files that go with the worktree. When its branch is not
 merged, the question says so: how many commits only the branch holds, or that it has no commit

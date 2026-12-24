@@ -20,6 +20,7 @@ use std::time::Instant;
 
 use super::facts::RepoFacts;
 use super::forecast::Forecast;
+use super::foreign;
 use super::git::{MAX_LISTING, Repo, run, said};
 use super::leftovers::Leftovers;
 use super::merged::{self, Local, Merged};
@@ -46,6 +47,9 @@ pub struct Held {
     /// The hosted sessions in it, not busy, whose state is ready for review, by name: a removal
     /// of it unmerged names them in its question (ADR 0220).
     pub review: Vec<String>,
+    /// The sessions in it of drivers this oso does not know, each by its driver's name, if it
+    /// may be said (ADR 0341, step 4): whether they run cannot be told.
+    pub foreign: Vec<Option<String>>,
 }
 
 /// A hosted session that runs, as the UI thread sees it when a job is asked for. A failed or
@@ -110,6 +114,8 @@ pub enum Check {
     Busy(Vec<String>),
     /// 4: these hosted sessions in it are settled, but each still runs a background shell.
     Shell(Vec<String>),
+    /// 4: it holds sessions of drivers this oso does not know, by their drivers' names.
+    Foreign(Vec<Option<String>>),
     /// 4: these sessions oso did not start run in it.
     External(Vec<String>),
     /// 5: it has no branch whose tip could be read, so its branch is not known to be merged,
@@ -134,6 +140,7 @@ impl Check {
                 "session {} in it still runs a background shell (Claude Code's registry says shell)",
                 names.join(", ")
             ),
+            Self::Foreign(drivers) => foreign::why(drivers),
             Self::External(names) => {
                 format!(
                     "a session oso did not start runs in it: {}",
@@ -490,7 +497,7 @@ fn first_at(looked: &Looked, held: &Held, saves: bool) -> Option<Check> {
 }
 
 /// The first of checks 3 and 4 that what the UI thread holds fails: unsaved buffers, an unsent
-/// brief, busy sessions.
+/// brief, busy sessions, sessions of drivers this oso does not know.
 pub fn held_refusal(held: &Held) -> Option<Check> {
     if held.unsaved > 0 {
         return Some(Check::Unsaved(held.unsaved));
@@ -501,7 +508,10 @@ pub fn held_refusal(held: &Held) -> Option<Check> {
     if !held.busy.is_empty() {
         return Some(Check::Busy(held.busy.clone()));
     }
-    (!held.shell.is_empty()).then(|| Check::Shell(held.shell.clone()))
+    if !held.shell.is_empty() {
+        return Some(Check::Shell(held.shell.clone()));
+    }
+    (!held.foreign.is_empty()).then(|| Check::Foreign(held.foreign.clone()))
 }
 
 /// Whether every check holds: each fact was read, and none refuses. A branch not known to have
