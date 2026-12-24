@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use super::{InfoJob, Stop, TestJob, info, limit, test};
 use crate::app::jejeje::Done;
+use crate::app::jejeje::stream::tests::PATIENCE;
 use crate::config::RunCommand;
 
 /// An empty directory of this test's own.
@@ -48,7 +49,7 @@ fn job(dir: &Path, je: &Path, file: &Path, command: RunCommand) -> TestJob {
         command,
         tle_ms: 1500,
         out_dir: dir.join("out"),
-        base_limit: Duration::from_secs(10),
+        base_limit: PATIENCE,
         stop: Arc::new(Stop::default()),
     }
 }

@@ -15,7 +15,7 @@ use oso_view::channel::Channel;
 use oso_view::limits::MAP_LEN;
 use oso_view::message::{self, Format, OutlineEntry, PROTOCOL_VERSION, Refusal, Reply, Request};
 
-use super::in_its_sandbox::{file, ready, ready_as};
+use super::in_its_sandbox::{PATIENCE, file, ready, ready_as};
 
 fn pdf_role() -> Vec<OsString> {
     vec!["pdf".into()]
@@ -279,14 +279,18 @@ fn the_client_gets_a_pdf_s_outline_and_labels() {
     let wake = Box::new(move || {
         let _ = sender.send(());
     });
-    let viewer = Viewer::start(helper, pdf_role(), Bounds::default(), wake).unwrap();
+    let bounds = Bounds {
+        time: PATIENCE,
+        ..Bounds::default()
+    };
+    let viewer = Viewer::start(helper, pdf_role(), bounds, wake).unwrap();
     let next = |ask| {
         viewer.ask(Job {
             slot: 1,
             file: file(&two_pages()).into(),
             ask,
         });
-        woken.recv_timeout(Duration::from_secs(20)).unwrap();
+        woken.recv_timeout(2 * PATIENCE).unwrap();
         viewer.take().pop().unwrap().1
     };
     let info = Answer::Info {
