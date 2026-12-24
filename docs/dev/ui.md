@@ -1574,7 +1574,8 @@ As Emacs's motion by balanced expressions
 
 - `C-M-f` and `C-M-b` (`C-M-<right>`, `C-M-<left>`) move over a sexp: a string, a bracket group
   (`()`, `[]`, `{}`, and a tag in HTML) with what it holds, or a run of letters, digits and `_`
-  (and `$` in JavaScript, `-` in CSS, HTML and YAML, and most punctuation in Emacs Lisp, so that
+  (and `$` in JavaScript, `-` in CSS, HTML and YAML, `-`, `$` and `.` in Bash, Makefiles, Dockerfiles
+  and Justfiles, and most punctuation in Emacs Lisp, so that
   `use-package` and `string=` are one sexp). `C-M-n` and `C-M-p` move over bracket
   groups only. `C-M-u` (`C-M-<up>`) goes back up out of a group, `M-x up-list` forward out of
   one, and `C-M-d` (`C-M-<down>`) down into the next. Past the last sexp, point goes to the
@@ -1583,7 +1584,7 @@ As Emacs's motion by balanced expressions
   the mark a sexp on and shows the region; again, or while the region shows, it moves the mark
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
-- Strings and comments are as the highlighting says; with none (LaTeX, Fundamental, a
+- Strings and comments are as the highlighting says; with none (LaTeX, Makefile, Dockerfile, Just, Fundamental, a
   buffer that may hold secrets, past 12 MiB (2 MiB in Markdown), or before the first report),
   each line is read on its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
@@ -1616,6 +1617,24 @@ starts a statement ([ADR 0347](adr/0347-python.md)):
 - `C-M-\` and `[save] indent` set only the lines that go on with a statement, and empty the blank
   ones.
 
+## Recipes in a Makefile
+
+`make` takes a line after a rule for shell code only if it starts with a TAB, so oso keeps that TAB
+whatever `[modes.makefile]` or EditorConfig says
+([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)):
+
+- `RET` after a rule's line, or a recipe line's, starts one with a TAB. After a `\`, the new line
+  copies the indentation of the one before. After `.PHONY:` and its kin, and `target: VAR = x`, it
+  starts at column 0.
+- `RET` on a line that holds only the TAB takes it away and starts at column 0: the way out of a
+  recipe.
+- `TAB` on a recipe line that lacks its TAB, or on a blank line in a recipe, puts it there in place
+  of the spaces. Everywhere else in the file it changes nothing.
+- `M-i` inserts a TAB. `C-x TAB` moves what follows a line's first TAB, and gives a line that has
+  none only spaces.
+- A `define`'s body, directives, assignments and conditionals stay as they are, and so does every
+  line under a `.RECIPEPREFIX` within 64 KiB above it.
+
 ## Comments
 
 As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
@@ -1623,13 +1642,13 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
 - `M-;` (`comment-dwim`) with the region shown comments its lines, or uncomments them if every
   line with text is commented. With none, on a line with code, it goes to the line's comment, or
   adds one a space after the code; on a blank line it indents as the mode's rules say (Markdown,
-  YAML and LaTeX keep the line's blanks) and starts a comment. `C-u M-;`
+  YAML, LaTeX, Makefile, Dockerfile and Just keep the line's blanks) and starts a comment. `C-u M-;`
   kills the line's comment (`comment-kill`), and `M-3 M-;` the comments of three lines.
 - `C-x C-;` (`comment-line`) toggles the line, or N lines, and moves to the next; with the region
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
-  Dart), `#` (Ruby, Bash, Python, TOML, YAML), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua), or around each line `/* */` (CSS)
+  Dart), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua), or around each line `/* */` (CSS)
   and `<!-- -->` (HTML, Markdown). They go at the region's least indentation with one space after; uncommenting takes
   the marker and one space. JSON, Fundamental mode and the text buffers have none: "No comment
   syntax is defined in this mode".
@@ -1643,8 +1662,8 @@ As Emacs's `electric-pair-mode`, on by default
 
 - `(`, `[` and `{` bring their closer, the cursor between, but not before a letter, digit or
   `_`, nor after `\`. `"` pairs in every mode that pairs but LaTeX; `'` only in TOML, CSS,
-  HTML, YAML, C, C++, Go, JavaScript, TypeScript, Ruby, Bash, Lua, Dart and Python, never after a
-  letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby and Bash, and in a commit's,
+  HTML, YAML, C, C++, Go, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile and Just, never after a
+  letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby, Bash, Makefile, Dockerfile and Just, and in a commit's,
   a pull request's and a review's message, a session's composer and a brief. No quote pairs
   inside a string, next to the same quote, or before a letter.
 - A closer typed right before the one an opener brought steps over it. `DEL` between an empty
@@ -1801,7 +1820,8 @@ step 3):
   `namespace`, `extern`, `using` or `template` line, a label, or one ending with `,` or `\`; in
   Ruby `def`, `class` and `module`, after `private` and its kin, ending before the next of its
   level or above; in Bash `function NAME` and `NAME()`; in Lua `function`, after `local` or
-  `global`, ending as Ruby's; in Python `def`, `async def` and `class`, ending by indentation; in Emacs Lisp `(` at the line's start; a CSS rule's line that ends with `{`; a
+  `global`, ending as Ruby's; in Python `def`, `async def` and `class`, ending by indentation; in a Makefile a
+  rule that may have a recipe and in a Justfile a recipe, both at the line's start and ending as Python's; in a Dockerfile `FROM`, ending before the next; in Emacs Lisp `(` at the line's start; a CSS rule's line that ends with `{`; a
   TOML `[table]`; a YAML key at the line's start, and a JSON key at the top level; a Markdown heading; a LaTeX `\section` and
   its kin, and `\begin{…}`; in Fundamental, `(` or `{` at the line's start.
 - In the languages of braces a defun ends after the braces from its first `{`, or at a `;`
@@ -1820,7 +1840,7 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
+- With no highlights (LaTeX, Makefile, Dockerfile, Just, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
@@ -2038,7 +2058,8 @@ Dusk's are pale tints or the text's own, so it looks nearly plain. Off, it drops
 highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
-`json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `latex-mode`,
+`json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `makefile-mode`,
+`dockerfile-mode`, `just-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
@@ -2063,7 +2084,10 @@ a macro's and a directive's name (`@State`, `#Preview`, `#if`) is a macro's. Pyt
 `.pyw`, and a script whose `#!` line runs `python` or `python3`) is highlighted too, and in fences
 tagged `python`, `py` or `python3` (ADR 0347): the code in an f-string's `{…}` is code, a
 decorator's name is a macro's, and `match`, `case` and `type` are keywords only where Python reads
-them as ones. It has no server yet.
+them as ones. It has no server yet. Makefiles (`Makefile`, `GNUmakefile`, `.mk`, `.mak`, and a script
+whose `#!` line runs `make`), Dockerfiles (`Dockerfile`, `Containerfile`, `Dockerfile.dev` and the
+like, `.dockerfile`, `.containerfile`) and Justfiles (`justfile` in any case, `.just`, and a script
+whose `#!` line runs `just`) have a mode and no highlighting yet (ADR 0349).
 Setting a mode again, the same one too, gives a
 buffer whose highlighting stopped another try. A file over 12 MiB, a Markdown file over 2 MiB
 (ADR 0111, as amended 2026-12-18), or a file with a line longer than 16 KiB (minified code),

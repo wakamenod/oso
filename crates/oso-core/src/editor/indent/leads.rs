@@ -35,6 +35,8 @@ pub(super) struct Lead {
     pub(super) column: usize,
     /// Nothing but spaces and tabs is on the line.
     pub(super) blank: bool,
+    /// The indentation starts with a TAB, as a Makefile's recipe line does (ADR 0349).
+    pub(super) tabbed: bool,
     /// The indentation is spaces only.
     pub(super) spaces: bool,
     /// The indentation has no tab after a space, so its tabs reach stops from the margin.
@@ -58,6 +60,7 @@ impl Lead {
             bytes: 0,
             column: 0,
             blank: false,
+            tabbed: false,
             spaces: true,
             tabs_first: true,
             long: false,
@@ -132,6 +135,7 @@ pub(super) fn leads_of(
                 (State::Lead, b'\t') => {
                     // Only tabs so far: each of them reached a stop.
                     let width = tab_width.get() as usize;
+                    lead.tabbed |= lead.bytes == 0;
                     lead.tabs_first &= lead.bytes * width == lead.column;
                     lead.bytes += 1;
                     lead.column = tab_width.next_stop(lead.column);
@@ -180,6 +184,7 @@ fn keep_base(rope: &Rope, tab_width: TabWidth, lead: &mut Lead) {
     let blanks: String = rope.chunks_in_range(lead.start..text - 1).collect();
     let (_, column) = crate::indent::indentation([blanks.as_str()], tab_width);
     lead.column = column;
+    lead.tabbed = blanks.starts_with('\t');
     lead.spaces = !blanks.contains('\t');
     lead.tabs_first = !blanks.contains(" \t");
     lead.first = rope.byte_at(text - 1);

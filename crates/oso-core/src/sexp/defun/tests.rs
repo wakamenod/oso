@@ -3,6 +3,7 @@
 //!
 //! Must not depend on: `window` or `word`.
 
+mod build_files;
 mod python;
 
 use proptest::prelude::*;

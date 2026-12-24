@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use super::leads::{Lead, leads_of, read_cost};
+use super::makefile::{keeps_recipe_tabs, push_after_tab};
 use super::{IndentError, MAX_COLUMN, indentation_bytes, reindenting};
 use crate::buffer::{BufferId, ContentId, EditError, Mode, Replacement};
 use crate::editor::Editor;
@@ -216,8 +217,9 @@ impl Editor {
             leads.append(&mut read);
             bounds.push(first..leads.len());
         }
-        let columns = targets(rope, settings, how, &mut leads, &bounds)?;
-        let made = Indentations::new(&leads, columns, settings, limit)?;
+        let recipes = keeps_recipe_tabs(buffer);
+        let columns = targets(rope, settings, how, &mut leads, &bounds, recipes)?;
+        let made = Indentations::new(&leads, columns, settings, limit, recipes)?;
         // In Org, then the code of each src block the regions reach, by its language (ADR 0242).
         let src = match how {
             How::Org => self.src_region(rope, &runs, &made)?,
@@ -273,7 +275,8 @@ pub(super) struct Indentations {
 }
 
 impl Indentations {
-    /// The new indentation of each of `leads` that `columns` changes, in `settings`' style.
+    /// The new indentation of each of `leads` that `columns` changes, in `settings`' style; with
+    /// `recipes`, as a Makefile's lines are written ([`push_after_tab`]).
     ///
     /// # Errors
     ///
@@ -283,6 +286,7 @@ impl Indentations {
         columns: Vec<Option<usize>>,
         settings: Settings,
         limit: usize,
+        recipes: bool,
     ) -> Result<Self, IndentError> {
         let mut made = Self {
             texts: String::new(),
@@ -292,11 +296,18 @@ impl Indentations {
             let Some(column) = column else {
                 continue;
             };
-            if is_right(lead, column, settings) {
+            let right = if recipes && !lead.blank {
+                lead.column == column
+            } else {
+                is_right(lead, column, settings)
+            };
+            if right {
                 continue;
             }
             let from = made.texts.len();
-            if !lead.blank {
+            if !lead.blank && recipes {
+                push_after_tab(&mut made.texts, settings, lead, column);
+            } else if !lead.blank {
                 push_indentation(&mut made.texts, settings, column);
             }
             if made.texts.len() > limit {
@@ -412,25 +423,38 @@ pub(super) fn push_indentation(texts: &mut String, settings: Settings, column: u
 /// a line left as it is; `bounds` are the leads of each run. A blank line's column does not
 /// count: it is emptied, unless the rules keep it, as inside a string. All the runs share one
 /// pass of the rules and one budget, and a pass that runs out of it changes nothing. Org's
-/// adds to `leads` the lines it moves outside the regions ([`org_targets`]).
+/// adds to `leads` the lines it moves outside the regions ([`org_targets`]). With `recipes`, a
+/// line that starts with a TAB keeps it, and only what follows it moves (ADR 0349).
 fn targets(
     rope: &Rope,
     settings: Settings,
     how: How,
     leads: &mut Vec<Lead>,
     bounds: &[Range<usize>],
+    recipes: bool,
 ) -> Result<Vec<Option<usize>>, IndentError> {
     if matches!(how, How::Org) {
         return org_targets(rope, settings, leads, bounds);
     }
     let leads = &*leads;
+    // The column of the TAB that a line keeps.
+    let kept = |lead: &Lead| {
+        let tab = if recipes && lead.tabbed {
+            settings.tab_width().get() as usize
+        } else {
+            0
+        };
+        tab.min(lead.column)
+    };
     let by = |lead: &Lead, shift: isize| {
-        let column = lead.column.saturating_add_signed(shift);
+        let column = kept(lead) + (lead.column - kept(lead)).saturating_add_signed(shift);
         // Never past the deepest column the rules answer, unless the line is there already.
         Some(column.min(MAX_COLUMN.max(lead.column)))
     };
     match how {
-        How::Column(column) => Ok(vec![Some(column); leads.len()]),
+        How::Column(column) => Ok((leads.iter())
+            .map(|lead| Some(column.max(kept(lead))))
+            .collect()),
         How::By(shift) => Ok(leads.iter().map(|lead| by(lead, shift)).collect()),
         How::ToStop(toward) => {
             let size = settings.indent_size();
@@ -440,7 +464,7 @@ fn targets(
                 let least = run
                     .iter()
                     .filter(|lead| !lead.blank)
-                    .map(|l| l.column)
+                    .map(|lead| lead.column - kept(lead))
                     .min();
                 let shift = least.map_or(0, |least| {
                     let stop = match toward {

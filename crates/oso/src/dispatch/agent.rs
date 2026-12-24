@@ -465,6 +465,10 @@ pub fn unshowable(buffer: &Buffer) -> Option<Unshowable> {
 
 /// Whether a buffer in `mode` takes keys of its own, which the person's typing would reach. A
 /// match with no wildcard, so that a new mode says.
+#[expect(
+    clippy::too_many_lines,
+    reason = "an arm for each mode, with no wildcard, so that a new mode says"
+)]
 fn has_own_keys(mode: Mode) -> bool {
     match mode {
         // A terminal's keys go to its program (ADR 0120).
@@ -547,6 +551,9 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Bash
         | Mode::Dart
         | Mode::Python
+        | Mode::Makefile
+        | Mode::Dockerfile
+        | Mode::Just
         | Mode::EmacsLisp
         | Mode::Lua => false,
     }

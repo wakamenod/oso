@@ -129,6 +129,11 @@ fn with_no_highlights_each_line_is_lexed_with_its_mode() {
         python("|(')' \")\" b)  # )", forward_sexp, 1),
         "(')' \")\" b)|  # )"
     );
+    let make = |case, motion, n| run_in(Table::Makefile, case, None, motion, n);
+    assert_eq!(
+        make("|$(a ')' b)  # )", forward_sexp, 2),
+        "$(a ')' b)|  # )"
+    );
     let swift = |case, motion, n| run_in(Table::Swift, case, None, motion, n);
     assert_eq!(swift("|(\"a)\" b) c", forward_sexp, 1), "(\"a)\" b)| c");
     assert_eq!(swift("(\"a)\" b) c|", forward_sexp, -2), "|(\"a)\" b) c");
@@ -501,7 +506,7 @@ fn piece() -> impl Strategy<Value = &'static str> {
     ])
 }
 
-const TABLES: [Table; 14] = [
+const TABLES: [Table; 17] = [
     Table::Fundamental,
     Table::Rust,
     Table::Go,
@@ -516,6 +521,9 @@ const TABLES: [Table; 14] = [
     Table::Swift,
     Table::Dart,
     Table::Python,
+    Table::Makefile,
+    Table::Dockerfile,
+    Table::Just,
 ];
 
 proptest! {

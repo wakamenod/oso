@@ -100,6 +100,10 @@ impl Offer {
     }
 
     /// The row a line means: the list's, or in a buffer showing one copy, that copy.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "an arm for each mode, with no wildcard, so that a new mode says"
+    )]
     fn row_at(&self, editor: &Editor, line: usize) -> Option<usize> {
         match editor.current().1.mode() {
             // A line of anything else means nothing here, as a command can run anywhere.
@@ -125,6 +129,9 @@ impl Offer {
             | Mode::Bash
             | Mode::Dart
             | Mode::Python
+            | Mode::Makefile
+            | Mode::Dockerfile
+            | Mode::Just
             | Mode::EmacsLisp
             | Mode::Lua
             | Mode::Brief

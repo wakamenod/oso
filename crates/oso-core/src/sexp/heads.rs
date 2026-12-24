@@ -5,6 +5,8 @@
 
 use super::{Kind, Table, lex};
 
+mod build_files;
+
 /// The first bytes of a line read to match a head. A head indented further is not seen.
 pub(super) const HEAD_MAX: usize = 512;
 
@@ -82,6 +84,19 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
             ends: Ends::Indented,
         }),
         Table::Shell => braces(shell(text)),
+        Table::Dockerfile => build_files::from(text).then(|| level(0)),
+        Table::Makefile | Table::Just => {
+            let found = if table == Table::Just {
+                build_files::recipe(text)
+            } else {
+                crate::indent::is_make_rule(text)
+            };
+            (indent == 0 && found).then_some(Head {
+                indent,
+                level: 0,
+                ends: Ends::Indented,
+            })
+        }
         Table::Lua => lua(text).then(|| level(indent)),
         Table::Css => braces(!text.is_empty() && line.last == Some(b'{')),
         Table::Toml => toml(text).then(|| level(0)),
@@ -964,6 +979,48 @@ mod tests {
                 "f(a)",
                 "function",
                 "(cd a)",
+            ],
+        );
+    }
+
+    #[test]
+    fn rules_stages_and_recipes() {
+        heads(
+            Table::Makefile,
+            &["all: a b", "%.o: %.c", "a b:"],
+            &["\tb: c", "A := b", ".PHONY: a", "# a: b", "a: B = c", ""],
+        );
+        heads(
+            Table::Dockerfile,
+            &["FROM a", "from a AS b", "  FROM a"],
+            &[
+                "FROMAGE a",
+                "RUN echo FROM",
+                "COPY --from=a b c",
+                "# FROM a",
+                "FROM",
+            ],
+        );
+        heads(
+            Table::Just,
+            &[
+                "a:",
+                "@a b c='d:e': f",
+                "build-all *args: (a \"b\")",
+                "a $b=`c:d`:",
+                "a: # :=",
+            ],
+            &[
+                "    a:",
+                "a := 'b:c'",
+                "alias a := b",
+                "set shell := ['a']",
+                "export A := 'b'",
+                "import 'a:b'",
+                "mod a",
+                "# a:",
+                "[group: 'a']",
+                "",
             ],
         );
     }

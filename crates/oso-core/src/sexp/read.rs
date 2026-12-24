@@ -61,7 +61,9 @@ fn is_symbol(table: Table, c: char) -> bool {
             // `@x`, `$x`, and names that end in `?` or `!` (ADR 0192).
             Table::Ruby => matches!(c, '@' | '$' | '?' | '!'),
             // `--flag`, `$x`, `run.sh` (ADR 0192).
-            Table::Shell => matches!(c, '-' | '$' | '.'),
+            Table::Shell | Table::Makefile | Table::Dockerfile | Table::Just => {
+                matches!(c, '-' | '$' | '.')
+            }
             // `use-package`, `my/f`, `1+`, `string=`, `?a`, `\,` (ADR 0228).
             Table::Lisp => matches!(
                 c,

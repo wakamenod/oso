@@ -12,6 +12,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
+use super::makefile::{self, keeps_recipe_tabs};
 use super::{SCAN, blanks_before, closing_words, endwise, python, reindenting, text_of};
 use crate::buffer::{EditError, Mode, Replacement};
 use crate::editor::Editor;
@@ -21,10 +22,10 @@ use crate::sum_tree::Bias;
 
 /// What `RET` inserts at one cursor, what it replaces, and how far back from the end of
 /// what it inserts the cursor goes.
-struct Planned<'a> {
-    text: Cow<'a, str>,
-    range: Range<usize>,
-    back: usize,
+pub(super) struct Planned<'a> {
+    pub(super) text: Cow<'a, str>,
+    pub(super) range: Range<usize>,
+    pub(super) back: usize,
 }
 
 /// What `RET` does at one cursor.
@@ -43,7 +44,7 @@ impl Editor {
     /// in the modes that open a line there, the closer goes to a
     /// line of its own and the cursor to an indented line between; in Ruby, after a line that
     /// opens a block with no `end` of its own, an `end` goes on a line after the new one (ADR
-    /// 0217). A shown region is deleted first. Returns false, changing nothing, if more than `limit` bytes could go in.
+    /// 0217); in a Makefile, a recipe line starts with its TAB (ADR 0349). A shown region is deleted first. Returns false, changing nothing, if more than `limit` bytes could go in.
     pub fn newline(
         &mut self,
         ending: &str,
@@ -254,6 +255,9 @@ impl Editor {
             return cursors.iter().map(|&at| plain(at)).collect();
         };
         let mut spots = spots(rope, &cursors, mode);
+        if keeps_recipe_tabs(buffer) {
+            return makefile::planned(rope, breaks, &cursors, &spots, budget);
+        }
         keep_hard_breaks(rope, settings, &cursors, &mut spots, mode);
         let mut lines = Vec::with_capacity(cursors.len() * 2);
         for (&at, spot) in cursors.iter().zip(&spots) {

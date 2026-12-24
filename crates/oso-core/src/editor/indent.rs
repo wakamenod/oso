@@ -9,7 +9,8 @@
 //! commands (`comment`, ADR 0224) live here too: they change a region's lines at its least
 //! indentation, read by `leads` within the region commands' bounds. So does aligning a
 //! Markdown table (`table`, ADR 0286), which lays out the blanks between its pipes. Python's
-//! `TAB`, its `DEL` in a line's indentation and the clauses `RET` places are `python`'s (ADR 0347).
+//! `TAB`, its `DEL` in a line's indentation and the clauses `RET` places are `python`'s (ADR 0347);
+//! what keeps the TAB of a Makefile's recipe lines is `makefile`'s (ADR 0349).
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 //!
@@ -34,6 +35,7 @@ mod comment;
 mod endwise;
 mod leads;
 mod line;
+mod makefile;
 mod markdown;
 mod newline;
 mod on_save;
@@ -49,6 +51,7 @@ pub(in crate::editor) use settings::compiled_modes;
 pub(super) use settings::{ModeIndents, compiled_mode_indents};
 
 pub use comment::{CommentAct, CommentError};
+pub(super) use makefile::keeps_recipe_tabs;
 use newline::spots;
 pub(super) use org_src::src_mode;
 pub(super) use region::RigidLayer;
@@ -168,12 +171,16 @@ impl Editor {
     /// cursor inside the indentation goes to its end, and one in the text keeps its place in
     /// it. A line already right does not change. In Org, by `org-indent-line`'s rule (ADR 0228),
     /// which Org's `TAB` runs where it neither cycles nor moves anything. In Markdown it cycles each line through the
-    /// columns its list gives it, and in YAML and Python through the levels the lines before allow. In
+    /// columns its list gives it, and in YAML and Python through the levels the lines before allow. In a
+    /// Makefile it gives a recipe line the TAB it lacks (ADR 0349). In
     /// Fundamental mode and internal buffers it runs [`Editor::tab_to_tab_stop`].
     pub fn indent_for_tab(&mut self) -> Result<(), EditError> {
         let (window, buffer) = self.current();
         if buffer.mode() == Mode::Python && !buffer.is_internal() {
             return self.python_tab();
+        }
+        if keeps_recipe_tabs(buffer) {
+            return self.makefile_tab();
         }
         let Some(rules) = reindenting(buffer).or_else(|| org_rules(buffer)) else {
             if buffer.mode() == Mode::Markdown && !buffer.is_internal() {

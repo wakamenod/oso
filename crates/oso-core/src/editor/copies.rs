@@ -229,6 +229,10 @@ impl Editor {
 
     /// From a buffer showing one copy, goes to the list, and from the list, to where the
     /// window was.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "an arm for each mode, with no wildcard, so that a new mode says"
+    )]
     pub fn copies_back(&mut self) {
         match self.current().1.mode() {
             Mode::Fundamental
@@ -253,6 +257,9 @@ impl Editor {
             | Mode::Bash
             | Mode::Dart
             | Mode::Python
+            | Mode::Makefile
+            | Mode::Dockerfile
+            | Mode::Just
             | Mode::EmacsLisp
             | Mode::Lua
             | Mode::Brief

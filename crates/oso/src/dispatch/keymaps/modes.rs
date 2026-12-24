@@ -313,6 +313,10 @@ impl Modes {
     }
 
     /// The keys of `buffer`'s major mode, above the global ones, if it has its own.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "an arm for each mode, with no wildcard, so that a new mode says"
+    )]
     pub(super) fn keys<'a>(&'a self, buffer: &Buffer) -> Option<&'a Keymap> {
         // A picture's file shown as text keeps `C-c C-c`, as Emacs's `image-minor-mode` does.
         if buffer.picture_as_text().is_some() {
@@ -338,6 +342,9 @@ impl Modes {
             | Mode::Bash
             | Mode::Dart
             | Mode::Python
+            | Mode::Makefile
+            | Mode::Dockerfile
+            | Mode::Just
             | Mode::EmacsLisp
             | Mode::Lua
             | Mode::SessionMove
