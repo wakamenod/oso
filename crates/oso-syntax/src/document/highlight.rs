@@ -37,7 +37,7 @@ use super::first_screen;
 use super::nested::{Nested, own_ranges, widen};
 use super::{Clock, Document, Failure, Parsed, Spent, Stopwatch, until};
 use crate::language::Language;
-use crate::paint::{Capture, paint};
+use crate::paint::{Capture, paint_around};
 use crate::queries::{Defined, Host, Kind, Queries};
 
 /// The most bytes one piece takes.
@@ -472,7 +472,8 @@ impl Document {
             Ok(defuns) => defuns,
             Err(outcome) => return outcome,
         };
-        Piece::Done(paint(&self.text, piece, captures), nested.blocks, defuns)
+        let runs = paint_around(&self.text, piece, captures, &nested.kept);
+        Piece::Done(runs, nested.blocks, defuns)
     }
 }
 

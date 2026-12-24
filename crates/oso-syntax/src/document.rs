@@ -333,7 +333,7 @@ impl Document {
         // the system holds back a run of ever shorter calls as the limit nears (ADR 0172).
         let stopped = Cell::new(false);
         let mut progress = until::<ParseState>(deadline, &stopped);
-        let mut read = reader(&self.text);
+        let mut read = reader(&self.text, self.language.tail());
         let options = ParseOptions::new().progress_callback(&mut progress);
         let tree = self
             .parser
@@ -458,6 +458,7 @@ impl Document {
             | Language::Swift
             | Language::Python
             | Language::Dockerfile
+            | Language::Make
             | Language::Org
             | Language::Diff => MAX_BYTES,
         }
@@ -505,14 +506,16 @@ pub(super) fn until<State>(
     }
 }
 
-/// A parser's read callback over `text`: the chunk from a byte to its end. It runs under
-/// tree-sitter's C, so it never panics; a byte past the end reads nothing.
+/// A parser's read callback over `text`, then `tail`: the chunk from a byte to its end. It runs
+/// under tree-sitter's C, so it never panics; a byte past the end reads nothing.
 pub(super) fn reader<'text>(
     text: &'text Rope,
+    tail: &'static str,
 ) -> impl FnMut(usize, tree_sitter::Point) -> &'text [u8] + 'text {
     move |byte, _| {
         text.chunks_in_range(byte..text.len())
             .next()
+            .or_else(|| tail.get(byte - text.len().min(byte)..))
             .unwrap_or("")
             .as_bytes()
     }
@@ -554,6 +557,8 @@ mod highlight_properties;
 mod highlight_tests;
 #[cfg(test)]
 mod lisp_lua_tests;
+#[cfg(test)]
+mod make_tests;
 #[cfg(test)]
 mod markdown_tests;
 #[cfg(test)]

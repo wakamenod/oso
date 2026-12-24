@@ -29,9 +29,10 @@ use crate::language::Language;
 /// Bash's command substitution, heredoc, its word line and fence, Dart's long string,
 /// interpolation, type arguments, an unclosed comment and its fence, Swift's raw string,
 /// interpolation, a raw one's, directive and fence, Python's f-string, deeper block, joined
-/// line and fence, and a Dockerfile's command, heredoc, its end, comment and stage. New pieces go at the end,
+/// line and fence, a Dockerfile's command, heredoc, its end, comment and stage, and a
+/// Makefile's rule, recipe line, shell call, conditional and fence. New pieces go at the end,
 /// as do new seeds, so that each keeps its index.
-const PIECES: [&str; 66] = [
+const PIECES: [&str; 72] = [
     "fn ",
     "{",
     "}",
@@ -98,6 +99,12 @@ const PIECES: [&str; 66] = [
     "\nA\n",
     "# b\n",
     "FROM a\n",
+    "a: ",
+    "\n\t",
+    "$(shell ",
+    "$(",
+    "ifdef A\n",
+    "make\n",
 ];
 
 /// One edit as drawn: where it starts, as a fraction of the text in ten-thousandths, how many
@@ -105,7 +112,7 @@ const PIECES: [&str; 66] = [
 pub(super) type Drawn = (u32, usize, Vec<usize>);
 
 /// Texts of a few kilobytes, so that the rope's chunks of 1008 bytes split them.
-pub(super) const SEEDS: [(Language, &str, usize); 32] = [
+pub(super) const SEEDS: [(Language, &str, usize); 34] = [
     (
         Language::Rust,
         "fn main() {\n    let s = \"日本\"; // note\n    if s.is_empty() { return; }\n}\n",
@@ -266,6 +273,16 @@ pub(super) const SEEDS: [(Language, &str, usize); 32] = [
         "Text.\n\n```dockerfile\nFROM a\nRUN b \\\n  c\n```\n\n- item\n\n  ```docker\n  ENV D=\"e\"\n  ```\n",
         30,
     ),
+    (
+        Language::Make,
+        "A := $(shell ls 日本 | $(B)) # c\nifdef A\n.PHONY: d\nd: e.o $(F) | g\n\t@if [ $$x ]; then \\\n\t  $(CC) -o $@ \"$(A:.c=.o)\"; fi\n\n\t-rm $< # h\nelse\ndefine i\n\techo $(1)\nendef\nendif\n%.o: %.c\n\t$(call i,x)",
+        30,
+    ),
+    (
+        Language::Markdown,
+        "Text.\n\n```make\na: b\n\tc $(D)\n```\n\n- item\n\n  ```makefile\n  E = f\n  ```\n",
+        30,
+    ),
 ];
 
 /// A batch drawn as fractions, made into splices of `text`: ascending, apart, and on character
@@ -316,6 +333,7 @@ pub(super) fn batches() -> impl Strategy<Value = Vec<Vec<Drawn>>> {
 
 /// The same history as a document's, parsed from one contiguous string.
 struct Contiguous {
+    tail: &'static str,
     parser: Parser,
     tree: Tree,
 }
@@ -324,8 +342,9 @@ impl Contiguous {
     fn new(language: Language, text: &str) -> Self {
         let mut parser = Parser::new();
         parser.set_language(&language.grammar().unwrap()).unwrap();
-        let tree = parser.parse(text, None).unwrap();
-        Self { parser, tree }
+        let tail = language.tail();
+        let tree = parser.parse(format!("{text}{tail}"), None).unwrap();
+        Self { tail, parser, tree }
     }
 
     fn follow(&mut self, before: &Rope, after: &Rope, splices: &[Splice]) {
@@ -334,7 +353,7 @@ impl Contiguous {
         }
         self.tree = self
             .parser
-            .parse(after.to_string(), Some(&self.tree))
+            .parse(format!("{after}{}", self.tail), Some(&self.tree))
             .unwrap();
     }
 }
@@ -405,12 +424,12 @@ proptest! {
         }
         prop_assert_eq!(document.parse(LONG, wall), Parsed::Done);
         let tree = document.tree().unwrap();
-        // A tree ends where the text does, but YAML's may end before it at an error (ADR 0157).
+        // A tree ends where the text its parser reads does, but YAML's may end before it at an error (ADR 0157).
         let (end, root) = (tree.root_node().end_byte(), tree.root_node());
         if language == Language::Yaml && root.has_error() {
             prop_assert!(end <= text.len(), "{end} of {}", text.len());
         } else {
-            prop_assert_eq!(end, text.len());
+            prop_assert_eq!(end, text.len() + language.tail().len());
         }
         matches_fresh_where_clean(language, tree, &text)?;
     }

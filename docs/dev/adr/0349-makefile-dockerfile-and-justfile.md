@@ -122,8 +122,9 @@ piece.
 - **Make:** each recipe line with the lines it continues on, and `$(shell …)`. `$$x` is read as `$x`.
 - **Just:** each line likewise. A recipe that starts with `#!` is read whole, in its interpreter's
   language if oso has it, and is plain if not.
-- **`$(CC)` and `{{name}}` keep their own colours.** The name inside stays in what Bash reads, so that
-  the word after it is not taken for the command.
+- **`$(CC)` and `{{name}}` keep their own colours.** The first letter of the name stays in what Bash
+  reads, so that the word after it is not taken for the command. A whole name may be a word of the
+  shell's, as in `$(if …)`.
 - **Each piece is parsed on its own:** an open quote in one does not spoil the next.
 - `SHELL` and `set shell` are not looked at. Shell code in a fence stays plain.
 
@@ -394,3 +395,28 @@ gains `amended by 0349`.
 - **One crafted text costs the square of its length:** `<<\` at the end of each line, as a heredoc's name
   is read to the end from each. The parse limits stop it, as in Just's grammar, and the file stays plain:
   after 5 s in all, with no slice over 1 s for 11 MiB. A test holds that.
+
+### Step 4: Make's grammar
+
+- **`tree-sitter-make =1.1.1` from `patches/tree-sitter-make`,** `Language::Make` (public), in two pull
+  requests, so that `git log` shows the package as published and upstream's later grammar apart. The
+  package holds no `LICENSE`, so upstream's was added. The parser generated again from upstream's
+  `grammar.json` is the same, but for the version number in it.
+- **A last line with no line break has its colours:** Make's parser is always given one line break more
+  than the text holds. It is there whatever the text ends with, so that edits still map.
+- **The words about `$(CC)` under "Shell code" were changed:** Bash reads the first letter of the name,
+  not the whole name.
+- **`document/shell/recipe.rs` says what Bash reads.** A `$(shell …)` inside a recipe is Bash's own
+  `$(…)`, read with the text around it. The value of `!=` is Bash too. The `@`, `-` and `+` before a
+  recipe line are plain.
+- **A recipe line of more than 1,024 parts,** as one with a thousand variables, has Make's colours alone,
+  as one over 16 KiB has.
+- **`queries/make/highlights.scm`:** directives and make's own targets, as `.PHONY`, are keywords, targets
+  and the functions called are functions, and variables are properties. Prerequisites and values are
+  plain, and so is a `define`'s body.
+- **`queries/make/definitions.scm`:** the rules, named by all their targets, and the `define`s, as macros.
+  A rule whose targets all are make's own is none, but for `.DEFAULT`. A rule ends with the last thing of
+  its recipe, so a conditional inside a recipe no longer ends it. The grammar puts every conditional after
+  a recipe in the rule: one that holds rules or assignments is left out.
+- **An ordinary Makefile takes about 0.3 s for each MB** in a release build, as each recipe line is a parse
+  of its own. So one of more than about 6 MB stops at highlighting's limit of 2 s, and is plain.

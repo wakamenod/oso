@@ -1194,8 +1194,8 @@ The UI thread never blocks on I/O or parsing:
   instances are built, so a highlight never reshapes a row, and a report draws a frame only
   if a window shows runs it changed. Markdown's inline text and its fenced Rust, TOML, Go,
   JavaScript, TypeScript, TSX, HTML, CSS, JSON, YAML, C, C++, Ruby, Bash, Emacs Lisp, Lua,
-  Dart, Swift, Python and Dockerfiles, HTML's
-  `<script>` and `<style>` as JavaScript, JSON or CSS, and a Dockerfile's shell commands as Bash,
+  Dart, Swift, Python, Dockerfiles and Makefiles, HTML's
+  `<script>` and `<style>` as JavaScript, JSON or CSS, and a Dockerfile's and a Makefile's shell commands as Bash,
   are parsed again, with their own grammars,
   wherever the worker highlights; a fence's, an element's or a command's grammar's query is
   compiled at the first one of it ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md),

@@ -55,6 +55,7 @@ const DART: &str = include_str!("../queries/dart/highlights.scm");
 const SWIFT: &str = include_str!("../queries/swift/highlights.scm");
 const PYTHON: &str = include_str!("../queries/python/highlights.scm");
 const DOCKERFILE: &str = include_str!("../queries/dockerfile/highlights.scm");
+const MAKE: &str = include_str!("../queries/make/highlights.scm");
 
 /// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own
 /// injection query does: the inline grammar's text, and fenced code blocks, whose info string
@@ -69,6 +70,10 @@ const HTML_INJECTIONS: &str = "[(script_element) (style_element)] @embedded";
 /// Finds, in a Dockerfile's tree, the instructions that may run a shell command (ADR 0349).
 const DOCKERFILE_INJECTIONS: &str =
     "[(run_instruction) (cmd_instruction) (entrypoint_instruction)] @command";
+
+/// Finds, in a Makefile's tree, the text a shell runs (ADR 0349): a recipe's line, `$(shell …)`
+/// and the value of `!=`.
+const MAKE_INJECTIONS: &str = "[(shell_text) (shell_command)] @command";
 
 // The definitions each grammar's defuns are (ADR 0190, step 7). TypeScript's and TSX's put the
 // typescript part before the part they share with JavaScript, and C++'s the cpp part before the
@@ -93,6 +98,7 @@ const DART_DEFINITIONS: &str = include_str!("../queries/dart/definitions.scm");
 const SWIFT_DEFINITIONS: &str = include_str!("../queries/swift/definitions.scm");
 const PYTHON_DEFINITIONS: &str = include_str!("../queries/python/definitions.scm");
 const DOCKERFILE_DEFINITIONS: &str = include_str!("../queries/dockerfile/definitions.scm");
+const MAKE_DEFINITIONS: &str = include_str!("../queries/make/definitions.scm");
 
 /// A query once compiled, with the class each of its captures names; or the note that it
 /// could not be.
@@ -145,11 +151,12 @@ pub(crate) enum Defined {
     Swift,
     Python,
     Dockerfile,
+    Make,
 }
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 16] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
@@ -165,6 +172,7 @@ impl Defined {
         Self::Swift,
         Self::Python,
         Self::Dockerfile,
+        Self::Make,
     ];
 
     /// The one `language` is, if a query finds its defuns.
@@ -185,6 +193,7 @@ impl Defined {
             Language::Swift => Some(Self::Swift),
             Language::Python => Some(Self::Python),
             Language::Dockerfile => Some(Self::Dockerfile),
+            Language::Make => Some(Self::Make),
             Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
@@ -207,11 +216,13 @@ pub(crate) enum Host {
     Html,
     /// The shell commands of `RUN`, `CMD` and `ENTRYPOINT` (ADR 0349).
     Dockerfile,
+    /// Recipes and `$(shell …)` (ADR 0349).
+    Make,
 }
 
 impl Host {
     /// Every host, once each.
-    const ALL: [Self; 3] = [Self::Markdown, Self::Html, Self::Dockerfile];
+    const ALL: [Self; 4] = [Self::Markdown, Self::Html, Self::Dockerfile, Self::Make];
 
     /// The host `language` is, if its tree holds text other grammars parse.
     pub(crate) fn of(language: Language) -> Option<Self> {
@@ -219,6 +230,7 @@ impl Host {
             Language::Markdown => Some(Self::Markdown),
             Language::Html => Some(Self::Html),
             Language::Dockerfile => Some(Self::Dockerfile),
+            Language::Make => Some(Self::Make),
             Language::Rust
             | Language::MarkdownInline
             | Language::Toml
@@ -380,6 +392,9 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Highlights(Language::Dockerfile) => 37,
         Kind::Injections(Host::Dockerfile) => 38,
         Kind::Definitions(Defined::Dockerfile) => 39,
+        Kind::Highlights(Language::Make) => 40,
+        Kind::Injections(Host::Make) => 41,
+        Kind::Definitions(Defined::Make) => 42,
         Kind::Highlights(Language::Org | Language::Diff) => return None,
     })
 }
@@ -427,6 +442,9 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Highlights(Language::Dockerfile) => (Language::Dockerfile, DOCKERFILE),
         Kind::Injections(Host::Dockerfile) => (Language::Dockerfile, DOCKERFILE_INJECTIONS),
         Kind::Definitions(Defined::Dockerfile) => (Language::Dockerfile, DOCKERFILE_DEFINITIONS),
+        Kind::Highlights(Language::Make) => (Language::Make, MAKE),
+        Kind::Injections(Host::Make) => (Language::Make, MAKE_INJECTIONS),
+        Kind::Definitions(Defined::Make) => (Language::Make, MAKE_DEFINITIONS),
         Kind::Highlights(Language::Org | Language::Diff) => return None,
     };
     Some((language.grammar()?, text))

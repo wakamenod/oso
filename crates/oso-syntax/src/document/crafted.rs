@@ -27,7 +27,7 @@ use crate::language::Language;
 use crate::queries::Queries;
 
 /// What the texts are made of: openers and fillers of each grammar.
-const ATOMS: [&str; 91] = [
+const ATOMS: [&str; 98] = [
     "[",
     "a",
     "](",
@@ -119,6 +119,13 @@ const ATOMS: [&str; 91] = [
     "ENV A=${B:-",
     "RUN a \\\n#\n",
     "```dockerfile\n",
+    "a:\n\t",
+    "$(shell ",
+    "$(call a,",
+    "$$(",
+    "ifdef A\n",
+    "define A\n",
+    "```make\n",
 ];
 
 /// The stack of the thread the texts are highlighted on: an eighth of the 8 MiB step 4 gives

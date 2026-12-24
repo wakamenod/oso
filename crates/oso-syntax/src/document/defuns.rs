@@ -11,6 +11,8 @@
 //!   ADR 0346).
 //! - A Dockerfile's tree has no node for a stage, only its `FROM` line: where each ends is worked
 //!   out from where the next starts, once all is highlighted (ADR 0349).
+//! - A Makefile's rule goes on over the blank lines after its recipe, and over a conditional there
+//!   that holds rules of its own: it ends with the last thing of its recipe (ADR 0349).
 //! - Of two matches of one node, the earlier pattern's kind wins: in Rust, an `impl`'s
 //!   function is a method.
 //! - A piece the slice stops is done again; one past the match limit finds none.
@@ -26,6 +28,9 @@ use super::Document;
 use super::highlight::{Piece, run_by_match};
 use crate::language::Language;
 use crate::queries::{Defined, Kind, Queries};
+
+/// The most nodes read to tell whose a conditional after a recipe is, and the most of them passed.
+const MOST_NODES: usize = 1000;
 
 /// How many lines above the next stage are looked at for where a stage ends.
 const MOST_ABOVE: usize = 100;
@@ -80,7 +85,7 @@ impl Document {
                 let defun = captures.iter().find_map(|capture| {
                     let kind = (*prepared.kinds.get(capture.index as usize)?)?;
                     let node = capture.node;
-                    Some((after_annotations(node)..node.end_byte(), kind))
+                    Some((after_annotations(node)..end_of(node), kind))
                 });
                 let Some((range, kind)) = defun else {
                     return;
@@ -139,6 +144,63 @@ fn first_byte(text: &Rope, row: usize) -> Option<u8> {
     text.chunks_in_range(start..start + text.line_len(row))
         .flat_map(str::bytes)
         .find(|byte| !byte.is_ascii_whitespace())
+}
+
+/// Where `node` ends: a Makefile's rule or `define` with the last thing in it, and not the line
+/// break and the blank lines after that, which are in its node, nor the conditionals after a recipe
+/// that are no part of it.
+fn end_of(node: Node) -> usize {
+    if !matches!(node.kind(), "rule" | "define_directive") {
+        return node.end_byte();
+    }
+    let mut cursor = node.walk();
+    while !matches!(cursor.node().kind(), "recipe_line" | "prerequisites")
+        && cursor.goto_last_child()
+    {
+        for _ in 0..MOST_NODES {
+            let own = match cursor.node().kind() {
+                "conditional" => is_a_recipes(cursor.node()),
+                // What stands between such conditionals goes with them.
+                "comment" => cursor
+                    .node()
+                    .next_sibling()
+                    .is_none_or(|next| next.kind() != "conditional"),
+                _ => true,
+            };
+            if own || !cursor.goto_previous_sibling() {
+                break;
+            }
+        }
+    }
+    cursor.node().end_byte()
+}
+
+/// Whether `conditional`, which the grammar puts in the recipe above it, holds recipe lines alone:
+/// one with a rule or an assignment in it stands after the recipe.
+fn is_a_recipes(conditional: Node) -> bool {
+    let mut cursor = conditional.walk();
+    let mut more = cursor.goto_first_child();
+    for _ in 0..MOST_NODES {
+        if !more {
+            break;
+        }
+        let node = cursor.node();
+        let inside = match node.kind() {
+            "conditional" | "elsif_directive" | "else_directive" => true,
+            "recipe_line" | "comment" | "ifeq_directive" | "ifneq_directive"
+            | "ifdef_directive" | "ifndef_directive" => false,
+            _ if node.is_named() => return false,
+            _ => false,
+        };
+        more = inside && cursor.goto_first_child();
+        while !more {
+            more = cursor.goto_next_sibling();
+            if !more && !cursor.goto_parent() {
+                break;
+            }
+        }
+    }
+    true
 }
 
 /// Where `node` starts past the annotations or attributes it starts with, and the comments after

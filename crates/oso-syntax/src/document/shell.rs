@@ -1,5 +1,6 @@
 //! Shell code in build files: which text of a Dockerfile's `RUN`, `CMD` and `ENTRYPOINT` another
 //! grammar parses (ADR 0349); [`super::nested`] parses and paints it, as it does HTML's scripts.
+//! [`recipe`] says it of a Makefile's.
 //!
 //! Must not depend on: buffers, windows or faces; it sees a rope and the host's tree, and runs
 //! only on the worker.
@@ -21,6 +22,8 @@ use tree_sitter::Node;
 
 use super::nested::{Found, included, own_ranges};
 use crate::language::Language;
+
+pub(super) mod recipe;
 
 /// The longest instruction whose command is highlighted, in bytes: a fence's limit.
 const MAX_SHELL_BYTES: usize = super::fence::MAX_FENCE_BYTES;

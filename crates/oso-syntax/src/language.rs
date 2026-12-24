@@ -54,6 +54,9 @@ pub enum Language {
     /// Dockerfiles (`tree-sitter-containerfile`); the commands in them are parsed with Bash's
     /// grammar.
     Dockerfile,
+    /// Makefiles (`tree-sitter-make`, built from oso's copy); the recipes in them are parsed with
+    /// Bash's grammar.
+    Make,
     /// Org (ADR 0228): read by `oso_core::org`'s line parser, with no tree-sitter grammar.
     Org,
     /// A unified diff (ADR 0334): read by `oso_core::diff`'s line reader, with no tree-sitter
@@ -64,7 +67,7 @@ pub enum Language {
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`] and
     /// [`Self::Diff`].
-    pub(crate) const ALL: [Self; 22] = [
+    pub(crate) const ALL: [Self; 23] = [
         Self::Rust,
         Self::Markdown,
         Self::MarkdownInline,
@@ -87,6 +90,7 @@ impl Language {
         Self::Swift,
         Self::Python,
         Self::Dockerfile,
+        Self::Make,
     ];
 
     /// The grammar a buffer in `mode` is parsed with, if any. Markdown's inline grammar is never
@@ -121,13 +125,13 @@ impl Language {
             Mode::Swift => Some(Self::Swift),
             Mode::Python => Some(Self::Python),
             Mode::Dockerfile => Some(Self::Dockerfile),
+            Mode::Makefile => Some(Self::Make),
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
-            // LaTeX (ADR 0138) has no grammar yet, nor have Makefiles and Justfiles until
-            // steps 4 and 5 of ADR 0349.
+            // LaTeX (ADR 0138) has no grammar yet, nor have Justfiles until step 5 of ADR
+            // 0349.
             Mode::Fundamental
             | Mode::Latex
-            | Mode::Makefile
             | Mode::Just
             | Mode::CopyList
             | Mode::CopyView
@@ -209,6 +213,7 @@ impl Language {
             Self::Swift => "swift",
             Self::Python => "python",
             Self::Dockerfile => "dockerfile",
+            Self::Make => "makefile",
             Self::Org => "org",
             Self::Diff => "diff",
         }
@@ -240,8 +245,16 @@ impl Language {
             Self::Swift => tree_sitter_swift::LANGUAGE.into(),
             Self::Python => tree_sitter_python::LANGUAGE.into(),
             Self::Dockerfile => tree_sitter_containerfile::LANGUAGE.into(),
+            Self::Make => tree_sitter_make::LANGUAGE.into(),
             Self::Org | Self::Diff => return None,
         })
+    }
+
+    /// What its parser reads after a buffer's text: a line break for Make, whose grammar takes a
+    /// recipe's last line only with one, as such a line being typed at the end has none. It is
+    /// there whatever the text ends with, so that edits still map. Nodes may end past the text.
+    pub(crate) fn tail(self) -> &'static str {
+        if self == Self::Make { "\n" } else { "" }
     }
 }
 
@@ -263,6 +276,12 @@ mod tests {
                 language.name()
             );
         }
+    }
+
+    #[test]
+    fn build_files_have_their_grammars() {
+        assert_eq!(Language::of(Mode::Dockerfile), Some(Language::Dockerfile));
+        assert_eq!(Language::of(Mode::Makefile), Some(Language::Make));
     }
 
     #[test]
@@ -288,10 +307,8 @@ mod tests {
         assert_eq!(Language::of(Mode::Swift), Some(Language::Swift));
         assert_eq!(Language::of(Mode::Dart), Some(Language::Dart));
         assert_eq!(Language::of(Mode::Python), Some(Language::Python));
-        assert_eq!(Language::of(Mode::Dockerfile), Some(Language::Dockerfile));
         for mode in [
             Mode::Latex,
-            Mode::Makefile,
             Mode::Just,
             Mode::Fundamental,
             Mode::CopyList,
