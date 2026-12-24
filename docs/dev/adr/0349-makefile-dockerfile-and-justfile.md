@@ -156,7 +156,11 @@ conditionals between. oso never turns its TAB into spaces, and never starts one 
 
 - `RET` after a recipe's header goes one level in, four spaces. In a body it copies the line before's
   own spaces or TABs, as `just` refuses a recipe that mixes them.
-- `TAB` takes a line to its body's indentation, and leaves a deeper one.
+- `TAB` takes a line to its body's indentation, and leaves a deeper one. A line with text at column 0 goes
+  in only directly under the header, while the recipe has no body, as it may be the next recipe's header;
+  a blank line under a recipe goes in too (the author, 2026-12-24).
+- `C-M-\` and `[save] indent` move only lines in brackets: a recipe's line moved in or out would change
+  what the file means (the author, 2026-12-24).
 - In brackets, one level in. In a string or a backtick block, kept.
 
 **A Dockerfile:**
@@ -461,3 +465,10 @@ In two pull requests: Makefiles and Dockerfiles, then Justfiles.
 - **A heredoc** is one that `RUN`, `COPY` or `ADD` opens, after `ONBUILD` too. Past 16 of them at once, or a
   name of 64 bytes, existing lines are left as they are.
 - **Reindenting 29,000 lines** took 30 to 50 ms in a release build, about as long as in Rust.
+- **A Justfile's rules** are `indent::just` (public), read from the file's start, as a string may hold any
+  line. Past 64 KiB from it, `TAB` leaves a line as it is and `RET` copies the line's own indentation.
+- **A recipe's indentation** is its first line's, as written. One of more than 256 bytes is not copied.
+- **`RET` in a recipe** copies the indentation of the line it leaves, so on an empty line it starts at
+  column 0. After a statement that goes on with a `\`, the new line is one level in.
+- **`TAB` on any other line** of a Justfile changes nothing, where it went to the next tab stop.
+- **`RET` between `()`, `[]` or `{}`** opens an indented line and puts the closer on its own.

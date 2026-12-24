@@ -19,6 +19,7 @@ mod c;
 mod dart;
 mod dockerfile;
 mod fundamental;
+mod just;
 mod makefile;
 mod markdown;
 mod nesting;
@@ -351,6 +352,23 @@ pub fn dockerfile(
     pass::answers::<dockerfile::Dockerfile>(rope, settings, lines, budget)
 }
 
+/// The answers of a Justfile's rules for `lines`, as [`rust`] (ADR 0349): a line in brackets one
+/// level in, a new one after a recipe's header too, and every other existing line kept.
+pub fn just(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    just::answers(rope, settings, lines, budget)
+}
+
+/// What the text before each of `ats`, ascending, in a Justfile makes of a line that starts
+/// there, in one pass; none past the reach or the budget.
+pub(crate) fn just_places(
+    rope: &Rope,
+    settings: Settings,
+    ats: &[usize],
+    budget: &mut Budget,
+) -> Vec<Option<JustPlace>> {
+    just::places(rope, settings, ats, budget)
+}
+
 /// The columns each of `rows`, ascending, of a Python buffer could take, in one pass; none
 /// inside a string, or past the budget.
 pub(crate) fn python_places(
@@ -450,6 +468,7 @@ mod rust_tests;
 #[cfg(test)]
 mod sql_tests;
 pub(crate) use bash::starts_with_closing_word as bash_starts_with_closing_word;
+pub(crate) use just::Place as JustPlace;
 pub(crate) use makefile::{
     MakeLine, MakePlace, is_rule as is_make_rule, places as makefile_places,
     untabbed as untabbed_recipe_lines,
