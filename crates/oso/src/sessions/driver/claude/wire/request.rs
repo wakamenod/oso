@@ -1,6 +1,6 @@
-//! What a request asks, told by its tool's name (ADR 0341), and what its block shows of a call's
-//! input (ADR 0182), read whole from the input the request carries: what runs, why, and every other
-//! field, in the order they are shown.
+//! What a request asks, told by its tool's name (ADR 0341), what the call acts on, and what its
+//! block shows of a call's input (ADR 0182), read whole from the input the request carries: what
+//! runs, why, and every other field, in the order they are shown.
 //!
 //! Must not depend on: `rows`, `render` or the UI; plain functions over a parsed value.
 //!
@@ -13,12 +13,15 @@ use serde_json::{Map, Value};
 
 use super::card::plan;
 use super::questions::questions;
-use super::tools::{fits, indented, kind};
-use crate::sessions::driver::event::ask::{About, Part, Shown, Unasked};
+use super::tools::{decode, fits, indented, kind};
+use crate::sessions::driver::event::ask::{About, Acts, Part, Place, Shown, Unasked};
 use crate::sessions::driver::event::call::{Kind, MAX_INPUT};
 
 /// The most line breaks of a value that is indented, as JSON.
 const MAX_INDENTED: usize = 400;
+
+/// The fields that name a file or a directory, whatever the tool.
+const PATH_FIELDS: [&str; 3] = ["file_path", "path", "notebook_path"];
 
 /// `value` as a field shows it, indented where it nests and that takes at most `room` bytes, which it
 /// takes: all a call's values take less together than its input would twice.
@@ -53,6 +56,33 @@ pub fn about(tool: &str, input: Option<&Value>) -> About {
             kind,
             parts: input.and_then(|input| parts(tool, input)),
         },
+    }
+}
+
+/// What a call of `tool` with `input` acts on: its command, and each field that names a place, a
+/// path's or a search's pattern of names, Glob's `pattern` and Grep's `glob`.
+pub fn acts(tool: &str, input: &Value) -> Acts {
+    let text = |value: &Value| value.as_str().map(str::to_owned);
+    let mut places: Vec<Place> = (PATH_FIELDS.iter())
+        .filter_map(|&field| input.get(field).map(|value| Place::Path(text(value))))
+        .collect();
+    let names = match tool {
+        "Glob" => Some("pattern"),
+        "Grep" => Some("glob"),
+        _ => None,
+    };
+    if let Some(names) = names {
+        places.extend(input.get(names).map(|value| Place::Names(text(value))));
+        if input.get("path").is_none() {
+            places.push(Place::Path(None));
+        }
+    }
+    Acts {
+        command: (tool == "Bash")
+            .then(|| input.get("command").and_then(text))
+            .flatten(),
+        places,
+        input: decode(tool, Some(input)),
     }
 }
 

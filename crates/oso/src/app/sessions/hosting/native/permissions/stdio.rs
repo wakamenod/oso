@@ -73,6 +73,7 @@ impl App {
             from,
             key,
             call: asked.call,
+            acts: asked.acts,
             kind: asked.about.kind(),
             plan: match asked.about {
                 About::Plan(plan) => plan,

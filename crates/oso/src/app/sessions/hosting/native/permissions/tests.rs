@@ -5,13 +5,19 @@
 use serde_json::json;
 
 use super::stdio::{ELSEWHERE, Gone, row_words};
-use super::{Denied, STOPPED, denial, says_the_same, waits_for};
-use crate::sessions::driver::claude::wire::request::about;
+use super::{Denied, STOPPED, denial, waits_for};
+use crate::sessions::driver::claude::wire::request::{about, acts};
 use crate::sessions::driver::claude::wire::tools::{decode, kind};
 use crate::sessions::native::asks::Made;
 use crate::sessions::native::request::questions::Unasked;
 use crate::sessions::native::rows::{Tool, ToolState};
 use crate::sessions::state::{Reason, Target};
+
+/// Whether a request with `input` says the same of `tool` as the stream, as the driver reads both.
+fn says_the_same(tool: &Tool, input: Option<&serde_json::Value>) -> bool {
+    let sent = input.map(|input| acts(&tool.name, input).input);
+    super::says_the_same(tool, sent.as_ref())
+}
 
 fn tool(name: &str, input: &serde_json::Value) -> Tool {
     Tool {

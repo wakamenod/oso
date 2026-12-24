@@ -5,8 +5,8 @@
 
 use serde_json::json;
 
-use super::tests::{bash, directory, judge};
-use super::{DEFAULT_DENY, Held, PersonOnly, Rules, eligible};
+use super::tests::{bash, directory, eligible, judge};
+use super::{DEFAULT_DENY, Held, PersonOnly, Rules};
 
 #[test]
 fn the_default_deny_list_catches_what_it_names() {

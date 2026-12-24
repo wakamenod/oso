@@ -11,12 +11,12 @@ use super::paths::user_path;
 use super::problems::{Found, cut, quoted};
 use super::settings::switch;
 use super::{table, type_name, unknown};
-use crate::sessions::native::stand_in::Rules;
+use crate::sessions::native::stand_in::{KIND_PREFIX, Listed, Rules};
 
 /// The longest `[spaces] root`, in bytes.
 pub(super) const MAX_ROOT: usize = 1024;
 
-/// The most tools `orchestrator-answers` lists, and patterns `orchestrator-answers-deny` does.
+/// The most tools and kinds `orchestrator-answers` lists, and patterns `orchestrator-answers-deny` does.
 pub(super) const MAX_ANSWER_TOOLS: usize = 64;
 pub(super) const MAX_DENY_PATTERNS: usize = 64;
 /// The longest tool name, and pattern, in bytes.
@@ -51,6 +51,8 @@ pub struct Spaces {
     /// `orchestrator-answers`: the tools a space's orchestrator may allow its native workers'
     /// calls of (ADR 0186). None unless set, which lets it allow nothing.
     pub answers: Vec<String>,
+    /// The kinds of tools it lists beside them, as `kind:edit` (ADR 0341).
+    pub answer_kinds: Vec<Listed>,
     /// `orchestrator-answers-deny`: the Bash commands it never allows besides the defaults, as
     /// patterns, as written; the defaults are never taken away.
     pub answers_deny: Vec<String>,
@@ -72,12 +74,15 @@ impl Spaces {
 
     /// What a space's orchestrator may answer: nothing where a key was refused.
     pub fn answer_rules(&self) -> Rules {
-        let tools = if self.answers_refused {
-            &[][..]
+        let (tools, kinds) = if self.answers_refused {
+            (&[][..], &[][..])
         } else {
-            &self.answers[..]
+            (&self.answers[..], &self.answer_kinds[..])
         };
-        Rules::new(tools, &self.answers_deny).unwrap_or_default()
+        // Where the patterns make no rules, none is allowed, by its kind neither.
+        (Rules::new(tools, &self.answers_deny))
+            .map(|rules| rules.with_kinds(kinds))
+            .unwrap_or_default()
     }
 }
 
@@ -125,7 +130,10 @@ pub(super) fn spaces(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Spaces 
                 }
             },
             "orchestrator-answers" => match answer_tools(value, found) {
-                Some(tools) => spaces.answers = tools,
+                Some((tools, kinds)) => {
+                    spaces.answers = tools;
+                    spaces.answer_kinds = kinds;
+                }
                 None => spaces.answers_refused = true,
             },
             "orchestrator-answers-deny" => match deny_patterns(value, found) {
@@ -138,9 +146,12 @@ pub(super) fn spaces(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Spaces 
     spaces
 }
 
-/// `[spaces] orchestrator-answers`: tools' names, never an MCP tool's; `None`, said, for any
-/// other value.
-fn answer_tools(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<Vec<String>> {
+/// `[spaces] orchestrator-answers`: tools' names, never an MCP tool's, and kinds of tools; `None`,
+/// said, for any other value.
+fn answer_tools(
+    value: &Spanned<DeValue<'_>>,
+    found: &mut Found,
+) -> Option<(Vec<String>, Vec<Listed>)> {
     let label = "[spaces] orchestrator-answers";
     let names = strings(
         value,
@@ -150,7 +161,23 @@ fn answer_tools(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<Vec<S
         found,
     )?;
     let mut tools = Vec::with_capacity(names.len());
+    let mut kinds = Vec::new();
     for (name, at) in names {
+        if let Some(word) = name.strip_prefix(KIND_PREFIX) {
+            if let Some(kind) = Listed::parse(word) {
+                if !kinds.contains(&kind) {
+                    kinds.push(kind);
+                }
+                continue;
+            }
+            let words = Listed::ALL.map(|kind| format!("{KIND_PREFIX}{}", kind.word()));
+            let (words, not) = (words.join(", "), quoted(cut(&name)));
+            found.at(
+                at,
+                format_args!("{label} takes the kinds {words}, not {not}"),
+            );
+            return None;
+        }
         let plain = !name.is_empty()
             && name.len() <= MAX_TOOL_NAME
             && name
@@ -172,7 +199,7 @@ fn answer_tools(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<Vec<S
         );
         return None;
     }
-    Some(tools)
+    Some((tools, kinds))
 }
 
 /// `[spaces] orchestrator-answers-deny`: patterns of the `regex` crate; `None`, said, for any

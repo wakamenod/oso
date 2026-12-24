@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use super::paths::expand;
 use super::spaces::DEFAULT_ROOT;
 use super::tests::{Fixture, messages};
+use crate::sessions::native::stand_in::Listed;
 
 /// The start of an absolute path here.
 const ABSOLUTE: &str = if cfg!(windows) { "C:/" } else { "/" };
@@ -123,6 +124,29 @@ fn orchestrator_answers_are_off_unless_tools_are_listed() {
     assert_eq!(empty.settings.spaces.answer_rules().deny.len(), defaults);
 }
 
+/// A bare word is a tool's name, whatever kind it reads as.
+#[test]
+fn orchestrator_answers_takes_kinds_beside_names() {
+    let f = Fixture::new();
+    let loaded = f.parse(
+        "[spaces]\norchestrator-answers = [\"kind:edit\", \"Read\", \"edit\", \"kind:run\", \"kind:edit\"]\n",
+    );
+    assert_eq!(messages(&loaded), Vec::<String>::new());
+    let rules = loaded.settings.spaces.answer_rules();
+    assert_eq!(rules.tools, ["Read", "edit"]);
+    assert_eq!(rules.kinds, [Listed::Edit, Listed::Run]);
+    for listed in Listed::ALL {
+        let word = listed.word();
+        let written = format!("[spaces]\norchestrator-answers = [\"kind:{word}\"]\n");
+        let rules = f.parse(&written).settings.spaces.answer_rules();
+        assert_eq!(
+            (rules.tools.len(), rules.kinds),
+            (0, vec![listed]),
+            "{word}"
+        );
+    }
+}
+
 #[test]
 fn a_bad_orchestrator_answers_key_is_said_and_answers_stay_off() {
     let f = Fixture::new();
@@ -137,6 +161,26 @@ fn a_bad_orchestrator_answers_key_is_said_and_answers_stay_off() {
             "takes no MCP tool",
         ),
         ("orchestrator-answers = [\"Bash \"]", "of ASCII letters"),
+        (
+            "orchestrator-answers = [\"Read\", \"kind:foo\"]",
+            "takes the kinds kind:read, kind:search, kind:edit, kind:run, kind:fetch, not",
+        ),
+        ("orchestrator-answers = [\"kind:\"]", "takes the kinds"),
+        ("orchestrator-answers = [\"kind:Edit\"]", "takes the kinds"),
+        ("orchestrator-answers = [\"kind:edit \"]", "takes the kinds"),
+        (
+            "orchestrator-answers = [\"kind:channel\"]",
+            "takes the kinds",
+        ),
+        ("orchestrator-answers = [\"kind:other\"]", "takes the kinds"),
+        ("orchestrator-answers = [\"kind:plan\"]", "takes the kinds"),
+        (
+            "orchestrator-answers = [\"kind:question\"]",
+            "takes the kinds",
+        ),
+        ("orchestrator-answers = [\"kind:agent\"]", "takes the kinds"),
+        ("orchestrator-answers = [\"kind:todo\"]", "takes the kinds"),
+        ("orchestrator-answers = [\"Kind:edit\"]", "of ASCII letters"),
         ("orchestrator-answers-deny = ['(']", "cannot read"),
         ("orchestrator-answers-deny = ['']", "takes patterns of 1 to"),
         (
@@ -146,7 +190,7 @@ fn a_bad_orchestrator_answers_key_is_said_and_answers_stay_off() {
     ] {
         // A bad deny list turns off the tools listed beside it.
         let tools = match written.starts_with("orchestrator-answers-deny") {
-            true => "orchestrator-answers = [\"Read\"]\n",
+            true => "orchestrator-answers = [\"Read\", \"kind:edit\"]\n",
             false => "",
         };
         let loaded = f.parse(&format!("[spaces]\n{tools}{written}\n"));
@@ -155,7 +199,9 @@ fn a_bad_orchestrator_answers_key_is_said_and_answers_stay_off() {
         assert!(messages[0].contains(said), "{}", messages[0]);
         let spaces = &loaded.settings.spaces;
         assert!(spaces.answers_refused, "{written}");
-        assert!(spaces.answer_rules().tools.is_empty(), "{written}");
+        let rules = spaces.answer_rules();
+        assert!(rules.tools.is_empty(), "{written}");
+        assert!(rules.kinds.is_empty(), "{written}");
     }
     let long = format!(
         "[spaces]\norchestrator-answers = [{}]\n",

@@ -12,10 +12,11 @@ use super::super::permissions::Asking;
 use crate::channel::protocol::permission::Call;
 use crate::sessions::driver::Driver;
 use crate::sessions::driver::claude::wire::transcript::{Said, said, written};
-use crate::sessions::driver::claude::wire::{card, parse};
+use crate::sessions::driver::claude::wire::{card, parse, request, tools};
 pub(super) use crate::sessions::driver::event::Event;
 pub(super) use crate::sessions::driver::event::MAX_TEXT;
-use crate::sessions::driver::event::ask::Request;
+use crate::sessions::driver::event::ask::{Acts, Request};
+use crate::sessions::driver::event::call::{Kind, ToolInput};
 use crate::sessions::native::past::Index;
 use crate::sessions::native::rows::Rows;
 use crate::sessions::stream::{Requested, asked};
@@ -64,6 +65,8 @@ pub(super) fn cancelled(asking: &Asking) -> Option<&str> {
 pub(super) struct Ask<'a> {
     pub(super) request_id: &'a str,
     pub(super) call: &'a Call,
+    /// What the call works on, as the request says it.
+    pub(super) sent: Option<&'a ToolInput>,
     /// Its input whole.
     pub(super) input: &'a Value,
     pub(super) person_only: bool,
@@ -75,10 +78,18 @@ pub(super) fn ask(requested: &Requested) -> Ask<'_> {
     Ask {
         request_id: &asked.request_id,
         call: &asked.call,
+        sent: asked.acts.as_deref().map(|acts| &acts.input),
         input: &asked.input,
         person_only: asked.person_only,
         unaskable: asked.unaskable(),
     }
+}
+
+/// What `call`'s tool does, and what it acts on, as the driver reads them.
+pub(super) fn acts(call: &Call) -> (Kind, Option<Acts>) {
+    let tool = &call.tool_name;
+    let acts = (call.input.as_ref()).map(|input| request::acts(tool, input));
+    (tools::kind(tool), acts)
 }
 
 /// The files call `id` of `rows` sends the person, if it sends any.

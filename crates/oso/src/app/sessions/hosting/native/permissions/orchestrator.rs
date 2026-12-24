@@ -12,10 +12,10 @@ use serde_json::Value;
 
 use super::card;
 use crate::app::App;
-use crate::sessions::driver::claude::wire::tools::decode;
+use crate::sessions::driver::event::ask::Acts;
 use crate::sessions::driver::event::call::Kind;
 use crate::sessions::native::asks::{Answerer, Ask, RequestId};
-use crate::sessions::native::stand_in::{self, Held};
+use crate::sessions::native::stand_in::{self, Held, Judged};
 use crate::sessions::tools::answer::{self, Verdict};
 use crate::sessions::worker::SessionKey;
 
@@ -48,8 +48,7 @@ impl App {
         let rules = self.configuration.stand_in();
         Some(stand_in::listing(
             ask.id,
-            &ask.call,
-            held(ask),
+            judged(ask),
             shown_s,
             directory,
             rules,
@@ -64,17 +63,14 @@ impl App {
         directory: &std::path::Path,
     ) -> Option<RequestShown> {
         let ask = self.hosting.natives.permissions.asks.shown(key)?;
-        let held = held(ask);
         let rules = self.configuration.stand_in();
-        let tool = ask.call.tool_name.as_str();
-        let verdict = stand_in::eligible(tool, ask.call.input.as_ref(), held, directory, rules);
+        let verdict = stand_in::eligible(judged(ask), directory, rules);
         // What the listing withholds, the reply does too, and more.
-        let summary =
-            stand_in::shows_summary(verdict).then(|| summary(tool, ask.call.input.as_ref()));
+        let summary = stand_in::shows_summary(verdict).then(|| summary(ask.acts.as_deref()));
         Some(RequestShown {
             id: ask.id,
-            tool: tool.to_owned(),
-            held,
+            tool: ask.call.tool_name.clone(),
+            held: held(ask),
             verdict,
             summary,
         })
@@ -127,6 +123,16 @@ impl App {
     }
 }
 
+/// `ask` as the rules judge it.
+fn judged(ask: &Ask) -> Judged<'_> {
+    Judged {
+        call: &ask.call,
+        kind: ask.kind,
+        acts: ask.acts.as_deref(),
+        held: held(ask),
+    }
+}
+
 /// Whose `ask` is whatever the rules say: questions and plans are the person's, judged by their
 /// tool's kind and not by the form they show in (ADR 0186, "What stays with the person"), and so is a
 /// call Claude Code marks as needing the person (ADR 0195, Q5 (a)). The rules judge the tool's name
@@ -144,12 +150,11 @@ fn the_persons(ask: &Ask) -> bool {
     held(ask) != Held::Rules
 }
 
-/// What a call of `tool` with `value` works on, as its row says it, on one line and cut: its
-/// path and its command or pattern.
-fn summary(tool: &str, value: Option<&Value>) -> String {
-    let read = decode(tool, value);
-    let parts: Vec<String> = [read.path, read.text]
-        .into_iter()
+/// What a call that acts on `acts` works on, as its row says it, on one line and cut: its path and
+/// its command or pattern.
+fn summary(acts: Option<&Acts>) -> String {
+    let parts: Vec<String> = (acts.into_iter())
+        .flat_map(|acts| [&acts.input.path, &acts.input.text])
         .flatten()
         .map(|part| crate::git::printable(&part.replace(['\n', '\r'], " "), 200))
         .collect();
@@ -181,6 +186,7 @@ mod tests {
                 tool_use_id: "t1".into(),
                 input: None,
             },
+            acts: None,
             input: json!({}),
             kind: kind(tool),
             plan: None,

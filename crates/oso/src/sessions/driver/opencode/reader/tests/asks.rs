@@ -72,6 +72,7 @@ fn a_command_is_told_only_of_opencodes_own_shell() {
     let call = json!({ "toolCallId": "c", "name": "else", "kind": "execute",
         "rawInput": { "command": "ls" } });
     let asked = asked(&give(&mut reader, &asks(&json!(1), &call)));
+    assert_eq!(asked.acts, None, "only the person allows it");
     let About::Call { kind, parts } = asked.about else {
         panic!("{asked:?}");
     };

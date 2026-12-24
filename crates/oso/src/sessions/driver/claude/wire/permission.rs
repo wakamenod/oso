@@ -18,7 +18,7 @@
 
 use serde_json::{Map, Value};
 
-use super::request::about;
+use super::request::{about, acts};
 use crate::channel::protocol::permission;
 use crate::sessions::driver::event::ask::{Asked, Reply, Request, With};
 
@@ -66,6 +66,7 @@ pub fn request(mut object: Map<String, Value>) -> Option<Request> {
     Some(Request::Asked(Asked {
         request_id,
         about: about(&call.tool_name, call.input.as_ref()),
+        acts: (call.input.as_ref()).map(|input| Box::new(acts(&call.tool_name, input))),
         call,
         input,
         person_only: !matches!(

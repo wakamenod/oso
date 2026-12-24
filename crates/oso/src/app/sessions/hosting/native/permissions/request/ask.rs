@@ -205,6 +205,7 @@ mod tests {
                     tool_use_id: id.to_owned(),
                     input: None,
                 },
+                acts: None,
                 input: serde_json::json!({}),
                 kind: Kind::Run,
                 plan: None,

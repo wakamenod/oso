@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 use super::{MAX_REQUEST_ID, answer, cancel, refused, request, told};
 use crate::channel::protocol::mode::PermissionMode;
 use crate::channel::protocol::permission::{self, Call, MAX_INPUT, MAX_MESSAGE, MAX_PLAN};
-use crate::sessions::driver::claude::wire::request::about;
+use crate::sessions::driver::claude::wire::request::{about, acts};
 use crate::sessions::driver::claude::wire::{self, MAX_NAME};
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::ask::{Asked, Reply, Request, With};
@@ -67,6 +67,7 @@ fn a_can_use_tool_reads_its_call_and_nothing_of_the_clis_words() {
                 input: Some(bash()["input"].clone()),
             },
             about: about("Bash", Some(&bash()["input"])),
+            acts: Some(Box::new(acts("Bash", &bash()["input"]))),
             input: bash()["input"].clone(),
             person_only: false,
             classifier: false,
@@ -80,6 +81,7 @@ fn a_large_input_is_kept_whole_and_not_shown() {
     body["input"]["command"] = json!("x".repeat(MAX_INPUT));
     let large = asked(body.clone());
     assert_eq!(large.call.input, None);
+    assert_eq!(large.acts, None, "nothing of it is judged");
     assert_eq!(large.input, body["input"]);
     // Up to the bound, it is shown.
     let mut body = bash();

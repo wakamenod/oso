@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use super::{Held, MAX_LISTED, PersonOnly, Rules, eligible, listed};
+use super::{Held, Judged, MAX_LISTED, PersonOnly, Rules, listed};
 use crate::channel::protocol::permission::Call;
+use crate::sessions::driver::claude::wire::{request::acts, tools::kind};
 use crate::sessions::native::asks::RequestId;
 
 /// The worker's directory: a worktree under its repository's `.claude`, as oso makes them.
@@ -40,6 +41,29 @@ pub(super) fn all() -> Rules {
         "NotebookEdit",
         "Bash",
     ])
+}
+
+/// Whether the request of `tool` with `input`, as Claude's driver reads it, is answerable.
+pub(super) fn eligible(
+    tool: &str,
+    input: Option<&Value>,
+    held: Held,
+    directory: &Path,
+    rules: &Rules,
+) -> Result<(), PersonOnly> {
+    let call = Call {
+        tool_name: tool.to_owned(),
+        tool_use_id: "t1".to_owned(),
+        input: input.cloned(),
+    };
+    let acts = input.map(|input| acts(tool, input));
+    let request = Judged {
+        call: &call,
+        kind: kind(tool),
+        acts: acts.as_ref(),
+        held,
+    };
+    super::eligible(request, directory, rules)
 }
 
 pub(super) fn judge(tool: &str, input: &Value) -> Result<(), PersonOnly> {
@@ -112,7 +136,9 @@ fn every_reason_stays_the_persons() {
     let says: Vec<&str> = [
         PersonOnly::Off,
         PersonOnly::Tool,
+        PersonOnly::Unsaid,
         PersonOnly::Card,
+        PersonOnly::Marked,
         PersonOnly::NotShown,
         PersonOnly::Secret,
         PersonOnly::Outside,
@@ -338,7 +364,14 @@ pub(super) fn listing(tool: &str, input: Option<&Value>, held: Held, rules: &Rul
         tool_use_id: "t1".to_owned(),
         input,
     };
-    super::listing(RequestId::default(), &call, held, 12, directory, rules)
+    let acts = call.input.as_ref().map(|input| acts(tool, input));
+    let request = Judged {
+        call: &call,
+        kind: kind(tool),
+        acts: acts.as_ref(),
+        held,
+    };
+    super::listing(RequestId::default(), request, 12, directory, rules)
 }
 
 #[test]
@@ -496,6 +529,7 @@ fn a_reply_summarizes_only_what_the_listing_could_show() {
     for shown in [
         PersonOnly::Off,
         PersonOnly::Tool,
+        PersonOnly::Unsaid,
         PersonOnly::Outside,
         PersonOnly::Denied,
     ] {

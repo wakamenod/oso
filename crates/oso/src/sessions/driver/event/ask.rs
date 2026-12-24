@@ -6,13 +6,13 @@
 //! - All of it but the ids is the agent's text, untrusted.
 //! - [`Asked`] keeps the call's input as its backend wrote it, as an allow gives it back whole. It is
 //!   the one JSON among the events. What is common hands it back with the person's answer, shows or
-//!   lists it, and decides nothing by what it holds, but in two checks: `native::stand_in`
-//!   judges by its fields what a space's orchestrator may allow (ADR 0186), and the app compares it
-//!   with the call its session's stream shows.
+//!   lists it, and knows none of its fields: what decides reads [`Acts`], as the driver read it, and
+//!   only `native::stand_in` looks in the JSON too, for a secret in any string, whatever its field
+//!   (ADR 0186).
 
 use serde_json::Value;
 
-use super::call::Kind;
+use super::call::{Kind, ToolInput};
 use crate::channel::protocol::mode::PermissionMode;
 use crate::channel::protocol::permission::Call;
 
@@ -93,6 +93,8 @@ pub struct Asked {
     pub call: Call,
     /// What it asks, read from that input.
     pub about: About,
+    /// What it acts on, read from that input; none where the call has none.
+    pub acts: Option<Box<Acts>>,
     /// The input whole, which an `allow` gives back.
     pub input: Value,
     /// Only the person answers it, never a stand-in.
@@ -108,6 +110,28 @@ impl Asked {
     pub fn unaskable(&self) -> bool {
         self.person_only && !self.classifier && matches!(self.about, About::Call { .. })
     }
+}
+
+/// What a call acts on, by which it is judged and told from another (ADR 0186): the driver reads it
+/// from the input, and judges nothing.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Acts {
+    /// The whole command a shell runs, for a tool that runs one.
+    pub command: Option<String>,
+    /// Every place the input names, whole.
+    pub places: Vec<Place>,
+    /// What the call works on, read as the stream's own calls are.
+    pub input: ToolInput,
+}
+
+/// A field that names where a call acts; `None` for one that cannot be read, or that a search leaves
+/// out, as it then acts in the session's directory at the time.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// A file or a directory.
+    Path(Option<String>),
+    /// A search's pattern of names, which is relative to its path.
+    Names(Option<String>),
 }
 
 /// What a request asks the person.

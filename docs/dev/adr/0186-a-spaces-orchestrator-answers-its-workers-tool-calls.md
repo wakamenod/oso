@@ -5,7 +5,7 @@
   answer's route, `requires_user_interaction`, 2026-11-29), 0182 (questions in the conversation,
   judged by their tool, R2b, 2026-11-29) and 0327 (the words on a denied call's row, 2026-12-20);
   amended by 0341 (the rules may name kinds of tools too, and a tool's name goes on meaning that
-  one tool, 2026-12-23, not built yet)
+  one tool, 2026-12-23)
 - Date: 2026-11-27
 
 ## Context
@@ -42,6 +42,9 @@ orchestrator-answers-deny = ['\bmake\s+deploy\b']   # adds to the defaults
 - **`orchestrator-answers`:** the tools' names the orchestrator may allow. Empty, the default,
   means it allows nothing. ASCII letters, digits, `_` and `-`, at most 64 names; an `mcp__`
   name is refused. Each look at the file applies it, so the next call takes a change.
+  *As amended by [ADR 0341](0341-agent-drivers-per-session.md):* it takes kinds of tools too,
+  `kind:read`, `kind:search`, `kind:edit`, `kind:run` and `kind:fetch`; any other `kind:` word is a bad
+  value. A name goes on meaning that one tool.
 - **`orchestrator-answers-deny`:** the Bash commands it never allows, as patterns of the `regex`
   crate, at most 64 of at most 1024 bytes, which add to the defaults: the defaults always
   apply and cannot be taken away, so an empty list denies what they deny. Every pattern, the person's too, ignores case, as the disk on macOS and Windows finds
@@ -76,7 +79,8 @@ Each request is judged in this order, and the first reason that holds stays the 
    (`$()`, backquotes, `{,}`, a `$` before quotes) dropped, split at blanks and operators; and
    with backslashes read as a Windows path's; each token also with its wildcards dropped.
 4. **Off:** no tool is listed.
-5. **A tool** not listed, and every `mcp__` tool.
+5. **A tool** not listed, by its name or its kind, and every `mcp__` tool. *As amended by ADR 0341:* so
+   is a call whose kind alone is listed, if it names no path to read, search or edit.
 6. **Outside:** a path field is not an absolute path lexically under the worker's directory, as
    Claude Code takes a relative path, and a search with no `path`, from its shell's directory,
    which a `cd` changes; any `..`, `~` or empty path is outside, and so is a search's pattern of

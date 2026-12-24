@@ -714,7 +714,10 @@ A directory inside a project, or a space's own directory, gives none.
 
 A space's orchestrator can be let answer some of its native workers' permission requests for
 you. In `config.toml`, `[spaces] orchestrator-answers = ["Read", "Grep", "Glob", "Edit", "Write"]`
-lists the tools it may allow; none are listed unless you set it. It sees each worker's request
+lists the tools it may allow; none are listed unless you set it. A name allows that one tool:
+`Edit` does not allow `Write`. To allow every tool of a kind, list the kind: `kind:read`,
+`kind:search`, `kind:edit` (`Edit`, `MultiEdit`, `Write` and `NotebookEdit`), `kind:run` (`Bash`) or
+`kind:fetch` (`WebFetch` and `WebSearch`). It sees each worker's request
 with its input, and whether it may answer it: never questions, plans, MCP tools, a file whose
 name may hold secrets, a path outside the worker's directory or in its `.git`, `.claude` or
 `.mcp.json`, nor a command that matches the built-in deny patterns (pushes, merges, `curl`,
@@ -722,7 +725,7 @@ name may hold secrets, a path outside the worker's directory or in its `.git`, `
 yours in `orchestrator-answers-deny` (patterns, case ignored, that add to the built-in ones,
 which you cannot take away). A file's path must be absolute, and a search must name its
 `path`. These checks read names and commands as written, so they are a help, not a wall:
-list `Bash` only if you trust the orchestrator's judgment with any command. A bad value of
+list `Bash` or `kind:run` only if you trust the orchestrator's judgment with any command. A bad value of
 either key is said in `*Messages*`, and the orchestrator answers nothing until you fix it.
 
 It answers with `session_answer`, once per request, and you see each answer: the call's row in
