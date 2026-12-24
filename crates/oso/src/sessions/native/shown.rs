@@ -17,6 +17,8 @@
 //! - What Claude writes cannot pass for a row of oso's: a line that starts with a character
 //!   that could be a row's mark ([`signs`]) is drawn as written, or in a fence behind a bar; and
 //!   no [`Style`] has a highlight oso's own quiet, alert, prompt and diff rows have.
+//! - A plan is drawn with every word of it ([`walk_every`], ADR 0353): each link's target and a fence's
+//!   language too, and each mark that its hiding would leave no trace of, as a heading's `#`s.
 //! - A line that has not ended is drawn as written, as is a table more lines of may come.
 //!   Drawing a reply from any [`LineStart`] gives the same lines as drawing it whole, if from
 //!   where [`again`] says once its text grew.
@@ -25,12 +27,16 @@
 //!   [`place::MAX_TABLES`] tables or what [`table::Budget`] gives them, text is drawn as written, so that a crafted reply draws little more than it holds.
 
 mod blocks;
+mod every;
 mod inline;
 mod place;
 mod signs;
 mod table;
 
-use blocks::{heading, html, is_rule, item};
+use std::ops::Range;
+
+use blocks::{closes, heading, hidden_info, html, is_rule, item, opens};
+pub use every::{Of, walk_every};
 pub use inline::link_target;
 use place::{Fence, Open, State};
 pub use place::{LineStart, again};
@@ -55,8 +61,6 @@ const MAX_RULES: u8 = 64;
 const MAX_QUOTES: usize = 8;
 /// What blank lines and a line's ends are made of: no other space is dropped.
 const BLANK: [char; 2] = [' ', '\t'];
-/// The longest info string hidden with its fence.
-const MAX_INFO: usize = 16;
 
 /// What a stretch of a reply is, by the marks hidden around it or drawn for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,12 +110,15 @@ pub fn walk(
     width: usize,
     mut line: impl FnMut(&[Piece<'_>], Option<usize>),
 ) -> LineStart {
-    read(text, at, streams, width, usize::MAX, Some(&mut line))
+    let mut line = |pieces: &[Piece<'_>], of: Of| line(pieces, of.table);
+    let out = Line::default();
+    read(text, at, (streams, width), usize::MAX, out, Some(&mut line))
 }
 
 /// The mark [`walk`] returns, with nothing drawn.
 pub fn mark(text: &str, at: LineStart, streams: bool, width: usize) -> LineStart {
-    read(text, at, streams, width, usize::MAX, None)
+    let out = Line::default();
+    read(text, at, (streams, width), usize::MAX, out, None)
 }
 
 /// [`walk`] from the start, as far as tables are drawn.
@@ -122,24 +129,25 @@ pub fn walk_tables(
     width: usize,
     mut line: impl FnMut(&[Piece<'_>], Option<usize>),
 ) -> LineStart {
-    read(text, at, streams, width, MAX_TEXT, Some(&mut line))
+    let mut line = |pieces: &[Piece<'_>], of: Of| line(pieces, of.table);
+    let out = Line::default();
+    read(text, at, (streams, width), MAX_TEXT, out, Some(&mut line))
 }
 
 /// Takes each line drawn.
-type Give<'g> = Option<&'g mut dyn FnMut(&[Piece<'_>], Option<usize>)>;
+type Give<'g> = Option<&'g mut dyn FnMut(&[Piece<'_>], Of)>;
 
-/// [`walk`] up to the line that starts at byte `end` or past it.
-fn read(
-    text: &str,
+/// [`walk`] up to the line that starts at byte `end` or past it, each line read into `out`.
+fn read<'a>(
+    text: &'a str,
     at: LineStart,
-    streams: bool,
-    width: usize,
+    (streams, width): (bool, usize),
     end: usize,
+    mut out: Line<'a>,
     mut line: Give<'_>,
 ) -> LineStart {
     let mut mark = at;
     mark.from = text.floor_char_boundary(mark.from.min(text.len()));
-    let mut out = Line::default();
     while mark.from < end
         && let Some(whole) = text[mark.from..].split_inclusive('\n').next()
     {
@@ -173,7 +181,11 @@ fn read(
         }
         let mut state = mark.state;
         let draws = out.read(shown, mark.from, &mut state, goes_on);
-        let lines = draws.give(&out.pieces, None, &mut line);
+        let lines = draws.give(
+            &out.pieces,
+            (None, mark.from..mark.from + whole.len()),
+            &mut line,
+        );
         if goes_on {
             return mark;
         }
@@ -207,14 +219,20 @@ struct Draws {
 }
 
 impl Draws {
-    /// Gives `line` what it draws, `pieces` in `table` if any; returns how many lines.
-    fn give(self, pieces: &[Piece<'_>], table: Option<usize>, line: &mut Give<'_>) -> usize {
+    /// Gives `line` what it draws, `pieces` in `table` if any, for `bytes` of the text; returns how many
+    /// lines.
+    fn give(
+        self,
+        pieces: &[Piece<'_>],
+        (table, bytes): (Option<usize>, Range<usize>),
+        line: &mut Give<'_>,
+    ) -> usize {
         if let Some(line) = line {
             if self.gap {
-                line(&[], None);
+                line(&[], Of::default());
             }
             if self.line {
-                line(pieces, table);
+                line(pieces, Of { table, bytes });
             }
         }
         usize::from(self.gap) + usize::from(self.line)
@@ -226,6 +244,8 @@ impl Draws {
 struct Line<'a> {
     pieces: Vec<Piece<'a>>,
     inline: inline::Marks<'a>,
+    /// Every word of the text is drawn ([`walk_every`]).
+    every: bool,
 }
 
 impl<'a> Line<'a> {
@@ -270,11 +290,12 @@ impl<'a> Line<'a> {
             ..
         } = mark;
         let written = &text[from..whole.end];
-        let boxed = table::lay(written, whole, width, &mut state.budget);
+        let boxed = table::lay(written, whole, width, &mut state.budget, self.every);
         for whole in written.split_inclusive('\n') {
             let mut draws = self.read(trimmed(whole), from, &mut state, false);
             draws.line &= boxed.is_none();
-            lines += draws.give(&self.pieces, Some(mark.from), line);
+            let bytes = from..from + whole.len();
+            lines += draws.give(&self.pieces, (Some(mark.from), bytes), line);
             from += whole.len();
         }
         if let Some(boxed) = boxed {
@@ -290,7 +311,8 @@ impl<'a> Line<'a> {
                         code: None,
                         name: false,
                     }));
-                    line(&pieces, Some(mark.from));
+                    let (table, bytes) = (Some(mark.from), mark.from..from);
+                    line(&pieces, Of { table, bytes });
                 });
             }
         }
@@ -333,10 +355,15 @@ impl<'a> Line<'a> {
                 ..fence
             });
             if hidden {
-                // An empty line in its place, where none is.
+                // An empty line in its place, where none is, and in a plan the language it names.
+                let named = self.every && !info.is_empty();
+                if named {
+                    let start = line.rfind(info).unwrap_or(0);
+                    self.put(info, Some(from + start), Some(Style::Mark), None);
+                }
                 return Draws {
                     gap: gap || state.text,
-                    line: false,
+                    line: named,
                 };
             }
             self.raw(line, from);
@@ -431,6 +458,11 @@ impl<'a> Line<'a> {
         }
         let quoted = at > indent;
         if let Some(level) = heading(&line[at..]) {
+            if self.every {
+                // Its level, which no face tells.
+                let mark = &line[at..at + level];
+                self.put(mark, Some(from + at), Some(Style::Mark), None);
+            }
             self.inline
                 .read(line, at + level, Some(Style::Heading), true);
             return self.inline_pieces(line, from);
@@ -532,41 +564,6 @@ fn is_blank(text: &str) -> bool {
 /// Whether `spaces`, a line's indent, makes it indented code outside a list.
 fn deep(spaces: &str) -> bool {
     spaces.contains('\t') || spaces.len() >= 4
-}
-
-/// The fence `body`, a line past its indent, opens, and its info string.
-fn opens(body: &str, indent: usize) -> Option<(Fence, &str)> {
-    let mark = body.chars().next().filter(|c| matches!(c, '`' | '~'))?;
-    let info = body.trim_start_matches(mark);
-    let len = body.len() - info.len();
-    // Three backticks on one line with their end are inline code.
-    if len < 3 || (mark == '`' && info.contains('`')) {
-        return None;
-    }
-    let fence = Fence {
-        tilde: mark == '~',
-        len,
-        indent,
-        drawn: false,
-        quoted: false,
-        start: 0,
-    };
-    Some((fence, info.trim_matches(BLANK)))
-}
-
-/// Whether `line` ends `fence`.
-fn closes(line: &str, fence: Fence) -> bool {
-    let body = line.trim_start_matches(' ');
-    let indent = line.len() - body.len();
-    let rest = body.trim_start_matches(if fence.tilde { '~' } else { '`' });
-    body.len() - rest.len() >= fence.len && is_blank(rest) && indent <= fence.indent + 3
-}
-
-/// Whether a fence's info string goes with its line: none, or one short word, a language.
-fn hidden_info(info: &str) -> bool {
-    info.len() <= MAX_INFO
-        && (info.bytes())
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'#' | b'-' | b'_'))
 }
 
 #[cfg(test)]
