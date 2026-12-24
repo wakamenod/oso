@@ -545,7 +545,7 @@ fn text<'a>(
                 .is_some_and(|natives| natives.shows_block(window.buffer())),
         flash,
         // None while font-lock is off, and in a buffer that may hold secrets (ADR 0111).
-        highlights: buffer.highlights(),
+        highlights: cells.pane.faces(buffer),
         styled: super::transcript::styled(buffer),
         bold: false,
         marks: TextMarks {

@@ -89,7 +89,7 @@ impl Page<'_> {
             tags: &tags,
             right: &[],
             place: 0,
-            right_face: quiet,
+            looked_up: "",
             rolled: &[],
             lit: false,
         });

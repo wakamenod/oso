@@ -222,7 +222,7 @@ pub enum Face {
     /// A tool's name on a native session's row, in the text's colour (ADR 0354).
     SessionTool,
     /// What is looked up and not read in a native session: what came of a call, a finished turn's line, and
-    /// what its composer says under its text (ADR 0354).
+    /// what its composer says under its text; and in `*Spaces*` an age and a plain count (ADR 0354).
     SessionFaint,
     /// Inline code in a reply, on the text's background.
     SessionCode,

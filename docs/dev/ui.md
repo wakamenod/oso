@@ -2621,8 +2621,8 @@ a switch made with its command stands until that setting changes in the file
     `N other worktrees`, but for one with a pull request or that may be another space's.
   - Each session takes one line: its state's mark (⚠ needs input, ✗ failed, ▶ working, ◆ ready for
     review, ● done, ○ idle, ■ stopped), its name, cut in the middle when long so that its end
-    shows, what else it says, dim, and at the right edge its age: the time since it last changed
-    state, `now` under a minute, after a word for a state its mark may not tell. A native session
+    shows, what else it says, dim, and at the right edge its age, faint but on the row at point
+    (ADR 0354, step 6): the time since it last changed state, `now` under a minute, after a word for a state its mark may not tell. A native session
     at work keeps 10 cells before its age for what it does, `Edit`, `Read ×3` or `thinking`, one of
     oso's own words for a second at least (ADR 0306, "At the right edge, as amended"). One that needs
     input takes a second line, what it waits for and its recap, and a stopped native one whose last
@@ -2630,7 +2630,7 @@ a switch made with its command stands until that setting changes in the file
   - The space in front shows all it holds; another is one row, or, while a
     session in it needs input or failed, shows those sessions alone. A heading says at its right
     each state it hides, its mark and count, the most urgent first, or, with none busy, how many it
-    hides. `TAB`'s folds win until `S-TAB`, and nothing opens or folds by
+    hides, faint as an age is. `TAB`'s folds win until `S-TAB`, and nothing opens or folds by
     itself while the pane has the keys.
   - A mark is amber for needs input, red for failed and green for working, and on a session's
     row purple for to review and blue for done; an idle or stopped mark, and to review and done

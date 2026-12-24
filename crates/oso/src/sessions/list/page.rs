@@ -17,6 +17,7 @@ use std::time::Instant;
 use oso_core::syntax::Highlight;
 
 use super::marks::{LIT_CELLS, lit_bytes, lit_cells, loud, rolled};
+use super::push::edge_faces;
 use super::{
     Entry, Fold, Group, Key, LEAD, Line, List, Rendered, SPINNER, age, cells, cut, cut_middle,
     mark, rank, unmarked,
@@ -102,7 +103,7 @@ impl<'a> Tag<'a> {
 /// A heading's right edge.
 pub(super) enum Edge {
     Nothing,
-    /// Words, quiet.
+    /// How many it hides, faint.
     Says(String),
     /// Each busy state of what it hides, the most urgent first, and the beat the first blinks on,
     /// if it does.
@@ -165,8 +166,10 @@ pub(super) struct Row<'a> {
     /// The cells the first of `right` is given, if it takes fewer: what it says may change, and
     /// moves nothing to its left (ADR 0306).
     pub(super) place: usize,
-    pub(super) right_face: Option<Highlight>,
-    /// The states its right edge says, if it says any, in place of `right_face`.
+    /// What its right edge ends with that is only looked up, an age or a count: faint, where the
+    /// rest of it is quiet (ADR 0354).
+    pub(super) looked_up: &'a str,
+    /// The states its right edge says, if it says any, in place of `right`'s faces.
     pub(super) rolled: &'a [Rolled],
     /// The blink's lit beat: the mark of its right edge, if that has one, else its own, is drawn
     /// inverse.
@@ -281,7 +284,7 @@ impl<'l> Page<'l> {
         };
         let (right, rolled, blink) = match heading.edge {
             Edge::Nothing => (Vec::new(), Vec::new(), None),
-            Edge::Says(words) => (vec![words], Vec::new(), None),
+            Edge::Says(count) => (vec![count], Vec::new(), None),
             Edge::Rolls(rolled, blink) => (rolls(&rolled), rolled, blink),
         };
         if blink.is_some() {
@@ -300,7 +303,7 @@ impl<'l> Page<'l> {
             tags: heading.tags,
             right: &right,
             place: 0,
-            right_face: Some(QUIET),
+            looked_up: right.first().map_or("", String::as_str),
             rolled: &rolled,
             lit: blink == Some(true),
         });
@@ -397,7 +400,7 @@ impl<'l> Page<'l> {
             tags: &tags,
             right: &right,
             place,
-            right_face: Some(QUIET),
+            looked_up: right.last().map_or("", String::as_str),
             rolled: &[],
             lit: blink == Some(true),
         });
@@ -513,7 +516,7 @@ impl<'l> Page<'l> {
         let start = text.len();
         text.push_str(right);
         if row.rolled.is_empty() {
-            spans.extend((row.right_face).map(|face| (start..text.len(), face)));
+            spans.extend(edge_faces(start..text.len(), right, row.looked_up));
             let none = own.end..own.end;
             return (self.out).push_marked(&text, row.line.clone(), &spans, &[own, none]);
         }
