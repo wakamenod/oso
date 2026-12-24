@@ -332,6 +332,7 @@ impl App {
         self.browser_install_due();
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.update_mark_due();
+        self.start_mark_due();
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.page_shots_due();
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -401,6 +402,7 @@ impl App {
             Event::Ime(ime) => self.persons_ime_event(ime),
             _ => false,
         };
+        let frame = matches!(event, Event::RedrawRequested);
         match event {
             // ---- Close window ----
             Event::CloseRequested => self.close_requested(event_loop),
@@ -466,6 +468,10 @@ impl App {
             self.note_browser_input();
         }
         self.after_event(event_loop);
+        // The loop waits right after a frame, whose marks may have set when they move next.
+        if frame {
+            self.set_wake(event_loop);
+        }
         self.note_logging();
     }
 }
@@ -516,6 +522,7 @@ impl App {
             self.restart_wait_deadline(),
             self.held_starts_deadline(),
             self.wakes_deadline(),
+            self.start_mark_deadline(),
             self.hosting.natives.restart_resumes_deadline(),
             self.dictation_watch_deadline(),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]

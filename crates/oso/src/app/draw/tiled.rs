@@ -57,6 +57,8 @@ pub(in crate::app) use modeline::{statuses_into, tiled_status};
 pub(super) use behind::Behind;
 use composer::{layers_of, panel_pane};
 pub(super) use header::done::{may_show as header_may_say_done, says_done};
+pub(in crate::app) use header::server::Start;
+pub(super) use header::server::light as light_start;
 pub(in crate::app) use header::update::UpdateShown;
 use header::{HeaderKeys, PageShown, StatusRow};
 pub(super) use ids::{Part, pane_id};

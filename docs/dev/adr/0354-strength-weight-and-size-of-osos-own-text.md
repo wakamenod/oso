@@ -1,6 +1,7 @@
 # 0354. The strength, weight and size of oso's own text
 
-- Status: Accepted (the author, 2026-12-24, from drawings, through the orchestrator)
+- Status: Accepted (the author, 2026-12-24, from drawings, through the orchestrator); "A language server that starts, as
+  amended" (2026-12-24)
 - Date: 2026-12-24
 
 ## Context
@@ -90,6 +91,23 @@ The pink also says that a row is oso's, as no reply can be in it. Without it, th
 the marks in the first two columns, which no reply can write, the badge on its chip, and the class `SessionTool`,
 which no parser gives. The theme test that keeps a tool's name 0.05 from every colour of a reply goes. Its pull
 request says this, and the author approves it.
+
+## A language server that starts, as amended
+
+Amended on 2026-12-24 (the author, from four moving designs, through the orchestrator). Only a dimmer `lsp` told a server
+that starts from one that runs. As the header's state is quiet now, the two are too near.
+
+- **In the selected window's header,** `lsp` is faint while its server starts, and `l`, `s` and `p` light up in turn, in
+  the text's colour. Its width is that of a server that runs, so nothing is pushed out of a narrow row.
+- **Pace:** a letter is lit for 375 ms, three of the spinner's frames (ADR 0131). A start of less than 250 ms lights none.
+  After 10 s a letter is lit for a second, as a start may take minutes with its retries.
+- **It stops,** with no timer left, once the server runs or has failed, while oso's window is out of sight, and while no
+  header says that a server starts: a prompt is open, or a narrow row dropped it. At most one header says it.
+- **Without motion,** under `[sessions] spinner = false`, `lsp` stays faint.
+- **An agent** reads `lsp starting` in the modeline's text (ADR 0294), as it cannot see the look.
+
+Turned down: `lsp…`, which takes a cell more; a fainter `lsp` alone; the spinner's arc before `lsp`; `lsp` fading in and
+out; and a light along the hairline, which needs 30 frames a second.
 
 ## Pull requests
 

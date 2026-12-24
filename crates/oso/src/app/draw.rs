@@ -117,6 +117,8 @@ pub(super) struct Cells {
     edge_keys: edges::EdgeKeys,
     /// How far an update of oso's is, which the host gives (ADR 0212).
     pub(super) update: Option<UpdateShown>,
+    /// The language server that starts, in the selected window's header (ADR 0354).
+    pub(super) start: tiled::Start,
     /// The key list after a prefix key, which the host gives (ADR 0117, step 6).
     pub(super) key_list: Option<std::sync::Arc<crate::dispatch::KeyListShown>>,
     /// What the frames keep of the marks of rows below a transcript's view (ADR 0308, as
@@ -231,6 +233,7 @@ pub(super) fn with_frame<R>(
         (cells.edge_keys.help(), done, cells.update.as_ref()),
     );
     let mut spans = tiled::spans_of(editor, windows, stated, &cells.windows, &empty, &mut room);
+    cells.start.says = tiled::light_start(&mut spans.0, cells.start.lit);
     tiled::composer::said::mark(editor, natives, &cells.windows, &mut spans.1);
     let said = tiled::composer::said::rows(editor, natives);
     let said_lines = tiled::composer::said::lines(&said);
@@ -576,6 +579,8 @@ impl App {
         }
         self.frame_of_requests_drawn(whole);
         self.take_thumbs_seen();
+        let says = (self.view.as_ref()).is_some_and(|view| view.cells.start.says);
+        self.start_drawn(says);
         // Pages' views: hidden under a float (ADR 0206, B3c), and their dress (ADR 0313).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.take_covered_pages();

@@ -19,6 +19,7 @@ mod gate;
 pub(in crate::app) mod hover;
 mod places;
 mod rename;
+mod start_mark;
 mod starting;
 pub(in crate::app) mod watched;
 
@@ -47,6 +48,8 @@ pub(super) struct Servers {
     shut_down: HashSet<(PathBuf, String)>,
     /// The projects trusted when the record was last read, to tell what trusting starts.
     trusted: HashSet<ProjectId>,
+    /// The letters that light up while the selected window's server starts (ADR 0354).
+    start_mark: start_mark::StartMark,
     /// The number the next server's threads are named with.
     next: usize,
     /// When the echo area says the diagnostic at point (step 6).

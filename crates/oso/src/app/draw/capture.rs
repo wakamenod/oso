@@ -91,6 +91,7 @@ impl App {
         // mark is drawn as the window's frame draws it (ADR 0308, as amended).
         if let Some(view) = &self.view {
             cells.below.clone_from(&view.cells.below);
+            cells.start = view.cells.start;
         }
         // What a web page's window shows, as the window's frame has it (ADR 0206, B3c).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
