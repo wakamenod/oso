@@ -34,16 +34,18 @@ use std::collections::HashSet;
 use serde_json::Value;
 
 use super::lines::{self, ChildEvent, ChildStatus, Whose};
-use crate::sessions::driver::acp::Id;
 use crate::sessions::driver::acp::connection::{
     Asked, Connection, Outcome, Refusal, Request, Said, Sent, Turn,
 };
 use crate::sessions::driver::acp::fields::List;
 use crate::sessions::driver::acp::form::Given;
 use crate::sessions::driver::acp::options::{About, ConfigOption, Setting};
+#[cfg(test)]
+use crate::sessions::driver::acp::parse;
 use crate::sessions::driver::acp::prompt::{Ended, Stop};
 use crate::sessions::driver::acp::tools::{self, ToolCall};
 use crate::sessions::driver::acp::update::{Compaction, Stage, Update};
+use crate::sessions::driver::acp::{Id, Line};
 use crate::sessions::driver::event::session::Ready;
 use crate::sessions::driver::event::turn::{Compacted, Fault, How, Status, TurnEnded};
 use crate::sessions::driver::event::{Event, ask};
@@ -161,10 +163,21 @@ impl Reader {
         self.connection.accept(&Id::named(name)?, given)
     }
 
+    /// The conversation, once it is known.
+    pub fn session(&self) -> Option<&str> {
+        self.session.as_deref()
+    }
+
     /// Reads `line`, one line of the agent's without its `\n`.
+    #[cfg(test)]
     pub fn read(&mut self, line: &[u8]) -> Gave {
+        self.take(parse(line))
+    }
+
+    /// Takes `line`, one line of the agent's as [`parse`] read it.
+    pub fn take(&mut self, line: Line) -> Gave {
         let turn = self.connection.turn();
-        let read = self.connection.read(line);
+        let read = self.connection.take(line);
         let (events, own) = self.told(read.said, turn);
         let events = events.into_iter().map(Told::Event);
         Gave {

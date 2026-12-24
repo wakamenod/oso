@@ -454,6 +454,11 @@ impl App {
                 self.editor.message("The session's input is closed");
                 false
             }
+            Err(NotSent::Unable) => {
+                self.editor
+                    .message("The session cannot take that now; nothing is sent");
+                false
+            }
         }
     }
 

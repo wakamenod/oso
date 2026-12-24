@@ -10,24 +10,28 @@
 //! - The reader stops between lines, never part way through one, and hands on what it read
 //!   past the last whole line (`rest`). A line too long to read, which it skips, it reads to
 //!   its end first, as its bytes are gone.
+//! - A line's replies go to the writer's queue. When their place is full, or what the driver
+//!   remembers broke, the reader ends the process as a stop does and notes why ([`Failed`]):
+//!   an agent whose request got no answer would wait for ever, and say nothing.
 //! - An adopted stream's reader reads the `rest` it was given before its pipe.
 
 use std::fs::File;
 use std::io::{self, Read};
-use std::sync::Mutex;
-use std::sync::PoisonError;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::SyncSender;
+use std::sync::{Mutex, PoisonError};
 
+use oso_platform::process::Signal;
 use oso_platform::process::pty::Wakeup;
 
 use super::kept::Kept;
 use super::pause::Pausing;
 use super::process::Process;
-use super::{MAX_ERR, Requested};
-use crate::sessions::driver::Driver;
+use super::write::Replies;
+use super::{Failed, MAX_ERR, NotSent, Noted, Requested, STOP_WAIT};
 use crate::sessions::driver::event::ask::Request;
 use crate::sessions::driver::event::{Event, MAX_LINE};
+use crate::sessions::driver::talk::Talk;
 
 /// How much is read from standard output at a time, at most.
 const CHUNK: usize = 64 << 10;
@@ -189,34 +193,83 @@ impl Pending {
     }
 }
 
-/// What the reader hands on of `next`, read by `driver` from process `pid`, noting in `kept` what it keeps.
-fn of(driver: Driver, next: Next, pid: u32, kept: &mut Kept) -> Option<Item> {
-    match next {
-        Next::Line(line) => {
-            let event = driver.parse(&line);
-            kept.note(driver, &line, &event, None);
-            Some(item(event, pid))
+/// The process a reader reads, and what it changes of its stream.
+pub(super) struct Ours<'a> {
+    pub(super) process: &'a Process,
+    pub(super) reaped: &'a AtomicBool,
+    pub(super) replies: Replies,
+    pub(super) failed: &'a Noted,
+}
+
+impl Ours<'_> {
+    /// Notes `why` the stream cannot go on, closes the input and ends the process as a stop does.
+    fn end(&self, why: Failed, pausing: &Pausing) {
+        self.failed.note(why);
+        self.replies.close();
+        pausing.end();
+        self.process.signal_group(Signal::Terminate);
+        if !self.process.ended_within(STOP_WAIT) {
+            self.process.signal_group(Signal::Kill);
         }
-        Next::Long(bytes) => Some(Item::Event(Event::Unreadable { bytes })),
-        Next::More => None,
     }
+}
+
+/// Why the reader stops.
+enum Stopped {
+    /// Nothing takes what it reads.
+    Unheard,
+    Failed(Failed),
+}
+
+/// Hands on to `queue` what `next`, read by `talk` from process `pid`, says, noting in `kept` what
+/// it keeps, and puts its replies on the writer's queue.
+fn hand_on(
+    talk: &Talk,
+    next: Next,
+    (pid, kept): (u32, &mut Kept),
+    queue: &SyncSender<Item>,
+    replies: &Replies,
+) -> Result<(), Stopped> {
+    let line = match next {
+        Next::Line(line) => line,
+        Next::Long(bytes) => {
+            let item = Item::Event(Event::Unreadable { bytes });
+            return queue.send(item).map_err(|_| Stopped::Unheard);
+        }
+        Next::More => return Ok(()),
+    };
+    let mut heard = true;
+    let reply = talk.read(&line, |event| {
+        if let Some(driver) = talk.plain() {
+            kept.note(driver, &line, &event, None);
+        }
+        heard = heard && queue.send(item(event, pid)).is_ok();
+    });
+    let reply = reply.map_err(|_| Stopped::Failed(Failed::Broken))?;
+    for line in reply {
+        // Once the input closed, the process is ending, and needs none.
+        if replies.offer(line) == Err(NotSent::Full) {
+            return Err(Stopped::Failed(Failed::NotReading));
+        }
+    }
+    heard.then_some(()).ok_or(Stopped::Unheard)
 }
 
 /// Reads lines from `stdout`, after `rest`, until it ends, stopping between lines for a pause;
 /// then, once the process ended, says how it ended (see [`Process::ended`]).
 pub(super) fn read(
-    driver: Driver,
+    talk: &Talk,
     stdout: &mut Waiting,
     rest: Vec<u8>,
     queue: &SyncSender<Item>,
-    (process, reaped): (&Process, &AtomicBool),
+    ours: &Ours<'_>,
     err: &Mutex<Vec<u8>>,
     pausing: &Pausing,
 ) {
-    let pid = process.id();
+    let pid = ours.process.id();
     let mut pending = Pending::new(rest);
     let mut kept = Kept::default();
-    loop {
+    let stopped = loop {
         if pending.between_lines()
             && let Some(pause) = pausing.readers_asked()
         {
@@ -233,23 +286,23 @@ pub(super) fn read(
                 false => Ok(None),
             }) {
                 Ok(Some(0)) => {
-                    if let Some(item) =
-                        (pending.last()).and_then(|last| of(driver, last, pid, &mut kept))
-                    {
-                        let _ = queue.send(item);
-                    }
-                    break;
+                    let last = pending.last().unwrap_or(Next::More);
+                    break hand_on(talk, last, (pid, &mut kept), queue, &ours.replies);
                 }
                 Ok(_) => continue,
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                Err(_) => break,
+                Err(_) => break Ok(()),
             }
         }
-        if of(driver, next, pid, &mut kept).is_some_and(|item| queue.send(item).is_err()) {
-            break;
+        let handed = hand_on(talk, next, (pid, &mut kept), queue, &ours.replies);
+        if handed.is_err() {
+            break handed;
         }
+    };
+    if let Err(Stopped::Failed(why)) = stopped {
+        ours.end(why, pausing);
     }
-    let status = process.ended(reaped);
+    let status = ours.process.ended(ours.reaped);
     pausing.end();
     let stderr =
         String::from_utf8_lossy(&err.lock().unwrap_or_else(PoisonError::into_inner)).into_owned();

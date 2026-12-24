@@ -373,11 +373,12 @@ impl Stream {
         let reaped = Arc::new(AtomicBool::new(false));
         let (input, lines) = Queue::new();
         let stream = Self {
-            driver,
+            talk: driver.into(),
             process: Arc::clone(&hosted),
-            input: Mutex::new(Some(input)),
+            input: super::write::Input::new(input),
             reaped: Arc::clone(&reaped),
             pausing: Arc::clone(&pausing),
+            failed: Arc::default(),
         };
         let (queue, events) = mpsc::channel();
         let acks = frames.clone();
