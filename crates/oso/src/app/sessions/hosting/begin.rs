@@ -8,6 +8,7 @@
 
 use std::path::PathBuf;
 
+use super::Written;
 use crate::app::App;
 use crate::app::sessions::tools::Pending;
 use crate::git::TrustedRoot;
@@ -90,6 +91,15 @@ impl Begin {
     }
 }
 
+/// Why no new session's start is under way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum NotBegun {
+    /// It was refused, and nobody has said why yet.
+    Refused(&'static str),
+    /// The person is asked whether it starts, or it waits its turn to ask.
+    Asks,
+}
+
 /// What the caller of a new session's start does with the key it starts under, or with none.
 pub(in crate::app) enum Then {
     /// Nothing more: the echo area says why a start did not happen.
@@ -101,6 +111,8 @@ pub(in crate::app) enum Then {
         said: Option<String>,
         refused: &'static str,
     },
+    /// The brief the person wrote for it, kept should it not start.
+    Brief(Written),
     /// An issue space's orchestrator: the space it starts for (ADR 0136).
     Orchestrator(SpaceId),
     /// The orchestrator of a space an agent's `space_new` made, as `Orchestrator`, and that
@@ -115,13 +127,13 @@ impl App {
     pub(in crate::app) fn begin_session(&mut self, mut begin: Begin, then: Then) {
         let directory = match begin.directory.clone() {
             Some(directory) if !directory.is_absolute() => {
-                self.editor.message("Name the session's directory whole");
-                return self.began(None, then);
+                let why = "Name the session's directory whole";
+                return self.began(Err(NotBegun::Refused(why)), then);
             }
             Some(directory) => directory,
             None => match self.session_directory_here() {
-                Some(directory) => directory,
-                None => return self.began(None, then),
+                Ok(directory) => directory,
+                Err(why) => return self.began(Err(NotBegun::Refused(why)), then),
             },
         };
         if self.starts_wait() {
@@ -134,8 +146,8 @@ impl App {
                 app.begin_session(begin, then);
             });
         }
-        let key = self.begin_in(begin, directory);
-        self.began(key, then);
+        let begun = self.begin_in(begin, directory);
+        self.began(begun, then);
     }
 
     /// `+ New session` in the float `claude` opened, in `directory`, whose row said whether
@@ -154,8 +166,14 @@ impl App {
         (window.id(), window.buffer())
     }
 
-    /// Does what `then` says with `key`, the key a new session starts under, or with none.
-    fn began(&mut self, key: Option<SessionKey>, then: Then) {
+    /// Does what `then` says with the key a new session starts under, or with none, and says why
+    /// a start was refused.
+    fn began(&mut self, begun: Result<SessionKey, NotBegun>, then: Then) {
+        if let Err(NotBegun::Refused(why)) = begun {
+            let kept = matches!(&then, Then::Brief(written) if self.keep_brief(written));
+            self.say_not_started(why, kept);
+        }
+        let key = begun.ok();
         match then {
             Then::Nothing => {}
             Then::Tool {
@@ -163,6 +181,12 @@ impl App {
                 said,
                 refused,
             } => self.tool_began(key, pending, said, refused),
+            // One the person is asked about has its brief still, and starts with it on a yes.
+            Then::Brief(written) => {
+                if let Some(key) = key {
+                    self.hosting.worktrees.starting.insert(key, written);
+                }
+            }
             Then::Orchestrator(id) => {
                 if let Some(key) = key {
                     self.hosting.spaces.starting.insert(key, id);

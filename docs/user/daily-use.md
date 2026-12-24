@@ -1169,6 +1169,9 @@ the brief as its first prompt. It copies the git-ignored files that `.worktreein
 such as a local `.env`. No hook of the repository runs, so run any setup the repository needs
 yourself, in the worktree's terminal.
 
+If a session does not start, the echo area says why. What you wrote to it, the brief too, is in the
+kill ring, so `C-y` brings it back.
+
 `M-x worktree-list` lists the repository's worktrees in `*Worktrees*`: each one's branch, its
 changes, whether its branch is merged, and its sessions. For a branch that is not merged, a line
 says whether it would merge into its landing branch cleanly, as in `merges into "origin/main":

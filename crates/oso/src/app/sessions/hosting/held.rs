@@ -38,6 +38,7 @@ impl App {
     fn order_held_session(&mut self, mut order: Order) {
         if !self.hosting.start_under_way(order.token) {
             self.hosting.shared.take_under_way(order.token);
+            self.hosting.worktrees.starting.remove(&order.token);
             return;
         }
         let buffer = match &order.runs {

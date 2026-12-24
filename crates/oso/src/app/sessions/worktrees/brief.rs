@@ -9,7 +9,7 @@ use oso_core::buffer::{BufferId, Mode};
 use oso_core::project::ProjectId;
 
 use super::super::super::App;
-use super::super::hosting::{Begin, Then};
+use super::super::hosting::{Begin, Then, Written};
 use super::{BRIEF, Brief};
 use crate::app::sessions::withheld_draft;
 use crate::commands::worktrees::SECRET_BRIEF;
@@ -195,6 +195,7 @@ impl App {
             ));
         }
         self.hosting.worktrees.briefs.remove(&brief.buffer);
+        let written = (self.editor.buffer(brief.buffer)).map_or_else(Written::default, Written::of);
         self.editor.kill_buffer(brief.buffer);
         let copied = match (&created.include_note, created.copied.files) {
             (Some(note), _) => format!("; {note}"),
@@ -230,6 +231,6 @@ impl App {
             model: None,
             mode: None,
         };
-        self.begin_session(begin, Then::Nothing);
+        self.begin_session(begin, Then::Brief(written));
     }
 }

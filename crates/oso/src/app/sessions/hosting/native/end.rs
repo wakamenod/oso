@@ -22,6 +22,7 @@ use super::{MAX_ERR_SHOWN, Native, draw, remote};
 use crate::app::App;
 use crate::app::sessions::hosting::now_ms;
 use crate::app::sessions::hosting::resume::How;
+use crate::app::sessions::hosting::unsent;
 use crate::sessions::identity::SessionId;
 use crate::sessions::native::interrupt::Interrupt;
 use crate::sessions::native::remote::Remote;
@@ -37,6 +38,16 @@ impl super::NativeSessions {
         key: SessionKey,
     ) -> Option<Option<oso_core::buffer::BufferId>> {
         Some(self.map.get(&key)?.composing.buffer)
+    }
+
+    /// What waits to be sent to native session `key`: its composer, once made, and its queue's text.
+    pub(in crate::app::sessions::hosting) fn unsent(
+        &self,
+        key: SessionKey,
+    ) -> (Option<oso_core::buffer::BufferId>, Option<String>) {
+        let native = self.map.get(&key);
+        let queue = native.map(|native| unsent::waiting(native.composing.queue()));
+        (native.and_then(|native| native.composing.buffer), queue)
     }
 }
 

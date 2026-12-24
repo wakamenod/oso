@@ -98,22 +98,51 @@ impl Shared {
     }
 }
 
+/// The question, with `worktree`'s keys, and with `yank`'s if what was written is kept.
+fn question(worktree: &str, yank: Option<&str>) -> String {
+    let kept = yank
+        .map(|yank| format!(" What you wrote is in the kill ring ({yank} yanks it)."))
+        .unwrap_or_default();
+    format!(
+        "Another session runs in this directory. A worktree keeps their changes apart \
+         ({worktree}).{kept} Start here anyway?"
+    )
+}
+
 impl App {
     /// Asks before `begin` starts a session where another live one runs, or, while another
     /// such question is open or other starts wait, has it wait its turn: a question asked
-    /// over another would leave the one beneath with no start to begin.
-    pub(super) fn ask_shared(&mut self, begin: Begin) {
+    /// over another would leave the one beneath with no start to begin. `kept` is whether what
+    /// was written to it is in the kill ring, which the question says, as it covers the message.
+    pub(super) fn ask_shared(&mut self, begin: Begin, kept: bool) {
         let Some(begin) = self.hosting.shared.ask_or_wait(begin) else {
             return;
         };
         let worktree = self.dispatcher.where_is(&self.editor, "session-worktree");
-        let question = format!(
-            "Another session runs in this directory. A worktree keeps their changes apart \
-             ({worktree}). Start here anyway?"
-        );
+        let yank = kept.then(|| self.dispatcher.where_is(&self.editor, "yank"));
+        let question = question(&worktree, yank.as_deref());
         match self.editor.ask(&question, "session-start-shared") {
             Ok(prompt) => self.hosting.shared.asked(prompt, begin),
             Err(e) => self.editor.error(e.to_string()),
+        }
+    }
+
+    /// The start thread of new session `token` found another session in its directory: the person
+    /// is asked, and what they wrote to it meanwhile is kept.
+    pub(super) fn start_is_shared(&mut self, token: SessionKey) {
+        // First, as a start that did not happen forgets it.
+        let begin = self.hosting.shared.take_under_way(token);
+        let why = "another session runs there";
+        self.session_tool_started(token, Err(why.into()));
+        let kept = self.session_not_started(token, why);
+        if kept {
+            self.say_not_started("Another session runs there", true);
+        }
+        self.hosting.parents.remove(&token);
+        self.hosting.origins.remove(&token);
+        self.hosting.models.remove(&token);
+        if let Some(begin) = begin {
+            self.ask_shared(begin, kept);
         }
     }
 
@@ -187,6 +216,20 @@ mod tests {
 
     fn directory(begin: Option<Begin>) -> Option<PathBuf> {
         begin.and_then(|begin| begin.directory)
+    }
+
+    #[test]
+    fn the_question_says_where_what_was_written_is() {
+        assert_eq!(
+            question("C-x a w", None),
+            "Another session runs in this directory. A worktree keeps their changes apart \
+             (C-x a w). Start here anyway?"
+        );
+        assert_eq!(
+            question("C-x a w", Some("C-y")),
+            "Another session runs in this directory. A worktree keeps their changes apart \
+             (C-x a w). What you wrote is in the kill ring (C-y yanks it). Start here anyway?"
+        );
     }
 
     #[test]

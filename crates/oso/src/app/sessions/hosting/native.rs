@@ -441,8 +441,8 @@ impl App {
     }
 
     /// Native session `key` did not start, as `why` says: its buffer goes, unless it is a
-    /// resume's.
-    pub(super) fn session_native_not_started(&mut self, key: SessionKey, why: &str) {
+    /// resume's. Whether what was written to it is in the kill ring.
+    pub(super) fn session_native_not_started(&mut self, key: SessionKey, why: &str) -> bool {
         self.hosting.starting.remove(&key);
         // No earlier turns come: what waited for them is said now (step 5).
         self.native_past_given_up(key);
@@ -459,11 +459,13 @@ impl App {
             .get(&key)
             .map(|native| native.buffer);
         if buffer.is_some_and(|buffer| self.native_resume_refused(key, buffer, why)) {
-            return;
+            return false;
         }
+        let kept = self.keep_unsent(key);
         if let Some(native) = self.hosting.natives.map.remove(&key) {
             self.kill_native_buffers(&native);
         }
+        kept
     }
 
     /// What native session `key`'s stream read.
