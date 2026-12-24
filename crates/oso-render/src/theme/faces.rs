@@ -293,7 +293,8 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // An echo area's error and its mark, in the same red (ADR 0301).
         Face::EchoError => (Error, BgMain),
         // The key list's rows are on a list's surface (ADR 0117, ADR 0299).
-        Face::KeyListPrefix => (Accent, BgFloat),
+        Face::KeyListPrefix | Face::KeyListKey => (Accent, BgFloat),
+        Face::KeyListGroup => (FgMain, BgFloat),
         // A card's edge (ADR 0298), on the text's background: its foreground is derived from the
         // theme's colours in `edges.rs`, this stands for it in nothing drawn. The one in use's is
         // the accent (ADR 0326).

@@ -448,6 +448,11 @@ pub enum Face {
     /// An entry of the key list after a prefix key that is itself a prefix or opens a menu, on
     /// a list's surface (ADR 0117). Its other words have a menu's faces.
     KeyListPrefix,
+    /// A key in the key list after a prefix: the accent, and bold, on no chip (ADR 0326, as
+    /// amended).
+    KeyListKey,
+    /// A group's name in the key list: the text's colour, and bold.
+    KeyListGroup,
     /// A card's edge, a tiled window's but the one in use's (ADR 0298): its foreground, the
     /// text's background mixed 15% toward the text's colour, is decoration with no floor.
     PaneEdge,

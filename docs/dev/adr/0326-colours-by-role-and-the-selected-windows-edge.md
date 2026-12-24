@@ -2,7 +2,9 @@
 
 - Status: Accepted (the author, 2026-12-20, from pictures of a draft, through the orchestrator):
   every choice as recommended; the name of the space in front takes the accent (the author,
-  2026-12-20). Amended by 0353 (the bar beside what waits for the person takes attention's amber)
+  2026-12-20). Amended by 0353 (the bar beside what waits for the person takes attention's amber);
+  amended 2026-12-24 (the author, from pictures): a key in the key list after a prefix is bold, on
+  no chip, in "Keys"
 - Date: 2026-12-20
 
 ## Context
@@ -113,11 +115,16 @@ is 0.009 from the band of a question's title; their shapes and words differ, and
     question or a request.
   - **A quiet chip, the letter in the accent:** a key that keeps its menu open, and a switch's,
     which has its `[x]` besides.
-  - **The letter alone:** where there is no chip, as on a float's edge, in a composer, a list's
+  - **The letter alone:** where there is no chip, as in a float's own keys, in a composer, a list's
     bindings, and a prefix in the key list.
+  - **The key list after a prefix, as amended (2026-12-24):** each key is the letter alone, bold, in
+    `KeyListKey`. The list has some 45 keys, and as many filled chips were louder than the words
+    they are there for. A filled chip stays where the key answers what shows it: a question, a
+    request, a menu.
 - **The rules a test holds:** a filled chip stands at 3:1 on what it is on, and its letter at 4.5:1
   on it. A quiet chip is a ground and no mark, so it has no 3:1; its letter keeps 4.5:1 on it.
-- **A menu's titles** are in the quiet text's colour, as they are no keys.
+- **A menu's titles** are in the quiet text's colour, as they are no keys. The key list's groups' are
+  in the text's colour and bold, in `KeyListGroup`, as no rule is under them (2026-12-24).
 
 ### The bar at the current row
 

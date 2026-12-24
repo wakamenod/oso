@@ -1,7 +1,7 @@
 //! The key list after a prefix key (ADR 0117, step 6): a float where a completion's opens
 //! (ADR 0315), as large as what it lists, over every other float but the toast. Its first row
 //! says the keys typed and what the prefix is for; under it are the groups in columns, each
-//! under its title, a key's cap before what it does; and its last row says its own keys.
+//! under its title, a key before what it does; and its last row says its own keys.
 //! A few entries have no group titles. What does not fit the window goes on further pages, all
 //! in a float of one size. It is never drawn with a prompt or a menu.
 //!
@@ -40,12 +40,10 @@ const LEAST: (usize, usize) = (20, 3);
 /// the keys' and the room around them (ADR 0076, ADR 0299). The list's top is where that one's is, so every list opens in one place.
 const COMPLETION_ROWS: usize = complete::ROWS + 1 + oso_core::frame::ROOM_ROWS;
 
-/// Between a key's cap and what it does, and between the keys typed and the title.
+/// Between a key and what it does, and between the keys typed and the title.
 const GAP: usize = 2;
 /// Spaces that pad a key to its column.
 const SPACES: &str = "                                                                ";
-/// Under a group's title.
-const RULE: &str = "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌";
 /// After what leads to more keys.
 const MORE: &str = " ›";
 /// What marks a name cut short.
@@ -69,8 +67,6 @@ pub(super) struct KeyList<'a> {
     columns: Vec<(CellRect, Column)>,
     /// What its last row says after `C-h`, where it has more pages.
     paging: Option<String>,
-    /// The caps behind its keys.
-    caps: Vec<(CellRect, Face)>,
     /// The cells of its own keys, on its last row.
     edge: CellRect,
 }
@@ -126,13 +122,6 @@ impl<'a> KeyList<'a> {
             columns: columns + 2 * PADDING,
         };
         let mut left = outer.column + PADDING;
-        let keys = CellRect {
-            row: top + 1,
-            column: left,
-            rows: 1,
-            columns: cells_of(shown.keys()).min(columns),
-        };
-        let mut caps = vec![(keys, Face::MenuKey)];
         let mut placed = Vec::new();
         for column in laid.pages.swap_remove(at) {
             let cells = CellRect {
@@ -142,7 +131,6 @@ impl<'a> KeyList<'a> {
                 columns: column.cells,
             };
             left += column.cells + COLUMN_GAP;
-            key_caps(&column, cells, entries, &mut caps);
             placed.push((cells, column));
         }
         let edge = CellRect {
@@ -157,7 +145,6 @@ impl<'a> KeyList<'a> {
             outer,
             columns: placed,
             paging,
-            caps,
             edge,
         })
     }
@@ -171,7 +158,7 @@ impl<'a> KeyList<'a> {
             columns: self.outer.columns - 2 * PADDING,
         };
         let spans = vec![
-            span(self.shown.keys(), Face::MenuKey),
+            span(self.shown.keys(), Face::KeyListKey),
             span(&SPACES[..GAP], Face::Text),
             span(self.shown.title(), Face::MenuTitle),
         ];
@@ -213,7 +200,7 @@ impl<'a> KeyList<'a> {
                 columns: 0,
                 ..self.outer
             },
-            keys: &self.caps,
+            keys: &[],
             selected: None,
             marked: None,
             fill: FloatFill::Surface,
@@ -297,52 +284,27 @@ fn hint(paging: Option<&str>) -> Vec<Span<'_>> {
     spans
 }
 
-/// The caps of the keys of `column`, which is at `cells`, into `caps`.
-fn key_caps(
-    column: &Column,
-    cells: CellRect,
-    entries: &[KeyListEntry],
-    caps: &mut Vec<(CellRect, Face)>,
-) {
-    let end = cells.column + cells.columns;
-    for (row, item) in (cells.row..).zip(&column.items) {
-        let Item::Entry(index) = item else { continue };
-        let mut at = cells.column;
-        for key in &entries[*index].keys {
-            if at >= end {
-                break;
-            }
-            let columns = cells_of(key);
-            let cap = CellRect {
-                row,
-                column: at,
-                rows: 1,
-                columns: columns.min(end - at),
-            };
-            caps.push((cap, Face::MenuKey));
-            at += columns + 1;
-        }
-    }
-}
-
 /// The spans of `item`, a row of `column`.
 fn item_spans<'a>(item: Item, column: &Column, entries: &'a [KeyListEntry]) -> Vec<Span<'a>> {
     let index = match item {
         Item::Blank => return Vec::new(),
-        Item::Title(title) => return vec![span(title, Face::MenuTitle)],
-        Item::Rule => return vec![span(cut_to(RULE, column.cells), Face::MenuNote)],
+        Item::Title(title) => {
+            return vec![span(title, Face::KeyListGroup)];
+        }
         Item::Entry(index) => index,
     };
     let entry = &entries[index];
-    let mut spans = Vec::with_capacity(2 * entry.keys.len() + 3);
+    let mut spans = Vec::with_capacity(2 * entry.keys.len() + 4);
+    // The keys end at one column, so that the words start at one.
+    let pad = column.key_cells - columns::keys_cells(entry);
+    spans.push(span(&SPACES[..pad.min(SPACES.len())], Face::Text));
     for (n, key) in entry.keys.iter().enumerate() {
         if n > 0 {
             spans.push(span(" ", Face::Text));
         }
-        spans.push(span(key, Face::MenuKey));
+        spans.push(span(key, Face::KeyListKey));
     }
-    let pad = column.key_cells + GAP - columns::keys_cells(entry);
-    spans.push(span(&SPACES[..pad.min(SPACES.len())], Face::Text));
+    spans.push(span(&SPACES[..GAP], Face::Text));
     let (face, after) = if entry.more {
         (Face::KeyListPrefix, MORE)
     } else {

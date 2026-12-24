@@ -127,6 +127,25 @@ impl Rows {
             self.breaks.dedup();
         }
     }
+
+    /// Puts the styles the faces of the line just read have in a line: a key's and a group's name in
+    /// the key list alone (ADR 0326, as amended). A piece starts wherever a face does.
+    pub(super) fn put_line_styles(&mut self) {
+        let mut stretches = Stretches::default();
+        let mut last = FontStyle::Regular;
+        for grapheme in &self.graphemes {
+            let look = match grapheme.face {
+                Face::KeyListKey | Face::KeyListGroup => Look::of_face(grapheme.face),
+                _ => Look::default(),
+            };
+            let style = stretches.next(look.style);
+            if style != last {
+                last = style;
+                self.looks.changes.push((grapheme.byte as usize, look));
+                self.looks.styles.push((grapheme.byte, style));
+            }
+        }
+    }
 }
 
 /// Where the look of a row of `clusters` changes, from none, and what to: a cluster takes the one
@@ -196,5 +215,7 @@ fn push_line(lines: &mut Vec<(usize, usize)>, column: usize, cells: usize) {
     }
 }
 
+#[cfg(test)]
+mod line_tests;
 #[cfg(test)]
 mod tests;

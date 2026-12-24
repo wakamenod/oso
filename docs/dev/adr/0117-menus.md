@@ -6,6 +6,8 @@
   Amended 2026-12-19 (the author's choice, from pictures): the key list says what each key does in
   plain words, in groups, where a completion's float opens, in
   ["The key list in plain words, as amended"](#the-key-list-in-plain-words-as-amended).
+  Amended 2026-12-24 (the author, from pictures): the key list's keys are bold and on no chip, in the
+  same section.
   Amended 2026-12-21 (the author): a menu moves its columns onto new rows before it gives up its
   titles and its padding, and keeps a column a side, in
   ["A frame too small, as amended"](#a-frame-too-small-as-amended)
@@ -949,6 +951,10 @@ What holds now:
   first. It asks nothing: `n`, `p` and `u` are keys as any other, and go on through the prefix. Every
   page has the same size, and the float's bottom edge says `C-h next page, 1 of 3  C-g leave`.
 - **Faces (Q32):** a menu's, for keys, titles and rules, so `KeyListKey` and `KeyListDim` are gone.
+  Amended 2026-12-24 (the author, from pictures): the list has faces of its own again, for its keys,
+  `KeyListKey`, in the accent and bold, and its groups' names, `KeyListGroup`, bold, and no rule under
+  a name. The keys of a column end at one place and the words start at one, so that the eye finds a
+  word and reads its key beside it. The words are as they were. A menu keeps its chips and rules.
 - **Unchanged:** when it shows and what it lists (Q26, Q29, Q31), when it does not, its layer, and
   that a macro records none of its keys.
 - **Cost:** as before, the entries are worked out when the list shows and when the prefix changes, and
