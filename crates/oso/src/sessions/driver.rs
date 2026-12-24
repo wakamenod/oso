@@ -40,6 +40,19 @@ pub enum Driver {
     Claude,
 }
 
+/// Which of the processes above a session's bridge is the one oso started (ADR 0341, section 7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// Its parent: the agent starts its MCP servers itself.
+    Parent,
+    /// Its parent's parent: a server of the agent's own starts them.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "opencode's sessions start in ADR 0341's step 6")
+    )]
+    Grandparent,
+}
+
 /// What a line oso wrote is, as far as a session taken over needs it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Wrote {
@@ -78,6 +91,13 @@ impl Driver {
     pub fn features(self) -> &'static Features {
         match self {
             Self::Claude => &features::CLAUDE,
+        }
+    }
+
+    /// Which process above its bridge is the one oso started.
+    pub fn bridge(self) -> Place {
+        match self {
+            Self::Claude => Place::Parent,
         }
     }
 

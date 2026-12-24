@@ -2,7 +2,7 @@
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
   run the same day. Built so far: steps 1a, 2a to 2e, 3, the
-  record's and the hosts' parts of 4, and 5.
+  record's and the hosts' parts of 4, 5, and 6.2.
 - Date: 2026-12-22
 
 ## Context
@@ -202,6 +202,28 @@ tell. Three ways were tried, each given in `OPENCODE_CONFIG_CONTENT`:
 - **`AGENTS.md`** is read with the project's configuration on, and **not** with it off. Named in
   `instructions`, it is read when off, and once only when on.
 
+## Third and fourth probes, as measured (2026-12-23 and 2026-12-24)
+
+The same release, on macOS, with a plugin that has the hook, the turns and the interrupt together. The
+third made the plugin's text, and the fourth ran it unchanged. In the fourth:
+
+- **The first word** came before `session/new` was answered in 118 of 118 starts, and nothing ran
+  unasked.
+- **A reload** left no gap in the asking: 14,840 commands over 47 reloads were all asked. The bridge
+  is not started again.
+- **A turn's end** that came while the socket was closed was lost: 8 of 272 turns, with a plugin
+  slowed by 4 s, and none of 633 with the plugin as it is. The plugin's interrupt did nothing 2 times
+  in 205, both around a reload.
+- **After the end** of its input, or a SIGTERM with it, opencode, its server and the bridge were gone
+  within 0.2 s; after SIGTERM alone, within 5.6 s. After SIGKILL the server lived on for up to 12.3 s,
+  not the 3 to 4 above.
+- **`session/new`** took 9 s in the middle and 86 s at most, with much else running, and was refused 6
+  times with `CatalogNotReady`.
+- **The path of a plugin** must be a directory. A path to a file is refused, and opencode goes on
+  without it.
+
+**Not measured:** Linux, and npm's launcher.
+
 ## Decision
 
 ### 1. The boundary
@@ -271,15 +293,20 @@ hand-off, peer messages. A command whose feature is missing refuses in the echo 
 no side questions"), and nothing of it is drawn. There is no emulation at first, but for one:
 
 - **A deny in the person's words.** By ACP a plain reject ends opencode's turn and carries no text.
-  oso rejects, then sends the words as the next message. The request's line says so.
+  oso rejects, then sends the words as the next message, before any that are queued. The request's
+  line says so: "Denied; your words were sent as the next message." (the author, 2026-12-24).
+  opencode sends one request at a time. After a reject it may still send the next one, and withdraws
+  it as the turn ends, so oso takes that card down.
 
 ### 4. opencode's process
 
-- **One `opencode acp` a session,** through the person's login shell and the session host, as
-  `claude`. Not one for several: it keeps MCP servers by directory, so two sessions of one directory
-  would share one bridge and one `OSO_SESSION`.
-- **Found** as `opencode` on the shell's path, or by `[sessions] opencode`. Below the least version
-  (Q2) it does not start, and says why. oso never installs or updates it, and sets
+- **One `opencode acp` a session,** through the person's login shell, as `claude`; and through the
+  session host from step 7 on, not before (the author, 2026-12-24). A host is there to outlive oso,
+  which needs step 7's resume. Not one for several: it keeps MCP servers by directory, so two
+  sessions of one directory would share one bridge and one `OSO_SESSION`.
+- **Found** as `opencode` on the shell's path, or by `[sessions] opencode`. Its version is read from
+  its answer to `initialize`, before a session is opened. Below 2.6, or from 3.0 on, it goes no
+  further, and says why (the author, 2026-12-24). oso never installs or updates it, and sets
   `OPENCODE_DISABLE_AUTOUPDATE`.
 - **oso's settings for it** go in `OPENCODE_CONFIG_CONTENT`, for that process alone. That outranks
   the person's and the project's files; only managed settings outrank it. Policies are
@@ -288,6 +315,18 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
 - **The handshake:** `initialize`, then `session/new`, or `session/resume` or `session/load` for one
   that ran before. oso offers forms, compaction and child updates; it offers **no** file system and
   no terminal, so opencode does its own work and oso serves it nothing.
+- **A start may take 120 s,** for the answer to `session/new` and the plugin's word together. After
+  10 s a row says that it is still starting. When `session/new` is refused with `CatalogNotReady`,
+  oso sends it again within that time (the author, 2026-12-24). On a busy machine it took up to 86 s
+  in the fourth probe.
+- **A stop** sends `session/cancel` and waits for the prompt's answer, at most 1 s, then closes the
+  input and sends SIGTERM, then SIGKILL as for `claude` (the author, 2026-12-24). No other pause is
+  needed. Without the cancel, a running shell command can live on where opencode's shell daemon does
+  not run.
+- **A command that the agent detached** (`nohup … &`) outlives every way to end the session. oso only
+  documents it (the author, 2026-12-24).
+- **Shell commands run in a daemon of opencode's,** `opencode-pty`, whose socket is in
+  `/tmp/opencode-pty-UID`. It ends with the session, and oso leaves it alone.
 
 ### 5. Permissions
 
@@ -300,13 +339,18 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
   reads no configuration of opencode's. Neither turns a denial into an ask. The policy stands while
   the plugin does not, and the plugin where a project's policy undoes the policy.
 - **No plugin, no turn.** Before the first message, and again after each reload, oso waits for the
-  plugin's word that its hook stands. When its socket closes while the process runs, oso ends the
-  process and says why. A request may already have passed in that moment.
+  plugin's word that its hook stands. When its socket closes while the process runs, oso sends
+  no message and waits 10 s for a new word. If none comes, it ends the process and says why. A turn
+  under way goes on meanwhile.
+  - This was "at once" before (as amended, the author, 2026-12-24). An ordinary reload of the
+    configuration closes the socket too. In the fourth probe the new word came 769 ms later at the
+    longest, mostly within 1.2 ms. opencode held each request made in a gap until the new word.
+  - A project that undoes both rules, as below, has those 10 s as well.
 - **Two gaps remain,** which the author accepted with Q12:
   - **A project that undoes both, while a session runs.** If its configuration comes to deny plugins
     and to allow `experimental.tool.auto`, opencode asks for nothing more. oso sees the plugin's
-    socket close and ends the process, but a command may already have run unasked. At a session's
-    start the same project gets no turn, as the plugin's word is missing.
+    socket close and ends the process after the wait above, but commands may have run unasked until
+    then. At a session's start the same project gets no turn, as the plugin's word is missing.
   - **Shell blocks in command files** (`` !`command` ``). When the person sends such a command,
     opencode runs its blocks with no request at all. Neither the hook nor the policies see them.
 - With `"own"`, neither the hook nor the policies are set; the plugin only reports turns and
@@ -328,7 +372,10 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
 - In a space's own directory ([ADR 0176](0176-native-orchestrators.md)) the project's configuration
   is off (`OPENCODE_CONFIG_PROJECT_DISABLE`) whatever section 5's setting says, as `claude` gets
   `--setting-sources=user`. `AGENTS.md` is then not read either, unless oso names it in
-  `instructions`.
+  `instructions`. **Until step 9 no opencode session starts there,** and oso gives an opencode
+  session no instructions of its own; step 9 passes them by `instructions` (the author, 2026-12-24).
+- **In a project that is not trusted** it does not start, and the refusal names `trust-project`. It
+  has no terminal to fall back to, and Claude is not started in its place (the author, 2026-12-24).
 - oso reads none of opencode's files, database or keys, and passes no key. A key in the environment
   reaches opencode only if the person lists its name in `[sessions] env`.
 - When opencode says it needs signing in, the session shows the command to run in a terminal. oso
@@ -339,11 +386,15 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
 - The bridge is named in `OPENCODE_CONFIG_CONTENT`, with `codemode: false`, `--claim` and
   `OSO_SESSION`, and not in `session/new`'s `mcpServers`, which cannot turn Code Mode off.
 - **Its proof changes.** V2's chain is `opencode acp`, its private server, then `oso mcp`: the
-  bridge is a grandchild of the process oso started. `bridge::admit` would take the depth from the
-  driver: the parent for `claude`, the parent or the parent's parent for `opencode`. Each process
+  bridge is a grandchild of the process oso started. `bridge::admit` takes the depth from the
+  driver: the parent for `claude`, the parent's parent for `opencode`. Each process
   between must be named by the system with its start time, and all other checks stay: the claim, the
   same program, one slot, bound to its first process. "Any descendant" is refused: the agent's own
   shell is one.
+- **npm's package is refused** (the author, 2026-12-24). Its `opencode` is a script that starts the
+  real program, so every process is one deeper. Allowing one more level is not safe: with the
+  program itself, a bridge started from the agent's shell stands at that same level. The session
+  sends no message, and says which program to name in `[sessions] opencode`.
 
 ### 8. Resume, restart and the record
 
@@ -392,20 +443,27 @@ Why a plugin, and not HTTP beside ACP:
 
 So oso loads **a small plugin of its own** (Q11):
 
-- One file of JavaScript, shipped in oso and written to its own private directory, named in
-  `OPENCODE_CONFIG_CONTENT`. No dependency, no package fetched.
+- One file of JavaScript, `index.js`, shipped in oso and written to a private directory of its own,
+  which `OPENCODE_CONFIG_CONTENT` names: opencode refuses the path of a file, and goes on without
+  the plugin. The directory is in oso's state directory, one for each version of oso (the author,
+  2026-12-24). No dependency, no package fetched.
 - It connects to a Unix socket of oso's and writes a line for each `session.execution.*` event of
   any session: its type and the session's id, never text. It takes one command, to interrupt the
   session. It also holds section 5's hook.
-- **Which socket is settled in step 6,** with the plugin: one of its own that `channel/` listens on,
-  or the sessions' socket that the bridges use. Either stays within the places where the
+- **It uses the sessions' socket** that the bridges use, if oso can tell the two apart at a
+  connection's first line; else one of its own that `channel/` listens on (the author, 2026-12-24).
+  Either stays within the places where the
   architecture test lets oso listen (`crates/oso/tests/architecture/listening.rs`).
 - oso proves the peer as it does the bridge: the process is `acp`'s child, at the depth the driver
   states. What it says is a state, never a permission: answers go over ACP alone.
+- **Each time it connects it says which sessions run,** after a reload too, as the end of a turn that
+  ends while the socket is closed is lost otherwise (the author, 2026-12-24).
 - When it does not connect, or its version does not fit, no message is sent and the session says
   why. A turn is never guessed.
-- An interrupt goes as `session/cancel` for oso's own turns, and by the plugin for the others.
-- After a restart the plugin connects again to the new oso, and says first which sessions run.
+- An interrupt goes as `session/cancel` for oso's own turns, and by the plugin for the others. When
+  no end comes, oso sends the plugin's interrupt again, after 1 s or on a new connection (the author,
+  2026-12-24): one sent around a reload can be lost.
+- After a restart the plugin connects again to the new oso.
 - **Its text is gated:** it is shown to the author, with its SHA-256, before it is committed.
 
 There is no exception to ADR 0010: a Unix socket is what the bridge uses today.
@@ -415,10 +473,9 @@ There is no exception to ADR 0010: a Unix socket is what the bridge uses today.
 Each is its own pull request, or several. Sizes are estimates from the counts above, tests left out.
 No step before 6 changes what a person sees.
 
-- **0. Probes.** Two done (above). **Still to confirm,** each before the step that needs it:
-  - before 6: the plugin's real text, with its hook, turns and interrupt together; that its first
-    word always comes before the first request is judged; that a reload of the configuration leaves
-    no gap; how long the process lives on once oso ends it; the same on Linux;
+- **0. Probes.** Four done (above). **Still to confirm,** each before the step that needs it:
+  - before 6.3 is merged: the first three points of the fourth probe, on the plugin's new text;
+  - before 6 starts on Linux: the fourth probe there;
   - before 7: a pipe carried over `oso-restart`, and the plugin's new connection after it;
   - before 8: a real provider, which needs the person's own sign-in;
   - at each new minor version of opencode: the second probe's table, kept as a script, as
@@ -437,12 +494,46 @@ No step before 6 changes what a person sees.
 - **5. ACP's lines,** pure and fuzzed, with limits as Claude's, and a fake agent for e2e. About
   1,500 to 2,500 lines.
 - **6. opencode sessions,** behind a setting: start, trust, turns, permissions, interrupt, the
-  bridge, and section 10. About 2,000 lines.
+  bridge, and section 10. About 3,400 lines, in the parts below.
 - **7. Resume, load, restart.** About 1,000 lines.
 - **8. Models, agents, questions, steering.**
 - **9. The tools' `driver`,** briefs, reports and wakes.
 
 Steps 1 to 3 are worth having alone: they put Claude's format, which also changes, behind one door.
+
+## Step 6, in parts (the author, 2026-12-24)
+
+Each part is a pull request. The numbers name them; the order is below.
+
+- **6.1.** The door takes a driver with state: one line may give several events and lines to write.
+- **6.2.** The bridge's place among the processes is the driver's to say.
+- **6.3.** The plugin's text, and where oso writes it.
+- **6.4.** The plugin's connection, and its proof.
+- **6.5.** Finding opencode, its line, its environment and the settings.
+- **6.6.** Start, first turn and end.
+- **6.7.** Permission requests.
+- **6.8.** Interrupts, and the turns opencode starts itself.
+- **6.9.** What it lacks, its names on screen, the documentation, and the setting for everyone.
+
+**The order:** 6.2, 6.5 and 6.1 first, then 6.3 and 6.4, then 6.6, then 6.7 and 6.8 in either order,
+then 6.9.
+
+What holds for the whole step:
+
+- **Only dev builds start an opencode session until 6.9,** so no release has one that cannot ask.
+- **Step 4 is in a release before 6.6 is merged,** as 6.6 is the first to write `driver` and
+  `conversation` to the record.
+- **`C-u` before the start command asks for the driver first,** when opencode is set up, then for
+  the directory and the name.
+- **`oso-restart` ends the opencode sessions,** and its question names them, until step 7 carries
+  them. A restart that an agent asks for then always asks the person.
+- **An interrupt that opencode does not heed** is said, and oso offers to stop the session. There is
+  no second way to interrupt before step 7 can resume.
+- **Every request goes to the person.** The stand-in rules of ADR 0186 answer none of opencode's.
+- **With `opencode_permissions = "own"`** the footer says "opencode's own permissions".
+- **Of ACP's own events,** only a retry and a child's start and end become common. The rest wait for
+  step 8.
+- **On Linux it does not start** until the probe has run there.
 
 ## As built, step 2b (2026-12-23)
 
@@ -669,6 +760,24 @@ only Claude, and step 6 joins the two.
 - **The words go by names,** as step 5 asks. Claude's kinds come from its tools' names. opencode's may be
   only the agent's hint, so its driver gives no `Acts`, and a request without them is the person's,
   whatever is listed. **For step 6:** it may give them only where it knows the tool by its name.
+
+## As built, step 6.2 (2026-12-24)
+
+A driver says where its bridge stands, and the claim is judged there. Only Claude's exists, so
+nothing changes for any session yet.
+
+- **`Driver::bridge` gives the place:** the parent, or exactly the parent's parent.
+- **The rules are one set.** For a driver one process deeper, `bridge::seen_from` puts the parent's
+  parent where `bridge::admit` looks for the parent. The slot's binding, the tie of a native session's
+  two slots and a carried session's start then hold of the session's own process, as they do for
+  Claude.
+- **The process between** must be named with its start, and must still be the bridge's parent once its
+  own parent was read. Else the claim is refused.
+- **It is read with every claim,** Claude's too, off the UI thread: only the UI thread knows which
+  driver the session has, and it does not wait for the system.
+- **A command the agent runs can stand where the bridge does,** as when its shell replaces itself with
+  `oso mcp`. That is so for Claude too. The bridge claims its slots first, as MCP's `initialize`
+  comes, and they stay its own.
 
 ## Changes to accepted ADRs
 

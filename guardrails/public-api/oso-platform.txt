@@ -213,6 +213,8 @@ pub oso_platform::control::Peer::process: core::option::Option<oso_platform::con
 pub oso_platform::control::Peer::runs_this_program: bool
 impl oso_platform::control::Peer
 pub fn oso_platform::control::Peer::descends_from(&self, u32) -> bool
+impl oso_platform::control::Peer
+pub fn oso_platform::control::Peer::grandparent(&self) -> core::option::Option<oso_platform::control::PeerProcess>
 impl core::clone::Clone for oso_platform::control::Peer
 pub fn oso_platform::control::Peer::clone(&self) -> oso_platform::control::Peer
 impl core::cmp::Eq for oso_platform::control::Peer

@@ -2091,7 +2091,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   - A session's `oso mcp` names its session, and is let in without the question only if its
     parent is the `claude` oso started and has not reaped, it runs oso's own program or is the
     process its slot is bound to (below), and no other connection holds that session. Such a bridge is outside the channel's cap of 2, one a
-    session, and keeps every rate limit. A claim that fails this asks as any connection does.
+    session, and keeps every rate limit. A driver other than Claude's may state that its bridge
+    stands one process deeper
+    ([ADR 0341](adr/0341-agent-drivers-per-session.md), section 7); then its parent's parent,
+    and only that, must be the process oso started, and the process between must be named with
+    its start and still be its parent. No driver states it yet. A claim that fails this asks as
+    any connection does.
   - Each of a session's bridge slots, on the channel and on the sessions' socket, is bound to
     the process that first held it, by its id and when it started, until that session's
     `claude` ends or another starts, and a restart carries a terminal session's channel

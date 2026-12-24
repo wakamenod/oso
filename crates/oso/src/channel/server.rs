@@ -31,7 +31,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use oso_platform::control::{ControlListener, ControlStream, Peer};
+use oso_platform::control::{ControlListener, ControlStream, Peer, PeerProcess};
 use serde_json::{Value, json};
 
 use super::protocol::{self, Method, Op, PROTOCOL_VERSION, sessions::Hold};
@@ -129,6 +129,9 @@ pub enum Event {
         /// When the peer itself started, read as `parent_started` is: a session's bridge slot
         /// is kept for the process that first held it.
         started: Option<std::time::SystemTime>,
+        /// The parent's own parent, and when it started, read here too: a driver may run the
+        /// bridge through a process of its own (ADR 0341).
+        above: Option<(PeerProcess, Option<std::time::SystemTime>)>,
     },
     /// A request from a connection the person let in.
     Op(Op),
