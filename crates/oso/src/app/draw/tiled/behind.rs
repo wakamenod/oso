@@ -87,9 +87,9 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         (Face::SessionBriefMark, &cells.transcript.briefs[..]),
         (Face::DiffAdded, &cells.transcript.added[..]),
         (Face::DiffRemoved, &cells.transcript.removed[..]),
-        // A request's block (ADR 0182).
-        (Face::CardTitle, &cells.transcript.titles[..]),
-        (Face::Card, &cells.transcript.bodies[..]),
+        // A request's block, and the bar beside it (ADR 0182, ADR 0353).
+        (Face::Card, &cells.transcript.asked[..]),
+        (Face::RequestTitle, &cells.transcript.asked_bar[..]),
         (ICONS[0], &cells.transcript.icons[0][..]),
         (ICONS[1], &cells.transcript.icons[1][..]),
         (ICONS[2], &cells.transcript.icons[2][..]),
@@ -98,8 +98,9 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         (ICONS[5], &cells.transcript.icons[5][..]),
         (ICONS[6], &cells.transcript.icons[6][..]),
         (ICONS[7], &cells.transcript.icons[7][..]),
-        // A card's title, a request's line, and the keys of both (ADR 0180, ADR 0182).
+        // A card's title, the bar beside a request's line, and the keys of both (ADR 0180, ADR 0353).
         (Face::CardTitle, &cells.card.title[..]),
+        (Face::RequestTitle, &cells.card.bar[..]),
         (Face::MenuKey, &cells.card.keys[..]),
         (Face::DiffAdded, &cells.review.added[..]),
         (Face::DiffRemoved, &cells.review.removed[..]),
@@ -123,4 +124,4 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 58;
+const FILLS: usize = 59;

@@ -2458,12 +2458,14 @@ a switch made with its command stands until that setting changes in the file
   `oso-restart` stays one. An agent's start with no brief, and a restricted project, keep the
   terminal; a wrong `mode` is said, and native holds. A call that asks the person's
   permission is asked in the conversation ([ADR 0182](adr/0182-a-native-sessions-requests-in-its-conversation.md)):
-  a block at its end, oso's title on a band (`⚠ Bash asks to run`, and at the right
-  `adds 60 lines, removes 40`) over all it asks for on a tint, a change as a diff, `$ `, `+ ` and `- `
+  a block at its end, on a pale ground with an amber bar 3 points wide at its left, in the window's padding
+  (none without one): oso's title, amber and bold (`⚠ Bash asks to run`, `⚠ Bash asks to run, for a subagent`, and
+  at the right `adds 60 lines, removes 40`), over all it asks for, a subagent's task first
+  (`for the task: Check the parser's tests`, one row, cut at 200 cells), a change as a diff on its bands, `$ `, `+ ` and `- `
   oso's, white space marked. Its line, `*request: NAME*`, is the row right above the composer's
-  float, on the card's ground and as wide as the conversation's text, and the composer's own row stays as it is (ADR 0353), or carved from the window's rows where the float has no room: while point is
+  float, on the same ground beside the same bar and as wide as the conversation's text, and the composer's own row stays as it is (ADR 0353), or carved from the window's rows where the float has no room: while point is
   elsewhere, `⚠ Bash asks to run   C-c C-j  then  y allow  n deny  N deny, saying why`, the answers
-  dim; on it, the key that answers on a chip, dim while it would be refused; in the composer, whatever
+  dim; on it, the key that answers on a chip and the others in the accent, each dim while it would be refused; in the composer, whatever
   is written there, its chords, `C-c y  allow  C-c d deny  C-c D deny, saying why`, as dim (ADR 0308,
   "An approval answered from the composer"); and at the right what was
   read, `34 of 202 rows read`, or, until the next key, why the last one did not answer, `Too soon: press it
@@ -2482,7 +2484,7 @@ a switch made with its command stands until that setting changes in the file
   the composer, `C-c C-o` and `C-g` to the transcript. A key answers only after a quiet moment.
   An `AskUserQuestion` is asked in the conversation too, in one row (ADR 0182,
   R2b; ADR 0310; ADR 0308, "A request in the row"): `⚠ Claude asks 2 questions · C-c C-j opens them`
-  (`⚠ Claude asks · C-c C-j opens it` for one) on the band, `1 of 2` at the right. The line says
+  (`⚠ Claude asks · C-c C-j opens it` for one), amber and bold on the ground, `1 of 2` at the right. The line says
   `⚠ Claude asks 2 questions   C-c C-j  answers them` above the composer, or its keys alone while that title is in view, and on it `y`, `n`, `N` and
   `C-c C-k` answer nothing. `C-c C-j`, from the transcript, the composer or the line, opens the
   questions' float, `*questions: NAME*`, never by itself (ADR 0315): a request float

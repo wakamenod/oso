@@ -42,6 +42,8 @@ impl Face {
             Self::Reply(Style::Target) => Highlight::Link,
             Self::CardTitle => Highlight::CardTitle,
             Self::CardKey => Highlight::CardKey,
+            Self::RequestTitle => Highlight::RequestTitle,
+            Self::RequestKey => Highlight::RequestKey,
             Self::RequestBody => Highlight::RequestBody,
         }
     }

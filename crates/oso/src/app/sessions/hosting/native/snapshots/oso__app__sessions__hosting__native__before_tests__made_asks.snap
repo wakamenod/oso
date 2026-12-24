@@ -29,7 +29,7 @@ its call says the same: Some(true)
 listed: {"answerable":true,"id":"r0","input":{"path":"/work/probe","pattern":"**/*.rs"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Glob"}
 a block
   | ⚠ Glob asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   path /work/probe
   ^ 0-2 RequestBody, 18-19 RequestBody
   |   pattern **/*.rs¬
@@ -53,7 +53,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"pattern":"**/*.rs"},"input_cut":false,"person_only":"it names a path outside the worker's directory, or in .git, .claude or .mcp.json","shown_s":0,"tool":"Glob"}
 a block
   | ⚠ Glob asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   pattern **/*.rs¬
   ^ 0-2 RequestBody
 row 1 changed
@@ -74,7 +74,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"path":"/work/probe","pattern":"../*"},"input_cut":false,"person_only":"it names a path outside the worker's directory, or in .git, .claude or .mcp.json","shown_s":0,"tool":"Glob"}
 a block
   | ⚠ Glob asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   path /work/probe
   ^ 0-2 RequestBody, 18-19 RequestBody
   |   pattern ../*¬
@@ -96,7 +96,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"it names a file that may hold secrets","shown_s":0,"tool":"Glob"}
 a block
   | ⚠ Glob asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   path /work/probe
   ^ 0-2 RequestBody, 18-19 RequestBody
   |   pattern .e*¬
@@ -118,7 +118,7 @@ its call says the same: Some(false)
 listed: {"answerable":true,"id":"r0","input":{"path":"/work/probe","pattern":"*.md"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Glob"}
 a block
   | ⚠ Glob asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   path /work/probe
   ^ 0-2 RequestBody, 18-19 RequestBody
   |   pattern *.md¬
@@ -136,7 +136,7 @@ its call says the same: Some(true)
 listed: {"answerable":true,"id":"r0","input":{"glob":"*.rs","path":"/work/probe","pattern":"red"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Grep"}
 a block
   | ⚠ Grep asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   glob *.rs
   ^ 0-2 RequestBody, 11-12 RequestBody
   |   path /work/probe
@@ -160,7 +160,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"path":"/etc","pattern":"red"},"input_cut":false,"person_only":"it names a path outside the worker's directory, or in .git, .claude or .mcp.json","shown_s":0,"tool":"Grep"}
 a block
   | ⚠ Grep asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   path /etc
   ^ 0-2 RequestBody, 11-12 RequestBody
   |   pattern red¬
@@ -182,7 +182,7 @@ its call says the same: Some(true)
 listed: {"answerable":true,"id":"r0","input":{"path":"/work/probe","pattern":"../red"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Grep"}
 a block
   | ⚠ Grep asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   path /work/probe
   ^ 0-2 RequestBody, 18-19 RequestBody
   |   pattern ../red¬
@@ -204,7 +204,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"glob":"../*","path":"/work/probe","pattern":"red"},"input_cut":false,"person_only":"it names a path outside the worker's directory, or in .git, .claude or .mcp.json","shown_s":0,"tool":"Grep"}
 a block
   | ⚠ Grep asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   glob ../*
   ^ 0-2 RequestBody, 11-12 RequestBody
   |   path /work/probe
@@ -228,7 +228,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"query":"mixing colours"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"WebSearch"}
 a block
   | ⚠ WebSearch asks to run
-  ^ 0-26 CardTitle
+  ^ 0-26 RequestTitle
   |   query mixing colours¬
   ^ 0-2 RequestBody
 row 7 changed
@@ -248,7 +248,7 @@ its call says the same: Some(true)
 listed: {"answerable":true,"id":"r0","input":{"prompt":"Count them","url":"https://example.com/a"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"WebFetch"}
 a block
   | ⚠ WebFetch asks to run
-  ^ 0-25 CardTitle
+  ^ 0-25 RequestTitle
   |   prompt Count them
   ^ 0-2 RequestBody, 19-20 RequestBody
   |   url https://example.com/a¬
@@ -270,7 +270,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"cell_id":"c1","new_source":"red = 1","notebook_path":"/work/probe/a.ipynb"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"NotebookEdit"}
 a block
   | ⚠ NotebookEdit asks to change a file
-  ^ 0-39 CardTitle
+  ^ 0-39 RequestTitle
   |   /work/probe/a.ipynb
   ^ 0-2 RequestBody, 21-22 RequestBody
   |   cell_id c1
@@ -294,7 +294,7 @@ its call says the same: Some(true)
 listed: {"answerable":true,"id":"r0","input":{"content":"red\nblue\n","file_path":"/work/probe/new.txt"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Write"}
 a block
   | ⚠ Write asks to change a file                                     writes 2 lines
-  ^ 0-83 CardTitle
+  ^ 0-83 RequestTitle
   |   /work/probe/new.txt
   ^ 0-2 RequestBody, 21-22 RequestBody
   | + red
@@ -318,7 +318,7 @@ its call says the same: Some(true)
 listed: {"answerable":true,"id":"r0","input":{"file_path":"/work/probe/a.rs","new_string":"blue","old_string":"red","replace_all":true},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Edit"}
 a block
   | ⚠ Edit asks to change a file                              adds 1 line, removes 1
-  ^ 0-83 CardTitle
+  ^ 0-83 RequestTitle
   |   /work/probe/a.rs
   ^ 0-2 RequestBody, 18-19 RequestBody
   |   replace_all true
@@ -346,7 +346,7 @@ its call says the same: Some(true)
 listed: {"answerable":true,"id":"r0","input":{"file_path":"/work/probe/a.rs","new_string":"blue","old_string":7},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Edit"}
 a block
   | ⚠ Edit asks to change a file
-  ^ 0-31 CardTitle
+  ^ 0-31 RequestTitle
   |   /work/probe/a.rs
   ^ 0-2 RequestBody, 18-19 RequestBody
   |   new_string blue
@@ -370,7 +370,7 @@ its call says the same: Some(true)
 listed: {"answerable":true,"id":"r0","input":{"edits":[],"file_path":"/work/probe/a.rs"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"MultiEdit"}
 a block
   | ⚠ MultiEdit asks to change a file
-  ^ 0-36 CardTitle
+  ^ 0-36 RequestTitle
   |   /work/probe/a.rs
   ^ 0-2 RequestBody, 18-19 RequestBody
   |   edits []¬
@@ -392,7 +392,7 @@ its call says the same: Some(false)
 listed: {"answerable":true,"id":"r0","input":{"file_path":"/work/probe/b.rs","new_string":"b","old_string":"a"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Edit"}
 a block
   | ⚠ Edit asks to change a file                              adds 1 line, removes 1
-  ^ 0-83 CardTitle
+  ^ 0-83 RequestTitle
   |   /work/probe/b.rs
   ^ 0-2 RequestBody, 18-19 RequestBody
   | - a
@@ -412,7 +412,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"description":"Count the tins","prompt":"Count them","subagent_type":"painter"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"Agent"}
 a block
   | ⚠ Agent asks to run
-  ^ 0-22 CardTitle
+  ^ 0-22 RequestTitle
   |   description Count the tins
   ^ 0-2 RequestBody, 28-29 RequestBody
   |   prompt Count them
@@ -436,7 +436,7 @@ its call says the same: Some(false)
 listed: {"answerable":false,"id":"r0","input":{"description":"Count the tins","prompt":"Count them","subagent_type":"mixer"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"Agent"}
 a block
   | ⚠ Agent asks to run
-  ^ 0-22 CardTitle
+  ^ 0-22 RequestTitle
   |   description Count the tins
   ^ 0-2 RequestBody, 28-29 RequestBody
   |   prompt Count them
@@ -456,7 +456,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"description":"Count the brushes","prompt":"Count them"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"Task"}
 a block
   | ⚠ Task asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   description Count the brushes
   ^ 0-2 RequestBody, 31-32 RequestBody
   |   prompt Count them¬
@@ -478,7 +478,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"args":"the hall","skill":"paint"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"Skill"}
 a block
   | ⚠ Skill asks to run
-  ^ 0-22 CardTitle
+  ^ 0-22 RequestTitle
   |   args the hall
   ^ 0-2 RequestBody, 15-16 RequestBody
   |   skill paint¬
@@ -500,7 +500,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"message":"Mix the red","to":"helper"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"SendMessage"}
 a block
   | ⚠ SendMessage asks to run
-  ^ 0-28 CardTitle
+  ^ 0-28 RequestTitle
   |   SendMessage
   ^ 0-2 RequestBody, 13-14 RequestBody
   |   message Mix the red
@@ -524,7 +524,7 @@ its call says the same: Some(false)
 listed: {"answerable":false,"id":"r0","input":{"message":"Mix the red","to":"other"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"SendMessage"}
 a block
   | ⚠ SendMessage asks to run
-  ^ 0-28 CardTitle
+  ^ 0-28 RequestTitle
   |   SendMessage
   ^ 0-2 RequestBody, 13-14 RequestBody
   |   message Mix the red
@@ -544,7 +544,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"todos":[{"activeForm":"Painting","content":"Paint","status":"pending"}]},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"TodoWrite"}
 a block
   | ⚠ TodoWrite asks to run
-  ^ 0-26 CardTitle
+  ^ 0-26 RequestTitle
   |   TodoWrite
   ^ 0-2 RequestBody, 11-12 RequestBody
   |   todos
@@ -580,7 +580,7 @@ its call says the same: Some(false)
 listed: {"answerable":false,"id":"r0","input":{"todos":[]},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"TodoWrite"}
 a block
   | ⚠ TodoWrite asks to run
-  ^ 0-26 CardTitle
+  ^ 0-26 RequestTitle
   |   TodoWrite
   ^ 0-2 RequestBody, 11-12 RequestBody
   |   todos []¬
@@ -598,7 +598,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"description":"Mix the red","subject":"Mix"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"TaskCreate"}
 a block
   | ⚠ TaskCreate asks to run
-  ^ 0-27 CardTitle
+  ^ 0-27 RequestTitle
   |   TaskCreate
   ^ 0-2 RequestBody, 12-13 RequestBody
   |   description Mix the red
@@ -622,7 +622,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"first":"red"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"mcp__paint"}
 a block
   | ⚠ mcp__paint asks to run
-  ^ 0-27 CardTitle
+  ^ 0-27 RequestTitle
   |   mcp__paint
   ^ 0-2 RequestBody, 12-13 RequestBody
   |   first red¬
@@ -644,7 +644,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"space":"paint"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"mcp__oso__space_status"}
 a block
   | ⚠ mcp__oso__space_status asks to run
-  ^ 0-39 CardTitle
+  ^ 0-39 RequestTitle
   |   mcp__oso__space_status
   ^ 0-2 RequestBody, 24-25 RequestBody
   |   space paint¬
@@ -666,7 +666,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"mcp__oso__"}
 a block
   | ⚠ mcp__oso__ asks to run
-  ^ 0-27 CardTitle
+  ^ 0-27 RequestTitle
   |   mcp__oso__
   ^ 0-2 RequestBody, 12-13 RequestBody
   | It has no input¬
@@ -697,7 +697,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"file_path":"/work/probe/a.rs"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"read"}
 a block
   | ⚠ read asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   read
   ^ 0-2 RequestBody, 6-7 RequestBody
   |   file_path /work/probe/a.rs¬
@@ -719,7 +719,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"command":"make watch"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"Monitor"}
 a block
   | ⚠ Monitor asks to run
-  ^ 0-24 CardTitle
+  ^ 0-24 RequestTitle
   |   Monitor
   ^ 0-2 RequestBody, 9-10 RequestBody
   |   command make watch¬
@@ -741,7 +741,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"EnterPlanMode"}
 a block
   | ⚠ EnterPlanMode asks to run
-  ^ 0-30 CardTitle
+  ^ 0-30 RequestTitle
   |   EnterPlanMode
   ^ 0-2 RequestBody, 15-16 RequestBody
   | It has no input¬
@@ -763,7 +763,7 @@ its call says the same: None
 listed: {"answerable":true,"id":"r0","input":{"file_path":"/work/probe/a.rs","new_string":"b","old_string":"a"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Write"}
 a block
   | ⚠ Write asks to change a file
-  ^ 0-32 CardTitle
+  ^ 0-32 RequestTitle
   |   /work/probe/a.rs
   ^ 0-2 RequestBody, 18-19 RequestBody
   |   new_string b
@@ -783,7 +783,7 @@ its call says the same: None
 listed: {"answerable":true,"id":"r0","input":{"command":"ls"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Read"}
 a block
   | ⚠ Read asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   command ls¬
   ^ 0-2 RequestBody
 == 72 assistant
@@ -799,7 +799,7 @@ its call says the same: None
 listed: {"answerable":false,"id":"r0","input":{"plan":"# Plan"},"input_cut":false,"person_only":"its input is not listed whole","shown_s":0,"tool":"Bash"}
 a block
   | ⚠ Bash asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   plan # Plan¬
   ^ 0-2 RequestBody
 == 74 assistant
@@ -833,7 +833,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"file_path":"/work/probe/a.rs","new_string":"b","old_string":"a"},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"Edit"}
 a block
   | ⚠ Edit asks to change a file                              adds 1 line, removes 1
-  ^ 0-83 CardTitle
+  ^ 0-83 RequestTitle
   |   /work/probe/a.rs
   ^ 0-2 RequestBody, 18-19 RequestBody
   | - a
@@ -857,7 +857,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"first":"red"},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"mcp__paint__mix"}
 a block
   | ⚠ mcp__paint__mix asks to run
-  ^ 0-32 CardTitle
+  ^ 0-32 RequestTitle
   |   mcp__paint__mix
   ^ 0-2 RequestBody, 17-18 RequestBody
   |   first red¬
@@ -879,7 +879,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"first":"red"},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"mcp__paint__mix"}
 a block
   | ⚠ mcp__paint__mix asks to run
-  ^ 0-32 CardTitle
+  ^ 0-32 RequestTitle
   |   mcp__paint__mix
   ^ 0-2 RequestBody, 17-18 RequestBody
   |   first red¬
@@ -901,7 +901,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"count":3},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"Unheard"}
 a block
   | ⚠ Unheard asks to run
-  ^ 0-24 CardTitle
+  ^ 0-24 RequestTitle
   |   Unheard
   ^ 0-2 RequestBody, 9-10 RequestBody
   |   count 3¬
@@ -923,7 +923,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"command":"make"},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"Bash"}
 a block
   | ⚠ Bash asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   | $ make¬
   ^ 0-2 RequestBody
 row 39 changed
@@ -944,7 +944,7 @@ listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_onl
 questions
   asks [Colour] Which colour?
   | ⚠ Claude asks · C-c C-j opens it¬
-  ^ 0-35 CardTitle
+  ^ 0-35 RequestTitle
   |  Colour  Which colour?
   ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
   | › ○  1 Red
@@ -1019,7 +1019,7 @@ listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_onl
 questions
   asks [Colour] Which room?
   | ⚠ Claude asks · C-c C-j opens it¬
-  ^ 0-35 CardTitle
+  ^ 0-35 RequestTitle
   |  Colour  Which room?
   ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
   | › ○  1 Red
@@ -1078,7 +1078,7 @@ listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_onl
 questions
   asks [Colour] Which brush?
   | ⚠ Claude asks · C-c C-j opens it¬
-  ^ 0-35 CardTitle
+  ^ 0-35 RequestTitle
   |  Colour  Which brush?
   ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
   | › ○  1 Red

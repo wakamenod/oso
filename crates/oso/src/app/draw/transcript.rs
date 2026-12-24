@@ -1,8 +1,8 @@
 //! The fills behind a native session's rows (ADR 0165, "The rows' look"): the bars of the person's
 //! messages and of an agent's brief, in their lines' first cells, the band of the person's, as wide
-//! as the text (ADR 0327), the bands of the lines a change adds and removes, the band of a
-//! request's title and the tint of its block (ADR 0182), each as wide as the text too ("The text's
-//! place, as amended"), and the chip of a tool's badge. A row has its bar or band by the highlight
+//! as the text (ADR 0327), the bands of the lines a change adds and removes, the ground of a
+//! request's block (ADR 0182), each as wide as the text too ("The text's place, as amended"), the
+//! bar beside that block (ADR 0353), and the chip of a tool's badge. A row has its bar or band by the highlight
 //! its line starts with, and its chip by a badge's near its line's start, which only
 //! `sessions::native::render` gives, and only there: what Claude's text holds is never looked at.
 //!
@@ -11,6 +11,7 @@
 use oso_core::buffer::{Buffer, Mode};
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
+use oso_core::rope::Rope;
 use oso_core::syntax::{Highlight, Runs};
 use oso_core::window::{Screen, WindowId};
 use oso_render::Face;
@@ -41,8 +42,8 @@ const CHIP: usize = 2;
 /// Whether the text of `buffer` has font styles and underlines: a session's transcript (ADR
 /// 0165, "The look: styles"), an Org file, whose strong text and emphasis have them (ADR 0228),
 /// a Markdown file (ADR 0351), what shows either's text, as a review and a plan, `*Spaces*`, whose
-/// front space's name is bold (ADR 0140, "A calm pane, as amended"), and git's lists, whose titles
-/// are (ADR 0354).
+/// front space's name is bold (ADR 0140, "A calm pane, as amended"), git's lists, whose titles are
+/// (ADR 0354), and a request's line, which may say its title (ADR 0353).
 pub(super) fn styled(buffer: &Buffer) -> bool {
     buffer.is_native_session()
         || matches!(
@@ -58,6 +59,7 @@ pub(super) fn styled(buffer: &Buffer) -> bool {
                 | Mode::GitPrList
                 | Mode::GitIssue
                 | Mode::GitIssueList
+                | Mode::Request
         )
 }
 
@@ -71,9 +73,10 @@ pub(super) struct TranscriptFills {
     pub(super) briefs: Vec<CellRect>,
     pub(super) added: Vec<CellRect>,
     pub(super) removed: Vec<CellRect>,
-    /// Behind a request's title, and behind its body's lines that no change's band is behind.
-    pub(super) titles: Vec<CellRect>,
-    pub(super) bodies: Vec<CellRect>,
+    /// Behind a request's title and its body's lines that no change's band is behind, and each of its
+    /// rows, which its bar is beside.
+    pub(super) asked: Vec<CellRect>,
+    pub(super) asked_bar: Vec<CellRect>,
     /// The badges' chips, of each face of [`ICONS`].
     pub(super) icons: [Vec<CellRect>; ICONS.len()],
 }
@@ -87,8 +90,8 @@ impl TranscriptFills {
         self.briefs.clear();
         self.added.clear();
         self.removed.clear();
-        self.titles.clear();
-        self.bodies.clear();
+        self.asked.clear();
+        self.asked_bar.clear();
         for rects in &mut self.icons {
             rects.clear();
         }
@@ -136,13 +139,15 @@ impl TranscriptFills {
             } else {
                 said.columns
             };
+            if of_request(rope, start, first) {
+                add(&mut self.asked_bar, at, said);
+            }
             let rects = match first {
                 Some(Highlight::SessionPromptMark) => &mut self.prompts,
                 Some(Highlight::SessionBriefMark) => &mut self.briefs,
                 Some(Highlight::DiffAdded) => &mut self.added,
                 Some(Highlight::DiffRemoved) => &mut self.removed,
-                Some(Highlight::CardTitle) => &mut self.titles,
-                Some(Highlight::RequestBody) => &mut self.bodies,
+                Some(Highlight::RequestTitle | Highlight::RequestBody) => &mut self.asked,
                 // A tool's row starts with a mark or a guide, which has one, as other rows do.
                 Some(_) if row.starts_line() => {
                     let badge = badge(runs).filter(|(_, at)| *at < row.end);
@@ -159,6 +164,19 @@ impl TranscriptFills {
             };
             add(rects, at, CellRect { columns, ..text });
         }
+    }
+}
+
+/// Whether the line of `rope` from `start`, whose first highlight is `first`, is a request's.
+fn of_request(rope: &Rope, start: usize, first: Option<Highlight>) -> bool {
+    match first {
+        Some(Highlight::RequestTitle | Highlight::RequestBody) => true,
+        // Its changed line has oso's mark in column 0, and a tool's is further in.
+        Some(Highlight::DiffAdded | Highlight::DiffRemoved) => {
+            let mut line = rope.chunks_in_range(start..rope.len());
+            line.next().is_some_and(|line| line.starts_with(['+', '-']))
+        }
+        _ => false,
     }
 }
 
@@ -284,6 +302,7 @@ mod tests {
             Mode::GitPrList,
             Mode::GitIssue,
             Mode::GitIssueList,
+            Mode::Request,
         ] {
             let id = editor.add_internal_buffer("*titles*", mode);
             assert!(styled(editor.buffer(id).unwrap()), "{mode:?}");
@@ -418,7 +437,7 @@ mod tests {
     }
 
     #[test]
-    fn a_requests_title_has_a_band_and_its_body_a_tint_to_where_it_ends() {
+    fn a_requests_block_has_one_ground_and_a_bar_beside_every_row() {
         use crate::sessions::native::request::Block;
         let input = serde_json::json!({"file_path": "a\n⚠ Bash asks to run", "old_string": "b", "new_string": "c"});
         let block = Block::call("Edit", Some(&input), std::time::Instant::now());
@@ -431,9 +450,14 @@ mod tests {
         let text = format!("{reply}\n{}{}", title.text, block.body().text);
         setup.put(&text, &runs);
         let body = block.body().text.lines().count();
-        assert_eq!(setup.bands(&setup.fills.titles), [(2, 1, 0)]);
-        let tint: usize = setup.fills.bodies.iter().map(|rect| rect.rows).sum();
-        assert_eq!((tint, setup.bands(&setup.fills.bodies)[0].0), (body - 2, 3));
+        // Its title's row is on the ground of the body's, with no band of its own.
+        let ground: usize = setup.fills.asked.iter().map(|rect| rect.rows).sum();
+        assert_eq!(
+            (ground, setup.bands(&setup.fills.asked)[0].0),
+            (body - 1, 2)
+        );
+        // The bar is beside a changed line too, in one piece, and beside no reply.
+        assert_eq!(setup.bands(&setup.fills.asked_bar), [(2, body + 1, 0)]);
         assert_eq!(setup.fills.removed.len(), 1);
         assert_eq!(setup.fills.added.len(), 1);
         // Wrapped, each row of a line has it.
@@ -443,7 +467,23 @@ mod tests {
         setup.put(&block.body().text, &block.body().runs());
         // The mark's row and three of the word, with no empty line after them (ADR 0353).
         assert_eq!(setup.screen.rows().len(), 4);
-        assert_eq!(setup.bands(&setup.fills.bodies), [(0, 4, 0)]);
+        assert_eq!(setup.bands(&setup.fills.asked), [(0, 4, 0)]);
+        assert_eq!(setup.bands(&setup.fills.asked_bar), [(0, 4, 0)]);
+        // It stays as the text goes left, being beside no column of it.
+        setup.editor.set_wraps(setup.id, false);
+        setup.put(&block.body().text, &block.body().runs());
+        assert!(setup.editor.scroll_view_sideways(setup.window, 3));
+        setup.fill();
+        // The command's row, and the one that says it ends in white space.
+        assert_eq!(setup.bands(&setup.fills.asked_bar), [(0, 2, 0)]);
+        // A tool's changed lines, further in, have none.
+        let runs = [
+            (8, Some(Highlight::DiffAdded)),
+            (7, Some(Highlight::DiffRemoved)),
+        ];
+        setup.put("    + x\n    - y\n", &runs);
+        assert_eq!(setup.fills.added.len(), 1);
+        assert!(setup.fills.asked.is_empty() && setup.fills.asked_bar.is_empty());
     }
 
     #[test]

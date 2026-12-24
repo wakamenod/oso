@@ -1,10 +1,13 @@
 //! The bar at the left of a message's rows in a native session's transcript (ADR 0327): 3 points
-//! wide, in its mark's foreground, drawn in the place of the mark that its line starts with.
+//! wide, in its mark's foreground, drawn in the place of the mark that its line starts with; and
+//! the one at the left of a request's (ADR 0353), as wide, outside its cells.
 //!
 //! Must not depend on: `capture`, `paint` or a font backend.
 //!
 //! - A pane gives a message's bar as one of its fills, in a mark's face ([`MARKS`]), over the cells
 //!   its line's start takes. No glyph that starts in them is drawn.
+//! - A request's, in [`BESIDE`], is in the card's padding right at the left of its rows' cells, so
+//!   that no column moves and each glyph is drawn. Where there is no padding, there is none.
 
 use std::ops::Range;
 
@@ -16,6 +19,9 @@ use crate::pane::Face;
 
 /// The faces whose fills are bars: what the person's and another's message starts with.
 const MARKS: [Face; 2] = [Face::SessionPromptMark, Face::SessionBriefMark];
+
+/// The face whose fill is a bar beside its cells: a request's.
+pub(super) const BESIDE: Face = Face::RequestTitle;
 
 /// How wide a bar is, in points.
 const WIDTH: f32 = 3.0;
@@ -45,6 +51,19 @@ impl Draws {
             ..rect
         });
         self.fill_color(bar, self.theme.foreground(face));
+    }
+
+    /// Draws the bar beside `rect`, its rows' cells, in the padding at their left, if they show and
+    /// there is one.
+    pub(super) fn bar_beside(&mut self, rect: Option<PixelRect>, metrics: CellMetrics) {
+        let [room, _] = self.placing.padding();
+        let wide = (WIDTH * metrics.point()).round().max(1.0).min(room);
+        let bar = rect.filter(|_| wide > 0.0).map(|rect| PixelRect {
+            x: rect.x - wide,
+            width: wide,
+            ..rect
+        });
+        self.fill_color(bar, self.theme.foreground(BESIDE));
     }
 }
 

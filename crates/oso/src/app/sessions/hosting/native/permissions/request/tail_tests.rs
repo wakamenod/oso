@@ -165,7 +165,7 @@ proptest! {
             // The block's faces are its own, as made; no row above has one of them.
             let Some(highlights) = buffer.highlights() else { continue };
             let above = 0..native.part_place(Part::Title).start;
-            let osos = [Highlight::CardTitle, Highlight::CardKey, Highlight::RequestBody];
+            let osos = [Highlight::CardTitle, Highlight::CardKey, Highlight::RequestTitle, Highlight::RequestKey, Highlight::RequestBody];
             for (_, highlight) in highlights.runs(above) {
                 prop_assert!(highlight.is_none_or(|highlight| !osos.contains(&highlight)));
             }
@@ -181,7 +181,7 @@ proptest! {
                 prop_assert_eq!(now, joined(block.body()));
                 let title = native.part_place(Part::Title);
                 let mut first = highlights.runs(title.start + 1..title.end).map(|run| run.1);
-                prop_assert!(first.all(|h| h == Some(Highlight::CardTitle)));
+                prop_assert!(first.all(|h| h == Some(Highlight::RequestTitle)));
                 prop_assert_eq!(&text[title.start..=title.start], "\n");
             }
             // A place in it stays on its byte, whatever goes in above.

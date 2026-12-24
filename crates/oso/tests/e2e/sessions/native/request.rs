@@ -541,3 +541,47 @@ fn a_call_not_read_is_allowed_after_a_question_and_one_that_goes_takes_its_block
     flow.scratch.write("go", b"0");
     let _ = app.exchange("exit", None);
 }
+
+/// A subagent's call says so, and the task it was given, which is read before `y` as the rest is (ADR
+/// 0353).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_subagents_call_names_its_task() {
+    let agent =
+        json!({"description": "Check the parser", "subagent_type": "Explore", "prompt": "Go"});
+    let said = |id: &str, parent: Value, name: &str, call: &str, input: &Value| {
+        json!({"type": "assistant", "parent_tool_use_id": parent, "message": {"id": id, "content": [
+            {"type": "tool_use", "id": call, "name": name, "input": input}]}})
+    };
+    let lines = [
+        json!({"type": "system", "subtype": "init", "cwd": "/w", "session_id": "s", "model": "m"}),
+        json!({"type": "user", "isReplay": true, "message": {"content": MESSAGE}}),
+        said("m1", Value::Null, "Agent", "a1", &agent),
+        said("m2", json!("a1"), "Bash", "b1", &command()),
+    ];
+    let lines: Vec<String> = lines.iter().map(Value::to_string).collect();
+    let flow = Flow::with(
+        "native-subagent",
+        CARDS_FAKE,
+        &format!("{}\n", lines.join("\n")),
+    );
+    let asked = format!("{}\n", ask(2, "Bash", "b1", &command()));
+    flow.scratch.write("asks.jsonl", asked.as_bytes());
+    let mut app = sent(&flow);
+    app.wait_for("the call", |state| text(state).contains("Bash"));
+    asks(&flow, &mut app, "ask", Keyboard::Plain);
+    request(&mut app, "the block");
+    let state = app.state();
+    let block = "⚠ Bash asks to run, for a subagent\nfor the task: Check the parser\n$ make";
+    assert!(text(&state).contains(block), "{state}");
+    go(&mut app);
+    read_on(&mut app);
+    allow(&mut app);
+    let allowed = json!({"behavior": "allow", "updatedInput": command()});
+    // The fake keeps this one as it comes: it moves them to `answers` once it has two.
+    let answered = flow.wait_for_file("answered");
+    assert_eq!(super::said(answered.trim_end()), allowed);
+    flow.scratch.write("go", b"0");
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}

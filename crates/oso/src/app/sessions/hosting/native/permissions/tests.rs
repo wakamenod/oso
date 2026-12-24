@@ -22,6 +22,7 @@ fn says_the_same(tool: &Tool, input: Option<&serde_json::Value>) -> bool {
 fn tool(name: &str, input: &serde_json::Value) -> Tool {
     Tool {
         id: "t".into(),
+        parent: None,
         name: name.into(),
         server: None,
         kind: kind(name),

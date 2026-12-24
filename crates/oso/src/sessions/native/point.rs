@@ -170,6 +170,7 @@ mod tests {
     fn tool(name: &str, text: &str) -> Tool {
         Tool {
             id: name.to_owned(),
+            parent: None,
             name: name.to_owned(),
             server: None,
             kind: kind(name),

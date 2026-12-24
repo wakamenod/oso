@@ -101,6 +101,8 @@ impl Face {
             Highlight::CardTitle => Self::CardTitle,
             // As a menu's key, on its chip (ADR 0117).
             Highlight::CardKey => Self::MenuKey,
+            Highlight::RequestTitle => Self::RequestTitle,
+            Highlight::RequestKey => Self::Key,
             // A request is on the card's background (ADR 0182).
             Highlight::RequestBody => Self::Card,
             // enghi's chosen row, as a completion's chosen candidate (ADR 0191, E3).

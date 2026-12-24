@@ -415,7 +415,7 @@ proptest! {
         prop_assert_eq!(title.text.matches('\n').count(), 1);
         prop_assert!(cells_of(title.text.trim_end_matches('\n')) <= width.max(1));
         prop_assert!(title.text.chars().all(|c| c.is_ascii() || "⚠·…".contains(c)));
-        prop_assert!(title.faces.iter().all(|(_, face)| *face == Face::CardTitle));
+        prop_assert!(title.faces.iter().all(|(_, face)| *face == Face::RequestTitle));
         prop_assert_eq!(title.runs().iter().map(|run| run.0).sum::<usize>(), title.text.len());
         let says = Says { point: if late { Point::Line } else { Point::Composer }, answers: shown, titled: late, refused: shown.then_some("Too soon") };
         let line = line(&block, &Reading::new(&block), says, width);

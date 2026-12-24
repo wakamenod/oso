@@ -29,7 +29,7 @@ its call says the same: Some(true)
 listed: {"answerable":true,"id":"r0","input":{"command":"make test","description":"Run the tests"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Bash"}
 a block
   | ⚠ Bash asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   | $ make test
   ^ 0-2 RequestBody, 11-12 RequestBody
   |   Run the tests¬
@@ -60,7 +60,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"command":"git push --force"},"input_cut":false,"person_only":"its command matches orchestrator-answers-deny","shown_s":0,"tool":"Bash"}
 a block
   | ⚠ Bash asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   | $ git push --force¬
   ^ 0-2 RequestBody
 row 2 changed
@@ -86,7 +86,7 @@ its call says the same: Some(true)
 listed: {"answerable":true,"id":"r0","input":{"file_path":"/work/probe/a.rs","new_string":"let a = blue;\n","old_string":"let a = red;\n"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Edit"}
 a block
   | ⚠ Edit asks to change a file                              adds 1 line, removes 1
-  ^ 0-83 CardTitle
+  ^ 0-83 RequestTitle
   |   /work/probe/a.rs
   ^ 0-2 RequestBody, 18-19 RequestBody
   | - let a = red;
@@ -123,7 +123,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"content":"red\n","file_path":"/etc/colours"},"input_cut":false,"person_only":"it names a path outside the worker's directory, or in .git, .claude or .mcp.json","shown_s":0,"tool":"Write"}
 a block
   | ⚠ Write asks to change a file                                      writes 1 line
-  ^ 0-83 CardTitle
+  ^ 0-83 RequestTitle
   |   /etc/colours
   ^ 0-2 RequestBody, 14-15 RequestBody
   | + red¬
@@ -145,7 +145,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"it names a file that may hold secrets","shown_s":0,"tool":"Read"}
 a block
   | ⚠ Read asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   |   file_path /work/probe/.env¬
   ^ 0-2 RequestBody
 row 5 changed
@@ -165,7 +165,7 @@ its call says the same: Some(true)
 listed: {"answerable":true,"id":"r0","input":{"edits":[{"new_string":"b","old_string":"a"},{"new_string":"d","old_string":"c"}],"file_path":"/work/probe/a.rs"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"MultiEdit"}
 a block
   | ⚠ MultiEdit asks to change a file                        adds 2 lines, removes 2
-  ^ 0-83 CardTitle
+  ^ 0-83 RequestTitle
   |   /work/probe/a.rs
   ^ 0-2 RequestBody, 18-19 RequestBody
   | Change 1 of 2
@@ -197,7 +197,7 @@ its call says the same: Some(true)
 listed: {"answerable":true,"id":"r0","input":{"prompt":"List them","url":"https://example.com/colours"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"WebFetch"}
 a block
   | ⚠ WebFetch asks to run
-  ^ 0-25 CardTitle
+  ^ 0-25 RequestTitle
   |   prompt List them
   ^ 0-2 RequestBody, 18-19 RequestBody
   |   url https://example.com/colours¬
@@ -219,7 +219,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"first":"red","second":"blue"},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"mcp__paint__mix"}
 a block
   | ⚠ mcp__paint__mix asks to run
-  ^ 0-32 CardTitle
+  ^ 0-32 RequestTitle
   |   mcp__paint__mix
   ^ 0-2 RequestBody, 17-18 RequestBody
   |   first red
@@ -243,7 +243,7 @@ its call says the same: Some(false)
 listed: {"answerable":true,"id":"r0","input":{"command":"ls"},"input_cut":false,"person_only":null,"shown_s":0,"tool":"Bash"}
 a block
   | ⚠ Bash asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   | $ ls¬
   ^ 0-2 RequestBody
 == 23 assistant
@@ -259,7 +259,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"command":"open ."},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"Bash"}
 a block
   | ⚠ Bash asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   | $ open .¬
   ^ 0-2 RequestBody
 row 10 changed
@@ -279,7 +279,7 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":{"command":"make"},"input_cut":false,"person_only":"Claude Code marks this request as needing the person","shown_s":0,"tool":"Bash"}
 a block
   | ⚠ Bash asks to run
-  ^ 0-21 CardTitle
+  ^ 0-21 RequestTitle
   | $ make¬
   ^ 0-2 RequestBody
 row 11 changed
@@ -301,7 +301,7 @@ questions
   asks [Colour] Which colour?
   asks [Rooms] Which rooms?, several
   | ⚠ Claude asks 2 questions · C-c C-j opens them¬
-  ^ 0-49 CardTitle
+  ^ 0-49 RequestTitle
   |  Colour  Which colour?
   ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
   | › ○  1 Red   The first
@@ -397,7 +397,7 @@ its call says the same: None
 listed: {"answerable":false,"id":"r0","input":{"count":3},"input_cut":false,"person_only":"the person does not list this tool in orchestrator-answers","shown_s":0,"tool":"Unheard"}
 a block
   | ⚠ Unheard asks to run
-  ^ 0-24 CardTitle
+  ^ 0-24 RequestTitle
   |   Unheard
   ^ 0-2 RequestBody, 9-10 RequestBody
   |   count 3¬

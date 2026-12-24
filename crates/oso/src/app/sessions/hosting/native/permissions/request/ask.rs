@@ -215,7 +215,7 @@ mod tests {
                 asked: None,
                 shown: None,
             });
-            asks.look(now, |_| Look::Made);
+            asks.look(now, |_| Look::Made(None));
             for ask in asks.unshown() {
                 ask.shown = Some(now);
             }

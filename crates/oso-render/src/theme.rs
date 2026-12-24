@@ -923,7 +923,8 @@ pub(crate) mod tests {
                 (Face::Modeline, LABEL),
                 (Face::ModelineInactive, LABEL),
             ],
-            Face::Key => &[(Face::Key, LABEL)],
+            // On its chip, and a request's on its ground (ADR 0353).
+            Face::Key => &[(Face::Key, LABEL), (Face::Card, LABEL)],
             Face::CompletionAnnotation | Face::CompletionBinding | Face::MenuNote => {
                 &[(LIST[0], LABEL), (LIST[1], LABEL)]
             }
@@ -986,6 +987,7 @@ pub(crate) mod tests {
             // (ADR 0180); Claude's text on that background is read as on a float's.
             Face::Card => &[(Face::Card, READ)],
             Face::CardTitle => &[(Face::Card, READ), (Face::CardTitle, READ)],
+            Face::RequestTitle => &[(Face::Card, READ)],
             Face::MenuKeyStay => &[(Face::MenuKeyStay, LABEL)],
             Face::MenuKeySwitch => &[(Face::MenuKeySwitch, LABEL)],
             // A review's text on its bands (ADR 0122): the headers share one band, and the
@@ -1303,6 +1305,7 @@ pub(crate) mod tests {
                 (Face::KeyListGroup, Bold, false, false),
                 (Face::GitBranchHead, Bold, false, false),
                 (Face::HeaderName, Bold, false, false),
+                (Face::RequestTitle, Bold, false, false),
             ]
         );
     }

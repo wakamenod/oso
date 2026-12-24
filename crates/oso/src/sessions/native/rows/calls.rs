@@ -21,6 +21,7 @@ use crate::sessions::driver::event::call::{self, Called, MAX_INPUT};
 use crate::sessions::driver::event::images::Images;
 use crate::sessions::driver::event::session::Child;
 use crate::sessions::native::capped;
+use crate::sessions::native::request::Subagent;
 
 /// The kinds of tools whose calls one after another share a row, each with its own tool's alone:
 /// they read or search files, and change nothing.
@@ -244,6 +245,15 @@ impl Rows {
         tools.get(slot)
     }
 
+    /// The subagent that made `call`, if one did, and its task where the call that started it is here.
+    pub fn subagent_of(&self, call: &Tool) -> Option<Subagent> {
+        let started = self.call(call.parent.as_deref()?);
+        let agent = started.filter(|started| started.kind == call::Kind::Agent);
+        Some(Subagent {
+            task: agent.and_then(|agent| agent.input.text.clone()),
+        })
+    }
+
     /// The person denied call `id` on its card (step 2e-2): its row says so, with `note`.
     pub fn denied(&mut self, id: &str, note: &str) -> Option<RowChange> {
         let note = note.to_owned();
@@ -338,6 +348,7 @@ impl Rows {
 pub(super) fn new_call(call: Called, input: ToolInput, state: ToolState) -> Tool {
     Tool {
         id: call.id,
+        parent: None,
         name: call.name,
         server: call.server,
         kind: call.kind,

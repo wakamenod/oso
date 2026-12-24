@@ -21,7 +21,9 @@ use std::borrow::Cow;
 use std::time::Instant;
 
 use oso_core::display_map::text_clusters;
+use oso_core::minibuffer::cut_to;
 
+use super::subagent::{MAX_TASK, TASK};
 use crate::review::diff::hunks;
 use crate::sessions::driver::event::ask::{Choices, Part, Shown};
 use crate::sessions::driver::event::call::MAX_INPUT;
@@ -94,6 +96,28 @@ pub(super) fn not_shown(name: Option<&str>) -> (Rendered, Option<Count>, Hidden)
         "Its input is over {kib} KiB, or cannot be read: not shown at all"
     ));
     (body.out, None, Hidden::All)
+}
+
+/// The row that says a subagent's `task`, on one line whatever it holds; none of a blank one.
+pub(super) fn task(task: &str) -> Option<Rendered> {
+    let task = Some(task.trim()).filter(|task| !task.is_empty())?;
+    let whole = match task.starts_with('"') || task.contains(char::is_control) {
+        true => Cow::Owned(quoted(task)),
+        false => Cow::Borrowed(task),
+    };
+    // Cut as it stands, with its base: how many of a letter's marks are escaped depends on it.
+    let base = if joins(whole.trim_start_matches(BASE)) {
+        BASE
+    } else {
+        ""
+    };
+    let based = format!("{base}{whole}");
+    let (kept, cut) = cut_to(&based, MAX_TASK);
+    let kept = kept.strip_prefix(base).unwrap_or(kept);
+    let mut body = Body::default();
+    let lead = (TASK, Face::RequestBody);
+    body.line(lead, &format!("{kept}{cut}"), Some(Face::Dim));
+    Some(body.out)
 }
 
 /// `parts`, a plan's other fields, as text, each as a call's block has it, and what is left out.

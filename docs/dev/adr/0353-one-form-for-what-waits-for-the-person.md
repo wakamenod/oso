@@ -1,7 +1,7 @@
 # 0353. One form for what waits for the person
 
 - Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers below. Steps 1 and
-  2a of "Order" are built (2026-12-24).
+  2 of "Order" are built (2026-12-24).
 - Date: 2026-12-24
 
 ## Context
@@ -98,7 +98,9 @@ waits, and its last row the keys that answer. Questions stay the float of ADR 03
 ### A subagent's call, and other drivers
 
 - **A subagent's call** says so in its title, `Bash asks to run, for a subagent`, and the row under it names the
-  agent's task where it is known.
+  agent's task where it is known: `for the task: Check the parser's tests`, Claude's words after oso's, on one row,
+  cut at 200 cells with `…`, and read before `y` as every row is. The parent the call's message names says that it is
+  a subagent's; where none is named, the title is any call's.
 - **The card draws no key its driver has not** ([ADR 0341](0341-agent-drivers-per-session.md)). A request that does
   not say what would run can be denied alone, and the card says why.
 

@@ -9815,6 +9815,8 @@ pub oso_core::syntax::Highlight::Outdated
 pub oso_core::syntax::Highlight::PlainEmphasis
 pub oso_core::syntax::Highlight::Property
 pub oso_core::syntax::Highlight::RequestBody
+pub oso_core::syntax::Highlight::RequestKey
+pub oso_core::syntax::Highlight::RequestTitle
 pub oso_core::syntax::Highlight::Sent
 pub oso_core::syntax::Highlight::SessionAlert
 pub oso_core::syntax::Highlight::SessionAlertLit

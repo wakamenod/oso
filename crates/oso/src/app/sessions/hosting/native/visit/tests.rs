@@ -242,6 +242,7 @@ fn the_calls_paths_come_newest_first_each_once() {
     use crate::sessions::native::rows::{Kind, Row, Tool, ToolState};
     let tool = |path: &str| Tool {
         id: path.to_owned(),
+        parent: None,
         name: "Read".to_owned(),
         server: None,
         kind: call::Kind::Read,
