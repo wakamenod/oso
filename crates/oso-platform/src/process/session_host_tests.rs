@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use crate::process::{Child, Executable, PassedFd, Signal, Sink, Source, Spawn, spawn, start_time};
 use crate::sandbox::{Profile, enter};
-use crate::signature::check_peer_signed_like_this_app;
+use crate::signature::{check_peer_signed_like_this_app, own_signer};
 
 /// Set in each process this test starts: `host`, `leader` or `sleeper`.
 const ROLE: &str = "OSO_SESSION_HOST_TEST_ROLE";
@@ -98,7 +98,7 @@ fn host() {
         "a process started"
     );
     assert_eq!(
-        check_peer_signed_like_this_app(socket, &this()),
+        check_peer_signed_like_this_app(socket, &this(), own_signer().unwrap()),
         Ok(()),
         "the peer's code was judged"
     );

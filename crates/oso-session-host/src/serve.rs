@@ -77,9 +77,9 @@ pub(crate) fn run() -> u8 {
     };
     // Every later owner is judged against the host's own signature: a host that cannot read it
     // could never be attached once its first owner went, so it starts nothing.
-    if !reads_own_signature() {
+    let Some(own) = crate::proof::own() else {
         return NO_SIGNATURE;
-    }
+    };
     let Ok(Started {
         mut child,
         started_ns,
@@ -97,6 +97,7 @@ pub(crate) fn run() -> u8 {
         oso: PathBuf::from(OsStr::from_bytes(&spec.oso)),
         claude: child.id(),
         state_dir: spec.state_dir,
+        own,
     };
     let gate = Gate::new();
     let input = wire_up(&mut child, &gate, &sender);
@@ -123,18 +124,6 @@ fn wire_up(
     let (lines, taken) = mpsc::channel();
     threads::write_input(stdin, taken, events.clone());
     Some(lines)
-}
-
-/// Whether this process can read its own signature, as each judgment of a later owner does.
-#[cfg(target_os = "macos")]
-fn reads_own_signature() -> bool {
-    oso_platform::signature::own_signer().is_ok()
-}
-
-/// No peer is proven by a signature elsewhere (`proof`), so there is nothing to read.
-#[cfg(not(target_os = "macos"))]
-fn reads_own_signature() -> bool {
-    true
 }
 
 #[cfg(target_os = "macos")]
