@@ -41,7 +41,8 @@ pub enum Under {
 /// A row of the body in view, as it is laid out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Row {
-    /// Its first byte of the body, and where the next row starts: a line's last row has its break.
+    /// Its first byte of the body, and where the next row starts: a line's last row has its break,
+    /// but for the body's last row, which has none unless it is blank.
     pub start: usize,
     pub end: usize,
     /// Which row of its window's cells its top is in, from the top.
@@ -99,7 +100,7 @@ pub enum Left {
 /// What of a block, or of a plan, was read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reading {
-    /// Where each line of the body ends, past its break.
+    /// Where each line of the body ends, past its break if it has one: the last ends the body.
     ends: Vec<usize>,
     hidden: Hidden,
     /// The bytes read: in order, apart, and none empty.
@@ -114,19 +115,28 @@ pub struct Reading {
     seen: bool,
 }
 
+/// Where each line of `text` ends, past its break: the last one at the text's end, with a break or
+/// none, so that no line is left out.
+fn ends(text: &str) -> Vec<usize> {
+    let mut ends: Vec<usize> = text.match_indices('\n').map(|(at, _)| at + 1).collect();
+    if ends.last().copied().unwrap_or(0) < text.len() {
+        ends.push(text.len());
+    }
+    ends
+}
+
 impl Reading {
     /// Nothing of `block` read.
     pub fn new(block: &Block) -> Self {
-        let ends = (block.body.text.match_indices('\n')).map(|(at, _)| at + 1);
-        Self::of(ends.collect(), block.hidden)
+        Self::of(ends(&block.body.text), block.hidden)
     }
 
     /// Nothing of `plan` read, its last line ended or not.
     pub fn plan(plan: &str) -> Self {
-        let mut ends: Vec<usize> = plan.match_indices('\n').map(|(at, _)| at + 1).collect();
+        let mut ends = ends(plan);
         // With nothing in it, it is one row, empty.
-        if ends.last().copied().unwrap_or(0) < plan.len().max(1) {
-            ends.push(plan.len().max(1));
+        if ends.is_empty() {
+            ends.push(1);
         }
         Self::of(ends, Hidden::Nothing)
     }

@@ -32,8 +32,8 @@ a block
   ^ 0-21 CardTitle
   | $ make test
   ^ 0-2 RequestBody, 11-12 RequestBody
-  |   Run the tests
-  ^ 0-2 RequestBody, 2-15 SessionQuiet, 15-16 RequestBody
+  |   Run the tests¬
+  ^ 0-2 RequestBody, 2-15 SessionQuiet
 row 1 changed
   |
   | … $ Bash                make test
@@ -61,8 +61,8 @@ listed: {"answerable":false,"id":"r0","input":{"command":"git push --force"},"in
 a block
   | ⚠ Bash asks to run
   ^ 0-21 CardTitle
-  | $ git push --force
-  ^ 0-2 RequestBody, 18-19 RequestBody
+  | $ git push --force¬
+  ^ 0-2 RequestBody
 row 2 changed
   | … $ Bash                git push --force
   ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-42 SessionQuiet
@@ -91,8 +91,8 @@ a block
   ^ 0-2 RequestBody, 18-19 RequestBody
   | - let a = red;
   ^ 0-15 DiffRemoved
-  | + let a = blue;
-  ^ 0-16 DiffAdded
+  | + let a = blue;¬
+  ^ 0-15 DiffAdded
 row 3 changed
   | … ✎ Edit                a.rs
   ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
@@ -126,8 +126,8 @@ a block
   ^ 0-83 CardTitle
   |   /etc/colours
   ^ 0-2 RequestBody, 14-15 RequestBody
-  | + red
-  ^ 0-6 DiffAdded
+  | + red¬
+  ^ 0-5 DiffAdded
 row 4 changed
   | … ✎ Write               /etc/colours
   ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-13 SessionTool, 28-40 SessionQuiet
@@ -146,8 +146,8 @@ listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_onl
 a block
   | ⚠ Read asks to run
   ^ 0-21 CardTitle
-  |   file_path /work/probe/.env
-  ^ 0-2 RequestBody, 28-29 RequestBody
+  |   file_path /work/probe/.env¬
+  ^ 0-2 RequestBody
 row 5 changed
   | … ≡ Read                .env
   ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
@@ -178,8 +178,8 @@ a block
   ^ 0-14 RequestBody
   | - c
   ^ 0-4 DiffRemoved
-  | + d
-  ^ 0-4 DiffAdded
+  | + d¬
+  ^ 0-3 DiffAdded
 row 6 changed
   | … ✎ MultiEdit           a.rs
   ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-17 SessionTool, 28-32 SessionQuiet
@@ -200,8 +200,8 @@ a block
   ^ 0-25 CardTitle
   |   prompt List them
   ^ 0-2 RequestBody, 18-19 RequestBody
-  |   url https://example.com/colours
-  ^ 0-2 RequestBody, 33-34 RequestBody
+  |   url https://example.com/colours¬
+  ^ 0-2 RequestBody
 row 7 changed
   | … ~ WebFetch            https://example.com/colours
   ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool, 26-53 SessionQuiet
@@ -224,8 +224,8 @@ a block
   ^ 0-2 RequestBody, 17-18 RequestBody
   |   first red
   ^ 0-2 RequestBody, 11-12 RequestBody
-  |   second blue
-  ^ 0-2 RequestBody, 13-14 RequestBody
+  |   second blue¬
+  ^ 0-2 RequestBody
 row 8 changed
   | … * paint:mix           red
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 26-29 SessionQuiet
@@ -244,8 +244,8 @@ listed: {"answerable":true,"id":"r0","input":{"command":"ls"},"input_cut":false,
 a block
   | ⚠ Bash asks to run
   ^ 0-21 CardTitle
-  | $ ls
-  ^ 0-2 RequestBody, 4-5 RequestBody
+  | $ ls¬
+  ^ 0-2 RequestBody
 == 23 assistant
 row 10 added
   | … $ Bash                open .
@@ -260,8 +260,8 @@ listed: {"answerable":false,"id":"r0","input":{"command":"open ."},"input_cut":f
 a block
   | ⚠ Bash asks to run
   ^ 0-21 CardTitle
-  | $ open .
-  ^ 0-2 RequestBody, 8-9 RequestBody
+  | $ open .¬
+  ^ 0-2 RequestBody
 row 10 changed
   | … $ Bash                open .
   ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-32 SessionQuiet
@@ -280,8 +280,8 @@ listed: {"answerable":false,"id":"r0","input":{"command":"make"},"input_cut":fal
 a block
   | ⚠ Bash asks to run
   ^ 0-21 CardTitle
-  | $ make
-  ^ 0-2 RequestBody, 6-7 RequestBody
+  | $ make¬
+  ^ 0-2 RequestBody
 row 11 changed
   | … $ Bash                make
   ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-30 SessionQuiet
@@ -300,8 +300,8 @@ listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_onl
 questions
   asks [Colour] Which colour?
   asks [Rooms] Which rooms?, several
-  | ⚠ Claude asks 2 questions · C-c C-j opens them
-  ^ 0-50 CardTitle
+  | ⚠ Claude asks 2 questions · C-c C-j opens them¬
+  ^ 0-49 CardTitle
   |  Colour  Which colour?
   ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
   | › ○  1 Red   The first
@@ -400,8 +400,8 @@ a block
   ^ 0-24 CardTitle
   |   Unheard
   ^ 0-2 RequestBody, 9-10 RequestBody
-  |   count 3
-  ^ "
+  |   count 3¬
+  ^ 0-2 RequestBody
 == 37 control_request
 answered unasked: req-17 unreadable: the call has no input
 == 38 control_request

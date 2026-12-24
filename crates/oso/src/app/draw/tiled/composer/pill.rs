@@ -15,7 +15,7 @@
 use std::fmt::Write as _;
 use std::ops::Range;
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{Buffer, BufferId};
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::minibuffer::{cells_of, cut_to};
@@ -65,17 +65,21 @@ pub(in crate::app::draw) fn pills(editor: &Editor, natives: Option<&NativeSessio
         .collect()
 }
 
-/// The pill of `host`'s composer, if it shows one, naming `compose`, the key back to it.
-fn pill(editor: &Editor, host: BufferId, compose: Option<&str>) -> Option<Pill> {
+/// The draft in `host`'s composer while that does not float: what its pill, on the last row of
+/// `host`'s text, is about.
+pub(in crate::app) fn hidden_draft(editor: &Editor, host: BufferId) -> Option<&Buffer> {
     let composer = editor.dock_window(host, DockSlot::Composer)?;
     if !is_composer(editor, composer) || editor.frame().floated(composer).is_some() {
         return None;
     }
     let draft = editor.buffer(editor.window_by_id(composer)?.buffer())?;
+    (!draft.text().is_empty()).then_some(draft)
+}
+
+/// The pill of `host`'s composer, if it shows one, naming `compose`, the key back to it.
+fn pill(editor: &Editor, host: BufferId, compose: Option<&str>) -> Option<Pill> {
+    let draft = hidden_draft(editor, host)?;
     let text = draft.text();
-    if text.is_empty() {
-        return None;
-    }
     let carrier = editor.dock_carrier(host)?;
     let area = Some(editor.regions(carrier)?.text).filter(|area| area.rows > 0)?;
     // At the right of the text, where the float would end, not of the window (ADR 0327, as

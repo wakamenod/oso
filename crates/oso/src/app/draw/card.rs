@@ -166,6 +166,8 @@ mod tests {
             let says = Says {
                 point: Point::Line,
                 answers,
+                titled: false,
+                refused: None,
             };
             let line = line(&request.block, &request.reading, says, width);
             editor.set_internal_text(id, &line.shown.text);

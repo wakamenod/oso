@@ -97,7 +97,10 @@ pub(super) fn title(block: &Block, (at, of): (usize, usize), width: usize) -> Re
     let mut title = Rendered::default();
     let text = row(&said, &right, width);
     title.put(&text, Some(Face::CardTitle));
-    title.put("\n", Some(Face::CardTitle));
+    // With nothing under it, it is the transcript's last row (ADR 0353).
+    if !block.body.text.is_empty() {
+        title.put("\n", Some(Face::CardTitle));
+    }
     title
 }
 

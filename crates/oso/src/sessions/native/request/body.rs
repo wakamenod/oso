@@ -66,6 +66,23 @@ pub(super) fn lines(count: usize) -> String {
     format!("{count} line{}", if count == 1 { "" } else { "s" })
 }
 
+/// `body` without its last line break, so that its last row is the last of its transcript and what
+/// comes under it is right there (ADR 0353). One whose last line is empty keeps it: that line is a row
+/// as any other, and would have no byte to be read by.
+pub(super) fn unended(mut body: Rendered) -> Rendered {
+    let kept = (body.text.strip_suffix('\n'))
+        .filter(|kept| !kept.is_empty() && !ends(kept))
+        .map(str::len);
+    if let Some(kept) = kept {
+        body.text.truncate(kept);
+        for (range, _) in &mut body.faces {
+            range.end = range.end.min(kept);
+        }
+        body.faces.retain(|(range, _)| !range.is_empty());
+    }
+    body
+}
+
 /// The body of a call whose input is not shown.
 pub(super) fn not_shown(name: Option<&str>) -> (Rendered, Option<Count>, Hidden) {
     let mut body = Body::default();

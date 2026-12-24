@@ -130,12 +130,18 @@ fn answer_the_first(app: &mut App) {
     send(app, "C-c C-c");
 }
 
+/// Whether the line shows how to answer a call of `count` questions, whose title says what it asks.
+pub(super) fn line_asks(state: &Value, count: usize) -> bool {
+    let line = question(state)["line"].as_str().unwrap_or_default();
+    let asked = question(state)["picked"].as_array().map(Vec::len);
+    line.contains("C-c C-j  answers ") && asked == Some(count)
+}
+
 /// The next request, which waited already: point goes to its line, not to its float, which opens on
 /// `C-c C-j`; it is answered in the person's own words, a digit among them, and sent.
 fn answer_the_second(app: &mut App) {
     let state = app.wait_for("the second request", |state| {
-        (question(state)["line"].as_str()).is_some_and(|line| line.contains("Claude asks"))
-            && question(state)["picked"] == json!([[]])
+        line_asks(state, 1) && question(state)["picked"] == json!([[]])
     });
     assert_eq!(state["buffer"]["name"], "*request: proj*", "{state}");
     assert_eq!(question(&state)["float"], false, "{state}");
@@ -222,10 +228,7 @@ fn questions_are_answered_in_their_float_and_in_own_words_over_a_draft() {
     asks(&flow, &mut app, "ask", Keyboard::Plain);
     flow.scratch.write("ask2", b"");
     // The line is under the draft, which keeps point: nothing goes by itself over a draft.
-    app.wait_for("the questions' line", |state| {
-        (question(state)["line"].as_str())
-            .is_some_and(|line| line.contains("2 questions") && line.contains("C-c C-j"))
-    });
+    app.wait_for("the questions' line", |state| line_asks(state, 2));
     thread::sleep(Duration::from_millis(800));
     let state = app.state();
     assert!(in_composer(&state), "point stays in the draft: {state}");

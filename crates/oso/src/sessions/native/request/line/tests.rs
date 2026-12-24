@@ -13,11 +13,15 @@ use crate::sessions::native::request::reading::{READ_AFTER, Row, View};
 const HERE: Says = Says {
     point: Point::Line,
     answers: true,
+    titled: false,
+    refused: None,
 };
 
 const COMPOSER: Says = Says {
     point: Point::Composer,
     answers: true,
+    titled: false,
+    refused: None,
 };
 
 const POINTS: [Point; 3] = [Point::Line, Point::Composer, Point::Elsewhere];
@@ -29,7 +33,11 @@ fn set_up(tool: &str, lines: usize, read: usize, shown: usize) -> (Block, Readin
     let later = Instant::now() + READ_AFTER * 100;
     let block = Block::call(tool, Some(&input), later);
     let mut reading = Reading::new(&block);
-    let ends: Vec<usize> = (block.body().text.match_indices('\n').map(|(at, _)| at + 1)).collect();
+    let text = &block.body().text;
+    let mut ends: Vec<usize> = (text.match_indices('\n').map(|(at, _)| at + 1)).collect();
+    if !text.ends_with('\n') {
+        ends.push(text.len());
+    }
     let view = |lines: usize| View {
         window: None,
         columns: 80,
@@ -208,6 +216,7 @@ fn what_a_line_shows_is_what_a_key_does_now() {
     let elsewhere = Says {
         point: Point::Elsewhere,
         answers: false,
+        ..HERE
     };
     assert_eq!(shown(&all, elsewhere).1, "[C-c C-j]");
 }
@@ -379,6 +388,7 @@ fn a_questions_line_says_how_to_go_to_their_float() {
         let says = Says {
             point,
             answers: point != Point::Elsewhere,
+            ..HERE
         };
         let line = line(&block, &reading, says, 62);
         assert_eq!((line.keys, line.rows), (Keys::Go, 1));
@@ -394,4 +404,102 @@ fn a_questions_line_says_how_to_go_to_their_float() {
     let at = |width| line(&one, &Reading::new(&one), HERE, width).shown.text;
     assert_eq!(at(20), "  ⚠ Claude asks\n   C-c C-j  answers");
     assert_eq!(at(19), "Claude asks");
+}
+
+/// With the block's title in view, a row does not say again what waits: its keys start in that place
+/// (ADR 0353). In as many rows as with it, one of its own keeps it, as it would be blank.
+#[test]
+fn a_line_names_what_waits_where_the_title_is_out_of_view() {
+    let titled = Says {
+        titled: true,
+        ..HERE
+    };
+    let all = set_up("Bash", 3, 3, 3);
+    assert_eq!(
+        text(&all, titled, 80),
+        "   y  allow  n deny  N deny, saying why                                all read"
+    );
+    assert_eq!(text(&all, titled, 60), text(&all, HERE, 60));
+    for its in [&all, &set_up("mcp__notes__search_pages", 201, 34, 34)] {
+        for width in 0..=160 {
+            for point in POINTS {
+                let [named, not] = [false, true].map(|titled| {
+                    let says = Says {
+                        point,
+                        titled,
+                        ..HERE
+                    };
+                    line(&its.0, &its.1, says, width)
+                });
+                assert_eq!((named.rows, named.keys), (not.rows, not.keys), "{width}");
+                let one = not.rows == 1 && width >= NARROWEST;
+                assert_eq!(not.shown.text.contains('⚠'), !one && width >= NARROWEST);
+                if !one {
+                    assert_eq!(not.shown, named.shown, "{width}");
+                }
+            }
+        }
+    }
+}
+
+/// Why a key did not answer shows in the place of what was read, whole, in no more rows, with every
+/// key; and where it has no room the line is as without it, and says so.
+#[test]
+fn a_refusal_shows_where_it_has_the_room() {
+    let why = "Here is its end: press it again";
+    let all = set_up("Bash", 3, 3, 3);
+    let refused = Says {
+        titled: true,
+        refused: Some(why),
+        ..HERE
+    };
+    assert_eq!(
+        text(&all, refused, 80),
+        "   y  allow  n deny  N deny, saying why         Here is its end: press it again"
+    );
+    let (mut said, mut not) = (0, 0);
+    for its in [
+        &all,
+        &set_up("Edit", 201, 34, 34),
+        &set_up("Bash", 2002, 9, 9),
+    ] {
+        for width in 0..=160 {
+            for point in [Point::Line, Point::Composer] {
+                for titled in [false, true] {
+                    let without = Says {
+                        point,
+                        titled,
+                        ..HERE
+                    };
+                    let with = Says {
+                        refused: Some(why),
+                        ..without
+                    };
+                    let (without, with) = (
+                        line(&its.0, &its.1, without, width),
+                        line(&its.0, &its.1, with, width),
+                    );
+                    assert!(!without.refused);
+                    assert_eq!((with.rows, with.keys), (without.rows, without.keys));
+                    if !with.refused {
+                        assert_eq!(with, without, "{width}");
+                        not += 1;
+                        continue;
+                    }
+                    said += 1;
+                    let rows: Vec<&str> = with.shown.text.split('\n').collect();
+                    assert!(rows[0].ends_with(&format!("  {why}")), "{width}: {rows:?}");
+                    assert!(rows.iter().all(|row| cells_of(row) <= width), "{width}");
+                    for key in with.keys.keys(&its.0) {
+                        let key = format!(" {} ", key.words().0);
+                        assert!(
+                            rows.iter().any(|row| row.contains(&key)),
+                            "{width}: {rows:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+    assert!(said > 0 && not > 0);
 }

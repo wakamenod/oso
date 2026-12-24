@@ -1912,7 +1912,7 @@ Full details are in [`security.md`](security.md).
     `sessions::native::request` makes its block on the stream's reader thread, over `review::diff`, and
     `permissions/request.rs` puts it in the transcript's tail and docks its line, with what was read
     of it (`request/read.rs`, looked at after each event and as `app/draw.rs` presented a frame), its
-    gate (`request/gate.rs`), its keys (`request/keys.rs`), the question before one not read
+    gate (`request/gate.rs`), why a key did not answer (`request/refused.rs`), its keys (`request/keys.rs`), the question before one not read
     (`request/ask.rs`), what point moved by oso is not the person's going there
     (`request/point.rs`; point goes to none by itself, ADR 0315) and the head of a tall block (`request/head.rs`). Questions are asked
     in the conversation too (ADR 0182, R2b): their input read whole by `sessions::driver::claude::wire::questions`

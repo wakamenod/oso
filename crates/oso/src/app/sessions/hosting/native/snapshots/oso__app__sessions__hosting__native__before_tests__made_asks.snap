@@ -32,8 +32,8 @@ a block
   ^ 0-21 CardTitle
   |   path /work/probe
   ^ 0-2 RequestBody, 18-19 RequestBody
-  |   pattern **/*.rs
-  ^ 0-2 RequestBody, 17-18 RequestBody
+  |   pattern **/*.rs¬
+  ^ 0-2 RequestBody
 row 1 changed
   |
   | … / Glob                "**/*.rs" in /work/probe
@@ -54,8 +54,8 @@ listed: {"answerable":false,"id":"r0","input":{"pattern":"**/*.rs"},"input_cut":
 a block
   | ⚠ Glob asks to run
   ^ 0-21 CardTitle
-  |   pattern **/*.rs
-  ^ 0-2 RequestBody, 17-18 RequestBody
+  |   pattern **/*.rs¬
+  ^ 0-2 RequestBody
 row 1 changed
   |
   | … / Glob ×2             "**/*.rs" in /work/probe, "**/*.rs"
@@ -77,8 +77,8 @@ a block
   ^ 0-21 CardTitle
   |   path /work/probe
   ^ 0-2 RequestBody, 18-19 RequestBody
-  |   pattern ../*
-  ^ 0-2 RequestBody, 14-15 RequestBody
+  |   pattern ../*¬
+  ^ 0-2 RequestBody
 row 2 changed
   | … / Glob                "../*" in /work/probe
   ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-47 SessionQuiet
@@ -99,8 +99,8 @@ a block
   ^ 0-21 CardTitle
   |   path /work/probe
   ^ 0-2 RequestBody, 18-19 RequestBody
-  |   pattern .e*
-  ^ 0-2 RequestBody, 13-14 RequestBody
+  |   pattern .e*¬
+  ^ 0-2 RequestBody
 row 3 changed
   | … / Glob                ".e*" in /work/probe
   ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-46 SessionQuiet
@@ -121,8 +121,8 @@ a block
   ^ 0-21 CardTitle
   |   path /work/probe
   ^ 0-2 RequestBody, 18-19 RequestBody
-  |   pattern *.md
-  ^ 0-2 RequestBody, 14-15 RequestBody
+  |   pattern *.md¬
+  ^ 0-2 RequestBody
 == 12 assistant
 row 4 added
   | … / Grep                "red" in /work/probe
@@ -141,8 +141,8 @@ a block
   ^ 0-2 RequestBody, 11-12 RequestBody
   |   path /work/probe
   ^ 0-2 RequestBody, 18-19 RequestBody
-  |   pattern red
-  ^ 0-2 RequestBody, 13-14 RequestBody
+  |   pattern red¬
+  ^ 0-2 RequestBody
 row 4 changed
   | … / Grep                "red" in /work/probe
   ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-46 SessionQuiet
@@ -163,8 +163,8 @@ a block
   ^ 0-21 CardTitle
   |   path /etc
   ^ 0-2 RequestBody, 11-12 RequestBody
-  |   pattern red
-  ^ 0-2 RequestBody, 13-14 RequestBody
+  |   pattern red¬
+  ^ 0-2 RequestBody
 row 5 changed
   | … / Grep                "red" in /etc
   ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-39 SessionQuiet
@@ -185,8 +185,8 @@ a block
   ^ 0-21 CardTitle
   |   path /work/probe
   ^ 0-2 RequestBody, 18-19 RequestBody
-  |   pattern ../red
-  ^ 0-2 RequestBody, 16-17 RequestBody
+  |   pattern ../red¬
+  ^ 0-2 RequestBody
 row 6 changed
   | … / Grep                "../red" in /work/probe
   ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-10 SessionTool, 26-49 SessionQuiet
@@ -209,8 +209,8 @@ a block
   ^ 0-2 RequestBody, 11-12 RequestBody
   |   path /work/probe
   ^ 0-2 RequestBody, 18-19 RequestBody
-  |   pattern red
-  ^ 0-2 RequestBody, 13-14 RequestBody
+  |   pattern red¬
+  ^ 0-2 RequestBody
 row 6 changed
   | … / Grep ×2             "../red" in /work/probe, "red" in /work/probe
   ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-72 SessionQuiet
@@ -229,8 +229,8 @@ listed: {"answerable":false,"id":"r0","input":{"query":"mixing colours"},"input_
 a block
   | ⚠ WebSearch asks to run
   ^ 0-26 CardTitle
-  |   query mixing colours
-  ^ 0-2 RequestBody, 22-23 RequestBody
+  |   query mixing colours¬
+  ^ 0-2 RequestBody
 row 7 changed
   | … ~ WebSearch           mixing colours
   ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-15 SessionTool, 26-40 SessionQuiet
@@ -251,8 +251,8 @@ a block
   ^ 0-25 CardTitle
   |   prompt Count them
   ^ 0-2 RequestBody, 19-20 RequestBody
-  |   url https://example.com/a
-  ^ 0-2 RequestBody, 27-28 RequestBody
+  |   url https://example.com/a¬
+  ^ 0-2 RequestBody
 row 8 changed
   | … ~ WebFetch            https://example.com/a
   ^ 0-4 SessionQuiet, 4-6 SessionIconWeb, 6-14 SessionTool, 26-47 SessionQuiet
@@ -275,8 +275,8 @@ a block
   ^ 0-2 RequestBody, 21-22 RequestBody
   |   cell_id c1
   ^ 0-2 RequestBody, 12-13 RequestBody
-  |   new_source red = 1
-  ^ 0-2 RequestBody, 20-21 RequestBody
+  |   new_source red = 1¬
+  ^ 0-2 RequestBody
 row 9 changed
   | … ✎ NotebookEdit        a.ipynb
   ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-20 SessionTool, 28-35 SessionQuiet
@@ -299,8 +299,8 @@ a block
   ^ 0-2 RequestBody, 21-22 RequestBody
   | + red
   ^ 0-6 DiffAdded
-  | + blue
-  ^ 0-7 DiffAdded
+  | + blue¬
+  ^ "
 row 10 changed
   | … ✎ Write               new.txt
   ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-13 SessionTool, 28-35 SessionQuiet
@@ -327,8 +327,8 @@ a block
   ^ 0-11 RequestBody
   | - red
   ^ 0-6 DiffRemoved
-  | + blue
-  ^ 0-7 DiffAdded
+  | + blue¬
+  ^ 0-6 DiffAdded
 row 11 changed
   | … ✎ Edit                a.rs
   ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
@@ -351,8 +351,8 @@ a block
   ^ 0-2 RequestBody, 18-19 RequestBody
   |   new_string blue
   ^ 0-2 RequestBody, 17-18 RequestBody
-  |   old_string 7
-  ^ 0-2 RequestBody, 14-15 RequestBody
+  |   old_string 7¬
+  ^ 0-2 RequestBody
 row 12 changed
   | … ✎ Edit                a.rs
   ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
@@ -373,8 +373,8 @@ a block
   ^ 0-36 CardTitle
   |   /work/probe/a.rs
   ^ 0-2 RequestBody, 18-19 RequestBody
-  |   edits []
-  ^ 0-2 RequestBody, 10-11 RequestBody
+  |   edits []¬
+  ^ 0-2 RequestBody
 row 13 changed
   | … ✎ MultiEdit           a.rs
   ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-17 SessionTool, 28-32 SessionQuiet
@@ -397,8 +397,8 @@ a block
   ^ 0-2 RequestBody, 18-19 RequestBody
   | - a
   ^ 0-4 DiffRemoved
-  | + b
-  ^ 0-4 DiffAdded
+  | + b¬
+  ^ 0-3 DiffAdded
 == 36 assistant
 row 15 added
   | … @ Agent               painter · Count the tins
@@ -417,8 +417,8 @@ a block
   ^ 0-2 RequestBody, 28-29 RequestBody
   |   prompt Count them
   ^ 0-2 RequestBody, 19-20 RequestBody
-  |   subagent_type painter
-  ^ 0-2 RequestBody, 23-24 RequestBody
+  |   subagent_type painter¬
+  ^ 0-2 RequestBody
 row 15 changed
   | … @ Agent               painter · Count the tins
   ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-11 SessionTool, 26-51 SessionQuiet
@@ -441,8 +441,8 @@ a block
   ^ 0-2 RequestBody, 28-29 RequestBody
   |   prompt Count them
   ^ 0-2 RequestBody, 19-20 RequestBody
-  |   subagent_type mixer
-  ^ 0-2 RequestBody, 21-22 RequestBody
+  |   subagent_type mixer¬
+  ^ 0-2 RequestBody
 == 40 assistant
 row 17 added
   | … @ Task                agent · Count the brushes
@@ -459,8 +459,8 @@ a block
   ^ 0-21 CardTitle
   |   description Count the brushes
   ^ 0-2 RequestBody, 31-32 RequestBody
-  |   prompt Count them
-  ^ 0-2 RequestBody, 19-20 RequestBody
+  |   prompt Count them¬
+  ^ 0-2 RequestBody
 row 17 changed
   | … @ Task                agent · Count the brushes
   ^ 0-4 SessionQuiet, 4-6 SessionIconAgent, 6-10 SessionTool, 26-52 SessionQuiet
@@ -481,8 +481,8 @@ a block
   ^ 0-22 CardTitle
   |   args the hall
   ^ 0-2 RequestBody, 15-16 RequestBody
-  |   skill paint
-  ^ 0-2 RequestBody, 13-14 RequestBody
+  |   skill paint¬
+  ^ 0-2 RequestBody
 row 18 changed
   | … * Skill               paint
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-11 SessionTool, 26-31 SessionQuiet
@@ -505,8 +505,8 @@ a block
   ^ 0-2 RequestBody, 13-14 RequestBody
   |   message Mix the red
   ^ 0-2 RequestBody, 21-22 RequestBody
-  |   to helper
-  ^ 0-2 RequestBody, 11-12 RequestBody
+  |   to helper¬
+  ^ 0-2 RequestBody
 row 19 changed
   | … * SendMessage         Mix the red
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 26-37 SessionQuiet
@@ -529,8 +529,8 @@ a block
   ^ 0-2 RequestBody, 13-14 RequestBody
   |   message Mix the red
   ^ 0-2 RequestBody, 21-22 RequestBody
-  |   to other
-  ^ 0-2 RequestBody, 10-11 RequestBody
+  |   to other¬
+  ^ 0-2 RequestBody
 == 48 assistant
 row 21 added
   | … ☑ TodoWrite           1 items
@@ -561,8 +561,8 @@ a block
   ^ "
   |       }
   ^ 0-4 RequestBody, 7-8 RequestBody
-  |     ]
-  ^ 0-4 RequestBody, 5-6 RequestBody
+  |     ]¬
+  ^ 0-4 RequestBody
 row 21 changed
   | … ☑ TodoWrite           1 items
   ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-17 SessionTool, 28-35 SessionQuiet
@@ -583,8 +583,8 @@ a block
   ^ 0-26 CardTitle
   |   TodoWrite
   ^ 0-2 RequestBody, 11-12 RequestBody
-  |   todos []
-  ^ 0-2 RequestBody, 10-11 RequestBody
+  |   todos []¬
+  ^ 0-2 RequestBody
 == 52 assistant
 row 23 added
   | … ☑ TaskCreate          Mix the red
@@ -603,8 +603,8 @@ a block
   ^ 0-2 RequestBody, 12-13 RequestBody
   |   description Mix the red
   ^ 0-2 RequestBody, 25-26 RequestBody
-  |   subject Mix
-  ^ 0-2 RequestBody, 13-14 RequestBody
+  |   subject Mix¬
+  ^ 0-2 RequestBody
 row 23 changed
   | … ☑ TaskCreate          Mix the red
   ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 28-39 SessionQuiet
@@ -625,8 +625,8 @@ a block
   ^ 0-27 CardTitle
   |   mcp__paint
   ^ 0-2 RequestBody, 12-13 RequestBody
-  |   first red
-  ^ 0-2 RequestBody, 11-12 RequestBody
+  |   first red¬
+  ^ 0-2 RequestBody
 row 24 changed
   | … * mcp__paint          red
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 26-29 SessionQuiet
@@ -647,8 +647,8 @@ a block
   ^ 0-39 CardTitle
   |   mcp__oso__space_status
   ^ 0-2 RequestBody, 24-25 RequestBody
-  |   space paint
-  ^ 0-2 RequestBody, 13-14 RequestBody
+  |   space paint¬
+  ^ 0-2 RequestBody
 row 25 changed
   | … * oso:space_status    paint
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-22 SessionTool, 26-31 SessionQuiet
@@ -669,8 +669,8 @@ a block
   ^ 0-27 CardTitle
   |   mcp__oso__
   ^ 0-2 RequestBody, 12-13 RequestBody
-  | It has no input
-  ^ 0-16 RequestBody
+  | It has no input¬
+  ^ 0-15 RequestBody
 row 26 changed
   | … * mcp__oso__
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool
@@ -700,8 +700,8 @@ a block
   ^ 0-21 CardTitle
   |   read
   ^ 0-2 RequestBody, 6-7 RequestBody
-  |   file_path /work/probe/a.rs
-  ^ 0-2 RequestBody, 28-29 RequestBody
+  |   file_path /work/probe/a.rs¬
+  ^ 0-2 RequestBody
 row 28 changed
   | … * read                /work/probe/a.rs
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 26-42 SessionQuiet
@@ -722,8 +722,8 @@ a block
   ^ 0-24 CardTitle
   |   Monitor
   ^ 0-2 RequestBody, 9-10 RequestBody
-  |   command make watch
-  ^ 0-2 RequestBody, 20-21 RequestBody
+  |   command make watch¬
+  ^ 0-2 RequestBody
 row 29 changed
   | … * Monitor             make watch
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 26-36 SessionQuiet
@@ -744,8 +744,8 @@ a block
   ^ 0-30 CardTitle
   |   EnterPlanMode
   ^ 0-2 RequestBody, 15-16 RequestBody
-  | It has no input
-  ^ 0-16 RequestBody
+  | It has no input¬
+  ^ 0-15 RequestBody
 row 30 changed
   | … * EnterPlanMode
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool
@@ -768,8 +768,8 @@ a block
   ^ 0-2 RequestBody, 18-19 RequestBody
   |   new_string b
   ^ 0-2 RequestBody, 14-15 RequestBody
-  |   old_string a
-  ^ "
+  |   old_string a¬
+  ^ 0-2 RequestBody
 == 70 assistant
 row 32 added
   | … $ Bash                ls
@@ -784,8 +784,8 @@ listed: {"answerable":true,"id":"r0","input":{"command":"ls"},"input_cut":false,
 a block
   | ⚠ Read asks to run
   ^ 0-21 CardTitle
-  |   command ls
-  ^ 0-2 RequestBody, 12-13 RequestBody
+  |   command ls¬
+  ^ 0-2 RequestBody
 == 72 assistant
 row 33 added
   | … * ExitPlanMode
@@ -800,8 +800,8 @@ listed: {"answerable":false,"id":"r0","input":{"plan":"# Plan"},"input_cut":fals
 a block
   | ⚠ Bash asks to run
   ^ 0-21 CardTitle
-  |   plan # Plan
-  ^ 0-2 RequestBody, 13-14 RequestBody
+  |   plan # Plan¬
+  ^ 0-2 RequestBody
 == 74 assistant
 row 34 added
   | … $ Bash                ls
@@ -838,8 +838,8 @@ a block
   ^ 0-2 RequestBody, 18-19 RequestBody
   | - a
   ^ 0-4 DiffRemoved
-  | + b
-  ^ 0-4 DiffAdded
+  | + b¬
+  ^ 0-3 DiffAdded
 row 35 changed
   | … ✎ Edit                a.rs
   ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 28-32 SessionQuiet
@@ -860,8 +860,8 @@ a block
   ^ 0-32 CardTitle
   |   mcp__paint__mix
   ^ 0-2 RequestBody, 17-18 RequestBody
-  |   first red
-  ^ 0-2 RequestBody, 11-12 RequestBody
+  |   first red¬
+  ^ 0-2 RequestBody
 row 36 changed
   | … * paint:mix           red
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 26-29 SessionQuiet
@@ -882,8 +882,8 @@ a block
   ^ 0-32 CardTitle
   |   mcp__paint__mix
   ^ 0-2 RequestBody, 17-18 RequestBody
-  |   first red
-  ^ 0-2 RequestBody, 11-12 RequestBody
+  |   first red¬
+  ^ 0-2 RequestBody
 row 37 changed
   | … * paint:mix           red
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 26-29 SessionQuiet
@@ -904,8 +904,8 @@ a block
   ^ 0-24 CardTitle
   |   Unheard
   ^ 0-2 RequestBody, 9-10 RequestBody
-  |   count 3
-  ^ "
+  |   count 3¬
+  ^ 0-2 RequestBody
 row 38 changed
   | … * Unheard
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool
@@ -924,8 +924,8 @@ listed: {"answerable":false,"id":"r0","input":{"command":"make"},"input_cut":fal
 a block
   | ⚠ Bash asks to run
   ^ 0-21 CardTitle
-  | $ make
-  ^ 0-2 RequestBody, 6-7 RequestBody
+  | $ make¬
+  ^ 0-2 RequestBody
 row 39 changed
   | … $ Bash                make
   ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-30 SessionQuiet
@@ -943,8 +943,8 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
 questions
   asks [Colour] Which colour?
-  | ⚠ Claude asks · C-c C-j opens it
-  ^ 0-36 CardTitle
+  | ⚠ Claude asks · C-c C-j opens it¬
+  ^ 0-35 CardTitle
   |  Colour  Which colour?
   ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
   | › ○  1 Red
@@ -1018,8 +1018,8 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
 questions
   asks [Colour] Which room?
-  | ⚠ Claude asks · C-c C-j opens it
-  ^ 0-36 CardTitle
+  | ⚠ Claude asks · C-c C-j opens it¬
+  ^ 0-35 CardTitle
   |  Colour  Which room?
   ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
   | › ○  1 Red
@@ -1077,8 +1077,8 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
 questions
   asks [Colour] Which brush?
-  | ⚠ Claude asks · C-c C-j opens it
-  ^ 0-36 CardTitle
+  | ⚠ Claude asks · C-c C-j opens it¬
+  ^ 0-35 CardTitle
   |  Colour  Which brush?
   ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
   | › ○  1 Red

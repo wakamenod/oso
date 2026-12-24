@@ -2449,7 +2449,10 @@ a switch made with its command stands until that setting changes in the file
   dim; on it, the key that answers on a chip, dim while it would be refused; in the composer, whatever
   is written there, its chords, `C-c y  allow  C-c d deny  C-c D deny, saying why`, as dim (ADR 0308,
   "An approval answered from the composer"); and at the right what was
-  read, `34 of 202 rows read`. In a narrow window it takes 2 or 3 rows, with every answer, and says
+  read, `34 of 202 rows read`, or, until the next key, why the last one did not answer, `Too soon: press it
+  again`, which the echo area says where the line has no room for it. While the block's title is in view the
+  line leaves out `⚠ Bash asks to run`, but in a narrow window. The block has no blank row under
+  its last, so the line is right under it once the conversation fills the window. In a narrow window it takes 2 or 3 rows, with every answer, and says
   `34/202 read`, the tool's name cut if it must be. What is under
   the float or the line does not count as read. Point goes there by `C-c C-j` (in the
   transcript and the composer), a click, or `C-x o` where the session is the only window or point was there last, never by itself (ADR 0315): what the person
@@ -2463,7 +2466,7 @@ a switch made with its command stands until that setting changes in the file
   An `AskUserQuestion` is asked in the conversation too, in one row (ADR 0182,
   R2b; ADR 0310; ADR 0308, "A request in the row"): `⚠ Claude asks 2 questions · C-c C-j opens them`
   (`⚠ Claude asks · C-c C-j opens it` for one) on the band, `1 of 2` at the right. The line says
-  `⚠ Claude asks 2 questions   C-c C-j  answers them` above the composer, and on it `y`, `n`, `N` and
+  `⚠ Claude asks 2 questions   C-c C-j  answers them` above the composer, or its keys alone while that title is in view, and on it `y`, `n`, `N` and
   `C-c C-k` answer nothing. `C-c C-j`, from the transcript, the composer or the line, opens the
   questions' float, `*questions: NAME*`, never by itself (ADR 0315): a request float
   (`FloatFamily::Request`) centred on the session's window, at most 80 columns wide and as tall as

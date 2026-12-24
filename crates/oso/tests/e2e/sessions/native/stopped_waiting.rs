@@ -56,7 +56,7 @@ fn card_shown(flow: &Flow) -> App {
     super::request::keyboard(&mut app, super::request::Keyboard::Japanese);
     flow.scratch.write("ask", b"");
     app.wait_for("the question's line", |state| {
-        (state["request"]["line"].as_str()).is_some_and(|line| line.contains("2 questions"))
+        super::questions::line_asks(state, 2)
     });
     app.send_keys("C-c C-j");
     app.wait_for("the float", super::questions::in_float);

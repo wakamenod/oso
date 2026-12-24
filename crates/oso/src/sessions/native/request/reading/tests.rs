@@ -14,8 +14,50 @@ fn reading(lines: usize) -> Reading {
     let command = vec!["a"; lines].join("\n");
     let later = Instant::now() + Duration::from_secs(60);
     let block = Block::call("Bash", Some(&json!({"command": command})), later);
-    assert_eq!(block.body.text.len(), 4 * lines);
+    // The last has no break.
+    assert_eq!(block.body.text.len(), 4 * lines - 1);
     Reading::new(&block)
+}
+
+/// However a call's text ends, each of its lines is one to read, a blank last one too: none is left
+/// out of the count, and nothing is allowed before the last was shown.
+#[test]
+fn every_line_is_read_however_the_text_ends() {
+    let endings = ["ls", "ls\npwd", "ls\n", "ls\npwd\n\n\n", "", "\n", "  "];
+    for command in endings {
+        let later = Instant::now() + Duration::from_secs(60);
+        let block = Block::call("Bash", Some(&json!({"command": command})), later);
+        let text = block.body.text.clone();
+        let mut reading = Reading::new(&block);
+        let mut start = 0;
+        let rows: Vec<Row> = (text.split_inclusive('\n').enumerate())
+            .map(|(at, line)| {
+                let row = start..start + line.len();
+                start = row.end;
+                Row {
+                    start: row.start,
+                    end: row.end,
+                    at,
+                    cells: line.len(),
+                    under: None,
+                }
+            })
+            .collect();
+        // Oso says of one that it ends in white space.
+        let lines = command.split('\n').count() + usize::from(command == "  ");
+        let of = |rows: &[Row]| View {
+            rows: rows.to_vec(),
+            ..view(0..0)
+        };
+        assert_eq!(reading.lines(), (0, lines), "{command:?}: {text:?}");
+        assert_eq!(rows.len(), lines, "{command:?}");
+        let now = read(&mut reading, &of(&rows[..lines - 1]), Instant::now());
+        assert_eq!(reading.lines(), (lines - 1, lines), "{command:?}");
+        assert!(!reading.allows() && !reading.last_in_view(), "{command:?}");
+        read(&mut reading, &of(&rows[lines - 1..]), now);
+        assert_eq!(reading.lines(), (lines, lines), "{command:?}");
+        assert!(reading.allows(), "{command:?}");
+    }
 }
 
 /// A view 80 cells wide of the lines `lines`.

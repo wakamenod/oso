@@ -1,7 +1,7 @@
 # 0353. One form for what waits for the person
 
-- Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers below. Step 1 of
-  "Order" is built (2026-12-24); there the keys' row still names what waits in every place.
+- Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers below. Steps 1 and
+  2a of "Order" are built (2026-12-24).
 - Date: 2026-12-24
 
 ## Context
@@ -56,9 +56,13 @@ waits, and its last row the keys that answer. Questions stay the float of ADR 03
   the window `*request: NAME*`, read-only and withheld from agents, and has the same number of rows whatever it says.
 - **The composer's row stays the composer's** while a request waits: the mode, the model and what the send key
   does. Its float does not move as a request comes, and its edge is in the accent only while the keys go to it.
-- **It names what waits** where the card's title is out of view, scrolled up or above a tall card.
+- **It names what waits** where the card's title is out of view, scrolled up or above a tall card. In a window so
+  narrow that the name has a row of its own it is always there, as that row would be blank.
 - **A refusal,** as `Too soon: press it again`, shows at its right until the next key, and lies over no row that is
-  being read.
+  being read. Where it does not fit with every key, the echo area says it, in full, as before.
+- **No row of oso's own is between it and the request's last row.** A call's text no longer ends in a line break, which
+  left a blank one there. A text that ends in a blank line keeps its break: that row is the call's, and is read as any
+  other. In a short conversation the window's empty rows are between the two until step 3.
 - **With no room** for the float and the whole row, the float hides and the row is carved from the window, as
   before.
 
@@ -146,7 +150,8 @@ The orchestrator settled that a refusal shows on the keys' row, and how a subage
 Each step leaves main usable. Each is a pull request with its own approvals.
 
 1. The keys' row above the float, and the composer's row back.
-2. The look: the bar, the ground, the title, refusals in the row, a subagent's words.
+2. The look, in two: 2a, no blank row under a request, what the keys' row names and refusals in it; 2b, the bar, the
+   ground, the title and a subagent's words.
 3. The blank rows of a short conversation.
 4. The questions' float: its bar, first and last rows, selected row, and the row between two.
 5. A plan's text drawn whole, and its reading in its own bytes: pure functions, with a fuzz target that holds that
@@ -154,8 +159,8 @@ Each step leaves main usable. Each is a pull request with its own approvals.
 6. The plan as a block, with its keys on the keys' row.
 7. The old card's code and names go.
 
-Steps 1 and 6 touch the trust model: their gate's tests are shown failing first, `security.md` changes with them,
-and the author approves both. Step 7 changes oso-core's public API; others may, and say so.
+Steps 1, 2a and 6 touch the trust model: their gate's tests are shown failing first, `security.md` changes with them,
+and the author approves each. Step 7 changes oso-core's public API; others may, and say so.
 
 ## Consequences
 

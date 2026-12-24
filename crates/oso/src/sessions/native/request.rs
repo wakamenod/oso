@@ -124,7 +124,7 @@ impl Block {
                 changes: does == call::Kind::Edit,
             },
             count,
-            body,
+            body: body::unended(body),
             hidden,
         }
     }
@@ -143,7 +143,7 @@ impl Block {
     }
 
     /// Its text under the title and its faces: what is read and what keeps its place are counted
-    /// in its bytes.
+    /// in its bytes. Its last line has no break, unless it is empty.
     pub fn body(&self) -> &Rendered {
         &self.body
     }
@@ -167,7 +167,7 @@ impl Block {
         self.hidden
     }
 
-    /// Its title, one row with its line break and no blank one before it, `width` cells wide, as request `place.0` of
+    /// Its title, one row and no blank one before it, with its line break if it has a body, `width` cells wide, as request `place.0` of
     /// `place.1` that wait.
     pub fn title(&self, place: (usize, usize), width: usize) -> Rendered {
         title::title(self, place, width)

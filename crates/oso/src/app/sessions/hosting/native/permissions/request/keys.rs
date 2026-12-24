@@ -14,6 +14,7 @@ use oso_core::editor::NativeAction;
 use oso_core::window::{DockSlot, WindowId, screen_lines};
 
 use super::gate::Pressed;
+use super::refused::TOO_SOON;
 use crate::app::App;
 use crate::app::sessions::hosting::native::carrier::carrier;
 use crate::app::sessions::hosting::native::permissions::DENIED;
@@ -166,21 +167,20 @@ impl App {
             // The message that lay over it went with this key, and no other takes its place: what
             // it lay over is read next.
             None | Some(Left::Message) => {}
-            Some(Left::Moment) => self.editor.message(NOT_YET),
+            Some(Left::Moment) => self.refuse(key, "Not read yet: press it again", NOT_YET),
             Some(Left::Unread(at)) => {
                 self.show_in_block(key, At::Body(at));
-                self.editor.message(format!(
-                    "Not allowed: here is what was not read. {unread_by}"
-                ));
+                let why = format!("Not allowed: here is what was not read. {unread_by}");
+                self.refuse(key, "Here is what was not read", why);
             }
             Some(Left::End) => {
                 self.read_on(key, isize::MAX);
-                self.editor
-                    .message(format!("Not allowed: here is its end. {by} allows it now"));
+                let why = format!("Not allowed: here is its end. {by} allows it now");
+                self.refuse(key, "Here is its end: press it again", why);
             }
             Some(Left::Hidden) => {
-                self.editor
-                    .message(format!("Not all of it is shown: {unread_by}"));
+                let why = format!("Not all of it is shown: {unread_by}");
+                self.refuse(key, "Not all of it is shown", why);
             }
         }
     }
@@ -200,9 +200,8 @@ impl App {
             return self.allow_request(key, pressed);
         }
         if !request.may_ask_unread() {
-            return self
-                .editor
-                .message("Wait until some of it was in view for a moment");
+            let why = "Wait until some of it was in view for a moment";
+            return self.refuse(key, TOO_SOON, why);
         }
         self.ask_unread(key);
     }

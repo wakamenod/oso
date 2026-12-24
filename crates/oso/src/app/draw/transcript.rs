@@ -441,8 +441,8 @@ mod tests {
         let input = serde_json::json!({"command": "word ".repeat(20)});
         let block = Block::call("Bash", Some(&input), std::time::Instant::now());
         setup.put(&block.body().text, &block.body().runs());
-        // The mark's row and three of the word, and not the empty line after them.
-        assert_eq!(setup.screen.rows().len(), 5);
+        // The mark's row and three of the word, with no empty line after them (ADR 0353).
+        assert_eq!(setup.screen.rows().len(), 4);
         assert_eq!(setup.bands(&setup.fills.bodies), [(0, 4, 0)]);
     }
 
