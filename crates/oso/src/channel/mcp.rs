@@ -21,8 +21,8 @@
 //!   the agent gave up on runs later.
 //! - JSON-RPC as MCP uses it: ids are strings or numbers, params are objects, there are no
 //!   batches, and responses the agent sends are ignored.
-//! - Tools: `state`, `text`, `diagnostics` (ADR 0138, step 11), `commands`, `look`, `change`,
-//!   `open` and `cancel` (ADR 0093). A native session's MCP configuration gives `--claim`
+//! - Tools: `state`, `text`, `diagnostics` (ADR 0138, step 11), `outline` (ADR 0350),
+//!   `commands`, `look`, `change`, `open` and `cancel` (ADR 0093). A native session's MCP configuration gives `--claim`
 //!   (ADR 0195): the bridge connects to the sessions' socket as `initialize` comes, where the
 //!   person is never asked about the connection, to claim the session's slots, and lists no
 //!   permission tool, as the session's requests come on its own stream. `--permission`, which

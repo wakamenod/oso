@@ -27,6 +27,7 @@ use oso_platform::control::Peer;
 mod admit;
 mod away;
 mod browser;
+mod code;
 mod open;
 mod picture;
 mod rows;
@@ -120,6 +121,8 @@ pub(super) struct Agent {
     undoing: Option<undoing::Waiting>,
     /// The pictures of the window taken: one at a time, at most two a second (ADR 0259).
     pictures: channel::picture::Pace,
+    /// The thread that outlines files (ADR 0350).
+    readers: code::Readers,
 }
 
 #[derive(Debug)]
@@ -291,6 +294,7 @@ impl App {
                         self.agent_open(connection, path, line, false, reply)
                     }
                     Op::Diagnostics(of) => self.agent_diagnostics(of, reply),
+                    Op::Outline { path } => self.agent_outline(path, reply),
                     Op::Picture { window } => self.agent_picture(connection, window, reply),
                     // Each replies when it can: at once, after a job, or after the person's
                     // answer and what it started (ADR 0121, step 6).
@@ -419,6 +423,7 @@ impl App {
             // Answered where they come in, as they reply later.
             Op::Text(_)
             | Op::Diagnostics(_)
+            | Op::Outline { .. }
             | Op::Picture { .. }
             | Op::Browser(_)
             | Op::Open { .. }

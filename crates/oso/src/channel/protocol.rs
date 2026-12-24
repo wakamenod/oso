@@ -19,6 +19,8 @@
 //!   `{"region": true}` the selected window's region.
 //! - `diagnostics`: `{"buffer": 3, "project": true}` gives the language servers' diagnostics
 //!   of a buffer, the selected one by default, or of its whole project (ADR 0138, step 11).
+//! - `outline`: `{"path": "/abs/main.rs"}` gives the definitions of a file as text, read from
+//!   disk, whether a buffer holds it or not (ADR 0350).
 //! - `picture`: `{"window": 2}` gives a PNG of the window as the person sees it, all but the
 //!   windows the agent may read painted over, or of one window alone (ADR 0259). The dev
 //!   socket's `screenshot` is not this.
@@ -65,7 +67,7 @@ pub const MAX_ROWS: usize = 2000;
 /// The methods, and the ones the dev socket has, which the channel must never answer. A
 /// unit test checks that no name is in both.
 #[cfg(test)]
-pub const METHODS: [&str; 12] = [
+pub const METHODS: [&str; 13] = [
     "version",
     "state",
     "commands",
@@ -74,6 +76,7 @@ pub const METHODS: [&str; 12] = [
     "open",
     "text",
     "diagnostics",
+    "outline",
     "picture",
     "screen",
     "move_wait",
@@ -127,6 +130,10 @@ pub enum Op {
     Text(TextOf),
     /// The language servers' diagnostics of a buffer or its project (ADR 0138, step 11).
     Diagnostics(DiagnosticsOf),
+    /// The definitions of the file at this path (ADR 0350).
+    Outline {
+        path: PathBuf,
+    },
     /// A picture of the window, or of the tiled window of this id alone (ADR 0259).
     Picture {
         window: Option<u64>,
@@ -148,6 +155,11 @@ pub enum Op {
 
 /// How long the server holds `move_wait`: the app answers it by the wait's 120 s.
 pub const MOVE_WAIT_WITHIN: std::time::Duration = std::time::Duration::from_secs(130);
+
+/// How long an `outline` may take, its wait among other agents' included (ADR 0350).
+pub const OUTLINE_WITHIN: std::time::Duration = std::time::Duration::from_secs(8);
+/// What the agent is told of one that took longer.
+pub const NO_OUTLINE: &str = "no outline within 8 s; try again in a moment";
 
 /// What `text` reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -218,6 +230,7 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
         "diagnostics" => Method::Ui(Op::Diagnostics(
             parse_diagnostics(&parts.params).map_err(bad)?,
         )),
+        "outline" => Method::Ui(parse_outline(&parts.params).map_err(bad)?),
         "picture" => Method::Ui(parse_picture(&parts.params).map_err(bad)?),
         other => match (
             sessions::parse(other, &parts.params),
@@ -313,19 +326,7 @@ fn parse_run(params: &Map<String, Value>) -> Result<Op, String> {
 /// the editor runs, and its name must not say it may hold secrets.
 fn parse_open(params: &Map<String, Value>) -> Result<Op, String> {
     only(params, "open", &["path", "line"])?;
-    let Some(Value::String(path)) = params.get("path") else {
-        return Err("open needs a string parameter \"path\"".into());
-    };
-    if path.len() > MAX_PATH {
-        return Err(format!("a path is at most {MAX_PATH} bytes"));
-    }
-    let path = PathBuf::from(path);
-    if !path.is_absolute() {
-        return Err("open needs an absolute path".into());
-    }
-    if Buffer::name_may_hold_secrets(&path) {
-        return Err("the path's name says it may hold secrets; ask the person".into());
-    }
+    let path = file_path(params, "open")?;
     let line = match params.get("line") {
         None | Some(Value::Null) => None,
         Some(line) => Some(
@@ -336,6 +337,31 @@ fn parse_open(params: &Map<String, Value>) -> Result<Op, String> {
         ),
     };
     Ok(Op::Open { path, line })
+}
+
+/// The parameters of `outline`: a file's path, as `open` takes it.
+fn parse_outline(params: &Map<String, Value>) -> Result<Op, String> {
+    only(params, "outline", &["path"])?;
+    file_path(params, "outline").map(|path| Op::Outline { path })
+}
+
+/// The `path` of `method`'s parameters: absolute, and with a name that does not say it may hold
+/// secrets.
+fn file_path(params: &Map<String, Value>, method: &str) -> Result<PathBuf, String> {
+    let Some(Value::String(path)) = params.get("path") else {
+        return Err(format!("{method} needs a string parameter \"path\""));
+    };
+    if path.len() > MAX_PATH {
+        return Err(format!("a path is at most {MAX_PATH} bytes"));
+    }
+    let path = PathBuf::from(path);
+    if !path.is_absolute() {
+        return Err(format!("{method} needs an absolute path"));
+    }
+    if Buffer::name_may_hold_secrets(&path) {
+        return Err("the path's name says it may hold secrets; ask the person".into());
+    }
+    Ok(path)
 }
 
 /// The parameters of `picture`: the window, if one alone.
@@ -592,6 +618,25 @@ mod tests {
         assert!(error(&open(json!({ "path": "/a", "line": 0 }))).contains("at least 1"));
         let long = format!("/{}", "a".repeat(super::MAX_PATH));
         assert!(error(&open(json!({ "path": long }))).contains("at most"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn outline_takes_a_path_as_open_does_and_nothing_else() {
+        let outline = |params: Value| json!({ "method": "outline", "params": params }).to_string();
+        assert_eq!(
+            op(&outline(json!({ "path": "/w/a.rs" }))),
+            Op::Outline {
+                path: "/w/a.rs".into()
+            }
+        );
+        assert!(error(&outline(json!({}))).contains("\"path\""));
+        assert_eq!(
+            error(&outline(json!({ "path": "a.rs" }))),
+            "outline needs an absolute path"
+        );
+        assert!(error(&outline(json!({ "path": "/w/.env" }))).contains("may hold secrets"));
+        assert!(error(&outline(json!({ "path": "/a.rs", "line": 1 }))).contains("no parameter"));
     }
 
     #[test]

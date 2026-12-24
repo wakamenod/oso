@@ -129,6 +129,7 @@ fn initializes_without_connecting_and_lists_its_tools() {
         "text",
         "commands",
         "diagnostics",
+        "outline",
         "screen",
         "screenshot",
     ] {
@@ -196,6 +197,10 @@ fn tools_become_the_channels_methods_with_their_reach() {
         &mut bridge,
         &call("diagnostics", &json!({ "buffer": 2, "project": true })),
     );
+    response(
+        &mut bridge,
+        &call("outline", &json!({ "path": "/tmp/a.rs" })),
+    );
     let calls = asked.borrow().calls.clone();
     let run = |name: &str, arg: Value, reach: &str| {
         (
@@ -217,6 +222,10 @@ fn tools_become_the_channels_methods_with_their_reach() {
             "diagnostics".to_owned(),
             json!({ "buffer": 2, "project": true })
         )
+    );
+    assert_eq!(
+        calls[6],
+        ("outline".to_owned(), json!({ "path": "/tmp/a.rs" }))
     );
     assert_eq!(asked.borrow().connects, 1, "one connection for all");
 }

@@ -23,6 +23,7 @@ pub(super) fn listed_tools() -> Vec<&'static str> {
             "state",
             "text",
             "diagnostics",
+            "outline",
             "screen",
             "screenshot",
             "commands",

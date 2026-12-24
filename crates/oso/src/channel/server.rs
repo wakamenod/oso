@@ -535,6 +535,7 @@ where
         (_, Policy::Sessions) => return Some(failure(&request.id, ONLY_PERMISSION)),
         (Op::Session(call), Policy::Channel) => call.hold(),
         (Op::Browser(call), Policy::Channel) => call.hold(),
+        (Op::Outline { .. }, Policy::Channel) => Hold::Outline,
         (Op::MoveWait, Policy::Channel) => Hold::Job(protocol::MOVE_WAIT_WITHIN),
         (_, Policy::Channel) => Hold::Usual,
     };

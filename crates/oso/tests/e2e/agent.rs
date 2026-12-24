@@ -8,6 +8,7 @@
 //! limits and refusals have their own unit tests.
 
 use std::io::{BufRead, BufReader, ErrorKind, Write};
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -479,9 +480,43 @@ fn an_agent_opens_reads_and_edits_and_saves_its_own_files_only_with_a_yes() {
     );
 }
 
+/// A project in `scratch`: a source file no buffer holds, and a link in it that leads to secrets.
+fn made_project(scratch: &Scratch) -> (PathBuf, PathBuf) {
+    scratch.write("made/.git/HEAD", b"");
+    let source = scratch.write(
+        "made/shape.rs",
+        b"struct Shape;\n\nimpl Shape {\n    fn area(&self) -> u32 {\n        1\n    }\n}\n",
+    );
+    let env = scratch.write("made/.env", b"KEY=1\n");
+    (source, scratch.symlink("made/conf.rs", &env))
+}
+
+/// The text of a tool's result.
+fn text(response: &Value) -> String {
+    let text = response["result"]["content"][0]["text"].as_str();
+    text.unwrap().to_owned()
+}
+
+/// The outline of [`made_project`]'s `source` is text as it is, and its link's is refused.
+fn check_outlines((outlined, refused): (&Value, &Value), source: &Path) {
+    assert_eq!(outlined["result"]["isError"], false, "{outlined}");
+    assert_eq!(
+        text(outlined),
+        format!(
+            "{}: rust, 7 lines, 3 definitions\n1-1 type Shape\n3-7 impl Shape\n  4-6 method area\n",
+            source.display()
+        )
+    );
+    assert_eq!(refused["result"]["isError"], true);
+    assert_eq!(
+        text(refused),
+        "the file may hold secrets, so nothing of it is given; ask the person"
+    );
+}
+
 /// What the flow's agent sends `oso mcp`, a line each: it starts, lists the tools, looks,
-/// tries what needs a person, and reads the state.
-fn mcp_requests() -> String {
+/// tries what needs a person, reads the state, and asks for the outlines of `source` and `secret`.
+fn mcp_requests(source: &Path, secret: &Path) -> String {
     let request = |id: u64, method: &str, params: Value| {
         json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }).to_string()
     };
@@ -499,6 +534,8 @@ fn mcp_requests() -> String {
         tool(3, "look", json!({ "name": "forward-word" })),
         tool(4, "change", json!({ "name": "save-buffers-kill-terminal" })),
         tool(5, "state", json!({})),
+        tool(6, "outline", json!({ "path": source })),
+        tool(7, "outline", json!({ "path": secret })),
     ];
     format!("{}\n", lines.join("\n"))
 }
@@ -553,7 +590,9 @@ fn oso_mcp_drives_the_editor_once_the_person_lets_it_in() {
             .as_str()
             .is_some_and(|modeline| modeline.starts_with("Agent  "))
     });
-    let requests = scratch.write("requests.jsonl", mcp_requests().as_bytes());
+    let (source, secret) = made_project(&scratch);
+    let requests = mcp_requests(&source, &secret);
+    let requests = scratch.write("requests.jsonl", requests.as_bytes());
     let mut bridge = app.mcp(&requests);
 
     // The first tool call asks the person, who goes to it and lets it in after a quiet moment.
@@ -579,12 +618,12 @@ fn oso_mcp_drives_the_editor_once_the_person_lets_it_in() {
         .collect();
     assert_eq!(
         responses.len(),
-        5,
+        7,
         "no response to the notification: {output}"
     );
     assert_eq!(responses[0]["result"]["serverInfo"]["name"], "oso");
-    // The editor's 10, `diagnostics` (ADR 0138, step 11), `screenshot` (ADR 0259) and
-    // `screen` (ADR 0294) among them, the session tools of
+    // The editor's 11, `diagnostics` (ADR 0138, step 11), `screenshot` (ADR 0259), `screen`
+    // (ADR 0294) and `outline` (ADR 0350) among them, the session tools of
     // ADR 0121 step 6a, ADR 0136's space_status, ADR 0127's draft_set, ADR 0151's
     // move_to_space, ADR 0153's session_resume, ADR 0155's session_rename, ADR 0161's
     // space_add_repo, ADR 0179's session_archive, ADR 0186's session_answer, ADR 0219's
@@ -593,14 +632,8 @@ fn oso_mcp_drives_the_editor_once_the_person_lets_it_in() {
     // that is not its caller's is refused.
     assert_eq!(
         responses[1]["result"]["tools"].as_array().unwrap().len(),
-        30
+        31
     );
-    let text = |response: &Value| {
-        response["result"]["content"][0]["text"]
-            .as_str()
-            .unwrap()
-            .to_owned()
-    };
     // The person typed `y` just now, so the agent waits; either way nothing ran unasked.
     let looked = &responses[2];
     assert!(
@@ -615,7 +648,11 @@ fn oso_mcp_drives_the_editor_once_the_person_lets_it_in() {
         buffers.iter().any(|buffer| buffer["name"] == "notes.txt"),
         "{buffers:?}"
     );
-    assert_eq!(app.state()["prompts"], json!([]), "the editor runs on");
+    check_outlines((&responses[5], &responses[6]), &source);
+    // It opened no buffer.
+    let state = app.state();
+    assert!(!state.to_string().contains("shape.rs"), "{state}");
+    assert_eq!(state["prompts"], json!([]), "the editor runs on");
 }
 
 #[test]
