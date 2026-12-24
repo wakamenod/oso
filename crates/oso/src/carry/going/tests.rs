@@ -434,6 +434,7 @@ fn this_builds_hello_says_it_takes_running_sessions_over_on_unix() {
     let hello = super::start::read_hello(&fields).unwrap();
     assert_eq!(hello.versions.1, STATE_VERSION);
     assert_eq!(hello.native_pipes, cfg!(unix));
+    assert_eq!(fields["native_drivers"], json!(["claude"]), "ADR 0341");
     for other in [json!(2), json!(true), json!("1"), Value::Null] {
         fields.insert("native_pipes".into(), other.clone());
         assert!(

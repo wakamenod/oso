@@ -1,6 +1,6 @@
 # 0133. Keeping terminals and sessions over an update of the installed oso
 
-- Status: Accepted, amended by 0137, 0165, 0206, 0230, 0281, 0296 and 0312; a carried session's bridge binding, by ADR
+- Status: Accepted, amended by 0137, 0165, 0206, 0230, 0281, 0296, 0312 and 0341; a carried session's bridge binding, by ADR
   0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); "Versions":
   `native_drafts` at version 6, by ADR 0165's "Drafts across `oso-restart`, as amended"
   (2026-12-15); "Scrollback that does not fit, as amended" (2026-12-20)
@@ -488,3 +488,7 @@ lines are rarely dropped, is to follow as its own change.
   of it, `look-hosts`, before the export (ADR 0312, "The hosts looked at before a restart, as
   amended"). The state gains nothing, so its version stays. A new instance that does not say it is
   not asked.
+- **`native_drivers` (2026-12-24), as amended.** A key of the new instance's hello, and of `oso
+  dev`'s `version`: the drivers whose native sessions it knows (ADR 0341, "As built, step 4"). An
+  entry of `native_resumes` and `native_carried` may name its `driver`, at the same version: none is
+  Claude's, and no oso names another before a release that leaves alone one it does not know.

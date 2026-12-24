@@ -27,6 +27,7 @@ fn whole() -> HostBlob {
             model: Some("model".into()),
             effort: Some("high".into()),
             remote: None,
+            driver: None,
         }),
         name: Some("notes".into()),
         bridge: Some(CarriedBridge {

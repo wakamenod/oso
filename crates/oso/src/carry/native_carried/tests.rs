@@ -29,6 +29,7 @@ fn carried(id: &str, first: usize) -> NativeCarried {
             model: Some("model".into()),
             effort: None,
             remote: None,
+            driver: None,
         },
         process: CarriedBridge {
             pid: 4300,

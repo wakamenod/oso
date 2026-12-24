@@ -134,6 +134,7 @@ fn start_blob(set: &[(&str, &std::ffi::OsStr)], given: &NativeOrder) -> Vec<u8> 
             model: given.model.clone(),
             effort: given.effort.map(str::to_owned),
             remote: None,
+            driver: None,
         }),
         ..HostBlob::default()
     })

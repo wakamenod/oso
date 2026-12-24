@@ -278,6 +278,8 @@ fn version() -> Value {
         "native_pipes": crate::carry::native_carried::native_pipes(),
         // Whether it takes the drafts of native sessions' composers (ADR 0165).
         "native_drafts": crate::carry::native_drafts::native_drafts(),
+        // The drivers whose native sessions it knows (ADR 0341).
+        "native_drivers": crate::carry::natives::NATIVE_DRIVERS,
     })
 }
 
@@ -295,11 +297,12 @@ mod tests {
     use std::thread;
     use std::time::{Duration, Instant};
 
-    /// `version` tells `oso dev` that this build takes running native sessions over, as the
-    /// hello tells `oso-restart` (ADR 0281).
+    /// `version` tells `oso dev` that this build takes running native sessions over, and the
+    /// drivers it knows, as the hello tells `oso-restart` (ADR 0281, ADR 0341).
     #[test]
     fn the_version_says_this_build_takes_running_sessions_over() {
         assert_eq!(super::version()["native_pipes"], 1);
+        assert_eq!(super::version()["native_drivers"], json!(["claude"]));
     }
 
     /// A fake UI thread: answers keys with their count, state with a fixed

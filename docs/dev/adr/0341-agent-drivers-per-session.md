@@ -1,8 +1,8 @@
 # 0341. Agent drivers: a backend chosen per native session
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
-  run the same day. Built so far: steps 1a, 2a to 2e, 3, the
-  record's and the hosts' parts of 4, 5, and 6.2.
+  run the same day. Built so far: steps 1a, 2a to 2e, 3, 4
+  but for the removal of a worktree, 5, and 6.2.
 - Date: 2026-12-22
 
 ## Context
@@ -696,6 +696,21 @@ Built in parts. The choices are the author's (the author, 2026-12-23).
   replays is read or acked, its end neither. The stopped session's row says why.
 - **Its orphan timeout** of 30 minutes then starts again, as at any attach. A look leaves it running,
   so a host of a session the record leaves alone keeps its first one.
+
+**The restart.**
+
+- **The new oso says which drivers it knows:** `native_drivers`, a list of names, in `oso-restart`'s
+  hello and in `oso dev`'s `version`. Today it is `["claude"]`. A new oso that says none knows only
+  Claude's. The oso going does not read it yet, as it has only Claude's sessions. What it does with
+  a session the new one does not know is step 6's to settle.
+- **An entry of `native_resumes` or `native_carried` may name a `driver`,** judged as the record's is.
+  This oso writes none, so its states are as they were, at version 6.
+- **A session to resume whose driver is not known** is not resumed. The record's line stays as it is.
+- **A session carried running whose driver is not known refuses the state,** before anything changes.
+  Over `oso-restart` the new oso closes, and the one going keeps every session and says why. Taking
+  the state and leaving that session out would end its process, as nothing could read it. This is
+  only for an oso going that did not read `native_drivers`.
+- **A draft of such a session** comes back in `*draft: NAME*`, as one whose session did not come back.
 
 ## As built, step 5 (2026-12-24)
 

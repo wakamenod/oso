@@ -48,7 +48,8 @@ use crate::sessions::worker::SessionKey;
 /// or attached from its host (ADR 0312, step 5).
 pub(super) const CARRIED: &str = "Carried over oso-restart.";
 
-/// What a session carried runs on: the state does not say, as every one runs `claude`.
+/// What a session carried runs on: a state that names another driver is refused as it is imported
+/// (`handover/import.rs`).
 const DRIVER: Driver = Driver::Claude;
 
 /// A native session the state carries running, with the CLI's own lines it carries.

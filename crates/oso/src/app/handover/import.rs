@@ -20,6 +20,7 @@ use super::super::sessions::{CarriedNative, with_transcripts_shown};
 use super::super::terminals::float::FloatAt;
 use super::ImportReply;
 use crate::carry::{self, Reply};
+use crate::sessions::driver::Driver;
 
 impl App {
     /// `import-state`, replying now if it fails, and otherwise once every carried file has
@@ -491,11 +492,18 @@ fn area_layout(named: &[BufferId], area: carry::area::AreaEntry) -> oso_core::ed
     }
 }
 
-/// What the state carries of a native session running, with its items' text taken by `take`.
+/// What the state carries of a native session running, with its items' text taken by `take`. One of
+/// a driver this oso does not know refuses the state, so that it runs on in the instance going:
+/// nothing here could read it, and the instance going is gone by the time it would be taken over.
 fn carried_native(
     entry: carry::native_carried::NativeCarried,
     take: &mut impl FnMut(usize) -> Result<LoadSnapshot, &'static str>,
 ) -> Result<CarriedNative, String> {
+    match Driver::of(entry.resume.driver.as_ref()) {
+        // The one that `adopt` takes over.
+        Some(Driver::Claude) => {}
+        None => return Err("a session that runs is on a driver this oso does not know".into()),
+    }
     let mut text = |item: usize| take(item).map(|text| text.text().to_string());
     let mut line = |item: Option<usize>| item.map(&mut text).transpose();
     let (init, control, todo) = (line(entry.init)?, line(entry.control)?, line(entry.todo)?);
@@ -548,6 +556,7 @@ mod tests {
                 model: None,
                 effort: None,
                 remote: None,
+                driver: None,
             },
             process: CarriedBridge {
                 pid: 4300,
@@ -575,6 +584,13 @@ mod tests {
             (vec!["ask".to_owned()], vec!["sent".to_owned()])
         );
         assert_eq!(carried.rest, b"ab");
+        // Of a driver this oso does not know, it refuses the state (ADR 0341, step 4).
+        for (named, taken) in [("claude", true), ("opencode", false)] {
+            entry.resume.driver = Some(named.into());
+            let carried = carried_native(entry.clone(), &mut take);
+            assert_eq!(carried.is_ok(), taken, "{named}");
+        }
+        entry.resume.driver = None;
         entry.rest = Some(1);
         assert!(
             carried_native(entry, &mut take).is_err(),

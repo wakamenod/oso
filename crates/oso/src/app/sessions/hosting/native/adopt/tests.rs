@@ -137,6 +137,7 @@ fn a_session_is_taken_over_until_its_stream_is_here() {
         model: None,
         effort: None,
         remote: None,
+        driver: None,
     };
     let process = oso_platform::process::Carried::new(4300, std::time::SystemTime::UNIX_EPOCH);
     let mut adopting = super::Adopting::default();

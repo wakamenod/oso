@@ -7,6 +7,10 @@
 //! Must not depend on: `app` or `sessions`; these are values. The app reads each field again
 //! as a session's id, a mode, a model and a level, and leaves out what does not read so.
 //!
+//! An entry may name its session's `driver` (ADR 0341, step 4). None, or `null`, is Claude's, and
+//! this build writes none. The app judges the name: an entry of a driver it does not know is not
+//! resumed.
+//!
 //! An entry that is not one this writes is left out, never refusing the restart: its session
 //! comes back stopped, as before part 4c. Past [`MAX_NATIVE_RESUMES`], the rest are left out
 //! too. A reader from before part 4c knows no such field, and brings every session back
@@ -18,6 +22,11 @@ use crate::channel::protocol::mode::PermissionMode;
 
 /// The most native sessions a state resumes.
 pub const MAX_NATIVE_RESUMES: usize = 64;
+
+/// The drivers whose native sessions this build takes over, as `native_drivers` in `oso-restart`'s
+/// hello and `oso dev`'s `version` (ADR 0341, step 4). One that says none knows only Claude's.
+/// `sessions::driver` has a test that these are its own.
+pub const NATIVE_DRIVERS: [&str; 1] = ["claude"];
 
 /// The longest model a state carries, as a session's choice keeps it (`event::MAX_NAME`).
 const MAX_MODEL: usize = 256;
@@ -41,6 +50,8 @@ pub struct NativeResume {
     /// How it is connected to claude.ai, if the person has it on (ADR 0181). One that does not read
     /// is none: the session resumes off.
     pub remote: Option<RemoteResume>,
+    /// The driver it runs on, as the entry says it, unjudged: `None` for Claude's.
+    pub driver: Option<Value>,
 }
 
 /// How a session is connected to claude.ai (ADR 0181): what must be as it was for the new instance
@@ -70,10 +81,10 @@ pub(super) fn state(resumes: &[NativeResume]) -> Value {
     resumes.iter().take(MAX_NATIVE_RESUMES).map(entry).collect()
 }
 
-/// What the state says of `resume`: its id, mode, model, effort and remote state, which a
+/// What the state says of `resume`: its id, mode, model, effort, remote state and driver, which a
 /// carried session's entry says too (`native_carried`).
 pub(super) fn entry(resume: &NativeResume) -> Value {
-    json!({
+    let mut entry = json!({
         "id": resume.id,
         "mode": resume.mode.map(PermissionMode::name),
         "model": resume.model,
@@ -84,7 +95,11 @@ pub(super) fn entry(resume: &NativeResume) -> Value {
             "place": remote.place,
             "repository": remote.repository,
         })),
-    })
+    });
+    if let Some(driver) = &resume.driver {
+        entry["driver"] = driver.clone();
+    }
+    entry
 }
 
 /// Adds `resumes` to the exported `state`, unless they would not fit: they never refuse the
@@ -181,6 +196,10 @@ pub(super) fn parse_entry(entry: &Map<String, Value>) -> Option<NativeResume> {
         model: text("model", MAX_MODEL)?,
         effort: text("effort", MAX_EFFORT)?,
         remote: entry.get("remote").and_then(parse_remote),
+        driver: entry
+            .get("driver")
+            .filter(|named| !named.is_null())
+            .cloned(),
     })
 }
 
@@ -229,6 +248,7 @@ mod tests {
             model: None,
             effort: None,
             remote: None,
+            driver: None,
         }
     }
 
@@ -308,10 +328,25 @@ mod tests {
                 model: Some("sonnet".into()),
                 effort: Some("low".into()),
                 remote: None,
+                driver: None,
             },
             resume(OTHER),
         ];
         assert_eq!(parsed(state(&resumes)), resumes);
+    }
+
+    /// Whatever it is, it is kept for the app to judge; `null` is none, and none is not written.
+    #[test]
+    fn an_entrys_driver_goes_and_comes_back_as_it_is_and_claudes_says_none() {
+        for named in [json!("opencode"), json!(""), json!(7), json!({ "a": 1 })] {
+            let resumes = vec![NativeResume {
+                driver: Some(named),
+                ..resume(ID)
+            }];
+            assert_eq!(parsed(state(&resumes)), resumes);
+        }
+        assert_eq!(parsed(json!([{ "id": ID, "driver": null }])), [resume(ID)]);
+        assert!(entry(&resume(ID)).get("driver").is_none());
     }
 
     #[test]
@@ -379,6 +414,7 @@ mod tests {
             model: Some("opus".into()),
             effort: None,
             remote: None,
+            driver: None,
         };
         add(&mut exported, std::slice::from_ref(&resume));
         assert_eq!(
@@ -392,6 +428,7 @@ mod tests {
             model: Some("m".repeat(200)),
             effort: None,
             remote: None,
+            driver: None,
         };
         let mut state = export_value(&editor, &[], None, None).unwrap();
         // Within the line by 100 bytes, which the entry is not.

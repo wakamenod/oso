@@ -13,6 +13,7 @@ fn resume(id: &str) -> NativeResume {
         model: None,
         effort: None,
         remote: None,
+        driver: None,
     }
 }
 
@@ -44,4 +45,26 @@ fn a_session_the_restart_resumes_is_awaited() {
         ..resuming
     };
     assert!(!resuming.awaits(1, Some("a")));
+}
+
+/// A state may name a session of a driver this oso does not know (ADR 0341, step 4).
+#[test]
+fn a_state_resumes_only_the_sessions_of_drivers_known_here() {
+    let named = |id: &str, driver: serde_json::Value| NativeResume {
+        driver: Some(driver),
+        ..resume(id)
+    };
+    let resuming = Resuming::of(vec![
+        resume("a"),
+        named("b", "opencode".into()),
+        named("c", "claude".into()),
+        named("d", "Claude".into()),
+        named("e", "".into()),
+        named("f", 7.into()),
+    ]);
+    let ids: Vec<&str> = (resuming.resumes.iter())
+        .map(|resume| resume.id.as_str())
+        .collect();
+    assert_eq!(ids, ["a", "c"]);
+    assert!(!resuming.restarts("b"));
 }
