@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
-use oso_core::editor::{Editor, Status};
+use oso_core::editor::{Editor, ServerFace, Status};
 
 use super::{Kind, Now, Seen, buffer_seen, held, modeline};
 
@@ -98,6 +98,10 @@ fn the_modeline_gives_only_the_segments_named() {
     status.page = "Page  site  title".into();
     status.echo = "typed".into();
     let file = Buffer::from_text("a.rs", "");
+    // A server that starts, which a person sees by its look alone (ADR 0354).
+    let starts = modeline(&status, &file);
+    assert!(starts.contains("  lsp starting E1  "), "{starts}");
+    status.lsp_face = ServerFace::Plain;
     let shown = modeline(&status, &file);
     assert_eq!(
         shown,

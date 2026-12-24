@@ -84,6 +84,12 @@ impl App {
         // Where a web page's view covers a window's text, and what shows there (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.give_page_draws();
+        // Which letter of a server that starts is lit (ADR 0354). No header says it until the
+        // frame is drawn.
+        let lit = self.light_start();
+        if let Some(view) = self.view.as_mut() {
+            view.cells.start = super::tiled::Start { lit, says: false };
+        }
         // How far an update of oso's is (ADR 0212).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         {

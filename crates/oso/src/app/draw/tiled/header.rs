@@ -46,6 +46,7 @@ pub(super) mod done;
 mod help;
 mod note;
 mod right;
+pub(in crate::app) mod server;
 pub(in crate::app) mod update;
 
 /// The header's text, over its pill and its hairline.

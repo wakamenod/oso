@@ -16,7 +16,7 @@
 //!   tells them.
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
-use oso_core::editor::{Editor, Status};
+use oso_core::editor::{Editor, ServerFace, Status};
 use oso_core::minibuffer::Prompt;
 use oso_core::window::Window;
 
@@ -184,12 +184,19 @@ pub fn modeline(status: &Status, buffer: &Buffer) -> String {
     } else {
         &status.state[..]
     };
+    // A person sees it by its look alone (ADR 0354).
+    let starts = if status.lsp_face == ServerFace::Dim && !status.lsp.is_empty() {
+        " starting"
+    } else {
+        ""
+    };
     let segments = [
         &status.warnings[..],
         &status.name[..],
         &status.project[..],
         status.restricted,
         &status.lsp[..],
+        starts,
         &status.lsp_counts[..],
         &status.waits[..],
         state,
