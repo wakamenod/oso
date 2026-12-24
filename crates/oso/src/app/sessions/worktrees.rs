@@ -29,7 +29,7 @@ mod brief;
 mod listing;
 mod removal;
 mod stop;
-use super::hosting::Hosting;
+use super::hosting::{Briefs, Hosting};
 use super::watch::Watch;
 use crate::git::TrustedRoot;
 use crate::sessions::hosted::{Hosted, Run};
@@ -60,6 +60,8 @@ pub(in crate::app) struct Worktrees {
     briefs: HashMap<BufferId, Brief>,
     /// Worktrees being made, by the job's token.
     creating: HashMap<u64, Brief>,
+    /// The briefs of the sessions that start, until their start is reported.
+    pub(in crate::app::sessions) starting: Briefs,
     /// The `*Worktrees*` buffer and its rows.
     list: Option<Listing>,
     /// The removal under way: checked, asked, or removing.

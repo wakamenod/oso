@@ -165,8 +165,9 @@ impl App {
     /// `claude` with no prefix argument: the float over the sessions of the directory it would start
     /// in, where it has sessions not archived, else a new session there at once.
     pub(in crate::app) fn offer_sessions_here(&mut self) {
-        let Some(directory) = self.session_directory_here() else {
-            return;
+        let directory = match self.session_directory_here() {
+            Ok(directory) => directory,
+            Err(why) => return self.editor.message(why),
         };
         let any = (self.hosting.table().iter())
             .any(|session| !session.archived && same_place(&session.directory, &directory));

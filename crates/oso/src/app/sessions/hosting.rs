@@ -45,17 +45,21 @@ mod switch;
 mod terminal;
 mod tidy;
 mod trust;
+mod unsent;
 pub(in crate::app) use terminal::buffer_name;
 
 use fork::ForkFrom;
 
 pub(in crate::app) use adopt::Adopting;
+use begin::NotBegun;
 pub(in crate::app) use begin::{Begin, Then};
 pub(in crate::app) use moving::{Moves, Moving};
 pub(in crate::app) use native::{
     CarriedNative, NativeSessions, Placeholder, RequestWaits, Says, WRITE, with_transcripts_shown,
 };
 pub(crate) use native::{Looked as RemoteLooked, Probed, PromptHistoryEvent, VisitDone};
+pub(in crate::app::sessions) use unsent::Briefs;
+pub(in crate::app) use unsent::Written;
 
 /// What the app keeps of its hosted sessions.
 #[derive(Debug, Default)]
@@ -283,19 +287,14 @@ impl App {
 
     /// Starts a new session as `begin` says in `directory`, whole, and returns the key it
     /// starts under, unless it was refused at once or waits for the person's answer.
-    fn begin_in(&mut self, mut begin: Begin, directory: PathBuf) -> Option<SessionKey> {
-        match self.judge_given_trust(begin.trusted.take()) {
-            Ok(trusted) => begin.trusted = trusted,
-            Err(why) => {
-                self.editor.message(why);
-                return None;
-            }
-        }
+    fn begin_in(&mut self, mut begin: Begin, directory: PathBuf) -> Result<SessionKey, NotBegun> {
+        let trusted = self.judge_given_trust(begin.trusted.take());
+        begin.trusted = trusted.map_err(NotBegun::Refused)?;
         if begin.check_shared && self.hosting.table.runs_in(&directory) {
             // Where the person was when they pressed the key, though they answer elsewhere.
             let directory = Some(directory);
-            self.ask_shared(Begin { directory, ..begin });
-            return None;
+            self.ask_shared(Begin { directory, ..begin }, false);
+            return Err(NotBegun::Asks);
         }
         let base = begin.name.clone().unwrap_or_else(|| base_name(&directory));
         let (key, name) = self.hosting.table.reserve(&directory, &base);
@@ -367,26 +366,22 @@ impl App {
             model: begin.model,
             find_project: false,
         });
-        Some(key)
+        Ok(key)
     }
 
     /// Where `claude` starts with no directory given: in `*Spaces*`, where the row at point
     /// is (ADR 0131, step 2b), and none on a row with no place, which the echo area says; else
     /// [`App::buffer_directory`], else the directory oso started in.
-    pub(in crate::app) fn session_directory_here(&mut self) -> Option<PathBuf> {
+    pub(in crate::app) fn session_directory_here(&mut self) -> Result<PathBuf, &'static str> {
         match self.sessions_row_place() {
             Some(Ok(place)) => {
                 self.enter_row_space(&place);
-                Some(place.directory)
+                Ok(place.directory)
             }
-            Some(Err(why)) => {
-                self.editor.message(why);
-                None
-            }
-            None => Some(
-                self.buffer_directory()
-                    .unwrap_or_else(|| self.editor.start_directory().to_path_buf()),
-            ),
+            Some(Err(why)) => Err(why),
+            None => Ok(self
+                .buffer_directory()
+                .unwrap_or_else(|| self.editor.start_directory().to_path_buf())),
         }
     }
 
@@ -403,6 +398,7 @@ impl App {
             Report::Ready(ready) => {
                 let key = ready.token;
                 self.hosting.shared.take_under_way(key);
+                self.hosting.worktrees.starting.remove(&key);
                 self.session_ready(*ready);
                 if let Some(adopted) = self.take_adoption(key)
                     && self.hosting.table.get(key).is_some()
@@ -412,13 +408,13 @@ impl App {
             }
             Report::Refused { token, why } => {
                 self.take_adoption(token);
-                self.session_not_started(token, &why);
+                let kept = self.session_not_started(token, &why);
                 self.hosting.parents.remove(&token);
                 self.hosting.origins.remove(&token);
                 self.hosting.models.remove(&token);
                 // Said once for all of a restart's resumes (ADR 0165).
                 if !self.restart_resumes(token) {
-                    self.editor.message(why.clone());
+                    self.say_not_started(&why, kept);
                 }
                 // Last, as an agent's resume may say that its session is archived again.
                 self.session_tool_started(token, Err(why));
@@ -443,14 +439,7 @@ impl App {
                 }
             }
             Report::Shared { token } => {
-                self.session_tool_started(token, Err("another session runs there".into()));
-                self.session_not_started(token, "another session runs there");
-                self.hosting.parents.remove(&token);
-                self.hosting.origins.remove(&token);
-                self.hosting.models.remove(&token);
-                if let Some(begin) = self.hosting.shared.take_under_way(token) {
-                    self.ask_shared(begin);
-                }
+                self.start_is_shared(token);
             }
             Report::Twice { token } => {
                 if let Some(session) = self.hosting.table.get(token) {
@@ -502,15 +491,16 @@ impl App {
 
     /// A start that did not happen: a held name goes, and a resumed session is stopped again.
     /// The agent channel goes off again if this start turned it on and nothing else needs it.
-    /// `why` is for a native resume's transcript.
-    fn session_not_started(&mut self, token: SessionKey, why: &str) {
+    /// `why` is for a native resume's transcript. Whether what was written to it is in the kill ring.
+    fn session_not_started(&mut self, token: SessionKey, why: &str) -> bool {
         self.forget_agent_resume(token);
         self.hosting.shared.take_under_way(token);
-        if self.hosting.natives.has(token) {
-            self.session_native_not_started(token, why);
+        let kept = if self.hosting.natives.has(token) {
+            self.session_native_not_started(token, why)
         } else {
             self.session_terminal_not_started(token);
-        }
+            self.keep_unsent(token)
+        };
         self.hosting.baselines.remove(&token);
         if self.hosting.table.release(token).is_some() {
             self.hosting.trusts.remove(&token);
@@ -522,6 +512,7 @@ impl App {
         let needed = !self.hosting.starting.is_empty()
             || self.hosting.table.iter().any(|session| session.runs());
         self.turn_agent_channel_off_unless_a_session_needs_it(needed);
+        kept
     }
 
     /// The start thread got the session ready: it starts in its terminal.

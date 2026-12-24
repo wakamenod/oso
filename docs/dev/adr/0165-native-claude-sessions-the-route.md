@@ -3268,6 +3268,21 @@ still refuses it (part 3d).
   the end-to-end flows.
 - **New public items:** none.
 
+## What was written to a session that did not start, as amended
+
+A new session's buffers go when its start is refused, as when `[sessions] claude` names no program.
+What the person had written to it went with them (found 2026-12-25). It now goes to the kill ring,
+as a dropped review draft's text does (ADR 0122), and the echo area says so after the reason.
+
+- It is one entry: the brief the person wrote in `*Brief*`, without what oso puts before it, then
+  the queued messages, then the composer's draft. A session in the TUI has only the brief.
+- It stays out of the OS clipboard, and is secret if a buffer it came from may hold secrets.
+- A brief that an agent or oso wrote is not kept. A resume keeps its buffers, as before.
+- A start whose thread finds another program's session in the directory asks "Start here anyway?"
+  again, as ADR 0121 says: the start was forgotten before the question. The question also says where
+  the text is, as it covers the message. After `y` the text is in the kill ring, not in the new
+  session.
+
 ## A failed turn, as amended
 
 Amended on 2026-12-24, the author's decision, through the orchestrator. A turn whose `result` was an

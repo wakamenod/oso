@@ -106,7 +106,12 @@ fn run_directory(flow: &Flow, id: &str) -> String {
 
 /// A process that stands for `claude` running conversation `id` in another program, in `cwd`,
 /// named `name`, with its registry entry.
-fn run_elsewhere(flow: &Flow, id: &str, cwd: &Path, name: &str) -> oso_platform::process::Child {
+pub(super) fn run_elsewhere(
+    home: &Path,
+    id: &str,
+    cwd: &Path,
+    name: &str,
+) -> oso_platform::process::Child {
     let other = spawn(&Spawn {
         executable: &Executable::absolute("/bin/sleep").unwrap(),
         args: &["60".into()],
@@ -124,7 +129,7 @@ fn run_elsewhere(flow: &Flow, id: &str, cwd: &Path, name: &str) -> oso_platform:
         args_logged: true,
     })
     .unwrap();
-    let sessions = flow.home.join(".claude/sessions");
+    let sessions = home.join(".claude/sessions");
     fs::create_dir_all(&sessions).unwrap();
     let entry = json!({
         "pid": other.id(),
@@ -152,7 +157,7 @@ fn a_session_started_elsewhere_is_adopted_once_it_stops_and_stays_osos() {
     transcript(&flow.home, STOPPED, &elsewhere, Some("fix-tests"));
     transcript(&flow.home, LIVE, &elsewhere, None);
     // The live one runs in another program: a process with its registry entry.
-    let mut other = run_elsewhere(&flow, LIVE, &elsewhere, "live-one");
+    let mut other = run_elsewhere(&flow.home, LIVE, &elsewhere, "live-one");
     flow.hold();
     let mut app = flow.start();
 
