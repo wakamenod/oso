@@ -9,17 +9,20 @@
 //! - A file whose buffer has unsaved edits is neither deleted nor moved away: the operation
 //!   names the buffer and does nothing (the author's choice).
 //! - `D` asks first, naming how many and the first three. A copy or a move finds what is at its
-//!   targets first, and asks before writing over them, naming how many and the first three; `y`
-//!   writes over exactly those, and a different set found then asks again.
+//!   targets first, and asks before writing over them, naming the first three, how many more and
+//!   the directory they are in; `y` writes over exactly those, and a different set found then
+//!   asks again.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
+use oso_core::complete::typed_form;
 
 use super::App;
 use crate::app::UserEvent;
+use crate::commands::files;
 use crate::dired::ops::worker::{Report, Worker};
 use crate::dired::ops::{Existing, Kind, Outcome, Plan};
 
@@ -452,22 +455,7 @@ impl App {
         };
         let generation = listing.generation;
         let mut plan = running.plan.clone();
-        let names: Vec<String> = (existing.iter())
-            .map(|there| {
-                let name = said(there.path.file_name().unwrap_or(there.path.as_os_str()));
-                if there.directory {
-                    format!("{name}/")
-                } else {
-                    name
-                }
-            })
-            .collect();
-        let merge = if existing.iter().any(|there| there.directory) {
-            "; directories merge, their files of the same names written over"
-        } else {
-            ""
-        };
-        let question = format!("{} there already{merge}: write over them?", counted(&names));
+        let question = overwrite_question(&existing, self.editor.home());
         plan.overwrite = Some(existing.into_iter().map(|there| there.path).collect());
         self.ask_about(
             running.buffer,
@@ -478,6 +466,40 @@ impl App {
             ["write over", "keep"],
         );
     }
+}
+
+/// The question before a copy or a move writes over the targets `existing`: the first [`NAMED`]
+/// by name, how many more, and the directory they are in, which is one for an operation's every
+/// target, as they all go into it. Long names and a long directory are cut as `C-x C-w`'s
+/// question cuts them (ADR 0087).
+fn overwrite_question(existing: &[Existing], home: Option<&Path>) -> String {
+    let mut names: Vec<String> = (existing.iter().take(NAMED))
+        .map(|there| {
+            let name = there.path.file_name().unwrap_or(there.path.as_os_str());
+            let slash = if there.directory { "/" } else { "" };
+            format!("{}{slash}", files::name_asked(&said(name)))
+        })
+        .collect();
+    if existing.len() > NAMED {
+        let more = existing.len() - NAMED;
+        if let Some(last) = names.last_mut() {
+            *last += &format!(" and {more} more");
+        }
+    }
+    let within = (existing.first().and_then(|there| there.path.parent()))
+        .map(|directory| said(typed_form(directory, true, home).as_ref()))
+        .unwrap_or_default();
+    let within = files::directory_asked(&within, files::PATH_CELLS);
+    let merge = if existing.iter().any(|there| there.directory) {
+        "; directories merge, their files of the same names written over"
+    } else {
+        ""
+    };
+    let them = if existing.len() == 1 { "it" } else { "them" };
+    format!(
+        "{} already in {within}{merge}: write over {them}?",
+        names.join(", ")
+    )
 }
 
 /// What the echo area calls an operation.
@@ -493,7 +515,69 @@ fn verb(kind: Kind) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{counted, said};
+    use std::path::{Path, PathBuf};
+
+    use super::{Existing, counted, overwrite_question, said};
+
+    /// The question over `names` in `directory`, those ending in `/` directories, home being
+    /// `/home/me`.
+    fn asked(directory: &str, names: &[&str]) -> String {
+        let existing: Vec<Existing> = (names.iter())
+            .map(|name| Existing {
+                path: PathBuf::from(directory).join(name.trim_end_matches('/')),
+                directory: name.ends_with('/'),
+            })
+            .collect();
+        overwrite_question(&existing, Some(Path::new("/home/me")))
+    }
+
+    #[test]
+    fn writing_over_names_the_files_and_the_directory_they_are_in() {
+        let app = "/home/me/work/app";
+        assert_eq!(
+            asked(app, &["a.txt"]),
+            "a.txt already in ~/work/app/: write over it?"
+        );
+        assert_eq!(
+            asked(app, &["a.txt", "b.txt"]),
+            "a.txt, b.txt already in ~/work/app/: write over them?"
+        );
+        assert_eq!(
+            asked("/srv", &["a", "b", "c", "d", "e"]),
+            "a, b, c and 2 more already in /srv/: write over them?"
+        );
+        assert_eq!(asked("/", &["a"]), "a already in /: write over it?");
+    }
+
+    #[test]
+    fn writing_over_a_directory_says_that_it_merges() {
+        assert_eq!(
+            asked("/srv", &["a.txt", "sub/"]),
+            "a.txt, sub/ already in /srv/; directories merge, their files of the same names \
+             written over: write over them?"
+        );
+        // One past the names shown says so too.
+        assert!(asked("/srv", &["a", "b", "c", "sub/"]).contains("; directories merge"));
+    }
+
+    #[test]
+    fn writing_over_cuts_long_names_and_a_long_directory_in_their_middle() {
+        let name = format!("report-{}-2.md", "long-".repeat(20));
+        let directory = format!("/home/me/first/{}/last", "deep/".repeat(30));
+        let question = asked(&directory, &[&name]);
+        let (names, rest) = question.split_once(" already in ").unwrap();
+        assert!(names.starts_with("report-") && names.ends_with("-2.md"));
+        assert!(names.contains('…'), "{question}");
+        let within = rest.strip_suffix(": write over it?").unwrap();
+        assert!(within.starts_with("~/first/") && within.ends_with("/last/"));
+        assert!(within.contains('…'), "{question}");
+        // What could hide shows as an escape, in the directory as in a name.
+        let hidden = asked("/srv/x\u{202e}y", &["a\nb"]);
+        assert!(
+            hidden.starts_with("a\\nb already in /srv/x\\u{202e}y/"),
+            "{hidden}"
+        );
+    }
 
     #[test]
     fn a_name_said_shows_what_could_hide() {

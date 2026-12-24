@@ -44,7 +44,7 @@ pub use view::TRUNCATE_LINES;
 pub use windows::COMMANDS as WINDOW_COMMANDS;
 mod buffer_float;
 pub(crate) mod enghi;
-mod files;
+pub(crate) mod files;
 pub(crate) mod flutter;
 pub(crate) mod fonts;
 mod format;

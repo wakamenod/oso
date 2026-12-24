@@ -142,7 +142,7 @@ fn c_copies_to_the_next_windows_listing_and_asks_before_writing_over() {
     app.send_keys("M-RET");
     let asked = question(&mut app);
     assert!(
-        asked.starts_with("1 file (notes.md) there already"),
+        asked.starts_with("notes.md already in ") && asked.contains("/to/: write over it?"),
         "{asked}"
     );
     app.send_keys("y");
