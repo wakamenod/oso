@@ -11,7 +11,11 @@
 //!   read from here: the gate asks [`Reading::allows`] and [`Reading::may_ask`], as this does.
 //! - Where they do not fit a row they take fewer words, then more rows: none is left out. A line has as
 //!   many rows at a width whatever it says, so that what it says never moves what it is said of.
-//! - What was read is never left out, as `y` allows nothing before all of it was: where it does not fit
+//! - It names what asks where the block's title is out of view. With the title in view its keys start
+//!   in the name's place, but where the line has more rows than one: the name's row would be blank.
+//! - A refusal takes the place of what was read, where it fits with every key and in as many rows; the
+//!   caller says it elsewhere where it does not ([`Line::refused`]).
+//! - What was read is never left out, but for a refusal, as `y` allows nothing before all of it was: where it does not fit
 //!   beside the tool's name it takes fewer words, then cells of the name.
 
 use oso_core::minibuffer::cells_of;
@@ -38,6 +42,10 @@ pub struct Says {
     /// An answer would be taken now, but for what was not read: the wait is over, no macro runs,
     /// and oso's window is in front.
     pub answers: bool,
+    /// The block's title is in view, above what lies over its window.
+    pub titled: bool,
+    /// Why the last key did not answer, in few words.
+    pub refused: Option<&'static str>,
 }
 
 /// Where point is, as a line's keys go by it.
@@ -77,6 +85,8 @@ pub struct Line {
     pub shown: Rendered,
     pub rows: usize,
     pub keys: Keys,
+    /// It says why the last key did not answer.
+    pub refused: bool,
 }
 
 /// A key, what it does, and that in fewer words.
@@ -177,6 +187,7 @@ pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line 
             shown,
             rows: 1,
             keys,
+            refused: false,
         };
     }
     let room = width.saturating_sub(BEFORE + AFTER);
@@ -192,16 +203,29 @@ pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line 
     let of = reading.count();
     let short = cells_of(&few(block)) + GAP + widest(block, of, false) > room;
     let widest = widest(block, of, short).min(room);
-    let most = STATES.map(|keys| rows(block, keys, (widest, &|_| true), (room, 1)).len());
+    // As many as with the name, whether or not it is said.
+    let most = STATES.map(|keys| rows(block, keys, (widest, &|_| true), (room, 1), true).len());
     let most = most.into_iter().max().unwrap_or(1);
-    let mut rows = rows(block, keys, (widest, &lit), (room, most));
+    let rows_beside = |right| rows(block, keys, (right, &lit), (room, most), !says.titled);
+    let refused = says.refused.and_then(|why| {
+        let rows = rows_beside(widest.max(cells_of(why)));
+        let beside_name = cells_of(&few(block)) + GAP + cells_of(why) <= room;
+        (rows.len() <= most && (most == 1 || beside_name)).then_some((why, rows))
+    });
+    let said = refused.is_some();
+    let (right, face, mut rows) = match refused {
+        Some((why, rows)) => (why.to_owned(), Face::CardTitle, rows),
+        None => {
+            let right = cut(&right(block, reading, short), widest);
+            (right, Face::Dim, rows_beside(widest))
+        }
+    };
     rows.resize(rows.len().max(most), Pieces::new());
-    // Beside what asks, where its room was kept.
+    // In the first row, where its room was kept.
     if let Some(first) = rows.first_mut() {
-        let right = cut(&right(block, reading, short), widest);
         let before = room.saturating_sub(cells(first) + cells_of(&right));
         if !right.is_empty() {
-            first.push((format!("{}{right}", " ".repeat(before)), Face::Dim));
+            first.push((format!("{}{right}", " ".repeat(before)), face));
         }
     }
     for (at, row) in rows.iter().enumerate() {
@@ -219,6 +243,7 @@ pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line 
     Line {
         rows: rows.len(),
         keys,
+        refused: said,
         shown,
     }
 }
@@ -262,12 +287,13 @@ fn few(block: &Block) -> String {
 /// What `block`'s line says but for its right, in rows at most `width` cells wide, the first with room
 /// at its right for `right` cells, each key dim unless it is `lit`: what asks and `keys` in a row, in
 /// fewer words if they need it, else what asks in a row and its keys under it. It fills `least` rows
-/// as far as its words go.
+/// as far as its words go. In a row it says what asks only if `named`.
 fn rows(
     block: &Block,
     keys: Keys,
     (right, lit): (usize, &dyn Fn(Key) -> bool),
     (width, least): (usize, usize),
+    named: bool,
 ) -> Vec<Pieces> {
     let keys = keys.keys(block);
     let asks = said(block, MARK, width);
@@ -283,8 +309,10 @@ fn rows(
             .collect::<Vec<_>>()
     };
     for (asks, short) in [(&asks, false), (&asks, true), (&few, true)] {
-        let mut row = vec![vec![(asks.clone(), Face::CardTitle)]];
-        row.extend(its(short));
+        let mut row = its(short);
+        if named {
+            row.insert(0, vec![(asks.clone(), Face::CardTitle)]);
+        }
         let row = wrapped(&row, usize::MAX, GAP).concat();
         if least == 1 && cells(&row) + right <= width {
             return vec![row];

@@ -131,9 +131,12 @@ In place of "the card's window shows all of it":
 - **What covered a row starts the wait again** once it is gone: the time before does not count on. What
   was read stays read, so a call read to its end is allowed under the key list and under a message.
 - **Every row can be read.** `y` brings the first row not read to the top of the view, its last rows to
-  the rows above the composer's float, so that no row stays under what lies on the last of them. Where
+  the rows above the composer's float, or above a hidden draft's pill, so that no row stays under what
+  lies on the last of them. Where
   only a message lies over what is left, `y` takes the message away and puts no other in its place. Where
   a low window's rows free under the end leave none of the block, `y` shows its last row.
+- **The last line counts with a line break or with none** (amended 2026-12-24, ADR 0353): the block's text
+  ends in one only where its last line is blank, which then has that break to be read by.
 - **It is kept as ranges of the block's bytes,** so a resize forgets nothing, and is the request's:
   a new block starts unread.
 - **What an answer needs:**

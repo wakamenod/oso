@@ -18,6 +18,7 @@ use oso_core::window::{Scroll, Window, WindowId};
 
 use super::read::uncovered;
 use crate::app::App;
+use crate::app::draw::hidden_draft;
 use crate::app::sessions::hosting::native::Native;
 use crate::sessions::native::tail::Part;
 use crate::sessions::worker::SessionKey;
@@ -47,8 +48,8 @@ pub(super) fn put(editor: &mut Editor, id: WindowId, offset: usize, top: Scroll)
 }
 
 /// Puts window `id` at `offset`, at its top, or its transcript's end at its bottom if fewer rows are
-/// below than it has in view: those above its composer's float, so that no row stays under what lies
-/// on the last of them.
+/// below than it has in view: those above its composer's float, and above a hidden draft's pill, so
+/// that no row stays under what lies on the last of them.
 pub(super) fn show_at(editor: &mut Editor, id: WindowId, offset: usize) {
     let top = Scroll {
         start: offset,
@@ -58,7 +59,8 @@ pub(super) fn show_at(editor: &mut Editor, id: WindowId, offset: usize) {
     let blank = editor.window_by_id(id).and_then(|window| {
         let display = editor.buffer(window.buffer())?.display();
         let below = (window.row_count(&display)).saturating_sub(window.top_row(&display));
-        let rows = uncovered(editor, window.buffer(), editor.regions(id)?);
+        let pill = usize::from(hidden_draft(editor, window.buffer()).is_some());
+        let rows = uncovered(editor, window.buffer(), editor.regions(id)?).saturating_sub(pill);
         isize::try_from(rows.saturating_sub(below)).ok()
     });
     if let Some(rows) = blank.filter(|rows| *rows > 0) {

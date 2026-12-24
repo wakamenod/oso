@@ -12,6 +12,7 @@
 //! - The line is written again as what its keys do, or what was read, changes.
 //! - When point goes to the line is `point`'s and `next`'s, and the head of a block taller than its
 //!   window `head`'s.
+//! - Why a key did not answer is said by `refused`.
 //! - What of the block was read is `read`'s, whether an answer counts `gate`'s, the keys `keys`',
 //!   and the question before a call not all read runs `ask`'s.
 
@@ -24,6 +25,7 @@ mod next;
 mod picking;
 mod point;
 mod read;
+mod refused;
 
 use std::time::Instant;
 
@@ -67,6 +69,8 @@ struct Waiting {
     heads: head::Heads,
     /// A call's questions' float: none of a call.
     floated: Option<float::Floated>,
+    /// Why a key did not answer it, in few words, and when the person had typed last then.
+    refused: Option<(&'static str, Option<Instant>)>,
 }
 
 impl Waiting {
@@ -82,7 +86,13 @@ impl Waiting {
             },
             heads: head::Heads::default(),
             floated: question.then(float::Floated::default),
+            refused: None,
         }
+    }
+
+    /// Whether its line, as written last, says why a key did not answer.
+    fn says_refusal(&self) -> bool {
+        (self.drawn.line.as_ref()).is_some_and(|(_, _, line)| line.refused)
     }
 
     /// What its line is written as: its width and rows.

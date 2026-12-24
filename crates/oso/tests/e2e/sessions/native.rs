@@ -528,7 +528,7 @@ fn a_native_sessions_calls_are_asked_of_the_person_with_the_agent_channel_off() 
     assert_eq!(state["buffer"]["name"], "*claude: proj*", "{state}");
     let shown = text(&state);
     assert!(shown.contains("\n⚠ Bash asks to run"), "{shown}");
-    assert!(shown.ends_with("\n$ rm -rf build\n"), "{shown}");
+    assert!(shown.ends_with("\n$ rm -rf build"), "{shown}");
     request::go(&mut app);
     request::allow(&mut app);
     // Answered, the next call the CLI asks about has its own block.

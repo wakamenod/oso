@@ -1510,7 +1510,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     with the view unmoved, in the window that carries the line, while it or its docks are selected, oso's
     window is in front and in sight, and nothing is open over it nor drawn over its text: no prompt, menu,
     float or key list, and no mark of the rows below, draft's pill, message or search card. What was covered
-    waits the whole 500 ms again. Its last row is in view at the key.
+    waits the whole 500 ms again. Its last row is in view at the key, and counts whether or not the call's
+    text ends in a line break. Why a key did not answer shows in the line, over no row of the call.
     What is not shown, or was not read, is allowed by `C-u y` alone, after a question bound to the call,
     which closes as oso loses the front. The wait is 500 ms since the line was selected, the call
     shown, oso came in front and the key before, to a chord's or an argument's first key, longer after a

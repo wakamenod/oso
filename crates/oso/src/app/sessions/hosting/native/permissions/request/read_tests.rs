@@ -12,7 +12,7 @@ use oso_core::frame::{FrameSize, PixelGrid, Way};
 use oso_core::window::{DockSlot, Screen, WindowId};
 use serde_json::json;
 
-use super::super::{head, put_title, runs};
+use super::super::{head, put_title, refused, runs};
 use super::{View, is_open_over, lie_over, view_of};
 use crate::app::draw::over::Over;
 use crate::app::sessions::hosting::native::carrier::carrier;
@@ -27,6 +27,8 @@ use crate::sessions::worker::SessionKey;
 mod card;
 #[path = "over_tests.rs"]
 mod over;
+#[path = "pill_tests.rs"]
+mod pill;
 
 const KEY: SessionKey = 7;
 
@@ -109,6 +111,13 @@ impl Setup {
         self.now += Duration::from_millis(1);
     }
 
+    /// Where each line of the block's body starts, in its bytes.
+    fn line_starts(&self) -> Vec<usize> {
+        let (text, _) = self.natives.map[&KEY].tail.text(Part::Body);
+        let after = text.match_indices('\n').map(|(at, _)| at + 1);
+        std::iter::once(0).chain(after).collect()
+    }
+
     fn carrier(&self) -> Option<WindowId> {
         carrier(&self.editor, self.transcript, DockSlot::Card).map(|(id, _)| id)
     }
@@ -130,6 +139,38 @@ fn a_block_in_its_window_is_read_from_its_transcript_and_its_docks() {
         setup.seen();
         assert!(setup.reading.allows(), "{slot:?}");
     }
+}
+
+/// The line says what waits where its block's title is out of view, above the window or under what lies
+/// over its bottom (ADR 0353).
+#[test]
+fn a_title_is_in_view_where_a_row_above_the_line_shows_it() {
+    let mut setup = Setup::new((30, 80), &["a line"; 60].join("\n"));
+    let window = setup.carrier().unwrap();
+    let shows = |setup: &Setup| refused::title_shows(&setup.editor, &setup.natives.map[&KEY]);
+    assert!(!shows(&setup), "its end is in view");
+    head::show(&mut setup.editor, &setup.natives.map[&KEY], window);
+    assert!(shows(&setup), "the title is the top row");
+    setup.editor.scroll_view(window, 1);
+    assert!(!shows(&setup), "just above the window");
+    // Down from the top to the last row above the line, and then under it.
+    let its = setup.natives.map.get_mut(&KEY).unwrap();
+    let above = "above\n".repeat(60);
+    let its_runs = vec![(above.len(), None)];
+    put_tail(&mut setup.editor, its, Part::Queue, above, its_runs);
+    let native = &setup.natives.map[&KEY];
+    head::show_at(&mut setup.editor, window, head::first(native));
+    let regions = setup.editor.regions(window).unwrap();
+    let rows = super::uncovered(&setup.editor, setup.transcript, regions);
+    assert!(
+        rows < regions.text.rows,
+        "the line and the float cover some"
+    );
+    for at in 0..rows {
+        assert!(shows(&setup), "row {at} of {rows}");
+        setup.editor.scroll_view(window, -1);
+    }
+    assert!(!shows(&setup), "under the line");
 }
 
 #[test]
@@ -474,5 +515,60 @@ fn rows_a_picture_above_puts_under_the_composer_are_not_read() {
             setup.reading.allows()
         });
         assert!(allowed, "{picture}: {:?}", setup.reading.lines());
+    }
+}
+
+/// However a call's text ends, its last row, a blank one too, has to be above its request's line
+/// before the call is allowed, and is counted; and unless it is blank, the line comes right under it
+/// as the window follows, with no row between (ADR 0353).
+#[test]
+fn a_calls_last_row_is_read_however_its_text_ends() {
+    for (end, blank) in [("", 0), ("\n", 1), ("\n\n\n", 3)] {
+        let lines = 40 + blank;
+        let command = format!("{}{end}", vec!["ls"; 40].join("\n"));
+        let mut setup = Setup::new((30, 80), &command);
+        let window = setup.carrier().unwrap();
+        let docked = setup.editor.dock_window(setup.transcript, DockSlot::Card);
+        let top = |setup: &Setup, id| setup.editor.regions(id).unwrap().text.row;
+        let first = top(&setup, docked.unwrap()) - top(&setup, window);
+        // The body's rows the window shows above the line, and the rows there after its last.
+        let above = |setup: &Setup| {
+            let mut screen = Screen::default();
+            setup.editor.screen_of(window, &mut screen);
+            let body = setup.natives.map[&KEY].part_place(Part::Body);
+            let last = (screen.rows().iter().take(first))
+                .rposition(|row| body.contains(&row.start))
+                .unwrap();
+            let ends = screen.rows()[last].end >= body.end;
+            (ends, first - 1 - last)
+        };
+        assert_eq!(above(&setup), (true, usize::from(blank > 0)), "{end:?}");
+        // From its top, a row at a time.
+        setup.editor.scroll_view(window, -200);
+        setup.seen();
+        assert!(!setup.reading.allows(), "{end:?}");
+        assert_eq!(setup.reading.lines().1, lines, "{end:?}");
+        let allowed = (0..60).any(|_| {
+            setup.editor.scroll_view(window, 1);
+            setup.seen();
+            assert_eq!(setup.reading.allows(), above(&setup).0, "{end:?}");
+            setup.reading.allows()
+        });
+        assert!(allowed, "{end:?}");
+        assert_eq!(setup.reading.lines(), (lines, lines), "{end:?}");
+    }
+}
+
+/// A call whose last row is as wide as its window can hold is read as another, and the cursor after it
+/// adds no row under it.
+#[test]
+fn a_last_row_that_fills_its_window_is_read() {
+    for wide in 70..90 {
+        let mut setup = Setup::new((30, 80), &"x".repeat(wide));
+        let end = setup.editor.buffer(setup.transcript).unwrap().text().len();
+        setup.editor.current_mut().0.selections.move_primary(end);
+        setup.seen();
+        assert!(setup.reading.allows(), "{wide}: {:?}", setup.view(true));
+        assert_eq!(setup.reading.lines(), (1, 1), "{wide}");
     }
 }

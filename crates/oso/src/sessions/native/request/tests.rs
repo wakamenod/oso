@@ -58,7 +58,7 @@ fn a_command_is_whole_with_why_and_every_other_field() {
     );
     let expected = "$ cargo test \\\n    -p auth\n\nWhy\n  Run the tests\n  of auth\nIts other fields\n  \
                     empty \"\"\n  env\n    {\n      \"A\": [\n        \"b\"\n      ]\n    }\n  note\n    \
-                    one\n    two\n  timeout 600000\n";
+                    one\n    two\n  timeout 600000";
     assert_eq!(block.body().text, expected);
     assert_eq!(block.hidden(), Hidden::Nothing);
     assert_eq!(title(&block), "⚠ Bash asks to run");
@@ -109,7 +109,7 @@ fn a_change_of_white_space_or_of_a_line_break_alone_shows() {
     assert_eq!(changed(&edit("a \n", "a\n")), ["- a ", SPACE, "+ a"]);
     // The space keeps the return from being read as a part of the line break.
     let returned = edit("a\r\nb\n", "a\nb\n").body().text.clone();
-    assert_eq!(returned, "  /work/src/a.rs\n- a\r \n+ a\n  b\n");
+    assert_eq!(returned, "  /work/src/a.rs\n- a\r \n+ a\n  b");
     assert_eq!(
         changed(&edit("a\nb", "a\nb\n")),
         ["  a", "- b", NO_BREAK, "+ b"]
@@ -138,7 +138,7 @@ fn a_file_written_whole_and_several_changes() {
     );
     assert_eq!(
         write.body().text,
-        format!("  /etc/hosts\n+ a\n+ b\n{NO_BREAK}\n")
+        format!("  /etc/hosts\n+ a\n+ b\n{NO_BREAK}")
     );
     assert_eq!(
         title(&write),
@@ -152,26 +152,23 @@ fn a_file_written_whole_and_several_changes() {
         ]}),
     );
     let expected =
-        "  /work/a\nChange 1 of 2\n  replace_all true\nThe change\n- a\n+ b\nChange 2 of 2\n- c\n";
+        "  /work/a\nChange 1 of 2\n  replace_all true\nThe change\n- a\n+ b\nChange 2 of 2\n- c";
     assert_eq!(several.body().text, expected);
     assert_eq!(
         title(&several),
         "⚠ MultiEdit asks to change a file adds 1 line, removes 2"
     );
     let other = block("mcp__x__y", &json!({"description": "z", "b": null}));
-    assert_eq!(
-        other.body().text,
-        "  mcp__x__y\n  b null\n  description z\n"
-    );
+    assert_eq!(other.body().text, "  mcp__x__y\n  b null\n  description z");
     let none = block("mcp__x__y", &json!({}));
-    assert_eq!(none.body().text, "  mcp__x__y\nIt has no input\n");
+    assert_eq!(none.body().text, "  mcp__x__y\nIt has no input");
 }
 
 #[test]
 fn a_mark_that_would_join_osos_goes_on_a_base() {
     for mark in ["\u{301}", "\u{903}", "\u{20e3}", "\u{1f3fb}", "\u{336}"] {
         let block = block("Bash", &json!({"command": format!("{mark}a\n{mark}b")}));
-        let expected = format!("$ {BASE}{mark}a\n  {BASE}{mark}b\n");
+        let expected = format!("$ {BASE}{mark}a\n  {BASE}{mark}b");
         assert_eq!(block.body().text, expected, "{mark:?}");
     }
     // What the display escapes by itself, and what joins nothing, stay as they are.
@@ -185,11 +182,11 @@ fn a_mark_that_would_join_osos_goes_on_a_base() {
         "\u{1f1ef}",
     ] {
         let block = block("Bash", &json!({"command": other}));
-        assert_eq!(block.body().text, format!("$ {other}\n"), "{other:?}");
+        assert_eq!(block.body().text, format!("$ {other}"), "{other:?}");
     }
     // A field's name is on its line.
     let block = block("X", &json!({"a\n- b": 1, "timeout 2": 3, "": 4}));
-    let expected = "  X\n  \"\" 4\n  \"a\\n- b\" 1\n  \"timeout 2\" 3\n";
+    let expected = "  X\n  \"\" 4\n  \"a\\n- b\" 1\n  \"timeout 2\" 3";
     assert_eq!(block.body().text, expected);
 }
 
@@ -206,7 +203,7 @@ fn what_is_past_the_bounds_is_counted() {
     let text = &more.body().text;
     assert_eq!(text.lines().count(), MAX_LINES + 1);
     assert!(
-        text.ends_with("\n… 6 lines more not shown\n"),
+        text.ends_with("\n… 6 lines more not shown"),
         "{}",
         &text[text.len() - 40..]
     );
@@ -224,7 +221,7 @@ fn what_is_past_the_bounds_is_counted() {
         assert_eq!(none.hidden(), Hidden::All);
         assert_eq!(
             none.body().text,
-            "Its input is over 64 KiB, or cannot be read: not shown at all\n"
+            "Its input is over 64 KiB, or cannot be read: not shown at all"
         );
     }
 }
@@ -272,36 +269,36 @@ fn a_title_is_one_row_at_any_width_and_names_the_tool_alone() {
 fn osos_words_stand_between_parts_that_could_be_read_on() {
     let text = |tool: &str, input: &Value| block(tool, input).body().text.clone();
     let input = json!({"command": "a", "description": "b", "timeout": 1});
-    assert_eq!(text("Bash", &input), "$ a\n  b\n  timeout 1\n");
+    assert_eq!(text("Bash", &input), "$ a\n  b\n  timeout 1");
     let input = json!({"command": "a", "description": "timeout 1"});
-    assert_eq!(text("Bash", &input), "$ a\nWhy\n  timeout 1\n");
+    assert_eq!(text("Bash", &input), "$ a\nWhy\n  timeout 1");
     let long = "b".repeat(41);
     let input = json!({"a": long});
-    assert_eq!(text("X", &input), format!("  X\n  a\n    {long}\n"));
+    assert_eq!(text("X", &input), format!("  X\n  a\n    {long}"));
     let input = json!({"file_path": "\"a\""});
-    assert_eq!(text("Write", &input), "  \"\\\"a\\\"\"\n");
+    assert_eq!(text("Write", &input), "  \"\\\"a\\\"\"");
     let input = json!({"command": "a\nb", "description": "b", "timeout": 1});
-    assert_eq!(text("Bash", &input), "$ a\n  b\nWhy\n  b\n  timeout 1\n");
+    assert_eq!(text("Bash", &input), "$ a\n  b\nWhy\n  b\n  timeout 1");
     let input = json!({
         "file_path": "a\nb", "old_string": "c", "new_string": "c", "replace_all": true, "x": 1,
     });
-    let expected = "  \"a\\nb\"\n  replace_all true\nThe change\n  c\nIts other fields\n  x 1\n";
+    let expected = "  \"a\\nb\"\n  replace_all true\nThe change\n  c\nIts other fields\n  x 1";
     assert_eq!(text("Edit", &input), expected);
     let input = json!({"file_path": "a", "edits": [{"x": 1}, {"y": 1}], "z": 1});
     let expected =
-        "  a\nChange 1 of 2\n  x 1\nChange 2 of 2\n  y 1\nThe call's other fields\n  z 1\n";
+        "  a\nChange 1 of 2\n  x 1\nChange 2 of 2\n  y 1\nThe call's other fields\n  z 1";
     assert_eq!(text("MultiEdit", &input), expected);
     let input = json!({"file_path": "a", "content": ""});
-    assert_eq!(text("Write", &input), "  a\nNothing is written\n");
+    assert_eq!(text("Write", &input), "  a\nNothing is written");
     let input = json!({"file_path": "a", "old_string": "", "new_string": ""});
-    assert_eq!(text("Edit", &input), "  a\nNothing is changed\n");
+    assert_eq!(text("Edit", &input), "  a\nNothing is changed");
 }
 
 #[test]
 fn white_space_at_a_lines_end_is_said() {
     for blank in [" ", "\t", "\u{a0}", "\u{3000}", "\u{2800}"] {
         let block = block("Bash", &json!({"command": format!("a \\{blank}\nb")}));
-        assert_eq!(block.body().text, format!("$ a \\{blank}\n{SPACE}\n  b\n"));
+        assert_eq!(block.body().text, format!("$ a \\{blank}\n{SPACE}\n  b"));
     }
     assert_eq!(
         changed(&edit("a \nb", "a \nc ")),
@@ -310,7 +307,7 @@ fn white_space_at_a_lines_end_is_said() {
     let block = block("X", &json!({"a": "b \nc"}));
     assert_eq!(
         block.body().text,
-        format!("  X\n  a\n    b \n{SPACE}\n    c\n")
+        format!("  X\n  a\n    b \n{SPACE}\n    c")
     );
 }
 
@@ -320,10 +317,7 @@ fn a_tools_whole_name_is_in_its_block() {
     let of = |name: &str| block(name, &json!({}));
     let (event, events) = (of(&format!("{long}event")), of(&format!("{long}entry")));
     assert_eq!(event.title((1, 1), 60), events.title((1, 1), 60));
-    assert_eq!(
-        event.body().text,
-        format!("  {long}event\nIt has no input\n")
-    );
+    assert_eq!(event.body().text, format!("  {long}event\nIt has no input"));
     assert_ne!(event.body(), events.body());
     // One over the bounds says it too.
     let none = Block::call(&format!("{long}é"), None, later());

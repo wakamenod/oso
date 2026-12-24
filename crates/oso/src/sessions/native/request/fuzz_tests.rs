@@ -179,7 +179,12 @@ fn stands_first(body: &Rendered, leads: &[&str]) -> Result<(), String> {
     for line in body.text.split_inclusive('\n') {
         let start = at;
         at += line.len();
-        let text = line.strip_suffix('\n').ok_or("no line break at the end")?;
+        // The last line has none, unless it is empty.
+        let ends = line.ends_with('\n');
+        if ends == (at == body.text.len() && line != "\n") {
+            return Err(format!("a last line's break: {line:?}"));
+        }
+        let text = line.trim_end_matches('\n');
         let first = face_at(body, start).ok_or("a line that starts in no face")?;
         // Where the line's first run ends, if within the line.
         let run = (body.faces.iter())
@@ -206,7 +211,7 @@ fn stands_first(body: &Rendered, leads: &[&str]) -> Result<(), String> {
             }
             _ => return wrong("not a face a line starts in"),
         };
-        if face_at(body, start + text.len()) != Some(first) {
+        if ends && face_at(body, start + text.len()) != Some(first) {
             return wrong("its break is in another face");
         }
         // What it shows past oso's mark is in none of oso's faces, and no cluster of it joins the
@@ -302,9 +307,9 @@ fn name() -> impl Strategy<Value = String> {
 /// The fields `body` shows, after its tool's name.
 fn read_back(body: &Rendered) -> Option<Map<String, Value>> {
     let mut fields = Map::new();
-    let lines: Vec<&str> = body
-        .text
-        .strip_suffix('\n')?
+    // The last line has a break only if it is empty.
+    let kept = (body.text.strip_suffix('\n')).filter(|kept| kept.ends_with('\n'));
+    let lines: Vec<&str> = (kept.unwrap_or(&body.text))
         .split('\n')
         .filter(|line| *line != SPACE)
         .collect();
@@ -397,13 +402,14 @@ proptest! {
             prop_assert!(body.text.is_char_boundary(range.end));
             at = range.end;
         }
-        // Its runs cover it, as a part of the tail's do.
-        prop_assert_eq!(body.runs().iter().map(|run| run.0).sum::<usize>(), body.text.len());
+        // Its runs cover it but for the end of its last line, which is the call's and in no face.
+        let covered = body.runs().iter().map(|run| run.0).sum::<usize>();
+        prop_assert_eq!(covered, at);
+        prop_assert!(!body.text[covered..].contains('\n'));
         let count = body.text.lines().count();
         prop_assert!(count <= super::body::MAX_LINES + 1);
         prop_assert!(body.text.len() < 4 * MAX_INPUT);
-        prop_assert_eq!(block.hidden() == Hidden::All, body.text.ends_with("cannot be read: not shown at all
-"));
+        prop_assert_eq!(block.hidden() == Hidden::All, body.text.ends_with("cannot be read: not shown at all"));
         prop_assert!(shown || block.hidden() == Hidden::All);
         let title = block.title(place, width);
         prop_assert_eq!(title.text.matches('\n').count(), 1);
@@ -411,7 +417,7 @@ proptest! {
         prop_assert!(title.text.chars().all(|c| c.is_ascii() || "⚠·…".contains(c)));
         prop_assert!(title.faces.iter().all(|(_, face)| *face == Face::CardTitle));
         prop_assert_eq!(title.runs().iter().map(|run| run.0).sum::<usize>(), title.text.len());
-        let says = Says { point: if late { Point::Line } else { Point::Composer }, answers: shown };
+        let says = Says { point: if late { Point::Line } else { Point::Composer }, answers: shown, titled: late, refused: shown.then_some("Too soon") };
         let line = line(&block, &Reading::new(&block), says, width);
         prop_assert_eq!(line.shown.text.split('\n').count(), line.rows);
         prop_assert!(line.shown.text.chars().all(|c| c.is_ascii() || "⚠·…".contains(c)));

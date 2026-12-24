@@ -2014,13 +2014,14 @@ stops the host it runs under.
 
 When Claude asks to run something or to change a file, it asks at the end of the conversation: an
 amber title (`⚠ Bash asks to run`) over all of it, the whole command, or the change as a diff, with its
-tabs and full-width spaces marked. The row right above the composer says
-`Bash asks to run   C-c C-j  answers it`, and you stay where you are, so that what you type stays
+tabs and full-width spaces marked. The row right above the composer shows the keys that answer, and what
+asks too once its title is out of view, and you stay where you are, so that what you type stays
 yours: `C-c C-j` goes there (a click does too, and `C-x o` while no other window is open). A long one shows its first rows. There `y`
 allows it once, but only once all of it was on screen, half a second each page: `SPC` goes on, and `y`
 before that shows what is left. `C-u y` allows it unread, after a question that says how much that is. `n` denies it, `N` denies it with a note Claude is told, `RET`
 shows its input, and `C-c C-o` leaves it waiting. The line takes keys once you have typed none for half a
-second, so that what you were typing never answers it; its keys are dim until then.
+second, so that what you were typing never answers it; its keys are dim until then. A key it did not take
+is said at the right of that row, as `Too soon: press it again`, until your next key.
 
 From the composer, you can answer such a request without leaving your draft: `C-c y` allows it, `C-c d`
 denies it, and `C-c D` denies it with a note. `C-c y` too allows it only once all of it was on screen, and
@@ -2030,7 +2031,7 @@ there. With nothing waiting, the three keys say so and do nothing.
 When Claude asks you questions, they come at the end of the conversation too, all of a call's
 questions together: an amber title (`⚠ Claude asks`, or `⚠ Claude asks 2 questions`), then each
 header, the whole question and its options, numbered. The row right above the composer says
-`Claude asks 2 questions   C-c C-j  answers them`. As with a call, you stay
+`C-c C-j  answers them`. As with a call, you stay
 where you are: `C-c C-j`, from the conversation, the composer or that line, opens a float over the
 conversation with every question in it, and nothing opens it by itself. Each option has `○`, or
 `☐` where several may be taken, its number, its label and its whole description. Anything else Claude Code

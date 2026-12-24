@@ -91,6 +91,24 @@ pub(super) fn go(app: &mut App) {
     app.wait_for("point on the line", on_line);
 }
 
+/// What the line says of a key pressed before its wait was over.
+const TOO_SOON: &str = "Too soon: press it again";
+
+/// Checks that the line says why the last key did not answer, which starts with `starts`, and that the
+/// echo area does not.
+fn says_refusal(state: &Value, starts: &str) {
+    let line = state["request"]["line"].as_str().unwrap_or_default();
+    let why = state["request"]["refused"].as_str().unwrap_or("none");
+    assert!(why.starts_with(starts), "{state}");
+    assert!(line.contains(why), "{why} in {line:?}");
+    // What it says of another request may still show there.
+    let echo = state["echo"].as_str().unwrap_or_default();
+    assert!(
+        !echo.starts_with("Wait a moment") && !echo.starts_with("Not allowed"),
+        "{state}"
+    );
+}
+
 /// Sends `key` once the line takes an answer, again while it says to wait, as `answer_after_quiet`
 /// does on a card.
 pub(super) fn answer(app: &mut App, key: &str) {
@@ -99,7 +117,7 @@ pub(super) fn answer(app: &mut App, key: &str) {
             state["request"]["takes_answer"] == true
         });
         app.send_keys(key);
-        if app.state()["echo"] != "Wait a moment, then answer the request" {
+        if app.state()["request"]["refused"] != TOO_SOON {
             return;
         }
     }
@@ -268,10 +286,7 @@ fn a_call_is_read_in_the_conversation_and_allowed_from_its_line() {
     answer(&mut app, "y");
     let state = app.state();
     assert!(docked(&state), "{state}");
-    assert!(
-        (state["echo"].as_str()).is_some_and(|echo| echo.starts_with("Not allowed: here is")),
-        "{state}"
-    );
+    says_refusal(&state, "Here is ");
     let before = read(&state);
     until(&mut app, "its start to be read", |state| {
         read(state) > before
@@ -352,10 +367,7 @@ fn the_composers_chords_answer_a_call_and_leave_the_draft() {
     answer(&mut app, "C-c y");
     let state = app.state();
     assert!(docked(&state), "{state}");
-    assert!(
-        (state["echo"].as_str()).is_some_and(|echo| echo.starts_with("Not allowed: here is")),
-        "{state}"
-    );
+    says_refusal(&state, "Here is ");
     assert_eq!(draft(&state), before);
     // With an argument it asks nothing: the line alone does.
     answer(&mut app, "C-u C-c y");
@@ -383,7 +395,7 @@ fn the_composers_chords_answer_a_call_and_leave_the_draft() {
     app.send_keys("d");
     let state = app.state();
     assert!(docked(&state), "{state}");
-    assert_eq!(state["echo"], "Wait a moment, then answer the request");
+    says_refusal(&state, TOO_SOON);
     assert_eq!(draft(&state), before);
 
     // A letter is text, and the call is denied.
@@ -469,7 +481,7 @@ fn a_composers_chord_answers_no_call_that_took_anothers_place() {
     thread::sleep(Duration::from_millis(900));
     app.send_keys("d");
     let state = app.state();
-    assert_eq!(state["echo"], "Wait a moment, then answer the request");
+    says_refusal(&state, TOO_SOON);
     assert!(docked(&state) && shows(&state, "Bash"), "{state}");
     answer(&mut app, "C-c d");
     app.wait_for("the command denied", |state| !docked(state));

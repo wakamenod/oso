@@ -116,8 +116,7 @@ fn no_float_opens_by_itself_and_point_goes_to_the_next_requests_line() {
     app.wait_for("the float", in_float);
     answer_both(&mut app);
     let state = app.wait_for("the next request", |state| {
-        question(state)["picked"] == json!([[]])
-            && (question(state)["line"].as_str()).is_some_and(|line| line.contains("Claude asks"))
+        question(state)["picked"] == json!([[]]) && super::questions::line_asks(state, 1)
     });
     assert_eq!(
         state["buffer"]["name"], "*request: proj*",
@@ -156,7 +155,7 @@ fn a_question_taller_than_its_window_is_one_row_until_its_float_opens() {
     asks(&flow, &mut app, "ask", Plain);
     // From the transcript's end, point stays, and one row there says how to answer.
     app.wait_for("the question's line", |state| {
-        (question(state)["line"].as_str()).is_some_and(|line| line.contains("Claude asks"))
+        super::questions::line_asks(state, 1)
     });
     thread::sleep(LONG);
     let state = app.state();
@@ -197,7 +196,7 @@ fn a_question_takes_no_drafts_place_by_itself_and_one_that_went_leaves_point_in_
     asks(&flow, &mut app, "ask", Plain);
     flow.scratch.write("ask2", b"");
     app.wait_for("the question's line", |state| {
-        (question(state)["line"].as_str()).is_some_and(|line| line.contains("2 questions"))
+        super::questions::line_asks(state, 2)
     });
     thread::sleep(LONG);
     keyboard(&mut app, Plain);

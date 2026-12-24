@@ -30,7 +30,7 @@ use crate::terminal::hosted::Terminals;
 
 /// Draws a frame of `setup`, which `cells` says more of, and notes what it drew over the text as the
 /// app does. The cells the floats among its panes cover.
-fn floats(setup: &mut Setup, cells: &mut Cells) -> Vec<CellRect> {
+pub(super) fn floats(setup: &mut Setup, cells: &mut Cells) -> Vec<CellRect> {
     let (terminals, bands) = (Terminals::default(), SpaceBands::default());
     let mut statuses = Vec::new();
     statuses_into(&setup.editor, &mut statuses);
@@ -140,11 +140,18 @@ fn rows_under_a_hidden_drafts_pill_are_not_read() {
 }
 
 /// In the lowest window that shows the line, the rows kept free under the end for a hidden draft's
-/// pill are all it has: `y` there shows the block's last row, so that the next one allows the call.
+/// pill are all it has: `y` there shows the block's last row, so that the next one allows the call. Of a
+/// call that ends in a blank line, whose break leaves a row under it, the end alone does not show it.
 #[test]
 fn y_shows_the_last_row_in_a_window_with_no_room_for_it_at_the_end() {
+    for ends in ["", "\n\n"] {
+        y_shows_the_last_row_of_a_call_that_ends_in(ends);
+    }
+}
+
+fn y_shows_the_last_row_of_a_call_that_ends_in(ends: &str) {
     let lines: Vec<String> = (0..12).map(|n| format!("{n} a short line")).collect();
-    let mut setup = Setup::new((5, 80), &lines.join("\n"));
+    let mut setup = Setup::new((5, 80), &format!("{}{ends}", lines.join("\n")));
     let composer = setup.natives.map[&KEY].composing.buffer.unwrap();
     setup.editor.set_internal_text(composer, "a draft");
     (setup.editor).set_dock_hidden(setup.transcript, DockSlot::Composer, true);
@@ -156,7 +163,7 @@ fn y_shows_the_last_row_in_a_window_with_no_room_for_it_at_the_end() {
         setup.editor.scroll_view(window, 1);
     }
     assert!(setup.reading.all_read(), "{:?}", setup.reading.unread());
-    assert!(!setup.reading.allows(), "nothing of it is in view");
+    assert_eq!(setup.reading.allows(), ends.is_empty());
     super::head::end(&mut setup.editor, &setup.natives.map[&KEY], window);
     floats(&mut setup, &mut Cells::default());
     setup.seen();

@@ -172,7 +172,7 @@ fn questions_are_declined_and_a_plan_waiting_behind_them_is_denied_with_a_note()
     // The questions, in the conversation: declined from their float. The plan's call is asked
     // meanwhile, as it was on a slow runner: it waits behind them.
     app.wait_for("the questions' line", |state| {
-        (state["request"]["line"].as_str()).is_some_and(|line| line.contains("2 questions"))
+        super::questions::line_asks(state, 2)
     });
     app.send_keys("i");
     app.wait_for("the composer", in_composer);

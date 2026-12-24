@@ -107,7 +107,7 @@ fn a_tui_carried_over_a_restart_and_switched_to_native_asks_the_person() {
     let state = app.wait_for("the transcript", |state| {
         state["buffer"]["name"] == "*claude: proj*"
     });
-    assert!(text(&state).ends_with("\n$ make\n"), "{state}");
+    assert!(text(&state).ends_with("\n$ make"), "{state}");
     request::go(&mut app);
     request::allow(&mut app);
     let answer = flow.wait_for_file("answer");

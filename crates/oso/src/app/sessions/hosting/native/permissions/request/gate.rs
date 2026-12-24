@@ -298,8 +298,7 @@ impl App {
         None
     }
 
-    /// The key pressed last, if session `key`'s line takes an answer of it; else the echo area says
-    /// why.
+    /// The key pressed last, if session `key`'s line takes an answer of it; else the line says why.
     pub(super) fn request_admits(&mut self, key: SessionKey, line: BufferId) -> Option<Pressed> {
         let pressed = Pressed::last(self.person_typed_at(), Instant::now());
         let Some(refusal) = self.request_refusal(key, line, pressed) else {
@@ -310,7 +309,7 @@ impl App {
         if refusal == Refusal::NotCurrent {
             self.note_current_card();
         }
-        self.editor.message(refusal.message());
+        self.refuse(key, refusal.shortly(), refusal.message());
         None
     }
 
@@ -362,7 +361,12 @@ impl App {
         };
         let answers =
             point != Point::Elsewhere && self.request_refusal(key, selected, pressed).is_none();
-        Says { point, answers }
+        Says {
+            point,
+            answers,
+            titled: self.title_in_view(key),
+            refused: self.refused(key),
+        }
     }
 
     /// When the line in front is lit, its wait alone keeping it dim.
@@ -412,6 +416,8 @@ impl App {
             "line": self.hosting.natives.permissions.requests.of(key)
                 .and_then(|waiting| waiting.drawn.line.as_ref())
                 .map(|(_, _, line)| line.shown.text.clone()),
+            // Why the person's last key did not answer, where the line says so.
+            "refused": self.refused(key),
         }))
     }
 

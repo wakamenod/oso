@@ -154,6 +154,8 @@ fn what_a_block_costs() {
             let says = Says {
                 point: Point::Line,
                 answers: true,
+                titled: false,
+                refused: None,
             };
             let made = times(|| drop(line(&shown, &reading, says, width)));
             eprintln!("  line, {width} cells {made}");
