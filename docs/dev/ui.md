@@ -2471,7 +2471,8 @@ a switch made with its command stands until that setting changes in the file
   read, `34 of 202 rows read`, or, until the next key, why the last one did not answer, `Too soon: press it
   again`, which the echo area says where the line has no room for it. While the block's title is in view the
   line leaves out `⚠ Bash asks to run`, but in a narrow window. The block has no blank row under
-  its last, so the line is right under it once the conversation fills the window. In a narrow window it takes 2 or 3 rows, with every answer, and says
+  its last, so the line is right under it: in a conversation shorter than its window blank rows,
+  a block's (ADR 0250), stand above the block, as many as the window with the line needs. In a narrow window it takes 2 or 3 rows, with every answer, and says
   `34/202 read`, the tool's name cut if it must be. What is under
   the float or the line does not count as read. Point goes there by `C-c C-j` (in the
   transcript and the composer), a click, or `C-x o` where the session is the only window or point was there last, never by itself (ADR 0315): what the person

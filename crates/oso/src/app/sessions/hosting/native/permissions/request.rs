@@ -11,11 +11,12 @@
 //!   alone is drawn again, as the window's width or the count changes.
 //! - The line is written again as what its keys do, or what was read, changes.
 //! - When point goes to the line is `point`'s and `next`'s, and the head of a block taller than its
-//!   window `head`'s.
+//!   window `head`'s. The blank room above it in a short conversation is `above`'s.
 //! - Why a key did not answer is said by `refused`.
 //! - What of the block was read is `read`'s, whether an answer counts `gate`'s, the keys `keys`',
 //!   and the question before a call not all read runs `ask`'s.
 
+mod above;
 mod ask;
 mod float;
 pub(in crate::app::sessions::hosting::native) mod gate;
@@ -196,6 +197,8 @@ impl App {
         }
         // Its width is known once it is docked.
         self.draw_line(key);
+        // And the rows the person sees of what is above it.
+        self.fit_rooms_above();
         // Point goes there only as the person goes, unless they were answering (ADR 0315).
         self.point_kept(key);
         self.show_heads(key);
@@ -251,6 +254,8 @@ impl App {
                 }
             }
             self.sync_questions_float(key);
+            // Before what is in view is looked at.
+            self.fit_rooms_above();
             self.show_heads(key);
             if !drawn_now {
                 self.look_at_request(key, Instant::now());
