@@ -570,3 +570,24 @@ fn an_empty_composers_rows_stay_as_its_draft_grows_and_as_it_is_hidden() {
         "a composer that does not float"
     );
 }
+
+/// A killed composer or host leaves no window in the frame that is gone, at once: the next frame is
+/// drawn from it.
+#[test]
+fn a_killed_dock_or_host_leaves_the_frame_at_once() {
+    for floats in [false, true] {
+        for of_host in [false, true] {
+            let (mut editor, host, input) = if floats {
+                native(30, 80)
+            } else {
+                docked(30, "")
+            };
+            editor.kill_buffer(if of_host { host } else { input });
+            let mut laid = editor.frame().windows().iter();
+            assert!(laid.all(|(id, _)| editor.window_by_id(*id).is_some()));
+            let kept = editor.frame().clone();
+            editor.lay_out(kept.size());
+            assert_eq!(*editor.frame(), kept, "floats {floats}, host {of_host}");
+        }
+    }
+}
