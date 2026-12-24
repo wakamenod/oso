@@ -2516,11 +2516,10 @@ fn a_typescript_before_7_runs_its_language_server_and_7_its_tsc() {
     let mut app = App::start_with_file_config_and_env(&first, scratch.path(), &config, &[]);
     app.wait_until_ready();
     modeline_has(&mut app, "TypeScript 6's server", "proj-ts6  lsp  ");
-    let log = lsp_log_with(&mut app, "proj-ts6.ts", "] initialized as fake in", 1);
-    assert!(
-        log.contains("typescript-language-server ran with --stdio"),
-        "{log}"
-    );
+    lsp_log_with(&mut app, "proj-ts6.ts", "] initialized as fake in", 1);
+    // A program's stderr comes in its own time, by another thread: waited for.
+    let said = "typescript-language-server ran with --stdio";
+    let log = lsp_log_with(&mut app, "proj-ts6.ts", said, 1);
     assert!(
         log.contains(&format!(
             "started {}",
@@ -2533,8 +2532,8 @@ fn a_typescript_before_7_runs_its_language_server_and_7_its_tsc() {
 
     app.open_file(&seven.join("proj-ts7.ts"));
     modeline_has(&mut app, "TypeScript 7's tsc", "proj-ts7  lsp  ");
-    let log = lsp_log_with(&mut app, "proj-ts7.ts", "] initialized as fake in", 2);
-    assert!(log.contains("tsc ran with --lsp --stdio"), "{log}");
+    lsp_log_with(&mut app, "proj-ts7.ts", "] initialized as fake in", 2);
+    let log = lsp_log_with(&mut app, "proj-ts7.ts", "tsc ran with --lsp --stdio", 1);
     assert_eq!(
         log.matches("typescript-language-server ran with").count(),
         1,
@@ -2627,11 +2626,10 @@ fn a_dart_file_starts_the_server_of_the_sdk_its_project_links_to() {
     );
     app.wait_until_ready();
     modeline_has(&mut app, "Dart's server", "proj-dart  lsp  ");
-    let log = lsp_log_with(&mut app, "proj-dart.dart", "] initialized as fake in", 1);
-    assert!(
-        log.contains("dart ran with language-server --client-id oso --client-version "),
-        "{log}"
-    );
+    lsp_log_with(&mut app, "proj-dart.dart", "] initialized as fake in", 1);
+    // Its stderr comes in its own time, by another thread: waited for.
+    let said = "dart ran with language-server --client-id oso --client-version ";
+    let log = lsp_log_with(&mut app, "proj-dart.dart", said, 1);
     assert!(
         log.contains("fvm/versions/9.9.9/bin/cache/dart-sdk/bin/dart"),
         "{log}"
