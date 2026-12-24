@@ -296,7 +296,12 @@ impl Connection {
 
     /// Reads `line`, one line of the agent's without its `\n`.
     pub fn read(&mut self, line: &[u8]) -> Read {
-        let said = match parse(line) {
+        self.take(parse(line))
+    }
+
+    /// Takes `line`, one line of the agent's as [`parse`] read it.
+    pub fn take(&mut self, line: Line) -> Read {
+        let said = match line {
             Line::Ask(ask) => {
                 let earlier = self.known(&ask.session, &ask.call.id).cloned();
                 return self.asked(Request::Ask(Box::new(Asked { ask: *ask, earlier })));

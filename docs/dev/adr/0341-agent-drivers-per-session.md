@@ -926,6 +926,26 @@ oso takes the plugin's connection and holds what it says. No session waits for a
 - **Bounds:** 1,024 turns at once, 8 connections of one plugin, and the socket's own limits on a first line.
   What oso says goes through a thread of its own, so a plugin that does not read holds nobody up.
 
+## As built, step 6.1 (2026-12-25)
+
+A stream reads and writes through a value that may remember something between lines, a `Talk`. Built
+after 6.2 to 6.5, as 6.6 is the first to need it. No session has opencode's yet.
+
+- **Claude's remembers nothing** and gives the lines it gave before, byte for byte. opencode's is one reader,
+  shared by the thread that reads and those that send.
+- **Its lock covers what is remembered, and nothing else.** A line is parsed before the lock is taken, and
+  nothing is written or sent while it is held. So the UI thread never waits for a long line.
+- **What the driver answers by itself** goes to the writer's queue, in a place of its own of 64, counted
+  until it is written. When it is full, the agent does not read. A request with no answer would leave it
+  waiting without a word, so oso ends the process as a stop does.
+- **A panic while the reader is changed** may leave a request open that was answered. It is not used
+  again: the stream ends at the next line or send.
+- Both ends have a reason of their own, which 6.6 shows the person.
+- **A message is made once it has a place in the queue,** as the reader remembers it as sent. opencode takes
+  none before its conversation is known, nor while it still answers the last one.
+- **An allow that opencode cannot be given as it was asked is a refusal,** never an allow of something else.
+- What is kept for `oso-restart` and the session host stay Claude's until step 7.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for

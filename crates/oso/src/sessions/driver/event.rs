@@ -83,6 +83,8 @@ pub enum Event {
     Cancel(Option<String>),
     /// What only Claude says.
     Claude(Own),
+    /// What only opencode says, or no other event says whole.
+    Opencode(Box<super::opencode::reader::Own>),
     /// A message oso wrote to the agent, as the host's log gives it back to the oso that attached
     /// it (ADR 0312, step 4b): never a line of the agent's.
     Wrote(String),

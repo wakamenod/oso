@@ -26,6 +26,9 @@
 //!   the CLI's requests have a place of their own beside it, of [`MAX_ANSWERS`], so that no
 //!   message that waits refuses one; the writer makes their lines, as an input may be large
 //!   (ADR 0195).
+//!   What a driver itself answers to a line it read has a third place, of [`MAX_REPLIES`],
+//!   counted until it is written. When that is full, the process does not read: the stream ends,
+//!   and [`Stream::failed`] says why (ADR 0341, step 6.1).
 //! - A start that reads the session's earlier turns (ADR 0165, part 5a) hands them on first,
 //!   as [`Out::Past`], through the same delivery, before these threads run.
 //! - An interrupt by signal (`SIGINT`) reaches the process alone: the CLI ends its own tools,
@@ -56,6 +59,7 @@ use super::driver::claude::wire::remote::{Asked, Enable};
 use super::driver::event::Event;
 use super::driver::event::ask;
 use super::driver::request::Request;
+use super::driver::talk::Talk;
 use super::native::asks::Made;
 use super::native::side;
 pub use kept::Kept;
@@ -63,7 +67,7 @@ use pause::Pausing;
 pub use pause::Pipes;
 use process::Process;
 use read::Waiting;
-use write::{Line, Queue};
+use write::{Input, Line, Queue};
 
 /// How often a batch of events goes to the UI thread, at most.
 pub const BATCHES_PER_SECOND: u32 = 30;
@@ -81,6 +85,8 @@ const QUEUE: usize = 1024;
 pub const MAX_WAITING: usize = 16;
 /// The most answers to the CLI's requests waiting for the writer, beside them.
 pub const MAX_ANSWERS: usize = 16;
+/// The most of a driver's own replies not written yet, beside them.
+pub const MAX_REPLIES: usize = 64;
 /// The longest message the person sends a session, in bytes: a brief's (ADR 0121) and a
 /// composer's (ADR 0165, step 2).
 pub const MAX_MESSAGE: usize = 64 << 10;
@@ -92,6 +98,32 @@ pub enum NotSent {
     Full,
     /// Its input is closed: the process stops, or could not be written to.
     Closed,
+    /// The agent has no such request, or can take none now.
+    Unable,
+}
+
+/// Why a stream ended the process itself (ADR 0341, step 6.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Failed {
+    /// [`MAX_REPLIES`] of the driver's replies were not read: an unanswered request would leave the
+    /// agent waiting without a word.
+    NotReading,
+    /// What the driver remembers broke, as a thread panicked while it changed it.
+    Broken,
+}
+
+/// Why a stream ended the process itself, the first reason noted.
+#[derive(Debug, Default)]
+struct Noted(Mutex<Option<Failed>>);
+
+impl Noted {
+    fn note(&self, why: Failed) {
+        (self.0.lock().unwrap_or_else(PoisonError::into_inner)).get_or_insert(why);
+    }
+
+    fn first(&self) -> Option<Failed> {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 /// What the threads hand on.
@@ -144,13 +176,15 @@ pub type Deliver = Box<dyn FnMut(Out) + Send>;
 #[derive(Debug)]
 pub struct Stream {
     /// What makes and reads its lines.
-    driver: Driver,
+    talk: Talk,
     process: Arc<Process>,
     /// The writer's queue, until standard input closes.
-    input: Mutex<Option<Queue>>,
+    input: Input,
     /// The process was reaped, or, carried, has gone: its id may be another's now.
     reaped: Arc<AtomicBool>,
     pausing: Arc<Pausing>,
+    /// Why the reader ended the process, if it did.
+    failed: Arc<Noted>,
 }
 
 /// A wake pair for the reader and one for the error reader, so that a pause ends their waits
@@ -170,7 +204,7 @@ impl Stream {
     /// piped standard input, output and error, in a session of its own. On any error, its group
     /// is killed and it is reaped.
     pub fn run(
-        driver: Driver,
+        talk: impl Into<Talk>,
         mut child: Child,
         first: Option<&str>,
         deliver: Deliver,
@@ -188,7 +222,7 @@ impl Stream {
             stderr: process::file(stderr),
         };
         let process = Process::Child(Mutex::new(child));
-        let stream = Self::start(driver, process, pipes, Vec::new(), deliver)?;
+        let stream = Self::start(talk.into(), process, pipes, Vec::new(), deliver)?;
         if stream.begin(first).is_err() {
             stream.kill();
             return Err(std::io::ErrorKind::BrokenPipe.into());
@@ -198,7 +232,7 @@ impl Stream {
 
     /// Writes the driver's first line, then `first` as the person's first message, if any.
     fn begin(&self, first: Option<&str>) -> Result<(), NotSent> {
-        self.offer_line(self.driver.first())?;
+        self.made(|| self.talk.first())?;
         first.map_or(Ok(()), |first| self.send(first))
     }
 
@@ -208,7 +242,7 @@ impl Stream {
     /// one. If the threads cannot start, its group is killed.
     #[cfg(unix)]
     pub fn adopt(
-        driver: Driver,
+        talk: impl Into<Talk>,
         process: oso_platform::process::Carried,
         pipes: Pipes,
         rest: Vec<u8>,
@@ -223,12 +257,12 @@ impl Stream {
                 ));
             }
         }
-        Self::start(driver, Process::Carried(process), pipes, rest, deliver)
+        Self::start(talk.into(), Process::Carried(process), pipes, rest, deliver)
     }
 
     /// Starts the threads over `pipes`, the reader after `rest`.
     fn start(
-        driver: Driver,
+        talk: Talk,
         process: Process,
         pipes: Pipes,
         rest: Vec<u8>,
@@ -247,12 +281,15 @@ impl Stream {
         let reaped = Arc::new(AtomicBool::new(false));
         let (input, lines) = Queue::new();
         let stream = Self {
-            driver,
+            talk: talk.clone(),
             process: Arc::clone(&process),
-            input: Mutex::new(Some(input)),
+            input: Input::new(input),
             reaped: Arc::clone(&reaped),
             pausing: Arc::clone(&pausing),
+            failed: Arc::default(),
         };
+        let (replies, failed) = (stream.input.replies(), Arc::clone(&stream.failed));
+        let reads = talk.clone();
         let Pipes {
             stdin,
             stdout,
@@ -281,13 +318,18 @@ impl Stream {
                 wakeup: read_wakeup,
             };
             named("oso-native-read", move || {
-                let process = (&*process, &*reaped);
-                read::read(driver, &mut stdout, rest, &queue, process, &err, &paused);
+                let ours = read::Ours {
+                    process: &process,
+                    reaped: &reaped,
+                    replies,
+                    failed: &failed,
+                };
+                read::read(&reads, &mut stdout, rest, &queue, &ours, &err, &paused);
             })
         })
         .and_then(|()| {
             named("oso-native-write", move || {
-                write::write(driver, stdin, &lines, &pausing, |stdin| {
+                write::write(talk, stdin, &lines, &pausing, |stdin| {
                     stdin.try_clone().ok()
                 });
             })
@@ -302,25 +344,25 @@ impl Stream {
     /// Hands `text` to the writer as the person's message, never waiting: refused if the
     /// writer's queue is full or the input closed.
     pub fn send(&self, text: &str) -> Result<(), NotSent> {
-        self.offer_line(self.driver.message(text))
+        self.made(|| self.talk.message(text))
     }
 
     /// Hands the control request `request`, with id `id`, to the writer, never waiting:
     /// refused as [`Stream::send`] refuses.
     pub fn request(&self, id: u64, request: Request) -> Result<(), NotSent> {
-        self.offer_line(self.driver.request(id, request))
+        self.made(|| self.talk.request(id, request))
     }
 
     /// Hands a side question's line, its request or its cancel, to the writer, never waiting:
     /// refused as [`Stream::send`] refuses (ADR 0239).
     pub fn side(&self, line: side::Line) -> Result<(), NotSent> {
-        self.offer_line(line.into_text())
+        self.offer(Line::Text(line.into_text()))
     }
 
     /// Hands the request `asked`, which connects the session to claude.ai as `enable` says, to
     /// the writer, never waiting: refused as [`Stream::send`] refuses (ADR 0181).
     pub fn enable(&self, asked: &Asked, enable: &Enable<'_>) -> Result<(), NotSent> {
-        self.offer_line(self.driver.enable(asked, enable))
+        self.made(|| Some(self.talk.plain()?.enable(asked, enable)))
     }
 
     /// Hands `reply`, the answer to the CLI's request `request_id`, to the writer, in the answers'
@@ -333,14 +375,31 @@ impl Stream {
         })
     }
 
-    /// Hands `line` to the writer, never waiting.
-    fn offer_line(&self, line: String) -> Result<(), NotSent> {
-        self.offer(Line::Text(line))
+    /// Hands the line `make` makes to the writer, never waiting. If the driver's memory is found
+    /// broken, the process is stopped, as it may be silent and so give the reader no line to find
+    /// it by.
+    fn made(&self, make: impl FnOnce() -> Option<String>) -> Result<(), NotSent> {
+        let sent = self.input.made(make);
+        if self.talk.broken() {
+            self.failed.note(Failed::Broken);
+            self.stop();
+        }
+        sent
     }
 
+    /// Hands `line` to the writer, never waiting.
     fn offer(&self, line: Line) -> Result<(), NotSent> {
-        let input = self.input.lock().unwrap_or_else(PoisonError::into_inner);
-        write::offer(input.as_ref().ok_or(NotSent::Closed)?, line)
+        self.input.with(|queue| write::offer(queue, line))
+    }
+
+    /// Why the stream ended the process itself, if it did. Said before the stream's end is handed
+    /// on.
+    #[cfg_attr(
+        not(all(test, unix)),
+        expect(dead_code, reason = "the app says it in ADR 0341's step 6.6")
+    )]
+    pub fn failed(&self) -> Option<Failed> {
+        self.failed.first()
     }
 
     /// Asks the stream to pause for `oso-restart`, never waiting: the writer writes what waits,
@@ -351,12 +410,12 @@ impl Stream {
         if self.hosted() {
             return Err(NotSent::Closed);
         }
-        let input = self.input.lock().unwrap_or_else(PoisonError::into_inner);
-        let input = input.as_ref().ok_or(NotSent::Closed)?;
-        let Some(n) = self.pausing.ask()? else {
-            return Ok(());
-        };
-        input.pause(n).inspect_err(|_| self.pausing.resume())
+        self.input.with(|queue| {
+            let Some(n) = self.pausing.ask()? else {
+                return Ok(());
+            };
+            queue.pause(n).inspect_err(|_| self.pausing.resume())
+        })
     }
 
     /// Copies of the paused stream's pipes, for the instance that takes it over: once, after
@@ -380,12 +439,7 @@ impl Stream {
     /// Closes standard input once the writer has written what waits: the writer's queue goes,
     /// and a pause no longer holds it.
     fn close_input(&self) {
-        drop(
-            self.input
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .take(),
-        );
+        self.input.close();
         self.pausing.end();
     }
 
@@ -496,5 +550,7 @@ mod process;
 mod read;
 mod write;
 
+#[cfg(all(test, unix))]
+mod replies_tests;
 #[cfg(test)]
 mod tests;

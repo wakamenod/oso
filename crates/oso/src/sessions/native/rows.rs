@@ -343,6 +343,7 @@ impl Rows {
             | Event::RequestUnread
             | Event::Cancel(_)
             | Event::Claude(_)
+            | Event::Opencode(_)
             | Event::Other(_) => Vec::new(),
         };
         changes.extend(self.time_of_end());

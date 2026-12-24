@@ -6,7 +6,8 @@
 //! Must not depend on: `app`, `dispatch`, threads or the UI; plain functions over lines.
 //!
 //! [`Driver`] says which of them a session runs on. A session's stream reads and writes every
-//! line through it, but for a side question's, which `native::side` makes.
+//! line through its [`talk::Talk`], which also holds what a driver remembers between lines, but
+//! for a side question's, which `native::side` makes.
 
 #[cfg_attr(
     not(test),
@@ -22,6 +23,7 @@ pub mod features;
 )]
 pub mod opencode;
 pub mod request;
+pub mod talk;
 #[cfg(test)]
 mod tests;
 
