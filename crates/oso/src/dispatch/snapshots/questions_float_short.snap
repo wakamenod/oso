@@ -14,11 +14,9 @@ keys: none
 │Claude: I will set up CI.                                                                           │
 │Claude: I will set up CI.                                                                           │
 "                                                                                                    "
-*questions: s* at row 2, column 10: 6 x 80, text at row 2, column 11: 6 x 78
+*questions: s* at row 2, column 10: 6 x 80, text at row 3, column 11: 4 x 78
 ║ Platforms  Which platforms should CI run on?           (several may be taken)║
 ║  ☑  1 Linux    The cheapest runner; every push.                              ║
 ║› ☑  2 macOS    Needed for the GUI tests.                                     ║
 :^                                                                             :
 ║  ☐  3 Windows  Slow to start; nightly only.                                  ║
-║  ✎    Other…                                                                 ║
-║ Toolchain  Which Rust toolchain?                                             ║

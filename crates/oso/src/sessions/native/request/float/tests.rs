@@ -68,6 +68,7 @@ fn the_sketch_at_80_columns() {
             "  ☑  2 macOS    Needed for the GUI tests.\n",
             "  ☐  3 Windows  Slow to start; nightly only.\n",
             "  ✎    Other…\n",
+            "\n",
             " Toolchain  Which Rust toolchain?\n",
             "  ○  1 stable  What oso builds with.\n",
             "› ●  2 beta    Catches breakage early.\n",
@@ -75,11 +76,13 @@ fn the_sketch_at_80_columns() {
             "  ↵ Send 2 answers",
         )
     );
-    assert_eq!(shown.rows.len(), 10);
+    assert_eq!(shown.rows.len(), 11);
     assert_eq!(shown.rows[0], Row::Question(0));
-    assert_eq!(shown.row_of(Spot::Send), Some(9));
+    assert_eq!(shown.row_of(Spot::Send), Some(10));
     assert_eq!(shown.rows_of(0), 0..5);
-    assert_eq!(shown.rows_of(1), 5..9);
+    assert_eq!((shown.rows[5], shown.spot_at(5)), (Row::Blank, None));
+    assert_eq!(shown.rows_of(1), 6..10);
+    assert_eq!(shown.marked, 8..9);
 }
 
 /// A field a request gives beside what it asks, `value` a text.

@@ -924,6 +924,8 @@ pub(crate) mod tests {
                 (Face::CurrentLine, MARK),
                 (Face::Modeline, LABEL),
                 (Face::ModelineInactive, LABEL),
+                // Oso's marks of the option the mark is on, in a questions' float (ADR 0353).
+                (Face::CompletionSelected, LABEL),
             ],
             // On its chip, and a request's on its ground (ADR 0353).
             Face::Key => &[(Face::Key, LABEL), (Face::Card, LABEL)],
@@ -990,7 +992,8 @@ pub(crate) mod tests {
             // (ADR 0180); Claude's text on that background is read as on a float's.
             Face::Card => &[(Face::Card, READ)],
             Face::CardTitle => &[(Face::Card, READ), (Face::CardTitle, READ)],
-            Face::RequestTitle => &[(Face::Card, READ)],
+            // On its ground, and on its questions' float (ADR 0353).
+            Face::RequestTitle => &[(Face::Card, READ), (Face::Text, READ)],
             Face::MenuKeyStay => &[(Face::MenuKeyStay, LABEL)],
             Face::MenuKeySwitch => &[(Face::MenuKeySwitch, LABEL)],
             // A review's text on its bands (ADR 0122): the headers share one band, and the
@@ -1051,8 +1054,10 @@ pub(crate) mod tests {
             // A waiting row's lit beat: its glyphs on their own fill, as a key's on its chip.
             Face::SessionAlertLit => &[(Face::SessionAlertLit, LABEL)],
             // A changed line's number in a native session (ADR 0165), and what a permission card
-            // says quietly (ADR 0180), too.
+            // says quietly (ADR 0180), too; and what is quiet of the option the mark is on in a
+            // questions' float (ADR 0353).
             Face::SessionQuiet => &[
+                (Face::CompletionSelected, LABEL),
                 (Face::Text, LABEL),
                 (Face::CurrentLine, LABEL),
                 (Face::SessionHeader, LABEL),

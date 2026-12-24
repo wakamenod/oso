@@ -115,6 +115,7 @@ fn a_list_s_panel_keeps_its_room_inside_the_rows_kept_for_it() {
                 first: Some(2),
                 line: Some(2),
                 keys: Some((6, InFloat::Keys)),
+                bar: None,
             },
             ..panel(cells, &[])
         };
@@ -156,6 +157,35 @@ fn a_question_s_panel_has_the_same_room_above_and_below() {
     let (label, end) = (8.0 + 2.0 * 20.0, 8.0 + 5.0 * 20.0);
     assert_eq!(label - y, y + height - end);
     assert!(label > y);
+}
+
+/// A float of what waits has a bar down its left, 3 points wide and inside its edge, in the panel's
+/// own round corners; the rows of its band are not under it, and another float has none (ADR 0353).
+#[test]
+fn a_bar_is_down_the_left_of_a_panel_that_has_one() {
+    use crate::pane::Inside;
+    let barred = |bar| Panel {
+        selected: Some(rect(3, 2, 2, 20)),
+        inside: Inside {
+            sides: 2,
+            bar,
+            ..Inside::NONE
+        },
+        ..panel(rect(1, 2, 6, 20), &[])
+    };
+    let region = rect(0, 0, 12, 30);
+    let bar = Some(Face::RequestTitle);
+    let [body, bar, band] = drawn(&barred(bar), region, FAKE)[..] else {
+        panic!("a panel, its bar and a band");
+    };
+    assert_eq!(bar.fill, theme().foreground(Face::RequestTitle));
+    assert_eq!((bar.rect, bar.radii), (body.rect, body.radii));
+    let [x, y, _, height] = body.rect;
+    // 3 points of 20 / 16 px.
+    assert_eq!(bar.bounds, [x, y, x + 4.0, y + height]);
+    assert!(band.rect[0] >= bar.bounds[2], "{band:?}");
+    assert_eq!(band.rect[3], 2.0 * FAKE.height, "both rows of the option");
+    assert_eq!(drawn(&barred(None), region, FAKE).len(), 2);
 }
 
 const FAKE: CellMetrics = CellMetrics {

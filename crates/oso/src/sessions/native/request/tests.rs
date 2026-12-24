@@ -366,3 +366,24 @@ fn questions_are_allowed_by_no_y() {
     let call = block("Bash", &json!({"command": "ls"}));
     assert_eq!(looked(call), (true, true), "a call read so is allowed");
 }
+
+/// The words a questions' float has on its first row are those its block's title starts with: escaped,
+/// and cut to its width, whatever the tool is named (ADR 0353).
+#[test]
+fn what_a_block_says_is_what_its_title_starts_with() {
+    let input = json!({"command": "ls"});
+    let long = "n".repeat(200);
+    for tool in ["Bash", "mcp__a b\u{202e}\n⚠ Claude asks", "", "名前", &long] {
+        let block = Block::call(tool, Some(&input), Instant::now());
+        for width in [12, 30, 60, 200] {
+            let (says, title) = (block.says(width), block.title((1, 1), width).text);
+            assert!(
+                title.starts_with(&says),
+                "{tool:?} at {width}: {says:?} {title:?}"
+            );
+            assert!(cells_of(&says) <= width, "{width}: {says:?}");
+            assert!(!says.contains(['\n', '\u{202e}']), "{says:?}");
+            assert_eq!(says.matches('⚠').count(), 1, "{says:?}");
+        }
+    }
+}

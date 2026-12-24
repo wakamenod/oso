@@ -2037,11 +2037,12 @@ questions together: an amber title (`⚠ Claude asks`, or `⚠ Claude asks 2 que
 header, the whole question and its options, numbered. The row right above the composer says
 `C-c C-j  answers them`. As with a call, you stay
 where you are: `C-c C-j`, from the conversation, the composer or that line, opens a float over the
-conversation with every question in it, and nothing opens it by itself. Each option has `○`, or
+conversation with every question in it, a blank row between two, and nothing opens it by itself. Its first row
+says what asks and its last the keys, and both stay while you scroll. Each option has `○`, or
 `☐` where several may be taken, its number, its label and its whole description. Anything else Claude Code
 sends with an option, a question or the request, as an option's preview, is listed with it after `also`; under each
 question's options is `✎ Other…`, and at the bottom `↵ Send`. `C-n` and `C-p` (or the arrows) move
-the mark (`›`) across every row, `M-n` and `M-p` from question to question, and the conversation
+the mark (`›`, on a coloured band) across every row, `M-n` and `M-p` from question to question, and the conversation
 shows the marked option. `RET` or `SPC` takes an option (`●`), or ticks it (`☑`) where several may
 be taken, and sends nothing; a digit does the same for the option it numbers in the question at
 the mark, but not in the float's first half second. `RET` on `Other…` asks for your own words,

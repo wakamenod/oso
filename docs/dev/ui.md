@@ -299,11 +299,12 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
     ([ADR 0243](adr/0243-a-spaces-pull-requests.md)) names all eight of its keys, dim where one does
     nothing on what is chosen; on a narrow float keys leave from the end, and there `q close` stays.
   - **A view's title:** a buffer float's and the floating terminal's buffer name is on its top
-    edge, at the left, in the selected header's pill (ADR 0300).
+    edge, at the left, in the selected header's pill (ADR 0300). A call's questions' float has no
+    words on its edge: its title is on its first row, inside the frame, as its keys are on its last
+    (ADR 0353), and it has neither where a short window would leave fewer than 3 rows between them.
   - **A request's source:** an agent's question and a page's question name their asker on a
     chip at the right of the top edge, `◆ Agent fix-ci` (the hosted session, when the
-    connection is one's) or `◆ Page example.com`, and a call's questions' float `◆ Claude asks`
-    (ADR 0310), in the accent of `⚠ waits on you`, and the whole edge takes that accent. The label drawn leaves out the `Agent:` or `Page … says:`
+    connection is one's) or `◆ Page example.com`, in the accent of `⚠ waits on you`, and the whole edge takes that accent. The label drawn leaves out the `Agent:` or `Page … says:`
     it starts with, and keeps it where the chip has no room: the prompt's layout decides which,
     and the chip is drawn where it says (`Editor::prompt_source_chip`). An agent's chip gives its
     name up first. `get-state`, `screen` and the agent channel keep the label whole.
@@ -2492,14 +2493,17 @@ a switch made with its command stands until that setting changes in the file
   `C-c C-k` answer nothing. `C-c C-j`, from the transcript, the composer or the line, opens the
   questions' float, `*questions: NAME*`, never by itself (ADR 0315): a request float
   (`FloatFamily::Request`) centred on the session's window, at most 80 columns wide and as tall as
-  its rows where the window has room, scrolling past that; read-only, withheld from agents. Its top
-  edge says its name and, in the request accent, `◆ Claude asks`; its last row
-  `RET take · C-c C-c send · q hide`. Inside, each question's header, dim, and its whole text,
+  its rows where the window has room, scrolling past that; read-only, withheld from agents. Its look
+  is the waiting request's (ADR 0353): an amber bar down its left edge, 3 points wide, and on its first row the block's
+  title without its keys, `⚠ Claude asks 2 questions`, amber and bold; its last row says
+  `RET take · C-c C-c send · q hide`. Both stay in view while the rows between them scroll. Inside, each question's header, dim, and its whole text,
   `(several may be taken)` at the right where several may; then a row an option, `☑`/`☐` where
   several may be taken and `●`/`○` where one, its number, Claude's label and its whole
   description, dim, beside the question's lined-up labels or under its label; then `✎ Other…`; and
   last `↵ Send 2 answers` (`Send · 1 of 2 answered`, `Send · scroll to read all`), which a call of
-  one single-choice question has none of. `›` in column 0 is on the mark's row. `C-n`, `C-p` and
+  one single-choice question has none of. A blank row parts two questions; point never stays on it. `›`
+  in column 0 is on the mark's row, and a list's selected colour is behind every row of what the mark is on. Only the wheel and the page keys scroll it,
+  and else no more than it takes to show the mark's row. `C-n`, `C-p` and
   the arrows move the mark across every option and `Other` row, `M-n` and `M-p` between
   questions. `RET` or `SPC` takes an option,
   or toggles it where several may be taken; on `Other…` it reads `Your answer to "Platforms": `

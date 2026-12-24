@@ -1,7 +1,7 @@
 # 0353. One form for what waits for the person
 
 - Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers below. Steps 1 to
-  3 of "Order" are built (steps 1 and 2 on 2026-12-24, step 3 on 2026-12-25).
+  4 of "Order" are built (steps 1 and 2 on 2026-12-24, steps 3 and 4 on 2026-12-25).
 - Date: 2026-12-24
 
 ## Context
@@ -81,6 +81,12 @@ waits, and its last row the keys that answer. Questions stay the float of ADR 03
   between them scroll. The bar is its left edge.
 - **The selected option** is in a list's selected colour, its description too, with `›` before it. A blank row
   parts two questions.
+- **As built (step 4):** the title has the words the request's own title starts with, on the row of padding above the
+  float's text, and is no part of that text: it is never counted as read or unread. That row and
+  the keys' stay as the text between them scrolls. Only in a window where fewer than 3 rows of text would be left
+  between them do both go, and the request's title is in the conversation. The keys are one row, and those with no
+  room leave it, as in any float (ADR 0315). The band is behind each row of the option that is in view, and on
+  `Other…` and `Send` as the mark goes there. A blank row is of neither question, and point never stays on it.
 
 ### A plan
 
