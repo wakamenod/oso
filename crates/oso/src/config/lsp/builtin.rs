@@ -144,6 +144,7 @@ pub(super) fn builtin() -> Vec<Entry> {
         ty(),
         ruff(),
         sql_language_server(),
+        just_lsp(),
     ]
 }
 
@@ -240,6 +241,18 @@ fn sql_language_server() -> Entry {
             &[Mode::Sql],
             &["sql-language-server", "--stdio"],
         )
+    }
+}
+
+/// just-lsp for Justfiles (ADR 0349). Its command that runs a recipe is never sent: oso asks the
+/// person and runs `just` itself.
+fn just_lsp() -> Entry {
+    Entry {
+        // Where `cargo install` puts it.
+        also_in: AlsoIn::CargoBin,
+        // It reads the files a justfile imports, and its settings, again only once told.
+        watches: true,
+        ..entry("just-lsp", &[Mode::Just], &["just-lsp"])
     }
 }
 

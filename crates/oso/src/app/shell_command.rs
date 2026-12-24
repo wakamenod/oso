@@ -9,6 +9,9 @@
 //!   `C-g` with nothing else to quit stops it, a second `C-g` at once.
 //! - `M-&` streams into `*Async Shell Command*`, shown at once; a second one while that runs
 //!   asks to use a new buffer. At most [`MAX_ASYNC`] run.
+//! - A justfile's recipe (ADR 0349), which the person said yes to in `servers::recipes`, runs as
+//!   an `M-&` does, as a program with no shell, in the first of those buffers nothing runs in. It
+//!   ends, as if its buffer were killed, once its project is no longer trusted.
 //! - An output buffer killed while its command runs ends it, as `C-g` does; quitting oso ends
 //!   every command's group at once.
 //! - When a command ends, each listing of the directory it ran in is listed again.
@@ -28,11 +31,14 @@ use oso_core::editor::{ListingRequest, PlacesLost, ShellCommandRequest, ShellPla
 use oso_core::minibuffer::PromptId;
 
 pub(crate) use run::ShellEvent;
-use run::{Control, Shared, Start};
+use run::{Control, Shared, Start, What};
 use text::End;
+
+use oso_lsp::protocol::Recipe;
 
 use super::App;
 use crate::commands::shell_command::{ASYNC_NAME, OUTPUT_NAME};
+use crate::git::TrustedRoot;
 
 /// The most `M-&` commands that run at once.
 const MAX_ASYNC: usize = 8;
@@ -48,6 +54,14 @@ pub(super) struct Shells {
     waiting: Option<(BufferId, String, PromptId)>,
 }
 
+/// What is to run, where, and what it is called as it ends.
+struct Job {
+    what: What,
+    directory: PathBuf,
+    project: Option<PathBuf>,
+    said: String,
+}
+
 /// A command that runs.
 struct Run {
     id: u64,
@@ -55,8 +69,11 @@ struct Run {
     shared: Arc<Shared>,
     /// The buffer it writes in.
     buffer: BufferId,
-    command: String,
+    /// What the echo area calls it as it ends.
+    said: String,
     directory: PathBuf,
+    /// A recipe's: the trust it runs under, until that is taken back.
+    trust: Option<TrustedRoot>,
     /// `M-!`'s: what it says in the echo area, its places, and whether it was asked to stop.
     sync: Option<Sync>,
 }
@@ -105,6 +122,12 @@ impl App {
             self.shells.waiting = None;
         }
         for run in &mut self.shells.runs {
+            let editor = &self.editor;
+            if let Some(trust) = run.trust.take_if(|trust| !trust.project_trusted(editor)) {
+                // One that has not started yet does not.
+                trust.revoke();
+                run.send(Control::Stop);
+            }
             if self.editor.buffer(run.buffer).is_some() {
                 continue;
             }
@@ -139,7 +162,8 @@ impl App {
             places,
             stopping: false,
         };
-        if !self.start_run(buffer, command, output, Some(sync)) {
+        let job = self.shell_job(buffer, command);
+        if !self.start_run(job, output, Some(sync)) {
             return;
         }
         self.request_redraw();
@@ -148,24 +172,10 @@ impl App {
     /// `M-&`: starts `command` from `buffer` in `*Async Shell Command*`, or with `new_buffer`
     /// in a buffer of its own if a command runs there; else asks.
     fn start_async_shell_command(&mut self, buffer: BufferId, command: String, new_buffer: bool) {
-        let running = self.shells.runs.iter().filter(|run| run.sync.is_none());
-        if running.count() >= MAX_ASYNC {
-            self.editor
-                .echo(format!("{MAX_ASYNC} shell commands are running"));
+        if self.too_many_async() {
             return;
         }
-        let busy = |app: &App, name: &str| {
-            (app.editor.shell_output_named(name))
-                .is_some_and(|id| app.shells.runs.iter().any(|run| run.buffer == id))
-        };
-        let name = if !busy(self, ASYNC_NAME) {
-            ASYNC_NAME.to_owned()
-        } else if new_buffer {
-            (2..)
-                .map(|n| format!("{ASYNC_NAME}<{n}>"))
-                .find(|name| !busy(self, name))
-                .unwrap_or_default()
-        } else {
+        if !new_buffer && self.output_busy(ASYNC_NAME) {
             match self
                 .editor
                 .ask(NEW_BUFFER, "async-shell-command-new-buffer")
@@ -175,9 +185,52 @@ impl App {
             }
             self.request_redraw();
             return;
-        };
+        }
+        let job = self.shell_job(buffer, command);
+        self.start_async(job);
+    }
+
+    /// Runs `recipe` of a project the person trusts, `trust`, once they said yes to it (ADR
+    /// 0349): `just`, with no shell, in its justfile's directory.
+    pub(super) fn start_recipe(&mut self, recipe: Recipe, trust: TrustedRoot) {
+        if self.too_many_async() {
+            return;
+        }
+        let Recipe { name, file, .. } = recipe;
+        self.start_async(Job {
+            directory: file.parent().unwrap_or(trust.path()).to_owned(),
+            project: Some(trust.path().to_owned()),
+            said: format!("just {name}"),
+            what: What::Recipe { name, file, trust },
+        });
+    }
+
+    /// Whether [`MAX_ASYNC`] run already, which is said.
+    fn too_many_async(&mut self) -> bool {
+        let running = self.shells.runs.iter().filter(|run| run.sync.is_none());
+        let too_many = running.count() >= MAX_ASYNC;
+        if too_many {
+            self.editor
+                .echo(format!("{MAX_ASYNC} shell commands are running"));
+        }
+        too_many
+    }
+
+    /// Whether a command runs in the output buffer named `name`.
+    fn output_busy(&self, name: &str) -> bool {
+        (self.editor.shell_output_named(name))
+            .is_some_and(|id| self.shells.runs.iter().any(|run| run.buffer == id))
+    }
+
+    /// Starts `job` in the first of `*Async Shell Command*` and its numbered ones that no command
+    /// runs in, and shows it.
+    fn start_async(&mut self, job: Job) {
+        let name = std::iter::once(ASYNC_NAME.to_owned())
+            .chain((2..).map(|n| format!("{ASYNC_NAME}<{n}>")))
+            .find(|name| !self.output_busy(name))
+            .unwrap_or_default();
         let output = self.output_buffer(&name);
-        if !self.start_run(buffer, command, output, None) {
+        if !self.start_run(job, output, None) {
             return;
         }
         // Shown at once in another window, as `*Help*` is, the selection staying.
@@ -196,24 +249,36 @@ impl App {
         id
     }
 
-    /// Starts `command`'s thread from `from`, writing in `output`; whether it started.
-    fn start_run(
-        &mut self,
-        from: BufferId,
-        command: String,
-        output: BufferId,
-        sync: Option<Sync>,
-    ) -> bool {
-        let directory = self.editor.process_directory(from);
-        let project = (self.editor.buffer(from))
-            .and_then(|buffer| buffer.project())
-            .and_then(|project| self.editor.project(project))
-            .map(|project| project.root().to_path_buf());
+    /// The person's shell `command` from the buffer `from`, in the directory it stands in.
+    fn shell_job(&self, from: BufferId, command: String) -> Job {
+        Job {
+            directory: self.editor.process_directory(from),
+            project: (self.editor.buffer(from))
+                .and_then(|buffer| buffer.project())
+                .and_then(|project| self.editor.project(project))
+                .map(|project| project.root().to_path_buf()),
+            said: command.clone(),
+            what: What::Shell(command),
+        }
+    }
+
+    /// Starts `job`'s thread, writing in `output`; whether it started.
+    fn start_run(&mut self, job: Job, output: BufferId, sync: Option<Sync>) -> bool {
+        let Job {
+            what,
+            directory,
+            project,
+            said,
+        } = job;
+        let trust = match &what {
+            What::Recipe { trust, .. } => Some(trust.clone()),
+            What::Shell(_) => None,
+        };
         let id = self.shells.next;
         self.shells.next += 1;
         let start = Start {
             run: id,
-            command: command.clone(),
+            what,
             directory: directory.clone(),
             project,
             settings: self.terminal_settings(),
@@ -227,8 +292,9 @@ impl App {
                     controls,
                     shared,
                     buffer: output,
-                    command,
+                    said,
                     directory,
+                    trust,
                     sync,
                 });
                 true
@@ -403,7 +469,7 @@ impl App {
         rest.push_str(&text::async_end_line(end));
         self.editor.append_shell_output(run.buffer, &rest);
         self.editor
-            .echo_withheld_text(text::async_end_said(&run.command, end));
+            .echo_withheld_text(text::async_end_said(&run.said, end));
     }
 
     /// Lists again each listing of `directory`, as a command run there may have changed it.

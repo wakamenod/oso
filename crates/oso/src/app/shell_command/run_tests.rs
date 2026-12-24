@@ -2,18 +2,21 @@
 //!
 //! Must not depend on: the UI thread or the editor; it runs real commands with `/bin/sh`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use super::{Control, MAX_PIECE, MAX_SYNC_OUTPUT, Shared, ShellEvent, Start, run};
+use super::{
+    Control, MAX_PIECE, MAX_SYNC_OUTPUT, Shared, ShellEvent, Start, What, recipe_args, run,
+};
 use crate::app::shell_command::text::End;
+use crate::git::TrustedRoot;
 use crate::terminal::shell;
 
 fn start(command: &str, streamed: bool) -> Start {
     Start {
         run: 7,
-        command: command.to_owned(),
+        what: What::Shell(command.to_owned()),
         directory: std::env::temp_dir().canonicalize().unwrap(),
         project: None,
         settings: shell::Settings {
@@ -130,4 +133,37 @@ fn a_shell_that_cannot_start_says_why() {
     start.directory = PathBuf::from("/no/such/directory/here");
     let (_, end, _, _) = ran(&start, None);
     assert!(matches!(end, End::Failed(_)), "{end:?}");
+}
+
+#[test]
+fn a_recipe_is_an_argument_of_just_s_with_no_shell_between() {
+    assert_eq!(
+        recipe_args(Path::new("/p/my $(file)"), "build"),
+        ["--justfile", "/p/my $(file)", "build"]
+    );
+}
+
+/// The project's root is another directory than the one trusted: `just` is not even looked for.
+#[test]
+fn a_recipe_does_not_run_in_a_root_that_was_replaced() {
+    let base = std::env::temp_dir().canonicalize().unwrap();
+    let root = base.join(format!("oso-recipe-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    let trust = TrustedRoot::for_tests(root.clone());
+    std::fs::remove_dir(&root).unwrap();
+    let start = Start {
+        what: What::Recipe {
+            name: "build".to_owned(),
+            file: root.join("justfile"),
+            trust,
+        },
+        directory: base,
+        ..start("", true)
+    };
+    let (text, end, _, _) = ran(&start, None);
+    assert_eq!(text, "");
+    assert!(
+        matches!(&end, End::Failed(why) if why.contains("no longer the directory")),
+        "{end:?}"
+    );
 }

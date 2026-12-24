@@ -633,6 +633,15 @@ keywordCase = "upper"
 For a Dockerfile, oso asks no server for completions in a `FROM`, as a server may look the image up on the
 network, which sends its name out. `C-M-i` there says so.
 
+For a Justfile, the server is `just-lsp`, the one on `PATH`, then Cargo's (`cargo install just-lsp` puts it
+in `~/.cargo/bin`), never one from the project. oso does not install it. `C-c C-r` lists the file's
+recipes. Picking one asks `Run recipe build in justfile? It runs this project's code`, and `y` runs it in
+the justfile's directory with the `just` on `PATH`. Its output streams into `*Async Shell Command*`, as an
+`M-&`'s does (see [Shell commands](#shell-commands)). `just` reads the file as last saved, and the question
+says so when the buffer has changes. Run these in a terminal instead: a recipe with a parameter that must be
+given, one marked `[confirm]`, and one that asks for something as it runs. Taking the project's trust back
+ends a recipe that runs. `M-x lsp-format-buffer` formats with `just`.
+
 For a `.dart` file, the server is the `dart` of the first SDK found: the one `[flutter] sdk` names;
 the project's fvm one, by the link `.fvm/flutter_sdk` that `fvm use` makes, in the package's
 directory or above it, or in the main repository for a worktree; the one `flutter` or `dart` on
@@ -1687,7 +1696,7 @@ output in the order written.
 - `M-&`, or a command that ends in `&`, runs in the background: its output streams into
   `*Async Shell Command*`, shown in another window, which says how it ended. `C-c C-c` there
   interrupts it, and `C-x k` asks before ending it. Another `M-&` while one runs there asks
-  whether to use a new buffer. At most 8 run at once.
+  whether to use a new buffer. At most 8 run at once, a Justfile's recipes among them.
 - When a command ends, a dired listing of its directory is listed again.
 - `C-x C-c` and `oso-restart` name the commands that run, and end them. A command that asks for
   a password fails at once, as there is no terminal to ask on: run it in `M-x terminal`.

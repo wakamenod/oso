@@ -475,15 +475,30 @@ In two pull requests: Makefiles and Dockerfiles, then Justfiles.
 
 ### Step 7: `just-lsp`, and running a recipe
 
-In two pull requests. The first makes the refusal below. The second will add the entry for `just-lsp`, the
-question and the run: until then no recipe runs from oso.
+In two pull requests: the refusal to send the command, then the entry, the question and the run.
 
 - **No server is sent `just-lsp.run_recipe`,** a person's own entry for it too. The session refuses it as the
-  last step before the command would be written to the server, so no mistake in the app can send it. Picking
-  such an action says so in the echo area and runs nothing.
-- **Which recipe it names** is read by `protocol::Recipe` (`oso-lsp`, public) for the second pull request:
-  exactly a name, a file's URI and whether a parameter must be given, as `just-lsp` 0.13.1 writes them. A
-  name that `just` does not allow is refused, so none can read as an option.
+  last step before the command would be written to the server, so no mistake in the app can send it.
+- **Which recipe it names** is read by `protocol::Recipe` (`oso-lsp`, public): exactly a name, a file's URI and
+  whether a parameter must be given, as `just-lsp` 0.13.1 writes them. A name that `just` does not allow is
+  refused, so none can read as an option. An action that has an edit too runs no recipe.
+- **A recipe runs only from its own file's buffer.** Its file must be the one of the buffer the actions were
+  asked for, which is stricter than "Running a recipe" says.
+- **The question** waits in the app. `y` runs `lsp-run-recipe` (`ServerRequest::RunRecipe`, `Person`), which
+  does nothing when none waits.
+- **The trust** is looked at as the question opens, at `y`, and by the thread just before `just` starts, which
+  also checks that the root is still the directory trusted.
+- **Taking the trust back ends a recipe that runs,** as `C-x k` in its buffer does, and as it ends the
+  project's servers and Flutter runs. An `M-&` goes on, as before: the person typed that command.
+- **A recipe marked `[confirm]` does not run from oso** (the author, 2026-12-25). `just` asks a question of its
+  own there, and oso closes standard input on purpose. The refusal is `just`'s own behaviour, seen with
+  1.52.0: it neither waited nor ran the recipe, but ended with code 1 after `error: recipe NAME was not
+  confirmed`, which the output buffer shows. oso does not pass `--yes`, as its question does not show what
+  `just` would ask.
+- **The file may change between the question and `y`,** by another program: `just` reads what is on disk as
+  it starts (the author, 2026-12-25).
+- **With no shell found,** no recipe runs, as `SHELL` would have nothing to name.
+- **The flows use stand-ins** for `just-lsp` and `just`. The real `just-lsp` was not run with this code.
 
 ### Step 8: the Dockerfile's server
 

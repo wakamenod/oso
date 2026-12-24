@@ -18,6 +18,7 @@ mod format;
 mod gate;
 pub(in crate::app) mod hover;
 mod places;
+mod recipes;
 mod rename;
 mod start_mark;
 mod starting;
@@ -78,6 +79,8 @@ pub(super) struct Servers {
     pending: Option<applying::PendingEdit>,
     /// The action whose edit applied, whose command is asked for at the next sync (13b).
     command_next: Option<actions::Picked>,
+    /// The recipe whose question waits for the person's answer (ADR 0349).
+    recipe: Option<recipes::Waiting>,
     /// The rename and the format under way (step 14, ADR 0192), and the rename's preview's.
     rename: Option<rename::Renaming>,
     format: Option<format::Formatting>,
@@ -177,6 +180,7 @@ impl App {
                 ServerRequest::CancelCodeActions => self.cancel_code_actions(),
                 ServerRequest::ApplyCodeAction => self.apply_code_action(),
                 ServerRequest::ConfirmCodeAction => self.confirm_server_edit(),
+                ServerRequest::RunRecipe => self.run_recipe(),
                 ServerRequest::Complete(at) => {
                     self.lsp_ask(at, oso_lsp::server::AskKind::Completion, agent);
                 }
@@ -196,6 +200,8 @@ impl App {
         self.step_save_formats();
         // A list of code actions whose second server is slow (ADR 0347, step 6).
         self.step_code_actions();
+        // A recipe whose question closed with no `y` (ADR 0349).
+        self.step_recipe();
         // A rename whose prompt closed with no name, or whose preview went (step 14).
         self.step_rename();
         // After the edits went to the server: what the person typed may ask by itself.

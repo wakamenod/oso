@@ -1,6 +1,7 @@
 //! A shell command's thread, `oso-shell` (ADR 0261): it finds the person's shell, starts
 //! `SHELL -c COMMAND` through `oso_platform::process`, reads what it writes and waits for it,
-//! and tells the UI thread through the waker.
+//! and tells the UI thread through the waker. A justfile's recipe (ADR 0349) runs the same way,
+//! but as `just --justfile FILE RECIPE`, with no shell between.
 //!
 //! Must not depend on: the editor or the UI thread.
 //!
@@ -13,20 +14,22 @@
 //!   and at most [`IN_FLIGHT`] wait for the UI thread: past that the thread stops reading, and
 //!   the command waits on its pipe. `M-!`'s is kept, the first [`MAX_SYNC_OUTPUT`] bytes of
 //!   it, and given whole at its end, with a tick each second meanwhile.
+//! - `just` is the one on `PATH`, never the project's, and the project's trust is checked just
+//!   before it starts.
 //! - Its argument is never logged: the spawn's log line gives only how many there are.
 
 use std::ffi::{OsStr, OsString};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use oso_platform::process::{self, Sink, Source, Spawn};
+use oso_platform::process::{self, Executable, Sink, Source, Spawn};
 
 use super::text::{Decoder, End};
 use crate::app::{UserEvent, Waker};
-use crate::git::{Ender, Long, Next};
+use crate::git::{Ender, Long, Next, TrustedRoot};
 use crate::terminal::hosted::find_shell;
 use crate::terminal::shell;
 
@@ -65,10 +68,22 @@ pub(crate) enum ShellEvent {
     Ended { run: u64, end: End, text: String },
 }
 
+/// What a thread runs.
+pub(super) enum What {
+    /// The person's command, by their shell.
+    Shell(String),
+    /// The recipe `name` of the justfile `file`, in a project the person trusts.
+    Recipe {
+        name: String,
+        file: PathBuf,
+        trust: TrustedRoot,
+    },
+}
+
 /// What a command's thread is given.
 pub(super) struct Start {
     pub run: u64,
-    pub command: String,
+    pub what: What,
     pub directory: PathBuf,
     pub project: Option<PathBuf>,
     pub settings: shell::Settings,
@@ -211,10 +226,44 @@ fn send_piece(run: u64, text: &mut String, shared: &Shared, send: Send<'_>) {
     }
 }
 
-/// Finds the shell and starts the command, or says why it could not.
+/// The program that `what` runs, and its arguments, given `shell`, the person's.
+fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>), String> {
+    match what {
+        What::Shell(command) => Ok((shell, vec!["-c".into(), command.into()])),
+        What::Recipe { name, file, trust } => {
+            trust.check()?;
+            let just = match dev_just() {
+                Some(just) => just,
+                None => {
+                    Executable::from_path("just", Some(trust.path())).map_err(|e| e.to_string())?
+                }
+            };
+            Ok((just, recipe_args(file, name)))
+        }
+    }
+}
+
+/// The arguments that run the recipe `name` of `file`, each passed as it is.
+fn recipe_args(file: &Path, name: &str) -> Vec<OsString> {
+    vec!["--justfile".into(), file.into(), name.into()]
+}
+
+/// A dev build's end-to-end flow's stand-in `just`, at the absolute path `OSO_DEV_JUST` names, as
+/// `PATH` is the platform's own and cannot be given to an instance.
+#[cfg(feature = "dev")]
+fn dev_just() -> Option<Executable> {
+    Executable::absolute(std::env::var_os("OSO_DEV_JUST")?).ok()
+}
+
+#[cfg(not(feature = "dev"))]
+fn dev_just() -> Option<Executable> {
+    None
+}
+
+/// Finds the program and starts it, or says why it could not.
 fn spawn(start: &Start) -> Result<Long, String> {
     let found = find_shell(&start.settings).map_err(|e| format!("no shell: {e}"))?;
-    let args = [OsString::from("-c"), OsString::from(&start.command)];
+    let (executable, args) = program(&start.what, found.executable)?;
     let inherit = shell::inherit(&start.settings.env);
     let inherit: Vec<&str> = inherit.iter().map(String::as_str).collect();
     let set = [
@@ -222,7 +271,7 @@ fn spawn(start: &Start) -> Result<Long, String> {
         ("TERM", OsStr::new("dumb")),
     ];
     let child = process::spawn(&Spawn {
-        executable: &found.executable,
+        executable: &executable,
         args: &args,
         cwd: Some(&start.directory),
         project: start.project.as_deref(),

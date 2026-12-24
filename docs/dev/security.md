@@ -690,6 +690,26 @@ features beyond the browser (T11).
   connects where a trusted project says.
 
   SQL adds no C: its colours, its outline and its indentation are read in safe Rust, in `oso-core`.
+- just-lsp ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)), Justfiles' server, starts for a
+  trusted project alone, as every server does, from `PATH` or Cargo's `bin`, never from the project, with
+  the base variables alone. It reads the files a justfile imports, wherever they are, and runs `just`
+  from its `PATH`, which leaves the project out, only when the person asks to format. When 0.13.1 was tried,
+  no recipe, backtick or `shell()` ran by itself. It is told of files changed on disk, as sourcekit-lsp is.
+- **oso runs a justfile's recipe, which is the project's own code,** only after the person picked it among
+  just-lsp's code actions and answered `y` to a question that names the recipe and the file. Both commands
+  are `Person`, so an agent can do neither. The recipe and the file are read from the command's arguments,
+  not its title: the file must be the one of the buffer asked about, and the name one that `just` allows,
+  so none reads as an option. The project must be trusted, at the question, at `y`, and just before
+  the start, on the thread that starts it. oso runs `just --justfile FILE RECIPE` itself, with no shell, the
+  `just` on `PATH` and never the project's, in the justfile's directory, with no input and an `M-&`'s
+  environment, which has `SSH_AUTH_SOCK`. The session refuses to send a server the command that runs a
+  recipe, whichever server declared it.
+
+  The question tells nothing of what the recipe does. `just` reads the file as it starts, so another program
+  may change it between the question and `y`; a recipe can run any other file of the project as well.
+  A recipe marked `[confirm]` does not run: that is `just`'s own refusal when its input is closed, seen with
+  1.52.0. Untrusting the project ends a recipe that runs, as `C-x k` in its buffer does; what the recipe did
+  before stays. The log has the number of arguments alone, and what the recipe wrote is withheld from agents.
 - `flutter daemon` ([ADR 0343](adr/0343-dart-and-flutter.md)) starts only at the person's command,
   for a trusted project, checked again just before, from the SDK found as Dart's server's is, by
   absolute path, and runs in the SDK's directory. One serves every trusted project with that SDK,
