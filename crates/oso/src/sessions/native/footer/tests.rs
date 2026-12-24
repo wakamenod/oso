@@ -6,7 +6,7 @@ use oso_core::minibuffer::cells_of;
 
 use super::{Footer, SIDE, Said, Sends, Tone, warning};
 use crate::sessions::driver::claude::wire::status_line::{Kind, readable};
-use crate::sessions::native::sends::{Outcome, Part, SendKeys, text_of, words};
+use crate::sessions::native::sends::{Holds, Outcome, Part, SendKeys, text_of, words};
 
 const KEY: &str = " (S-TAB to cycle)";
 
@@ -195,26 +195,26 @@ fn narrowing(footer: &Footer, side: bool, sends: &[Part]) -> Vec<String> {
     seen
 }
 
-fn sends(outcome: Outcome, secret: bool) -> Vec<Part> {
+fn sends(outcome: Outcome, holds: Holds) -> Vec<Part> {
     let keys = SendKeys {
         send: Some("C-c C-c".to_owned()),
         prefix: Some("C-u".to_owned()),
         cancel: None,
     };
-    words(outcome, secret, &keys)
+    words(outcome, holds, &keys)
 }
 
 /// Narrower, the mode's key goes, then what the send key does from its end, then the model; the mode
 /// stays (ADR 0308, as amended).
 #[test]
 fn the_composers_row_gives_way_whole_part_by_whole_part_and_keeps_the_mode() {
-    let queues = sends(Outcome::QueuesForTurn(2), false);
+    let queues = sends(Outcome::QueuesForTurn(2), Holds::Text);
     assert_eq!(
         narrowing(&footer(Some("acceptEdits")), false, &queues),
         [
             "▶▶ accept edits on (S-TAB to cycle) · Opus 5.5|\
-             C-c C-c queues behind 2 · C-u C-c C-c interrupts",
-            "▶▶ accept edits on · Opus 5.5|C-c C-c queues behind 2 · C-u C-c C-c interrupts",
+             C-c C-c queues behind 2 · C-u C-c C-c stops and sends",
+            "▶▶ accept edits on · Opus 5.5|C-c C-c queues behind 2 · C-u C-c C-c stops and sends",
             "▶▶ accept edits on · Opus 5.5|C-c C-c queues behind 2",
             "▶▶ accept edits on · Opus 5.5|",
             "▶▶ accept edits on|",
@@ -234,7 +234,7 @@ fn a_warning_outlasts_the_model() {
         narrowing(
             &Footer::of(strayed, "Opus 5.5"),
             true,
-            &sends(Outcome::Sends, true)
+            &sends(Outcome::Sends, Holds::Secret)
         ),
         [
             "▶▶ auto mode on · set by no key here (S-TAB to cycle) · btw ✓ · Opus 5.5|\
@@ -247,7 +247,7 @@ fn a_warning_outlasts_the_model() {
             "▶▶ auto mode on|",
         ]
     );
-    let full = sends(Outcome::Full, false);
+    let full = sends(Outcome::Full, Holds::Text);
     let narrow = narrowing(&footer(Some("default")), false, &full);
     assert_eq!(narrow[2], "⏸ manual mode on|queue full");
 }
@@ -263,7 +263,7 @@ fn the_composers_row_says_a_change_under_way_as_long_as_where_the_mode_was_set()
         narrowing(
             &Footer::of(changing, "Opus 5.5"),
             false,
-            &sends(Outcome::Sends, false)
+            &sends(Outcome::Sends, Holds::Text)
         ),
         [
             "⏸ manual mode on (changing…) · Opus 5.5|C-c C-c sends",
@@ -277,7 +277,7 @@ fn the_composers_row_says_a_change_under_way_as_long_as_where_the_mode_was_set()
 /// With no mode to say, before the process says one or once it ended, the model is what stays.
 #[test]
 fn with_no_mode_the_composers_row_keeps_the_model() {
-    let queues = sends(Outcome::QueuesUntilRuns, false);
+    let queues = sends(Outcome::QueuesUntilRuns, Holds::Text);
     for unknown in [said(None), Said::default()] {
         assert_eq!(
             narrowing(&Footer::of(unknown, "Opus 5.5"), false, &queues),

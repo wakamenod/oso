@@ -274,7 +274,8 @@ fn the_composer_scrolls_its_conversation_and_c_x_o_comes_back_to_it() {
 }
 
 /// The composer floats over its transcript and says what its send key does: that it sends while
-/// the session is idle and queues while a turn runs, in its mark and in the row under its text.
+/// the session is idle and queues a text while a turn runs, in its mark and in the row under its
+/// text, which says nothing of it with no text (ADR 0305, as amended).
 /// `C-u C-c C-o` hides it with its draft, which leaves a pill over the transcript; a click on the
 /// pill brings it back, as `i` does, its draft kept (ADR 0305, ADR 0308).
 #[test]
@@ -294,13 +295,18 @@ fn the_composer_says_what_its_send_key_does_and_hides_leaving_a_pill() {
         host["column"].as_u64().map(|c| c + 1)
     );
 
-    // While a turn runs, a send queues.
+    // While a turn runs, a send queues; with nothing written there is nothing to queue.
     say(&flow, &mut app, 1, "one");
+    app.wait_for("no words with nothing written", |state| {
+        composer(state)["mark"] == "⏸" && composer(state)["sends"] == ""
+    });
+    app.send_keys("x");
     app.wait_for("the words of a turn under way", |state| {
         composer(state)["mark"] == "⏸"
             && (composer(state)["sends"].as_str())
                 .is_some_and(|said| said.starts_with("C-c C-c queues for the turn's end"))
     });
+    app.send_keys("DEL");
     super::end_turn(&flow, &mut app, "release.1");
     app.wait_for("idle again", |state| composer(state)["mark"] == "›");
 

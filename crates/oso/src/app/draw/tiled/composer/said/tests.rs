@@ -153,7 +153,7 @@ fn a_floating_composer_says_its_footer_and_its_send_key_under_its_text() {
 /// At no width are the two sides over each other, or out of the float; and what each says is whole.
 #[test]
 fn the_rows_two_sides_never_meet_at_any_width() {
-    let keys = "C-c C-c queues for the turn's end · C-u C-c C-c interrupts";
+    let keys = "C-c C-c queues for the turn's end · C-u C-c C-c stops and sends";
     for columns in 12..140 {
         let (editor, host, composer, window) = composing(columns, "hi");
         let footer = footer("auto");
