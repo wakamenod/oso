@@ -87,7 +87,7 @@ fn groups_follow_the_taxonomy_and_pins_and_waits_order_a_group() {
         "pinned first, then the longest waiting"
     );
     let text: Vec<&str> = shown.text.lines().collect();
-    assert_eq!(text[0], "", "a blank row above each group");
+    assert_eq!(text[0], "", "a blank row above all");
     assert!(text[1].starts_with(" ▾ Needs input ") && text[1].ends_with(" 3"));
     assert!(text[2].starts_with("   ⚠  pinned-ask"), "{text:?}");
 }
@@ -183,8 +183,8 @@ fn marks_take_their_states_face_and_a_working_one_spins() {
     let shown = list.render(&entries, 32, t);
     let text: Vec<&str> = shown.text.lines().collect();
     // Frame 12 is the third of ten.
-    assert!(text[6].starts_with("   ⠹  work"), "{text:?}");
-    assert_eq!(shown.spinning, [6]);
+    assert!(text[5].starts_with("   ⠹  work"), "{text:?}");
+    assert_eq!(shown.spinning, [5]);
     let face_at = |needle: &str| {
         let at = shown.text.find(needle).unwrap();
         shown

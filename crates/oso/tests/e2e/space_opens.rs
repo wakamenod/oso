@@ -2,7 +2,7 @@
 //! what folds, as amended"), with a fake `claude` that draws the recorded screen a flow writes:
 //! while a session of the first works it stays folded, with its state and count at the right; as
 //! it asks for a permission the space opens to it alone, and folds again once it is answered;
-//! done, it stays folded.
+//! done, it stays folded. Between the two open spaces is room, where a click does nothing.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: what each state
 //! shows, the order of the states at the right and the person's own folds have their own tests.
@@ -10,6 +10,8 @@
 use serde_json::Value;
 
 use super::harness::App;
+use super::row_heights::{cell_px, click, numbers};
+use super::sessions_tree::point_row;
 use super::spaces::{PrivateRoot, answer, folded_row, list, show_readme};
 use super::worktrees::Flow;
 
@@ -62,6 +64,49 @@ fn folded(state: &Value, edge: &str) -> bool {
     })
 }
 
+/// With two spaces open: a click on the room between them (ADR 0354, step 6) does nothing, and one
+/// on the first pixel below it is on the second one's row, whose fold mark folds and opens it.
+fn clicks_around_the_room(app: &mut App) {
+    app.send_keys("C-c a C-u s");
+    let state = app.wait_for("the list selected", |state| {
+        state["buffer"]["name"] == "*Spaces*"
+    });
+    let cell = cell_px(&state);
+    let (tops, heights) = (numbers(&state, "tops"), numbers(&state, "heights"));
+    let shown = list(&state);
+    let rows: Vec<&str> = shown.lines().collect();
+    // The room is a row of its own among the heights, with no line of the text.
+    let rooms: Vec<usize> = (0..heights.len())
+        .filter(|&row| heights[row] != cell)
+        .collect();
+    let [room] = rooms[..] else {
+        panic!("one room, between the two: {heights:?}\n{shown}");
+    };
+    let below = rows[room];
+    assert!(below.starts_with(" ▾ "), "{shown}");
+
+    let was = app.state();
+    for y in [tops[room], tops[room + 1] - 1] {
+        click(app, y, 1);
+        let state = app.state();
+        assert_eq!(point_row(&state), point_row(&was), "point stays");
+        assert_eq!(state["buffer"]["name"], "*Spaces*");
+        assert_eq!(state["sessions"]["space"], was["sessions"]["space"]);
+        assert_eq!(list(&state).lines().count(), rows.len(), "nothing folds");
+    }
+    click(app, tops[room + 1], 1);
+    let folded = below.replace('▾', "▸");
+    app.wait_for("the space below it folded", |state| {
+        list(state).lines().any(|row| row.starts_with(&folded))
+    });
+    // Its room stays, as the one above it is open.
+    click(app, tops[room + 1], 1);
+    app.wait_for("and open again", |state| {
+        list(state).lines().any(|row| row == below)
+    });
+    app.send_keys("C-x o");
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_space_behind_opens_for_a_session_that_waits_not_for_one_that_works_or_is_done() {
@@ -96,6 +141,7 @@ fn a_space_behind_opens_for_a_session_that_waits_not_for_one_that_works_or_is_do
     assert_eq!(rows[at], " ▾ Fix login", "nothing is hidden: {shown}");
     assert!(rows[at + 1].contains("⚠  orchestrator"), "{shown}");
     assert!(rows[at + 2].contains("approval"), "{shown}");
+    clicks_around_the_room(&mut app);
 
     draw(WORKING);
     app.wait_for("answered, folded again", |state| folded(state, "▶  1"));

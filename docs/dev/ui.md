@@ -2610,8 +2610,8 @@ a switch made with its command stands until that setting changes in the file
   grouped by state, pinned ones first. How it looks, what opens by itself and what a narrow row
   gives up are in [ADR 0140](adr/0140-a-spaces-pane-with-sections-and-guides.md), "A calm pane, as
   amended":
-  - Each space is `▾ name`, a blank row between open ones, the name of the one in front in the
-    accent and bold, no other bold; and under it its orchestrator, its
+  - Each space is `▾ name`, with 8 points of room between open ones (ADR 0354), the name of the one
+    in front in the accent and bold, no other bold; and under it its orchestrator, its
     worktrees' sessions, the main checkout's first, then the newest made, and those oso cannot
     place; in a space of several repositories, under `▾ name/`. A worktree and the one session of it
     that shows are one row, called by the worktree's name; one of several is a heading. A nested

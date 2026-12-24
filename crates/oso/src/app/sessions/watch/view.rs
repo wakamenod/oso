@@ -22,6 +22,7 @@ use oso_core::editor::Editor;
 use oso_core::selection::{Selection, SelectionSet};
 use oso_core::window::{Screen, WindowId};
 
+pub(super) use self::room::Rooms;
 use crate::app::App;
 use crate::sessions::list::{Entry, Key, Line, Rendered, SpaceBands, point_line, same_line};
 use crate::sessions::recap::{clean, without_spinner};
@@ -59,6 +60,8 @@ pub(super) struct View {
     columns: Option<usize>,
     /// `[sessions] pane_width` in force.
     configured: Option<usize>,
+    /// The room between its groups, as last set.
+    rooms: Rooms,
     /// Its lines on a band, as last rendered, for the frame.
     bands: SpaceBands,
     /// Its rows that are a worktree's and its only session's at once, as last rendered, in
@@ -377,24 +380,31 @@ impl App {
         self.watch.view.bands = std::mem::take(&mut rendered.bands);
         self.watch.view.merged = std::mem::take(&mut rendered.merged);
         let same_faces = same && rendered.highlights == self.watch.view.highlights;
+        let rooms = (self.watch.view.rooms).at(std::mem::take(&mut rendered.rooms));
+        let rooms_moved = rooms != self.watch.view.rooms;
+        if same && rooms_moved {
+            rooms.set(&mut self.editor, buffer);
+        }
         if !same_faces {
             // A blink's beat changes faces alone: its text is not set again, so nothing is
             // shaped again (ADR 0140, as amended).
             if !same {
                 let was = &self.watch.view.lines;
-                put_rows(&mut self.editor, (side, buffer), was, &rendered, scroll);
+                let shown = (&rendered, &rooms);
+                put_rows(&mut self.editor, (side, buffer), was, shown, scroll);
             }
             self.editor
                 .set_internal_highlights(buffer, rendered.faces());
             self.watch.view.highlights = std::mem::take(&mut rendered.highlights);
         }
+        self.watch.view.rooms = rooms;
         // Once the text is in, as the frame draws it.
         let spinning = frame.is_some() && shows_any(&self.editor, side, &rendered.spinning);
         let blinking = lit.is_some() && shows_any(&self.editor, side, &rendered.blinking);
         self.watch.view.clock.drawn(spinning, blinking, now);
         if same {
             self.watch.view.lines = rendered.lines;
-            return !same_faces || lit_moved;
+            return !same_faces || lit_moved || rooms_moved;
         }
         self.watch.view.lines = rendered.lines;
         self.watch.view.text = rendered.text;
@@ -502,8 +512,8 @@ fn shows_any(editor: &Editor, side: WindowId, lines: &[usize]) -> bool {
     (lines.iter()).any(|line| (first.line..=last.line).contains(line))
 }
 
-/// Sets `rendered` as the text of `*Spaces*`, `buffer`, in its window `side`, whose lines
-/// showed `was`: point goes to the start of the line [`point_line`] says, and the mark to the
+/// Sets `rendered` as the text of `*Spaces*`, `buffer`, with `rooms` between its groups, in its
+/// window `side`, whose lines showed `was`: point goes to the start of the line [`point_line`] says, and the mark to the
 /// start of the line that shows what its line did, the region shown or not as it was, the view
 /// kept at `scroll`. Point stays at the start where it has no such line. The mark whose row is gone
 /// goes, so that a region never comes to hold a row it did not.
@@ -511,7 +521,7 @@ pub(super) fn put_rows(
     editor: &mut Editor,
     (side, buffer): (WindowId, BufferId),
     was: &[Line],
-    rendered: &Rendered,
+    (rendered, rooms): (&Rendered, &Rooms),
     scroll: oso_core::window::Scroll,
 ) {
     let (Some(window), Some(old)) = (editor.window_by_id(side), editor.buffer(buffer)) else {
@@ -529,6 +539,7 @@ pub(super) fn put_rows(
         .and_then(|on| same_line(was, on, &rendered.lines))
         .map(line_start);
     editor.set_internal_text(buffer, &rendered.text);
+    rooms.set(editor, buffer);
     if let Some(cursor) = cursor {
         let kept = Selection {
             cursor,
@@ -551,5 +562,6 @@ pub(super) fn jump_holds_sessions(editor: &Editor) -> bool {
     editor.jump().is_some()
 }
 
+mod room;
 #[cfg(test)]
 mod tests;

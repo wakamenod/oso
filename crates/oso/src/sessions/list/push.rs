@@ -44,6 +44,15 @@ impl Rendered {
         faces
     }
 
+    /// Parts the group whose heading comes next from what is above it: by a blank row under the
+    /// pane's header, and by room below the last line anywhere else (ADR 0354, step 6).
+    pub(super) fn part(&mut self) {
+        match self.lines.len().checked_sub(1) {
+            Some(last) => self.rooms.push(last),
+            None => self.push_drawn("", Line::Blank, &[]),
+        }
+    }
+
     /// Pushes `text` as [`Rendered::push_drawn`] does, and draws as images the marks in `own`:
     /// the ranges of its bytes, in order, that the list wrote itself, as a row's head and its
     /// right edge are (ADR 0231). Text cut to its width keeps what came before its `…`, so a

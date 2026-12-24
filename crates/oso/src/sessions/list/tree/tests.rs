@@ -154,7 +154,7 @@ fn every_other_external_session_goes_in_other_projects_by_directory() {
     let text: Vec<&str> = rendered.text.lines().collect();
     let other = text.len() - 1;
     assert_eq!(text[other], edges(" ▸ Other projects", "3"));
-    assert_eq!(text[other - 1], "", "{text:?}");
+    assert_eq!(rendered.rooms, [other - 1], "{text:?}");
     assert_eq!(rendered.lines[other], Line::Header(Group::Other));
     list.fold(&Line::Header(Group::Other));
     let text = shown(&list, &entries, 44);

@@ -10,8 +10,9 @@ use oso_core::display_map::Block;
 use oso_core::editor::Editor;
 use oso_core::frame::{FrameSize, PixelGrid};
 use oso_core::key::KeySequence;
-use oso_core::window::WindowId;
+use oso_core::window::{Screen, WindowId};
 
+use super::room::Rooms;
 use super::{put_rows, shows_any};
 use crate::app::sessions::watch::tests::entry;
 use crate::dispatch::Dispatcher;
@@ -52,7 +53,14 @@ impl Pane {
     fn draw(&mut self, rendered: &Rendered) {
         let scroll = self.editor.window_by_id(self.side).unwrap().scroll();
         let at = (self.side, self.buffer);
-        put_rows(&mut self.editor, at, &self.lines, rendered, scroll);
+        let rooms = Rooms::default().scaled(1.0).at(rendered.rooms.clone());
+        put_rows(
+            &mut self.editor,
+            at,
+            &self.lines,
+            (rendered, &rooms),
+            scroll,
+        );
         self.lines.clone_from(&rendered.lines);
     }
 
@@ -174,8 +182,8 @@ fn c_n_and_c_p_reach_every_row_while_the_spinner_turns() {
     list.set_spin(Some(0));
     let rendered = list.render(&entries(), 44, Instant::now());
     let all = rows(&rendered.lines);
-    let blanks = rendered.lines.len() - all.len();
-    assert!(blanks >= 4, "{}", rendered.text);
+    assert_eq!(rendered.lines.len() - all.len(), 1, "{}", rendered.text);
+    assert_eq!(rendered.rooms.len(), 4, "{}", rendered.text);
     let two_lines = rendered.lines.windows(2).filter(|w| w[0] == w[1]).count();
     assert_eq!(two_lines, 2, "{}", rendered.text);
     for (down, up) in [("C-n", "C-p"), ("<down>", "<up>")] {
@@ -201,22 +209,17 @@ fn n_and_p_reach_every_row_while_the_spinner_turns() {
 
 #[test]
 fn a_count_of_lines_never_rests_on_a_blank_row() {
-    let lines = [
-        Line::Blank,
-        group(0),
-        session(1),
-        Line::Blank,
-        group(1),
-        session(2),
-    ];
-    let mut pane = Pane::showing(&naming(&lines, "⠋"));
+    let lines = [Line::Blank, group(0), session(1), group(1), session(2)];
+    let mut rendered = naming(&lines, "⠋");
+    rendered.rooms = vec![2];
+    let mut pane = Pane::showing(&rendered);
     assert_eq!(pane.line(), 1);
     pane.keys("C-u 2 C-n");
-    assert_eq!(pane.line(), 4, "on from the blank row, downwards");
-    pane.keys("C-u 2 C-p");
-    assert_eq!(pane.line(), 2, "and upwards");
+    assert_eq!(pane.line(), 3, "past the room, which is no line");
+    pane.keys("C-p");
+    assert_eq!(pane.line(), 2, "and back");
     pane.keys("C-u 9 C-n");
-    assert_eq!(pane.line(), 5, "the last row, not the empty line after it");
+    assert_eq!(pane.line(), 4, "the last row, not the empty line after it");
     pane.keys("C-u 9 C-p");
     assert_eq!(pane.line(), 1, "the first row, not the blank above it");
 }
@@ -243,32 +246,11 @@ fn kept(was: &[Line], on: usize, now: &[Line]) -> usize {
 }
 
 #[test]
-fn point_on_a_blank_row_stays_with_what_is_beside_it() {
-    let was = [
-        Line::Blank,
-        group(0),
-        session(1),
-        Line::Blank,
-        group(1),
-        session(2),
-        Line::Blank,
-        group(2),
-        session(3),
-    ];
-    assert_eq!(kept(&was, 6, &was), 6, "a click put it there: it stays");
-    let mut above = was.to_vec();
-    above.insert(2, session(9));
-    assert_eq!(kept(&was, 6, &above), 7, "a row came above");
-    let gone = [&was[..7], &[group(3), session(4)]].concat();
-    assert_eq!(kept(&was, 6, &gone), 6, "the group under it went");
-    let alone = [&was[..3], &was[6..]].concat();
-    assert_eq!(kept(&was, 6, &alone), 3, "the group above it went");
-    // Its blank row went, as the group under it was folded, and two rows came above: on that
-    // group's heading.
-    let more = [&was[..2], &[session(8), session(9)], &was[2..6]].concat();
-    assert_eq!(kept(&was, 6, &[&more[..], &was[7..8]].concat()), 8);
-    // With what was under it gone too, on the row above.
-    assert_eq!(kept(&was, 6, &more), 7);
+fn point_on_the_blank_row_goes_to_the_row_under_it() {
+    let was = [Line::Blank, group(0), session(1), group(1)];
+    assert_eq!(kept(&was, 0, &was), 1);
+    let moved = [Line::Blank, group(1), group(0), session(1)];
+    assert_eq!(kept(&was, 0, &moved), 1, "another one now");
 }
 
 #[test]
@@ -288,35 +270,70 @@ fn point_and_the_mark_stay_on_their_line_of_a_sessions_two() {
     assert_eq!((pane.line(), pane.mark()), (5, Some(4)));
 }
 
+/// The list's rooms, as its buffer has them: the line each is below, and its height.
+fn rooms(pane: &Pane) -> Vec<(usize, u32)> {
+    let display = pane.editor.buffer(pane.buffer).unwrap().display();
+    (0..pane.lines.len())
+        .map(|line| (line, display.block_height_below(line)))
+        .filter(|(_, height)| *height > 0)
+        .collect()
+}
+
+/// The spinner's frames set the text whole, which takes the rooms with it: they are back at once,
+/// and the view and point where they were.
 #[test]
-fn the_mark_on_a_blank_row_stays_there_or_goes() {
-    let was = [
-        Line::Blank,
-        group(0),
-        session(1),
-        Line::Blank,
-        group(1),
-        session(2),
-    ];
-    let marked = || {
-        let mut pane = Pane::showing(&naming(&was, "⠋"));
-        let text = pane.editor.current().1.text();
-        let (mark, cursor) = (text.line_start(3), text.line_start(5));
-        let selection = oso_core::selection::Selection {
-            cursor,
-            mark: Some(mark),
-            goal: None,
-        };
-        pane.editor.current_mut().0.selections =
-            oso_core::selection::SelectionSet::from_parts(vec![selection], 0).unwrap();
-        pane
+fn the_rooms_and_the_view_stay_as_the_spinner_turns() {
+    let (entries, t) = (entries(), Instant::now());
+    let mut list = List::by_state();
+    let first = list.render(&entries, 44, t);
+    assert_eq!(first.rooms.len(), 4, "{}", first.text);
+    let mut pane = Pane::showing(&first);
+    pane.editor.set_pixel_grid(PixelGrid::new(10.0, 20.0));
+    pane.editor.set_frame_size(FrameSize {
+        rows: 10,
+        columns: 160,
+    });
+    let wanted: Vec<(usize, u32)> = first.rooms.iter().map(|line| (*line, 8)).collect();
+    assert_eq!(rooms(&pane), wanted);
+    pane.keys("C-u 9 C-n");
+    let at = |pane: &Pane| {
+        let mut screen = Screen::default();
+        pane.editor.screen_of(pane.side, &mut screen);
+        (pane.line(), screen.rows()[0].line, screen.vscroll())
     };
-    let mut pane = marked();
-    pane.draw(&naming(&was, "⠙"));
-    assert_eq!((pane.line(), pane.mark()), (5, Some(3)));
-    let mut pane = marked();
-    pane.draw(&naming(&[&was[..3], &was[4..]].concat(), "⠙"));
-    assert_eq!((pane.line(), pane.mark()), (4, None), "its blank row went");
+    let was = at(&pane);
+    assert!(was.1 > 0, "scrolled: {was:?}");
+    for frame in 0..12 {
+        list.set_spin(Some(frame));
+        pane.draw(&list.render(&entries, 44, t));
+        assert_eq!(rooms(&pane), wanted);
+        assert_eq!(at(&pane), was, "frame {frame}");
+    }
+}
+
+/// A group that opens or folds has its rooms with it, and another scale makes each as tall anew.
+#[test]
+fn rooms_go_with_their_groups_and_take_the_windows_scale() {
+    let mut list = List::by_state();
+    let (entries, t) = (entries(), Instant::now());
+    let mut pane = Pane::showing(&list.render(&entries, 44, t));
+    let before = rooms(&pane);
+    // The first two groups folded: no room between the two.
+    for rank in [0, 1] {
+        list.fold(&group([0, 2][rank]));
+    }
+    pane.draw(&list.render(&entries, 44, t));
+    assert_eq!(rooms(&pane).len(), before.len() - 1);
+    let set = Rooms::default().scaled(1.0).at(vec![1, 3]);
+    for (scale, height) in [(2.0, 16), (1.5, 12), (1.0, 8)] {
+        set.scaled(scale).set(&mut pane.editor, pane.buffer);
+        assert_eq!(rooms(&pane), [(1, height), (3, height)]);
+    }
+    // Before the first frame no scale is known, and there is none.
+    Rooms::default()
+        .at(vec![1])
+        .set(&mut pane.editor, pane.buffer);
+    assert_eq!(rooms(&pane), []);
 }
 
 /// `M->` leaves point on the empty line after the last row, where no row is.

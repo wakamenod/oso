@@ -1,7 +1,7 @@
 //! How `*Spaces*` lays out its rows (ADR 0140, "A calm pane, as amended"): a row's mark, its
-//! name, what else it says, quiet, and at the right edge its state's word and its age; a blank
-//! row between groups; and a second line only under a session that waits for the person, or did
-//! not resume.
+//! name, what else it says, quiet, and at the right edge its state's word and its age; room
+//! between groups (ADR 0354); and a second line only under a session that waits for the person, or
+//! did not resume.
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 //!
@@ -185,7 +185,7 @@ pub(super) struct Page<'l> {
     /// outside oso: elsewhere its heading says it.
     pub(super) in_space: bool,
     width: usize,
-    /// The last group drawn is open, so that a blank row parts the next from it.
+    /// The last group drawn is open, so that room parts the next from it.
     open: bool,
 }
 
@@ -268,7 +268,7 @@ impl<'l> Page<'l> {
         let Heading { depth, folded, .. } = heading;
         if depth == 0 {
             if self.open || !folded {
-                self.out.push_drawn("", Line::Blank, &[]);
+                self.out.part();
             }
             self.open = !folded;
         }
