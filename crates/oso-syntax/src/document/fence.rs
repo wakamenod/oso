@@ -13,8 +13,10 @@
 //!   and `zsh` Bash's, but not `console`, which holds prompts and output (ADR 0192);
 //!   `emacs-lisp` and `elisp` Emacs Lisp's, and `lua` Lua's (ADR 0228); `dart` Dart's (ADR
 //!   0343); `swift` Swift's (ADR 0346); `python`, `py` and
-//!   `python3` Python's, but not `pycon`, which holds prompts and output (ADR 0347); ignoring ASCII case. An HTML fence's `<script>` and `<style>` stay plain: code
-//!   embedded in a fence's code is not parsed again.
+//!   `python3` Python's, but not `pycon`, which holds prompts and output (ADR 0347); `dockerfile`,
+//!   `docker` and `containerfile` a Dockerfile's (ADR 0349); ignoring ASCII case. An HTML fence's
+//!   `<script>` and `<style>` stay plain, and a Dockerfile's commands: code embedded in a fence's
+//!   code is not parsed again.
 //!   Any other, and a fence with none, stays plain, as does an indented code block. A fence only
 //!   picks one of the compiled-in grammars, and nothing reads its content to guess one.
 //! - The content of a fence longer than [`MAX_FENCE_BYTES`], its delimiter lines too, stays
@@ -93,6 +95,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"dart" => Some(Language::Dart),
         b"swift" => Some(Language::Swift),
         b"python" | b"py" | b"python3" => Some(Language::Python),
+        b"dockerfile" | b"docker" | b"containerfile" => Some(Language::Dockerfile),
         _ => None,
     }
 }

@@ -1584,7 +1584,7 @@ As Emacs's motion by balanced expressions
   the mark a sexp on and shows the region; again, or while the region shows, it moves the mark
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
-- Strings and comments are as the highlighting says; with none (LaTeX, Makefile, Dockerfile, Just, Fundamental, a
+- Strings and comments are as the highlighting says; with none (LaTeX, Makefile, Just, Fundamental, a
   buffer that may hold secrets, past 12 MiB (2 MiB in Markdown), or before the first report),
   each line is read on its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
@@ -1840,11 +1840,11 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (LaTeX, Makefile, Dockerfile, Just, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
+- With no highlights (LaTeX, Makefile, Just, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
-- In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby, Bash, Emacs Lisp, Lua, Dart, Swift and Python the highlighter's definitions
+- In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby, Bash, Emacs Lisp, Lua, Dart, Swift, Python and Dockerfiles the highlighter's definitions
   query finds the defuns once a buffer is highlighted whole (step 7): a class's methods with no
   keyword, an `impl`'s items, functions held in variables, C's functions and types with a body,
   C++'s namespaces, classes and methods, named in full when defined as `Box::run`, and Ruby's
@@ -1852,7 +1852,7 @@ step 3):
   at the top level, and Lua's functions declared or assigned (ADR 0228); Dart's types,
   extensions, functions and members, with a `=>` body, a body on the same line or none too, each
   from after its annotations (ADR 0343); Python's classes, methods and functions, each from its `def`, `async` or `class`
-  (ADR 0347); and Swift's types, protocols, extensions, functions,
+  (ADR 0347); a Dockerfile's stages, named by their `AS` or their image (ADR 0349); and Swift's types, protocols, extensions, functions,
   initializers, subscripts and computed properties, each from after its attributes (ADR 0346). The keys go by those, and stop where the lines
   would; until the first whole report, and in every other mode, by the lines.
 - `M-g i` (`imenu`) lists the buffer's defuns in the centred float, in the buffer's order, with
@@ -2085,9 +2085,13 @@ a macro's and a directive's name (`@State`, `#Preview`, `#if`) is a macro's. Pyt
 tagged `python`, `py` or `python3` (ADR 0347): the code in an f-string's `{…}` is code, a
 decorator's name is a macro's, and `match`, `case` and `type` are keywords only where Python reads
 them as ones. It has no server yet. Makefiles (`Makefile`, `GNUmakefile`, `.mk`, `.mak`, and a script
-whose `#!` line runs `make`), Dockerfiles (`Dockerfile`, `Containerfile`, `Dockerfile.dev` and the
-like, `.dockerfile`, `.containerfile`) and Justfiles (`justfile` in any case, `.just`, and a script
-whose `#!` line runs `just`) have a mode and no highlighting yet (ADR 0349).
+whose `#!` line runs `make`) and Justfiles (`justfile` in any case, `.just`, and a script
+whose `#!` line runs `just`) have a mode and no highlighting yet (ADR 0349). Dockerfiles
+(`Dockerfile`, `Containerfile`, `Dockerfile.dev` and the like, `.dockerfile`, `.containerfile`) are
+highlighted, and in fences tagged `dockerfile`, `docker` or `containerfile`. The commands of `RUN`,
+`CMD` and `ENTRYPOINT` are highlighted as Bash, but not in a fence, nor in an instruction over
+16 KiB. A heredoc that is a `RUN`'s whole command is a script, in Bash or in the language its `#!`
+line names; any other heredoc is a string.
 Setting a mode again, the same one too, gives a
 buffer whose highlighting stopped another try. A file over 12 MiB, a Markdown file over 2 MiB
 (ADR 0111, as amended 2026-12-18), or a file with a line longer than 16 KiB (minified code),

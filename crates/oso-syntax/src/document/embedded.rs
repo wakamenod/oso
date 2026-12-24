@@ -20,7 +20,7 @@
 use oso_core::rope::Rope;
 use tree_sitter::{Node, TreeCursor};
 
-use super::nested::{Found, short_text};
+use super::nested::{Found, own_ranges, short_text};
 use crate::language::Language;
 
 /// The longest element whose text is highlighted with its language, in bytes, the tags too:
@@ -76,7 +76,7 @@ enum Type<'value> {
 /// nothing.
 pub(super) fn found<'tree>(text: &Rope, node: Node<'tree>) -> Found<'tree> {
     match injectable(text, node) {
-        Some((content, language)) => Found::Code(content, language),
+        Some((content, language)) => Found::Code(own_ranges(content), language),
         None => Found::Skip,
     }
 }

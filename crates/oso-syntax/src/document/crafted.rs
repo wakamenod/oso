@@ -27,7 +27,7 @@ use crate::language::Language;
 use crate::queries::Queries;
 
 /// What the texts are made of: openers and fillers of each grammar.
-const ATOMS: [&str; 84] = [
+const ATOMS: [&str; 91] = [
     "[",
     "a",
     "](",
@@ -112,6 +112,13 @@ const ATOMS: [&str; 84] = [
     "\"\"\"",
     "lambda:",
     "```python\n",
+    "FROM a\n",
+    "RUN <<",
+    "RUN a <<A\n",
+    "\nA\n",
+    "ENV A=${B:-",
+    "RUN a \\\n#\n",
+    "```dockerfile\n",
 ];
 
 /// The stack of the thread the texts are highlighted on: an eighth of the 8 MiB step 4 gives

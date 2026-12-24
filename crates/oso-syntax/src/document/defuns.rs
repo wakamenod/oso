@@ -9,6 +9,8 @@
 //! - Dart's grammar puts a definition's annotations in its node, and Swift's its attributes: the
 //!   defun starts after them, on the line its head is on, as one found by its line does (ADR 0343,
 //!   ADR 0346).
+//! - A Dockerfile's tree has no node for a stage, only its `FROM` line: where each ends is worked
+//!   out from where the next starts, once all is highlighted (ADR 0349).
 //! - Of two matches of one node, the earlier pattern's kind wins: in Rust, an `impl`'s
 //!   function is a method.
 //! - A piece the slice stops is done again; one past the match limit finds none.
@@ -16,14 +18,42 @@
 use std::ops::Range;
 use std::time::Instant;
 
+use oso_core::rope::Rope;
 use oso_core::syntax::Defun;
 use tree_sitter::{Node, Tree};
 
 use super::Document;
 use super::highlight::{Piece, run_by_match};
+use crate::language::Language;
 use crate::queries::{Defined, Kind, Queries};
 
+/// How many lines above the next stage are looked at for where a stage ends.
+const MOST_ABOVE: usize = 100;
+
 impl Document {
+    /// Gives a Dockerfile's stages their ends, once all of the text is highlighted: each lasts to
+    /// the last line before the next that is not blank nor in the comment just above it, as one
+    /// found by its lines does (ADR 0349).
+    pub(super) fn end_stages(&mut self) {
+        if self.language != Language::Dockerfile {
+            return;
+        }
+        let mut stages: Vec<Defun> = self.defuns.iter().cloned().collect();
+        let nexts: Vec<Option<usize>> = stages
+            .iter()
+            .skip(1)
+            .map(|next| Some(next.range.start))
+            .chain([None])
+            .collect();
+        for (stage, next) in stages.iter_mut().zip(nexts) {
+            stage.range.end = stage_end(&self.text, &stage.range, next);
+        }
+        // A copy, so that one past the bound on defuns stays past it.
+        let mut ended = self.defuns.clone();
+        ended.replace(0..self.text.len(), stages);
+        self.stages = ended;
+    }
+
     /// The defuns that meet `piece`, sorted for [`Defuns::replace`](oso_core::syntax::Defuns),
     /// or none for a language no query finds the defuns of; or how the piece went if the query
     /// was stopped.
@@ -80,6 +110,35 @@ impl Document {
         });
         Ok(Some(found.into_iter().map(|(defun, _)| defun).collect()))
     }
+}
+
+/// Where the stage whose `FROM` is `from` ends, before `next`, the start of the next stage, if
+/// there is one.
+fn stage_end(text: &Rope, from: &Range<usize>, next: Option<usize>) -> usize {
+    let first = text.offset_to_point(from.end).row;
+    let mut above = match next {
+        Some(next) => first..text.offset_to_point(next).row,
+        None => first..text.max_point().row + 1,
+    };
+    let mut comment = next.is_some();
+    let mut last = above.next_back().unwrap_or(first).max(first);
+    for row in above.rev().take(MOST_ABOVE) {
+        match first_byte(text, last) {
+            None => comment = false,
+            Some(b'#') if comment => {}
+            Some(_) => break,
+        }
+        last = row;
+    }
+    (text.line_start(last) + text.line_len(last)).max(from.end)
+}
+
+/// The first byte of line `row` that is not blank.
+fn first_byte(text: &Rope, row: usize) -> Option<u8> {
+    let start = text.line_start(row);
+    text.chunks_in_range(start..start + text.line_len(row))
+        .flat_map(str::bytes)
+        .find(|byte| !byte.is_ascii_whitespace())
 }
 
 /// Where `node` starts past the annotations or attributes it starts with, and the comments after

@@ -1194,15 +1194,17 @@ The UI thread never blocks on I/O or parsing:
   instances are built, so a highlight never reshapes a row, and a report draws a frame only
   if a window shows runs it changed. Markdown's inline text and its fenced Rust, TOML, Go,
   JavaScript, TypeScript, TSX, HTML, CSS, JSON, YAML, C, C++, Ruby, Bash, Emacs Lisp, Lua,
-  Dart, Swift and Python, and HTML's
-  `<script>` and `<style>` as JavaScript, JSON or CSS, are parsed again, with their own grammars,
-  wherever the worker highlights; a fence's or an element's grammar's query is compiled at the
-  first one of it ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md),
+  Dart, Swift, Python and Dockerfiles, HTML's
+  `<script>` and `<style>` as JavaScript, JSON or CSS, and a Dockerfile's shell commands as Bash,
+  are parsed again, with their own grammars,
+  wherever the worker highlights; a fence's, an element's or a command's grammar's query is
+  compiled at the first one of it ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md),
   [ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
   [ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md),
   [ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md),
   [ADR 0343](adr/0343-dart-and-flutter.md), [ADR 0346](adr/0346-swift.md),
-  [ADR 0347](adr/0347-python.md)). Buffers that may
+  [ADR 0347](adr/0347-python.md),
+  [ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)). Buffers that may
   hold secrets, files over 12 MiB, or over 2 MiB in Markdown
   ([ADR 0111](adr/0111-tree-sitter-highlighting.md), as amended 2026-12-18), and text with a
   line longer than 16 KiB (ADR 0147) are not parsed. The same schedule takes documents no

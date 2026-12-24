@@ -1,6 +1,6 @@
 //! Text another grammar parses inside a host's text: Markdown's inline text and fenced code
-//! (ADR 0111), HTML's `<script>` and `<style>` elements (ADR 0157), and Org's src blocks (ADR
-//! 0228). A piece widens to the whole of each such text it meets; each text is parsed on its own
+//! (ADR 0111), HTML's `<script>` and `<style>` elements (ADR 0157), a Dockerfile's shell
+//! commands (ADR 0349), and Org's src blocks (ADR 0228). A piece widens to the whole of each such text it meets; each text is parsed on its own
 //! with its grammar and highlighted over the host's captures; and the blocks of code another
 //! grammar painted are kept, so that one that no longer holds such code is highlighted again.
 //!
@@ -8,8 +8,8 @@
 //! the worker.
 //!
 //! - Which text is such text, and in which language, is each host's rule: [`super::inline`]
-//!   for Markdown, [`super::embedded`] for HTML, and [`super::org`]'s table for Org, which
-//!   gives byte ranges rather than nodes. This module only follows it.
+//!   for Markdown, [`super::embedded`] for HTML, [`super::shell`] for Dockerfiles, and
+//!   [`super::org`]'s table for Org, which gives byte ranges rather than nodes. This module only follows it.
 //! - A nested text is parsed in its ranges: a node's range less its named children (Markdown's
 //!   block continuations), as Markdown's injection query says, or an Org block's body. It is
 //!   read from the rope, and its tree is not kept.
@@ -23,7 +23,7 @@ use oso_core::rope::Rope;
 use tree_sitter::{Node, ParseOptions, ParseState, Parser, Tree};
 
 use super::highlight::{Piece, lines, run};
-use super::{Document, embedded, inline, reader, until};
+use super::{Document, embedded, inline, reader, shell, until};
 use crate::edit::point;
 use crate::language::Language;
 use crate::paint::Capture;
@@ -48,8 +48,8 @@ pub(super) struct Nested<'tree> {
 pub(super) enum Found<'tree> {
     /// Markdown's inline text, parsed with the inline grammar.
     Inline(Node<'tree>),
-    /// Code: its text, in a language oso parses.
-    Code(Node<'tree>, Language),
+    /// Code: the ranges of its text, in a language oso parses.
+    Code(Vec<tree_sitter::Range>, Language),
     /// Nothing another grammar parses here.
     Skip,
 }
@@ -71,6 +71,7 @@ pub(super) fn widen<'tree>(
     let rule = match host {
         Host::Markdown => inline::found,
         Host::Html => embedded::found,
+        Host::Dockerfile => shell::found,
     };
     let mut widened = piece.clone();
     let mut nested = Nested::default();
@@ -82,11 +83,11 @@ pub(super) fn widen<'tree>(
         deadline,
         |node, _, _| {
             match rule(text, node) {
-                Found::Code(content, language) => {
+                Found::Code(ranges, language) => {
                     if nested.blocks.last() == Some(&node.byte_range()) {
                         return;
                     }
-                    nested.code.push((own_ranges(content), language));
+                    nested.code.push((ranges, language));
                     nested.blocks.push(node.byte_range());
                 }
                 Found::Inline(node) => {
@@ -224,7 +225,8 @@ pub(super) fn short_text<'buffer>(
     buffer.get_mut(..len)
 }
 
-/// `range` of `text` as the ranges a parser includes: an Org block's body. None when it is
+/// `range` of `text` as the ranges a parser includes: an Org block's body, or a part of a shell
+/// command. None when it is
 /// empty, as tree-sitter reads no ranges as the whole text.
 pub(super) fn included(text: &Rope, range: Range<usize>) -> Vec<tree_sitter::Range> {
     if range.is_empty() {

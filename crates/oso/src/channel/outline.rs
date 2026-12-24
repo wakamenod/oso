@@ -65,6 +65,7 @@ fn has_definitions(language: Language) -> bool {
             | Language::Dart
             | Language::Swift
             | Language::Python
+            | Language::Dockerfile
     )
 }
 
