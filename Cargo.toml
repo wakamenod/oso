@@ -7,6 +7,7 @@ exclude = [
     "patches/tree-sitter-bash",
     "patches/tree-sitter-dart",
     "patches/tree-sitter-lua",
+    "patches/tree-sitter-make",
     "patches/tree-sitter-python",
     "patches/tree-sitter-ruby",
     "patches/tree-sitter-swift",
@@ -168,6 +169,9 @@ tree-sitter-python = "=0.25.0"
 # ADR 0349. Its external scanner keeps the heredocs open, checked against tree-sitter's buffer
 # before each write.
 tree-sitter-containerfile = "=0.9.2"
+# ADR 0349. It has no external scanner. Built from oso's copy in `patches/` (see
+# `[patch.crates-io]`).
+tree-sitter-make = "=1.1.1"
 
 # Deflate for the PNG of a picture of the window, for the agent channel (ADR 0259) and the
 # dev socket's screenshot. Pure Rust, forbids `unsafe`.
@@ -217,6 +221,7 @@ tree-sitter = { path = "patches/tree-sitter" }
 tree-sitter-bash = { path = "patches/tree-sitter-bash" }
 tree-sitter-dart = { path = "patches/tree-sitter-dart" }
 tree-sitter-lua = { path = "patches/tree-sitter-lua" }
+tree-sitter-make = { path = "patches/tree-sitter-make" }
 tree-sitter-python = { path = "patches/tree-sitter-python" }
 tree-sitter-ruby = { path = "patches/tree-sitter-ruby" }
 tree-sitter-swift = { path = "patches/tree-sitter-swift" }
