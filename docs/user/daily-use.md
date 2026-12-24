@@ -2067,18 +2067,17 @@ question that lacks. A call with a single question of one choice has no `Send`: 
 once, but never in the first half second. `C-c C-k` declines, and `q` or `C-g` hides the float,
 keeping your picks, until `C-c C-j` brings it back.
 
-A plan opens a framed card between the conversation and the composer, under the to-do
-line if there is one, and you stay where you are: `C-c C-j` goes to it (a click does too,
-and `C-x o` from the conversation, past the to-do line, while no other window is open): Claude's own
-words are inside the frame, on rows that start with `│`, and the keys on its last row. The card
-takes the same half second. A plan is approved with `y`, once all of it was on
-screen, half a second each page. A plan too long for the window shows a page and how many rows there are;
-`SPC` goes on and `DEL` back, and `y` before its end shows what is left. `C-u y` approves it unread, after a
-question that says how much that is. Anything else Claude Code sends with the plan, as the path of its
-file, is listed under it and is read with it. From the composer, with or without a
-draft, `C-c y` approves it, `C-c d` keeps Claude planning and `C-c D` does so with a note; the card shows
-these keys while you are there, and a letter alone is text. Elsewhere, the session shows that it needs you, as a terminal
-session does.
+A plan comes at the end of the conversation in the same way, under `⚠ Claude asks to approve a plan`, and you stay
+where you are: `C-c C-j` goes to its keys. It is drawn as Claude's replies are, with every word and the address of
+every link; `RET` shows it as Claude wrote it, and `RET` again as before. On its keys' row `y` approves it, `a`
+approves it and lets Claude edit files without asking, and `A` does so in auto mode, after a question. All three take
+it only once all of it was on screen, half a second each page, and before that show what is left; `SPC` goes on and
+`DEL` back. `C-u y` approves it unread, after a question that says how much that is. `e` opens it to edit before you
+approve it, `n` keeps Claude planning and `N` does so with a note. Anything else Claude Code sends with the plan, as
+the path of its file, is listed under it and is read with it. When its rows change, as with the window's width, the keys
+wait half a second again. From the composer, with or without a draft, `C-c y` approves it, `C-c d` keeps Claude
+planning and `C-c D` does so with a note, and a letter alone is text. Elsewhere, the session shows that it needs you,
+as a terminal session does.
 
 When Claude keeps a to-do list, it shows as one line above the composer and what asks you something, `▸ Tasks (2/5)` and the
 item it works on; `C-c C-t`, in the conversation or the composer, opens it to a row an item

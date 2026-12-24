@@ -19,7 +19,10 @@ use crate::sessions::worker::SessionKey;
 impl App {
     /// Point goes to session `key`'s line, if its window has room for it: a call's answer is given
     /// there, and its questions' float is opened from there. Whether it went.
-    pub(super) fn select_line(&mut self, key: SessionKey) -> bool {
+    pub(in crate::app::sessions::hosting::native::permissions) fn select_line(
+        &mut self,
+        key: SessionKey,
+    ) -> bool {
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return false;
         };

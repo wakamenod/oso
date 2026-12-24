@@ -315,12 +315,12 @@ fn came_of(tool: &Tool) -> Option<(String, Option<Face>)> {
 /// approved or allowed, how much of it came, or why it was denied.
 fn more_said(tool: &Tool) -> Option<(String, Option<Face>)> {
     let under_way = matches!(tool.state, ToolState::Running | ToolState::Done);
-    // A plan's card is apart from its row; any other's block is under it, and says so itself
+    // A plan's row alone says so in words; any other's block says so itself
     // (ADR 0308, as amended).
     if tool.waiting && tool.state == ToolState::Running && tool.kind == Kind::Plan {
         return Some(("waiting for you".to_owned(), Some(Face::Waiting)));
     }
-    // The person's approval, on its card (part 3d), until it fails.
+    // The person's approval (part 3d), until it fails.
     if let Some((edited, after)) = tool.approved.filter(|_| under_way) {
         let edited = if edited { ", edited" } else { "" };
         let after = match after {

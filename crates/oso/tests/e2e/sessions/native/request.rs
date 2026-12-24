@@ -109,8 +109,7 @@ fn says_refusal(state: &Value, starts: &str) {
     );
 }
 
-/// Sends `key` once the line takes an answer, again while it says to wait, as `answer_after_quiet`
-/// does on a card.
+/// Sends `key` once the line takes an answer, again while it says to wait.
 pub(super) fn answer(app: &mut App, key: &str) {
     for _ in 0..3 {
         until(app, "answer taken by the line", |state| {

@@ -193,7 +193,7 @@ impl App {
     /// Remote Control request, where an answer may come from, requests, `get_usage`,
     /// compaction's line and what a window says it does at `now`.
     pub(in crate::app) fn natives_due(&mut self, now: Instant) {
-        // Where an answer may come from now: the person may have gone to a card, its composer
+        // Where an answer may come from now: the person may have gone to a request's line, its composer
         // or a line by any key or click since the last event (ADR 0315).
         self.note_current_card();
         self.requests_due(now);

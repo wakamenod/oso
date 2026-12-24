@@ -166,7 +166,8 @@ fn what_was_read_stays_read_at_another_width() {
     let mut plan = Plan::new(asked("# one\n\n- two\n- **three**\n\nfour"), WIDE);
     read(&mut plan, &["one", "two"]);
     assert_eq!(unread(&plan), ["", "• three", "", "four"]);
-    assert!(plan.draw(Look { width: 9, ..WIDE }) && !plan.draw(Look { width: 9, ..WIDE }));
+    // With no table it is as it was drawn.
+    assert!(!plan.draw(Look { width: 9, ..WIDE }));
     assert_eq!(unread(&plan), ["", "• three", "", "four"]);
     plan.draw(WRITTEN);
     assert_eq!(unread(&plan), ["", "- **three**", "", "four"]);
@@ -310,4 +311,32 @@ fn a_plan_not_all_shown_is_never_all_read() {
     read(&mut plan, &["b"]);
     plan.draw(WRITTEN);
     assert_eq!(unread(&plan), ["mode auto"]);
+}
+
+/// A place in the plan is found again however it is drawn: the line that shows it, or the next one shown.
+#[test]
+fn a_place_is_the_same_as_drawn_and_as_written() {
+    let source = "# one\n\n- **two**\n\n| a | b |\n|---|---|\n| c | d |\n\nlast";
+    let mut plan = Plan::new(asked(source), WIDE);
+    let line = |plan: &Plan, at: usize| plan.text().text[at..].lines().next().unwrap().to_owned();
+    for (words, drawn, written) in [
+        ("one", "# one", "# one"),
+        ("two", "• two", "- **two**"),
+        ("last", "last", "last"),
+    ] {
+        for (look, shows) in [(WIDE, drawn), (WRITTEN, written)] {
+            plan.draw(look);
+            let at = plan.line_of(source.find(words).unwrap());
+            assert_eq!(line(&plan, at).trim_start(), shows);
+            let back = plan.byte_at(plan.text().text.find(words).unwrap());
+            assert_eq!(back, source.find(words).unwrap(), "{words}");
+        }
+    }
+    // A table's box is one place, its first line.
+    plan.draw(WIDE);
+    let at = plan.line_of(source.find("| c").unwrap());
+    assert!(line(&plan, at).contains('┌'), "{}", line(&plan, at));
+    assert_eq!(plan.byte_at(at + 5), source.find("| a").unwrap());
+    // Past the end is its last line.
+    assert_eq!(line(&plan, plan.line_of(9999)).trim_start(), "last");
 }

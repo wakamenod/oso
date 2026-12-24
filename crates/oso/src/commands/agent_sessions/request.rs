@@ -27,7 +27,7 @@ pub const OWN_TEXT: &str = "native-request-own-text";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "native-request-allow",
-        doc: "Allow the call a native session's request asks about, once, if all of it was read.\n\nElse show what was not. With a prefix argument, allow it unread, after `y` to a question that says what was not read.",
+        doc: "Allow the call a native session's request asks about, once, or approve its plan, if all of it was read.\n\nElse show what was not. With a prefix argument, allow or approve it unread, after `y` to a question that says what was not read.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: allow,
@@ -35,7 +35,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-request-deny",
-        doc: "Deny the call a native session's request asks about.",
+        doc: "Deny the call a native session's request asks about, or decline its plan, to keep planning.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: deny,
@@ -43,7 +43,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-request-note",
-        doc: "Deny the call a native session's request asks about with a note, read in the minibuffer, which the session's claude is told.",
+        doc: "Deny the call or the plan a native session's request asks about with a note, read in the minibuffer, which the session's claude is told.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: note,
@@ -51,7 +51,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-request-input",
-        doc: "Show the whole input of the call a native session's request asks about, read-only, as JSON in `*result: NAME*`.",
+        doc: "Show the whole input of the call a native session's request asks about, read-only, as JSON in `*result: NAME*`; a plan as Claude wrote it, in its place, and again as a reply is drawn.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: input,
@@ -171,7 +171,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-session-request",
-        doc: "Go to what waits for the person of the native session whose transcript or composer this is: its request's line, its questions' float, which opens, or its card.\n\nWith none, go to an agent's question that waits for you, as `request-go` does.",
+        doc: "Go to what waits for the person of the native session whose transcript or composer this is: its request's line, or its questions' float, which opens.\n\nWith none, go to an agent's question that waits for you, as `request-go` does.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: request,

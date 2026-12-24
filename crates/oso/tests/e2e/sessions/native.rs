@@ -449,29 +449,31 @@ fn sent(flow: &Flow) -> App {
     app
 }
 
-/// The card that asks about a call, once point is on it: its text.
-fn card(app: &mut App, what: &str) -> String {
-    card_saying(app, what, "")
+/// The plan that waits, once point is on its line: what its first rows say.
+fn plan_asked(app: &mut App, what: &str) -> String {
+    plan_saying(app, what, "")
 }
 
-/// The card that says `what_it_says`, once point is on it: one that follows another at once has
-/// its place and name. Point goes to no card by itself (ADR 0315): from the transcript or the
-/// composer, the person goes to one docked with `C-c C-j`.
-fn card_saying(app: &mut App, what: &str, what_it_says: &str) -> String {
+/// The plan that says `what_it_says` in its first rows, once point is on its line: one that follows
+/// another at once has its place. Point goes to no request by itself (ADR 0315): from the transcript or
+/// the composer, the person goes to one with `C-c C-j`.
+fn plan_saying(app: &mut App, what: &str, what_it_says: &str) -> String {
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         let state = app.state();
-        if state["buffer"]["name"] == "*card: proj*" && text(&state).contains(what_it_says) {
-            return text(&state);
-        }
-        let docked = (state["windows"].as_array())
-            .is_some_and(|windows| windows.iter().any(|w| w["docked"]["slot"] == "card"));
-        if docked && (state["buffer"]["name"] == "*claude: proj*" || in_composer(&state)) {
-            app.send_keys("C-c C-j");
+        let request = &state["request"];
+        let says = request["text"].as_str().unwrap_or_default();
+        if request["plan"] == true && says.contains(what_it_says) {
+            if request::on_line(&state) {
+                return says.to_owned();
+            }
+            if state["buffer"]["name"] == "*claude: proj*" || in_composer(&state) {
+                app.send_keys("C-c C-j");
+            }
         }
         assert!(
             Instant::now() < deadline,
-            "no {what}: buffer {}",
+            "no {what}: buffer {}, request {request}",
             state["buffer"]["name"]
         );
         thread::sleep(Duration::from_millis(200));
@@ -598,36 +600,6 @@ fn check_answers(flow: &Flow) {
         "{}",
         said[2]
     );
-}
-
-/// Waits until the selected card takes an answer: the app's quiet moment has passed since the
-/// last key, or point's coming to it.
-fn wait_for_answers(app: &mut App) {
-    app.wait_for("the card to take an answer", |state| {
-        state["card"]["takes_answer"] == true
-    });
-}
-
-/// Sends `key` once the card takes an answer, again while the card says to wait, as the person
-/// would. On X11, winit holds its report that oso turned the IME off until the next X event,
-/// which may be the one of the session's attention, asked for as the card comes to take
-/// answers: the report counts as typing, and restarts the quiet moment between the look and
-/// the key. A key refused does nothing, and every key empties the echo area first, so what it
-/// says is of this key.
-fn answer_after_quiet(app: &mut App, key: &str) {
-    for _ in 0..3 {
-        wait_for_answers(app);
-        app.send_keys(key);
-        // Or it was not on screen for long enough yet, however quiet the keys were (ADR 0182).
-        let waits = [
-            "Wait a moment, then answer the card",
-            "Not read yet: wait a moment, then answer",
-        ];
-        if !waits.iter().any(|said| app.state()["echo"] == *said) {
-            return;
-        }
-    }
-    panic!("the card took no {key}, sent three times as it took answers");
 }
 
 mod adopt;

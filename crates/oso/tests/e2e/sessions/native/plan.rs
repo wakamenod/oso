@@ -1,9 +1,9 @@
 //! A native session's plan, edited before it is approved, and approved with a mode after it
-//! (ADR 0165, part 3d), with the cards' fake asking about three `ExitPlanMode` calls. The first
+//! (ADR 0165, part 3d), with the plans' fake asking about three `ExitPlanMode` calls. The first
 //! is edited in `*plan: proj*`, where an approval at once only waits, and approved with auto by
 //! `C-c C-A`, after `n` and then `y` to its question, its edit going back in the call's input.
 //! The second's edit is approved by `C-c C-c`, which asks first too. The third's edit is given
-//! up with `C-c C-k`, back to its card, where `a` approves it as Claude wrote it with accept
+//! up with `C-c C-k`, back to its line, where `a` approves it as Claude wrote it with accept
 //! edits after it. Once the session stopped, its resume starts in accept edits, the mode the
 //! person chose last (part 3b).
 //!
@@ -17,10 +17,10 @@ use serde_json::{Value, json};
 use super::super::super::harness::App;
 use super::super::super::worktrees::keys;
 use super::cards::{CARDS_FAKE, ask};
-use super::request::until;
-use super::{Flow, MESSAGE, answer_after_quiet, card, card_saying, in_composer, sent, text};
+use super::request::{allow, answer, read_on, until};
+use super::{Flow, MESSAGE, in_composer, plan_asked, plan_saying, sent, text};
 
-/// The cards' fake, asking about three calls, the last two once the flow writes `ask2`.
+/// The plans' fake, asking about three calls, the last two once the flow writes `ask2`.
 fn fake() -> String {
     CARDS_FAKE.replace("wanted=2", "wanted=3")
 }
@@ -51,12 +51,20 @@ fn editing(app: &mut App, what: &str) -> String {
     text(&state)
 }
 
-/// Waits until all of the plan was read on its card, which it is only with oso's window in front (ADR
+/// Waits until all of the plan was read, which it is only with oso's window in front (ADR
 /// 0182, "Reading"), so that its edit's question says nothing of it.
 fn all_read(app: &mut App) {
     until(app, "the plan read", |state| {
-        let read = &state["card"]["read"];
-        read[0].is_u64() && read[0] == read[1]
+        let request = &state["request"];
+        request["plan"] == true && request["allows"] == true
+    });
+}
+
+/// Its line says `says`.
+fn line_says(app: &mut App, says: &str) {
+    until(app, "the line's keys", |state| {
+        let line = state["request"]["line"].as_str();
+        line.is_some_and(|line| line.contains(says))
     });
 }
 
@@ -164,11 +172,11 @@ fn a_plan_is_edited_before_it_is_approved_and_approved_with_a_mode() {
 
     // `e` shows Claude's plan, to edit, in place of the transcript; `C-c C-A` approves the edit
     // with auto, once `y` answered its question.
-    let first = card(&mut app, "the first plan's card");
-    assert!(first.contains("│ Write hello.txt."), "{first}");
-    assert!(first.contains(" e  edit"), "{first}");
+    let first = plan_asked(&mut app, "the first plan");
+    assert!(first.starts_with("  Write hello.txt."), "{first}");
+    line_says(&mut app, "e edit");
     all_read(&mut app);
-    answer_after_quiet(&mut app, "e");
+    answer(&mut app, "e");
     assert_eq!(
         editing(&mut app, "the plan's edit").trim_end(),
         "Write hello.txt."
@@ -190,10 +198,10 @@ fn a_plan_is_edited_before_it_is_approved_and_approved_with_a_mode() {
 
     // The second: its edit approved by `C-c C-c`, which asks too.
     flow.scratch.write("ask2", b"");
-    let second = card(&mut app, "the second plan's card");
-    assert!(second.contains("│ Run the tests."), "{second}");
+    let second = plan_asked(&mut app, "the second plan");
+    assert!(second.starts_with("  Run the tests."), "{second}");
     all_read(&mut app);
-    answer_after_quiet(&mut app, "e");
+    answer(&mut app, "e");
     editing(&mut app, "the second plan's edit");
     app.send_keys(&keys("Now "));
     let manual = "Approve proj's plan as you edited it (+1 −1 lines)? ";
@@ -204,17 +212,17 @@ fn a_plan_is_edited_before_it_is_approved_and_approved_with_a_mode() {
     asked(&mut app, "that question again", manual);
     yes_after_quiet(&mut app);
 
-    // The third: its edit given up, back to its card, which approves it with accept edits.
-    let third = card_saying(&mut app, "the third plan's card", "│ Tidy up.");
-    assert!(third.contains(" e  edit"), "{third}");
+    // The third: its edit given up, back to its line, which approves it with accept edits.
+    plan_saying(&mut app, "the third plan", "Tidy up.");
+    line_says(&mut app, "e edit");
     all_read(&mut app);
-    answer_after_quiet(&mut app, "e");
+    answer(&mut app, "e");
     editing(&mut app, "the third plan's edit");
     app.send_keys(&keys("x"));
     app.send_keys("C-c C-k");
-    let again = card(&mut app, "the third card again");
-    assert!(again.contains("│ Tidy up."), "{again}");
-    answer_after_quiet(&mut app, "a");
+    plan_saying(&mut app, "the third plan again", "Tidy up.");
+    all_read(&mut app);
+    answer(&mut app, "a");
 
     check_answers(&flow);
     app.wait_for("the third approved", in_composer);
@@ -263,70 +271,72 @@ fn the_next_process_starts_in_the_approved_mode(flow: &Flow, app: &mut App) {
     );
 }
 
-/// How many of the plan's lines were read.
+/// How many of the plan's rows were read.
 fn read(state: &Value) -> u64 {
-    state["card"]["read"][0].as_u64().unwrap_or(0)
+    state["request"]["read"].as_u64().unwrap_or(0)
 }
 
-/// The lines of a card of 120 steps: they, the empty one after the last, and the other field of its
-/// request, its file's path, which is read as the plan is.
-const LINES: u64 = 122;
+/// The rows of a plan of 120 steps, a blank one between each two, with oso's row under them and the other
+/// field of its request, its file's path, which is read as the plan is.
+const ROWS: u64 = 241;
 
-/// How many of the plan's lines there are down to the last one in view on its card, each `Step N.` from 0
-/// on, or its file's path: as many as were read, if none before it was turned past unread.
-fn down_to(state: &Value) -> Option<u64> {
-    let card = text(state);
-    if card.contains("planFilePath /plans/p.md") {
-        return Some(LINES);
-    }
-    let mut steps =
-        (card.lines().rev()).filter_map(|row| row.split_once("Step ")?.1.split_once('.'));
-    let last: u64 = steps.next()?.0.parse().ok()?;
-    Some(last + 1)
+/// The first rows of a plan were read, and its end was not.
+fn begun(app: &mut App) {
+    let state = until(app, "its first rows read", |state| {
+        state["request"]["plan"] == true && read(state) > 0
+    });
+    assert!(read(&state) < ROWS, "{state}");
+    assert_eq!(state["request"]["of"], ROWS, "{state}");
 }
 
-/// The composer's chord turns a plan's card to the first row not read and answers nothing, and the card's
-/// keys row says the chords while point is there.
-fn the_composers_chord_shows_what_is_left(app: &mut App) {
-    let state = until(app, "its first page read", |state| read(state) > 0);
-    assert!(read(&state) < LINES, "{state}");
-    answer_after_quiet(app, "C-c y");
+/// The last key approved nothing, and the plan's line says why.
+fn shows_what_is_left(app: &mut App, key: &str) {
     let state = app.state();
-    let echo = state["echo"].as_str().unwrap_or_default();
+    let refused = state["request"]["refused"].as_str().unwrap_or("none");
     assert!(
-        echo.starts_with("Not approved: here is what was not read"),
-        "{state}"
+        refused.starts_with("Here is what was not read"),
+        "{key}: {state}"
     );
-    let shown = state["card"]["in_composer"].as_str().unwrap_or_default();
-    assert!(
-        !shown.contains("│ Step 0.") && shown.contains("C-c y  read on"),
-        "{state}"
-    );
+    assert_eq!(state["request"]["plan"], true, "{key}: {state}");
+}
 
-    // Its keys row goes with point, though nothing else of it changes (ADR 0308).
-    let own = |said: &str| said.contains(" y  read on") && !said.contains("C-c");
+/// The composer's chord shows the first row not read and answers nothing, and the plan's line says the
+/// chords while point is there.
+fn the_composers_chord_shows_what_is_left(app: &mut App) {
+    begun(app);
+    line_says(app, "C-c d");
+    answer(app, "C-c y");
+    shows_what_is_left(app, "C-c y");
     app.send_keys("C-c C-j");
-    app.wait_for("its own keys", |state| {
-        state["buffer"]["name"] == "*card: proj*" && own(&text(state))
+    until(app, "the line's own keys", |state| {
+        let line = state["request"]["line"].as_str().unwrap_or_default();
+        super::request::on_line(state) && line.contains("e edit") && !line.contains("C-c")
     });
     app.send_keys("C-x o");
-    app.wait_for("the composer's chords", |state| {
-        let said = state["card"]["in_composer"].as_str().unwrap_or_default();
-        said.contains(" C-c y  read on") && !own(said)
-    });
+    line_says(app, "C-c d");
 }
 
-/// On the card neither `y` nor `a` approves a plan not all read.
-fn the_cards_keys_approve_nothing_unread(app: &mut App) {
-    card(app, "the card");
-    for key in ["y", "a"] {
-        answer_after_quiet(app, key);
-        let state = app.state();
-        let echo = state["echo"].as_str().unwrap_or_default();
-        assert!(
-            echo.starts_with("Not approved: here is what was not read"),
-            "{key}: {state}"
-        );
+/// On its line none of `y`, `a` and `A` approves a plan not all read.
+fn the_lines_keys_approve_nothing_unread(app: &mut App) {
+    plan_asked(app, "the plan");
+    for key in ["y", "a", "A"] {
+        answer(app, key);
+        shows_what_is_left(app, key);
+        assert_eq!(app.state()["prompts"], json!([]), "{key}");
+    }
+}
+
+/// `RET` shows the plan as written, and again as drawn, and what was read of it stays read.
+fn ret_keeps_what_was_read(app: &mut App) {
+    let before = until(app, "it read on", |state| read(state) > 0);
+    for (first, says) in [("  - **Step** 0.", "drawn"), ("  • Step 0.", "written")] {
+        app.send_keys("RET");
+        let state = until(app, "the plan the other way", |state| {
+            let text = state["request"]["text"].as_str().unwrap_or_default();
+            text.starts_with(first)
+        });
+        assert!(read(&state) >= read(&before), "{state}");
+        line_says(app, says);
     }
 }
 
@@ -336,7 +346,8 @@ fn the_cards_keys_approve_nothing_unread(app: &mut App) {
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_plan_is_read_to_its_end_before_it_is_approved() {
     let flow = Flow::with("native-plan-read", &fake(), &stream());
-    let long: String = (0..120).map(|n| format!("Step {n}.\n")).collect();
+    let long = (0..120).map(|n| format!("- **Step** {n}."));
+    let long = long.collect::<Vec<_>>().join("\n\n");
     let asks = [
         ask(2, "ExitPlanMode", "p1", &plan(&long)),
         ask(3, "ExitPlanMode", "p2", &plan(&long)),
@@ -353,44 +364,36 @@ fn a_plan_is_read_to_its_end_before_it_is_approved() {
     flow.scratch.write("ask", b"");
 
     the_composers_chord_shows_what_is_left(&mut app);
-    the_cards_keys_approve_nothing_unread(&mut app);
+    the_lines_keys_approve_nothing_unread(&mut app);
+    ret_keeps_what_was_read(&mut app);
     let says = "Approve proj's plan, ";
-    answer_after_quiet(&mut app, "C-u y");
+    answer(&mut app, "C-u y");
     asked(&mut app, "the question of an unread plan", says);
     let state = app.state();
     let asks = state["prompts"][0]["prompt"].as_str().unwrap_or_default();
     assert!(
-        asks.contains(" of its 122 lines not read on its card"),
+        asks.contains(&format!(" of its {ROWS} rows not read")),
         "{state}"
     );
     app.send_keys("n");
     app.wait_for("the question closed", |state| state["prompts"][0].is_null());
 
-    // Read to its end, page by page, `a` approves it. Each page is read before the next is turned to, the
-    // one the question was asked over too: one turned past sooner stays unread, as it should.
-    for _ in 0..20 {
-        let state = until(&mut app, "the page in view read", |state| {
-            down_to(state).is_some_and(|lines| read(state) == lines)
-        });
-        if read(&state) == LINES {
-            break;
-        }
-        app.send_keys("SPC");
-    }
-    assert_eq!(read(&app.state()), LINES);
-    answer_after_quiet(&mut app, "a");
+    // Read to its end, page by page, `a` approves it.
+    app.send_keys("M-<");
+    read_on(&mut app);
+    assert_eq!(read(&app.state()), ROWS);
+    answer(&mut app, "a");
     app.wait_for("the plan approved", in_composer);
 
     // The next is approved unread, once `y` answered that question.
     flow.scratch.write("ask2", b"");
-    card_saying(&mut app, "the second plan's card", "│ Step 0.");
-    until(&mut app, "its first page read", |state| read(state) > 0);
-    answer_after_quiet(&mut app, "C-u y");
+    plan_saying(&mut app, "the second plan", "Step 0.");
+    begun(&mut app);
+    answer(&mut app, "C-u y");
     asked(&mut app, "the question again", says);
     yes_after_quiet(&mut app);
-    card_saying(&mut app, "the third plan's card", "│ Tidy up.");
-    all_read(&mut app);
-    answer_after_quiet(&mut app, "y");
+    plan_saying(&mut app, "the third plan", "Tidy up.");
+    allow(&mut app);
     let said = answers(&flow);
     assert_eq!(said[0]["behavior"], "allow");
     assert_eq!(said[0]["updatedPermissions"][0]["mode"], "acceptEdits");

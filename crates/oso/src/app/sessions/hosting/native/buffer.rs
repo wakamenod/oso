@@ -205,7 +205,6 @@ impl App {
             room: self.transcripts_scale(),
             stream: None,
             state: NativeState::Starting,
-            card: None,
             line: None,
             questions: None,
             first: first.is_some(),

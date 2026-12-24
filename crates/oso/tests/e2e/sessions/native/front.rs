@@ -1,6 +1,6 @@
 //! What an agent may not do while a native session's request waits (ADR 0182, "Point" 8), with the
 //! cards' fake asking about two `ExitPlanMode` calls: its `open` and its commands, a look among
-//! them, are refused with the card, the composer, the transcript and the plan's edit in front, and
+//! them, are refused with its line, the composer, the transcript and the plan's edit in front, and
 //! run once the first is answered. While the second waits out of sight, highlighting, wrapping and
 //! the session shown stay as they are; in a window beside the selected one, the windows too.
 //!
@@ -16,7 +16,8 @@ use super::super::super::agent::{Agent, let_in};
 use super::super::super::harness::App;
 use super::super::super::worktrees::keys;
 use super::cards::{CARDS_FAKE, ask};
-use super::{Flow, answer_after_quiet, card, in_composer, plan, sent, text};
+use super::request::answer as press;
+use super::{Flow, in_composer, plan, plan_asked, sent, text};
 
 /// What `call` is answered once the channel says no more that the person is typing: for a second
 /// after a key, and on X11 after an input method's report too, which comes when it comes.
@@ -74,7 +75,7 @@ fn refused(app: &mut App, agent: &mut Agent, path: &Path, front: &str) {
 }
 
 /// With the request's transcript in a window beside the selected one, an agent moves in the
-/// selected one and shows files there, and changes no window. Point is in the card before and after.
+/// selected one and shows files there, and changes no window. Point is on the plan's line before and after.
 fn in_sight(app: &mut App, agent: &mut Agent, path: &Path) {
     // The transcript in the new window, the other window selected.
     app.send_keys("C-x o");
@@ -95,13 +96,13 @@ fn in_sight(app: &mut App, agent: &mut Agent, path: &Path) {
     }
     let state = app.state();
     assert_eq!(state["buffer"]["name"], "notes.md", "{state}");
-    // Round the transcript's window to its card.
+    // Round the transcript's window to the plan's line.
     app.send_keys("C-x 0");
     app.wait_for("the transcript", |state| {
         state["buffer"]["name"] == "*claude: proj*"
     });
     app.send_keys("C-x o");
-    card(app, "the second plan's card again");
+    plan_asked(app, "the second plan again");
 }
 
 #[test]
@@ -123,12 +124,12 @@ fn an_agent_shows_no_file_while_a_request_waits_in_front() {
     });
     let mut agent = let_in(&mut app);
 
-    // A file open already, and one that is not, with the card in front.
+    // A file open already, and one that is not, with the plan's line in front.
     flow.scratch.write("ask", b"");
-    card(&mut app, "the first plan's card");
-    refused(&mut app, &mut agent, &notes, "*card: proj*");
-    refused(&mut app, &mut agent, &other, "*card: proj*");
-    // The session's composer and transcript, under which the card is.
+    plan_asked(&mut app, "the first plan");
+    refused(&mut app, &mut agent, &notes, "*request: proj*");
+    refused(&mut app, &mut agent, &other, "*request: proj*");
+    // The session's composer and transcript, under which the line is.
     app.send_keys("C-x o");
     app.wait_for("the composer", in_composer);
     refused(&mut app, &mut agent, &notes, "*compose: proj*");
@@ -139,15 +140,15 @@ fn an_agent_shows_no_file_while_a_request_waits_in_front() {
     refused(&mut app, &mut agent, &notes, "*claude: proj*");
     // The plan's edit, in place of the transcript.
     app.send_keys("C-x o");
-    card(&mut app, "the card again");
-    answer_after_quiet(&mut app, "e");
+    plan_asked(&mut app, "the plan again");
+    press(&mut app, "e");
     app.wait_for("the plan's edit", |state| {
         state["buffer"]["name"] == "*plan: proj*"
     });
     refused(&mut app, &mut agent, &notes, "*plan: proj*");
     app.send_keys("C-c C-k");
-    card(&mut app, "the card once more");
-    answer_after_quiet(&mut app, "n");
+    plan_asked(&mut app, "the plan once more");
+    press(&mut app, "n");
     app.wait_for("the composer, the plan denied", in_composer);
 
     // Nothing waits: the file shows.
@@ -168,9 +169,9 @@ fn an_agent_shows_no_file_while_a_request_waits_in_front() {
     app.send_keys("C-x b");
     app.send_keys(&keys("*claude: proj*"));
     app.send_keys("RET");
-    card(&mut app, "the second plan's card");
+    plan_asked(&mut app, "the second plan");
     in_sight(&mut app, &mut agent, &notes);
-    answer_after_quiet(&mut app, "n");
+    press(&mut app, "n");
     flow.wait_for_file("answers");
     look(&mut agent, "global-font-lock-mode", Some(1)).expect("nothing waits");
     flow.scratch.write("go", b"0");

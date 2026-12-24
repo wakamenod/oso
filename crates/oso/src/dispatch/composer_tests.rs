@@ -5,7 +5,7 @@
 //! Must not depend on: `app` or winit; these drive the default dispatcher.
 
 use oso_core::buffer::{Buffer, Mode};
-use oso_core::editor::{Editor, NativeAction, SessionRequest};
+use oso_core::editor::{Approval, Editor, NativeAction, SessionRequest};
 
 use super::Dispatcher;
 use super::motion_tests::send;
@@ -159,8 +159,13 @@ fn a_requests_line_answers_its_call_pages_the_transcript_and_types_nothing() {
             NativeAction::ReadOn(3)
         ]
     );
+    // A plan's own keys, which its host lets do nothing to a call (ADR 0353).
+    send(&mut d, &mut editor, "a A e");
+    let [edits, auto] = [Approval::AcceptEdits, Approval::Auto].map(NativeAction::Approve);
+    let own = [edits, auto, NativeAction::EditPlan];
+    assert_eq!(actions(&mut editor), own);
     // Nothing is typed, an option's number or a letter.
-    send(&mut d, &mut editor, "a A o e 3 j");
+    send(&mut d, &mut editor, "o 3 j");
     assert_eq!(actions(&mut editor), []);
     assert_eq!(text(&editor), "");
 }

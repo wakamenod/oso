@@ -483,8 +483,7 @@ fn next(face: Face) -> (Option<Face>, bool) {
         Face::Removed => (Face::Error, false),
         Face::Error => (Face::Waiting, false),
         Face::Waiting => (Face::Working, false),
-        Face::Working => (Face::CardTitle, false),
-        Face::CardTitle => (Face::CardKey, false),
+        Face::Working => (Face::CardKey, false),
         Face::CardKey => (Face::RequestTitle, false),
         Face::RequestTitle => (Face::RequestKey, false),
         Face::RequestKey => (Face::RequestBody, false),
@@ -497,7 +496,7 @@ fn next(face: Face) -> (Option<Face>, bool) {
         Face::Icon(Icon::Web) => (Face::Icon(Icon::Task), false),
         Face::Icon(Icon::Task) => (Face::Icon(Icon::Other), false),
         Face::Icon(Icon::Other) => (Face::Target, false),
-        // Of a card and a strip, which no reply is in: Claude's own words there.
+        // Of a request's line and a strip, which no reply is in: Claude's own words there.
         Face::Target => (Face::Reply(Style::Heading), true),
         Face::Reply(Style::Heading) => (Face::Reply(Style::Strong), true),
         Face::Reply(Style::Strong) => (Face::Reply(Style::PlainEmphasis), true),
@@ -514,7 +513,7 @@ fn next(face: Face) -> (Option<Face>, bool) {
 }
 
 /// No class a reply's text can have, its Markdown's or a fence's language's, is one of a row's,
-/// a card's or a chip's, so none of it is drawn as oso's words are, nor has a band or a chip.
+/// a request's line's or a chip's, so none of it is drawn as oso's words are, nor has a band or a chip.
 #[test]
 fn no_text_of_a_reply_has_a_class_of_a_row_s_own() {
     let mut face = Some(Face::Prompt);
@@ -525,7 +524,7 @@ fn no_text_of_a_reply_has_a_class_of_a_row_s_own() {
         face = after;
         seen += 1;
     }
-    assert_eq!(seen, 39);
+    assert_eq!(seen, 38);
 }
 
 /// What is drawn in bold, in italic or over a line is a reply's, or what Claude thought: nothing

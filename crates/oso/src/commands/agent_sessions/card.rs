@@ -24,11 +24,11 @@ pub const PLAN_CONFIRMED: &str = "native-plan-confirmed";
 /// The command whose prompt reads a denial's note.
 pub const CARD_NOTE: &str = "native-card-note-text";
 
-/// The commands of a native session's card.
+/// The commands of a native session's plan.
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "native-card-allow",
-        doc: "Approve the plan a native session's card shows, if all of it was read.\n\nElse show what was not. With a prefix argument, approve it unread, after `y` to a question that says what was not read.",
+        doc: "Approve the plan a native session's request shows, if all of it was read.\n\nElse show what was not. With a prefix argument, approve it unread, after `y` to a question that says what was not read.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: allow,
@@ -36,7 +36,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-card-deny",
-        doc: "Keep planning: decline the plan a native session's card shows.",
+        doc: "Keep planning: decline the plan a native session's request shows.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: deny,
@@ -52,7 +52,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-card-whole",
-        doc: "Show the whole plan in a native session's card, or go back to the card.",
+        doc: "Show the plan a native session's request shows as Claude wrote it, or again as a reply is drawn.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: whole,
@@ -60,7 +60,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-card-page-down",
-        doc: "Show the next page of a native session's plan card; with a prefix argument, as many pages on.",
+        doc: "Show the next page of a native session's plan; with a prefix argument, as many pages on.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: page_down,
@@ -68,7 +68,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-card-page-up",
-        doc: "Show the page before of a native session's plan card; with a prefix argument, as many pages back.",
+        doc: "Show the page before of a native session's plan; with a prefix argument, as many pages back.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: page_up,
@@ -76,7 +76,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-card-leave",
-        doc: "Leave a native session's card for its transcript: it waits on.",
+        doc: "Leave a native session's request for its transcript: it waits on.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: leave,
@@ -84,7 +84,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-card-approve-accept-edits",
-        doc: "Approve the plan a native session's card shows, or as edited in *plan: NAME*, and let the session's edits run unasked after it (accept edits): `a` on the card, `C-c C-a` in the edit, after `y` to a question if it differs from Claude's plan.",
+        doc: "Approve the plan a native session's request shows, or as edited in *plan: NAME*, and let the session's edits run unasked after it (accept edits): `a` on its line, `C-c C-a` in the edit, after `y` to a question if it differs from Claude's plan.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: approve_accept_edits,
@@ -92,7 +92,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-card-approve-auto",
-        doc: "Approve the plan a native session's card shows, or as edited in *plan: NAME*, and leave the session in auto mode after it, whose classifier lets what it judges safe run unasked, after `y` to a question: `A` on the card, `C-c C-A` in the edit.",
+        doc: "Approve the plan a native session's request shows, or as edited in *plan: NAME*, and leave the session in auto mode after it, whose classifier lets what it judges safe run unasked, after `y` to a question: `A` on its line, `C-c C-A` in the edit.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: approve_auto,
@@ -100,7 +100,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-card-edit-plan",
-        doc: "Edit the plan a native session's card shows, in *plan: NAME*, in place of the session's transcript: C-c C-c there approves the edit, C-c C-k gives it up.",
+        doc: "Edit the plan a native session's request shows, in *plan: NAME*, in place of the session's transcript: C-c C-c there approves the edit, C-c C-k gives it up.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: edit_plan,
@@ -116,7 +116,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-plan-cancel",
-        doc: "Give up the edit of a native session's plan in *plan: NAME*, and go back to its card, which still waits.",
+        doc: "Give up the edit of a native session's plan in *plan: NAME*, and go back to its line: the plan still waits.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: plan_cancel,
@@ -124,7 +124,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: PLAN_CONFIRMED,
-        doc: "Answer as a native session's card, *plan: NAME* or request's line asked about, after `y` to its question: approve the plan, or allow the call unread.",
+        doc: "Answer as a native session's request's line or *plan: NAME* asked about, after `y` to its question: approve the plan, or allow the call unread.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: confirmed,

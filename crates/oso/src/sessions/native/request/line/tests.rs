@@ -510,3 +510,38 @@ fn a_refusal_shows_where_it_has_the_room() {
     }
     assert!(said > 0 && not > 0);
 }
+
+/// A plan's line has its own keys, those of a mode and its edit among them once it was read, and never a
+/// call's words (ADR 0353).
+#[test]
+fn a_plans_line_says_what_its_keys_do() {
+    let plan = |read: usize, shown: usize| {
+        let (_, reading) = set_up("Bash", 9, read, shown);
+        (Block::plan(9, Some(Other::Written)), reading)
+    };
+    let all = plan(9, 9);
+    let line = text(&all, HERE, 140);
+    for says in [
+        "a plan",
+        " y ",
+        "approve",
+        "a ",
+        "A ",
+        "e edit",
+        "n keep planning",
+        "all read",
+    ] {
+        assert!(line.contains(says), "{says}: {line}");
+    }
+    let some = plan(3, 3);
+    for says in [HERE, COMPOSER] {
+        for width in 20..160 {
+            for set in [&all, &some] {
+                let line = text(set, says, width);
+                assert!(!line.contains("allow") && !line.contains("deny"), "{line}");
+            }
+        }
+    }
+    assert!(text(&some, HERE, 140).contains("read on"));
+    assert!(text(&all, COMPOSER, 140).contains("C-c y"));
+}

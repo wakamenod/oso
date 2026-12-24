@@ -17,7 +17,7 @@
 //!   its own, then one note, "Carried over oso-restart.", then its stream from where the
 //!   instance before stopped reading. Its control layer, mode, model, effort, turn, Remote
 //!   Control, to-do strip and sent texts are as the state says, read again from the CLI's own
-//!   lines where it carries them (PR 4's Q1 (a)); each open card is made again from the CLI's
+//!   lines where it carries them (PR 4's Q1 (a)); each open request is made again from the CLI's
 //!   own line, by the reader a live one goes through, and answered to the same process.
 //! - **Repeats.** What its stream says that the transcript drew already is dropped, until the
 //!   first thing it did not draw (question 2 (a) of step 5a).
@@ -445,7 +445,7 @@ impl App {
                 if let Some(native) = self.hosting.natives.map.get_mut(&key) {
                     native.stream = Some(stream);
                 }
-                // Each card that was open shows again, made as a live one is (ADR 0195).
+                // Each request that was open shows again, made as a live one is (ADR 0195).
                 let asked = (under_way.asks.iter())
                     .filter_map(|line| stream::asked(DRIVER, line.as_bytes(), pid?));
                 for requested in asked.collect::<Vec<_>>() {

@@ -289,7 +289,7 @@ const BRIEF_REFUSED: &str = concat!(
 
 /// Why the agent may not change a window docked under a session's transcript (ADR 0170).
 /// Why an agent's command of `reach` does not run in the selected window, if it is docked: a
-/// docked window's text is a session's, the person's to write (ADR 0170); a card or a request's line is
+/// docked window's text is a session's, the person's to write (ADR 0170); a request's line is
 /// theirs to read too, as no view of it may hide what it asks (ADR 0165, step 2e-2). So is a
 /// plan being edited, though not docked: a region or cursors an agent left would steer the
 /// person's typing into what `C-c C-c` approves (part 3d).
@@ -322,7 +322,7 @@ const NAMES_REFUSED: &str =
 const PLAN_REFUSED: &str =
     "a native session's plan is being edited: it is the person's to write and approve";
 
-/// What an agent is told while a native session's card or request's line is selected.
+/// What an agent is told while a native session's request's line is selected.
 const CARD_REFUSED: &str =
     "a native session's request is selected: it is the person's to read and answer";
 

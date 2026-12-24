@@ -1,4 +1,4 @@
-//! A native session's call or questions that wait for the person, in the app (ADR 0182): its block,
+//! A native session's call, questions or plan that wait for the person, in the app (ADR 0182): its block,
 //! the last text of its session's transcript, and its line, `*request: NAME*`, docked under it, right
 //! above the composer's float while that shows (ADR 0353); a call's questions' float is `float`'s, and its keys `picking`'s (ADR 0310).
 //! Their texts are `sessions::native::request`'s; this puts them in, draws them again and takes them
@@ -8,7 +8,8 @@
 //! its parts carry out.
 //!
 //! - The block's text under its title is put in once, and does not change until it goes; the title
-//!   alone is drawn again, as the window's width or the count changes.
+//!   alone is drawn again, as the window's width or the count changes. But a plan's, which `plan` draws
+//!   anew for another width or as the person asks (ADR 0353).
 //! - The line is written again as what its keys do, or what was read, changes.
 //! - When point goes to the line is `point`'s and `next`'s, and the head of a block taller than its
 //!   window `head`'s. The blank room above it in a short conversation is `above`'s.
@@ -24,6 +25,7 @@ mod head;
 pub(super) mod keys;
 mod next;
 mod picking;
+mod plan;
 mod point;
 mod read;
 mod refused;
@@ -37,9 +39,11 @@ use oso_core::window::DockSlot;
 
 use crate::app::App;
 use crate::app::sessions::hosting::native::{Native, NativeSessions, put_tail};
+use crate::sessions::native::asks::Ask;
 use crate::sessions::native::render::Rendered;
 use crate::sessions::native::request::Block;
 use crate::sessions::native::request::line::{Line, Says, line};
+use crate::sessions::native::rows::UNSHOWN_WIDTH;
 use crate::sessions::native::tail::{Part, Run};
 use crate::sessions::worker::SessionKey;
 
@@ -63,8 +67,10 @@ pub(super) struct Requests {
 #[derive(Debug)]
 struct Waiting {
     key: SessionKey,
-    /// When its block came.
+    /// When its block came, or, of a plan, when it was last drawn anew or for another width.
     came: Instant,
+    /// The width a plan is drawn for.
+    width: usize,
     drawn: Drawn,
     /// The windows looked at for its block's head.
     heads: head::Heads,
@@ -80,6 +86,7 @@ impl Waiting {
         Self {
             key,
             came: Instant::now(),
+            width: title.1,
             drawn: Drawn {
                 title,
                 line: None,
@@ -157,33 +164,38 @@ fn put_title(
 }
 
 /// Puts `block` in `native`'s tail, its title as its `place` among the session's requests and `width`
-/// cells wide, and its body under it, in place of what was there.
+/// cells wide, and `body` under it, in place of what was there.
 fn put_block(
     editor: &mut Editor,
     native: &mut Native,
-    block: &Block,
+    (block, body): (&Block, &Rendered),
     title: ((usize, usize), usize),
 ) {
     // The rows in view wrap within a budget of their own (ADR 0103).
     editor.refill_wraps();
     put_title(editor, native, block, title);
-    let body = block.body();
     put_tail(editor, native, Part::Body, body.text.clone(), runs(body));
 }
 
 impl App {
-    /// Session `key`'s call, just found, shows: its block and its line.
+    /// Session `key`'s request, just found, shows: its block and its line.
     pub(super) fn show_request(&mut self, key: SessionKey) {
         let place = (1, self.hosting.natives.permissions.asks.count(key));
         let NativeSessions {
             map, permissions, ..
         } = &mut self.hosting.natives;
-        let shown = permissions.asks.shown(key).and_then(|ask| ask.request());
-        let (Some(native), Some(request)) = (map.get_mut(&key), shown) else {
+        let Some(native) = map.get_mut(&key) else {
             return;
         };
         let title = (place, native.rows.width());
-        put_block(&mut self.editor, native, &request.block, title);
+        // A plan is drawn for the width it shows at, before anything of it is read.
+        if let Some(plan) = permissions.asks.shown_mut(key).and_then(Ask::plan_mut) {
+            plan.draw(title.1, self.editor.font_lock());
+        }
+        let Some(shown) = permissions.asks.shown(key).and_then(Ask::in_block) else {
+            return;
+        };
+        put_block(&mut self.editor, native, (shown.block, shown.body), title);
         let question = (permissions.asks.shown(key)).is_some_and(|ask| ask.asking().is_some());
         permissions
             .requests
@@ -225,9 +237,6 @@ impl App {
         let requests = &mut self.hosting.natives.permissions.requests;
         // A frame just drawn was looked at as it was.
         let drawn_now = std::mem::take(&mut requests.drawn_now);
-        if !drawn_now {
-            self.look_at_cards(Instant::now());
-        }
         let requests = &self.hosting.natives.permissions.requests;
         if requests.waiting.is_empty() {
             return;
@@ -238,15 +247,16 @@ impl App {
                 break;
             };
             let (key, before) = (waiting.key, waiting.drawn.title);
+            self.lay_plan(key);
             let place = (1, self.hosting.natives.permissions.asks.count(key));
             let NativeSessions {
                 map, permissions, ..
             } = &mut self.hosting.natives;
-            let shown = permissions.asks.shown(key).and_then(|ask| ask.request());
-            if let (Some(native), Some(request)) = (map.get_mut(&key), shown) {
+            let shown = permissions.asks.shown(key).and_then(Ask::in_block);
+            if let (Some(native), Some(shown)) = (map.get_mut(&key), shown) {
                 let title = (place, native.rows.width());
                 if title != before {
-                    put_title(&mut self.editor, native, &request.block, title);
+                    put_title(&mut self.editor, native, shown.block, title);
                     if let Some(waiting) = permissions.requests.waiting(key) {
                         waiting.drawn.title = title;
                     }
@@ -272,7 +282,7 @@ impl App {
         let says = self.line_says(key, buffer);
         let width = self.line_width(key);
         let permissions = &mut self.hosting.natives.permissions;
-        let Some(request) = permissions.asks.shown(key).and_then(|ask| ask.request()) else {
+        let Some(shown) = permissions.asks.shown(key).and_then(Ask::in_block) else {
             return;
         };
         let Some(drawn) = permissions
@@ -285,11 +295,11 @@ impl App {
         let before = drawn.line.as_ref();
         // Out of sight it keeps the width it had.
         let width = width.or(before.map(|(_, width, _)| *width));
-        let width = width.unwrap_or(super::card::UNSHOWN_WIDTH);
+        let width = width.unwrap_or(UNSHOWN_WIDTH);
         if !drawn.stale && before.is_some_and(|before| (before.0, before.1) == (says, width)) {
             return;
         }
-        let line = line(&request.block, &request.reading, says, width);
+        let line = line(shown.block, shown.reading, says, width);
         drawn.stale = false;
         let same = before.is_some_and(|(_, _, before)| *before == line);
         let lit = (self.editor.buffer(buffer)).is_some_and(|b| b.highlights().is_some());
@@ -325,7 +335,14 @@ impl App {
     /// Session `key`'s request was answered, by the person or not (`by_person`), or went: its block
     /// and its line go, unless the session's next request is to show in their place, with point at
     /// that one where it was at this one, if the person answered this one, else in the composer.
+    /// An edit of a plan the person never changed goes with it.
     pub(super) fn close_request(&mut self, key: SessionKey, by_person: bool) {
+        self.close_block(key, by_person);
+        self.plan_gone(key);
+    }
+
+    /// [`App::close_request`], but for a plan's edit.
+    fn close_block(&mut self, key: SessionKey, by_person: bool) {
         // Point in its questions' float goes back to the window beneath it as the float closes, and
         // so does point in the person's own answer's prompt over it, once that prompt closes.
         let in_answer = (self.hosting.natives.map.get(&key))
@@ -336,9 +353,7 @@ impl App {
         let on_line =
             (self.hosting.natives.map.get(&key)).is_some_and(|n| n.line == Some(selected));
         self.forget_request(key);
-        let next = (self.hosting.natives.permissions.asks.unshown())
-            .find(|ask| ask.key == key)
-            .is_some_and(|ask| ask.request().is_some());
+        let next = (self.hosting.natives.permissions.asks.unshown()).any(|ask| ask.key == key);
         // Its block and its line take their place as it shows, which the caller does next, and point
         // that was at this one is at that one.
         if next {
@@ -373,7 +388,7 @@ impl App {
         self.request_redraw();
     }
 
-    /// Session `key`'s call of `tool` went otherwise than by an answer of the person's.
+    /// Session `key`'s request, `tool`'s, went otherwise than by an answer of the person's.
     pub(super) fn request_gone(&mut self, key: SessionKey, tool: &str) {
         let name = (self.hosting.table.get(key)).map_or_else(String::new, |s| s.name.clone());
         self.editor

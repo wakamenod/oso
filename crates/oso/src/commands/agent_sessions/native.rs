@@ -150,7 +150,7 @@ pub const COMMANDS: &[Command] = &[
 ];
 
 /// Asks the host to `action` at point's line of the native session's buffer in front, or of
-/// its composer (step 2), its card (step 2e-2), its request's line (ADR 0182), its questions' float
+/// its composer (step 2), its request's line (ADR 0182), its questions' float
 /// (ADR 0310) or its plan's edit (part 3d), which the host carries out for their session.
 pub(super) fn at_point(ctx: &mut Ctx<'_>, action: NativeAction) -> Result<(), CommandError> {
     super::super::not_in_prompt(ctx)?;

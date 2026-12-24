@@ -33,6 +33,7 @@ fn tool(name: &str, input: &serde_json::Value) -> Tool {
         progress: None,
         folded: true,
         apart: false,
+        plan: None,
         approved: None,
         allowed: None,
         waiting: false,
@@ -102,7 +103,7 @@ fn made(tool: &str, input: serde_json::Value) -> Made {
 }
 
 /// Questions are read and made a block of on the stream's reader thread, or denied unasked over a
-/// bound, whole or not at all: none is cut; a call has its block, and a plan its card.
+/// bound, whole or not at all: none is cut; a call and a plan have their blocks.
 #[test]
 fn questions_are_made_off_the_ui_thread_or_denied_unasked_over_a_bound() {
     let question = |n: usize| json!({"question": format!("Q{n}?"), "options": [{"label": "A"}]});
@@ -136,6 +137,10 @@ fn questions_are_made_off_the_ui_thread_or_denied_unasked_over_a_bound() {
     ));
     assert!(matches!(
         made("ExitPlanMode", json!({"plan": "Do it."})),
+        Made::Plan(_)
+    ));
+    assert!(matches!(
+        made("ExitPlanMode", json!({"plan": 7})),
         Made::Nothing
     ));
     // The CLI is told why, in oso's words.

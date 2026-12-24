@@ -231,10 +231,7 @@ impl App {
             self.editor.kill_buffer(draft);
         }
         // An internal buffer no kill takes away.
-        for id in [native.card, native.line, native.questions]
-            .into_iter()
-            .flatten()
-        {
+        for id in [native.line, native.questions].into_iter().flatten() {
             self.editor.remove_internal_buffer(id);
         }
         if let Some(strip) = native.todo.buffer {

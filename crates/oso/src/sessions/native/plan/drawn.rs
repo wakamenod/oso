@@ -43,6 +43,8 @@ pub(super) struct Drawn {
     pub(super) stretches: Vec<Stretch>,
     /// The bytes of the plan and its other fields.
     len: usize,
+    /// A table is among its lines, whose box goes by the width.
+    tables: bool,
 }
 
 impl Drawn {
@@ -52,7 +54,10 @@ impl Drawn {
         let mut drawn = Self::default();
         if !look.written && !plan.contains('\r') {
             let width = table_width(0, look.width);
-            walk_every(plan, width, |pieces, of| drawn.line(plan, pieces, &of));
+            walk_every(plan, width, |pieces, of| {
+                drawn.tables |= of.table.is_some();
+                drawn.line(plan, pieces, &of);
+            });
         }
         // One of marks alone may draw nothing of itself.
         if drawn.stretches.is_empty() {
@@ -73,6 +78,46 @@ impl Drawn {
             drawn.len = from + others.text.len();
         }
         drawn.end()
+    }
+
+    /// Whether it is another drawn for `width` than for `before`, in the same look.
+    pub(super) fn differs(&self, before: usize, width: usize) -> bool {
+        self.tables && table_width(0, before) != table_width(0, width)
+    }
+
+    /// The byte of the plan that byte `at` of the text drawn shows, or the next one shown.
+    pub(super) fn byte_at(&self, at: usize) -> usize {
+        let next = self.stretches.partition_point(|s| s.drawn.end <= at);
+        match self.stretches.get(next) {
+            Some(s) if s.same => s.plan.start + at.saturating_sub(s.drawn.start),
+            Some(s) => s.plan.start,
+            None => self.len,
+        }
+    }
+
+    /// Where the line of the text drawn starts that shows byte `byte` of the plan.
+    pub(super) fn line_of(&self, byte: usize) -> usize {
+        let next = self.stretches.partition_point(|s| s.plan.end <= byte);
+        let at = match self.stretches.get(next) {
+            Some(s) if s.same => s.drawn.start + byte.saturating_sub(s.plan.start),
+            Some(s) => s.drawn.start,
+            None => self.out.text.len(),
+        };
+        self.out.text.as_bytes()[..at]
+            .iter()
+            .rposition(|b| *b == b'\n')
+            .map_or(0, |broken| broken + 1)
+    }
+
+    /// Where the row starts that byte `at` of the text drawn is in, if only oso's own is before it there;
+    /// else `at`.
+    pub(super) fn row_or(&self, at: usize) -> usize {
+        let start = (self.out.text.as_bytes()[..at].iter())
+            .rposition(|b| *b == b'\n')
+            .map_or(0, |broken| broken + 1);
+        let next = self.stretches.partition_point(|s| s.drawn.end <= start);
+        let shown = (self.stretches.get(next)).is_some_and(|s| s.drawn.start < at);
+        if shown { at } else { start }
     }
 
     /// The plan as it is written.

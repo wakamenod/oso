@@ -61,6 +61,8 @@ pub enum Count {
     Changed { added: usize, removed: usize },
     /// The lines of a file written whole.
     Written(usize),
+    /// The lines of a plan.
+    Plan(usize),
 }
 
 /// `1 line`, `2 lines`.
@@ -121,10 +123,10 @@ pub(super) fn task(task: &str) -> Option<Rendered> {
 }
 
 /// `parts`, a plan's other fields, as text, each as a call's block has it, and what is left out.
-pub fn others(parts: &[Part]) -> (String, Hidden) {
+pub fn others(parts: &[Part]) -> (Rendered, Hidden) {
     // None is a change, which alone takes time.
     let (body, _, hidden) = body(None, parts, Instant::now());
-    (body.text, hidden)
+    (body, hidden)
 }
 
 /// The tool's `name`, where its block says it, and `parts` as text and faces, what their changes

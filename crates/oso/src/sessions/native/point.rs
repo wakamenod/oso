@@ -177,6 +177,7 @@ mod tests {
             input: ToolInput::default(),
             streamed: 0,
             state: ToolState::Done,
+            plan: None,
             approved: None,
             allowed: None,
             answered: None,

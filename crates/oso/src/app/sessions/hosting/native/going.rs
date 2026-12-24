@@ -259,7 +259,7 @@ impl App {
         resume.mode = native.mode.in_force_mode();
         let pid = native.stream.as_ref()?.pid()?;
         let started = oso_platform::process::start_time(pid).ok().flatten()?;
-        // A turn under way, or a card that waits for the person.
+        // A turn under way, or a request that waits for the person.
         let running = native.composing.busy
             || (self.editor.buffer(native.buffer)).is_some_and(|b| b.is_busy());
         let ran = (native.composing.turn_since).filter(|_| running);

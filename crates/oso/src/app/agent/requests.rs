@@ -2,7 +2,7 @@
 //! (ADR 0182, "Point" 8): with one in front of them, or in sight with the side window selected, its
 //! `open` shows no file and none of its commands runs, a look among them; with one in sight, nothing
 //! it does changes the window it is in; and with one anywhere, highlighting, wrapping and the session shown
-//! stay as they are. The dispatcher refuses its commands in a selected card or plan too.
+//! stay as they are. The dispatcher refuses its commands in a selected request's line or plan too.
 //!
 //! Must not depend on: how a request is shown or answered; the sessions say where one waits.
 

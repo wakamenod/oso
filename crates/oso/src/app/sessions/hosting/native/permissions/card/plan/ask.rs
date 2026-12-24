@@ -1,8 +1,8 @@
 //! The y-or-n question before a plan's approval (ADR 0165, part 3d): before one with auto, `A`
-//! on the card or `C-c C-A` in the edit, as `A` is the first letter of many a sentence typed
-//! where point came to the card, and before one of an edit that differs from Claude's plan, with
-//! whatever mode after it, which says how many lines differ; and before one of a plan not all read on
-//! its card (ADR 0182, "Reading"), which says how many lines were not. One question says all of it.
+//! on the plan's line or `C-c C-A` in the edit, as `A` is the first letter of many a sentence typed
+//! where point came to the line, and before one of an edit that differs from Claude's plan, with
+//! whatever mode after it, which says how many lines differ; and before one of a plan not all read
+//! (ADR 0182, "Reading"), which says how many of its rows were not. One question says all of it.
 //!
 //! Must not depend on: key presses; `plan` asks it before it approves, and it has `plan` approve
 //! on its `y`.
@@ -11,7 +11,7 @@
 //!   `y` approves only that call so, if it still waits and the edit, if any, is as it was asked
 //!   about and still passes; the question closed otherwise is dropped.
 //! - The `y` counts only after [`QUIET`](super::QUIET) since the question opened, or oso's
-//!   window came in front again, and since the key before it, as the card's own keys do: a question takes every key but `y` and `n`
+//!   window came in front again, and since the key before it, as the line's own keys do: a question takes every key but `y` and `n`
 //!   without closing, so a sentence typed on ("Are you…") would otherwise answer it.
 
 use std::convert::Infallible;
@@ -53,10 +53,35 @@ pub(in super::super) struct EditToApprove {
     pub(super) revision: u64,
 }
 
+#[cfg(test)]
+impl Plans {
+    /// A question was asked `at` before session `key`'s plan, its call `of`, is approved.
+    pub(in super::super::super) fn asked_before(
+        &mut self,
+        prompt: PromptId,
+        (key, of): (SessionKey, &str),
+        at: Instant,
+    ) {
+        self.asked = Some(Asked {
+            prompt,
+            at,
+            key,
+            of: of.to_owned(),
+            approval: Approval::Manual,
+            revision: None,
+        });
+    }
+
+    /// Whether that question's `y` counts at `now`.
+    pub(in super::super::super) fn question_answers(&self, now: Instant) -> bool {
+        (self.asked.as_ref()).is_some_and(|asked| answered_in_time(asked.at, None, now))
+    }
+}
+
 impl Plans {
     /// What the question asks about is new to the person, as they come back to oso's window: its
     /// wait starts again at `now`.
-    pub(in super::super) fn wait_again(&mut self, now: Instant) {
+    pub(in super::super::super) fn wait_again(&mut self, now: Instant) {
         if let Some(asked) = &mut self.asked {
             asked.at = asked.at.max(now);
         }
@@ -134,9 +159,9 @@ fn question(
     approval: Approval,
 ) -> String {
     let mut not_read: Vec<String> = Vec::new();
-    if let Some(Unread { lines, of, cut }) = unread {
-        if lines > 0 {
-            not_read.push(format!("{lines} of its {of} lines not read on its card"));
+    if let Some(Unread { rows, of, cut }) = unread {
+        if rows > 0 {
+            not_read.push(format!("{rows} of its {of} rows not read"));
         }
         if cut {
             not_read.push("longer than oso keeps and shows".to_owned());
@@ -202,7 +227,7 @@ impl App {
     }
 
     /// `y` to the question asked last before an approval: the plan it asked about approved as
-    /// it asked, if its call still waits on its card, from the edit it was asked in, which is
+    /// it asked, if its call still waits, from the edit it was asked in, which is
     /// checked again.
     pub(in crate::app::sessions::hosting::native) fn plan_confirmed(&mut self) {
         // Or the one before a call not all read runs (ADR 0182).
@@ -233,7 +258,7 @@ impl App {
         }
         match asked.revision {
             Some(_) => self.approve_edit(key, asked.approval, true),
-            None => self.approve_card_plan(key, asked.approval, None),
+            None => self.approve_waiting_plan(key, asked.approval, None),
         }
     }
 
@@ -327,7 +352,7 @@ mod tests {
         says(asked.refuses(Some("p1"), Some(("p1", 4))), "changed");
         says(asked.refuses(Some("p1"), Some(("p2", 3))), "in front");
         says(asked.refuses(Some("p1"), None), "in front");
-        // Asked from the card, of Claude's plan.
+        // Asked from the plan's line, of Claude's plan.
         asked.revision = None;
         assert_eq!(asked.refuses(Some("p1"), None), None);
         says(asked.refuses(Some("p2"), None), "no longer waits");
@@ -359,14 +384,14 @@ mod tests {
 
     #[test]
     fn the_question_says_what_was_not_read_before_the_rest() {
-        let unread = |lines, cut| Some(Unread { lines, of: 41, cut });
+        let unread = |rows, cut| Some(Unread { rows, of: 41, cut });
         assert_eq!(
             question("proj", unread(23, false), None, Approval::Manual),
-            "Approve proj's plan, 23 of its 41 lines not read on its card? (y or n)"
+            "Approve proj's plan, 23 of its 41 rows not read? (y or n)"
         );
         assert_eq!(
             question("proj", unread(1, true), None, Approval::Manual),
-            "Approve proj's plan, 1 of its 41 lines not read on its card and longer than oso keeps \
+            "Approve proj's plan, 1 of its 41 rows not read and longer than oso keeps \
              and shows? (y or n)"
         );
         assert_eq!(
@@ -380,7 +405,7 @@ mod tests {
                 Some((2, 1)),
                 Approval::AcceptEdits
             ),
-            "Approve proj's plan, 2 of its 41 lines not read on its card, as you edited it (+2 −1 \
+            "Approve proj's plan, 2 of its 41 rows not read, as you edited it (+2 −1 \
              lines) and leave it in accept edits? (y or n)"
         );
     }

@@ -1,10 +1,10 @@
-//! A native session's plan card (ADR 0165, step 2e-2), with a fake `claude -p` that asks on its own
+//! A native session's plan that waits (ADR 0353), with a fake `claude -p` that asks on its own
 //! stream (ADR 0195) about an `AskUserQuestion` and an `ExitPlanMode` its stream shows: the
 //! questions, in the conversation (ADR 0182), are declined from their answer input, and the plan,
-//! which waited behind them on its card, is denied with a note, from the composer (ADR 0308). The
+//! which waited behind them, is denied with a note, from the composer (ADR 0308). The
 //! questions' own flow is `questions`. And two plans are answered from the composer, over a draft.
 //!
-//! Must not depend on: the app's internals; the card's rules have their own tests.
+//! Must not depend on: the app's internals; what a plan's block and its line say have their own tests.
 
 use std::fs;
 use std::thread;
@@ -14,10 +14,8 @@ use serde_json::{Value, json};
 
 use super::super::super::harness::App;
 use super::super::super::worktrees::keys;
-use super::request::until;
-use super::{
-    Flow, MESSAGE, answer_after_quiet, card_saying, in_composer, sent, text, wait_for_answers,
-};
+use super::request::{answer, until};
+use super::{Flow, MESSAGE, in_composer, plan_saying, sent, text};
 
 /// The fake: as the asking fake, but asks about the requests `asks.jsonl` holds, the first once
 /// the flow writes `ask` and the rest once it writes `ask2`, and writes oso's first `wanted=2`
@@ -93,6 +91,10 @@ pub(super) fn ask(n: u64, name: &str, id: &str, input: &Value) -> String {
     super::can_use_tool(n, name, id, input)
 }
 
+fn takes_answer(state: &Value) -> bool {
+    state["request"]["takes_answer"] == true
+}
+
 /// The composer's chords answer nothing of the questions that wait, and say where they are answered, in
 /// words with `says` (ADR 0308).
 fn chords_answer_nothing(app: &mut App, says: &str) {
@@ -105,41 +107,37 @@ fn chords_answer_nothing(app: &mut App, says: &str) {
         assert!(echo.contains(says), "{chord}: {state}");
         assert_eq!(text(&state), text(&before), "{chord}");
         assert_eq!(state["prompts"], json!([]), "{chord}");
-        for shown in ["card", "request"] {
-            assert_eq!(state[shown].is_null(), before[shown].is_null(), "{chord}");
-        }
+        assert_eq!(state["request"], before["request"], "{chord}");
     }
 }
 
-/// What the card that holds `plan` says, with point in the composer, which it leaves there.
+/// The plan that says `plan` waits, with point in the composer, which it leaves there: what its line says.
 fn said_of(app: &mut App, plan: &str) -> String {
-    let says =
-        |state: &Value| (state["card"]["in_composer"].as_str().unwrap_or_default()).to_owned();
-    let state = app.wait_for("the card over the composer", |state| {
-        says(state).contains(plan)
+    let state = until(app, "the plan over the composer", |state| {
+        let says = state["request"]["text"].as_str().unwrap_or_default();
+        state["request"]["plan"] == true && says.contains(plan)
     });
-    says(&state)
+    assert!(in_composer(&state), "{state}");
+    let line = state["request"]["line"].as_str().unwrap_or_default();
+    line.to_owned()
 }
 
-/// Leaves the card for the composer, where a letter is text, also where it was an answer with nothing
+/// Leaves the line for the composer, where a letter is text, also where it was an answer with nothing
 /// written (ADR 0180), and the chords answer over the draft (ADR 0308).
 fn note_from_the_composer(app: &mut App) {
     app.send_keys("C-x o");
     app.wait_for("the composer", in_composer);
     for (key, typed) in [("y", "y"), ("N", "yN"), ("n", "yNn")] {
-        wait_for_answers(app);
+        until(app, "the plan to take an answer", takes_answer);
         app.send_keys(key);
         let state = app.state();
         assert_eq!(text(&state), typed, "{state}");
         assert_eq!(state["prompts"], json!([]), "{state}");
     }
     let says = said_of(app, "Then test it.");
-    assert!(
-        says.contains(" C-c D ") && !says.contains(" RET "),
-        "{says}"
-    );
-    // Unread, its card alone asks.
-    wait_for_answers(app);
+    assert!(says.contains("C-c D ") && !says.contains(" RET "), "{says}");
+    // Unread, its line alone asks.
+    until(app, "the plan to take an answer", takes_answer);
     app.send_keys("C-u C-c y");
     let state = app.state();
     let echo = state["echo"].as_str().unwrap_or_default();
@@ -147,7 +145,7 @@ fn note_from_the_composer(app: &mut App) {
         echo.starts_with("Not from here: C-c C-j goes to the plan"),
         "{state}"
     );
-    answer_after_quiet(app, "C-c D");
+    answer(app, "C-c D");
 }
 
 #[test]
@@ -193,13 +191,19 @@ fn questions_are_declined_and_a_plan_waiting_behind_them_is_denied_with_a_note()
     }
 
     // The plan, which waited behind them, as the request gives it, denied with a note.
-    let plan = card_saying(&mut app, "the plan card", "Claude's plan");
+    let plan = plan_saying(&mut app, "the plan", "Do it.");
+    assert!(plan.starts_with("  Do it.\n  Then test it."), "{plan}");
+    app.send_keys("C-c C-o");
+    let state = app.wait_for("the transcript", |state| {
+        state["buffer"]["name"] == "*claude: proj*"
+    });
+    let shown = text(&state);
     assert!(
-        plan.starts_with("╭─ Claude's plan, as its request gives it "),
-        "{plan}"
+        shown.contains("\n⚠ Claude asks to approve a plan") && shown.contains("\n  Then test it."),
+        "{shown}"
     );
-    assert!(plan.contains("│ Do it. "), "{plan}");
-    assert!(plan.contains("\n│ Then test it. "), "{plan}");
+    app.send_keys("C-c C-j");
+    app.wait_for("point on the line", super::request::on_line);
     note_from_the_composer(&mut app);
     app.wait_for("the note's prompt", |state| {
         state["prompts"][0]["prompt"] == "Deny with a note: "
@@ -275,20 +279,21 @@ fn a_plan_is_approved_from_the_composer_over_a_draft() {
     // A chord begun before the plan showed approves it not, however late it ends.
     app.send_keys("C-c");
     flow.scratch.write("ask", b"");
-    said_of(&mut app, "│ Do p1.");
+    said_of(&mut app, "Do p1.");
     thread::sleep(Duration::from_millis(900));
     app.send_keys("y");
     let state = app.state();
-    assert_eq!(
-        state["echo"], "Wait a moment, then answer the card",
-        "{state}"
-    );
+    assert_eq!(state["request"]["refusal"], "Wait", "{state}");
+    assert_eq!(state["request"]["plan"], true, "{state}");
     assert_eq!(draft(&state), before);
-    answer_after_quiet(&mut app, "C-c y");
+    until(&mut app, "the plan read", |state| {
+        state["request"]["allows"] == true
+    });
+    answer(&mut app, "C-c y");
     flow.scratch.write("ask2", b"");
-    said_of(&mut app, "│ Do p2.");
+    said_of(&mut app, "Do p2.");
     assert_eq!(draft(&app.state()), before);
-    answer_after_quiet(&mut app, "C-c d");
+    answer(&mut app, "C-c d");
 
     let answers: Vec<Value> = (flow.wait_for_file("answers").lines())
         .map(super::said)

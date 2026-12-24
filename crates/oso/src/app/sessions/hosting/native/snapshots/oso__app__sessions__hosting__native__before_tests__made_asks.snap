@@ -813,13 +813,11 @@ runs: 37 tools
 asks req-a37 about a37 of ExitPlanMode, person only: false, unaskable: false
 its call says the same: None
 listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"ExitPlanMode"}
-a card
-  | ╭─ Claude's plan, as its request gives it ─────────────────────────────────────╮
-  ^ 0-160 CardTitle
-  | │ # Plan                                                                       │
-  ^ 0-4 CardTitle, 4-10 String, 10-80 SessionQuiet, 80-84 CardTitle
-  | ╰─  y  approve  a  accept edits  A  auto  e  edit  n  no  N  note  RET  all ───╯¬
-  ^ 0-7 CardTitle, 7-10 CardKey, 10-19 CardTitle, 19-22 CardKey, 22-36 CardTitle, 36-39 CardKey, 39-45 CardTitle, 45-48 CardKey, 48-54 CardTitle, 54-57 CardKey, 57-61 CardTitle, 61-64 CardKey, 64-70 CardTitle, 70-75 CardKey, 75-92 CardTitle
+a plan
+  | ⚠ Claude asks to approve a plan                                           1 line
+  ^ 0-83 RequestTitle
+  |   # Plan¬
+  ^ 0-2 RequestBody, 2-4 SessionBullet, 4-8 SessionHeading
 == 76 assistant
 row 35 added
   | … ✎ Edit                a.rs
@@ -1043,17 +1041,15 @@ runs: 48 tools
 asks req-a48 about a48 of ExitPlanMode, person only: true, unaskable: false
 its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"ExitPlanMode"}
-a card
-  | ╭─ Claude's plan, as its request gives it ─────────────────────────────────────╮
-  ^ 0-160 CardTitle
-  | │ # Plan                                                                       │
-  ^ 0-4 CardTitle, 4-10 String, 10-80 SessionQuiet, 80-84 CardTitle
-  | │                                                                              │
-  ^ 0-4 CardTitle, 4-80 SessionQuiet, 80-84 CardTitle
-  | │ Paint the hall.                                                              │
-  ^ 0-4 CardTitle, 4-19 String, 19-80 SessionQuiet, 80-84 CardTitle
-  | ╰─  y  approve  a  accept edits  A  auto  e  edit  n  no  N  note  RET  all ───╯¬
-  ^ 0-7 CardTitle, 7-10 CardKey, 10-19 CardTitle, 19-22 CardKey, 22-36 CardTitle, 36-39 CardKey, 39-45 CardTitle, 45-48 CardKey, 48-54 CardTitle, 54-57 CardKey, 57-61 CardTitle, 61-64 CardKey, 64-70 CardTitle, 70-75 CardKey, 75-92 CardTitle
+a plan
+  | ⚠ Claude asks to approve a plan                                          3 lines
+  ^ 0-83 RequestTitle
+  |   # Plan
+  ^ 0-2 RequestBody, 2-4 SessionBullet, 4-8 SessionHeading, 8-9 RequestBody
+  |
+  ^ 0-1 RequestBody
+  |   Paint the hall.¬
+  ^ 0-2 RequestBody
 row 45 changed
   | … * ExitPlanMode        waiting for you
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 18-26 SessionQuiet, 26-41 SessionAlert

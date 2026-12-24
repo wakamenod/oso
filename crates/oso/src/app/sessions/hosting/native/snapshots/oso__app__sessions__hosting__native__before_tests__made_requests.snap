@@ -359,19 +359,17 @@ runs: 11 tools
 asks req-14 about q14 of ExitPlanMode, person only: false, unaskable: false
 its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"ExitPlanMode"}
-a card
-  | ╭─ Claude's plan, as its request gives it ─────────────────────────────────────╮
-  ^ 0-160 CardTitle
-  | │ # Plan                                                                       │
-  ^ 0-4 CardTitle, 4-10 String, 10-80 SessionQuiet, 80-84 CardTitle
-  | │                                                                              │
-  ^ 0-4 CardTitle, 4-80 SessionQuiet, 80-84 CardTitle
-  | │ 1. Mix.                                                                      │
-  ^ 0-4 CardTitle, 4-11 String, 11-80 SessionQuiet, 80-84 CardTitle
-  | │ 2. Paint the hall.                                                           │
-  ^ 0-4 CardTitle, 4-22 String, 22-80 SessionQuiet, 80-84 CardTitle
-  | ╰─  y  approve  a  accept edits  A  auto  e  edit  n  no  N  note  RET  all ───╯¬
-  ^ 0-7 CardTitle, 7-10 CardKey, 10-19 CardTitle, 19-22 CardKey, 22-36 CardTitle, 36-39 CardKey, 39-45 CardTitle, 45-48 CardKey, 48-54 CardTitle, 54-57 CardKey, 57-61 CardTitle, 61-64 CardKey, 64-70 CardTitle, 70-75 CardKey, 75-92 CardTitle
+a plan
+  | ⚠ Claude asks to approve a plan                                          4 lines
+  ^ 0-83 RequestTitle
+  |   # Plan
+  ^ 0-2 RequestBody, 2-4 SessionBullet, 4-8 SessionHeading, 8-9 RequestBody
+  |
+  ^ 0-1 RequestBody
+  |   1. Mix.
+  ^ 0-2 RequestBody, 2-5 SessionBullet, 9-10 RequestBody
+  |   2. Paint the hall.¬
+  ^ 0-2 RequestBody, 2-5 SessionBullet
 row 14 changed
   | … * ExitPlanMode        waiting for you
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 18-26 SessionQuiet, 26-41 SessionAlert
@@ -387,7 +385,7 @@ runs: 12 tools
 asks req-15 about q15 of ExitPlanMode, person only: false, unaskable: false
 its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"ExitPlanMode"}
-no card
+nothing to show
 row 15 changed
   | … * ExitPlanMode        waiting for you
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 18-26 SessionQuiet, 26-41 SessionAlert

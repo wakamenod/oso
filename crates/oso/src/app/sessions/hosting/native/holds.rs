@@ -1,6 +1,6 @@
 //! What holds an `oso-restart` back of the native sessions (ADR 0165, part 4b): a session
 //! whose process is starting, that is being interrupted, that has a turn under way, or that
-//! asks the person (a permission, question or plan card), or that oso is stopping, as the
+//! asks the person (a call, questions or a plan), or that oso is stopping, as the
 //! person or an orchestrator's replacement asked (part 4c: so that the restart neither
 //! resumes it nor starts its successor part way). The restart waits for them, as an
 //! exit that waits does for a turn (ADR 0133, step 5), and ends their processes only once
@@ -12,12 +12,12 @@
 //! Must not depend on: key presses or how a frame is drawn.
 //!
 //! A restart that carries the sessions running (ADR 0281, section 3) is held by neither a turn
-//! nor a card: they go on in the new instance. It is held by what cannot be carried part way
+//! nor a request: they go on in the new instance. It is held by what cannot be carried part way
 //! and ends by itself in seconds: a start, an interrupt, a switch, a stop, a send that waits,
 //! a side question (`/btw`) under way, and a control request oso sent that is not answered.
 //! A message queued holds it too, as no restart carries a queue: it goes once the turn ends
 //! (section 3, amended). One whose host the new oso cannot attach is ended first, alone: its own
-//! turn or card holds the restart (ADR 0312, "The hosts looked at before a restart, as amended").
+//! turn or request holds the restart (ADR 0312, "The hosts looked at before a restart, as amended").
 
 use std::collections::HashSet;
 
@@ -194,7 +194,7 @@ mod tests {
         },
     ];
 
-    /// A turn, or a card that waits for the person (the worker finds it asking).
+    /// A turn, or a request that waits for the person (the worker finds it asking).
     const TURN: [Doing; 2] = [Doing { turn: true, ..LIVE }, Doing { busy: true, ..LIVE }];
 
     /// A control request or a side question that waits for its answer, or a message queued
