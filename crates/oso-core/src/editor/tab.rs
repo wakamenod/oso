@@ -1,18 +1,31 @@
 //! `TAB` at every cursor of the selected window: spaces up to the next tab stop (ADR 0056,
-//! ADR 0101).
+//! ADR 0101), or in a Makefile a TAB (ADR 0349).
 //!
 //! Must not depend on: `command` or `keymap`; the command calls this.
 
 use super::Editor;
+use super::indent::keeps_recipe_tabs;
 use crate::buffer::{Buffer, EditError, Replacement};
 
 impl Editor {
     /// Inserts spaces at every cursor of the selected window up to the next tab stop, as
-    /// one edit. A cursor on the line of the one before takes its column from where the
+    /// one edit; in a Makefile a TAB, which its recipes need (ADR 0349). A cursor on the line of the one before takes its column from where the
     /// one before now ends, which the display map tells without reading what lies between,
     /// in O(log n) (ADR 0101). A read-only buffer refuses it and nothing changes.
     pub fn tab_to_tab_stop(&mut self) -> Result<(), EditError> {
         let (window, buffer) = self.current();
+        if keeps_recipe_tabs(buffer) {
+            let edits: Vec<_> = window
+                .selections
+                .iter()
+                .map(|selection| Replacement {
+                    range: selection.cursor..selection.cursor,
+                    text: "\t",
+                })
+                .collect();
+            let id = window.buffer();
+            return self.apply_edits(id, &edits);
+        }
         let spaces = " ".repeat(buffer.tab_width().get() as usize);
         let cursors = window.selections.iter().map(|selection| selection.cursor);
         let edits: Vec<_> = to_tab_stops(buffer, cursors)

@@ -1,7 +1,7 @@
 # 0349. Makefile, Dockerfile and Justfile
 
-- Status: Accepted (the author, 2026-12-24), with the answers to Q1 to Q10 below. Nothing is built
-  yet.
+- Status: Accepted (the author, 2026-12-24), with the answers to Q1 to Q10 below. Step 2
+  built (2026-12-24).
 - Date: 2026-12-24
 
 ## Context
@@ -346,3 +346,28 @@ gains `amended by 0349`.
 - **Taking the server's edits into a buffer of oso's:** an exception in the code that guards edits.
 - **Leaving those actions out:** the author chose to have them, behind a question.
 - **Running `just --fmt` from oso:** one more program to start, for what the server gives.
+
+## As built
+
+### Step 2: the modes, and a recipe's TAB
+
+- **`Mode::Makefile`, `Mode::Dockerfile` and `Mode::Just`,** and a `sexp::Table` of the same name for
+  each (all public), lexed as the shell's.
+- **What a line is** is told by `indent::makefile`, which reads forward from at most 64 KiB above, in one
+  pass for all the cursors, within a command's budget. Past the budget, `RET` copies the line's
+  indentation and `TAB` changes nothing.
+- **A line with spaces before it, in a recipe,** is a recipe line that lacks its TAB, unless it is a
+  directive, a comment or an assignment to one word: `curl https://…` is one, though it holds a `:`.
+- **A call at the line's start,** as `$(eval …)`, ends a recipe.
+- **`TAB` on a line joined to a recipe's by a `\`** adds a TAB only where nothing is before the text, as
+  the shell reads the spaces there.
+- **`RET` after a recipe line** copies what follows its TAB too. After joined lines, that is their first
+  line's.
+- **`C-x TAB` keeps the first TAB of any line that starts with one,** in a recipe or not. A line that
+  starts with none gets only spaces, even where the setting asks for tabs, as a TAB would make it a
+  recipe's. `C-u N C-M-\` does the same.
+- **A rule's and a recipe's defun ends as Python's,** before the next line at column 0 that is no
+  comment. So a conditional at column 0 inside a recipe ends it, until step 4's tree. A stage ends before
+  the next `FROM`.
+- **`C-M-\` and `[save] indent`** still do nothing in the three modes, and `TAB` in a Dockerfile and a
+  Justfile goes to the next tab stop: step 6.

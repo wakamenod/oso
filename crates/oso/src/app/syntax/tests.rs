@@ -78,6 +78,9 @@ fn a_file_mode_has_a_grammar_exactly_when_its_buffer_can_be_highlighted() {
         Mode::Bash,
         Mode::Dart,
         Mode::Python,
+        Mode::Makefile,
+        Mode::Dockerfile,
+        Mode::Just,
     ] {
         let mut buffer = visited("/p/a.txt", "x\n");
         assert!(buffer.set_mode(mode), "{mode:?}");

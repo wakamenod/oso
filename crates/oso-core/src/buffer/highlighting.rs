@@ -265,88 +265,9 @@ impl Buffer {
     /// buffer unless made to be highlighted as its mode says, as a server's description at
     /// point (ADR 0138) and a review's side (ADR 0122) are, and not one that may hold secrets.
     fn may_highlight(&self) -> bool {
-        // The host highlights a commit's message, with no parser (ADR 0127). Org's is an engine with
-        // no grammar (ADR 0228); LaTeX (ADR 0138) has none yet.
-        let language = match self.mode {
-            Mode::Rust
-            | Mode::Markdown
-            | Mode::Toml
-            | Mode::Go
-            | Mode::TypeScript
-            | Mode::Tsx
-            | Mode::JavaScript
-            | Mode::Html
-            | Mode::Css
-            | Mode::Json
-            | Mode::Yaml
-            | Mode::C
-            | Mode::Cpp
-            | Mode::Ruby
-            | Mode::Bash
-            | Mode::EmacsLisp
-            | Mode::Lua
-            | Mode::Dart
-            | Mode::Swift
-            | Mode::Python
-            | Mode::GitCommit
-            | Mode::Plan
-            | Mode::Org
-            | Mode::Diff => true,
-            Mode::Fundamental
-            | Mode::Latex
-            | Mode::CopyList
-            | Mode::CopyView
-            | Mode::Brief
-            | Mode::Composer
-            | Mode::Worktrees
-            | Mode::SpacePulls
-            | Mode::SpaceFinish
-            | Mode::SpaceDelete
-            | Mode::SessionHosts
-            | Mode::PdfOutline
-            | Mode::PdfOccur
-            | Mode::Help
-            | Mode::Review
-            | Mode::ReviewFiles
-            | Mode::ReviewCommits
-            | Mode::Terminal
-            | Mode::TerminalCopy
-            | Mode::Page
-            | Mode::PageText
-            | Mode::Directory
-            | Mode::GitStatus
-            | Mode::GitGraph
-            | Mode::GitBlame
-            | Mode::GitPr
-            | Mode::GitPrList
-            | Mode::GitPrMessage
-            | Mode::GitIssueList
-            | Mode::GitIssue
-            | Mode::ReviewMessage
-            | Mode::GitLog
-            | Mode::ShellOutput
-            | Mode::FlutterLog
-            | Mode::Jejeje
-            | Mode::Usage
-            | Mode::SideQuestion
-            | Mode::PageList
-            | Mode::Tangle
-            | Mode::Image(_)
-            | Mode::Pdf
-            | Mode::Conversation
-            | Mode::RenamePreview
-            | Mode::SessionMove
-            | Mode::NativeSession
-            | Mode::Card
-            | Mode::Request
-            | Mode::Questions
-            | Mode::Answer
-            | Mode::Todo
-            | Mode::Enghi
-            | Mode::GitDiscarded
-            | Mode::Sessions => false,
-        };
-        language && (!self.internal || self.highlights_as_mode) && !self.is_secret()
+        languages::has_highlights(self.mode)
+            && (!self.internal || self.highlights_as_mode)
+            && !self.is_secret()
     }
 
     /// Whether its host-made highlights follow an edit or an undo, though it is never parsed: a
@@ -598,5 +519,6 @@ impl Buffer {
     }
 }
 
+mod languages;
 #[cfg(test)]
 mod tests;

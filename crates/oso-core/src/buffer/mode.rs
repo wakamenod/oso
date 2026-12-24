@@ -62,6 +62,22 @@ const SHELL_EXTENSIONS: [&str; 4] = ["sh", "bash", "command", "zsh"];
 /// The extensions of Python's files: sources, stubs, and scripts with no console (ADR 0347).
 const PYTHON_EXTENSIONS: [&str; 3] = ["py", "pyi", "pyw"];
 
+/// The files that are Makefiles by their whole name (ADR 0349).
+const MAKEFILE_NAMES: [&str; 6] = [
+    "Makefile",
+    "makefile",
+    "GNUmakefile",
+    "Makefile.am",
+    "Makefile.in",
+    "Makefile.inc",
+];
+
+/// The files that are Dockerfiles by their whole name, or by its start before a dot (ADR 0349).
+const DOCKERFILE_NAMES: [&str; 2] = ["Dockerfile", "Containerfile"];
+
+/// The files that are Justfiles by their whole name, in any case (ADR 0349).
+const JUST_NAMES: [&str; 2] = ["justfile", ".justfile"];
+
 /// Which keys a buffer takes, what its modeline calls it, and which language it holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Mode {
@@ -108,6 +124,12 @@ pub enum Mode {
     Dart,
     /// Python source and its stubs (ADR 0347).
     Python,
+    /// A Makefile, whose recipe lines keep the TAB they start with (ADR 0349).
+    Makefile,
+    /// A Dockerfile or a Containerfile (ADR 0349).
+    Dockerfile,
+    /// A Justfile (ADR 0349).
+    Just,
     /// Emacs Lisp, `.el` (ADR 0228). A compressed `.el.gz` is not opened as Lisp.
     EmacsLisp,
     /// Lua (ADR 0228).
@@ -333,6 +355,8 @@ impl Mode {
             Self::Image(format)
         } else if is("pdf") {
             Self::Pdf
+        } else if Self::is_dockerfile_for(name) && !is("dockerignore") {
+            Self::Dockerfile
         } else {
             Self::Fundamental
         }
@@ -351,6 +375,12 @@ impl Mode {
             Some(Self::Bash)
         } else if any(&PYTHON_EXTENSIONS) {
             Some(Self::Python)
+        } else if any(&["mk", "mak"]) {
+            Some(Self::Makefile)
+        } else if any(&["dockerfile", "containerfile"]) {
+            Some(Self::Dockerfile)
+        } else if any(&["just"]) {
+            Some(Self::Just)
         } else if any(&["el"]) {
             Some(Self::EmacsLisp)
         } else if any(&["lua"]) {
@@ -360,7 +390,14 @@ impl Mode {
         }
     }
 
-    /// The mode of a file known by its whole name, compared exactly.
+    /// Whether `name` is a Dockerfile's with an ending of the project's own, as `Dockerfile.dev`
+    /// (ADR 0349): an ending that oso knows comes first, as in `Dockerfile.md`.
+    fn is_dockerfile_for(name: &str) -> bool {
+        name.split_once('.')
+            .is_some_and(|(start, _)| DOCKERFILE_NAMES.contains(&start))
+    }
+
+    /// The mode of a file known by its whole name, compared exactly but for a Justfile's.
     fn of_whole_name(name: &str) -> Option<Self> {
         if name == "Cargo.lock" {
             Some(Self::Toml)
@@ -368,12 +405,25 @@ impl Mode {
             Some(Self::Ruby)
         } else if SHELL_NAMES.contains(&name) {
             Some(Self::Bash)
+        } else if MAKEFILE_NAMES.contains(&name) {
+            Some(Self::Makefile)
+        } else if DOCKERFILE_NAMES.contains(&name) {
+            Some(Self::Dockerfile)
+        } else if JUST_NAMES
+            .iter()
+            .any(|just| name.eq_ignore_ascii_case(just))
+        {
+            Some(Self::Just)
         } else {
             None
         }
     }
 
     /// What the modeline calls it.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "an arm for each mode, with no wildcard, so that a new mode says"
+    )]
     pub fn name(self) -> &'static str {
         match self {
             Self::Fundamental => "Fundamental",
@@ -401,6 +451,9 @@ impl Mode {
             Self::Bash => "Bash",
             Self::Dart => "Dart",
             Self::Python => "Python",
+            Self::Makefile => "Makefile",
+            Self::Dockerfile => "Dockerfile",
+            Self::Just => "Just",
             Self::EmacsLisp => "ELisp",
             Self::Lua => "Lua",
             Self::Brief => "Brief",
@@ -617,6 +670,54 @@ mod tests {
             crate::indent::Settings::new(4, crate::indent::Style::Spaces, 8).unwrap()
         );
         assert!(Mode::Python.indent_rules().is_some());
+    }
+
+    #[test]
+    fn makefiles_dockerfiles_and_justfiles_have_their_modes() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        for (path, expected) in [
+            ("/p/Makefile", Mode::Makefile),
+            ("/p/makefile", Mode::Makefile),
+            ("/p/GNUmakefile", Mode::Makefile),
+            ("/p/Makefile.am", Mode::Makefile),
+            ("/p/Makefile.in", Mode::Makefile),
+            ("/p/Makefile.inc", Mode::Makefile),
+            ("/p/rules.mk", Mode::Makefile),
+            ("/p/WIN.MAK", Mode::Makefile),
+            ("/p/MAKEFILE", Mode::Fundamental),
+            ("/p/Makefile.old", Mode::Fundamental),
+            ("/p/Dockerfile", Mode::Dockerfile),
+            ("/p/Containerfile", Mode::Dockerfile),
+            ("/p/app.dockerfile", Mode::Dockerfile),
+            ("/p/app.Containerfile", Mode::Dockerfile),
+            ("/p/Dockerfile.dev", Mode::Dockerfile),
+            ("/p/Dockerfile.dev.arm64", Mode::Dockerfile),
+            ("/p/Containerfile.ci", Mode::Dockerfile),
+            // An ending oso knows, and the list of what a build leaves out.
+            ("/p/Dockerfile.md", Mode::Markdown),
+            ("/p/Dockerfile.dev.sh", Mode::Bash),
+            ("/p/Dockerfile.dockerignore", Mode::Fundamental),
+            ("/p/Dockerfiles", Mode::Fundamental),
+            ("/p/dockerfile", Mode::Fundamental),
+            ("/p/justfile", Mode::Just),
+            ("/p/Justfile", Mode::Just),
+            ("/p/JUSTFILE", Mode::Just),
+            ("/p/.justfile", Mode::Just),
+            ("/p/.Justfile", Mode::Just),
+            ("/p/ci.just", Mode::Just),
+            ("/p/adjustfile", Mode::Fundamental),
+        ] {
+            assert_eq!(mode(path), expected, "{path}");
+        }
+        for (mode, name) in [
+            (Mode::Makefile, "Makefile"),
+            (Mode::Dockerfile, "Dockerfile"),
+            (Mode::Just, "Just"),
+        ] {
+            assert_eq!(mode.name(), name);
+            assert_eq!(mode.default_indent(), crate::indent::Settings::default());
+            assert!(mode.indent_rules().is_some());
+        }
     }
 
     #[test]

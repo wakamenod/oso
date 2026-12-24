@@ -21,12 +21,16 @@ const DART: &str = "dart";
 /// The interpreter of Python's mode, `python3` too, as its version is cut (ADR 0347).
 const PYTHON: &str = "python";
 
+/// The interpreters of Makefiles' and Justfiles' modes (ADR 0349).
+const MAKE: &str = "make";
+const JUST: &str = "just";
+
 impl Mode {
     /// The mode `first_line`, a text's first line without its line end, gives a script by the
     /// interpreter it names (ADR 0192): `#!` and an interpreter's path, or `env`'s path (with
     /// `-S` or not) and a name. Bash for `bash`, `sh`, `dash`, `ksh` and `zsh`, Ruby for
     /// `ruby`, `jruby` and `truffleruby`, Dart for `dart` (ADR 0343), Python for `python` (ADR
-    /// 0347), each with a version after it or not (`ruby3.3`). `None` for any other line, and for one longer than
+    /// 0347), Makefile for `make` and Justfile for `just` (ADR 0349), each with a version after it or not (`ruby3.3`). `None` for any other line, and for one longer than
     /// 128 bytes.
     pub fn for_interpreter(first_line: &[u8]) -> Option<Mode> {
         interpreter(first_line).map(mode_of_interpreter)
@@ -41,6 +45,10 @@ pub(crate) fn mode_of_interpreter(name: &str) -> Mode {
         Mode::Dart
     } else if name == PYTHON {
         Mode::Python
+    } else if name == MAKE {
+        Mode::Makefile
+    } else if name == JUST {
+        Mode::Just
     } else {
         Mode::Ruby
     }
@@ -53,7 +61,7 @@ pub(crate) fn interpreter(first_line: &[u8]) -> Option<&'static str> {
     SHELLS
         .into_iter()
         .chain(RUBIES)
-        .chain([DART, PYTHON])
+        .chain([DART, PYTHON, MAKE, JUST])
         .find(|known| known.as_bytes() == name)
 }
 
@@ -202,6 +210,9 @@ mod tests {
             ("#!/usr/bin/env -S zsh -f", Some("zsh")),
             ("#!/usr/bin/env jruby9.4", Some("jruby")),
             ("#!/usr/bin/python3.12", Some("python")),
+            ("#!/usr/bin/make -f", Some("make")),
+            ("#!/usr/bin/env -S just --justfile", Some("just")),
+            ("#!/usr/bin/gmake", None),
             ("#!/usr/bin/perl5.40", None),
         ] {
             assert_eq!(interpreter(line.as_bytes()), expected, "{line:?}");

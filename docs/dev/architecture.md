@@ -1610,7 +1610,10 @@ read. See [ADR 0019](adr/0019-configuration.md).
   ([ADR 0343](adr/0343-dart-and-flutter.md)). So has Swift, as `swift-format` writes at four
   spaces, a chain's line after a closer going under it ([ADR 0346](adr/0346-swift.md)). Python's
   never move a line that starts a statement: they answer the levels it could have, which `TAB`
-  cycles through and `DEL` goes back through ([ADR 0347](adr/0347-python.md)).
+  cycles through and `DEL` goes back through ([ADR 0347](adr/0347-python.md)). A Makefile's
+  recipe lines keep the TAB they start with, whatever the setting says: `indent` tells which lines
+  they are, and `RET`, `TAB`, `M-i` and `C-x TAB` keep it
+  ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)).
 
 ### Persistence
 

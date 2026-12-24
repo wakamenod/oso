@@ -55,6 +55,10 @@ impl Quotes {
 /// request's, a review's, a composer's and a brief). The
 /// quotes that make strings for expressions are `sexp`'s lexer's own table, which answers
 /// another question: a new language goes in both.
+#[expect(
+    clippy::too_many_lines,
+    reason = "an arm for each mode, with no wildcard, so that a new mode says"
+)]
 fn quotes(mode: Mode) -> Option<Quotes> {
     let code = Quotes {
         double: true,
@@ -77,9 +81,15 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         Mode::Rust | Mode::Swift | Mode::Json => Some(prose),
         Mode::Toml | Mode::Css | Mode::Html | Mode::Yaml => Some(code),
         Mode::C | Mode::Cpp | Mode::Lua | Mode::Dart | Mode::Python => Some(code),
-        Mode::Go | Mode::JavaScript | Mode::TypeScript | Mode::Tsx | Mode::Ruby | Mode::Bash => {
-            Some(backticks)
-        }
+        Mode::Go
+        | Mode::JavaScript
+        | Mode::TypeScript
+        | Mode::Tsx
+        | Mode::Ruby
+        | Mode::Bash
+        | Mode::Makefile
+        | Mode::Dockerfile
+        | Mode::Just => Some(backticks),
         // A plan is Markdown (ADR 0165, part 3d).
         Mode::Markdown | Mode::Plan => Some(markdown),
         // Messages that GitHub or Claude read as Markdown (ADR 0218, amended 2026-12-03).

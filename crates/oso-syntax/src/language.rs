@@ -87,6 +87,10 @@ impl Language {
 
     /// The grammar a buffer in `mode` is parsed with, if any. Markdown's inline grammar is never
     /// a buffer's: it parses the text inside Markdown's blocks.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "an arm for each mode, with no wildcard, so that a new mode says"
+    )]
     pub fn of(mode: Mode) -> Option<Self> {
         match mode {
             Mode::Rust => Some(Self::Rust),
@@ -114,9 +118,13 @@ impl Language {
             Mode::Python => Some(Self::Python),
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
-            // LaTeX (ADR 0138) has no grammar yet.
+            // LaTeX (ADR 0138) has no grammar yet, nor have Makefiles, Dockerfiles and Justfiles
+            // until steps 3 to 5 of ADR 0349.
             Mode::Fundamental
             | Mode::Latex
+            | Mode::Makefile
+            | Mode::Dockerfile
+            | Mode::Just
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -276,6 +284,9 @@ mod tests {
         assert_eq!(Language::of(Mode::Python), Some(Language::Python));
         for mode in [
             Mode::Latex,
+            Mode::Makefile,
+            Mode::Dockerfile,
+            Mode::Just,
             Mode::Fundamental,
             Mode::CopyList,
             Mode::CopyView,

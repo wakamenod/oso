@@ -18,6 +18,7 @@ mod bash;
 mod c;
 mod dart;
 mod fundamental;
+mod makefile;
 mod markdown;
 mod nesting;
 mod org;
@@ -426,6 +427,9 @@ mod ruby_tests;
 #[cfg(test)]
 mod rust_tests;
 pub(crate) use bash::starts_with_closing_word as bash_starts_with_closing_word;
+pub(crate) use makefile::{
+    MakeLine, MakePlace, is_rule as is_make_rule, places as makefile_places,
+};
 pub(crate) use nesting::{is_void, tag_name_of};
 pub(crate) use org_src::{CodeLine, Native, code_line, region_blocks};
 pub(crate) use pass::MAX_COLUMN;

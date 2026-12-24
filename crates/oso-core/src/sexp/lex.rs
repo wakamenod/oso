@@ -62,8 +62,11 @@ fn rules(table: Table) -> Rules {
         // `"""` reads as an empty string and the start of another, so a string over lines is not
         // seen: the highlights know better (ADR 0347, step 3).
         Table::Python => (&[(b'"', true), (b'\'', true)], HASH, None),
-        // A single-quoted string takes no escape in the shell.
-        Table::Shell => (&[(b'"', true), (b'\'', false), (b'`', true)], HASH, None),
+        // A single-quoted string takes no escape in the shell, nor in the files that hold its
+        // code (ADR 0349).
+        Table::Shell | Table::Makefile | Table::Dockerfile | Table::Just => {
+            (&[(b'"', true), (b'\'', false), (b'`', true)], HASH, None)
+        }
         // `'` quotes what follows it in Lisp, and closes nothing.
         Table::Lisp => (&[(b'"', true)], SEMICOLON, None),
         // A long string, `[[…]]`, is code here: it is rare on one line.
@@ -89,7 +92,7 @@ fn comment_starts(table: Table, line: &[u8], at: usize) -> bool {
     match table {
         Table::Lisp => literal_in_lisp(line, at),
         Table::Yaml => at == 0 || matches!(line[at - 1], b' ' | b'\t'),
-        Table::Shell => {
+        Table::Shell | Table::Makefile | Table::Dockerfile | Table::Just => {
             at == 0
                 || matches!(
                     line[at - 1],

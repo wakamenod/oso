@@ -1,0 +1,98 @@
+//! Which modes' buffers can be highlighted at some length.
+//!
+//! Must not depend on: `editor`, `window` or `command`.
+
+use super::super::Mode;
+
+/// Whether a buffer in `mode` may have highlights: a language with a grammar, or one that the
+/// host highlights itself.
+#[expect(
+    clippy::too_many_lines,
+    reason = "an arm for each mode, with no wildcard, so that a new mode says"
+)]
+pub(super) fn has_highlights(mode: Mode) -> bool {
+    // The host highlights a commit's message, with no parser (ADR 0127). Org's is an engine with
+    // no grammar (ADR 0228); LaTeX (ADR 0138) and the three of ADR 0349 have none yet.
+    match mode {
+        Mode::Rust
+        | Mode::Markdown
+        | Mode::Toml
+        | Mode::Go
+        | Mode::TypeScript
+        | Mode::Tsx
+        | Mode::JavaScript
+        | Mode::Html
+        | Mode::Css
+        | Mode::Json
+        | Mode::Yaml
+        | Mode::C
+        | Mode::Cpp
+        | Mode::Ruby
+        | Mode::Bash
+        | Mode::EmacsLisp
+        | Mode::Lua
+        | Mode::Dart
+        | Mode::Swift
+        | Mode::Python
+        | Mode::GitCommit
+        | Mode::Plan
+        | Mode::Org
+        | Mode::Diff => true,
+        Mode::Fundamental
+        | Mode::Latex
+        | Mode::Makefile
+        | Mode::Dockerfile
+        | Mode::Just
+        | Mode::CopyList
+        | Mode::CopyView
+        | Mode::Brief
+        | Mode::Composer
+        | Mode::Worktrees
+        | Mode::SpacePulls
+        | Mode::SpaceFinish
+        | Mode::SpaceDelete
+        | Mode::SessionHosts
+        | Mode::PdfOutline
+        | Mode::PdfOccur
+        | Mode::Help
+        | Mode::Review
+        | Mode::ReviewFiles
+        | Mode::ReviewCommits
+        | Mode::Terminal
+        | Mode::TerminalCopy
+        | Mode::Page
+        | Mode::PageText
+        | Mode::Directory
+        | Mode::GitStatus
+        | Mode::GitGraph
+        | Mode::GitBlame
+        | Mode::GitPr
+        | Mode::GitPrList
+        | Mode::GitPrMessage
+        | Mode::GitIssueList
+        | Mode::GitIssue
+        | Mode::ReviewMessage
+        | Mode::GitLog
+        | Mode::ShellOutput
+        | Mode::FlutterLog
+        | Mode::Jejeje
+        | Mode::Usage
+        | Mode::SideQuestion
+        | Mode::PageList
+        | Mode::Tangle
+        | Mode::Image(_)
+        | Mode::Pdf
+        | Mode::Conversation
+        | Mode::RenamePreview
+        | Mode::SessionMove
+        | Mode::NativeSession
+        | Mode::Card
+        | Mode::Request
+        | Mode::Questions
+        | Mode::Answer
+        | Mode::Todo
+        | Mode::Enghi
+        | Mode::GitDiscarded
+        | Mode::Sessions => false,
+    }
+}
