@@ -3,14 +3,19 @@
 //! Must not depend on: a host or the app; plain values in and out.
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use std::time::SystemTime;
 
 use oso_session_host::wire::{Claude, Looked, StateDir};
 
 use super::listing::{echo, kept, lost};
 use super::state::{Hosts, not_proven, runs_on, stop_left_question, stop_question};
+use crate::app::sessions::hosting::Hosting;
+use crate::sessions::hosted::New;
 use crate::sessions::hosts::{Seen, Unseen};
+use crate::sessions::identity::{Origin, SessionId};
 use crate::sessions::stream::host::found::{Left, Why};
+use crate::sessions::worktree::foreign::{ForeignSession, foreign_in};
 
 fn left(pid: u32, session: Option<&str>, why: Why) -> Left {
     Left {
@@ -194,4 +199,42 @@ fn a_stop_of_a_session_whose_host_was_left_says_what_it_ends() {
         "Stop session host 11 of docs, its host runs a driver this oso does not know? It ends its \
          agent."
     );
+}
+
+/// A stopped session whose host said a driver this oso does not know holds its worktree, as one
+/// of the record's does; one whose host was left for another reason does not (ADR 0341).
+#[test]
+fn a_stopped_session_whose_hosts_driver_is_not_known_holds_its_worktree() {
+    let mut hosting = Hosting::default();
+    let mut stopped = |n: u8, directory: &str| {
+        let (key, _) = hosting.table.reserve(Path::new(directory), "s");
+        let new = New {
+            native: true,
+            model: None,
+            id: SessionId::from_random([n; 16]),
+            root: None,
+            parent: None,
+            origin: Origin::Person,
+            unasked_brief: None,
+            changed: 1,
+        };
+        assert!(hosting.table.add(key, new).is_some());
+        hosting.table.ended(key, Some(0), 2);
+        key
+    };
+    let keys = HashMap::from([("a", stopped(1, "/r/a")), ("b", stopped(2, "/r/b"))]);
+    let found = [
+        left(10, Some("a"), Why::Driver),
+        left(11, Some("b"), Why::NotAttached),
+    ];
+    hosting.hosts.left = kept(&found, &keys);
+    hosting.worktrees.foreign = vec![ForeignSession {
+        directory: "/r/c".into(),
+        driver: Some("opencode".to_owned()),
+    }];
+    let foreign = hosting.foreign_sessions();
+    let holding = |worktree: &str| foreign_in(&foreign, Path::new(worktree));
+    assert_eq!(holding("/r/a"), [None], "its host names no driver");
+    assert!(holding("/r/b").is_empty());
+    assert_eq!(holding("/r/c"), [Some("opencode".to_owned())]);
 }
