@@ -281,6 +281,7 @@ impl App {
             }
             Event::Gone => self.agent_gone(connection),
             Event::Silent => self.agent_log_often("closed connections that sent nothing"),
+            Event::Plugin { .. } | Event::PluginLine(_) | Event::PluginFlood => {} // not here
             Event::Op(op) => {
                 let Some(reply) = reply else { return };
                 if !self.agent.connected.contains(&connection) {
@@ -303,12 +304,8 @@ impl App {
                     // This replies once the save its command started has ended, if it started
                     // one, or the undo it began (ADR 0119).
                     Op::Run { name, arg, reach } => {
-                        self.agent_run_and_reply(
-                            event_loop,
-                            connection,
-                            (&name, arg, reach),
-                            reply,
-                        );
+                        let run = (&*name, arg, reach);
+                        self.agent_run_and_reply(event_loop, connection, run, reply);
                     }
                     op => self.agent_reply(connection, op, reply),
                 }

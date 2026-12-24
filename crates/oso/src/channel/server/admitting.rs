@@ -44,12 +44,12 @@ fn parent_started(peer: &Peer) -> Option<std::time::SystemTime> {
 }
 
 /// When `peer` started, as the system says, if it does.
-fn started(peer: &Peer) -> Option<std::time::SystemTime> {
+pub(super) fn started(peer: &Peer) -> Option<std::time::SystemTime> {
     start_of(peer.process.as_ref()?)
 }
 
 /// The parent of `peer`'s parent, and when it started, as the system says, if it does.
-fn above(peer: &Peer) -> Option<(PeerProcess, Option<std::time::SystemTime>)> {
+pub(super) fn above(peer: &Peer) -> Option<(PeerProcess, Option<std::time::SystemTime>)> {
     let above = peer.grandparent()?;
     let started = start_of(&above);
     Some((above, started))

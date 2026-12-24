@@ -244,11 +244,62 @@ pub fn refused_only_by_program<'a>(
     admit(&as_ours, claim, starts, sessions)
 }
 
+/// Whose plugin a connection is (ADR 0341, section 10), by the session's index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PluginOf {
+    Its(usize),
+    /// Another process than the one its plugin first came from says it is this session's.
+    Another(usize),
+    /// The process oso started is one further up, and the session's plugin has not come: a launcher
+    /// may run the agent as its child.
+    Launched(usize),
+    No,
+}
+
+/// Whose plugin `peer` is, which started at `started`, among `sessions`: each one's process and
+/// the process its plugin is bound to. The plugin runs in a server that the session's process
+/// starts, so its parent is that process, which oso has not reaped, so that its id is no other's.
+/// `above` is the parent's parent, named only to say that oso started a launcher.
+///
+/// Not asked, as it is asked of a bridge: whether it runs this program, as it is the agent's. So
+/// this proves the process and not who speaks in it, which a project's own plugin does too.
+pub fn plugin_of(
+    peer: &Peer,
+    started: Option<SystemTime>,
+    above: Option<u32>,
+    sessions: impl IntoIterator<Item = (Option<u32>, Option<Bound>)>,
+) -> PluginOf {
+    let Some(parent) = peer.parent.as_ref().map(PeerProcess::pid) else {
+        return PluginOf::No;
+    };
+    for (index, (child, bound)) in sessions.into_iter().enumerate() {
+        let Some(child) = child else { continue };
+        if child == parent {
+            let lets = bound.is_none_or(|bound| bound.lets(parent, peer, started));
+            return match lets {
+                true => PluginOf::Its(index),
+                false => PluginOf::Another(index),
+            };
+        }
+        // As deep as a command of the agent's shell: a launcher only while no plugin came.
+        if above == Some(child) {
+            return match bound {
+                None => PluginOf::Launched(index),
+                Some(_) => PluginOf::Another(index),
+            };
+        }
+    }
+    PluginOf::No
+}
+
 #[cfg(test)]
 mod tests {
     use oso_platform::control::{Peer, PeerProcess};
 
-    use super::{Bound, Candidate, Starts, Tie, admit, refused_only_by_program, seen_from};
+    use super::{
+        Bound, Candidate, PluginOf, Starts, Tie, admit, plugin_of, refused_only_by_program,
+        seen_from,
+    };
     use crate::sessions::driver::{Driver, Place};
     use crate::sessions::identity::SessionId;
 
@@ -280,6 +331,41 @@ mod tests {
             parent: parent.map(|pid| PeerProcess::new(pid, Some("claude"))),
             runs_this_program,
         }
+    }
+
+    /// The plugin runs in a server that is the session's process's own child: one deeper, as a shell
+    /// of the agent's is, or one higher is not it, and neither is another process once one came.
+    #[test]
+    fn a_plugin_is_the_session_whose_process_is_its_parent() {
+        use std::time::{Duration, SystemTime};
+        let then = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let later = then + Duration::from_secs(1);
+        let bound = |pid| Some(Bound::carried(200, pid, then));
+        let sessions = [(None, None), (Some(100), None), (Some(200), bound(900))];
+        let of = |parent, started, above| {
+            plugin_of(
+                &peer(false, parent),
+                started,
+                above,
+                sessions.iter().copied(),
+            )
+        };
+        assert_eq!(of(Some(100), Some(then), Some(1)), PluginOf::Its(1));
+        assert_eq!(of(Some(100), None, None), PluginOf::Its(1), "no start said");
+        assert_eq!(of(Some(200), Some(then), None), PluginOf::Its(2), "again");
+        let another = PluginOf::Another(2);
+        assert_eq!(of(Some(200), Some(later), None), another, "its id, reused");
+        assert_eq!(of(Some(200), None, None), another, "no start to compare");
+        assert_eq!(of(Some(300), Some(then), Some(100)), PluginOf::Launched(1));
+        assert_eq!(of(Some(300), Some(then), Some(200)), another, "a command");
+        assert_eq!(of(Some(300), Some(then), Some(301)), PluginOf::No);
+        assert_eq!(of(None, Some(then), Some(100)), PluginOf::No, "no parent");
+        let moved = [(Some(200), bound(901))];
+        let other = plugin_of(&peer(false, Some(200)), Some(then), None, moved);
+        assert_eq!(other, PluginOf::Another(0), "a second process");
+        let next = [(Some(200), Some(Bound::carried(199, 901, then)))];
+        let after = plugin_of(&peer(false, Some(200)), Some(then), None, next);
+        assert_eq!(after, PluginOf::Its(0), "bound for a former process");
     }
 
     #[test]

@@ -1,0 +1,181 @@
+//! Whose plugin a connection is, by peers made here and one a real socket names.
+//!
+//! Must not depend on: a window or a running agent.
+
+use std::sync::mpsc::{Receiver, TryRecvError};
+use std::time::Instant;
+
+use oso_platform::control::{ControlStream, Peer, PeerProcess};
+
+use super::{MAX_OPEN, NotTaken, Plugins};
+use crate::channel::{Connection, Say};
+use crate::sessions::driver::opencode::plugin::lines::How;
+use crate::sessions::driver::opencode::plugin::state::{Change, Standing};
+use crate::sessions::worker::SessionKey;
+
+const HELLO: &str = r#"{"oso":1,"hook":true,"running":[]}"#;
+const KEY: SessionKey = 1;
+
+const fn connection(number: u64) -> Connection {
+    Connection { run: 1, number }
+}
+
+fn peer(pid: u32, parent: u32) -> Peer {
+    Peer {
+        process: Some(PeerProcess::new(pid, Some("opencode"))),
+        parent: Some(PeerProcess::new(parent, Some("opencode"))),
+        runs_this_program: false,
+    }
+}
+
+/// Session 1, whose process is 100, waiting for its plugin.
+fn waiting() -> Plugins {
+    let mut plugins = Plugins::default();
+    plugins.wait_for(KEY, true);
+    plugins
+}
+
+/// What came of `peer`'s connection `number`, and what it is told while it is open.
+fn come(
+    plugins: &mut Plugins,
+    number: u64,
+    peer: &Peer,
+    first: &str,
+) -> (Result<(), NotTaken>, Receiver<String>) {
+    let (say, told) = Say::heard();
+    let started = Some(std::time::SystemTime::UNIX_EPOCH);
+    let child = |key| (key == KEY).then_some(100);
+    let from = (peer, started, Some(100));
+    let taken = plugins.came(connection(number), from, (first, say), child);
+    (taken.map(|_| ()), told)
+}
+
+fn is_open(told: &Receiver<String>) -> bool {
+    told.try_recv() == Err(TryRecvError::Empty)
+}
+
+#[test]
+fn a_sessions_plugin_is_taken_and_its_turns_are_the_sessions() {
+    let mut plugins = waiting();
+    let (taken, told) = come(&mut plugins, 1, &peer(900, 100), HELLO);
+    assert_eq!(taken, Ok(()));
+    assert!(is_open(&told));
+    assert!(plugins.0[0].open[0].1.say("a line".to_owned()));
+    assert_eq!(told.try_recv().as_deref(), Ok("a line"));
+    let started = r#"{"type":"session.execution.started","session":"ses_a"}"#;
+    let change = Change::Started("ses_a".to_owned());
+    assert_eq!(plugins.said(connection(1), started), Some((KEY, change)));
+    let idle = r#"{"type":"idle","session":"ses_a"}"#;
+    let change = Change::Ended("ses_a".to_owned(), How::Unsaid);
+    assert_eq!(plugins.said(connection(1), idle), Some((KEY, change)));
+    assert_eq!(plugins.said(connection(2), started), None, "not taken");
+    let now = Instant::now();
+    assert_eq!(plugins.0[0].word.standing(now), Standing::Stands);
+    plugins.gone(connection(1), now);
+    assert!(!is_open(&told));
+    assert_eq!(plugins.0[0].word.standing(now), Standing::Away);
+}
+
+#[test]
+fn a_connection_that_is_not_the_sessions_plugin_is_refused_and_says_why() {
+    let old = r#"{"oso":2,"hook":true,"running":[]}"#;
+    let off = r#"{"oso":1,"hook":false,"running":[]}"#;
+    for (peer, first, why) in [
+        (peer(900, 100), old, NotTaken::Version(KEY)),
+        (peer(900, 100), r#"{"oso":1}"#, NotTaken::Unread(KEY)),
+        (peer(900, 100), off, NotTaken::NoHook(KEY)),
+        (peer(900, 300), HELLO, NotTaken::Launched(KEY)),
+        (Peer::default(), HELLO, NotTaken::NoSessions),
+    ] {
+        let mut plugins = waiting();
+        let (taken, told) = come(&mut plugins, 1, &peer, first);
+        assert_eq!(taken, Err(why));
+        assert!(!is_open(&told), "{why:?}: closed");
+        let standing = plugins.0[0].word.standing(Instant::now());
+        assert_eq!(standing, Standing::Waiting, "{why:?}");
+        // Nothing is kept of it: the right one is taken after it.
+        assert_eq!(
+            come(&mut plugins, 2, &self::peer(901, 100), HELLO).0,
+            Ok(())
+        );
+    }
+    let mut none = Plugins::default();
+    let (taken, _) = come(&mut none, 1, &peer(900, 100), HELLO);
+    assert_eq!(taken, Err(NotTaken::NoSessions), "no session waits for one");
+}
+
+#[test]
+fn the_same_process_may_connect_again_and_no_other() {
+    let mut plugins = waiting();
+    let (_, first) = come(&mut plugins, 1, &peer(900, 100), HELLO);
+    let (taken, second) = come(&mut plugins, 2, &peer(900, 100), HELLO);
+    assert_eq!(taken, Ok(()));
+    plugins.gone(connection(1), Instant::now());
+    assert!(!is_open(&first) && is_open(&second));
+    let other = come(&mut plugins, 3, &peer(901, 100), HELLO).0;
+    assert_eq!(other, Err(NotTaken::Another(KEY)));
+    // The refused one's end is heard too, and is not the plugin's.
+    plugins.gone(connection(3), Instant::now());
+    assert!(is_open(&second));
+    let standing = plugins.0[0].word.standing(Instant::now());
+    assert_eq!(standing, Standing::Stands);
+    plugins.gone(connection(2), Instant::now());
+    let other = come(&mut plugins, 4, &peer(901, 100), HELLO).0;
+    assert_eq!(other, Err(NotTaken::Another(KEY)), "none open");
+    // The session's next process has a plugin of its own.
+    plugins.wait_for(KEY, true);
+    assert_eq!(come(&mut plugins, 5, &peer(901, 100), HELLO).0, Ok(()));
+}
+
+#[test]
+fn no_plugins_word_outlives_the_socket() {
+    let mut plugins = waiting();
+    let (_, first) = come(&mut plugins, 1, &peer(900, 100), HELLO);
+    let (_, second) = come(&mut plugins, 2, &peer(900, 100), HELLO);
+    let now = Instant::now();
+    plugins.all_gone(now);
+    assert!(!is_open(&first) && !is_open(&second));
+    assert_eq!(plugins.0[0].word.standing(now), Standing::Away);
+}
+
+#[test]
+fn a_line_that_is_none_closes_the_connection() {
+    let mut plugins = waiting();
+    let (_, told) = come(&mut plugins, 1, &peer(900, 100), HELLO);
+    assert_eq!(plugins.said(connection(1), r#"{"type":"new","x":1}"#), None);
+    assert!(is_open(&told), "a later kind is passed over");
+    assert_eq!(plugins.said(connection(1), "not a line"), None);
+    assert!(!is_open(&told));
+}
+
+#[test]
+fn one_plugin_holds_a_few_connections_at_most() {
+    let mut plugins = waiting();
+    let mut open = Vec::new();
+    for number in 0..MAX_OPEN as u64 {
+        let (taken, told) = come(&mut plugins, number, &peer(900, 100), HELLO);
+        assert_eq!(taken, Ok(()));
+        open.push(told);
+    }
+    let (taken, _) = come(&mut plugins, 99, &peer(900, 100), HELLO);
+    assert_eq!(taken, Err(NotTaken::TooMany(KEY)));
+    plugins.gone(connection(0), Instant::now());
+    assert_eq!(come(&mut plugins, 100, &peer(900, 100), HELLO).0, Ok(()));
+}
+
+/// Who a real socket says is there: this process, whose parent stands for the session's.
+#[test]
+fn a_real_connection_is_known_by_its_parent() {
+    let (ours, _theirs) = ControlStream::pair().unwrap();
+    let peer = ours.peer();
+    let parent = peer.parent.as_ref().unwrap().pid();
+    let mut plugins = waiting();
+    let mut come = |child: u32| {
+        let from = (&peer, Some(std::time::SystemTime::UNIX_EPOCH), None);
+        let said = (HELLO, Say::heard().0);
+        let taken = plugins.came(connection(1), from, said, |_| Some(child));
+        taken.map(|(key, _)| key)
+    };
+    assert_eq!(come(std::process::id()), Err(NotTaken::NoSessions));
+    assert_eq!(come(parent), Ok(KEY));
+}

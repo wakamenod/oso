@@ -19,6 +19,7 @@ use crate::channel::wire::{request, response_result};
 
 mod closing;
 mod early;
+mod plugin;
 mod restarting;
 
 /// A scratch control directory with the channel listening in it, and what reaches the UI.

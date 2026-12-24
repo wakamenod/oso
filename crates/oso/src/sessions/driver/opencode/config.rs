@@ -82,6 +82,8 @@ fn content(parts: &Parts<'_>) -> Result<String, NotUtf8> {
             "environment": { SESSION_VARIABLE: parts.session.as_str() },
             "codemode": false,
         } } },
+        // opencode unloads an idle directory after an hour, oso's plugin with it.
+        "experimental": { "location_idle_timeout": false },
     });
     if hook {
         config["policies"] = policies();
@@ -142,6 +144,7 @@ mod tests {
                 "environment": { "OSO_SESSION": SessionId::from_random([7; 16]).as_str() },
                 "codemode": false,
             } } },
+            "experimental": { "location_idle_timeout": false },
         })
     }
 

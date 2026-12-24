@@ -5,6 +5,9 @@
 //! Must not depend on: `app`, threads or processes. It reads and writes the disk, so its callers
 //! run it off the UI thread.
 
+pub mod lines;
+pub mod state;
+
 use std::fs::{self, File};
 use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
