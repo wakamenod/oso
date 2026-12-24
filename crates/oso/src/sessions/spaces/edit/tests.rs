@@ -361,8 +361,9 @@ fn closing_stops_the_idle_sessions_unless_one_works_or_needs_input() {
     let idle = vec![
         (1, "a".to_owned(), State::Idle),
         (2, "b".to_owned(), State::Done),
+        (3, "c".to_owned(), State::TurnFailed),
     ];
-    assert_eq!(sessions_to_stop(idle), Ok(vec![1, 2]));
+    assert_eq!(sessions_to_stop(idle), Ok(vec![1, 2, 3]));
     let busy = vec![
         (1, "a".to_owned(), State::Idle),
         (2, "b".to_owned(), State::Working),

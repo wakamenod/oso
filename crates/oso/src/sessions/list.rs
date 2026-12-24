@@ -370,7 +370,7 @@ fn group_order(group: &Group) -> u8 {
 pub fn rank(state: State) -> u8 {
     match state {
         State::NeedsInput(_) => 0,
-        State::Failed => 1,
+        State::Failed | State::TurnFailed => 1,
         State::Working => 2,
         State::ReadyForReview => 3,
         State::Done => 4,

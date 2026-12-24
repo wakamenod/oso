@@ -300,7 +300,7 @@ impl App {
 
     /// Session `key` changed to `state`: one that ended is judged afresh when it runs again.
     pub(in crate::app) fn sending_changed(&mut self, key: SessionKey, state: State) {
-        if matches!(state, State::Stopped | State::Failed) {
+        if state.ended() {
             self.watch.sending.judged.remove(&key);
         }
     }
@@ -418,7 +418,7 @@ impl App {
 fn mention_candidates(entries: &[Entry]) -> Arc<[Candidate]> {
     entries
         .iter()
-        .filter(|entry| !entry.archived && !matches!(entry.state, State::Stopped | State::Failed))
+        .filter(|entry| !entry.archived && !entry.state.ended())
         // Another program's registry entry names it: a name that could hide or reorder text
         // is left out, as `@NAME` goes into buffers and terminals.
         .filter(|entry| {

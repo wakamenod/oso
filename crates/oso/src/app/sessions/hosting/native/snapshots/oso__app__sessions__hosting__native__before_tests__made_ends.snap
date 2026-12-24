@@ -214,11 +214,11 @@ turn's end: TurnEnded, took Some(1s), cost 0.010000, sent to []
 ended: "done" Quiet, " 1.0 s" Quiet, " · under $0.01" Quiet
 status: "opus-5-5 · default · ctx 50% · $0.06", beside "ctx 50% · $0.06", None
 == 25 result error_max_turns
-state: Idle { visible: true }
+state: TurnFailed
 draws again: status
 row 21 added
-  |   ✗ error_max_turns (not_aborted) · 1 denied
-  ^ 0-48 SessionFailed
+  |   ✗ failed: turn limit reached · 1 denied
+  ^ 0-45 SessionFailed
   |
 turn's end: Failed(ApiError), took Some(1s), cost 0.010000, sent to []
 ended: "failed" Failed, " 1.0 s" Quiet, " · $0.01" Quiet
@@ -251,8 +251,8 @@ row 25 added
 state: Idle { visible: true }
 draws again: status
 row 26 added
-  |   ✗ success
-  ^ 0-14 SessionFailed
+  |   ✗ failed
+  ^ 0-13 SessionFailed
   |
 == sent "/effort max"
 row 27 added
@@ -504,8 +504,8 @@ status: "haiku-5-5 high · default · ctx 125% · $0.12", beside "ctx 125% · $0
   ^ 0-30 SessionQuiet
   |
   |
-  |   ✗ error_max_turns (not_aborted) · 1 denied
-  ^ 0-48 SessionFailed
+  |   ✗ failed: turn limit reached · 1 denied
+  ^ 0-45 SessionFailed
   |
   |
   | 〉/model sonnet
@@ -515,8 +515,8 @@ status: "haiku-5-5 high · default · ctx 125% · $0.12", beside "ctx 125% · $0
   |
   | 〉/effort low
   ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
-  |   ✗ success
-  ^ 0-14 SessionFailed
+  |   ✗ failed
+  ^ 0-13 SessionFailed
   |
   | 〉/effort max
   ^ 0-3 SessionPromptMark, 3-15 SessionPrompt

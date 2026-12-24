@@ -6,9 +6,10 @@
 //!
 //! - A turn starts when oso writes a message, which the caller knows; the CLI's replay of it
 //!   says so again, and a request or a compaction says the CLI works.
-//! - A turn ends with its `result`, whatever it says: an error shows in its result row, and a
-//!   session is `failed` only when its process ends as oso did not ask (ADR 0165), which is
-//!   the caller's to see, as for a terminal.
+//! - A turn ends with its `result`: one that says an error is a failed turn's (ADR 0165, "A failed
+//!   turn, as amended"), but an interrupted one or a local command's, such as `/model`, is not. A
+//!   session is `failed` only when its process ends as oso did not ask, which is the caller's to
+//!   see, as for a terminal.
 //! - The tracker as ADR 0121 has it holds back what a new session's screen says for a grace
 //!   period and debounces idleness; a stream needs neither, which step 1b's entry for it says.
 
@@ -28,6 +29,7 @@ pub fn target(event: &Event) -> Option<Target> {
             status: Status::Requesting | Status::Compacting,
             ..
         } => Some(Target::Working),
+        Event::TurnEnded { turn, local: None } if turn.failed() => Some(Target::TurnFailed),
         Event::TurnEnded { .. } => Some(Target::Idle { visible: true }),
         _ => None,
     }

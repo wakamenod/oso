@@ -60,7 +60,7 @@ impl Toggles {
     fn kind(self, state: State) -> Option<Kind> {
         match state {
             State::NeedsInput(_) if self.needs_input => Some(Kind::NeedsInput),
-            State::Failed if self.failed => Some(Kind::Failed),
+            State::Failed | State::TurnFailed if self.failed => Some(Kind::Failed),
             State::Done if self.done => Some(Kind::Done),
             State::ReadyForReview if self.ready_for_review => Some(Kind::ReadyForReview),
             _ => None,
@@ -224,7 +224,7 @@ impl Attention {
     ) {
         self.pending.retain(|pending| pending.key != key);
         self.held.retain(|pending| pending.key != key);
-        if !shown && matches!(state, State::NeedsInput(_) | State::Failed) {
+        if !shown && state.calls() {
             self.blink = Some(Blink::new(now));
         }
         let Some(kind) = self.toggles.kind(state) else {

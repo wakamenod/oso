@@ -35,6 +35,25 @@ pub struct Compacted {
     pub uuid: Option<String>,
 }
 
+/// What made a turn fail, as its driver reads its backend's word for it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Fault {
+    /// An error, with no more said of its kind.
+    #[default]
+    Error,
+    /// It made as many steps as it may.
+    TurnLimit,
+    /// It cost as much as it may.
+    BudgetLimit,
+    TokenLimit,
+    /// No answer of its had the shape asked for.
+    BadOutput,
+    /// The model refused.
+    Refused,
+    /// Another kind, in the backend's words, only shown.
+    Other(String),
+}
+
 /// How a turn ended.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum How {
@@ -42,9 +61,8 @@ pub enum How {
     Done,
     /// It was stopped, with an error or none.
     Interrupted,
-    /// With an error: what kind, empty where it does not say, and why, where that says more. Both
-    /// are the backend's words, only shown.
-    Failed { kind: String, why: Option<String> },
+    /// With an error: its kind, and why, where that says more, in the backend's words, only shown.
+    Failed { kind: Fault, why: Option<String> },
 }
 
 /// A turn ended.

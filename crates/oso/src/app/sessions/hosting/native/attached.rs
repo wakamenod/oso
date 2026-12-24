@@ -38,6 +38,7 @@ use std::time::{Duration, Instant, SystemTime};
 use crate::app::App;
 use crate::carry::host_blob::ToldEnd;
 use crate::sessions::driver::event::Event;
+use crate::sessions::state::Begun;
 #[cfg(unix)]
 use crate::sessions::stream::host::may_attach;
 use crate::sessions::worker::SessionKey;
@@ -70,13 +71,17 @@ impl Attaching {
         self.retold.get_mut(&key)
     }
 
-    /// Since when session `key`, being taken over, is done and not seen, if the oso before told
-    /// its turn's end.
-    pub(super) fn done_since(&self, key: SessionKey) -> Option<Instant> {
+    /// How session `key`, being taken over, begins if the oso before told its turn's end and
+    /// nobody saw it: done or failed, since then.
+    pub(super) fn ended_before(&self, key: SessionKey) -> Option<Begun> {
         let end = (self.retold.get(&key)).map(|again| &again.end)?;
         let ago = (end.unseen).then(|| end.at.elapsed().unwrap_or_default())?;
         let now = Instant::now();
-        Some(now.checked_sub(ago).unwrap_or(now))
+        let since = now.checked_sub(ago).unwrap_or(now);
+        Some(match end.failed {
+            true => Begun::TurnFailed(since),
+            false => Begun::Done(since),
+        })
     }
 
     /// Whether session `key`'s host is looked for, or it is being taken over from it, or may

@@ -820,7 +820,8 @@ name, which ends with `/`. `▾` marks what is open and `▸` what is folded.
 
 A session is one line: its mark, its name, and at the right how long since it last changed state
 (`now` under a minute). `done`, `failed`, `to review` or `stopped` comes before the age where the
-mark may not tell. While a session in oso's own view works, what it does now comes before the age:
+mark may not tell. `failed` is a session whose `claude` ended with an error, or, in oso's own view, whose
+last turn did: that one still runs, takes your next message, and is failed until you look at it. While a session in oso's own view works, what it does now comes before the age:
 the tool it runs, such as `Edit` or `Bash`, `Read ×3` for three at once, `3 tools` for different
 ones, or `thinking`, `writing` or `compacting`. An MCP server's tool is `tool`. A session in a
 terminal shows its age alone. A session that needs you takes a second line with what it waits for,
@@ -865,7 +866,7 @@ bound `sessions` or `sessions-select` to. A click on the pane moves you into it 
 click on a `▾` or `▸` folds.
 The
 header shows `⚠ N` while sessions need input and `● N` while sessions are done or ready for
-review. When a session needs you and you are looking elsewhere, oso says so in the echo area
+review, or their last turn failed. When a session needs you and you are looking elsewhere, oso says so in the echo area
 and asks the desktop for your attention. In the pane, a session waiting for your answer (a
 permission, a question, a plan) blinks: its mark, or that of the folded row it is in, until you
 answer or show it.

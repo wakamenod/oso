@@ -49,6 +49,7 @@ fn a_row_ends_in_its_state_s_word_only_where_its_mark_may_not_say_it() {
         (State::Idle, "5m", "5m"),
         (ASK, "5m", "5m"),
         (State::Failed, "failed · 5m", "5m"),
+        (State::TurnFailed, "failed · 5m", "5m"),
         (State::Done, "done · 5m", "5m"),
         (State::ReadyForReview, "to review · 5m", "5m"),
         (State::Stopped, "stopped · 5m", "5m"),
@@ -76,6 +77,7 @@ fn a_row_ends_in_its_state_s_word_only_where_its_mark_may_not_say_it() {
 fn only_one_that_waits_or_did_not_resume_takes_a_second_line() {
     for state in [
         State::Failed,
+        State::TurnFailed,
         State::Working,
         State::ReadyForReview,
         State::Done,

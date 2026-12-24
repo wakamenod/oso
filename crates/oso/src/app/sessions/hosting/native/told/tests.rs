@@ -23,11 +23,11 @@ fn named(end: Option<&ToldEnd>) -> Option<&str> {
 #[test]
 fn an_end_is_named_once_its_wake_waits_no_more() {
     let mut told = Told::default();
-    told.ended(&result(Some("r1")));
+    told.ended(&result(Some("r1")), false);
     assert_eq!(named(told.end(false)), None, "its wake may wait");
     told.settled();
     assert_eq!(named(told.end(false)), Some("r1"));
-    told.ended(&result(Some("r2")));
+    told.ended(&result(Some("r2")), false);
     assert_eq!(named(told.end(false)), Some("r1"));
     told.settled();
     assert_eq!(named(told.end(false)), Some("r2"));
@@ -37,12 +37,12 @@ fn an_end_is_named_once_its_wake_waits_no_more() {
 #[test]
 fn a_result_with_no_id_names_nothing() {
     let mut told = Told::default();
-    told.ended(&result(None));
+    told.ended(&result(None), false);
     told.settled();
     assert_eq!(named(told.end(false)), None);
-    told.ended(&result(Some("r1")));
+    told.ended(&result(Some("r1")), false);
     told.settled();
-    told.ended(&result(None));
+    told.ended(&result(None), false);
     told.settled();
     assert_eq!(named(told.end(false)), Some("r1"));
 }
@@ -52,10 +52,10 @@ fn a_result_with_no_id_names_nothing() {
 #[test]
 fn a_restart_names_what_its_state_was_exported_with() {
     let mut told = Told::default();
-    told.ended(&result(Some("r1")));
+    told.ended(&result(Some("r1")), false);
     told.exported();
     assert_eq!(named(told.end(true)), Some("r1"));
-    told.ended(&result(Some("r2")));
+    told.ended(&result(Some("r2")), false);
     assert_eq!(
         named(told.end(true)),
         Some("r1"),
@@ -69,7 +69,7 @@ fn a_restart_names_what_its_state_was_exported_with() {
 #[test]
 fn an_end_taken_over_is_named_unless_its_wake_waits_here() {
     let mut told = Told::default();
-    told.ended(&result(Some("r1")));
+    told.ended(&result(Some("r1")), false);
     let end = told.owed.take();
     assert_eq!(
         named(Told::taken_over(end.clone(), false).end(false)),
@@ -91,7 +91,7 @@ fn a_results_line_names_its_end_by_its_whole_id() {
             panic!("a turn's end");
         };
         let mut told = Told::default();
-        told.ended(&turn);
+        told.ended(&turn, false);
         told.settled();
         named(told.end(false)).map(str::to_owned)
     };

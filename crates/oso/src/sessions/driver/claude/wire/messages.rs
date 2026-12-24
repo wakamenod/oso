@@ -11,7 +11,7 @@ use super::{LocalCommand, RateLimit, capped, name, string, text};
 use crate::carry::host_blob::MAX_RESULT;
 use crate::sessions::driver::event::call::{Hunk, MAX_DIFF_BYTES, MAX_DIFF_LINES, ToolResult};
 use crate::sessions::driver::event::incoming::Incoming;
-use crate::sessions::driver::event::turn::{How, MAX_WINDOWS, TurnEnded};
+use crate::sessions::driver::event::turn::{Fault, How, MAX_WINDOWS, TurnEnded};
 use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, Partial, Usage};
 
 /// The model a synthetic message names: a local command's reply, which used no model.
@@ -342,6 +342,17 @@ fn is_error(object: &Map<String, Value>) -> bool {
     (object.get("is_error").and_then(Value::as_bool)).unwrap_or(false)
 }
 
+/// The kind of a failed turn, whose `subtype` may be `success` all the same.
+fn fault(subtype: String) -> Fault {
+    match subtype.as_str() {
+        "" | "success" | "error_during_execution" => Fault::Error,
+        "error_max_turns" => Fault::TurnLimit,
+        "error_max_budget_usd" => Fault::BudgetLimit,
+        "error_max_structured_output_retries" => Fault::BadOutput,
+        _ => Fault::Other(subtype),
+    }
+}
+
 /// How the turn ended: interrupted where its reason, such as `aborted_streaming`, says so, whatever
 /// else it says; else as `is_error` says. Its subtype alone, such as `error_during_execution`, makes
 /// it no failure.
@@ -350,9 +361,12 @@ fn how(object: &Map<String, Value>) -> How {
     if reason.starts_with("aborted") {
         How::Interrupted
     } else if is_error(object) {
+        let kind = fault(string(object, "subtype"));
+        // `max_turns` says no more than the kind read from `error_max_turns`.
+        let more = matches!(kind, Fault::Error | Fault::Other(_));
         How::Failed {
-            kind: string(object, "subtype"),
-            why: Some(reason).filter(|why| !why.is_empty() && why != "completed"),
+            why: Some(reason).filter(|why| more && !why.is_empty() && why != "completed"),
+            kind,
         }
     } else {
         How::Done

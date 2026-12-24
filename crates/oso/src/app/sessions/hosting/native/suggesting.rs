@@ -36,7 +36,9 @@ pub(super) fn suggestion_event(native: &mut Native, event: &Event) -> bool {
         }
         _ => {}
     }
-    if turns::target(event).is_some_and(|target| !matches!(target, Target::Idle { .. })) {
+    if turns::target(event)
+        .is_some_and(|target| !matches!(target, Target::Idle { .. } | Target::TurnFailed))
+    {
         native.composing.suggestion = None;
     }
     before && native.composing.suggestion.is_none()

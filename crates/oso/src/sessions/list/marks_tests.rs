@@ -61,4 +61,10 @@ fn each_state_has_a_face_of_its_own_and_its_mark_alone_says_it() {
             quiet,
         ]
     );
+    // A failed turn's session looks as a failed one's.
+    let (turn, ended) = (State::TurnFailed, State::Failed);
+    assert_eq!(
+        (mark(turn), loud(turn), rolled(turn)),
+        (mark(ended), loud(ended), rolled(ended))
+    );
 }

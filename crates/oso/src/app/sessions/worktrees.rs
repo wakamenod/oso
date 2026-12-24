@@ -414,20 +414,15 @@ pub(in crate::app) fn hosted_state(session: &Hosted, watch: &Watch) -> Option<St
         Run::Stopped => Some(State::Stopped),
         Run::Failed => Some(State::Failed),
         Run::Starting => None,
-        Run::Running { .. } => watch
-            .state(session.key)
-            .filter(|state| !matches!(state, State::Stopped | State::Failed)),
+        Run::Running { .. } => watch.state(session.key).filter(|state| !state.ended()),
     }
 }
 
 /// Whether a session in `state` is settled for check 4, and is stopped by a removal whose checks
-/// hold: idle, done or ready for review. A removal's checks 2 and 5 hold only for work committed
+/// hold: idle, done, ready for review or with its last turn failed. A removal's checks 2 and 5 hold only for work committed
 /// and merged (ADR 0121, "Merged work is not ready for review, as amended").
 pub(in crate::app) fn settled(state: Option<State>) -> bool {
-    matches!(
-        state,
-        Some(State::Idle | State::Done | State::ReadyForReview)
-    )
+    state.is_some_and(State::settled)
 }
 
 /// The hosted sessions that run, neither failed nor stopped, each with whether it is
@@ -443,7 +438,7 @@ fn running_sessions(
         .filter(|session| session.runs())
         .filter_map(|session| {
             let state = hosted_state(session, watch);
-            if matches!(state, Some(State::Failed | State::Stopped)) {
+            if state.is_some_and(State::ended) {
                 return None;
             }
             Some(HostedSession {

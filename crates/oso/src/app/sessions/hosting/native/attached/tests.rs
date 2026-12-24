@@ -11,6 +11,7 @@ use crate::carry::host_blob::ToldEnd;
 use crate::sessions::driver::claude::wire;
 use crate::sessions::driver::event::Event;
 use crate::sessions::native::rows::{Kind, Row, Rows};
+use crate::sessions::state::Begun;
 
 fn message(uuid: &str, text: &str) -> Event {
     let line = serde_json::json!({
@@ -193,6 +194,7 @@ fn told(result: &str, at: SystemTime) -> ToldEnd {
         result: result.to_owned(),
         at,
         unseen: true,
+        failed: false,
     }
 }
 
@@ -261,10 +263,21 @@ fn a_session_is_done_since_the_end_told_unless_seen() {
     attaching
         .retold
         .insert(2, again(Some(&end), &results).unwrap());
-    let since = attaching.done_since(1).unwrap().elapsed();
-    assert!((ago..ago * 2).contains(&since), "{since:?}");
-    assert_eq!(attaching.done_since(2), None, "seen");
-    assert_eq!(attaching.done_since(3), None);
+    let Some(Begun::Done(since)) = attaching.ended_before(1) else {
+        panic!("done");
+    };
+    assert!((ago..ago * 2).contains(&since.elapsed()), "{since:?}");
+    assert_eq!(attaching.ended_before(2), None, "seen");
+    assert_eq!(attaching.ended_before(3), None);
+    // One whose turn failed is failed since then.
+    (end.unseen, end.failed) = (true, true);
+    attaching
+        .retold
+        .insert(4, again(Some(&end), &results).unwrap());
+    assert!(matches!(
+        attaching.ended_before(4),
+        Some(Begun::TurnFailed(_))
+    ));
     // It is asked of no more once it came, nor once the session ended.
     let came = result(Some("r1"));
     assert!(

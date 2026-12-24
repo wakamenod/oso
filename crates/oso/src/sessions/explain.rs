@@ -95,6 +95,7 @@ fn says(target: Target) -> String {
         Target::Idle { visible: false } => {
             "idle, once confirmed: 3 looks 100 ms apart, at most 700 ms".to_owned()
         }
+        Target::TurnFailed => "idle, its turn failed".to_owned(),
         Target::Hold => "hold: the state keeps its last value".to_owned(),
     }
 }

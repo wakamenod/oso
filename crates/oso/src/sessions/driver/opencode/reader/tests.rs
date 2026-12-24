@@ -427,23 +427,31 @@ fn a_turn_says_how_it_ended_and_what_the_session_cost() {
         line["id"] = json!(sent.expect("no other prompt waits").0);
         give(&mut reader, &line)
     };
-    let failed = |kind: &str, why: Option<&str>| How::Failed {
-        kind: kind.to_owned(),
+    let failed = |kind: Fault, why: Option<&str>| How::Failed {
+        kind,
         why: why.map(str::to_owned),
     };
     for (answer, how) in [
         (json!({ "result": { "stopReason": "end_turn" } }), How::Done),
         (
             json!({ "result": { "stopReason": "refusal" } }),
-            failed("refusal", None),
+            failed(Fault::Refused, None),
+        ),
+        (
+            json!({ "result": { "stopReason": "max_tokens" } }),
+            failed(Fault::TokenLimit, None),
+        ),
+        (
+            json!({ "result": { "stopReason": "max_turn_requests" } }),
+            failed(Fault::TurnLimit, None),
         ),
         (
             json!({ "result": { "stopReason": "later" } }),
-            failed("later", None),
+            failed(Fault::Other("later".to_owned()), None),
         ),
         (
             json!({ "error": { "code": -32000, "message": "sign in" } }),
-            failed("-32000", Some("sign in")),
+            failed(Fault::Other("-32000".to_owned()), Some("sign in")),
         ),
     ] {
         let gave = end(answer);

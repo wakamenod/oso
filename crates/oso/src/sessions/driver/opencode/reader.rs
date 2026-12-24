@@ -45,7 +45,7 @@ use crate::sessions::driver::acp::prompt::{Ended, Stop};
 use crate::sessions::driver::acp::tools::{self, ToolCall};
 use crate::sessions::driver::acp::update::{Compaction, Stage, Update};
 use crate::sessions::driver::event::session::Ready;
-use crate::sessions::driver::event::turn::{Compacted, How, Status, TurnEnded};
+use crate::sessions::driver::event::turn::{Compacted, Fault, How, Status, TurnEnded};
 use crate::sessions::driver::event::{Event, ask};
 use calls::Calls;
 use lanes::{Kind, Lanes};
@@ -417,32 +417,26 @@ impl Reader {
 
     /// The end of the turn that oso's prompt started, and that oso did `turn` to.
     fn turn_ended(&mut self, outcome: &Outcome<Ended>, turn: Turn) -> Vec<Event> {
-        let failed = |kind: &str| How::Failed {
-            kind: kind.to_owned(),
-            why: None,
-        };
+        let failed = |kind| How::Failed { kind, why: None };
         let how = match outcome {
             Ok(ended) => match &ended.why {
                 Stop::Done => How::Done,
                 Stop::Cancelled if turn.cancelled => How::Interrupted,
                 // For a permission refused.
                 Stop::Cancelled => How::Done,
-                Stop::MaxTokens => failed("max_tokens"),
-                Stop::MaxRequests => failed("max_turn_requests"),
-                Stop::Refused => failed("refusal"),
-                Stop::Other(why) => failed(why),
+                Stop::MaxTokens => failed(Fault::TokenLimit),
+                Stop::MaxRequests => failed(Fault::TurnLimit),
+                Stop::Refused => failed(Fault::Refused),
+                Stop::Other(why) => failed(Fault::Other(why.clone())),
             },
             Err(Refusal::Failed(failure)) if turn.cancelled && failure.code == Some(CANCELLED) => {
                 How::Interrupted
             }
             Err(Refusal::Failed(failure)) => How::Failed {
-                kind: failure
-                    .code
-                    .map(|code| code.to_string())
-                    .unwrap_or_default(),
+                kind: (failure.code).map_or(Fault::Error, |code| Fault::Other(code.to_string())),
                 why: Some(failure.message.text.clone()).filter(|why| !why.is_empty()),
             },
-            Err(Refusal::Unread) => failed(""),
+            Err(Refusal::Unread) => failed(Fault::Error),
         };
         let conversation = self.session.clone().unwrap_or_default();
         let mut events = self.lanes.end(&conversation);

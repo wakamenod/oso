@@ -11,7 +11,8 @@
   process, as amended" (2026-11-29, twice; 2026-12-14); the permission slot by 0195 (2026-11-29); "A
   scrolled-back terminal's state, as amended" (2026-11-29); "A page of `session_list`, as
   amended" (2026-12-09); "A start that shows no prompt, as amended" (2026-12-13); "A record's line
-  of a driver not known, as amended" (2026-12-24)
+  of a driver not known, as amended" (2026-12-24); "States": `turn failed`, by 0165's "A failed
+  turn, as amended" (2026-12-24)
 - Date: 2026-11-12
 
 ## Context
@@ -213,6 +214,7 @@ question under [Questions](#questions), but Q14 (see [The author's choices](#the
 |---|---|
 | **needs input** | a known dialog is open: `permission`, `question`, `plan`, `elicitation` (MCP), `dialog` (other known dialogs). The reason is carried. Or `startup`: a fresh start showed nothing any rule knows for 20 s ("A start that shows no prompt, as amended"). |
 | **failed** | the process ended with a non-zero status or a signal oso did not send |
+| **turn failed** | a native session's turn ended with an error, and the person has not seen the session since; its process runs (ADR 0165, "A failed turn, as amended"). Shown and told as failed. |
 | **working** | a turn is under way |
 | **ready for review** | the turn ended and the session's directory has changes since its baseline that no review has shown and that are not merged (Q5; "Merged work is not ready for review, as amended") |
 | **done** | the turn ended and the person has not seen the session since |

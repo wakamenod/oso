@@ -23,10 +23,12 @@ use crate::sessions::worker::SessionKey;
 /// whether the person is in front of it; a turn that starts takes the mark away.
 pub(super) fn recap_event(native: &mut Native, event: &Event, seen: bool) {
     match turns::target(event) {
-        Some(Target::Idle { .. }) if matches!(event, Event::TurnEnded { .. }) => {
+        Some(Target::Idle { .. } | Target::TurnFailed)
+            if matches!(event, Event::TurnEnded { .. }) =>
+        {
             native.unseen = !seen
         }
-        Some(Target::Idle { .. }) | None => {}
+        Some(Target::Idle { .. } | Target::TurnFailed) | None => {}
         Some(_) => native.unseen = false,
     }
 }
