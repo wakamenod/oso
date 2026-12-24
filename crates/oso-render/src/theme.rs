@@ -741,6 +741,22 @@ pub(crate) mod tests {
         (Face::Card, 4.5),
     ];
 
+    /// Markdown's marks (ADR 0351) are read as a label where text is written, and are marks to
+    /// notice on a review's bands, as whitespace's are.
+    const FAINT_SYNTAX_PAIRS: [(Face, f32); 11] = [
+        (Face::Text, 4.5),
+        (SYNTAX_FILLS[0], 4.5),
+        (Face::OrgBlock, 4.5),
+        (Face::Float, 4.5),
+        (Face::Card, 4.5),
+        (Face::DiffAdded, 3.0),
+        (Face::DiffRemoved, 3.0),
+        (Face::DiffChanged, 3.0),
+        (Face::DiffAddedCurrent, 3.0),
+        (Face::DiffRemovedCurrent, 3.0),
+        (Face::DiffChangedCurrent, 3.0),
+    ];
+
     /// An escape's label sits wherever text can: on every fill behind buffer text, a review's
     /// bands among them, in a modeline's name and on a float.
     const ESCAPE_PAIRS: [(Face, f32); 45] = [
@@ -930,9 +946,9 @@ pub(crate) mod tests {
             | Face::SyntaxProperty
             | Face::SyntaxMacro
             | Face::SyntaxHeading
-            | Face::SyntaxStrongHeading
-            | Face::SyntaxLink
-            | Face::SyntaxMarkup => &SYNTAX_PAIRS,
+            | Face::SyntaxEmphasis
+            | Face::SyntaxLink => &SYNTAX_PAIRS,
+            Face::SyntaxMarkup => &FAINT_SYNTAX_PAIRS,
             // Org's text is read as highlighted text is (ADR 0228); what it says of the text
             // and what is struck, dim, as a quiet label.
             Face::OrgHeading1
@@ -1253,7 +1269,7 @@ pub(crate) mod tests {
     /// bold headings (ADR 0246) and the space in front's name (ADR 0140) have a font style or a
     /// line.
     #[test]
-    fn only_a_replys_classes_a_thoughts_and_orgs_have_a_look() {
+    fn only_a_replys_classes_a_thoughts_orgs_and_markdowns_have_a_look() {
         use crate::pane::Look;
         use oso_platform::text::FontStyle::{Bold, Italic, Regular};
         let looks: Vec<_> = (FACES.iter())
@@ -1264,6 +1280,7 @@ pub(crate) mod tests {
         assert_eq!(
             looks,
             [
+                (Face::SyntaxHeading, Bold, false, false),
                 (Face::SessionFront, Bold, false, false),
                 (Face::SessionHeading, Bold, false, false),
                 (Face::SessionStrong, Bold, false, false),
@@ -1276,7 +1293,7 @@ pub(crate) mod tests {
                 (Face::OrgUnderline, Regular, true, false),
                 (Face::OrgStrike, Regular, false, true),
                 (Face::OrgTodo, Bold, false, false),
-                (Face::SyntaxStrongHeading, Bold, false, false),
+                (Face::SyntaxEmphasis, Italic, false, false),
             ]
         );
     }
@@ -1932,7 +1949,7 @@ pub(crate) mod tests {
         Face::SyntaxProperty,
         Face::SyntaxMacro,
         Face::SyntaxHeading,
-        Face::SyntaxStrongHeading,
+        Face::SyntaxEmphasis,
         Face::SyntaxLink,
         Face::SyntaxMarkup,
     ];
@@ -1962,7 +1979,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// The syntax colours as the author accepted them (ADR 0111), in the order of [`SYNTAX`].
+    /// The syntax colours as the author accepted them (ADR 0111, ADR 0351), in the order of [`SYNTAX`].
     #[test]
     fn the_syntax_faces_keep_the_authors_pick() {
         let picked = [
@@ -1970,21 +1987,21 @@ pub(crate) mod tests {
                 "dark",
                 [
                     0xb2b0aa, 0xa1a7eb, 0xc695e0, 0x3cbd93, 0xe48eb4, 0x00bbe2, 0xeceef4, 0xfd84bf,
-                    0xe69292, 0xe69292, 0x0bbcb9, 0xbbaa0c,
+                    0xeceef4, 0xeceef4, 0x0bbcb9, 0x7d8399,
                 ],
             ),
             (
                 "light",
                 [
                     0x444345, 0x3837c0, 0x5536a9, 0x384d6b, 0x882757, 0x002ee0, 0x15161b, 0x900636,
-                    0x76273f, 0x76273f, 0x06525e, 0x504f2e,
+                    0x15161b, 0x15161b, 0x06525e, 0x6f6d60,
                 ],
             ),
             (
                 "dusk",
                 [
                     0xf3f3f6, 0xf3f3f6, 0xf3f3f6, 0x8efede, 0xf3f3f6, 0xb0fdf4, 0xf3f3f6, 0xf3f3f6,
-                    0xf3f3f6, 0xf3f3f6, 0x76fffb, 0xe2fb68,
+                    0xf3f3f6, 0xf3f3f6, 0x76fffb, 0xb7b9c9,
                 ],
             ),
         ];
@@ -2013,7 +2030,7 @@ pub(crate) mod tests {
             Highlight::Property,
             Highlight::Macro,
             Highlight::Heading,
-            Highlight::StrongHeading,
+            Highlight::PlainEmphasis,
             Highlight::Link,
             Highlight::Markup,
         ];
@@ -2083,9 +2100,8 @@ pub(crate) mod tests {
             Face::SyntaxProperty,
             Face::SyntaxMacro,
             Face::SyntaxHeading,
-            Face::SyntaxStrongHeading,
+            Face::SyntaxEmphasis,
             Face::SyntaxLink,
-            Face::SyntaxMarkup,
         ];
         for theme in &themes() {
             for face in read {

@@ -60,9 +60,10 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // Fields are drawn as text.
         Face::SyntaxProperty => (FgMain, BgMain),
         Face::SyntaxMacro => (SynMacro, BgMain),
-        Face::SyntaxHeading | Face::SyntaxStrongHeading => (SynHeading, BgMain),
+        // Told by their weight and slant, not by a colour (ADR 0351).
+        Face::SyntaxHeading | Face::SyntaxEmphasis => (FgMain, BgMain),
         Face::SyntaxLink => (SynLink, BgMain),
-        Face::SyntaxMarkup => (SynMarkup, BgMain),
+        Face::SyntaxMarkup => (FgMark, BgMain),
         // Drawn over the text, each in a fill of its own (ADR 0116).
         Face::JumpLabel => (FgJump, BgJump),
         Face::JumpLabelNext => (FgJumpNext, BgJumpNext),

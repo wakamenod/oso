@@ -1,5 +1,7 @@
 //! Turns a piece's captures into runs of highlights (ADR 0111): an inner capture paints over
 //! an outer one, and of two with the same span the first pattern wins. Line breaks stay plain.
+//! What is inside Markdown's strong text, emphasis or a heading takes their looks too, but its
+//! marks, and emphasis that holds a letter no font slants keeps a colour (ADR 0351).
 //!
 //! Must not depend on: `document` or `queries`, nor tree-sitter's types; it sees spans and
 //! classes only.
@@ -9,10 +11,10 @@
 //! - The piece's line breaks are read from the rope once, and passed in order.
 
 use std::cmp::Reverse;
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 
 use oso_core::rope::Rope;
-use oso_core::syntax::Highlight;
+use oso_core::syntax::{Highlight, OrgClass, OrgLooks};
 
 /// One captured span with its class.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,6 +49,9 @@ pub(crate) fn paint(
     });
     // The piece's line breaks, read once: the sweep only goes forward.
     let mut breaks = Vec::new();
+    // Where its letters no font slants are, read only if it has emphasis.
+    let emphasis = (captures.iter()).any(|capture| capture.class == Highlight::PlainEmphasis);
+    let mut upright = Vec::new();
     let mut chunk_start = piece.start;
     for chunk in text.chunks_in_range(piece.clone()) {
         breaks.extend(
@@ -54,6 +59,14 @@ pub(crate) fn paint(
                 .match_indices('\n')
                 .map(|(index, _)| chunk_start + index),
         );
+        if emphasis {
+            upright.extend(
+                chunk
+                    .char_indices()
+                    .filter(|(_, c)| is_upright(*c))
+                    .map(|(index, _)| chunk_start + index),
+            );
+        }
         chunk_start += chunk.len();
     }
     let mut sweep = Sweep {
@@ -65,10 +78,76 @@ pub(crate) fn paint(
     };
     for capture in captures {
         sweep.advance(capture.range.start);
-        sweep.open.push((capture.range.end, capture.class));
+        let mut class = capture.class;
+        if class == Highlight::PlainEmphasis {
+            let next = upright.partition_point(|at| *at < capture.range.start);
+            if upright.get(next).is_some_and(|at| *at < capture.range.end) {
+                class = Highlight::Emphasis;
+            }
+        }
+        sweep.push(capture.range.end, class);
     }
     sweep.advance(piece.end);
     sweep.runs
+}
+
+/// Where Unicode has Chinese, Japanese and Korean letters and their marks, which fonts have no
+/// italic of (ADR 0351).
+const UPRIGHT: [RangeInclusive<char>; 8] = [
+    '\u{1100}'..='\u{11ff}',
+    '\u{2e80}'..='\u{a4cf}',
+    '\u{a960}'..='\u{a97f}',
+    '\u{ac00}'..='\u{d7ff}',
+    '\u{f900}'..='\u{faff}',
+    '\u{fe30}'..='\u{fe6f}',
+    '\u{ff00}'..='\u{ffef}',
+    '\u{20000}'..='\u{3ffff}',
+];
+
+/// Whether no font slants `c`.
+fn is_upright(c: char) -> bool {
+    c >= *UPRIGHT[0].start() && UPRIGHT.iter().any(|range| range.contains(&c))
+}
+
+/// The looks what is inside `class` takes from it: none but inside Markdown's strong text,
+/// emphasis and headings. Org gives its markup its looks itself, so none is added to them.
+fn inside(class: Highlight) -> OrgLooks {
+    let look = |strong, emphasis| OrgLooks {
+        strong,
+        emphasis,
+        ..OrgLooks::default()
+    };
+    match class {
+        Highlight::Heading | Highlight::Strong => look(true, false),
+        Highlight::PlainEmphasis | Highlight::Emphasis => look(false, true),
+        _ => OrgLooks::default(),
+    }
+}
+
+/// `class` with the looks of what is `around` it. A mark has none, and stays faint and regular.
+fn nested(class: Highlight, around: OrgLooks) -> Highlight {
+    if around == OrgLooks::default() {
+        return class;
+    }
+    let class = match class {
+        Highlight::Strong => OrgClass::Strong,
+        Highlight::Emphasis => OrgClass::Emphasis,
+        Highlight::PlainEmphasis => OrgClass::PlainEmphasis,
+        Highlight::String => OrgClass::InlineCode,
+        Highlight::Link => OrgClass::Link,
+        other => return other,
+    };
+    Highlight::OrgNested { class, around }
+}
+
+/// A capture open where the sweep is.
+struct Open {
+    end: usize,
+    class: Highlight,
+    /// The looks what is inside it takes.
+    looks: OrgLooks,
+    /// Whether it is, or is inside, emphasis no font slants, whose colour what is inside keeps.
+    upright: bool,
 }
 
 struct Sweep {
@@ -76,20 +155,53 @@ struct Sweep {
     breaks: Vec<usize>,
     next_break: usize,
     at: usize,
-    /// The captures open at `at`, the innermost last, each as its end and its class.
-    open: Vec<(usize, Highlight)>,
+    /// The captures open at `at`, the innermost last.
+    open: Vec<Open>,
     runs: Vec<(usize, Option<Highlight>)>,
 }
 
 impl Sweep {
+    /// Opens a capture of `class` to `end`, at `at`.
+    fn push(&mut self, end: usize, class: Highlight) {
+        self.close();
+        let (around, upright) = (self.open.last()).map_or((OrgLooks::default(), false), |open| {
+            (open.looks, open.upright)
+        });
+        let own = inside(class);
+        let held = upright || class == Highlight::Emphasis;
+        let looks = OrgLooks {
+            strong: around.strong || own.strong,
+            emphasis: around.emphasis || own.emphasis,
+            ..around
+        };
+        let class = match class {
+            Highlight::Strong if upright => Highlight::OrgNested {
+                class: OrgClass::Emphasis,
+                around: looks,
+            },
+            class => nested(class, around),
+        };
+        self.open.push(Open {
+            end,
+            class,
+            looks,
+            upright: held,
+        });
+    }
+
+    /// Closes the captures that end at `at` or before it.
+    fn close(&mut self) {
+        while self.open.last().is_some_and(|open| open.end <= self.at) {
+            self.open.pop();
+        }
+    }
+
     /// Paints from `at` to `to` with the innermost open capture, closing those that end.
     fn advance(&mut self, to: usize) {
         while self.at < to {
-            while self.open.last().is_some_and(|(end, _)| *end <= self.at) {
-                self.open.pop();
-            }
+            self.close();
             let (end, class) = match self.open.last() {
-                Some(&(end, class)) => (end.min(to), Some(class)),
+                Some(open) => (open.end.min(to), Some(open.class)),
                 None => (to, None),
             };
             match class {

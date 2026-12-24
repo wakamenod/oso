@@ -39,8 +39,8 @@ const MARKED: &str = "⟨c:// Loads a theme by name, or gives none.⟩
 
 ⟨u:#⟩ ⟨h:Themes⟩
 
-Each theme is ⟨u:*a palette*⟩ of ⟨u:**named colours**⟩, as ⟨l:[ADR 0089](0089.md)⟩ says.
-⟨u:-⟩ ⟨s:`dark`⟩ is the default, and ⟨s:`dusk`⟩ the M2 steps' grey.
+Each theme is ⟨u:*⟩⟨e:a palette⟩⟨u:*⟩ of ⟨u:**⟩⟨b:named colours⟩⟨u:**⟩, as ⟨u:[⟩⟨l:ADR 0089⟩⟨u:](⟩⟨l:0089.md⟩⟨u:)⟩ says.
+⟨u:-⟩ ⟨u:`⟩⟨s:dark⟩⟨u:`⟩ is the default, and ⟨u:`⟩⟨s:dusk⟩⟨u:`⟩ the M2 steps' grey.
 ⟨u:>⟩ A face maps to a colour, never to a hue.
 ";
 
@@ -57,6 +57,8 @@ fn class(letter: char) -> Highlight {
         'm' => Highlight::Macro,
         'h' => Highlight::Heading,
         'l' => Highlight::Link,
+        'e' => Highlight::PlainEmphasis,
+        'b' => Highlight::Strong,
         _ => Highlight::Markup,
     }
 }

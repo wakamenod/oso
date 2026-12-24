@@ -9,24 +9,25 @@
 ;
 ; Predicates: none.
 ;
-; Headings of levels 1, 5 and 6 are `heading.strong`, drawn bold, as the author's Emacs draws
-; them; levels 2 to 4 are `heading` (ADR 0246, PR 7).
+; Headings of every level are drawn bold, their marks and every other faint (ADR 0351).
 
 (atx_heading
-  [(atx_h2_marker) (atx_h3_marker) (atx_h4_marker)]
   (inline) @heading)
 
-(atx_heading
-  [(atx_h1_marker) (atx_h5_marker) (atx_h6_marker)]
-  (inline) @heading.strong)
-
 (setext_heading
-  (paragraph) @heading.strong
-  (setext_h1_underline))
+  (paragraph) @heading)
 
-(setext_heading
-  (paragraph) @heading
-  (setext_h2_underline))
+; A table's first row as strong text; its pipes, and the row under it, are marks.
+(pipe_table_header
+  (pipe_table_cell) @strong)
+
+(pipe_table_header
+  "|" @markup)
+
+(pipe_table_row
+  "|" @markup)
+
+(pipe_table_delimiter_row) @markup
 
 [
   (atx_h1_marker)

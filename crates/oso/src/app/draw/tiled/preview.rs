@@ -10,6 +10,7 @@ use oso_core::window::WindowId;
 use oso_render::{CursorStyle, Face, PaneContent, TextMarks, TextView};
 
 use super::WindowCells;
+use crate::app::draw::transcript::styled;
 
 /// Whether `C-x b` previews behind its float in the tiled window `id`, which then draws the
 /// selected buffer in place of its own (ADR 0232).
@@ -99,6 +100,10 @@ pub(super) fn insertion<'a>(
     fills: &'a [(Face, &'a [CellRect])],
 ) -> Option<PaneContent<'a>> {
     let (display, highlights, buffer, revision, cursor) = editor.drawn_insertion(id)?;
+    // Bold and slanted as its own buffer's text is (ADR 0351).
+    let styled = editor
+        .drawn_window(id)
+        .is_some_and(|(_, buffer, _)| styled(buffer));
     Some(PaneContent::Text(TextView {
         display,
         buffer,
@@ -113,7 +118,7 @@ pub(super) fn insertion<'a>(
         whitespace: false,
         flash: None,
         highlights,
-        styled: false,
+        styled,
         marks: TextMarks::default(),
         sprites: Default::default(),
         pictures: &[],

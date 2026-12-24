@@ -9,7 +9,8 @@ use oso_core::syntax::Highlight;
 /// until it is placed.
 #[expect(clippy::too_many_lines, reason = "one line a class")]
 pub(super) fn of_a_reply(highlight: Highlight) -> bool {
-    // Org's classes are none of a reply's, as no fence names Org (ADR 0228).
+    // Org's classes are none of a reply's, as no fence names Org (ADR 0228), but those Markdown's
+    // text shares (ADR 0351).
     match highlight {
         Highlight::Comment
         | Highlight::String
@@ -20,7 +21,10 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::Property
         | Highlight::Macro
         | Highlight::Heading
-        | Highlight::StrongHeading
+        | Highlight::PlainEmphasis
+        | Highlight::Strong
+        | Highlight::Emphasis
+        | Highlight::OrgNested { .. }
         | Highlight::Link
         | Highlight::Markup
         | Highlight::SessionCode
@@ -134,8 +138,6 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::OrgProperty
         | Highlight::Verbatim
         | Highlight::Code
-        | Highlight::Strong
-        | Highlight::Emphasis
         | Highlight::Underline
         | Highlight::Strike
         | Highlight::Bullet
@@ -144,7 +146,6 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::Done
         | Highlight::Tag
         | Highlight::Date
-        | Highlight::Checkbox
-        | Highlight::OrgNested { .. } => false,
+        | Highlight::Checkbox => false,
     }
 }
