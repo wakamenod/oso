@@ -67,6 +67,13 @@ fn rules(table: Table) -> Rules {
         Table::Shell | Table::Makefile | Table::Dockerfile | Table::Just => {
             (&[(b'"', true), (b'\'', false), (b'`', true)], HASH, None)
         }
+        // A doubled quote reads as two strings side by side. A backslash escapes in MySQL alone, and
+        // the code in `$$ … $$` is code: the highlights know better (ADR 0348, step 3).
+        Table::Sql => (
+            &[(b'\'', false), (b'"', false), (b'`', false)],
+            DASHES,
+            C_BLOCK,
+        ),
         // `'` quotes what follows it in Lisp, and closes nothing.
         Table::Lisp => (&[(b'"', true)], SEMICOLON, None),
         // A long string, `[[…]]`, is code here: it is rare on one line.

@@ -1,6 +1,6 @@
 //! Where a defun ends, by its head's rule (ADR 0190, Q2): after a bracket group or a `;` in the
 //! languages of braces, before the next head of its level in sections, at its `\end` in a
-//! LaTeX environment, and by indentation in Python (ADR 0347).
+//! LaTeX environment, by indentation in Python (ADR 0347), and at its `;` in SQL (ADR 0348).
 //!
 //! Must not depend on: `window` or `word`; it reads text and runs over a display snapshot.
 
@@ -10,6 +10,9 @@ use crate::motion::WalkBudget;
 use crate::sexp::ScanError;
 use crate::sexp::heads::Ends;
 use crate::sexp::read::{self, Ahead};
+
+/// The longest `$tag$` read, in bytes: a longer one opens nothing.
+const MAX_TAG: usize = 62;
 
 impl ByLines<'_> {
     /// Where the defun of `found` ends.
@@ -24,6 +27,7 @@ impl ByLines<'_> {
             Ends::Group => self.end_of_code(found, &['(', '[', '{'], &[], false, budget),
             Ends::Level => self.end_of_level(found, budget),
             Ends::Indented => self.end_of_indented(found, budget),
+            Ends::Statement => self.end_of_statement(found, budget),
             Ends::Env(name) => self.end_of_env(found, name, budget),
         }
     }
@@ -92,6 +96,55 @@ impl ByLines<'_> {
             }
             from = newline;
         }
+    }
+
+    /// The end of an SQL statement: past the line of its `;`, outside brackets and outside
+    /// `$tag$ … $tag$`, or the text's end without one. A body between `BEGIN` and `END` with no
+    /// such tag ends at its first `;`: the reader of ADR 0348's step 3 knows better.
+    fn end_of_statement(
+        &mut self,
+        found: &Found,
+        budget: &mut WalkBudget,
+    ) -> Result<usize, ScanError> {
+        let syntax = self.syntax;
+        let mut reader = Ahead::new(&syntax, found.at, budget)?;
+        let mut depth = 0usize;
+        // The tag that is open, with its two `$`, and the one being read.
+        let (mut open, mut tag) = (String::new(), String::new());
+        while let Some((_, c)) = reader.code_char()? {
+            if !tag.is_empty() && (c.is_alphanumeric() || c == '_') && tag.len() < MAX_TAG {
+                tag.push(c);
+                continue;
+            }
+            if c == '$' {
+                tag.push(c);
+                if tag.len() == 1 {
+                    continue;
+                }
+                if open.is_empty() {
+                    open = std::mem::take(&mut tag);
+                } else if open == tag {
+                    open.clear();
+                    tag.clear();
+                } else {
+                    // This `$` may start the tag that closes it.
+                    tag.truncate(1);
+                }
+                continue;
+            }
+            tag.clear();
+            if !open.is_empty() {
+                continue;
+            }
+            if read::is_opener(syntax.table, c, None) {
+                depth += 1;
+            } else if read::is_closer(syntax.table, c) {
+                depth = depth.saturating_sub(1);
+            } else if c == ';' && depth == 0 {
+                return Ok(Self::past_line(&mut reader)?.unwrap_or(syntax.display.len()));
+            }
+        }
+        Ok(syntax.display.len())
     }
 
     /// Past the next line break `reader` reads, or `None` at the end.

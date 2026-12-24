@@ -491,6 +491,22 @@ search-path = ["~/src"]   # where to look for projects
 search-depth = 2          # how deep below each: 2 finds ~/src/work/app
 ```
 
+## SQL files
+
+`.sql`, `.ddl`, `.dml`, `.pgsql`, `.psql` and `.mysql` files open in SQL mode. Say in `config.toml` which
+SQL your files hold, by default and by directory:
+
+```toml
+[sql]
+dialect = "postgres"      # or mysql, mariadb, sqlite
+
+[sql.projects]
+"~/src/app" = "sqlite"    # the longest directory that holds the file wins
+```
+
+`.pgsql` and `.psql` files are always `postgres`, and `.mysql` files `mysql`. `M-x sql-set-dialect` says
+it for one buffer. The header shows it, as `SQL[postgres]`. With none said, oso assumes none.
+
 ## Language servers
 
 In a trusted project, visiting a file starts its language server for the project, if it is

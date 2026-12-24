@@ -345,6 +345,7 @@ impl Modes {
             | Mode::Makefile
             | Mode::Dockerfile
             | Mode::Just
+            | Mode::Sql
             | Mode::EmacsLisp
             | Mode::Lua
             | Mode::SessionMove

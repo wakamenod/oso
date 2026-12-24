@@ -133,6 +133,7 @@ impl Language {
             Mode::Fundamental
             | Mode::Latex
             | Mode::Just
+            | Mode::Sql
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief

@@ -32,7 +32,18 @@ pub(super) fn user_path(
         );
         return None;
     };
-    let absolute = path.starts_with("~/") || Path::new(path.as_ref()).is_absolute();
+    user_path_of(path, at, label, max, found)
+}
+
+/// `path`, a value or a table's key at `at`, judged as [`user_path`] says.
+pub(super) fn user_path_of(
+    path: &str,
+    at: usize,
+    label: &str,
+    max: usize,
+    found: &mut Found,
+) -> Option<String> {
+    let absolute = path.starts_with("~/") || Path::new(path).is_absolute();
     // A share on another computer, or a Windows device, is no file of the person's here.
     let elsewhere = path.starts_with("\\\\") || path.starts_with("//");
     // Joined to the home directory, a rooted path would replace it.
@@ -52,7 +63,7 @@ pub(super) fn user_path(
     } else if path.contains('\0') {
         "takes a path with no NUL character".to_owned()
     } else {
-        return Some(path.as_ref().to_owned());
+        return Some(path.to_owned());
     };
     found.at(at, format_args!("{label} {why}"));
     None

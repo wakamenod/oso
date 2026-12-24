@@ -65,6 +65,8 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::Makefile => "makefile",
         Mode::Dockerfile => "dockerfile",
         Mode::Just => "just",
+        // Its dialect, once a server follows it (ADR 0348, step 5).
+        Mode::Sql => "sql",
         Mode::Fundamental
         | Mode::Org
         | Mode::Diff

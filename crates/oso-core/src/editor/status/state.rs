@@ -8,7 +8,7 @@ use std::ops::Range;
 
 use super::note::NATIVE_NOTE_CELLS;
 use super::{GAP, NO_POSITION, NOTE_CELLS, SESSION, push_cut};
-use crate::buffer::{Buffer, Mode, Verdict};
+use crate::buffer::{Buffer, Mode, SqlDialect, Verdict};
 use crate::decode::{FileInfo, LineEnding};
 use crate::window::Window;
 
@@ -70,7 +70,7 @@ fn push_position(out: &mut String, window: &Window, buffer: &Buffer) {
 pub(super) fn push_state(
     out: &mut String,
     (window, view_note): (&Window, &str),
-    buffer: &Buffer,
+    (buffer, dialect): (&Buffer, Option<SqlDialect>),
     (footer, at): (bool, &mut StateAt),
 ) -> Option<Range<usize>> {
     // A terminal has no position, no file and no encoding: its mode and what the host notes,
@@ -137,6 +137,11 @@ pub(super) fn push_state(
         return None;
     }
     push_mode(out, buffer.mode().name(), at);
+    // SQL's dialect, as `SQL[postgres]` (ADR 0348).
+    if let Some(dialect) = dialect {
+        let _ = write!(out, "[{}]", dialect.name());
+        at.mode.end = out.len();
+    }
     // smerge-mode's word after the mode's, as Emacs shows a minor mode's (ADR 0335).
     if buffer.smerge() {
         out.push_str(" SMerge");

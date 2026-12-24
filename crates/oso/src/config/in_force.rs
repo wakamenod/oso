@@ -179,6 +179,8 @@ pub struct InForce {
     pub jejeje: super::Jejeje,
     /// `[flutter]`, read when a Flutter command runs (ADR 0343).
     pub flutter: super::Flutter,
+    /// `[sql]` (ADR 0348).
+    pub sql: super::Sql,
     /// `[enghi]`, read when enghi's commands are hidden or shown and when one runs (ADR 0191).
     pub enghi: super::Enghi,
     /// `[projects]`, read when `project-switch-project` looks for projects (ADR 0197).
@@ -283,6 +285,7 @@ impl InForce {
             dictation: super::Dictation::default(),
             jejeje: super::Jejeje::default(),
             flutter: super::Flutter::default(),
+            sql: super::Sql::default(),
             enghi: super::Enghi::default(),
             projects: super::Projects::default(),
             terminal: super::Terminal::default(),
@@ -361,6 +364,7 @@ impl InForce {
             dictation: settings.dictation.clone(),
             jejeje: settings.jejeje.clone(),
             flutter: settings.flutter.clone(),
+            sql: settings.sql.clone(),
             enghi: settings.enghi.clone(),
             projects: settings.projects.clone(),
             terminal: settings.terminal.clone(),
@@ -577,8 +581,9 @@ mod tests {
     use oso_core::jump::Keys;
 
     use crate::config::Ui;
+    use crate::config::jump::Jump;
     use crate::config::save::Save;
-    use crate::config::settings::{Aids, Jump, Search, ThemeSetting};
+    use crate::config::settings::{Aids, Search, ThemeSetting};
 
     const THEMES: &[&str] = &["dusk", "light", "dark"];
 
@@ -627,6 +632,7 @@ mod tests {
                 dictation: crate::config::Dictation::default(),
                 jejeje: crate::config::Jejeje::default(),
                 flutter: crate::config::Flutter::default(),
+                sql: crate::config::Sql::default(),
                 enghi: crate::config::Enghi::default(),
                 projects: crate::config::Projects::default(),
                 terminal: crate::config::Terminal::default(),
@@ -757,6 +763,7 @@ mod tests {
                 dictation: crate::config::Dictation::default(),
                 jejeje: crate::config::Jejeje::default(),
                 flutter: crate::config::Flutter::default(),
+                sql: crate::config::Sql::default(),
                 enghi: crate::config::Enghi::default(),
                 projects: crate::config::Projects::default(),
                 terminal: crate::config::Terminal::default(),

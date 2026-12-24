@@ -39,6 +39,7 @@ pub use pdf_search::{PDF_SEARCH_ANSWER, PDF_SEARCH_HISTORY};
 #[cfg(any(unix, windows))]
 pub use pdfs::PDF_LABELS;
 pub use projects::PROJECTS_LIST;
+pub use sql::{DIALECTS_LIST, dialect_rows};
 pub use view::TRUNCATE_LINES;
 pub use windows::COMMANDS as WINDOW_COMMANDS;
 mod buffer_float;
@@ -88,6 +89,7 @@ mod sexp;
 pub(crate) mod shell_command;
 pub mod side_question;
 mod smerge;
+mod sql;
 pub(crate) mod swift;
 pub(crate) mod terminal;
 mod text_motion;
@@ -231,6 +233,7 @@ const TABLES: &[&[Command]] = &[
     scroll::COMMANDS,
     session::COMMANDS,
     shell_command::COMMANDS,
+    sql::COMMANDS,
     agent_sessions::COMMANDS,
     agent_sessions::LIST_COMMANDS,
     agent_sessions::MODE_COMMANDS,

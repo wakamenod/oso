@@ -165,6 +165,7 @@ pub oso_core::buffer::Mode::SideQuestion
 pub oso_core::buffer::Mode::SpaceDelete
 pub oso_core::buffer::Mode::SpaceFinish
 pub oso_core::buffer::Mode::SpacePulls
+pub oso_core::buffer::Mode::Sql
 pub oso_core::buffer::Mode::Swift
 pub oso_core::buffer::Mode::Tangle
 pub oso_core::buffer::Mode::Terminal
@@ -311,6 +312,27 @@ impl core::fmt::Debug for oso_core::buffer::ServerMark
 pub fn oso_core::buffer::ServerMark::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::buffer::ServerMark
 impl core::marker::StructuralPartialEq for oso_core::buffer::ServerMark
+pub enum oso_core::buffer::SqlDialect
+pub oso_core::buffer::SqlDialect::MariaDb
+pub oso_core::buffer::SqlDialect::MySql
+pub oso_core::buffer::SqlDialect::Postgres
+pub oso_core::buffer::SqlDialect::Sqlite
+impl oso_core::buffer::SqlDialect
+pub const oso_core::buffer::SqlDialect::ALL: [Self; 4]
+pub fn oso_core::buffer::SqlDialect::for_path(&std::path::Path) -> core::option::Option<Self>
+pub const fn oso_core::buffer::SqlDialect::name(self) -> &'static str
+pub fn oso_core::buffer::SqlDialect::named(&str) -> core::option::Option<Self>
+impl core::clone::Clone for oso_core::buffer::SqlDialect
+pub fn oso_core::buffer::SqlDialect::clone(&self) -> oso_core::buffer::SqlDialect
+impl core::cmp::Eq for oso_core::buffer::SqlDialect
+impl core::cmp::PartialEq for oso_core::buffer::SqlDialect
+pub fn oso_core::buffer::SqlDialect::eq(&self, &oso_core::buffer::SqlDialect) -> bool
+impl core::fmt::Debug for oso_core::buffer::SqlDialect
+pub fn oso_core::buffer::SqlDialect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::buffer::SqlDialect
+pub fn oso_core::buffer::SqlDialect::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::buffer::SqlDialect
+impl core::marker::StructuralPartialEq for oso_core::buffer::SqlDialect
 pub enum oso_core::buffer::Start
 pub oso_core::buffer::Start::Format
 pub oso_core::buffer::Start::ServerOpen
@@ -643,6 +665,21 @@ pub oso_core::buffer::Replacement::range: core::ops::range::Range<usize>
 pub oso_core::buffer::Replacement::text: &'a str
 impl<'a> core::clone::Clone for oso_core::buffer::Replacement<'a>
 pub fn oso_core::buffer::Replacement<'a>::clone(&self) -> oso_core::buffer::Replacement<'a>
+pub struct oso_core::buffer::SqlDialects
+pub oso_core::buffer::SqlDialects::default: core::option::Option<oso_core::buffer::SqlDialect>
+pub oso_core::buffer::SqlDialects::projects: alloc::vec::Vec<(std::path::PathBuf, oso_core::buffer::SqlDialect)>
+impl oso_core::buffer::SqlDialects
+pub fn oso_core::buffer::SqlDialects::of(&self, core::option::Option<&std::path::Path>) -> core::option::Option<oso_core::buffer::SqlDialect>
+impl core::clone::Clone for oso_core::buffer::SqlDialects
+pub fn oso_core::buffer::SqlDialects::clone(&self) -> oso_core::buffer::SqlDialects
+impl core::cmp::Eq for oso_core::buffer::SqlDialects
+impl core::cmp::PartialEq for oso_core::buffer::SqlDialects
+pub fn oso_core::buffer::SqlDialects::eq(&self, &oso_core::buffer::SqlDialects) -> bool
+impl core::default::Default for oso_core::buffer::SqlDialects
+pub fn oso_core::buffer::SqlDialects::default() -> oso_core::buffer::SqlDialects
+impl core::fmt::Debug for oso_core::buffer::SqlDialects
+pub fn oso_core::buffer::SqlDialects::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::buffer::SqlDialects
 pub struct oso_core::buffer::Starts(_)
 impl oso_core::buffer::Starts
 pub const oso_core::buffer::Starts::NONE: Self
@@ -4949,7 +4986,6 @@ pub fn oso_core::editor::Editor::buffer_mut(&mut self, oso_core::buffer::BufferI
 pub fn oso_core::editor::Editor::current(&self) -> (&oso_core::window::Window, &oso_core::buffer::Buffer)
 pub fn oso_core::editor::Editor::current_mut(&mut self) -> (&mut oso_core::window::Window, &oso_core::buffer::Buffer)
 pub fn oso_core::editor::Editor::window(&self) -> &oso_core::window::Window
-pub fn oso_core::editor::Editor::with_buffer(oso_core::buffer::Buffer) -> Self
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::buffer_named(&self, &str) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::buffers(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::buffer::BufferId, &oso_core::buffer::Buffer)>
@@ -5017,6 +5053,10 @@ pub fn oso_core::editor::Editor::set_review_panes(&mut self, oso_core::editor::R
 pub fn oso_core::editor::Editor::set_review_panes_paint(&mut self, oso_core::editor::ReviewId, (oso_core::review::Rows, oso_core::syntax::Highlights), (oso_core::review::Rows, oso_core::syntax::Highlights)) -> core::result::Result<oso_core::editor::ReviewLeftover, oso_core::editor::ReviewLeftover>
 pub fn oso_core::editor::Editor::show_review_panes(&mut self, oso_core::window::WindowId, oso_core::frame::Way) -> core::result::Result<(), oso_core::editor::NoPair>
 pub fn oso_core::editor::Editor::show_review_unified(&mut self, oso_core::window::WindowId) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::choose_sql_dialect(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::buffer::SqlDialect>) -> bool
+pub fn oso_core::editor::Editor::set_sql_dialects(&mut self, oso_core::buffer::SqlDialects)
+pub fn oso_core::editor::Editor::sql_dialect(&self, &oso_core::buffer::Buffer) -> core::option::Option<oso_core::buffer::SqlDialect>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::click_point(&mut self, oso_core::window::WindowId, u32, u32) -> bool
 pub fn oso_core::editor::Editor::drag_point(&mut self, oso_core::window::WindowId, u32, u32) -> bool
@@ -5267,7 +5307,7 @@ pub fn oso_core::editor::Editor::mode_indent(&self, oso_core::buffer::Mode) -> o
 pub fn oso_core::editor::Editor::request_editorconfig(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::set_buffer_mode(&mut self, oso_core::buffer::BufferId, oso_core::buffer::Mode) -> bool
 pub fn oso_core::editor::Editor::set_editorconfig(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::editorconfig::Applied>)
-pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 23])
+pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 24])
 pub fn oso_core::editor::Editor::take_editorconfig_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::ProjectRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::electric_indent(&self) -> bool
@@ -5683,6 +5723,8 @@ pub fn oso_core::editor::Editor::windmove_swap_states(&mut self, oso_core::frame
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::winner_redo(&mut self) -> core::result::Result<(), oso_core::editor::NoLayout>
 pub fn oso_core::editor::Editor::winner_undo(&mut self) -> core::result::Result<(usize, usize), oso_core::editor::NoLayout>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::with_buffer(oso_core::buffer::Buffer) -> Self
 impl core::default::Default for oso_core::editor::Editor
 pub fn oso_core::editor::Editor::default() -> Self
 pub struct oso_core::editor::Elsewhere
@@ -9446,6 +9488,7 @@ pub oso_core::sexp::Table::Ruby
 pub oso_core::sexp::Table::Rust
 pub oso_core::sexp::Table::Script
 pub oso_core::sexp::Table::Shell
+pub oso_core::sexp::Table::Sql
 pub oso_core::sexp::Table::Swift
 pub oso_core::sexp::Table::Toml
 pub oso_core::sexp::Table::Yaml

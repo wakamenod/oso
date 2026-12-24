@@ -5,6 +5,7 @@
 
 mod build_files;
 mod python;
+mod sql;
 
 use proptest::prelude::*;
 

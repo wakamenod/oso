@@ -70,7 +70,7 @@ pub(crate) use edit::{Rewrap, StagedEdit};
 pub(crate) use edited::{EditedLines, Tracking, join_touching};
 pub(crate) use fields::Fields;
 pub(crate) use mode::Reveal;
-pub use mode::{ImageFormat, Mode};
+pub use mode::{ImageFormat, Mode, SqlDialect, SqlDialects};
 pub(crate) use names::{base as file_base, distinct as distinct_names};
 pub use page::{PageDownloads, PageKeys, PageLine, PageMark, PageSecurity};
 pub use pictures::{PictureGrid, PictureStep, PictureTile};
@@ -277,6 +277,8 @@ pub struct Buffer {
     diff_takes_typing: bool,
     /// The conflicts git wrote into its text, and smerge-mode (ADR 0335).
     conflicts: conflicts::Conflicts,
+    /// The dialect `sql-set-dialect` chose for it, none included (ADR 0348).
+    pub(crate) chosen_dialect: Option<Option<SqlDialect>>,
 }
 
 impl Buffer {
@@ -357,6 +359,7 @@ impl Buffer {
             picture_as_text: None,
             diff_takes_typing: false,
             conflicts: conflicts::Conflicts::default(),
+            chosen_dialect: None,
         }
     }
 

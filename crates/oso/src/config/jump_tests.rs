@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use oso_core::jump::Keys;
 
-use super::settings::Jump;
+use super::jump::Jump;
 use super::tests::{Fixture, messages};
 
 #[test]

@@ -506,7 +506,7 @@ fn piece() -> impl Strategy<Value = &'static str> {
     ])
 }
 
-const TABLES: [Table; 17] = [
+const TABLES: [Table; 18] = [
     Table::Fundamental,
     Table::Rust,
     Table::Go,
@@ -524,6 +524,7 @@ const TABLES: [Table; 17] = [
     Table::Makefile,
     Table::Dockerfile,
     Table::Just,
+    Table::Sql,
 ];
 
 proptest! {

@@ -127,6 +127,8 @@ fn quotes_pair_as_each_mode_quotes() {
         (Mode::Makefile, "|", "'", "'|'"),
         (Mode::Dockerfile, "|", "\"", "\"|\""),
         (Mode::Just, "|", "`", "`|`"),
+        (Mode::Sql, "|", "'", "'|'"),
+        (Mode::Sql, "|", "`", "`|"),
         (Mode::Go, "|", "`", "`|`"),
         (Mode::Bash, "|", "`", "`|`"),
         (Mode::TypeScript, "|", "`", "`|`"),

@@ -30,6 +30,7 @@ mod git;
 mod in_force;
 mod indentation;
 mod jejeje;
+mod jump;
 mod key_list;
 mod keys;
 mod launch_only;
@@ -48,6 +49,7 @@ mod session_widths;
 mod settings;
 mod source;
 mod spaces;
+mod sql;
 mod terminal;
 mod trust;
 mod ui;
@@ -90,6 +92,7 @@ pub use settings::Settings;
 pub use source::FILE_NAME;
 pub use source::Source;
 pub use spaces::{Spaces, SpacesNaming};
+pub use sql::Sql;
 pub use terminal::Terminal;
 pub use trust::{Record, TRUST_FILE_NAME, TrustFile};
 pub use ui::Ui;
@@ -256,7 +259,7 @@ fn apply(
             "agent-channel" => settings.agent_channel_start = settings::agent_channel(value, found),
             "save" => settings.save = save::save(value, found),
             "search" => settings.search = settings::search(value, found),
-            "jump" => settings.jump = settings::jump(value, found),
+            "jump" => settings.jump = jump::jump(value, found),
             "key-list" => settings.key_list = key_list::key_list(value, found),
             "editing" => settings.editing = editing::editing(value, found),
             "org" => settings.org = org::org(value, found),
@@ -271,6 +274,7 @@ fn apply(
             "jejeje" => settings.jejeje = jejeje::jejeje(value, found),
             "enghi" => settings.enghi = enghi::enghi(value, found),
             "flutter" => settings.flutter = flutter::flutter(value, found),
+            "sql" => settings.sql = sql::sql(value, found),
             "projects" => settings.projects = projects::projects(value, found),
             "browser" => settings.browser = browser::browser(value, found),
             other => found.at(
@@ -409,6 +413,8 @@ mod session_keys_tests;
 mod sessions_tests;
 #[cfg(test)]
 mod spaces_tests;
+#[cfg(test)]
+mod sql_tests;
 #[cfg(test)]
 mod terminal_tests;
 #[cfg(test)]

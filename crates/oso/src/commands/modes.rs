@@ -182,6 +182,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "sql-mode",
+        doc: "Set the current buffer's major mode to SQL.\n\nIt has no highlighting yet. `sql-set-dialect` says which SQL it is.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: sql_mode,
+        state: None,
+    },
+    Command {
         name: "latex-mode",
         doc: "Set the current buffer's major mode to LaTeX.\n\nIt has no highlighting yet. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.",
         args: ArgSpec::None,
@@ -305,6 +313,10 @@ fn dockerfile_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn just_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Just)
+}
+
+fn sql_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Sql)
 }
 
 fn latex_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

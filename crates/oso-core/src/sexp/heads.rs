@@ -25,6 +25,8 @@ pub(super) enum Ends {
     /// Before the next line of code outside brackets that is indented no deeper than the head,
     /// and before the blank lines above that one: a block told by its indentation.
     Indented,
+    /// After the line of the `;` that ends the statement, outside brackets and `$tag$ … $tag$`.
+    Statement,
     /// After the line of the `\end{…}` that closes this `\begin{…}`.
     Env(Box<[u8]>),
 }
@@ -82,6 +84,11 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
             indent,
             level: indent,
             ends: Ends::Indented,
+        }),
+        Table::Sql => sql(text).then_some(Head {
+            indent,
+            level: indent,
+            ends: Ends::Statement,
         }),
         Table::Shell => braces(shell(text)),
         Table::Dockerfile => build_files::from(text).then(|| level(0)),
@@ -446,6 +453,14 @@ fn python(text: &[u8]) -> bool {
         .find_map(|word| after_word(text, word))
         .and_then(|name| name.first())
         .is_some_and(|&b| word_byte(b))
+}
+
+/// A statement that creates something, in any case (ADR 0348).
+fn sql(text: &[u8]) -> bool {
+    const CREATE: &[u8] = b"create";
+    text.get(..CREATE.len())
+        .is_some_and(|word| word.eq_ignore_ascii_case(CREATE))
+        && matches!(text.get(CREATE.len()), Some(b' ' | b'\t'))
 }
 
 /// A function's definition (ADR 0192): `function NAME`, or `NAME()` with blanks allowed
@@ -849,6 +864,26 @@ mod tests {
                 level: 4,
                 ends: Ends::Indented
             })
+        );
+    }
+
+    #[test]
+    fn sql_statements_that_create() {
+        heads(
+            Table::Sql,
+            &[
+                "CREATE TABLE t (",
+                "create or replace function f()",
+                "  Create\tview v as",
+            ],
+            &[
+                "CREATE",
+                "created_at timestamp,",
+                "-- CREATE TABLE t (",
+                "ALTER TABLE t",
+                "SELECT 1;",
+                "",
+            ],
         );
     }
 
