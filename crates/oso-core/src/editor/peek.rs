@@ -26,7 +26,7 @@ const PEEK_WINDOW: WindowId = WindowId::new(u64::MAX);
 
 /// A buffer laid out as a window of a given size would show it from a line (ADR 0263), for one
 /// call: drawn through [`Editor::window_screen_into`], [`Editor::window_gutter_into`],
-/// [`Editor::window_diagnostic_cells`] and [`Editor::window_org_block_cells`].
+/// [`Editor::window_diagnostic_cells`] and [`Editor::window_block_band_cells`].
 #[derive(Debug)]
 pub struct Peek {
     window: Window,

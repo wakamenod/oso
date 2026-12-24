@@ -79,8 +79,9 @@ pub(super) struct WindowCells {
     matches: MatchCells,
     jump: JumpCells,
     band: Vec<CellRect>,
-    /// The band behind an Org buffer's blocks (ADR 0228, step 13).
-    org_blocks: Vec<CellRect>,
+    /// The band behind an Org buffer's blocks (ADR 0228, step 13) and Markdown's fenced code
+    /// (ADR 0351).
+    code_blocks: Vec<CellRect>,
     trailing: Vec<CellRect>,
     provisional: Vec<CellRect>,
     review: ReviewCells,
@@ -135,7 +136,7 @@ impl WindowCells {
         editor.replace_cells(id, screen, &mut self.matches);
         editor.jump_cells(id, screen, &mut self.jump);
         editor.trailing_cells(id, screen, &mut self.trailing);
-        editor.org_block_cells(id, screen, &mut self.org_blocks);
+        editor.block_band_cells(id, screen, &mut self.code_blocks);
         editor.dictation_span_cells(id, screen, &mut self.provisional);
         editor.review_cells(id, screen, &mut self.review);
         editor.gutter_into(id, screen, &mut self.gutter);

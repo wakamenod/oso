@@ -130,6 +130,15 @@ impl DisplaySnapshot {
         self.prefixes.protecting_blocks(range)
     }
 
+    /// The blocks of code that meet `range`, in order, each from its first line's start to past
+    /// its last, or to past `range`: Org's ([`DisplaySnapshot::protecting_blocks`]), or a
+    /// Markdown buffer's fenced code (ADR 0351). A buffer holds one index at a time.
+    pub(crate) fn code_blocks(&self, range: Range<usize>) -> Vec<Range<usize>> {
+        let mut blocks = self.protecting_blocks(range.clone());
+        blocks.extend(self.markdown.blocks_in(range));
+        blocks
+    }
+
     /// Every fold's range, nested ones too, an outer one before those inside it (ADR 0229).
     /// O(f).
     pub(crate) fn every_fold(&self) -> Vec<Range<usize>> {

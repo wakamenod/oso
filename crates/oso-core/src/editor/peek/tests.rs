@@ -327,12 +327,12 @@ fn a_peek_draws_org_blocks_band_where_a_tiled_window_does() {
     let peek = peek_as_tiled(&editor, id, 1);
     let (screen, gutter) = drawn(&editor, &peek);
     let mut band = Vec::new();
-    editor.window_org_block_cells((peek.window(), peek.regions()), &screen, &mut band);
+    editor.window_block_band_cells((peek.window(), peek.regions()), &screen, &mut band);
     let peeked = from(peek.regions().text, &band);
     assert_eq!(peeked.len(), 3, "the block's three lines");
     let tiled = tiled_at(&mut editor, id, 1);
     same_as_tiled(&peek, (&screen, &gutter), &tiled);
     let window = editor.tiled().0.id();
-    editor.org_block_cells(window, &tiled.1, &mut band);
+    editor.block_band_cells(window, &tiled.1, &mut band);
     assert_eq!(peeked, from(tiled.0.text, &band));
 }
