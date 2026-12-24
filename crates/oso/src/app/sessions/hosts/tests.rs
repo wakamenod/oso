@@ -2,12 +2,14 @@
 //!
 //! Must not depend on: a host or the app; plain values in and out.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::SystemTime;
 
+use oso_session_host::wire::{Claude, Looked, StateDir};
+
 use super::listing::{echo, kept, lost};
-use super::state::{not_proven, runs_on};
-use crate::sessions::hosts::Unseen;
+use super::state::{Hosts, not_proven, runs_on, stop_left_question, stop_question};
+use crate::sessions::hosts::{Seen, Unseen};
 use crate::sessions::stream::host::found::{Left, Why};
 
 fn left(pid: u32, session: Option<&str>, why: Why) -> Left {
@@ -113,4 +115,83 @@ fn a_stop_of_a_host_not_proven_says_what_ends_it_in_one_row() {
         "Host 99998 not stopped: it is unverified; a host ends at most 30 min after its oso has gone"
     );
     assert!(said.chars().count() <= ECHO_COLUMNS, "{said}");
+}
+
+/// The question says the same of a host as its row: whose state directory it is, as the look that
+/// filled the list read it, and `claude` only where the driver is Claude's.
+#[test]
+fn a_stops_question_says_the_directory_and_the_agent_as_the_row_does() {
+    let ours = StateDir {
+        device: 1,
+        inode: 2,
+    };
+    let seen = |session: &str| Seen {
+        pid: 41,
+        started: Some(SystemTime::UNIX_EPOCH),
+        what: Ok(Looked {
+            versions: (1, 2),
+            session: session.to_owned(),
+            state_dir: ours,
+            oso: b"/o".to_vec(),
+            claude: Claude::Running {
+                pid: 9,
+                started_ns: 1,
+            },
+            owner: None,
+            orphaned_ms: 9_000,
+        }),
+    };
+    let stopped = HashMap::from([("ours", 1), ("blob", 2)]);
+    let found = [
+        left(41, Some("ours"), Why::NotAttached),
+        left(41, Some("blob"), Why::Driver),
+    ];
+    let mut hosts = Hosts::default();
+    hosts.state_dir = Some(ours);
+    hosts.left = kept(&found, &stopped);
+    hosts.foreign = HashMap::from([("record".to_owned(), Some("opencode".to_owned()))]);
+    let asked = |hosts: &Hosts, session| {
+        let known = hosts.known(HashSet::new(), HashMap::new(), &stopped);
+        stop_question(&seen(session), &known)
+    };
+    assert_eq!(
+        asked(&hosts, "ours"),
+        "Stop session host 41 (ours  this state directory  orphaned 9 s  claude running)? It ends \
+         its claude."
+    );
+    assert_eq!(
+        asked(&hosts, "record"),
+        "Stop session host 41 (record  this state directory  orphaned 9 s  agent running  its \
+         driver is not known here (opencode))? It ends its agent."
+    );
+    assert_eq!(
+        asked(&hosts, "blob"),
+        "Stop session host 41 (blob  this state directory  orphaned 9 s  agent running  its \
+         driver is not known here)? It ends its agent."
+    );
+    hosts.state_dir = Some(StateDir {
+        device: 1,
+        inode: 3,
+    });
+    assert!(asked(&hosts, "ours").contains("  another state directory  "));
+}
+
+/// `session-stop` on the row of a session whose host was left at start.
+#[test]
+fn a_stop_of_a_session_whose_host_was_left_says_what_it_ends() {
+    let stopped = HashMap::from([("a", 1), ("b", 2)]);
+    let found = [
+        left(10, Some("a"), Why::Owned(None)),
+        left(11, Some("b"), Why::Driver),
+    ];
+    let kept = kept(&found, &stopped);
+    assert_eq!(
+        stop_left_question("docs", &kept[&1]),
+        "Stop session host 10 of docs, its host runs it for another oso? It ends its claude."
+    );
+    assert_eq!(
+        stop_left_question("docs", &kept[&2]),
+        "Stop session host 11 of docs, its host runs a driver this oso does not know? It ends its \
+         agent."
+    );
 }
