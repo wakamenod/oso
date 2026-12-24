@@ -43,6 +43,9 @@ use run::Run;
 /// How often the writer's queue is looked at while whole texts wait for room in it.
 const WAITING_POLL: Duration = Duration::from_millis(20);
 
+/// How long the last of the standard error is waited for once the server's process is gone.
+const LAST_ERRORS_WAIT: Duration = Duration::from_millis(250);
+
 /// What the session does after a run, or a wait.
 enum Next {
     Start,
@@ -226,6 +229,7 @@ impl Session {
                 return Next::NotStarted;
             }
         };
+        let errors = Arc::clone(&run.stderr);
         let end = self.drive(run);
         self.documents.forget_sent();
         self.diagnosed.clear();
@@ -234,6 +238,7 @@ impl Session {
             End::Crashed(why) => {
                 self.reporter.log(format!("crashed: {why}"));
                 self.end_process();
+                self.last_errors(&errors);
                 match self
                     .crashes
                     .record(Instant::now(), &self.waits.restart_delays)
@@ -250,6 +255,7 @@ impl Session {
             }
             End::Stopped(after) => {
                 self.end_process();
+                self.last_errors(&errors);
                 match after {
                     After::Ended => Next::Ended,
                     After::Restart(again) => {
@@ -377,6 +383,25 @@ impl Session {
         end
     }
 
+    /// The standard error's lines not yet in `*LSP*`.
+    fn log_errors(&mut self, errors: &pipes::Stderr) {
+        let (lines, dropped) = errors.take();
+        if dropped > 0 {
+            self.reporter
+                .log(format!("({dropped} lines of standard error dropped)"));
+        }
+        for line in lines {
+            self.reporter.log(format!("stderr: {line}"));
+        }
+    }
+
+    /// What the server wrote to its standard error last, often why it ended. Its process is
+    /// gone, so the wait is for the error reader alone.
+    fn last_errors(&mut self, errors: &pipes::Stderr) {
+        errors.wait_for_end(LAST_ERRORS_WAIT);
+        self.log_errors(errors);
+    }
+
     /// What is due at `now`: the stderr's lines, the waits of requests and of a stop, and a
     /// look at whether the process ended.
     fn tick(&mut self, run: &mut Run, now: Instant) -> Option<End> {
@@ -387,14 +412,7 @@ impl Session {
         if self.documents.waiting() {
             run.look_at = run.look_at.min(now + WAITING_POLL);
         }
-        let (lines, dropped) = run.stderr.take();
-        if dropped > 0 {
-            self.reporter
-                .log(format!("({dropped} lines of standard error dropped)"));
-        }
-        for line in lines {
-            self.reporter.log(format!("stderr: {line}"));
-        }
+        self.log_errors(&run.stderr);
         if run.diagnostics_dropped > 0
             && now.duration_since(run.diagnostics_said) >= Duration::from_secs(1)
         {

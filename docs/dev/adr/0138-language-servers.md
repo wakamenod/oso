@@ -1115,7 +1115,9 @@ layers of `oso-lsp` below (Q8).
   - The threads are `oso-lsp-N` (the session), `-w`, `-r` and `-e`. The reader holds at most
     32 MiB of frames the session thread has not taken, and then waits, so a slow session holds
     the server's writes up rather than oso's memory. The error reader keeps the last 256 KiB
-    of the standard error as lines cut to 1 KiB, and the session thread takes them.
+    of the standard error as lines cut to 1 KiB, and the session thread takes them. Once a
+    server's process is gone, the session thread waits up to 250 ms for its last lines, which
+    often say why it ended.
   - A crash, for any of the reasons of the bounds above, or because the server exited, did
     not answer `initialize` within 60 s, refused it, or chose an encoding oso did not offer,
     sends `SIGTERM` to the group, then `SIGKILL` after 2 s, and reaps it. The server starts

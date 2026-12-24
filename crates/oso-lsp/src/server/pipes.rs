@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
+use std::time::Duration;
 
 use crate::framing::{self, Frame, FrameError, Reader};
 use crate::limits::{
@@ -105,21 +106,44 @@ const LINE_COST: usize = std::mem::size_of::<String>();
 
 /// The lines of the standard error not yet taken, the last [`STDERR_KEPT_BYTES`] of them.
 #[derive(Debug, Default)]
-pub(super) struct Stderr(Mutex<Kept>);
+pub(super) struct Stderr {
+    kept: Mutex<Kept>,
+    ended: Condvar,
+}
 
 #[derive(Debug, Default)]
 struct Kept {
     lines: VecDeque<String>,
     bytes: usize,
     dropped: usize,
+    /// The error reader read all there is.
+    ended: bool,
 }
 
 impl Stderr {
     /// The lines kept since the last call, and how many went for the bound.
     pub(super) fn take(&self) -> (Vec<String>, usize) {
-        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         kept.bytes = 0;
         (kept.lines.drain(..).collect(), mem::take(&mut kept.dropped))
+    }
+
+    /// Waits until the standard error ended and its last lines are kept, at most `limit`: a
+    /// process that left the server's group may hold it open.
+    pub(super) fn wait_for_end(&self, limit: Duration) {
+        let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let _ = self
+            .ended
+            .wait_timeout_while(kept, limit, |kept| !kept.ended);
+    }
+
+    /// The error reader ended.
+    fn end(&self) {
+        self.kept
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .ended = true;
+        self.ended.notify_all();
     }
 
     #[cfg(test)]
@@ -130,7 +154,7 @@ impl Stderr {
     fn push(&self, line: &[u8]) {
         let line = String::from_utf8_lossy(line);
         let line = &line[..line.floor_char_boundary(SHOWN_BYTES_MAX)];
-        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         // What a line takes, an empty one too.
         kept.bytes += line.len() + LINE_COST;
         kept.lines.push_back(line.to_owned());
@@ -249,6 +273,7 @@ fn read_errors(mut stderr: ChildStderr, kept: &Stderr) {
     if !line.is_empty() {
         kept.push(&line);
     }
+    kept.end();
 }
 
 /// Why a run's output ended, as `*LSP*` says it.

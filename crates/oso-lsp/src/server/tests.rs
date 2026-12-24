@@ -240,6 +240,14 @@ fn empty_lines_of_standard_error_count_against_the_bound() {
 }
 
 #[test]
+fn a_standard_error_held_open_is_waited_for_only_so_long() {
+    let held = super::pipes::Stderr::default();
+    held.push_for_tests(b"a line");
+    held.wait_for_end(Duration::from_millis(5));
+    assert_eq!(held.take().0, ["a line"]);
+}
+
+#[test]
 fn messages_for_the_person_are_kept_up_to_the_bound() {
     let (outbox, mut reporter, _) = reporter();
     let now = Instant::now();
