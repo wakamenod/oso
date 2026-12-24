@@ -178,6 +178,15 @@ impl Request {
     }
 }
 
+/// What oso did to the turn that its prompt started.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Turn {
+    /// It sent a cancel.
+    pub cancelled: bool,
+    /// The permission requests it refused, for the person or by itself.
+    pub refused: usize,
+}
+
 /// One connection.
 #[derive(Debug, Default)]
 pub struct Connection {
@@ -186,6 +195,8 @@ pub struct Connection {
     sent: HashMap<u64, Sent>,
     /// The session whose turn oso cancelled, until its prompt is answered.
     cancelling: Option<String>,
+    /// The permission requests refused since the last prompt.
+    refused: usize,
     open: Vec<Request>,
     /// By session and call, the one changed last at the end.
     calls: VecDeque<((String, String), Known)>,
@@ -200,6 +211,9 @@ impl Connection {
         if second || self.sent.len() >= MAX_SENT {
             return None;
         }
+        if what == Sent::Prompt {
+            self.refused = 0;
+        }
         self.last += 1;
         self.sent.insert(self.last, what);
         Some((self.last, line(self.last)))
@@ -208,6 +222,15 @@ impl Connection {
     /// Whether a prompt waits for its answer.
     pub fn prompted(&self) -> bool {
         self.sent.values().any(|sent| *sent == Sent::Prompt)
+    }
+
+    /// The turn as it is now. The answer to the prompt ends it, so what it was then is to be
+    /// asked before that line is read.
+    pub fn turn(&self) -> Turn {
+        Turn {
+            cancelled: self.cancelling.is_some(),
+            refused: self.refused,
+        }
     }
 
     /// The open request `id`.
@@ -247,7 +270,7 @@ impl Connection {
 
     /// The line that refuses the open request `id`.
     pub fn reject(&mut self, id: &Id) -> Option<String> {
-        self.close(id).map(|request| request.refused())
+        self.close(id).map(|request| self.refuse(&request))
     }
 
     /// The line that sends what the person gave the open form `id`.
@@ -258,6 +281,12 @@ impl Connection {
         let line = form.accept(given);
         self.close(id);
         Some(line)
+    }
+
+    /// The line that refuses `request`, which counts.
+    fn refuse(&mut self, request: &Request) -> String {
+        self.refused += usize::from(matches!(request, Request::Ask(_)));
+        request.refused()
     }
 
     fn close(&mut self, id: &Id) -> Option<Request> {
@@ -305,7 +334,8 @@ impl Connection {
     fn asked(&mut self, request: Request) -> Read {
         let id = request.id().clone();
         if self.request(&id).is_some() || self.open.len() >= MAX_OPEN {
-            return self.turned_down(&id, request.refused());
+            let line = self.refuse(&request);
+            return self.turned_down(&id, line);
         }
         let cancelling = self.cancelling.as_deref();
         if cancelling.is_some_and(|session| request.of(session)) {
@@ -323,7 +353,7 @@ impl Connection {
         match self.close(id) {
             Some(open) => Read {
                 said: Said::Closed(id.clone()),
-                reply: vec![open.refused(), line],
+                reply: vec![self.refuse(&open), line],
             },
             None => Read {
                 said: Said::Refused,

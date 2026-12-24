@@ -2,7 +2,7 @@
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
   run the same day. Built so far: steps 1a, 2a to 2e, 3, the
-  record's part of 4, and 5a.
+  record's part of 4, and 5.
 - Date: 2026-12-22
 
 ## Context
@@ -592,6 +592,48 @@ Built in parts. The choices are the author's (the author, 2026-12-23).
   says.
 - **A space whose orchestrator has a driver not known** shows none. Starting one there replaces it.
 - **`conversation`** is written from step 6 on.
+
+## As built, step 5 (2026-12-24)
+
+ACP's lines are read and written in `sessions/driver/acp`, opencode's extensions and the reader that
+gives the common events in `sessions/driver/opencode`. Nothing in the app uses them yet: `Driver` has
+only Claude, and step 6 joins the two.
+
+- **The reader gives, in order, common events and what is opencode's own** (the author, 2026-12-24):
+  `Told::Event` or `Told::Own`. Options, commands, a title, how full the context is, a retry and the
+  handshake's answers are `Own`, as `event.rs` did not change. Step 6 picks what of it is shown.
+- **A block is numbered by the reader,** and ends when something else comes, as ACP says no block's
+  end. A call is given as it starts, then with its input once it runs, ends or asks, then with its
+  result, each once.
+- **A call's kind** (the author, 2026-12-24) comes from its name for `shell`, `subagent` and
+  `oso_*`, and otherwise from ACP's own kind, a hint of the agent's. This bends section 2, by which
+  the kind is oso's and an unknown name is `other`: a tool that oso does not know may say that it
+  reads. It is for rows, their words and what a request's block says, and nothing is allowed by it.
+  If kinds ever become words of `[spaces] orchestrator-answers`, that step must go by names again
+  (the author, 2026-12-24).
+- **A permission request is a common `Asked` only when it says itself, readably and whole, what
+  would run.** One that leaves out the call's input, which ACP lets it, is an `Own::Ask`, for step 6
+  to show with no allow (the author, 2026-12-24). It is not denied at once. The same holds for one
+  whose input is too long or is no object, whose tool's name cannot be shown, or that does not say
+  readably whose it is.
+- **Until step 6 shows such a request, nothing can allow it.** The reader keeps the connection to
+  itself, and its `allow` gives no line for one. It stays open, and opencode waits, until it is
+  refused, opencode withdraws it, or a cancel of the turn answers it as cancelled. No session of
+  oso's runs on opencode before step 6, so none can wait so yet.
+- **Interrupted is only what oso cancelled** (the author, 2026-12-24). opencode also answers
+  `cancelled` when a permission was refused. That turn is `Done`, with its denials counted, so its
+  end wakes the orchestrator. **For step 6:** where oso sends the person's words after a deny
+  (section 3), the wake should be held, as the session goes on.
+- **A subagent's text and calls** have its session's id as their parent (the author, 2026-12-24).
+  ACP does not say which call started it, and oso does not guess by titles. The subagents that run
+  are counted in `Background`.
+- **Questions** are an `Own::Form` (the author, 2026-12-24). Step 8 maps them, and until then step 6
+  declines each form.
+- **The pictures of a subagent's calls are not kept,** only named in the row: their calls' ids hold
+  a `:`, which no file name of oso's does.
+- **The fake agent** is a Rust program of the tests, which answers from a script.
+- **Still open, for step 6:** the orchestrator's rules know tools by Claude's names, and a tool of
+  opencode's could have one of them. A request of opencode's must not be judged by those names.
 
 ## Changes to accepted ADRs
 

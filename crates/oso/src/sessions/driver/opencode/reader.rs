@@ -1,0 +1,482 @@
+//! The common events of an opencode session, from its lines (ADR 0341, section 2): a value the
+//! reading thread owns, as an answer carries only its request's id and an update only what
+//! changed.
+//!
+//! Must not depend on: threads, files, processes or the UI; what it is given is a line, and what
+//! it gives is events and lines to write back.
+//!
+//! - [`Reader::read`] gives what a line says in order: common events, and as an [`Own`] what no
+//!   common event says, or not wholly.
+//! - ACP numbers no blocks and says no block's end. `lanes` numbers a message's text and
+//!   thinking, and ends a block when something else comes: another kind or message, a call, a
+//!   compaction or the turn's end. Then it is given whole.
+//! - A call is given as `calls` says: that it starts, then what it works on, then its result,
+//!   each once.
+//! - A subagent's updates have a lane of their own, so that its text never mixes with the
+//!   session's. They all have a parent, and an update that does not say readably whose it is, is
+//!   given as no event.
+//! - A request is an event only when `asks` can show all of what would run. Any other is an
+//!   [`Own::Ask`], which stays open and which [`Reader::allow`] never allows. So the connection
+//!   is the reader's own: nothing outside can answer past it.
+//! - A turn was interrupted only where oso sent a cancel. opencode says `cancelled` of one it
+//!   ended for a refused permission too, which is done, with its denials counted.
+//! - No event says that a turn starts, or that one opencode started itself ends.
+
+mod asks;
+mod calls;
+mod lanes;
+mod results;
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashSet;
+
+use serde_json::Value;
+
+use super::lines::{self, ChildEvent, ChildStatus, Whose};
+use crate::sessions::driver::acp::Id;
+use crate::sessions::driver::acp::connection::{
+    Asked, Connection, Outcome, Refusal, Request, Said, Sent, Turn,
+};
+use crate::sessions::driver::acp::fields::List;
+use crate::sessions::driver::acp::form::Given;
+use crate::sessions::driver::acp::options::{About, ConfigOption, Setting};
+use crate::sessions::driver::acp::prompt::{Ended, Stop};
+use crate::sessions::driver::acp::tools::{self, ToolCall};
+use crate::sessions::driver::acp::update::{Compaction, Stage, Update};
+use crate::sessions::driver::event::session::Ready;
+use crate::sessions::driver::event::turn::{Compacted, How, Status, TurnEnded};
+use crate::sessions::driver::event::{Event, ask};
+use calls::Calls;
+use lanes::{Kind, Lanes};
+
+/// JSON-RPC's code, as ACP has it, for a request that was cancelled.
+const CANCELLED: i64 = -32800;
+/// The most subagents counted as running.
+pub const MAX_CHILDREN: usize = 64;
+
+/// What a line gave.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Gave {
+    /// What it says, in order.
+    pub told: Vec<Told>,
+    /// The lines to write back, in order.
+    pub reply: Vec<String>,
+}
+
+/// Something that a line says.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Told {
+    Event(Event),
+    Own(Own),
+}
+
+/// What no common event says, for step 6 of ADR 0341 to pick from. A request has the name that
+/// an [`Event::Cancel`] of it has.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Own {
+    /// A permission request that does not itself say readably what would run, or whose call it
+    /// is. It is open, may be shown and refused, and is never allowed.
+    Ask(String),
+    /// A form to fill, open: the agent's questions, until step 8 maps them.
+    Form(String),
+    /// Anything else, as it was read. What the events before it say of the same line is in it
+    /// too.
+    Said(Box<Said>),
+}
+
+/// Whose an update is.
+#[derive(Clone, Copy, Debug)]
+struct Of<'a> {
+    session: &'a str,
+    /// What the events of a subagent have as their parent; none for the session's own.
+    parent: Option<&'a str>,
+}
+
+/// The reader of one process's lines.
+#[derive(Debug, Default)]
+pub struct Reader {
+    connection: Connection,
+    directory: String,
+    /// The conversation, once it is known.
+    session: Option<String>,
+    version: String,
+    /// The model the options say; empty until they do.
+    model: String,
+    /// The size of the model's context window, and what the session cost so far in dollars.
+    window: Option<u64>,
+    cost: Option<f64>,
+    lanes: Lanes,
+    calls: Calls,
+    /// The subagents that run.
+    children: HashSet<String>,
+    /// The compaction told of last, once it has ended.
+    compacted: Option<String>,
+}
+
+impl Reader {
+    /// A reader of the session that works in `directory`: `earlier` is its conversation's id, for
+    /// one loaded or resumed.
+    pub fn new(directory: String, earlier: Option<String>) -> Self {
+        Self {
+            directory,
+            session: earlier,
+            ..Self::default()
+        }
+    }
+
+    /// The number and the line of a request that asks for `what`, as [`Connection::send`] says.
+    pub fn send(&mut self, what: Sent, line: impl FnOnce(u64) -> String) -> Option<(u64, String)> {
+        self.connection.send(what, line)
+    }
+
+    /// The lines that cancel the session's turn, and each open request with it.
+    pub fn cancel(&mut self) -> Vec<String> {
+        let session = self.session.as_deref();
+        session.map_or_else(Vec::new, |session| self.connection.cancel(session))
+    }
+
+    /// The open request of this name.
+    pub fn request(&self, name: &str) -> Option<&Request> {
+        self.connection.request(&Id::named(name)?)
+    }
+
+    /// The line that lets the call of the open request `name` run once. `None`, the request
+    /// still open, for one that was no [`Event::Request`], or that offers no such answer.
+    pub fn allow(&mut self, name: &str) -> Option<String> {
+        let Some(Request::Ask(asked)) = self.request(name) else {
+            return None;
+        };
+        self.asks_wholly(asked)?;
+        self.connection.allow(&Id::named(name)?)
+    }
+
+    /// The line that refuses the open request `name`.
+    pub fn reject(&mut self, name: &str) -> Option<String> {
+        self.connection.reject(&Id::named(name)?)
+    }
+
+    /// The line that sends what the person gave the open form `name`.
+    pub fn accept(&mut self, name: &str, given: &[(String, Given)]) -> Option<String> {
+        self.connection.accept(&Id::named(name)?, given)
+    }
+
+    /// Reads `line`, one line of the agent's without its `\n`.
+    pub fn read(&mut self, line: &[u8]) -> Gave {
+        let turn = self.connection.turn();
+        let read = self.connection.read(line);
+        let (events, own) = self.told(read.said, turn);
+        let events = events.into_iter().map(Told::Event);
+        Gave {
+            told: events.chain(own.map(Told::Own)).collect(),
+            reply: read.reply,
+        }
+    }
+
+    /// What `said` gives, when the turn was as `turn` says before it.
+    fn told(&mut self, said: Said, turn: Turn) -> (Vec<Event>, Option<Own>) {
+        let events = match &said {
+            Said::Initialized(outcome) => {
+                if let Ok(agent) = outcome {
+                    self.version.clone_from(&agent.version.text);
+                }
+                Vec::new()
+            }
+            Said::Opened(outcome) => match outcome {
+                Ok(opened) => {
+                    self.options(opened.options.as_ref());
+                    self.opened(opened.session.as_deref())
+                }
+                Err(_) => Vec::new(),
+            },
+            Said::Set(outcome) => {
+                self.options(outcome.as_ref().ok());
+                Vec::new()
+            }
+            Said::TurnEnded(outcome) => self.turn_ended(outcome, turn),
+            Said::Update(notice) if self.session.as_deref() == Some(&notice.session) => {
+                match self.update(&notice.update) {
+                    Some(events) if notice.meta.is_none() || of_a_call(&notice.update) => {
+                        return (events, None);
+                    }
+                    events => events.unwrap_or_default(),
+                }
+            }
+            Said::Asked(id) => return self.asked(id),
+            // Whichever it was, an event's or an `Own`'s.
+            Said::Closed(id) => return (vec![Event::Cancel(Some(id.name()))], None),
+            Said::Other { method, params } if method == lines::CHILD_UPDATE => {
+                match lines::child_update(params) {
+                    Some(child) if self.session.as_ref() == Some(&child.root) => {
+                        let (events, whole) = self.child(&child.child.id, &child.event);
+                        if whole {
+                            return (events, None);
+                        }
+                        events
+                    }
+                    _ => Vec::new(),
+                }
+            }
+            Said::Unreadable { bytes } => return (vec![Event::Unreadable { bytes: *bytes }], None),
+            Said::Update(_)
+            | Said::Other { .. }
+            | Said::Answered(..)
+            | Said::Refused
+            | Said::Stray => Vec::new(),
+        };
+        (events, Some(Own::Said(Box::new(said))))
+    }
+
+    /// What the request `id`, open from now on, gives.
+    fn asked(&mut self, id: &Id) -> (Vec<Event>, Option<Own>) {
+        let asked = match self.connection.request(id) {
+            Some(Request::Ask(asked)) => asked.clone(),
+            Some(Request::Form(_)) => return (Vec::new(), Some(Own::Form(id.name()))),
+            None => return (Vec::new(), None),
+        };
+        let Some(request) = self.asks_wholly(&asked) else {
+            return (Vec::new(), Some(Own::Ask(id.name())));
+        };
+        // What it asks is the call's as it is now, which its row must show first. Asking, it has
+        // its input whole, as one that runs does.
+        let call = ToolCall {
+            status: Some(tools::Status::Running),
+            ..asked.ask.call
+        };
+        let mut events = self.call(&call).unwrap_or_default();
+        events.push(Event::Request(Box::new(ask::Request::Asked(request))));
+        (events, None)
+    }
+
+    /// `asked` as the person can be asked it; `None` for one that does not say all of what would
+    /// run, or that is not readably the session's or a subagent's of it.
+    fn asks_wholly(&self, asked: &Asked) -> Option<ask::Asked> {
+        let known = lines::whose(asked.ask.call.meta.as_ref()) != Whose::Unknown;
+        let own = self.session.as_ref() == Some(&asked.ask.session);
+        (known && own).then(|| asks::asked(&asked.ask)).flatten()
+    }
+
+    /// The session is open: `new` is its id, where the answer gives one. One whose id is none of
+    /// opencode's is not ready.
+    fn opened(&mut self, new: Option<&str>) -> Vec<Event> {
+        let known = self.session.take();
+        let id = new.map(str::to_owned).or(known);
+        self.session = id.filter(|id| lines::is_conversation(id));
+        let Some(conversation) = self.session.clone() else {
+            return Vec::new();
+        };
+        vec![Event::Ready {
+            ready: Ready {
+                conversation,
+                directory: self.directory.clone(),
+                model: self.model.clone(),
+                version: self.version.clone(),
+            },
+            init: Default::default(),
+        }]
+    }
+
+    /// Notes the model that `options` say is in use.
+    fn options(&mut self, options: Option<&List<ConfigOption>>) {
+        let options = options.into_iter().flat_map(|options| &options.read);
+        for option in options {
+            if let (About::Model, Setting::Choice { now, .. }) = (&option.about, &option.setting) {
+                let now = now.clone().unwrap_or_default();
+                if now != self.model {
+                    // The window was the model's before.
+                    self.window = None;
+                    self.model = now;
+                }
+            }
+        }
+    }
+
+    /// What `update`, of the session itself, gives; `None` for one that no common event says.
+    fn update(&mut self, update: &Update) -> Option<Vec<Event>> {
+        let session = self.session.clone()?;
+        let own = Of {
+            session: &session,
+            parent: None,
+        };
+        match update {
+            Update::Tool(call) | Update::ToolChanged(call) => self.call(call),
+            Update::Compaction(compaction) => {
+                let mut events = self.lanes.end(&session);
+                events.extend(self.compaction(compaction));
+                Some(events)
+            }
+            Update::Options(options) => {
+                self.options(Some(options));
+                None
+            }
+            Update::Usage { size, cost, .. } => {
+                self.window = Some(*size);
+                let dollars = cost.as_ref().filter(|cost| cost.currency == "USD");
+                self.cost = dollars.map(|cost| cost.amount).or(self.cost);
+                None
+            }
+            update => self.said(own, update),
+        }
+    }
+
+    /// What `update` gives of a message that is `of`'s, whichever session's that is.
+    fn said(&mut self, of: Of<'_>, update: &Update) -> Option<Vec<Event>> {
+        let (kind, chunk) = match update {
+            Update::Reply(chunk) => (Kind::Reply, chunk),
+            Update::Thought(chunk) => (Kind::Thought, chunk),
+            Update::Person(chunk) => (Kind::Person, chunk),
+            _ => return None,
+        };
+        Some(self.lanes.chunk(of, kind, chunk, &self.model))
+    }
+
+    /// What a call of the session's lines gives, which may be a subagent's; `None` when it does
+    /// not say readably whose it is.
+    fn call(&mut self, call: &ToolCall) -> Option<Vec<Event>> {
+        match lines::whose(call.meta.as_ref()) {
+            Whose::Own => {
+                let session = self.session.clone()?;
+                Some(self.change(
+                    Of {
+                        session: &session,
+                        parent: None,
+                    },
+                    call,
+                ))
+            }
+            Whose::Child(child) => Some(self.change(subagent(&child.id), call)),
+            Whose::Unknown => None,
+        }
+    }
+
+    fn change(&mut self, of: Of<'_>, call: &ToolCall) -> Vec<Event> {
+        let mut events = Vec::new();
+        if !self.calls.knows(of.session, &call.id) {
+            events = self.lanes.end(of.session);
+        }
+        events.extend(self.calls.change(of, call, &self.model));
+        events
+    }
+
+    /// What a subagent's update gives, and whether that is all it says.
+    fn child(&mut self, session: &str, event: &ChildEvent) -> (Vec<Event>, bool) {
+        let of = subagent(session);
+        match event {
+            ChildEvent::Update(Update::Tool(call) | Update::ToolChanged(call)) => {
+                (self.change(of, call), true)
+            }
+            ChildEvent::Update(update) => match self.said(of, update) {
+                Some(events) => (events, true),
+                None => (Vec::new(), false),
+            },
+            ChildEvent::Status { status, .. } => {
+                let ended = matches!(
+                    status,
+                    ChildStatus::Completed | ChildStatus::Failed | ChildStatus::Interrupted
+                );
+                let mut events = Vec::new();
+                if ended {
+                    events = self.lanes.end(session);
+                }
+                let changed = match status {
+                    ChildStatus::Running if self.children.len() < MAX_CHILDREN => {
+                        self.children.insert(session.to_owned())
+                    }
+                    _ => ended && self.children.remove(session),
+                };
+                if changed {
+                    let tasks = self.children.len();
+                    events.push(Event::Background { tasks });
+                }
+                (events, false)
+            }
+            ChildEvent::Other(_) => (Vec::new(), false),
+        }
+    }
+
+    /// What a compaction gives: that it runs, and once how it ended.
+    fn compaction(&mut self, compaction: &Compaction) -> Vec<Event> {
+        if self.compacted.as_ref() == Some(&compaction.id) {
+            return Vec::new();
+        }
+        let status = |status| Event::Status { status, mode: None };
+        let events = match compaction.stage {
+            Stage::Running => return vec![status(Status::Compacting)],
+            Stage::Completed => vec![
+                status(Status::Compacted { ok: true }),
+                Event::Compacted(Compacted::default()),
+            ],
+            Stage::Failed => vec![status(Status::Compacted { ok: false })],
+            // It ended, and nothing went wrong.
+            Stage::Cancelled => vec![status(Status::Compacted { ok: true })],
+            Stage::Other(_) => return Vec::new(),
+        };
+        self.compacted = Some(compaction.id.clone());
+        events
+    }
+
+    /// The end of the turn that oso's prompt started, and that oso did `turn` to.
+    fn turn_ended(&mut self, outcome: &Outcome<Ended>, turn: Turn) -> Vec<Event> {
+        let failed = |kind: &str| How::Failed {
+            kind: kind.to_owned(),
+            why: None,
+        };
+        let how = match outcome {
+            Ok(ended) => match &ended.why {
+                Stop::Done => How::Done,
+                Stop::Cancelled if turn.cancelled => How::Interrupted,
+                // For a permission refused.
+                Stop::Cancelled => How::Done,
+                Stop::MaxTokens => failed("max_tokens"),
+                Stop::MaxRequests => failed("max_turn_requests"),
+                Stop::Refused => failed("refusal"),
+                Stop::Other(why) => failed(why),
+            },
+            Err(Refusal::Failed(failure)) if turn.cancelled && failure.code == Some(CANCELLED) => {
+                How::Interrupted
+            }
+            Err(Refusal::Failed(failure)) => How::Failed {
+                kind: failure
+                    .code
+                    .map(|code| code.to_string())
+                    .unwrap_or_default(),
+                why: Some(failure.message.text.clone()).filter(|why| !why.is_empty()),
+            },
+            Err(Refusal::Unread) => failed(""),
+        };
+        let conversation = self.session.clone().unwrap_or_default();
+        let mut events = self.lanes.end(&conversation);
+        let model = Some(&self.model).filter(|model| !model.is_empty());
+        events.push(Event::TurnEnded {
+            turn: TurnEnded {
+                how,
+                cost_usd: self.cost,
+                denials: turn.refused,
+                conversation,
+                windows: model.cloned().zip(self.window).into_iter().collect(),
+                ..TurnEnded::default()
+            },
+            local: None,
+        });
+        events
+    }
+}
+
+/// Whether `update` is a call's, whose `_meta` says only whose it is.
+fn of_a_call(update: &Update) -> bool {
+    matches!(update, Update::Tool(_) | Update::ToolChanged(_))
+}
+
+/// Whose the updates of the subagent `session` are. ACP does not say which call started it, so
+/// their parent is its session, which names no call.
+fn subagent(session: &str) -> Of<'_> {
+    Of {
+        session,
+        parent: Some(session),
+    }
+}
+
+/// The value of `raw`'s field `key`, if it is text.
+fn field<'a>(input: Option<&'a Value>, key: &str) -> Option<&'a str> {
+    input?.get(key)?.as_str()
+}

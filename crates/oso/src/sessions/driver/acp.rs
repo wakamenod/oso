@@ -117,6 +117,19 @@ impl Id {
         }
     }
 
+    /// It as JSON, which tells the number 1 from the text `1`: a name for it, which
+    /// [`Id::named`] reads.
+    pub fn name(&self) -> String {
+        self.value().to_string()
+    }
+
+    /// The id that `name` names.
+    pub fn named(name: &str) -> Option<Self> {
+        serde_json::from_str(name)
+            .ok()
+            .and_then(|id| Self::read(&id))
+    }
+
     fn value(&self) -> Value {
         match self {
             Self::Number(number) => (*number).into(),
