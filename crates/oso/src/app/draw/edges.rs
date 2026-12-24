@@ -298,14 +298,14 @@ impl<'a> Edges<'a> {
     /// else the buffer float's unless `menu_shown` hides it; with the keys `keys` names for it.
     pub(super) fn of(editor: &'a Editor, keys: &'a EdgeKeys, menu_shown: bool) -> Option<Self> {
         let mut edges = Self::empty();
-        let mut chips_from = None;
+        let mut question = None;
         let mut on_row = None;
         let (regions, anchor, owner) = if let Some(prompt) = editor.prompt() {
             let layout = editor.prompt_layout()?;
             let one_row = editor.prompt_on_echo_row() || editor.prompt_on_ask_line();
             on_row = one_row.then_some(layout);
             let regions = layout.regions;
-            chips_from = prompt.kind().is_question().then_some(layout.keys[0]);
+            question = prompt.kind().is_question().then_some(layout);
             if editor.prompt_source(prompt.id()).is_some() {
                 edges.edge = Face::SessionAlert;
             }
@@ -349,7 +349,7 @@ impl<'a> Edges<'a> {
             Some(layout) => edges.place_on_row(layout),
             None => {
                 edges.place(&regions, anchor);
-                edges.place_keys(&regions, chips_from);
+                edges.place_keys(&regions, question);
             }
         }
         Some(edges)
@@ -433,19 +433,24 @@ impl<'a> Edges<'a> {
     }
 
     /// Places the keys on the float's last row, inside its frame, at `regions`' text's left: the row
-    /// below what it shows, or for a question that of its own keys, whose first is at `chips`, as
-    /// many as leave a gap before them.
-    fn place_keys(&mut self, regions: &FloatRegions, chips: Option<CellRect>) {
+    /// below what it shows, or for a `question` that of its own keys, past what it says there, as
+    /// many as leave a gap before those.
+    fn place_keys(&mut self, regions: &FloatRegions, question: Option<&PromptLayout>) {
         let inner = regions.inner;
-        let (row, room) = match chips {
+        let (row, from, room) = match question {
             // With no room for its keys' row, a question's label is on it.
             Some(_) if inner.rows <= 1 => return,
-            Some(chips) => (
-                chips.row,
-                chips.column.saturating_sub(inner.column + ROW_GAP),
-            ),
+            Some(layout) => {
+                let (said, chips) = (layout.message, layout.keys[0]);
+                let from = if said.columns > 0 {
+                    said.column + said.columns + ROW_GAP
+                } else {
+                    inner.column
+                };
+                (chips.row, from, chips.column.saturating_sub(from + ROW_GAP))
+            }
             None => match regions.keys_row() {
-                Some(row) => (row, inner.columns),
+                Some(row) => (row, inner.column, inner.columns),
                 None => return,
             },
         };
@@ -460,9 +465,9 @@ impl<'a> Edges<'a> {
         }
         if self.key_spans > 0 {
             let width = cells(&self.keys[..self.key_spans - 1]);
-            self.on_row = Some(row_of(inner, row, inner.column, width));
+            self.on_row = Some(row_of(inner, row, from, width));
         }
-        if chips.is_none() {
+        if question.is_none() {
             let inside = if self.prompt {
                 inside::of_prompt(regions, false)
             } else {
@@ -571,8 +576,9 @@ mod tests {
 
     use oso_core::buffer::Mode;
     use oso_core::complete::Candidate;
-    use oso_core::editor::Editor;
-    use oso_core::frame::{Bound, FloatPlace, FrameSize, Percent};
+    use oso_core::editor::{CompletionStyle, Editor};
+    use oso_core::frame::{Bound, CellRect, FloatPlace, FrameSize, Percent};
+    use oso_core::minibuffer::Kind;
     use oso_render::{Edge, Face};
 
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -653,6 +659,139 @@ mod tests {
         // On its answers' row, left of them.
         let answers = layout.keys[0];
         assert_eq!(keys, ("? details  C-g leave".to_owned(), Some(answers.row)));
+    }
+
+    /// Whether the cells of `a` and `b` share one.
+    fn meet(a: CellRect, b: CellRect) -> bool {
+        let along = |a: usize, a_len: usize, b: usize, b_len: usize| a < b + b_len && b < a + a_len;
+        along(a.row, a.rows, b.row, b.rows) && along(a.column, a.columns, b.column, b.columns)
+    }
+
+    /// Frames from too small for a float's room to larger than it needs.
+    fn frames() -> impl Iterator<Item = (usize, usize)> {
+        let rows = [4, 5, 6, 7, 8, 10, 14, 22, 26, 42];
+        (rows.into_iter()).flat_map(|rows| (8..160).step_by(7).map(move |columns| (rows, columns)))
+    }
+
+    /// In no frame are a prompt's keys on the cells of another part of it, whatever it says, as
+    /// panes of one layer never are: an agent's question says something while it takes no answer
+    /// yet, and any does after a key that answers nothing.
+    #[test]
+    fn a_prompt_s_keys_are_never_on_another_part_of_it() {
+        let agent = |editor: &mut Editor| {
+            (editor.ask_for_agent("Save over notes.md?", "save-buffer", ["save", "keep"])).unwrap();
+            editor.open_waiting_prompt().unwrap();
+        };
+        let own = |editor: &mut Editor| {
+            editor.ask("Save over notes.md?", "save-buffer").unwrap();
+        };
+        let text = |editor: &mut Editor| {
+            let kind = Kind::Text { history: None };
+            editor.open_prompt("Say: ", kind).unwrap();
+        };
+        let list = |editor: &mut Editor| {
+            let items: Arc<[Candidate]> = Arc::from([Candidate::new("undo", "", "")]);
+            let style = CompletionStyle {
+                preview: true,
+                ..CompletionStyle::default()
+            };
+            (editor.open_completion_as("Mark: ", "marks", items, style)).unwrap();
+        };
+        let date = |editor: &mut Editor| {
+            let day = oso_core::date::Date::new(2026, 12, 24).unwrap();
+            editor.open_date_prompt("Day: ", day, day).unwrap();
+        };
+        let dispatcher = Dispatcher::new();
+        let asks: [&dyn Fn(&mut Editor); 5] = [&agent, &own, &text, &list, &date];
+        let long = "x".repeat(200);
+        let says = ["Answer y or n", "Agent: wait a moment, then answer", &long];
+        for (rows, columns) in frames() {
+            for (at, ask) in asks.iter().enumerate() {
+                let mut editor = Editor::default();
+                editor.set_frame_size(FrameSize { rows, columns });
+                ask(&mut editor);
+                let mut keys = EdgeKeys::default();
+                keys.update(&editor, &dispatcher, None);
+                for says in says {
+                    editor.prompt_says(says);
+                    let Some(on_row) = Edges::of(&editor, &keys, false).unwrap().on_row else {
+                        continue;
+                    };
+                    let layout = editor.prompt_layout().unwrap();
+                    let regions = &layout.regions;
+                    let parts = [layout.label_cells, layout.input, layout.message];
+                    let list = [layout.count, regions.candidates, regions.preview];
+                    let answers = layout.keys.iter().chain(&layout.verbs);
+                    for part in parts.iter().chain(&list).chain(answers) {
+                        assert!(
+                            !meet(on_row, *part),
+                            "prompt {at}, {says:?} in {rows} by {columns}: {on_row:?} on {part:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// The keys of a float that shows a buffer are never on the rows it shows.
+    #[test]
+    fn a_view_s_keys_are_never_on_its_text() {
+        let bound = |max| Bound {
+            max,
+            share: Percent::new(100),
+            least: 0,
+        };
+        let dispatcher = Dispatcher::new();
+        for (rows, columns) in frames() {
+            let mut editor = Editor::default();
+            editor.set_frame_size(FrameSize { rows, columns });
+            let id = editor.add_internal_buffer("*results*", Mode::Fundamental);
+            let place = FloatPlace::Centred {
+                columns: bound(80),
+                rows: bound(20),
+            };
+            editor.open_buffer_float(id, place).unwrap();
+            let mut keys = EdgeKeys::default();
+            keys.update(&editor, &dispatcher, None);
+            let on_row = Edges::of(&editor, &keys, false).and_then(|edges| edges.on_row);
+            let inner = editor.buffer_float_layout().unwrap().inner;
+            assert!(
+                !on_row.is_some_and(|on_row| meet(on_row, inner)),
+                "{rows} by {columns}"
+            );
+        }
+    }
+
+    /// Past what it says there are as many of its keys as fit, and all of them once it is gone.
+    #[test]
+    fn a_question_that_says_something_has_the_keys_that_fit_after_it() {
+        let mut editor = editor();
+        editor
+            .ask_for_agent("Save over notes.md?", "save-buffer", ["save", "keep"])
+            .unwrap();
+        editor.open_waiting_prompt().unwrap();
+        assert_eq!(said(&editor).1.0, "? details  C-g leave");
+        editor.prompt_says("Agent: wait a moment, then answer");
+        assert_eq!(said(&editor).1.0, "? details");
+        let layout = editor.prompt_layout().unwrap();
+        assert_eq!(said(&editor).1.1, Some(layout.message.row));
+        editor.prompt_says("x".repeat(200));
+        assert_eq!(said(&editor).1, (String::new(), None), "no key fits");
+        // One of oso's own, after a key that answers nothing.
+        let mut editor = super::tests::editor();
+        editor.ask("Save over notes.md?", "save-buffer").unwrap();
+        editor.prompt_says("Answer y or n");
+        assert_eq!(said(&editor).1.0, "C-g leave");
+        editor.set_frame_size(FrameSize {
+            rows: 42,
+            columns: 40,
+        });
+        editor.prompt_says("Answer y or n");
+        assert_eq!(
+            said(&editor).1,
+            (String::new(), None),
+            "nor on a narrow one"
+        );
     }
 
     /// Whether the prompt's float shows `words` whole, on a chip or in its label's rows.
