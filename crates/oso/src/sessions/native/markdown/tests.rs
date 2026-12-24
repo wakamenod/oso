@@ -82,7 +82,9 @@ fn check(row: &Row, highlights: &Highlights, runs: &[(usize, Option<Highlight>)]
             }
             byte += piece.text.len();
         }
-        assert_eq!(on_row.at(byte), None, "a break has no run");
+        let code = pieces.iter().any(|piece| piece.code.is_some());
+        let mark = code.then_some(Highlight::SessionCode);
+        assert_eq!(on_row.at(byte), mark, "a break is marked in a fence alone");
         at += line.len();
     });
 }
@@ -143,6 +145,79 @@ fn a_fence_s_code_is_its_language_s_or_in_code_s_face() {
     // Not parsed yet, all of it is.
     let plain = laid(drawn.len(), &plain(&row, WIDTH).expect("a reply"));
     assert_eq!(plain.at(2), Some(Highlight::SessionCode));
+}
+
+/// The lines `row` draws whose break is marked as code's, which the band is behind (ADR 0351, step
+/// 4): the same in what is drawn at once, what is laid again and what a parse gives.
+fn banded(row: &Row) -> Vec<String> {
+    let Kind::Reply {
+        text, streaming, ..
+    } = &row.kind
+    else {
+        unreachable!()
+    };
+    let drawn = tail(row, LineStart::default(), WIDTH);
+    let of = |runs: &[(usize, Option<Highlight>)]| -> Vec<String> {
+        let (on_row, mut at) = (laid(drawn.text.len(), runs), 0);
+        (drawn.text.split_inclusive('\n'))
+            .filter(|line| {
+                at += line.len();
+                on_row.at(at - 1) == Some(Highlight::SessionCode)
+            })
+            .map(|line| line.trim_end_matches('\n').to_owned())
+            .collect()
+    };
+    let at_once = of(&drawn.runs());
+    assert_eq!(of(&plain(row, WIDTH).expect("a reply")), at_once);
+    // A reply that streams is not parsed.
+    if !streaming {
+        let parsed = project(row, &marked(text, &[]), WIDTH).expect("projected");
+        assert_eq!(of(&parsed), at_once);
+    }
+    at_once
+}
+
+#[test]
+fn a_fences_lines_are_marked_for_the_band_and_no_others() {
+    let text = "Text `a`.\n\n```rust\nfn a() {\n\n    b()\n}\n```\nText.\n```\n│ c\n```\n";
+    // An empty line of the code too, but not the empty lines around it.
+    assert_eq!(
+        banded(&reply(text, 0)),
+        ["  fn a() {", "", "      b()", "  }", "  │ c"]
+    );
+    // With no line's text: a fence that holds nothing.
+    assert!(banded(&reply("a\n```\n```\nb", 0)).is_empty());
+    // What is drawn as written, and what is no fence: inline and indented code, a table, a fence in
+    // a quote or after a bullet, or with a long info string.
+    for text in [
+        "`a`\n",
+        "a\n\n    b\n",
+        "| a | b |\n|---|---|\n| `1` | 2 |\n",
+        "> ```\n> a\n> ```\n",
+        "- ```\n  a\n  ```\n",
+        "```a long info string\na\n```\n",
+    ] {
+        assert!(banded(&reply(text, 0)).is_empty(), "{text:?}");
+    }
+}
+
+/// In a reply the band comes with each line, as nothing is below the last one (ADR 0351, as
+/// amended).
+#[test]
+fn a_fence_that_is_not_closed_is_marked_line_by_line() {
+    let streams = |text: &str| {
+        let mut row = reply(text, 0);
+        if let Kind::Reply { streaming, .. } = &mut row.kind {
+            *streaming = true;
+        }
+        banded(&row)
+    };
+    assert_eq!(streams("a\n```rust\nfn a"), ["  fn a"]);
+    assert_eq!(streams("a\n```rust\nfn a\n\nb"), ["  fn a", "", "  b"]);
+    // The line that opens it is not known to until it ends.
+    assert!(streams("a\n```ru").is_empty());
+    // Ended with its fence open, the rest is code.
+    assert_eq!(banded(&reply("a\n```\nb\nc", 0)), ["  b", "  c"]);
 }
 
 #[test]

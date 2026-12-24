@@ -42,7 +42,7 @@ mod worked;
 
 pub use pictures::{PictureLine, TURN_COLUMN, picture_at, picture_name, read_name};
 pub use queued::{QueueKeys, queue_rows};
-pub(super) use reply::reply_lines;
+pub(super) use reply::{break_face, reply_lines};
 pub use reply::{tables, tail};
 pub use sending::sending_rows;
 pub(super) use thought::first_line;
@@ -61,7 +61,7 @@ use crate::sessions::driver::event::call;
 use crate::sessions::driver::event::turn::{Fault, How};
 
 /// What stands in the first two columns of a nested row, a subagent's or an open row's call.
-pub(super) const GUIDE: &str = "│ ";
+pub const GUIDE: &str = "│ ";
 /// The most of what a row's one line shows of a target, in bytes.
 const MAX_TARGET: usize = 160;
 

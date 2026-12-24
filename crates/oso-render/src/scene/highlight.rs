@@ -29,13 +29,16 @@ use crate::theme::SYNTAX_FILLS;
 pub(super) struct CellRows(Vec<(i64, Range<i64>)>);
 
 impl CellRows {
-    /// Takes the cells of `view`'s fills, but those of [`SYNTAX_FILLS`] and a bar's beside its
-    /// cells, and of its flash, on the rows of `region`: where text keeps [`Face::Text`]'s colour.
+    /// Takes the cells of `view`'s fills, but those of [`SYNTAX_FILLS`], the background's and a bar's
+    /// beside its cells, and of its flash, on the rows of `region`: where text keeps [`Face::Text`]'s colour.
     pub(super) fn read(&mut self, view: &TextView<'_>, region: CellRect) {
         let fills = view
             .fills
             .iter()
             .filter(|(face, cells)| !cells.is_empty() && !SYNTAX_FILLS.contains(face))
+            // The background's own colour, as behind a description's code in a float (ADR 0351):
+            // every syntax face is read on it.
+            .filter(|(face, _)| *face != Face::Text)
             // Drawn beside its cells, whose text is on what is behind them.
             .filter(|(face, _)| *face != BESIDE);
         let flash = view.flash.as_ref().map(|flash| &flash.cells);

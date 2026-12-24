@@ -144,6 +144,13 @@ impl Cells {
         self.beneath.no_row = pulls.is_some_and(|pulls| !pulls.on_one);
         self.edge_keys.take_pulls(pulls);
     }
+
+    /// Where the code is in the buffer of the description at point, which the host gives before a
+    /// frame (ADR 0351).
+    pub(super) fn take_described(&mut self, code: &[std::ops::Range<usize>]) {
+        self.beneath.hover_code.clear();
+        self.beneath.hover_code.extend_from_slice(code);
+    }
 }
 
 /// The cells a list's icon takes at the start of its line, in a buffer float (ADR 0206).
@@ -296,10 +303,11 @@ pub(super) fn with_frame<R>(
     let copy_behind = tiled::copy_float::drawn(&cells.beneath.copy_float, &mut copy_labels);
     let copy_looks = &cells.beneath.copy_float.copy.cells[..];
     let copy_float = (&copy_behind, &copy_labels[..], copy_looks);
+    let hover_fills = cells.beneath.hover_fills();
     let edged = (edges.as_ref(), &edge_lines);
     beneath::panes(
         editor,
-        &cells.beneath,
+        (&cells.beneath, &hover_fills),
         (&drawn, copy_float),
         (menu_shown, edged.0),
         &mut list,
@@ -511,6 +519,7 @@ impl App {
         };
         theme::take(view, &self.editor, &self.terminals);
         view.cells.take_pulls(self.watch.pulls_shown());
+        view.cells.take_described(self.described.code());
         let picture = self.hosting.natives.viewer_says();
         (view.cells.edge_keys).update(&self.editor, &self.dispatcher, picture);
         let window_size = || view.window.inner_size();

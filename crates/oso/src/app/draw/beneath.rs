@@ -3,10 +3,12 @@
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
+use std::ops::Range;
+
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::Screen;
-use oso_render::{Pane, PaneImage};
+use oso_render::{Face, Pane, PaneImage};
 
 use super::origins::on_grid;
 use super::{edges, float, tiled};
@@ -18,6 +20,10 @@ pub(super) struct Beneath {
     /// server and is drawn dim (ADR 0138).
     hover: Screen,
     hover_named: Vec<CellRect>,
+    /// Where its fences' code is in its buffer, which the host gives, and the cells of the band
+    /// behind those lines (ADR 0351).
+    pub(super) hover_code: Vec<Range<usize>>,
+    hover_band: Vec<CellRect>,
     /// A float that shows a buffer (ADR 0193).
     pub(super) buffer_float: Screen,
     /// What it draws behind and over its text while it shows the floating terminal's copy
@@ -40,6 +46,15 @@ impl Beneath {
         editor.hover_screen(&mut self.hover);
         editor.buffer_float_screen(&mut self.buffer_float);
         self.hover_named.clear();
+        self.hover_band.clear();
+        if let Some(regions) = editor.hover_layout() {
+            band(
+                &self.hover,
+                regions.inner,
+                &self.hover_code,
+                &mut self.hover_band,
+            );
+        }
         let named = editor.hover().filter(|shown| shown.top() == 0);
         if let (Some(regions), Some(shown)) = (editor.hover_layout(), named) {
             self.hover_named.push(CellRect {
@@ -49,6 +64,32 @@ impl Beneath {
             });
         }
     }
+
+    /// What is behind the description's text: its code's band, the background's own colour, as
+    /// Org's can hardly be told from a float in `light` (ADR 0351, as amended).
+    pub(super) fn hover_fills(&self) -> [(Face, &[CellRect]); 1] {
+        [(Face::Text, &self.hover_band[..])]
+    }
+}
+
+/// The cells of the rows of `inner`, as `screen` shows them, whose text is in `code`, into `out`:
+/// each block of them one rectangle.
+fn band(screen: &Screen, inner: CellRect, code: &[Range<usize>], out: &mut Vec<CellRect>) {
+    let mut last = None;
+    for (index, row) in screen.in_view(inner.rows).iter().enumerate() {
+        let at = code.partition_point(|code| code.end <= row.start);
+        let of = (code.get(at).is_some_and(|code| code.start <= row.start)).then_some(at);
+        match out.last_mut() {
+            Some(band) if of.is_some() && of == last => band.rows += 1,
+            _ if of.is_some() => out.push(CellRect {
+                row: inner.row + index,
+                rows: 1,
+                ..inner
+            }),
+            _ => {}
+        }
+        last = of;
+    }
 }
 
 /// The floats over the tiled panes and under a prompt's, into `list`: a description at point,
@@ -57,13 +98,14 @@ impl Beneath {
 /// and a list's icons beside its lines (ADR 0206).
 pub(super) fn panes<'a>(
     editor: &'a Editor,
-    beneath: &'a Beneath,
+    (beneath, hover_fills): (&'a Beneath, &'a [(Face, &'a [CellRect])]),
     (drawn, copy_float): (&tiled::Drawn<'a>, float::CopyDrawn<'a>),
     (menu_shown, edges): (bool, Option<&'a edges::Edges<'a>>),
     list: &mut Vec<Pane<'a>>,
 ) {
     on_grid(list, editor.selected_origin(), |list| {
-        float::hover_panes(editor, (&beneath.hover, &beneath.hover_named), list);
+        let marks = (&beneath.hover_named[..], hover_fills);
+        float::hover_panes(editor, (&beneath.hover, marks), list);
     });
     let frame = edges::Edges::frame(edges, false);
     let shown = (
@@ -79,4 +121,50 @@ pub(super) fn panes<'a>(
             float::buffer_float_panes(editor, shown, drawn, list);
         },
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use oso_core::buffer::Buffer;
+    use oso_core::frame::FrameSize;
+
+    use super::*;
+    use crate::sessions::native::described::Description;
+
+    /// The rows of a description's code have the band to the float's edge, each block's its own, and
+    /// the row that names the server none (ADR 0351).
+    #[test]
+    fn a_descriptions_code_has_a_band_as_wide_as_the_float() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("t.rs", "main"));
+        editor.set_frame_size(FrameSize {
+            rows: 40,
+            columns: 60,
+        });
+        let description = Description::new("```\na\n\nb\n```\nText.\n```\nc\n```\n");
+        let (drawn, _) = description.drawn();
+        assert_eq!(drawn, "a\n\nb\n\nText.\n\nc");
+        let at = editor.ask_at();
+        assert!(editor.show_hover(at, "fake", &drawn));
+        let start = "fake\n".len();
+        let mut beneath = Beneath {
+            hover_code: (description.code().into_iter())
+                .map(|at| start + at.start..start + at.end)
+                .collect(),
+            ..Beneath::default()
+        };
+        beneath.fill(&editor);
+        let inner = editor.hover_layout().unwrap().inner;
+        let bands = |beneath: &Beneath| -> Vec<(usize, usize)> {
+            let [(face, cells)] = beneath.hover_fills();
+            assert_eq!(face, Face::Text);
+            assert!((cells.iter()).all(|c| (c.column, c.columns) == (inner.column, inner.columns)));
+            (cells.iter())
+                .map(|c| (c.row - inner.row, c.rows))
+                .collect()
+        };
+        assert_eq!(bands(&beneath), [(1, 3), (7, 1)]);
+        beneath.hover_code.clear();
+        beneath.fill(&editor);
+        assert!(bands(&beneath).is_empty());
+    }
 }

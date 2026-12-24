@@ -101,7 +101,9 @@ proptest! {
         let mut at = 0;
         walk(&text, LineStart::default(), false, width, |pieces, _| {
             for piece in pieces {
-                assert!(!piece.text.is_empty() && !piece.text.contains('\n'));
+                // Only an empty line of a fence's code is a piece with no text.
+                assert!(!piece.text.is_empty() || (piece.code.is_some() && pieces.len() == 1));
+                assert!(!piece.text.contains('\n'));
                 if let Some(from) = piece.from {
                     assert_eq!(&text[from..from + piece.text.len()], piece.text);
                     assert!(from >= at, "in order");

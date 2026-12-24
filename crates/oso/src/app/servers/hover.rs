@@ -10,6 +10,8 @@
 //! - What is said names the server first, so that none passes as oso, and never reaches the
 //!   log: a server's text may quote what it read.
 
+use std::ops::Range;
+
 use oso_core::buffer::{BufferId, Verdict};
 use oso_core::editor::AskAt;
 use oso_core::rope::Rope;
@@ -29,6 +31,16 @@ pub(in crate::app) struct Described {
     key: u64,
     /// It, until its report comes.
     parsing: Option<Description>,
+    /// Where the fences' code is in the buffer of the one shown, which the band is behind
+    /// (ADR 0351).
+    code: Vec<Range<usize>>,
+}
+
+impl Described {
+    /// Where the code is in the description's buffer: what the last one shown had.
+    pub(in crate::app) fn code(&self) -> &[Range<usize>] {
+        &self.code
+    }
 }
 
 impl App {
@@ -69,6 +81,7 @@ impl App {
     fn show_description(&mut self, at: AskAt, server: &str, text: &str, markdown: bool) -> bool {
         // A report still to come is another description's.
         self.described.parsing = None;
+        self.described.code.clear();
         if !markdown {
             return self.editor.show_hover(at, server, text);
         }
@@ -77,7 +90,10 @@ impl App {
         if !self.editor.show_hover(at, server, &drawn) {
             return false;
         }
-        self.put_description_runs(&runs);
+        if let Some(start) = self.put_description_runs(&runs) {
+            let code = description.code().into_iter();
+            (self.described.code).extend(code.map(|at| start + at.start..start + at.end));
+        }
         let Some(documents) = self.unowned_documents() else {
             return true;
         };
@@ -94,27 +110,22 @@ impl App {
     }
 
     /// Puts `runs`, over the description's text as drawn, in its buffer, below the row that
-    /// names the server.
-    fn put_description_runs(&mut self, runs: &[Run]) {
+    /// names the server: where they start, if they were put.
+    fn put_description_runs(&mut self, runs: &[Run]) -> Option<usize> {
         if !self.editor.font_lock() {
-            return;
+            return None;
         }
-        let Some(id) = self.editor.hover().map(|shown| shown.buffer()) else {
-            return;
-        };
-        let Some(len) = self.editor.buffer(id).map(|buffer| buffer.text().len()) else {
-            return;
-        };
+        let id = self.editor.hover()?.buffer();
+        let len = self.editor.buffer(id)?.text().len();
         let drawn: usize = runs.iter().map(|(len, _)| len).sum();
         // The text ends in what was drawn; runs longer than it are another text's.
-        let Some(start) = len.checked_sub(drawn) else {
-            return;
-        };
+        let start = len.checked_sub(drawn)?;
         let mut highlights = Highlights::new(len);
         highlights.replace(start..len, runs.iter().copied());
         if let Some(old) = self.editor.set_internal_highlights(id, highlights) {
             self.freer.free(old);
         }
+        Some(start)
     }
 
     /// Takes the report on a description's Markdown: its code's colours, if it still shows.

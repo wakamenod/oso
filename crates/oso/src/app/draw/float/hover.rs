@@ -17,11 +17,15 @@ use oso_render::{
 /// completion popup's.
 const HOVER_PANES: u32 = 1 << 23;
 
+/// The cells of the server's name, and the fills behind the text.
+type Marks<'a> = (&'a [CellRect], &'a [(Face, &'a [CellRect])]);
+
 /// Adds the description's panes to `list`, if one shows: its panel over the tiled panes, and
-/// its text as `screen` holds it, bold and italic as a conversation's, with `named`, the cells of the server's name, faded.
+/// its text as `screen` holds it, bold and italic as a conversation's, with `named`, the cells of
+/// the server's name, faded, and `fills` behind it.
 pub(in crate::app::draw) fn hover_panes<'a>(
     editor: &'a Editor,
-    (screen, named): (&'a Screen, &'a [CellRect]),
+    (screen, (named, fills)): (&'a Screen, Marks<'a>),
     list: &mut Vec<Pane<'a>>,
 ) {
     let (Some(regions), Some(shown)) = (editor.hover_layout(), editor.hover()) else {
@@ -65,7 +69,7 @@ pub(in crate::app::draw) fn hover_panes<'a>(
         cursor_style: CursorStyle::None,
         others: &[],
         preedit: None,
-        fills: &[],
+        fills,
         labels: &[],
         whitespace: false,
         flash: None,

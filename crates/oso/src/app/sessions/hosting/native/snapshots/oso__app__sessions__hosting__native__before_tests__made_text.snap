@@ -86,7 +86,7 @@ row 2 grew from line 5, byte 36
   ^ 0-2 SessionQuiet, 2-107 SessionTable
   |
   |   let red = 1;
-  ^ 0-2 SessionQuiet, 2-14 SessionCode
+  ^ 0-2 SessionQuiet, 2-15 SessionCode
   table at 5..11
 == 13 stream_event content_block_delta
 row 2 grew from line 13, byte 133
@@ -249,7 +249,7 @@ unseen: true
   ^ 0-2 SessionQuiet, 2-107 SessionTable
   |
   |   let red = 1;
-  ^ 0-2 SessionQuiet, 2-14 SessionCode
+  ^ 0-2 SessionQuiet, 2-15 SessionCode
   |
   |   • one
   ^ 0-2 SessionQuiet, 2-6 SessionBullet
@@ -339,7 +339,7 @@ row 2
   ^ 0-2 SessionQuiet, 2-98 SessionTable
   |
   |   let red = 1;
-  ^ 0-2 SessionQuiet, 2-14 SessionCode
+  ^ 0-2 SessionQuiet, 2-15 SessionCode
   |
   |   • one
   ^ 0-2 SessionQuiet, 2-6 SessionBullet

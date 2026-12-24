@@ -542,7 +542,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   echo area alone. `Editor::buffers` leaves internal buffers out, so whatever goes through
   a user's work does too ([ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md)).
   A server's description at point is drawn by the host as a conversation's reply is, and its
-  highlights put in with it ([ADR 0138](adr/0138-language-servers.md)).
+  highlights put in with it ([ADR 0138](adr/0138-language-servers.md)). The band behind fenced
+  code ([ADR 0351](adr/0351-how-markdown-looks.md)) is drawn from the highlight of a code line's
+  break in a reply, and from the ranges the host keeps in a description.
 
 ### Command registry
 

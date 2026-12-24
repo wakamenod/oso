@@ -85,6 +85,7 @@ impl App {
         cells.key_list = self.dispatcher.key_list();
         // The keys the float's edge names, as the window's frame has them (ADR 0315).
         cells.take_pulls(self.watch.pulls_shown());
+        cells.take_described(self.described.code());
         let picture = self.hosting.natives.viewer_says();
         (cells.edge_keys).update(&self.editor, &self.dispatcher, picture);
         // What the window's frames keep of the marks of rows below a transcript's view, so a

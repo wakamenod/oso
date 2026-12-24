@@ -2616,6 +2616,9 @@ A src, example or export block in an Org file is drawn on a band of its own, fro
 `:extend t`. With `org-indent-mode` the band starts past each line's indentation. The current
 line's band is drawn over it. Quote and verse blocks have none, as in Org.
 
+The code of a fenced block in a Claude session's replies and in a language server's description
+is on a band too. A block that Claude is still writing has it line by line.
+
 ## Editing Markdown
 
 In a Markdown file, these keys move by headings, as Org's do in an Org file. Each takes a count,

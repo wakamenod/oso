@@ -1,9 +1,9 @@
 //! The fills behind a native session's rows (ADR 0165, "The rows' look"): the bars of the person's
 //! messages and of an agent's brief, in their lines' first cells, the band of the person's, as wide
 //! as the text (ADR 0327), the bands of the lines a change adds and removes, the ground of a
-//! request's block (ADR 0182), each as wide as the text too ("The text's place, as amended"), the
+//! request's block (ADR 0182), the band of a reply's fenced code (ADR 0351), each as wide as the text too ("The text's place, as amended"), the
 //! bar beside that block (ADR 0353), and the chip of a tool's badge. A row has its bar or band by the highlight
-//! its line starts with, and its chip by a badge's near its line's start, which only
+//! its line starts with, a line of code its band by the one its break has, and its chip by a badge's near its line's start, which only
 //! `sessions::native::render` gives, and only there: what Claude's text holds is never looked at.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
@@ -12,11 +12,12 @@ use oso_core::buffer::{Buffer, Mode};
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::rope::Rope;
-use oso_core::syntax::{Highlight, Runs};
+use oso_core::syntax::{Highlight, Highlights, Runs};
 use oso_core::window::{Screen, WindowId};
 use oso_render::Face;
 
 use super::chip::chip;
+use crate::sessions::native::render::GUIDE;
 
 /// The faces of the badges, in the order of [`TranscriptFills::icons`].
 pub(super) const ICONS: [Face; 8] = [
@@ -35,6 +36,9 @@ const BADGE_WITHIN: usize = 24;
 
 /// The cells a message's line starts with, its mark's: where its bar stands.
 const BAR: usize = 2;
+
+/// The cells a reply's line starts with, after its guides.
+const INDENT: usize = 2;
 
 /// A chip's cells: the badge's and the space's after it.
 const CHIP: usize = 2;
@@ -71,6 +75,8 @@ pub(super) struct TranscriptFills {
     pub(super) said: Vec<CellRect>,
     /// The bars of what an agent wrote to start the session.
     pub(super) briefs: Vec<CellRect>,
+    /// Behind the lines of a reply's fenced code, from its first column (ADR 0351).
+    pub(super) code: Vec<CellRect>,
     pub(super) added: Vec<CellRect>,
     pub(super) removed: Vec<CellRect>,
     /// Behind a request's title and its body's lines that no change's band is behind, and each of its
@@ -82,12 +88,11 @@ pub(super) struct TranscriptFills {
 }
 
 impl TranscriptFills {
-    /// Fills in what window `id`, as `screen` shows it, draws behind a native session's rows,
-    /// if it shows some: two seeks a row in view, and one in the display map for a tool's.
-    pub(super) fn fill(&mut self, editor: &Editor, (id, screen): (WindowId, &Screen)) {
+    fn clear(&mut self) {
         self.prompts.clear();
         self.said.clear();
         self.briefs.clear();
+        self.code.clear();
         self.added.clear();
         self.removed.clear();
         self.asked.clear();
@@ -95,6 +100,13 @@ impl TranscriptFills {
         for rects in &mut self.icons {
             rects.clear();
         }
+    }
+
+    /// Fills in what window `id`, as `screen` shows it, draws behind a native session's rows,
+    /// if it shows some: two seeks a row in view, one more for a row that may be code, and one in
+    /// the display map for a tool's.
+    pub(super) fn fill(&mut self, editor: &Editor, (id, screen): (WindowId, &Screen)) {
+        self.clear();
         let buffer = (editor.window_by_id(id))
             .and_then(|window| editor.buffer(window.buffer()))
             .filter(|buffer| buffer.is_native_session());
@@ -110,7 +122,7 @@ impl TranscriptFills {
             ..text
         };
         let mut display = None;
-        for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
+        for (index, row) in screen.in_view(text.rows).iter().enumerate() {
             // A block's rows below a line hold no text and take no band (ADR 0250).
             if row.block.is_some() {
                 continue;
@@ -118,9 +130,20 @@ impl TranscriptFills {
             let at = text.row + index;
             // The start of the buffer line the row is of, folded or not (ADR 0229).
             let rope = buffer.text();
-            let start = rope.line_start(rope.offset_to_point(row.start).row);
+            let line = rope.offset_to_point(row.start).row;
+            let start = rope.line_start(line);
             let mut runs = highlights.runs(start..highlights.len().min(start + BADGE_WITHIN));
             let first = runs.next().and_then(|(_, highlight)| highlight);
+            if let Some(column) = code_column((rope, highlights), (line, start), first) {
+                let lead = column.saturating_sub(screen.left()).min(said.columns);
+                let cells = CellRect {
+                    column: text.column + lead,
+                    columns: said.columns - lead,
+                    ..text
+                };
+                add(&mut self.code, at, cells);
+                continue;
+            }
             // The band stays as the text goes left, as a change's does.
             if first == Some(Highlight::SessionPromptMark) {
                 add(&mut self.said, at, said);
@@ -167,6 +190,35 @@ impl TranscriptFills {
     }
 }
 
+/// The column the code starts at in line `line` of `rope`, from `start`, whose first highlight is
+/// `first`; `None` if it is no line of a reply's fenced code, which `render` says on its break
+/// alone. Its indent is a guide for each agent the reply is under, then two cells, which an empty
+/// line leaves out.
+fn code_column(
+    (rope, highlights): (&Rope, &Highlights),
+    (line, start): (usize, usize),
+    first: Option<Highlight>,
+) -> Option<usize> {
+    // It starts with its indent's highlight, or, empty and under no agent, with its break's.
+    if !matches!(
+        first,
+        Some(Highlight::SessionQuiet | Highlight::SessionCode)
+    ) {
+        return None;
+    }
+    let end = rope.line_start(line + 1).checked_sub(1)?;
+    if highlights.at(end) != Some(Highlight::SessionCode) {
+        return None;
+    }
+    let indent = (highlights.runs(start..end.min(start + BADGE_WITHIN)).next())
+        .filter(|(_, highlight)| *highlight == Some(Highlight::SessionQuiet))
+        .map_or(start..start, |(bytes, _)| bytes);
+    let guides = (rope.chunks_in_range(indent))
+        .map(|chunk| chunk.matches(GUIDE.trim_end()).count())
+        .sum::<usize>();
+    Some(guides * GUIDE.chars().count() + INDENT)
+}
+
 /// Whether the line of `rope` from `start`, whose first highlight is `first`, is a request's.
 fn of_request(rope: &Rope, start: usize, first: Option<Highlight>) -> bool {
     match first {
@@ -180,10 +232,11 @@ fn of_request(rope: &Rope, start: usize, first: Option<Highlight>) -> bool {
     }
 }
 
-/// Adds the row `at`, as wide as `cells`, to `rects`: to the last one, if it is right above.
+/// Adds the row `at`, as wide as `cells`, to `rects`: to the last one, if it is right above and
+/// starts at the same column.
 fn add(rects: &mut Vec<CellRect>, at: usize, cells: CellRect) {
     match rects.last_mut() {
-        Some(last) if last.row + last.rows == at => last.rows += 1,
+        Some(last) if last.row + last.rows == at && last.column == cells.column => last.rows += 1,
         _ => rects.push(CellRect {
             row: at,
             rows: 1,
@@ -484,6 +537,163 @@ mod tests {
         setup.put("    + x\n    - y\n", &runs);
         assert_eq!(setup.fills.added.len(), 1);
         assert!(setup.fills.asked.is_empty() && setup.fills.asked_bar.is_empty());
+    }
+
+    /// Reply `text` as its row renders it, under `depth` agents.
+    fn reply(text: &str, depth: u8) -> crate::sessions::native::render::Rendered {
+        use crate::sessions::native::rows::{Kind, Row};
+        let row = Row {
+            kind: Kind::Reply {
+                text: text.to_owned(),
+                streaming: true,
+                cut: false,
+            },
+            depth,
+            folded: false,
+            gap: false,
+            hidden: false,
+            worked: None,
+        };
+        crate::sessions::native::render::render(&row, std::path::Path::new("/w"), 40)
+    }
+
+    /// The first row, how many, and the columns before and past each band of code.
+    fn code_bands(setup: &Setup) -> Vec<(usize, usize, usize, usize)> {
+        let text = setup.editor.regions(setup.window).unwrap().text;
+        (setup.fills.code.iter())
+            .map(|r| {
+                let before = r.column - text.column;
+                (
+                    r.row - text.row,
+                    r.rows,
+                    before,
+                    text.columns - before - r.columns,
+                )
+            })
+            .collect()
+    }
+
+    /// The lines of a reply's code have it, from the code's column, empty ones and a line's other
+    /// rows too, whether its fence is closed or not (ADR 0351).
+    #[test]
+    fn a_replys_code_has_a_band_from_its_first_column() {
+        let mut setup = Setup::new();
+        setup.editor.set_wraps(setup.id, true);
+        let put = |setup: &mut Setup, text: &str, depth| {
+            let drawn = reply(text, depth);
+            setup.put(&drawn.text, &drawn.runs());
+            drawn.text
+        };
+        // "a", an empty line, four rows of code, an empty line, "b".
+        let text = put(
+            &mut setup,
+            "a\n```rust\nfn a()\n\n    b()\n}\n```\nb `c`\n",
+            0,
+        );
+        assert_eq!(text, "  a\n\n  fn a()\n\n      b()\n  }\n\n  b c\n");
+        assert_eq!(code_bands(&setup), [(2, 4, 2, 0)]);
+        // Under an agent it starts past the guide, an empty line's too; not closed, it has it.
+        let text = put(&mut setup, "```\na\n\nb", 1);
+        assert_eq!(text, "│   a\n│\n│   b\n");
+        assert_eq!(code_bands(&setup), [(0, 3, 4, 0)]);
+        // Each row a line goes on in, and no wider than the text.
+        setup.editor.set_session_text_width(Some(20));
+        put(&mut setup, &format!("```\n{}\n```\n", "word ".repeat(7)), 0);
+        assert!(setup.screen.rows()[1].column > 0, "it wraps");
+        let columns = setup.editor.regions(setup.window).unwrap().text.columns;
+        let [(0, rows, 2, past)] = code_bands(&setup)[..] else {
+            panic!("{:?}", code_bands(&setup));
+        };
+        assert!(rows > 1);
+        assert_eq!(past, columns - 20);
+        // No row's text starts before the band, under an agent either.
+        for depth in [0, 1] {
+            put(
+                &mut setup,
+                &format!("```\n{}\n```\n", "word ".repeat(7)),
+                depth,
+            );
+            let [(0, _, before, _)] = code_bands(&setup)[..] else {
+                panic!("{:?}", code_bands(&setup));
+            };
+            let starts: Vec<usize> = (setup.screen.rows()[1..rows].iter())
+                .map(|row| setup.screen.lead(row) + row.column - setup.screen.origin(row))
+                .collect();
+            assert!(
+                starts.iter().all(|start| *start >= before),
+                "{depth}: {starts:?}"
+            );
+        }
+        // It goes left with the text, to the window's edge.
+        setup.editor.set_session_text_width(None);
+        setup.editor.set_wraps(setup.id, false);
+        put(
+            &mut setup,
+            &format!("```\n{}\n```\n", "word ".repeat(20)),
+            0,
+        );
+        for (by, before) in [(1, 1), (4, 0)] {
+            assert!(setup.editor.scroll_view_sideways(setup.window, by));
+            setup.fill();
+            assert_eq!(code_bands(&setup), [(0, 1, before, 0)]);
+        }
+        // Two blocks of two depths, one right below the other, are two bands.
+        let (one, two) = (reply("```\na", 0), reply("```\nb", 1));
+        let mut runs = one.runs();
+        runs.extend(two.runs());
+        setup.put(&(one.text + &two.text), &runs);
+        let _ = setup.editor.scroll_view_sideways(setup.window, -5);
+        setup.fill();
+        assert_eq!(setup.screen.left(), 0);
+        assert_eq!(code_bands(&setup), [(0, 1, 2, 0), (1, 1, 4, 0)]);
+    }
+
+    /// A break marked as code's does not lead the search for a badge on to the next line.
+    #[test]
+    fn an_empty_line_of_code_takes_no_badge_of_the_row_below() {
+        let mut setup = Setup::new();
+        let code = reply("```\na\n\n", 0);
+        assert_eq!(code.text, "  a\n\n");
+        let mut runs = code.runs();
+        runs.extend([(4, QUIET), (2, SHELL), (4, TOOL)]);
+        setup.put(&format!("{}▸ $ Bash\n", code.text), &runs);
+        assert_eq!(code_bands(&setup), [(0, 2, 2, 0)]);
+        assert_eq!(setup.chips(Face::SessionIconShell), [(2, 2, 2)]);
+    }
+
+    /// Rows shorter than a cell, as blocks below lines may be, make a window hold more rows than
+    /// its cells: the last ones have what is behind them too.
+    #[test]
+    fn the_last_rows_have_their_bands_where_a_window_shows_more_rows_than_cells() {
+        use oso_core::display_map::Block;
+        use oso_core::frame::PixelGrid;
+        let mut setup = Setup::new();
+        setup.editor.set_pixel_grid(PixelGrid::new(8.0, 20.0));
+        let code = reply(&format!("```\n{}", "a\n".repeat(60)), 0);
+        setup.put(&code.text, &code.runs());
+        let cells = setup.editor.regions(setup.window).unwrap().text.rows;
+        let blocks: Vec<Block> = (0..60)
+            .map(|line| Block {
+                line,
+                height: 3,
+                key: line as u64,
+            })
+            .collect();
+        assert!(setup.editor.set_blocks(setup.id, 0..61, &blocks));
+        // From the start, so that the last rows are lines of the code.
+        setup.editor.current_mut().0.selections.move_primary(0);
+        setup.editor.follow_cursor();
+        setup.fill();
+        let rows = setup.screen.in_view(cells);
+        assert!(rows.len() > cells + 5, "{} in {cells}", rows.len());
+        let lines: Vec<usize> = (rows.iter().enumerate())
+            .filter(|(_, row)| row.block.is_none())
+            .map(|(index, _)| index)
+            .collect();
+        let banded: Vec<usize> = (code_bands(&setup).iter())
+            .flat_map(|(row, rows, ..)| *row..row + rows)
+            .collect();
+        assert_eq!(banded, lines);
     }
 
     #[test]
