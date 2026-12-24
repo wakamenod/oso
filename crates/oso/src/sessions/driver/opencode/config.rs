@@ -35,7 +35,7 @@ pub enum Permissions {
     Own,
 }
 
-/// What may run unasked. The plugin's text is to have the same list (step 6.3).
+/// What may run unasked. The plugin's text has the same list, as a test checks.
 pub const FREE: [&str; 5] = ["read", "glob", "grep", "question", "subagent"];
 
 /// What a configuration is made of.
