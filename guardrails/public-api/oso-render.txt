@@ -172,6 +172,8 @@ pub oso_render::Face::GitMatch
 pub oso_render::Face::GitSectionHeading
 pub oso_render::Face::GitTag
 pub oso_render::Face::GitUncommitted
+pub oso_render::Face::HeaderFaint
+pub oso_render::Face::HeaderName
 pub oso_render::Face::JejejeAc
 pub oso_render::Face::JejejeDetail
 pub oso_render::Face::JejejeRe

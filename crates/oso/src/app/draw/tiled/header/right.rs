@@ -15,8 +15,8 @@ use super::{
 };
 
 /// The right group's segments, in their order (ADR 0326), each in its faces and with no blank at
-/// either end: the state, the position, then where the window belongs, quiet, its project and space
-/// said once when they have one name. A window not selected keeps only its error and warning counts
+/// either end: the state, quiet, the position, then where the window belongs, both faint (ADR
+/// 0354), its project and space said once when they have one name. A window not selected keeps only its error and warning counts
 /// (ADR 0314).
 pub(super) fn right_group<'a>(
     status: &'a Status,
@@ -54,13 +54,14 @@ pub(super) fn right_group<'a>(
     }
     let split = status.state_split();
     let server = match status.lsp_face {
-        ServerFace::Dim => Face::Prompt,
-        ServerFace::Plain => plain,
+        // One that starts is fainter than one that runs.
+        ServerFace::Dim => Face::HeaderFaint,
+        ServerFace::Plain => Face::Prompt,
         ServerFace::Warning => Face::Warning,
     };
     let [a, toned, c] = split.note.map(|(text, severity)| Span {
         text,
-        face: severity.and_then(severity_face).unwrap_or(plain),
+        face: severity.and_then(severity_face).unwrap_or(Face::Prompt),
     });
     let encoding = split.encoding.trim();
     let encoding = if encoding == DEFAULT_ENCODING {
@@ -73,20 +74,21 @@ pub(super) fn right_group<'a>(
     } else {
         &status.space
     };
+    let server = one(&status.lsp, server, SERVER);
     [
-        one(&status.lsp, server, SERVER),
+        server,
         trimmed([errors, warnings, information, none()], 0),
         trimmed([a, toned, c, none()], NOTE),
         one(&status.waits, Face::Prompt, WAITS),
         one(&status.flutter, flutter_face(status), SERVER),
-        update::segment(update, plain),
-        one(split.before, plain, POSITION),
-        one(&status.region, plain, REGION),
-        one(&status.project, Face::Prompt, PROJECT),
-        one(status.restricted, Face::Prompt, PROJECT),
-        one(space, Face::Prompt, SPACE),
-        one(encoding, plain, ENCODING),
-        one(split.after, plain, 0),
+        update::segment(update, Face::Prompt),
+        one(split.before, Face::HeaderFaint, POSITION),
+        one(&status.region, Face::HeaderFaint, REGION),
+        one(&status.project, Face::HeaderFaint, PROJECT),
+        one(status.restricted, Face::HeaderFaint, PROJECT),
+        one(space, Face::HeaderFaint, SPACE),
+        one(encoding, Face::Prompt, ENCODING),
+        one(split.after, Face::Prompt, 0),
         help_key(help, plain),
     ]
 }
@@ -108,3 +110,6 @@ fn trimmed<'a>(mut spans: [Span<'a>; SEGMENT_SPANS], rank: u8) -> Segment<'a> {
     }
     Segment { spans, rank }
 }
+
+#[cfg(test)]
+mod tests;

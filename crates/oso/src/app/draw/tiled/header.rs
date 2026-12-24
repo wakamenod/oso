@@ -10,6 +10,8 @@
 //!   usage, what waits for the person, a Flutter app, an update of oso's); the position and the region's size while one shows; the
 //!   project and the space; the encoding unless it is `UTF-8 LF`; `Def`; and a review's key for
 //!   its keys.
+//! - **Strengths (ADR 0354):** the selected window's name is bold; at the right the state is quiet,
+//!   and the position and where the window belongs are faint. Warnings keep their colours.
 //! - **Between:** a hairline, over the blanks the two groups leave.
 //! - **A narrow row** drops an update's bar, the encoding or a review's key, what waits, the space, the project,
 //!   the note (cut at its end first), the mode, the server's state and the app's, the region's size, the
@@ -215,6 +217,9 @@ const UPDATE_AT: usize = 5;
 /// encoding, what comes after, and a review's key.
 const GROUPS: [u8; SEGMENTS] = [0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 5];
 
+/// The groups that are looked up, not read: the position, and where the window belongs (ADR 0354).
+const FAINT: [u8; 2] = [1, 2];
+
 /// The ranks of the segments in the order a narrow row drops them, from the first (ADR 0300);
 /// 0 never drops.
 const BAR: u8 = 1;
@@ -305,7 +310,7 @@ pub(super) fn header<'a>(status: &'a Status, keys: HeaderKeys<'a>, columns: usiz
     let (help, done, update) = keys;
     // A window not selected has its name as quiet as the rest of its header (ADR 0326).
     let (pill_face, name_face, plain) = if status.selected {
-        (Face::Modeline, Face::Modeline, Face::Text)
+        (Face::Modeline, Face::HeaderName, Face::Text)
     } else {
         (Face::Float, Face::Prompt, Face::Prompt)
     };
@@ -343,7 +348,7 @@ pub(super) fn header<'a>(status: &'a Status, keys: HeaderKeys<'a>, columns: usiz
         match rank {
             BAR => update::drop_bar(&mut segments[UPDATE_AT]),
             MODE => mode = "",
-            NOTE => cut_note(&mut segments, plain, |segments| {
+            NOTE => cut_note(&mut segments, Face::Prompt, |segments| {
                 columns.saturating_sub(width(segments, mode, name_cells))
             }),
             _ => (segments.iter_mut())
@@ -427,16 +432,26 @@ fn place_left<'a>(
     let span = |text, face| Span { text, face };
     spans[AT_WARNINGS] = span(warnings, Face::Warning);
     spans[AT_LEAD] = span(if warnings.is_empty() { " " } else { "  " }, plain);
-    spans[AT_MARK] = span(mark, name_face);
+    // The mark is no part of the name: only that is bold (ADR 0354).
+    let on_pill = regular(name_face);
+    spans[AT_MARK] = span(mark, on_pill);
     spans[AT_NAME] = span(name, name_face);
     if !cut.is_empty() {
         spans[AT_MODE_GAP] = span(cut, name_face);
         spans[AT_MODE] = span(rest, name_face);
     } else if !rest.is_empty() {
-        spans[AT_MODE_GAP] = span(GAP, name_face);
+        spans[AT_MODE_GAP] = span(GAP, on_pill);
         spans[AT_MODE] = span(rest, Face::Prompt);
     }
     spans[AT_TRAIL] = span(" ", plain);
+}
+
+/// The face of a pill's own marks and blanks, whose name is in `name_face`.
+fn regular(name_face: Face) -> Face {
+    match name_face {
+        Face::HeaderName => Face::Modeline,
+        other => other,
+    }
 }
 
 /// What is after the segment `at`: nothing after one that shows nothing, [`JOIN`] before another
@@ -468,7 +483,12 @@ fn place<'a>(spans: &mut [Span<'a>; HEADER_SPANS], segments: &[Segment<'a>], pla
             *place = again(span);
         }
         let text = gap_after(segments, at);
-        let face = if text == JOIN { Face::Prompt } else { plain };
+        // A dot is as strong as what it parts.
+        let face = match (text == JOIN, FAINT.contains(&GROUPS[at])) {
+            (false, _) => plain,
+            (true, false) => Face::Prompt,
+            (true, true) => Face::HeaderFaint,
+        };
         spans[start + SEGMENT_SPANS] = Span { text, face };
     }
 }

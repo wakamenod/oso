@@ -122,8 +122,9 @@ fn what_oso_vouches_for_is_in_the_pill_and_what_the_page_wrote_after_it() {
         spans.find(|span| span.text.trim() == wanted).unwrap().face
     };
     assert_eq!(face("not secure"), Face::Warning);
-    assert_eq!(face("docs.example.com"), Face::Modeline);
-    for quiet in ["/a/b", "A title", "oso"] {
+    assert_eq!(face("docs.example.com"), Face::HeaderName);
+    assert_eq!(face("oso"), Face::HeaderFaint, "the space");
+    for quiet in ["/a/b", "A title"] {
         assert_eq!(face(quiet), Face::Prompt, "{quiet}");
     }
 }

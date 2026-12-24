@@ -300,17 +300,17 @@ fn right_group<'a>(
         } else {
             KEYS
         };
-        segments[at] = word(piece, Face::Text);
+        segments[at] = word(piece, Face::Prompt);
         // The count and the percent apart, as the percent goes first.
         if let (DOWNLOADS, Some(blank)) = (at, piece.find(' ')) {
             segments[at].spans[0].text = &piece[..blank];
             segments[at].spans[1].text = &piece[blank..];
         }
     }
-    segments[UPDATE_AT] = update::segment(shown, Face::Text);
-    segments[SPACE] = word(&status.space, Face::Prompt);
+    segments[UPDATE_AT] = update::segment(shown, Face::Prompt);
+    segments[SPACE] = word(&status.space, Face::HeaderFaint);
     // A page has no encoding for `Def` to come after, nor a note: it is where a note would be.
-    segments[AFTER] = word(status.state_split().note[0].0, Face::Text);
+    segments[AFTER] = word(status.state_split().note[0].0, Face::Prompt);
     segments
 }
 
@@ -382,7 +382,7 @@ fn laid<'a>(
     let span = |text, face| Span { text, face };
     // A window not selected has its name as quiet as the rest of its header (ADR 0326).
     let (pill_face, name_face, plain) = if selected {
-        (Face::Modeline, Face::Modeline, Face::Text)
+        (Face::Modeline, Face::HeaderName, Face::Text)
     } else {
         (Face::Float, Face::Prompt, Face::Prompt)
     };
@@ -403,7 +403,7 @@ fn laid<'a>(
         "" => row.joint(),
         cut => cut,
     };
-    spans[AT_MODE_GAP] = span(joint, name_face);
+    spans[AT_MODE_GAP] = span(joint, super::regular(name_face));
     spans[AT_MODE] = span(row.site, name_face);
     spans[AT_TRAIL] = span(" ", plain);
     let wrote = [row.path.0, row.path.1, row.title.0, row.title.1];
