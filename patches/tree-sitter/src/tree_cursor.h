@@ -29,6 +29,7 @@ void ts_tree_cursor_current_status(
   TSFieldId *field_id,
   bool *has_later_siblings,
   bool *has_later_named_siblings,
+  bool needs_later_named_siblings,
   bool *can_have_later_siblings_with_this_field,
   TSSymbol *supertypes,
   unsigned *supertype_count

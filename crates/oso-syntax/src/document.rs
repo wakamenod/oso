@@ -578,6 +578,8 @@ mod highlight_tests;
 #[cfg(test)]
 mod just_tests;
 #[cfg(test)]
+mod last_child_tests;
+#[cfg(test)]
 mod lisp_lua_tests;
 #[cfg(test)]
 mod make_tests;

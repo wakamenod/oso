@@ -16,7 +16,7 @@ bytes (`.gitattributes`), never with its line breaks converted.
   index gives it), from upstream commit `10eb5ac119eec9cb4267a8e035066473983f5f3a`
   (`.cargo_vcs_info.json`, path `lib`). MIT, whose text in `LICENSE` is unchanged. The
   package's own `Cargo.lock` is kept as published; a path dependency's lock file is not read.
-- **oso's changes** (ADR 0111), both in `src/stack.c`, marked `oso:` there:
+- **oso's changes** (ADR 0111), marked `oso:` there. Two in `src/stack.c`:
   - `stack_node_release` keeps the nodes of a node's links after the first in an array on the
     heap, where it released each by a recursive call. A chain of nodes with two links each, as
     nesting that a grammar reads two ways builds, took a stack frame per node: 512 KiB of `[{`
@@ -26,9 +26,17 @@ bytes (`.gitattributes`), never with its line breaks converted.
     the middle of in an array on the heap, where it merged the nodes before two others by a
     recursive call, a stack frame per level. It adds the same links in the same order, so a text
     parses to the same tree.
+
+  And one in `src/query.c` and `src/tree_cursor.{c,h}`:
+  - a query looks for a node's later named siblings only if one of its patterns anchors a last
+    child, with `.` before the closing bracket, the one thing that needs the answer. It looked
+    for every node, and where no later sibling is named, as in lines of one repeated bracket,
+    read all of them each time, between two times it asks whether to stop. A query gives the same
+    matches. None of oso's queries has such an anchor; `last_child_tests.rs` in `oso-syntax`
+    tests one that has.
 - **At a bump:** as for tree-sitter-yaml below, after reading the new release's `stack.c` for
-  other recursion over the parse stack, and for these two changes. Upstream had not made the
-  first as of 2026-12-14.
+  other recursion over the parse stack, and for these three changes. Upstream had not made the
+  first as of 2026-12-14, and 0.27.1 has none of them.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter` by hand, as
   for tree-sitter-yaml.
 

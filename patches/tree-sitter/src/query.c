@@ -349,6 +349,9 @@ struct TSQueryCursor {
   bool ascending;
   bool halted;
   bool did_exceed_match_limit;
+  // oso: whether a step of the query is anchored as a last child, the one thing that asks
+  // whether a node has later named siblings.
+  bool needs_later_named_siblings;
 };
 
 static const TSQueryError PARENT_DONE = -1;
@@ -3509,6 +3512,17 @@ void ts_query_cursor_exec(
     }
   }
 
+  // oso: see the field.
+  self->needs_later_named_siblings = false;
+  if (query) {
+    for (unsigned i = 0; i < query->steps.size; i++) {
+      if (array_get(&query->steps, i)->is_last_child) {
+        self->needs_later_named_siblings = true;
+        break;
+      }
+    }
+  }
+
   array_clear(&self->states);
   array_clear(&self->finished_states);
   self->finished_states_heap_size = 0;
@@ -4183,6 +4197,7 @@ static inline bool ts_query_cursor__advance(
           &field_id,
           &has_later_siblings,
           &has_later_named_siblings,
+          self->needs_later_named_siblings,
           &can_have_later_siblings_with_this_field,
           supertypes,
           &supertype_count

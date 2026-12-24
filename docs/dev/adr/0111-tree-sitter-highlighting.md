@@ -3,7 +3,8 @@
 - Status: Accepted, amended by 0115, 0122, 0147, 0157, 0165, 0172, 0192, 0278, 0334 (diff
   mode's first lines, a line reader with no grammar), 0343 (Dart), 0346 (Swift), 0347 (Python),
   0348 (SQL), 0349 (Makefile, Dockerfile and Justfile) and 0351 (Markdown's classes); amended 2026-12-18 (a size limit of
-  12 MiB, see "Amendment (2026-12-18)")
+  12 MiB, see "Amendment (2026-12-18)") and 2026-12-24 (a query's longest call, see "Amendment
+  (2026-12-24)")
 - Date: 2026-11-12
 
 ## Context
@@ -1065,3 +1066,27 @@ What holds now, of this ADR's passages:
   buffer owns): 15 to 45 times in code, with its highlights, and about 55 in Markdown.
 - Steps 2 and 4a's "at most 2 MiB", of a buffer that can be highlighted: at most 12 MiB, or
   2 MiB in Markdown.
+
+## Amendment (2026-12-24): a query's longest call
+
+The author chose, on 2026-12-24, to change oso's copy of tree-sitter once more, so that crafted
+brackets do not hold a highlighting thread.
+
+- **The cause:** for each node, a query looked for a later sibling that is named. Among lines of
+  one repeated bracket there is none, so it read every later sibling, for each node, between two
+  times it asks whether to stop. The size limit of 12 MiB made that longer: at 11 MB one call took
+  3 to 7 s, in C, JavaScript, Python, JSON, Bash and Make. It ran on a worker thread and held no
+  key, and the file then stayed plain.
+- **The change:** a query looks for that only if one of its patterns anchors a last child, which
+  none of oso's does. The same call now takes about 23 ms, and the file still stays plain, as too
+  slow. 422 results from this repo's files, in 9 languages, are the same with and without it. The
+  copy and its change are described in `patches/README.md`.
+- **The tests' sample grew:** 64 KiB of `(` in Rust is no longer too slow, so the five tests that
+  need such a text take 1 MiB. The three that count slices or time them parse the text first, so
+  their limits stay as they were.
+
+What holds now, of this ADR's passages:
+
+- "Its longest call took about 1 s" and "One call can run about 1 s on crafted text", of a query
+  over repeated brackets: about 23 ms, at 11 MB. Other crafted texts can still pass a slice, as
+  "One slice can overshoot its time" says.

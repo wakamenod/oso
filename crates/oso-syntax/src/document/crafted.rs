@@ -22,7 +22,7 @@ use super::fence::MAX_FENCE_BYTES;
 use super::highlight_tests::highlighted;
 use super::inline::MAX_INLINE_BYTES;
 use super::tests::{LONG, cases};
-use super::{Document, Failure, Highlighted, wall};
+use super::{Document, Failure, Highlighted, Parsed, wall};
 use crate::language::Language;
 use crate::queries::Queries;
 
@@ -246,11 +246,12 @@ fn every_three_inline_atoms_under_the_cap_fit_the_stack() {
 }
 
 /// A crafted text no piece of which fits a slice fails as too slow, and stays plain, in a few
-/// slices: pieces halve from 16 KiB to 1 KiB first.
+/// slices once it is parsed: pieces halve from 16 KiB to 1 KiB first.
 #[test]
 fn a_text_too_slow_for_a_slice_fails_in_a_few_slices() {
-    let text = repeated(&[3], 64 << 10);
+    let text = repeated(&[3], 1 << 20);
     let mut document = Document::with_long_lines(Language::Rust, Rope::from(text.as_str()));
+    while document.parse(SLICE, wall) == Parsed::Paused {}
     let mut queries = Queries::new();
     let mut calls = 0;
     let started = std::time::Instant::now();
