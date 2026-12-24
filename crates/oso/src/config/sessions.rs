@@ -69,6 +69,8 @@ pub struct Sessions {
     pub no_host: bool,
     /// `ret_sends`: `RET` in a native session's composer sends (ADR 0340). Off unless set.
     pub ret_sends: bool,
+    /// `driver`, `opencode` and `opencode_permissions` (ADR 0341).
+    pub drivers: super::session_driver::Drivers,
 }
 
 impl Sessions {
@@ -162,6 +164,7 @@ pub(super) fn sessions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Sessi
                     sessions.no_host = !on;
                 }
             }
+            other if sessions.drivers.read(other, value, found) => {}
             other => unknown(found, name.span().start, other, "[sessions]"),
         }
     }

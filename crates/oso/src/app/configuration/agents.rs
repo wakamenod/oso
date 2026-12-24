@@ -38,6 +38,7 @@ impl App {
             (changes.agent_restarts, changes.agent_restarts_later.take());
         let (removals, removals_later) =
             (changes.agent_removals, changes.agent_removals_later.take());
+        let (opencode_own, own_later) = (changes.opencode_own, changes.opencode_own_later.take());
         let name = self.configuration.name.clone();
         let mut said = Vec::new();
         if let Some(starts) = agent_starts {
@@ -67,12 +68,19 @@ impl App {
             ));
         }
         said.extend(removals_later);
+        if opencode_own == Some(true) {
+            said.push(format!(
+                "opencode's own permissions decide what its sessions ask, as {name} says"
+            ));
+        }
+        said.extend(own_later);
         if let Some(starts) = agent_starts {
             self.configuration.launched = crate::config::LaunchOnly {
                 channel_start,
                 starts,
                 restarts: agent_restarts.unwrap_or(false),
                 removes: removals.unwrap_or(false),
+                opencode_own: opencode_own.unwrap_or(false),
                 read_sites: Vec::new(),
             };
         }

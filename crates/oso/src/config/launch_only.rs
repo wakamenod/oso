@@ -1,7 +1,7 @@
 //! What the user configuration file would apply at the next start, of the settings that widen
 //! what agents may do and apply only from oso's start (ADR 0230): read again for an agent's
 //! restart, so that a file an agent changed is never applied by a restart no one was asked
-//! about.
+//! about. And the rule by which a look applies such a setting, [`launch_switch`].
 //!
 //! Must not depend on: `app` or `dispatch`. [`next_launch`] reads the file, so the caller runs
 //! it off the UI thread, on a thread with [`super::STACK`], as the configuration's own thread
@@ -12,7 +12,7 @@ use std::path::Path;
 use toml::de::DeTable;
 
 use super::checked::{Unread, read};
-use super::in_force::InForce;
+use super::in_force::{InForce, Look};
 use super::problems::Found;
 use super::{Settings, settings, tear_down};
 use crate::sessions::tools::StartLimit;
@@ -89,6 +89,8 @@ pub struct LaunchOnly {
     /// `[sessions] orchestrators_remove_worktrees_without_asking`, from a file no group can
     /// change (ADR 0331).
     pub removes: bool,
+    /// `[sessions] opencode_permissions = "own"`, from a file no group can change (ADR 0341).
+    pub opencode_own: bool,
     /// `[browser] agent_read_sites`, from a file no group can change (ADR 0293): what the
     /// person is asked about at the start, if it is wider than what they said `y` to.
     pub read_sites: Vec<String>,
@@ -109,6 +111,7 @@ impl LaunchOnly {
                 .sessions
                 .orchestrators_remove_worktrees_without_asking
                 && !group_writes,
+            opencode_own: in_force.sessions.drivers.own_permissions && !group_writes,
             read_sites: if group_writes {
                 Vec::new()
             } else {
@@ -141,6 +144,10 @@ impl LaunchOnly {
                 "[sessions] orchestrators_remove_worktrees_without_asking = {on}"
             ));
         }
+        if self.opencode_own != next.opencode_own {
+            let who = permissions(next.opencode_own);
+            changed.push(format!("[sessions] opencode_permissions = {who}"));
+        }
         if self.read_sites != next.read_sites {
             let sites: Vec<String> = (next.read_sites.iter())
                 .map(|site| format!("\"{site}\""))
@@ -152,6 +159,48 @@ impl LaunchOnly {
         }
         changed
     }
+}
+
+/// A switch that widens what agents may do, `key` as `config.toml` spells it, `now` and `then`
+/// before: decided at the launch's look only and never from a file a group can change, as
+/// [`InForce::agent_starts`] decides starts; a later change says it applies from the next start
+/// (ADR 0230, ADR 0331). `name` is the file's.
+pub(super) fn launch_switch(
+    key: &str,
+    values: (bool, bool),
+    look: Look,
+    name: &str,
+) -> (Option<bool>, Option<String>) {
+    let spelled = |on| if on { "true" } else { "false" };
+    launch_value(key, values, spelled, look, name)
+}
+
+/// [`launch_switch`] for a setting whose two values `config.toml` spells as `spelled` does.
+pub(super) fn launch_value(
+    key: &str,
+    (now, then): (bool, bool),
+    spelled: fn(bool) -> &'static str,
+    look: Look,
+    name: &str,
+) -> (Option<bool>, Option<String>) {
+    if look.launch {
+        if now && look.group_writes {
+            let refused =
+                format!("{name}: {key} not applied: other users in a group can change it");
+            return (Some(false), Some(refused));
+        }
+        return (Some(now), None);
+    }
+    let later = (now != then).then(|| {
+        let now = spelled(now);
+        format!("{name}: {key} = {now} applies from the next start")
+    });
+    (None, later)
+}
+
+/// `[sessions] opencode_permissions` as `config.toml` spells it.
+pub(super) fn permissions(own: bool) -> &'static str {
+    if own { "\"own\"" } else { "\"ask\"" }
 }
 
 /// `limit` as `config.toml` spells it.
@@ -238,6 +287,31 @@ mod tests {
             LaunchOnly::default().changed(&of_text(text, false)),
             vec!["[sessions] orchestrators_remove_worktrees_without_asking = true".to_owned()],
             "a restart that would turn it on asks"
+        );
+    }
+
+    #[cfg(feature = "dev")]
+    #[test]
+    fn opencode_s_own_permissions_are_never_a_group_s_file_s_and_a_restart_names_them() {
+        let text = "[sessions]\nopencode_permissions = \"own\"\n";
+        for group_writes in [false, true] {
+            assert_eq!(
+                of_text(text, group_writes),
+                as_launched(text, group_writes),
+                "{group_writes}"
+            );
+        }
+        let own = of_text(text, false);
+        assert!(own.opencode_own);
+        assert!(!of_text(text, true).opencode_own);
+        let asks = LaunchOnly::default();
+        assert_eq!(
+            asks.changed(&own),
+            ["[sessions] opencode_permissions = \"own\""]
+        );
+        assert_eq!(
+            own.changed(&asks),
+            ["[sessions] opencode_permissions = \"ask\""]
         );
     }
 

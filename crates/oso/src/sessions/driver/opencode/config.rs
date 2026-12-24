@@ -1,0 +1,212 @@
+//! What oso tells one `opencode acp` (ADR 0341, sections 4, 5 and 7): its line, the JSON of
+//! `OPENCODE_CONFIG_CONTENT`, for that process alone, and the variable beside it. Nothing is
+//! written to opencode's files, and none of the person's is read.
+//!
+//! Must not depend on: `app`, threads, the file system or processes; plain functions over values.
+
+use std::ffi::OsString;
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use crate::channel::mcp::SESSION_VARIABLE;
+use crate::sessions::identity::SessionId;
+
+/// The arguments after `opencode`: the protocol on standard input and output, and nothing else.
+pub const ARGUMENTS: [&str; 1] = ["acp"];
+
+/// oso's configuration for one process. It outranks the person's and the project's files, but for
+/// policies and managed settings; a login profile that exports it replaces oso's.
+pub const CONTENT_VARIABLE: &str = "OPENCODE_CONFIG_CONTENT";
+
+/// Keeps opencode from updating itself: oso never installs or updates it.
+pub const NO_UPDATE_VARIABLE: &str = "OPENCODE_DISABLE_AUTOUPDATE";
+
+/// The names oso gives values of its own, whatever `[sessions] env` passes.
+pub const SET: [&str; 2] = [CONTENT_VARIABLE, NO_UPDATE_VARIABLE];
+
+/// Who decides what asks.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Permissions {
+    /// oso: everything asks but [`FREE`], by the plugin's hook and the policies together.
+    #[default]
+    Ask,
+    /// The person's own configuration of opencode, as it is.
+    Own,
+}
+
+/// What may run unasked. The plugin's text is to have the same list (step 6.3).
+pub const FREE: [&str; 5] = ["read", "glob", "grep", "question", "subagent"];
+
+/// What a configuration is made of.
+#[derive(Debug, Clone, Copy)]
+pub struct Parts<'a> {
+    pub oso: &'a Path,
+    pub oso_pid: u32,
+    pub session: &'a SessionId,
+    /// The directory that holds the plugin's `index.js`: opencode refuses the path of a file.
+    pub plugin: &'a Path,
+    pub socket: &'a Path,
+    pub permissions: Permissions,
+}
+
+/// A path that JSON cannot hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotUtf8;
+
+/// The variables of [`SET`], with their values.
+///
+/// # Errors
+///
+/// A path of `parts` is not UTF-8.
+pub fn variables(parts: &Parts<'_>) -> Result<Vec<(String, OsString)>, NotUtf8> {
+    Ok(vec![
+        (CONTENT_VARIABLE.to_owned(), content(parts)?.into()),
+        (NO_UPDATE_VARIABLE.to_owned(), "1".into()),
+    ])
+}
+
+/// The value of [`CONTENT_VARIABLE`].
+fn content(parts: &Parts<'_>) -> Result<String, NotUtf8> {
+    let text = |path: &Path| path.to_str().map(str::to_owned).ok_or(NotUtf8);
+    let hook = parts.permissions == Permissions::Ask;
+    let pid = parts.oso_pid.to_string();
+    let mut config = json!({
+        "plugins": [{
+            "package": text(parts.plugin)?,
+            "options": { "socket": text(parts.socket)?, "hook": hook },
+        }],
+        "mcp": { "servers": { "oso": {
+            "type": "local",
+            "command": [text(parts.oso)?, "mcp", "--pid", pid, "--claim"],
+            "environment": { SESSION_VARIABLE: parts.session.as_str() },
+            "codemode": false,
+        } } },
+    });
+    if hook {
+        config["policies"] = policies();
+    }
+    Ok(config.to_string())
+}
+
+/// Nothing is allowed unasked but [`FREE`], and no approval is saved or used.
+fn policies() -> Value {
+    let rule = |action: &str, resource: &str, effect: &str| json!({ "action": action, "resource": resource, "effect": effect });
+    let auto = "experimental.tool.auto";
+    let mut rules = vec![rule(auto, "*", "deny")];
+    rules.extend(FREE.map(|name| rule(auto, &format!("{name}:*"), "allow")));
+    rules.push(rule("experimental.permission.save", "*", "deny"));
+    Value::Array(rules)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use serde_json::{Value, json};
+
+    use super::{
+        ARGUMENTS, CONTENT_VARIABLE, NO_UPDATE_VARIABLE, Parts, Permissions, SET, variables,
+    };
+    use crate::sessions::identity::SessionId;
+
+    /// The variables of a session whose permissions are `permissions`.
+    fn made(permissions: Permissions) -> Vec<(String, std::ffi::OsString)> {
+        let session = SessionId::from_random([7; 16]);
+        variables(&Parts {
+            oso: Path::new("/opt/oso \"x\"/oso"),
+            oso_pid: 4242,
+            session: &session,
+            plugin: Path::new("/state/opencode-plugin"),
+            socket: Path::new("/run/oso.sock"),
+            permissions,
+        })
+        .unwrap()
+    }
+
+    fn content(permissions: Permissions) -> Value {
+        let made = made(permissions);
+        serde_json::from_str(made[0].1.to_str().unwrap()).unwrap()
+    }
+
+    /// The whole configuration, but for the policies.
+    fn whole(hook: bool) -> Value {
+        json!({
+            "plugins": [{
+                "package": "/state/opencode-plugin",
+                "options": { "socket": "/run/oso.sock", "hook": hook },
+            }],
+            "mcp": { "servers": { "oso": {
+                "type": "local",
+                "command": ["/opt/oso \"x\"/oso", "mcp", "--pid", "4242", "--claim"],
+                "environment": { "OSO_SESSION": SessionId::from_random([7; 16]).as_str() },
+                "codemode": false,
+            } } },
+        })
+    }
+
+    #[test]
+    fn everything_asks_but_what_is_free_and_no_approval_is_saved() {
+        let mut expected = whole(true);
+        expected["policies"] = json!([
+            { "action": "experimental.tool.auto", "resource": "*", "effect": "deny" },
+            { "action": "experimental.tool.auto", "resource": "read:*", "effect": "allow" },
+            { "action": "experimental.tool.auto", "resource": "glob:*", "effect": "allow" },
+            { "action": "experimental.tool.auto", "resource": "grep:*", "effect": "allow" },
+            { "action": "experimental.tool.auto", "resource": "question:*", "effect": "allow" },
+            { "action": "experimental.tool.auto", "resource": "subagent:*", "effect": "allow" },
+            { "action": "experimental.permission.save", "resource": "*", "effect": "deny" },
+        ]);
+        assert_eq!(content(Permissions::Ask), expected);
+        assert_eq!(
+            content(Permissions::default()),
+            expected,
+            "the default asks"
+        );
+    }
+
+    #[test]
+    fn with_the_person_s_own_permissions_neither_the_hook_nor_a_policy_is_set() {
+        assert_eq!(content(Permissions::Own), whole(false));
+    }
+
+    #[test]
+    fn the_line_is_acp_alone_and_the_variables_are_the_two_named() {
+        assert_eq!(ARGUMENTS, ["acp"]);
+        let made = made(Permissions::Ask);
+        let names: Vec<&str> = made.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(names, SET);
+        assert_eq!(names, [CONTENT_VARIABLE, NO_UPDATE_VARIABLE]);
+        assert_eq!(made[1].1, "1");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_path_that_is_not_utf_8_is_refused() {
+        use std::os::unix::ffi::OsStrExt;
+        let odd = Path::new(std::ffi::OsStr::from_bytes(b"/\xff"));
+        let session = SessionId::from_random([7; 16]);
+        let good = Parts {
+            oso: Path::new("/oso"),
+            oso_pid: 1,
+            session: &session,
+            plugin: Path::new("/plugin"),
+            socket: Path::new("/socket"),
+            permissions: Permissions::Ask,
+        };
+        assert!(variables(&good).is_ok());
+        for parts in [
+            Parts { oso: odd, ..good },
+            Parts {
+                plugin: odd,
+                ..good
+            },
+            Parts {
+                socket: odd,
+                ..good
+            },
+        ] {
+            assert!(variables(&parts).is_err());
+        }
+    }
+}

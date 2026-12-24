@@ -43,6 +43,7 @@ mod paths;
 mod problems;
 mod projects;
 mod save;
+mod session_driver;
 mod session_mode;
 mod session_wake;
 mod session_widths;
