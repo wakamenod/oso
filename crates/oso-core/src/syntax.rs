@@ -84,6 +84,11 @@ pub enum Highlight {
     DiffRefineAdded,
     /// The words of a removed line that refinement marks.
     DiffRefineRemoved,
+    /// As [`Highlight::DiffRefineAdded`], in the looks of what the file's language says the words
+    /// are, such as a Markdown file's bold (ADR 0354).
+    DiffRefineAddedIn(OrgLooks),
+    /// As [`Highlight::DiffRefineAddedIn`], of a removed line.
+    DiffRefineRemovedIn(OrgLooks),
     /// The label of the person's comment in a review.
     CommentPerson,
     /// The label of an agent's comment in a review.
@@ -350,6 +355,31 @@ const UPRIGHT: [RangeInclusive<char>; 8] = [
 /// 0351).
 pub fn is_upright(c: char) -> bool {
     c >= *UPRIGHT[0].start() && UPRIGHT.iter().any(|range| range.contains(&c))
+}
+
+impl Highlight {
+    /// The looks a file's own markup is drawn in, as Org's, Markdown's and what is nested in
+    /// theirs: none for any other class. The renderer's looks agree, which a test there says.
+    pub fn markup_looks(self) -> OrgLooks {
+        let mut looks = OrgLooks::default();
+        match self {
+            Self::Strong | Self::Heading | Self::Todo => looks.strong = true,
+            Self::Emphasis | Self::PlainEmphasis => looks.emphasis = true,
+            Self::Underline => looks.underline = true,
+            Self::Strike => looks.strike = true,
+            Self::OrgNested { class, around } => {
+                let own = class.alone().markup_looks();
+                looks = OrgLooks {
+                    strong: own.strong || around.strong,
+                    emphasis: own.emphasis || around.emphasis,
+                    underline: own.underline || around.underline,
+                    strike: own.strike || around.strike,
+                };
+            }
+            _ => {}
+        }
+        looks
+    }
 }
 
 /// What Org or Markdown markup inside a span of emphasis is ([`Highlight::OrgNested`]): a span

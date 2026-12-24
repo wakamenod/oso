@@ -18,7 +18,7 @@
 use std::ops::Range;
 
 use oso_core::review::Side;
-use oso_core::syntax::Highlight;
+use oso_core::syntax::{Highlight, OrgLooks};
 
 use super::File;
 use super::write::Out;
@@ -158,7 +158,7 @@ pub(crate) fn pieces(
             match next {
                 Some((from, to)) if from <= at => {
                     let end = to.min(range.end);
-                    push(out, at..end, Some(refine));
+                    push(out, at..end, Some(refined_in(refine, highlight)));
                     at = end;
                 }
                 Some((from, _)) if from < range.end => {
@@ -171,6 +171,18 @@ pub(crate) fn pieces(
                 }
             }
         }
+    }
+}
+
+/// The face `refine` of a refined word, with the looks of the `highlight` under it, if it has any:
+/// a Markdown file's bold stays bold (ADR 0354).
+fn refined_in(refine: Highlight, highlight: Option<Highlight>) -> Highlight {
+    let looks = highlight.map(Highlight::markup_looks).unwrap_or_default();
+    match refine {
+        _ if looks == OrgLooks::default() => refine,
+        Highlight::DiffRefineAdded => Highlight::DiffRefineAddedIn(looks),
+        Highlight::DiffRefineRemoved => Highlight::DiffRefineRemovedIn(looks),
+        other => other,
     }
 }
 

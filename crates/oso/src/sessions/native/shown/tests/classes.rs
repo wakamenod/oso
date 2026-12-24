@@ -41,6 +41,8 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::DiffHunkHeader
         | Highlight::DiffRefineAdded
         | Highlight::DiffRefineRemoved
+        | Highlight::DiffRefineAddedIn(_)
+        | Highlight::DiffRefineRemovedIn(_)
         | Highlight::CommentPerson
         | Highlight::CommentAgent
         | Highlight::Outdated
