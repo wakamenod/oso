@@ -14,12 +14,12 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use super::leads::{Lead, leads_of, read_cost};
-use super::makefile::{keeps_recipe_tabs, push_after_tab};
-use super::{IndentError, MAX_COLUMN, indentation_bytes, reindenting};
+use super::leads::{Lead, is_right, leads_of, push_lead, read_cost};
+use super::makefile::{keeps_recipe_tabs, recipe_columns};
+use super::{IndentError, MAX_COLUMN, reindenting};
 use crate::buffer::{BufferId, ContentId, EditError, Mode, Replacement};
 use crate::editor::Editor;
-use crate::indent::{self, Answer, Budget, LINE_LOOKBACK, Line, Settings, Style};
+use crate::indent::{self, Answer, Budget, LINE_LOOKBACK, Line, Settings};
 use crate::rope::Rope;
 use crate::selection::{MarkActive, SelectionSet};
 use crate::window::WindowId;
@@ -66,6 +66,8 @@ pub(in crate::editor) struct RigidLayer {
 enum How {
     /// Each by the mode's rules.
     Rules(super::Rules),
+    /// Each recipe line of a Makefile that lacks its TAB gets it (ADR 0349).
+    Recipes,
     /// By Org's `org-indent-region`, over the text as it changes (ADR 0228).
     Org,
     /// Each to this column.
@@ -83,7 +85,8 @@ impl Editor {
     /// [`MAX_COLUMN`](crate::indent::MAX_COLUMN). A line of only spaces and tabs becomes empty. Each
     /// line changed is one replacement in one edit, which inserts at most `limit` bytes. In Org,
     /// as `org-indent-region`, it also moves the lines outside the region that move with it,
-    /// and indents the code of the src blocks it reaches by their language (ADR 0242).
+    /// and indents the code of the src blocks it reaches by their language (ADR 0242). In a
+    /// Makefile it only gives a recipe line its TAB in place of the spaces before it (ADR 0349).
     ///
     /// # Errors
     ///
@@ -99,6 +102,7 @@ impl Editor {
             None if self.current().1.mode() == Mode::Org && !self.current().1.is_internal() => {
                 How::Org
             }
+            None if keeps_recipe_tabs(self.current().1) => How::Recipes,
             None => How::Rules(reindenting(self.current().1).ok_or(IndentError::NoRules)?),
         };
         self.change_regions(how, limit)
@@ -199,7 +203,7 @@ impl Editor {
             return Err(EditError::ReadOnly(reason).into());
         }
         let rope = buffer.text();
-        let rules = matches!(how, How::Rules(_) | How::Org);
+        let rules = matches!(how, How::Rules(_) | How::Org | How::Recipes);
         let runs = region_runs(rope, set, rules);
         let lookback = if rules { LINE_LOOKBACK } else { 0 };
         if read_cost(rope, &runs).saturating_add(lookback) > REGION_LIMIT {
@@ -276,7 +280,7 @@ pub(super) struct Indentations {
 
 impl Indentations {
     /// The new indentation of each of `leads` that `columns` changes, in `settings`' style; with
-    /// `recipes`, as a Makefile's lines are written ([`push_after_tab`]).
+    /// `recipes`, as a Makefile's lines are written ([`push_lead`]).
     ///
     /// # Errors
     ///
@@ -296,20 +300,11 @@ impl Indentations {
             let Some(column) = column else {
                 continue;
             };
-            let right = if recipes && !lead.blank {
-                lead.column == column
-            } else {
-                is_right(lead, column, settings)
-            };
-            if right {
+            if is_right(lead, column, settings, recipes) {
                 continue;
             }
             let from = made.texts.len();
-            if !lead.blank && recipes {
-                push_after_tab(&mut made.texts, settings, lead, column);
-            } else if !lead.blank {
-                push_indentation(&mut made.texts, settings, column);
-            }
+            push_lead(&mut made.texts, settings, lead, column, recipes);
             if made.texts.len() > limit {
                 return Err(IndentError::TooMuchText);
             }
@@ -393,32 +388,6 @@ pub(super) fn join_runs(mut rows: Vec<Range<usize>>) -> Vec<Range<usize>> {
     runs
 }
 
-/// Whether `lead` already is the indentation `column` makes in `settings`, or for a blank line,
-/// whether it is empty. It reads nothing: the scan noted what the indentation is made of.
-pub(super) fn is_right(lead: &Lead, column: usize, settings: Settings) -> bool {
-    if lead.blank {
-        return lead.bytes == 0;
-    }
-    let made = match settings.style() {
-        Style::Spaces => lead.spaces,
-        Style::Tabs => lead.tabs_first,
-    };
-    made && lead.column == column && lead.bytes == indentation_bytes(settings, column)
-}
-
-/// Adds to `texts` the indentation that reaches `column` in `settings`' style.
-pub(super) fn push_indentation(texts: &mut String, settings: Settings, column: usize) {
-    let (tabs, spaces) = match settings.style() {
-        Style::Spaces => (0, column),
-        Style::Tabs => {
-            let width = settings.tab_width().get() as usize;
-            (column / width, column % width)
-        }
-    };
-    texts.extend(std::iter::repeat_n('\t', tabs));
-    texts.extend(std::iter::repeat_n(' ', spaces));
-}
-
 /// The column each of `leads`, the regions' lines in order, goes to as `how` says, or none for
 /// a line left as it is; `bounds` are the leads of each run. A blank line's column does not
 /// count: it is emptied, unless the rules keep it, as inside a string. All the runs share one
@@ -435,6 +404,15 @@ fn targets(
 ) -> Result<Vec<Option<usize>>, IndentError> {
     if matches!(how, How::Org) {
         return org_targets(rope, settings, leads, bounds);
+    }
+    if matches!(how, How::Recipes) {
+        let mut budget = Budget::with_limit(REGION_LIMIT);
+        let columns = recipe_columns(rope, settings, leads, &mut budget);
+        return if budget.is_spent() {
+            Err(IndentError::TooLarge)
+        } else {
+            Ok(columns)
+        };
     }
     let leads = &*leads;
     // The column of the TAB that a line keeps.
@@ -477,8 +455,8 @@ fn targets(
             }
             Ok(columns)
         }
-        // Taken by `org_targets` above.
-        How::Org => Ok(Vec::new()),
+        // Taken above.
+        How::Org | How::Recipes => Ok(Vec::new()),
         How::Rules(rules) => {
             // Blank lines are asked too, so that the pass reads on from each line to the next.
             let lines: Vec<Line> = leads.iter().map(|lead| Line::Row(lead.row)).collect();

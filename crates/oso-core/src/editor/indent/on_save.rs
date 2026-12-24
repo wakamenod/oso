@@ -11,13 +11,14 @@
 
 use std::ops::Range;
 
-use super::leads::{Lead, leads_of, read_cost};
-use super::region::{MAX_CHANGED_LINES, REGION_INSERT, REGION_LIMIT, is_right, push_indentation};
-use super::reindenting;
+use super::leads::{Lead, is_right, leads_of, push_lead, read_cost};
+use super::makefile::{keeps_recipe_tabs, recipe_columns};
+use super::region::{MAX_CHANGED_LINES, REGION_INSERT, REGION_LIMIT};
+use super::{Rules, reindenting};
 use crate::buffer::{BufferId, Replacement};
 use crate::editor::trim::UndoMark;
 use crate::editor::{Editor, IndentOnSave};
-use crate::indent::{Answer, Budget, LINE_LOOKBACK, Line};
+use crate::indent::{Answer, Budget, LINE_LOOKBACK, Line, Settings};
 use crate::rope::Rope;
 
 /// What the lines of one save may cost to read, as [`read_cost`] counts it, leaving the rules'
@@ -41,7 +42,11 @@ impl Editor {
         if buffer.read_only().is_some() {
             return None;
         }
-        let rules = reindenting(buffer)?;
+        let recipes = keeps_recipe_tabs(buffer);
+        let rules = reindenting(buffer);
+        if rules.is_none() && !recipes {
+            return None;
+        }
         let rope = buffer.text();
         let edited = match self.indent_on_save {
             IndentOnSave::Off => return None,
@@ -72,32 +77,22 @@ impl Editor {
             !leads[index - 1].long
         });
         leads.retain(|lead| !lead.long);
-        // Blank lines are asked too, so that the pass reads on from each line to the next.
-        let lines: Vec<Line> = leads.iter().map(|lead| Line::Row(lead.row)).collect();
-        let answers = rules(
-            rope,
-            settings,
-            &lines,
-            &mut Budget::with_limit(REGION_LIMIT),
-        );
+        let columns = columns(rope, settings, rules, &mut leads);
         let cursors = self.cursors_of(id);
         let mut texts = String::new();
         let mut changes: Vec<(Range<usize>, Range<usize>)> = Vec::new();
-        for ((lead, answer), touched) in leads.iter().zip(answers).zip(touched) {
-            // Past the budget, an existing line is answered `Keep`.
-            let Answer::Column(column) = answer else {
+        for ((lead, column), touched) in leads.iter().zip(columns).zip(touched) {
+            let Some(column) = column else {
                 continue;
             };
-            if !touched || is_right(lead, column, settings) {
+            if !touched || is_right(lead, column, settings, recipes) {
                 continue;
             }
             if lead.blank && holds_cursor(&cursors, lead.start..lead.start + lead.bytes) {
                 continue;
             }
             let from = texts.len();
-            if !lead.blank {
-                push_indentation(&mut texts, settings, column);
-            }
+            push_lead(&mut texts, settings, lead, column, recipes);
             // Past what one edit may insert or change, the rest keep their indentation.
             if texts.len() > REGION_INSERT || changes.len() == MAX_CHANGED_LINES {
                 texts.truncate(from);
@@ -118,6 +113,28 @@ impl Editor {
             .collect();
         self.apply_edits(id, &edits).ok().map(|()| before)
     }
+}
+
+/// The column each of `leads` goes to by `rules`, or for a Makefile, which has none, by its
+/// recipes' TABs (ADR 0349); none for a line that stays as it is, as every one past the budget.
+fn columns(
+    rope: &Rope,
+    settings: Settings,
+    rules: Option<Rules>,
+    leads: &mut [Lead],
+) -> Vec<Option<usize>> {
+    let Some(rules) = rules else {
+        return recipe_columns(rope, settings, leads, &mut Budget::with_limit(REGION_LIMIT));
+    };
+    // Blank lines are asked too, so that the pass reads on from each line to the next.
+    let lines: Vec<Line> = leads.iter().map(|lead| Line::Row(lead.row)).collect();
+    let mut budget = Budget::with_limit(REGION_LIMIT);
+    (rules(rope, settings, &lines, &mut budget).into_iter())
+        .map(|answer| match answer {
+            Answer::Column(column) => Some(column),
+            Answer::Keep => None,
+        })
+        .collect()
 }
 
 /// How many rows `rope` has: an empty last line after a final line break is none.

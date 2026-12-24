@@ -5,7 +5,7 @@
 
 use super::super::languages_tests::{LIMIT, command, editor_with, marked, ret};
 use crate::buffer::Mode;
-use crate::editor::{Editor, Shift};
+use crate::editor::{Editor, IndentError, Shift};
 use crate::indent::{Settings, Style};
 use crate::selection::{MarkActive, Selection, SelectionSet};
 
@@ -166,4 +166,121 @@ fn a_shift_moves_what_follows_a_recipes_tab() {
         command(editor, |e| e.indent_region(Some(2), LIMIT)).unwrap();
     };
     assert_eq!(shifted("\t   a\nB = c\n", column), "\ta\n  B = c\n");
+}
+
+/// `text` after `indent-region` over all of it.
+fn reindented(text: &str) -> String {
+    shifted(text, |editor| {
+        command(editor, |e| e.indent_region(None, LIMIT)).unwrap();
+    })
+}
+
+#[test]
+fn indent_region_puts_a_tab_in_place_of_a_recipe_lines_spaces() {
+    for (before, expected) in [
+        ("a:\n    b\n  c\n", "a:\n\tb\n\tc\n"),
+        // As wide as a TAB, or with one after a space.
+        ("a:\n        b\n \tc\n  \t  d\n", "a:\n\tb\n\tc\n\td\n"),
+        ("a:\nifdef B\n  c\nendif\n", "a:\nifdef B\n\tc\nendif\n"),
+        ("a:\n  curl b\n", "a:\n\tcurl b\n"),
+        // A variable that starts a command.
+        (
+            "a:\n  $(CC) -c b.c\n  ${MAKE} -C c\n  $@ d\n",
+            "a:\n\t$(CC) -c b.c\n\t${MAKE} -C c\n\t$@ d\n",
+        ),
+        // The last line, with no line break, and the first of joined ones.
+        ("a:\n  b", "a:\n\tb"),
+        ("a:\n  b \\\n  c\n  d \\", "a:\n\tb \\\n  c\n\td \\"),
+    ] {
+        assert_eq!(reindented(before), expected);
+    }
+    for same in [
+        "a:\n\tb\n\t    c\n\t\td\n",
+        // A line at column 0 may be meant to be outside the recipe.
+        "a:\nb\n",
+        // The shell reads the spaces of a line joined to a recipe's.
+        "a:\n\tb \\\n  c\n",
+        "a: b \\\n   c\n",
+        "A = b \\\n   c\n  D = e\n",
+        "a:\n  C = d\n  # e\n  ifdef F\n  endif\n",
+        "define A\n  b\nendef\n",
+        ".RECIPEPREFIX = >\na:\n  b\n",
+        // Blank lines, and one that holds only a recipe's TAB.
+        "a:\n\t\n   \n\tb\n",
+    ] {
+        assert_eq!(reindented(same), same);
+    }
+}
+
+#[test]
+fn a_region_past_the_limit_changes_nothing() {
+    let text = format!("a:\n{}", " b\n".repeat(200_000));
+    let refused = |editor: &mut Editor| {
+        let done = command(editor, |e| e.indent_region(None, LIMIT));
+        assert_eq!(done, Err(IndentError::TooLarge));
+    };
+    assert_eq!(shifted(&text, refused), text);
+}
+
+#[test]
+fn regions_apart_each_know_the_rule_above_them() {
+    let far = "# b\n".repeat(20_000);
+    for between in ["", "c\n", far.as_str()] {
+        let text = format!("a:\n  b\n{between}d:\n  e\n  f = g\n");
+        let (mut editor, id) =
+            editor_with(Mode::Makefile, Settings::default(), &format!("|{text}"));
+        let last = text.len() - "  e\n  f = g\n".len();
+        let regions = [(3, 7), (last, text.len())].map(|(mark, cursor)| Selection {
+            cursor,
+            mark: Some(mark),
+            goal: None,
+        });
+        editor.windows[0].selections = SelectionSet::from_parts(regions.to_vec(), 0).unwrap();
+        command(&mut editor, |e| e.indent_region(None, LIMIT)).unwrap();
+        assert_eq!(
+            editor.buffer(id).unwrap().text().to_string(),
+            format!("a:\n\tb\n{between}d:\n\te\n  f = g\n")
+        );
+    }
+}
+
+#[test]
+fn what_make_reads_with_spaces_before_it_gets_no_tab() {
+    for line in [
+        "$(error B is not set)",
+        "$(info b)",
+        "$(warning\tb)",
+        "$(eval $(call B,c))",
+        "$(eval b) c",
+        "${foreach b,c,d}",
+        "$(call B,c)",
+        "$(if $(B),,$(error c))",
+        // An `$(error …)` that goes on.
+        "$(error b \\\n    c)",
+        // It may hold rules, or nothing.
+        "$(RULES)",
+        "${RULES}",
+        "$B",
+        "$(b:.c=.o)",
+        "$(b",
+        // A rule in a conditional, or what `make` takes for one.
+        "b: c",
+        "%.o: %.c",
+        "$(B): c",
+        "b:: c",
+        "b: C = d",
+        "curl https://b",
+        // Directives and assignments.
+        "B := c",
+        "export B",
+        "-include b",
+        "else",
+    ] {
+        for between in ["", "\n", "\tb\n", "ifndef B\n", "\n# b\nifeq (b,c)\n"] {
+            let text = format!("a: b\n{between}  {line}\nendif\n");
+            assert_eq!(reindented(&text), text);
+        }
+    }
+    let long = format!("a:\n  b {}\n", "c".repeat(5000));
+    assert_eq!(reindented(&long), long);
 }

@@ -51,6 +51,49 @@ pub(crate) enum MakeLine {
     Other,
 }
 
+/// `make`'s functions: a call has a blank after the name.
+const FUNCTIONS: [&[u8]; 39] = [
+    b"abspath",
+    b"addprefix",
+    b"addsuffix",
+    b"and",
+    b"basename",
+    b"call",
+    b"dir",
+    b"error",
+    b"eval",
+    b"file",
+    b"filter",
+    b"filter-out",
+    b"findstring",
+    b"firstword",
+    b"flavor",
+    b"foreach",
+    b"guile",
+    b"if",
+    b"info",
+    b"intcmp",
+    b"join",
+    b"lastword",
+    b"let",
+    b"notdir",
+    b"or",
+    b"origin",
+    b"patsubst",
+    b"realpath",
+    b"shell",
+    b"sort",
+    b"strip",
+    b"subst",
+    b"suffix",
+    b"value",
+    b"warning",
+    b"wildcard",
+    b"word",
+    b"wordlist",
+    b"words",
+];
+
 /// What is known of a place asked about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MakePlace {
@@ -71,14 +114,7 @@ pub(crate) fn places(rope: &Rope, ats: &[usize], budget: &mut Budget) -> Vec<Opt
     ats.iter()
         .map(|&at| {
             let start = rope.line_start(rope.offset_to_point(at).row);
-            let mut from = start.saturating_sub(LINE_LOOKBACK);
-            if from > 0 {
-                // The first whole line within reach, or the line itself.
-                let row = rope
-                    .offset_to_point(rope.clip_offset(from, crate::sum_tree::Bias::Right))
-                    .row;
-                from = rope.line_start(row + 1).min(start);
-            }
+            let from = scan_start(rope, start);
             let scan = match &mut scan {
                 Some(scan) if (from..=start).contains(&scan.at) => scan,
                 stale => stale.insert(Scan::new(from)),
@@ -89,6 +125,54 @@ pub(crate) fn places(rope: &Rope, ats: &[usize], budget: &mut Budget) -> Vec<Opt
             scan.place(rope, start..at, budget)
         })
         .collect()
+}
+
+/// The starts, ascending, of the lines in `spans` that are a recipe's but have no TAB, told from
+/// all they are joined to. A line that `make` reads itself with spaces before it is none of them,
+/// as a TAB would change what it means: a rule, a call of one of `make`'s functions, or nothing
+/// but a variable. `spans` are ascending runs of whole lines; one pass reads each line
+/// once. Of lines joined by backslashes only the first counts, and none after a `.RECIPEPREFIX`
+/// does. The spans past the budget are left out. Lines outside the spans may be among them.
+pub(crate) fn untabbed(
+    rope: &Rope,
+    spans: impl IntoIterator<Item = Range<usize>>,
+    budget: &mut Budget,
+) -> Vec<usize> {
+    let mut found = Vec::new();
+    let mut scan: Option<Scan> = None;
+    for span in spans {
+        let from = scan_start(rope, span.start);
+        let mut at = match scan.take() {
+            Some(scan) if (from..=span.start).contains(&scan.at) => scan,
+            _ => Scan::new(from),
+        };
+        if !at.read_to(rope, span.end, budget) {
+            break;
+        }
+        found.append(&mut at.untabbed);
+        scan = Some(at);
+    }
+    // The last line, if it goes on past the spans.
+    if let Some(mut scan) = scan
+        && scan.joined.goes_on
+    {
+        scan.pass_line();
+        found.append(&mut scan.untabbed);
+    }
+    found
+}
+
+/// Where a pass for the line that starts at `start` starts: the first whole line within reach,
+/// or the line itself.
+fn scan_start(rope: &Rope, start: usize) -> usize {
+    let from = start.saturating_sub(LINE_LOOKBACK);
+    if from == 0 {
+        return 0;
+    }
+    let row = rope
+        .offset_to_point(rope.clip_offset(from, crate::sum_tree::Bias::Right))
+        .row;
+    rope.line_start(row + 1).min(start)
 }
 
 /// Whether `text`, a line with no line break, is a rule's that may have a recipe.
@@ -109,6 +193,8 @@ struct Scan {
     /// The lines joined by backslashes so far, if the next is joined to them, and where they
     /// start.
     joined: Joined,
+    /// Where the lines read that lack their TAB start.
+    untabbed: Vec<usize>,
 }
 
 /// Lines joined by backslashes.
@@ -170,6 +256,7 @@ impl Scan {
             defines: 0,
             prefix: false,
             joined: Joined::default(),
+            untabbed: Vec::new(),
         }
     }
 
@@ -197,6 +284,13 @@ impl Scan {
                 start = base;
             }
         }
+        // The text's last line, with no line break.
+        if start < base {
+            reading.join(start, &mut self.joined);
+            if !self.joined.goes_on {
+                self.pass_line();
+            }
+        }
         self.at = to;
         true
     }
@@ -213,6 +307,9 @@ impl Scan {
             return;
         }
         match class(text, self.recipe) {
+            Class::Untabbed if !self.prefix && !is_make_s(text) => {
+                self.untabbed.push(self.joined.head);
+            }
             Class::Blank | Class::Recipe | Class::Untabbed | Class::Between => {}
             Class::Rule => self.recipe = true,
             Class::Define => (self.defines, self.recipe) = (1, false),
@@ -308,6 +405,40 @@ fn class(text: &[u8], recipe: bool) -> Class {
         _ if recipe => Class::Untabbed,
         _ => Class::Other,
     }
+}
+
+/// Whether `make` reads `text`, an indented line of [`Class::Untabbed`], itself, and does not
+/// refuse it for want of a TAB: a rule, as in a conditional; `$(error …)` and its kin; or one
+/// variable alone, which may hold rules or nothing. So is one too long to tell.
+fn is_make_s(text: &[u8]) -> bool {
+    let body = text.trim_ascii();
+    text.len() >= LINE_HEAD
+        || matches!(operator(body), Some((_, Operator::Rule(_))))
+        || is_call(body)
+}
+
+/// Whether `body` starts with a call of one of [`FUNCTIONS`], or is one `$(…)`, `${…}` or `$a`.
+fn is_call(body: &[u8]) -> bool {
+    let Some(rest) = body.strip_prefix(b"$") else {
+        return false;
+    };
+    let Some(inner) = rest.strip_prefix(b"(").or(rest.strip_prefix(b"{")) else {
+        return rest.len() < 2;
+    };
+    let name = inner.split(|&byte| is_blank(byte)).next().unwrap_or(inner);
+    if name.len() < inner.len() && FUNCTIONS.contains(&name) {
+        return true;
+    }
+    let mut depth = 0usize;
+    let end = rest.iter().position(|byte| {
+        match byte {
+            b'(' | b'{' => depth += 1,
+            b')' | b'}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        depth == 0
+    });
+    end.is_none_or(|end| end + 1 == rest.len())
 }
 
 /// What a line that starts with a directive's word is, if `body` is one: `export: a` is a rule,
