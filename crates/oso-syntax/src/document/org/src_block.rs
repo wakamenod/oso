@@ -89,6 +89,6 @@ pub(super) fn block_language(word: &str) -> Option<Language> {
         b"ruby" => Some(Language::Ruby),
         b"rust" => Some(Language::Rust),
         b"go" => Some(Language::Go),
-        _ => None,
+        name => super::super::sql::names(name).then_some(Language::Sql),
     }
 }

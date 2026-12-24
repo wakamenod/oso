@@ -183,7 +183,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "sql-mode",
-        doc: "Set the current buffer's major mode to SQL.\n\nIt has no highlighting yet. `sql-set-dialect` says which SQL it is.",
+        doc: "Set the current buffer's major mode to SQL.\n\n`sql-set-dialect` says which SQL it is.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: sql_mode,

@@ -62,11 +62,14 @@ pub enum Language {
     /// A unified diff (ADR 0334): read by `oso_core::diff`'s line reader, with no tree-sitter
     /// grammar.
     Diff,
+    /// SQL, in any dialect (ADR 0348): read by `oso_core::sql`'s reader, with no tree-sitter
+    /// grammar.
+    Sql,
 }
 
 impl Language {
-    /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`] and
-    /// [`Self::Diff`].
+    /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
+    /// [`Self::Diff`] and [`Self::Sql`].
     pub(crate) const ALL: [Self; 23] = [
         Self::Rust,
         Self::Markdown,
@@ -128,12 +131,12 @@ impl Language {
             Mode::Makefile => Some(Self::Make),
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
+            Mode::Sql => Some(Self::Sql),
             // LaTeX (ADR 0138) has no grammar yet, nor have Justfiles until step 5 of ADR
             // 0349.
             Mode::Fundamental
             | Mode::Latex
             | Mode::Just
-            | Mode::Sql
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -217,11 +220,12 @@ impl Language {
             Self::Make => "makefile",
             Self::Org => "org",
             Self::Diff => "diff",
+            Self::Sql => "sql",
         }
     }
 
-    /// The compiled-in grammar; none for Org, which `oso_core::org` reads, nor for a diff, which
-    /// `oso_core::diff` reads.
+    /// The compiled-in grammar; none for Org, which `oso_core::org` reads, for a diff, which
+    /// `oso_core::diff` reads, nor for SQL, which `oso_core::sql` reads.
     pub(crate) fn grammar(self) -> Option<tree_sitter::Language> {
         Some(match self {
             Self::Rust => tree_sitter_rust::LANGUAGE.into(),
@@ -247,7 +251,7 @@ impl Language {
             Self::Python => tree_sitter_python::LANGUAGE.into(),
             Self::Dockerfile => tree_sitter_containerfile::LANGUAGE.into(),
             Self::Make => tree_sitter_make::LANGUAGE.into(),
-            Self::Org | Self::Diff => return None,
+            Self::Org | Self::Diff | Self::Sql => return None,
         })
     }
 

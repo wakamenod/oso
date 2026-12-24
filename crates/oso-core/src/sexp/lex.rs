@@ -68,7 +68,7 @@ fn rules(table: Table) -> Rules {
             (&[(b'"', true), (b'\'', false), (b'`', true)], HASH, None)
         }
         // A doubled quote reads as two strings side by side. A backslash escapes in MySQL alone, and
-        // the code in `$$ … $$` is code: the highlights know better (ADR 0348, step 3).
+        // the code in `$$ … $$` is code: the highlights know better (ADR 0348).
         Table::Sql => (
             &[(b'\'', false), (b'"', false), (b'`', false)],
             DASHES,

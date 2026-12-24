@@ -34,6 +34,11 @@ pub enum DefunKind {
     Implementation,
     Macro,
     Constant,
+    /// SQL's (ADR 0348).
+    Table,
+    View,
+    Index,
+    Trigger,
 }
 
 impl DefunKind {
@@ -48,6 +53,10 @@ impl DefunKind {
             Self::Implementation => "impl",
             Self::Macro => "macro",
             Self::Constant => "const",
+            Self::Table => "table",
+            Self::View => "view",
+            Self::Index => "index",
+            Self::Trigger => "trigger",
         }
     }
 }

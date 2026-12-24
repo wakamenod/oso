@@ -9523,6 +9523,84 @@ pub fn oso_core::sexp::forward_sexp(&oso_core::sexp::Syntax<'_>, &mut oso_core::
 pub fn oso_core::sexp::sexp_end(&oso_core::sexp::Syntax<'_>, usize, isize, &mut oso_core::motion::WalkBudget) -> core::result::Result<usize, oso_core::sexp::ScanError>
 pub fn oso_core::sexp::transpose_ranges(&oso_core::sexp::Syntax<'_>, usize, isize, &mut oso_core::motion::WalkBudget) -> core::result::Result<(core::ops::range::Range<usize>, core::ops::range::Range<usize>), oso_core::sexp::ScanError>
 pub fn oso_core::sexp::up_list(&oso_core::sexp::Syntax<'_>, &mut oso_core::selection::Selection, isize, &mut oso_core::motion::WalkBudget) -> core::result::Result<(), oso_core::sexp::ScanError>
+pub mod oso_core::sql
+pub enum oso_core::sql::Defines
+pub oso_core::sql::Defines::Index
+pub oso_core::sql::Defines::Other
+pub oso_core::sql::Defines::Routine
+pub oso_core::sql::Defines::Table
+pub oso_core::sql::Defines::Trigger
+pub oso_core::sql::Defines::Type
+pub oso_core::sql::Defines::View
+impl core::clone::Clone for oso_core::sql::Defines
+pub fn oso_core::sql::Defines::clone(&self) -> oso_core::sql::Defines
+impl core::cmp::Eq for oso_core::sql::Defines
+impl core::cmp::PartialEq for oso_core::sql::Defines
+pub fn oso_core::sql::Defines::eq(&self, &oso_core::sql::Defines) -> bool
+impl core::fmt::Debug for oso_core::sql::Defines
+pub fn oso_core::sql::Defines::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::sql::Defines
+impl core::marker::StructuralPartialEq for oso_core::sql::Defines
+pub enum oso_core::sql::Token
+pub oso_core::sql::Token::Comment
+pub oso_core::sql::Token::Constant
+pub oso_core::sql::Token::Create
+pub oso_core::sql::Token::Data
+pub oso_core::sql::Token::Defines(oso_core::sql::Defines)
+pub oso_core::sql::Token::DefinitionName
+pub oso_core::sql::Token::Directive
+pub oso_core::sql::Token::DollarQuote
+pub oso_core::sql::Token::Function
+pub oso_core::sql::Token::Keyword
+pub oso_core::sql::Token::Member
+pub oso_core::sql::Token::Name
+pub oso_core::sql::Token::Number
+pub oso_core::sql::Token::Parameter
+pub oso_core::sql::Token::Punctuation
+pub oso_core::sql::Token::QuotedName
+pub oso_core::sql::Token::String
+pub oso_core::sql::Token::Table
+pub oso_core::sql::Token::Terminator
+pub oso_core::sql::Token::Type
+impl core::clone::Clone for oso_core::sql::Token
+pub fn oso_core::sql::Token::clone(&self) -> oso_core::sql::Token
+impl core::cmp::Eq for oso_core::sql::Token
+impl core::cmp::PartialEq for oso_core::sql::Token
+pub fn oso_core::sql::Token::eq(&self, &oso_core::sql::Token) -> bool
+impl core::fmt::Debug for oso_core::sql::Token
+pub fn oso_core::sql::Token::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::sql::Token
+impl core::marker::StructuralPartialEq for oso_core::sql::Token
+pub struct oso_core::sql::Definition
+pub oso_core::sql::Definition::defines: oso_core::sql::Defines
+pub oso_core::sql::Definition::name: core::ops::range::Range<usize>
+pub oso_core::sql::Definition::range: core::ops::range::Range<usize>
+impl oso_core::sql::Definition
+pub fn oso_core::sql::Definition::listed(self) -> core::option::Option<Self>
+impl core::clone::Clone for oso_core::sql::Definition
+pub fn oso_core::sql::Definition::clone(&self) -> oso_core::sql::Definition
+impl core::cmp::Eq for oso_core::sql::Definition
+impl core::cmp::PartialEq for oso_core::sql::Definition
+pub fn oso_core::sql::Definition::eq(&self, &oso_core::sql::Definition) -> bool
+impl core::fmt::Debug for oso_core::sql::Definition
+pub fn oso_core::sql::Definition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::sql::Definition
+pub struct oso_core::sql::State
+impl oso_core::sql::State
+pub fn oso_core::sql::State::read(&mut self, &str, impl core::ops::function::FnMut(core::ops::range::Range<usize>, oso_core::sql::Token))
+impl oso_core::sql::State
+pub fn oso_core::sql::State::read_definitions(&mut self, (usize, &str), &mut core::option::Option<oso_core::sql::Definition>, impl core::ops::function::FnMut(core::ops::range::Range<usize>, oso_core::sql::Token), impl core::ops::function::FnMut(oso_core::sql::Definition))
+impl core::clone::Clone for oso_core::sql::State
+pub fn oso_core::sql::State::clone(&self) -> oso_core::sql::State
+impl core::cmp::Eq for oso_core::sql::State
+impl core::cmp::PartialEq for oso_core::sql::State
+pub fn oso_core::sql::State::eq(&self, &oso_core::sql::State) -> bool
+impl core::default::Default for oso_core::sql::State
+pub fn oso_core::sql::State::default() -> oso_core::sql::State
+impl core::fmt::Debug for oso_core::sql::State
+pub fn oso_core::sql::State::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::sql::State
+impl core::marker::StructuralPartialEq for oso_core::sql::State
 pub mod oso_core::sum_tree
 pub enum oso_core::sum_tree::Bias
 pub oso_core::sum_tree::Bias::Left
@@ -9614,11 +9692,15 @@ pub enum oso_core::syntax::DefunKind
 pub oso_core::syntax::DefunKind::Constant
 pub oso_core::syntax::DefunKind::Function
 pub oso_core::syntax::DefunKind::Implementation
+pub oso_core::syntax::DefunKind::Index
 pub oso_core::syntax::DefunKind::Interface
 pub oso_core::syntax::DefunKind::Macro
 pub oso_core::syntax::DefunKind::Method
 pub oso_core::syntax::DefunKind::Module
+pub oso_core::syntax::DefunKind::Table
+pub oso_core::syntax::DefunKind::Trigger
 pub oso_core::syntax::DefunKind::Type
+pub oso_core::syntax::DefunKind::View
 impl oso_core::syntax::DefunKind
 pub fn oso_core::syntax::DefunKind::label(self) -> &'static str
 impl core::clone::Clone for oso_core::syntax::DefunKind

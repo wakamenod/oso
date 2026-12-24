@@ -27,7 +27,7 @@ use crate::language::Language;
 use crate::queries::Queries;
 
 /// What the texts are made of: openers and fillers of each grammar.
-const ATOMS: [&str; 98] = [
+const ATOMS: [&str; 102] = [
     "[",
     "a",
     "](",
@@ -126,6 +126,10 @@ const ATOMS: [&str; 98] = [
     "ifdef A\n",
     "define A\n",
     "```make\n",
+    "$$",
+    "'",
+    "begin ",
+    "create table ",
 ];
 
 /// The stack of the thread the texts are highlighted on: an eighth of the 8 MiB step 4 gives
@@ -142,12 +146,12 @@ const BYTES: usize = 16 << 10;
 const SLICE: Duration = Duration::from_millis(20);
 
 /// Every language a buffer can be in: all but Markdown's inline one, which parses only text
-/// under its cap inside Markdown's blocks; Org, which has no grammar, among them.
+/// under its cap inside Markdown's blocks; Org and SQL, which have no grammar, among them.
 fn languages() -> Vec<Language> {
     Language::ALL
         .into_iter()
         .filter(|language| *language != Language::MarkdownInline)
-        .chain([Language::Org])
+        .chain([Language::Org, Language::Sql])
         .collect()
 }
 

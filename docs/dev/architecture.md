@@ -1194,7 +1194,7 @@ The UI thread never blocks on I/O or parsing:
   instances are built, so a highlight never reshapes a row, and a report draws a frame only
   if a window shows runs it changed. Markdown's inline text and its fenced Rust, TOML, Go,
   JavaScript, TypeScript, TSX, HTML, CSS, JSON, YAML, C, C++, Ruby, Bash, Emacs Lisp, Lua,
-  Dart, Swift, Python, Dockerfiles and Makefiles, HTML's
+  Dart, Swift, Python, SQL, Dockerfiles and Makefiles, HTML's
   `<script>` and `<style>` as JavaScript, JSON or CSS, and a Dockerfile's and a Makefile's shell commands as Bash,
   are parsed again, with their own grammars,
   wherever the worker highlights; a fence's, an element's or a command's grammar's query is
@@ -1222,7 +1222,9 @@ The UI thread never blocks on I/O or parsing:
   once, and a line's markup through cursors that only move forward. oso-syntax highlights it
   on the worker as an engine with no grammar, and a src block of at most 32 KiB whose language
   word names a grammar with that grammar, through `document/nested` as a Markdown fence is
-  (steps 3 and 4). Folding is a later step of ADR 0228. `oso_core::org::tangle` plans a tangle,
+  (steps 3 and 4). SQL is read so too, by `oso_core::sql` ([ADR 0348](adr/0348-sql.md)), one line
+  from the state the line before left; the worker keeps that state every 4 KiB, and after an edit
+  reads on only until it is the same again. Folding is a later step of ADR 0228. `oso_core::org::tangle` plans a tangle,
   pure; the tip crate's `app/org.rs` asks the person, remembers their yes in
   `org/tangle-files` and writes the targets through the saver's steps (`saver/tangle.rs`), on
   `oso-tangle`, never the UI thread (step 6).

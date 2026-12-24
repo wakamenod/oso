@@ -202,7 +202,8 @@ impl Defined {
             | Language::Json
             | Language::Yaml
             | Language::Org
-            | Language::Diff => None,
+            | Language::Diff
+            | Language::Sql => None,
         }
     }
 }
@@ -251,7 +252,8 @@ impl Host {
             | Language::Swift
             | Language::Python
             | Language::Org
-            | Language::Diff => None,
+            | Language::Diff
+            | Language::Sql => None,
         }
     }
 }
@@ -395,7 +397,7 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Highlights(Language::Make) => 40,
         Kind::Injections(Host::Make) => 41,
         Kind::Definitions(Defined::Make) => 42,
-        Kind::Highlights(Language::Org | Language::Diff) => return None,
+        Kind::Highlights(Language::Org | Language::Diff | Language::Sql) => return None,
     })
 }
 
@@ -445,7 +447,7 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Highlights(Language::Make) => (Language::Make, MAKE),
         Kind::Injections(Host::Make) => (Language::Make, MAKE_INJECTIONS),
         Kind::Definitions(Defined::Make) => (Language::Make, MAKE_DEFINITIONS),
-        Kind::Highlights(Language::Org | Language::Diff) => return None,
+        Kind::Highlights(Language::Org | Language::Diff | Language::Sql) => return None,
     };
     Some((language.grammar()?, text))
 }

@@ -1584,7 +1584,7 @@ As Emacs's motion by balanced expressions
   the mark a sexp on and shows the region; again, or while the region shows, it moves the mark
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
-- Strings and comments are as the highlighting says; with none (LaTeX, Just, SQL, Fundamental, a
+- Strings and comments are as the highlighting says; with none (LaTeX, Just, Fundamental, a
   buffer that may hold secrets, past 12 MiB (2 MiB in Markdown), or before the first report),
   each line is read on its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
@@ -1853,13 +1853,15 @@ step 3):
   extensions, functions and members, with a `=>` body, a body on the same line or none too, each
   from after its annotations (ADR 0343); Python's classes, methods and functions, each from its `def`, `async` or `class`
   (ADR 0347); a Dockerfile's stages, named by their `AS` or their image, and a Makefile's rules, named by their targets, and `define`s (ADR 0349); and Swift's types, protocols, extensions, functions,
-  initializers, subscripts and computed properties, each from after its attributes (ADR 0346). The keys go by those, and stop where the lines
+  initializers, subscripts and computed properties, each from after its attributes (ADR 0346). SQL's reader gives
+  its tables, views, indexes, functions, procedures, triggers and types, each to its `;`
+  ([ADR 0348](adr/0348-sql.md)). The keys go by those, and stop where the lines
   would; until the first whole report, and in every other mode, by the lines.
 - `M-g i` (`imenu`) lists the buffer's defuns in the centred float, in the buffer's order, with
   the selected one shown in the window behind the float, as `C-.` shows the marks
   ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)). In the languages above a
   row is the line, the kind (`fn`, `method`, `type`, `interface`, `module`, `impl`, `macro`,
-  `const`) and the name; elsewhere it is the line and the text of the line a defun starts on.
+  `const`, and in SQL `table`, `view`, `index`, `trigger`) and the name; elsewhere it is the line and the text of the line a defun starts on.
   `RET` goes there with one cursor and sets the mark where the cursor was. A buffer that may
   hold secrets is never parsed, so it is listed by its lines, and it is never shown behind:
   the selected row says `may hold secrets`.
