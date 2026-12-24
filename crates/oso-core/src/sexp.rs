@@ -74,6 +74,8 @@ pub enum Table {
     Dockerfile,
     /// Justfiles (ADR 0349).
     Just,
+    /// SQL (ADR 0348).
+    Sql,
 }
 
 impl Table {
@@ -102,6 +104,7 @@ impl Table {
             Mode::Makefile => Self::Makefile,
             Mode::Dockerfile => Self::Dockerfile,
             Mode::Just => Self::Just,
+            Mode::Sql => Self::Sql,
             Mode::Fundamental
             | Mode::Org
             | Mode::Diff

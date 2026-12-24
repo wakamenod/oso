@@ -1584,7 +1584,7 @@ As Emacs's motion by balanced expressions
   the mark a sexp on and shows the region; again, or while the region shows, it moves the mark
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
-- Strings and comments are as the highlighting says; with none (LaTeX, Just, Fundamental, a
+- Strings and comments are as the highlighting says; with none (LaTeX, Just, SQL, Fundamental, a
   buffer that may hold secrets, past 12 MiB (2 MiB in Markdown), or before the first report),
   each line is read on its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
@@ -1648,7 +1648,7 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
-  Dart), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua), or around each line `/* */` (CSS)
+  Dart), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua, SQL), or around each line `/* */` (CSS)
   and `<!-- -->` (HTML, Markdown). They go at the region's least indentation with one space after; uncommenting takes
   the marker and one space. JSON, Fundamental mode and the text buffers have none: "No comment
   syntax is defined in this mode".
@@ -1662,7 +1662,7 @@ As Emacs's `electric-pair-mode`, on by default
 
 - `(`, `[` and `{` bring their closer, the cursor between, but not before a letter, digit or
   `_`, nor after `\`. `"` pairs in every mode that pairs but LaTeX; `'` only in TOML, CSS,
-  HTML, YAML, C, C++, Go, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile and Just, never after a
+  HTML, YAML, C, C++, Go, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile, Just and SQL, never after a
   letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby, Bash, Makefile, Dockerfile and Just, and in a commit's,
   a pull request's and a review's message, a session's composer and a brief. No quote pairs
   inside a string, next to the same quote, or before a letter.
@@ -1821,7 +1821,7 @@ step 3):
   Ruby `def`, `class` and `module`, after `private` and its kin, ending before the next of its
   level or above; in Bash `function NAME` and `NAME()`; in Lua `function`, after `local` or
   `global`, ending as Ruby's; in Python `def`, `async def` and `class`, ending by indentation; in a Makefile a
-  rule that may have a recipe and in a Justfile a recipe, both at the line's start and ending as Python's; in a Dockerfile `FROM`, ending before the next; in Emacs Lisp `(` at the line's start; a CSS rule's line that ends with `{`; a
+  rule that may have a recipe and in a Justfile a recipe, both at the line's start and ending as Python's; in a Dockerfile `FROM`, ending before the next; in SQL a statement that starts with `CREATE`, ending at its `;` outside brackets and `$$ … $$` ([ADR 0348](adr/0348-sql.md)); in Emacs Lisp `(` at the line's start; a CSS rule's line that ends with `{`; a
   TOML `[table]`; a YAML key at the line's start, and a JSON key at the top level; a Markdown heading; a LaTeX `\section` and
   its kin, and `\begin{…}`; in Fundamental, `(` or `{` at the line's start.
 - In the languages of braces a defun ends after the braces from its first `{`, or at a `;`

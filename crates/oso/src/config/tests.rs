@@ -14,8 +14,9 @@ use oso_core::key::KeySequence;
 use oso_core::keymap::{Binding, Keymap};
 use proptest::prelude::*;
 
+use super::jump::Jump;
 use super::problems::{MAX_PROBLEMS, MAX_QUOTED};
-use super::settings::{Aids, Jump, ThemeSetting};
+use super::settings::{Aids, ThemeSetting};
 use super::{Builtin, Loaded, STACK, parse};
 use crate::{bindings, commands};
 

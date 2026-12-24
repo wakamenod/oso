@@ -337,6 +337,10 @@ impl App {
         let configuration = configuration::Configuration::new(&themes);
         let remembered_theme = shown_theme::ShownTheme::first(configuration.default_theme());
         editor.set_themes(themes.clone(), 0);
+        editor.set_listed(
+            crate::commands::DIALECTS_LIST,
+            crate::commands::dialect_rows(),
+        );
         Self {
             view: None,
             editor,

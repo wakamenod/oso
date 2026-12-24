@@ -554,6 +554,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Makefile
         | Mode::Dockerfile
         | Mode::Just
+        | Mode::Sql
         | Mode::EmacsLisp
         | Mode::Lua => false,
     }

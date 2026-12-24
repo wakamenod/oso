@@ -107,7 +107,9 @@ mod search_card;
 mod servers;
 mod sessions;
 mod shell_command;
+mod shown;
 mod sources;
+mod sql;
 mod starts;
 mod status;
 mod switch;
@@ -394,6 +396,8 @@ pub struct Editor {
     indent_on_save: IndentOnSave,
     /// Each mode's indentation, as the configuration gives it (ADR 0115).
     mode_indents: indent::ModeIndents,
+    /// The dialects of SQL the configuration gives (ADR 0348).
+    sql_dialects: crate::buffer::SqlDialects,
     /// Files whose EditorConfig the host should read, after `C-x C-w` named them (ADR 0115).
     editorconfig_requests: Vec<ProjectRequest>,
     /// The layer of `C-x TAB`, while it is open (ADR 0115).
@@ -533,6 +537,7 @@ impl Editor {
             brought_closers: auto_pair::BroughtClosers::default(),
             indent_on_save: IndentOnSave::Off,
             mode_indents: indent::compiled_mode_indents(),
+            sql_dialects: crate::buffer::SqlDialects::default(),
             editorconfig_requests: Vec::new(),
             rigid: None,
             trims: trim::Trims::default(),
@@ -553,52 +558,6 @@ impl Editor {
         editor.windows.push(Window::new(FIRST_WINDOW, id));
         editor.messages_buffer = editor.add_buffer(Buffer::internal(MESSAGES));
         editor
-    }
-
-    /// The buffer with `id`, if it exists.
-    pub fn buffer(&self, id: BufferId) -> Option<&Buffer> {
-        self.buffers
-            .iter()
-            .find_map(|(other, buffer)| (*other == id).then_some(buffer))
-    }
-
-    /// The buffer with `id`, if it exists, to change.
-    pub fn buffer_mut(&mut self, id: BufferId) -> Option<&mut Buffer> {
-        self.buffers
-            .iter_mut()
-            .find_map(|(other, buffer)| (*other == id).then_some(buffer))
-    }
-
-    /// The selected window.
-    pub fn window(&self) -> &Window {
-        &self.windows[self.selected]
-    }
-
-    /// The selected window and the buffer it shows.
-    pub fn current(&self) -> (&Window, &Buffer) {
-        let window = &self.windows[self.selected];
-        (window, self.shown(window))
-    }
-
-    /// The selected window, to change, and the buffer it shows.
-    pub fn current_mut(&mut self) -> (&mut Window, &Buffer) {
-        self.window_mut(self.selected)
-    }
-
-    /// The window at `index`, to change, and the buffer it shows.
-    #[expect(
-        clippy::expect_used,
-        reason = "every window shows a buffer that exists: kill_buffer moves windows off a buffer before it goes"
-    )]
-    fn window_mut(&mut self, index: usize) -> (&mut Window, &Buffer) {
-        let window = &mut self.windows[index];
-        let id = window.buffer();
-        let buffer = self
-            .buffers
-            .iter()
-            .find_map(|(other, buffer)| (*other == id).then_some(buffer))
-            .expect("every window shows a buffer that exists");
-        (window, buffer)
     }
 }
 

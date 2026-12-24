@@ -9,8 +9,10 @@ use std::path::Path;
 mod image;
 mod indenting;
 mod interpreter;
+mod sql;
 pub use image::ImageFormat;
 pub(crate) use interpreter::{FIRST_LINE_MAX, first_line, interpreter, mode_of_interpreter};
+pub use sql::{SqlDialect, SqlDialects};
 
 /// The names of Ruby files with no extension, as Bundler, Rake, CocoaPods and the like name
 /// them (ADR 0192). Compared exactly.
@@ -130,6 +132,8 @@ pub enum Mode {
     Dockerfile,
     /// A Justfile (ADR 0349).
     Just,
+    /// SQL, in any dialect (ADR 0348).
+    Sql,
     /// Emacs Lisp, `.el` (ADR 0228). A compressed `.el.gz` is not opened as Lisp.
     EmacsLisp,
     /// Lua (ADR 0228).
@@ -381,6 +385,8 @@ impl Mode {
             Some(Self::Dockerfile)
         } else if any(&["just"]) {
             Some(Self::Just)
+        } else if any(&sql::EXTENSIONS) {
+            Some(Self::Sql)
         } else if any(&["el"]) {
             Some(Self::EmacsLisp)
         } else if any(&["lua"]) {
@@ -454,6 +460,7 @@ impl Mode {
             Self::Makefile => "Makefile",
             Self::Dockerfile => "Dockerfile",
             Self::Just => "Just",
+            Self::Sql => "SQL",
             Self::EmacsLisp => "ELisp",
             Self::Lua => "Lua",
             Self::Brief => "Brief",

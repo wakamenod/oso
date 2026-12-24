@@ -132,6 +132,7 @@ impl Offer {
             | Mode::Makefile
             | Mode::Dockerfile
             | Mode::Just
+            | Mode::Sql
             | Mode::EmacsLisp
             | Mode::Lua
             | Mode::Brief

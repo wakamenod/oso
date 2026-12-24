@@ -96,6 +96,7 @@ fn configure_two_spaces(editor: &mut Editor) {
         Mode::Makefile,
         Mode::Dockerfile,
         Mode::Just,
+        Mode::Sql,
         Mode::Latex,
         Mode::Swift,
         Mode::Fundamental,

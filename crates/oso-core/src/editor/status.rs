@@ -423,7 +423,11 @@ impl Editor {
         }
         let shown = (window, self.view_note(window.id()));
         let footer = self.shows_footer(id);
-        (push_state(out, shown, buffer, (footer, at)), buffer)
+        let dialect = self.sql_dialect(buffer);
+        (
+            push_state(out, shown, (buffer, dialect), (footer, at)),
+            buffer,
+        )
     }
 
     /// The name of `buffer`'s project and `restricted` while it is not trusted, or nothing in both

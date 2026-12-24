@@ -442,6 +442,8 @@ impl App {
         let jump = &configuration.in_force.jump;
         self.editor.set_jump_keys(jump.keys.clone());
         self.jump_timer.set_timeout(jump.timeout);
+        let sql = &configuration.in_force.sql;
+        (self.editor).set_sql_dialects(sql.dialects(super::home().as_deref()));
         // Laid out again only when it changes, as on a resize (ADR 0300).
         (self.editor).set_window_line(configuration.in_force.window_line);
         self.apply_sessions();
