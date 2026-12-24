@@ -15,6 +15,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
+
 use super::super::super::harness::{App, bin, output_of};
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::{asks, keys};
@@ -56,10 +58,29 @@ while IFS= read -r line; do
 done
 "#;
 
-/// Runs the host at `path` once, which ends at once as nothing starts it: macOS checks a new file
-/// as it first runs, which may take longer than oso waits for a host.
+/// Runs the host at `path` once, which ends at once with status 2, as nothing starts it: macOS
+/// checks a new file as it first runs, which may take longer than oso waits for a host.
 fn ran_once(path: &Path) {
-    let _ = output_of(path.to_str().expect("a path in UTF-8"), &[]);
+    let host = Executable::absolute(path).expect("the host's copy is executable");
+    let mut child = spawn(&Spawn {
+        executable: &host,
+        args: &[],
+        cwd: None,
+        project: None,
+        inherit: &[],
+        stdin: Source::Closed,
+        stdout: Sink::Null,
+        stderr: Sink::Null,
+        own_process_group: false,
+        own_session: false,
+        set: &[],
+        terminal: None,
+        pass_fd: None,
+        args_logged: true,
+    })
+    .expect("the host's copy starts");
+    let status = child.wait().expect("the host's copy ends");
+    assert_eq!(status.code(), Some(2), "the host's copy had no channel");
 }
 
 /// The hosted flow whose oso and host are copies.

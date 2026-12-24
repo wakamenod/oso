@@ -134,7 +134,9 @@ fresh() {
 }
 
 # install TYPED [ARGUMENT...]: runs the script, by default with owner/dists, with a
-# pseudo-terminal as stdin, typing TYPED at the prompt.
+# pseudo-terminal as stdin, typing TYPED at the prompt: once the script turned the terminal's echo
+# off. Typed before, it would be echoed, and as nothing here reads the terminal, bash would wait
+# for good to turn echo off.
 install() {
     local typed=$1
     shift
@@ -142,18 +144,16 @@ install() {
     rm -f "$tmp/out" "$tmp/err"
     env -i HOME="$tmp/home" PATH="$bin:/usr/bin:/bin:/usr/sbin:/sbin" FAKE="$fake" \
         TMPDIR="$tmp/" /usr/bin/python3 -I - "$typed" "$tmp/out" "$tmp/err" "$script" "$@" <<'EOF' || true
-import os, subprocess, sys, time
+import os, subprocess, sys, termios, time
 typed, out, err, script = sys.argv[1:5]
 master, slave = os.openpty()
 env = dict(os.environ)
 with open(out, "wb") as o, open(err, "wb") as e:
     child = subprocess.Popen(["bash", script] + sys.argv[5:], stdin=slave, stdout=o, stderr=e, env=env)
-    os.close(slave)
-    for _ in range(200):
-        if child.poll() is not None or b"Token: " in open(out, "rb").read():
+    for _ in range(3000):
+        if child.poll() is not None or not termios.tcgetattr(slave)[3] & termios.ECHO:
             break
         time.sleep(0.02)
-    time.sleep(0.2)
     if child.poll() is None:
         os.write(master, typed.encode() + b"\n")
     child.wait(timeout=60)
