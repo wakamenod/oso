@@ -29,7 +29,7 @@ exit "$(cat "$dir/go")"
 "#;
 
 /// The reply: inline code, a Rust fence and a table that a half of the window is too narrow for.
-const REPLY: &str = "Notes:\n\nSome `code` here.\n\n```rust\nfn main() {}\n```\n\n| Key | 説明 |\n|---|---|\n| w | copies the reply as Claude wrote it |";
+const REPLY: &str = "Notes:\n\nSome `code` here.\n\n```rust\nfn main() {}\n```\n\n| Key | 説明 |\n|---|---|\n| w | copies the reply as written |";
 
 fn lines(lines: &[Value]) -> String {
     let lines: Vec<String> = lines.iter().map(Value::to_string).collect();
@@ -102,7 +102,7 @@ fn a_reply_is_drawn_without_its_marks_and_highlighted_once_whole() {
     assert!(shown.contains(drawn), "{shown}");
     // Its table is in a box, laid out again for the narrower window and back; the code's
     // highlights stay.
-    const ROW: &str = "│ w   │ copies the reply as Claude wrote it │";
+    const ROW: &str = "│ w   │ copies the reply as written │";
     assert!(shown.contains(ROW), "{shown}");
     app.send_keys("C-x 3");
     let state = app.wait_for("the table narrower", |state| {
