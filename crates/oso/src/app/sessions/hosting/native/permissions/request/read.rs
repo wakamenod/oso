@@ -4,10 +4,10 @@
 //!
 //! Must not depend on: key presses. What is read of it is the reading's own to say.
 //!
-//! - Only of the window the session's line is laid out in, and of its rows the composer's float
-//!   leaves in view (ADR 0308), and only while it, or what is docked in it, is selected, oso's
-//!   window is in front and in sight, and nothing is open over the rows: a prompt, a menu, a
-//!   float, a jump's labels, or an input method's candidates.
+//! - Only of the window the session's line is laid out in, and of its rows those that the composer's
+//!   float and the line above it leave in view (ADR 0308, ADR 0353), and only while it, or what is
+//!   docked in it, is selected, oso's window is in front and in sight, and nothing is open over the
+//!   rows: a prompt, a menu, a float, a jump's labels, or an input method's candidates.
 //! - Not of a row whose text reaches under what the last frame drew over it: the mark of the rows
 //!   below, a hidden draft's pill, a message or the search card; nor of any while the key list
 //!   shows ([`under`]). A call's questions in their float ask the same.
@@ -22,6 +22,7 @@ use oso_core::frame::CellRect;
 use oso_core::window::{DockSlot, Screen};
 
 use crate::app::App;
+use crate::app::draw::covered_from;
 use crate::app::draw::over::Over;
 use crate::app::sessions::hosting::native::NativeSessions;
 use crate::app::sessions::hosting::native::carrier::carrier;
@@ -179,19 +180,18 @@ fn lie_over(view: &mut View, text: Option<CellRect>, over: &[Over]) {
     }
 }
 
-/// The rows of `regions`' text that the composer's float docked under `transcript` leaves in view,
-/// from its top: those above it, as it covers the rest (ADR 0308).
+/// The rows of `regions`' text that what lies over its bottom leaves in view, from its top: those
+/// above the composer's float docked under `transcript`, and above its request's line right over that
+/// float, as they cover the rest (ADR 0308, ADR 0353).
 pub(super) fn uncovered(
     editor: &Editor,
     transcript: oso_core::buffer::BufferId,
     regions: &oso_core::frame::WindowRegions,
 ) -> usize {
-    let composer = editor.dock_window(transcript, DockSlot::Composer);
-    let float = composer.and_then(|id| editor.frame().floated(id));
     let text = regions.text;
-    float
-        .filter(|float| (text.row..text.row + text.rows).contains(&float.row))
-        .map_or(text.rows, |float| float.row - text.row)
+    covered_from(editor, transcript)
+        .filter(|top| (text.row..text.row + text.rows).contains(top))
+        .map_or(text.rows, |top| top - text.row)
 }
 
 /// What of the call or the plan `ask` shows was read.

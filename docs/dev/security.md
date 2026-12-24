@@ -1498,8 +1498,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     alone, escaped, and the line is in oso's words; the band, the tint and the chips are drawn where
     highlights say so that only oso's code gives. Its tabs and the spaces ADR 0097 names are marked, whatever the
     setting. `y`
-    allows only once every row of it was read: shown whole, none of it under the composer's float or the
-    line in it, wrapped, in presented frames, for 500 ms
+    allows only once every row of it was read: shown whole, none of it under the composer's float or under
+    the line, which lies over the transcript right above that float (ADR 0353), wrapped, in presented frames, for 500 ms
     with the view unmoved, in the window that carries the line, while it or its docks are selected, oso's
     window is in front and in sight, and nothing is open over it nor drawn over its text: no prompt, menu,
     float or key list, and no mark of the rows below, draft's pill, message or search card. What was covered

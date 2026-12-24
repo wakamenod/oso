@@ -43,7 +43,7 @@ impl Editor {
             return anchor;
         };
         let text = regions.text;
-        let end = (self.floating_dock(host)).map_or(text.row + text.rows, |float| float.row);
+        let end = (self.covered_from(host)).unwrap_or(text.row + text.rows);
         CellRect {
             rows: end.saturating_sub(text.row).min(text.rows),
             ..whole

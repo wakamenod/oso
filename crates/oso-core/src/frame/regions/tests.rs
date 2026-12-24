@@ -105,7 +105,7 @@ fn docks_lie_under_the_host_s_text_with_its_header_above_it_all() {
         gutter: 0,
         within: usize::MAX,
         from: 0,
-        in_band: false,
+        above_float: false,
         floats: false,
     };
     assert!(frame.dock(A, &[ask], false));

@@ -92,6 +92,26 @@ fn a_transcript_scrolled_up_has_the_mark_above_its_composers_middle() {
     }
 }
 
+/// With a request's line above the float (ADR 0353), it is on the row above the line, and counts the rows
+/// under the line among those below.
+#[test]
+fn it_is_above_a_requests_line() {
+    for rows in 1..4 {
+        let (mut editor, window, host, _) = transcript((30, 100));
+        let line = editor.add_internal_buffer("*request: s*", Mode::Request);
+        editor.set_internal_text(line, &vec!["keys"; rows].join("\n"));
+        editor.set_dock(host, DockSlot::Card, Some(line));
+        assert!(shown(&editor, &mut Seen::new()).is_empty(), "it follows");
+        editor.scroll_view(window, -10);
+        let area = editor.regions(window).unwrap().text;
+        let over = float(&editor, host);
+        let (below, cells, _) = shown(&editor, &mut Seen::new())[0];
+        assert_eq!(cells.row, over.row - rows - 1);
+        assert!(centred(cells, (over.column, over.columns)));
+        assert_eq!(below, editor.rows_past(window, over.row - rows - area.row));
+    }
+}
+
 /// Rows that come while the window is away from the end turn the mark to the done face.
 #[test]
 fn rows_that_come_while_away_turn_the_mark() {

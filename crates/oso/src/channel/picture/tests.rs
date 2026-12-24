@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FrameSize, PixelGrid, Way, WindowLine};
+use oso_core::window::DockSlot;
 use oso_render::{Bands, Image, Layer, Pane, PaneContent, PaneId, PaneRows, Rules};
 
 use super::{
@@ -103,6 +104,40 @@ fn only_windows_whose_text_the_agent_may_read_are_drawn() {
         let drawn: Vec<bool> = plan.windows.iter().map(|listed| listed.drawn).collect();
         assert_eq!(drawn, [true, false], "{kind}");
     }
+}
+
+/// A composer and a request's line that lie over text the agent may read are painted over, the line's
+/// cells too, which are above the composer's float (ADR 0353).
+#[test]
+fn a_requests_line_over_text_the_agent_may_read_is_painted_over() {
+    let mut editor = Editor::default();
+    editor.set_frame_size(FrameSize {
+        rows: 22,
+        columns: 44,
+    });
+    let host = editor.window().buffer();
+    for (slot, mode) in [
+        (DockSlot::Composer, Mode::Composer),
+        (DockSlot::Card, Mode::Request),
+    ] {
+        let mut buffer = Buffer::from_text("*docked: s*", "theirs");
+        buffer.set_mode(mode);
+        buffer.withhold_from_agents();
+        let id = editor.add_buffer(buffer);
+        editor.set_dock(host, slot, Some(id));
+    }
+    let line = editor.dock_window(host, DockSlot::Card).unwrap();
+    let cells = editor.regions(line).unwrap().text;
+    assert_eq!(editor.frame().floated(line), Some(cells), "over its host");
+    let plan = plan(&editor, grid(), SURFACE, None).unwrap();
+    let its = on_surface(cells);
+    let covers = |hidden: &Rect| {
+        hidden.x <= its.x
+            && hidden.y <= its.y
+            && its.x + its.width <= hidden.x + hidden.width
+            && its.y + its.height <= hidden.y + hidden.height
+    };
+    assert!(plan.hidden.iter().any(covers), "{:?} {its:?}", plan.hidden);
 }
 
 #[test]

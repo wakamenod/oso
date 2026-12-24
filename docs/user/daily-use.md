@@ -2014,7 +2014,7 @@ stops the host it runs under.
 
 When Claude asks to run something or to change a file, it asks at the end of the conversation: an
 amber title (`⚠ Bash asks to run`) over all of it, the whole command, or the change as a diff, with its
-tabs and full-width spaces marked. A line under the conversation says
+tabs and full-width spaces marked. The row right above the composer says
 `Bash asks to run   C-c C-j  answers it`, and you stay where you are, so that what you type stays
 yours: `C-c C-j` goes there (a click does too, and `C-x o` while no other window is open). A long one shows its first rows. There `y`
 allows it once, but only once all of it was on screen, half a second each page: `SPC` goes on, and `y`
@@ -2029,8 +2029,8 @@ there. With nothing waiting, the three keys say so and do nothing.
 
 When Claude asks you questions, they come at the end of the conversation too, all of a call's
 questions together: an amber title (`⚠ Claude asks`, or `⚠ Claude asks 2 questions`), then each
-header, the whole question and its options, numbered. The line under the conversation says
-`Claude asks 2 questions   C-c C-j  answers them`, above the composer. As with a call, you stay
+header, the whole question and its options, numbered. The row right above the composer says
+`Claude asks 2 questions   C-c C-j  answers them`. As with a call, you stay
 where you are: `C-c C-j`, from the conversation, the composer or that line, opens a float over the
 conversation with every question in it, and nothing opens it by itself. Each option has `○`, or
 `☐` where several may be taken, its number, its label and its whole description. Anything else Claude Code

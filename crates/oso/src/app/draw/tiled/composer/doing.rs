@@ -8,13 +8,14 @@
 //!   and it is in the transcript's window, which agents never see.
 //! - Where text of the transcript has the row, scrolled up, the row says nothing: the header says
 //!   how long a turn runs ([`has_row`]).
+//! - Nor while a request's line has it, whose keys are what the session waits for (ADR 0353).
 
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::{DockSlot, WindowId};
 use oso_render::{Bands, Face, Pane, PaneContent, PaneRows, Rules, Span};
 
-use super::TEXT;
+use super::{TEXT, covered_from};
 use crate::app::draw::tiled::{Part, pane_id};
 use crate::app::sessions::NativeSessions;
 use crate::sessions::native::doing::{Piece, Tone};
@@ -74,6 +75,9 @@ fn cells(editor: &Editor, id: WindowId) -> Option<CellRect> {
     let composer = editor.dock_window(host, DockSlot::Composer)?;
     let float = editor.frame().floated(composer)?;
     let area = editor.regions(id)?.text;
+    if covered_from(editor, host) != Some(float.row) {
+        return None;
+    }
     let row = float.row.checked_sub(1).filter(|row| *row >= area.row)?;
     // The text's last row is the empty one after its last line.
     if editor.rows_past(id, row - area.row) > 1 {

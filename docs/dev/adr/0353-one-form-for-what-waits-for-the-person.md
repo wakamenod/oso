@@ -1,7 +1,7 @@
 # 0353. One form for what waits for the person
 
-- Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers below. Nothing is
-  built yet.
+- Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers below. Step 1 of
+  "Order" is built (2026-12-24); there the keys' row still names what waits in every place.
 - Date: 2026-12-24
 
 ## Context

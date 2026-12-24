@@ -1,6 +1,6 @@
 //! A native session's call or questions that wait for the person, in the app (ADR 0182): its block,
-//! the last text of its session's transcript, and its line, `*request: NAME*`, docked under it and in
-//! the composer's float while that shows (ADR 0308, as amended); a call's questions' float is `float`'s, and its keys `picking`'s (ADR 0310).
+//! the last text of its session's transcript, and its line, `*request: NAME*`, docked under it, right
+//! above the composer's float while that shows (ADR 0353); a call's questions' float is `float`'s, and its keys `picking`'s (ADR 0310).
 //! Their texts are `sessions::native::request`'s; this puts them in, draws them again and takes them
 //! away.
 //!

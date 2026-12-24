@@ -189,7 +189,7 @@ pub fn plan(
         };
         let seen = sight::window(shown, editor.shown(shown));
         // A composer floats over its host's text, which may be drawn: it is painted over, its
-        // frame too (ADR 0308).
+        // frame too (ADR 0308), and so is a request's line above it (ADR 0353).
         if let Some(float) = editor.frame().floated(*id).filter(|_| seen != Seen::Read) {
             let grid = editor.frame().grid_of(grid, float);
             hidden.extend(Rect::of(margined(grid, float), surface));

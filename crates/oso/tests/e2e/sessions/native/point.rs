@@ -75,6 +75,10 @@ pub(super) fn end(flow: &Flow, mut app: App) {
 #[ignore = "opens windows; run with `just e2e`"]
 fn point_stays_in_the_empty_composer_whatever_the_source_and_the_person_goes_to_the_line() {
     let (flow, mut app) = in_empty_composer("native-point");
+    let before = app.state();
+    let (alone, footer) = (&before["composer"]["rect"], &before["footer"]);
+    assert!(alone.is_object(), "it floats: {before}");
+    assert!(footer.is_string(), "its row says the model: {before}");
     asks(&flow, &mut app, "ask", Plain);
     stays(&mut app, "a plain source", "");
     assert_eq!(slots(&app.state()), ["card", "composer"]);
@@ -88,9 +92,15 @@ fn point_stays_in_the_empty_composer_whatever_the_source_and_the_person_goes_to_
     app.send_keys("DEL");
     stays(&mut app, "the letter gone", "");
 
-    // `C-c C-j` goes to the line, in the composer's float, which stays: its row says the keys that
-    // answer where point is, the composer's chords (ADR 0308), then the line's.
+    // `C-c C-j` goes to the line, right above the composer's float, which stays as it was, its own row
+    // too (ADR 0353). The line says the keys that answer where point is, the composer's chords
+    // (ADR 0308), then the line's.
     let state = app.state();
+    assert_eq!(
+        &state["composer"]["rect"], alone,
+        "the float is as it was: {state}"
+    );
+    assert_eq!(&state["footer"], footer, "{state}");
     assert!(line(&state).contains(" C-c y "), "{state}");
     go(&mut app);
     let state = app.state();
@@ -98,10 +108,12 @@ fn point_stays_in_the_empty_composer_whatever_the_source_and_the_person_goes_to_
     assert!(!line(&state).contains("C-c "), "{state}");
     let (float, its) = (&state["composer"]["rect"], place(&state, "card"));
     assert_eq!(
-        its["row"].as_u64().unwrap() + its["rows"].as_u64().unwrap() + 1,
-        float["row"].as_u64().unwrap() + float["rows"].as_u64().unwrap(),
-        "the line is the last of the float's rows: {state}"
+        its["row"].as_u64().unwrap() + its["rows"].as_u64().unwrap(),
+        float["row"].as_u64().unwrap(),
+        "the line's last row is the one above the float: {state}"
     );
+    assert_eq!(float, alone, "with point on the line too: {state}");
+    assert_eq!(&state["footer"], footer, "{state}");
     read_on(&mut app);
     allow(&mut app);
     let state = app.wait_for("the composer, empty", in_composer);
