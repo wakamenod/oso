@@ -23,6 +23,11 @@ use super::worktrees::{Flow, terminal};
 
 const REVIEW: &str = "*review: uncommitted repo*";
 
+/// A font small enough that the window below the review layout's slot has the 20 columns oso
+/// reads an input box in, also on CI's 800x600 surface, where cards leave it 19 at the usual size
+/// (ADR 0298).
+const SMALL: &str = "\n[ui]\nfont_size = 10\n";
+
 /// Shows the review of the uncommitted changes from the menu (ADR 0160), and waits for its
 /// added line.
 fn show_review(app: &mut App) {
@@ -59,7 +64,7 @@ const NAMED: &str = "\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{
 /// then the rows of `more`, its rules narrow enough for any window the flows show it in: the
 /// captured screens' rules are 100 columns, which wrap in a narrower terminal, and oso reads a
 /// wrapped box as none. The window below the review layout's slot, whose size the terminal
-/// takes (ADR 0169), is 22 columns on the end-to-end frame.
+/// takes (ADR 0169), is little wider on the end-to-end frame, with [`SMALL`]'s font.
 fn boxed_screen(input: &str, more: &[&str]) -> String {
     let more: String = more.iter().map(|row| format!("{row}\n")).collect();
     format!("talk\n{NAMED}\n\u{276f}\u{a0}{input}\n{more}{NARROW}\n  ? for shortcuts\n")
@@ -275,7 +280,7 @@ fn ask(app: &mut App, question: &str) -> Value {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_question_goes_to_the_review_s_session_submitted_and_shows_beside_the_review() {
-    let flow = Flow::with_fake("review-ask", "", FAKE);
+    let flow = Flow::with_fake("review-ask", SMALL, FAKE);
     let (mut app, _bridge) = hosted(&flow);
     empty_box(&mut app, &flow, "*claude: repo*");
     // Another file than the source, so that `RET` is seen to change the slot's top.
@@ -338,7 +343,7 @@ fn a_question_goes_to_the_review_s_session_submitted_and_shows_beside_the_review
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_restart_keeps_the_split_slot_and_a_question_after_it_reuses_the_window_below() {
-    let flow = Flow::with_fake("review-ask-restart", "", FAKE);
+    let flow = Flow::with_fake("review-ask-restart", SMALL, FAKE);
     let (mut old, _bridge) = hosted(&flow);
     empty_box(&mut old, &flow, "*claude: repo*");
     back_to(&mut old, "README.md");
@@ -386,7 +391,7 @@ fn layout_left(app: &mut App) {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn q_and_c_c_a_v_put_the_session_back_below_the_slot_and_an_ended_one_is_only_named() {
-    let flow = Flow::with_fake("review-continue-session", "", FAKE);
+    let flow = Flow::with_fake("review-continue-session", SMALL, FAKE);
     let (mut app, _bridge) = hosted(&flow);
     empty_box(&mut app, &flow, "*claude: repo*");
     back_to(&mut app, "README.md");
@@ -429,7 +434,7 @@ fn q_and_c_c_a_v_put_the_session_back_below_the_slot_and_an_ended_one_is_only_na
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_restart_puts_back_the_side_the_slot_showed_from_the_saved_review() {
-    let flow = Flow::with_fake("review-continue-restart", "", FAKE);
+    let flow = Flow::with_fake("review-continue-restart", SMALL, FAKE);
     let (mut old, _bridge) = hosted(&flow);
     back_to(&mut old, "README.md");
     show_review(&mut old);
@@ -461,7 +466,7 @@ fn a_restart_puts_back_the_side_the_slot_showed_from_the_saved_review() {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_draft_in_the_box_goes_with_the_question_and_the_echo_says_so() {
-    let flow = Flow::with_fake("review-ask-draft", "", FAKE);
+    let flow = Flow::with_fake("review-ask-draft", SMALL, FAKE);
     let (mut app, _bridge) = hosted(&flow);
     box_holding(&mut app, &flow, "*claude: repo*", "my draft");
     back_to(&mut app, "README.md");
@@ -482,7 +487,7 @@ fn a_draft_in_the_box_goes_with_the_question_and_the_echo_says_so() {
 #[ignore = "opens windows; run with `just e2e`"]
 fn in_a_space_questions_and_comments_go_to_its_orchestrator() {
     let spaces = PrivateRoot::new("review-ask-space");
-    let config = format!("\n[spaces]\nroot = \"{}\"\n", spaces.0.display());
+    let config = format!("\n[spaces]\nroot = \"{}\"\n{SMALL}", spaces.0.display());
     let flow = Flow::with_fake("review-ask-space", &config, FAKE);
     for (name, value) in [
         ("user.name", "e2e"),
