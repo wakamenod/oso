@@ -29,6 +29,7 @@ mod first_colour;
 mod folds;
 mod git_status;
 mod lsp;
+mod opening;
 mod review;
 mod review_commits;
 mod sessions;
@@ -145,8 +146,8 @@ impl Lcg {
 }
 
 /// Runs only the phase named `phase`, to try one out: `lsp`, the typing with a language server
-/// attached, `cjk_page`, the paging through CJK text, or `first_colour`, the first screen with
-/// colour of large files.
+/// attached, `cjk_page`, the paging through CJK text, `first_colour`, the first screen with
+/// colour of large files, or `opening`, the typing into `M-x` as its float opens.
 pub fn run_only(exe: &Path, scale: &Scale, phase: &str) -> Result<Report, String> {
     let mut report = Report::new();
     report.commit = commit();
@@ -154,9 +155,10 @@ pub fn run_only(exe: &Path, scale: &Scale, phase: &str) -> Result<Report, String
         "lsp" => lsp::lsp(exe, scale.key_runs, scale.keys, &mut report)?,
         "cjk_page" => cjk_page::cjk_page(exe, scale, &mut report)?,
         "first_colour" => first_colour::first_colour(exe, scale.opens, &mut report)?,
+        "opening" => opening::opening(exe, scale.key_runs, scale.keys / 8, &mut report)?,
         _ => {
             return Err(format!(
-                "--only knows `lsp`, `cjk_page` and `first_colour`, not `{phase}`"
+                "--only knows `lsp`, `cjk_page`, `first_colour` and `opening`, not `{phase}`"
             ));
         }
     }
@@ -178,6 +180,7 @@ pub fn run_all(exe: &Path, scale: &Scale) -> Result<Report, String> {
     let wrote = files::write_mixed(&mixed, MB);
     wrote.map_err(|e| format!("{}: {e}", mixed.display()))?;
     key_latency(exe, &mixed, scale, &mut report)?;
+    opening::opening(exe, scale.key_runs, scale.keys / 8, &mut report)?;
     windows::windows(exe, &mixed, &dir, scale, &mut report)?;
     folds::folds(exe, scale.key_runs, scale.keys / 2, &mut report)?;
     finding::finding(exe, scale.key_runs, scale.keys, &mut report)?;

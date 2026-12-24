@@ -23,14 +23,15 @@ use std::process::ExitCode;
 
 const USAGE: &str = "\
 usage:
-  perf run --oso PATH [--out FILE] [--quick] [--only lsp|cjk_page|first_colour]
+  perf run --oso PATH [--out FILE] [--quick] [--only lsp|cjk_page|first_colour|opening]
   perf compare BASE NEW [--summary FILE]
   perf build-time [--runs N] [--out FILE]
 
 run         benchmarks the app at PATH, an optimized build with the dev feature;
             --only lsp runs only the phase with a language server attached,
             --only cjk_page only the paging through CJK text,
-            --only first_colour only the first screen with colour of large files
+            --only first_colour only the first screen with colour of large files,
+            --only opening only the typing into M-x as its float opens
 compare     compares two results; a missing BASE passes with a note
 build-time  times the incremental dev build of the tip crate, from the
             workspace root; it edits one source file and puts it back, so it
