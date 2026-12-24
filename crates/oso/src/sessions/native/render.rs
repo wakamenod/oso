@@ -140,6 +140,8 @@ pub struct Rendered {
     pub cells: usize,
     /// The lines of a reply's headings among its row's, which have room below them (ADR 0354).
     pub headings: Vec<usize>,
+    /// Those of them that are drawn larger, of level 1 (ADR 0354, step 9).
+    pub titles: Vec<usize>,
     /// The lines of each of the person's messages being sent, which have room around them as the
     /// row they become has.
     pub said: Vec<Range<usize>>,

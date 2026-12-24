@@ -98,7 +98,16 @@ pub struct Piece<'a> {
     /// A name, as `__init__`, which a parse reads as emphasis and is drawn as written.
     pub name: bool,
     /// Of a heading, whatever its style, as code in one has another.
-    pub heading: bool,
+    pub heading: Option<Heading>,
+}
+
+/// What a heading's line is drawn as.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Heading {
+    /// Of level 1, outside a quote: larger than the text (ADR 0354, step 9).
+    Title,
+    /// Another, at the text's size.
+    Section,
 }
 
 /// Draws `text` from `at` on, its tables at most `width` cells wide: gives `line` each line drawn,
@@ -265,7 +274,7 @@ impl<'a> Line<'a> {
                 style,
                 code,
                 name: false,
-                heading: false,
+                heading: None,
             });
         }
     }
@@ -313,7 +322,7 @@ impl<'a> Line<'a> {
                         style: *style,
                         code: None,
                         name: false,
-                        heading: false,
+                        heading: None,
                     }));
                     let (table, bytes) = (Some(mark.from), mark.from..from);
                     line(&pieces, Of { table, bytes });
@@ -424,7 +433,7 @@ impl<'a> Line<'a> {
             style: Some(Style::Code),
             code: Some(fence.start),
             name: false,
-            heading: false,
+            heading: None,
         });
         Draws {
             gap: false,
@@ -463,6 +472,12 @@ impl<'a> Line<'a> {
         }
         let quoted = at > indent;
         if let Some(level) = heading(&line[at..]) {
+            let title = !quoted && !line[at..].starts_with("##");
+            let of = if title {
+                Heading::Title
+            } else {
+                Heading::Section
+            };
             if self.every {
                 // Its level, which no face tells.
                 let mark = &line[at..at + level];
@@ -470,7 +485,7 @@ impl<'a> Line<'a> {
             }
             self.inline
                 .read(line, at + level, Some(Style::Heading), true);
-            return self.inline_pieces(line, from);
+            return self.inline_pieces(line, from, Some(of));
         }
         let text = self.item(line, at, from);
         state.list |= text > at;
@@ -488,7 +503,7 @@ impl<'a> Line<'a> {
             return self.put(&line[text..], Some(from + text), None, None);
         }
         self.inline.read(line, text, None, true);
-        self.inline_pieces(line, from);
+        self.inline_pieces(line, from, None);
     }
 
     /// Draws a quote's marks from byte `at` of the line; returns where what it quotes starts.
@@ -532,8 +547,9 @@ impl<'a> Line<'a> {
         text
     }
 
-    /// Draws what the inline marks left; as written, a line that would start as a row does.
-    fn inline_pieces(&mut self, line: &'a str, from: usize) {
+    /// Draws what the inline marks left of a line, of `heading` if of any; as written, a line that
+    /// would start as a row does.
+    fn inline_pieces(&mut self, line: &'a str, from: usize, heading: Option<Heading>) {
         for drawn in self.inline.pieces() {
             let start = drawn.range.start;
             let piece = Piece {
@@ -542,7 +558,7 @@ impl<'a> Line<'a> {
                 style: drawn.style,
                 code: None,
                 name: drawn.name,
-                heading: self.inline.of_heading(),
+                heading,
             };
             if !piece.text.is_empty() {
                 self.pieces.push(piece);

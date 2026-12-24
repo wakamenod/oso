@@ -269,7 +269,10 @@ fn put_tables(
         let shown = display.offset_to_display_point(text.line_start(line)).row;
         display.block_height_below(shown) > 0
     };
-    let (mut headings, mut lines) = (Vec::new(), 0);
+    let is_title = |line: usize| {
+        display.line_scaled(display.offset_to_display_point(text.line_start(line)).row)
+    };
+    let (mut headings, mut titles, mut lines) = (Vec::new(), Vec::new(), 0);
     let mut at = 0;
     for (before, after_lines) in before.iter().zip(&after.tables) {
         let start = at;
@@ -282,11 +285,16 @@ fn put_tables(
             continue;
         }
         let kept = whole.as_ref().map_or(range.start, |whole| whole.end)..range.start;
-        // A heading's room goes with its line's break, and is set again.
+        // A heading's room goes with its line's break, and a title with its text: set again.
         let (kept_from, kept_to) = (line_of(kept.start), line_of(kept.end));
         headings.extend(
             (kept_from..kept_to)
                 .filter(|line| has_room(*line))
+                .map(|line| line - kept_from + lines),
+        );
+        titles.extend(
+            (kept_from..kept_to)
+                .filter(|line| is_title(*line))
                 .map(|line| line - kept_from + lines),
         );
         lines += kept_to - kept_from + after_lines.len();
@@ -310,6 +318,8 @@ fn put_tables(
     let from = line_of(range.start) - first;
     headings.iter_mut().for_each(|line| *line += from);
     editor.replace_native_rows(native.buffer, range.clone(), &put, &runs);
+    let drawn = range.start..range.start + put.len();
+    super::room::set_titles(editor, native, (drawn.start, drawn), &titles);
     super::room::set_below_headings(editor, native, row, &headings);
     Some((range, put.len()))
 }

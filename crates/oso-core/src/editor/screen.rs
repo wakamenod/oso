@@ -47,6 +47,14 @@ impl Editor {
         top.saturating_add(shown) > row
     }
 
+    /// The physical pixels all rows of window `id` take, a block's and a scaled line's as tall as they
+    /// are (ADR 0246). None for a window it does not have. O(1).
+    pub fn rows_px(&self, id: WindowId) -> Option<usize> {
+        let window = self.window_by_id(id)?;
+        let display = self.shown(window).display();
+        Some(window.rows(&display).px_count(self.row_heights()))
+    }
+
     /// How many rows of the text of window `id`, a block's among them, are past the first `rows`
     /// rows of its text area, by the frame's row heights (ADR 0246): a picture takes the room of
     /// many rows, and one those show in part is past them. 0 for a window it does not have.

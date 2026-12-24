@@ -313,6 +313,7 @@ pub(super) fn draw_newest(
         at += length;
     }
     for (at, rendered, _) in &drawn {
+        super::room::set_titles_of(editor, native, *at, &rendered.titles);
         super::room::set_below_headings(editor, native, *at, &rendered.headings);
         super::pictures::set_row_blocks(editor, native, *at);
     }
@@ -357,6 +358,7 @@ pub(super) fn draw_slice(editor: &mut Editor, native: &mut Native, slice: &mut u
     let lengths = put_rendered(editor, native, range.clone(), &drawn, true);
     native.placed.put_run(first, range, &lengths);
     for (at, rendered, _) in &drawn {
+        super::room::set_titles_of(editor, native, *at, &rendered.titles);
         super::room::set_below_headings(editor, native, *at, &rendered.headings);
         super::pictures::set_row_blocks(editor, native, *at);
     }

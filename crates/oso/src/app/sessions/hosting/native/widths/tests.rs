@@ -185,9 +185,9 @@ fn a_table_is_drawn_for_the_narrowest_window() {
     assert_eq!(text(&editor), one);
 }
 
-/// A heading between two tables that change with the width keeps its room (ADR 0354).
+/// A heading between two tables that change with the width keeps its room, and one of level 1 its size (ADR 0354).
 #[test]
-fn headings_beside_tables_keep_their_room_at_another_width() {
+fn headings_beside_tables_keep_their_room_and_size_at_another_width() {
     let (mut editor, mut native) = shown(60);
     let heads = |editor: &Editor| -> Vec<String> {
         let buffer = editor.buffer(native_id(editor)).unwrap();
@@ -197,7 +197,15 @@ fn headings_beside_tables_keep_their_room_at_another_width() {
             .map(|(_, line)| line.trim().to_owned())
             .collect()
     };
-    let text = format!("# One\n{TABLE}\n\n## Two\n\n{TABLE}\n\n## Three\n\n{TABLE}\n\n# Four");
+    let larger = |editor: &Editor| -> Vec<String> {
+        let buffer = editor.buffer(native_id(editor)).unwrap();
+        let (text, display) = (buffer.text().to_string(), buffer.display());
+        (text.lines().enumerate())
+            .filter(|(line, _)| display.line_scaled(*line))
+            .map(|(_, line)| line.trim().to_owned())
+            .collect()
+    };
+    let text = format!("# One\n{TABLE}\n\n## Two\n\n{TABLE}\n\n# Three\n\n{TABLE}\n\n# Four");
     feed(&mut editor, &mut native, &reply("a", &text));
     let wanted = ["One", "Two", "Three", "Four"];
     assert_eq!(heads(&editor), wanted);
@@ -206,6 +214,7 @@ fn headings_beside_tables_keep_their_room_at_another_width() {
         assert!(sync(&mut editor, &mut native), "{columns}");
         is_drawn(&editor, &native);
         assert_eq!(heads(&editor), wanted, "{columns}");
+        assert_eq!(larger(&editor), ["One", "Three", "Four"], "{columns}");
     }
 }
 

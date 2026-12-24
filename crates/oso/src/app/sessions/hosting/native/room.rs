@@ -1,5 +1,6 @@
 //! The room in a native session's transcript (ADR 0354, step 4): [`SAID_POINTS`] above and below the
-//! person's words, inside their band, and [`HEADING_POINTS`] below a heading of a reply.
+//! person's words, inside their band, and [`HEADING_POINTS`] below a heading of a reply; and which of
+//! those headings are drawn larger (step 9).
 //!
 //! Must not depend on: key presses, a request's block or how a frame is drawn.
 //!
@@ -13,6 +14,9 @@
 //! - A line holds one block, and a picture's comes first.
 //! - A row drawn again loses its blocks with its line breaks, and they are set again at once, with
 //!   the scale of the last frame. Another scale sets every row's again before the next one.
+//! - A title may stay where the start of its line did, so each row drawn again says its own anew, none
+//!   too. Only a session's rows have titles: what stands after them, a request above all, is one cell
+//!   high in every row, or it would never count as read (ADR 0182).
 
 use std::ops::Range;
 
@@ -126,6 +130,30 @@ pub(super) fn set_below_headings(
         .map(|line| (native.room).block(start + line, HEADING_POINTS, BARE_ROOM))
         .collect();
     editor.set_blocks(native.buffer, start + first..start + last + 1, &rooms);
+}
+
+/// Draws lines `titles` of the row that starts at byte `start` larger, and no other line of the bytes
+/// `drawn`, whole lines drawn just now.
+pub(super) fn set_titles(
+    editor: &mut Editor,
+    native: &Native,
+    (start, drawn): (usize, Range<usize>),
+    titles: &[usize],
+) {
+    let Some(text) = editor.buffer(native.buffer).map(Buffer::text) else {
+        return;
+    };
+    let line = |offset: usize| text.offset_to_point(offset).row;
+    let (first, lines) = (line(start), line(drawn.start)..line(drawn.end));
+    let titles: Vec<usize> = titles.iter().map(|title| first + title).collect();
+    editor.set_native_titles(native.buffer, lines, &titles);
+}
+
+/// [`set_titles`] of row `at`, drawn whole.
+pub(super) fn set_titles_of(editor: &mut Editor, native: &Native, at: usize, titles: &[usize]) {
+    if let Some(drawn) = native.placed.range(RowChange::Changed(at), |_, _| 0) {
+        set_titles(editor, native, (drawn.start, drawn), titles);
+    }
 }
 
 /// Sets the room of the person's messages being sent, whose lines among those of
