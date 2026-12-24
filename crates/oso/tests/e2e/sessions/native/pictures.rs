@@ -203,11 +203,29 @@ fn count(shot: &Png, colour: [u8; 3]) -> usize {
         .count()
 }
 
-/// The heights of the blocks the screen shows, in physical pixels.
+/// The heights of the blocks the screen shows, in physical pixels, but for the room around the
+/// person's words, 3 points tall (ADR 0354), which no picture here is.
 pub(super) fn blocks(state: &Value) -> Vec<u64> {
+    (all_blocks(state).into_iter())
+        .filter(|height| *height != said_room(state))
+        .collect()
+}
+
+/// The heights of all the blocks the screen shows, in physical pixels.
+pub(super) fn all_blocks(state: &Value) -> Vec<u64> {
     (state["text"]["rows"].as_array().into_iter().flatten())
         .filter_map(|row| row["block"].as_u64())
         .collect()
+}
+
+/// The height of the room above or below the person's words, in physical pixels.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a few points times the scale"
+)]
+pub(super) fn said_room(state: &Value) -> u64 {
+    (3.0 * state["scale"].as_f64().expect("the window's scale")).round() as u64
 }
 
 /// Waits, at most 10 s, until a screenshot's pixels of [`COLOUR`] pass `enough`, and gives how

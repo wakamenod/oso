@@ -1,7 +1,8 @@
 //! How a native session's transcript is drawn (ADR 0165): each row that changed where it is, and
 //! what stands after the rows, put a part at a time: the messages being sent, the queue's and the
 //! block of the call that waits, one tail (ADR 0182). A row with pictures sets its thumbnails'
-//! blocks again once drawn, as drawing it took them with its line breaks (ADR 0231, step 8).
+//! blocks again once drawn, as drawing it took them with its line breaks (ADR 0231, step 8), and a
+//! message and a heading their room (ADR 0354).
 //!
 //! Must not depend on: key presses or how a frame is drawn; the rows and the tail say what stands
 //! where.
@@ -12,7 +13,7 @@ use oso_core::buffer::Buffer;
 use oso_core::editor::Editor;
 
 use super::pictures::set_row_blocks;
-use super::{Native, sending};
+use super::{Native, room, sending};
 use crate::sessions::native::render;
 use crate::sessions::native::rows::RowChange;
 use crate::sessions::native::tail::{Part, Run};
@@ -81,6 +82,7 @@ fn draw_one(editor: &mut Editor, native: &mut Native, change: RowChange) -> bool
     let runs = rendered.runs();
     editor.replace_native_rows(native.buffer, range.clone(), &rendered.text, &runs);
     native.placed.put(at, range, rendered.text.len());
+    room::set_below_headings(editor, native, at, &rendered.headings);
     set_row_blocks(editor, native, at);
     debug_assert_eq!(
         editor.buffer(native.buffer).map(|b| b.text().len()),
@@ -106,6 +108,7 @@ fn draw_run(editor: &mut Editor, native: &mut Native, rows: Range<usize>) -> boo
     };
     let range = native.placed.start(rows.start)..last.end;
     let (mut text, mut runs, mut lengths) = (String::new(), Vec::new(), Vec::new());
+    let mut headings = Vec::new();
     for at in rows.clone() {
         let row = &native.rows.rows()[at];
         let rendered = render::render(row, native.rows.directory(), native.rows.width());
@@ -119,10 +122,12 @@ fn draw_run(editor: &mut Editor, native: &mut Native, rows: Range<usize>) -> boo
         }
         text.push_str(&rendered.text);
         lengths.push(rendered.text.len());
+        headings.push(rendered.headings);
     }
     editor.replace_native_rows(native.buffer, range.clone(), &text, &runs);
     native.placed.put_run(rows.start, range, &lengths);
-    for at in rows {
+    for (at, headings) in rows.zip(headings) {
+        room::set_below_headings(editor, native, at, &headings);
         set_row_blocks(editor, native, at);
     }
     debug_assert_eq!(

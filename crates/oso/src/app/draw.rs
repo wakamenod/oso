@@ -71,6 +71,7 @@ pub(super) use tiled::composer::doing::has_row;
 pub(super) use tiled::composer::pill::hidden_draft;
 pub(super) use tiled::composer::pill::pill_at;
 pub(super) use tiled::{UpdateShown, statuses_into};
+pub(in crate::app) use transcript::{BARE_ROOM, SAID_ROOM};
 
 /// What a frame draws besides the editor's state, kept from frame to frame so that it is not
 /// allocated again: each tiled window's cells (ADR 0112), the rows of the innermost prompt's

@@ -31,6 +31,12 @@ pub(super) const ICONS: [Face; 8] = [
     Face::SessionIconOther,
 ];
 
+/// The key of the room above and below the person's words, which their band and its bar are behind
+/// (ADR 0354, step 4), and of the room that no band is behind, a heading's and that of a message being
+/// sent: neither one of a picture, nor a request's.
+pub(in crate::app) const SAID_ROOM: u64 = 1 << 58;
+pub(in crate::app) const BARE_ROOM: u64 = SAID_ROOM | 1;
+
 /// How far into a line its badge starts, at most, in bytes: past its mark and two guides.
 const BADGE_WITHIN: usize = 24;
 
@@ -102,6 +108,17 @@ impl TranscriptFills {
         }
     }
 
+    /// The person's band `said` and its `bar`, if that shows, over row `at`, of the block `key`, if
+    /// that is the room of their words.
+    fn fill_room(&mut self, key: u64, at: usize, said: CellRect, bar: Option<CellRect>) {
+        if key == SAID_ROOM {
+            add(&mut self.said, at, said);
+            if let Some(bar) = bar {
+                add(&mut self.prompts, at, bar);
+            }
+        }
+    }
+
     /// Fills in what window `id`, as `screen` shows it, draws behind a native session's rows,
     /// if it shows some: two seeks a row in view, one more for a row that may be code, and one in
     /// the display map for a tool's.
@@ -121,13 +138,19 @@ impl TranscriptFills {
             columns: wide(editor, buffer, text.columns),
             ..text
         };
+        let bar = (screen.left() == 0).then(|| CellRect {
+            columns: text.columns.min(BAR),
+            ..text
+        });
         let mut display = None;
         for (index, row) in screen.in_view(text.rows).iter().enumerate() {
-            // A block's rows below a line hold no text and take no band (ADR 0250).
-            if row.block.is_some() {
+            let at = text.row + index;
+            // A block's rows below a line hold no text and take no band (ADR 0250), but for the
+            // room of the person's words.
+            if let Some(block) = row.block {
+                self.fill_room(block.key, at, said, bar);
                 continue;
             }
-            let at = text.row + index;
             // The start of the buffer line the row is of, folded or not (ADR 0229).
             let rope = buffer.text();
             let line = rope.offset_to_point(row.start).row;
@@ -694,6 +717,62 @@ mod tests {
             .flat_map(|(row, rows, ..)| *row..row + rows)
             .collect();
         assert_eq!(banded, lines);
+    }
+
+    /// The person's band and its bar are behind the room of their words, and of no other block
+    /// (ADR 0354, step 4), in a window's last rows too.
+    #[test]
+    fn the_persons_band_and_bar_go_over_the_room_of_their_words_and_no_other_block() {
+        use oso_core::display_map::Block;
+        use oso_core::frame::PixelGrid;
+        let mut setup = Setup::new();
+        setup.editor.set_pixel_grid(PixelGrid::new(8.0, 20.0));
+        let (mark, said) = (Highlight::SessionPromptMark, Highlight::SessionPrompt);
+        let one = [(3, Some(mark)), (4, Some(said)), (1, None), (2, None)];
+        let runs: Vec<_> = std::iter::repeat_n(one, 30).flatten().collect();
+        setup.put(&"〉you\n\na\n".repeat(30), &runs);
+        let block = |line, height, key| Block { line, height, key };
+        let blocks: Vec<Block> = (0..30)
+            .flat_map(|turn| {
+                let line = turn * 3;
+                [
+                    block(line, 3, super::SAID_ROOM),
+                    block(line + 1, 3, super::SAID_ROOM),
+                    block(line + 2, 4, super::BARE_ROOM),
+                ]
+            })
+            .collect();
+        assert!(setup.editor.set_blocks(setup.id, 0..91, &blocks));
+        setup.editor.current_mut().0.selections.move_primary(0);
+        setup.editor.follow_cursor();
+        setup.fill();
+        // The words' row and the room below; the blank line; then the room above and the next's.
+        let cells = setup.editor.regions(setup.window).unwrap().text.rows;
+        let shown = setup.screen.in_view(cells).len();
+        assert!(shown > cells + 10, "{shown} in {cells}");
+        let mut wanted = vec![(0, 2, 0)];
+        let mut at = 3;
+        while at < shown {
+            wanted.push((at, 1, 0));
+            at += 3;
+            if at < shown {
+                wanted.push((at, 2.min(shown - at), 0));
+            }
+            at += 3;
+        }
+        assert_eq!(setup.bands(&setup.fills.said), wanted);
+        let bars: Vec<_> = (setup.fills.prompts.iter())
+            .map(|bar| bar.columns)
+            .collect();
+        assert_eq!(bars, vec![2; wanted.len()]);
+        // The bar goes left with the text, over the room too.
+        setup.editor.set_wraps(setup.id, false);
+        assert!(
+            !setup.editor.scroll_view_sideways(setup.window, 1) || {
+                setup.fill();
+                setup.fills.prompts.is_empty()
+            }
+        );
     }
 
     #[test]

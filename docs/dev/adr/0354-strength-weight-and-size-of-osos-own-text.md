@@ -119,6 +119,23 @@ out; and a light along the hairline, which needs 30 frames a second.
 - **`Highlight::SessionFaint` and `Face::SessionFaint`** are for what came of a call, a finished turn's line and the footer.
 - **The footer's keys are not bold yet.** Step 5 makes them so.
 
+## Step 4, as built
+
+2026-12-25.
+
+- **Each room is a block below a line** (ADR 0250), of no text. Searches, agents and a copy give what they gave, and point
+  never enters one. A click on one goes to the end of the line above it.
+- **Heights** are the points times the display's scale, in whole pixels.
+- **A conversation's first message has no room above it,** as no line is above it.
+- **A message's pictures** have a label line of their own under its words, so the room below the words stays. A line holds
+  one block: where a picture is right above a message, the picture has the line.
+- **A message being sent has the room too,** without the band, so that nothing moves as it becomes a row.
+- **A heading has its room whatever its words are,** code alone too. One drawn as it was written has none.
+- **Cost.** Every conversation with a message or a heading leaves the path for rows of one height, not only one with a larger
+  heading, as "Consequences" says. In a release build, a window of 102 rows with a message and a heading every 17 lines
+  is laid out in 54 µs a frame where it was 50, and in 60 µs where it was 52 at the transcript's end. Filling its bands
+  takes the same, about 45 to 65 µs. A room set as a row is drawn takes about 10 µs, in 200,000 lines too.
+
 ## Step 5, as built
 
 2026-12-25.

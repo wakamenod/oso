@@ -36,6 +36,9 @@ pub fn tail(row: &Row, at: LineStart, width: usize) -> Rendered {
     let mut marker = Marker::default();
     let end = reply_lines(row, text, at, streams, width, |mark, pieces, table| {
         out.reply_line(mark, pieces, &mut marker);
+        if pieces.iter().any(|piece| piece.heading) {
+            out.headings.push(number);
+        }
         if table.is_some() {
             out.table_line(number, table != last);
         }

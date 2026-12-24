@@ -27,7 +27,7 @@ use oso_core::buffer::PictureGrid;
 use oso_core::display_map::{Block, MAX_BLOCK_HEIGHT};
 use oso_core::editor::Editor;
 
-use super::super::Native;
+use super::super::{Native, room};
 use super::grid::arranged;
 use crate::app::App;
 use crate::app::draw::{Room, block_key, grid_key, rooms_of};
@@ -102,8 +102,9 @@ fn kept_on(native: &Native, at: usize) -> Vec<Under<'_>> {
         .collect()
 }
 
-/// Sets the blocks of row `at`'s pictures below their labels, as they were fitted last, in
-/// place of the row's blocks: none while turned off.
+/// Sets the blocks of row `at`'s pictures below their labels, as they were fitted last, none while
+/// turned off, and a message's room (ADR 0354), in place of the row's blocks. A reply has no
+/// picture: its headings' room stays.
 pub(in super::super) fn set_row_blocks(editor: &mut Editor, native: &Native, at: usize) {
     let Some(range) = native.placed.range(RowChange::Changed(at), |_, _| 0) else {
         return;
@@ -121,17 +122,22 @@ pub(in super::super) fn set_row_blocks(editor: &mut Editor, native: &Native, at:
     };
     let line = |offset: usize| text.offset_to_point(offset.min(text.len())).row;
     let lines = line(range.start)..line(range.end);
-    let blocks: Vec<Block> = (kept.iter())
-        .filter_map(|under| {
-            let (key, height) = *fitted.blocks.get(*under.files.first()?)?;
-            Some(Block {
-                line: line(range.start + under.start),
-                height,
-                key,
-            })
+    let mut blocks = room::of_message(native, at, lines.start);
+    let pictures = (kept.iter()).filter_map(|under| {
+        let (key, height) = *fitted.blocks.get(*under.files.first()?)?;
+        Some(Block {
+            line: line(range.start + under.start),
+            height,
+            key,
         })
-        .collect();
-    editor.set_blocks(native.buffer, lines, &blocks);
+    });
+    blocks.extend(pictures);
+    let reply =
+        matches!(native.rows.rows().get(at), Some(row) if matches!(row.kind, Kind::Reply { .. }));
+    if !reply {
+        editor.set_blocks(native.buffer, lines, &blocks);
+    }
+    room::set_beside(editor, native, at);
 }
 
 /// The size a picture of `size` shows at from `column` in `room`, as shown, and the height in
@@ -293,7 +299,13 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{Room, fit};
+    use oso_core::editor::Editor;
+    use serde_json::json;
+
+    use super::super::super::draw;
+    use super::super::super::markdown::tests::native;
+    use super::{Room, fit, set_row_blocks};
+    use crate::sessions::driver::claude::wire::parse;
 
     const ROOM: Room = Room {
         width: 800.0,
@@ -372,5 +384,41 @@ mod tests {
         };
         assert_eq!(fit((1000, 1000), 4, wide), Some(((1620, 1620), 1620)));
         assert_eq!(fit((1000, 1001), 4, wide), Some(((1616, 1618), 1618)));
+    }
+
+    /// A message with a picture has its room (ADR 0354) between its words and the picture's label,
+    /// with the pictures on, off and on again.
+    #[test]
+    fn a_messages_room_and_its_pictures_block_are_on_two_lines() {
+        let mut editor = Editor::default();
+        let id = editor.add_native_session_buffer("*claude: s*");
+        editor.show(id);
+        let mut native = native(id);
+        let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==";
+        let image = json!({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": png}});
+        let line = json!({"type": "user", "isReplay": true, "uuid": "u1", "message": {"content": [
+            {"type": "text", "text": "Look"}, image]}});
+        let _ = native.rows.sent("Look");
+        let changes = native.rows.apply(parse(line.to_string().as_bytes()));
+        draw(&mut editor, &mut native, changes);
+        let text = editor.buffer(id).unwrap().text().to_string();
+        let at = *native.pictures.labels.keys().next().expect("a label");
+        let name = super::kept_on(&native, at)[0].files[0].to_owned();
+        native.pictures.thumbs.blocks.insert(name, (7, 90));
+        let heights = |editor: &Editor| -> Vec<u32> {
+            let display = editor.buffer(id).unwrap().display();
+            (0..text.lines().count())
+                .map(|line| display.block_height_below(line))
+                .collect()
+        };
+        assert_eq!(text.lines().count(), 2, "{text}");
+        assert!(text.starts_with("〉Look\n"), "{text}");
+        for (off, wanted) in [(false, [3, 90]), (true, [3, 0]), (false, [3, 90])] {
+            native.pictures.thumbs.off = off;
+            for row in 0..native.rows.rows().len() {
+                set_row_blocks(&mut editor, &native, row);
+            }
+            assert_eq!(heights(&editor), wanted);
+        }
     }
 }

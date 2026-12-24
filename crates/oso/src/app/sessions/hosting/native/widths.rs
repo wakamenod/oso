@@ -84,6 +84,11 @@ impl Widths {
         );
     }
 
+    /// The width row `at` was drawn for last, `width` for one no width changes.
+    pub(super) fn drawn_for(&self, at: usize, width: usize) -> usize {
+        self.rows.get(&at).map_or(width, |row| row.width)
+    }
+
     /// The width to draw `row`, of earlier turns, for, in a window of `width` once those before it
     /// took `cells`: none for a reply past the bound.
     pub(super) fn of_past(&mut self, row: &Row, cells: usize, width: usize) -> usize {
@@ -258,6 +263,13 @@ fn put_tables(
     faces.replace(0..after.text.len(), after.runs());
     let (mut put, mut runs) = (String::new(), Vec::new());
     let mut whole: Option<Range<usize>> = None;
+    let line_of = |offset: usize| text.offset_to_point(offset).row;
+    let display = buffer.display();
+    let has_room = |line: usize| {
+        let shown = display.offset_to_display_point(text.line_start(line)).row;
+        display.block_height_below(shown) > 0
+    };
+    let (mut headings, mut lines) = (Vec::new(), 0);
     let mut at = 0;
     for (before, after_lines) in before.iter().zip(&after.tables) {
         let start = at;
@@ -270,6 +282,14 @@ fn put_tables(
             continue;
         }
         let kept = whole.as_ref().map_or(range.start, |whole| whole.end)..range.start;
+        // A heading's room goes with its line's break, and is set again.
+        let (kept_from, kept_to) = (line_of(kept.start), line_of(kept.end));
+        headings.extend(
+            (kept_from..kept_to)
+                .filter(|line| has_room(*line))
+                .map(|line| line - kept_from + lines),
+        );
+        lines += kept_to - kept_from + after_lines.len();
         // The lines between two tables, as they are.
         for chunk in text.chunks_in_range(kept.clone()) {
             put.push_str(chunk);
@@ -287,7 +307,10 @@ fn put_tables(
         whole = Some(whole.map_or(range.start, |whole| whole.start)..range.end);
     }
     let range = whole?;
+    let from = line_of(range.start) - first;
+    headings.iter_mut().for_each(|line| *line += from);
     editor.replace_native_rows(native.buffer, range.clone(), &put, &runs);
+    super::room::set_below_headings(editor, native, row, &headings);
     Some((range, put.len()))
 }
 

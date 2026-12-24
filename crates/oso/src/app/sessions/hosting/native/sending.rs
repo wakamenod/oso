@@ -8,7 +8,7 @@
 use oso_core::buffer::Replacement;
 use oso_core::editor::Editor;
 
-use super::{Native, draw, put_tail};
+use super::{Native, draw, put_tail, room};
 use crate::app::App;
 use crate::app::sessions::empty_composer;
 use crate::sessions::native::render::{Rendered, sending_rows};
@@ -19,6 +19,13 @@ use crate::sessions::worker::SessionKey;
 /// them apart; `None` for none drawn.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Drawn(Option<(u64, bool)>);
+
+impl Drawn {
+    /// Whether some are drawn.
+    pub(super) fn any(self) -> bool {
+        self.0.is_some()
+    }
+}
 
 /// Draws `native`'s messages being sent if they or the row before changed. Nothing is
 /// shown before its process runs, as none was written to it. Whether it drew.
@@ -36,7 +43,9 @@ pub(super) fn sync(editor: &mut Editor, native: &mut Native) -> bool {
         false => Rendered::default(),
     };
     let runs = rendered.runs();
-    put_tail(editor, native, Part::Sending, rendered.text, runs)
+    let put = put_tail(editor, native, Part::Sending, rendered.text, runs);
+    room::set_sending(editor, native, &rendered.said);
+    put
 }
 
 /// Before rows are drawn: takes out what `native` drew of messages being sent that are others now,
@@ -47,6 +56,7 @@ pub(super) fn before_rows(editor: &mut Editor, native: &mut Native) {
     if others && editor.buffer(native.buffer).is_some() {
         native.sending = Drawn::default();
         put_tail(editor, native, Part::Sending, String::new(), Vec::new());
+        room::set_sending(editor, native, &[]);
     }
 }
 

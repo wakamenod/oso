@@ -6,6 +6,7 @@
 use serde_json::{Value, json};
 
 use super::cards::{CARDS_FAKE, ask};
+use super::pictures::{all_blocks, said_room};
 use super::request::{Keyboard, answer, asks, go, on_line, request, until};
 use super::{Flow, MESSAGE, in_composer, sent, text};
 
@@ -29,8 +30,9 @@ fn at_its_keys(state: &Value) {
     let host =
         row(&|window| window["docked"].is_null() && window["buffer"] == state["buffer"]["id"]);
     assert_eq!(bottom, (line - host) * height(last), "{state}");
-    let rooms = rows.iter().filter(|row| row["block"].is_u64()).count();
-    assert_eq!(rooms, 1, "{state}");
+    // The room below the person's words, then the request's (ADR 0354): a first message has none above.
+    let rooms = all_blocks(state);
+    assert_eq!((rooms.len(), rooms[0]), (2, said_room(state)), "{state}");
 }
 
 #[test]

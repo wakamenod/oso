@@ -202,6 +202,7 @@ impl App {
             tail: Tail::default(),
             sending: super::sending::Drawn::default(),
             widths: Widths::default(),
+            room: self.transcripts_scale(),
             stream: None,
             state: NativeState::Starting,
             card: None,

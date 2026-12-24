@@ -20,10 +20,13 @@ const BRINGS_BACK: &str = ": M-p in the composer brings it back";
 /// The messages of `rows` being sent; nothing while none is.
 pub fn sending_rows(rows: &Rows) -> Rendered {
     let mut out = Rendered::default();
+    let mut line = 0;
     for (at, sent) in rows.sending().enumerate() {
         if at > 0 || rows.gap_next() {
             out.put("\n", None);
+            line += 1;
         }
+        let start = out.text.len();
         let Sending {
             text, from, ended, ..
         } = sent;
@@ -48,6 +51,11 @@ pub fn sending_rows(rows: &Rows) -> Rendered {
             out.put(&format!("{NOT_CONFIRMED}{back}\n"), Some(Face::Dim));
         }
         join(&mut out.faces, from_here);
+        let first = line;
+        line += out.text[start..].matches('\n').count();
+        if from.is_none() && sent.wake.is_none() && !ended {
+            out.said.push(first..line);
+        }
     }
     out
 }
