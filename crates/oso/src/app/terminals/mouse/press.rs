@@ -24,7 +24,11 @@ impl App {
 
     /// The pixel of the text of the tiled window `window` under `at`, its row's `y` and `x` from
     /// the text's top left, if it is on the text.
-    fn place_in_text(&self, window: WindowId, at: Position) -> Option<(u32, u32)> {
+    pub(in crate::app) fn place_in_text(
+        &self,
+        window: WindowId,
+        at: Position,
+    ) -> Option<(u32, u32)> {
         let grid = self.view.as_ref()?.render_state.pixel_grid();
         let text = self.editor.frame().regions(window)?.text;
         let grid = text_grid(&self.editor, grid, (window, text));
