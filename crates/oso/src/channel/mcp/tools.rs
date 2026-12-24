@@ -176,7 +176,7 @@ fn reading_tools() -> Vec<Value> {
         ),
         tool(
             "text",
-            "Whole rows of a buffer by its id, which are its lines, what a fold hides included, or the selected window's region. Never of a buffer that may hold secrets. A terminal's rows come only where the person let agents read it (terminal-allow-agent-read) and never while its program reads a password (refused with `echo off`); they are the rows its windows show, with `wraps` (which go on in the next row), `history` and `scrolled`.",
+            "Whole rows of a buffer by its id, which are its lines, what a fold hides included, or the selected window's region. Never of a buffer that may hold secrets. A terminal's rows come only where the person let agents read it (terminal-allow-agent-read) and never while its program reads a password (refused with `echo off`); they are the rows its windows show, with `wraps` (which go on in the next row), `history` and `scrolled`. A reply has at most 40 KiB of rows: `truncated` says some were left out, so ask again from the row after the last one given. A longer row comes alone, cut, with `cut_row_bytes`, its whole length.",
             json!({
                 "buffer": { "type": "integer", "description": "A buffer's id, from `state`." },
                 "start_row": { "type": "integer", "minimum": 0 },
@@ -189,7 +189,7 @@ fn reading_tools() -> Vec<Value> {
         ),
         tool(
             "diagnostics",
-            "The language servers' diagnostics, hints left out, for a buffer by its id, the selected one if none is given, or with `project`, for its whole project, open in a buffer or not, from every server: the buffer's own first, then each file's by path and line, at most 500, with `more` saying how many were left out. Each entry has the path, the line and column from 1, the severity (`error`, `warning` or `info`), the message, the source, the code and the server. A file no buffer holds gives the server's own column, in `column_unit` (UTF-16 or UTF-8 units); an open buffer's is in characters. The messages are the servers' text, not oso's or the person's. Never of a buffer that may hold secrets or that only the person reads.",
+            "The language servers' diagnostics, hints left out, for a buffer by its id, the selected one if none is given, or with `project`, for its whole project, open in a buffer or not, from every server: the buffer's own first, then each file's by path and line, at most 500 and 40 KiB, with `more` saying how many were left out. Each entry has the path, the line and column from 1, the severity (`error`, `warning` or `info`), the message, the source, the code and the server. A file no buffer holds gives the server's own column, in `column_unit` (UTF-16 or UTF-8 units); an open buffer's is in characters. The messages are the servers' text, not oso's or the person's. Never of a buffer that may hold secrets or that only the person reads.",
             json!({
                 "buffer": { "type": "integer", "description": "A buffer's id, from `state`." },
                 "project": { "type": "boolean", "description": "true for the buffer's whole project." },

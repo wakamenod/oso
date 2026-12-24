@@ -14,14 +14,16 @@ use std::thread;
 use oso_core::buffer::{Buffer, BufferId};
 use oso_core::editor::Editor;
 use oso_core::rope::Rope;
+use oso_core::sum_tree::Bias;
 use serde_json::json;
 
 use super::protocol::TextOf;
 use super::server::Reply;
 use super::state::slice;
 
-/// The most text of rows one `text` gives, in bytes.
-pub const MAX_ROWS_TEXT: usize = 512 * 1024;
+/// The most text of rows one `text` gives, in bytes: an agent program may cut a longer answer,
+/// or put it in a file.
+pub const MAX_ROWS_TEXT: usize = 40 * 1024;
 
 /// The most text of a region one `text` gives, in bytes.
 pub const MAX_REGION: usize = 64 * 1024;
@@ -302,13 +304,22 @@ impl TextJob {
                 let start = range.start;
                 // Cut short where the next row would take the text past its limit.
                 let (out, truncated) = row_texts(&self.text, range, MAX_ROWS_TEXT);
-                Ok(json!({
+                let mut reply = json!({
                     "buffer": self.buffer,
                     "start_row": start,
                     "row_count": self.text.line_count(),
                     "rows": out,
                     "truncated": truncated,
-                }))
+                });
+                // A first row past the limit would give nothing, however often it is asked for:
+                // its start is given, with the length of all of it.
+                if truncated && out.is_empty() {
+                    let row = self.text.line_start(start)..self.text.line_end(start);
+                    let end = (self.text).clip_offset(row.start + MAX_ROWS_TEXT, Bias::Left);
+                    reply["rows"] = json!([slice(&self.text, row.start..end)]);
+                    reply["cut_row_bytes"] = json!(row.len());
+                }
+                Ok(reply)
             }
         }
     }
@@ -316,7 +327,9 @@ impl TextJob {
 
 #[cfg(test)]
 mod tests {
-    use super::{ECHO_OFF, MAX_REGION, PERSONS, TERMINAL, row_range, row_texts, start};
+    use super::{
+        ECHO_OFF, MAX_REGION, MAX_ROWS_TEXT, PERSONS, TERMINAL, row_range, row_texts, start,
+    };
     use super::{ScreenAsk, TerminalScreen};
     use crate::channel::protocol::TextOf;
     use oso_core::buffer::{Buffer, BufferId, Mode};
@@ -348,6 +361,35 @@ mod tests {
             row_texts(text, all, 8),
             (vec!["one".into(), "two".into()], true)
         );
+    }
+
+    /// A row longer than one reply comes alone, cut at a character and with its whole length, so
+    /// that the agent can go on after it.
+    #[test]
+    fn a_row_past_the_limit_is_cut_and_says_its_length() {
+        let long = format!("a{}", "é".repeat(MAX_ROWS_TEXT));
+        let editor = editor(&format!("one\n{long}\ntwo"));
+        let read = |start_row| {
+            let rows = TextOf::Rows {
+                buffer: id(&editor),
+                start_row,
+                rows: 9,
+            };
+            let job = start(&editor, &|_, _| None, rows).unwrap();
+            job.run().unwrap()
+        };
+        let before = read(0);
+        assert_eq!(before["rows"], serde_json::json!(["one"]));
+        assert_eq!(before["truncated"], true);
+        assert!(before.get("cut_row_bytes").is_none());
+        let cut = read(1);
+        assert_eq!(cut["rows"].as_array().unwrap().len(), 1);
+        let row = cut["rows"][0].as_str().unwrap();
+        assert_eq!(row.len(), MAX_ROWS_TEXT - 1, "at a character");
+        assert!(long.starts_with(row));
+        assert_eq!(cut["cut_row_bytes"], long.len());
+        assert_eq!(cut["truncated"], true);
+        assert_eq!(read(2)["rows"], serde_json::json!(["two"]));
     }
 
     /// An agent reads a Flutter run's log until it is withheld, and no other internal buffer (ADR

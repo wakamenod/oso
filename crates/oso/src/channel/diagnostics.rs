@@ -11,7 +11,7 @@
 //! - A buffer's own come first, by place, then each other file's by its path from the root and
 //!   by line, open in a buffer or not, from every server, as `M-g d` lists them; hints are left
 //!   out, as the counts leave them out. At most [`MAX_ENTRIES`], and at most [`ANSWER_BYTES`] of
-//!   their text, so that the answer fits a reply line, with `more` saying how many were left out.
+//!   them as written out, but always the first, with `more` saying how many were left out.
 //! - An entry gives the path, the line and the column from 1, the severity, the message, the
 //!   source and the code, and the server that reported it. An open buffer's column is in
 //!   characters; a file no buffer holds gives the server's own, with `column_unit` saying how it
@@ -53,9 +53,9 @@ pub const MAX_ENTRIES: usize = 500;
 /// The most bytes of a server's message an entry or a send gives (ADR 0138).
 pub const MESSAGE_BYTES: usize = 2 << 10;
 
-/// The most bytes of entries' text one answer holds, counted as it is written out: well within
-/// a reply line's 1 MiB, its JSON's quotes and escapes included.
-pub const ANSWER_BYTES: usize = 512 << 10;
+/// The most bytes of entries one answer holds, counted as their JSON is written out, keys,
+/// quotes and escapes included: an agent program may cut a longer answer, or put it in a file.
+pub const ANSWER_BYTES: usize = 40 << 10;
 
 /// The longest path from the root a file's diagnostics are given for, as long as a walk's
 /// longest path: a server may name any path.
@@ -276,7 +276,7 @@ impl DiagnosticsJob {
     }
 }
 
-/// The entries made, the bytes of their text, and how many there are in all.
+/// The entries made, their bytes as written out, and how many there are in all.
 #[derive(Default)]
 struct Answer {
     entries: Vec<Value>,
@@ -286,13 +286,18 @@ struct Answer {
 }
 
 impl Answer {
-    /// Whether one more entry of `bytes` fits; past a bound, the answer is full.
-    fn room(&mut self, bytes: usize) -> bool {
-        if self.full || self.entries.len() == MAX_ENTRIES || self.bytes + bytes > ANSWER_BYTES {
+    /// Takes one more entry if it fits, and says whether it did; past a bound, the answer is
+    /// full. The first always fits, so that an answer never only counts: its texts are bounded.
+    fn take(&mut self, entry: Value) -> bool {
+        // The comma after it is one byte.
+        let bytes = entry.to_string().len() + 1;
+        let over = !self.entries.is_empty() && self.bytes + bytes > ANSWER_BYTES;
+        if self.full || self.entries.len() == MAX_ENTRIES || over {
             self.full = true;
             return false;
         }
         self.bytes += bytes;
+        self.entries.push(entry);
         true
     }
 
@@ -313,15 +318,12 @@ impl Answer {
                 server_text(diagnostic.source(), false),
                 server_text(diagnostic.code(), false),
             );
-            if !self.room(open.shown.len() + message.len() + source.len() + code.len()) {
-                return;
-            }
             let start = diagnostic.range().start;
             let point = open.text.offset_to_point(start);
             // O(log n): a slice shares the rope's chunks, however long the line.
             let line_start = open.text.line_start(point.row);
             let column = open.text.slice(line_start..start).char_count();
-            self.entries.push(json!({
+            let taken = self.take(json!({
                 "path": path,
                 "line": point.row + 1,
                 "column": column + 1,
@@ -331,6 +333,9 @@ impl Answer {
                 "code": code,
                 "server": open.set.server(),
             }));
+            if !taken {
+                return;
+            }
         }
     }
 
@@ -361,10 +366,7 @@ impl Answer {
                 server_text(&reported.source, false),
                 server_text(&reported.code, false),
             );
-            if !self.room(shown.len() + message.len() + source.len() + code.len()) {
-                return;
-            }
-            self.entries.push(json!({
+            let taken = self.take(json!({
                 "path": path,
                 "line": reported.start.line as usize + 1,
                 "column": reported.start.character as usize + 1,
@@ -375,6 +377,9 @@ impl Answer {
                 "code": code,
                 "server": &*file.server,
             }));
+            if !taken {
+                return;
+            }
         }
     }
 }
