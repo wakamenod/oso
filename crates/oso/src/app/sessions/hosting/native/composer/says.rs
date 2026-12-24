@@ -4,7 +4,7 @@
 //!
 //! Must not depend on: how a frame is drawn: the drawing decides where and whether it shows.
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{Buffer, BufferId};
 
 use super::super::Native;
 use super::super::NativeSessions;
@@ -12,13 +12,13 @@ use super::super::note::NativeState;
 use super::Placeholder;
 use crate::app::App;
 use crate::sessions::native::queue::{Run, Turn};
-use crate::sessions::native::sends::{Outcome, Part, SendKeys, outcome, words};
+use crate::sessions::native::sends::{Holds, Outcome, Part, SendKeys, outcome, words};
 
 /// What a composer says, kept from frame to frame while its outcome stays.
 #[derive(Debug)]
 pub(in crate::app) struct Says {
     pub(in crate::app) outcome: Outcome,
-    secret: bool,
+    holds: Holds,
     /// What the send key does, in parts, the first first to keep.
     pub(in crate::app) parts: Vec<Part>,
 }
@@ -56,7 +56,7 @@ impl NativeSessions {
 
 impl App {
     /// Works out what each native session's composer says, before a frame: again where its
-    /// outcome, or whether it is secret, changed, or the keys were named again.
+    /// outcome, or what it holds, changed, or the keys were named again.
     pub(in crate::app) fn note_says(&mut self) {
         let Some(placeholder) = self.hosting.natives.placeholder.as_ref() else {
             return;
@@ -66,7 +66,7 @@ impl App {
             let Some(composer) = native.composing.buffer else {
                 continue;
             };
-            let secret = (self.editor.buffer(composer)).is_some_and(|buffer| buffer.is_secret());
+            let holds = self.editor.buffer(composer).map_or(Holds::Nothing, holds);
             // Whether a restart is under way changes no send's outcome: it holds only the queue.
             let turn = Turn {
                 busy: native.composing.busy,
@@ -74,24 +74,35 @@ impl App {
                 leaving: false,
             };
             let outcome = outcome(&native.composing.queue, turn);
-            refresh(&mut native.composing.says, (outcome, secret), placeholder);
+            refresh(&mut native.composing.says, (outcome, holds), placeholder);
         }
     }
 }
 
-/// Makes `kept` say `outcome` for a composer that is `secret` or not, with `placeholder`'s keys:
+/// What the composer `buffer` holds. Its text is read to its first character that is no white space.
+fn holds(buffer: &Buffer) -> Holds {
+    if buffer.is_secret() {
+        Holds::Secret
+    } else if buffer.text().chunks().all(|chunk| chunk.trim().is_empty()) {
+        Holds::Nothing
+    } else {
+        Holds::Text
+    }
+}
+
+/// Makes `kept` say `outcome` for a composer that `holds` what it does, with `placeholder`'s keys:
 /// again only where it said another.
-fn refresh(kept: &mut Option<Says>, (outcome, secret): (Outcome, bool), placeholder: &Placeholder) {
+fn refresh(kept: &mut Option<Says>, (outcome, holds): (Outcome, Holds), placeholder: &Placeholder) {
     if kept
         .as_ref()
-        .is_some_and(|says| (says.outcome, says.secret) == (outcome, secret))
+        .is_some_and(|says| (says.outcome, says.holds) == (outcome, holds))
     {
         return;
     }
-    let parts = words(outcome, secret, &placeholder.keys);
+    let parts = words(outcome, holds, &placeholder.keys);
     *kept = Some(Says {
         outcome,
-        secret,
+        holds,
         parts,
     });
 }
@@ -121,12 +132,12 @@ impl NativeSessions {
             prefix: Some("C-u".to_owned()),
             cancel: Some("C-c C-k".to_owned()),
         };
-        let parts = words(outcome, false, &keys);
+        let parts = words(outcome, Holds::Text, &keys);
         let mut native = super::super::markdown::tests::native(host);
         native.composing.buffer = Some(composer);
         native.composing.says = Some(Says {
             outcome,
-            secret: false,
+            holds: Holds::Text,
             parts,
         });
         native.status.footer = footer;
@@ -139,7 +150,9 @@ impl NativeSessions {
 mod tests {
     use super::super::super::markdown::tests::native;
     use super::super::super::note::NativeState;
-    use super::{Outcome, Placeholder, Run, Says, SendKeys, Turn, outcome, refresh, run_of};
+    use super::{
+        Holds, Outcome, Placeholder, Run, Says, SendKeys, Turn, holds, outcome, refresh, run_of,
+    };
     use crate::sessions::native::queue::{Queue, Sent};
     use crate::sessions::native::sends::text_of;
     use oso_core::buffer::Buffer;
@@ -196,7 +209,7 @@ mod tests {
         assert_eq!(queue.idle(runs), None);
     }
 
-    /// What a composer says is made again as the outcome or its secrecy changes, and only then.
+    /// What a composer says is made again as the outcome or what it holds changes, and only then.
     #[test]
     fn what_a_composer_says_is_made_again_only_as_it_changes() {
         let placeholder = Placeholder {
@@ -210,17 +223,51 @@ mod tests {
             queue: crate::sessions::native::render::QueueKeys::default(),
         };
         let mut kept = None;
-        refresh(&mut kept, (Outcome::Sends, false), &placeholder);
+        refresh(&mut kept, (Outcome::Sends, Holds::Text), &placeholder);
         let said = |kept: &Option<Says>| text_of(&kept.as_ref().unwrap().parts[0]);
         assert_eq!(said(&kept), "C-c C-c sends");
         // The same: kept as it was, its strings not made again.
         let before = kept.as_ref().unwrap().parts.as_ptr();
-        refresh(&mut kept, (Outcome::Sends, false), &placeholder);
+        refresh(&mut kept, (Outcome::Sends, Holds::Text), &placeholder);
         assert_eq!(kept.as_ref().unwrap().parts.as_ptr(), before);
         // A turn starts; the composer turns secret.
-        refresh(&mut kept, (Outcome::QueuesForTurn(0), false), &placeholder);
+        refresh(
+            &mut kept,
+            (Outcome::QueuesForTurn(0), Holds::Text),
+            &placeholder,
+        );
         assert_eq!(said(&kept), "C-c C-c queues for the turn's end");
-        refresh(&mut kept, (Outcome::QueuesForTurn(0), true), &placeholder);
+        refresh(
+            &mut kept,
+            (Outcome::QueuesForTurn(0), Holds::Secret),
+            &placeholder,
+        );
         assert_eq!(said(&kept), "C-c C-c sends nothing: secret");
+        // Its text is taken out while the turn runs.
+        refresh(
+            &mut kept,
+            (Outcome::QueuesForTurn(0), Holds::Nothing),
+            &placeholder,
+        );
+        assert!(kept.as_ref().unwrap().parts.is_empty());
+    }
+
+    /// White space alone is no message, as the queue has it.
+    #[test]
+    fn a_composer_of_white_space_holds_nothing() {
+        let turn = Turn {
+            busy: true,
+            run: Run::Running,
+            leaving: false,
+        };
+        for (text, held) in [
+            ("", Holds::Nothing),
+            (" \n\t\u{3000}", Holds::Nothing),
+            ("\n x", Holds::Text),
+        ] {
+            assert_eq!(holds(&Buffer::from_text("c", text)), held, "{text:?}");
+            let queued = Queue::default().send(text.to_owned(), turn) == Sent::Queued(1);
+            assert_eq!(queued, held == Holds::Text, "{text:?}");
+        }
     }
 }

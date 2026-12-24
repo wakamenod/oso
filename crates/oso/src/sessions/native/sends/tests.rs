@@ -4,7 +4,7 @@
 //! Must not depend on: the UI, threads or the stream.
 
 use super::super::queue::{MAX_QUEUED, Queue, Refusal, Run, Sent, Turn};
-use super::{MarkKind, Outcome, Piece, SendKeys, outcome, text_of, words};
+use super::{Holds, MarkKind, Outcome, Piece, SendKeys, outcome, text_of, words};
 
 fn turn(busy: bool, run: Run) -> Turn {
     Turn {
@@ -36,8 +36,8 @@ fn keys() -> SendKeys {
 }
 
 /// Each part's text.
-fn said(outcome: Outcome, secret: bool, keys: &SendKeys) -> Vec<String> {
-    words(outcome, secret, keys)
+fn said(outcome: Outcome, holds: Holds, keys: &SendKeys) -> Vec<String> {
+    words(outcome, holds, keys)
         .iter()
         .map(|part| text_of(part))
         .collect()
@@ -107,12 +107,12 @@ fn the_words_say_each_outcome_with_its_keys() {
             Outcome::QueuesForTurn(0),
             &[
                 "C-c C-c queues for the turn's end",
-                "C-u C-c C-c interrupts",
+                "C-u C-c C-c stops and sends",
             ],
         ),
         (
             Outcome::QueuesForTurn(2),
-            &["C-c C-c queues behind 2", "C-u C-c C-c interrupts"],
+            &["C-c C-c queues behind 2", "C-u C-c C-c stops and sends"],
         ),
         (
             Outcome::QueuesUntilStarts,
@@ -129,10 +129,10 @@ fn the_words_say_each_outcome_with_its_keys() {
         (Outcome::Full, &["queue full"]),
     ];
     for (outcome, says) in cases {
-        assert_eq!(said(outcome, false, &keys), says, "{outcome:?}");
+        assert_eq!(said(outcome, Holds::Text, &keys), says, "{outcome:?}");
     }
     // The keys in the key face, the words in the prompt's, the warnings apart.
-    let first = &words(Outcome::Sends, false, &keys)[0];
+    let first = &words(Outcome::Sends, Holds::Text, &keys)[0];
     assert_eq!(
         *first,
         [
@@ -141,7 +141,7 @@ fn the_words_say_each_outcome_with_its_keys() {
         ]
     );
     assert_eq!(
-        words(Outcome::Full, false, &keys),
+        words(Outcome::Full, Holds::Text, &keys),
         [[Piece::Warning("queue full")]]
     );
 }
@@ -151,7 +151,7 @@ fn the_words_say_each_outcome_with_its_keys() {
 #[test]
 fn a_secret_composer_says_it_sends_nothing() {
     for outcome in [Outcome::Sends, Outcome::QueuesForTurn(1), Outcome::Full] {
-        let parts = words(outcome, true, &keys());
+        let parts = words(outcome, Holds::Secret, &keys());
         assert_eq!(parts.len(), 1);
         assert_eq!(text_of(&parts[0]), "C-c C-c sends nothing: secret");
         assert_eq!(parts[0].last(), Some(&Piece::Warning("secret")));
@@ -168,11 +168,14 @@ fn the_keys_are_named_as_bound_and_an_unbound_ones_part_is_left_out() {
         cancel: None,
     };
     assert_eq!(
-        said(Outcome::QueuesForTurn(0), false, &rebound),
-        ["C-RET queues for the turn's end", "C-x u C-RET interrupts"]
+        said(Outcome::QueuesForTurn(0), Holds::Text, &rebound),
+        [
+            "C-RET queues for the turn's end",
+            "C-x u C-RET stops and sends"
+        ]
     );
     assert_eq!(
-        said(Outcome::PutsBack, false, &rebound),
+        said(Outcome::PutsBack, Holds::Text, &rebound),
         ["C-RET puts it back"]
     );
     let no_prefix = SendKeys {
@@ -180,14 +183,38 @@ fn the_keys_are_named_as_bound_and_an_unbound_ones_part_is_left_out() {
         ..keys()
     };
     assert_eq!(
-        said(Outcome::QueuesForTurn(0), false, &no_prefix),
+        said(Outcome::QueuesForTurn(0), Holds::Text, &no_prefix),
         ["C-c C-c queues for the turn's end"]
     );
     let unbound = SendKeys {
         send: None,
         ..keys()
     };
-    assert!(said(Outcome::Sends, false, &unbound).is_empty());
-    assert!(said(Outcome::Sends, true, &unbound).is_empty());
-    assert_eq!(said(Outcome::Full, false, &unbound), ["queue full"]);
+    assert!(said(Outcome::Sends, Holds::Text, &unbound).is_empty());
+    assert!(said(Outcome::Sends, Holds::Secret, &unbound).is_empty());
+    assert_eq!(said(Outcome::Full, Holds::Text, &unbound), ["queue full"]);
+}
+
+/// With nothing written, a turn that runs leaves no word: a send would queue nothing. The other
+/// outcomes say what they do with a text.
+#[test]
+fn an_empty_composer_says_nothing_while_a_turn_runs() {
+    let keys = keys();
+    for behind in [0, 2] {
+        let outcome = Outcome::QueuesForTurn(behind);
+        assert!(said(outcome, Holds::Nothing, &keys).is_empty());
+    }
+    for outcome in [
+        Outcome::Sends,
+        Outcome::QueuesUntilStarts,
+        Outcome::QueuesUntilRuns,
+        Outcome::PutsBack,
+        Outcome::Full,
+    ] {
+        assert_eq!(
+            said(outcome, Holds::Nothing, &keys),
+            said(outcome, Holds::Text, &keys),
+            "{outcome:?}"
+        );
+    }
 }

@@ -10,8 +10,20 @@
 //!   session is written to, a full queue takes nothing, and else the text is queued.
 //! - The mark says what the key does with the text whatever it is, so a secret composer has the
 //!   mark it would have, and only its words say that it sends nothing.
+//! - With nothing written while a turn runs, no word is said: a send then queues nothing, the row
+//!   above the composer names the key that stops the turn, and a paused queue's heading the send.
 
 use super::queue::{MAX_QUEUED, Queue, Run, Turn};
+
+/// What a composer holds, as far as its words need it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Holds {
+    /// No message: nothing, or white space alone, which [`Queue::send`] refuses.
+    Nothing,
+    Text,
+    /// Text that a secret was yanked into, which is not sent.
+    Secret,
+}
 
 /// What `C-c C-c` does with the composer's text now, as [`Queue::send`] will decide it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,24 +130,27 @@ impl Piece {
 pub type Part = Vec<Piece>;
 
 /// What the row under a composer's text says `C-c C-c` does (ADR 0305; ADR 0308, as amended), with
-/// `keys`, for `outcome` and a composer that is `secret` or not. Nothing when the send key is
-/// unbound and the queue is not full.
-pub fn words(outcome: Outcome, secret: bool, keys: &SendKeys) -> Vec<Part> {
-    if outcome == Outcome::Full && !secret {
+/// `keys`, for `outcome` and what the composer `holds`. Nothing when the send key is unbound and the
+/// queue is not full, or when nothing is written while a turn runs.
+pub fn words(outcome: Outcome, holds: Holds, keys: &SendKeys) -> Vec<Part> {
+    if outcome == Outcome::Full && holds != Holds::Secret {
         return vec![vec![Piece::Warning("queue full")]];
     }
     let Some(send) = keys.send.as_deref() else {
         return Vec::new();
     };
     let says = |words: &str| vec![Piece::Key(send.to_owned()), Piece::Words(words.to_owned())];
-    if secret {
+    if holds == Holds::Secret {
         let mut part = says(" sends nothing: ");
         part.push(Piece::Warning("secret"));
         return vec![part];
     }
-    let interrupts = keys.prefix.as_deref().map(|prefix| {
+    if holds == Holds::Nothing && matches!(outcome, Outcome::QueuesForTurn(_)) {
+        return Vec::new();
+    }
+    let stops = keys.prefix.as_deref().map(|prefix| {
         let key = format!("{prefix} {send}");
-        vec![Piece::Key(key), Piece::Words(" interrupts".to_owned())]
+        vec![Piece::Key(key), Piece::Words(" stops and sends".to_owned())]
     });
     let mut parts = match outcome {
         Outcome::Sends => vec![says(" sends")],
@@ -158,8 +173,8 @@ pub fn words(outcome: Outcome, secret: bool, keys: &SendKeys) -> Vec<Part> {
         // Said above.
         Outcome::Full => Vec::new(),
     };
-    if let (Outcome::QueuesForTurn(_), Some(interrupts)) = (outcome, interrupts) {
-        parts.push(interrupts);
+    if let (Outcome::QueuesForTurn(_), Some(stops)) = (outcome, stops) {
+        parts.push(stops);
     }
     parts
 }

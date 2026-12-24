@@ -4,7 +4,8 @@
   Q1 and Q3; Q2 (a), Q4 (a). The words' place, the edge's colour and the placeholder are amended by
   ADR 0308's "One row under its text, as amended" (2026-12-19): the words are in a row inside the
   float, the edge says who has the keys, and the placeholder names none. "Alternatives considered":
-  `RET` sends with a setting, by ADR 0340.
+  `RET` sends with a setting, by ADR 0340. The words while a turn runs by "What stops a turn, as
+  amended" (2026-12-24), below.
 - Date: 2026-12-13
 
 ## Context
@@ -93,6 +94,23 @@ edge:
 As ADR 0304: drawn, in a docked window that is left out of `screen` and `state`, and painted
 over in the agent's picture. The dev socket's `composer.edges.bottom` (ADR 0304, 0308) gives the words, for e2e
 flows.
+
+### What stops a turn, as amended
+
+Amended on 2026-12-24, the author's choice, through the orchestrator. While a turn ran, an empty
+composer said `C-c C-c queues for the turn's end · C-u C-c C-c interrupts`, but both keys answered
+`The message is empty`, and nothing stopped. The row above the composer says `C-c C-k stops`
+(ADR 0304, as amended by ADR 0327), so the same act had two verbs.
+
+What holds now, while a turn runs:
+
+- **With text,** `C-u C-c C-c` `stops and sends`, in place of `interrupts`, in each row of the table:
+  `C-c C-c queues for the turn's end · C-u C-c C-c stops and sends`.
+- **With no text,** or with white space alone, which the queue refuses too, the row says nothing of the
+  send key. The row above the composer names the key that stops the turn. Where the queue is paused,
+  its heading says that an empty `C-c C-c` sends the next.
+- **`queue full` and `secret`** are said as before, with text or none.
+- **Narrow,** the parts drop as before. The second is 5 cells longer, so it goes 5 columns sooner.
 
 ## Questions
 

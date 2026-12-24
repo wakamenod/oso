@@ -1852,8 +1852,10 @@ nothing else does. Sessions an agent started, and orchestrators, are not connect
 git remote's address holds a password or a user name (but `git@`).
 
 You write the next messages in the composer under the conversation, which agents cannot read; a thin line is above and below it.
-The row under it says the permission mode, with the key that changes it, and the model. It changes
-once `claude` says that it did. In a window too short for the row, the header says both.
+The row under it says the permission mode, with the key that changes it, and the model. The mode changes
+once `claude` says that it did. At its right the row says what the send key does: `C-c C-c sends`; and
+while a turn runs, once you have written something,
+`C-c C-c queues for the turn's end · C-u C-c C-c stops and sends`. In a window too short for the row, the header says both.
 The row above the composer says what the session does: `⠹ 1m 32s · Bash · C-c C-k stops` while a
 turn runs, with the tool that runs, and `done 42 s · $0.23` once it ended, how long it took and what
 it alone cost, until your next message; the cost is left out where oso does not know what the
