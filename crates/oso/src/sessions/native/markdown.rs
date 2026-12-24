@@ -12,7 +12,8 @@
 //!   walks the same lines. What Markdown's hidden marks are around keeps
 //!   the face `shown` gives it. A fence's code takes its language's highlights, or code's face
 //!   when its language gave it none; what is drawn as written takes the parse's, a `_` emphasis
-//!   or the code of a table that stays so among it. A line's break has no run. O(runs + lines).
+//!   or the code of a table that stays so among it. The break of a line of a fence's code is in
+//!   code's face, for the band behind it (ADR 0351), and any other has none. O(runs + lines).
 //! - What `RET` opens keeps the mark `render` gives it, found by `marks` as there (ADR 0207),
 //!   over the parse's runs.
 //! - Past [`MAX_RUNS`] runs the reply stays as drawn, which bounds what the UI thread puts in.
@@ -20,7 +21,7 @@
 use oso_core::syntax::{Highlight, Highlights};
 
 use super::marks::Marker;
-use super::render::{Face, reply_lines};
+use super::render::{Face, break_face, reply_lines};
 use super::rows::{Kind, Row};
 use super::shown::{LineStart, Piece, Style};
 
@@ -115,7 +116,7 @@ fn lay(
         line.push_str(mark);
         pieces.iter().for_each(|piece| line.push_str(piece.text));
         overlay(&mut runs, first, marker.line(&line, mark.len(), pieces));
-        runs.push((1, None));
+        runs.push((1, break_face(pieces).map(Face::highlight)));
     });
     if let Some(code) = code {
         code.end(&mut runs);
@@ -192,6 +193,10 @@ fn put(
 ) {
     let own = piece.style.map(|style| Face::Reply(style).highlight());
     let len = piece.text.len();
+    if len == 0 {
+        // An empty line of code.
+        return;
+    }
     let (Some(from), Some(highlights)) = (piece.from, highlights) else {
         return runs.push((len, own));
     };

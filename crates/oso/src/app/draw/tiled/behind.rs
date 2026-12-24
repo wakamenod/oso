@@ -80,6 +80,8 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         (Face::OrgBlock, &cells.code_blocks[..]),
         // The band of the person's message (ADR 0327), under the current line's too.
         (Face::SessionPrompt, &cells.transcript.said[..]),
+        // The band of a reply's fenced code (ADR 0351), as Org's.
+        (Face::OrgBlock, &cells.transcript.code[..]),
         (Face::CurrentLine, &cells.band[..]),
         // A native session's rows': the messages' bars (ADR 0327), then a change's bands, as a
         // review's (ADR 0165).
@@ -124,4 +126,36 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 59;
+const FILLS: usize = 60;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The band of a reply's code is under the current line's, a search's matches and the region
+    /// (ADR 0351).
+    #[test]
+    fn a_replys_code_is_under_what_the_person_points_at() {
+        let mut cells = WindowCells::default();
+        let marked = CellRect {
+            row: 3,
+            column: 2,
+            rows: 1,
+            columns: 5,
+        };
+        cells.transcript.code.push(marked);
+        let fills = fills_of(&cells);
+        let code = fills.iter().position(|(_, cells)| *cells == [marked]);
+        let code = code.expect("filled");
+        assert_eq!(fills[code].0, Face::OrgBlock);
+        for face in [
+            Face::CurrentLine,
+            Face::SearchCurrent,
+            Face::SearchMatch,
+            Face::Region,
+        ] {
+            let first = fills.iter().position(|(fill, _)| *fill == face);
+            assert!(first.is_some_and(|first| code < first), "{face:?}");
+        }
+    }
+}

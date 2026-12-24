@@ -88,7 +88,8 @@ pub struct Piece<'a> {
     /// are the same whatever a parse says.
     pub from: Option<usize>,
     pub style: Option<Style>,
-    /// A fence's code, which takes its language's highlights: the byte its fence starts at.
+    /// A fence's code, which takes its language's highlights: the byte its fence starts at. The
+    /// one piece that may be empty is an empty line's of it.
     pub code: Option<usize>,
     /// A name, as `__init__`, which a parse reads as emphasis and is drawn as written.
     pub name: bool,
@@ -385,7 +386,14 @@ impl<'a> Line<'a> {
         if could_be_mark(line) || line.trim_start().starts_with('>') {
             self.put(BAR, None, Some(Style::Mark), None);
         }
-        self.put(line, Some(from), Some(Style::Code), Some(fence.start));
+        // An empty line's too, though it holds nothing, so that it is known as code.
+        self.pieces.push(Piece {
+            text: line,
+            from: Some(from),
+            style: Some(Style::Code),
+            code: Some(fence.start),
+            name: false,
+        });
         Draws {
             gap: false,
             line: true,

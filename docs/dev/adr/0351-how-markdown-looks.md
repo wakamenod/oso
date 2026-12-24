@@ -1,7 +1,8 @@
 # 0351. How Markdown looks
 
 - Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers to Q1 to Q9
-  below; "Emphasis that cannot slant, as amended" (2026-12-24). Amended by 0354 (headings' sizes in a reply)
+  below; "Emphasis that cannot slant, as amended" (2026-12-24); "The band in replies and descriptions, as
+  amended" (2026-12-24). Amended by 0354 (headings' sizes in a reply)
 - Date: 2026-12-24
 
 ## Context
@@ -179,3 +180,40 @@ Built on 2026-12-24.
   the table's own colour, and only its marks tell it.
 - **Org's headings** keep the colours and weights of ADR 0228 and ADR 0246: "Headings" above holds for
   Markdown, and for Org only in level 2's size.
+
+## The band in replies and descriptions, as amended
+
+Amended on 2026-12-24, by the author, before step 4. "Fenced code" above holds for files. In a
+session's replies and in a server's description:
+
+- **A description's band is the editor's own background, `BgMain`,** not Org's band. A float has a
+  background of its own, and in `light` Org's band is 0.013 in OKLab from it, where a band is to be at
+  least 0.02 lighter or darker. `BgMain` is 0.033 to 0.055 from a float's in the three themes. A
+  reply's band stays Org's, `BgOrgBlock`.
+- **A block that is not closed has the band too, line by line.** A reply grows only at its end, so no
+  text below an open fence can flash, and what an open fence holds is drawn as code already. Files
+  stay as they are.
+- **The band goes from the code's first column** to where the text ends: a reply's to the width its
+  rows wrap at, as the band of the person's message does
+  ([ADR 0327](0327-how-a-conversation-reads.md)), and a description's to the edge of
+  the float's content. The empty lines of the code have it, and the empty rows around the block do not.
+- **None** behind inline code, indented code, a table, or a fence that is drawn as written: in a
+  quote, after a bullet, or with a long info string.
+
+## Step 4, as built
+
+Built on 2026-12-25.
+
+- **A reply's code is known by its line breaks.** `render` and `markdown::lay` give the break of a line
+  of a fence's code the class code has, `SessionCode`; no other break has a class, whatever Claude
+  writes. An empty line of the code has it too, for which the walk of a reply's lines gives a piece
+  with no text. A break draws nothing, and a copy and a search do not read it.
+- **`TranscriptFills` fills the band** in `OrgBlock`, under the current line's, a search's matches and
+  the region. With `global-font-lock-mode` off there is none, as there are no bars.
+- **A description keeps where its code is** beside its text, as its last line has no break. Its band is
+  a fill of `Face::Text`, whose background is `BgMain`, and code keeps its colours on it.
+- **`TranscriptFills` reads `Screen::in_view`,** so that a window whose rows are shorter than a cell has
+  all that is behind its last rows too.
+- **Cost,** in a release build, for a window of 102 rows, a frame: 46 µs where it was 30 with prose, 71
+  where it was 36 with code, and 75 where it was 53 with tools' rows. With a block of 6 pixels below
+  each line of code, 57 µs for 177 rows, where it was 16 for the 102 it then read.

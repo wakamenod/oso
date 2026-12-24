@@ -17,6 +17,7 @@ use crate::rows::tests::Recorder;
 use crate::scene::Scene;
 use crate::scene::tests::{FakeAtlas, LIMITS, build, build_in, pane, rect, text_view, theme};
 
+mod background;
 mod blocks;
 mod scaled;
 mod sprites;

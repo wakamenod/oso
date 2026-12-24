@@ -2,7 +2,10 @@
 //!
 //! Must not depend on: the syntax threads or a process.
 
+use oso_core::editor::MatchCells;
+use oso_core::kill::Direction;
 use oso_core::syntax::Highlight;
+use oso_core::window::Screen;
 
 use super::super::MAX_WAITING;
 use super::super::faces::SLICE_ROWS;
@@ -104,4 +107,44 @@ fn a_row_drawn_for_another_width_takes_its_faces_and_its_report_as_drawn() {
     assert_eq!(setup.text(), drawn);
     assert_eq!(at(&setup, "└"), Some(Highlight::SessionTable));
     assert_eq!(at(&setup, "d e"), Some(Highlight::SessionCode));
+}
+
+/// The mark on the breaks of a fence's lines (ADR 0351, step 4) is for the band alone: a copy and
+/// the cells of a search's match are as with no highlight, over an empty line of the code too.
+#[test]
+fn the_mark_of_a_codes_breaks_changes_no_copy_and_no_match() {
+    const CODE: &str = "a\n\n```\nfn a\n\nfn b\n```\n\nc";
+    let seen = |on: bool| {
+        let mut setup = setup();
+        setup.feed(&[whole("m", CODE)]);
+        setup.sync(on);
+        let text = setup.text();
+        let start = text.find("fn a").expect("drawn");
+        // The breaks of a line of code, of an empty one, and of the last one.
+        let breaks = [start + 4, start + 5, text.find("fn b").expect("drawn") + 4];
+        assert!(breaks.iter().all(|at| text.as_bytes()[*at] == b'\n'));
+        let marks = breaks.map(|at| setup.at(at));
+        (setup.editor)
+            .kill(
+                std::iter::once(start..breaks[2] + 1),
+                Direction::Forward,
+                true,
+            )
+            .expect("copied");
+        let copied = setup.editor.kill_ring().get(0).expect("a kill").joined();
+        assert_eq!(copied, text[start..=breaks[2]]);
+        setup.editor.current_mut().0.selections.move_primary(0);
+        assert!(setup.editor.isearch_begin(false, false));
+        setup.editor.isearch_add("fn a\n\n");
+        let window = setup.editor.tiled().0.id();
+        let (mut screen, mut cells) = (Screen::default(), MatchCells::default());
+        setup.editor.screen_of(window, &mut screen);
+        setup.editor.isearch_cells(window, &screen, &mut cells);
+        assert!(!cells.current.is_empty(), "found over the breaks");
+        (marks, (text, copied, cells.current, cells.others))
+    };
+    let ((marks, with), (none, without)) = (seen(true), seen(false));
+    assert_eq!(with, without);
+    assert_eq!(none, [None; 3]);
+    assert_eq!(marks, [Some(Highlight::SessionCode); 3]);
 }

@@ -7,7 +7,7 @@ use super::{Face, GUIDE, Rendered, blank_mark};
 use crate::sessions::driver::event::MAX_TEXT;
 use crate::sessions::native::marks::Marker;
 use crate::sessions::native::rows::{Kind, Row};
-use crate::sessions::native::shown::{self, LineStart, Piece};
+use crate::sessions::native::shown::{self, LineStart, Piece, Style};
 
 /// What a reply row draws from `at` on, for a window `width` cells wide: what [`RowChange::Grew`](crate::sessions::native::rows::RowChange::Grew)
 /// says to draw again, from the last line only. With what is before `at`, it draws what
@@ -112,7 +112,7 @@ impl Rendered {
             }
             self.face(from..end, own);
         }
-        self.put("\n", None);
+        self.put("\n", break_face(pieces));
     }
 
     /// `face` on `range` of its text, if any and the range is not empty.
@@ -135,6 +135,14 @@ impl Rendered {
     }
 }
 
+/// The face of the break of a line of `pieces`: code's, if the line is a fence's code, which is how
+/// the band behind it is known (ADR 0351, step 4), an empty line's too. A break draws nothing, and
+/// no other has a face, whatever Claude writes.
+pub(in crate::sessions::native) fn break_face(pieces: &[Piece<'_>]) -> Option<Face> {
+    let code = pieces.iter().any(|piece| piece.code.is_some());
+    code.then_some(Face::Reply(Style::Code))
+}
+
 /// What each line of reply `row` starts with, which [`shown::table_width`] counts.
 fn reply_indent(row: &Row) -> String {
     GUIDE.repeat(usize::from(row.depth)) + "  "
@@ -154,6 +162,7 @@ pub(in crate::sessions::native) fn reply_lines(
     let indent = reply_indent(row);
     let width = shown::table_width(row.depth, width);
     shown::walk(text, at, streams, width, |pieces, table| {
-        line(blank_mark(&indent, pieces.is_empty()), pieces, table);
+        let empty = pieces.iter().all(|piece| piece.text.is_empty());
+        line(blank_mark(&indent, empty), pieces, table);
     })
 }

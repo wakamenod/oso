@@ -52,6 +52,31 @@ impl Description {
         self.outdented(&plain(&self.row, CELLS).unwrap_or_default())
     }
 
+    /// The lines of its text as drawn that are a fence's code, which the band is behind (ADR 0351).
+    /// Its last line has no break to say so ([`Rendered::runs`](super::render::Rendered::runs)), and
+    /// a description is often one block of code.
+    pub fn code(&self) -> Vec<Range<usize>> {
+        let runs = plain(&self.row, CELLS).unwrap_or_default();
+        let reply = render(&self.row, Path::new(""), CELLS).text;
+        let mut highlights = Highlights::new(reply.len());
+        highlights.replace(0..reply.len(), runs);
+        let (mut code, mut at): (Vec<Range<usize>>, usize) = (Vec::new(), 0);
+        for line in kept(reply.trim_end_matches('\n')) {
+            let (start, end) = (at, at + line.len());
+            at = end;
+            // The break is the last byte the line keeps, but the last line's, which is after it.
+            let last = !reply[line.clone()].ends_with('\n');
+            if highlights.at(line.end - usize::from(!last)) != Some(Highlight::SessionCode) {
+                continue;
+            }
+            match code.last_mut() {
+                Some(block) if block.end == start => block.end = end,
+                _ => code.push(start..end),
+            }
+        }
+        code
+    }
+
     /// The runs over its text as drawn with `highlights`, its Markdown's; `None` when they are
     /// not this text's, or too many ([`project`]).
     pub fn highlighted(&self, highlights: &Highlights) -> Option<Vec<Run>> {
@@ -150,6 +175,29 @@ mod tests {
         assert_eq!(of("Panics"), Some(Highlight::SessionHeading));
         assert_eq!(of("it"), Some(Highlight::PlainEmphasis));
         assert_eq!(of("here"), Some(Highlight::SessionCode));
+    }
+
+    /// The text of the lines that have the band.
+    fn code(markdown: &str) -> Vec<String> {
+        let description = Description::new(markdown);
+        let (text, _) = description.drawn();
+        (description.code().into_iter())
+            .map(|lines| text[lines].to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn it_says_which_of_its_lines_are_a_fences_code() {
+        assert_eq!(code(MARKDOWN), ["fn push()\n"]);
+        // A description that is one block: its last line has no break.
+        assert_eq!(
+            code("```rust\nfn a()\n\nfn b()\n```\n"),
+            ["fn a()\n\nfn b()"]
+        );
+        // Two blocks stay apart, and one that is never closed goes to the end.
+        assert_eq!(code("```\na\n```\nb\n```\nc\n"), ["a\n", "c"]);
+        assert!(code("Text, `code` and\n\n    more\n").is_empty());
+        assert!(code("").is_empty());
     }
 
     #[test]
