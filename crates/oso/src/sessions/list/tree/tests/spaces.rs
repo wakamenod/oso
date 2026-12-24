@@ -260,9 +260,12 @@ fn closed_spaces_and_their_sessions_go_last() {
     let mut entry = session(1, "left", State::Stopped, "/w/a");
     entry.space_id = Some(gone);
     let text = shown(&list, std::slice::from_ref(&entry), 50);
-    assert_eq!(text[..3], ["", " ▾ open", ""]);
-    assert!(text[3].starts_with(" ▸ Archived ") && text[3].ends_with(" 1"));
-    assert!(text[4].starts_with(" ▸ Archived spaces ") && text[4].ends_with(" 1"));
+    assert_eq!(text[..2], ["", " ▾ open"]);
+    assert!(text[2].starts_with(" ▸ Archived ") && text[2].ends_with(" 1"));
+    assert!(text[3].starts_with(" ▸ Archived spaces ") && text[3].ends_with(" 1"));
+    // Room parts the open space from what is folded, and nothing parts two folded headings.
+    let rendered = list.render(std::slice::from_ref(&entry), 50, Instant::now());
+    assert_eq!(rendered.rooms, [1]);
     list.fold(&Line::Header(Group::ArchivedSpaces));
     let text = shown(&list, &[entry], 50);
     assert_eq!(

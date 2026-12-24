@@ -6,6 +6,7 @@
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use super::view::{Rooms, put_rows};
 use super::{Known, Watch, marks, since_ms};
 use crate::sessions::list::{Entry, Key};
 use crate::sessions::state::{Reason, STARTUP_QUESTION, State};
@@ -181,7 +182,13 @@ fn spaces_shown(
         ..Default::default()
     };
     let scroll = editor.window_by_id(side).unwrap().scroll();
-    super::view::put_rows(&mut editor, (side, list), &[], &rendered, scroll);
+    put_rows(
+        &mut editor,
+        (side, list),
+        &[],
+        (&rendered, &Rooms::default()),
+        scroll,
+    );
     editor.select_window(side);
     (editor, list, side)
 }
@@ -203,7 +210,13 @@ fn spaces_again(
         ..Default::default()
     };
     let scroll = editor.window_by_id(side).unwrap().scroll();
-    super::view::put_rows(editor, (side, list), was, &rendered, scroll);
+    put_rows(
+        editor,
+        (side, list),
+        was,
+        (&rendered, &Rooms::default()),
+        scroll,
+    );
 }
 
 /// A region in `*Spaces*` holds its text, which a spinner's frame or a state would set again,
@@ -294,7 +307,13 @@ fn a_mark_whose_row_went_goes() {
         ..Default::default()
     };
     let scroll = editor.window_by_id(side).unwrap().scroll();
-    super::view::put_rows(&mut editor, (side, list), &lines, &rendered, scroll);
+    put_rows(
+        &mut editor,
+        (side, list),
+        &lines,
+        (&rendered, &Rooms::default()),
+        scroll,
+    );
     let window = editor.window_by_id(side).unwrap();
     let at = *window.selections.primary();
     assert_eq!(

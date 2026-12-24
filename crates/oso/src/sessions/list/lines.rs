@@ -26,7 +26,7 @@ pub enum Group {
 /// What a line of the list shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Line {
-    /// Nothing: a blank row between groups, where no key acts (ADR 0140).
+    /// Nothing: the blank row above all, where no key acts (ADR 0140).
     Blank,
     Header(Group),
     Session(Key),
@@ -42,20 +42,9 @@ pub enum Line {
 }
 
 /// The line of `lines`, the list made again, that shows what line `on` of `was` showed, if one
-/// does: of a session's several lines, the same one, or the last it has now; of the blank rows,
-/// which are all alike, the one above all stays so, and another is the one above the row that was
-/// under it, else under the row that was above it.
+/// does: of a session's several lines, the same one, or the last it has now.
 pub fn same_line(was: &[Line], on: usize, lines: &[Line]) -> Option<usize> {
     let shown = was.get(on)?;
-    if *shown == Line::Blank {
-        let blank = |line: &usize| lines.get(*line) == Some(&Line::Blank);
-        let Some(over) = on.checked_sub(1) else {
-            return Some(0).filter(blank);
-        };
-        let under = || rows_of(lines, was.get(on + 1)?)?.start.checked_sub(1);
-        let above = || Some(rows_of(lines, &was[over])?.end);
-        return under().filter(blank).or_else(|| above().filter(blank));
-    }
     let nth = was[..on].iter().rev().take_while(|line| *line == shown);
     let rows = rows_of(lines, shown)?;
     Some((rows.start + nth.count()).min(rows.end - 1))
@@ -69,21 +58,14 @@ fn rows_of(lines: &[Line], line: &Line) -> Option<Range<usize>> {
 }
 
 /// The line of `lines`, the list made again, that point goes to from line `on` of `was`: the
-/// [`same_line`], else, from a blank row, the row that was under it or above it, else the line as
-/// far down, or the last. A closed space's row goes to the heading of the closed ones, where no
-/// key closes another (ADR 0136, "A chosen space is closed, as amended"). Only a blank row point
-/// was on takes it, and not the one above all: no key acts there (ADR 0140).
+/// [`same_line`], else the line as far down, or the last. A closed space's row goes to the
+/// heading of the closed ones, where no key closes another (ADR 0136, "A chosen space is closed,
+/// as amended"). Never the blank row: no key acts there (ADR 0140).
 pub fn point_line(was: &[Line], on: usize, lines: &[Line]) -> Option<usize> {
     let same = same_line(was, on, lines);
     if same.is_some_and(|line| line > 0) {
         return same;
     }
-    let beside = || {
-        was.get(on).filter(|shown| **shown == Line::Blank)?;
-        let under = was.get(on + 1).and_then(|row| rows_of(lines, row));
-        let above = || rows_of(lines, was.get(on.checked_sub(1)?)?);
-        (under.map(|rows| rows.start)).or_else(|| above().map(|rows| rows.end - 1))
-    };
     let closed = || match was.get(on) {
         Some(Line::Space(_)) => {
             rows_of(lines, &Line::Header(Group::ArchivedSpaces)).map(|rows| rows.start)
@@ -91,7 +73,7 @@ pub fn point_line(was: &[Line], on: usize, lines: &[Line]) -> Option<usize> {
         _ => None,
     };
     let last = lines.len().checked_sub(1)?;
-    let line = (same.or_else(beside).or_else(closed)).unwrap_or(on.min(last));
+    let line = same.or_else(closed).unwrap_or(on.min(last));
     match lines[line] {
         Line::Blank => Some((line + 1).min(last)),
         _ => Some(line),

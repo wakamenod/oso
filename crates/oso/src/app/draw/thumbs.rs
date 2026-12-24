@@ -262,6 +262,7 @@ impl App {
     pub(super) fn give_thumb_draws(&mut self) {
         self.sync_thumbnails();
         self.sync_transcripts_room();
+        self.sync_spaces_room();
         // A picture that came leaves a request under it where it was (ADR 0353).
         self.fit_rooms_above();
         self.sync_inline_images();

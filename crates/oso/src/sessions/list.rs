@@ -108,6 +108,8 @@ pub struct Rendered {
     pub highlights: Vec<(Range<usize>, Highlight)>,
     /// The lines whose mark spins.
     pub spinning: Vec<usize>,
+    /// The lines with room below them, which parts two groups (ADR 0354, step 6).
+    pub rooms: Vec<usize>,
     /// The lines that blink: a waiting session's, and a roll-up of one (ADR 0140, as amended).
     pub blinking: Vec<usize>,
     /// The lines drawn on a band (ADR 0140).

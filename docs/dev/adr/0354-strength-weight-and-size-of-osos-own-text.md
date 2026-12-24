@@ -164,6 +164,18 @@ out; and a light along the hairline, which needs 30 frames a second.
 - **On the row at point they are quiet,** while the pane is selected. Point's fill is a list's selected row, where faint
   text is 3.9:1 in `dark` and in `light`. On the session shown they are faint, as its fill is the current line's.
 
+## Step 6, as built (room)
+
+2026-12-25.
+
+- **8 points of room stand where a blank row did:** above and below an open space or section, whatever is next to it. Folded
+  ones have none between them. This differs from "8 points of room part two spaces" and from the sample,
+  where they had it: each would then stand as far apart as two open spaces do, and the open ones would not stand out (the
+  author, 2026-12-25).
+- **The blank row above the first space stays,** as it parts the list from its header.
+- **The room is a block of ADR 0246,** no line of the text: point, a search and what an agent reads do not meet it, and a click
+  on it chooses no row. The list grouped by state has the same.
+
 ## Pull requests
 
 Each leaves main usable and shows the author pictures of the running app.
