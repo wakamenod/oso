@@ -171,6 +171,7 @@ impl App {
                 ServerRequest::CodeActions { at, start, end } => {
                     self.lsp_code_actions(at, (start, end));
                 }
+                ServerRequest::CancelCodeActions => self.cancel_code_actions(),
                 ServerRequest::ApplyCodeAction => self.apply_code_action(),
                 ServerRequest::ConfirmCodeAction => self.confirm_server_edit(),
                 ServerRequest::Complete(at) => {
@@ -251,7 +252,10 @@ impl App {
                 report.diagnostics,
                 &self.freer,
             );
-            for shown in report.shown {
+            // One beside a mode's own that is not installed, or could not start, is said in `*LSP*`
+            // alone: not everyone wants it (ADR 0347, step 6).
+            let quiet = running.entry.beside && report.state == State::NotStarted;
+            for shown in report.shown.into_iter().filter(|_| !quiet) {
                 // The server's name first, so that no server passes as oso. Its text may
                 // quote what it read, so the log gets only its size.
                 log::info!(

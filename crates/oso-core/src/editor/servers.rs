@@ -109,6 +109,8 @@ pub enum ServerRequest {
     /// `lsp-code-actions`: the code actions from `start` to `end`, the active region or the
     /// primary cursor's place, asked from `at`, the cursor (step 13, Q1).
     CodeActions { at: AskAt, start: usize, end: usize },
+    /// `C-g` while code actions are waited for: stop, and tell the servers (ADR 0347, step 6).
+    CancelCodeActions,
     /// `lsp-code-action-apply`: apply the action the list of code actions took
     /// ([`Editor::take_code_action_hit`]) (step 13).
     ApplyCodeAction,

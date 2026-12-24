@@ -9,7 +9,7 @@
 //!   them, and the list is a float, which the agent never reads.
 //! - A buffer with two servers asks both, and one list has what both gave, its mode's own server's
 //!   first (ADR 0347, step 6). It opens once both answered, or [`SECOND_WAIT`] after the first
-//!   that gave some; what comes later is dropped.
+//!   that gave some; what comes later is dropped. `C-g` stops the wait.
 //! - The answers' actions are kept, with their server named by its root and entry, until one is
 //!   picked or a newer list opens; the picked one keeps only what its resolve and its command
 //!   need. What is let go is freed off the UI thread.
@@ -81,10 +81,16 @@ impl Gathering {
         Ok(())
     }
 
+    /// The servers that gave nothing yet.
+    fn waited_for(&self) -> impl Iterator<Item = &(PathBuf, String)> {
+        (self.of.iter())
+            .filter(|(_, gave)| matches!(gave, Gave::Waits))
+            .map(|(asked, _)| &asked.server)
+    }
+
     /// Whether the list opens at `now`: every server gave its answer, or the time is up.
     fn ready(&self, now: Instant) -> bool {
-        self.due.is_some_and(|due| now >= due)
-            || !self.of.iter().any(|(_, gave)| matches!(gave, Gave::Waits))
+        self.due.is_some_and(|due| now >= due) || self.waited_for().next().is_none()
     }
 
     /// What is said when no server gave an action: of those that said so, else the first failure.
@@ -224,17 +230,44 @@ impl App {
     }
 
     /// Opens the list of the code actions asked for, if it has all it waits for and nothing moved
-    /// since the ask. After each event, for the time it waits.
+    /// since the ask. After each event, for the time it waits; and the dispatcher hears whether it
+    /// still does, for `C-g`.
     pub(super) fn step_code_actions(&mut self) {
         let ready = |gathering: &mut Gathering| gathering.ready(Instant::now());
-        let Some(gathering) = self.servers.gathering.take_if(ready) else {
+        if let Some(gathering) = self.servers.gathering.take_if(ready) {
+            if self.still_there(gathering.buffer, &gathering.asker) {
+                self.list_code_actions(gathering);
+            } else {
+                self.freer.free(gathering);
+            }
+        }
+        // Once something moved, no list would open: there is nothing to stop.
+        let waits = (self.servers.gathering.as_ref())
+            .is_some_and(|gathering| self.still_there(gathering.buffer, &gathering.asker));
+        self.dispatcher.set_code_actions_wait(waits);
+    }
+
+    /// `C-g` while code actions are waited for: no list opens, and each server that did not
+    /// answer is told.
+    pub(super) fn cancel_code_actions(&mut self) {
+        let Some(gathering) = self.servers.gathering.take() else {
             return;
         };
-        if self.still_there(gathering.buffer, &gathering.asker) {
-            self.list_code_actions(gathering);
-        } else {
-            self.freer.free(gathering);
+        let mut names = Vec::new();
+        for (root, name) in gathering.waited_for() {
+            if let Some(index) = self.servers.find(root, name) {
+                let running = &mut self.servers.running[index];
+                (running.server).cancel(gathering.buffer.get(), AskKind::CodeAction);
+                running
+                    .asked
+                    .remove(&(gathering.buffer, AskKind::CodeAction));
+            }
+            names.push(name.as_str());
         }
+        self.editor
+            .message(format!("{}: code actions stopped", names.join(", ")));
+        self.freer.free(gathering);
+        self.request_redraw();
     }
 
     /// When the list opens without the server it still waits for, for the loop's wake.

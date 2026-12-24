@@ -520,7 +520,7 @@ typescript-language-server for a TypeScript before 7 (the project's in `node_mod
 one on `PATH`) or `tsc --lsp` for TypeScript 7 or a project with none (the project's, or the one
 on `PATH`, unless that one is before 7, when typescript-language-server on `PATH` runs instead),
 texlab, sourcekit-lsp, taplo, marksman, ruby-lsp, clangd for C and C++, and bash-language-server
-for shell scripts but zsh's, ty for Python and the Dart SDK's own server (both below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
+for shell scripts but zsh's, ty and ruff for Python and the Dart SDK's own server (both below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
 installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
 runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
 installed. clangd reads the project's `compile_commands.json` (CMake writes one with
@@ -559,7 +559,7 @@ a buffer that may hold secrets, and `M-x completion-history-clear` empties it.
 `C-c C-r` lists the server's code actions for the region, or for point, such as a fix for the
 error there or a refactoring, the one the server prefers selected; `RET` applies the one picked
 to the buffers it changes, each as one step to undo, and the echo area says what changed. One the
-server disabled is faded, with its reason. An action that changes a file no buffer holds asks
+server disabled is faded, with its reason. `C-g` stops the wait for the list. An action that changes a file no buffer holds asks
 first, `apply to N files, M not open?`; `y` opens them, unshown and unsaved, and applies it. An
 action that runs a command of the server's applies what the server then changes.
 `M-x lsp-rename` renames what is at point, as Eglot's `eglot-rename`: the prompt names the old
@@ -594,6 +594,23 @@ For another server, such as basedpyright, which then replaces `ty`:
 [lsp.servers.basedpyright]
 modes = ["python"]
 command = ["basedpyright-langserver", "--stdio"]
+```
+
+`ruff` runs beside it, to lint and format, if it is installed: the project's own `.venv/bin/ruff`, the
+one on `PATH`, or `~/.local/bin/ruff`, where `uv tool install ruff` puts it. A worktree does not use
+its main repository's. If there is none, only `*LSP*` says so. The errors and warnings of both show
+together, and `C-c C-r` lists the actions of both: ruff's fix for what is at point, one that turns the
+rule off for the line, and ones that fix the whole file or sort its imports. The list opens once both
+answered, or a second after the first that has some. `M-x lsp-format-buffer` formats with ruff, and a
+save does too once `"python"` is in `[save] format`. The header's `lsp` shows the worse of the two,
+and `lsp-restart`, `lsp-shutdown` and `lsp-start` act on both. ruff takes up its settings, in
+`ruff.toml` or `pyproject.toml`, when you save them in oso, or when another program changes one that is
+open here; after any other change use `M-x lsp-restart`. An error in the syntax shows twice, once from
+each. To have no ruff:
+
+```toml
+[lsp.servers.ruff]
+enabled = false
 ```
 
 For a `.dart` file, the server is the `dart` of the first SDK found: the one `[flutter] sdk` names;

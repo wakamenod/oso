@@ -47,7 +47,7 @@ pub(super) fn replace(path: &Path, text: &str) {
 }
 
 /// The rows of `*Messages*`, shown for a moment.
-fn messages(app: &mut App) -> Vec<Value> {
+pub(super) fn messages(app: &mut App) -> Vec<Value> {
     app.send_keys("C-x b * M e s s a g e s * RET");
     let rows = app.call("get-text", Some(json!({ "start_row": 0, "rows": 100 })));
     app.send_keys("C-x b RET");

@@ -2,7 +2,7 @@
 
 - Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q7 below. Steps 1
   to 4 built (2026-12-23), and step 5 (2026-12-24). Step 6's questions answered (the author,
-  2026-12-24), and its first part built, which lets a buffer have two servers.
+  2026-12-24), and both its parts built.
 - Date: 2026-12-23
 
 ## Context
@@ -241,6 +241,7 @@ Each by the author, 2026-12-24, through the coordinator.
 | What formats when `ruff` is not installed or is off? | The mode's own server |
 | When does the list of code actions open? | Once both answered, or 1 s after the first |
 | Does `ruff` get `XDG_CONFIG_HOME`? | Yes, as `ty` does |
+| Does `C-g` stop the wait for code actions? | Yes, with one server too |
 
 ## Changes to accepted ADRs
 
@@ -380,9 +381,40 @@ gains `amended by 0347`.
   failure, there is no list to open yet, so the other server is waited for as one alone is: at most
   10 s, the request's own time (ADR 0138, step 13, Q7), and not once its run ends. If it gives none
   either, the echo area says so. An edit, a move of the cursor, another window or a prompt drops the
-  list. `C-g` alone does not, as with one server. The mode's own server's actions come first,
+  list. `C-g` alone does not, until step 6b. The mode's own server's actions come first,
   whichever answered first.
 - **Formatting,** by hand and on save, asks the server beside the mode's own, and the mode's own when
   that one is off, not installed or could not start. One that is starting, or that stopped after its
   crashes, is named, and no other is asked.
 - **Everything else** asks the mode's own server, or the one beside it when that alone runs.
+
+### Step 6b: `ruff` beside `ty`
+
+- **The entry** (`config/lsp/builtin.rs`) stands beside `ty`: the project's `.venv/bin/ruff`, then
+  `PATH`'s, then `~/.local/bin/ruff`, each run as `ruff server`, with `XDG_CONFIG_HOME`. In a worktree
+  the main repository's `ruff` is not used: it lints with no packages, so it needs no environment.
+- **Not installed, or not able to start,** it is said in `*LSP*` alone, as every server beside a
+  mode's own.
+- **It is told of files changed on disk.** *Tried* with 0.17.8: a `ruff.toml` or `pyproject.toml`
+  that was changed, made or removed did nothing until told, and nothing at a save of another file.
+  Once told, it asked for the diagnostics to be pulled again, with the new settings. One that does not
+  parse is said by a message, and what the project set no longer holds until it does.
+  oso tells what the person saves and what changes under an open buffer, so another change needs
+  `lsp-restart`.
+- **Its quick fixes need the diagnostics given back** with their `data`, about 330 bytes each when
+  *tried*, well under the 4 KiB kept (ADR 0138). It offers each fix, one that turns the rule off for
+  the line, and two for the whole file, which it resolves once picked.
+- **An error in the syntax** shows from both servers. Neither is left out: with one of them off or
+  not installed, the other's is the only one.
+- **`C-g` stops the wait for code actions** (`ServerRequest::CancelCodeActions`): no list opens, and
+  each server that did not answer is told. Once an edit, a move or a prompt dropped the list, it does
+  nothing more.
+- *Tried* in oso with `ty` 1.5.0 and `ruff` 0.17.8, on a made-up project with no network: both
+  started from its `.venv`, and their diagnostics were counted together. A quick fix and "Fix all"
+  applied and undid, the buffer was formatted, and a rule ignored in `pyproject.toml` went once that
+  was saved. Neither server was seen to start a process or open a socket.
+- **What it can run** (0.17.8, read in its source): no setting that a project can write names a
+  command, a program or a plugin. The server can have `uv` format, by a setting of the editor's: only
+  the person's `[lsp.servers.ruff.options]` can turn it on, as the entry sends none. The rest of the
+  server's source was not read.
+- **Not tried:** that ruff reads the person's own settings through `XDG_CONFIG_HOME`.
