@@ -29,6 +29,7 @@ mod brief;
 mod listing;
 mod removal;
 mod stop;
+use super::hosting::Hosting;
 use super::watch::Watch;
 use crate::git::TrustedRoot;
 use crate::sessions::hosted::{Hosted, Run};
@@ -106,6 +107,24 @@ struct Removing {
     /// What its checks found, once they held: the question names what git ignores there, and
     /// its branch if it is not merged (ADR 0220).
     checked: Option<Checked>,
+}
+
+impl Hosting {
+    /// The sessions this oso leaves alone, as it does not know their drivers (ADR 0341, step 4):
+    /// the record's, and those stopped here whose host said so as oso looked for it.
+    pub(super) fn foreign_sessions(&self) -> Vec<ForeignSession> {
+        let foreign = self.worktrees.foreign.iter().cloned();
+        #[cfg(unix)]
+        let foreign = foreign.chain(
+            (self.table.iter())
+                .filter(|session| self.hosts.left_foreign(session.key))
+                .map(|session| ForeignSession {
+                    directory: session.directory.clone(),
+                    driver: None,
+                }),
+        );
+        foreign.collect()
+    }
 }
 
 impl App {
@@ -340,24 +359,8 @@ impl App {
                 .filter(|session| session.review)
                 .map(|session| session.name)
                 .collect(),
-            foreign: foreign_in(&self.foreign_sessions(), path),
+            foreign: foreign_in(&self.hosting.foreign_sessions(), path),
         }
-    }
-
-    /// The sessions this oso leaves alone, as it does not know their drivers (ADR 0341, step 4):
-    /// the record's, and those stopped here whose host said so as oso looked for it.
-    fn foreign_sessions(&self) -> Vec<ForeignSession> {
-        let foreign = self.hosting.worktrees.foreign.iter().cloned();
-        #[cfg(unix)]
-        let foreign = foreign.chain(
-            (self.hosting.table.iter())
-                .filter(|session| self.hosting.hosts.left_foreign(session.key))
-                .map(|session| ForeignSession {
-                    directory: session.directory.clone(),
-                    driver: None,
-                }),
-        );
-        foreign.collect()
     }
 
     /// What the UI thread holds that a worktree job cannot read: buffers with unsaved
@@ -383,7 +386,7 @@ impl App {
             briefs,
             sessions: running_sessions(sessions, &self.watch, &stale_screen),
             hosted: hosted_pids(sessions),
-            foreign: self.foreign_sessions(),
+            foreign: self.hosting.foreign_sessions(),
         }
     }
 
