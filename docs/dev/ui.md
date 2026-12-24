@@ -287,7 +287,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
     they are bound where the person types: `RET answer · C-g leave` for a prompt,
     `RET choose · TAB insert · C-g leave` for a list, `C-c C-c keep · C-g leave` for a draft,
     `C-g leave` for a question, left of its answers, which keep their chips, and `? details · C-g leave`
-    for an agent's, which `C-g` puts back to wait (step 7). A buffer float says `q close`, a call's
+    for an agent's, which `C-g` puts back to wait (step 7). While a question says something there, as
+    `[Answer y or n]`, its keys come after that, as many as fit. A buffer float says `q close`, a call's
     questions' float `RET take · C-c C-c send · q hide` (ADR 0310), and the floating terminal `` C-` hide ``
     and `C-M-p move`. A key the person rebound shows as rebound, and a command no key runs is
     left out. The lists of
