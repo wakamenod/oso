@@ -133,7 +133,17 @@ fn each_kind_of_mode_has_a_face_of_its_own() {
         let said = said(&shown(&editor, editor.window().id(), (host, footer)));
         let (mode, others) = (&said[1], [&said[..1], &said[2..]].concat());
         assert_ne!(mode.1, Face::SessionFaint);
-        assert!(others.iter().all(|(_, face)| *face == Face::SessionFaint));
+        // That no key here gave it is quiet, and all else faint.
+        let quiet = |text: &str| text == " · set by no key here";
+        assert!(others.iter().any(|(text, _)| quiet(text)));
+        assert!(others.iter().all(|(text, face)| {
+            *face
+                == if quiet(text) {
+                    Face::Prompt
+                } else {
+                    Face::SessionFaint
+                }
+        }));
     }
 }
 

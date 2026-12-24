@@ -1493,8 +1493,7 @@ pub(crate) mod tests {
             (Face::Prompt, [0.52, 0.57, 0.74, 1.0], float),
             (Face::Field, [0.159, 0.2384, 0.5089, 1.0], bg),
             // A list's match, annotation and key are the nearest colours that meet their
-            // floors on a surface's fill instead (ADR 0299).
-            (Face::CompletionPrompt, [0.114, 0.680, 0.429, 1.0], bg),
+            // floors on a surface's fill instead (ADR 0299), and its label is quiet (ADR 0354).
             (Face::SearchMatch, fg, [0.12, 0.05, 0.005, 1.0]),
         ];
         let themes = themes();

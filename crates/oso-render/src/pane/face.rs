@@ -64,7 +64,8 @@ pub enum Face {
     CompletionAnnotation,
     /// A key sequence after a candidate, such as a command's binding.
     CompletionBinding,
-    /// A completion's label, at the start of its answer's row, and a group's title in its list.
+    /// A completion's label, at the start of its answer's row, and a group's title in its list,
+    /// quiet (ADR 0354).
     CompletionPrompt,
     /// A list's count, at the end of its answer's row (ADR 0354).
     CompletionCount,

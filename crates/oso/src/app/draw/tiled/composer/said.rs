@@ -89,7 +89,11 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
             text: parts.mode,
             face: footer::face(parts.tone),
         },
-        faint(parts.strayed),
+        // It says that something is off, so it is not faint.
+        Span {
+            text: parts.strayed,
+            face: Face::Prompt,
+        },
         faint(parts.then),
         between(!parts.mode.is_empty(), side),
         Span {

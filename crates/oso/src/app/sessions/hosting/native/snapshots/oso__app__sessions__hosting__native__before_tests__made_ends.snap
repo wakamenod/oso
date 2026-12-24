@@ -584,7 +584,7 @@ row 38
   fitted
 row 39
   | · @ Agent    unfinished  general-purpose · Three
-  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 14-24 SessionFaint, 26-50 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 14-24 SessionQuiet, 26-50 SessionQuiet
   fitted
 == open, in a narrow window
 row 4
@@ -623,5 +623,5 @@ row 38
   fitted
 row 39
   | · @ Agent  unfinished  general-purpose · Three
-  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 12-22 SessionFaint, 24-48 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 12-22 SessionQuiet, 24-48 SessionQuiet
   fitted

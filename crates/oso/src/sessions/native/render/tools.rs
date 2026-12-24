@@ -263,7 +263,7 @@ pub(super) fn group_row(
         (count(|t| t.apart), "outside the project", Some(Face::Error)),
         (denied, "denied", Some(Face::Error)),
         (failed, "failed", Some(Face::Error)),
-        (unfinished, "unfinished", Some(Face::Faint)),
+        (unfinished, "unfinished", Some(Face::Dim)),
     ];
     let columns = Columns {
         name: format!("{} ×{}", shown_name(first), tools.len()),
@@ -288,15 +288,15 @@ pub(super) fn group_row(
     }
 }
 
-/// What came of a call, in the column for it: oso's words alone, faint but for what went wrong (ADR
-/// 0354).
+/// What came of a call, in the column for it: oso's words alone, faint but for what went wrong, and
+/// for a call whose end never came, which is quiet (ADR 0354).
 fn came_of(tool: &Tool) -> Option<(String, Option<Face>)> {
     let said = |text: &str, face| Some((text.to_owned(), face));
     match &tool.state {
         ToolState::Streaming | ToolState::Running => None,
         ToolState::Denied(_) => said("denied", Some(Face::Error)),
         ToolState::Failed => said("error", Some(Face::Error)),
-        ToolState::Unfinished => said("unfinished", Some(Face::Faint)),
+        ToolState::Unfinished => said("unfinished", Some(Face::Dim)),
         ToolState::Done => {
             let result = tool.result.as_ref()?;
             if !result.patch.is_empty() {
