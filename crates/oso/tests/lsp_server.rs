@@ -286,6 +286,29 @@ fn a_crash_starts_it_again_and_three_stop_it() {
     seen.until(LIMIT, |seen| seen.state() == Some(State::Ready));
 }
 
+/// What a program says as it ends at once is in `*LSP*` for each of its starts, a last line with
+/// no newline too.
+#[cfg(unix)]
+#[test]
+fn the_last_words_of_a_server_that_ends_at_once_are_logged() {
+    let gate: Gate = Box::new(|| {
+        Ok(Found {
+            executable: Executable::absolute("/bin/sh").unwrap(),
+            args: vec!["-c".into(), "printf 'first\\nlast' >&2; exit 1".into()],
+            set: Vec::new(),
+            notes: Vec::new(),
+            options: None,
+            said: Vec::new(),
+        })
+    });
+    let mut seen = started_with("last-words", &script(json!([]), json!([])), gate, SHORT);
+    seen.until(LIMIT, |seen| seen.state() == Some(State::Stopped));
+    for said in ["stderr: first", "stderr: last"] {
+        let times = seen.log.iter().filter(|line| *line == said).count();
+        assert_eq!(times, 3, "{said}: {:?}", seen.log);
+    }
+}
+
 /// A server that misbehaves as `start` and `rules` say crashes, and `*LSP*` says `why`.
 fn crashes_for(name: &str, start: Value, rules: Value, why: &str) {
     let mut seen = started(name, &script(start, rules), open());
