@@ -307,6 +307,29 @@ impl MarkdownHeadings {
         !(open_at_end && whole.opened[usize::from(OUT)] == fenced.opener)
     }
 
+    /// The fenced code blocks that meet `range`, in order, each from its opening fence's line to
+    /// its closing one's, or to past `range`'s end if it goes on there. A block that never closes
+    /// is none. O(log n), and a step for each fence and level-1 heading in `range`.
+    pub(crate) fn blocks_in(&self, range: Range<usize>) -> Vec<Range<usize>> {
+        let mut blocks = Vec::new();
+        let Some(tree) = &self.tree else {
+            return blocks;
+        };
+        let mut cursor = tree.cursor::<(Bytes, Fenced)>();
+        cursor.seek(&Bytes(range.start), Bias::Right);
+        while cursor.item().is_some() && cursor.start().1.bytes < range.end {
+            let (before, after) = (cursor.start().1, cursor.end().1);
+            // The line that closes a block is its last; what is open at `range`'s end goes on.
+            let ends = after.state == OUT || after.bytes >= range.end;
+            let fenced = if before.state == OUT { after } else { before };
+            if ends && self.in_code(fenced) {
+                blocks.push(fenced.opener..after.bytes);
+            }
+            cursor.next();
+        }
+        blocks
+    }
+
     /// The starts of the lines drawn at the scale that start at `at` or after it, in order.
     /// O(log n) each, and each level-1 heading in fenced code passed over.
     pub(crate) fn scaled_from(&self, at: usize) -> impl Iterator<Item = usize> + '_ {

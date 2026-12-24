@@ -75,8 +75,9 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         (Face::GitAge16, &cells.review.ages[16][..]),
         (Face::GitAge17, &cells.review.ages[17][..]),
         (Face::GitUncommitted, &cells.review.ages[18][..]),
-        // An Org block's band, under the current line's, as Emacs's hl-line over `org-block`.
-        (Face::OrgBlock, &cells.org_blocks[..]),
+        // The band of an Org block or of Markdown's fenced code, under the current line's, as
+        // Emacs's hl-line over `org-block`.
+        (Face::OrgBlock, &cells.code_blocks[..]),
         // The band of the person's message (ADR 0327), under the current line's too.
         (Face::SessionPrompt, &cells.transcript.said[..]),
         (Face::CurrentLine, &cells.band[..]),

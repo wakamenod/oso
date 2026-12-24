@@ -1,15 +1,17 @@
 //! The band behind an Org buffer's src, example and export blocks (ADR 0228, step 13), as Org's
-//! `org-block` and its begin and end lines' faces with `:extend t` draw it: on every row of the
-//! block's lines, from its first line to its last, from past the line's prefix to the window's
+//! `org-block` and its begin and end lines' faces with `:extend t` draw it, and behind a
+//! Markdown buffer's fenced code (ADR 0351): on every row of the block's lines, from its first line to its last, from past the line's prefix to the window's
 //! edge.
 //!
 //! Must not depend on: `command`, `keymap` or the host.
 //!
-//! - The blocks are those Org fontifies, from the line prefixes' index of block lines: none
+//! - Org's blocks are those it fontifies, from the line prefixes' index of block lines: none
 //!   while it holds none, as in a buffer past the Org outline's limit. A heading that ends a
 //!   block keeps its own look.
+//! - Markdown's are those the heading index reads, both fences' lines among them. A block that
+//!   never closes has no band, so that typing a fence does not flash the rest of the file.
 //! - A frame reads the blocks that meet the rows in view: O(log n) plus their sections' block
-//!   lines, and a step a row.
+//!   lines, or the fences and level-1 headings in view, and a step a row.
 
 use super::Editor;
 use crate::buffer::Mode;
@@ -17,21 +19,21 @@ use crate::frame::{CellRect, WindowRegions};
 use crate::window::{Screen, Window, WindowId};
 
 impl Editor {
-    /// The cells of the band behind the Org blocks the tiled window `id` shows, as `screen`
+    /// The cells of the band behind the blocks of code the tiled window `id` shows, as `screen`
     /// shows it ([`Editor::screen_of`]), into `out`, which is emptied first: one a row, from
-    /// past its prefix to the text area's edge. None in a window on another mode.
-    pub fn org_block_cells(&self, id: WindowId, screen: &Screen, out: &mut Vec<CellRect>) {
+    /// past its prefix to the text area's edge. None in a window on a mode other than Org or Markdown.
+    pub fn block_band_cells(&self, id: WindowId, screen: &Screen, out: &mut Vec<CellRect>) {
         match self.window_in_tree(id) {
             Some((window, _, regions)) => {
-                self.window_org_block_cells((window, regions), screen, out);
+                self.window_block_band_cells((window, regions), screen, out);
             }
             None => out.clear(),
         }
     }
 
-    /// As [`Editor::org_block_cells`], for `window` in `regions`, a tiled window or a peek
+    /// As [`Editor::block_band_cells`], for `window` in `regions`, a tiled window or a peek
     /// (ADR 0263), as `screen` shows it ([`Editor::window_screen_into`]).
-    pub fn window_org_block_cells(
+    pub fn window_block_band_cells(
         &self,
         (window, regions): (&Window, WindowRegions),
         screen: &Screen,
@@ -41,7 +43,7 @@ impl Editor {
         let Some(buffer) = self.buffer(window.buffer()) else {
             return;
         };
-        if buffer.mode() != Mode::Org {
+        if !matches!(buffer.mode(), Mode::Org | Mode::Markdown) {
             return;
         }
         let text = regions.text;
@@ -49,11 +51,10 @@ impl Editor {
         let (Some(first), Some(last)) = (rows.first(), rows.last()) else {
             return;
         };
-        let blocks =
-            (buffer.display()).protecting_blocks(first.start..last.end.max(first.start + 1));
+        let blocks = (buffer.display()).code_blocks(first.start..last.end.max(first.start + 1));
         let mut blocks = blocks.iter().peekable();
         for (index, row) in rows.iter().enumerate() {
-            // A row of a block below a line (ADR 0250), not an Org block, holds no text.
+            // A row of a block below a line (ADR 0250), not a block of code, holds no text.
             if row.block.is_some() {
                 continue;
             }

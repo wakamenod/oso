@@ -135,6 +135,45 @@ fn reference(text: &str) -> Vec<bool> {
         .collect()
 }
 
+/// The fenced blocks of `text`, the lines of each, read line by line; none for a block that
+/// never closes.
+fn reference_blocks(text: &str) -> Vec<Range<usize>> {
+    let rope = Rope::from(text);
+    let (mut state, mut open, mut blocks) = (FenceState::default(), 0, Vec::new());
+    let mut at = 0;
+    for (row, line) in text.split('\n').enumerate() {
+        let head = line.strip_suffix('\r').unwrap_or(line);
+        let head = head.trim_start_matches([' ', '\t']).as_bytes();
+        let more = head.len() > FenceState::HEAD;
+        let after = state.after(&head[..head.len().min(FenceState::HEAD)], more);
+        let end = (at + line.len() + 1).min(rope.len());
+        match (state.is_open(), after.is_open()) {
+            (false, true) => open = rope.line_start(row),
+            (true, false) => blocks.push(open..end),
+            _ => {}
+        }
+        (state, at) = (after, end);
+    }
+    blocks
+}
+
+#[test]
+fn a_fenced_block_is_its_lines_from_fence_to_fence_and_one_that_never_closes_is_none() {
+    let blocks = |text: &str| -> Vec<(usize, usize)> {
+        let blocks = index(text).blocks_in(0..text.len());
+        blocks
+            .iter()
+            .map(|block| (block.start, block.end))
+            .collect()
+    };
+    assert_eq!(blocks("a\n```\n# b\nc\n```\nd\n"), [(2, 16)]);
+    // Two that touch stay two, and the last needs no line break.
+    assert_eq!(blocks("```\n```\n~~~\nx\n~~~"), [(0, 8), (8, 17)]);
+    assert!(blocks("a\n```\nb\n").is_empty());
+    assert_eq!(blocks("```\na\n```\n```\nb\n"), [(0, 10)]);
+    assert!(MarkdownHeadings::default().blocks_in(0..9).is_empty());
+}
+
 /// Whether each line is drawn at the scale, as the index says.
 fn lines_scaled(rope: &Rope, headings: &MarkdownHeadings) -> Vec<bool> {
     (0..rope.line_count())
@@ -167,6 +206,31 @@ proptest! {
     fn the_scaled_lines_are_markdown_modes_level_one_headings(text in markdown_text()) {
         let rope = Rope::from(text.as_str());
         prop_assert_eq!(lines_scaled(&rope, &index(&text)), reference(&text));
+    }
+
+    /// The blocks that meet a range of lines are those a line by line reading gives, each to its
+    /// end or past the range.
+    #[test]
+    fn the_blocks_that_meet_a_range_are_those_read_line_by_line(
+        text in markdown_text(),
+        from in any::<prop::sample::Index>(),
+        lines in 1..6usize,
+    ) {
+        let rope = Rope::from(text.as_str());
+        let row = from.index(rope.line_count());
+        let start = rope.line_start(row);
+        let last = row + lines;
+        let end = if last < rope.line_count() { rope.line_start(last) } else { rope.len() };
+        let found = index(&text).blocks_in(start..end);
+        let whole: Vec<_> = reference_blocks(&text)
+            .into_iter()
+            .filter(|block| block.start < end && block.end > start)
+            .collect();
+        prop_assert_eq!(found.len(), whole.len(), "{:?} {:?} {:?}", start..end, found, whole);
+        for (found, whole) in found.iter().zip(&whole) {
+            prop_assert_eq!(found.start, whole.start);
+            prop_assert!(found.end == whole.end || (end..whole.end).contains(&found.end));
+        }
     }
 
     /// After any edits, the runs are those of a fresh pass, and every line whose scale changed
