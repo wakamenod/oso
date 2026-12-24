@@ -1,7 +1,7 @@
 # 0351. How Markdown looks
 
 - Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers to Q1 to Q9
-  below.
+  below; "Emphasis that cannot slant, as amended" (2026-12-24)
 - Date: 2026-12-24
 
 ## Context
@@ -130,3 +130,22 @@ Each passage stays in its ADR as written; what holds now follows it, from the st
 - **Marks at 7:1:** too near the words.
 - **Hiding the marks:** the text on screen would not be the text in the file.
 - **Markdown files only:** the same words would look different in a reply.
+
+## Emphasis that cannot slant, as amended
+
+Amended on 2026-12-24, by the author, after step 1. In `light` its yellow, `#504f2e`, was hard to
+tell from the text.
+
+- **In `light` it is an amber, `#6d4802`.** The author chose it by eye, from real captures of the old
+  yellow, a stronger one (`#575102`) and this.
+- It keeps the contrast floors: 7:1 on the background, the current line, a code band and a float. It is
+  0.059 in OKLab from an escape's colour, where text of its kind keeps 0.10. That is an exception, by
+  name, in the theme's test: emphasis is in prose, where an escape seldom is.
+- Its palette name is `SynEmphasis`, as `SynMarkup` colours no mark since step 1. Until step 3, Org's
+  slanted emphasis has this colour too.
+- **A reply's emphasis keeps `#504f2e`,** as `FgReplyEmphasis`: a reply holds others' text, which is
+  held to 0.10 from an escape's colour. Whether it takes the amber is for step 3.
+- **Emphasis inside strong text** with no blank before its star was misread after a Chinese, Japanese
+  or Korean letter or a full-width mark, and the strong text was lost. The inline grammar is now
+  given commas for the letter before such a star, as many bytes. After a letter right behind the
+  strong text's own stars it is still misread.

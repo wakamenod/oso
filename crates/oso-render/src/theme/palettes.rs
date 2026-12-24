@@ -101,8 +101,10 @@ pub(super) enum Name {
     SynMacro,
     SynHeading,
     SynLink,
-    /// Emphasis in Org and in a reply, and in Markdown where no font slants it.
-    SynMarkup,
+    /// Emphasis in Org, and in Markdown where no font slants it (ADR 0351).
+    SynEmphasis,
+    /// Emphasis in a reply, which holds others' text, so it stands apart from an escape.
+    FgReplyEmphasis,
     /// Markdown's marks (ADR 0351): faint beside the text, at 4.5:1 where text is written and 3:1
     /// on a review's bands.
     FgMark,
@@ -272,7 +274,7 @@ pub(super) fn dark(name: Name) -> Color {
         SynMacro => rgb(0xfd84bf),
         SynHeading => rgb(0xe69292),
         SynLink => rgb(0x0bbcb9),
-        SynMarkup => rgb(0xbbaa0c),
+        SynEmphasis | FgReplyEmphasis => rgb(0xbbaa0c),
         FgMark => rgb(0x7d8399),
         // A bright magenta and a bright cyan, far from the escape's orange and the matches' fills.
         FgJump => rgb(0x0d0e12),
@@ -386,7 +388,8 @@ pub(super) fn light(name: Name) -> Color {
         SynMacro => rgb(0x900636),
         SynHeading => rgb(0x76273f),
         SynLink => rgb(0x06525e),
-        SynMarkup => rgb(0x504f2e),
+        SynEmphasis => rgb(0x6d4802),
+        FgReplyEmphasis => rgb(0x504f2e),
         FgMark => rgb(0x6f6d60),
         // A deep magenta and a deep teal, white on them.
         FgJump => rgb(0xffffff),
@@ -501,7 +504,7 @@ pub(super) fn dusk(name: Name) -> Color {
         SynMacro => rgb(0xf3f3f6),
         SynHeading => rgb(0xf3f3f6),
         SynLink => rgb(0x76fffb),
-        SynMarkup => rgb(0xe2fb68),
+        SynEmphasis | FgReplyEmphasis => rgb(0xe2fb68),
         FgMark => rgb(0xb7b9c9),
         // As `dark`'s, a little lighter on the grey.
         FgJump => rgb(0x1a1a22),

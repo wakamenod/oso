@@ -3,12 +3,14 @@
 //!
 //! Must not depend on: the worker; these call a document directly.
 
+use oso_core::rope::Rope;
 use oso_core::syntax::Highlight::{
     self, Emphasis, Heading, Link, Markup, PlainEmphasis, String, Strong,
 };
 use oso_core::syntax::{OrgClass, OrgLooks};
 
 use super::highlight_tests::{assert_has, highlighted, runs};
+use super::inline;
 use crate::language::Language;
 
 #[test]
@@ -89,6 +91,72 @@ fn emphasis_with_a_letter_no_font_slants_keeps_its_colour() {
             ("\u{4e03}", inside(OrgClass::Emphasis, true, true)),
         ],
     );
+}
+
+#[test]
+fn emphasis_in_strong_text_opens_right_after_a_letter_no_font_slants() {
+    // A full-width comma or a letter is right against the star, with no blank between them.
+    let within = inside(OrgClass::Emphasis, true, false);
+    for text in [
+        "**\u{524d}\u{3001}*\u{4e2d}***\n",
+        "\u{5148}**\u{524d}\u{306f}*\u{4e2d}*\u{5f8c}**\u{306d}\n",
+        "> **\u{524d}\n> \u{524d}\u{306f}*\u{4e2d}*\u{5f8c}**\n",
+    ] {
+        let runs = runs(&highlighted(Language::Markdown, text));
+        let of = |part: &str| runs.iter().find(|(run, _)| run == part).map(|run| run.1);
+        assert_eq!(of("\u{4e2d}"), Some(within), "{text:?}: {runs:?}");
+        assert_eq!(
+            runs.iter().filter(|run| run.1 == Emphasis).count(),
+            0,
+            "{text:?}"
+        );
+        assert!(runs.iter().any(|run| run.1 == Strong), "{text:?}: {runs:?}");
+    }
+}
+
+#[test]
+fn a_star_that_closes_after_a_letter_no_font_slants_still_does() {
+    // Strong text in quotation marks or with a full-width mark at its end, right before a letter,
+    // which the rules of ASCII's marks would not close.
+    for (text, part, class) in [
+        (
+            "\u{306f}**\u{300c}\u{5f37}\u{300d}**\u{3067}\n",
+            "\u{300c}\u{5f37}\u{300d}",
+            Strong,
+        ),
+        (
+            "\u{306f}**\u{6ce8}\u{ff01}**\u{3067}\n",
+            "\u{6ce8}\u{ff01}",
+            Strong,
+        ),
+        ("**\u{307e}\u{3001}**\u{6b21}\n", "\u{307e}\u{3001}", Strong),
+        ("*\u{307e}\u{3001}*\u{6b21}\n", "\u{307e}\u{3001}", Emphasis),
+    ] {
+        assert_has(Language::Markdown, text, &[(part, class)]);
+    }
+}
+
+#[test]
+fn a_read_from_inside_a_stood_in_letter_gives_the_rest_of_it() {
+    let text = Rope::from("**\u{306f}\u{3001}*a***");
+    let range = tree_sitter::Range {
+        start_byte: 0,
+        end_byte: text.len(),
+        start_point: tree_sitter::Point::new(0, 0),
+        end_point: tree_sitter::Point::new(0, text.len()),
+    };
+    let letters = inline::stand_ins(&text, &[range]);
+    assert_eq!(letters.len(), 1);
+    let given = b"**\xe3\x81\xaf,,,*a***";
+    let mut read = inline::reader(&text, "", &letters);
+    for byte in (0..=2).chain(5..=given.len() + 1) {
+        let rest = given.get(byte..).unwrap_or_default();
+        assert_eq!(
+            &*read(byte, tree_sitter::Point::new(0, byte)),
+            rest,
+            "{byte}"
+        );
+    }
 }
 
 #[test]

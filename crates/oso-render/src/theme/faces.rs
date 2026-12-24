@@ -163,7 +163,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // that tells it where a script has no italic.
         Face::SessionHeading | Face::SessionStrong => (FgMain, BgMain),
         Face::SessionStrongCode => (FgInlineCode, BgMain),
-        Face::SessionEmphasis => (SynMarkup, BgMain),
+        Face::SessionEmphasis => (FgReplyEmphasis, BgMain),
         Face::SessionLink => (SynLink, BgMain),
         // Org's text (ADR 0228): oso's palettes in Org's shapes. Each heading level in a hue of
         // its own, the first in the text's colour and bold; what Org says of its text, struck
@@ -183,7 +183,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::OrgVerbatim => (SynKeyword, BgMain),
         Face::OrgCode => (SynType, BgMain),
         Face::OrgStrong => (FgMain, BgMain),
-        Face::OrgEmphasis => (SynMarkup, BgMain),
+        Face::OrgEmphasis => (SynEmphasis, BgMain),
         Face::OrgUnderline => (FgMain, BgMain),
         Face::OrgStrike => (FgMain, BgMain),
         Face::OrgBullet => (SynMacro, BgMain),
