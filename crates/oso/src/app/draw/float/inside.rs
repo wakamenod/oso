@@ -7,7 +7,7 @@
 
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatRegions};
-use oso_render::{InFloat, Inside, Pane, PaneRows};
+use oso_render::{Face, InFloat, Inside, Pane, PaneRows};
 
 use super::Parts;
 
@@ -54,16 +54,25 @@ pub(in crate::app::draw) fn of_prompt(regions: &FloatRegions, list: bool) -> Ins
         keys: (regions.keys_row())
             .filter(|_| roomy(regions))
             .map(|row| (row, InFloat::Keys)),
+        bar: None,
     }
 }
 
-/// The room inside the float of a buffer at `regions`.
-pub(in crate::app::draw) fn of_view(regions: &FloatRegions) -> Inside {
+/// The room inside the float of a buffer at `regions`: as much above its title's row as above a
+/// prompt's label, and a bar, if it is `asked`, a call's questions' (ADR 0353).
+pub(in crate::app::draw) fn of_view(regions: &FloatRegions, asked: bool) -> Inside {
     Inside {
         sides: regions.inner.column - regions.outer.column,
+        first: title_row(regions).filter(|_| asked),
+        bar: asked.then_some(Face::RequestTitle),
         keys: regions.keys_row().map(|row| (row, InFloat::ViewKeys)),
         ..Inside::NONE
     }
+}
+
+/// The row a float's title is on, inside its frame: the padding right above what it shows, if any.
+pub(in crate::app::draw) fn title_row(regions: &FloatRegions) -> Option<usize> {
+    (regions.inner.row > regions.outer.row).then(|| regions.inner.row - 1)
 }
 
 /// Where the rows of a list in a float with `inside` are drawn.

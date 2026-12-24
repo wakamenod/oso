@@ -74,6 +74,12 @@ proptest! {
                 prop_assert!(cells_of(row) <= width, "{} wide: {:?}", width, row);
             }
             prop_assert!(!row.chars().any(escaped), "unescaped: {:?}", row);
+            // The row between two questions has nothing on it, and only it has not.
+            prop_assert_eq!(row.is_empty(), shown.rows[index] == Row::Blank);
+            prop_assert_eq!(shown.marked.contains(&index), shown.spot_at(index) == Some(picks.spot()));
+            if row.is_empty() {
+                continue;
+            }
             prop_assert!(row.starts_with([' ', '›']), "{:?}", row);
             prop_assert_eq!(face_at(&shown.shown, start), Some(Face::Prompt));
             // An option's first row: oso's box and number, then Claude's text alone.
@@ -99,6 +105,14 @@ proptest! {
             let after = start + row.len() - rest.len();
             for (offset, _) in rest.char_indices() {
                 prop_assert_ne!(face_at(&shown.shown, after + offset), Some(Face::Prompt), "{:?}", row);
+            }
+        }
+        // Each question's rows are its own, one blank row from the next one's.
+        for question in 0..picks.asked().len() {
+            let own = shown.rows_of(question);
+            prop_assert!(!own.is_empty() && !shown.rows[own.clone()].contains(&Row::Blank));
+            if question > 0 {
+                prop_assert_eq!(shown.rows_of(question - 1).end + 1, own.start);
             }
         }
         prop_assert_eq!(picks.answered().is_some(), picks.unanswered().is_none());

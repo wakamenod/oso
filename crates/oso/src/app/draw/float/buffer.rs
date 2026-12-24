@@ -9,6 +9,8 @@
 //!
 //! It shares the floats' layers with a prompt's, which hides it, as do isearch and a menu.
 
+use std::ops::Range;
+
 use crate::app::draw::edges::EdgeFrame;
 use oso_core::buffer::Mode;
 use oso_core::editor::Editor;
@@ -44,15 +46,15 @@ pub(super) const SIDES: u32 = BUFFER_FLOAT_PANES + 3;
 
 /// Adds the buffer float's panes to `list`, if it shows and `menu_shown` is false: its panel
 /// over the tiled panes, and its window's rows as `screen` holds them, or a terminal's grid
-/// from `grids`; a list's bar on its point's row, unless `no_row` says it has none; a terminal's
-/// copy with what `copy` draws behind and over it; an agent's
+/// from `grids`; a list's bar on its point's row, unless `no_row` says it has none, and one on the
+/// rows `marked` of a call's questions; a terminal's copy with what `copy` draws behind and over it; an agent's
 /// questions with `boxes` as images (ADR 0310, as amended).
 pub(in crate::app::draw) fn buffer_float_panes<'a>(
     editor: &'a Editor,
-    (screen, grids, (menu_shown, no_row, frame)): (
+    (screen, grids, (menu_shown, no_row, frame, marked)): (
         &'a Screen,
         &Grids<'a>,
-        (bool, bool, EdgeFrame<'a>),
+        (bool, bool, EdgeFrame<'a>, Range<usize>),
     ),
     (icons, boxes, copy): (&'a [Option<PaneImage>], &'a [usize], CopyDrawn<'a>),
     list: &mut Vec<Pane<'a>>,
@@ -70,7 +72,9 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
     let bar = (listed && !no_row)
         .then(|| point_bar(window, buffer, screen, &regions))
         .flatten();
-    list.push(panel_pane(editor, &regions, bar, frame));
+    let asked = buffer.mode() == Mode::Questions;
+    let bar = bar.or_else(|| rows_bar(marked, screen, &regions).filter(|_| asked));
+    list.push(panel_pane(editor, (&regions, asked), bar, frame));
     if buffer.is_terminal() {
         list.push(content_pane(
             regions.inner,
@@ -161,10 +165,11 @@ pub(in crate::app::draw) fn question_boxes(
     }
 }
 
-/// The float's panel over the tiled panes, with `bar` on a list's chosen row.
+/// The float's panel over the tiled panes, with `bar` on a list's chosen row; `asked` if it shows a
+/// call's questions.
 fn panel_pane<'a>(
     editor: &Editor,
-    regions: &oso_core::frame::FloatRegions,
+    (regions, asked): (&oso_core::frame::FloatRegions, bool),
     bar: Option<CellRect>,
     (chips, edge): EdgeFrame<'a>,
 ) -> Pane<'a> {
@@ -185,7 +190,7 @@ fn panel_pane<'a>(
             fill: FloatFill::Content,
             edge,
             chips,
-            inside: super::inside::of_view(regions),
+            inside: super::inside::of_view(regions, asked),
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,
@@ -237,10 +242,21 @@ fn point_bar(
     screen: &Screen,
     regions: &oso_core::frame::FloatRegions,
 ) -> Option<CellRect> {
-    let row = (window.cursor_point(&buffer.display()).row).checked_sub(screen.top())?;
-    (row < regions.inner.rows).then(|| CellRect {
-        row: regions.inner.row + row,
-        rows: 1,
+    let row = window.cursor_point(&buffer.display()).row;
+    rows_bar(row..row + 1, screen, regions)
+}
+
+/// The bar on `rows` of the float's text, those of them in view, across the panel; none where none is.
+fn rows_bar(
+    rows: Range<usize>,
+    screen: &Screen,
+    regions: &oso_core::frame::FloatRegions,
+) -> Option<CellRect> {
+    let (top, inner) = (screen.top(), regions.inner);
+    let (start, end) = (rows.start.max(top), rows.end.min(top + inner.rows));
+    (start < end).then(|| CellRect {
+        row: inner.row + start - top,
+        rows: end - start,
         column: regions.outer.column,
         columns: regions.outer.columns,
     })
@@ -248,13 +264,16 @@ fn point_bar(
 
 #[cfg(test)]
 mod tests {
+    use std::ops::Range;
     use std::sync::Arc;
 
     use oso_core::buffer::{Buffer, BufferId, Mode};
     use oso_core::editor::Editor;
     use oso_core::frame::{CellRect, FloatFamily, FloatPlace, FrameSize, Way};
-    use oso_render::{FloatFill, Layer, PaneContent, PaneImage};
+    use oso_core::window::Screen;
+    use oso_render::{Face, FloatFill, Layer, PaneContent, PaneImage};
 
+    use super::rows_bar;
     use crate::app::draw::{Cells, with_panes};
 
     /// An editor whose buffer float shows three lines in `mode`.
@@ -357,6 +376,51 @@ mod tests {
                 .any(|pane| (pane.panel.as_ref()).is_some_and(|panel| panel.selected.is_some()))
         });
         assert!(!bar);
+    }
+
+    /// A call's questions have a list's band behind every row of the mark's spot that is in view, across
+    /// the panel, and a bar at the left; the band is cut where the view ends, and none of it is out of
+    /// view. Another float has neither (ADR 0353).
+    #[test]
+    fn a_calls_questions_have_a_band_behind_the_marks_rows_and_a_bar() {
+        let (mut editor, id) = float_in(Mode::Questions);
+        let text: Vec<String> = (0..30).map(|row| row.to_string()).collect();
+        editor.set_internal_text(id, &text.join("\n"));
+        editor
+            .open_request_float(id, FloatPlace::CompletionPlace { rows: 5 })
+            .unwrap();
+        let regions = editor.buffer_float_layout().unwrap();
+        let (rows, first) = (regions.inner.rows, regions.inner.row);
+        let look = |editor: &Editor, marked: Range<usize>| {
+            let mut screen = Screen::default();
+            editor.buffer_float_screen(&mut screen);
+            rows_bar(marked, &screen, &regions).map(|bar| {
+                assert_eq!(bar.columns, regions.outer.columns);
+                (bar.row - first, bar.rows)
+            })
+        };
+        assert_eq!(look(&editor, 1..3), Some((1, 2)));
+        assert_eq!(
+            look(&editor, rows - 1..rows + 1),
+            Some((rows - 1, 1)),
+            "its last row below"
+        );
+        assert_eq!(look(&editor, rows..rows + 2), None);
+        assert_eq!(look(&editor, 0..0), None);
+        editor.scroll_buffer_float(2);
+        assert_eq!(look(&editor, 1..3), Some((0, 1)), "its first row above");
+        assert_eq!(look(&editor, 0..2), None);
+        let panel = |editor: &Editor| {
+            with_panes(editor, &[], &mut Cells::default(), |panes| {
+                let mut panels = panes.iter().filter_map(|pane| pane.panel.as_ref());
+                let panel = panels
+                    .find(|panel| panel.fill == FloatFill::Content)
+                    .unwrap();
+                (panel.inside.bar, panel.inside.first)
+            })
+        };
+        assert_eq!(panel(&editor), (Some(Face::RequestTitle), Some(first - 1)));
+        assert_eq!(panel(&float_in(Mode::Fundamental).0), (None, None));
     }
 
     /// The panel's pane, which its shadow is cut to, is the anchor the float was placed in: the

@@ -24,7 +24,7 @@ const MARKS: [Face; 2] = [Face::SessionPromptMark, Face::SessionBriefMark];
 pub(super) const BESIDE: Face = Face::RequestTitle;
 
 /// How wide a bar is, in points.
-const WIDTH: f32 = 3.0;
+pub(super) const WIDTH: f32 = 3.0;
 
 /// Whether a fill in `face` is a bar.
 pub(super) fn is_bar(face: Face) -> bool {

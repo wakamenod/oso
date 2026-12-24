@@ -1,6 +1,7 @@
 //! The text of a call's questions float (ADR 0310): each question, then a row per option, its
-//! `Other…` row, and the `Send` row, which a call of one single-choice question has none of. Its
-//! title and keys are on the float's edges (ADR 0315), never in this text.
+//! `Other…` row, a blank row before the next question (ADR 0353), and the `Send` row, which a call
+//! of one single-choice question has none of. Its title and keys are the float's first and last rows,
+//! which do not scroll, never in this text.
 //!
 //! Must not depend on: the app or the UI; plain functions over the picks, what the float says
 //! and its width.
@@ -70,6 +71,8 @@ pub enum Row {
     Question(usize),
     /// A spot the mark goes to.
     Spot(Spot),
+    /// The blank row between two questions, of neither: point never stays on it (ADR 0353).
+    Blank,
 }
 
 /// The float's text and faces, its rows apart by a line break, and what each row is of.
@@ -80,6 +83,9 @@ pub struct Float {
     /// The byte where each option's box starts, in order: a view draws these as images
     /// (ADR 0310, as amended).
     pub boxes: Vec<usize>,
+    /// The rows of the spot the mark is on: a view draws a list's selected colour behind them
+    /// (ADR 0353).
+    pub marked: Range<usize>,
 }
 
 impl Float {
@@ -92,8 +98,17 @@ impl Float {
     pub fn spot_at(&self, row: usize) -> Option<Spot> {
         match self.rows.get(row)? {
             Row::Spot(spot) => Some(*spot),
-            Row::Question(_) => None,
+            Row::Question(_) | Row::Blank => None,
         }
+    }
+
+    /// Where point goes from `row`, if that is a blank one: the row after it if that is in `view`, the
+    /// rows in view, or if neither beside it is; else the one before. Every blank row has both.
+    pub fn off_blank(&self, row: usize, view: &Range<usize>) -> Option<usize> {
+        (self.rows.get(row) == Some(&Row::Blank)).then(|| match view.contains(&(row + 1)) {
+            false if view.contains(&(row - 1)) => row - 1,
+            _ => row + 1,
+        })
     }
 
     /// The rows of `question`: its text, its options and its `Other` row.
@@ -101,6 +116,7 @@ impl Float {
         let of = |row: &Row| match row {
             Row::Question(at) => *at == question,
             Row::Spot(spot) => spot.question() == Some(question),
+            Row::Blank => false,
         };
         let start = self.rows.iter().position(of).unwrap_or(0);
         let end = self.rows.iter().rposition(of).map_or(start, |at| at + 1);
@@ -263,6 +279,12 @@ impl Writer {
         self.shown
             .put(if marked { MARK } else { " " }, Some(Face::Prompt));
         self.rows.push(of);
+    }
+
+    /// The blank row before another question.
+    fn blank(&mut self) {
+        self.shown.put("\n", None);
+        self.rows.push(Row::Blank);
     }
 
     fn put(&mut self, pieces: &[Piece]) {
@@ -459,13 +481,20 @@ pub fn float(picks: &Picks, says: Says, width: usize) -> Float {
         mark: picks.spot(),
     };
     for question in 0..picks.asked().len() {
+        if question > 0 {
+            writer.blank();
+        }
         writer.question(picks, question);
         writer.options(picks, question);
     }
     if !picks.sends_on_pick() {
         writer.send(picks, says);
     }
+    let mark = Row::Spot(picks.spot());
+    let first = writer.rows.iter().position(|&row| row == mark).unwrap_or(0);
+    let count = writer.rows.iter().filter(|&&row| row == mark).count();
     Float {
+        marked: first..first + count,
         shown: writer.shown,
         rows: writer.rows,
         boxes: writer.boxes,

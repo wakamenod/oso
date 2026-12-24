@@ -12,6 +12,7 @@ use oso_render::{Face, Pane, PaneImage};
 
 use super::origins::on_grid;
 use super::{edges, float, tiled};
+use crate::app::sessions::NativeSessions;
 
 /// The rows of the floats over the tiled panes and under a prompt's, kept from frame to frame.
 #[derive(Default)]
@@ -35,8 +36,34 @@ pub(super) struct Beneath {
     /// The bytes of the option boxes it draws as images, while it shows an agent's questions
     /// (ADR 0310, as amended).
     pub(super) boxes: Vec<usize>,
+    /// What it draws beside its text while it shows a call's questions (ADR 0353).
+    pub(super) asked: Asked,
     /// Whether its list has no row to put a bar on, which the host gives (ADR 0243).
     pub(super) no_row: bool,
+}
+
+/// What a call's questions' float draws beside its text (ADR 0353).
+#[derive(Debug, Default)]
+pub(super) struct Asked {
+    /// Its first row's words, which do not scroll; empty for another float.
+    pub(super) title: String,
+    /// The rows of its text the mark's spot takes, behind which is a list's selected colour.
+    pub(super) marked: Range<usize>,
+}
+
+impl Asked {
+    /// Takes in what the buffer float says of a call's questions, if it shows some of `natives`'.
+    pub(super) fn fill(&mut self, editor: &Editor, natives: Option<&NativeSessions>) {
+        self.title.clear();
+        self.marked = 0..0;
+        let look = natives
+            .filter(|_| editor.buffer_float_layout().is_some())
+            .and_then(|natives| natives.questions_look(editor.window().buffer()));
+        if let Some((title, marked)) = look {
+            self.title.push_str(title);
+            self.marked = marked;
+        }
+    }
 }
 
 impl Beneath {
@@ -111,7 +138,12 @@ pub(super) fn panes<'a>(
     let shown = (
         &beneath.buffer_float,
         &drawn.terminals,
-        (menu_shown, beneath.no_row, frame),
+        (
+            menu_shown,
+            beneath.no_row,
+            frame,
+            beneath.asked.marked.clone(),
+        ),
     );
     on_grid(
         list,

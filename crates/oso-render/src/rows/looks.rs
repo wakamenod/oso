@@ -152,8 +152,9 @@ impl Rows {
     }
 
     /// Puts the styles the faces of the line just read have in a line: a key's and a group's name in
-    /// the key list (ADR 0326, as amended), and the selected window's name in its header, a key to
-    /// press, and a list's selected name (ADR 0354), alone. A piece starts wherever a face does.
+    /// the key list (ADR 0326, as amended), the selected window's name in its header, a key to
+    /// press, and a list's selected name (ADR 0354), and the title of a call's questions in their
+    /// float (ADR 0353), alone. A piece starts wherever a face does.
     pub(super) fn put_line_styles(&mut self) {
         let mut stretches = Stretches::default();
         let mut last = FontStyle::Regular;
@@ -162,6 +163,7 @@ impl Rows {
                 Face::KeyListKey
                 | Face::KeyListGroup
                 | Face::HeaderName
+                | Face::RequestTitle
                 | Face::Key
                 | Face::CompletionName
                 | Face::CompletionNameMatch => Look::of_face(grapheme.face),

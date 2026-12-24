@@ -68,7 +68,7 @@ pub(super) fn page_ask(editor: &Editor, status: &Status, cells: &Cells) -> Optio
     let parts = Parts::of(editor, &answer)?;
     let spans = parts.spans(true);
     let lines = spans.lines();
-    let edges = Edges::of(editor, &cells.edge_keys, false);
+    let edges = Edges::of(editor, (&cells.edge_keys, ""), false);
     let edge_lines = edges.as_ref().map(Edges::lines);
     let screens = Screens {
         answer: &answer,

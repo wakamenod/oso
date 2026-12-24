@@ -14,9 +14,11 @@
 //!   nothing open over the float and nothing drawn over the row's text ([`read::under`]).
 //! - Hidden, by `q` or `C-g`, it keeps the picks; the request going closes it.
 
+use std::ops::Range;
 use std::time::Instant;
 
 use oso_core::buffer::{BufferId, Mode};
+use oso_core::editor::Editor;
 use oso_core::frame::{Bound, FloatPlace, Percent};
 use oso_core::minibuffer::cells_of;
 use oso_core::syntax::Highlights;
@@ -27,6 +29,7 @@ use crate::app::App;
 use crate::app::sessions::hosting::native::NativeSessions;
 use crate::app::sessions::hosting::native::carrier::carrier;
 use crate::sessions::native::request::float::{Float, Says, float};
+use crate::sessions::native::request::picks::{Picks, Spot};
 use crate::sessions::worker::SessionKey;
 
 /// The most columns of the float's text, its padding aside: 80 in all (ADR 0310).
@@ -45,6 +48,10 @@ pub(super) struct Floated {
     seen: Vec<bool>,
     /// What it was written for and as: what it says, its width, and its rows.
     drawn: Option<(Says, usize, Float)>,
+    /// It is to be written again, whatever it says; what of its rows was in view is then forgotten.
+    stale: bool,
+    /// Its first row's words, which do not scroll: what its block's title says (ADR 0353).
+    title: String,
 }
 
 impl Floated {
@@ -63,17 +70,33 @@ impl Floated {
         self.read.get(question).copied().unwrap_or(false)
     }
 
+    /// The float is written again at the next chance.
+    fn write_again(&mut self) {
+        self.stale = true;
+    }
+
     /// The float as written last.
     pub(super) fn drawn(&self) -> Option<&Float> {
         self.drawn.as_ref().map(|(_, _, float)| float)
     }
 
+    /// Whether it is written for `says` at `width` with the mark on `spot`, as its `›` and the band
+    /// behind it are part of what is written.
+    fn says(&self, says: Says, width: usize, spot: Spot) -> bool {
+        let same = (self.drawn.as_ref()).is_some_and(|(said, wide, float)| {
+            (*said, *wide) == (says, width) && float.spot_at(float.marked.start) == Some(spot)
+        });
+        same && !self.stale
+    }
+
     /// The float was written as `written`, for `says` at `width`: what was seen of it is forgotten
-    /// if its rows are not as many as before.
+    /// if it was stale, or if its rows are not as many as before.
     pub(super) fn wrote(&mut self, says: Says, width: usize, written: Float) {
-        if (self.drawn()).is_none_or(|before| before.rows.len() != written.rows.len()) {
+        let as_many = (self.drawn()).is_some_and(|before| before.rows.len() == written.rows.len());
+        if self.stale || !as_many {
             self.seen = vec![false; written.rows.len()];
         }
+        self.stale = false;
         self.drawn = Some((says, width, written));
     }
 
@@ -115,8 +138,84 @@ impl Floated {
     /// The picks changed at `now`: the float is written again, and the send waits.
     pub(super) fn changed(&mut self, now: Instant) {
         self.changed = Some(now);
-        self.drawn = None;
+        self.write_again();
     }
+
+    /// Writes the float in its `buffer`, which the selected window shows, if it says another thing
+    /// than as written last. Point goes to the mark's row if `to_mark`, or if the float's width or
+    /// rows are not those it had, as point's row may be another option's then; else it stays on its row. The
+    /// view stays, but as far as it takes to show point; a call's float written first is at its
+    /// start. Whether it was written.
+    fn write(
+        &mut self,
+        (editor, buffer): (&mut Editor, BufferId),
+        picks: &Picks,
+        to_mark: bool,
+    ) -> Option<bool> {
+        let width = editor.buffer_float_layout()?.inner.columns;
+        if editor.window().buffer() != buffer {
+            return None;
+        }
+        let says = Says {
+            unread: !self.all_read(picks.asked().len()),
+        };
+        if self.says(says, width, picks.spot()) {
+            if to_mark {
+                let drawn = self.drawn()?;
+                go_to_row(editor, &drawn.shown.text, drawn.row_of(picks.spot())?);
+            }
+            return Some(false);
+        }
+        let written = float(picks, says, width);
+        let same = (self.drawn.as_ref())
+            .map(|(_, wide, before)| *wide == width && before.rows == written.rows);
+        let window = editor.window();
+        let shown = editor.shown(window);
+        let top = window.top_row(&shown.display());
+        let cursor = window.selections.primary().cursor;
+        let row = shown.text().offset_to_point(cursor).row;
+        let row = match written.row_of(picks.spot()) {
+            Some(mark) if to_mark || same != Some(true) => mark,
+            _ => row,
+        };
+        let text = &written.shown.text;
+        editor.set_internal_text(buffer, text);
+        let mut highlights = Highlights::new(text.len());
+        highlights.replace(0..text.len(), runs(&written.shown));
+        let _ = editor.set_internal_highlights(buffer, highlights);
+        // The new text shows from its start: the view goes back to where it was, then to point.
+        if same.is_some() {
+            editor.scroll_buffer_float(top.cast_signed());
+        }
+        go_to_row(editor, text, row);
+        self.wrote(says, width, written);
+        Some(true)
+    }
+
+    /// Point, whatever put it there, goes off a blank row; and the mark of `picks` goes to the row
+    /// point is on, if that is one it goes to. Whether point was on a blank row.
+    fn follow_point(&mut self, editor: &mut Editor, picks: &mut Picks) -> bool {
+        let Some(drawn) = self.drawn() else {
+            return false;
+        };
+        let left = leave_blank(editor, drawn);
+        let window = editor.window();
+        let cursor = window.selections.primary().cursor;
+        let row = editor.shown(window).text().offset_to_point(cursor).row;
+        if drawn.spot_at(row).is_some_and(|spot| picks.mark(spot)) {
+            self.write_again();
+        }
+        left
+    }
+}
+
+/// Point of the selected window, which shows `text`, goes to `row`, and the view as far as it takes
+/// to show it.
+fn go_to_row(editor: &mut Editor, text: &str, row: usize) {
+    let (window, _) = editor.current_mut();
+    window.selections.keep_primary();
+    window.selections.move_primary(row_start(text, row));
+    editor.follow_cursor();
 }
 
 /// Where the float goes, `rows` rows of text tall at most.
@@ -140,15 +239,50 @@ fn row_start(text: &str, row: usize) -> usize {
     (text.split_inclusive('\n').take(row)).map(str::len).sum()
 }
 
+/// Point of the float that shows `drawn` goes off a blank row, to the row beside it that is in view;
+/// the view stays. Whether it was on one.
+fn leave_blank(editor: &mut Editor, drawn: &Float) -> bool {
+    let Some(rows) = editor.buffer_float_layout().map(|at| at.inner.rows) else {
+        return false;
+    };
+    let window = editor.window();
+    let shown = editor.shown(window);
+    let cursor = window.selections.primary().cursor;
+    let row = shown.text().offset_to_point(cursor).row;
+    let top = window.top_row(&shown.display());
+    let Some(to) = drawn.off_blank(row, &(top..top + rows)) else {
+        return false;
+    };
+    let at = row_start(&drawn.shown.text, to);
+    editor.current_mut().0.selections.move_primary(at);
+    true
+}
+
+#[cfg(test)]
+#[path = "float_tests.rs"]
+mod tests;
+
 impl NativeSessions {
+    /// The questions' float that shows `buffer`, if one does.
+    fn floated(&self, buffer: BufferId) -> Option<&Floated> {
+        let key = (self.map.iter())
+            .find_map(|(key, native)| (native.questions == Some(buffer)).then_some(*key))?;
+        self.permissions.requests.of(key)?.floated.as_ref()
+    }
+
+    /// What a frame draws of the questions' float that shows `buffer` beside its text, as it was
+    /// written last: its title, and the rows of the spot the mark is on (ADR 0353). `None` for
+    /// another buffer.
+    pub(in crate::app) fn questions_look(&self, buffer: BufferId) -> Option<(&str, Range<usize>)> {
+        let floated = self.floated(buffer)?;
+        Some((&floated.title, floated.drawn()?.marked.clone()))
+    }
+
     /// The bytes where the boxes of the questions' float that shows `buffer` start, as it was
     /// written last, for a frame to draw them as images (ADR 0310, as amended): none for another
     /// buffer.
     pub(in crate::app) fn question_boxes(&self, buffer: BufferId) -> &[usize] {
-        let key = (self.map.iter())
-            .find_map(|(key, native)| (native.questions == Some(buffer)).then_some(*key));
-        let float =
-            key.and_then(|key| self.permissions.requests.of(key)?.floated.as_ref()?.drawn());
+        let float = self.floated(buffer).and_then(Floated::drawn);
         float.map_or(&[], |float| &float.boxes[..])
     }
 }
@@ -233,47 +367,19 @@ impl App {
         true
     }
 
-    /// Writes session `key`'s questions' float, if it shows and says another thing than as written
-    /// last, and puts its cursor on the mark's row if `to_mark`. Its rows, if it shows.
+    /// Writes session `key`'s questions' float, if it shows, as [`Floated::write`] says. Its rows, if
+    /// it shows.
     fn write_questions(&mut self, key: SessionKey, to_mark: bool) -> Option<usize> {
-        let width = self.editor.buffer_float_layout()?.inner.columns;
         let buffer = self.hosting.natives.map.get(&key)?.questions?;
         let permissions = &mut self.hosting.natives.permissions;
         let asking = permissions.asks.shown(key)?.asking()?;
         let floated = permissions.requests.floated(key)?;
-        let count = asking.picks().asked().len();
-        let says = Says {
-            unread: !floated.all_read(count),
-        };
-        let same = (floated.drawn.as_ref()).is_some_and(|(s, w, _)| (*s, *w) == (says, width));
-        if !same {
-            let written = float(asking.picks(), says, width);
-            let shown = &written.shown;
-            self.editor.set_internal_text(buffer, &shown.text);
-            let mut highlights = Highlights::new(shown.text.len());
-            highlights.replace(0..shown.text.len(), runs(shown));
-            let _ = self.editor.set_internal_highlights(buffer, highlights);
-            let floated = self.hosting.natives.permissions.requests.floated(key)?;
-            floated.wrote(says, width, written);
-            self.request_redraw();
-        }
-        let permissions = &self.hosting.natives.permissions;
-        let spot = permissions.asks.shown(key)?.asking()?.picks().spot();
-        let (_, _, drawn) = permissions
-            .requests
-            .of(key)?
-            .floated
-            .as_ref()?
-            .drawn
-            .as_ref()?;
+        let wrote = floated.write((&mut self.editor, buffer), asking.picks(), to_mark)?;
+        let (_, width, drawn) = floated.drawn.as_ref()?;
         let rows = drawn.rows.len();
-        let at = row_start(&drawn.shown.text, drawn.row_of(spot)?);
-        // Its cursor is on the mark's row, which it follows.
-        if to_mark && self.editor.window().buffer() == buffer {
-            let (window, _) = self.editor.current_mut();
-            window.selections.keep_primary();
-            window.selections.move_primary(at);
-            self.editor.follow_cursor();
+        if wrote {
+            floated.title = asking.request().block.says(*width);
+            self.request_redraw();
         }
         Some(rows)
     }
@@ -290,28 +396,21 @@ impl App {
         }
     }
 
-    /// After each event: the mark of session `key`'s questions' float goes to the row point is on,
-    /// as a press put it there, if that row is one the mark goes to; the float is written again if
+    /// After each event: point goes off a blank row of session `key`'s questions' float, whatever put
+    /// it there; the mark goes to the row point is on, as a press put it there, if that row is one the
+    /// mark goes to; the float is written again if
     /// it says another thing, point left where it is, and what of it is in view is noted.
     pub(super) fn sync_questions_float(&mut self, key: SessionKey) {
         if !self.questions_shown(key) {
             return;
         }
-        let window = self.editor.window();
-        let shown = self.editor.shown(window);
-        let row = shown
-            .text()
-            .offset_to_point(window.selections.primary().cursor)
-            .row;
-        let waiting = self.hosting.natives.permissions.requests.of(key);
-        let drawn = waiting
-            .and_then(|w| w.floated.as_ref())
-            .and_then(|f| f.drawn());
-        if let Some(spot) = drawn.and_then(|drawn| drawn.spot_at(row))
-            && self.picks_mut(key).is_some_and(|picks| picks.mark(spot))
-            && let Some(floated) = self.hosting.natives.permissions.requests.floated(key)
+        let permissions = &mut self.hosting.natives.permissions;
+        let picks =
+            (permissions.asks.shown_mut(key)).and_then(|ask| Some(ask.asking_mut()?.picks_mut()));
+        if let (Some(picks), Some(floated)) = (picks, permissions.requests.floated(key))
+            && floated.follow_point(&mut self.editor, picks)
         {
-            floated.drawn = None;
+            self.request_redraw();
         }
         self.write_questions(key, false);
         if self.look_at_questions(key) {
@@ -352,7 +451,7 @@ impl App {
         });
         // Its Send row says so: it is written again.
         if came {
-            floated.drawn = None;
+            floated.write_again();
         }
         came
     }

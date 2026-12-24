@@ -55,6 +55,9 @@ pub struct Inside {
     pub line: Option<usize>,
     /// The row of its keys, its last, and where that is drawn.
     pub keys: Option<(usize, InFloat)>,
+    /// The bar down its left edge, inside it, in this face's foreground: a float of what waits for
+    /// the person has one, in attention's (ADR 0353).
+    pub bar: Option<Face>,
 }
 
 impl Inside {
@@ -64,6 +67,7 @@ impl Inside {
         first: None,
         line: None,
         keys: None,
+        bar: None,
     };
 }
 

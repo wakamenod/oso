@@ -194,6 +194,12 @@ impl Block {
         title::title(self, place, width)
     }
 
+    /// The words its title starts with, what asks and what for, cut to `width` cells: a questions'
+    /// float's first row says them too (ADR 0353).
+    pub fn says(&self, width: usize) -> String {
+        title::said(self, title::MARK, width)
+    }
+
     /// What it asks, in oso's words after the tool's name.
     fn asks(&self) -> Cow<'static, str> {
         match self.kind {

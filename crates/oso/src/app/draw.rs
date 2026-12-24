@@ -212,11 +212,17 @@ pub(super) fn with_frame<R>(
     cells.beneath.fill(editor);
     let as_text = cells.looks.marks_as_text;
     float::question_boxes(editor, natives, as_text, &mut cells.beneath.boxes);
+    cells.beneath.asked.fill(editor, natives);
     let empty = Status::default();
     let status = tiled::tiled_status(editor, statuses).unwrap_or(&empty);
     // A message takes a prompt's echo row until the next key (ADR 0315, Q7).
     let hidden = echo::prompt_hidden(editor, status);
-    let edges = edges::Edges::of(editor, &cells.edge_keys, menu_shown).filter(|_| !hidden);
+    let edges = edges::Edges::of(
+        editor,
+        (&cells.edge_keys, &cells.beneath.asked.title),
+        menu_shown,
+    )
+    .filter(|_| !hidden);
     let edge_lines = edges.as_ref().map(edges::Edges::lines);
     let replace_keys = replace_keys::ReplaceKeys::of(editor, status, &cells.edge_keys);
     let replace_lines = replace_keys.as_ref().map(replace_keys::ReplaceKeys::lines);

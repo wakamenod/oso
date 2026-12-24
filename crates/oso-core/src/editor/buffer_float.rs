@@ -32,7 +32,7 @@ use super::Editor;
 use super::follow::Selected;
 use crate::buffer::{BufferId, Replacement};
 use crate::frame::{
-    CellRect, FloatFamily, FloatPlace, FloatRegions, WindowRegions, buffer_float_regions,
+    Bound, CellRect, FloatFamily, FloatPlace, FloatRegions, WindowRegions, buffer_float_regions,
 };
 use crate::selection::SelectionSet;
 use crate::syntax::{Highlight, Highlights, Splice};
@@ -41,6 +41,10 @@ use crate::window::{Screen, ViewSize, WindowId};
 /// The longest text an append wraps the rows of within the budget; past it, the rows in view
 /// at the new end take it all.
 const EDIT_WRAPS: usize = 16 * 1024;
+
+/// The fewest rows a call's questions keep beside their float's padding; with fewer, they take the
+/// padding's too.
+const LEAST_ASKED: usize = 3;
 
 /// Why a buffer float did not open. Nothing changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -341,7 +345,34 @@ impl Editor {
         let float = self.buffer_float.as_ref()?;
         // A search beneath it keeps the window beneath selected; one in it keeps it shown.
         let shown = self.prompts.is_empty() && self.windows[self.selected].id() == float.window;
-        shown.then(|| buffer_float_regions(self.float_anchor(float.family), float.place))
+        shown.then(|| self.buffer_float_cells(float))
+    }
+
+    /// Where `float` goes in its anchor, shown or not. A call's questions keep the rows of padding
+    /// their title and keys are on as they scroll (ADR 0353), and show two fewer of their own for
+    /// them, down to [`LEAST_ASKED`]; any other float gives the padding up first.
+    fn buffer_float_cells(&self, float: &BufferFloat) -> FloatRegions {
+        let anchor = self.float_anchor(float.family);
+        let regions = buffer_float_regions(anchor, float.place);
+        let padded = |regions: &FloatRegions| regions.inner.row > regions.outer.row;
+        let FloatPlace::Centred { columns, rows } = float.place else {
+            return regions;
+        };
+        if float.family != FloatFamily::Request || padded(&regions) {
+            return regions;
+        }
+        // The text took the room of one of the two rows, or of both.
+        let fewer = |by| {
+            let max = regions.inner.rows.checked_sub(by)?;
+            let rows = Bound {
+                max,
+                least: rows.least.min(max),
+                ..rows
+            };
+            let kept = buffer_float_regions(anchor, FloatPlace::Centred { columns, rows });
+            (max >= LEAST_ASKED && padded(&kept)).then_some(kept)
+        };
+        fewer(1).or_else(|| fewer(2)).unwrap_or(regions)
     }
 
     /// The buffer float's window `id`, the buffer it shows and its regions, its text area
@@ -489,10 +520,7 @@ impl Editor {
         let (Some(float), Some(index)) = (self.buffer_float, self.buffer_float_index()) else {
             return;
         };
-        let size = Self::float_view(&buffer_float_regions(
-            self.float_anchor(float.family),
-            float.place,
-        ));
+        let size = Self::float_view(&self.buffer_float_cells(&float));
         self.windows[index].set_size(size);
         if index != self.selected {
             self.follow_window(index);
@@ -536,6 +564,8 @@ impl Editor {
     }
 }
 
+#[cfg(test)]
+mod asked_tests;
 mod copy;
 mod picture;
 #[cfg(test)]

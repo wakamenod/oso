@@ -310,6 +310,7 @@ questions
   ^ 0-9 CommentPerson, 15-24 SessionQuiet
   |   ✎    Other…
   ^ 0-9 CommentPerson, 9-17 SessionQuiet
+  |
   |  Rooms  Which rooms?                                      (several may be taken)
   ^ 0-1 CommentPerson, 1-6 SessionQuiet, 6-8 CommentPerson, 58-80 CommentPerson
   |   ☐  1 Hall
