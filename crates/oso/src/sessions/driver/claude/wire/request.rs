@@ -173,7 +173,12 @@ fn change(
 }
 
 /// Adds every field of `input` but those `shown` to `parts`.
-fn fields(input: &Map<String, Value>, shown: &[&str], parts: &mut Vec<Part>, room: &mut usize) {
+pub(super) fn fields(
+    input: &Map<String, Value>,
+    shown: &[&str],
+    parts: &mut Vec<Part>,
+    room: &mut usize,
+) {
     for (name, value) in input {
         if !shown.contains(&name.as_str()) {
             parts.push(Part::Field(name.clone(), shown_as(value, room)));

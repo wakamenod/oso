@@ -166,6 +166,9 @@ pub struct Plan {
     /// Its text, cut to [`MAX_PLAN`].
     pub text: String,
     pub cut: bool,
+    /// Every other field its request gives that holds something, each a [`Part::Field`]: an approval
+    /// gives them back too.
+    pub others: Vec<Part>,
 }
 
 /// One question and the options it offers.

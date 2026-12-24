@@ -1,6 +1,6 @@
 # 0182. A native session's requests in its conversation
 
-- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27) and 0195 (a cancel closes a request, "The route", 2026-11-29), 0308 (the line under the composer's float), 0309 ("The line"'s words where point is not, 2026-12-13) and 0310 (a call's questions in one float, with free picks and one gated send, 2026-12-13) and 0315 (point no longer moves to the line by itself; digits pick a choice) and 0308, "A request in the row" (the line's place and words, and a question's block, 2026-12-19); "Reading" says each thing that can lie over a row, and holds for a plan on its card, ahead of R3 (2026-12-20)
+- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27) and 0195 (a cancel closes a request, "The route", 2026-11-29), 0308 (the line under the composer's float), 0309 ("The line"'s words where point is not, 2026-12-13) and 0310 (a call's questions in one float, with free picks and one gated send, 2026-12-13) and 0315 (point no longer moves to the line by itself; digits pick a choice) and 0308, "A request in the row" (the line's place and words, and a question's block, 2026-12-19); "Reading" says each thing that can lie over a row, and holds for a plan on its card, ahead of R3 (2026-12-20), and for the other fields of its request (2026-12-24)
 - Date: 2026-11-24
 
 ## Context
@@ -160,6 +160,13 @@ In place of "the card's window shows all of it":
     edit does not count, as its text is the person's to change.
   - While more is left than its page shows, the card's keys say `y read on` and `C-u y unread`, and not `a`
     and `A`. Shown whole, `y approve once read`.
+  - **The other fields of its request** (the author, 2026-12-24) are under the plan, as an approval gives the
+    whole input back: each that holds something, by its name and value as a call's block has it, a text with
+    a control character as JSON. Over them is a row of oso's, `Its request also gives, beside the plan:`, in
+    the title's face. They are read as the plan is, by the same rule, and are among its lines where a question
+    counts them. Past the lines a block shows, the card says how many are not shown, and the plan is never all
+    read. An input over 64 KiB has no plan to ask about, and is denied unasked, as before. The plan's edit
+    holds the plan alone.
   - A plan longer than oso keeps (64 KiB) is never all read. `n`, `N`, `e`, a page and `RET` need nothing read.
 - **The app measures it,** from the laid out rows of the window (`Window::shown_bytes`,
   `Editor::screen_of`); oso-core knows nothing of reading. R1 says if a row's width must become

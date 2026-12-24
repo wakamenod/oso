@@ -268,10 +268,17 @@ fn read(state: &Value) -> u64 {
     state["card"]["read"][0].as_u64().unwrap_or(0)
 }
 
+/// The lines of a card of 120 steps: they, the empty one after the last, and the other field of its
+/// request, its file's path, which is read as the plan is.
+const LINES: u64 = 122;
+
 /// How many of the plan's lines there are down to the last one in view on its card, each `Step N.` from 0
-/// on: as many as were read, if none before it was turned past unread.
+/// on, or its file's path: as many as were read, if none before it was turned past unread.
 fn down_to(state: &Value) -> Option<u64> {
     let card = text(state);
+    if card.contains("planFilePath /plans/p.md") {
+        return Some(LINES);
+    }
     let mut steps =
         (card.lines().rev()).filter_map(|row| row.split_once("Step ")?.1.split_once('.'));
     let last: u64 = steps.next()?.0.parse().ok()?;
@@ -282,7 +289,7 @@ fn down_to(state: &Value) -> Option<u64> {
 /// keys row says the chords while point is there.
 fn the_composers_chord_shows_what_is_left(app: &mut App) {
     let state = until(app, "its first page read", |state| read(state) > 0);
-    assert!(read(&state) < 120, "{state}");
+    assert!(read(&state) < LINES, "{state}");
     answer_after_quiet(app, "C-c y");
     let state = app.state();
     let echo = state["echo"].as_str().unwrap_or_default();
@@ -353,7 +360,7 @@ fn a_plan_is_read_to_its_end_before_it_is_approved() {
     let state = app.state();
     let asks = state["prompts"][0]["prompt"].as_str().unwrap_or_default();
     assert!(
-        asks.contains(" of its 120 lines not read on its card"),
+        asks.contains(" of its 122 lines not read on its card"),
         "{state}"
     );
     app.send_keys("n");
@@ -365,12 +372,12 @@ fn a_plan_is_read_to_its_end_before_it_is_approved() {
         let state = until(&mut app, "the page in view read", |state| {
             down_to(state).is_some_and(|lines| read(state) == lines)
         });
-        if read(&state) == 120 {
+        if read(&state) == LINES {
             break;
         }
         app.send_keys("SPC");
     }
-    assert_eq!(read(&app.state()), 120);
+    assert_eq!(read(&app.state()), LINES);
     answer_after_quiet(&mut app, "a");
     app.wait_for("the plan approved", in_composer);
 
