@@ -179,6 +179,9 @@ pub enum Face {
     Card,
     /// The card's frame and what oso says in it, and the band behind its title row.
     CardTitle,
+    /// A request's title on [`Face::Card`], and the bar at its card's left (ADR 0353), in
+    /// attention's amber.
+    RequestTitle,
     /// A waiting session's mark and name on the lit beat of its blink (ADR 0140, as amended):
     /// in the text's background colour, on a fill in the alert's amber, as inverse video.
     SessionAlertLit,

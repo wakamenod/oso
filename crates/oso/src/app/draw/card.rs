@@ -1,5 +1,5 @@
 //! What a native session's card and a request's line draw behind their text (ADR 0180, ADR 0182):
-//! the band behind a card's title row and each row of a line, and a chip behind each key of oso's.
+//! the band behind a card's title row, the bar beside each row of a line (ADR 0353), and a chip behind each key of oso's.
 //! A band and a chip are where the highlights say oso's words and keys are, which only
 //! `sessions::native::card` and `sessions::native::request` give, and only to oso's own words: what
 //! Claude's text holds is never looked at.
@@ -29,6 +29,8 @@ pub(super) fn dock_face(editor: &Editor, id: WindowId) -> Option<Face> {
 #[derive(Default)]
 pub(super) struct CardFills {
     pub(super) title: Vec<CellRect>,
+    /// A request's line's rows, which its bar is beside.
+    pub(super) bar: Vec<CellRect>,
     pub(super) keys: Vec<CellRect>,
 }
 
@@ -42,6 +44,7 @@ impl CardFills {
         band: &mut Vec<CellRect>,
     ) {
         self.title.clear();
+        self.bar.clear();
         self.keys.clear();
         let Some(buffer) = (editor.window_by_id(id))
             .and_then(|window| editor.buffer(window.buffer()))
@@ -54,6 +57,10 @@ impl CardFills {
             return;
         };
         let text = regions.text;
+        let line_of = buffer.mode() == Mode::Request;
+        if line_of {
+            self.bar.push(text);
+        }
         let (display, highlights) = (buffer.display(), buffer.highlights());
         for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
             // A block's rows below a line hold no text and take no band (ADR 0250).
@@ -68,15 +75,15 @@ impl CardFills {
                 ..text
             };
             let Some(highlights) = highlights else {
-                // Highlighting off: a card's title row, and every row of a line, have their band.
-                if line == 0 || buffer.mode() == Mode::Request {
+                // Highlighting off: a card's title row has its band.
+                if line == 0 && !line_of {
                     self.title.push(on_row);
                 }
                 continue;
             };
             let (start, end) = (buffer.text().line_start(line), buffer.text().line_end(line));
-            // Each of a line's rows has its band, and a card's title row.
-            if buffer.mode() == Mode::Request || line == 0 {
+            // A card's title row has its band, and a line is on the ground alone.
+            if line == 0 && !line_of {
                 self.title.push(on_row);
             }
             for (bytes, highlight) in highlights.runs(start..end) {
@@ -144,11 +151,11 @@ mod tests {
         // Another window draws none.
         let tree = editor.window().id();
         fills.fill(&editor, (tree, &screen), &mut Vec::new());
-        assert!(fills.title.is_empty() && fills.keys.is_empty());
+        assert!(fills.title.is_empty() && fills.keys.is_empty() && fills.bar.is_empty());
     }
 
     #[test]
-    fn a_requests_line_is_a_band_on_every_row_with_a_chip_on_its_main_key() {
+    fn a_requests_line_has_a_bar_beside_every_row_and_a_chip_on_its_main_key() {
         use crate::sessions::native::request::line::{Point, Says, line};
         use crate::sessions::native::request::{Block, Request};
         let mut editor = Editor::default();
@@ -184,14 +191,15 @@ mod tests {
             let (mut fills, mut band) = (CardFills::default(), vec![text]);
             fills.fill(&editor, (window, &screen), &mut band);
             assert!(band.is_empty(), "no current line's band");
-            assert!(fills.title.iter().all(|row| row.columns == text.columns));
+            assert!(fills.title.is_empty(), "the ground alone");
+            assert_eq!(fills.bar, [text]);
             assert_eq!(dock_face(&editor, window), Some(Face::Card));
-            (line.rows, fills.title.len(), fills.keys.len())
+            (line.rows, text.rows, fills.keys.len())
         };
         let mut most = 0;
         for width in 20..=40 {
-            let (rows, bands, keys) = fill(true, width);
-            assert_eq!((bands, keys), (rows, 1), "{width}: the main key's");
+            let (rows, beside, keys) = fill(true, width);
+            assert_eq!((beside, keys), (rows, 1), "{width}: the main key's");
             // Dim, no key has a chip.
             assert_eq!(fill(false, width), (rows, rows, 0));
             most = most.max(rows);

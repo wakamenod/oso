@@ -1,6 +1,7 @@
 //! The font style a face's text is shaped in, and whether a line is drawn under it or through it
 //! (ADR 0165, "The look: styles"): a native session's own classes, Org's (ADR 0228),
-//! Markdown's (ADR 0351), a git status's titles and a header's name (ADR 0354) alone have any.
+//! Markdown's (ADR 0351), a git status's titles, a header's name (ADR 0354) and a request's title
+//! (ADR 0353) alone have any.
 //!
 //! Must not depend on: `atlas`, `cells`, `grid`, `rows`, `scene`, `shape`, `text` or the
 //! GPU, as the rest of the pane's types.
@@ -62,7 +63,8 @@ impl Look {
             | Face::SyntaxHeading
             | Face::GitSectionHeading
             | Face::GitBranchHead
-            | Face::HeaderName => FontStyle::Bold,
+            | Face::HeaderName
+            | Face::RequestTitle => FontStyle::Bold,
             Face::SessionEmphasis
             | Face::SessionThinking
             | Face::OrgEmphasis

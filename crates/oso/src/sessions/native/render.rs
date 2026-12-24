@@ -100,11 +100,14 @@ pub enum Face {
     Working,
     /// Of a reply, by its Markdown.
     Reply(Style),
-    /// A permission card's frame and title, and a request's title and line: oso's words alone,
-    /// never Claude's (ADR 0180, ADR 0182).
+    /// A permission card's frame and title: oso's words alone, never Claude's (ADR 0180).
     CardTitle,
-    /// A key of a permission card, on its chip: oso's alone too.
+    /// A key of a permission card, or the one that answers a request, on its chip: oso's alone too.
     CardKey,
+    /// A request's title, and what names it or says why a key did not answer (ADR 0353): oso's alone.
+    RequestTitle,
+    /// A request's other key: oso's alone.
+    RequestKey,
     /// What a line of a request's block starts with, and oso's words there (ADR 0182): oso's alone.
     RequestBody,
 }

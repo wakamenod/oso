@@ -230,6 +230,8 @@ fn only_oso_is_in_its_faces(row: &Row, rendered: &Rendered) -> bool {
         | Face::Working
         | Face::CardTitle
         | Face::CardKey
+        | Face::RequestTitle
+        | Face::RequestKey
         | Face::RequestBody => false,
     })
 }

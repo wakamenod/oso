@@ -1511,8 +1511,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   - **A call** is asked in the session's conversation (ADR 0182): a block, the transcript's last text, of
     all it asks for, and a line of keys docked under the transcript, both withheld from agents, as the
     transcript is. Columns 0 and 1 of the block are oso's, its title names of Claude's side the tool
-    alone, escaped, and the line is in oso's words; the band, the tint and the chips are drawn where
-    highlights say so that only oso's code gives. Its tabs and the spaces ADR 0097 names are marked, whatever the
+    alone, escaped, and the line is in oso's words; the bar, the ground and the chips are drawn where
+    highlights say so that only oso's code gives. A subagent's call says so in the title, by the parent
+    its message in the stream names, and the block's first row is then the task its agent was given, Claude's
+    text: after oso's `for the task: `, on one line whatever it holds, cut at 200 cells with `…`, and read
+    before `y` as every row is (ADR 0353). Its tabs and the spaces ADR 0097 names are marked, whatever the
     setting. `y`
     allows only once every row of it was read: shown whole, none of it under the composer's float or under
     the line, which lies over the transcript right above that float (ADR 0353), wrapped, in presented frames, for 500 ms

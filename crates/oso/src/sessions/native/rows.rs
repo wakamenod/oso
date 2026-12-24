@@ -135,6 +135,8 @@ pub enum Kind {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tool {
     pub id: String,
+    /// The call that started the subagent that made it, if one did.
+    pub parent: Option<String>,
     /// The tool's name as the backend gave it.
     pub name: String,
     pub server: Option<Server>,
@@ -473,7 +475,8 @@ impl Rows {
                     Some(self.fill(open.map(|open| open.row), kind, depth))
                 }
                 Block::ToolUse { call, input } => {
-                    let call = new_call(call, *input, ToolState::Running);
+                    let mut call = new_call(call, *input, ToolState::Running);
+                    call.parent.clone_from(&message.parent);
                     changes.extend(self.fill_call(open, call, depth));
                     continue;
                 }

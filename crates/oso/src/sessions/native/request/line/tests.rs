@@ -87,7 +87,7 @@ fn lit(line: &Line) -> String {
         let text = &line.shown.text[range.clone()];
         match face {
             Face::CardKey => Some(format!("[{}]", text.trim())),
-            Face::CardTitle if keys.contains(&text) => Some(text.to_owned()),
+            Face::RequestKey if keys.contains(&text) => Some(text.to_owned()),
             _ => None,
         }
     });
@@ -273,7 +273,14 @@ fn a_line_fits_any_width_and_leaves_no_key_out() {
                 let mut at = 0;
                 for (range, face) in &line.shown.faces {
                     assert_eq!(range.start, at);
-                    assert!(matches!(face, Face::CardKey | Face::CardTitle | Face::Dim));
+                    assert!(matches!(
+                        face,
+                        Face::RequestTitle
+                            | Face::RequestBody
+                            | Face::CardKey
+                            | Face::RequestKey
+                            | Face::Dim
+                    ));
                     at = range.end;
                 }
                 assert_eq!(at, text.len());

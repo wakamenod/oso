@@ -279,12 +279,12 @@ fn a_call_is_shown_by_the_block_made_of_it_and_denied_with_none() {
     asks.push(ask(3, 8, "t3", now));
     assert_eq!(asks.count(7), 0);
     let outcomes = asks.look(now, |ask| match ask.key {
-        7 => Look::Made,
+        7 => Look::Made(None),
         _ => Look::Found(question("q")),
     });
     assert_eq!(denied(&outcomes), [("t2".to_owned(), Denied::Unreadable)]);
     // Found, it is as it was made.
-    asks.look(now, |_| Look::Made);
+    asks.look(now, |_| Look::Made(None));
     assert_eq!((asks.count(7), asks.count(8)), (1, 1));
     for ask in asks.unshown() {
         ask.shown = Some(now);
@@ -317,7 +317,7 @@ fn questions_are_asked_by_their_block_and_unasked_ones_are_denied_saying_why() {
     unasked.call.tool_name = "AskUserQuestion".into();
     unasked.made = Made::Unasked(Unasked::Questions(5));
     asks.push(unasked);
-    let outcomes = asks.look(now, |_| Look::Made);
+    let outcomes = asks.look(now, |_| Look::Made(None));
     assert_eq!(
         denied(&outcomes),
         [("t2".to_owned(), Denied::Unasked(Unasked::Questions(5)))]

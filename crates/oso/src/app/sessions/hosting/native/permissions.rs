@@ -344,7 +344,7 @@ impl App {
                 return Look::Gone;
             }
             if !matches!(ask.made, Made::Nothing) {
-                return Look::Made;
+                return Look::Made(native.rows.subagent_of(tool));
             }
             match &ask.plan {
                 Some(plan) => Look::Found(question(plan)),

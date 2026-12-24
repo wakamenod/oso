@@ -147,6 +147,8 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // A permission card (ADR 0180), in amber as a warning is, apart from every other dock.
         Face::Card => (FgMain, BgAsk),
         Face::CardTitle => (FgAsk, BgAskTitle),
+        // A request's (ADR 0353): on the card's background, with no band.
+        Face::RequestTitle => (Warning, BgAsk),
         // A native session's rows (ADR 0165): the person's words on a neutral band, and the bar
         // beside them in the text's colour (ADR 0327); a tool's name and a running mark in hues no
         // reply's text has; a badge on a chip of its own.

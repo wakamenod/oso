@@ -182,7 +182,7 @@ pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line 
     let keys = Keys::of(block, says, reading, width);
     let mut shown = Rendered::default();
     if keys == Keys::Narrow {
-        shown.put(&said(block, "", width), Some(Face::CardTitle));
+        shown.put(&said(block, "", width), Some(Face::RequestTitle));
         return Line {
             shown,
             rows: 1,
@@ -214,7 +214,7 @@ pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line 
     });
     let said = refused.is_some();
     let (right, face, mut rows) = match refused {
-        Some((why, rows)) => (why.to_owned(), Face::CardTitle, rows),
+        Some((why, rows)) => (why.to_owned(), Face::RequestTitle, rows),
         None => {
             let right = cut(&right(block, reading, short), widest);
             (right, Face::Dim, rows_beside(widest))
@@ -230,11 +230,11 @@ pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line 
     }
     for (at, row) in rows.iter().enumerate() {
         if at > 0 {
-            shown.put("\n", Some(Face::CardTitle));
+            shown.put("\n", Some(Face::RequestBody));
         }
         // A row kept blank holds no space, which would be marked as one at a line's end.
         if !row.is_empty() {
-            shown.put(&" ".repeat(BEFORE), Some(Face::CardTitle));
+            shown.put(&" ".repeat(BEFORE), Some(Face::RequestBody));
         }
         for (text, face) in row {
             shown.put(text, Some(*face));
@@ -311,7 +311,7 @@ fn rows(
     for (asks, short) in [(&asks, false), (&asks, true), (&few, true)] {
         let mut row = its(short);
         if named {
-            row.insert(0, vec![(asks.clone(), Face::CardTitle)]);
+            row.insert(0, vec![(asks.clone(), Face::RequestTitle)]);
         }
         let row = wrapped(&row, usize::MAX, GAP).concat();
         if least == 1 && cells(&row) + right <= width {
@@ -327,7 +327,7 @@ fn rows(
     } else {
         few
     };
-    let mut rows = vec![vec![(cut(&asks, of_asks), Face::CardTitle)]];
+    let mut rows = vec![vec![(cut(&asks, of_asks), Face::RequestTitle)]];
     let keys = its(true);
     // Closer together, where that takes fewer rows.
     let rows_at = |gap| wrapped(&keys, width, gap);
@@ -357,7 +357,7 @@ fn wrapped(parts: &[Pieces], width: usize, gap: usize) -> Vec<Pieces> {
     for part in parts {
         match rows.last_mut() {
             Some(row) if cells(row).saturating_add(gap + cells(part)) <= width => {
-                row.push((" ".repeat(gap), Face::CardTitle));
+                row.push((" ".repeat(gap), Face::RequestBody));
                 row.extend(part.iter().cloned());
             }
             _ => rows.push(part.clone()),
@@ -367,13 +367,13 @@ fn wrapped(parts: &[Pieces], width: usize, gap: usize) -> Vec<Pieces> {
 }
 
 /// `key` and what it does, in fewer words if `short`, cut to `width` cells: on a chip if it is the
-/// main one, and dim unless it is lit.
+/// main one, else in the accent, and dim unless it is lit.
 fn said_key(key: Key, (main, lit): (bool, bool), short: bool, width: usize) -> Pieces {
     let (key, does, shortly) = key.words();
     let (on, words) = match (lit, main) {
         (false, _) => (Face::Dim, Face::Dim),
-        (true, true) => (Face::CardKey, Face::CardTitle),
-        (true, false) => (Face::CardTitle, Face::Dim),
+        (true, true) => (Face::CardKey, Face::RequestBody),
+        (true, false) => (Face::RequestKey, Face::Dim),
     };
     // The main one keeps its chip's cells while dim, so that nothing moves as it lights up.
     let key = if main {

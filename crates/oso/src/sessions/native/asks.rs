@@ -27,7 +27,7 @@ pub use super::card::Question;
 use serde_json::Value;
 
 use super::request::questions::{self, Asking, Unasked};
-use super::request::{Block, COMPARE_WITHIN, Request};
+use super::request::{Block, COMPARE_WITHIN, Request, Subagent};
 use crate::channel::protocol::permission::Call;
 use crate::sessions::driver::event::ask::{About, Acts, Plan};
 use crate::sessions::driver::event::call::Kind;
@@ -232,8 +232,9 @@ impl Ask {
 pub enum Look {
     /// It waits in the stream, and says what the request says: what its card asks.
     Found(Question),
-    /// It waits in the stream, and says what the request says: what was made of it shows it.
-    Made,
+    /// It waits in the stream, and says what the request says: what was made of it shows it, as this
+    /// subagent's, if one made the call.
+    Made(Option<Subagent>),
     /// It still waits, and was found before.
     Waits,
     /// No call of that id and tool waits in the stream.
@@ -417,8 +418,12 @@ impl Asks {
                     outcomes.push(Outcome::Found(ask.key));
                     None
                 }
-                Look::Made if !found => match std::mem::take(&mut ask.made) {
+                Look::Made(subagent) if !found => match std::mem::take(&mut ask.made) {
                     Made::Call(block) => {
+                        let block = match subagent {
+                            Some(subagent) => Box::new(block.of_subagent(&subagent)),
+                            None => block,
+                        };
                         ask.asked = Some(Form::Request(Box::new(Request::new(*block))));
                         outcomes.push(Outcome::Found(ask.key));
                         None
@@ -431,7 +436,7 @@ impl Asks {
                     Made::Unasked(why) => Some(Denied::Unasked(why)),
                     Made::Nothing => Some(Denied::Unreadable),
                 },
-                Look::Found(_) | Look::Made | Look::Waits => None,
+                Look::Found(_) | Look::Made(_) | Look::Waits => None,
                 Look::NotWaiting if found => Some(Denied::NoLonger),
                 Look::NotWaiting if now.saturating_duration_since(ask.came) >= FIND_WITHIN => {
                     Some(Denied::NotFound)

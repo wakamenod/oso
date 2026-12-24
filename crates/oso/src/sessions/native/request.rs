@@ -8,6 +8,7 @@
 //! - `input`: what `RET` shows, a call's input as JSON.
 //! - `body`: the text under the title, made once, off the UI thread, as a change is compared.
 //! - `title`: the words on the title's band, the only text of a block drawn again.
+//! - `subagent`: what a block says of the subagent whose call it is.
 //! - `line`: the text of the dock that says the keys.
 //! - `reading`: what of the body was shown long enough, as ranges of its bytes.
 //! - `questions`: a call's questions read, their block, and the history of the person's own
@@ -21,6 +22,7 @@ pub mod line;
 pub mod picks;
 pub mod questions;
 pub mod reading;
+mod subagent;
 mod title;
 
 #[cfg(test)]
@@ -38,6 +40,7 @@ use serde_json::Value;
 
 use self::body::{Count, Hidden};
 use self::reading::Reading;
+pub use self::subagent::Subagent;
 use super::render::Rendered;
 use crate::sessions::driver::event::ask::{Choices, Part};
 use crate::sessions::driver::event::call;
@@ -99,6 +102,8 @@ pub struct Block {
     count: Option<Count>,
     body: Rendered,
     hidden: Hidden,
+    /// It is a subagent's call.
+    subagent: bool,
 }
 
 impl Block {
@@ -126,7 +131,22 @@ impl Block {
             count,
             body: body::unended(body),
             hidden,
+            subagent: false,
         }
+    }
+
+    /// It, as the block of a call of `subagent`'s.
+    pub fn of_subagent(mut self, subagent: &Subagent) -> Self {
+        self.subagent = true;
+        if let Some(mut body) = subagent.task.as_deref().and_then(body::task) {
+            let under = body.text.len();
+            body.text.push_str(&self.body.text);
+            let faces = self.body.faces.into_iter();
+            (body.faces)
+                .extend(faces.map(|(range, face)| (range.start + under..range.end + under, face)));
+            self.body = body;
+        }
+        self
     }
 
     /// The block of a call's questions, `asked` (ADR 0310, as amended): its title alone, as their text
@@ -139,6 +159,7 @@ impl Block {
             count: None,
             body: Rendered::default(),
             hidden: Hidden::Nothing,
+            subagent: false,
         })
     }
 
@@ -176,6 +197,10 @@ impl Block {
     /// What it asks, in oso's words after the tool's name.
     fn asks(&self) -> Cow<'static, str> {
         match self.kind {
+            Kind::Call { changes } if self.subagent => Cow::Borrowed(match changes {
+                true => "asks to change a file, for a subagent",
+                false => "asks to run, for a subagent",
+            }),
             Kind::Call { changes: true } => Cow::Borrowed("asks to change a file"),
             Kind::Call { changes: false } => Cow::Borrowed("asks to run"),
             Kind::Questions(0 | 1) => Cow::Borrowed("asks"),

@@ -122,7 +122,7 @@ mod tests {
         (Part::Sending, Highlight::SessionPrompt),
         (Part::Working, Highlight::SessionWorking),
         (Part::Queue, Highlight::SessionQuiet),
-        (Part::Title, Highlight::CardTitle),
+        (Part::Title, Highlight::RequestTitle),
         (Part::Body, Highlight::CardKey),
     ];
 

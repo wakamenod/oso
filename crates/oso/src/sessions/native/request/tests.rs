@@ -251,7 +251,12 @@ fn a_title_is_one_row_at_any_width_and_names_the_tool_alone() {
                 !row.contains('\n') && cells_of(row) <= width.max(1),
                 "{width}: {row:?}"
             );
-            assert!(title.faces.iter().all(|(_, face)| *face == Face::CardTitle));
+            assert!(
+                title
+                    .faces
+                    .iter()
+                    .all(|(_, face)| *face == Face::RequestTitle)
+            );
         }
     }
     // What a call asks stays in sight.

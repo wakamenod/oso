@@ -18,6 +18,7 @@ use std::ops::Range;
 use oso_core::frame::CellRect;
 use oso_core::syntax::{Highlight, Highlights, Runs};
 
+use super::bars::BESIDE;
 use crate::pane::{Face, TextView};
 use crate::theme::SYNTAX_FILLS;
 
@@ -28,13 +29,15 @@ use crate::theme::SYNTAX_FILLS;
 pub(super) struct CellRows(Vec<(i64, Range<i64>)>);
 
 impl CellRows {
-    /// Takes the cells of `view`'s fills, but those of [`SYNTAX_FILLS`], and of its flash, on
-    /// the rows of `region`: where text keeps [`Face::Text`]'s colour.
+    /// Takes the cells of `view`'s fills, but those of [`SYNTAX_FILLS`] and a bar's beside its
+    /// cells, and of its flash, on the rows of `region`: where text keeps [`Face::Text`]'s colour.
     pub(super) fn read(&mut self, view: &TextView<'_>, region: CellRect) {
         let fills = view
             .fills
             .iter()
-            .filter(|(face, cells)| !cells.is_empty() && !SYNTAX_FILLS.contains(face));
+            .filter(|(face, cells)| !cells.is_empty() && !SYNTAX_FILLS.contains(face))
+            // Drawn beside its cells, whose text is on what is behind them.
+            .filter(|(face, _)| *face != BESIDE);
         let flash = view.flash.as_ref().map(|flash| &flash.cells);
         self.read_cells(
             fills.flat_map(|(_, cells)| cells.iter()).chain(flash),
