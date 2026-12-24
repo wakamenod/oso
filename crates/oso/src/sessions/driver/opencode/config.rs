@@ -10,7 +10,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use crate::channel::mcp::SESSION_VARIABLE;
-use crate::sessions::identity::SessionId;
+use crate::sessions::identity::{Origin, SessionId};
 
 /// The arguments after `opencode`: the protocol on standard input and output, and nothing else.
 pub const ARGUMENTS: [&str; 1] = ["acp"];
@@ -38,6 +38,35 @@ pub enum Permissions {
 /// What may run unasked. The plugin's text has the same list, as a test checks.
 pub const FREE: [&str; 5] = ["read", "glob", "grep", "question", "subagent"];
 
+/// The plugins of opencode's that bring its own tools for sessions, worktrees and automations. Those
+/// tools do not ask, and no policy shuts them.
+const TOOLS: [&str; 4] = [
+    "opencode.tools",
+    "opencode.tool.cross-session",
+    "opencode.tool.session-interrupt",
+    "opencode.tool.automation",
+];
+
+/// Whether a session has opencode's own tools, [`TOOLS`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tools {
+    On,
+    Off,
+}
+
+impl Tools {
+    /// Only for a session that the person started by a key, by its record: with no parent, and that no
+    /// space `orchestrates` with, now or before. A start that an agent asked for and the person
+    /// allowed is the agent's.
+    pub fn of(origin: Origin, has_parent: bool, orchestrates: bool) -> Self {
+        if origin == Origin::Person && !has_parent && !orchestrates {
+            Self::On
+        } else {
+            Self::Off
+        }
+    }
+}
+
 /// What a configuration is made of.
 #[derive(Debug, Clone, Copy)]
 pub struct Parts<'a> {
@@ -48,6 +77,8 @@ pub struct Parts<'a> {
     pub plugin: &'a Path,
     pub socket: &'a Path,
     pub permissions: Permissions,
+    /// Heard only where oso decides what asks.
+    pub tools: Tools,
 }
 
 /// A path that JSON cannot hold.
@@ -88,6 +119,13 @@ fn content(parts: &Parts<'_>) -> Result<String, NotUtf8> {
     if hook {
         config["policies"] = policies();
     }
+    if hook && parts.tools == Tools::Off {
+        let off = TOOLS.map(|name| Value::from(format!("-{name}")));
+        config["plugins"]
+            .as_array_mut()
+            .expect("a list")
+            .extend(off);
+    }
     Ok(config.to_string())
 }
 
@@ -108,12 +146,12 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        ARGUMENTS, CONTENT_VARIABLE, NO_UPDATE_VARIABLE, Parts, Permissions, SET, variables,
+        ARGUMENTS, CONTENT_VARIABLE, NO_UPDATE_VARIABLE, Parts, Permissions, SET, Tools, variables,
     };
-    use crate::sessions::identity::SessionId;
+    use crate::sessions::identity::{Origin, SessionId};
 
-    /// The variables of a session whose permissions are `permissions`.
-    fn made(permissions: Permissions) -> Vec<(String, std::ffi::OsString)> {
+    /// The variables of a session whose permissions are `permissions`, with `tools`.
+    fn made_with(permissions: Permissions, tools: Tools) -> Vec<(String, std::ffi::OsString)> {
         let session = SessionId::from_random([7; 16]);
         variables(&Parts {
             oso: Path::new("/opt/oso \"x\"/oso"),
@@ -122,8 +160,13 @@ mod tests {
             plugin: Path::new("/state/opencode-plugin"),
             socket: Path::new("/run/oso.sock"),
             permissions,
+            tools,
         })
         .unwrap()
+    }
+
+    fn made(permissions: Permissions) -> Vec<(String, std::ffi::OsString)> {
+        made_with(permissions, Tools::On)
     }
 
     fn content(permissions: Permissions) -> Value {
@@ -174,6 +217,38 @@ mod tests {
     }
 
     #[test]
+    fn opencodes_own_tools_are_off_where_an_agent_started_the_session() {
+        let read = |permissions| -> Value {
+            let made = made_with(permissions, Tools::Off);
+            serde_json::from_str(made[0].1.to_str().unwrap()).unwrap()
+        };
+        let mut expected = content(Permissions::Ask);
+        expected["plugins"].as_array_mut().unwrap().extend([
+            json!("-opencode.tools"),
+            json!("-opencode.tool.cross-session"),
+            json!("-opencode.tool.session-interrupt"),
+            json!("-opencode.tool.automation"),
+        ]);
+        assert_eq!(read(Permissions::Ask), expected);
+        assert_eq!(read(Permissions::Own), whole(false), "the person's own");
+    }
+
+    #[test]
+    fn only_a_session_the_person_started_has_opencodes_own_tools() {
+        assert_eq!(Tools::of(Origin::Person, false, false), Tools::On);
+        for (origin, has_parent, orchestrates) in [
+            (Origin::Answered, false, false),
+            (Origin::Unasked, false, false),
+            (Origin::Unknown, false, false),
+            (Origin::Person, true, false),
+            (Origin::Person, false, true),
+        ] {
+            let tools = Tools::of(origin, has_parent, orchestrates);
+            assert_eq!(tools, Tools::Off, "{origin:?} {has_parent} {orchestrates}");
+        }
+    }
+
+    #[test]
     fn the_line_is_acp_alone_and_the_variables_are_the_two_named() {
         assert_eq!(ARGUMENTS, ["acp"]);
         let made = made(Permissions::Ask);
@@ -196,6 +271,7 @@ mod tests {
             plugin: Path::new("/plugin"),
             socket: Path::new("/socket"),
             permissions: Permissions::Ask,
+            tools: Tools::On,
         };
         assert!(variables(&good).is_ok());
         for parts in [

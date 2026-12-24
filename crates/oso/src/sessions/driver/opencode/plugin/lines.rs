@@ -19,12 +19,17 @@ const VERSION: u64 = 1;
 const MAX_RUNNING: usize = 1024;
 /// What the kinds of a turn's lines start with.
 const TURN: &str = "session.execution.";
+/// The longest directory taken, in bytes.
+const MAX_DIRECTORY: usize = 4096;
 
 /// The plugin's first line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hello {
     /// Whether its hook on permissions stands.
     pub hook: bool,
+    /// The directory it is loaded for: absolute, with no control character. It is a name from
+    /// outside, and is shown only as such.
+    pub directory: String,
     /// The sessions whose turn runs.
     pub running: Vec<String>,
 }
@@ -43,8 +48,12 @@ pub enum Refused {
 pub enum Line {
     Started(String),
     Ended(String, How),
+    /// The session works in another directory now, as [`Hello::directory`] is one.
+    Moved(String, String),
+    /// A request of the session waits for an answer.
+    Asked(String),
     /// Of no use to oso: a kind it does not know, as a later opencode may have, or a session whose
-    /// id is not one of opencode's.
+    /// id is not one of opencode's, or a directory oso does not take.
     Other,
 }
 
@@ -70,7 +79,8 @@ pub fn hello(text: &str) -> Result<Hello, Refused> {
     }
     let hook = line.get("hook").and_then(Value::as_bool);
     let running = line.get("running").and_then(Value::as_array);
-    let (Some(hook), Some(running)) = (hook, running) else {
+    let directory = line.get("directory").and_then(directory);
+    let (Some(hook), Some(directory), Some(running)) = (hook, directory, running) else {
         return Err(Refused::Unread);
     };
     if running.len() > MAX_RUNNING {
@@ -80,7 +90,11 @@ pub fn hello(text: &str) -> Result<Hello, Refused> {
         .map(|id| id.as_str().and_then(conversation))
         .collect::<Option<_>>()
         .ok_or(Refused::Unread)?;
-    Ok(Hello { hook, running })
+    Ok(Hello {
+        hook,
+        directory,
+        running,
+    })
 }
 
 /// Reads a line after the first; `None` when it is not a JSON object with a type, which ends the
@@ -94,6 +108,11 @@ pub fn line(text: &str) -> Option<Line> {
     };
     Some(match (kind, kind.strip_prefix(TURN)) {
         ("idle", _) => Line::Ended(session, How::Unsaid),
+        ("asked", _) => Line::Asked(session),
+        ("moved", _) => match line.get("directory").and_then(directory) {
+            Some(directory) => Line::Moved(session, directory),
+            None => Line::Other,
+        },
         (_, Some("started")) => Line::Started(session),
         (_, Some("succeeded")) => Line::Ended(session, How::Succeeded),
         (_, Some("failed")) => Line::Ended(session, How::Failed),
@@ -117,4 +136,12 @@ fn object(text: &str) -> Option<Map<String, Value>> {
 
 fn conversation(id: &str) -> Option<String> {
     is_conversation(id).then(|| id.to_owned())
+}
+
+/// The directory `value` names, if oso takes it.
+fn directory(value: &Value) -> Option<String> {
+    let text = value.as_str()?;
+    let fits =
+        text.starts_with('/') && text.len() <= MAX_DIRECTORY && !text.chars().any(char::is_control);
+    fits.then(|| text.to_owned())
 }

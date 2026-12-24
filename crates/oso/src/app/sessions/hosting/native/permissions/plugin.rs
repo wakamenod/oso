@@ -19,12 +19,13 @@ use crate::app::App;
 use crate::channel::{Connection, Reply, Say};
 use crate::sessions::bridge::{Bound, PluginOf, plugin_of};
 use crate::sessions::driver::opencode::plugin::lines::{self, Refused};
-use crate::sessions::driver::opencode::plugin::state::{Change, Word};
+use crate::sessions::driver::opencode::plugin::state::{Change, MAX_DIRECTORIES, NotHeld, Word};
 use crate::sessions::hosted::Run;
 use crate::sessions::worker::SessionKey;
 
-/// The most connections of one plugin at once: a reload has two for a moment.
-const MAX_OPEN: usize = 8;
+/// The most connections of one plugin at once: one for each directory, and in a reload two for a
+/// moment.
+const MAX_OPEN: usize = 2 * MAX_DIRECTORIES;
 
 /// The plugins of the sessions that have one.
 #[derive(Debug, Default)]
@@ -39,6 +40,32 @@ struct Plugin {
     bound: Option<Bound>,
     /// Its open connections.
     open: Vec<(Connection, Say)>,
+}
+
+impl Plugin {
+    /// Takes `connection`, which is this plugin's, by its first line.
+    fn takes(
+        &mut self,
+        connection: Connection,
+        (first, say): (&str, Say),
+        now: Instant,
+    ) -> Result<Vec<Change>, NotTaken> {
+        let key = self.key;
+        if self.open.len() >= MAX_OPEN {
+            return Err(NotTaken::TooMany(key));
+        }
+        let hello = lines::hello(first).map_err(|refused| match refused {
+            Refused::Version => NotTaken::Version(key),
+            Refused::Unread => NotTaken::Unread(key),
+        })?;
+        let changes = (self.word.hello(connection, hello, now)).map_err(|why| match why {
+            NotHeld::NoHook => NotTaken::NoHook(key),
+            NotHeld::TooMany => NotTaken::Directories(key),
+            NotHeld::Gone => NotTaken::Gone(key),
+        })?;
+        self.open.push((connection, say));
+        Ok(changes)
+    }
 }
 
 /// Why a connection was not taken, for the person.
@@ -57,6 +84,10 @@ enum NotTaken {
     /// Its hook does not stand.
     NoHook(SessionKey),
     TooMany(SessionKey),
+    /// opencode works in more directories than oso keeps.
+    Directories(SessionKey),
+    /// The session's plugin was away for too long before.
+    Gone(SessionKey),
 }
 
 impl Plugins {
@@ -77,13 +108,15 @@ impl Plugins {
     }
 
     /// Takes the connection of `peer`, which started at `started`, if it is the plugin of one of
-    /// the sessions here, whose processes `child` gives. `above` is its parent's parent.
+    /// the sessions here, whose processes `child` gives. `above` is its parent's parent. A session's
+    /// plugin that is refused ends its word.
     fn came(
         &mut self,
         connection: Connection,
         (peer, started, above): (&Peer, Option<SystemTime>, Option<u32>),
         (first, say): (&str, Say),
         child: impl Fn(SessionKey) -> Option<u32>,
+        now: Instant,
     ) -> Result<(SessionKey, Vec<Change>), NotTaken> {
         let sessions = (self.0.iter()).map(|plugin| (child(plugin.key), plugin.bound));
         let index = match plugin_of(peer, started, above, sessions) {
@@ -93,19 +126,14 @@ impl Plugins {
             PluginOf::No => return Err(NotTaken::NoSessions),
         };
         let plugin = &mut self.0[index];
-        let key = plugin.key;
-        if plugin.open.len() >= MAX_OPEN {
-            return Err(NotTaken::TooMany(key));
+        let taken = plugin.takes(connection, (first, say), now);
+        if taken.is_err() {
+            // opencode runs the plugin in a directory that oso does not hear.
+            plugin.word.end();
         }
-        let hello = lines::hello(first).map_err(|refused| match refused {
-            Refused::Version => NotTaken::Version(key),
-            Refused::Unread => NotTaken::Unread(key),
-        })?;
-        let changes = (plugin.word.hello(connection, hello)).map_err(|_| NotTaken::NoHook(key))?;
         // One bound already is this same process, or a former process of the session's.
         plugin.bound = Bound::of(peer, started);
-        plugin.open.push((connection, say));
-        Ok((key, changes))
+        taken.map(|changes| (plugin.key, changes))
     }
 
     /// What `line` of `connection` changed. One that is no line of the plugin's closes it.
@@ -159,7 +187,7 @@ impl App {
             _ => None,
         };
         let plugins = &mut self.hosting.natives.permissions.plugins;
-        let taken = plugins.came(connection, from, said, child);
+        let taken = plugins.came(connection, from, said, child, Instant::now());
         let _ = reply.send(Ok(Value::Bool(taken.is_ok())));
         let name = |key| (self.hosting.table.get(key)).map(|session| session.name.clone());
         let (key, why) = match taken {
@@ -183,6 +211,8 @@ impl App {
             Err(NotTaken::Unread(key)) => (key, "sent a first line oso cannot read"),
             Err(NotTaken::NoHook(key)) => (key, "does not hold back what must be asked"),
             Err(NotTaken::TooMany(key)) => (key, "has too many connections"),
+            Err(NotTaken::Directories(key)) => (key, "works in too many directories"),
+            Err(NotTaken::Gone(key)) => (key, "came back too late"),
         };
         if let Some(name) = name(key) {
             let said = format!("Session {name}'s plugin was refused: it {why}");

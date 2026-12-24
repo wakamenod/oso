@@ -13,7 +13,7 @@ use crate::sessions::driver::opencode::plugin::lines::How;
 use crate::sessions::driver::opencode::plugin::state::{Change, Standing};
 use crate::sessions::worker::SessionKey;
 
-const HELLO: &str = r#"{"oso":1,"hook":true,"running":[]}"#;
+const HELLO: &str = r#"{"oso":1,"hook":true,"directory":"/d","running":[]}"#;
 const KEY: SessionKey = 1;
 
 const fn connection(number: u64) -> Connection {
@@ -46,7 +46,13 @@ fn come(
     let started = Some(std::time::SystemTime::UNIX_EPOCH);
     let child = |key| (key == KEY).then_some(100);
     let from = (peer, started, Some(100));
-    let taken = plugins.came(connection(number), from, (first, say), child);
+    let taken = plugins.came(
+        connection(number),
+        from,
+        (first, say),
+        child,
+        Instant::now(),
+    );
     (taken.map(|_| ()), told)
 }
 
@@ -78,8 +84,8 @@ fn a_sessions_plugin_is_taken_and_its_turns_are_the_sessions() {
 
 #[test]
 fn a_connection_that_is_not_the_sessions_plugin_is_refused_and_says_why() {
-    let old = r#"{"oso":2,"hook":true,"running":[]}"#;
-    let off = r#"{"oso":1,"hook":false,"running":[]}"#;
+    let old = r#"{"oso":2,"hook":true,"directory":"/d","running":[]}"#;
+    let off = r#"{"oso":1,"hook":false,"directory":"/d","running":[]}"#;
     for (peer, first, why) in [
         (peer(900, 100), old, NotTaken::Version(KEY)),
         (peer(900, 100), r#"{"oso":1}"#, NotTaken::Unread(KEY)),
@@ -92,12 +98,13 @@ fn a_connection_that_is_not_the_sessions_plugin_is_refused_and_says_why() {
         assert_eq!(taken, Err(why));
         assert!(!is_open(&told), "{why:?}: closed");
         let standing = plugins.0[0].word.standing(Instant::now());
-        assert_eq!(standing, Standing::Waiting, "{why:?}");
-        // Nothing is kept of it: the right one is taken after it.
-        assert_eq!(
-            come(&mut plugins, 2, &self::peer(901, 100), HELLO).0,
-            Ok(())
-        );
+        let after = come(&mut plugins, 2, &self::peer(900, 100), HELLO).0;
+        // One that is not the plugin changes nothing; the plugin's own refusal is for good.
+        let (stood, then) = match why {
+            NotTaken::NoSessions | NotTaken::Launched(_) => (Standing::Waiting, Ok(())),
+            _ => (Standing::Gone, Err(NotTaken::Gone(KEY))),
+        };
+        assert_eq!((standing, after), (stood, then), "{why:?}");
     }
     let mut none = Plugins::default();
     let (taken, _) = come(&mut none, 1, &peer(900, 100), HELLO);
@@ -153,14 +160,40 @@ fn one_plugin_holds_a_few_connections_at_most() {
     let mut plugins = waiting();
     let mut open = Vec::new();
     for number in 0..MAX_OPEN as u64 {
-        let (taken, told) = come(&mut plugins, number, &peer(900, 100), HELLO);
+        let first = HELLO.replace("/d", &format!("/d{}", number / 2));
+        let (taken, told) = come(&mut plugins, number, &peer(900, 100), &first);
         assert_eq!(taken, Ok(()));
         open.push(told);
     }
     let (taken, _) = come(&mut plugins, 99, &peer(900, 100), HELLO);
     assert_eq!(taken, Err(NotTaken::TooMany(KEY)));
-    plugins.gone(connection(0), Instant::now());
-    assert_eq!(come(&mut plugins, 100, &peer(900, 100), HELLO).0, Ok(()));
+    drop(open);
+}
+
+#[test]
+fn a_directory_oso_cannot_read_ends_the_word_of_all() {
+    let mut plugins = waiting();
+    let (_, told) = come(&mut plugins, 1, &peer(900, 100), HELLO);
+    let odd = HELLO.replace("/d", "/d\\n");
+    let (taken, _) = come(&mut plugins, 2, &peer(900, 100), &odd);
+    assert_eq!(taken, Err(NotTaken::Unread(KEY)));
+    assert!(is_open(&told));
+    let standing = plugins.0[0].word.standing(Instant::now());
+    assert_eq!(standing, Standing::Gone);
+}
+
+#[test]
+fn a_second_directory_is_the_plugins_too_and_must_stand() {
+    let mut plugins = waiting();
+    come(&mut plugins, 1, &peer(900, 100), HELLO).0.unwrap();
+    let other = HELLO.replace("/d", "/e");
+    come(&mut plugins, 2, &peer(900, 100), &other).0.unwrap();
+    let now = Instant::now();
+    assert_eq!(plugins.0[0].word.standing(now), Standing::Stands);
+    plugins.gone(connection(1), now);
+    assert_eq!(plugins.0[0].word.standing(now), Standing::Away);
+    come(&mut plugins, 3, &peer(900, 100), HELLO).0.unwrap();
+    assert_eq!(plugins.0[0].word.standing(now), Standing::Stands);
 }
 
 /// Who a real socket says is there: this process, whose parent stands for the session's.
@@ -173,7 +206,7 @@ fn a_real_connection_is_known_by_its_parent() {
     let mut come = |child: u32| {
         let from = (&peer, Some(std::time::SystemTime::UNIX_EPOCH), None);
         let said = (HELLO, Say::heard().0);
-        let taken = plugins.came(connection(1), from, said, |_| Some(child));
+        let taken = plugins.came(connection(1), from, said, |_| Some(child), Instant::now());
         taken.map(|(key, _)| key)
     };
     assert_eq!(come(std::process::id()), Err(NotTaken::NoSessions));

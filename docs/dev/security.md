@@ -1490,8 +1490,17 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     It must be a child of the process oso started for a session, and the first one proved is the only one
     let in while that process runs. This does not prove who speaks: it is the agent's program, not oso's,
     and a project's own plugin runs in it. So what it says is a state and gives no permission, no line of
-    it is answered, and it reaches no method. A command the session runs is one process deeper, and is
-    refused. No session waits for a plugin yet.
+    it is answered, and it reaches no method. **A project's plugin can pose as oso's** (the author,
+    2026-12-24): when oso's is lost, and with it the hook, it can say that all stands, and oso cannot tell.
+    Trust in the project is the guard. The plugin names the directory it works in, which is shown only
+    escaped and cut; each directory that came must stand, at most 32, or the session ends. A command the
+    session runs is one process deeper, and is refused. No session waits for a plugin yet.
+  - opencode's own tools for sessions, worktrees and automations do not ask, but for a move to another
+    project, and making a worktree runs the repository's `post-checkout` hook. oso turns them off in a session an agent started, also on the
+    person's `y`, and in a space's orchestrator; they are on in one the person started (the author,
+    2026-12-24). oso reads who started it from the session's record, at each start of its process, so a
+    resume keeps the answer. The record is no boundary: an agent can write that file, and one that names
+    the person there has the tools from its next start.
   - The person is asked about the call as the session's own stream has it, by its id and tool,
     and only if the request's input reads to the same target; a request whose call does not
     wait in the stream within 2 s, or that stops waiting before it is asked, is denied unasked,
