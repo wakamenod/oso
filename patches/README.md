@@ -177,3 +177,18 @@ bytes (`.gitattributes`), never with its line breaks converted.
 - **At a bump:** as for tree-sitter-yaml above.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-python` by
   hand, as for tree-sitter-yaml.
+
+## tree-sitter-make 1.1.1
+
+- **Source:** `tree-sitter-make-1.1.1.crate` from crates.io, sha256
+  `c5998dc7cbcbdab19fae8aefef982bf2d6544513d8d2e69cc44aec4c63810104` (the checksum crates.io's
+  index gives it), from upstream commit `5e9e8f8ff3387b0edcaa90f46ddf3629f4cfeb1d`
+  (`.cargo_vcs_info.json`). MIT, by its manifest; the package holds no `LICENSE` file, as its
+  manifest's `include` leaves it out, so upstream's is added, to carry its notice. It has no external
+  scanner.
+- **oso's change** ([ADR 0349](../docs/dev/adr/0349-makefile-dockerfile-and-justfile.md)): none yet.
+  Upstream's later grammar comes on the next commit.
+- **At a bump:** as for tree-sitter-yaml above, adding `LICENSE` again if the package still holds
+  none.
+- `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-make` by hand,
+  as for tree-sitter-yaml.

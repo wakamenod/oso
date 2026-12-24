@@ -31,6 +31,7 @@ tree-sitter-dart.workspace = true
 tree-sitter-swift.workspace = true
 tree-sitter-python.workspace = true
 tree-sitter-containerfile.workspace = true
+tree-sitter-make.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
