@@ -895,7 +895,7 @@ pub(crate) mod tests {
             // An error on the echo row, read as a label (ADR 0301).
             Face::EchoError => &[(Face::Text, LABEL)],
             // What leads to more keys in the key list, a label on a list's surface (ADR 0117).
-            Face::KeyListPrefix => &[(Face::Float, LABEL)],
+            Face::KeyListPrefix | Face::KeyListKey | Face::KeyListGroup => &[(Face::Float, LABEL)],
             // The edge of the card in use, in the accent, which a key is read in too, on the
             // text's background, a list's fill and its selected row (ADR 0326). Another card's
             // edge is decoration, with no floor.
@@ -1266,10 +1266,10 @@ pub(crate) mod tests {
     }
 
     /// Of every face, only a session's own six (ADR 0165), Org's five (ADR 0228), Markdown's
-    /// bold headings (ADR 0246) and the space in front's name (ADR 0140) have a font style or a
-    /// line.
+    /// bold headings (ADR 0246), the space in front's name (ADR 0140), and the key list's keys and
+    /// groups' names (ADR 0326) have a font style or a line.
     #[test]
-    fn only_a_replys_classes_a_thoughts_orgs_and_markdowns_have_a_look() {
+    fn only_a_replys_classes_a_thoughts_orgs_markdowns_and_the_key_lists_have_a_look() {
         use crate::pane::Look;
         use oso_platform::text::FontStyle::{Bold, Italic, Regular};
         let looks: Vec<_> = (FACES.iter())
@@ -1294,6 +1294,8 @@ pub(crate) mod tests {
                 (Face::OrgStrike, Regular, false, true),
                 (Face::OrgTodo, Bold, false, false),
                 (Face::SyntaxEmphasis, Italic, false, false),
+                (Face::KeyListKey, Bold, false, false),
+                (Face::KeyListGroup, Bold, false, false),
             ]
         );
     }
@@ -1770,6 +1772,8 @@ pub(crate) mod tests {
                 Face::MenuTitle,
                 Face::Text,
                 Face::KeyListPrefix,
+                Face::KeyListKey,
+                Face::KeyListGroup,
                 Face::Key,
                 Face::Prompt,
             ] {

@@ -465,6 +465,7 @@ impl Rows {
         system: &mut dyn TextSystem,
     ) -> &ShapedRow {
         self.read_line(spans, marks, end);
+        self.put_line_styles();
         self.keep((row, 0), 0..end, (system, false), (true, None))
     }
 

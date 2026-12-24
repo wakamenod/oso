@@ -14,16 +14,14 @@ pub(super) const COLUMN_GAP: usize = 4;
 const FLAT: usize = 8;
 /// The rows of a list of one group before it takes a second column.
 const FLAT_ROWS: usize = 10;
-/// A group's title and the rule under it.
-const HEAD: usize = 2;
+/// A group's title.
+const HEAD: usize = 1;
 
 /// A row of a column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Item {
     /// A group's title.
     Title(&'static str),
-    /// The rule under a title.
-    Rule,
     /// The row between two groups.
     Blank,
     /// An entry, by its index.
@@ -110,7 +108,7 @@ fn flow(blocks: &[Block], rows: usize) -> Vec<Vec<Item>> {
     let mut columns = Vec::new();
     let mut column: Vec<Item> = Vec::new();
     for (title, group) in blocks {
-        let head: &[Item] = &title.map_or(vec![], |title| vec![Item::Title(title), Item::Rule]);
+        let head: &[Item] = &title.map_or(vec![], |title| vec![Item::Title(title)]);
         if !column.is_empty() {
             if column.len() + 1 + head.len() + group.len() <= rows {
                 column.push(Item::Blank);
@@ -162,7 +160,7 @@ impl Column {
                     keys = keys.max(keys_cells(entry));
                     names = names.max(cells_of(&entry.name) + more);
                 }
-                Item::Rule | Item::Blank => {}
+                Item::Blank => {}
             }
         }
         Self {

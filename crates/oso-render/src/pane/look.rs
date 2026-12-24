@@ -47,7 +47,9 @@ impl Look {
     /// The look of text in `face`. A test over every face says which have one.
     pub(crate) fn of_face(face: Face) -> Self {
         let style = match face {
-            Face::SessionHeading
+            Face::KeyListKey
+            | Face::KeyListGroup
+            | Face::SessionHeading
             | Face::SessionFront
             | Face::SessionStrong
             | Face::SessionStrongCode

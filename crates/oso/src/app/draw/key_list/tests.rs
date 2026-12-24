@@ -91,13 +91,12 @@ fn its_groups_go_down_columns_under_their_titles() {
     let said = said(&keys);
     assert_eq!(said[0].1, ["C-x  Files, buffers, windows"]);
     assert_eq!(said[1].1[0], "Files");
-    assert!(said[1].1[1].starts_with('╌'));
-    assert_eq!(said[1].1[2], "a0  nnnn");
-    assert_eq!(said[1].1.len(), 7);
+    assert_eq!(said[1].1[1], "a0  nnnn");
+    assert_eq!(said[1].1.len(), 6);
     assert_eq!(said[2].1[0], "Windows");
     // A group of one is with the others, first.
     assert_eq!(said[3].1[0], "Other");
-    assert_eq!(said[3].1[2..], ["g  git status", "u  undo"]);
+    assert_eq!(said[3].1[1..], ["g  git status", "u  undo"]);
     assert_eq!(said.last().unwrap().1, ["C-g leave"]);
     // The columns are side by side, under the title and a blank row.
     assert!(said[1..4].iter().all(|(cells, _)| cells.row == 13));
@@ -149,7 +148,7 @@ fn what_does_not_fit_is_on_pages_of_one_size_that_go_round() {
 }
 
 #[test]
-fn its_keys_have_caps_where_they_are_drawn() {
+fn its_keys_end_at_one_column_in_a_face_of_their_own() {
     let shown = list(
         vec![
             entry("Edit", &["C-a", "b"], "both"),
@@ -158,21 +157,21 @@ fn its_keys_have_caps_where_they_are_drawn() {
         0,
     );
     let keys = KeyList::placed(ANCHOR, &shown).unwrap();
-    let said = said(&keys);
-    assert_eq!(said[1].1, ["C-a b  both", "x      one"]);
-    let CellRect { row, column, .. } = said[1].0;
-    let caps: Vec<_> = (keys.caps.iter())
-        .map(|(cells, face)| (cells.row, cells.column, cells.columns, *face))
-        .collect();
-    assert_eq!(
-        caps[1..],
-        [
-            (row, column, 3, Face::MenuKey),
-            (row, column + 4, 1, Face::MenuKey),
-            (row + 1, column, 1, Face::MenuKey),
-        ]
-    );
-    assert_eq!(caps[0].2, 3, "the keys typed");
+    assert_eq!(said(&keys)[1].1, ["C-a b  both", "    x  one"]);
+    let words = keys.words();
+    let faces = |pane: usize, row: usize| -> Vec<(&str, Face)> {
+        (words.0[pane].spans[row].iter())
+            .filter(|span| !span.text.trim().is_empty())
+            .map(|span| (span.text, span.face))
+            .collect()
+    };
+    assert_eq!(faces(0, 0)[0], ("C-x", Face::KeyListKey), "the keys typed");
+    let both = [
+        ("C-a", Face::KeyListKey),
+        ("b", Face::KeyListKey),
+        ("both", Face::Text),
+    ];
+    assert_eq!(faces(1, 0), both);
 }
 
 #[test]
