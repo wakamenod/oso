@@ -60,6 +60,13 @@ impl Buffer {
         self.display.set_scaled(&text, headings)
     }
 
+    /// Draws `lines` at the scale as its titles (ADR 0354), instead of those it had. Whoever puts
+    /// in the text says them with it, before the windows take it.
+    pub(crate) fn set_titles(&mut self, lines: impl Iterator<Item = usize>) {
+        let text = self.text().clone();
+        self.display.set_titles(&text, lines);
+    }
+
     /// Whether its stars and bullets are drawn as glyphs (ADR 0240).
     pub(crate) fn glyphs(&self) -> bool {
         self.display.glyphs()

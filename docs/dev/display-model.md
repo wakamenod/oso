@@ -256,7 +256,9 @@ carries a flag the summary counts, and its rows are a scaled cell tall and wrap 
 `floor(columns × cell width / scaled cell width)` of its own cells. Its columns count those
 cells; `C-n` and `C-p` carry a goal across lines of the two kinds by its pixels
 (`Goal::Scaled`), a click finds its cell by the pixel across, and the renderer shapes its rows
-with a second text system at the scale. Blocks and scaled lines are a window's tall rows: what
+with a second text system at the scale. The writer of a generated text can name its titles, which
+are scaled the same way: a git status's sections are
+([ADR 0354](adr/0354-strength-weight-and-size-of-osos-own-text.md), `DisplayMap::set_titles`). Blocks and scaled lines are a window's tall rows: what
 pixel scrolling and the screen's pixel paths take, `Rows::has_tall_rows`, is false for a
 buffer with neither.
 

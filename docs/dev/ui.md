@@ -986,10 +986,10 @@ to run: M-x trust-project".
   Then the commits (step 2): `Unpushed to origin/main`, `Unpulled from origin/main`, at most
   256 each, and the 10 `Recent commits`, each row a short id and a subject; `RET` on one opens
   its review. They are read from what the last fetch left: a refresh fetches nothing.
-- The sections' headings and the branch checked out are bold. Labels, a file's status letter, counts and
+- The sections' headings are bold and 1.2 times larger. The branch checked out is bold. Labels, a file's status letter, counts and
   a subject's last `(#123)` are quiet, and commits' ids faint
   ([ADR 0354](adr/0354-strength-weight-and-size-of-osos-own-text.md)). A graph and the pages of pull requests
-  and issues look the same.
+  and issues look the same, with their headings at the text's size.
 - `TAB` on a file shows its hunks under it, as git's patch has them, in the diff faces; on a
   section's heading it folds the section (`…`); on a hunk it hides its file's hunks. A file that
   may hold secrets, an untracked or unmerged file and a submodule show why they have no hunks
