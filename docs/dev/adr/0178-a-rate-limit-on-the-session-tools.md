@@ -1,6 +1,6 @@
 # 0178. A rate limit on the session tools
 
-- Status: Accepted, amended by 0179, 0219, 0230, 0265, 0302 and 0350 (a `code_places` call that asks counts)
+- Status: Accepted, amended by 0179, 0219, 0230, 0265 and 0302
 - Date: 2026-11-23
 
 ## Context

@@ -1,6 +1,6 @@
 # 0085. An agent channel in release builds, and the `oso mcp` bridge
 
-- Status: Accepted, amended by 0082, 0087, 0093, 0094, 0112, 0113, 0116, 0118, 0119, 0121, 0122, 0133, 0135, 0138, 0151, 0165, 0195, 0206, 0230, 0259, 0281, 0292, 0294 and 0350 (two more tools, one of which may ask the person to start a language server), and on 2026-12-05 (oso's own IME end); "A reply of `text` has at most 40 KiB of rows, as amended" (2026-12-24)
+- Status: Accepted, amended by 0082, 0087, 0093, 0094, 0112, 0113, 0116, 0118, 0119, 0121, 0122, 0133, 0135, 0138, 0151, 0165, 0195, 0206, 0230, 0259, 0281, 0292, 0294 and 0350 (one more tool, `outline`), and on 2026-12-05 (oso's own IME end); "A reply of `text` has at most 40 KiB of rows, as amended" (2026-12-24)
 - Date: 2026-11-08
 
 ## Context

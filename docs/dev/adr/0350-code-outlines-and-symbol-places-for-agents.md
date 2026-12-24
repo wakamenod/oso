@@ -1,6 +1,7 @@
 # 0350. Code outlines and symbol places for agents
 
-- Status: Accepted (the author, 2026-12-24)
+- Status: Accepted (the author, 2026-12-24); `outline` is built, `code_places` is not (steps 4 to 6;
+  the author, 2026-12-24, after the trial in "Step 3, as built")
 - Date: 2026-12-24
 
 The author answered the plan's nine questions on 2026-12-24, through the orchestrator. `outline` is
@@ -494,3 +495,73 @@ mount gone away, is given up at the 8 s and a new thread takes over, at most 2 a
   seldom open, and a buffer's unsaved text is not what the agent reads.
 - **The highlighting threads for `outline`:** they take documents no buffer owns, but in the lane of
   the person's reviews and git status, and only with their highlights.
+
+## Step 3, as built (2026-12-24)
+
+The trial ran, and **the author decided on 2026-12-24 not to build steps 4 to 6.** `outline` stays as
+step 2 built it. Everything above about `code_places`, its question and the servers it starts is a
+design that is not in force.
+
+### What holds now
+
+- An agent finds the uses of a symbol with its own search, and which lines to read with `outline`.
+- Of "Changes to accepted ADRs", only these hold: ADR 0085 has one more method and tool, `outline`;
+  ADR 0138's table gains `outline`, read, like `text`; and ADR 0190's queries serve it.
+- ADR 0138's answer to Q24 stands: no tool answers a place without opening it, and the agent's `M-?` is
+  refused with the words it has. Only the person's own visit or command starts a language server.
+- ADRs 0118 and 0178 are not changed.
+- `security.md` has the part for `outline`. The part for `code_places` does not go in.
+
+### The servers
+
+Small made-up projects, one or two runs each, in a sandbox with no network. "Told" means one
+`workspace/didChangeWatchedFiles`.
+
+| Server | A file never opened with it | After a change on disk |
+|---|---|---|
+| rust-analyzer 1.96.0 | right after 3 to 5 s | right within 2 s by itself |
+| TypeScript 7.0.2 | right at once | edits within 2 s by itself; a new file only once told |
+| gopls 0.24.0 | right at once | old until told, then right at once |
+| ruby-lsp 0.26.11 | adds other methods of the same name | old, even 10 s after it was told |
+| clangd 21 | refuses | old, even 10 s after it was told |
+| sourcekit-lsp | not tried: it did not work in the sandbox | not tried |
+
+- **An old answer looks like a good one.** gopls left out a new use with no sign of it. The `?` marks
+  cannot show a use that is missing.
+- **rust-analyzer gave an empty answer while it still loaded.**
+
+So "oso tells the server nothing for these tools" would have had to change, and an empty answer from a
+server at work could not have been passed on.
+
+### Whether it would make agents faster
+
+12 symbols of oso's own source, common and rare names. An agent's search was compared with the uses
+the compiler lists, which is what a perfect server would give.
+
+- **For 9 of 12,** a careful search, such as `Rope::new\(`, gave the uses with 0 to 2 more steps, by the
+  judgement of the agent that ran the trial.
+- **For `Rope::is_empty`** the tool would have been a clear win: 44 uses among 4,255 hits.
+- **For `Buffer::text` and `Selection::cursor`** search was poor, but the reply's 300 places would have
+  held only part of their 955 and 811 uses.
+- **How often:** the last 200 merged pull requests changed or removed 326 functions. 243 (75%) had a
+  name defined once where they can be seen from, with 2 calls as the median. 54 (17%) shared their name
+  and had over 20 hits that look like calls. For a changed signature, `cargo check` lists the uses that
+  break.
+- **The cost of a server:** rust-analyzer on oso's source took at least 3.6 GiB, and 49 s on a busy
+  machine to its first right answer. Both are lower bounds: the sandbox kept it from loading oso's
+  dependencies. A server for each of ten agents' worktrees would take at least 36 GiB, and the bound
+  of two would leave eight of the ten without one.
+
+About 1,500 lines of code would have saved a few steps on a small share of questions, mostly in the
+few worktrees where a server runs.
+
+### What would make it worth another look
+
+- **Agents often ask who uses a method with a very common name, with no change of its signature
+  planned.** Such questions leave no trace in a pull request, so they were not counted.
+- **A server costs much less,** or one server can answer for several worktrees, each from its own text.
+- **oso tells servers of files changed on disk for a reason of its own,** as then the answers would not
+  be old.
+
+It would then start with the three servers that gave right answers here: rust-analyzer, gopls and
+TypeScript's.
