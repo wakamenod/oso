@@ -812,3 +812,12 @@ are the same sections online.
 - Listing cost: `getattrlistbulk(2)`; <https://mjtsai.com/blog/2019/04/22/performance-considerations-when-reading-directories-on-macos>;
   `getdents(2)` and `statx(2)` on man7.org; `FindFirstFileExW` and `WIN32_FIND_DATAW` on
   Microsoft Learn; `std::fs::DirEntry`'s documentation.
+
+## The question before a copy or a move writes over files, as amended
+
+*Amended 2026-12-25, the author.* The question named how many files were there and the first three,
+but not where. It names the directory it writes into: `a.txt, b.txt already in ~/work/app/: write
+over them?`, and `it` for one. Past three names it says how many more, `a, b, c and 2 more already
+in …`. An operation's targets are always in one directory. The words that directories merge stay.
+Long names and a long directory are cut in their middle, as `C-x C-w`'s question cuts them
+([ADR 0087](0087-finding-files-writing-under-a-new-name-and-large-files.md)).

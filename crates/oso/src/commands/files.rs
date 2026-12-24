@@ -15,7 +15,7 @@ use oso_core::minibuffer;
 const NAME_CELLS: usize = 40;
 
 /// How many cells of a file's path a question shows, its name's [`NAME_CELLS`] at most among them.
-const PATH_CELLS: usize = 64;
+pub(crate) const PATH_CELLS: usize = 64;
 
 /// The commands for files.
 pub const COMMANDS: &[Command] = &[
@@ -186,12 +186,24 @@ fn path_asked(path: &Path, home: Option<&Path>) -> String {
     let shown = typed_form(path, false, home);
     let at = shown.rfind('/').map_or(0, |slash| slash + 1);
     let (directory, name) = shown.split_at(at);
-    let joined = |(start, end): (&str, &str)| format!("{start}{}{end}", minibuffer::CUT);
-    let name = minibuffer::cut_middle(name, NAME_CELLS).map_or_else(|| name.to_owned(), joined);
+    let name = name_asked(name);
     let room = PATH_CELLS.saturating_sub(minibuffer::cells_of(&name));
-    let directory =
-        minibuffer::cut_halves(directory, room).map_or_else(|| directory.to_owned(), joined);
-    directory + &name
+    directory_asked(directory, room) + &name
+}
+
+/// A file's `name` as a question names it, cut in its middle past [`NAME_CELLS`].
+pub(crate) fn name_asked(name: &str) -> String {
+    minibuffer::cut_middle(name, NAME_CELLS).map_or_else(|| name.to_owned(), joined)
+}
+
+/// A `directory` as a question names it, cut in its middle past `cells`.
+pub(crate) fn directory_asked(directory: &str, cells: usize) -> String {
+    minibuffer::cut_halves(directory, cells).map_or_else(|| directory.to_owned(), joined)
+}
+
+/// The two ends of what was cut in its middle, with what stands for the rest between them.
+fn joined((start, end): (&str, &str)) -> String {
+    format!("{start}{}{end}", minibuffer::CUT)
 }
 
 #[cfg(test)]
