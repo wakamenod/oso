@@ -198,15 +198,17 @@ pub enum Highlight {
     /// A row's deletion flag, `D`, and the row's name (`d`).
     DiredFlagged,
     /// A git status section's heading, such as `Unstaged changes (2)` (ADR 0127). Only the
-    /// host's status buffers give these five; no parser does.
+    /// host's status buffers give these six; no parser does.
     GitSectionHeading,
+    /// The name of the branch checked out, in bold (ADR 0354).
+    GitBranchHead,
     /// A local branch's name.
     GitBranchLocal,
     /// A remote branch's name, such as an upstream.
     GitBranchRemote,
-    /// A commit's short id.
+    /// A commit's short id, faint: looked up, not read (ADR 0354).
     GitHash,
-    /// What a status says quietly: a file's counts, ahead and behind, notes and marks.
+    /// What a status says quietly: a label, a file's status letter and counts, a pull request's number, ahead and behind, notes and marks.
     GitDetail,
     /// What a commit's message holds past what its line should (ADR 0127, step 1b): the
     /// summary's characters past 50, a body line's past 72, and a second line that is not

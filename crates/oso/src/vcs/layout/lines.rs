@@ -1,6 +1,6 @@
 //! The faces of a hunk's lines in a status (ADR 0127, steps 1c and 1d): each line's sign in its
 //! diff face, its text in its side's syntax runs where the hunk has them, else in its diff
-//! face, and the words refinement marked over both.
+//! face, and the words refinement marked over both. A file's counts and a commit's subject too.
 //!
 //! Must not depend on: `app`, `dispatch`, `commands`, git or the file system; these are pure
 //! functions of a hunk and the runs given.
@@ -22,9 +22,30 @@ use oso_core::syntax::Highlight;
 
 use super::File;
 use super::write::Out;
-use crate::dired::rows::decoded_len;
+use crate::dired::rows::{decoded_len, push_name};
 use crate::review::view::Projected;
 use crate::vcs::patch::Hunk;
+
+/// Writes a commit's `subject`, its last `(#123)` quiet (ADR 0354).
+pub(super) fn write_subject(out: &mut Out, subject: &[u8]) {
+    let mut words = Vec::new();
+    push_name(&mut words, subject);
+    let (words, number) = words.split_at(number_at(&words));
+    out.part(words, None);
+    out.part(number, Some(Highlight::GitDetail));
+}
+
+/// Where the pull request's number that `subject` ends with starts, as ` (#123)`, else its end.
+pub(in crate::vcs) fn number_at(subject: &[u8]) -> usize {
+    let number = |rest: &[u8]| {
+        (rest.strip_prefix(b" (#"))
+            .and_then(|rest| rest.strip_suffix(b")"))
+            .is_some_and(|digits| !digits.is_empty() && digits.iter().all(u8::is_ascii_digit))
+    };
+    (subject.iter().rposition(|&byte| byte == b' '))
+        .filter(|&at| at > 0 && number(&subject[at..]))
+        .unwrap_or(subject.len())
+}
 
 /// Writes lines added and removed, as `  +3 -1`, each in its diff face. Never at a line's start,
 /// where those faces would take a hunk's line's band.

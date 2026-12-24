@@ -9769,6 +9769,7 @@ pub oso_core::syntax::Highlight::GitAge6
 pub oso_core::syntax::Highlight::GitAge7
 pub oso_core::syntax::Highlight::GitAge8
 pub oso_core::syntax::Highlight::GitAge9
+pub oso_core::syntax::Highlight::GitBranchHead
 pub oso_core::syntax::Highlight::GitBranchLocal
 pub oso_core::syntax::Highlight::GitBranchRemote
 pub oso_core::syntax::Highlight::GitCommitOverlong

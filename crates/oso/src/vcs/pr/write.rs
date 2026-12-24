@@ -78,7 +78,7 @@ pub(crate) struct PrLaid {
 /// head is not `tip`, the commit checked out.
 pub(crate) fn head_parts(head: &PrHead, tip: Option<&str>) -> Vec<(String, Option<Highlight>)> {
     let mut parts = vec![
-        (format!("#{}", head.number), Some(Highlight::GitHash)),
+        (format!("#{}", head.number), Some(Highlight::GitDetail)),
         (format!(" {}", printable(&head.title, 120)), None),
         (
             format!("  {}", head.state.word()),
@@ -189,7 +189,7 @@ pub(crate) fn list_text(repo: &str, items: &[Listed]) -> PrLaid {
         items.len()
     ));
     for item in items {
-        page.part(&format!("#{:<5} ", item.number), Some(Highlight::GitHash));
+        page.part(&format!("#{:<5} ", item.number), Some(Highlight::GitDetail));
         let state = if item.draft {
             State::Draft
         } else {

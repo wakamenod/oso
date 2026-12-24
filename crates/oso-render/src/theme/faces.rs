@@ -220,12 +220,13 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::DiredMark | Face::DiredMarked => (Warning, BgMain),
         // A flag and a flagged name in a terminal's red, as dired's are in its error colour.
         Face::DiredFlagged => (Terminal(9), BgMain),
-        // A git status's headings as headings, its branches in a terminal's blue and green, as
-        // magit's local and remote branches are, and its ids and counts quiet (ADR 0127).
-        Face::GitSectionHeading => (SynHeading, BgMain),
-        Face::GitBranchLocal => (Terminal(12), BgMain),
+        // A git status's headings in the text's colour, its branches in a terminal's blue and green,
+        // its counts quiet and its ids faint (ADR 0127, ADR 0354).
+        Face::GitSectionHeading => (FgMain, BgMain),
+        Face::GitBranchHead | Face::GitBranchLocal => (Terminal(12), BgMain),
         Face::GitBranchRemote => (Terminal(10), BgMain),
-        Face::GitHash | Face::GitDetail => (FgPrompt, BgMain),
+        Face::GitHash => (FgFaint, BgMain),
+        Face::GitDetail => (FgPrompt, BgMain),
         // What a commit's line holds past its length, as magit's overlong summary, in the
         // warning's colour.
         Face::GitCommitOverlong => (Warning, BgMain),

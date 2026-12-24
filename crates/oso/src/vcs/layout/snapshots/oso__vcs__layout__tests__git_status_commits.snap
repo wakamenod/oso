@@ -3,11 +3,11 @@ source: crates/oso/src/vcs/layout/tests.rs
 expression: grid(&laid)
 ---
 other   |Head:     main 1111111 Add the first file
-        |          bbbb hhhhhhh
+        |ccccccccccBBBB hhhhhhh
 other   |Upstream: origin/main  ahead 2, behind 0
-        |          rrrrrrrrrrrccccccccccccccccccc
+        |ccccccccccrrrrrrrrrrrccccccccccccccccccc
 other   |Push:     fork/main
-        |          rrrrrrrrr
+        |ccccccccccrrrrrrrrr
 other   |
 heading |Unpushed to origin/main (2)
         |HHHHHHHHHHHrrrrrrrrrrrrcccc

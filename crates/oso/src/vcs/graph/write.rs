@@ -8,14 +8,16 @@
 //! - The rows are written once, as they are read: each page adds its own to what is kept, so
 //!   that a page costs its rows and the copy of the text, not the layout of all those before.
 //! - Each lane's cells take the face of its index, `GitLane0` to `GitLane7` in turn (Q2).
-//! - A label is drawn in its kind's face: `HEAD` as a hash is, a local branch's and a remote's
+//! - A label is drawn in its kind's face: `HEAD` quiet, a local branch's and a remote's
 //!   as the status draws them, a tag's in its own; past [`MAX_LABELS`] a row says how many more.
+//! - A subject's last `(#123)` is quiet, as in the status (ADR 0354).
 //! - Names, subjects and authors are escaped on one line, so that no commit can draw a row of
 //!   its own or reorder what is around it.
 //! - A filtered graph's heading names each filter after its title, its value in `GitMatch`, as
 //!   is what the message's and the author's patterns match in a row; with no commit, a line
 //!   says none matches (step 4c).
 
+use std::ops::Range;
 use std::sync::Arc;
 
 use oso_core::load::{Builder, LoadSnapshot};
@@ -25,6 +27,7 @@ use super::filter::Matcher;
 use super::lanes::Cell;
 use super::{Commit, Kind, Label, MAX_COMMITS};
 use crate::dired::rows::{decoded_len, push_name};
+use crate::vcs::layout::lines::number_at;
 
 /// The faces of the lanes, in turn.
 const LANES: [Highlight; 8] = [
@@ -157,7 +160,7 @@ impl Text {
         self.part(commit.short.as_bytes(), Some(Highlight::GitHash));
         for label in commit.labels.iter().take(MAX_LABELS) {
             let face = match label.kind {
-                Kind::Head => Highlight::GitHash,
+                Kind::Head => Highlight::GitDetail,
                 Kind::Local => Highlight::GitBranchLocal,
                 Kind::Remote => Highlight::GitBranchRemote,
                 Kind::Tag => Highlight::GitTag,
@@ -173,7 +176,14 @@ impl Text {
         self.part(b" ", None);
         let mut subject = Vec::new();
         push_name(&mut subject, &commit.subject);
-        self.marked(&subject, None, &matcher.in_subject(&subject));
+        let (marks, number) = (matcher.in_subject(&subject), number_at(&subject));
+        self.marked(&subject[..number], None, &within(&marks, 0..number));
+        let quiet = number..subject.len();
+        self.marked(
+            &subject[quiet.clone()],
+            Some(Highlight::GitDetail),
+            &within(&marks, quiet),
+        );
         self.part(b"  ", Some(Highlight::GitDetail));
         let mut author = Vec::new();
         push_name(&mut author, &commit.author);
@@ -250,7 +260,7 @@ impl Text {
 
     /// Adds `bytes` in `face`, but its `marks`, ranges in order that do not overlap, in
     /// `GitMatch`.
-    fn marked(&mut self, bytes: &[u8], face: Option<Highlight>, marks: &[std::ops::Range<usize>]) {
+    fn marked(&mut self, bytes: &[u8], face: Option<Highlight>, marks: &[Range<usize>]) {
         let mut at = 0;
         for mark in marks {
             let (Some(before), Some(matched)) =
@@ -276,6 +286,15 @@ impl Text {
             _ => {}
         }
     }
+}
+
+/// What of `marks` lies in `range`, counted from its start.
+fn within(marks: &[Range<usize>], range: Range<usize>) -> Vec<Range<usize>> {
+    (marks.iter())
+        .map(|mark| mark.start.max(range.start)..mark.end.min(range.end))
+        .filter(|mark| !mark.is_empty())
+        .map(|mark| mark.start - range.start..mark.end - range.start)
+        .collect()
 }
 
 #[cfg(test)]

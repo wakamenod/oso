@@ -11,7 +11,7 @@ use oso_core::editor::GitHeading;
 use oso_core::load::{Builder, LoadSnapshot};
 use oso_core::syntax::{Highlight, Highlights};
 
-use super::lines::{Sides, sum_of, trim_break, write_counts, write_lines};
+use super::lines::{Sides, sum_of, trim_break, write_counts, write_lines, write_subject};
 use super::{Built, File, Head, Hunks, MAX_FILE_TEXT, MAX_FILES, MAX_TEXT, Row, Section, View};
 use crate::dired::rows::{decoded_len, push_name};
 use crate::vcs::history::Log;
@@ -268,9 +268,8 @@ impl Shown<'_> {
                 (index, built.rows.len()),
             );
             out.part(commit.short.as_bytes(), Some(Highlight::GitHash));
-            let mut subject = b" ".to_vec();
-            push_name(&mut subject, &commit.subject);
-            out.part(&subject, None);
+            out.part(b" ", None);
+            write_subject(out, &commit.subject);
             out.end_line();
             built.rows.push(Row::Commit {
                 section,
@@ -289,12 +288,12 @@ impl Shown<'_> {
 }
 
 fn head_lines(out: &mut Out, rows: &mut Vec<Row>, head: &Head) {
-    out.part(b"Head:     ", None);
+    out.part(b"Head:     ", Some(Highlight::GitDetail));
     match &head.branch.head {
         Some(branch) => {
             let mut name = Vec::new();
             push_name(&mut name, branch);
-            out.part(&name, Some(Highlight::GitBranchLocal));
+            out.part(&name, Some(Highlight::GitBranchHead));
         }
         None => out.part(b"(detached)", Some(Highlight::GitDetail)),
     }
@@ -303,9 +302,7 @@ fn head_lines(out: &mut Out, rows: &mut Vec<Row>, head: &Head) {
             out.part(b" ", None);
             out.part(id.as_bytes(), Some(Highlight::GitHash));
             out.part(b" ", None);
-            let mut words = Vec::new();
-            push_name(&mut words, subject);
-            out.part(&words, None);
+            write_subject(out, subject);
         }
         None if head.branch.oid.is_none() => {
             out.part(b" (no commits yet)", Some(Highlight::GitDetail));
@@ -315,7 +312,7 @@ fn head_lines(out: &mut Out, rows: &mut Vec<Row>, head: &Head) {
     out.end_line();
     rows.push(Row::Other);
     if let Some(upstream) = &head.branch.upstream {
-        out.part(b"Upstream: ", None);
+        out.part(b"Upstream: ", Some(Highlight::GitDetail));
         let mut name = Vec::new();
         push_name(&mut name, upstream);
         out.part(&name, Some(Highlight::GitBranchRemote));
@@ -329,7 +326,7 @@ fn head_lines(out: &mut Out, rows: &mut Vec<Row>, head: &Head) {
         rows.push(Row::Other);
     }
     if let Some(push) = &head.push {
-        out.part(b"Push:     ", None);
+        out.part(b"Push:     ", Some(Highlight::GitDetail));
         let mut name = Vec::new();
         push_name(&mut name, push);
         out.part(&name, Some(Highlight::GitBranchRemote));
@@ -344,7 +341,7 @@ fn head_lines(out: &mut Out, rows: &mut Vec<Row>, head: &Head) {
 /// The branch's pull request, as `PR:       #12 TITLE  open, approved  ✓ 12 ✗ 1 ● 2`, with
 /// `stale` when its head is not the commit checked out (step 5a).
 fn pr_line(out: &mut Out, rows: &mut Vec<Row>, head: &Head, pr: &crate::vcs::pr::PrHead) {
-    out.part(b"PR:       ", None);
+    out.part(b"PR:       ", Some(Highlight::GitDetail));
     let tip = head.commit.as_ref().map(|(id, _)| id.as_str());
     for (text, face) in crate::vcs::pr::write::head_parts(pr, tip) {
         out.part(text.as_bytes(), face);
@@ -360,19 +357,18 @@ fn stop_lines(out: &mut Out, rows: &mut Vec<Row>, stop: &Stop) {
         let (short, subject) = stop.named(id);
         out.part(short.as_bytes(), Some(Highlight::GitHash));
         if let Some(subject) = subject {
-            let mut words = vec![b' '];
-            push_name(&mut words, subject);
-            out.part(&words, None);
+            out.part(b" ", None);
+            write_subject(out, subject);
         }
     };
-    out.part(stop.doing.label().as_bytes(), None);
+    out.part(stop.doing.label().as_bytes(), Some(Highlight::GitDetail));
     match stop.doing {
         Doing::Rebase => {
             match &stop.branch {
                 Some(branch) => {
                     let mut name = Vec::new();
                     push_name(&mut name, branch);
-                    out.part(&name, Some(Highlight::GitBranchLocal));
+                    out.part(&name, Some(Highlight::GitBranchHead));
                 }
                 None => out.part(b"(detached)", Some(Highlight::GitDetail)),
             }
@@ -421,7 +417,7 @@ fn stop_lines(out: &mut Out, rows: &mut Vec<Row>, stop: &Stop) {
 }
 
 fn file_line(out: &mut Out, file: &File) {
-    out.part(&file.letters, None);
+    out.part(&file.letters, Some(Highlight::GitDetail));
     out.part(b" ", None);
     let mut path = Vec::new();
     if let Some(from) = &file.from {

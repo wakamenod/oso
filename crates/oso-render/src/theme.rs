@@ -1134,7 +1134,9 @@ pub(crate) mod tests {
             | Face::DiredFlagged => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
             // A git status's as a listing's (ADR 0127).
             Face::GitSectionHeading => &SYNTAX_PAIRS,
-            Face::GitBranchLocal
+            // A commit's id, faint (ADR 0354), as a test of its own says further.
+            Face::GitBranchHead
+            | Face::GitBranchLocal
             | Face::GitBranchRemote
             | Face::GitHash
             | Face::GitDetail
@@ -1266,10 +1268,11 @@ pub(crate) mod tests {
     }
 
     /// Of every face, only a session's own six (ADR 0165), Org's five (ADR 0228), Markdown's
-    /// bold headings (ADR 0246), the space in front's name (ADR 0140), and the key list's keys and
-    /// groups' names (ADR 0326) have a font style or a line.
+    /// bold headings (ADR 0246), the space in front's name (ADR 0140), the key list's keys and
+    /// groups' names (ADR 0326) and a git status's headings and branch (ADR 0354) have a font style
+    /// or a line.
     #[test]
-    fn only_a_replys_classes_a_thoughts_orgs_markdowns_and_the_key_lists_have_a_look() {
+    fn only_a_replys_classes_orgs_markdowns_the_key_lists_and_titles_have_a_look() {
         use crate::pane::Look;
         use oso_platform::text::FontStyle::{Bold, Italic, Regular};
         let looks: Vec<_> = (FACES.iter())
@@ -1282,6 +1285,7 @@ pub(crate) mod tests {
             [
                 (Face::SyntaxHeading, Bold, false, false),
                 (Face::SessionFront, Bold, false, false),
+                (Face::GitSectionHeading, Bold, false, false),
                 (Face::SessionHeading, Bold, false, false),
                 (Face::SessionStrong, Bold, false, false),
                 (Face::SessionStrongCode, Bold, false, false),
@@ -1296,6 +1300,7 @@ pub(crate) mod tests {
                 (Face::SyntaxEmphasis, Italic, false, false),
                 (Face::KeyListKey, Bold, false, false),
                 (Face::KeyListGroup, Bold, false, false),
+                (Face::GitBranchHead, Bold, false, false),
             ]
         );
     }
@@ -1923,6 +1928,30 @@ pub(crate) mod tests {
             for face in text {
                 let apart = distance(mark, theme.foreground(face));
                 assert!(apart >= 0.05, "{}: {face:?} {apart:.3}", theme.name());
+            }
+        }
+    }
+
+    /// The three strengths of text (ADR 0354): the faint one is read where it is drawn, and each is
+    /// told from the next.
+    #[test]
+    fn faint_text_is_read_and_stands_apart_from_the_quiet_text() {
+        for theme in &themes() {
+            let name = theme.name();
+            let faint = theme.foreground(Face::GitHash);
+            for behind in [Face::Text, Face::CurrentLine, Face::Float, Face::Card] {
+                let ratio = contrast(faint, theme.background(behind));
+                assert!(ratio >= 4.5, "{name}: faint on {behind:?} {ratio:.2}");
+            }
+            // The quiet text's two colours, in a buffer and in a list.
+            for quiet in [Face::GitDetail, Face::CompletionAnnotation] {
+                let quiet_ink = theme.foreground(quiet);
+                let apart = distance(faint, quiet_ink);
+                assert!(apart >= 0.05, "{name}: faint and {quiet:?} {apart:.3}");
+                let paper = theme.background(Face::Text);
+                let ratios = [Face::Text, quiet, Face::GitHash]
+                    .map(|face| contrast(theme.foreground(face), paper));
+                assert!(ratios.is_sorted_by(|a, b| a > b), "{name}: {ratios:?}");
             }
         }
     }
