@@ -7,6 +7,7 @@
 use oso_core::buffer::Mode;
 use serde_json::json;
 
+mod just;
 mod sql;
 mod swift_python;
 
@@ -239,7 +240,8 @@ fn bad_values_are_reported_and_left_out() {
             "dart",
             "ty",
             "ruff",
-            "sql-language-server"
+            "sql-language-server",
+            "just-lsp"
         ],
         "only the built-in table: none of the bad ones"
     );

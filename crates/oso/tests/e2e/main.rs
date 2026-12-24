@@ -55,6 +55,8 @@ mod inline_images;
 mod isearch;
 mod jejeje;
 mod jump;
+#[cfg(unix)]
+mod just;
 mod key_list;
 mod kill;
 mod lines;

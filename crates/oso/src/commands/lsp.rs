@@ -128,6 +128,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "lsp-run-recipe",
+        doc: "Run the justfile's recipe that waits, as the question before it asks.\n\nThe question that `lsp-code-actions` opens when you pick a recipe runs it with `y`; it does nothing when no recipe waits. oso runs `just --justfile FILE RECIPE` itself, with no shell, in the justfile's directory and only in a trusted project, and its output streams into `*Async Shell Command*`, or a buffer beside it if a command runs there. `C-c C-c` there interrupts it.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: run_recipe,
+        state: None,
+    },
+    Command {
         name: "lsp-find-definition",
         doc: "Go to the definition of what is at point, as the language server finds it, as Eglot's `xref-find-definitions`.\n\nThe server is asked about the primary cursor; one cursor is left at the definition. Several are listed as `consult-xref` lists them, each row `path:line: text` with a preview of its place, and `RET` goes to the one picked; the agent's goes to the first and says how many there are. The place left is kept in the window's history, which `lsp-go-back` goes back through, and on the mark ring. A file outside any project that it leads to joins the server, until its buffer is killed.",
         args: ArgSpec::None,
@@ -364,6 +372,13 @@ fn code_actions(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 fn code_action_apply(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     ctx.editor.request_server(ServerRequest::ApplyCodeAction);
+    ctx.request_redraw();
+    Ok(())
+}
+
+/// The host runs the recipe that waits.
+fn run_recipe(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.request_server(ServerRequest::RunRecipe);
     ctx.request_redraw();
     Ok(())
 }

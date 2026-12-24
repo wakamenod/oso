@@ -1132,6 +1132,8 @@ mod tests {
         "lsp-rename-cancel",
         "lsp-rename-to",
         "lsp-restart",
+        // It runs a program, the project's own code (ADR 0349).
+        "lsp-run-recipe",
         "lsp-shutdown",
         "lsp-start",
         // They run a program of others that writes a file in the project (ADR 0346).

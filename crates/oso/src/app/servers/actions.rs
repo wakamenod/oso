@@ -15,7 +15,8 @@
 //!   need. What is let go is freed off the UI thread.
 //! - An edit applies whole or not at all, to buffers still at the text the server had (Q8). An
 //!   action's command runs after its edit applied, only one the server declared (Q5), asked at
-//!   the next sync, once the edit's text went to the server.
+//!   the next sync, once the edit's text went to the server. The command that runs a recipe is
+//!   never sent: `recipes` asks the person, and oso runs `just` itself (ADR 0349).
 //! - An action's title is the server's text, with its bidi and invisible characters written out:
 //!   the echo area shows it after what changed, and no log has it.
 
@@ -362,6 +363,10 @@ impl App {
             self.request_redraw();
             return;
         }
+        if let Some(recipe) = action.recipe {
+            let edits = action.edit.is_some();
+            return self.ask_recipe((&name, &picked.title), picked.buffer, (recipe, edits));
+        }
         // An edit goes first, then the command it runs, as the protocol orders them.
         match action.edit {
             Some(Ok(edit)) => {
@@ -429,6 +434,10 @@ impl App {
             return;
         }
         let name = picked.server.1.clone();
+        if let Some(recipe) = resolved.recipe {
+            let edits = resolved.edit.is_some();
+            return self.ask_recipe((&name, &picked.title), picked.buffer, (recipe, edits));
+        }
         let then = resolved.command.is_some().then(|| picked.clone());
         match (resolved.edit, then) {
             (Some(Ok(edit)), then) => {

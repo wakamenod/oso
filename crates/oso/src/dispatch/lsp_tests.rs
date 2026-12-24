@@ -5,6 +5,8 @@
 //! Must not depend on: `app`, winit, the renderer or the GPU; these run on every OS with no
 //! window.
 
+mod recipe;
+
 use oso_core::buffer::{Buffer, ServerMark};
 use oso_core::diagnostic::{Diagnostics, New, Severity, Tags};
 use oso_core::editor::Editor;

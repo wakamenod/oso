@@ -117,6 +117,8 @@ pub enum ServerRequest {
     /// `lsp-code-action-confirm`, the `y` of the question before an edit opens files no buffer
     /// holds (step 13b, Q4).
     ConfirmCodeAction,
+    /// `lsp-run-recipe`, the `y` of the question before a justfile's recipe runs (ADR 0349).
+    RunRecipe,
     /// `lsp-rename`: check the place at the primary cursor, then read its new name (step 14).
     Rename(AskAt),
     /// `lsp-rename-to`: rename what the check found to this name, the prompt's answer

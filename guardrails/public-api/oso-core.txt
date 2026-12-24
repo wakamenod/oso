@@ -3869,6 +3869,7 @@ pub oso_core::editor::ServerRequest::References(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::Rename(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::RenameTo(alloc::boxed::Box<str>)
 pub oso_core::editor::ServerRequest::Restart(oso_core::buffer::BufferId)
+pub oso_core::editor::ServerRequest::RunRecipe
 pub oso_core::editor::ServerRequest::ShutDown(oso_core::buffer::BufferId)
 pub oso_core::editor::ServerRequest::Start(oso_core::buffer::BufferId)
 pub oso_core::editor::ServerRequest::Xcode(oso_core::editor::XcodeRequest)
