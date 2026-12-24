@@ -75,6 +75,9 @@ description (Q6), but where this section says otherwise.
 
 Step 4 needs 2 and 3; step 6 needs 5.
 
+- Erratum (2026-12-24, step 3): step 6 is level 2 alone. A scaled row's line number is on the row's
+  baseline since ADR 0246's PR 6, and nothing of its §4 changes here.
+
 ### The author's answers
 
 All of 2026-12-24.
@@ -149,3 +152,30 @@ tell from the text.
   or Korean letter or a full-width mark, and the strong text was lost. The inline grammar is now
   given commas for the letter before such a star, as many bytes. After a letter right behind the
   strong text's own stars it is still misread.
+
+## Step 3, as built
+
+Built on 2026-12-24.
+
+- **Emphasis** in Org, in a reply and in a server's description is italic in the text's colour, and
+  keeps a colour where it holds a letter no font slants: `oso_core::syntax::is_upright` is the one
+  rule. The class is `PlainEmphasis` in all of them.
+- **A reply's emphasis that no font slants stays `#504f2e` in `light`** (the author, 2026-12-24), not
+  Markdown's amber, which is too near an escape's colour for others' text.
+- **In a reply looks do not add up:** strong text inside emphasis is bold alone, as in ADR 0165. In a
+  font with no italic, a reply's plain emphasis cannot be told, as its stars are hidden.
+- **Bullets, a list's numbers, a quote's bar and a rule** in a reply are in `FgMark`, and so are Org's
+  bullets and rules.
+- **Org's marks** (`OrgMeta`: stars, emphasis's marks, brackets, `#+` lines) are in `FgMark` too, with
+  a mark's floors: 4.5:1 where text is written and 3:1 on a review's bands. A heading's `DONE` and tags
+  stay in a prompt's colour, as they are words.
+- **The value of a `#+` line that a person reads** is in the text's colour, and only its key is faint:
+  `SUBTITLE`, `AUTHOR`, `EMAIL`, `DATE`, `DESCRIPTION` and `CAPTION`. A title's keeps its own colour.
+  Any other line is a setting or a block's delimiter, and faint whole. Org gives the first four and
+  the title's value a colour of their own.
+- **Org's `~code~` and `=verbatim=`** have the colour of a reply's inline code, `FgInlineCode`: a
+  string's in `dark` and `light`, but not in `dusk`, where a string is in the text's colour, so
+  that code would not show once its marks are hidden. In `dark` and `light` code in an Org table has
+  the table's own colour, and only its marks tell it.
+- **Org's headings** keep the colours and weights of ADR 0228 and ADR 0246: "Headings" above holds for
+  Markdown, and for Org only in level 2's size.

@@ -148,7 +148,7 @@ mod tests {
                 .1
         };
         assert_eq!(of("Panics"), Some(Highlight::SessionHeading));
-        assert_eq!(of("it"), Some(Highlight::SessionEmphasis));
+        assert_eq!(of("it"), Some(Highlight::PlainEmphasis));
         assert_eq!(of("here"), Some(Highlight::SessionCode));
     }
 

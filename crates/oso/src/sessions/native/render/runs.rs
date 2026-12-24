@@ -35,6 +35,7 @@ impl Face {
             Self::Reply(Style::Rule) => Highlight::SessionTable,
             Self::Reply(Style::Code) => Highlight::SessionCode,
             Self::Reply(Style::StrongCode) => Highlight::SessionStrongCode,
+            Self::Reply(Style::PlainEmphasis) => Highlight::PlainEmphasis,
             Self::Reply(Style::Emphasis) => Highlight::SessionEmphasis,
             Self::Reply(Style::Link) => Highlight::SessionLink,
             // The exact address, with nothing drawn through its letters' marks.

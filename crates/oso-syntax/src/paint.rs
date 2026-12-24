@@ -1,7 +1,7 @@
 //! Turns a piece's captures into runs of highlights (ADR 0111): an inner capture paints over
 //! an outer one, and of two with the same span the first pattern wins. Line breaks stay plain.
 //! What is inside Markdown's strong text, emphasis or a heading takes their looks too, but its
-//! marks, and emphasis that holds a letter no font slants keeps a colour (ADR 0351).
+//! marks. Emphasis, Org's too, that holds a letter no font slants keeps a colour (ADR 0351).
 //!
 //! Must not depend on: `document` or `queries`, nor tree-sitter's types; it sees spans and
 //! classes only.
@@ -11,10 +11,10 @@
 //! - The piece's line breaks are read from the rope once, and passed in order.
 
 use std::cmp::Reverse;
-use std::ops::{Range, RangeInclusive};
+use std::ops::Range;
 
 use oso_core::rope::Rope;
-use oso_core::syntax::{Highlight, OrgClass, OrgLooks};
+use oso_core::syntax::{Highlight, OrgClass, OrgLooks, is_upright};
 
 /// A run: its length, and its highlight.
 type Run = (usize, Option<Highlight>);
@@ -49,7 +49,7 @@ pub(crate) fn paint(text: &Rope, piece: Range<usize>, mut captures: Vec<Capture>
     // The piece's line breaks, read once: the sweep only goes forward.
     let mut breaks = Vec::new();
     // Where its letters no font slants are, read only if it has emphasis.
-    let emphasis = (captures.iter()).any(|capture| capture.class == Highlight::PlainEmphasis);
+    let emphasis = (captures.iter()).any(|capture| coloured(capture.class).is_some());
     let mut upright = Vec::new();
     let mut chunk_start = piece.start;
     for chunk in text.chunks_in_range(piece.clone()) {
@@ -78,10 +78,10 @@ pub(crate) fn paint(text: &Rope, piece: Range<usize>, mut captures: Vec<Capture>
     for capture in captures {
         sweep.advance(capture.range.start);
         let mut class = capture.class;
-        if class == Highlight::PlainEmphasis {
+        if let Some(coloured) = coloured(class) {
             let next = upright.partition_point(|at| *at < capture.range.start);
             if upright.get(next).is_some_and(|at| *at < capture.range.end) {
-                class = Highlight::Emphasis;
+                class = coloured;
             }
         }
         sweep.push(capture.range.end, class);
@@ -90,22 +90,19 @@ pub(crate) fn paint(text: &Rope, piece: Range<usize>, mut captures: Vec<Capture>
     sweep.runs
 }
 
-/// Where Unicode has Chinese, Japanese and Korean letters and their marks, which fonts have no
-/// italic of (ADR 0351).
-const UPRIGHT: [RangeInclusive<char>; 8] = [
-    '\u{1100}'..='\u{11ff}',
-    '\u{2e80}'..='\u{a4cf}',
-    '\u{a960}'..='\u{a97f}',
-    '\u{ac00}'..='\u{d7ff}',
-    '\u{f900}'..='\u{faff}',
-    '\u{fe30}'..='\u{fe6f}',
-    '\u{ff00}'..='\u{ffef}',
-    '\u{20000}'..='\u{3ffff}',
-];
-
-/// Whether no font slants `c`.
-pub(crate) fn is_upright(c: char) -> bool {
-    c >= *UPRIGHT[0].start() && UPRIGHT.iter().any(|range| range.contains(&c))
+/// What emphasis of `class` is if it holds a letter no font slants; `None` for any other class.
+fn coloured(class: Highlight) -> Option<Highlight> {
+    match class {
+        Highlight::PlainEmphasis => Some(Highlight::Emphasis),
+        Highlight::OrgNested {
+            class: OrgClass::PlainEmphasis,
+            around,
+        } => Some(Highlight::OrgNested {
+            class: OrgClass::Emphasis,
+            around,
+        }),
+        _ => None,
+    }
 }
 
 /// The looks what is inside `class` takes from it: none but inside Markdown's strong text,
@@ -209,7 +206,15 @@ impl Sweep {
             (open.looks, open.upright)
         });
         let own = inside(class);
-        let held = upright || class == Highlight::Emphasis;
+        let held = upright
+            || matches!(
+                class,
+                Highlight::Emphasis
+                    | Highlight::OrgNested {
+                        class: OrgClass::Emphasis,
+                        ..
+                    }
+            );
         let looks = OrgLooks {
             strong: around.strong || own.strong,
             emphasis: around.emphasis || own.emphasis,
@@ -219,6 +224,17 @@ impl Sweep {
             Highlight::Strong if upright => Highlight::OrgNested {
                 class: OrgClass::Emphasis,
                 around: looks,
+            },
+            // Org's, which has its looks already.
+            Highlight::OrgNested {
+                class: OrgClass::Strong,
+                around,
+            } if upright => Highlight::OrgNested {
+                class: OrgClass::Emphasis,
+                around: OrgLooks {
+                    strong: true,
+                    ..around
+                },
             },
             class => nested(class, around),
         };

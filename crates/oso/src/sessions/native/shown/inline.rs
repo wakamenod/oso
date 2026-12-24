@@ -14,10 +14,13 @@
 //!   be written in, the target is a web address with no title and the only address of its
 //!   line, and nothing next to the link or after it could read as a target; else it follows
 //!   the text in parentheses, or is the text ([`super::signs`]).
+//! - Emphasis with a letter no font slants has a style of its own (ADR 0351).
 //! - Each kind of mark is matched in one pass over the line: O(line), and a sort of the marks.
 //!   Each link's target is kept as read, which `RET` opens ([`link_target`], ADR 0198).
 
 use std::ops::Range;
+
+use oso_core::syntax::is_upright;
 
 use super::Style;
 use super::signs::{around_link, plain};
@@ -47,6 +50,8 @@ pub(super) struct Marks<'a> {
     open: Vec<(usize, usize, u8)>,
     /// Each link read: its words and its target, in the line.
     links: Vec<(Range<usize>, Range<usize>)>,
+    /// Where the line's letters no font slants are, in order.
+    upright: Vec<usize>,
 }
 
 /// How many emphases are open of each length: of asterisks, and of underscores.
@@ -64,12 +69,14 @@ struct Cut {
 }
 
 /// How many kinds of [`Span`] there are.
-const SPANS: usize = 6;
+const SPANS: usize = 7;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Span {
     Code,
     Strong,
+    PlainEmphasis,
+    /// With a letter no font slants.
     Emphasis,
     Link,
     Target,
@@ -100,6 +107,11 @@ impl<'a> Marks<'a> {
         self.cuts.clear();
         self.open.clear();
         self.links.clear();
+        self.upright.clear();
+        if !line.is_ascii() {
+            let letters = line.char_indices().filter(|(_, c)| is_upright(*c));
+            self.upright.extend(letters.map(|(at, _)| at));
+        }
         let bytes = line.as_bytes();
         // The runs of backticks of each length with none after them on the line.
         let mut alone = [false; MAX_TICKS + 1];
@@ -223,10 +235,12 @@ impl<'a> Marks<'a> {
                         self.cut(at + len..at + len, "", Some((Span::Name, false)));
                         return;
                     }
-                    let span = if len == 1 {
-                        Span::Emphasis
-                    } else {
-                        Span::Strong
+                    let next = self.upright.partition_point(|letter| *letter < start);
+                    let upright = self.upright.get(next).is_some_and(|letter| *letter < at);
+                    let span = match (len, upright) {
+                        (1, false) => Span::PlainEmphasis,
+                        (1, true) => Span::Emphasis,
+                        _ => Span::Strong,
                     };
                     self.cut(start..start + len, "", Some((span, true)));
                     self.cut(at..at + len, "", Some((span, false)));
@@ -365,8 +379,10 @@ fn style_of(depth: &[usize; SPANS], outside: Option<Style>) -> Option<Style> {
         outside
     } else if inside(Span::Strong) {
         Some(Style::Strong)
+    } else if inside(Span::Emphasis) {
+        Some(Style::Emphasis)
     } else {
-        inside(Span::Emphasis).then_some(Style::Emphasis)
+        inside(Span::PlainEmphasis).then_some(Style::PlainEmphasis)
     }
 }
 

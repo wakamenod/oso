@@ -17,11 +17,11 @@ use std::ops::Range;
 
 use oso_core::rope::Rope;
 use oso_core::sum_tree::Bias;
+use oso_core::syntax::is_upright;
 use tree_sitter::Node;
 
 use super::fence;
 use super::nested::{Found, own_ranges};
-use crate::paint::is_upright;
 
 /// The longest inline node parsed, in bytes. A 16 KiB node of the worst nesting found needs
 /// about 512 KiB of stack, and step 4 gives the worker 8 MiB (ADR 0111, as built).

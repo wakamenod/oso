@@ -108,7 +108,7 @@ pub(super) enum Name {
     SynEmphasis,
     /// Emphasis in a reply, which holds others' text, so it stands apart from an escape.
     FgReplyEmphasis,
-    /// Markdown's marks (ADR 0351): faint beside the text, at 4.5:1 where text is written and 3:1
+    /// The marks of Markdown and Org, and a reply's bullets (ADR 0351): faint beside the text, at 4.5:1 where text is written and 3:1
     /// on a review's bands.
     FgMark,
     /// A jump's label (ADR 0116): its first key, and the keys after it. Each a strong fill of a
@@ -148,11 +148,10 @@ pub(super) enum Name {
     /// The band behind the person's words in a native session (ADR 0327): a neutral apart from the
     /// current line's, the region's and a code block's.
     BgSaid,
-    /// A native session's rows (ADR 0165): a tool's name, inline code, a bullet and a running mark.
+    /// A native session's rows (ADR 0165): a tool's name, inline code and a running mark.
     /// A tool's name is in no hue a reply's text has; inline code is in a string's.
     FgTool,
     FgInlineCode,
-    FgBullet,
     FgRunning,
     /// The bar beside what an agent wrote to start a session, and who it is from (ADR 0327).
     FgBriefMark,
@@ -311,7 +310,6 @@ pub(super) fn dark(name: Name) -> Color {
         FgBriefMark => rgb(0xdcb6ff),
         FgTool => rgb(0xff9ccf),
         FgInlineCode => rgb(0xa1a7eb),
-        FgBullet => rgb(0xfd84bf),
         FgRunning => rgb(0xa8e03c),
         FgIconRead => rgb(0x8ab4ff),
         BgIconRead => rgb(0x1c2740),
@@ -424,7 +422,6 @@ pub(super) fn light(name: Name) -> Color {
         FgBriefMark => rgb(0x6a1b84),
         FgTool => rgb(0xbf1a5e),
         FgInlineCode => rgb(0x3837c0),
-        FgBullet => rgb(0x900636),
         FgRunning => rgb(0x2e7a1c),
         FgIconRead => rgb(0x1a46ad),
         BgIconRead => rgb(0xdbe6fb),
@@ -542,7 +539,6 @@ pub(super) fn dusk(name: Name) -> Color {
         FgBriefMark => rgb(0xe4c0ff),
         FgTool => rgb(0xffaade),
         FgInlineCode => rgb(0xc4f2ff),
-        FgBullet => rgb(0xffd0f2),
         FgRunning => rgb(0xa8f07c),
         FgIconRead => rgb(0xc4d4ff),
         BgIconRead => rgb(0x243156),

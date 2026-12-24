@@ -156,19 +156,19 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::SessionBriefMark => (FgBriefMark, BgMain),
         Face::SessionTool => (FgTool, BgMain),
         Face::SessionCode => (FgInlineCode, BgMain),
-        Face::SessionBullet => (FgBullet, BgMain),
+        Face::SessionBullet => (FgMark, BgMain),
         // A grid's lines, as quiet as a gutter's numbers.
         Face::SessionTable => (FgLineNumber, BgMain),
-        // A reply's styles (ADR 0165): bold text is in the text's colour, and italic in a colour
-        // that tells it where a script has no italic.
+        // A reply's styles (ADR 0165): bold text is in the text's colour, and so is emphasis but
+        // where no font slants it (ADR 0351).
         Face::SessionHeading | Face::SessionStrong => (FgMain, BgMain),
         Face::SessionStrongCode => (FgInlineCode, BgMain),
         Face::SessionEmphasis => (FgReplyEmphasis, BgMain),
         Face::SessionLink => (SynLink, BgMain),
         // Org's text (ADR 0228): oso's palettes in Org's shapes. Each heading level in a hue of
-        // its own, the first in the text's colour and bold; what Org says of its text, struck
-        // text and a heading's DONE and tags quiet, in a prompt's colour; the rest in the syntax
-        // colours, bold, italic and underlined text as a reply's.
+        // its own, the first in the text's colour; its marks and bullets as faint as Markdown's,
+        // and its code as a reply's (ADR 0351); a heading's DONE and tags quiet, in a prompt's
+        // colour; the rest in the syntax colours, bold, italic and underlined text as a reply's.
         Face::OrgHeading1 => (FgMain, BgMain),
         Face::OrgHeading2 => (OrgLevel(2), BgMain),
         Face::OrgHeading3 => (OrgLevel(3), BgMain),
@@ -177,16 +177,14 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::OrgHeading6 => (OrgLevel(6), BgMain),
         Face::OrgHeading7 => (OrgLevel(7), BgMain),
         Face::OrgHeading8 => (OrgLevel(8), BgMain),
-        Face::OrgMeta => (FgPrompt, BgMain),
+        Face::OrgMeta | Face::OrgBullet => (FgMark, BgMain),
         Face::OrgTitle => (SynConstant, BgMain),
         Face::OrgProperty => (SynComment, BgMain),
-        Face::OrgVerbatim => (SynKeyword, BgMain),
-        Face::OrgCode => (SynType, BgMain),
+        Face::OrgVerbatim | Face::OrgCode => (FgInlineCode, BgMain),
         Face::OrgStrong => (FgMain, BgMain),
         Face::OrgEmphasis => (SynEmphasis, BgMain),
         Face::OrgUnderline => (FgMain, BgMain),
         Face::OrgStrike => (FgMain, BgMain),
-        Face::OrgBullet => (SynMacro, BgMain),
         Face::OrgTable => (SynString, BgMain),
         Face::OrgTodo => (SynHeading, BgMain),
         Face::OrgDone => (FgPrompt, BgMain),

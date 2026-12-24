@@ -45,6 +45,7 @@ fn letter(highlight: Option<Highlight>) -> char {
         Some(Highlight::Code) => 'c',
         Some(Highlight::Strong) => 'B',
         Some(Highlight::Emphasis) => 'I',
+        Some(Highlight::PlainEmphasis) => 'i',
         Some(Highlight::Underline) => 'U',
         Some(Highlight::Strike) => 'S',
         Some(Highlight::Bullet) => '-',

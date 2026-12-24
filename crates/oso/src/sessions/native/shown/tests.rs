@@ -60,18 +60,18 @@ fn marks_are_hidden_and_leave_a_face() {
             ("c", Style::Heading),
             ("d ", Style::Strong),
             ("e", Style::StrongCode),
-            ("f", Style::Emphasis),
+            ("f", Style::PlainEmphasis),
         ]
         .map(|(text, style)| (text.to_owned(), style))
     );
     assert_eq!(
         faces("*a `b` **c** d* ***e*** **f *g* [h](https://i.j)** `k`\n- *l*\n> **m**"),
         [
-            ("a ", Style::Emphasis),
+            ("a ", Style::PlainEmphasis),
             ("b", Style::Code),
-            (" ", Style::Emphasis),
+            (" ", Style::PlainEmphasis),
             ("c", Style::Strong),
-            (" d", Style::Emphasis),
+            (" d", Style::PlainEmphasis),
             ("e", Style::Strong),
             ("f ", Style::Strong),
             ("g", Style::Strong),
@@ -79,7 +79,7 @@ fn marks_are_hidden_and_leave_a_face() {
             ("h", Style::Link),
             ("k", Style::Code),
             ("• ", Style::Mark),
-            ("l", Style::Emphasis),
+            ("l", Style::PlainEmphasis),
             ("│ ", Style::Mark),
             ("m", Style::Strong),
         ]
@@ -103,6 +103,26 @@ fn marks_are_hidden_and_leave_a_face() {
     assert_eq!(shown("***both*** and `` a`b ``"), "both and a`b\n");
     // A Japanese bracket inside the marks, a letter outside.
     assert_eq!(shown("**「安全」**です"), "「安全」です\n");
+}
+
+#[test]
+fn emphasis_with_a_letter_no_font_slants_has_a_style_of_its_own() {
+    assert_eq!(
+        faces("*plain* *\u{4fdd}\u{7559}* _caf\u{e9}_ *a `\u{65e5}` b* \u{65e5} *c* **\u{672c}**"),
+        [
+            ("plain", Style::PlainEmphasis),
+            ("\u{4fdd}\u{7559}", Style::Emphasis),
+            ("caf\u{e9}", Style::PlainEmphasis),
+            // Whole, whatever part of it holds the letter.
+            ("a ", Style::Emphasis),
+            ("\u{65e5}", Style::Code),
+            (" b", Style::Emphasis),
+            // A letter outside it says nothing of it.
+            ("c", Style::PlainEmphasis),
+            ("\u{672c}", Style::Strong),
+        ]
+        .map(|(text, style)| (text.to_owned(), style))
+    );
 }
 
 #[test]
@@ -148,12 +168,12 @@ fn underscores_are_marks_as_asterisks_are() {
     assert_eq!(
         faces("_a_ __b c__ ___d___ _e `f`_, (_g_) __Note:__"),
         [
-            ("a", Style::Emphasis),
+            ("a", Style::PlainEmphasis),
             ("b c", Style::Strong),
             ("d", Style::Strong),
-            ("e ", Style::Emphasis),
+            ("e ", Style::PlainEmphasis),
             ("f", Style::Code),
-            ("g", Style::Emphasis),
+            ("g", Style::PlainEmphasis),
             ("Note:", Style::Strong),
         ]
         .map(|(text, style)| (text.to_owned(), style))
@@ -477,7 +497,8 @@ fn next(face: Face) -> (Option<Face>, bool) {
         // Of a card and a strip, which no reply is in: Claude's own words there.
         Face::Target => (Face::Reply(Style::Heading), true),
         Face::Reply(Style::Heading) => (Face::Reply(Style::Strong), true),
-        Face::Reply(Style::Strong) => (Face::Reply(Style::Emphasis), true),
+        Face::Reply(Style::Strong) => (Face::Reply(Style::PlainEmphasis), true),
+        Face::Reply(Style::PlainEmphasis) => (Face::Reply(Style::Emphasis), true),
         Face::Reply(Style::Emphasis) => (Face::Reply(Style::Code), true),
         Face::Reply(Style::Code) => (Face::Reply(Style::StrongCode), true),
         Face::Reply(Style::StrongCode) => (Face::Reply(Style::Link), true),
@@ -501,7 +522,7 @@ fn no_text_of_a_reply_has_a_class_of_a_row_s_own() {
         face = after;
         seen += 1;
     }
-    assert_eq!(seen, 35);
+    assert_eq!(seen, 36);
 }
 
 /// What is drawn in bold, in italic or over a line is a reply's, or what Claude thought: nothing
@@ -512,6 +533,7 @@ fn no_row_of_oso_s_has_a_style() {
         Highlight::SessionHeading,
         Highlight::SessionStrong,
         Highlight::SessionStrongCode,
+        Highlight::PlainEmphasis,
         Highlight::SessionEmphasis,
         Highlight::SessionLink,
         Highlight::SessionThinking,

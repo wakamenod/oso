@@ -110,18 +110,32 @@ fn heading(
     }
 }
 
-/// A `#+KEY: VALUE` line: dim, but for a title's value.
+/// The keywords whose value a person reads, as its author's name: it is text, where any other's
+/// is a setting (ADR 0351, step 3). A title's has a class of its own.
+const READ: [&str; 6] = [
+    "subtitle",
+    "author",
+    "email",
+    "date",
+    "description",
+    "caption",
+];
+
+/// A `#+KEY: VALUE` line: dim, but for a value a person reads ([`READ`]) and a title's.
 fn keyword(line: &str, add: &mut impl FnMut(Range<usize>, Highlight)) {
     let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
-    let key_end = line[indent..]
-        .find([' ', '\t'])
-        .map_or(line.len(), |n| indent + n);
-    let key = &line[indent..key_end];
-    if key.eq_ignore_ascii_case("#+title:") {
-        add(0..key_end, Highlight::OrgMeta);
-        add(key_end..line.len(), Highlight::OrgTitle);
-    } else {
+    // The key's name and its colon.
+    let name = (line[indent..].strip_prefix("#+")).and_then(|rest| rest.split_once(':'));
+    let name = name.map_or("", |(name, _)| name);
+    let title = name.eq_ignore_ascii_case("title");
+    if !title && !READ.iter().any(|key| name.eq_ignore_ascii_case(key)) {
         add(0..line.len(), Highlight::OrgMeta);
+        return;
+    }
+    let value = indent + "#+".len() + name.len() + ":".len();
+    add(0..value, Highlight::OrgMeta);
+    if title {
+        add(value..line.len(), Highlight::OrgTitle);
     }
 }
 
@@ -182,7 +196,8 @@ fn inline(line: &str, from: usize, add: &mut impl FnMut(Range<usize>, Highlight)
         let around = open.at(range);
         let class = match span {
             Inline::Strong => OrgClass::Strong,
-            Inline::Emphasis => OrgClass::Emphasis,
+            // `paint` gives one that holds a letter no font slants its colour (ADR 0351).
+            Inline::Emphasis => OrgClass::PlainEmphasis,
             Inline::Underline => OrgClass::Underline,
             Inline::Strike => OrgClass::Strike,
             Inline::Verbatim => OrgClass::Verbatim,

@@ -63,6 +63,9 @@ const MAX_INFO: usize = 16;
 pub enum Style {
     Heading,
     Strong,
+    /// Emphasis a font can slant: in the text's colour, as Markdown's (ADR 0351).
+    PlainEmphasis,
+    /// Emphasis with a letter no font slants, which its colour tells.
     Emphasis,
     Code,
     /// Code in strong text or a heading.
