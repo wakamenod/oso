@@ -1,6 +1,7 @@
 //! A key that takes the selected candidate, held while a worker matches the input or builds
-//! the list (ADR 0096), or while the host has yet to give a prompt its rows (ADR 0191), or that answers a prompt for a directory before the listing or the look
-//! at a link that decides it has come (ADR 0114).
+//! the list (ADR 0096), or while the host has yet to give a prompt its rows (ADR 0191) or a
+//! path's prompt the listing of the directory typed (ADR 0087), or that answers a prompt for a
+//! directory before the listing or the look at a link that decides it has come (ADR 0114).
 //!
 //! Must not depend on: `app` or the worker; the host says when the result has come.
 //!
@@ -44,10 +45,21 @@ pub(super) fn takes_the_selected(name: &str) -> bool {
 }
 
 /// Whether the command `name` waits for what `editor` waits for before it can run: a worker's
-/// result for one that takes the selected candidate, or what decides a directory's answer.
+/// result or its rows for one that takes the selected candidate, or what decides a directory's
+/// answer.
 pub(super) fn waits(editor: &Editor, name: &str) -> bool {
-    (takes_the_selected(name) && (editor.completion_pending() || editor.rows_awaited()))
+    (takes_the_selected(name)
+        && (editor.completion_pending() || (editor.rows_awaited() && !gives_typed(editor, name))))
         || (ANSWER_A_DIRECTORY.contains(&name) && editor.directory_answer_waits())
+}
+
+/// Whether `RET`'s command `name` gives the path typed whatever its listing says, as what is
+/// typed is selected: a directory with its `/`, or what was moved to with `C-p`.
+fn gives_typed(editor: &Editor, name: &str) -> bool {
+    name == "exit-minibuffer"
+        && editor.file_directory().is_some()
+        && (editor.prompt().and_then(|prompt| prompt.candidates()))
+            .is_some_and(oso_core::complete::Candidates::on_input)
 }
 
 impl Dispatcher {

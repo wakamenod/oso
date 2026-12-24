@@ -1169,7 +1169,9 @@ The UI thread never blocks on I/O or parsing:
 - A prompt's list past 5000 candidates is built and matched on a thread of its own
   (`app/completions.rs`), from a job `oso_core::complete` makes over `Arc` snapshots, superseded
   by the next through a generation. The rows shown stay and the count says `…` until the result
-  comes, and the dispatcher holds `RET` and `TAB` until then (`dispatch/held.rs`); in a prompt
+  comes, and the dispatcher holds `RET` and `TAB` until then (`dispatch/held.rs`), as it does
+  while the directory a path names is not listed yet: the rows shown are then the listing before,
+  and the core gives and puts in none of them (`editor/files/submit.rs`). In a prompt
   for a directory it holds `RET` and `M-RET` until the listing or the look at a link that decides
   the answer has come
   ([ADR 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md)). A look at a

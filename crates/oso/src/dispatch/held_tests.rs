@@ -263,3 +263,202 @@ fn a_link_named_whole_in_a_directory_prompt_waits_for_its_look_then_is_given() {
     // Given as the directory to search, not gone into (ADR 0252).
     assert_eq!(editor.prompt().unwrap().label(), "Search ln:");
 }
+
+/// A dispatcher and an editor on `/p/d/Makefile`, `C-x C-f` open there and listed, and then the
+/// path of `last` in `/p/d.save` typed in place of its text, its listing not come yet.
+fn typed_ahead(last: &str) -> (Dispatcher, Editor) {
+    let mut buffer = Buffer::visiting(PathBuf::from("/p/d/Makefile"));
+    buffer.finish_empty();
+    let mut editor = Editor::with_buffer(buffer);
+    editor.set_view_size(ViewSize::new(24, 80));
+    let mut d = Dispatcher::new();
+    send(&mut d, &mut editor, "C-x C-f");
+    let named = |name: &str, kind| Name {
+        name: name.to_owned(),
+        kind,
+    };
+    let parent = [
+        named("d", NameKind::Directory),
+        named("d.save", NameKind::Directory),
+    ];
+    editor.file_listed(PathBuf::from("/p"), Some(parent.into()), false);
+    makefile_listed(&mut editor, "/p/d");
+    let keys: Vec<String> = format!("/p/d.save/{last}")
+        .chars()
+        .map(String::from)
+        .collect();
+    send(&mut d, &mut editor, &format!("C-a C-k {}", keys.join(" ")));
+    (d, editor)
+}
+
+/// Answers the listing asked for of `directory` with a `Makefile` and a directory `sub`. `/`,
+/// asked for as the path was typed key by key, never answers, and nothing waits for it.
+fn makefile_listed(editor: &mut Editor, directory: &str) {
+    let asked = editor.take_file_requests();
+    assert!(asked.contains(&PathBuf::from(directory)), "{asked:?}");
+    let names =
+        [("Makefile", NameKind::File), ("sub", NameKind::Directory)].map(|(name, kind)| Name {
+            name: name.to_owned(),
+            kind,
+        });
+    editor.file_listed(PathBuf::from(directory), Some(names.into()), false);
+}
+
+#[test]
+fn ret_before_the_directory_typed_is_listed_is_held_and_opens_its_file() {
+    // A name typed whole, a prefix, and a new file.
+    for (last, opened) in [
+        ("Makefile", "Makefile"),
+        ("Mak", "Makefile"),
+        ("new", "new"),
+    ] {
+        let (mut d, mut editor) = typed_ahead(last);
+        send(&mut d, &mut editor, "RET");
+        assert!(d.holds_for_completion(), "{last}");
+        assert!(editor.prompt().is_some() && editor.take_visits().is_empty());
+        makefile_listed(&mut editor, "/p/d.save");
+        d.run_held_completion(&mut editor);
+        assert!(editor.prompt().is_none(), "{last}");
+        let path = PathBuf::from("/p/d.save").join(opened);
+        assert_eq!(editor.take_visits()[0].0, path);
+    }
+}
+
+#[test]
+fn tab_before_the_directory_typed_is_listed_is_held_and_puts_its_row_in() {
+    // With nothing after the last `/`, `TAB` takes the first row, so it waits too.
+    for (last, put_in) in [("su", "sub/"), ("Mak", "Makefile"), ("", "sub/")] {
+        let (mut d, mut editor) = typed_ahead(last);
+        send(&mut d, &mut editor, "TAB");
+        assert!(d.holds_for_completion(), "{last}");
+        makefile_listed(&mut editor, "/p/d.save");
+        d.run_held_completion(&mut editor);
+        let id = editor.prompt().unwrap().buffer();
+        let text = editor.buffer(id).unwrap().text().to_string();
+        assert_eq!(text, format!("/p/d.save/{put_in}"));
+    }
+}
+
+#[test]
+fn a_row_of_the_listing_before_moved_to_is_neither_held_nor_taken() {
+    for key in ["RET", "TAB"] {
+        let (mut d, mut editor) = typed_ahead("");
+        send(&mut d, &mut editor, &format!("C-n {key}"));
+        assert!(!d.holds_for_completion(), "{key}");
+        assert!(editor.take_visits().is_empty());
+        let prompt = editor.prompt().unwrap();
+        assert_eq!(prompt.message(), Some("Not listed yet"), "{key}");
+        let text = editor.buffer(prompt.buffer()).unwrap().text().to_string();
+        assert_eq!(text, "/p/d.save/");
+    }
+}
+
+#[test]
+fn a_command_from_the_socket_is_refused_until_the_directory_typed_is_listed() {
+    let (mut d, mut editor) = typed_ahead("Makefile");
+    for name in ["exit-minibuffer", "insert-completion"] {
+        let (_, result) = d.run_command(&mut editor, name, None);
+        assert!(
+            result.is_err_and(|error| error.contains("still on its way")),
+            "{name}"
+        );
+    }
+    assert!(editor.prompt().is_some() && editor.take_visits().is_empty());
+}
+
+#[test]
+fn a_directory_never_listed_leaves_m_ret_c_g_and_every_other_key() {
+    let (mut d, mut editor) = typed_ahead("Makefile");
+    send(&mut d, &mut editor, "RET M-RET");
+    assert!(!d.holds_for_completion());
+    assert_eq!(
+        editor.take_visits()[0].0,
+        PathBuf::from("/p/d.save/Makefile")
+    );
+
+    let (mut d, mut editor) = typed_ahead("Makefile");
+    send(&mut d, &mut editor, "RET C-g");
+    assert!(!d.holds_for_completion() && editor.prompt().is_some());
+    send(&mut d, &mut editor, "C-g");
+    assert!(editor.prompt().is_none());
+
+    let (mut d, mut editor) = typed_ahead("Makefile");
+    send(&mut d, &mut editor, "RET x");
+    assert!(!d.holds_for_completion() && editor.prompt().is_some());
+}
+
+#[test]
+fn ret_on_a_directory_typed_does_not_wait_for_its_listing() {
+    let (mut d, mut editor) = typed_ahead("");
+    send(&mut d, &mut editor, "RET");
+    assert!(!d.holds_for_completion());
+    assert!(editor.prompt().is_none());
+}
+
+#[test]
+fn ret_as_the_prompt_opens_gives_its_directory_before_it_is_listed() {
+    let mut buffer = Buffer::visiting(PathBuf::from("/big/a.md"));
+    buffer.finish_empty();
+    let mut editor = Editor::with_buffer(buffer);
+    editor.set_view_size(ViewSize::new(24, 80));
+    let mut d = Dispatcher::new();
+    send(&mut d, &mut editor, "C-x C-f RET");
+    assert!(!d.holds_for_completion());
+    assert!(editor.prompt().is_none());
+}
+
+#[test]
+fn ret_held_for_a_directory_that_cannot_be_read_gives_the_path_typed() {
+    let (mut d, mut editor) = typed_ahead("Makefile");
+    send(&mut d, &mut editor, "RET");
+    assert!(d.holds_for_completion());
+    editor.take_file_requests();
+    editor.file_listed(PathBuf::from("/p/d.save"), None, false);
+    d.run_held_completion(&mut editor);
+    assert!(!d.holds_for_completion() && editor.prompt().is_none());
+    assert_eq!(
+        editor.take_visits()[0].0,
+        PathBuf::from("/p/d.save/Makefile")
+    );
+}
+
+#[test]
+fn ret_held_for_a_list_whose_build_failed_goes_and_the_next_gives_the_path_typed() {
+    let (mut d, mut editor) = typed_ahead("Makefile");
+    let names: Arc<[Name]> = (0..6000)
+        .map(|index| Name {
+            name: format!("Makefile-{index}"),
+            kind: NameKind::File,
+        })
+        .collect();
+    editor.take_file_requests();
+    editor.file_listed(PathBuf::from("/p/d.save"), Some(names), false);
+    send(&mut d, &mut editor, "RET");
+    assert!(d.holds_for_completion());
+    // As the host does once the worker's job panicked.
+    d.drop_held_completion();
+    editor.completion_failed();
+    let said = editor.prompt().unwrap().message().unwrap();
+    assert!(said.starts_with("Could not match"), "{said}");
+    send(&mut d, &mut editor, "RET");
+    assert!(editor.prompt().is_none(), "not held again");
+    assert_eq!(
+        editor.take_visits()[0].0,
+        PathBuf::from("/p/d.save/Makefile")
+    );
+}
+
+#[test]
+fn tab_in_a_directory_prompt_is_held_until_the_directory_typed_is_listed() {
+    let (mut d, mut editor) = in_oso(None);
+    send(&mut d, &mut editor, "C-u M-s r");
+    list_directories(&mut editor);
+    send(&mut d, &mut editor, "s r c / t m TAB");
+    assert!(d.holds_for_completion());
+    list_directories(&mut editor);
+    d.run_held_completion(&mut editor);
+    assert!(!d.holds_for_completion());
+    let id = editor.prompt().unwrap().buffer();
+    let text = editor.buffer(id).unwrap().text().to_string();
+    assert_eq!(text, "~/src/oso/src/tmp/");
+}

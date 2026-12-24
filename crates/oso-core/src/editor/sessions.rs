@@ -570,11 +570,13 @@ impl Editor {
         }
     }
 
-    /// Whether the innermost prompt waits for the rows the host gives with
-    /// [`Editor::give_rows`].
+    /// Whether the innermost prompt waits for its rows: those the host gives with
+    /// [`Editor::give_rows`], or a listing of the path typed, the rows shown being of the one
+    /// before (ADR 0087).
     pub fn rows_awaited(&self) -> bool {
         let innermost = self.prompts.last().map(|prompt| prompt.id);
         innermost.is_some_and(|id| self.sessions.awaiting_rows == Some(id))
+            || self.path_rows_awaited()
     }
 
     /// The candidates the host last gave for `list`, or none.
