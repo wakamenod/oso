@@ -452,7 +452,7 @@ indent = true      # only the lines edited since the file was read or saved
 ```
 
 It works in the modes `TAB` reindents in (Rust, TOML, CSS, JSON, HTML, JavaScript, TypeScript,
-Go, Ruby, C, C++, Dart, Swift and shell scripts), never in Markdown, YAML or plain text. Lines inside a string
+Go, Ruby, C, C++, Dart, Swift, SQL and shell scripts), never in Markdown, YAML or plain text. Lines inside a string
 or a heredoc stay as they are, and so does a blank line with the cursor on it. It reindents first,
 then cleans whitespace, and one `C-z` puts back both (in a file past 256 KB, where the cleanup
 waits, an edit made while it waits keeps them apart). An `.editorconfig`'s `indent_style` and
@@ -511,6 +511,9 @@ The colours are the same in every dialect, and so are `M-g i`'s list of the file
 indexes, functions, triggers and types, and `C-M-a` and `C-M-e`, which go by them. The code in
 `$$ … $$` is coloured as code. Fenced code and Org blocks named `sql`, `sqlite`, `postgres`, `mysql`
 and the like are coloured too.
+
+`TAB` and `C-M-\` put a query's clauses (`FROM`, `WHERE` and the like) at the statement's column and
+what follows them one level in, and `RET` puts `FROM` in its place as you leave its line.
 
 ## Language servers
 

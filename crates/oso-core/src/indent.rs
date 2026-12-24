@@ -10,9 +10,9 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart, Swift and Python, a level more
-//! after an opener and one less before a closer, ADR 0164, ADR 0215, ADR 0343, ADR 0346 and ADR
-//! 0347), and an existing line keeps its own.
+//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart, Swift, Python and SQL, a level more
+//! after an opener and one less before a closer, ADR 0164, ADR 0215, ADR 0343, ADR 0346, ADR 0347
+//! and ADR 0348), and an existing line keeps its own.
 
 mod bash;
 mod c;
@@ -28,6 +28,7 @@ mod pass;
 mod python;
 mod ruby;
 mod rust;
+mod sql;
 mod swift;
 mod toml;
 mod yaml;
@@ -330,6 +331,13 @@ pub fn python(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budg
     pass::answers::<python::Python>(rope, settings, lines, budget)
 }
 
+/// The answers of SQL's rules for `lines`, as [`rust`] (ADR 0348): a query's clause words at its
+/// statement's column and what follows them one level in, what a bracket, a `CASE` or a routine's
+/// block holds one level in, and a line inside a string, a comment or `COPY`'s data kept.
+pub fn sql(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<sql::Sql>(rope, settings, lines, budget)
+}
+
 /// The columns each of `rows`, ascending, of a Python buffer could take, in one pass; none
 /// inside a string, or past the budget.
 pub(crate) fn python_places(
@@ -426,6 +434,8 @@ mod python_tests;
 mod ruby_tests;
 #[cfg(test)]
 mod rust_tests;
+#[cfg(test)]
+mod sql_tests;
 pub(crate) use bash::starts_with_closing_word as bash_starts_with_closing_word;
 pub(crate) use makefile::{
     MakeLine, MakePlace, is_rule as is_make_rule, places as makefile_places,
@@ -441,6 +451,7 @@ pub(crate) use ruby::ENDS_SCAN_READ as ruby_ends_scan_read;
 pub(crate) use ruby::ends as ruby_ends;
 pub(crate) use ruby::may_open as ruby_may_open;
 pub(crate) use ruby::starts_with_closing_word as ruby_starts_with_closing_word;
+pub(crate) use sql::starts_with_closing_word as sql_starts_with_closing_word;
 
 /// Whether each of `offsets`, ascending, of a Markdown buffer is inside a fenced code block,
 /// within the budget: false past it.
