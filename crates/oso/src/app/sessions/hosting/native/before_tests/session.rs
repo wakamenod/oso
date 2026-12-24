@@ -28,7 +28,7 @@ use crate::sessions::native::request::float::{Says, float};
 use crate::sessions::native::request::is_call;
 use crate::sessions::native::rows::{RowChange, Rows};
 use crate::sessions::native::side;
-use crate::sessions::native::stand_in::{Held, Rules, listing};
+use crate::sessions::native::stand_in::{Held, Judged, Rules, listing};
 use crate::sessions::native::status::Clock;
 use crate::sessions::stream::Requested;
 
@@ -231,7 +231,7 @@ impl Before {
     /// What a call's request asks, and who may answer it.
     fn request(&mut self, requested: &Requested) {
         let asked = reader::ask(requested);
-        let (tool, input) = (asked.call.tool_name.as_str(), asked.call.input.as_ref());
+        let tool = asked.call.tool_name.as_str();
         let _ = writeln!(
             self.out,
             "asks {} about {} of {tool}, person only: {}, unaskable: {}",
@@ -239,7 +239,7 @@ impl Before {
         );
         let waits = (self.native.rows.waiting_call(&asked.call.tool_use_id))
             .filter(|call| call.name == tool)
-            .map(|call| says_the_same(call, input));
+            .map(|call| says_the_same(call, asked.sent));
         let _ = writeln!(self.out, "its call says the same: {waits:?}");
         let held = match (is_call(tool), asked.person_only) {
             (false, _) => Held::Card,
@@ -427,10 +427,16 @@ fn listed(call: &Call, held: Held) -> String {
         ..call.clone()
     };
     let directory = DIRECTORY.replacen('/', root, 1);
+    let (kind, acts) = reader::acts(&call);
+    let request = Judged {
+        call: &call,
+        kind,
+        acts: acts.as_ref(),
+        held,
+    };
     let listed = listing(
         RequestId::default(),
-        &call,
-        held,
+        request,
         0,
         Path::new(&directory),
         &rules(),

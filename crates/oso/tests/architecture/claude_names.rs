@@ -27,8 +27,6 @@ const ALLOWED: &[&str] = &[
     "crates/oso/src/app/sessions/hosting/native/adopt.rs",
     "crates/oso/src/app/sessions/hosting/native/control.rs",
     "crates/oso/src/app/sessions/hosting/native/mode.rs",
-    "crates/oso/src/app/sessions/hosting/native/permissions.rs",
-    "crates/oso/src/app/sessions/hosting/native/permissions/orchestrator.rs",
     "crates/oso/src/app/sessions/hosting/native/pictures.rs",
     "crates/oso/src/app/sessions/hosting/native/remote.rs",
     "crates/oso/src/app/sessions/hosting/native/remote/again.rs",

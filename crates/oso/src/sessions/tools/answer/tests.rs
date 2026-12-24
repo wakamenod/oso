@@ -243,6 +243,7 @@ fn what_stays_the_persons_is_denied_but_never_allowed() {
     for why in [
         PersonOnly::Off,
         PersonOnly::Tool,
+        PersonOnly::Unsaid,
         PersonOnly::NotShown,
         PersonOnly::Secret,
         PersonOnly::Outside,

@@ -29,7 +29,7 @@ use serde_json::Value;
 use super::request::questions::{self, Asking, Unasked};
 use super::request::{Block, COMPARE_WITHIN, Request};
 use crate::channel::protocol::permission::Call;
-use crate::sessions::driver::event::ask::{About, Plan};
+use crate::sessions::driver::event::ask::{About, Acts, Plan};
 use crate::sessions::driver::event::call::Kind;
 use crate::sessions::worker::SessionKey;
 
@@ -150,6 +150,8 @@ pub struct Ask {
     pub kind: Kind,
     /// The plan it asks to approve, if it asks that and it could be read.
     pub plan: Option<Plan>,
+    /// What the call acts on, as its driver read it; none where `call` has no input.
+    pub acts: Option<Box<Acts>>,
     /// The call's input whole, which an allow gives back.
     pub input: Value,
     /// The CLI marks it as needing the person (`requires_user_interaction`): no stand-in

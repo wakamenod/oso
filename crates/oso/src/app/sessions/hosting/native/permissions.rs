@@ -52,9 +52,8 @@ use crate::sessions::identity::SessionId;
 use crate::sessions::native::asks::{Ask, Asks, Denied, Look, Made, Outcome};
 use crate::sessions::native::card::question;
 
-use crate::sessions::driver::claude::wire::tools::decode;
 use crate::sessions::driver::event::ask;
-use crate::sessions::driver::event::call::Kind;
+use crate::sessions::driver::event::call::{Kind, ToolInput};
 use crate::sessions::native::rows::Tool;
 use crate::sessions::state::{Reason, Target};
 use crate::sessions::worker::SessionKey;
@@ -312,7 +311,7 @@ impl App {
             if ask.asked.is_some() {
                 return Look::Waits;
             }
-            if !says_the_same(tool, ask.call.input.as_ref()) {
+            if !says_the_same(tool, ask.acts.as_deref().map(|acts| &acts.input)) {
                 return Look::Differs;
             }
             if table.get(ask.key).is_none() {
@@ -445,18 +444,17 @@ fn waits_for(kind: Kind) -> Target {
     })
 }
 
-/// Whether the request's `input` says of the call what the stream's `tool` does: the same
-/// target, as both are read the same way. A request with no input, as its input was too large
+/// Whether the request's `sent` says of the call what the stream's `tool` does: the same
+/// target, as its driver reads both the same way. A request with no input, as its input was too large
 /// to send, says the same only of a call whose input the stream found too large too. A plan's stream
 /// carries no plan (measured of `ExitPlanMode`): its id and tool are the match.
-pub(super) fn says_the_same(tool: &Tool, input: Option<&Value>) -> bool {
+pub(super) fn says_the_same(tool: &Tool, sent: Option<&ToolInput>) -> bool {
     if tool.kind == Kind::Plan {
-        return input.is_some();
+        return sent.is_some();
     }
-    let Some(input) = input else {
+    let Some(sent) = sent else {
         return tool.input.cut;
     };
-    let sent = decode(&tool.name, Some(input));
     let kept = &tool.input;
     (sent.path == kept.path && sent.text == kept.text)
         && (sent.agent == kept.agent && sent.to == kept.to && sent.items == kept.items)

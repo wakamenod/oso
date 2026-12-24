@@ -635,6 +635,28 @@ only Claude, and step 6 joins the two.
 - **Still open, for step 6:** the orchestrator's rules know tools by Claude's names, and a tool of
   opencode's could have one of them. A request of opencode's must not be judged by those names.
 
+## As built, the two items left from step 2d (2026-12-23)
+
+- **The driver reads, the common side judges** (the author, 2026-12-23). A request carries what its call
+  acts on (`Acts`): the command it runs, every place it names, and what it works on, read as the
+  stream's own calls are. The orchestrator's rules judge that, and the comparison of a request with
+  its call compares it. Neither knows a field of Claude's any more. The rules look in the JSON only
+  for a secret, in every string and key, and to list it.
+- **Kinds are words of `[spaces] orchestrator-answers`** (the author, 2026-12-23): `kind:read`,
+  `kind:search`, `kind:edit`, `kind:run` and `kind:fetch`, beside the names. A name is still that one
+  tool, and so is a bare word such as `edit`. No name may hold a `:`, so no list that was taken before
+  means anything new, and an oso from before refuses a list with a kind.
+- **No other kind has a word.** Questions and plans are the person's, `channel` and `other` say nothing
+  that can be trusted, and an `agent`'s or a `todo` call names nothing to judge. A name that starts with
+  `mcp__` is refused whatever its kind.
+- **A call allowed by its kind alone must say where it acts** (the author, 2026-12-23): a path to read,
+  search or edit, or the command to run. A listed name is judged as before.
+- **A test holds which of Claude's tools each word allows,** as a tool that joins a kind widens what the
+  person allowed.
+- **The words go by names,** as step 5 asks. Claude's kinds come from its tools' names. opencode's may be
+  only the agent's hint, so its driver gives no `Acts`, and a request without them is the person's,
+  whatever is listed. **For step 6:** it may give them only where it knows the tool by its name.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for
@@ -642,7 +664,7 @@ only Claude, and step 6 joins the two.
 - **ADR 0121:** the record's fields; `*claude: NAME*`; the start tools' arguments.
 - **ADR 0165, step 2, and `sessions/bridge.rs`:** the bridge's depth, stated by the driver (Q8).
 - **ADR 0186:** the stand-in rules may name kinds of tools, as new words in the setting; a name of
-  Claude's there goes on meaning that one tool (the author, 2026-12-23).
+  Claude's there goes on meaning that one tool (the author, 2026-12-23). Built.
 - **ADR 0281 and ADR 0312:** what is kept and carried is the driver's to say; the blob gets
   `driver`.
 - **ADR 0302:** a turn's end is the common event's, held as section 10 says.

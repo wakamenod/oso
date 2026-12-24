@@ -35,6 +35,8 @@ pub(super) fn asked(ask: &Ask) -> Option<Asked> {
             kind,
             parts: Some(parts),
         },
+        // Its kind may be the agent's hint, so nothing but the person may allow it (ADR 0341).
+        acts: None,
         call,
         input: input.clone(),
         person_only: false,

@@ -2,8 +2,8 @@
 //! (ADR 0186): which requests it may allow, and how much of one it is shown. What stays the
 //! person's is a [`PersonOnly`] reason.
 //!
-//! Must not depend on: the app, the file system or the clock; plain functions over a request's
-//! tool and input, the worker's directory and the person's rules.
+//! Must not depend on: the app, the file system or the clock; plain functions over a request, what
+//! its driver read of it, the worker's directory and the person's rules.
 //!
 //! - Every check is lexical and best-effort, never a boundary: a link inside the worker's
 //!   directory may lead out of it, and a Bash command may spell a name or a command in ways no
@@ -15,6 +15,13 @@
 //!   reads a name, trailing dots and spaces and a stream after `:` are cut.
 //! - A secret is judged before the person's rules, so that a request naming one is listed with
 //!   no input whatever the rules say.
+//! - The kinds of tools the person may list are `kinds`'.
+//! - The input's fields are the driver's to know ([`Acts`], ADR 0341). Its JSON is looked in here only
+//!   for a secret, in every string and key, and to be listed.
+
+mod kinds;
+
+pub use kinds::{KIND_PREFIX, Listed};
 
 use super::request::is_call;
 use std::path::{Component, Path, PathBuf};
@@ -25,6 +32,8 @@ use serde_json::{Value, json};
 
 use super::asks::RequestId;
 use crate::channel::protocol::permission::Call;
+use crate::sessions::driver::event::ask::{Acts, Place};
+use crate::sessions::driver::event::call::Kind;
 
 /// The most bytes of JSON a request's input is listed with: past them it is not listed at all.
 pub const MAX_LISTED: usize = 8 * 1024;
@@ -60,15 +69,14 @@ pub const DEFAULT_DENY: [&str; 18] = [
     r"\b(?:p?kill|killall)\b",
 ];
 
-/// The tools whose fields name a file or a directory, and those fields.
-const PATH_FIELDS: [&str; 3] = ["file_path", "path", "notebook_path"];
-
 /// What the person lets a space's orchestrator answer (`[spaces] orchestrator-answers` and
 /// `orchestrator-answers-deny`).
 #[derive(Debug, Clone, Default)]
 pub struct Rules {
-    /// The tools it may allow: none means it allows nothing.
+    /// The tools it may allow, each name that one tool alone; with no kind either, it allows nothing.
     pub tools: Vec<String>,
+    /// The kinds of tools it may allow.
+    pub kinds: Vec<Listed>,
     /// The Bash commands it never allows.
     pub deny: Vec<Regex>,
 }
@@ -89,8 +97,23 @@ impl Rules {
             .collect::<Result<_, _>>()?;
         Ok(Self {
             tools: tools.to_vec(),
+            kinds: Vec::new(),
             deny,
         })
+    }
+
+    /// These rules, with the tools of `kinds` allowed too.
+    #[must_use]
+    pub fn with_kinds(self, kinds: &[Listed]) -> Self {
+        Self {
+            kinds: kinds.to_vec(),
+            ..self
+        }
+    }
+
+    /// Whether they allow nothing, as neither a tool nor a kind is listed.
+    pub fn is_off(&self) -> bool {
+        self.tools.is_empty() && self.kinds.is_empty()
     }
 
     /// Whether `pattern` is one [`Rules::new`] takes, by itself.
@@ -117,8 +140,10 @@ fn compile(pattern: &str) -> Result<Regex, regex::Error> {
 pub enum PersonOnly {
     /// The person lets no orchestrator answer: no tool is listed.
     Off,
-    /// Its tool is not listed, or is an MCP tool's, which none answers.
+    /// Its tool is not listed, nor its kind, or is an MCP tool's, which none answers.
     Tool,
+    /// Only its kind is listed, and it names no place, or no command, to judge.
+    Unsaid,
     /// It is questions or a plan, by its tool, whatever form it shows in.
     Card,
     /// Claude Code marks it as needing the person (`requires_user_interaction`, ADR 0195).
@@ -139,6 +164,9 @@ impl PersonOnly {
         match self {
             Self::Off => "the person lets no orchestrator answer: orchestrator-answers is empty",
             Self::Tool => "the person does not list this tool in orchestrator-answers",
+            Self::Unsaid => {
+                "only this tool's kind is listed in orchestrator-answers, and the call names no path"
+            }
             Self::Card => "questions and plans are the person's",
             Self::Marked => "Claude Code marks this request as needing the person",
             Self::NotShown => "its input is not listed whole",
@@ -162,51 +190,61 @@ pub enum Held {
     Marked,
 }
 
-/// Whether a space's orchestrator may allow the request of `tool` with `input`, held as `held`
-/// says, of a worker in `directory`, under `rules`; else why only the person may. Questions and
-/// plans are the person's by their tool, whatever `held` says.
+/// A request as the rules judge it.
+#[derive(Debug, Clone, Copy)]
+pub struct Judged<'a> {
+    pub call: &'a Call,
+    /// What the call's tool does, by its driver.
+    pub kind: Kind,
+    /// What the call acts on, as its driver read it: without it, its input counts as not shown.
+    pub acts: Option<&'a Acts>,
+    pub held: Held,
+}
+
+/// Whether a space's orchestrator may allow `request`, of a worker in `directory`, under `rules`;
+/// else why only the person may. Questions and plans are the person's by their tool, whatever its
+/// `held` says.
 ///
 /// # Errors
 ///
 /// Why only the person may allow it, the first of: [`PersonOnly::Card`],
 /// [`PersonOnly::Marked`], [`PersonOnly::NotShown`], [`PersonOnly::Secret`],
-/// [`PersonOnly::Off`], [`PersonOnly::Tool`], [`PersonOnly::Outside`] and
-/// [`PersonOnly::Denied`].
-pub fn eligible(
-    tool: &str,
-    input: Option<&Value>,
-    held: Held,
-    directory: &Path,
-    rules: &Rules,
-) -> Result<(), PersonOnly> {
+/// [`PersonOnly::Off`], [`PersonOnly::Tool`], [`PersonOnly::Unsaid`],
+/// [`PersonOnly::Outside`] and [`PersonOnly::Denied`].
+pub fn eligible(request: Judged<'_>, directory: &Path, rules: &Rules) -> Result<(), PersonOnly> {
+    let (tool, held) = (request.call.tool_name.as_str(), request.held);
     if held == Held::Card || !is_call(tool) {
         return Err(PersonOnly::Card);
     }
     if held == Held::Marked {
         return Err(PersonOnly::Marked);
     }
-    let input = match listed(input, MAX_LISTED) {
-        (Some(input), _) => input,
-        (None, _) => return Err(PersonOnly::NotShown),
+    let input = (request.call.input.as_ref()).filter(|input| json_fits(input, MAX_LISTED));
+    let (Some(input), Some(acts)) = (input, request.acts) else {
+        return Err(PersonOnly::NotShown);
     };
-    let bash = tool == "Bash";
-    let command = input
-        .get("command")
-        .and_then(Value::as_str)
-        .filter(|_| bash);
-    if names_secret(tool, &input, command) {
+    let command = acts.command.as_deref();
+    if names_secret(input, acts) {
         return Err(PersonOnly::Secret);
     }
-    if bash && command.is_none() {
+    if request.kind == Kind::Run && command.is_none() {
         return Err(PersonOnly::NotShown);
     }
-    if rules.tools.is_empty() {
+    if rules.is_off() {
         return Err(PersonOnly::Off);
     }
-    if tool.starts_with("mcp__") || !rules.tools.iter().any(|listed| listed == tool) {
+    if tool.starts_with("mcp__") {
         return Err(PersonOnly::Tool);
     }
-    if reaches_outside(tool, &input, directory) {
+    if !rules.tools.iter().any(|listed| listed == tool) {
+        let kind = Listed::of(request.kind).filter(|kind| rules.kinds.contains(kind));
+        match kind {
+            None => return Err(PersonOnly::Tool),
+            Some(kind) if !kind.says_enough(acts) => return Err(PersonOnly::Unsaid),
+            Some(_) => {}
+        }
+    }
+    if reaches_outside(acts, directory) {
         return Err(PersonOnly::Outside);
     }
     if command.is_some_and(|command| denied(command, directory, rules)) {
@@ -215,26 +253,23 @@ pub fn eligible(
     Ok(())
 }
 
-/// The request `id` of `call`, held as `held` says, shown `shown_s` seconds ago to the person, of
-/// a worker in `directory`, as its space's orchestrator is listed it under `rules`: whether it
+/// `request`, whose id is `id`, shown `shown_s` seconds ago to the person, of a worker in
+/// `directory`, as its space's orchestrator is listed it under `rules`: whether it
 /// may allow it, and why not, and its input but where it names a secret, is a card's, or is
 /// longer than [`MAX_LISTED`].
 pub fn listing(
     id: RequestId,
-    call: &Call,
-    held: Held,
+    request: Judged<'_>,
     shown_s: u64,
     directory: &Path,
     rules: &Rules,
 ) -> Value {
-    let tool = call.tool_name.as_str();
-    let input = call.input.as_ref();
-    let verdict = eligible(tool, input, held, directory, rules);
-    let (whole, cut) = listed(input, MAX_LISTED);
+    let verdict = eligible(request, directory, rules);
+    let (whole, cut) = listed(request.call.input.as_ref(), MAX_LISTED);
     let withheld = matches!(verdict, Err(PersonOnly::Card | PersonOnly::Secret));
     json!({
         "id": id.to_string(),
-        "tool": tool,
+        "tool": request.call.tool_name,
         "input": whole.filter(|_| !withheld),
         "input_cut": cut,
         "shown_s": shown_s,
@@ -280,51 +315,21 @@ fn json_fits(value: &Value, max: usize) -> bool {
     serde_json::to_writer(&mut Count { left: max }, value).is_ok()
 }
 
-/// A field of `input` that names where a call acts: a path field, or a search's pattern of
-/// names, Glob's `pattern` and Grep's `glob`, which is relative to its `path`.
-#[derive(Clone, Copy)]
-enum Field<'a> {
-    Path(Option<&'a str>),
-    Glob(Option<&'a str>),
-}
-
-/// The fields of `input` that name where a call acts. A field that is no string comes as
-/// `None`, and a search with no `path` as an absent one, as it acts in the session's directory
-/// at the time.
-fn fields<'a>(tool: &str, input: &'a Value) -> Vec<Field<'a>> {
-    let mut fields: Vec<Field<'a>> = (PATH_FIELDS.iter())
-        .filter_map(|&field| input.get(field).map(|value| Field::Path(value.as_str())))
-        .collect();
-    let glob = match tool {
-        "Glob" => Some("pattern"),
-        "Grep" => Some("glob"),
-        _ => None,
-    };
-    if let Some(glob) = glob {
-        fields.extend(input.get(glob).map(|value| Field::Glob(value.as_str())));
-        if input.get("path").is_none() {
-            fields.push(Field::Path(None));
-        }
-    }
-    fields
-}
-
-/// Whether a string of `input`, a token of `command` as the shell may join it, or a search's
+/// Whether a string of `input`, a token of its command as the shell may join it, or a search's
 /// pattern of names that may match one, names a file that may hold secrets (ADR 0044).
-fn names_secret(tool: &str, input: &Value, command: Option<&str>) -> bool {
+fn names_secret(input: &Value, acts: &Acts) -> bool {
     let mut strings = Vec::new();
     leaves(input, &mut strings);
-    let globs = fields(tool, input)
-        .into_iter()
-        .filter_map(|field| match field {
-            Field::Glob(glob) => glob,
-            Field::Path(_) => None,
-        });
+    let mut globs = acts.places.iter().filter_map(|place| match place {
+        Place::Names(names) => names.as_deref(),
+        Place::Path(_) => None,
+    });
     let words =
         |leaf: &&str| secret_name(leaf) || (tokens(leaf).iter()).any(|word| secret_name(word));
     strings.iter().any(words)
-        || globs.into_iter().any(glob_may_be_secret)
-        || command.is_some_and(|command| (tokens(command).iter()).any(|token| secret_name(token)))
+        || globs.any(glob_may_be_secret)
+        || (acts.command.as_deref())
+            .is_some_and(|command| (tokens(command).iter()).any(|token| secret_name(token)))
 }
 
 /// Every string in `value`, however deep, an object's keys among them.
@@ -420,15 +425,15 @@ fn secret_name(name: &str) -> bool {
     Buffer::judge_name(&read(false)).is_withheld() || Buffer::judge_name(&read(true)).is_withheld()
 }
 
-/// Whether a field of `input` acts outside `directory`, or names `.git`, `.claude` or
+/// Whether a place of `acts` is outside `directory`, or names `.git`, `.claude` or
 /// `.mcp.json` below it. Only an absolute path is inside, as Claude Code takes a relative one
 /// from its shell's directory, which a `cd` changes; a pattern of names is taken under the
 /// directory, and none may hold a `..`.
-fn reaches_outside(tool: &str, input: &Value, directory: &Path) -> bool {
-    fields(tool, input).into_iter().any(|field| match field {
-        Field::Path(Some(path)) => !Path::new(path).is_absolute() || !inside(path, directory),
-        Field::Glob(Some(glob)) => glob.contains("..") || !inside(glob, directory),
-        Field::Path(None) | Field::Glob(None) => true,
+fn reaches_outside(acts: &Acts, directory: &Path) -> bool {
+    acts.places.iter().any(|place| match place {
+        Place::Path(Some(path)) => !Path::new(path).is_absolute() || !inside(path, directory),
+        Place::Names(Some(names)) => names.contains("..") || !inside(names, directory),
+        Place::Path(None) | Place::Names(None) => true,
     })
 }
 
@@ -556,5 +561,7 @@ fn own_as_dot(command: &str, own: &str) -> String {
 
 #[cfg(test)]
 mod bash_tests;
+#[cfg(test)]
+mod kind_tests;
 #[cfg(test)]
 mod tests;

@@ -30,6 +30,7 @@ pub(crate) fn ask(from: u32, key: u64, id: &str, came: Instant) -> Ask {
         },
         kind: Kind::Run,
         plan: None,
+        acts: None,
         input: json!({}),
         person_only: false,
         came,

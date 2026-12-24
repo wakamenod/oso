@@ -222,7 +222,7 @@ impl Configuration {
     /// as ADR 0135 has it for agents' starts, which is then what to say.
     fn take_stand_in(&mut self, group_writes: bool) -> Option<String> {
         let rules = self.in_force.spaces.answer_rules();
-        let refused = group_writes && !rules.tools.is_empty();
+        let refused = group_writes && !rules.is_off();
         self.stand_in = if refused { Rules::default() } else { rules };
         refused.then(|| {
             format!(
@@ -553,4 +553,31 @@ fn plain_settings(editor: &mut Editor, in_force: &InForce) {
     editor.set_format_on_save(in_force.format_on_save.clone());
     editor.set_migemo(in_force.migemo);
     editor.set_toasts(in_force.toasts);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Configuration, theme_names};
+    use crate::sessions::native::stand_in::Listed;
+
+    /// A file other users in a group can change lets no orchestrator answer, whether it lists
+    /// tools' names or kinds of tools (ADR 0186, ADR 0341).
+    #[test]
+    fn a_file_a_group_can_write_lets_no_orchestrator_answer() {
+        for (answers, kinds) in [
+            (vec!["Read".to_owned()], vec![]),
+            (vec![], vec![Listed::Edit]),
+        ] {
+            let mut configuration = Configuration::new(&theme_names());
+            configuration.in_force.spaces.answers = answers;
+            configuration.in_force.spaces.answer_kinds = kinds;
+            assert_eq!(configuration.take_stand_in(false), None);
+            assert!(!configuration.stand_in().is_off());
+            let said = configuration.take_stand_in(true);
+            assert!(said.is_some_and(|said| said.contains("orchestrator-answers not applied")));
+            assert!(configuration.stand_in().is_off());
+        }
+        let mut none = Configuration::new(&theme_names());
+        assert_eq!(none.take_stand_in(true), None, "nothing is listed");
+    }
 }

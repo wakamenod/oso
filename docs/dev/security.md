@@ -1494,7 +1494,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     session. The input is `null` where any string of it, a Bash token as the shell may join it,
     or a search's pattern of names may name a secret by ADR 0044's names, or for a question or
     a plan. It may allow only a tool the person lists in
-    `[spaces] orchestrator-answers` (none by default; never an MCP tool; never from a file a
+    `[spaces] orchestrator-answers`, by its name, which means that one tool, or by its kind
+    (`kind:read`, `kind:search`, `kind:edit`, `kind:run`, `kind:fetch`; no other kind can be listed, and
+    a call allowed by its kind alone must name its path or its command;
+    [ADR 0341](adr/0341-agent-drivers-per-session.md)) (none by default; never an MCP tool; never from a file a
     group can write; none while either key has a bad value), with absolute paths lexically under
     the worker's directory and not in its `.git`, `.claude` or `.mcp.json` (a relative path, or a
     search with no `path`, follows the worker's `cd`, so stays the person's), and a command that
