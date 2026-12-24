@@ -1,7 +1,7 @@
 # 0341. Agent drivers: a backend chosen per native session
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
-  run the same day. Built so far: steps 1a, 2a to 5, 6.2 and 6.5. Amended by 0353 (what a card leaves
+  run the same day. Built so far: steps 1a, 2a to 5, 6.2, 6.3 and 6.5. Amended by 0353 (what a card leaves
   out for a driver).
 - Date: 2026-12-22
 
@@ -314,7 +314,8 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
   to opencode's files.
   - **One more thing outranks it:** a login profile that exports `OPENCODE_CONFIG_CONTENT` itself, as
     the shell reads it after oso set the variable. oso's plugin is then missing, so no message is
-    sent. The words that 6.6 shows then are to name this cause.
+    sent. The words that 6.6 shows then are to name this cause (the author,
+    2026-12-24).
 - **The handshake:** `initialize`, then `session/new`, or `session/resume` or `session/load` for one
   that ran before. oso offers forms, compaction and child updates; it offers **no** file system and
   no terminal, so opencode does its own work and oso serves it nothing.
@@ -334,11 +335,14 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
 ### 5. Permissions
 
 - **What asks.** Every action, but for reading, searching, the agent's questions and starting a
-  subagent, whose own requests are judged in turn. Reading `.env` files asks. `[sessions]
-  opencode_permissions = "own"` leaves the person's configuration as it is; the session's footer
-  then says so. As it widens what an agent may do, it applies from oso's next start only, never
-  from a file that a group can change, and an agent's restart question names it (the author,
-  2026-12-24).
+  subagent, whose own requests are judged in turn. Reading `.env` files asks, and so does a search
+  whose path or file filter names one (the author, 2026-12-24): opencode asks for a search by its
+  words alone. **A search can still show a line of a `.env` file unasked:** one whose filter matches
+  the file without naming it, such as `.en*`, even when git ignores the file; and one with no filter,
+  when git does not ignore it. `[sessions] opencode_permissions = "own"` leaves the person's
+  configuration as it is; the session's footer then says so. As it widens what an
+  agent may do, it applies from oso's next start only, never from a file that a group can change, and
+  an agent's restart question names it (the author, 2026-12-24).
 - **How it is laid over every agent** (Q12): by the plugin's hook and by the policies, together.
   Both judge each request as it comes, whatever agent it is from, so oso needs no list of agents and
   reads no configuration of opencode's. Neither turns a denial into an ask. The policy stands while
@@ -450,8 +454,10 @@ So oso loads **a small plugin of its own** (Q11):
 
 - One file of JavaScript, `index.js`, shipped in oso and written to a private directory of its own,
   which `OPENCODE_CONFIG_CONTENT` names: opencode refuses the path of a file, and goes on without
-  the plugin. The directory is in oso's state directory, one for each version of oso (the author,
-  2026-12-24). No dependency, no package fetched.
+  the plugin. The directory is in oso's state directory, named by the text's own SHA-256, shortened
+  (the author, 2026-12-24). It was one for each version of oso before, but two dev builds of one
+  version may hold different texts, and a file that changes reloads the sessions that run it. No
+  dependency, no package fetched.
 - It connects to a Unix socket of oso's and writes a line for each `session.execution.*` event of
   any session: its type and the session's id, never text. It takes one command, to interrupt the
   session. It also holds section 5's hook.
@@ -461,13 +467,27 @@ So oso loads **a small plugin of its own** (Q11):
   architecture test lets oso listen (`crates/oso/tests/architecture/listening.rs`).
 - oso proves the peer as it does the bridge: the process is `acp`'s child, at the depth the driver
   states. What it says is a state, never a permission: answers go over ACP alone.
-- **Each time it connects it says which sessions run,** after a reload too, as the end of a turn that
-  ends while the socket is closed is lost otherwise (the author, 2026-12-24).
+- **Each time it connects it names the turns it saw begin** and not end, after a reload too, and then
+  says when each is over, as the end of a turn that ends while the socket is closed is lost otherwise
+  (the author, 2026-12-24). opencode gives a plugin no list of the sessions that run. So a turn that
+  begins while no plugin listens is not named, and only its end comes.
 - When it does not connect, or its version does not fit, no message is sent and the session says
   why. A turn is never guessed.
 - An interrupt goes as `session/cancel` for oso's own turns, and by the plugin for the others. When
-  no end comes, oso sends the plugin's interrupt again, after 1 s or on a new connection (the author,
-  2026-12-24): one sent around a reload can be lost.
+  no end comes, oso sends the same one again after 1 s, and the plugin's also on a new connection
+  (the author, 2026-12-24): one sent around a reload can be lost.
+- **The plugin's interrupt never goes to a turn whose prompt has no answer yet** (the author,
+  2026-12-24). When it comes before opencode has taken the prompt's message, opencode may never
+  answer that prompt, and refuses each later one. Sent at a turn's start, the plugin's interrupt did
+  this in 2 of 453 tries, and `session/cancel` in none of 260.
+- **When the plugin says that a turn is over and its prompt has no answer 2 s later,** oso sends
+  `session/cancel` (the author, 2026-12-24), which freed the session each time. If the answer is only
+  late, the cancel does no harm to the next prompt, but a turn that ended well can be answered as
+  cancelled: the end that the plugin said is the one shown.
+- **A message that opencode had not taken when its turn was interrupted** is not lost, and did not
+  run by itself in the 6 s it was watched: opencode gives it to the model with the next prompt, as it
+  does an interrupted message that it had taken. So oso does not put it back into the composer (the
+  author, 2026-12-24).
 - After a restart the plugin connects again to the new oso.
 - **Its text is gated:** it is shown to the author, with its SHA-256, before it is committed.
 
@@ -826,9 +846,28 @@ yet: 6.6 does.
   `OPENCODE_CONFIG_CONTENT` and `OPENCODE_DISABLE_AUTOUPDATE`, and without `CLAUDE_CONFIG_DIR` unless
   `[sessions] env` names it. oso's two values hold even when `[sessions] env` names them.
 - **npm's launcher is not refused here.** Version managers start programs by scripts too, so the file
-  does not tell. 6.4 sees it by the plugin's depth.
+  does not tell. 6.4 sees it by the plugin's depth (the author, 2026-12-24).
 - **Reading `.env` is asked by the hook alone,** as the policies allow every read. A project that
-  comes to deny plugins while a session runs has that too in section 5's first gap.
+  comes to deny plugins while a session runs has that too in section 5's first gap (the author,
+  2026-12-24).
+
+## As built, step 6.3 (2026-12-24)
+
+oso holds the plugin's text and can write it. Nothing loads it yet: 6.6 does.
+
+- **The file** is `opencode-plugin/NAME/index.js` in oso's state directory; NAME is the first 16 digits of
+  the text's SHA-256. Each start looks at it first. Right already, it is not written, as opencode loads
+  a plugin again when its file's time changes. Else it is written whole and renamed over. A place that
+  another user can change refuses the start.
+- **Old directories stay.** Each holds one small file, and a session that runs may use it.
+- **The memory of the turns that began** is on `globalThis`, and a turn's end is learned by
+  `session.wait`. When the end was not heard, the plugin says that the turn is over, but not how. The
+  same turn may be ended twice.
+- **Measured with opencode 2.6.7 and this text (2026-12-24):** in 240 starts the plugin's word came
+  before `session/new`'s answer, and no command ran unasked; nor did one of 4,000 over 30 reloads,
+  with the policies beside the hook. In 250 turns over 25 reloads no start and no end was lost. The
+  memory outlives a reload, and `session.wait` answers once the turn is over. A search's path and
+  filter reach the hook. A new time of the plugin's file loads it again, even with the same bytes.
 
 ## Changes to accepted ADRs
 

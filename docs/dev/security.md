@@ -1217,6 +1217,11 @@ an ASCII one.
   A refusal comes before any question, and the plan and the writes run on a thread of their
   own. A process of the same user, an agent's shell among them, can write the record, and
   with it the file's stamp, as it can `browser/agent-sites`.
+- oso's plugin for opencode ([ADR 0341](adr/0341-agent-drivers-per-session.md), section 10) is code that
+  opencode runs, in `opencode-plugin/` in oso's state directory (`0700`, the file `0600`, refused if
+  another user can change it or the way to it). Before each start its bytes are compared with the text in
+  oso, and a file that differs is replaced. An agent's shell can still change it while a session runs, as
+  it can any file of the person's.
 - Dev state handoff for hot reload goes process-to-process in memory, never
   through files. Dev screenshots are the only dev-only files; see
   [Development](#development-t9).
