@@ -29,12 +29,16 @@ pub(super) struct Body {
 }
 
 impl Body {
-    /// `plan`'s, cut by its request if `cut`.
-    pub(super) fn plan(plan: &str, cut: bool, width: usize) -> Self {
+    /// `plan`'s, cut by its request if `cut`, and under it its `others`, the fields its request gives
+    /// beside it, whose bytes follow the plan's and a line break.
+    pub(super) fn plan(plan: &str, cut: bool, others: Option<&str>, width: usize) -> Self {
         let mut body = Self::new("Claude's plan, as its request gives it", width);
         body.text(plan, Face::Target, &[]);
         if cut {
             body.say("(the request cut it)");
+        }
+        if let Some(others) = others {
+            body.others(others, plan.len() + 1);
         }
         body
     }
@@ -61,6 +65,23 @@ impl Body {
             }
             self.rows.push((row, face));
         }
+        if more {
+            self.say("(the rest is cut)");
+        }
+    }
+
+    /// The `others` of a plan's request, under a row of oso's in the title's face, which no text of
+    /// Claude's takes: at most [`MAX_WHOLE`] rows whatever the plan has, and the one that says how many
+    /// lines are not shown. Their bytes start at `from`.
+    fn others(&mut self, others: &str, from: usize) {
+        let room = room_in(self.width);
+        let heading = Row::said("Its request also gives, beside the plan:", room);
+        self.rows.push((heading, Face::CardTitle));
+        let (rows, more) = rows_of(others, room, MAX_WHOLE + 1);
+        self.rows.extend(rows.into_iter().map(|mut row| {
+            row.bytes = from + row.bytes.start..from + row.bytes.end;
+            (row, Face::Target)
+        }));
         if more {
             self.say("(the rest is cut)");
         }

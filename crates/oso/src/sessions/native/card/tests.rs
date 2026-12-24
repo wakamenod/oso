@@ -84,11 +84,11 @@ fn oso_s_rows_hold_claude_s_fenced_between_them_one_row_a_line() {
 #[test]
 fn the_wire_reads_plans_bounded() {
     let plan = |text: &str, cut| {
-        let text = text.to_owned();
-        Some(Plan { text, cut })
+        let (text, others) = (text.to_owned(), Vec::new());
+        Some(Plan { text, cut, others })
     };
     assert_eq!(
-        card::plan(&json!({"plan": "Do it.\n", "planFilePath": "/p"})),
+        card::plan(&json!({"plan": "Do it.\n"})),
         plan("Do it.\n", false)
     );
     let long = "x".repeat(MAX_PLAN + 1);
@@ -102,6 +102,7 @@ fn a_plans_card_is_the_requests() {
     let plan = Plan {
         text: "Do it.".to_owned(),
         cut: true,
+        others: Vec::new(),
     };
     let asked = question(&plan);
     assert!(

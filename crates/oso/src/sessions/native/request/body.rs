@@ -79,6 +79,13 @@ pub(super) fn not_shown(name: Option<&str>) -> (Rendered, Option<Count>, Hidden)
     (body.out, None, Hidden::All)
 }
 
+/// `parts`, a plan's other fields, as text, each as a call's block has it, and what is left out.
+pub fn others(parts: &[Part]) -> (String, Hidden) {
+    // None is a change, which alone takes time.
+    let (body, _, hidden) = body(None, parts, Instant::now());
+    (body.text, hidden)
+}
+
 /// The tool's `name`, where its block says it, and `parts` as text and faces, what their changes
 /// come to, and what is left out.
 pub(super) fn body(

@@ -21,6 +21,9 @@
 //! - A card grows to what it says, up to the rows the caller has, and pages past that (`body`,
 //!   ADR 0180). `RET` shows a whole plan in it, at most [`MAX_WHOLE`] rows, with the keys on its
 //!   title row.
+//! - Under a plan are the other fields its request gives, as a call's block has them, after a row of
+//!   oso's: an approval gives them back too, so they are read as the plan is, and where they are not all
+//!   shown, neither is it.
 //! - What of a plan was read is kept in its own bytes, by a call's rule (`request::reading`, ADR 0182),
 //!   whichever rows a width or `RET` breaks it into.
 
@@ -35,7 +38,9 @@ use self::body::{Body, Keys, Page};
 pub use self::call::question;
 pub use self::frame::Shown;
 use self::frame::{Key, MIN_WIDTH, Pieces, chips};
+use super::request::body::{self as block, Hidden};
 use super::request::reading::{Left, Reading};
+use crate::sessions::driver::event::ask::Part;
 
 /// The rows a card is drawn in while no window shows it.
 pub const UNSHOWN_ROWS: usize = 12;
@@ -53,9 +58,18 @@ pub struct Question {
     /// Whether the card says the chords that answer it from its session's composer, as point is there,
     /// and not its own keys (ADR 0308).
     pub chords: bool,
-    /// What of a plan's bytes was read.
+    /// What was read of a plan's bytes, and past its end of its other fields'.
     pub reading: Reading,
+    /// The plan's other fields, if its request gives any.
+    others: Option<Box<Others>>,
     page: Box<Page>,
+}
+
+/// The fields a plan's request gives beside it, as its card shows them, and whether that is not all.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Others {
+    text: String,
+    cut: bool,
 }
 
 impl Question {
@@ -64,11 +78,28 @@ impl Question {
         let Card::Plan { plan, .. } = &card;
         Self {
             reading: Reading::plan(plan),
+            others: None,
             card,
             whole: false,
             chords: false,
             page: Box::default(),
         }
+    }
+
+    /// As [`Self::new`], with the `others` fields that a plan's request gives.
+    pub fn with_others(card: Card, others: &[Part]) -> Self {
+        let mut question = Self::new(card);
+        if others.is_empty() {
+            return question;
+        }
+        let (mut text, hidden) = block::others(others);
+        // Its last line's break would be a row of nothing.
+        text.pop();
+        let Card::Plan { plan, .. } = &question.card;
+        question.reading = Reading::plan(&format!("{plan}\n{text}"));
+        let cut = hidden != Hidden::Nothing;
+        question.others = Some(Box::new(Others { text, cut }));
+        question
     }
 
     /// Whether the card grows to what it says, and pages past that: not while it shows all of a
@@ -80,22 +111,24 @@ impl Question {
     /// The card as text `width` cells wide and, if it [grows](Self::grows), at most `room` rows
     /// tall.
     pub fn shown(&mut self, width: usize, room: usize) -> Shown {
+        let unshown = self.cut();
         let Card::Plan { plan, cut } = &self.card;
-        let body = || Body::plan(plan, *cut, width);
+        let others = self.others.as_ref().map(|others| others.text.as_str());
+        let body = || Body::plan(plan, *cut, others, width);
         if self.whole {
-            let read = !*cut && self.reading.all_read();
+            let read = !unshown && self.reading.all_read();
             let keys = key_rows("All of it:", (self.chords, true), width);
             return (self.page).whole(width, if read { &keys.read } else { &keys.unread }, body);
         }
         let mut keys = key_rows("", (self.chords, false), width);
-        if *cut {
+        if unshown {
             keys.read.clone_from(&keys.unread);
         }
         (self.page).shown((width, room), (&keys, &self.reading), body)
     }
 
     /// What is left before an approval takes it, if anything is: as of a call, and all of a plan that
-    /// was cut is never read (ADR 0182, "Reading").
+    /// is not all shown is never read (ADR 0182, "Reading").
     pub fn left(&self) -> Option<Left> {
         match self.reading.left() {
             None | Some(Left::End) if self.cut() => Some(Left::Hidden),
@@ -122,10 +155,10 @@ impl Question {
         self.page.go_to_end()
     }
 
-    /// Whether the plan is longer than oso keeps.
+    /// Whether the plan, or its other fields, are longer than oso keeps and shows.
     pub fn cut(&self) -> bool {
         let Card::Plan { cut, .. } = self.card;
-        cut
+        cut || self.others.as_ref().is_some_and(|others| others.cut)
     }
 
     /// Turns `pages` pages on, back if negative. Whether the page changed.
@@ -204,6 +237,8 @@ fn key_rows(said: &str, (chords, whole): (bool, bool), width: usize) -> Keys {
 
 #[cfg(test)]
 mod grow_tests;
+#[cfg(test)]
+mod others_tests;
 #[cfg(test)]
 mod read_tests;
 #[cfg(test)]

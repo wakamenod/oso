@@ -1998,7 +1998,8 @@ words are inside the frame, on rows that start with `│`, and the keys on its l
 takes the same half second. A plan is approved with `y`, once all of it was on
 screen, half a second each page. A plan too long for the window shows a page and how many rows there are;
 `SPC` goes on and `DEL` back, and `y` before its end shows what is left. `C-u y` approves it unread, after a
-question that says how much that is. From the composer, with or without a
+question that says how much that is. Anything else Claude Code sends with the plan, as the path of its
+file, is listed under it and is read with it. From the composer, with or without a
 draft, `C-c y` approves it, `C-c d` keeps Claude planning and `C-c D` does so with a note; the card shows
 these keys while you are there, and a letter alone is text. Elsewhere, the session shows that it needs you, as a terminal
 session does.

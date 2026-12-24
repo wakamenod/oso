@@ -8,8 +8,9 @@ use crate::sessions::driver::event::ask::Plan;
 
 /// What the card of `plan` asks.
 pub fn question(plan: &Plan) -> Question {
-    Question::new(Card::Plan {
+    let card = Card::Plan {
         plan: plan.text.clone(),
         cut: plan.cut,
-    })
+    };
+    Question::with_others(card, &plan.others)
 }
