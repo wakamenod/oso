@@ -36,6 +36,7 @@ use crate::sessions::identity::SessionId;
 use crate::sessions::state::State;
 use crate::sessions::worktree::checks::{Held, HostedSession};
 use crate::sessions::worktree::create::Handover;
+use crate::sessions::worktree::foreign::{ForeignSession, foreign_in};
 use crate::sessions::worktree::jobs::{Checked, Jobs, Report, Snapshot, Trust};
 use crate::sessions::worktree::landing::Landing;
 use crate::sessions::worktree::list::{Row, RowText, Shown};
@@ -66,6 +67,8 @@ pub(in crate::app) struct Worktrees {
     stopping: Option<(u64, PathBuf)>,
     /// The branch listing a prompt waits for, by its job's token.
     branch_wait: Option<u64>,
+    /// The sessions of drivers this oso does not know, as the record had them at start.
+    pub(in crate::app::sessions) foreign: Vec<ForeignSession>,
 }
 
 /// A worktree session's brief, before and while its worktree is made.
@@ -337,7 +340,24 @@ impl App {
                 .filter(|session| session.review)
                 .map(|session| session.name)
                 .collect(),
+            foreign: foreign_in(&self.foreign_sessions(), path),
         }
+    }
+
+    /// The sessions this oso leaves alone, as it does not know their drivers (ADR 0341, step 4):
+    /// the record's, and those stopped here whose host said so as oso looked for it.
+    fn foreign_sessions(&self) -> Vec<ForeignSession> {
+        let foreign = self.hosting.worktrees.foreign.iter().cloned();
+        #[cfg(unix)]
+        let foreign = foreign.chain(
+            (self.hosting.table.iter())
+                .filter(|session| self.hosting.hosts.left_foreign(session.key))
+                .map(|session| ForeignSession {
+                    directory: session.directory.clone(),
+                    driver: None,
+                }),
+        );
+        foreign.collect()
     }
 
     /// What the UI thread holds that a worktree job cannot read: buffers with unsaved
@@ -363,6 +383,7 @@ impl App {
             briefs,
             sessions: running_sessions(sessions, &self.watch, &stale_screen),
             hosted: hosted_pids(sessions),
+            foreign: self.foreign_sessions(),
         }
     }
 

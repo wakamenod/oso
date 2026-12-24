@@ -11,6 +11,7 @@ use crate::sessions::identity::SessionId;
 use crate::sessions::record::Remembered;
 use crate::sessions::record::foreign::{self, Foreign};
 use crate::sessions::worker::Job;
+use crate::sessions::worktree::foreign::ForeignSession;
 
 /// How long an exit, or a restart's start, waits for the sessions worker to write the records:
 /// a write takes some milliseconds; a worker that is stuck must not hold the exit.
@@ -18,7 +19,8 @@ const FLUSH_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
 impl App {
     /// Says, once as oso starts, how many sessions of drivers this oso does not know it leaves
-    /// alone (ADR 0341, step 4), and keeps their ids for their hosts' rows.
+    /// alone (ADR 0341, step 4), and keeps their ids for their hosts' rows, and where those not
+    /// archived run, as a worktree that holds one is not removed.
     pub(super) fn say_left_alone(&mut self, foreign: &[Foreign]) {
         #[cfg(unix)]
         {
@@ -26,6 +28,15 @@ impl App {
                 .map(|one| (one.id.as_str().to_owned(), one.driver.clone()))
                 .collect();
         }
+        self.hosting.worktrees.foreign = (foreign.iter())
+            .filter(|one| !one.archived)
+            .filter_map(|one| {
+                Some(ForeignSession {
+                    directory: one.directory.clone()?,
+                    driver: one.driver.clone(),
+                })
+            })
+            .collect();
         if let Some(said) = foreign::left_alone(foreign) {
             self.editor.message(said);
         }

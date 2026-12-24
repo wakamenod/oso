@@ -103,6 +103,24 @@ fn any_driver_but_claudes_is_foreign_and_none_is_claudes() {
     }
 }
 
+/// Its directory is told, for the worktree that holds it, only where it is an absolute path.
+#[test]
+fn a_foreign_sessions_directory_is_told_if_it_is_absolute() {
+    for (directory, told) in [
+        (r#""/work/oso""#, Some("/work/oso")),
+        (r#""work""#, None),
+        (r#""./work""#, None),
+        ("7", None),
+        ("null", None),
+    ] {
+        let id = "0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a";
+        let line = format!(r#"{{"id":"{id}","directory":{directory},"driver":"x"}}"#);
+        let scratch = Scratch::holding("directory", &line);
+        let foreign = read(&scratch.oso()).foreign;
+        assert_eq!(foreign[0].directory, told.map(PathBuf::from), "{directory}");
+    }
+}
+
 #[test]
 fn a_session_of_claudes_is_written_with_no_driver() {
     let scratch = Scratch::holding("claude", &line(1, r#","native":true,"driver":"claude""#));

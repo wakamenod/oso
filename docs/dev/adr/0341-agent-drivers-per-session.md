@@ -1,8 +1,8 @@
 # 0341. Agent drivers: a backend chosen per native session
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
-  run the same day. Built so far: steps 1a, 2a to 2e, 3, 4
-  but for the removal of a worktree, 5, and 6.2. Amended by 0353 (what a card leaves out for a driver).
+  run the same day. Built so far: steps 1a, 2a to 5, and 6.2. Amended by 0353 (what a card leaves
+  out for a driver).
 - Date: 2026-12-22
 
 ## Context
@@ -711,6 +711,18 @@ Built in parts. The choices are the author's (the author, 2026-12-23).
   the state and leaving that session out would end its process, as nothing could read it. This is
   only for an oso going that did not read `native_drivers`.
 - **A draft of such a session** comes back in `*draft: NAME*`, as one whose session did not come back.
+
+**The worktree.**
+
+- **A worktree that holds a session of a driver not known is not removed:** "this oso does not know the
+  driver of a session in it (opencode)". It is a part of `worktree-remove`'s check 4 (ADR 0121), so
+  it holds for the person's removal, an agent's `worktree_remove` and `space-finish`, and the lists
+  say it. This oso cannot tell whether such a session runs, nor archive its line.
+- **Which sessions:** those of the record that are not archived, by the line's `directory`, as it was
+  at start, and those whose host's blob named such a driver. A line with no absolute `directory`
+  holds no worktree.
+- **To remove it all the same,** the person archives the session in an oso that knows its driver, or
+  uses git.
 
 ## As built, step 5 (2026-12-24)
 

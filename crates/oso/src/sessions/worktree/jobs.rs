@@ -605,6 +605,7 @@ mod tests {
 
     use super::Snapshot;
     use crate::sessions::worktree::checks::{self, Check, Held, HostedSession};
+    use crate::sessions::worktree::foreign::ForeignSession;
 
     fn session(name: &str, pid: u32, settled: bool) -> HostedSession {
         HostedSession {
@@ -698,12 +699,17 @@ mod tests {
                 session("working-shell", 1, false),
                 session("settled-shell", 2, true),
             ],
+            foreign: vec![ForeignSession {
+                directory: "/r/.claude/worktrees/w".into(),
+                driver: Some("opencode".into()),
+            }],
             ..Snapshot::default()
         };
         let (idle, shell): (HashSet<u32>, HashSet<u32>) = (HashSet::new(), [1, 2].into());
         let held = snapshot.held(&PathBuf::from("/r/.claude/worktrees/w"), (&idle, &shell));
         assert_eq!(held.busy, ["working-shell"]);
         assert_eq!(held.shell, ["settled-shell"]);
+        assert_eq!(held.foreign, [Some("opencode".to_owned())], "ADR 0341");
         assert_eq!(
             checks::held_refusal(&held),
             Some(Check::Busy(vec!["working-shell".into()]))
