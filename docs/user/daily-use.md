@@ -507,6 +507,11 @@ dialect = "postgres"      # or mysql, mariadb, sqlite
 `.pgsql` and `.psql` files are always `postgres`, and `.mysql` files `mysql`. `M-x sql-set-dialect` says
 it for one buffer. The header shows it, as `SQL[postgres]`. With none said, oso assumes none.
 
+The colours are the same in every dialect, and so are `M-g i`'s list of the file's tables, views,
+indexes, functions, triggers and types, and `C-M-a` and `C-M-e`, which go by them. The code in
+`$$ … $$` is coloured as code. Fenced code and Org blocks named `sql`, `sqlite`, `postgres`, `mysql`
+and the like are coloured too.
+
 ## Language servers
 
 In a trusted project, visiting a file starts its language server for the project, if it is

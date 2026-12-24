@@ -243,6 +243,8 @@ fn the_info_strings_first_word_names_the_mode() {
         ("{.python}", Mode::Python, "[python]"),
         ("{.perl}", Mode::Fundamental, "[perl]"),
         ("rust,ignore", Mode::Rust, "[rust]"),
+        ("sql", Mode::Sql, "[sql]"),
+        ("PostgreSQL", Mode::Sql, "[PostgreSQL]"),
         (" { .toml }", Mode::Toml, "[toml]"),
         ("RUST title=\"x\"", Mode::Rust, "[RUST]"),
     ] {

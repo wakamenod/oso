@@ -39,7 +39,7 @@ pub use unowned::{MAX_UNOWNED_BYTES, Refused};
 
 use crate::document::{Clock, Document, Failure, Highlighted, MAX_WAITING};
 use crate::language::Language;
-use crate::queries::{Defined, Queries};
+use crate::queries::Queries;
 
 /// How long one slice takes at most, about.
 pub(crate) const SLICE: Duration = Duration::from_millis(20);
@@ -456,8 +456,7 @@ impl<Key: Copy + Eq + Hash> Scheduler<Key> {
             };
         let sent = (done || due(slot, &document, outcome)).then(|| {
             slot.reported = Some((document.changes(), Instant::now()));
-            let defuns = (done && Defined::of(document.language()).is_some())
-                .then(|| document.defuns().clone());
+            let defuns = (done && document.finds_defuns()).then(|| document.defuns().clone());
             report(
                 Outcome::Highlights(document.highlights().clone()),
                 done,

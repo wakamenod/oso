@@ -56,6 +56,8 @@ pub(in crate::editor) fn src_mode(word: Option<&str>) -> Mode {
         "ruby" => Mode::Ruby,
         "rust" => Mode::Rust,
         "go" => Mode::Go,
+        "sql" | "sqlite" | "postgresql" | "postgres" | "pgsql" | "psql" | "mysql" | "mariadb"
+        | "plpgsql" => Mode::Sql,
         _ => Mode::Fundamental,
     }
 }
