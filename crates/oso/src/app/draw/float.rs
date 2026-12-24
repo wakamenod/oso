@@ -158,8 +158,8 @@ impl<'a> Parts<'a> {
     /// The spans of its rows, and the marks among them drawn as images, none if
     /// `marks_as_text` (ADR 0231).
     pub(super) fn spans(&self, marks_as_text: bool) -> Spans<'_> {
-        // A question's label is in a colour no buffer text is drawn in (ADR 0089), a prompt's is
-        // dim beside its answer, and a completion's takes its count's accent.
+        // A question's label is in a colour no buffer text is drawn in (ADR 0089), and a
+        // prompt's is dim beside its answer, on a list's ground too (ADR 0354).
         let face = if self.kind.is_question() {
             Face::Question
         } else if self.list.is_some() || self.calendar.is_some() {

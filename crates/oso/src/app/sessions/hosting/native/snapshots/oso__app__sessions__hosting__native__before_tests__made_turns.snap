@@ -319,7 +319,7 @@ row 4
 row 5
   |
   | · $ Bash     unfinished  sleep 60
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-34 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionQuiet, 26-34 SessionQuiet
   fitted
 == open, in a narrow window
 row 0
@@ -348,5 +348,5 @@ row 4
 row 5
   |
   | · $ Bash  unfinished  sleep 60
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionFaint, 23-31 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionQuiet, 23-31 SessionQuiet
   fitted

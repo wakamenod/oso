@@ -795,7 +795,7 @@ row 27
   fitted
 row 28
   | · $ Bash     unfinished
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionQuiet
   fitted
 row 29
   | ▾ $ Bash                sleep 9
@@ -1030,7 +1030,7 @@ row 27
   fitted
 row 28
   | · $ Bash  unfinished
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionFaint
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionQuiet
   fitted
 row 29
   | ▾ $ Bash  sleep 9

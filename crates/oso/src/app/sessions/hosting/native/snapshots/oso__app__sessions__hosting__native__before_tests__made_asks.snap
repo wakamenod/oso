@@ -1099,187 +1099,187 @@ draws again: status
 row 1 changed
   |
   | ▸ / Glob ×2             "**/*.rs" in /work/probe, "**/*.rs" · 2 unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-66 SessionQuiet, 66-78 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-78 SessionQuiet
   fitted
 row 2 changed
   | · / Glob     unfinished  "../*" in /work/probe
-  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 14-24 SessionFaint, 26-47 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 14-24 SessionQuiet, 26-47 SessionQuiet
   fitted
 row 3 changed
   | ▸ / Glob ×2             ".e*" in /work/probe, "*.rs" in /work/probe · 2 unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-74 SessionQuiet, 74-86 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-86 SessionQuiet
   fitted
 row 4 changed
   | · / Grep     unfinished  "red" in /work/probe
-  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 14-24 SessionFaint, 26-46 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 14-24 SessionQuiet, 26-46 SessionQuiet
   fitted
 row 5 changed
   | · / Grep     unfinished  "red" in /etc
-  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 14-24 SessionFaint, 26-39 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 14-24 SessionQuiet, 26-39 SessionQuiet
   fitted
 row 6 changed
   | ▸ / Grep ×2             "../red" in /work/probe, "red" in /work/probe · 2 unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-76 SessionQuiet, 76-88 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-88 SessionQuiet
   fitted
 row 7 changed
   | · ~ WebSearch  unfinished  mixing colours
-  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-14 SessionTool, 16-26 SessionFaint, 28-42 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-14 SessionTool, 16-26 SessionQuiet, 28-42 SessionQuiet
   fitted
 row 8 changed
   | · ~ WebFetch  unfinished  https://example.com/a
-  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-13 SessionTool, 15-25 SessionFaint, 27-48 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-13 SessionTool, 15-25 SessionQuiet, 27-48 SessionQuiet
   fitted
 row 9 changed
   | · ✎ NotebookEdit  unfinished  a.ipynb
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-19 SessionTool, 21-31 SessionFaint, 33-40 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-19 SessionTool, 21-31 SessionQuiet, 33-40 SessionQuiet
   fitted
 row 10 changed
   | · ✎ Write    unfinished  new.txt
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 16-26 SessionFaint, 28-35 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 16-26 SessionQuiet, 28-35 SessionQuiet
   fitted
 row 11 changed
   | · ✎ Edit     unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionFaint, 28-32 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionQuiet, 28-32 SessionQuiet
   fitted
 row 12 changed
   | · ✎ Edit     unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionFaint, 28-32 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionQuiet, 28-32 SessionQuiet
   fitted
 row 13 changed
   | · ✎ MultiEdit  unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-16 SessionTool, 18-28 SessionFaint, 30-34 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-16 SessionTool, 18-28 SessionQuiet, 30-34 SessionQuiet
   fitted
 row 14 changed
   | · ✎ Edit     unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionFaint, 28-32 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionQuiet, 28-32 SessionQuiet
   fitted
 row 15 changed
   | · @ Agent    unfinished  painter · Count the tins
-  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 14-24 SessionFaint, 26-51 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 14-24 SessionQuiet, 26-51 SessionQuiet
   fitted
 row 16 changed
   | · @ Agent    unfinished  painter · Count the tins
-  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 14-24 SessionFaint, 26-51 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 14-24 SessionQuiet, 26-51 SessionQuiet
   fitted
 row 17 changed
   | · @ Task     unfinished  agent · Count the brushes
-  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-9 SessionTool, 14-24 SessionFaint, 26-52 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-9 SessionTool, 14-24 SessionQuiet, 26-52 SessionQuiet
   fitted
 row 18 changed
   | · * Skill    unfinished  paint
-  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-10 SessionTool, 14-24 SessionFaint, 26-31 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-10 SessionTool, 14-24 SessionQuiet, 26-31 SessionQuiet
   fitted
 row 19 changed
   | ▸ * SendMessage  unfinished  Mix the red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 19-29 SessionFaint, 31-42 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 19-29 SessionQuiet, 31-42 SessionQuiet
   fitted
 row 20 changed
   | ▸ * SendMessage  unfinished  Mix the red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 19-29 SessionFaint, 31-42 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 19-29 SessionQuiet, 31-42 SessionQuiet
   fitted
 row 21 changed
   | · ☑ TodoWrite  unfinished  1 items
-  ^ 0-3 SessionQuiet, 3-7 SessionIconTask, 7-16 SessionTool, 18-28 SessionFaint, 30-37 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconTask, 7-16 SessionTool, 18-28 SessionQuiet, 30-37 SessionQuiet
   fitted
 row 22 changed
   | · ☑ TodoWrite  unfinished  1 items
-  ^ 0-3 SessionQuiet, 3-7 SessionIconTask, 7-16 SessionTool, 18-28 SessionFaint, 30-37 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconTask, 7-16 SessionTool, 18-28 SessionQuiet, 30-37 SessionQuiet
   fitted
 row 23 changed
   | ▸ ☑ TaskCreate  unfinished  Mix the red
-  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 20-30 SessionFaint, 32-43 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 20-30 SessionQuiet, 32-43 SessionQuiet
   fitted
 row 24 changed
   | ▸ * mcp__paint  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-28 SessionFaint, 30-33 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-28 SessionQuiet, 30-33 SessionQuiet
   fitted
 row 25 changed
   | ▸ * oso:space_status  unfinished  paint
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-22 SessionTool, 24-34 SessionFaint, 36-41 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-22 SessionTool, 24-34 SessionQuiet, 36-41 SessionQuiet
   fitted
 row 26 changed
   | ▸ * mcp__oso__  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-28 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-28 SessionQuiet
   fitted
 row 27 changed
   | ▸ * paint:mix the red  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-23 SessionTool, 25-35 SessionFaint, 37-40 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-23 SessionTool, 25-35 SessionQuiet, 37-40 SessionQuiet
   fitted
 row 28 changed
   | ▸ * read     unfinished  /work/probe/a.rs
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 15-25 SessionFaint, 27-43 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 15-25 SessionQuiet, 27-43 SessionQuiet
   fitted
 row 29 changed
   | ▸ * Monitor  unfinished  make watch
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-25 SessionFaint, 27-37 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-25 SessionQuiet, 27-37 SessionQuiet
   fitted
 row 30 changed
   | ▸ * EnterPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool, 21-31 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool, 21-31 SessionQuiet
   fitted
 row 31 changed
   | · ✎ Edit     unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionFaint, 28-32 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionQuiet, 28-32 SessionQuiet
   fitted
 row 32 changed
   | · $ Bash     unfinished  ls
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-28 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionQuiet, 26-28 SessionQuiet
   fitted
 row 33 changed
   | ▸ * ExitPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionQuiet
   fitted
 row 34 changed
   | · $ Bash     unfinished  ls
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-28 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionQuiet, 26-28 SessionQuiet
   fitted
 row 35 changed
   | · ✎ Edit     unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionFaint, 28-32 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionQuiet, 28-32 SessionQuiet
   fitted
 row 36 changed
   | ▸ * paint:mix  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-27 SessionFaint, 29-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-27 SessionQuiet, 29-32 SessionQuiet
   fitted
 row 37 changed
   | ▸ * paint:mix  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-27 SessionFaint, 29-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-27 SessionQuiet, 29-32 SessionQuiet
   fitted
 row 38 changed
   | ▸ * Unheard  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-25 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-25 SessionQuiet
   fitted
 row 39 changed
   | · $ Bash     unfinished  make
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-30 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionQuiet, 26-30 SessionQuiet
   fitted
 row 40 changed
   | · ? AskUserQuestion  unfinished  Which colour?
-  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionFaint, 34-47 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionQuiet, 34-47 SessionQuiet
   fitted
 row 41 changed
   | · ? AskUserQuestion  unfinished  Which colour?
-  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionFaint, 34-47 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionQuiet, 34-47 SessionQuiet
   fitted
 row 42 changed
   | · ? AskUserQuestion  unfinished  Which colour?
-  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionFaint, 34-47 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionQuiet, 34-47 SessionQuiet
   fitted
 row 43 changed
   | · ? AskUserQuestion  unfinished  Which colour?
-  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionFaint, 34-47 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionQuiet, 34-47 SessionQuiet
   fitted
 row 44 changed
   | · ? AskUserQuestion  unfinished  Which colour?
-  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionFaint, 34-47 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionQuiet, 34-47 SessionQuiet
   fitted
 row 45 changed
   | ▸ * ExitPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionQuiet
   fitted
 row 46 changed
   | · ? AskUserQuestion  unfinished  Which brush?
-  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionFaint, 34-46 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionQuiet, 34-46 SessionQuiet
   fitted
 row 47 added
   |
@@ -1295,85 +1295,85 @@ unseen: true
   ^ 0-3 SessionPromptMark, 3-27 SessionPrompt
   |
   | ▸ / Glob ×2             "**/*.rs" in /work/probe, "**/*.rs" · 2 unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-66 SessionQuiet, 66-78 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-78 SessionQuiet
   | · / Glob     unfinished  "../*" in /work/probe
-  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 14-24 SessionFaint, 26-47 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 14-24 SessionQuiet, 26-47 SessionQuiet
   | ▸ / Glob ×2             ".e*" in /work/probe, "*.rs" in /work/probe · 2 unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-74 SessionQuiet, 74-86 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-86 SessionQuiet
   | · / Grep     unfinished  "red" in /work/probe
-  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 14-24 SessionFaint, 26-46 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 14-24 SessionQuiet, 26-46 SessionQuiet
   | · / Grep     unfinished  "red" in /etc
-  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 14-24 SessionFaint, 26-39 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 14-24 SessionQuiet, 26-39 SessionQuiet
   | ▸ / Grep ×2             "../red" in /work/probe, "red" in /work/probe · 2 unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-76 SessionQuiet, 76-88 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-88 SessionQuiet
   | · ~ WebSearch  unfinished  mixing colours
-  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-14 SessionTool, 16-26 SessionFaint, 28-42 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-14 SessionTool, 16-26 SessionQuiet, 28-42 SessionQuiet
   | · ~ WebFetch  unfinished  https://example.com/a
-  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-13 SessionTool, 15-25 SessionFaint, 27-48 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-13 SessionTool, 15-25 SessionQuiet, 27-48 SessionQuiet
   | · ✎ NotebookEdit  unfinished  a.ipynb
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-19 SessionTool, 21-31 SessionFaint, 33-40 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-19 SessionTool, 21-31 SessionQuiet, 33-40 SessionQuiet
   | · ✎ Write    unfinished  new.txt
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 16-26 SessionFaint, 28-35 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 16-26 SessionQuiet, 28-35 SessionQuiet
   | · ✎ Edit     unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionFaint, 28-32 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionQuiet, 28-32 SessionQuiet
   | · ✎ Edit     unfinished  a.rs
   ^ "
   | · ✎ MultiEdit  unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-16 SessionTool, 18-28 SessionFaint, 30-34 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-16 SessionTool, 18-28 SessionQuiet, 30-34 SessionQuiet
   | · ✎ Edit     unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionFaint, 28-32 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionQuiet, 28-32 SessionQuiet
   | · @ Agent    unfinished  painter · Count the tins
-  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 14-24 SessionFaint, 26-51 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 14-24 SessionQuiet, 26-51 SessionQuiet
   | · @ Agent    unfinished  painter · Count the tins
   ^ "
   | · @ Task     unfinished  agent · Count the brushes
-  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-9 SessionTool, 14-24 SessionFaint, 26-52 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-9 SessionTool, 14-24 SessionQuiet, 26-52 SessionQuiet
   | · * Skill    unfinished  paint
-  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-10 SessionTool, 14-24 SessionFaint, 26-31 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-10 SessionTool, 14-24 SessionQuiet, 26-31 SessionQuiet
   | ▸ * SendMessage  unfinished  Mix the red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 19-29 SessionFaint, 31-42 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 19-29 SessionQuiet, 31-42 SessionQuiet
   | ▸ * SendMessage  unfinished  Mix the red
   ^ "
   | · ☑ TodoWrite  unfinished  1 items
-  ^ 0-3 SessionQuiet, 3-7 SessionIconTask, 7-16 SessionTool, 18-28 SessionFaint, 30-37 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconTask, 7-16 SessionTool, 18-28 SessionQuiet, 30-37 SessionQuiet
   | · ☑ TodoWrite  unfinished  1 items
   ^ "
   | ▸ ☑ TaskCreate  unfinished  Mix the red
-  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 20-30 SessionFaint, 32-43 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 20-30 SessionQuiet, 32-43 SessionQuiet
   | ▸ * mcp__paint  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-28 SessionFaint, 30-33 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-28 SessionQuiet, 30-33 SessionQuiet
   | ▸ * oso:space_status  unfinished  paint
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-22 SessionTool, 24-34 SessionFaint, 36-41 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-22 SessionTool, 24-34 SessionQuiet, 36-41 SessionQuiet
   | ▸ * mcp__oso__  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-28 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-28 SessionQuiet
   | ▸ * paint:mix the red  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-23 SessionTool, 25-35 SessionFaint, 37-40 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-23 SessionTool, 25-35 SessionQuiet, 37-40 SessionQuiet
   | ▸ * read     unfinished  /work/probe/a.rs
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 15-25 SessionFaint, 27-43 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 15-25 SessionQuiet, 27-43 SessionQuiet
   | ▸ * Monitor  unfinished  make watch
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-25 SessionFaint, 27-37 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-25 SessionQuiet, 27-37 SessionQuiet
   | ▸ * EnterPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool, 21-31 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool, 21-31 SessionQuiet
   | · ✎ Edit     unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionFaint, 28-32 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionQuiet, 28-32 SessionQuiet
   | · $ Bash     unfinished  ls
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-28 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionQuiet, 26-28 SessionQuiet
   | ▸ * ExitPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionQuiet
   | · $ Bash     unfinished  ls
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-28 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionQuiet, 26-28 SessionQuiet
   | · ✎ Edit     unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionFaint, 28-32 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 16-26 SessionQuiet, 28-32 SessionQuiet
   | ▸ * paint:mix  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-27 SessionFaint, 29-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-27 SessionQuiet, 29-32 SessionQuiet
   | ▸ * paint:mix  unfinished  red
   ^ "
   | ▸ * Unheard  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-25 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-25 SessionQuiet
   | · $ Bash     unfinished  make
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-30 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionQuiet, 26-30 SessionQuiet
   | · ? AskUserQuestion  unfinished  Which colour?
-  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionFaint, 34-47 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionQuiet, 34-47 SessionQuiet
   | · ? AskUserQuestion  unfinished  Which colour?
   ^ "
   | · ? AskUserQuestion  unfinished  Which colour?
@@ -1383,129 +1383,129 @@ unseen: true
   | · ? AskUserQuestion  unfinished  Which colour?
   ^ "
   | ▸ * ExitPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionQuiet
   | · ? AskUserQuestion  unfinished  Which brush?
-  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionFaint, 34-46 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionQuiet, 34-46 SessionQuiet
   |
 == open
 row 1
   |
   | ▾ / Glob ×2             "**/*.rs" in /work/probe, "**/*.rs" · 2 unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-66 SessionQuiet, 66-78 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-78 SessionQuiet
   | │ · / Glob     unfinished  "**/*.rs" in /work/probe
-  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 18-28 SessionFaint, 30-54 SessionQuiet
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 18-28 SessionQuiet, 30-54 SessionQuiet
   | │ · / Glob     unfinished  "**/*.rs"
-  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 18-28 SessionFaint, 30-39 SessionQuiet
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 18-28 SessionQuiet, 30-39 SessionQuiet
   call 0 at 80..135
   call 1 at 135..175
   fitted
 row 3
   | ▾ / Glob ×2             ".e*" in /work/probe, "*.rs" in /work/probe · 2 unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-74 SessionQuiet, 74-86 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-86 SessionQuiet
   | │ · / Glob     unfinished  ".e*" in /work/probe
-  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 18-28 SessionFaint, 30-50 SessionQuiet
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 18-28 SessionQuiet, 30-50 SessionQuiet
   | │ · / Glob     unfinished  "*.rs" in /work/probe
-  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 18-28 SessionFaint, 30-51 SessionQuiet
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 18-28 SessionQuiet, 30-51 SessionQuiet
   call 0 at 87..138
   call 1 at 138..190
   fitted
 row 6
   | ▾ / Grep ×2             "../red" in /work/probe, "red" in /work/probe · 2 unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-76 SessionQuiet, 76-88 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 27-88 SessionQuiet
   | │ · / Grep     unfinished  "../red" in /work/probe
-  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 18-28 SessionFaint, 30-53 SessionQuiet
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 18-28 SessionQuiet, 30-53 SessionQuiet
   | │ · / Grep     unfinished  "red" in /work/probe
-  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 18-28 SessionFaint, 30-50 SessionQuiet
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 18-28 SessionQuiet, 30-50 SessionQuiet
   call 0 at 89..143
   call 1 at 143..194
   fitted
 row 19
   | ▾ * SendMessage  unfinished  Mix the red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 19-29 SessionFaint, 31-42 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 19-29 SessionQuiet, 31-42 SessionQuiet
   |     {"message":"Mix the red","to":"helper"}
   ^ 0-43 SessionQuiet
   fitted
 row 20
   | ▾ * SendMessage  unfinished  Mix the red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 19-29 SessionFaint, 31-42 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-17 SessionTool, 19-29 SessionQuiet, 31-42 SessionQuiet
   |     {"message":"Mix the red","to":"helper"}
   ^ 0-43 SessionQuiet
   fitted
 row 23
   | ▾ ☑ TaskCreate  unfinished  Mix the red
-  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 20-30 SessionFaint, 32-43 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconTask, 8-18 SessionTool, 20-30 SessionQuiet, 32-43 SessionQuiet
   |     {"description":"Mix the red","subject":"Mix"}
   ^ 0-49 SessionQuiet
   fitted
 row 24
   | ▾ * mcp__paint  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-28 SessionFaint, 30-33 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-28 SessionQuiet, 30-33 SessionQuiet
   |     {"first":"red"}
   ^ 0-19 SessionQuiet
   fitted
 row 25
   | ▾ * oso:space_status  unfinished  paint
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-22 SessionTool, 24-34 SessionFaint, 36-41 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-22 SessionTool, 24-34 SessionQuiet, 36-41 SessionQuiet
   |     {"space":"paint"}
   ^ 0-21 SessionQuiet
   fitted
 row 26
   | ▾ * mcp__oso__  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-28 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-16 SessionTool, 18-28 SessionQuiet
   |     {}
   ^ 0-6 SessionQuiet
   fitted
 row 27
   | ▾ * paint:mix the red  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-23 SessionTool, 25-35 SessionFaint, 37-40 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-23 SessionTool, 25-35 SessionQuiet, 37-40 SessionQuiet
   |     {"first":"red"}
   ^ 0-19 SessionQuiet
   fitted
 row 28
   | ▾ * read     unfinished  /work/probe/a.rs
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 15-25 SessionFaint, 27-43 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 15-25 SessionQuiet, 27-43 SessionQuiet
   |     {"file_path":"/work/probe/a.rs"}
   ^ 0-36 SessionQuiet
   fitted
 row 29
   | ▾ * Monitor  unfinished  make watch
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-25 SessionFaint, 27-37 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-25 SessionQuiet, 27-37 SessionQuiet
   |     {"command":"make watch"}
   ^ 0-28 SessionQuiet
   fitted
 row 30
   | ▾ * EnterPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool, 21-31 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-19 SessionTool, 21-31 SessionQuiet
   |     {}
   ^ 0-6 SessionQuiet
   fitted
 row 33
   | ▾ * ExitPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionQuiet
   |     {}
   ^ 0-6 SessionQuiet
   fitted
 row 36
   | ▾ * paint:mix  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-27 SessionFaint, 29-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-27 SessionQuiet, 29-32 SessionQuiet
   |     {"first":"red"}
   ^ 0-19 SessionQuiet
   fitted
 row 37
   | ▾ * paint:mix  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-27 SessionFaint, 29-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-27 SessionQuiet, 29-32 SessionQuiet
   |     {"first":"red"}
   ^ 0-19 SessionQuiet
   fitted
 row 38
   | ▾ * Unheard  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-25 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-13 SessionTool, 15-25 SessionQuiet
   |     {"count":3}
   ^ 0-15 SessionQuiet
   fitted
 row 45
   | ▾ * ExitPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionQuiet
   |     {}
   ^ 0-6 SessionQuiet
   fitted
@@ -1513,101 +1513,101 @@ row 45
 row 1
   |
   | ▾ / Glob ×2  "**/*.rs" in /work/probe, "**/*.rs" · 2 unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 16-55 SessionQuiet, 55-67 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 16-67 SessionQuiet
   | │ · / Glob  unfinished  "**/*.rs" in /work/probe
-  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 15-25 SessionFaint, 27-51 SessionQuiet
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 15-25 SessionQuiet, 27-51 SessionQuiet
   | │ · / Glob  unfinished  "**/*.rs"
-  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 15-25 SessionFaint, 27-36 SessionQuiet
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 15-25 SessionQuiet, 27-36 SessionQuiet
   call 0 at 69..121
   call 1 at 121..158
   fitted
 row 2
   | · / Glob  unfinished  "../*" in /work/probe
-  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 11-21 SessionFaint, 23-44 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 11-21 SessionQuiet, 23-44 SessionQuiet
   fitted
 row 3
   | ▾ / Glob ×2  ".e*" in /work/probe, "*.rs" in /work/probe · 2 unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 16-63 SessionQuiet, 63-75 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 16-75 SessionQuiet
   | │ · / Glob  unfinished  ".e*" in /work/probe
-  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 15-25 SessionFaint, 27-47 SessionQuiet
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 15-25 SessionQuiet, 27-47 SessionQuiet
   | │ · / Glob  unfinished  "*.rs" in /work/probe
-  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 15-25 SessionFaint, 27-48 SessionQuiet
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 15-25 SessionQuiet, 27-48 SessionQuiet
   call 0 at 76..124
   call 1 at 124..173
   fitted
 row 4
   | · / Grep  unfinished  "red" in /work/probe
-  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 11-21 SessionFaint, 23-43 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 11-21 SessionQuiet, 23-43 SessionQuiet
   fitted
 row 5
   | · / Grep  unfinished  "red" in /etc
-  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 11-21 SessionFaint, 23-36 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconSearch, 5-9 SessionTool, 11-21 SessionQuiet, 23-36 SessionQuiet
   fitted
 row 6
   | ▾ / Grep ×2  "../red" in /work/probe, "red" in /work/probe · 2 unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 16-65 SessionQuiet, 65-77 SessionFaint
+  ^ 0-4 SessionQuiet, 4-6 SessionIconSearch, 6-14 SessionTool, 16-77 SessionQuiet
   | │ · / Grep  unfinished  "../red" in /work/probe
-  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 15-25 SessionFaint, 27-50 SessionQuiet
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 15-25 SessionQuiet, 27-50 SessionQuiet
   | │ · / Grep  unfinished  "red" in /work/probe
-  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 15-25 SessionFaint, 27-47 SessionQuiet
+  ^ 0-7 SessionQuiet, 7-9 SessionIconSearch, 9-13 SessionTool, 15-25 SessionQuiet, 27-47 SessionQuiet
   call 0 at 78..129
   call 1 at 129..177
   fitted
 row 10
   | · ✎ Write  unfinished  new.txt
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 14-24 SessionFaint, 26-33 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 14-24 SessionQuiet, 26-33 SessionQuiet
   fitted
 row 11
   | · ✎ Edit  unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 13-23 SessionFaint, 25-29 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 13-23 SessionQuiet, 25-29 SessionQuiet
   fitted
 row 12
   | · ✎ Edit  unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 13-23 SessionFaint, 25-29 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 13-23 SessionQuiet, 25-29 SessionQuiet
   fitted
 row 14
   | · ✎ Edit  unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 13-23 SessionFaint, 25-29 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 13-23 SessionQuiet, 25-29 SessionQuiet
   fitted
 row 15
   | · @ Agent  unfinished  painter · Count the tins
-  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 12-22 SessionFaint, 24-49 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 12-22 SessionQuiet, 24-49 SessionQuiet
   fitted
 row 16
   | · @ Agent  unfinished  painter · Count the tins
-  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 12-22 SessionFaint, 24-49 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 12-22 SessionQuiet, 24-49 SessionQuiet
   fitted
 row 17
   | · @ Task  unfinished  agent · Count the brushes
-  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-9 SessionTool, 11-21 SessionFaint, 23-49 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-9 SessionTool, 11-21 SessionQuiet, 23-49 SessionQuiet
   fitted
 row 18
   | · * Skill  unfinished  paint
-  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-10 SessionTool, 12-22 SessionFaint, 24-29 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-10 SessionTool, 12-22 SessionQuiet, 24-29 SessionQuiet
   fitted
 row 28
   | ▾ * read  unfinished  /work/probe/a.rs
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 12-22 SessionFaint, 24-40 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-10 SessionTool, 12-22 SessionQuiet, 24-40 SessionQuiet
   |     {"file_path":"/work/probe/a.rs"}
   ^ 0-36 SessionQuiet
   fitted
 row 31
   | · ✎ Edit  unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 13-23 SessionFaint, 25-29 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 13-23 SessionQuiet, 25-29 SessionQuiet
   fitted
 row 32
   | · $ Bash  unfinished  ls
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionFaint, 23-25 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionQuiet, 23-25 SessionQuiet
   fitted
 row 34
   | · $ Bash  unfinished  ls
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionFaint, 23-25 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionQuiet, 23-25 SessionQuiet
   fitted
 row 35
   | · ✎ Edit  unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 13-23 SessionFaint, 25-29 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-11 SessionTool, 13-23 SessionQuiet, 25-29 SessionQuiet
   fitted
 row 39
   | · $ Bash  unfinished  make
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionFaint, 23-27 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionQuiet, 23-27 SessionQuiet
   fitted

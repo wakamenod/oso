@@ -96,11 +96,16 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
         text,
         face: Face::SessionFaint,
     };
+    // It says that something is off, so it is not faint.
+    let strayed = Span {
+        text: parts.strayed,
+        face: Face::Prompt,
+    };
     let mode = Span {
         text: parts.mode,
         face: face(parts.tone),
     };
-    let left = [faint(INDENT), mode, faint(parts.strayed), faint(parts.then)];
+    let left = [faint(INDENT), mode, strayed, faint(parts.then)];
     let gap = if side.is_empty() || parts.model.is_empty() {
         ""
     } else {

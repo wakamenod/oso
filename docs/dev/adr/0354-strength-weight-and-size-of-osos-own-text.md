@@ -1,7 +1,8 @@
 # 0354. The strength, weight and size of oso's own text
 
 - Status: Accepted (the author, 2026-12-24, from drawings, through the orchestrator); "A language server that starts, as
-  amended" (2026-12-24), "Larger titles before a second scale, as amended" (2026-12-25)
+  amended" (2026-12-24), "Larger titles before a second scale, as amended" (2026-12-25), "What is not faint in a
+  conversation, as amended" (2026-12-25), "A list's label is quiet, as amended" (2026-12-25)
 - Date: 2026-12-24
 
 ## Context
@@ -198,6 +199,22 @@ reply's level 2 needs that step.
   shows 35 whole rows where it showed 36.
 - **Cost.** In a release build, a window of 102 rows with titles is laid out in 12 to 19 µs a frame where it was 5 to 9. A
   new text of 20,000 lines goes in in 14 µs where it was 2, and one of 100,000 in 35 where it was 6.
+
+## What is not faint in a conversation, as amended
+
+Amended on 2026-12-25 (the author, from pictures of the running app, through the orchestrator). "The places" has a result, `done` and
+the composer's footer faint. Quiet instead are:
+
+- **`unfinished`,** what came of a call whose end never came, and **`set by no key here`,** beside a session's mode: each says that
+  something is off, which a person should not have to look for.
+- **What is said above the composer,** `done` too, for the contrast in "Step 3, as built". It keeps one strength wherever
+  point is, and in every theme.
+
+## A list's label is quiet, as amended
+
+Amended on 2026-12-25 (the author, from pictures of the running app, through the orchestrator). "Step 5, as built" left the
+label of `M-x` in its teal. It is quiet, as "Three strengths" has labels, and so is the label of every prompt with a list. The titles
+of a list's groups and of the date prompt's calendar have the label's face, and follow it.
 
 ## Pull requests
 

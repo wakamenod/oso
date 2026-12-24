@@ -35,7 +35,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::CompletionMatch | Face::CompletionNameMatch => (Gold, BgMain),
         Face::CompletionAnnotation => (Slate, BgMain),
         Face::CompletionBinding => (Accent, BgMain),
-        Face::CompletionPrompt => (Teal, BgMain),
+        Face::CompletionPrompt => (Slate, BgMain),
         Face::SearchMatch => (FgMain, BgMatch),
         Face::SearchCurrent => (FgMain, BgCurrent),
         // An outline in the prompt's dim colour, drawn as a fill (ADR 0091).
