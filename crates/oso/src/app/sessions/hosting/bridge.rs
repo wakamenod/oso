@@ -4,16 +4,35 @@
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 
-use oso_platform::control::Peer;
+use std::time::SystemTime;
+
+use oso_platform::control::{Peer, PeerProcess};
 
 use crate::app::App;
 use crate::channel::Connection;
-use crate::sessions::bridge::Starts;
+use crate::sessions::bridge::{self, Starts};
+use crate::sessions::driver::{Driver, Place};
 use crate::sessions::hosted::{Claim, Run};
 use crate::sessions::identity::SessionId;
 use crate::sessions::worker::SessionKey;
 
 impl App {
+    /// `peer`, which claims the session `claim`, and its starts, as `bridge::admit` judges them:
+    /// seen from where that session's driver starts its bridge (ADR 0341, section 7). A session
+    /// that is not native runs Claude Code's own interface, which starts it itself.
+    pub(in crate::app) fn bridge_seen(
+        &self,
+        claim: &str,
+        (peer, starts): (Peer, Starts),
+        above: Option<(PeerProcess, Option<SystemTime>)>,
+    ) -> (Peer, Starts) {
+        let session = (self.hosting.table.iter()).find(|session| session.id.as_str() == claim);
+        let place = session
+            .and_then(|session| self.hosting.natives.driver(session.key))
+            .map_or(Place::Parent, Driver::bridge);
+        bridge::seen_from(place, (peer, starts), above)
+    }
+
     /// Whether the connection of `peer` that claims the session `claim` is that hosted
     /// session's bridge (ADR 0121), answered with `answer`, which says whether the answer
     /// reached the server: then it holds the session. A claimant that would be its bridge

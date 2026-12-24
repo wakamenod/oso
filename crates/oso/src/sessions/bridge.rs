@@ -14,7 +14,9 @@
 //!   refused only by this is told to the person (`refused_only_by_program`);
 //! - its parent is the session's `claude`, whose process id oso holds as its child, so the id
 //!   cannot be reused while oso has not reaped it. Parent only: Claude Code starts a stdio MCP
-//!   server itself;
+//!   server itself. A driver may say that its bridge stands one process deeper (ADR 0341), and
+//!   then it is the parent's parent, and only that: [`seen_from`] puts it where the parent is
+//!   looked for, and all the rest here holds of it as of a parent;
 //! - the id claimed is that session's;
 //! - the session's terminal has not ended;
 //! - no other connection holds that session already, and none from another process did while
@@ -33,6 +35,7 @@ use std::time::SystemTime;
 
 use oso_platform::control::{Peer, PeerProcess};
 
+use super::driver::Place;
 use super::identity::SessionId;
 use super::start::gone::same_start;
 
@@ -44,6 +47,32 @@ pub struct Starts {
     pub process: Option<SystemTime>,
     /// Its parent.
     pub parent: Option<SystemTime>,
+}
+
+/// `peer` and its starts as [`admit`] judges them, for a session whose driver starts its bridge at
+/// `place`: the process there stands as the peer's parent. `above` is the parent's parent and when
+/// it started, as the system said. The process between must be named with its start, else nothing
+/// stands there, and the claim is refused. Only for the judging: a question names `peer` as it is.
+pub fn seen_from(
+    place: Place,
+    (peer, starts): (Peer, Starts),
+    above: Option<(PeerProcess, Option<SystemTime>)>,
+) -> (Peer, Starts) {
+    match place {
+        Place::Parent => (peer, starts),
+        Place::Grandparent => {
+            let between = peer.parent.is_some() && starts.parent.is_some();
+            let (parent, started) = above.filter(|_| between).unzip();
+            let started = started.flatten();
+            (
+                Peer { parent, ..peer },
+                Starts {
+                    parent: started,
+                    ..starts
+                },
+            )
+        }
+    }
 }
 
 /// The process that first held a session's bridge slot, for its `claude`'s life: only it may
@@ -219,7 +248,8 @@ pub fn refused_only_by_program<'a>(
 mod tests {
     use oso_platform::control::{Peer, PeerProcess};
 
-    use super::{Bound, Candidate, Starts, Tie, admit, refused_only_by_program};
+    use super::{Bound, Candidate, Starts, Tie, admit, refused_only_by_program, seen_from};
+    use crate::sessions::driver::{Driver, Place};
     use crate::sessions::identity::SessionId;
 
     /// What a case is called, who connects, what it claims, the sessions, and the one let in.
@@ -635,5 +665,110 @@ mod tests {
         assert_eq!(admitted(&asks, false), None, "its connection there gone");
         assert_eq!(admitted(&bridge(901, 100), true), None, "another process");
         assert_eq!(admitted(&bridge(900, 101), true), None, "another claude's");
+    }
+
+    /// Whether a claim is let in, seen from `place`, in the chain a driver's own server makes (ADR
+    /// 0341, section 7): the session's process is 100, its server 500, and the bridge the server's
+    /// child.
+    fn let_in_from(place: Place, peer: Peer, server_start_said: bool, above: Option<u32>) -> bool {
+        use std::time::{Duration, SystemTime};
+        let a = SessionId::from_random([1; 16]);
+        let then = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let starts = Starts {
+            process: Some(then),
+            parent: server_start_said.then_some(then),
+        };
+        let above = above.map(|pid| (PeerProcess::new(pid, Some("agent")), Some(then)));
+        let (seen, starts) = seen_from(place, (peer, starts), above);
+        admit(&seen, Some(&a), starts, [own(&a, Some(100), false)]).is_some()
+    }
+
+    #[test]
+    fn a_bridge_one_process_deeper_is_let_in_at_that_place_alone() {
+        let deeper =
+            |parent, above| let_in_from(Place::Grandparent, bridge(900, parent), true, Some(above));
+        assert!(deeper(500, 100), "the server's child");
+        assert!(!deeper(700, 500), "one more between, as the agent's shell");
+        assert!(!deeper(100, 1), "one fewer, the session's own child");
+        assert!(!deeper(500, 101), "another session's");
+        assert!(
+            !let_in_from(Place::Parent, bridge(900, 500), true, Some(100)),
+            "a driver whose agent starts it itself"
+        );
+    }
+
+    #[test]
+    fn a_bridge_one_process_deeper_needs_each_process_named() {
+        let deeper =
+            |peer, start_said, above| let_in_from(Place::Grandparent, peer, start_said, above);
+        assert!(deeper(bridge(900, 500), true, Some(100)), "all named");
+        assert!(!deeper(bridge(900, 500), true, None), "none named above");
+        assert!(
+            !deeper(bridge(900, 500), false, Some(100)),
+            "the server's start not said"
+        );
+        assert!(
+            !deeper(peer(true, None), true, Some(100)),
+            "the server not named"
+        );
+        let other = Peer {
+            runs_this_program: false,
+            ..bridge(900, 500)
+        };
+        assert!(!deeper(other, true, Some(100)), "not oso");
+    }
+
+    /// One process deeper, the slot is bound for the session's own process, not for the server
+    /// between, and a carried session's process must have started when it did.
+    #[test]
+    fn a_bridge_one_process_deeper_is_bound_and_carried_by_the_sessions_process() {
+        use std::time::{Duration, SystemTime};
+        let a = SessionId::from_random([1; 16]);
+        let then = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let agent_at = then - Duration::from_secs(60);
+        let seen = |pid, server, above_started| {
+            let starts = Starts {
+                process: Some(then),
+                parent: Some(then),
+            };
+            let above = Some((PeerProcess::new(100, Some("agent")), above_started));
+            seen_from(Place::Grandparent, (bridge(pid, server), starts), above)
+        };
+        let (first, starts) = seen(900, 500, Some(agent_at));
+        let bound = Bound::of(&first, starts.process);
+        assert_eq!(
+            bound.and_then(|bound| bound.process_for(100)),
+            Some((900, then))
+        );
+        let carried = [Candidate {
+            carried: true,
+            started: Some(agent_at),
+            bound,
+            ..own(&a, Some(100), false)
+        }];
+        let admitted = |(peer, starts): (Peer, Starts)| admit(&peer, Some(&a), starts, carried);
+        assert_eq!(admitted(seen(900, 500, Some(agent_at))), Some(0));
+        assert_eq!(
+            admitted(seen(901, 500, Some(agent_at))),
+            None,
+            "another child of the server"
+        );
+        assert_eq!(
+            admitted(seen(900, 500, Some(then))),
+            None,
+            "a later process with the session's process's id"
+        );
+        assert_eq!(admitted(seen(900, 500, None)), None, "its start not said");
+    }
+
+    /// Claude's claims are judged as they came, whatever stands above.
+    #[test]
+    fn claudes_bridge_is_judged_by_its_parent_as_it_came() {
+        let above = Some((PeerProcess::new(1, None), None));
+        let as_it_came = (bridge(900, 100), Starts::default());
+        assert_eq!(
+            seen_from(Driver::Claude.bridge(), as_it_came.clone(), above),
+            as_it_came
+        );
     }
 }

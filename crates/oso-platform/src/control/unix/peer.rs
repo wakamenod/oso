@@ -120,6 +120,17 @@ pub fn of(stream: &UnixStream) -> Peer {
     }
 }
 
+/// The parent of `peer`'s parent, as [`Peer::grandparent`] says it. The peer's parent is read
+/// again after the parent's own: while it is still the same one, it has not ended, so its ID is
+/// no later process's.
+pub fn grandparent(peer: &Peer) -> Option<PeerProcess> {
+    let process = peer.process.as_ref()?.pid();
+    let parent = peer.parent.as_ref()?.pid();
+    let above = describe(parent).1.filter(|&pid| pid != 0)?;
+    let name = describe(above).0;
+    (describe(process).1 == Some(parent)).then_some(PeerProcess { pid: above, name })
+}
+
 /// The most parents [`descends`] walks: past it, a chain this deep is taken as not descending.
 const MOST_ANCESTORS: usize = 256;
 

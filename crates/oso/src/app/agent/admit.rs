@@ -46,14 +46,15 @@ impl App {
     pub(super) fn agent_claims(
         &mut self,
         connection: Connection,
-        peer: &Peer,
-        (session, starts): (&str, Starts),
+        (peer, starts): (Peer, Starts),
+        (session, above): (&str, Option<(PeerProcess, Option<std::time::SystemTime>)>),
         reply: std::sync::mpsc::Sender<Reply>,
     ) {
+        let (peer, starts) = self.bridge_seen(session, (peer, starts), above);
         // An answer that comes after the server stopped waiting is undone: the server treats
         // the connection as any agent's, which asks the person, and it holds no session.
         let answer = |bridges: bool| reply.send(Ok(serde_json::Value::Bool(bridges))).is_ok();
-        let claimed = self.session_bridge(connection, peer, session, starts, answer);
+        let claimed = self.session_bridge(connection, &peer, session, starts, answer);
         let name = |key| (self.hosting.table.get(key)).map(|session| session.name.clone());
         let pid = peer.process.as_ref().map_or(0, PeerProcess::pid);
         match claimed {

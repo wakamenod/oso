@@ -811,7 +811,9 @@ points:
   connection holds that session. It is one pure function, `sessions::bridge::admit`, and the UI
   thread decides with it (`Event::Claims`). The same run showed that both `claude`'s environment
   and the configuration's `env` reach the server, and that the `oso` server given with
-  `--mcp-config` is the one started.
+  `--mcp-config` is the one started. (Amended by [ADR 0341](0341-agent-drivers-per-session.md),
+  section 7, the author, 2026-12-24: this is Claude's proof. Another driver may state that its
+  bridge is started by a server of its own; the process judged is then exactly the parent's parent.)
 - **The claim:** `oso mcp` reads `OSO_SESSION` and sends it as `{"session": ID}` in its first
   request, `version`, at most 64 bytes. A claim that fails proof is dropped, and the connection
   asks and has no session. (Amended 2026-11-29: a bridge's connection at MCP's `initialize`

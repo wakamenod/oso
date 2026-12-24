@@ -96,6 +96,23 @@ pub struct Peer {
     pub runs_this_program: bool,
 }
 
+impl Peer {
+    /// The process that started [`Self::parent`], as the system names it now: where a program
+    /// oso started runs the one that connected through a process of its own (ADR 0341). `None`
+    /// where the system names none, or where the peer's parent is no longer the one named, as
+    /// once that one ended. Reads a few small files on Linux, so call this off the UI thread.
+    pub fn grandparent(&self) -> Option<PeerProcess> {
+        #[cfg(unix)]
+        {
+            unix::grandparent(self)
+        }
+        #[cfg(not(unix))]
+        {
+            None
+        }
+    }
+}
+
 /// A process at the other end of a connection, by ID and by the name the system gives it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PeerProcess {

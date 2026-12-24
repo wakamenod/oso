@@ -329,6 +329,11 @@ impl NativeSessions {
     pub(in crate::app) fn pid(&self, key: SessionKey) -> Option<u32> {
         self.map.get(&key)?.stream.as_ref()?.pid()
     }
+
+    /// The driver of session `key`, if it is native.
+    pub(in crate::app::sessions::hosting) fn driver(&self, key: SessionKey) -> Option<Driver> {
+        self.map.get(&key).map(|native| native.driver)
+    }
 }
 
 impl App {

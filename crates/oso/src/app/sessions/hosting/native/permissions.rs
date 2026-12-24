@@ -202,6 +202,7 @@ impl App {
                     session,
                     parent_started,
                     started,
+                    above,
                 },
                 Some(reply),
             ) => {
@@ -209,6 +210,7 @@ impl App {
                     process: started,
                     parent: parent_started,
                 };
+                let (peer, starts) = self.bridge_seen(&session, (peer, starts), above);
                 self.permission_claim(connection, &peer, (&session, starts), reply);
             }
             (Event::Gone, _) => self.hosting.table.permission_bridge_gone(connection),

@@ -270,14 +270,14 @@ impl App {
                 session,
                 parent_started,
                 started,
+                above,
             } => {
-                if let Some(reply) = reply {
-                    let starts = Starts {
-                        process: started,
-                        parent: parent_started,
-                    };
-                    self.agent_claims(connection, &peer, (&session, starts), reply);
-                }
+                let Some(reply) = reply else { return };
+                let starts = Starts {
+                    process: started,
+                    parent: parent_started,
+                };
+                self.agent_claims(connection, (peer, starts), (&session, above), reply);
             }
             Event::Gone => self.agent_gone(connection),
             Event::Silent => self.agent_log_often("closed connections that sent nothing"),
