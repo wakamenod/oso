@@ -409,6 +409,10 @@ item notes when it must be settled.
   highlighted a bracket in a string, a character or a `//` comment there counts as code
   (`#define LP '('`), where step 1's lexing of the line had it right. A fix would lex the plain
   runs of a directive's value with C's table.
+- SQL's colours read a `FROM`'s list by its words alone ([ADR 0348](adr/0348-sql.md), step 3): a
+  table after a `,` stays plain once a join, a subquery or a function came before it
+  (`FROM a JOIN b ON a.x = b.x, c`), and in `x IS DISTINCT FROM b, c` both names have a table's
+  colour. A fix would keep whether a query's `FROM` is open through brackets and joins.
 - After ADR 0192 and ADR 0215's indentation rules for Ruby, C, C++ and Bash: range
   formatting; Ruby's `def … end` as one sexp; a configured table of file
   names to modes, for a C header.

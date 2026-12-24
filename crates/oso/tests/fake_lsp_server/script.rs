@@ -22,7 +22,7 @@
 //! With `"log_documents": true`, it keeps its own copy of each document the client opens,
 //! applying each change with positions in `"encoding"` (`"utf-8"`, or `"utf-16"` unless it says),
 //! and writes `doc <uri> v<version> len=<bytes> hash=<FNV-1a 64, hex>` after each open and
-//! change, `closed <uri>` after a close, and `file <type> <uri>` for each file changed on disk that
+//! change, `language <id> <uri>` after an open, `closed <uri>` after a close, and `file <type> <uri>` for each file changed on disk that
 //! it is told of. With `"log_positions": true`, a request with a
 //! `position` writes `asked <method> <line>:<character>`, one with a `range`, a code action's,
 //! `asked <method> <line>:<character>-<line>:<character> <count> diagnostics=<JSON>`, a format's
@@ -212,10 +212,14 @@ impl Script {
             }
             _ => return Vec::new(),
         }
+        let opened = match params["textDocument"]["languageId"].as_str() {
+            Some(language) => format!("language {language} {uri}\n"),
+            None => String::new(),
+        };
         let text = &self.documents[&uri];
         vec![Action::Err(
             format!(
-                "doc {uri} v{version} len={} hash={:016x}\n",
+                "doc {uri} v{version} len={} hash={:016x}\n{opened}",
                 text.len(),
                 fnv(text.as_bytes())
             )

@@ -248,6 +248,45 @@ fn a_document_is_kept_until_the_server_is_ready_and_opened_again_each_run() {
     );
 }
 
+/// ADR 0348, step 5: a document opened again under another language closes first and opens once,
+/// with room at once, with none, and with its run ended between the two.
+#[test]
+fn a_document_closed_and_opened_again_opens_once_in_its_new_language() {
+    let again = || Document {
+        language_id: "mysql".into(),
+        ..document(1, "ab")
+    };
+    let opens = |sent: &[(&'static str, Value)]| {
+        assert_eq!(names(sent), ["textDocument/didOpen"]);
+        assert_eq!(sent[0].1["textDocument"]["languageId"], "mysql");
+        assert_eq!(sent[0].1["textDocument"]["text"], "ab");
+    };
+    // The server has it: the close goes at once, whatever waits for room, and the open after.
+    let mut documents = Documents::default();
+    documents.open(document(1, "a"), true);
+    waiting(&mut documents);
+    assert_eq!(methods(&documents.close(1)), ["textDocument/didClose"]);
+    assert!(documents.open(again(), true).send.is_empty());
+    opens(&waiting(&mut documents));
+
+    // Its first open still waits for room: that one never goes, so nothing closes.
+    let mut documents = Documents::default();
+    documents.open(document(1, "a"), true);
+    assert!(documents.close(1).send.is_empty());
+    documents.open(again(), true);
+    opens(&waiting(&mut documents));
+
+    // The run ended as it closed: the next run hears of the new one alone.
+    let mut documents = Documents::default();
+    documents.open(document(1, "a"), true);
+    waiting(&mut documents);
+    documents.close(1);
+    documents.forget_sent();
+    documents.open(again(), false);
+    documents.open_all();
+    opens(&waiting(&mut documents));
+}
+
 #[test]
 fn a_whole_text_waits_and_goes_as_the_latest() {
     let mut documents = Documents::default();

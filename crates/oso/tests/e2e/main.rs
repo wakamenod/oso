@@ -108,6 +108,8 @@ mod space_pulls;
 mod space_tools;
 mod space_wake_tui;
 mod spaces;
+#[cfg(unix)]
+mod sql;
 mod start_times;
 mod starts;
 mod starts_wait;

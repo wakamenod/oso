@@ -462,7 +462,7 @@ fn rows_of(app: &mut App, name: &str, back: &str) -> String {
 
 /// A configuration whose entry `name` is the fake server with `rules`, logging its answers and
 /// documents.
-fn fake_as(scratch: &Scratch, name: &str, rules: &Value) -> PathBuf {
+pub(super) fn fake_as(scratch: &Scratch, name: &str, rules: &Value) -> PathBuf {
     let script = scratch.write(
         "conf/fake-lsp.json",
         json!({"rules": rules, "log_answers": true, "log_documents": true})
