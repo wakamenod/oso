@@ -277,6 +277,7 @@ fn add_natives(state: &mut Value, editor: &Editor, scratch: BufferId) {
             place: (1, 2),
             repository: Some((3, 4)),
         }),
+        driver: Some("driver".into()),
     };
     natives::add(state, &[resume]);
     natives::add_turned_off(state, &[SESSION.to_owned()]);
@@ -322,6 +323,7 @@ fn add_native_carried(state: &mut Value) {
             model: Some("model".to_owned()),
             effort: Some("high".to_owned()),
             remote: None,
+            driver: Some("driver".into()),
         },
         process: CarriedBridge {
             pid: 4400,

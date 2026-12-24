@@ -36,6 +36,7 @@ use crate::app::App;
 use crate::app::sessions::hosting::resume::How;
 use crate::carry::natives::NativeResume;
 use crate::channel::protocol::mode::PermissionMode;
+use crate::sessions::driver::Driver;
 use crate::sessions::hosted::Run;
 use crate::sessions::native::choice::Choice;
 use crate::sessions::native::mode::ModeState;
@@ -63,6 +64,21 @@ pub(in crate::app) struct Resuming {
 }
 
 impl Resuming {
+    /// What a state that names `resumes` resumes. One of a driver this oso does not know is left
+    /// alone, as its line in the record is (ADR 0341, step 4).
+    fn of(mut resumes: Vec<NativeResume>) -> Self {
+        let named = resumes.len();
+        resumes.retain(|resume| Driver::of(resume.driver.as_ref()).is_some());
+        let left = named - resumes.len();
+        if left > 0 {
+            log::info!("oso-restart: {left} native sessions of drivers not known here stay as is");
+        }
+        Self {
+            resumes,
+            ..Self::default()
+        }
+    }
+
     /// Whether session `id` is to resume or be taken over for a restart: no host of it is
     /// attached (ADR 0312, step 4b).
     pub(super) fn restarts(&self, id: &str) -> bool {
@@ -209,6 +225,7 @@ impl App {
             model,
             effort: effort.map(str::to_owned),
             remote: self.remote_carried(key),
+            driver: None,
         })
     }
 
@@ -272,10 +289,7 @@ impl App {
     /// The new instance took over a state that names `resumes`, from its parent: kept until
     /// the instance before has gone.
     pub(in crate::app) fn natives_carried(&mut self, resumes: Vec<NativeResume>) {
-        self.hosting.natives.resuming = Resuming {
-            resumes,
-            ..Resuming::default()
-        };
+        self.hosting.natives.resuming = Resuming::of(resumes);
     }
 
     /// Session `key` is resumed now by another's asking: not again as a restart's.

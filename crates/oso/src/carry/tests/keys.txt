@@ -26,7 +26,7 @@ kills[]: item pieces
 layout: across down run weight window
 # native_carried guards security properties (the mode, the remote state, open asks) with no
 # bump: only a reader that said `native_pipes` in its hello is sent it (ADR 0281, question 8).
-native_carried[]: asks background bridge control effort id init mode model next_request process remote rest sent todo turn
+native_carried[]: asks background bridge control driver effort id init mode model next_request process remote rest sent todo turn
 native_carried[].asks[]: item request_id
 native_carried[].bridge: pid started
 native_carried[].process: pid started
@@ -35,7 +35,9 @@ native_carried[].turn: compacting ran_ms running
 # draft is withheld on both sides, and only a reader that said `native_drafts` in its hello is
 # sent it, so that no older build drops a draft (ADR 0165, "Drafts across `oso-restart`").
 native_drafts[]: hidden id item name point
-native_resumes[]: effort id mode model remote
+# `driver` came with no bump (ADR 0341, step 4): Claude's sessions name none, and no build names
+# another before a release that leaves alone one it does not know.
+native_resumes[]: driver effort id mode model remote
 native_resumes[].remote: directory id place repository
 native_windows[]: composer id windows
 reviews[]: ask root scope slot windows

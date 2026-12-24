@@ -7,8 +7,9 @@
 //! - It speaks first, once its window is up: [`HELLO`], naming the state versions it reads, its
 //!   terminal library, and on Unix that it takes running native sessions over (`native_pipes`)
 //!   and attaches the hosts of those a host runs (`session_hosts`, ADR 0312, step 5), that it
-//!   says which it could attach (`host_looks`), and that it takes the drafts of native
-//!   sessions' composers (`native_drafts`, ADR 0165).
+//!   says which it could attach (`host_looks`), that it takes the drafts of native sessions'
+//!   composers (`native_drafts`, ADR 0165), and the drivers whose native sessions it knows
+//!   (`native_drivers`, ADR 0341, step 4).
 //! - Asked [`LOOK_HOSTS`], before any state comes, it looks at each host named and answers
 //!   within the looker's own time, whatever is still open (ADR 0312, "The hosts looked at before
 //!   a restart, as amended"): the UI thread is not asked, and nothing changes here or there.
@@ -75,8 +76,9 @@ const WAITS: Waits = Waits {
 const UI_TIME: Duration = Duration::from_secs(30);
 
 /// What this instance says first: its process id, the state versions it reads, its terminal
-/// library, whether it takes running native sessions over (ADR 0281), and whether it attaches
-/// the hosts of those a host runs, and says which it could, as `hosts` says (ADR 0312, step 5).
+/// library, whether it takes running native sessions over (ADR 0281), whether it attaches the
+/// hosts of those a host runs, and says which it could, as `hosts` says (ADR 0312, step 5), and
+/// the drivers it knows (ADR 0341, step 4).
 pub(in crate::carry) fn hello(hosts: bool) -> Value {
     json!({
         "pid": std::process::id(),
@@ -86,6 +88,7 @@ pub(in crate::carry) fn hello(hosts: bool) -> Value {
         "session_hosts": hosts.then_some(1),
         "native_drafts": super::native_drafts::native_drafts(),
         "host_looks": hosts.then_some(1),
+        "native_drivers": super::natives::NATIVE_DRIVERS,
     })
 }
 

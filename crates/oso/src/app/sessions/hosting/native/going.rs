@@ -494,6 +494,7 @@ mod tests {
                 model: None,
                 effort: None,
                 remote: None,
+                driver: None,
             },
             process: CarriedBridge {
                 pid: 4300,

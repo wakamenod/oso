@@ -1810,6 +1810,9 @@ Full details are in [`security.md`](security.md).
     restart, as amended"). With one it could not attach, it is stopped before the export; that
     session alone is waited for and ended, and the restart starts once more
     (`app/restart/hosts.rs`).
+  - The new instance's hello and `version` also list the drivers it knows (`native_drivers`,
+    [ADR 0341](adr/0341-agent-drivers-per-session.md)). A state that carries a session running on
+    another is refused, and the old one keeps everything; one to resume is left alone.
   - The same state and order carry the installed oso over `oso-restart`; see "Restarting the
     installed oso" above.
 - **Control socket:** agents can send keys, run commands, read state and take

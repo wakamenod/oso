@@ -17,6 +17,13 @@ fn wrote(line: &str) -> Wrote {
     CLAUDE.wrote(line.strip_suffix('\n').unwrap().as_bytes())
 }
 
+/// What a restart's hello says it knows is what [`Driver::of`] knows (ADR 0341, step 4).
+#[test]
+fn the_restart_says_each_driver_this_oso_knows() {
+    let names = Driver::ALL.map(Driver::name);
+    assert_eq!(names, crate::carry::natives::NATIVE_DRIVERS);
+}
+
 #[test]
 fn each_line_it_writes_it_knows_again() {
     assert_eq!(wrote(&CLAUDE.message("go")), Wrote::Message);
