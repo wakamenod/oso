@@ -40,6 +40,7 @@ pub oso_syntax::Language::Html
 pub oso_syntax::Language::JavaScript
 pub oso_syntax::Language::Json
 pub oso_syntax::Language::Lua
+pub oso_syntax::Language::Make
 pub oso_syntax::Language::Markdown
 pub oso_syntax::Language::MarkdownInline
 pub oso_syntax::Language::Org

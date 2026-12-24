@@ -66,6 +66,7 @@ fn has_definitions(language: Language) -> bool {
             | Language::Swift
             | Language::Python
             | Language::Dockerfile
+            | Language::Make
     )
 }
 

@@ -76,6 +76,7 @@ fn each_language_with_a_query_has_an_outline() {
             "FROM a AS b\nRUN c\n\nFROM d\n",
             "1-2 module b",
         ),
+        ("Makefile", "a: b\n\tc\n\n", "1-2 fn a"),
     ] {
         let outline = of(name, text).unwrap();
         assert!(outline.lines().any(|line| line == row), "{name}: {outline}");

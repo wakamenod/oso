@@ -2312,12 +2312,13 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
 - Tree-sitter's grammars are the exception: generated and hand-written C that runs in the oso
   process on untrusted files ([ADR 0012](adr/0012-tree-sitter.md)). They are few, pinned to exact
   versions, with each `build.rs` and scanner read before a bump, and never run on a buffer that
-  may hold secrets. Seven, tree-sitter-yaml, tree-sitter-ruby, tree-sitter-bash,
-  tree-sitter-lua, tree-sitter-dart, tree-sitter-swift and tree-sitter-python, are built from oso's copies in `patches/`: the first two
+  may hold secrets. Eight, tree-sitter-yaml, tree-sitter-ruby, tree-sitter-bash,
+  tree-sitter-lua, tree-sitter-dart, tree-sitter-swift, tree-sitter-python and tree-sitter-make, are built from oso's copies in `patches/`: the first two
   and Python's bound what their scanners serialize, Bash's checks a character class with a call that takes any
   code point, and Lua's, Dart's, Swift's and Python's no longer search to the text's or the line's
   end from every place, which made crafted text cost the square of its length; Swift's no longer reads past
-  the end of a string constant when the text ends in `#if` or `#endif`. In tree-sitter-containerfile,
+  the end of a string constant when the text ends in `#if` or `#endif`; Make's is upstream's later
+  grammar, which no release holds. In tree-sitter-containerfile,
   built as published, a crafted text can still cost the square of its length: the parse limits stop it,
   and the file stays plain
   ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md),

@@ -16,6 +16,9 @@ use std::ops::{Range, RangeInclusive};
 use oso_core::rope::Rope;
 use oso_core::syntax::{Highlight, OrgClass, OrgLooks};
 
+/// A run: its length, and its highlight.
+type Run = (usize, Option<Highlight>);
+
 /// One captured span with its class.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Capture {
@@ -29,11 +32,7 @@ pub(crate) struct Capture {
 }
 
 /// The runs of `piece`, as lengths with what each is, from `captures`, which may reach past it.
-pub(crate) fn paint(
-    text: &Rope,
-    piece: Range<usize>,
-    mut captures: Vec<Capture>,
-) -> Vec<(usize, Option<Highlight>)> {
+pub(crate) fn paint(text: &Rope, piece: Range<usize>, mut captures: Vec<Capture>) -> Vec<Run> {
     for capture in &mut captures {
         capture.range.start = capture.range.start.max(piece.start);
         capture.range.end = capture.range.end.min(piece.end);
@@ -150,6 +149,48 @@ struct Open {
     upright: bool,
 }
 
+/// The runs of `piece` as [`paint`] gives them, but with the host's captures alone, layer 0's, in
+/// `kept`, which is in order: a Makefile's `$(CC)` keeps its colours inside Bash's (ADR 0349).
+pub(crate) fn paint_around(
+    text: &Rope,
+    piece: Range<usize>,
+    captures: Vec<Capture>,
+    kept: &[Range<usize>],
+) -> Vec<Run> {
+    if kept.is_empty() {
+        return paint(text, piece, captures);
+    }
+    let host = captures.iter().filter(|c| c.layer == 0).cloned().collect();
+    let host = paint(text, piece.clone(), host);
+    let all = paint(text, piece.clone(), captures);
+    let mut runs = Vec::new();
+    let (mut at, mut kept) = (piece.start, kept.iter().peekable());
+    let (mut all, mut host) = (all.into_iter(), host.into_iter());
+    let (mut over, mut under) = (all.next(), host.next());
+    while let (Some((over_left, over_class)), Some((under_left, under_class))) =
+        (&mut over, &mut under)
+    {
+        while kept.next_if(|range| range.end <= at).is_some() {}
+        let (own, until) = match kept.peek() {
+            Some(range) if range.start <= at => (true, range.end - at),
+            Some(range) => (false, range.start - at),
+            None => (false, usize::MAX),
+        };
+        let len = until.min(*over_left).min(*under_left);
+        push(&mut runs, len, if own { *under_class } else { *over_class });
+        at += len;
+        *over_left -= len;
+        *under_left -= len;
+        if *over_left == 0 {
+            over = all.next();
+        }
+        if *under_left == 0 {
+            under = host.next();
+        }
+    }
+    runs
+}
+
 struct Sweep {
     /// The piece's line breaks, ascending, and the first not yet passed.
     breaks: Vec<usize>,
@@ -157,7 +198,7 @@ struct Sweep {
     at: usize,
     /// The captures open at `at`, the innermost last.
     open: Vec<Open>,
-    runs: Vec<(usize, Option<Highlight>)>,
+    runs: Vec<Run>,
 }
 
 impl Sweep {
@@ -232,7 +273,7 @@ impl Sweep {
 }
 
 /// Adds a run, joining the last one if it has the same highlight.
-fn push(runs: &mut Vec<(usize, Option<Highlight>)>, len: usize, class: Option<Highlight>) {
+fn push(runs: &mut Vec<Run>, len: usize, class: Option<Highlight>) {
     if len == 0 {
         return;
     }
