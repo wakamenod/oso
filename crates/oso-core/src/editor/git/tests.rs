@@ -8,7 +8,7 @@ use crate::editor::Editor;
 use crate::load::decode_all;
 use crate::project::ProjectId;
 use crate::secret::Verdict;
-use crate::syntax::{Highlight, Highlights};
+use crate::syntax::{Highlight, Highlights, OrgLooks};
 
 const TEXT: &str = "Head:     main\n\nUnstaged changes (1)\nM  src/a.rs  +1 -0\n";
 
@@ -418,6 +418,14 @@ fn a_paint_replaces_a_status_s_highlights_and_keeps_its_text_and_point() {
     assert_eq!(highlights.at(1), Some(Highlight::Keyword));
 }
 
+/// The looks of a changed word in bold.
+const BOLD: OrgLooks = OrgLooks {
+    strong: true,
+    emphasis: false,
+    underline: false,
+    strike: false,
+};
+
 /// A status with an open file's hunk: its header, a context line, a removed and an added line,
 /// each after the sign in syntax faces, and a refined word on the added line.
 fn hunk_status() -> (crate::load::LoadSnapshot, GitShown) {
@@ -439,6 +447,7 @@ fn hunk_status() -> (crate::load::LoadSnapshot, GitShown) {
             ("let", Some(Highlight::Keyword)),
             (" b = ", None),
             ("2", Some(Highlight::DiffRefineAdded)),
+            ("3", Some(Highlight::DiffRefineAddedIn(BOLD))),
             (";", None),
         ],
         &[("  ", None)],
@@ -488,8 +497,8 @@ fn a_status_s_hunk_takes_a_review_s_bands_by_its_lines_first_face() {
     assert_eq!(rows(&cells.headers), [band(1)]);
     assert_eq!(rows(&cells.removed), [band(3)]);
     assert_eq!(rows(&cells.added), [band(4)]);
-    // The refined word, on its own band over the added one.
+    // The refined word, whose looks change inside it, on one band of its own over the added one.
     let at = area.column + "+let b = ".len();
-    assert_eq!(rows(&cells.refine_added), [(area.row + 4, at, 1, 1)]);
+    assert_eq!(rows(&cells.refine_added), [(area.row + 4, at, 1, 2)]);
     assert!(cells.refine_removed.is_empty() && cells.changed.is_empty());
 }

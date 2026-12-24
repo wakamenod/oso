@@ -1,7 +1,7 @@
 # 0127. Source control and GitHub
 
 - Status: Accepted, amended by 0168, 0177, 0191, 0225, 0243 (step 5b-2 again on 2026-12-20), 0284 and
-  0334 (step 1d's bands behind a diff file's lines) and 0335 (step 3a, an unmerged file's conflicts in smerge-mode) and 0354 (step 1a's faces); "A message that a secret was yanked into, as
+  0334 (step 1d's bands behind a diff file's lines) and 0335 (step 3a, an unmerged file's conflicts in smerge-mode) and 0354 (step 1a's faces); a refined word's looks (step 1d, 2026-12-24); "A message that a secret was yanked into, as
   amended" (2026-11-28); step 1d, syntax colours in hunks, amends step 1c (2026-12-12); step 4c,
   the graph's filters (2026-12-12); extended by [ADR 0209](0209-annotating-a-file-with-git-blame.md), a
   file's annotation (`C-x v g`)
@@ -522,6 +522,8 @@ agent, after ADR 0122's step 12. The plan's questions were answered (a) each:
   where two or more have them (the author, 2026-12-20). The space git writes on a blank unchanged
   line of a hunk is not filled as trailing whitespace. Notes say what is
   not shown: past 10,000 files a section, 256 KiB of one file's hunks, 64 MiB of text.
+  - As amended by [ADR 0354](0354-strength-weight-and-size-of-osos-own-text.md) (the author, 2026-12-24): headings and the
+    branch checked out are bold, labels, status letters and a subject's last `(#123)` are quiet, and commit ids are faint.
 - **Keys:** the ADR's `TAB`, `s`, `u` and `g`, and magit's where it left them open: `n`/`p` to the
   next and previous heading of any depth, `M-n`/`M-p` to the next and previous of the same depth
   within the section, `^` to the parent heading, `S` to stage every unstaged change of tracked
@@ -847,6 +849,8 @@ colour":** a hunk's added and removed lines now take bands, and their text the s
   highlighted whole, its text in no syntax face keeps its line's diff face; once it is, such
   text takes the text's colour, as Q-A of ADR 0122's step 9 has it. Refined words keep their
   refined face over the runs. A line that is not UTF-8 takes none.
+  - Amended on 2026-12-24 (the author): a refined word keeps its text's bold, italic, underline and strike, as in a
+    review. Its colour and band stay the refined face's.
 - **The bands:** `review_cells` fills a status's rows in view as a review's: a row whose line
   starts in `DiffHunkHeader` takes the header band, `DiffAdded` the added band, `DiffRemoved`
   the removed band. Only a hunk's lines start so in a status; the faces are the host's, not the

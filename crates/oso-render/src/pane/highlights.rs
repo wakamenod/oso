@@ -89,8 +89,8 @@ impl Face {
             Highlight::DiffFileHeader => Self::DiffFileHeader,
             Highlight::DiffHunkHeader => Self::DiffHunkHeader,
             // Their background comes from the cells refinement marks; the text is as its line's.
-            Highlight::DiffRefineAdded => Self::DiffAdded,
-            Highlight::DiffRefineRemoved => Self::DiffRemoved,
+            Highlight::DiffRefineAdded | Highlight::DiffRefineAddedIn(_) => Self::DiffAdded,
+            Highlight::DiffRefineRemoved | Highlight::DiffRefineRemovedIn(_) => Self::DiffRemoved,
             Highlight::CommentPerson => Self::ReviewCommentPerson,
             Highlight::CommentAgent => Self::ReviewCommentAgent,
             Highlight::Outdated => Self::ReviewOutdated,

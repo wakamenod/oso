@@ -306,8 +306,16 @@ impl Editor {
             for (run, highlight) in highlights.runs(screen_row.start..screen_row.end) {
                 let run = run.start.max(screen_row.start)..run.end.min(screen_row.end);
                 match highlight {
-                    Some(Highlight::DiffRefineAdded) if !run.is_empty() => added.push(run),
-                    Some(Highlight::DiffRefineRemoved) if !run.is_empty() => removed.push(run),
+                    Some(Highlight::DiffRefineAdded | Highlight::DiffRefineAddedIn(_))
+                        if !run.is_empty() =>
+                    {
+                        push_joined(&mut added, run);
+                    }
+                    Some(Highlight::DiffRefineRemoved | Highlight::DiffRefineRemovedIn(_))
+                        if !run.is_empty() =>
+                    {
+                        push_joined(&mut removed, run);
+                    }
                     _ => {}
                 }
             }
@@ -415,5 +423,14 @@ impl Editor {
                 }
             }
         }
+    }
+}
+
+/// Adds `run` to `runs`, as more of the last where it goes on from it: a word whose looks change
+/// inside it is one word.
+fn push_joined(runs: &mut Vec<Range<usize>>, run: Range<usize>) {
+    match runs.last_mut() {
+        Some(last) if last.end == run.start => last.end = run.end,
+        _ => runs.push(run),
     }
 }

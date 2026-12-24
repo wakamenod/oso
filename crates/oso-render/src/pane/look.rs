@@ -27,7 +27,11 @@ impl Look {
             return Self::default();
         };
         let own = Self::of_face(Face::of_highlight(highlight));
-        let Highlight::OrgNested { around, .. } = highlight else {
+        // A changed word in a git status's hunk has the looks of its text (ADR 0354).
+        let (Highlight::OrgNested { around, .. }
+        | Highlight::DiffRefineAddedIn(around)
+        | Highlight::DiffRefineRemovedIn(around)) = highlight
+        else {
             return own;
         };
         let bold = around.strong || own.style == FontStyle::Bold;
@@ -71,3 +75,6 @@ impl Look {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

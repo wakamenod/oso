@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use oso_core::review::Side;
 use oso_core::rope::Rope;
-use oso_core::syntax::{Highlight, Highlights};
+use oso_core::syntax::{Highlight, Highlights, OrgClass, OrgLooks};
 
 use super::{LineRuns, Pieces, hunk_runs, number_at, numbered, pieces};
 use crate::review::view::{Projected, project};
@@ -140,6 +140,50 @@ fn refined_words_lie_over_the_side_s_runs() {
             (1..2, KEYWORD),
             (2..5, REFINED),
             (5..6, None)
+        ]
+    );
+}
+
+/// A changed word of a Markdown file is as bold or italic as its text is, as in a review (ADR
+/// 0354); one of code is as it was.
+#[test]
+fn a_refined_word_keeps_the_looks_of_the_file_s_markup() {
+    let bold = OrgLooks {
+        strong: true,
+        ..OrgLooks::default()
+    };
+    let both = OrgLooks {
+        emphasis: true,
+        ..bold
+    };
+    let nested = Highlight::OrgNested {
+        class: OrgClass::PlainEmphasis,
+        around: bold,
+    };
+    let runs = [
+        (1, KEYWORD),
+        (2, Some(Highlight::Strong)),
+        (1, Some(nested)),
+    ];
+    let within = |refined: fn(OrgLooks) -> Highlight| (Some(refined(bold)), Some(refined(both)));
+    let (strong, nested) = within(Highlight::DiffRefineAddedIn);
+    assert_eq!(
+        of(b"+abcd", &[0..4], Some((&runs, true))),
+        [
+            (0..1, ADDED),
+            (1..2, REFINED),
+            (2..4, strong),
+            (4..5, nested)
+        ]
+    );
+    let (strong, nested) = within(Highlight::DiffRefineRemovedIn);
+    assert_eq!(
+        of(b"-abcd", &[1..4], Some((&runs, true))),
+        [
+            (0..1, REMOVED),
+            (1..2, KEYWORD),
+            (2..4, strong),
+            (4..5, nested)
         ]
     );
 }
