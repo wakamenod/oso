@@ -225,7 +225,7 @@ runs: Read
 == 31 user
 row 11 changed
   | ▸ ≡ Read     1 line     a.rs
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 17-23 SessionFaint, 28-32 SessionQuiet
   fitted
 does: nothing
 runs: nothing
@@ -402,7 +402,7 @@ row 0 changed
   ^ 0-3 SessionPromptMark, 3-10 SessionPrompt
   |
   | ▸ Worked 9.0 s · 08:00 · 25 tools (Glob 10, Grep 10, WebSearch 2, WebFetch 2, …)
-  ^ 0-86 SessionQuiet
+  ^ 0-86 SessionFaint
   fitted
 row 1 changed: nothing
 row 2 changed: nothing
@@ -907,7 +907,7 @@ row 20 changed
   ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
   |
   | ▸ Worked 9.0 s · 08:00 · 26 tools (Task 2, Agent 2, Write 2, TaskList 1, …)
-  ^ 0-81 SessionQuiet
+  ^ 0-81 SessionFaint
   fitted
 row 21 changed: nothing
 row 22 changed: nothing
@@ -1058,7 +1058,7 @@ row 48 changed
   ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
   |
   | ▸ Worked 9.0 s · 08:00 · 5 tools (TaskUpdate 2, TaskCreate 1, TaskList 1, …)
-  ^ 0-82 SessionQuiet
+  ^ 0-82 SessionFaint
   fitted
 row 49 changed: nothing
 row 50 changed: nothing
@@ -1076,19 +1076,19 @@ unseen: true
   ^ 0-3 SessionPromptMark, 3-10 SessionPrompt
   |
   | ▸ Worked 9.0 s · 08:00 · 25 tools (Glob 10, Grep 10, WebSearch 2, WebFetch 2, …)
-  ^ 0-86 SessionQuiet
+  ^ 0-86 SessionFaint
   |
   | 〉Name them
   ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
   |
   | ▸ Worked 9.0 s · 08:00 · 26 tools (Task 2, Agent 2, Write 2, TaskList 1, …)
-  ^ 0-81 SessionQuiet
+  ^ 0-81 SessionFaint
   |
   | 〉List them
   ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
   |
   | ▸ Worked 9.0 s · 08:00 · 5 tools (TaskUpdate 2, TaskCreate 1, TaskList 1, …)
-  ^ 0-82 SessionQuiet
+  ^ 0-82 SessionFaint
   |
 == open
 row 0
@@ -1096,7 +1096,7 @@ row 0
   ^ 0-3 SessionPromptMark, 3-10 SessionPrompt
   |
   | ▾ Worked 9.0 s · 08:00 · 25 tools (Glob 10, Grep 10, WebSearch 2, WebFetch 2, …)
-  ^ 0-86 SessionQuiet
+  ^ 0-86 SessionFaint
   fitted
 row 1
   |
@@ -1175,7 +1175,7 @@ row 10
   fitted
 row 11
   | ▾ ≡ Read     1 line     a.rs
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 17-23 SessionFaint, 28-32 SessionQuiet
   |     ok
   ^ 0-6 SessionQuiet
   fitted
@@ -1237,7 +1237,7 @@ row 20
   ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
   |
   | ▾ Worked 9.0 s · 08:00 · 26 tools (Task 2, Agent 2, Write 2, TaskList 1, …)
-  ^ 0-81 SessionQuiet
+  ^ 0-81 SessionFaint
   fitted
 row 21
   |
@@ -1425,7 +1425,7 @@ row 48
   ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
   |
   | ▾ Worked 9.0 s · 08:00 · 5 tools (TaskUpdate 2, TaskCreate 1, TaskList 1, …)
-  ^ 0-82 SessionQuiet
+  ^ 0-82 SessionFaint
   fitted
 row 49
   |
@@ -1468,7 +1468,7 @@ row 0
   ^ 0-3 SessionPromptMark, 3-10 SessionPrompt
   |
   | ▾ Worked 9.0 s · 08:00 · 25 tools
-  ^ 0-37 SessionQuiet
+  ^ 0-37 SessionFaint
   fitted
 row 1
   |
@@ -1547,7 +1547,7 @@ row 10
   fitted
 row 11
   | ▾ ≡ Read  1 line  a.rs
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 22-26 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 14-20 SessionFaint, 22-26 SessionQuiet
   |     ok
   ^ 0-6 SessionQuiet
   fitted
@@ -1609,7 +1609,7 @@ row 20
   ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
   |
   | ▾ Worked 9.0 s · 08:00 · 26 tools
-  ^ 0-37 SessionQuiet
+  ^ 0-37 SessionFaint
   fitted
 row 21
   |
@@ -1737,7 +1737,7 @@ row 48
   ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
   |
   | ▾ Worked 9.0 s · 08:00 · 5 tools
-  ^ 0-36 SessionQuiet
+  ^ 0-36 SessionFaint
   fitted
 row 51
   | ▾ ☑ TaskUpdate  in_progress

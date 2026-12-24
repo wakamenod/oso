@@ -71,7 +71,7 @@ runs: Read
 == 10 user
 row 2 changed
   | ▸ ≡ Read     1 line     /etc/hosts
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-38 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 17-23 SessionFaint, 28-38 SessionQuiet
   fitted
 does: nothing
 runs: nothing
@@ -85,7 +85,7 @@ runs: Read
 == 12 user
 row 3 changed
   | ▸ ≡ Read     1 line     .env
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 17-23 SessionFaint, 28-32 SessionQuiet
   fitted
 does: nothing
 runs: nothing
@@ -127,7 +127,7 @@ runs: Edit
 == 18 user
 row 6 changed
   | ▾ ✎ Edit     +1 −1      a.rs
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 30-34 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 17-24 SessionFaint, 30-34 SessionQuiet
   |        3   same
   ^ 0-9 SessionQuiet
   |        4 - red
@@ -147,7 +147,7 @@ runs: MultiEdit
 == 20 user
 row 7 changed
   | ▾ ✎ MultiEdit  +1 −1    a.rs
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-17 SessionTool, 30-34 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-17 SessionTool, 19-26 SessionFaint, 30-34 SessionQuiet
   |        3   same
   ^ 0-9 SessionQuiet
   |        4 - one
@@ -360,7 +360,7 @@ runs: Read
 keeps p1-0.png, 67 bytes
 row 21 changed
   | ▾ ≡ Read     1 line     shot.png
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-36 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 17-23 SessionFaint, 28-36 SessionQuiet
   |     a shot
   ^ 0-10 SessionQuiet
   |     image · shot.png · 67 B
@@ -514,7 +514,7 @@ row 0 changed
   ^ 0-3 SessionPromptMark, 3-18 SessionPrompt
   |
   | ▸ Worked 9.0 s · 08:00 · 29 tools (Read 5, Bash 5, TaskCreate 2, Grep 1, …)
-  ^ 0-81 SessionQuiet
+  ^ 0-81 SessionFaint
   |   image · shot.png · 67 B
   ^ 0-2 SessionQuiet, 11-19 SessionQuiet
   picture Turn(0) at 101..128
@@ -564,7 +564,7 @@ row 29 changed: the same
   ^ 0-3 SessionPromptMark, 3-18 SessionPrompt
   |
   | ▸ Worked 9.0 s · 08:00 · 29 tools (Read 5, Bash 5, TaskCreate 2, Grep 1, …)
-  ^ 0-81 SessionQuiet
+  ^ 0-81 SessionFaint
   |   image · shot.png · 67 B
   ^ 0-2 SessionQuiet, 11-19 SessionQuiet
   |
@@ -574,7 +574,7 @@ row 0
   ^ 0-3 SessionPromptMark, 3-18 SessionPrompt
   |
   | ▾ Worked 9.0 s · 08:00 · 29 tools (Read 5, Bash 5, TaskCreate 2, Grep 1, …)
-  ^ 0-81 SessionQuiet
+  ^ 0-81 SessionFaint
   fitted
 row 1
   |
@@ -583,19 +583,19 @@ row 1
   | │ ✗ ≡ Read     error      a.rs
   ^ 0-4 SessionQuiet, 4-8 SessionFailed, 8-12 SessionIconRead, 12-16 SessionTool, 21-26 SessionFailed, 32-36 SessionQuiet
   | │ ▸ ≡ Read     2 lines    b.rs
-  ^ 0-8 SessionQuiet, 8-12 SessionIconRead, 12-16 SessionTool, 32-36 SessionQuiet
+  ^ 0-8 SessionQuiet, 8-12 SessionIconRead, 12-16 SessionTool, 21-28 SessionFaint, 32-36 SessionQuiet
   call 0 at 53..90
   call 1 at 90..127
   fitted
 row 2
   | ▾ ≡ Read     1 line     /etc/hosts
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-38 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 17-23 SessionFaint, 28-38 SessionQuiet
   |     ok
   ^ 0-6 SessionQuiet
   fitted
 row 3
   | ▾ ≡ Read     1 line     .env
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 17-23 SessionFaint, 28-32 SessionQuiet
   |     A=1
   ^ 0-7 SessionQuiet
   fitted
@@ -615,7 +615,7 @@ row 5
   fitted
 row 6
   | ▾ ✎ Edit     +1 −1      a.rs
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 30-34 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 17-24 SessionFaint, 30-34 SessionQuiet
   |        3   same
   ^ 0-9 SessionQuiet
   |        4 - red
@@ -625,7 +625,7 @@ row 6
   fitted
 row 7
   | ▾ ✎ MultiEdit  +1 −1    a.rs
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-17 SessionTool, 30-34 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-17 SessionTool, 19-26 SessionFaint, 30-34 SessionQuiet
   |        3   same
   ^ 0-9 SessionQuiet
   |        4 - one
@@ -742,7 +742,7 @@ row 20
   fitted
 row 21
   | ▾ ≡ Read     1 line     shot.png
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-36 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 17-23 SessionFaint, 28-36 SessionQuiet
   |     a shot
   ^ 0-10 SessionQuiet
   |     image · shot.png · 67 B
@@ -795,7 +795,7 @@ row 27
   fitted
 row 28
   | · $ Bash     unfinished
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint
   fitted
 row 29
   | ▾ $ Bash                sleep 9
@@ -809,7 +809,7 @@ row 0
   ^ 0-3 SessionPromptMark, 3-18 SessionPrompt
   |
   | ▾ Worked 9.0 s · 08:00 · 29 tools
-  ^ 0-37 SessionQuiet
+  ^ 0-37 SessionFaint
   fitted
 row 1
   |
@@ -818,19 +818,19 @@ row 1
   | │ ✗ ≡ Read  error  a.rs
   ^ 0-4 SessionQuiet, 4-8 SessionFailed, 8-12 SessionIconRead, 12-16 SessionTool, 18-23 SessionFailed, 25-29 SessionQuiet
   | │ ▸ ≡ Read  2 lines  b.rs
-  ^ 0-8 SessionQuiet, 8-12 SessionIconRead, 12-16 SessionTool, 27-31 SessionQuiet
+  ^ 0-8 SessionQuiet, 8-12 SessionIconRead, 12-16 SessionTool, 18-25 SessionFaint, 27-31 SessionQuiet
   call 0 at 42..72
   call 1 at 72..104
   fitted
 row 2
   | ▾ ≡ Read  1 line  /etc/hosts
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 22-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 14-20 SessionFaint, 22-32 SessionQuiet
   |     ok
   ^ 0-6 SessionQuiet
   fitted
 row 3
   | ▾ ≡ Read  1 line  .env
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 22-26 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 14-20 SessionFaint, 22-26 SessionQuiet
   |     A=1
   ^ 0-7 SessionQuiet
   fitted
@@ -850,7 +850,7 @@ row 5
   fitted
 row 6
   | ▾ ✎ Edit  +1 −1  a.rs
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 23-27 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 14-21 SessionFaint, 23-27 SessionQuiet
   |        3   same
   ^ 0-9 SessionQuiet
   |        4 - red
@@ -860,7 +860,7 @@ row 6
   fitted
 row 7
   | ▾ ✎ MultiEdit  +1 −1  a.rs
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-17 SessionTool, 28-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-17 SessionTool, 19-26 SessionFaint, 28-32 SessionQuiet
   |        3   same
   ^ 0-9 SessionQuiet
   |        4 - one
@@ -977,7 +977,7 @@ row 20
   fitted
 row 21
   | ▾ ≡ Read  1 line  shot.png
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 22-30 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 14-20 SessionFaint, 22-30 SessionQuiet
   |     a shot
   ^ 0-10 SessionQuiet
   |     image · shot.png · 67 B
@@ -1030,7 +1030,7 @@ row 27
   fitted
 row 28
   | · $ Bash  unfinished
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionFaint
   fitted
 row 29
   | ▾ $ Bash  sleep 9

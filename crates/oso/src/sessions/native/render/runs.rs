@@ -22,6 +22,7 @@ impl Face {
             // No parser gives these, so no reply's code has a tool row's colours.
             Self::Icon(icon) => icon.highlight(),
             Self::Tool => Highlight::SessionTool,
+            Self::Faint => Highlight::SessionFaint,
             Self::Running => Highlight::SessionRunning,
             Self::Target => Highlight::String,
             Self::Added => Highlight::DiffAdded,

@@ -9,6 +9,8 @@
 //! - Where text of the transcript has the row, scrolled up, the row says nothing: the header says
 //!   how long a turn runs ([`has_row`]).
 //! - Nor while a request's line has it, whose keys are what the session waits for (ADR 0353).
+//! - Its words are quiet and not faint: on the current line, in the shadow of the composer's float, faint
+//!   text is under 4.5:1 in `light` (a theme's test).
 
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;

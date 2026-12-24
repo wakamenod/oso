@@ -113,7 +113,7 @@ row 5 changed
   ^ 0-17 SessionQuiet
   |
   | ▸ Worked 1.9 s · 08:00
-  ^ 0-25 SessionQuiet
+  ^ 0-25 SessionFaint
 row 6 changed: nothing
 row 8 added
   |
@@ -148,7 +148,7 @@ ended: "done" Quiet, " 1.0 s" Quiet
   ^ 0-17 SessionQuiet
   |
   | ▸ Worked 1.9 s · 08:00
-  ^ 0-25 SessionQuiet
+  ^ 0-25 SessionFaint
   |
   |   The Monitor emitted two and exited. The background Bash job (sleep 8 && echo one) hasn't reported back yet, so I'm not treating it as finished.
   ^ 0-2 SessionQuiet, 22-25 SessionCode, 63-82 SessionCode
@@ -184,7 +184,7 @@ row 5
   ^ 0-17 SessionQuiet
   |
   | ▾ Worked 1.9 s · 08:00
-  ^ 0-25 SessionQuiet
+  ^ 0-25 SessionFaint
 row 6
   | ·   Thinking  894 ms
   ^ 0-2 SessionQuiet, 5-13 SessionQuiet, 15-21 SessionQuiet

@@ -15,7 +15,7 @@ row 2 added
   ^ 0-3 SessionPromptMark, 3-169 SessionPrompt
   |
   | ▸ Worked · 3 tools (Write 1, Edit 1, Read 1)
-  ^ 0-47 SessionQuiet
+  ^ 0-47 SessionFaint
   fitted
 row 3 added: nothing
 row 4 added: nothing
@@ -31,7 +31,7 @@ row 8 added
   ^ 0-3 SessionPromptMark, 3-111 SessionPrompt
   |
   | ▸ Worked · 1 tool (Agent 1)
-  ^ 0-30 SessionQuiet
+  ^ 0-30 SessionFaint
   fitted
 row 9 added: nothing
 row 10 added: nothing
@@ -58,7 +58,7 @@ row 13 added
   ^ 0-3 SessionPromptMark, 3-169 SessionPrompt
   |
   | ▸ Worked · 3 tools (Write 1, Edit 1, Read 1)
-  ^ 0-47 SessionQuiet
+  ^ 0-47 SessionFaint
   |
   |   Created note.txt, changed one to two with Edit, and read it back: the file contains two.
   ^ 0-2 SessionQuiet, 10-18 SessionLink, 28-31 SessionCode, 35-38 SessionCode, 86-89 SessionCode
@@ -67,7 +67,7 @@ row 13 added
   ^ 0-3 SessionPromptMark, 3-111 SessionPrompt
   |
   | ▸ Worked · 1 tool (Agent 1)
-  ^ 0-30 SessionQuiet
+  ^ 0-30 SessionFaint
   |
   |   Kiwi.
   ^ 0-2 SessionQuiet
@@ -84,7 +84,7 @@ row 2
   ^ 0-3 SessionPromptMark, 3-169 SessionPrompt
   |
   | ▾ Worked · 3 tools (Write 1, Edit 1, Read 1)
-  ^ 0-47 SessionQuiet
+  ^ 0-47 SessionFaint
   fitted
 row 3
   |
@@ -100,7 +100,7 @@ row 4
   fitted
 row 5
   | ▾ ✎ Edit     +1 −1      /w/proj/note.txt
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 30-46 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 17-24 SessionFaint, 30-46 SessionQuiet
   |        1 - one
   ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-14 DiffRemoved
   |        1 + two
@@ -108,7 +108,7 @@ row 5
   fitted
 row 6
   | ▾ ≡ Read     2 lines    /w/proj/note.txt
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-44 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 17-24 SessionFaint, 28-44 SessionQuiet
   |     1	two
   ^ 0-9 SessionQuiet
   |     2	
@@ -120,7 +120,7 @@ row 8
   ^ 0-3 SessionPromptMark, 3-111 SessionPrompt
   |
   | ▾ Worked · 1 tool (Agent 1)
-  ^ 0-30 SessionQuiet
+  ^ 0-30 SessionFaint
   fitted
 row 9
   |
@@ -151,7 +151,7 @@ row 2
   ^ 0-3 SessionPromptMark, 3-169 SessionPrompt
   |
   | ▾ Worked · 3 tools (Write 1, …)
-  ^ 0-36 SessionQuiet
+  ^ 0-36 SessionFaint
   fitted
 row 4
   |
@@ -162,7 +162,7 @@ row 4
   fitted
 row 5
   | ▾ ✎ Edit  +1 −1  /w/proj/note.txt
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 23-39 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 14-21 SessionFaint, 23-39 SessionQuiet
   |        1 - one
   ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-14 DiffRemoved
   |        1 + two
@@ -170,7 +170,7 @@ row 5
   fitted
 row 6
   | ▾ ≡ Read  2 lines  /w/proj/note.txt
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 23-39 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 14-21 SessionFaint, 23-39 SessionQuiet
   |     1	two
   ^ 0-9 SessionQuiet
   |     2	

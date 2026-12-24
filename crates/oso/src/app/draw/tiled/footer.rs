@@ -5,7 +5,7 @@
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
-//! - The mode's words are in a face of the mode's kind, dim for a quiet one; all else is dim. The
+//! - The mode's words are in a face of the mode's kind, faint for a quiet one; all else is faint (ADR 0354). The
 //!   model is in a pane of its own, after `btw ✓` while a side question's answer waits to be seen
 //!   (ADR 0239).
 
@@ -45,7 +45,7 @@ pub(in crate::app::draw) struct Room {
 /// The face of a mode of kind `tone`, on the text's background.
 pub(super) fn face(tone: Tone) -> Face {
     match tone {
-        Tone::Quiet => Face::Prompt,
+        Tone::Quiet => Face::SessionFaint,
         Tone::Edits => Face::SessionCode,
         Tone::Plan => Face::DiagnosticInfo,
         Tone::Auto => Face::Warning,
@@ -92,15 +92,15 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
     };
     let taken = INDENT.len() + MARGIN + cells_of(side) + gap;
     let parts = footer.parts(region.columns.saturating_sub(taken), key);
-    let dim = |text| Span {
+    let faint = |text| Span {
         text,
-        face: Face::Prompt,
+        face: Face::SessionFaint,
     };
     let mode = Span {
         text: parts.mode,
         face: face(parts.tone),
     };
-    let left = [dim(INDENT), mode, dim(parts.strayed), dim(parts.then)];
+    let left = [faint(INDENT), mode, faint(parts.strayed), faint(parts.then)];
     let gap = if side.is_empty() || parts.model.is_empty() {
         ""
     } else {
@@ -118,7 +118,7 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
         id,
         region,
         left,
-        ([side, dim(gap), dim(parts.model)], right),
+        ([side, faint(gap), faint(parts.model)], right),
     ))
 }
 

@@ -4,7 +4,7 @@
 //!
 //! Must not depend on: the theme, the UI or files; a plain function over what the turn counted.
 //!
-//! - The line is oso's alone, all dim: its mark in the first column, then oso's words, the
+//! - The line is oso's alone, all faint (ADR 0354): its mark in the first column, then oso's words, the
 //!   tools' names with their control characters as spaces, each cut as a row's target is.
 //! - The tools named are as many as fit in the window's width, the most called first, then
 //!   `…`; so the row is drawn again when the width changes.
@@ -38,7 +38,7 @@ pub(super) fn worked_line(out: &mut Rendered, worked: &Worked, after_blank: bool
         line.push_str(&named(&worked.tools, width.saturating_sub(cells_of(&line))));
         out.fitted = true;
     }
-    out.put(&line, Some(Face::Dim));
+    out.put(&line, Some(Face::Faint));
     out.put("\n", None);
 }
 

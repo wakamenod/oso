@@ -87,6 +87,8 @@ pub enum Face {
     Icon(Icon),
     /// A tool's name.
     Tool,
+    /// What is looked up and not read (ADR 0354): what came of a call, and a finished turn's line.
+    Faint,
     /// The mark of a call or of thinking under way.
     Running,
     /// What a tool works on: a path, a command.

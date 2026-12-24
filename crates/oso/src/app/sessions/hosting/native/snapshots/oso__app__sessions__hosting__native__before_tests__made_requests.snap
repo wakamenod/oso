@@ -100,7 +100,7 @@ row 3 changed
 == 10 user
 row 3 changed
   | ▾ ✎ Edit     +1 −1      a.rs
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 30-34 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 17-24 SessionFaint, 30-34 SessionQuiet
   |        3   same
   ^ 0-9 SessionQuiet
   |        4 - red
@@ -415,51 +415,51 @@ state: Idle { visible: true }
 draws again: status
 row 2 changed
   | · $ Bash     unfinished  git push --force
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-42 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-42 SessionQuiet
   fitted
 row 4 changed
   | · ✎ Write    unfinished  /etc/colours
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 28-40 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 16-26 SessionFaint, 28-40 SessionQuiet
   fitted
 row 5 changed
   | · ≡ Read     unfinished  .env
-  ^ 0-3 SessionQuiet, 3-7 SessionIconRead, 7-11 SessionTool, 28-32 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconRead, 7-11 SessionTool, 16-26 SessionFaint, 28-32 SessionQuiet
   fitted
 row 6 changed
   | · ✎ MultiEdit  unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-16 SessionTool, 30-34 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-16 SessionTool, 18-28 SessionFaint, 30-34 SessionQuiet
   fitted
 row 7 changed
   | · ~ WebFetch  unfinished  https://example.com/colours
-  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-13 SessionTool, 27-54 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-13 SessionTool, 15-25 SessionFaint, 27-54 SessionQuiet
   fitted
 row 8 changed
   | ▸ * paint:mix  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 29-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-27 SessionFaint, 29-32 SessionQuiet
   fitted
 row 9 changed
   | · $ Bash     unfinished  ls -a
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-31 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-31 SessionQuiet
   fitted
 row 10 changed
   | · $ Bash     unfinished  open .
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-32 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-32 SessionQuiet
   fitted
 row 11 changed
   | · $ Bash     unfinished  make
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-30 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-30 SessionQuiet
   fitted
 row 13 changed
   | · ? AskUserQuestion  unfinished
-  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionFaint
   fitted
 row 14 changed
   | ▸ * ExitPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionFaint
   fitted
 row 15 changed
   | ▸ * ExitPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionFaint
   fitted
 row 16 added
   |   1 denied
@@ -479,9 +479,9 @@ unseen: true
   | ▸ $ Bash                make test
   ^ 0-4 SessionQuiet, 4-6 SessionIconShell, 6-10 SessionTool, 26-35 SessionQuiet
   | · $ Bash     unfinished  git push --force
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-42 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-42 SessionQuiet
   | ▾ ✎ Edit     +1 −1      a.rs
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 30-34 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 17-24 SessionFaint, 30-34 SessionQuiet
   |        3   same
   ^ 0-9 SessionQuiet
   |        4 - red
@@ -489,27 +489,27 @@ unseen: true
   |        4 + blue
   ^ 0-4 DiffAdded, 4-9 SessionQuiet, 9-15 DiffAdded
   | · ✎ Write    unfinished  /etc/colours
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 28-40 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 16-26 SessionFaint, 28-40 SessionQuiet
   | · ≡ Read     unfinished  .env
-  ^ 0-3 SessionQuiet, 3-7 SessionIconRead, 7-11 SessionTool, 28-32 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconRead, 7-11 SessionTool, 16-26 SessionFaint, 28-32 SessionQuiet
   | · ✎ MultiEdit  unfinished  a.rs
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-16 SessionTool, 30-34 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-16 SessionTool, 18-28 SessionFaint, 30-34 SessionQuiet
   | · ~ WebFetch  unfinished  https://example.com/colours
-  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-13 SessionTool, 27-54 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconWeb, 5-13 SessionTool, 15-25 SessionFaint, 27-54 SessionQuiet
   | ▸ * paint:mix  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 29-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-27 SessionFaint, 29-32 SessionQuiet
   | · $ Bash     unfinished  ls -a
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-31 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-31 SessionQuiet
   | · $ Bash     unfinished  open .
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-32 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-32 SessionQuiet
   | · $ Bash     unfinished  make
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-30 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-30 SessionQuiet
   | ▸ ? AskUserQuestion     Which colour?
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet
   | · ? AskUserQuestion  unfinished
-  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool
+  ^ 0-3 SessionQuiet, 3-5 SessionIconOther, 5-20 SessionTool, 22-32 SessionFaint
   | ▸ * ExitPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionFaint
   | ▸ * ExitPlanMode  unfinished
   ^ "
   |   1 denied
@@ -525,7 +525,7 @@ row 1
   fitted
 row 8
   | ▾ * paint:mix  unfinished  red
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 29-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-15 SessionTool, 17-27 SessionFaint, 29-32 SessionQuiet
   |     {"first":"red","second":"blue"}
   ^ 0-35 SessionQuiet
   fitted
@@ -537,13 +537,13 @@ row 12
   fitted
 row 14
   | ▾ * ExitPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionFaint
   |     {}
   ^ 0-6 SessionQuiet
   fitted
 row 15
   | ▾ * ExitPlanMode  unfinished
-  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool
+  ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-18 SessionTool, 20-30 SessionFaint
   |     {}
   ^ 0-6 SessionQuiet
   fitted
@@ -557,11 +557,11 @@ row 1
   fitted
 row 2
   | · $ Bash  unfinished  git push --force
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 23-39 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionFaint, 23-39 SessionQuiet
   fitted
 row 3
   | ▾ ✎ Edit  +1 −1  a.rs
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 23-27 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 14-21 SessionFaint, 23-27 SessionQuiet
   |        3   same
   ^ 0-9 SessionQuiet
   |        4 - red
@@ -571,23 +571,23 @@ row 3
   fitted
 row 4
   | · ✎ Write  unfinished  /etc/colours
-  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 26-38 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconWrite, 7-12 SessionTool, 14-24 SessionFaint, 26-38 SessionQuiet
   fitted
 row 5
   | · ≡ Read  unfinished  .env
-  ^ 0-3 SessionQuiet, 3-7 SessionIconRead, 7-11 SessionTool, 25-29 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-7 SessionIconRead, 7-11 SessionTool, 13-23 SessionFaint, 25-29 SessionQuiet
   fitted
 row 9
   | · $ Bash  unfinished  ls -a
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 23-28 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionFaint, 23-28 SessionQuiet
   fitted
 row 10
   | · $ Bash  unfinished  open .
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 23-29 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionFaint, 23-29 SessionQuiet
   fitted
 row 11
   | · $ Bash  unfinished  make
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 23-27 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionFaint, 23-27 SessionQuiet
   fitted
 row 12
   | ▾ ? AskUserQuestion  Which colour?

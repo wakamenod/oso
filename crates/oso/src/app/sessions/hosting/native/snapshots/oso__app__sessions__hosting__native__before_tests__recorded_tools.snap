@@ -151,7 +151,7 @@ status: "haiku-5-5 · acceptEdits · 7d 25%", beside "7d 25%", None
 row 2 changed
   |
   | ▸ ≡ Read     3 lines    notes.txt
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-37 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 17-24 SessionFaint, 28-37 SessionQuiet
   fitted
 does: nothing
 runs: nothing
@@ -291,7 +291,7 @@ row 4 changed: the same
 == 64 user
 row 3 changed
   | ▾ ✎ Edit     +1 −1      notes.txt
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 30-39 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 17-24 SessionFaint, 30-39 SessionQuiet
   |        1 - apple banana
   ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-23 DiffRemoved
   |        1 + pear banana
@@ -501,7 +501,7 @@ row 0 changed
   ^ 0-3 SessionPromptMark, 3-267 SessionPrompt
   |
   | ▸ Worked 4.0 s · 08:00 · 4 tools (Bash 2, Read 1, Edit 1)
-  ^ 0-61 SessionQuiet
+  ^ 0-61 SessionFaint
   fitted
 row 1 changed: nothing
 row 2 changed: nothing
@@ -722,7 +722,7 @@ row 11 added
 == 156 user
 row 11 changed
   | │ ▸ ≡ Read     3 lines    notes.txt
-  ^ 0-8 SessionQuiet, 8-12 SessionIconRead, 12-16 SessionTool, 32-41 SessionQuiet
+  ^ 0-8 SessionQuiet, 8-12 SessionIconRead, 12-16 SessionTool, 21-28 SessionFaint, 32-41 SessionQuiet
   fitted
 == 157 system task_updated
 == 158 system task_notification
@@ -784,7 +784,7 @@ row 9 changed
   ^ 0-3 SessionPromptMark, 3-178 SessionPrompt
   |
   | ▸ Worked 4.7 s · 08:00 · 1 tool (Agent 1)
-  ^ 0-45 SessionQuiet
+  ^ 0-45 SessionFaint
   fitted
 row 10 changed: nothing
 row 11 changed: nothing
@@ -923,7 +923,7 @@ row 16 changed
   ^ 0-3 SessionPromptMark, 3-73 SessionPrompt
   |
   | ▸ Worked 1.2 s · 08:00
-  ^ 0-25 SessionQuiet
+  ^ 0-25 SessionFaint
 row 17 changed: nothing
 row 19 added
   |
@@ -936,7 +936,7 @@ unseen: true
   ^ 0-3 SessionPromptMark, 3-267 SessionPrompt
   |
   | ▸ Worked 4.0 s · 08:00 · 4 tools (Bash 2, Read 1, Edit 1)
-  ^ 0-61 SessionQuiet
+  ^ 0-61 SessionFaint
   |
   |   All four steps ran in order. Read notes.txt, replaced apple with pear via Edit, and echo hello printed hello. The python3 -c 'print(1)' command was denied: it requires approval.
   ^ 0-2 SessionQuiet, 36-45 SessionLink, 56-61 SessionCode, 67-71 SessionCode, 86-96 SessionCode, 105-110 SessionCode, 116-137 SessionCode
@@ -947,7 +947,7 @@ unseen: true
   ^ 0-3 SessionPromptMark, 3-178 SessionPrompt
   |
   | ▸ Worked 4.7 s · 08:00 · 1 tool (Agent 1)
-  ^ 0-45 SessionQuiet
+  ^ 0-45 SessionFaint
   |
   |   The subagent reports that notes.txt has 3 lines.
   ^ 0-2 SessionQuiet, 28-37 SessionLink, 42-43 SessionStrong
@@ -959,7 +959,7 @@ unseen: true
   ^ 0-3 SessionPromptMark, 3-73 SessionPrompt
   |
   | ▸ Worked 1.2 s · 08:00
-  ^ 0-25 SessionQuiet
+  ^ 0-25 SessionFaint
   |
   |   The fruits in notes.txt are pear, banana, and cherry: the first line now reads "pear banana" and the second line is "cherry."
   ^ 0-2 SessionQuiet, 16-25 SessionLink
@@ -970,7 +970,7 @@ row 0
   ^ 0-3 SessionPromptMark, 3-267 SessionPrompt
   |
   | ▾ Worked 4.0 s · 08:00 · 4 tools (Bash 2, Read 1, Edit 1)
-  ^ 0-61 SessionQuiet
+  ^ 0-61 SessionFaint
   fitted
 row 1
   |
@@ -980,7 +980,7 @@ row 1
 row 2
   |
   | ▾ ≡ Read     3 lines    notes.txt
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-37 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 17-24 SessionFaint, 28-37 SessionQuiet
   |     1	apple banana
   ^ 0-18 SessionQuiet
   |     2	cherry
@@ -990,7 +990,7 @@ row 2
   fitted
 row 3
   | ▾ ✎ Edit     +1 −1      notes.txt
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 30-39 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 17-24 SessionFaint, 30-39 SessionQuiet
   |        1 - apple banana
   ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-23 DiffRemoved
   |        1 + pear banana
@@ -1020,7 +1020,7 @@ row 9
   ^ 0-3 SessionPromptMark, 3-178 SessionPrompt
   |
   | ▾ Worked 4.7 s · 08:00 · 1 tool (Agent 1)
-  ^ 0-45 SessionQuiet
+  ^ 0-45 SessionFaint
   fitted
 row 10
   |
@@ -1041,7 +1041,7 @@ row 10
   fitted
 row 11
   | │ ▾ ≡ Read     3 lines    notes.txt
-  ^ 0-8 SessionQuiet, 8-12 SessionIconRead, 12-16 SessionTool, 32-41 SessionQuiet
+  ^ 0-8 SessionQuiet, 8-12 SessionIconRead, 12-16 SessionTool, 21-28 SessionFaint, 32-41 SessionQuiet
   | │     1	pear banana
   ^ 0-21 SessionQuiet
   | │     2	cherry
@@ -1054,7 +1054,7 @@ row 16
   ^ 0-3 SessionPromptMark, 3-73 SessionPrompt
   |
   | ▾ Worked 1.2 s · 08:00
-  ^ 0-25 SessionQuiet
+  ^ 0-25 SessionFaint
 row 17
   |
   | ·   Thinking  476 ms
@@ -1066,12 +1066,12 @@ row 0
   ^ 0-3 SessionPromptMark, 3-267 SessionPrompt
   |
   | ▾ Worked 4.0 s · 08:00 · 4 tools
-  ^ 0-36 SessionQuiet
+  ^ 0-36 SessionFaint
   fitted
 row 2
   |
   | ▾ ≡ Read  3 lines  notes.txt
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 23-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 14-21 SessionFaint, 23-32 SessionQuiet
   |     1	apple banana
   ^ 0-18 SessionQuiet
   |     2	cherry
@@ -1081,7 +1081,7 @@ row 2
   fitted
 row 3
   | ▾ ✎ Edit  +1 −1  notes.txt
-  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 23-32 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconWrite, 8-12 SessionTool, 14-21 SessionFaint, 23-32 SessionQuiet
   |        1 - apple banana
   ^ 0-4 DiffRemoved, 4-9 SessionQuiet, 9-23 DiffRemoved
   |        1 + pear banana
@@ -1106,7 +1106,7 @@ row 9
   ^ 0-3 SessionPromptMark, 3-178 SessionPrompt
   |
   | ▾ Worked 4.7 s · 08:00 · 1 tool
-  ^ 0-35 SessionQuiet
+  ^ 0-35 SessionFaint
   fitted
 row 10
   |
@@ -1127,7 +1127,7 @@ row 10
   fitted
 row 11
   | │ ▾ ≡ Read  3 lines  notes.txt
-  ^ 0-8 SessionQuiet, 8-12 SessionIconRead, 12-16 SessionTool, 27-36 SessionQuiet
+  ^ 0-8 SessionQuiet, 8-12 SessionIconRead, 12-16 SessionTool, 18-25 SessionFaint, 27-36 SessionQuiet
   | │     1	pear banana
   ^ 0-21 SessionQuiet
   | │     2	cherry

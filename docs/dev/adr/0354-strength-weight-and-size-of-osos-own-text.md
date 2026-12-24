@@ -109,6 +109,16 @@ that starts from one that runs. As the header's state is quiet now, the two are 
 Turned down: `lsp…`, which takes a cell more; a fainter `lsp` alone; the spinner's arc before `lsp`; `lsp` fading in and
 out; and a light along the hairline, which needs 30 frames a second.
 
+## Step 3, as built
+
+2026-12-25. A conversation's colours are as "The places" says, but for one row and with one class more:
+
+- **What is said above the composer stays quiet,** `done` too. The row lies in the shadow of the composer's float, and on the
+  current line's band while point is there. In `light` the faint colour measures 4.44:1 there, under the floor of 4.5:1.
+  A test holds the row's contrast at that place in every theme.
+- **`Highlight::SessionFaint` and `Face::SessionFaint`** are for what came of a call, a finished turn's line and the footer.
+- **The footer's keys are not bold yet.**
+
 ## Pull requests
 
 Each leaves main usable and shows the author pictures of the running app.

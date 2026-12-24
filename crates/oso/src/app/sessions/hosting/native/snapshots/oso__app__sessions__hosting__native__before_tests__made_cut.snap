@@ -98,7 +98,7 @@ row 0 changed
   ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
   |
   | ▸ Worked 1.0 s · 08:00
-  ^ 0-25 SessionQuiet
+  ^ 0-25 SessionFaint
 row 1 changed: nothing
 row 4 grew from line 1, byte 0: the same
 row 5 added
@@ -115,7 +115,7 @@ unseen: true
   ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
   |
   | ▸ Worked 1.0 s · 08:00
-  ^ 0-25 SessionQuiet
+  ^ 0-25 SessionFaint
   |
   |   xéééééééééééééé⟨1048577 bytes⟩éééééééééééééééé
   ^ 0-2 SessionQuiet
@@ -136,7 +136,7 @@ row 0
   ^ 0-3 SessionPromptMark, 3-13 SessionPrompt
   |
   | ▾ Worked 1.0 s · 08:00
-  ^ 0-25 SessionQuiet
+  ^ 0-25 SessionFaint
 row 1
   |
   | ▾   Thinking

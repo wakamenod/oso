@@ -9827,6 +9827,7 @@ pub oso_core::syntax::Highlight::SessionCode
 pub oso_core::syntax::Highlight::SessionDone
 pub oso_core::syntax::Highlight::SessionEmphasis
 pub oso_core::syntax::Highlight::SessionFailed
+pub oso_core::syntax::Highlight::SessionFaint
 pub oso_core::syntax::Highlight::SessionFront
 pub oso_core::syntax::Highlight::SessionHeading
 pub oso_core::syntax::Highlight::SessionIconAgent

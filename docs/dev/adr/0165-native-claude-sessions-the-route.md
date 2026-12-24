@@ -2802,6 +2802,8 @@ own, in its three themes; none is ECC's.
   The badges stay plain characters, as before. A mark of a call or of thinking under way, `…`, is in
   `SessionRunning`, a green; of a call that waits for the person it stays quiet, and its words
   amber.
+  - As amended by [ADR 0354](0354-strength-weight-and-size-of-osos-own-text.md): the name and count are in the text's
+    colour. What came of a call is faint, in `SessionFaint`, as a finished turn's line and the composer's footer are.
 - **A reply:** inline code, and a fence's in a language oso does not read, are in `SessionCode`,
   violet (a pale cyan in `dusk`, where no violet reads at 7:1), with no background; what stands for
   a bullet, a list's number, a quote or a rule is in `SessionBullet`.
@@ -2813,6 +2815,8 @@ own, in its three themes; none is ECC's.
   0.05 apart in OKLab from every syntax colour, code and bullets, and a tool's name 0.09 from inline
   code, which a light theme's looked like. So the dark theme's pink is lighter than the mock-up's,
   which is its functions' own.
+  - As amended by ADR 0354: no colour holds a tool's name apart from a reply's. Its class, its badge on a chip and the
+    first two columns do.
 - **Contrast:** a prompt's words and inline code at 7:1, code on the current line too; the others at
   4.5:1, a badge on its chip. Escapes, whitespace's and wraps' marks are checked on the prompt's
   band.

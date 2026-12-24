@@ -129,13 +129,16 @@ fn a_floating_composer_says_its_footer_and_its_send_key_under_its_text() {
     let float = editor.frame().floated(window).unwrap();
     let written = editor.regions(window).unwrap().text;
     let drawn = drawn(&editor, &natives, window);
-    let dim = |text: &str| (text.to_owned(), Face::Prompt);
+    let faint = |text: &str| (text.to_owned(), Face::SessionFaint);
     let (left, spans) = drawn.left.expect("the footer");
     let mode = ("▶▶ accept edits on".to_owned(), Face::SessionCode);
-    let key = dim(" (S-TAB to cycle)");
-    assert_eq!(spans, [dim("  "), mode, key, dim(" · "), dim("Opus 5.5")]);
+    let key = faint(" (S-TAB to cycle)");
+    assert_eq!(
+        spans,
+        [faint("  "), mode, key, faint(" · "), faint("Opus 5.5")]
+    );
     let (right, spans) = drawn.right.expect("the send key");
-    assert_eq!(spans, [("C-c C-c".to_owned(), Face::Key), dim(" sends")]);
+    assert_eq!(spans, [("C-c C-c".to_owned(), Face::Key), faint(" sends")]);
     let row = written.row + written.rows;
     assert_eq!(
         (left.row, left.rows, right.row, right.rows),

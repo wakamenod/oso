@@ -70,6 +70,7 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::SessionBrief
         | Highlight::SessionBriefMark
         | Highlight::SessionTool
+        | Highlight::SessionFaint
         | Highlight::SessionRunning
         | Highlight::SessionThinking
         | Highlight::SessionIconRead

@@ -213,8 +213,11 @@ pub enum Face {
     /// Who it is from, the mark before it and the bar in its place, as the person's, in a hue of
     /// its own.
     SessionBriefMark,
-    /// A tool's name on a native session's row, in no colour a reply's text has.
+    /// A tool's name on a native session's row, in the text's colour (ADR 0354).
     SessionTool,
+    /// What is looked up and not read in a native session: what came of a call, a finished turn's line, and
+    /// what its composer says under its text (ADR 0354).
+    SessionFaint,
     /// Inline code in a reply, on the text's background.
     SessionCode,
     /// What stands for a bullet, a list's number, a quote or a rule in a reply.
