@@ -105,7 +105,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "lsp-code-actions",
-        doc: "Pick one of the language server's code actions for the region, or for point, and apply it, as Eglot's `eglot-code-actions`.\n\nThe server is asked about the region if one is active, else the primary cursor, with the diagnostics there. Its actions are listed in its order, each with its kind beside it, the one it prefers selected; one it disabled is faded, with its reason, and cannot be picked. `RET` applies the picked one's edits to the buffers they name, each buffer's as one step to undo, only if none of them changed since the server answered. A buffer that may hold secrets is never asked about or edited.",
+        doc: "Pick one of the language server's code actions for the region, or for point, and apply it, as Eglot's `eglot-code-actions`.\n\nThe server is asked about the region if one is active, else the primary cursor, with the diagnostics there. Its actions are listed in its order, each with its kind beside it, the one it prefers selected; one it disabled is faded, with its reason, and cannot be picked. `RET` applies the picked one's edits to the buffers they name, each buffer's as one step to undo, only if none of them changed since the server answered. With two servers, as Python's, both are asked, and the list opens once both answered, or a second after the first that has some. `C-g` stops the wait. A buffer that may hold secrets is never asked about or edited.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: code_actions,

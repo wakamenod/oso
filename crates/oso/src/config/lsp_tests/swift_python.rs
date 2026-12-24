@@ -1,4 +1,4 @@
-//! Tests of Swift's and Python's servers in the built-in table, the two told of files changed on
+//! Tests of Swift's and Python's servers in the built-in table, those told of files changed on
 //! disk.
 //!
 //! Must not depend on: the file system, as the tests beside it.
@@ -37,11 +37,9 @@ fn sourcekit_lsp_takes_a_trusted_project_s_settings() {
     assert_eq!(swift.options, Some(json!({"bypassWorkspaceTrust": true})));
     assert!(swift.xcode && swift.watches);
     let others = lsp.servers.iter().filter(|entry| entry.name != swift.name);
-    assert!(
-        others
-            .into_iter()
-            .all(|entry| !entry.xcode && entry.watches == (entry.name == "ty"))
-    );
+    assert!(others.into_iter().all(
+        |entry| !entry.xcode && entry.watches == ["ty", "ruff"].contains(&entry.name.as_str())
+    ));
     let (lsp, said) = parsed("[lsp.servers.sourcekit-lsp.options]\nbypassWorkspaceTrust = false\n");
     assert!(said.is_empty());
     assert_eq!(
@@ -91,25 +89,54 @@ fn ty_comes_from_the_project_s_environment_first() {
     assert!(!other.main_venv);
 }
 
-/// ADR 0347, step 6: a mode has its own server and at most one beside it, its own first.
+/// ADR 0347, step 6: ruff stands beside ty, found in the same places and told of files changed,
+/// and is the only one that does.
 #[test]
-fn a_server_beside_a_mode_s_own_comes_after_it_and_is_not_its_own() {
-    let (mut lsp, _) = parsed("");
-    assert!(lsp.servers.iter().all(|entry| !entry.beside), "none yet");
-    let mut lint = lsp.for_mode(Mode::Python).unwrap().clone();
-    lint.name = "lint".into();
-    lint.beside = true;
-    // Its place in the table says nothing.
-    lsp.servers.insert(0, lint);
-    let names = |lsp: &super::super::Lsp, path: &str| -> Vec<String> {
-        lsp.all_for_file(Mode::Python, std::path::Path::new(path), || None)
+fn ruff_stands_beside_ty_for_python_alone() {
+    let (lsp, said) = parsed("");
+    assert!(said.is_empty());
+    let beside: Vec<_> = lsp.servers.iter().filter(|entry| entry.beside).collect();
+    let [ruff] = beside[..] else {
+        panic!("one alone: {beside:?}");
+    };
+    assert_eq!(
+        (ruff.name.as_str(), &ruff.modes[..]),
+        ("ruff", &[Mode::Python][..])
+    );
+    let own: Vec<_> = (ruff.in_project.iter())
+        .map(|own| (own.dir, own.program, own.args))
+        .collect();
+    assert_eq!(own, [(".venv/bin", "ruff", &["server"][..])]);
+    assert_eq!(ruff.command, ["ruff", "server"]);
+    assert_eq!(ruff.also_in, super::super::lsp::AlsoIn::LocalBin);
+    assert_eq!(ruff.env, ["XDG_CONFIG_HOME"]);
+    assert!(ruff.watches && !ruff.main_venv);
+}
+
+/// ADR 0347, step 6: a mode's own server comes first, and the person's entries change either
+/// without the other.
+#[test]
+fn the_person_s_entry_replaces_ty_and_ruff_stays_until_it_is_off() {
+    let names = |toml: &str| -> Vec<String> {
+        let (lsp, said) = parsed(toml);
+        assert!(said.is_empty(), "{said:?}");
+        lsp.all_for_file(Mode::Python, std::path::Path::new("/p/a.py"), || None)
             .map(|entry| entry.name.clone())
             .collect()
     };
-    assert_eq!(names(&lsp, "/p/a.py"), ["ty", "lint"]);
-    assert_eq!(lsp.for_mode(Mode::Python).unwrap().name, "ty");
-    // It stays when the mode's own is off.
-    lsp.servers.retain(|entry| entry.name != "ty");
-    assert_eq!(names(&lsp, "/p/a.py"), ["lint"]);
-    assert!(lsp.for_mode(Mode::Python).is_none());
+    let own = "[lsp.servers.basedpyright]\nmodes = [\"python\"]\n\
+               command = [\"basedpyright-langserver\", \"--stdio\"]\n";
+    let no_ruff = "[lsp.servers.ruff]\nenabled = false\n";
+    assert_eq!(names(""), ["ty", "ruff"]);
+    assert_eq!(names(own), ["basedpyright", "ruff"]);
+    assert_eq!(names(no_ruff), ["ty"]);
+    assert_eq!(names(&format!("{own}{no_ruff}")), ["basedpyright"]);
+    // It stays when the mode's own is off, and is not taken for it.
+    let no_ty = "[lsp.servers.ty]\nenabled = false\n";
+    assert_eq!(names(no_ty), ["ruff"]);
+    assert!(parsed(no_ty).0.for_mode(Mode::Python).is_none());
+    // Its command changed, it stands beside still.
+    let program = at_opt("ruff");
+    let moved = format!("[lsp.servers.ruff]\ncommand = [\"{program}\", \"server\"]\n");
+    assert_eq!(names(&moved), ["ty", "ruff"]);
 }

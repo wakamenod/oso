@@ -155,6 +155,8 @@ pub struct Dispatcher {
     /// A rename or a format waits for its server, or a rename for its preview: `C-g` stops it.
     rename_waits: bool,
     format_waits: bool,
+    /// Code actions are waited for, which `C-g` stops too (ADR 0347, step 6).
+    code_actions_wait: bool,
     /// An Xcode project is being bound, which `C-g` stops too (ADR 0346).
     binding_waits: bool,
     /// What runs now was held until now, and answers no request (ADR 0182).
@@ -235,6 +237,7 @@ impl Dispatcher {
             not_input: false,
             rename_waits: false,
             format_waits: false,
+            code_actions_wait: false,
             binding_waits: false,
             runs_held: false,
             key_repeats: false,

@@ -142,6 +142,7 @@ pub(super) fn builtin() -> Vec<Entry> {
         bash_language_server(),
         dart(),
         ty(),
+        ruff(),
     ]
 }
 
@@ -220,6 +221,25 @@ fn ty() -> Entry {
         watches: true,
         main_venv: true,
         ..entry("ty", &[Mode::Python], &["ty", "server"])
+    }
+}
+
+/// ruff for Python, beside ty: it lints, fixes and formats (ADR 0347, step 6).
+fn ruff() -> Entry {
+    Entry {
+        // The version the project pins.
+        in_project: vec![InProject {
+            dir: ".venv/bin",
+            program: "ruff",
+            args: &["server"],
+        }],
+        also_in: AlsoIn::LocalBin,
+        // Where the person's own settings for it are.
+        env: vec!["XDG_CONFIG_HOME".into()],
+        // It reads `ruff.toml` and `pyproject.toml` again only once told.
+        watches: true,
+        beside: true,
+        ..entry("ruff", &[Mode::Python], &["ruff", "server"])
     }
 }
 

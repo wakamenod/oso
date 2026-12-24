@@ -666,6 +666,17 @@ features beyond the browser (T11).
   of those packages visits a file of that trusted project, which starts its server as any visit does.
   On Windows, which has no owners to check here, nothing in a `.venv` is run or given. ty is told of
   files changed on disk, as sourcekit-lsp is.
+- ruff ([ADR 0347](adr/0347-python.md), step 6) starts beside ty, in the same trusted projects, so
+  **trusting a Python project lets it choose this program too:** its own `.venv/bin/ruff` runs before
+  `PATH`'s, under the same checks. A worktree is not given its main repository's. ruff gets the base
+  variables and `XDG_CONFIG_HOME`, and is told of files changed on disk. A project's settings
+  for it choose rules, and may name another settings file to read, outside the project too. Of the
+  settings that 0.17.8 takes from a project, none names a command, a program or a plugin. ruff can have
+  `uv` format, from its `PATH`, but only when the editor's settings say so: oso sends none, so only the
+  person's `[lsp.servers.ruff.options]` can turn it on. The rest of its server's source was not read;
+  when tried, it was not seen to start another program or open a socket. It edits a buffer as any
+  server does: by an action the person picked, or by formatting that the person asked for or turned on
+  for saves.
 - `flutter daemon` ([ADR 0343](adr/0343-dart-and-flutter.md)) starts only at the person's command,
   for a trusted project, checked again just before, from the SDK found as Dart's server's is, by
   absolute path, and runs in the SDK's directory. One serves every trusted project with that SDK,

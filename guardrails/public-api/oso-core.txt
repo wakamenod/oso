@@ -3849,6 +3849,7 @@ impl core::marker::StructuralPartialEq for oso_core::editor::ServerFace
 pub enum oso_core::editor::ServerRequest
 pub oso_core::editor::ServerRequest::ApplyCodeAction
 pub oso_core::editor::ServerRequest::ApplyRename
+pub oso_core::editor::ServerRequest::CancelCodeActions
 pub oso_core::editor::ServerRequest::CancelFormat
 pub oso_core::editor::ServerRequest::CancelRename
 pub oso_core::editor::ServerRequest::ClearCompletionHistory

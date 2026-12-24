@@ -65,6 +65,19 @@ fn c_g_stops_a_format_only_while_one_waits() {
     assert!(editor.take_server_requests().is_empty());
 }
 
+/// ADR 0347, step 6.
+#[test]
+fn c_g_stops_the_wait_for_code_actions_only_while_there_is_one() {
+    let (mut d, mut editor) = followed(Some(ServerMark::Ready));
+    d.set_code_actions_wait(true);
+    send(&mut d, &mut editor, "C-g");
+    let stop = ServerRequest::CancelCodeActions;
+    assert_eq!(editor.take_server_requests(), [stop]);
+    d.set_code_actions_wait(false);
+    send(&mut d, &mut editor, "C-g");
+    assert!(editor.take_server_requests().is_empty());
+}
+
 /// ADR 0346, step 6.
 #[test]
 fn c_g_stops_the_binding_of_an_xcode_project_only_while_one_waits() {

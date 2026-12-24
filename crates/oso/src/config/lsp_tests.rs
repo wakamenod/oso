@@ -236,7 +236,8 @@ fn bad_values_are_reported_and_left_out() {
             "clangd",
             "bash-language-server",
             "dart",
-            "ty"
+            "ty",
+            "ruff"
         ],
         "only the built-in table: none of the bad ones"
     );

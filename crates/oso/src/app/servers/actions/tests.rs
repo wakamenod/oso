@@ -56,6 +56,8 @@ fn two_servers_list_opens_once_both_answered_or_a_second_after_the_first_with_so
     both.give(&asked("lint", 2), some(), now).unwrap();
     assert!(!both.ready(now + SECOND_WAIT / 2));
     assert!(both.ready(now + SECOND_WAIT), "the time is up");
+    let waited: Vec<_> = both.waited_for().map(|(_, name)| name.as_str()).collect();
+    assert_eq!(waited, ["types"], "`C-g` tells it alone");
     both.give(&asked("types", 1), some(), now + SECOND_WAIT / 2)
         .unwrap();
     assert!(both.ready(now + SECOND_WAIT / 2), "both answered");
