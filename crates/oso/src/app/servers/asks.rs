@@ -124,7 +124,8 @@ impl App {
         self.send_ask_named(index, (at, kind, context), who, None);
     }
 
-    /// [`App::send_ask`], with a rename's new name (step 14).
+    /// [`App::send_ask`], with a rename's new name (step 14). A completion where none is asked for
+    /// goes nowhere.
     pub(super) fn send_ask_named(
         &mut self,
         index: usize,
@@ -132,6 +133,10 @@ impl App {
         who: Who,
         name: Option<Box<str>>,
     ) {
+        // The one place every ask goes through, so that none is missed (ADR 0349).
+        if kind == AskKind::Completion && self.completion_withheld(at, who == Who::Host) {
+            return;
+        }
         // A newer ask for places stops the list that waits for its rows (step 8b).
         if matches!(
             kind,
