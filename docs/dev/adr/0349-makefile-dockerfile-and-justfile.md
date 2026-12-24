@@ -1,7 +1,7 @@
 # 0349. Makefile, Dockerfile and Justfile
 
-- Status: Accepted (the author, 2026-12-24), with the answers to Q1 to Q10 below. Step 2
-  built (2026-12-24).
+- Status: Accepted (the author, 2026-12-24), with the answers to Q1 to Q10 below. Steps 2
+  and 3 built (2026-12-24).
 - Date: 2026-12-24
 
 ## Context
@@ -115,8 +115,10 @@ Recipes and `RUN` lines are highlighted as Bash, by oso's own rules, as a `<scri
 ([ADR 0157](0157-highlighting-html-css-json-and-yaml.md)), and with the same limit of 16 KiB for each
 piece.
 
-- **Dockerfile:** `RUN`, `CMD` and `ENTRYPOINT` in shell form, and the heredocs of a `RUN`. Comment
-  lines between continued lines are left out.
+- **Dockerfile:** `RUN`, `CMD` and `ENTRYPOINT` in shell form, and a heredoc that is the whole command
+  of a `RUN`, which Docker runs as a script. One that starts with `#!` is in its interpreter's
+  language if oso has it, and is plain if not. Any other heredoc is a string. Comment lines between
+  continued lines are left out.
 - **Make:** each recipe line with the lines it continues on, and `$(shell …)`. `$$x` is read as `$x`.
 - **Just:** each line likewise. A recipe that starts with `#!` is read whole, in its interpreter's
   language if oso has it, and is plain if not.
@@ -371,3 +373,24 @@ gains `amended by 0349`.
   the next `FROM`.
 - **`C-M-\` and `[save] indent`** still do nothing in the three modes, and `TAB` in a Dockerfile and a
   Justfile goes to the next tab stop: step 6.
+
+### Step 3: the Dockerfile's grammar
+
+- **`tree-sitter-containerfile =0.9.2`,** `Language::Dockerfile` (public), as published. `cargo deny`
+  and `cargo audit` pass.
+- **`queries/dockerfile/highlights.scm`:** instructions are keywords, an image is a type, its tag and
+  digest constants, a stage's name a function, and the names given values and variables properties.
+  Options such as `--from`, paths and unquoted values are plain.
+- **The heredoc rule under "Shell code" was changed** from "the heredocs of a `RUN`", as
+  `RUN cat <<EOF > app.conf` holds a file's text, not commands. The body of `RUN bash <<EOF` is a
+  string too.
+- **`document/shell.rs` says what Bash reads.** Blank lines between joined lines are left out as the
+  comments are, as Docker leaves them out. The 16 KiB limit is for the whole instruction, its heredocs
+  too.
+- **`queries/dockerfile/definitions.scm`:** the tree has a node for a `FROM` line, and none for a stage.
+  Where each stage ends is worked out once all is highlighted, as the lines give it: before the next
+  `FROM`, the blank lines and the comment above it. `imenu` and the agents' `outline`
+  ([ADR 0350](0350-code-outlines-and-symbol-places-for-agents.md)) list the stages as modules.
+- **One crafted text costs the square of its length:** `<<\` at the end of each line, as a heredoc's name
+  is read to the end from each. The parse limits stop it, as in Just's grammar, and the file stays plain:
+  after 5 s in all, with no slice over 1 s for 11 MiB. A test holds that.

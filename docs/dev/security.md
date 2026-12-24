@@ -2310,10 +2310,13 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   and Python's bound what their scanners serialize, Bash's checks a character class with a call that takes any
   code point, and Lua's, Dart's, Swift's and Python's no longer search to the text's or the line's
   end from every place, which made crafted text cost the square of its length; Swift's no longer reads past
-  the end of a string constant when the text ends in `#if` or `#endif`
+  the end of a string constant when the text ends in `#if` or `#endif`. In tree-sitter-containerfile,
+  built as published, a crafted text can still cost the square of its length: the parse limits stop it,
+  and the file stays plain
   ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md),
   [ADR 0343](adr/0343-dart-and-flutter.md), [ADR 0346](adr/0346-swift.md),
-  [ADR 0347](adr/0347-python.md)). Every file of a copy
+  [ADR 0347](adr/0347-python.md),
+  [ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)). Every file of a copy
   is hashed in a list a guard test checks, the directory needs approval as dependencies do,
   and `cargo audit` does not look a patched crate up, so RustSec is checked for them by hand
   ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),

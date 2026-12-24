@@ -71,6 +71,11 @@ fn each_language_with_a_query_has_an_outline() {
         ("a.dart", "class A {}\n", "1-1 type A"),
         ("a.swift", "class A {}\n", "1-1 type A"),
         ("a.py", "class A:\n    pass\n", "1-2 type A"),
+        (
+            "Dockerfile",
+            "FROM a AS b\nRUN c\n\nFROM d\n",
+            "1-2 module b",
+        ),
     ] {
         let outline = of(name, text).unwrap();
         assert!(outline.lines().any(|line| line == row), "{name}: {outline}");

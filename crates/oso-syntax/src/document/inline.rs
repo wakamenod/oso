@@ -13,7 +13,7 @@ use oso_core::rope::Rope;
 use tree_sitter::Node;
 
 use super::fence;
-use super::nested::Found;
+use super::nested::{Found, own_ranges};
 
 /// The longest inline node parsed, in bytes. A 16 KiB node of the worst nesting found needs
 /// about 512 KiB of stack, and step 4 gives the worker 8 MiB (ADR 0111, as built).
@@ -23,7 +23,7 @@ pub(crate) const MAX_INLINE_BYTES: usize = 16 << 10;
 /// code, an inline node short enough, or nothing.
 pub(super) fn found<'tree>(text: &Rope, node: Node<'tree>) -> Found<'tree> {
     if let Some((content, language)) = fence::injectable(text, node) {
-        Found::Code(content, language)
+        Found::Code(own_ranges(content), language)
     } else if node.kind() == fence::KIND || node.byte_range().len() > MAX_INLINE_BYTES {
         // A fence no grammar parses here, or an inline node too long.
         Found::Skip

@@ -54,6 +54,7 @@ const LUA: &str = include_str!("../queries/lua/highlights.scm");
 const DART: &str = include_str!("../queries/dart/highlights.scm");
 const SWIFT: &str = include_str!("../queries/swift/highlights.scm");
 const PYTHON: &str = include_str!("../queries/python/highlights.scm");
+const DOCKERFILE: &str = include_str!("../queries/dockerfile/highlights.scm");
 
 /// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own
 /// injection query does: the inline grammar's text, and fenced code blocks, whose info string
@@ -64,6 +65,10 @@ const MARKDOWN_INJECTIONS: &str =
 /// Finds, in HTML's tree, the elements whose text another grammar parses (ADR 0157); which one,
 /// if any, their start tag says.
 const HTML_INJECTIONS: &str = "[(script_element) (style_element)] @embedded";
+
+/// Finds, in a Dockerfile's tree, the instructions that may run a shell command (ADR 0349).
+const DOCKERFILE_INJECTIONS: &str =
+    "[(run_instruction) (cmd_instruction) (entrypoint_instruction)] @command";
 
 // The definitions each grammar's defuns are (ADR 0190, step 7). TypeScript's and TSX's put the
 // typescript part before the part they share with JavaScript, and C++'s the cpp part before the
@@ -87,6 +92,7 @@ const LUA_DEFINITIONS: &str = include_str!("../queries/lua/definitions.scm");
 const DART_DEFINITIONS: &str = include_str!("../queries/dart/definitions.scm");
 const SWIFT_DEFINITIONS: &str = include_str!("../queries/swift/definitions.scm");
 const PYTHON_DEFINITIONS: &str = include_str!("../queries/python/definitions.scm");
+const DOCKERFILE_DEFINITIONS: &str = include_str!("../queries/dockerfile/definitions.scm");
 
 /// A query once compiled, with the class each of its captures names; or the note that it
 /// could not be.
@@ -138,11 +144,12 @@ pub(crate) enum Defined {
     Dart,
     Swift,
     Python,
+    Dockerfile,
 }
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 14] = [
+    const ALL: [Self; 15] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
@@ -157,6 +164,7 @@ impl Defined {
         Self::Dart,
         Self::Swift,
         Self::Python,
+        Self::Dockerfile,
     ];
 
     /// The one `language` is, if a query finds its defuns.
@@ -176,6 +184,7 @@ impl Defined {
             Language::Dart => Some(Self::Dart),
             Language::Swift => Some(Self::Swift),
             Language::Python => Some(Self::Python),
+            Language::Dockerfile => Some(Self::Dockerfile),
             Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
@@ -196,17 +205,20 @@ pub(crate) enum Host {
     Markdown,
     /// `<script>` and `<style>` elements (ADR 0157).
     Html,
+    /// The shell commands of `RUN`, `CMD` and `ENTRYPOINT` (ADR 0349).
+    Dockerfile,
 }
 
 impl Host {
     /// Every host, once each.
-    const ALL: [Self; 2] = [Self::Markdown, Self::Html];
+    const ALL: [Self; 3] = [Self::Markdown, Self::Html, Self::Dockerfile];
 
     /// The host `language` is, if its tree holds text other grammars parse.
     pub(crate) fn of(language: Language) -> Option<Self> {
         match language {
             Language::Markdown => Some(Self::Markdown),
             Language::Html => Some(Self::Html),
+            Language::Dockerfile => Some(Self::Dockerfile),
             Language::Rust
             | Language::MarkdownInline
             | Language::Toml
@@ -365,6 +377,9 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Definitions(Defined::Swift) => 34,
         Kind::Highlights(Language::Python) => 35,
         Kind::Definitions(Defined::Python) => 36,
+        Kind::Highlights(Language::Dockerfile) => 37,
+        Kind::Injections(Host::Dockerfile) => 38,
+        Kind::Definitions(Defined::Dockerfile) => 39,
         Kind::Highlights(Language::Org | Language::Diff) => return None,
     })
 }
@@ -409,6 +424,9 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Swift) => (Language::Swift, SWIFT_DEFINITIONS),
         Kind::Highlights(Language::Python) => (Language::Python, PYTHON),
         Kind::Definitions(Defined::Python) => (Language::Python, PYTHON_DEFINITIONS),
+        Kind::Highlights(Language::Dockerfile) => (Language::Dockerfile, DOCKERFILE),
+        Kind::Injections(Host::Dockerfile) => (Language::Dockerfile, DOCKERFILE_INJECTIONS),
+        Kind::Definitions(Defined::Dockerfile) => (Language::Dockerfile, DOCKERFILE_DEFINITIONS),
         Kind::Highlights(Language::Org | Language::Diff) => return None,
     };
     Some((language.grammar()?, text))

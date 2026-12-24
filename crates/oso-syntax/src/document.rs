@@ -122,6 +122,9 @@ pub struct Document {
     /// Its defuns, as far as it is highlighted, for a language a query finds them in (ADR 0190,
     /// step 7): they follow edits as the highlights do.
     defuns: Defuns,
+    /// A Dockerfile's stages, each to where the next starts, as of the last time all was
+    /// highlighted; `defuns` holds their `FROM` lines, which are all the tree has of them.
+    stages: Defuns,
     /// What of the newest text is still to highlight.
     pending: Pending,
     /// The parsers of nested text, each made at its grammar's first text: Markdown's inline
@@ -156,6 +159,7 @@ impl Document {
             diff: None,
             highlights: Highlights::new(text.len()),
             defuns: Defuns::new(),
+            stages: Defuns::new(),
             text,
             current: false,
             waiting: None,
@@ -453,6 +457,7 @@ impl Document {
             | Language::Dart
             | Language::Swift
             | Language::Python
+            | Language::Dockerfile
             | Language::Org
             | Language::Diff => MAX_BYTES,
         }
@@ -471,6 +476,7 @@ impl Document {
         self.code_blocks.clear();
         self.highlights = Highlights::new(self.highlights.len());
         self.defuns = Defuns::new();
+        self.stages = Defuns::new();
         self.changes += 1;
         self.pending.clear();
         Parsed::Failed(failure)
@@ -523,6 +529,7 @@ mod inline;
 mod long_line;
 mod nested;
 mod org;
+mod shell;
 
 pub use highlight::Highlighted;
 #[cfg(test)]
@@ -535,6 +542,8 @@ mod clock_tests;
 mod crafted;
 #[cfg(test)]
 mod dart_tests;
+#[cfg(test)]
+mod dockerfile_tests;
 #[cfg(test)]
 mod fence_tests;
 #[cfg(test)]

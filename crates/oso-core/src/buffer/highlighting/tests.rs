@@ -266,8 +266,8 @@ fn a_buffer_that_may_hold_secrets_shows_and_takes_none() {
 
 /// Go, TypeScript, TSX and JavaScript have a grammar (ADR 0147), HTML, CSS, JSON and YAML
 /// (ADR 0157), C, C++, Ruby and Bash (ADR 0192), Emacs Lisp and Lua (ADR 0228), Dart (ADR 0343) and
-/// Swift (ADR 0346) and Python (ADR 0347); LaTeX has none yet, nor have the
-/// three modes of ADR 0349.
+/// Swift (ADR 0346), Python (ADR 0347) and Dockerfiles (ADR 0349); LaTeX, Makefiles and Justfiles
+/// have none yet.
 /// A buffer of theirs that may hold secrets is never highlighted, as any other is not.
 #[test]
 fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
@@ -282,7 +282,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::Yaml, true),
         (Mode::Latex, false),
         (Mode::Makefile, false),
-        (Mode::Dockerfile, false),
+        (Mode::Dockerfile, true),
         (Mode::Just, false),
         (Mode::Swift, true),
         (Mode::Python, true),

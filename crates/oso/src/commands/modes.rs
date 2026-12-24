@@ -2,7 +2,7 @@
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
 //! JavaScript have a grammar (ADR 0147); LaTeX has none yet. HTML, CSS, JSON and YAML
 //! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192), Dart (ADR 0343), Swift (ADR
-//! 0346) and Python (ADR 0347). Makefiles, Dockerfiles and Justfiles have none yet (ADR 0349).
+//! 0346), Python (ADR 0347) and Dockerfiles (ADR 0349). Makefiles and Justfiles have none yet.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
@@ -167,7 +167,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "dockerfile-mode",
-        doc: "Set the current buffer's major mode to Dockerfile.\n\nIt has no highlighting yet.\n\n`Dockerfile`, `Containerfile` and names that start with either and a dot are visited in it.",
+        doc: "Set the current buffer's major mode to Dockerfile.\n\nIts text is highlighted as a Dockerfile, and the shell commands in it as Bash. Setting it again in a buffer whose highlighting stopped tries again.\n\n`Dockerfile`, `Containerfile` and names that start with either and a dot are visited in it.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: dockerfile_mode,

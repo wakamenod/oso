@@ -151,7 +151,10 @@ impl Document {
         let done = self.highlight_pieces(queries, first, (budget, deadline), clock);
         self.spent.add(&watch);
         match done {
-            Highlighted::Done => self.spent = Spent::default(),
+            Highlighted::Done => {
+                self.spent = Spent::default();
+                self.end_stages();
+            }
             Highlighted::Paused if self.spent.total() > self.limits.2 => {
                 self.fail(Failure::TooSlow);
                 return Highlighted::Failed(Failure::TooSlow);
@@ -244,9 +247,13 @@ impl Document {
     }
 
     /// The defuns of the newest text, as far as it is highlighted: none where it is not yet,
-    /// and none at all in a language no query finds them in (ADR 0190, step 7).
+    /// and none at all in a language no query finds them in (ADR 0190, step 7). A Dockerfile's
+    /// are as of the last time all of it was highlighted.
     pub fn defuns(&self) -> &Defuns {
-        &self.defuns
+        match self.language {
+            Language::Dockerfile => &self.stages,
+            _ => &self.defuns,
+        }
     }
 
     /// A number that changes whenever the highlights may have, so that a report is sent only

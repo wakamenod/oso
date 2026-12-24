@@ -51,6 +51,9 @@ pub enum Language {
     Swift,
     /// Python (`tree-sitter-python`, built from oso's copy).
     Python,
+    /// Dockerfiles (`tree-sitter-containerfile`); the commands in them are parsed with Bash's
+    /// grammar.
+    Dockerfile,
     /// Org (ADR 0228): read by `oso_core::org`'s line parser, with no tree-sitter grammar.
     Org,
     /// A unified diff (ADR 0334): read by `oso_core::diff`'s line reader, with no tree-sitter
@@ -61,7 +64,7 @@ pub enum Language {
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`] and
     /// [`Self::Diff`].
-    pub(crate) const ALL: [Self; 21] = [
+    pub(crate) const ALL: [Self; 22] = [
         Self::Rust,
         Self::Markdown,
         Self::MarkdownInline,
@@ -83,6 +86,7 @@ impl Language {
         Self::Dart,
         Self::Swift,
         Self::Python,
+        Self::Dockerfile,
     ];
 
     /// The grammar a buffer in `mode` is parsed with, if any. Markdown's inline grammar is never
@@ -116,14 +120,14 @@ impl Language {
             Mode::Dart => Some(Self::Dart),
             Mode::Swift => Some(Self::Swift),
             Mode::Python => Some(Self::Python),
+            Mode::Dockerfile => Some(Self::Dockerfile),
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
-            // LaTeX (ADR 0138) has no grammar yet, nor have Makefiles, Dockerfiles and Justfiles
-            // until steps 3 to 5 of ADR 0349.
+            // LaTeX (ADR 0138) has no grammar yet, nor have Makefiles and Justfiles until
+            // steps 4 and 5 of ADR 0349.
             Mode::Fundamental
             | Mode::Latex
             | Mode::Makefile
-            | Mode::Dockerfile
             | Mode::Just
             | Mode::CopyList
             | Mode::CopyView
@@ -204,6 +208,7 @@ impl Language {
             Self::Dart => "dart",
             Self::Swift => "swift",
             Self::Python => "python",
+            Self::Dockerfile => "dockerfile",
             Self::Org => "org",
             Self::Diff => "diff",
         }
@@ -234,6 +239,7 @@ impl Language {
             Self::Dart => tree_sitter_dart::LANGUAGE.into(),
             Self::Swift => tree_sitter_swift::LANGUAGE.into(),
             Self::Python => tree_sitter_python::LANGUAGE.into(),
+            Self::Dockerfile => tree_sitter_containerfile::LANGUAGE.into(),
             Self::Org | Self::Diff => return None,
         })
     }
@@ -282,10 +288,10 @@ mod tests {
         assert_eq!(Language::of(Mode::Swift), Some(Language::Swift));
         assert_eq!(Language::of(Mode::Dart), Some(Language::Dart));
         assert_eq!(Language::of(Mode::Python), Some(Language::Python));
+        assert_eq!(Language::of(Mode::Dockerfile), Some(Language::Dockerfile));
         for mode in [
             Mode::Latex,
             Mode::Makefile,
-            Mode::Dockerfile,
             Mode::Just,
             Mode::Fundamental,
             Mode::CopyList,

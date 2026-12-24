@@ -38,7 +38,11 @@ fn every_highlight_capture_names_a_class() {
         assert!(queries.prepare(kind), "{kind:?}");
         let prepared = queries.get(kind).unwrap();
         for (name, class) in prepared.query.capture_names().iter().zip(&prepared.classes) {
-            assert!(class.is_some(), "{kind:?} captures @{name}");
+            // A capture whose name starts with `_` is only a predicate's.
+            assert!(
+                class.is_some() || name.starts_with('_'),
+                "{kind:?} captures @{name}"
+            );
         }
     }
 }
