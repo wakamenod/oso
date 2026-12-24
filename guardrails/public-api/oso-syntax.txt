@@ -39,6 +39,7 @@ pub oso_syntax::Language::Go
 pub oso_syntax::Language::Html
 pub oso_syntax::Language::JavaScript
 pub oso_syntax::Language::Json
+pub oso_syntax::Language::Just
 pub oso_syntax::Language::Lua
 pub oso_syntax::Language::Make
 pub oso_syntax::Language::Markdown

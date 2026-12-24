@@ -2318,9 +2318,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   code point, and Lua's, Dart's, Swift's and Python's no longer search to the text's or the line's
   end from every place, which made crafted text cost the square of its length; Swift's no longer reads past
   the end of a string constant when the text ends in `#if` or `#endif`; Make's is upstream's later
-  grammar, which no release holds. In tree-sitter-containerfile,
-  built as published, a crafted text can still cost the square of its length: the parse limits stop it,
-  and the file stays plain
+  grammar, which no release holds. In tree-sitter-containerfile
+  and codebook-tree-sitter-just, built as published, a crafted text can still cost the square of its
+  length: the parse limits stop it, and the file stays plain
   ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md),
   [ADR 0343](adr/0343-dart-and-flutter.md), [ADR 0346](adr/0346-swift.md),
   [ADR 0347](adr/0347-python.md),

@@ -112,7 +112,7 @@ const PIECES: [&str; 72] = [
 pub(super) type Drawn = (u32, usize, Vec<usize>);
 
 /// Texts of a few kilobytes, so that the rope's chunks of 1008 bytes split them.
-pub(super) const SEEDS: [(Language, &str, usize); 34] = [
+pub(super) const SEEDS: [(Language, &str, usize); 36] = [
     (
         Language::Rust,
         "fn main() {\n    let s = \"日本\"; // note\n    if s.is_empty() { return; }\n}\n",
@@ -281,6 +281,16 @@ pub(super) const SEEDS: [(Language, &str, usize); 34] = [
     (
         Language::Markdown,
         "Text.\n\n```make\na: b\n\tc $(D)\n```\n\n- item\n\n  ```makefile\n  E = f\n  ```\n",
+        30,
+    ),
+    (
+        Language::Just,
+        "set a := `b 日本 | c`\n[d]\ne f='g' +h: (i j) && k\n    @if [ $x ]; then \\\n      {{ l }} -o \"{{m / 'n'}}\"; fi\n\n    -rm o\np:\n    #!/usr/bin/env python3\n    def q():\n        return {{r}}\n\ns := if t == u { v } else { f'w{{x}}' }\n",
+        30,
+    ),
+    (
+        Language::Markdown,
+        "Text.\n\n```just\na: b\n    c {{d}}\n```\n\n- item\n\n  ```justfile\n  e := 'f'\n  ```\n",
         30,
     ),
 ];

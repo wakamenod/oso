@@ -99,6 +99,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"python" | b"py" | b"python3" => Some(Language::Python),
         b"dockerfile" | b"docker" | b"containerfile" => Some(Language::Dockerfile),
         b"make" | b"makefile" => Some(Language::Make),
+        b"just" | b"justfile" => Some(Language::Just),
         name => super::sql::names(name).then_some(Language::Sql),
     }
 }

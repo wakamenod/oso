@@ -1844,7 +1844,7 @@ step 3):
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
-- In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby, Bash, Emacs Lisp, Lua, Dart, Swift, Python, Dockerfiles and Makefiles the highlighter's definitions
+- In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby, Bash, Emacs Lisp, Lua, Dart, Swift, Python, Dockerfiles, Makefiles and Justfiles the highlighter's definitions
   query finds the defuns once a buffer is highlighted whole (step 7): a class's methods with no
   keyword, an `impl`'s items, functions held in variables, C's functions and types with a body,
   C++'s namespaces, classes and methods, named in full when defined as `Box::run`, and Ruby's
@@ -1852,7 +1852,7 @@ step 3):
   at the top level, and Lua's functions declared or assigned (ADR 0228); Dart's types,
   extensions, functions and members, with a `=>` body, a body on the same line or none too, each
   from after its annotations (ADR 0343); Python's classes, methods and functions, each from its `def`, `async` or `class`
-  (ADR 0347); a Dockerfile's stages, named by their `AS` or their image, and a Makefile's rules, named by their targets, and `define`s (ADR 0349); and Swift's types, protocols, extensions, functions,
+  (ADR 0347); a Dockerfile's stages, named by their `AS` or their image, and a Makefile's rules, named by their targets, and `define`s, and a Justfile's recipes (ADR 0349); and Swift's types, protocols, extensions, functions,
   initializers, subscripts and computed properties, each from after its attributes (ADR 0346). SQL's reader gives
   its tables, views, indexes, functions, procedures, triggers and types, each to its `;`
   ([ADR 0348](adr/0348-sql.md)). The keys go by those, and stop where the lines
@@ -2086,8 +2086,7 @@ a macro's and a directive's name (`@State`, `#Preview`, `#if`) is a macro's. Pyt
 `.pyw`, and a script whose `#!` line runs `python` or `python3`) is highlighted too, and in fences
 tagged `python`, `py` or `python3` (ADR 0347): the code in an f-string's `{…}` is code, a
 decorator's name is a macro's, and `match`, `case` and `type` are keywords only where Python reads
-them as ones. It has no server yet. Justfiles (`justfile` in any case, `.just`, and a script
-whose `#!` line runs `just`) have a mode and no highlighting yet (ADR 0349). Dockerfiles
+them as ones. It has no server yet. Dockerfiles
 (`Dockerfile`, `Containerfile`, `Dockerfile.dev` and the like, `.dockerfile`, `.containerfile`) are
 highlighted, and in fences tagged `dockerfile`, `docker` or `containerfile`. The commands of `RUN`,
 `CMD` and `ENTRYPOINT` are highlighted as Bash, but not in a fence, nor in an instruction over
@@ -2097,6 +2096,10 @@ Makefiles (`Makefile`, `GNUmakefile`, `.mk`, `.mak`, and a script whose `#!` lin
 highlighted, and in fences tagged `make` or `makefile`. Each recipe line and `$(shell …)` is
 highlighted as Bash, but not in a fence, nor in a line over 16 KiB or of more than 1,024 parts;
 `$(CC)` in one keeps a Makefile's colours, and `$$x` is the shell's `$x`.
+Justfiles (`justfile` in any case, `.just`, and a script whose `#!` line runs `just`) are highlighted,
+and in fences tagged `just` or `justfile`. Each recipe line and backtick is highlighted as Bash, and a
+recipe that starts with `#!` in its interpreter's language, with the same limits and not in a fence;
+`{{name}}` in one keeps a Justfile's colours (ADR 0349).
 Setting a mode again, the same one too, gives a
 buffer whose highlighting stopped another try. A file over 12 MiB, a Markdown file over 2 MiB
 (ADR 0111, as amended 2026-12-18), or a file with a line longer than 16 KiB (minified code),

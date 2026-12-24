@@ -150,10 +150,16 @@ fn first_byte(text: &Rope, row: usize) -> Option<u8> {
 /// break and the blank lines after that, which are in its node, nor the conditionals after a recipe
 /// that are no part of it.
 fn end_of(node: Node) -> usize {
-    if !matches!(node.kind(), "rule" | "define_directive") {
-        return node.end_byte();
-    }
     let mut cursor = node.walk();
+    match node.kind() {
+        "rule" | "define_directive" => {}
+        // A Justfile's, whose line breaks are no nodes.
+        "recipe" => {
+            while cursor.goto_last_child() {}
+            return cursor.node().end_byte();
+        }
+        _ => return node.end_byte(),
+    }
     while !matches!(cursor.node().kind(), "recipe_line" | "prerequisites")
         && cursor.goto_last_child()
     {
@@ -231,9 +237,9 @@ fn after_annotations(node: Node) -> usize {
     }
 }
 
-/// Whether `node` is one of Dart's annotations or of Swift's attributes.
+/// Whether `node` is one of Dart's annotations or of Swift's attributes, or a line of Just's.
 fn is_annotation(node: Node) -> bool {
-    matches!(node.kind(), "annotation" | "attribute")
+    matches!(node.kind(), "annotation" | "attribute" | "attributes")
 }
 
 #[cfg(test)]

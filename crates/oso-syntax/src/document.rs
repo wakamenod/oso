@@ -475,6 +475,7 @@ impl Document {
             | Language::Python
             | Language::Dockerfile
             | Language::Make
+            | Language::Just
             | Language::Org
             | Language::Diff
             | Language::Sql => MAX_BYTES,
@@ -574,6 +575,8 @@ mod first_screen_tests;
 mod highlight_properties;
 #[cfg(test)]
 mod highlight_tests;
+#[cfg(test)]
+mod just_tests;
 #[cfg(test)]
 mod lisp_lua_tests;
 #[cfg(test)]

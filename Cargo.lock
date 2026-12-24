@@ -334,6 +334,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "613afe47fcd5fac7ccf1db93babcb082c5994d996f20b8b159f2ad1658eb5724"
 
 [[package]]
+name = "codebook-tree-sitter-just"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7ff9151900e03e431f2d8339fbb80eae85df292974a772336847114436b410c1"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
 name = "codespan-reporting"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1686,6 +1696,7 @@ dependencies = [
 name = "oso-syntax"
 version = "0.1.0"
 dependencies = [
+ "codebook-tree-sitter-just",
  "oso-core",
  "proptest",
  "tree-sitter",

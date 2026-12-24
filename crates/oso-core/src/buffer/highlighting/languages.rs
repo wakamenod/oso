@@ -37,6 +37,7 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::Python
         | Mode::Dockerfile
         | Mode::Makefile
+        | Mode::Just
         | Mode::GitCommit
         | Mode::Plan
         | Mode::Org
@@ -44,7 +45,6 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::Sql => true,
         Mode::Fundamental
         | Mode::Latex
-        | Mode::Just
         | Mode::CopyList
         | Mode::CopyView
         | Mode::Brief

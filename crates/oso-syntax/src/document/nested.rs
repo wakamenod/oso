@@ -1,6 +1,6 @@
 //! Text another grammar parses inside a host's text: Markdown's inline text and fenced code
-//! (ADR 0111), HTML's `<script>` and `<style>` elements (ADR 0157), a Dockerfile's and a
-//! Makefile's shell commands (ADR 0349), and Org's src blocks (ADR 0228). A piece widens to the whole of each such text it meets; each text is parsed on its own
+//! (ADR 0111), HTML's `<script>` and `<style>` elements (ADR 0157), the shell
+//! commands of Dockerfiles, Makefiles and Justfiles (ADR 0349), and Org's src blocks (ADR 0228). A piece widens to the whole of each such text it meets; each text is parsed on its own
 //! with its grammar and highlighted over the host's captures; and the blocks of code another
 //! grammar painted are kept, so that one that no longer holds such code is highlighted again.
 //!
@@ -8,7 +8,7 @@
 //! the worker.
 //!
 //! - Which text is such text, and in which language, is each host's rule: [`super::inline`]
-//!   for Markdown, [`super::embedded`] for HTML, [`super::shell`] for Dockerfiles and Makefiles, and
+//!   for Markdown, [`super::embedded`] for HTML, [`super::shell`] for the build files, and
 //!   [`super::org`]'s table for Org, which gives byte ranges rather than nodes. This module only follows it.
 //! - A nested text is parsed in its ranges: a node's range less its named children (Markdown's
 //!   block continuations), as Markdown's injection query says, or an Org block's body. It is
@@ -24,7 +24,7 @@ use oso_core::rope::Rope;
 use tree_sitter::{Node, ParseOptions, ParseState, Parser, Tree};
 
 use super::highlight::{Piece, lines, run};
-use super::shell::recipe;
+use super::shell::{just, recipe};
 use super::{Document, embedded, inline, reader, shell, until};
 use crate::edit::point;
 use crate::language::Language;
@@ -54,8 +54,11 @@ pub(super) enum Found<'tree> {
     Inline(Node<'tree>),
     /// Code: the ranges of its text, in a language oso parses.
     Code(Vec<tree_sitter::Range>, Language),
-    /// Bash, with the ranges in it that keep the host's colours, in order.
-    Shell(Vec<tree_sitter::Range>, Vec<Range<usize>>),
+    /// Code in which ranges keep the host's colours, those in order, and the whole block it is
+    /// painted with, which holds the node.
+    Within(NestedText, Vec<Range<usize>>, Range<usize>),
+    /// Nothing another grammar parses in this range, whatever nodes are in it.
+    Plain(Range<usize>),
     /// Nothing another grammar parses here.
     Skip,
 }
@@ -79,9 +82,11 @@ pub(super) fn widen<'tree>(
         Host::Html => embedded::found,
         Host::Dockerfile => shell::found,
         Host::Make => recipe::found,
+        Host::Just => just::found,
     };
     let mut widened = piece.clone();
     let mut nested = Nested::default();
+    let mut plain = 0..0;
     let outcome = run(
         &injections.query,
         tree,
@@ -91,7 +96,7 @@ pub(super) fn widen<'tree>(
         |node, _, _| {
             let (start, end) = (node.start_byte(), node.end_byte());
             let inside = |block: &Range<usize>| block.start <= start && end <= block.end;
-            if nested.blocks.last().is_some_and(inside) {
+            if nested.blocks.last().is_some_and(inside) || inside(&plain) {
                 return;
             }
             match rule(text, node) {
@@ -99,10 +104,16 @@ pub(super) fn widen<'tree>(
                     nested.code.push((ranges, language));
                     nested.blocks.push(node.byte_range());
                 }
-                Found::Shell(ranges, kept) => {
-                    nested.code.push((ranges, Language::Bash));
-                    nested.blocks.push(node.byte_range());
+                Found::Within(code, kept, block) => {
+                    nested.code.push(code);
                     nested.kept.extend(kept);
+                    widened.start = widened.start.min(block.start);
+                    widened.end = widened.end.max(block.end);
+                    nested.blocks.push(block);
+                }
+                Found::Plain(range) => {
+                    plain = range;
+                    return;
                 }
                 Found::Inline(node) => {
                     if nested.inlines.last() == Some(&node) {

@@ -2,7 +2,7 @@
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
 //! JavaScript have a grammar (ADR 0147); LaTeX has none yet. HTML, CSS, JSON and YAML
 //! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192), Dart (ADR 0343), Swift (ADR
-//! 0346), Python (ADR 0347), and Dockerfiles and Makefiles (ADR 0349). Justfiles have none yet.
+//! 0346), Python (ADR 0347), and Dockerfiles, Makefiles and Justfiles (ADR 0349).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
@@ -175,7 +175,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "just-mode",
-        doc: "Set the current buffer's major mode to Justfile.\n\nIt has no highlighting yet.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `just`, as `#!/usr/bin/env -S just --justfile` does, unless it may hold secrets.",
+        doc: "Set the current buffer's major mode to Justfile.\n\nIts text is highlighted as a Justfile, and its recipes as Bash, or in the language their `#!` line names. Setting it again in a buffer whose highlighting stopped tries again.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `just`, as `#!/usr/bin/env -S just --justfile` does, unless it may hold secrets.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: just_mode,
