@@ -33,6 +33,9 @@ pub(super) enum Name {
     BgSelected,
     FgMain,
     FgPrompt,
+    /// What is looked up and not read (ADR 0354): ids, times, positions. The third strength of text,
+    /// at 4.5:1 on the background, the current line, a float and a card, and nowhere else.
+    FgFaint,
     /// A question's words, apart from every colour buffer text is drawn in.
     FgQuestion,
     Escape,
@@ -237,6 +240,7 @@ pub(super) fn dark(name: Name) -> Color {
         BgSelected => rgb(0x1e3366),
         FgMain => rgb(0xeceef4),
         FgPrompt => rgb(0xa6b0d0),
+        FgFaint => rgb(0x8790b2),
         FgQuestion => rgb(0xb8dcff),
         Escape => rgb(0xfab06e),
         Warning => rgb(0xf5c84c),
@@ -351,6 +355,7 @@ pub(super) fn light(name: Name) -> Color {
         BgSelected => rgb(0xccdcff),
         FgMain => rgb(0x15161b),
         FgPrompt => rgb(0x46507a),
+        FgFaint => rgb(0x646a82),
         FgQuestion => rgb(0x1a3a8c),
         Escape => rgb(0x8a3f00),
         Warning => rgb(0x6e4600),
@@ -466,6 +471,8 @@ pub(super) fn dusk(name: Name) -> Color {
         BgSelected => rgb(0x233670),
         FgMain => rgb(0xf3f3f6),
         FgPrompt => rgb(0xbfc7df),
+        // With no blue, as a bluish one at 4.5:1 is too near the quiet text.
+        FgFaint => rgb(0xbcbab2),
         // A pale green: no buffer text is drawn in it.
         FgQuestion => rgb(0xc8f7c0),
         Escape => rgb(0xf4ba83),

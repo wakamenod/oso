@@ -1,0 +1,153 @@
+# 0354. The strength, weight and size of oso's own text
+
+- Status: Accepted (the author, 2026-12-24, from drawings, through the orchestrator)
+- Date: 2026-12-24
+
+## Context
+
+oso's own screens have little emphasis. The author asked whether that is because all text has one size. Drawings of
+four screens, in the dark and the light theme, gave the answer: size is a part of it, and not the main one.
+
+- **Titles look like body text.** Of the text oso writes on its own screens, only the name of the space in front
+  is bold.
+- **What is said beside a thing is nearly as loud as the thing.** The quiet colour is about 9:1 on the dark
+  background, and nothing but marks and line numbers is quieter.
+- **Colour does the work instead,** and at the wrong places: a tool's name is pink, and a git status's headings are
+  a red that in `dark` is within 0.05 in OKLab of an error's.
+
+What bounds the look:
+
+- A buffer's row has one size ([ADR 0246](0246-variable-row-heights.md)), and a float is a grid of cells of one size.
+- A request's row counts as read only if it is one cell high ([ADR 0182](0182-a-native-sessions-requests-in-its-conversation.md),
+  "Reading").
+- Text that is read has 4.5:1 at least ([ADR 0089](0089-built-in-themes-switched-at-run-time.md)).
+
+## Decision
+
+First weight, strength and room, at one size. Then larger titles in two places. Smaller text waits.
+
+### Three strengths
+
+| Strength | What has it | Colour |
+|---|---|---|
+| Text | what the screen is about: names, subjects, what is read or typed | the text's |
+| Quiet | what explains it: descriptions, labels, states, counts beside a title | the quiet ones of today |
+| Faint | what is looked up, not read: ids, times, durations, positions, `1/214` | new, `FgFaint` |
+
+| `FgFaint` | `dark` | `light` | `dusk` | Floor |
+|---|---|---|---|---|
+| Colour | `#8790b2` | `#646a82` | `#bcbab2` | |
+| on the text's background | 6.1:1 | 5.2:1 | 5.3:1 | 4.5:1 |
+| on the current line | 5.5:1 | 4.6:1 | 4.5:1 | 4.5:1 |
+| on a float | 5.5:1 | 4.7:1 | 4.6:1 | 4.5:1 |
+| on a card | 5.4:1 | 4.6:1 | 6.8:1 | 4.5:1 |
+| from the quiet text, in OKLab | 0.10 | 0.09 | 0.06 | 0.05 |
+
+- Tests hold the floors in every theme. The quiet text keeps the floors it has.
+- **Never faint on a list's selected row, on a header's pill, or on the band behind the person's words:** it is under
+  4.5:1 there in some theme. Such text is quiet.
+- **In `dusk` it is a grey with no blue.** The background is so light that a bluish one at 4.5:1 is within 0.05 of the
+  quiet text. `dusk` was not among the drawings, so the author sees it before the first pull request merges.
+- Markdown's marks keep their own colour, `FgMark` ([ADR 0351](0351-how-markdown-looks.md)).
+
+### Weight
+
+- **Bold is for three things:** a title, the selected row's name, and a key to press.
+- A title is in the text's colour. Attention's amber and the accent keep their uses
+  ([ADR 0326](0326-colours-by-role-and-the-selected-windows-edge.md)).
+- In *Spaces*, the name of the space in front stays the only bold one.
+
+### Size
+
+- **1.2 and 1.1 are the only larger sizes,** as in files: level 1 is at 1.2 and level 2 at 1.1 (ADR 0351).
+- **Headings in a session's replies** take their level's size, as in a Markdown file.
+- **A git status's section headings** are at 1.2.
+- **Nothing else changes size:** a float's or a card's title, a header, a list. A request, its plan and its questions
+  stay one cell high in every row, or they would never count as read.
+- **Smaller text, at 0.85, waits** until the default font size is chosen. If it comes, it is quiet and never faint,
+  and it needs an ADR of its own, as no row can hold two sizes.
+
+### The places
+
+- **A git status:**
+  - Section headings are bold, in the text's colour. So is the branch checked out, in its blue.
+  - Labels (`Head:`), a file's status letter, counts, and a subject's last `(#123)` are quiet. Commit ids are faint.
+  - The words do not change, so searches, agents and a copy give what they gave.
+  - The blank row above a heading is its room. No room is added under it; a larger heading brings its own.
+  - A graph and a pull request's pages share these faces and change with it.
+- **A window's header:** the selected window's name is bold. In the right group, the state is quiet, and the position
+  and where the window belongs are faint. Warnings keep their colours.
+- **A conversation:** a tool's name is in the text's colour. A result, `Worked`, `done` and the composer's footer are
+  faint. The person's words have 3 points of room above and below inside their band, and a heading 4 below it.
+- **`M-x` and the lists like it:** what is typed, the selected row's name and the keys on the last row are bold. The
+  count is at the right end, faint. A binding has no parentheses.
+- ***Spaces*:** ages and counts are faint, and 8 points of room part two spaces.
+- **A card** keeps the look of ADR 0353, which has a bold title.
+
+### A tool's name and what tells it from a reply
+
+The pink also says that a row is oso's, as no reply can be in it. Without it, these still say so, and tests hold them:
+the marks in the first two columns, which no reply can write, the badge on its chip, and the class `SessionTool`,
+which no parser gives. The theme test that keeps a tool's name 0.05 from every colour of a reply goes. Its pull
+request says this, and the author approves it.
+
+## Pull requests
+
+Each leaves main usable and shows the author pictures of the running app.
+
+1. This ADR, `FgFaint` with its tests, and a git status.
+2. A window's header.
+3. A conversation's colours.
+4. A conversation's room, by ADR 0246's blocks. None stands inside a request.
+5. `M-x` and the lists like it, after the pull request that gives rows outside buffers a font style.
+6. *Spaces*.
+7. Which lines are titles, said by the host for a buffer it writes. Today only a file's headings scale. No visible change.
+8. A git status's headings at 1.2.
+9. A reply's headings at their level's size.
+
+2 to 6 go in any order, but 4 after 3. 7 to 9 come after them, and after ADR 0351's step 5, a second scale of rows.
+
+## Changes to accepted ADRs
+
+Each passage stays in its ADR as written; what holds now follows it, from the pull request that builds it.
+
+- [ADR 0076](0076-completion-and-m-x.md), "The answer's row" and "A row": the count is at the right end, and a binding
+  has no parentheses (5).
+- [ADR 0127](0127-source-control-and-github.md), step 1a: headings are bold in the text's colour, and commit ids are
+  faint (1).
+- [ADR 0140](0140-a-spaces-pane-with-sections-and-guides.md), "A calm pane, as amended": ages and counts are faint, and room
+  parts two spaces (6).
+- [ADR 0165](0165-native-claude-sessions-the-route.md), "The rows' colours, as built": a tool's name is in the text's colour,
+  not pink, and nothing holds it apart from a reply's colours (3).
+- [ADR 0246](0246-variable-row-heights.md), "Which lines": a reply's headings and a git status's are scaled too (7 to 9).
+- [ADR 0300](0300-a-pane-header-in-place-of-the-modeline.md), "The pill" and "Right-aligned": the selected name is bold, and
+  the right group is quiet and faint (2).
+- [ADR 0314](0314-what-the-pane-header-shows-beyond-0300.md): the same, for what its headers show (2).
+- [ADR 0326](0326-colours-by-role-and-the-selected-windows-edge.md), "The roles" and "The header's right group": the base's
+  shades for text are three, and the group's parts differ in strength (1 and 2).
+- [ADR 0351](0351-how-markdown-looks.md), "Headings": the sizes hold in a reply too, but not in a plan on its card (9).
+
+## Consequences
+
+- Titles are found by weight, and what is only looked up steps back. Colour is left for state, keys, code and changes.
+- A new part of oso picks a strength as it picks a role.
+- Each theme has one more colour to tune. In `dusk` the three strengths are nearer to each other than elsewhere.
+- In `light` the faint colour is 0.02 from a whitespace mark's. The marks are dots and arrows, not words, so they are
+  told apart by shape.
+- More bold means more pieces to shape in a row, at most 8. The benchmarks say whether typing pays for it.
+- A git status and a conversation with a larger heading leave the path for rows of one height, as an Org file does.
+
+## Not decided here
+
+Dired's header and details, toasts and the echo area. They were not among the drawings, or not named as a choice.
+
+## Alternatives considered
+
+- **Larger titles first:** the larger change for the smaller gain.
+- **Larger titles in floats and cards:** a float's grid has one size, and a card's title at another height moves the
+  rows whose reading is counted. Bold is enough there.
+- **Supplements at 0.85 now:** dense characters are hard to tell apart on a display at scale 1, and at the larger
+  default size being discussed 0.85 is about today's size.
+- **Markdown's mark colour as the third strength:** at about 5:1 in `dark` and `light`, it is meant for marks that
+  are typed, not for words and numbers.
+- **One floor of 7:1 for all text:** the three strengths would then be two.

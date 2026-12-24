@@ -148,6 +148,7 @@ impl Face {
             Highlight::DiredMarked => Self::DiredMarked,
             Highlight::DiredFlagged => Self::DiredFlagged,
             Highlight::GitSectionHeading => Self::GitSectionHeading,
+            Highlight::GitBranchHead => Self::GitBranchHead,
             Highlight::GitBranchLocal => Self::GitBranchLocal,
             Highlight::GitBranchRemote => Self::GitBranchRemote,
             Highlight::GitHash => Self::GitHash,

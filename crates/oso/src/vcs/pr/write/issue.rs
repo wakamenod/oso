@@ -22,7 +22,7 @@ pub(crate) fn issue_list_text(repo: &str, items: &[IssueListed]) -> PrLaid {
         items.len()
     ));
     for item in items {
-        page.part(&format!("#{:<5} ", item.number), Some(Highlight::GitHash));
+        page.part(&format!("#{:<5} ", item.number), Some(Highlight::GitDetail));
         page.part(&printable(&item.title, 100), None);
         for label in &item.labels {
             page.part(

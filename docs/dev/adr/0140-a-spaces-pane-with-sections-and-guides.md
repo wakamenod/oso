@@ -1,6 +1,6 @@
 # 0140. A spaces pane with sections and guides
 
-- Status: Accepted, amended by 0143, 0159, 0194, 0254, 0306 and 0326 (the bar at point in the accent); "Waiting rows blink, as amended" (2026-11-21); "`A` on a space's row, as amended" (2026-11-24); "The session shown, as amended" (2026-11-26); "Waiting rows blink"'s fill in the alert's amber, not red, by 0131's "Each state its own colour, as amended" (2026-12-07); "A calm pane, as amended" (2026-12-19; what opens by itself, what a heading says it hides and the front space's name, 2026-12-20; what a session's row says after its name, and its marks to review and done in their colours, 2026-12-21); "`C-c a s` shows and hides, `C-u` enters, as amended" (2026-12-21)
+- Status: Accepted, amended by 0143, 0159, 0194, 0254, 0306, 0326 (the bar at point in the accent) and 0354 (ages and counts are faint, and room between spaces); "Waiting rows blink, as amended" (2026-11-21); "`A` on a space's row, as amended" (2026-11-24); "The session shown, as amended" (2026-11-26); "Waiting rows blink"'s fill in the alert's amber, not red, by 0131's "Each state its own colour, as amended" (2026-12-07); "A calm pane, as amended" (2026-12-19; what opens by itself, what a heading says it hides and the front space's name, 2026-12-20; what a session's row says after its name, and its marks to review and done in their colours, 2026-12-21); "`C-c a s` shows and hides, `C-u` enters, as amended" (2026-12-21)
 - Date: 2026-11-16
 
 ## Context

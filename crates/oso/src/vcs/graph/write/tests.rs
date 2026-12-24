@@ -99,6 +99,25 @@ fn grid_tests_graph_rows_with_lanes_labels_and_faces() {
 }
 
 #[test]
+fn a_subject_s_last_number_is_quiet_and_what_a_filter_matched_stays_marked() {
+    let row = |pattern: &str| {
+        let filters = GraphFilters {
+            message: (!pattern.is_empty()).then(|| pattern.to_owned()),
+            ..GraphFilters::default()
+        };
+        let mut text = Text::default();
+        let one = commit(1, &[], Vec::new(), b"Add (#1) (#47)");
+        text.push(&[], &one, "2026-11-16", &Matcher::new(&filters));
+        let grid = grid(&text.laid("Commits", &[], false));
+        grid.lines().nth(3).unwrap().to_owned()
+    };
+    assert_eq!(row(""), "hhhhhhh         cccccccccccccccccccccc");
+    // One in the number, and one over where it starts.
+    assert_eq!(row("47"), "hhhhhhh         cccmmccccccccccccccccc");
+    assert_eq!(row(r"1\) \(#"), "hhhhhhh       mmmmmccccccccccccccccccc");
+}
+
+#[test]
 fn a_graph_cut_at_its_most_ends_with_a_note_and_pages_no_more() {
     let one = commit(1, &[], Vec::new(), b"x");
     let mut many = Text::default();

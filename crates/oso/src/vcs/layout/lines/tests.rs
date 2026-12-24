@@ -17,7 +17,7 @@ use oso_core::review::Side;
 use oso_core::rope::Rope;
 use oso_core::syntax::{Highlight, Highlights};
 
-use super::{LineRuns, Pieces, hunk_runs, numbered, pieces};
+use super::{LineRuns, Pieces, hunk_runs, number_at, numbered, pieces};
 use crate::review::view::{Projected, project};
 use crate::vcs::layout::{File, HunkColours, Section, View, lay_out_coloured, sections};
 use crate::vcs::layout::{Head, Hunks};
@@ -54,6 +54,24 @@ const KEYWORD: Option<Highlight> = Some(Highlight::Keyword);
 const ADDED: Option<Highlight> = Some(Highlight::DiffAdded);
 const REMOVED: Option<Highlight> = Some(Highlight::DiffRemoved);
 const REFINED: Option<Highlight> = Some(Highlight::DiffRefineAdded);
+
+#[test]
+fn a_subject_s_last_number_alone_is_quiet() {
+    for (subject, at) in [
+        ("Add a table (#12)", 11),
+        ("Revert \"Add (#12)\" (#345)", 18),
+        ("日曜の表 (#7)", 12),
+        ("Add a table (#12) again", 23),
+        ("Add a table (#)", 15),
+        ("Add a table (#1x)", 17),
+        ("Add a table(#12)", 16),
+        (" (#12)", 6),
+        ("(#12)", 5),
+        ("", 0),
+    ] {
+        assert_eq!(number_at(subject.as_bytes()), at, "{subject:?}");
+    }
+}
 
 #[test]
 fn with_no_runs_a_line_keeps_its_diff_face_and_its_refined_words() {

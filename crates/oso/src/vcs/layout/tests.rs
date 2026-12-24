@@ -1,6 +1,5 @@
 //! The status's layout: its sections and rows as a text grid, folding, opening a file, the
-//! limits, finding a place again in another text, the commit sections (step 2), and what is
-//! stopped (step 3a).
+//! limits, finding a place again, the commit sections (step 2) and what is stopped (step 3a).
 //!
 //! Must not depend on: `app`, `dispatch` or winit; these are pure functions' tests.
 
@@ -108,6 +107,7 @@ fn grid(laid: &Laid) -> String {
             .map(|(offset, _)| match laid.highlights.at(at + offset) {
                 None => ' ',
                 Some(Highlight::GitSectionHeading) => 'H',
+                Some(Highlight::GitBranchHead) => 'B',
                 Some(Highlight::GitBranchLocal) => 'b',
                 Some(Highlight::GitBranchRemote) => 'r',
                 Some(Highlight::GitHash) => 'h',

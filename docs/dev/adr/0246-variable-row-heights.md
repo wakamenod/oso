@@ -1,6 +1,6 @@
 # 0246. Variable row heights
 
-- Status: Accepted, amended by 0351 (headings' weights, and level 2 at 1.1 times)
+- Status: Accepted, amended by 0351 (headings' weights, and level 2 at 1.1 times) and 0354 (which lines are scaled)
 - Date: 2026-12-07
 
 ## Context

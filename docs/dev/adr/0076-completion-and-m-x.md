@@ -1,6 +1,6 @@
 # 0076. Completion and `M-x`
 
-- Status: Accepted, amended by 0089, 0096, 0112, 0114, 0116, 0143, 0299 (room around the input row and a line under it, 2026-12-24), 0315 (placed in the anchor), 0326 (a binding in the accent), 0330 (rows that pick a file or a buffer), 0332 (a session's repository in a column of its own) and 0333 (`TAB` marks a row in `claude`'s float).
+- Status: Accepted, amended by 0089, 0096, 0112, 0114, 0116, 0143, 0299 (room around the input row and a line under it, 2026-12-24), 0315 (placed in the anchor), 0326 (a binding in the accent), 0330 (rows that pick a file or a buffer), 0332 (a session's repository in a column of its own), 0333 (`TAB` marks a row in `claude`'s float) and 0354 (the count's place, and a binding with no parentheses).
   Amended 2026-12-19 (the author's choice, from pictures): the float is as tall as its rows and at
   least 96 columns wide, in ["The float's height and width, as amended"](#the-floats-height-and-width-as-amended)
 - Date: 2026-11-08

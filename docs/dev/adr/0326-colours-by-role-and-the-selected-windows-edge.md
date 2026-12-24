@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-20, from pictures of a draft, through the orchestrator):
   every choice as recommended; the name of the space in front takes the accent (the author,
-  2026-12-20). Amended by 0353 (the bar beside what waits for the person takes attention's amber);
+  2026-12-20). Amended by 0353 (the bar beside what waits for the person takes attention's amber)
+  and 0354 (three strengths of text);
   amended 2026-12-24 (the author, from pictures): a key in the key list after a prefix is bold, on
   no chip, in "Keys"
 - Date: 2026-12-20

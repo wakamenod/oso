@@ -40,13 +40,24 @@ const CHIP: usize = 2;
 
 /// Whether the text of `buffer` has font styles and underlines: a session's transcript (ADR
 /// 0165, "The look: styles"), an Org file, whose strong text and emphasis have them (ADR 0228),
-/// a Markdown file (ADR 0351), what shows either's text, as a review and a plan, and `*Spaces*`,
-/// whose spaces' names are bold (ADR 0140, "A calm pane, as amended").
+/// a Markdown file (ADR 0351), what shows either's text, as a review and a plan, `*Spaces*`, whose
+/// front space's name is bold (ADR 0140, "A calm pane, as amended"), and git's lists, whose titles
+/// are (ADR 0354).
 pub(super) fn styled(buffer: &Buffer) -> bool {
     buffer.is_native_session()
         || matches!(
             buffer.mode(),
-            Mode::Org | Mode::Markdown | Mode::Review | Mode::Plan | Mode::Sessions
+            Mode::Org
+                | Mode::Markdown
+                | Mode::Review
+                | Mode::Plan
+                | Mode::Sessions
+                | Mode::GitStatus
+                | Mode::GitGraph
+                | Mode::GitPr
+                | Mode::GitPrList
+                | Mode::GitIssue
+                | Mode::GitIssueList
         )
 }
 
@@ -253,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_transcript_org_markdown_what_shows_them_and_the_spaces_have_styles() {
+    fn only_a_transcript_org_markdown_what_shows_them_the_spaces_and_gits_lists_have_styles() {
         let mut setup = Setup::new();
         let editor = &mut setup.editor;
         assert!(styled(editor.buffer(setup.id).unwrap()));
@@ -264,9 +275,19 @@ mod tests {
             let id = editor.add_internal_buffer("*md*", mode);
             assert!(styled(editor.buffer(id).unwrap()), "{mode:?}");
         }
-        // Its spaces' names are bold (ADR 0140, as amended).
-        let spaces = editor.add_internal_buffer("*Spaces*", Mode::Sessions);
-        assert!(styled(editor.buffer(spaces).unwrap()));
+        // The front space's name is bold (ADR 0140, as amended), and so are git's titles (ADR 0354).
+        for mode in [
+            Mode::Sessions,
+            Mode::GitStatus,
+            Mode::GitGraph,
+            Mode::GitPr,
+            Mode::GitPrList,
+            Mode::GitIssue,
+            Mode::GitIssueList,
+        ] {
+            let id = editor.add_internal_buffer("*titles*", mode);
+            assert!(styled(editor.buffer(id).unwrap()), "{mode:?}");
+        }
         let file = editor.add_buffer(Buffer::from_text("a.rs", "fn a() {}"));
         let others = [
             file,

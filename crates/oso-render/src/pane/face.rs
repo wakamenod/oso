@@ -273,13 +273,15 @@ pub enum Face {
     DiredMarked,
     /// A row's deletion flag, `D`, and its name.
     DiredFlagged,
-    /// A git status section's heading (ADR 0127), as a heading.
+    /// A git status section's heading (ADR 0127), in bold (ADR 0354).
     GitSectionHeading,
+    /// The branch checked out in a git status, in bold (ADR 0354).
+    GitBranchHead,
     /// A local branch's name in a git status.
     GitBranchLocal,
     /// A remote branch's name in a git status, such as its upstream.
     GitBranchRemote,
-    /// A commit's short id, dim.
+    /// A commit's short id, faint (ADR 0354).
     GitHash,
     /// What a git status says quietly, dim: counts, notes and marks.
     GitDetail,

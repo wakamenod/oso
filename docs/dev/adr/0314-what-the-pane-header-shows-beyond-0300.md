@@ -3,7 +3,7 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator); "A selected page's
   chip, as amended" (2026-12-17); amended by 0323 (under `[ui] messages = "toast"`, a message
   over a selected page is a chip over it, and ADR 0301's B2 no longer waits), 0326 (the right
-  group's order) and 0328 (a web page's window has a header row); "A done word, as amended"
+  group's order), 0328 (a web page's window has a header row) and 0354 (a bold name, and the right group's strengths); "A done word, as amended"
   (2026-12-21); "An update's progress, as amended" (2026-12-23)
 - Date: 2026-12-13
 

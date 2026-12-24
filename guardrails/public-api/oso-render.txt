@@ -154,6 +154,7 @@ pub oso_render::Face::GitAge6
 pub oso_render::Face::GitAge7
 pub oso_render::Face::GitAge8
 pub oso_render::Face::GitAge9
+pub oso_render::Face::GitBranchHead
 pub oso_render::Face::GitBranchLocal
 pub oso_render::Face::GitBranchRemote
 pub oso_render::Face::GitCommitOverlong

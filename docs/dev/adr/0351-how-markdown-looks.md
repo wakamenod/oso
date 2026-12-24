@@ -1,7 +1,7 @@
 # 0351. How Markdown looks
 
 - Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers to Q1 to Q9
-  below; "Emphasis that cannot slant, as amended" (2026-12-24)
+  below; "Emphasis that cannot slant, as amended" (2026-12-24). Amended by 0354 (headings' sizes in a reply)
 - Date: 2026-12-24
 
 ## Context
