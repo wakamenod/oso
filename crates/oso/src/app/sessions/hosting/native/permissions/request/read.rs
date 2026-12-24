@@ -279,6 +279,9 @@ impl App {
         if permissions.requests.waiting.is_empty() && permissions.drawn.is_empty() {
             return;
         }
+        // Where the frame shows it.
+        self.fit_rooms_above();
+        let NativeSessions { permissions, .. } = &mut self.hosting.natives;
         let mut room = std::mem::take(&mut permissions.requests.room);
         let watched = self.rows_are_seen(false);
         for key in self.hosting.natives.permissions.read_keys() {

@@ -261,6 +261,8 @@ impl App {
     /// those with pixels, within what image-mode's pictures leave of the frame's budget.
     pub(super) fn give_thumb_draws(&mut self) {
         self.sync_thumbnails();
+        // A picture that came leaves a request under it where it was (ADR 0353).
+        self.fit_rooms_above();
         self.sync_inline_images();
         let Some(view) = self.view.as_mut() else {
             return;

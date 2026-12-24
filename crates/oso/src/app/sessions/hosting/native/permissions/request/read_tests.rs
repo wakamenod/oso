@@ -23,6 +23,8 @@ use crate::sessions::native::request::{Block, Request};
 use crate::sessions::native::tail::Part;
 use crate::sessions::worker::SessionKey;
 
+#[path = "above_tests.rs"]
+mod above;
 #[path = "card_tests.rs"]
 mod card;
 #[path = "over_tests.rs"]

@@ -2013,7 +2013,7 @@ shell, `oso hosts` prints the same rows, and `oso hosts stop PID...` or `oso hos
 stops hosts, asking `y` on the terminal for each one; with no terminal it stops none, and it never
 stops the host it runs under.
 
-When Claude asks to run something or to change a file, it asks at the end of the conversation, on a
+When Claude asks to run something or to change a file, it asks at the end of the conversation, right above the composer however short that is, on a
 pale ground with an amber bar at its left: an amber title (`⚠ Bash asks to run`) over all of it, the whole command, or the change as a diff, with its
 tabs and full-width spaces marked. When a subagent asks, the title says so, and the row under it says the task it was given. The row right above the composer shows the keys that answer, and what
 asks too once its title is out of view, and you stay where you are, so that what you type stays

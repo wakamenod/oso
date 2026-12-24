@@ -1,7 +1,7 @@
 # 0353. One form for what waits for the person
 
-- Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers below. Steps 1 and
-  2 of "Order" are built (2026-12-24).
+- Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers below. Steps 1 to
+  3 of "Order" are built (steps 1 and 2 on 2026-12-24, step 3 on 2026-12-25).
 - Date: 2026-12-24
 
 ## Context
@@ -62,14 +62,15 @@ waits, and its last row the keys that answer. Questions stay the float of ADR 03
   being read. Where it does not fit with every key, the echo area says it, in full, as before.
 - **No row of oso's own is between it and the request's last row.** A call's text no longer ends in a line break, which
   left a blank one there. A text that ends in a blank line keeps its break: that row is the call's, and is read as any
-  other. In a short conversation the window's empty rows are between the two until step 3.
+  other. In a short conversation they are above the request ("Its place").
 - **With no room** for the float and the whole row, the float hides and the row is carved from the window, as
   before.
 
 ### Its place
 
 - **The card always ends at the composer.** While the conversation is shorter than its window, blank rows stand
-  above the card. They come before its first byte, so they are never counted as read or unread.
+  above the card. They come before its first byte, so they are never counted as read or unread. Two windows on one
+  session have the same blank rows: as many as the window with the keys' row needs.
 - **Nothing the person reads moves** while the conversation is scrolled up: the keys' row alone comes.
 
 ### Questions
