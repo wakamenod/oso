@@ -104,8 +104,8 @@ fn highlighting_held_back_past_its_limits_goes_on() {
     assert!(calls > 1, "the text needs more than a slice");
 }
 
-/// Highlights `text` in up to `slices` slices on `clock`, with the total limit `limit`: what it
-/// came to, and how large pieces are then.
+/// Highlights `text`, once it is parsed, in up to `slices` slices on `clock`, with the total limit
+/// `limit`: what it came to, and how large pieces are then.
 fn crafted(
     text: &str,
     slices: usize,
@@ -114,6 +114,8 @@ fn crafted(
 ) -> (Highlighted, usize) {
     let mut document = Document::with_long_lines(Language::Rust, Rope::from(text));
     document.limits.2 = limit;
+    // How many slices the parse takes grows with the text and the load.
+    while document.parse(SLICE, still) == Parsed::Paused {}
     let mut queries = Queries::new();
     let done = (0..slices)
         .map(|_| document.highlight(&mut queries, &[], SLICE, clock))
@@ -128,7 +130,7 @@ fn crafted(
 /// gets.
 #[test]
 fn a_piece_held_back_shrinks_but_is_not_too_slow() {
-    let text = "(".repeat(64 << 10);
+    let text = "(".repeat(1 << 20);
     let (done, _) = crafted(&text, 10, super::highlight::HIGHLIGHT_LIMIT, wall);
     assert_eq!(done, Highlighted::Failed(Failure::TooSlow));
     let (done, piece) = crafted(&text, 10, super::highlight::HIGHLIGHT_LIMIT, still);
@@ -145,7 +147,7 @@ fn a_piece_held_back_shrinks_but_is_not_too_slow() {
 /// build, at the first piece), or the total limit, after pieces shrank (macOS).
 #[test]
 fn crafted_text_on_a_loaded_machine_still_fails() {
-    let text = "(".repeat(64 << 10);
+    let text = "(".repeat(1 << 20);
     let limit = Duration::from_millis(100);
     let started = Instant::now();
     let (done, _) = crafted(&text, 10_000, limit, fifth);
