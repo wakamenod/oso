@@ -18,8 +18,8 @@ use std::path::{Path, PathBuf};
 use std::ptr;
 
 use super::{
-    Cf, FILE_GONE, OsStatus, REQUIREMENT_FAILED, STATIC_CODE_CHANGED, SignatureError, UNSIGNED,
-    code, requirement,
+    Cf, FILE_GONE, OsStatus, REQUIREMENT_FAILED, STATIC_CODE_CHANGED, SignatureError, Signer,
+    UNSIGNED, requirement,
 };
 
 #[link(name = "Security", kind = "framework")]
@@ -63,8 +63,10 @@ const TOKEN_PID: usize = 5;
 /// Checks that the process at the other end of `socket`, a connected Unix socket, runs code
 /// validly signed by the certificate that signed this process. If this process is signed ad
 /// hoc, the peer's code need only be valid, and its program must be `executable`, as the
-/// system names the program the peer runs. Asks the Security framework, so never on the UI
-/// thread.
+/// system names the program the peer runs. `own` is who signed this process
+/// ([`own_signer`](super::own_signer)), which the caller reads before a peer waits for it: the
+/// system lists the whole folder of the program to find that out, and again for the peer's.
+/// Asks the Security framework, so never on the UI thread.
 ///
 /// # Errors
 ///
@@ -75,10 +77,11 @@ const TOKEN_PID: usize = 5;
 pub fn check_peer_signed_like_this_app(
     socket: BorrowedFd<'_>,
     executable: &Path,
+    own: Signer,
 ) -> Result<(), SignatureError> {
     let token = audit_token(socket).ok_or(SignatureError::PeerUnknown)?;
     let code = guest(&token)?;
-    let Some(leaf) = code::own_leaf().map_err(SignatureError::OwnUnreadable)? else {
+    let Signer::Certificate { sha1, .. } = own else {
         // Read the program first: the check of the code below, by the token, fails if the
         // process the token names has gone, so a process that took its ID since is not judged.
         let program = program(token[TOKEN_PID]).ok_or(SignatureError::PeerUnknown)?;
@@ -89,7 +92,7 @@ pub fn check_peer_signed_like_this_app(
             Err(SignatureError::OtherProgram)
         };
     };
-    let requirement = requirement(&leaf.sha1).map_err(SignatureError::OwnUnreadable)?;
+    let requirement = requirement(&sha1).map_err(SignatureError::OwnUnreadable)?;
     valid(&code, Some(&requirement))
 }
 
@@ -199,13 +202,13 @@ mod tests {
     use std::os::fd::AsFd as _;
     use std::path::Path;
 
-    use super::{SignatureError, check_peer_signed_like_this_app, program, same_program};
+    use super::{SignatureError, Signer, check_peer_signed_like_this_app, program, same_program};
 
     #[test]
     fn a_descriptor_that_is_no_socket_names_no_peer() {
         let file = std::fs::File::open("/dev/null").unwrap();
         assert_eq!(
-            check_peer_signed_like_this_app(file.as_fd(), Path::new("/bin/ls")),
+            check_peer_signed_like_this_app(file.as_fd(), Path::new("/bin/ls"), Signer::AdHoc),
             Err(SignatureError::PeerUnknown)
         );
     }

@@ -1136,17 +1136,21 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn each_end_of_a_pair_runs_this_ad_hoc_program_and_no_other() {
-        use crate::signature::{SignatureError, check_peer_signed_like_this_app};
+        use crate::signature::{SignatureError, check_peer_signed_like_this_app, own_signer};
         use std::os::fd::AsFd as _;
         let (ours, theirs) = ControlStream::pair().unwrap();
         let this = std::env::current_exe().unwrap();
-        assert_eq!(check_peer_signed_like_this_app(ours.as_fd(), &this), Ok(()));
+        let own = own_signer().unwrap();
         assert_eq!(
-            check_peer_signed_like_this_app(theirs.as_fd(), &this),
+            check_peer_signed_like_this_app(ours.as_fd(), &this, own),
             Ok(())
         );
         assert_eq!(
-            check_peer_signed_like_this_app(theirs.as_fd(), Path::new("/bin/ls")),
+            check_peer_signed_like_this_app(theirs.as_fd(), &this, own),
+            Ok(())
+        );
+        assert_eq!(
+            check_peer_signed_like_this_app(theirs.as_fd(), Path::new("/bin/ls"), own),
             Err(SignatureError::OtherProgram)
         );
     }

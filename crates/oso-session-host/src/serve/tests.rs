@@ -292,7 +292,7 @@ fn spawn_unstarted(scratch: &std::path::Path) -> (Child, ControlStream) {
 /// built here starts (ADR 0312, P2's certificate half).
 #[test]
 fn a_local_build_reads_its_own_signature() {
-    assert!(super::reads_own_signature());
+    assert!(crate::proof::own().is_some());
 }
 
 #[test]

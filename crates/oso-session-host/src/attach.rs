@@ -123,6 +123,9 @@ pub(crate) fn look_in(
 
 /// A connection to host `pid` in `dir`, proven to be its, and to run `program`.
 fn proven(dir: &ControlDir, pid: u32, program: &Path) -> Result<ControlStream, NotAttached> {
+    // Before the connection: from then on the host waits only [`QUIET_PEER`] for oso's first frame,
+    // which comes after the proof.
+    let own = proof::own().ok_or(NotAttached::Unproven)?;
     let (_, connection) = dir
         .connect(Socket::Host, Some(pid))
         .map_err(NotAttached::Unreachable)?;
@@ -130,7 +133,7 @@ fn proven(dir: &ControlDir, pid: u32, program: &Path) -> Result<ControlStream, N
     if listening != Some(pid) {
         return Err(NotAttached::Unproven);
     }
-    match runs(&connection, program) {
+    match runs(&connection, program, own) {
         Ok(()) => Ok(connection),
         Err(proof::Unproven::Replaced) => Err(NotAttached::Replaced),
         Err(proof::Unproven::Other) => Err(NotAttached::Unproven),
