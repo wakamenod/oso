@@ -18,8 +18,14 @@ const FLUSH_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
 impl App {
     /// Says, once as oso starts, how many sessions of drivers this oso does not know it leaves
-    /// alone (ADR 0341, step 4).
+    /// alone (ADR 0341, step 4), and keeps their ids for their hosts' rows.
     pub(super) fn say_left_alone(&mut self, foreign: &[Foreign]) {
+        #[cfg(unix)]
+        {
+            self.hosting.hosts.foreign = (foreign.iter())
+                .map(|one| (one.id.as_str().to_owned(), one.driver.clone()))
+                .collect();
+        }
         if let Some(said) = foreign::left_alone(foreign) {
             self.editor.message(said);
         }

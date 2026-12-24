@@ -13,7 +13,7 @@
   (2026-12-18); "A host that cannot be verified, as amended" (2026-12-19); "The hosts looked at
   before a restart, as amended" planned (2026-12-19) and built (2026-12-20); "An end already
   told, as amended" (2026-12-20); amended by 0341 (what is kept is the driver's to say, 2026-12-22,
-  not built yet)
+  not built yet; a host of a driver not known is left alone, 2026-12-24)
 - Date: 2026-12-13
 
 ## Context

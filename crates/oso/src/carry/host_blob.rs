@@ -9,6 +9,9 @@
 //!   "ended": {"result", "at", "unseen"}}`, the session as a restart's resume says it
 //!   (`natives`), the bridge as a carried one's (`terminals`), the last turn's end told already
 //!   by its `result`'s uuid, times in microseconds since the Unix epoch.
+//! - The session's `driver` names what it runs on (ADR 0341); this oso writes none, as each is
+//!   Claude's. It is read by itself ([`driver`]), before the host is taken: whether oso knows
+//!   it is the caller's to judge.
 //! - Additive, as the host's wire: a key this build does not know is passed over, a newer `v`
 //!   read for the keys it knows. A field that does not read is left out alone; a blob that is
 //!   not a JSON object reads as one that says nothing. The stream's own word wins over what the
@@ -96,15 +99,9 @@ pub fn write(blob: &HostBlob) -> Option<Vec<u8>> {
     expect(dead_code, reason = "hosts run on Unix only")
 )]
 pub fn read(bytes: &[u8]) -> HostBlob {
-    if bytes.len() > MAX_BLOB {
-        return HostBlob::default();
-    }
-    let Ok(Value::Object(blob)) = serde_json::from_slice::<Value>(bytes) else {
+    let Some(blob) = object(bytes) else {
         return HostBlob::default();
     };
-    if blob.get("v").and_then(Value::as_u64).is_none_or(|v| v < 1) {
-        return HostBlob::default();
-    }
     let session = blob.get("session").and_then(Value::as_object);
     HostBlob {
         oso: (blob.get("oso").and_then(Value::as_u64))
@@ -119,6 +116,28 @@ pub fn read(bytes: &[u8]) -> HostBlob {
             .and_then(time),
         ended: (blob.get("ended").and_then(Value::as_object)).and_then(ended),
     }
+}
+
+/// The value of `driver` that `bytes` give the session, as it stands; `None` if they say none.
+#[must_use]
+#[cfg_attr(
+    not(any(unix, test)),
+    expect(dead_code, reason = "hosts run on Unix only")
+)]
+pub fn driver(bytes: &[u8]) -> Option<Value> {
+    object(bytes)?.get("session")?.get("driver").cloned()
+}
+
+/// The blob `bytes` are, if they are one.
+fn object(bytes: &[u8]) -> Option<Map<String, Value>> {
+    if bytes.len() > MAX_BLOB {
+        return None;
+    }
+    let Ok(Value::Object(blob)) = serde_json::from_slice::<Value>(bytes) else {
+        return None;
+    };
+    (blob.get("v").and_then(Value::as_u64)).filter(|v| *v >= 1)?;
+    Some(blob)
 }
 
 /// The end told already that `ended` says, whole: one with a part that does not read says none,

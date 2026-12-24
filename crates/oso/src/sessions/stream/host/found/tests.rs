@@ -1,16 +1,21 @@
 //! The gate that holds what an attached host's stream read until the app opens it, the
 //! asking again of a host another oso has, and which hosts a look says to attach.
 //!
-//! Must not depend on: a host; the gate, the asking again and the choice alone.
+//! Must not depend on: a host; the gate, the asking again and the choice alone, and a hello
+//! played here.
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use oso_session_host::attach::NotAttached;
-use oso_session_host::wire::{Claude, Looked, Refusal, StateDir};
+use oso_platform::control::ControlStream;
+use oso_session_host::attach::{Attached, NotAttached};
+use oso_session_host::wire::{
+    self, Claude, End, FromHost, Hello, Kind, Line, Refusal, StateDir, ToHost, read_frame,
+    write_frame,
+};
 
-use super::{Choice, Gate, Why, attach_within, choose};
+use super::{Choice, Gate, Looked, Taken, Why, attach_within, choose, taken};
 use crate::sessions::hosts::{Seen, Unseen};
 use crate::sessions::stream::Out;
 
@@ -82,7 +87,7 @@ fn seen(state_dir: StateDir, session: &str, owner: Option<u32>) -> Seen {
     Seen {
         pid: 40,
         started: None,
-        what: Ok(Looked {
+        what: Ok(wire::Looked {
             versions: (1, 2),
             session: session.to_owned(),
             state_dir,
@@ -182,4 +187,67 @@ fn a_host_not_attached_by_a_says_why() {
         "from a newer oso"
     );
     assert_eq!(Why::NotAttached.not_attached(), "it could not be attached");
+}
+
+/// A host whose blob names a driver this oso does not know is let go with nothing said to it,
+/// whether its process runs or ended: its line and its end are not acked (ADR 0341). One of
+/// Claude's that ended is told, its line acked.
+#[test]
+fn a_host_of_a_driver_not_known_is_let_go_with_nothing_acked() {
+    // No process has this ID, so that nothing here can reach one.
+    const NONE: u32 = i32::MAX.unsigned_abs();
+    let sessions = HashSet::from(["a".to_owned()]);
+    let taken_of = |blob: &str, claude| {
+        let (ours, mut host) = ControlStream::pair().unwrap();
+        let line = FromHost::Line(Line {
+            seq: 1,
+            kind: Kind::Out,
+            bytes: b"{}".to_vec(),
+        });
+        write_frame(&mut host, &line.to_bytes()).unwrap();
+        host.shutdown_write();
+        let hello = Hello {
+            versions: (1, 2),
+            session: "a".to_owned(),
+            claude,
+            blob: blob.as_bytes().to_vec(),
+            floor: 1,
+            pins: Vec::new(),
+            orphaned_ms: 5,
+        };
+        let attached = Attached {
+            pid: NONE,
+            hello,
+            connection: ours,
+        };
+        let taken = taken(attached, &sessions);
+        (host.set_read_timeout(Some(Duration::from_secs(10)))).unwrap();
+        let said = read_frame(&mut host).unwrap();
+        (taken, said.map(|body| ToHost::from_body(&body).unwrap()))
+    };
+    let ended = Claude::Ended(End::Code(0));
+    let running = Claude::Running {
+        pid: NONE,
+        started_ns: 1,
+    };
+    for claude in [running, ended] {
+        for driver in [r#""opencode""#, "3"] {
+            let blob = format!(r#"{{"v":1,"session":{{"id":"a","driver":{driver}}}}}"#);
+            let (taken, said) = taken_of(&blob, claude);
+            let Err(Taken::Not(session, why)) = taken else {
+                panic!("taken: {blob}");
+            };
+            assert_eq!((session.as_deref(), why), (Some("a"), Why::Driver));
+            assert_eq!(said, None, "let go in silence");
+        }
+    }
+    for blob in [r#"{"v":1,"session":{"driver":"claude"}}"#, r#"{"v":1}"#, ""] {
+        let (taken, said) = taken_of(blob, ended);
+        assert!(matches!(taken, Ok(Looked::Ended { .. })), "{blob}");
+        assert_eq!(said, Some(ToHost::Ack(1)), "{blob}");
+    }
+    assert_eq!(
+        Why::Driver.not_attached(),
+        "this oso does not know its driver"
+    );
 }

@@ -14,6 +14,9 @@
 //! - Each host of this state directory not attached, and each that could not be looked at, is
 //!   [`Left`], with why: the app's echo counts them, and a stopped session's row says why its
 //!   host was not attached. Each is left to its orphan timeout.
+//! - A host whose blob names a driver this oso does not know (ADR 0341) is let go before
+//!   anything it replays is read or acked, whether its process runs or ended: nothing is lost,
+//!   and it goes back to its orphan timeout, which starts again.
 //! - A host whose `claude` ended is told that its end was read, so that it exits: the session
 //!   stays stopped, and says how it ended.
 //! - A host whose `claude` runs: what it replays is read, then its stream starts at once, as a
@@ -34,6 +37,7 @@ use oso_session_host::attach::{Attached, NotAttached, attach, hosts};
 use oso_session_host::wire::{Attach, Claude, End, Refusal, StateDir, ToHost, write_frame};
 
 use super::{Connected, HOST_WRITE, Host, replay};
+use crate::carry::host_blob;
 use crate::sessions::hosts::{Seen, Unseen, look_one, session_under};
 use crate::sessions::registry;
 use crate::sessions::stream::{Deliver, Out, Stream};
@@ -98,6 +102,8 @@ pub enum Why {
     NotStopped,
     /// It could not be looked at.
     Unseen(Unseen),
+    /// Its blob names a driver this oso does not know (ADR 0341).
+    Driver,
     /// Its look read, but it was not attached, or its replay or stream did not start.
     NotAttached,
 }
@@ -110,6 +116,7 @@ impl Why {
             Self::Owned(_) => "another oso has it",
             Self::NotStopped => "its session is not one stopped here",
             Self::Unseen(unseen) => unseen.says(),
+            Self::Driver => "this oso does not know its driver",
             Self::NotAttached => "it could not be attached",
         }
     }
@@ -119,6 +126,7 @@ impl Why {
     pub fn says(self) -> Option<&'static str> {
         match self {
             Self::Owned(_) => Some("its host runs it for another oso"),
+            Self::Driver => Some("its host runs a driver this oso does not know"),
             Self::NotAttached => Some("its host could not be attached"),
             Self::Unseen(unseen) if unseen.unverified() => {
                 Some("its host could not be verified when oso started")
@@ -324,25 +332,35 @@ fn look(
     (program, busy): (&Path, Duration),
     sessions: &HashSet<String>,
 ) -> Result<Looked, Taken> {
+    let attached =
+        attach_within(busy, || attach(pid, hello, program)).map_err(|why| match why {
+            NotAttached::Refused(Refusal::StateDir) => Taken::Elsewhere,
+            NotAttached::Refused(Refusal::Busy) => Taken::Not(None, Why::Owned(None)),
+            why => Taken::Not(
+                None,
+                Unseen::of(&why, true).map_or(Why::NotAttached, Why::Unseen),
+            ),
+        })?;
+    taken(attached, sessions)
+}
+
+/// The host of `attached`, which said its hello, taken if it is one of `sessions`' and of a driver
+/// this oso knows; else let go, nothing acked.
+fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken> {
     let not = |session: &str| Taken::Not(Some(session.to_owned()), Why::NotAttached);
     let Attached {
+        pid,
         hello,
         mut connection,
-        ..
-    } = attach_within(busy, || attach(pid, hello, program)).map_err(|why| match why {
-        NotAttached::Refused(Refusal::StateDir) => Taken::Elsewhere,
-        NotAttached::Refused(Refusal::Busy) => Taken::Not(None, Why::Owned(None)),
-        why => Taken::Not(
-            None,
-            Unseen::of(&why, true).map_or(Why::NotAttached, Why::Unseen),
-        ),
-    })?;
+    } = attached;
     if !sessions.contains(&hello.session) {
         log::info!("session host {pid}: let go: its session is not one this oso has stopped");
         return Err(Taken::Not(Some(hello.session), Why::NotStopped));
     }
-    // A host does not say which driver its session has: every one runs `claude`.
-    let driver = Driver::Claude;
+    let Some(driver) = Driver::of(host_blob::driver(&hello.blob).as_ref()) else {
+        log::info!("session host {pid}: let go: this oso does not know its session's driver");
+        return Err(Taken::Not(Some(hello.session), Why::Driver));
+    };
     let replay = replay::read(driver, &mut connection, hello.floor, hello.pins.clone())
         .inspect_err(|e| log::info!("session host {pid}: let go: its replay did not read: {e}"))
         .map_err(|_| not(&hello.session))?;

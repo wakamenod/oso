@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::json;
 
-use super::{HostBlob, MAX_BLOB, MAX_RESULT, ToldEnd, read, write};
+use super::{HostBlob, MAX_BLOB, MAX_RESULT, ToldEnd, driver, read, write};
 use crate::carry::natives::NativeResume;
 use crate::carry::terminals::CarriedBridge;
 use crate::channel::protocol::mode::PermissionMode;
@@ -174,4 +174,20 @@ fn a_blob_keeps_within_the_bound() {
     let mut padded = write(&whole()).unwrap();
     padded.resize(MAX_BLOB + 1, b' ');
     assert_eq!(read(&padded), HostBlob::default());
+}
+
+/// The driver is given as it stands, whatever else of the session reads; Claude's sessions are
+/// written with none (ADR 0341).
+#[test]
+fn a_blobs_driver_is_given_as_it_stands() {
+    let given = |blob: serde_json::Value| driver(&serde_json::to_vec(&blob).unwrap());
+    assert_eq!(driver(&write(&whole()).unwrap()), None);
+    for named in [json!("opencode"), json!("claude"), json!(null), json!(3)] {
+        let blob = json!({ "v": 9, "session": { "id": "ses", "driver": named.clone() } });
+        assert_eq!(given(blob), Some(named));
+    }
+    assert_eq!(given(json!({ "v": 1, "driver": "opencode" })), None);
+    assert_eq!(given(json!({ "v": 0, "session": { "driver": "x" } })), None);
+    assert_eq!(given(json!({ "v": 1, "session": "x" })), None);
+    assert_eq!(driver(b"blob"), None);
 }

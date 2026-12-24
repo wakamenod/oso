@@ -2,7 +2,7 @@
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
   run the same day. Built so far: steps 1a, 2a to 2e, 3, the
-  record's part of 4, and 5.
+  record's and the hosts' parts of 4, and 5.
 - Date: 2026-12-22
 
 ## Context
@@ -592,6 +592,19 @@ Built in parts. The choices are the author's (the author, 2026-12-23).
   says.
 - **A space whose orchestrator has a driver not known** shows none. Starting one there replaces it.
 - **`conversation`** is written from step 6 on.
+
+**The hosts.**
+
+- **The blob's session may name a `driver`,** judged as the record's is. This oso writes none, so its
+  blobs are as they were.
+- **A host of a session the record leaves alone is not attached,** as one whose session the record
+  lacks. Its row in `*Session Hosts*` says that its driver is not known here, `a` refuses for that
+  reason, and `k` stops it, after its question. oso ends no such host by itself.
+- **A host whose blob names a driver not known, though the record has its session as Claude's,** as
+  after an oso from before this step rewrote the line, is let go once its hello is read. Nothing it
+  replays is read or acked, its end neither. The stopped session's row says why.
+- **Its orphan timeout** of 30 minutes then starts again, as at any attach. A look leaves it running,
+  so a host of a session the record leaves alone keeps its first one.
 
 ## As built, step 5 (2026-12-24)
 

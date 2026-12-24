@@ -31,6 +31,9 @@ pub(in crate::app) struct Hosts {
     stop: Option<(PromptId, Stop)>,
     /// The hosts found at start and not attached, by the stopped session each runs.
     pub(super) left: HashMap<SessionKey, Left>,
+    /// The record's sessions of drivers this oso does not know, by id, each with its driver's
+    /// name if that may be said (ADR 0341): what their hosts' rows say.
+    pub(in crate::app) foreign: HashMap<String, Option<String>>,
 }
 
 /// What a stop's `y` stops.

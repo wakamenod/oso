@@ -22,7 +22,7 @@ fn left(pid: u32, session: Option<&str>, why: Why) -> Left {
 
 #[test]
 fn a_stopped_sessions_row_names_its_host_another_oso_has_or_one_not_attached() {
-    let stopped = HashMap::from([("a", 1), ("b", 2), ("c", 3), ("d", 4)]);
+    let stopped = HashMap::from([("a", 1), ("b", 2), ("c", 3), ("d", 4), ("e", 5)]);
     let found = [
         left(10, Some("a"), Why::Owned(Some(7))),
         left(11, Some("b"), Why::NotAttached),
@@ -30,6 +30,7 @@ fn a_stopped_sessions_row_names_its_host_another_oso_has_or_one_not_attached() {
         left(12, Some("c"), Why::NotStopped),
         left(13, None, Why::Unseen(Unseen::Unverified)),
         left(15, Some("d"), Why::Unseen(Unseen::Replaced)),
+        left(16, Some("e"), Why::Driver),
         // Not a session stopped here.
         left(14, Some("z"), Why::Owned(None)),
     ];
@@ -45,6 +46,7 @@ fn a_stopped_sessions_row_names_its_host_another_oso_has_or_one_not_attached() {
             (1, 10, "its host runs it for another oso"),
             (2, 11, "its host could not be attached"),
             (4, 15, "its host could not be verified when oso started"),
+            (5, 16, "its host runs a driver this oso does not know"),
         ]
     );
     // Only the one not verified is named as running on.
@@ -71,6 +73,7 @@ fn after_a_restart_only_a_host_that_may_hold_a_session_is_counted() {
     for why in [
         Why::Owned(None),
         Why::NotAttached,
+        Why::Driver,
         Why::Unseen(Unseen::Unverified),
         Why::Unseen(Unseen::Replaced),
     ] {

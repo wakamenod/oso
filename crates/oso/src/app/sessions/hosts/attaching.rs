@@ -49,6 +49,9 @@ impl App {
         if looked.owner.is_some() {
             return Err("another oso has it");
         }
+        if (self.hosting.hosts.foreign).contains_key(&looked.session) {
+            return Err(found::Why::Driver.not_attached());
+        }
         if self.stopped_native(&looked.session).is_none() {
             return Err("its session is not one stopped here");
         }
