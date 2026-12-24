@@ -59,7 +59,7 @@ impl SpacesFills {
             return;
         };
         let text = regions.text;
-        for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
+        for (index, row) in screen.in_view(text.rows).iter().enumerate() {
             // A block's rows below a line hold no text and take no fill (ADR 0250).
             if row.block.is_some() {
                 continue;
@@ -290,6 +290,33 @@ mod tests {
         let tree = editor.window().id();
         let (fills, _) = filled(&editor, tree, &bands);
         assert!(fills.shown.is_empty() && fills.bars.is_empty() && fills.lit.is_empty());
+    }
+
+    /// With a room of a few pixels between rows a window shows more rows than it has cells (ADR 0246).
+    #[test]
+    fn the_last_rows_keep_their_fill_and_their_bar_with_room_between_rows() {
+        use oso_core::display_map::Block;
+        use oso_core::frame::PixelGrid;
+        let (mut editor, side, mut bands) = shown(0);
+        editor.set_pixel_grid(PixelGrid::new(10.0, 20.0));
+        let list = editor.tiled().0.buffer();
+        editor.set_internal_text(list, &" ○  row\n".repeat(60));
+        let rooms: Vec<Block> = (0..10)
+            .map(|line| Block {
+                line,
+                height: 4,
+                key: 1,
+            })
+            .collect();
+        editor.set_blocks(list, 0..60, &rooms);
+        // The rooms take two rows' place: the last line in view is the third from there.
+        let last = region(&editor, side).rows - 3;
+        bands.shown = vec![last];
+        bands.lit = vec![(last, 1..3)];
+        editor.other_window(1);
+        let (fills, _) = filled(&editor, side, &bands);
+        assert_eq!((fills.shown.len(), fills.lit.len()), (1, 1));
+        assert_eq!(barred(&fills), [last + rooms.len()]);
     }
 
     #[test]

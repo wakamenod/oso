@@ -6,12 +6,13 @@
 use std::time::Instant;
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::display_map::Block;
 use oso_core::editor::Editor;
-use oso_core::frame::FrameSize;
+use oso_core::frame::{FrameSize, PixelGrid};
 use oso_core::key::KeySequence;
 use oso_core::window::WindowId;
 
-use super::put_rows;
+use super::{put_rows, shows_any};
 use crate::app::sessions::watch::tests::entry;
 use crate::dispatch::Dispatcher;
 use crate::sessions::list::{Entry, Group, Key, Line, List, Rendered};
@@ -75,6 +76,35 @@ impl Pane {
     fn line_of(&self, offset: usize) -> usize {
         self.editor.current().1.text().offset_to_point(offset).row
     }
+}
+
+/// A clock runs for a mark while its row shows, and a room between two rows leaves the window fewer
+/// of them: none runs for one just below the view.
+#[test]
+fn a_row_is_in_view_as_the_frame_draws_it_with_room_between_rows() {
+    let lines: Vec<Line> = (0..40).map(session).collect();
+    let mut pane = Pane::showing(&naming(&lines, "·"));
+    pane.editor.set_pixel_grid(PixelGrid::new(10.0, 20.0));
+    pane.editor.set_frame_size(FrameSize {
+        rows: 24,
+        columns: 160,
+    });
+    let shown = |pane: &Pane| -> Vec<usize> {
+        let shows = |line: &usize| shows_any(&pane.editor, pane.side, &[*line]);
+        (0..40).filter(shows).collect()
+    };
+    let rows = pane.editor.window_by_id(pane.side).unwrap().size().rows;
+    assert_eq!(shown(&pane), (0..rows).collect::<Vec<_>>());
+    // Five rooms of 8 pixels take two rows' place.
+    let rooms: Vec<Block> = (0..5)
+        .map(|line| Block {
+            line,
+            height: 8,
+            key: 1,
+        })
+        .collect();
+    pane.editor.set_blocks(pane.buffer, 0..40, &rooms);
+    assert_eq!(shown(&pane), (0..rows - 2).collect::<Vec<_>>());
 }
 
 /// A list that only names its lines, each a row of its own text.

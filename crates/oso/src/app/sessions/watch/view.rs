@@ -20,7 +20,7 @@ use std::time::Instant;
 use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::editor::Editor;
 use oso_core::selection::{Selection, SelectionSet};
-use oso_core::window::WindowId;
+use oso_core::window::{Screen, WindowId};
 
 use crate::app::App;
 use crate::sessions::list::{Entry, Key, Line, Rendered, SpaceBands, point_line, same_line};
@@ -368,19 +368,6 @@ impl App {
         let shown = self.shown_session().map(Key::Hosted);
         self.watch.list.set_shown(shown, entries);
         let mut rendered = self.watch.list.render(entries, width, now);
-        let top = scroll.start;
-        let rows = window.size().rows;
-        let first = self.editor.buffer(buffer).map_or(0, |text| {
-            text.text().offset_to_point(top.min(text.text().len())).row
-        });
-        let in_view = |lines: &[usize]| {
-            lines
-                .iter()
-                .any(|line| (first..first + rows).contains(line))
-        };
-        let spinning = frame.is_some() && in_view(&rendered.spinning);
-        let blinking = lit.is_some() && in_view(&rendered.blinking);
-        self.watch.view.clock.drawn(spinning, blinking, now);
         let same = rendered.text == self.watch.view.text
             && self
                 .editor
@@ -401,6 +388,10 @@ impl App {
                 .set_internal_highlights(buffer, rendered.faces());
             self.watch.view.highlights = std::mem::take(&mut rendered.highlights);
         }
+        // Once the text is in, as the frame draws it.
+        let spinning = frame.is_some() && shows_any(&self.editor, side, &rendered.spinning);
+        let blinking = lit.is_some() && shows_any(&self.editor, side, &rendered.blinking);
+        self.watch.view.clock.drawn(spinning, blinking, now);
         if same {
             self.watch.view.lines = rendered.lines;
             return !same_faces || lit_moved;
@@ -491,6 +482,24 @@ pub(super) fn enter_keys(
 pub(super) fn region_shown(editor: &Editor, side: WindowId, buffer: BufferId) -> bool {
     let window = editor.tiled().0;
     window.id() == side && window.buffer() == buffer && window.selections.mark_active().is_active()
+}
+
+/// Whether window `side` shows any of `lines` of its buffer, whole or cut at an edge, on the rows
+/// the frame draws (ADR 0246).
+fn shows_any(editor: &Editor, side: WindowId, lines: &[usize]) -> bool {
+    if lines.is_empty() {
+        return false;
+    }
+    let rows = editor
+        .window_by_id(side)
+        .map_or(0, |window| window.size().rows);
+    let mut screen = Screen::default();
+    editor.screen_of(side, &mut screen);
+    let shown = screen.in_view(rows);
+    let (Some(first), Some(last)) = (shown.first(), shown.last()) else {
+        return false;
+    };
+    (lines.iter()).any(|line| (first.line..=last.line).contains(line))
 }
 
 /// Sets `rendered` as the text of `*Spaces*`, `buffer`, in its window `side`, whose lines
