@@ -2484,3 +2484,10 @@ What holds now:
   length, which its texts' own bounds limit.
 - **The limit of 500 entries stays, and is almost never reached:** with their keys counted, 40 KiB
   holds about 300 of the shortest entries.
+
+## A second server beside a mode's own, as amended
+
+Amended by [ADR 0347](0347-python.md) (the author, 2026-12-24), its step 6. "A mode has at most one
+server" (Overrides) holds for a mode's own server. A built-in entry can stand beside it, at most
+one for each mode: a buffer then has both, both report diagnostics and offer code actions, and the one
+beside formats. An entry of the person's replaces the mode's own server, and never stands beside one.

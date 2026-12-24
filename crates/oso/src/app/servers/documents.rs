@@ -175,49 +175,59 @@ pub(super) fn the_agents(buffer: &Buffer) -> bool {
 }
 
 impl App {
-    /// The server running for `id`'s project and mode, or that it joined, by its place.
+    /// The servers running for `id`'s project and mode, or that it joined, by their places: the
+    /// mode's own first, then the one beside it (ADR 0347, step 6).
+    pub(super) fn all_running_for(&self, id: BufferId) -> Vec<usize> {
+        let Some(buffer) = self.editor.buffer(id) else {
+            return Vec::new();
+        };
+        let running = &self.servers.running;
+        let mut found: Vec<usize> = (0..running.len())
+            .filter(|&index| {
+                belongs(id, buffer, &running[index]) && follows(buffer, &running[index].entry)
+            })
+            .collect();
+        found.sort_by_key(|&index| running[index].entry.beside);
+        found
+    }
+
+    /// The server running for `id`'s project and mode, or that it joined, by its place: the
+    /// mode's own, or the one beside it when that alone runs.
     pub(super) fn running_for(&self, id: BufferId) -> Option<usize> {
-        let buffer = self.editor.buffer(id)?;
-        self.servers
-            .running
-            .iter()
-            .position(|running| belongs(id, buffer, running) && follows(buffer, &running.entry))
+        self.all_running_for(id).first().copied()
     }
 
     /// Whether opening `id` would open it with a server that runs or would start: it fits, and
-    /// no server has it yet.
+    /// that server has it not yet.
     pub(in crate::app) fn would_open_document(&self, id: BufferId) -> bool {
         let Some(buffer) = self.editor.buffer(id) else {
             return false;
         };
-        match self.running_for(id) {
-            Some(index) => {
-                let running = &self.servers.running[index];
-                // A server that never started, as one not installed, holds nothing for the
-                // person: `lsp-restart` opens what fits once it starts (step 5's Q2).
-                !running.stopping
-                    && running.state != oso_lsp::server::State::NotStarted
-                    && !running.documents.contains_key(&id)
-                    && fits(id, buffer, running).is_some()
-            }
-            None => may_be_sent(buffer) && self.would_start_server(id),
-        }
+        let with_one_that_runs = self.all_running_for(id).into_iter().any(|index| {
+            let running = &self.servers.running[index];
+            // A server that never started, as one not installed, holds nothing for the
+            // person: `lsp-restart` opens what fits once it starts (step 5's Q2).
+            !running.stopping
+                && running.state != oso_lsp::server::State::NotStarted
+                && !running.documents.contains_key(&id)
+                && fits(id, buffer, running).is_some()
+        });
+        with_one_that_runs || (may_be_sent(buffer) && self.would_start_server(id))
     }
 
     /// Whether a save of `id` would tell a server: one has its document, or asks for changes to
     /// its file (ADR 0346).
     pub(in crate::app) fn would_tell_a_save(&self, id: BufferId) -> bool {
-        self.running_for(id)
-            .is_some_and(|index| self.servers.running[index].documents.contains_key(&id))
+        (self.all_running_for(id).into_iter())
+            .any(|index| self.servers.running[index].documents.contains_key(&id))
             || self.file_is_watched(id)
     }
 
-    /// Opens `id` with its server, if it fits and the server has it not.
+    /// Opens `id` with each of its servers, if it fits and that server has it not.
     pub(in crate::app) fn open_document(&mut self, id: BufferId) {
-        let Some(index) = self.running_for(id) else {
-            return;
-        };
-        self.open_with(index, id);
+        for index in self.all_running_for(id) {
+            self.open_with(index, id);
+        }
     }
 
     /// Opens with server `index` every buffer that fits, is not the agent's, and has the mode
@@ -281,14 +291,14 @@ impl App {
         }
     }
 
-    /// The person's save of `id` reached the server's thread's turn: `didSave`, or an open again
+    /// The person's save of `id` reached the servers' threads' turn: `didSave`, or an open again
     /// of a document kept from the server whose reason went (step 4's Q2); and the file changed on
     /// disk, for the servers that ask (ADR 0346).
     pub(in crate::app) fn tell_a_save(&mut self, id: BufferId) {
-        if let Some(index) = self.running_for(id)
-            && self.servers.running[index].documents.contains_key(&id)
-        {
-            self.servers.running[index].server.save(id.get());
+        for index in self.all_running_for(id) {
+            if self.servers.running[index].documents.contains_key(&id) {
+                self.servers.running[index].server.save(id.get());
+            }
         }
         self.tell_a_file_saved(id, false);
     }
@@ -363,21 +373,27 @@ impl App {
                 running.documents.remove(&id);
                 running.joined.forget(id);
                 running.server.close(id.get());
-                unfollow.push(id);
+                unfollow.push((running.entry.name.clone(), id));
             }
         }
         let closed = !unfollow.is_empty();
-        self.unfollow(unfollow);
+        for (server, id) in unfollow {
+            self.unfollow(&server, [id]);
+        }
         for id in resettle {
             self.unsettle_open(id);
         }
         closed
     }
 
-    /// Stops following the buffers of a server that ended.
-    pub(super) fn unfollow(&mut self, documents: impl IntoIterator<Item = BufferId>) {
+    /// Stops following the buffers of `server`, which has them no longer: one that another server
+    /// has still is followed on, without what `server` reported.
+    pub(super) fn unfollow(&mut self, server: &str, documents: impl IntoIterator<Item = BufferId>) {
         for id in documents {
-            if let Some(buffer) = self.editor.buffer_mut(id) {
+            let mut others = self.servers.running.iter();
+            if others.any(|running| running.documents.contains_key(&id)) {
+                super::diagnostics::clear(&mut self.editor, id, server);
+            } else if let Some(buffer) = self.editor.buffer_mut(id) {
                 buffer.set_followed(false);
             }
         }

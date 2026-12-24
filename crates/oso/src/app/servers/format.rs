@@ -1,5 +1,5 @@
 //! A buffer's formatting on the UI thread (ADR 0192, step 5, as `eglot-format-buffer`): the
-//! buffer's server is asked to format it with the buffer's indentation, and its answer applies
+//! buffer's server, or the one that stands beside it (ADR 0347, step 6), is asked to format it with the buffer's indentation, and its answer applies
 //! whole or not at all. The person's saves that format first are `on_save` (ADR 0343).
 //!
 //! Must not depend on: the window system or the drawing; nothing here waits on a server.
@@ -56,7 +56,7 @@ pub(super) fn options_of(settings: oso_core::indent::Settings) -> AskContext {
 }
 
 impl App {
-    /// `lsp-format-buffer`: asks the server following `buffer` to format it, or says why not. A
+    /// `lsp-format-buffer`: asks the server that formats `buffer` to, or says why not. A
     /// format under way goes.
     pub(super) fn lsp_format(&mut self, buffer: BufferId) {
         self.drop_format(None);
@@ -80,7 +80,7 @@ impl App {
         };
         let context = options_of(shown.indent_settings());
         // Says why not, a buffer that may hold secrets among them.
-        let Some(index) = self.server_to_ask(buffer) else {
+        let Some(index) = self.formatter_to_ask(buffer) else {
             return;
         };
         let running = &self.servers.running[index];

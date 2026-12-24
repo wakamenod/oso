@@ -57,7 +57,7 @@ fn a_set_is_sorted_by_start_then_severity_and_keeps_its_strings() {
         20,
     );
     assert_eq!(ranges(&set), [1..3, 5..6, 5..9]);
-    assert_eq!(set.server(), "rust-analyzer");
+    assert_eq!(set.get(0).unwrap().server(), "rust-analyzer");
     let error = set.get(1).unwrap();
     assert_eq!(error.severity(), Severity::Error);
     assert_eq!(error.message(), "mismatched types");
@@ -295,4 +295,79 @@ proptest! {
             prop_assert_eq!(found, scanned);
         }
     }
+}
+
+/// A report of `server` with an entry at each of `ranges`, of `severity`, its message the server's
+/// name again.
+fn report(server: &str, ranges: &[Range<usize>], severity: Severity) -> Diagnostics {
+    let new = |range: &Range<usize>| New {
+        range: range.clone(),
+        severity,
+        tags: Tags::default(),
+        source: "",
+        code: "",
+        message: server,
+    };
+    Diagnostics::new(server, ranges.iter().map(new), 100)
+}
+
+/// Each entry's start, its server and its message.
+fn rows(set: &Diagnostics) -> Vec<(usize, &str, &str)> {
+    set.iter()
+        .map(|entry| (entry.range().start, entry.server(), entry.message()))
+        .collect()
+}
+
+#[test]
+fn a_server_s_report_replaces_its_own_entries_and_no_other_server_s() {
+    let mut set = report("types", &[2..4, 20..25], Severity::Error);
+    set.take(report("lint", &[0..1, 20..25, 30..90], Severity::Warning));
+    assert_eq!(
+        rows(&set),
+        [
+            (0, "lint", "lint"),
+            (2, "types", "types"),
+            (20, "types", "types"),
+            (20, "lint", "lint"),
+            (30, "lint", "lint"),
+        ]
+    );
+    assert_eq!((set.counts().errors, set.counts().warnings), (2, 3));
+    set.take(report("types", &[50..51], Severity::Error));
+    assert_eq!(
+        rows(&set)
+            .iter()
+            .map(|row| (row.0, row.1))
+            .collect::<Vec<_>>(),
+        [(0, "lint"), (20, "lint"), (30, "lint"), (50, "types")]
+    );
+    assert_eq!((set.counts().errors, set.counts().warnings), (1, 3));
+    // Found though the longest range is another server's.
+    let found = |set: &Diagnostics| {
+        set.at(50)
+            .map(|d| d.server().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(found(&set), ["lint", "types"]);
+    // A report of none empties that server's alone.
+    set.take(report("lint", &[], Severity::Warning));
+    assert_eq!(rows(&set), [(50, "types", "types")]);
+    assert_eq!(found(&set), ["types"]);
+}
+
+#[test]
+fn a_tie_keeps_the_servers_order_whichever_reported_last() {
+    let mut set = report("types", &[3..5], Severity::Error);
+    let lint = || report("lint", &[3..5], Severity::Error);
+    set.take(lint());
+    set.take(report("types", &[3..5], Severity::Error));
+    assert_eq!(
+        rows(&set).iter().map(|row| row.1).collect::<Vec<_>>(),
+        ["types", "lint"]
+    );
+    set.take(lint());
+    assert_eq!(
+        rows(&set).iter().map(|row| row.1).collect::<Vec<_>>(),
+        ["types", "lint"]
+    );
 }

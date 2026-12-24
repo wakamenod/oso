@@ -95,7 +95,7 @@ impl SaveFormats {
 }
 
 impl App {
-    /// The person's save of `buffer` waits for its formatting: asks the server that follows it,
+    /// The person's save of `buffer` waits for its formatting: asks the server that formats it,
     /// or goes on at once if none can be asked.
     pub(in crate::app::servers) fn format_for_save(&mut self, buffer: BufferId) {
         self.servers.save_formats.unformatted.remove(&buffer);
@@ -114,7 +114,7 @@ impl App {
             agent: false,
         };
         let context = options_of(shown.indent_settings());
-        let index = match self.asked_server(buffer) {
+        let index = match self.asked_server(buffer, self.formatter_for(buffer)) {
             Ok(index) => index,
             Err(why) => {
                 let why = why.unwrap_or_else(|| "no language server follows it".to_owned());

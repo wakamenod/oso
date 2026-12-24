@@ -98,16 +98,19 @@ pub(super) fn take(
     taken
 }
 
-/// Empties the set of `id`, whose document was kept from its server: what it had no longer
-/// follows the text the server has.
-pub(super) fn clear(editor: &mut Editor, id: BufferId) -> bool {
+/// Empties what `server` reported of `id`, whose document was kept from it or closed with it:
+/// it no longer follows the text the server has. Another server's stay.
+pub(super) fn clear(editor: &mut Editor, id: BufferId, server: &str) -> bool {
     let Some(buffer) = editor.buffer_mut(id) else {
         return false;
     };
-    let Some(server) = buffer.diagnostics().map(|set| set.server().to_owned()) else {
+    let reported = buffer
+        .diagnostics()
+        .is_some_and(|set| set.iter().any(|one| one.server() == server));
+    if !reported {
         return false;
-    };
-    let empty = Diagnostics::new(&server, [], buffer.text().len());
+    }
+    let empty = Diagnostics::new(server, [], buffer.text().len());
     let revision = buffer.revision();
     buffer.take_diagnostics(revision, empty)
 }
@@ -168,7 +171,7 @@ impl App {
         }
     }
 
-    /// The name of the language server that follows buffer `id`.
+    /// The name of the language server that follows buffer `id`, its mode's own if two do.
     pub(in crate::app) fn server_name(&self, id: BufferId) -> Option<String> {
         let index = self.running_for(id)?;
         Some(self.servers.running[index].entry.name.clone())

@@ -1322,6 +1322,7 @@ pub fn oso_core::diagnostic::Diagnostic<'a>::code(&self) -> &'a str
 pub fn oso_core::diagnostic::Diagnostic<'a>::first_line(&self) -> &'a str
 pub fn oso_core::diagnostic::Diagnostic<'a>::message(&self) -> &'a str
 pub fn oso_core::diagnostic::Diagnostic<'a>::range(&self) -> core::ops::range::Range<usize>
+pub fn oso_core::diagnostic::Diagnostic<'a>::server(&self) -> &'a str
 pub fn oso_core::diagnostic::Diagnostic<'a>::severity(&self) -> oso_core::diagnostic::Severity
 pub fn oso_core::diagnostic::Diagnostic<'a>::source(&self) -> &'a str
 pub fn oso_core::diagnostic::Diagnostic<'a>::tags(&self) -> oso_core::diagnostic::Tags
@@ -1340,7 +1341,6 @@ pub fn oso_core::diagnostic::Diagnostics::is_empty(&self) -> bool
 pub fn oso_core::diagnostic::Diagnostics::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::diagnostic::Diagnostic<'_>>
 pub fn oso_core::diagnostic::Diagnostics::len(&self) -> usize
 pub fn oso_core::diagnostic::Diagnostics::new<'a>(&str, impl core::iter::traits::collect::IntoIterator<Item = oso_core::diagnostic::New<'a>>, usize) -> Self
-pub fn oso_core::diagnostic::Diagnostics::server(&self) -> &str
 pub fn oso_core::diagnostic::Diagnostics::splice(&mut self, &[oso_core::syntax::Splice])
 pub fn oso_core::diagnostic::Diagnostics::step(&self, usize, bool) -> core::option::Option<(oso_core::diagnostic::Diagnostic<'_>, bool)>
 impl core::clone::Clone for oso_core::diagnostic::Diagnostics

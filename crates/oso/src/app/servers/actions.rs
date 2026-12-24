@@ -7,7 +7,10 @@
 //!
 //! - Only the person asks (Q9): the commands are `Person`, so the agent channel never runs
 //!   them, and the list is a float, which the agent never reads.
-//! - The answer's actions are kept, with the server named by its root and entry, until one is
+//! - A buffer with two servers asks both, and one list has what both gave, its mode's own server's
+//!   first (ADR 0347, step 6). It opens once both answered, or [`SECOND_WAIT`] after the first
+//!   that gave some; what comes later is dropped.
+//! - The answers' actions are kept, with their server named by its root and entry, until one is
 //!   picked or a newer list opens; the picked one keeps only what its resolve and its command
 //!   need. What is let go is freed off the UI thread.
 //! - An edit applies whole or not at all, to buffers still at the text the server had (Q8). An
@@ -17,28 +20,110 @@
 //!   the echo area shows it after what changed, and no log has it.
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::{AskAt, CodeActionItem};
-use oso_lsp::server::{ActionResolved, AskContext, AskKind, CodeAction, CodeActions};
+use oso_lsp::server::{
+    ActionResolved, Answered, AskContext, AskFailure, AskKind, CodeAction, CodeActions,
+};
 
 use super::super::App;
 use super::applying::EditFrom;
 use super::asks::{Asker, Who};
 
-/// The actions of the list open now: the server that gave them, by its root and entry, the
-/// buffer asked about and its revision, and the ask's serial, which a resolve names.
+/// How long the list waits for the second server once the first gave some actions.
+const SECOND_WAIT: Duration = Duration::from_secs(1);
+
+/// A server asked for code actions: by its root and entry, and its ask's serial, which a resolve
+/// names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Asked {
+    server: (PathBuf, String),
+    serial: u64,
+}
+
+/// What one server asked for code actions gave.
+#[derive(Debug)]
+enum Gave {
+    /// Nothing yet.
+    Waits,
+    Actions(Vec<CodeAction>),
+    /// No answer, and what the echo area says of it.
+    Failed(String),
+}
+
+/// The code actions asked for: about which buffer and from where, and each server asked with what
+/// it gave, the buffer's mode's own first.
+#[derive(Debug)]
+pub(super) struct Gathering {
+    buffer: BufferId,
+    /// Any of the asks: all were made at once.
+    asker: Asker,
+    of: Vec<(Asked, Gave)>,
+    /// When the list opens without the servers that still wait.
+    due: Option<Instant>,
+}
+
+impl Gathering {
+    /// Keeps what server `from` gave at `now`, or gives it back if that server is not waited for.
+    fn give(&mut self, from: &Asked, gave: Gave, now: Instant) -> Result<(), Gave> {
+        let waits = |(asked, had): &&mut (Asked, Gave)| asked == from && matches!(had, Gave::Waits);
+        let Some((_, had)) = self.of.iter_mut().find(waits) else {
+            return Err(gave);
+        };
+        // An answer of none starts no time: there would be no list to open. The other server is
+        // then waited for as one alone is, for `AskKind::wait` at most, after which it failed.
+        if matches!(&gave, Gave::Actions(actions) if !actions.is_empty()) {
+            self.due.get_or_insert(now + SECOND_WAIT);
+        }
+        *had = gave;
+        Ok(())
+    }
+
+    /// Whether the list opens at `now`: every server gave its answer, or the time is up.
+    fn ready(&self, now: Instant) -> bool {
+        self.due.is_some_and(|due| now >= due)
+            || !self.of.iter().any(|(_, gave)| matches!(gave, Gave::Waits))
+    }
+
+    /// What is said when no server gave an action: of those that said so, else the first failure.
+    fn none(&self) -> String {
+        let said_none: Vec<&str> = (self.of.iter())
+            .filter(|(_, gave)| matches!(gave, Gave::Actions(_)))
+            .map(|(asked, _)| asked.server.1.as_str())
+            .collect();
+        let failed = self.of.iter().find_map(|(_, gave)| match gave {
+            Gave::Failed(why) => Some(why.clone()),
+            _ => None,
+        });
+        match failed {
+            Some(why) if said_none.is_empty() => why,
+            _ => format!("{}: no code actions here", said_none.join(", ")),
+        }
+    }
+}
+
+/// The actions of the list open now, in its order, each with which server gave it and its place
+/// in that server's answer, and the buffer asked about and its revision.
 #[derive(Debug)]
 pub(super) struct KeptActions {
-    server: (PathBuf, String),
+    of: Vec<Asked>,
     buffer: BufferId,
     revision: u64,
-    serial: u64,
-    actions: Vec<CodeAction>,
+    actions: Vec<Kept>,
+}
+
+/// One action of a list: which of its servers gave it, and its place in that one's answer.
+#[derive(Debug)]
+struct Kept {
+    from: usize,
+    index: usize,
+    action: CodeAction,
 }
 
 /// The action picked from a list, while it resolves or until its command runs: its server, the
-/// buffer asked about, the action by its answer's serial and its place, and its title.
+/// buffer asked about, the action by its answer's serial and its place there, and its title.
 #[derive(Debug, Clone)]
 pub(super) struct Picked {
     pub(super) server: (PathBuf, String),
@@ -55,42 +140,129 @@ pub(super) fn said_of(server: &str, said: &str, title: &str) -> String {
 }
 
 impl App {
-    /// The person's `C-c C-r`: asks the server following `at`'s buffer for the code actions
-    /// from `start` to `end`, or says why not.
+    /// The person's `C-c C-r`: asks the servers following `at`'s buffer for the code actions
+    /// from `start` to `end`, or says why none can be asked.
     pub(super) fn lsp_code_actions(&mut self, at: AskAt, (start, end): (usize, usize)) {
         // Never the agent's: the commands are `Person`.
         if at.agent {
             return;
         }
-        let Some(index) = self.server_to_ask(at.buffer) else {
+        let Some(servers) = self.code_action_servers(at.buffer) else {
             return;
         };
-        let context = AskContext::Range { start, end };
-        self.send_ask(index, (at, AskKind::CodeAction, context), Who::Person);
+        let mut of = Vec::new();
+        let mut asker = None;
+        for index in servers {
+            let context = AskContext::Range { start, end };
+            self.send_ask(index, (at, AskKind::CodeAction, context), Who::Person);
+            let running = &self.servers.running[index];
+            asker = running
+                .asked
+                .get(&(at.buffer, AskKind::CodeAction))
+                .copied();
+            let asked = Asked {
+                server: (running.root.clone(), running.entry.name.clone()),
+                serial: self.servers.serial,
+            };
+            of.push((asked, Gave::Waits));
+        }
+        let Some(asker) = asker else {
+            return;
+        };
+        let gathering = Gathering {
+            buffer: at.buffer,
+            asker,
+            of,
+            due: None,
+        };
+        if let Some(old) = self.servers.gathering.replace(gathering) {
+            self.freer.free(old);
+        }
     }
 
-    /// Server `index` answered `actions` for who asked, `taken`: listed, if nothing moved since.
-    pub(super) fn code_actions_came(
+    /// The servers to ask for code actions about `buffer`, its mode's own first: those that can
+    /// be asked. With none, the echo area says why of its mode's own, and `None`.
+    fn code_action_servers(&mut self, buffer: BufferId) -> Option<Vec<usize>> {
+        let mut servers = self.all_running_for(buffer);
+        servers.retain(|&index| self.asked_server(buffer, Some(index)).is_ok());
+        if servers.is_empty() || self.editor.buffer(buffer)?.is_secret() {
+            return self.server_to_ask(buffer).map(|index| vec![index]);
+        }
+        Some(servers)
+    }
+
+    /// Server `index` gave `outcome` for who asked, `taken`: kept for the list, which opens once
+    /// it has all it waits for.
+    pub(super) fn code_actions_answered(
         &mut self,
         index: usize,
         taken: Option<(BufferId, Asker)>,
-        actions: CodeActions,
+        outcome: Result<Answered, AskFailure>,
     ) {
-        let Some((asked, asker)) = taken.filter(|(asked, asker)| self.still_there(*asked, asker))
-        else {
-            self.freer.free(actions);
+        let running = &self.servers.running[index];
+        let gave = match outcome {
+            Ok(Answered::CodeActions(CodeActions { actions, .. })) => Gave::Actions(actions),
+            Ok(other) => return self.freer.free(other),
+            Err(why) => {
+                let name = &running.entry.name;
+                Gave::Failed(super::places::failed(name, AskKind::CodeAction, &why))
+            }
+        };
+        let from = taken.map(|(_, asker)| Asked {
+            server: (running.root.clone(), running.entry.name.clone()),
+            serial: asker.serial(),
+        });
+        let kept = match (from, &mut self.servers.gathering) {
+            (Some(from), Some(gathering)) => gathering.give(&from, gave, Instant::now()),
+            _ => Err(gave),
+        };
+        match kept {
+            Ok(()) => self.step_code_actions(),
+            // An older ask's, or one that came after its list opened.
+            Err(gave) => self.freer.free(gave),
+        }
+    }
+
+    /// Opens the list of the code actions asked for, if it has all it waits for and nothing moved
+    /// since the ask. After each event, for the time it waits.
+    pub(super) fn step_code_actions(&mut self) {
+        let ready = |gathering: &mut Gathering| gathering.ready(Instant::now());
+        let Some(gathering) = self.servers.gathering.take_if(ready) else {
             return;
         };
-        let running = &self.servers.running[index];
-        let server = (running.root.clone(), running.entry.name.clone());
-        if actions.actions.is_empty() {
-            self.editor
-                .message(format!("{}: no code actions here", server.1));
-            self.request_redraw();
-            return;
+        if self.still_there(gathering.buffer, &gathering.asker) {
+            self.list_code_actions(gathering);
+        } else {
+            self.freer.free(gathering);
         }
-        let items: Vec<CodeActionItem> = (actions.actions.iter())
-            .map(|action| CodeActionItem {
+    }
+
+    /// When the list opens without the server it still waits for, for the loop's wake.
+    pub(in crate::app) fn code_actions_deadline(&self) -> Option<Instant> {
+        self.servers.gathering.as_ref()?.due
+    }
+
+    /// Lists what `gathering` has, or says that there is nothing.
+    fn list_code_actions(&mut self, gathering: Gathering) {
+        self.request_redraw();
+        let some = |(_, gave): &(Asked, Gave)| matches!(gave, Gave::Actions(actions) if !actions.is_empty());
+        if !gathering.of.iter().any(some) {
+            // The server's text may quote what it read: shown, not logged.
+            return self.editor.message_unlogged(gathering.none());
+        }
+        let (mut of, mut actions) = (Vec::new(), Vec::new());
+        for (from, (asked, gave)) in gathering.of.into_iter().enumerate() {
+            of.push(asked);
+            if let Gave::Actions(gave) = gave {
+                actions.extend((gave.into_iter().enumerate()).map(|(index, action)| Kept {
+                    from,
+                    index,
+                    action,
+                }));
+            }
+        }
+        let items: Vec<CodeActionItem> = (actions.iter())
+            .map(|Kept { action, .. }| CodeActionItem {
                 title: action.title.clone(),
                 kind: action.kind.clone(),
                 preferred: action.preferred,
@@ -103,17 +275,15 @@ impl App {
             return;
         }
         let kept = KeptActions {
-            server,
-            buffer: asked,
-            revision: asker.at(asked).revision,
-            serial: asker.serial(),
-            actions: actions.actions,
+            of,
+            buffer: gathering.buffer,
+            revision: gathering.asker.at(gathering.buffer).revision,
+            actions,
         };
         if let Some(old) = self.servers.actions.replace(kept) {
             self.freer.free(old);
         }
         self.servers.resolving = None;
-        self.request_redraw();
     }
 
     /// `lsp-code-action-apply`: the action the list took, applied, or resolved first.
@@ -128,12 +298,17 @@ impl App {
             self.freer.free(kept);
             return;
         }
-        let action = kept.actions.swap_remove(hit);
+        let Kept {
+            from,
+            index,
+            action,
+        } = kept.actions.swap_remove(hit);
+        let Asked { server, serial } = kept.of.swap_remove(from);
         let picked = Picked {
-            server: kept.server.clone(),
+            server,
             buffer: kept.buffer,
-            serial: kept.serial,
-            index: hit,
+            serial,
+            index,
             title: action.title,
         };
         let revision = kept.revision;
@@ -266,3 +441,6 @@ impl App {
         self.send_ask(index, (at, AskKind::ExecuteCommand, context), Who::Person);
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -76,3 +76,26 @@ fn ty_comes_from_the_project_s_environment_first() {
     assert_eq!(other.name, "basedpyright");
     assert!(!other.main_venv);
 }
+
+/// ADR 0347, step 6: a mode has its own server and at most one beside it, its own first.
+#[test]
+fn a_server_beside_a_mode_s_own_comes_after_it_and_is_not_its_own() {
+    let (mut lsp, _) = parsed("");
+    assert!(lsp.servers.iter().all(|entry| !entry.beside), "none yet");
+    let mut lint = lsp.for_mode(Mode::Python).unwrap().clone();
+    lint.name = "lint".into();
+    lint.beside = true;
+    // Its place in the table says nothing.
+    lsp.servers.insert(0, lint);
+    let names = |lsp: &super::super::Lsp, path: &str| -> Vec<String> {
+        lsp.all_for_file(Mode::Python, std::path::Path::new(path), || None)
+            .map(|entry| entry.name.clone())
+            .collect()
+    };
+    assert_eq!(names(&lsp, "/p/a.py"), ["ty", "lint"]);
+    assert_eq!(lsp.for_mode(Mode::Python).unwrap().name, "ty");
+    // It stays when the mode's own is off.
+    lsp.servers.retain(|entry| entry.name != "ty");
+    assert_eq!(names(&lsp, "/p/a.py"), ["lint"]);
+    assert!(lsp.for_mode(Mode::Python).is_none());
+}

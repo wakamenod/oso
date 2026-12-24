@@ -24,6 +24,7 @@ mod server_edit;
 mod xref_list;
 
 use crate::buffer::{Buffer, BufferId};
+use crate::diagnostic::Diagnostic;
 
 /// Where on a line a server's place is: the host turns the server's encoding into one.
 pub use super::visits::VisitColumn;
@@ -282,7 +283,7 @@ impl Editor {
     }
 
     /// What the echo area says of the diagnostics at the selected window's primary cursor, as
-    /// Flymake does with ElDoc (Q14): the server's name, then the most severe one's first line,
+    /// Flymake does with ElDoc (Q14): its server's name, then the most severe one's first line,
     /// and `+2` when two more cover that place. Hints too (Q16). `None` where none is, and in a
     /// buffer that may hold secrets or that no server follows, which has none.
     pub fn diagnostic_at_point(&self) -> Option<String> {
@@ -293,14 +294,15 @@ impl Editor {
         let mut covering = 0usize;
         for diagnostic in diagnostics.at(offset) {
             covering += 1;
-            if shown.is_none_or(|(severity, _)| diagnostic.severity() < severity) {
-                shown = Some((diagnostic.severity(), diagnostic.first_line()));
+            if shown.is_none_or(|worst: Diagnostic<'_>| diagnostic.severity() < worst.severity()) {
+                shown = Some(diagnostic);
             }
         }
-        let (_, line) = shown?;
+        let shown = shown?;
         // Runs of blanks are one, so that no text the server pads out passes as oso's own.
-        let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
-        let mut text = format!("{}: {line}", diagnostics.server());
+        let words = shown.first_line().split_whitespace();
+        let line = words.collect::<Vec<_>>().join(" ");
+        let mut text = format!("{}: {line}", shown.server());
         if covering > 1 {
             text.push_str(&format!(" +{}", covering - 1));
         }

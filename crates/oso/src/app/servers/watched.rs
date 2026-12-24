@@ -44,7 +44,8 @@ impl App {
     /// Starts Swift's server again for the project at `root`, whose compile flags changed: the
     /// one that follows `asked`, else the one that runs there.
     pub(in crate::app) fn restart_xcode_server(&mut self, asked: BufferId, root: &Path) {
-        let follows = (self.server_key(asked)).is_some_and(|(_, _, entry)| entry.xcode);
+        let follows = (self.server_keys(asked))
+            .is_some_and(|(_, _, entries)| entries.iter().any(|entry| entry.xcode));
         let id = follows.then_some(asked).or_else(|| {
             (self.servers.running.iter())
                 .filter(|running| running.root == root && running.entry.xcode)

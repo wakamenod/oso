@@ -1,6 +1,5 @@
-//! The language servers the app runs (ADR 0138, steps 3, 4, 6, 8, 8b, 9, 10, 13 and 14), on the UI thread: which server a
-//! buffer's open would start, starting one for a project's root and entry, what the commands
-//! ask, what each server's thread reports, the modeline's marks, and the ends that trust, the
+//! The language servers the app runs (ADR 0138, steps 3, 4, 6, 8, 8b, 9, 10, 13 and 14), on the UI thread: what the commands
+//! ask (a buffer's servers are started and stopped in `starting`), what each server's thread reports, the modeline's marks, and the ends that trust, the
 //! configuration and a quit bring. One server runs per root and entry. The UI thread never
 //! reads, writes or waits on a server: each has its own threads in `oso-lsp`, and the gate
 //! they run before each start checks the trust again and finds the program.
@@ -20,6 +19,7 @@ mod gate;
 pub(in crate::app) mod hover;
 mod places;
 mod rename;
+mod starting;
 pub(in crate::app) mod watched;
 
 pub(crate) use rename::PlacedEdits;
@@ -31,13 +31,11 @@ use std::path::PathBuf;
 use oso_core::buffer::{BufferId, ServerMark};
 use oso_core::editor::ServerRequest;
 use oso_core::project::ProjectId;
-use oso_lsp::server::{Server, State, Waits};
+use oso_lsp::server::{Server, State};
 
-use gate::{gate, start_of};
-
+use super::App;
 use super::flutter::near::Near;
-use super::{App, UserEvent};
-use crate::config::{LspEntry, StartWhen};
+use crate::config::LspEntry;
 use crate::git::TrustedRoot;
 
 /// The servers running, and what the person stopped.
@@ -68,6 +66,8 @@ pub(super) struct Servers {
     /// Where a trigger character asked by itself and which, until an empty or failed answer
     /// asks it once more (step 9b).
     trigger_again: Option<(oso_core::editor::AskAt, char)>,
+    /// The code actions asked for, until each server answered or its time is up (ADR 0347).
+    gathering: Option<actions::Gathering>,
     /// The code actions of the list open now, and the picked one while it resolves (step 13).
     actions: Option<actions::KeptActions>,
     resolving: Option<actions::Picked>,
@@ -135,99 +135,6 @@ impl Servers {
 }
 
 impl App {
-    /// Whether opening `id` would start a server for the person: its mode has one, its project
-    /// has none running, the person did not stop it, and servers start on a visit.
-    pub(super) fn would_start_server(&self, id: BufferId) -> bool {
-        if self.configuration.lsp().start != StartWhen::Trusted {
-            return false;
-        }
-        let Some((root, _, entry)) = self.server_key(id) else {
-            return false;
-        };
-        self.servers.find(root, &entry.name).is_none()
-            && !self
-                .servers
-                .shut_down
-                .iter()
-                .any(|(stopped, name)| stopped == root && *name == entry.name)
-    }
-
-    /// The root, project and entry of the server `id` would have, if any, borrowed.
-    fn server_key(&self, id: BufferId) -> Option<(&std::path::Path, ProjectId, &LspEntry)> {
-        let buffer = self.editor.buffer(id)?;
-        let path = buffer.path()?;
-        if buffer.is_internal() || buffer.is_terminal() {
-            return None;
-        }
-        let project = buffer.project()?;
-        let root = self.editor.project(project)?.root();
-        // The mode's server, unless it skips the file, as bash-language-server zsh's.
-        let lsp = self.configuration.lsp();
-        let entry = lsp.for_file(buffer.mode(), path, || buffer.interpreter())?;
-        Some((root, project, entry))
-    }
-
-    /// As [`App::server_key`], owned, for a start.
-    fn server_of(&self, id: BufferId) -> Option<(PathBuf, ProjectId, LspEntry)> {
-        let (root, project, entry) = self.server_key(id)?;
-        Some((root.to_owned(), project, entry.clone()))
-    }
-
-    /// Starts the server `id` would have, in a trusted project, unless one runs.
-    pub(super) fn start_server_for(&mut self, id: BufferId) {
-        let Some((root, project, entry)) = self.server_of(id) else {
-            return;
-        };
-        if self.servers.find(&root, &entry.name).is_some() {
-            return;
-        }
-        let Some(trust) = TrustedRoot::of(&self.editor, project) else {
-            return;
-        };
-        self.servers
-            .shut_down
-            .remove(&(root.clone(), entry.name.clone()));
-        self.servers.next += 1;
-        let number = self.servers.next;
-        let waker = self.waker.clone();
-        let near = Near::of(&self.editor, id);
-        let started = Server::start(
-            start_of(&root, &entry, number),
-            gate(&trust, &entry, (&root, &near), &self.servers.said),
-            Box::new(move || {
-                waker.send(UserEvent::Servers);
-            }),
-            Waits::default(),
-        );
-        match started {
-            Ok(server) => {
-                self.servers.running.push(Running {
-                    root,
-                    project,
-                    entry,
-                    trust,
-                    near,
-                    server,
-                    state: State::Starting,
-                    stopping: false,
-                    start_again: None,
-                    documents: HashMap::new(),
-                    asked: HashMap::new(),
-                    joined: places::Joined::default(),
-                    files: diagnostics::Files::default(),
-                    completing: None,
-                });
-                // Its project's buffers go to it, once it is ready, but the agent's
-                // (ADR 0118).
-                self.open_documents_of(self.servers.running.len() - 1);
-            }
-            Err(error) => self
-                .editor
-                .error(format!("{}: could not start: {error}", entry.name)),
-        }
-        self.mark_servers();
-    }
-
     /// Carries out what `lsp-start`, `lsp-restart` and `lsp-shutdown` asked. After each event.
     pub(super) fn sync_servers(&mut self) {
         self.sync_servers_for(None);
@@ -283,93 +190,14 @@ impl App {
             }
         }
         self.step_save_formats();
+        // A list of code actions whose second server is slow (ADR 0347, step 6).
+        self.step_code_actions();
         // A rename whose prompt closed with no name, or whose preview went (step 14).
         self.step_rename();
         // After the edits went to the server: what the person typed may ask by itself.
         self.complete_as_typed();
         // An edit waiting for its files' loads, or for a question that closed (step 13b).
         self.step_pending_edit();
-    }
-
-    /// `lsp-start`, or `lsp-restart` if `again`.
-    fn lsp_start(&mut self, id: BufferId, again: bool) {
-        let Some((root, project, entry)) = self.server_of(id) else {
-            self.editor
-                .message("No language server for this buffer's mode and project");
-            return;
-        };
-        if !self.editor.project_trusted(project) {
-            self.editor.message(format!(
-                "{} is restricted: trust-project lets its language server run",
-                root.display()
-            ));
-            return;
-        }
-        // The person's ask lifts an `lsp-shutdown` (Q2).
-        self.servers
-            .shut_down
-            .remove(&(root.clone(), entry.name.clone()));
-        let Some(index) = self.servers.find(&root, &entry.name) else {
-            self.start_server_for(id);
-            return;
-        };
-        let running = &mut self.servers.running[index];
-        if running.stopping {
-            running.start_again = Some(id);
-            return;
-        }
-        if !again && !matches!(running.state, State::Stopped | State::NotStarted) {
-            self.editor.message(format!(
-                "{} already runs for {}",
-                entry.name,
-                root.display()
-            ));
-            return;
-        }
-        // Started again with the configuration as it is now.
-        let Some(trust) = TrustedRoot::of(&self.editor, project) else {
-            return;
-        };
-        running.trust.revoke();
-        running.trust = trust;
-        running.near = Near::of(&self.editor, id);
-        running.entry = entry;
-        self.servers.next += 1;
-        let number = self.servers.next;
-        let running = &mut self.servers.running[index];
-        running.server.restart(
-            start_of(&running.root, &running.entry, number),
-            gate(
-                &running.trust,
-                &running.entry,
-                (&running.root, &running.near),
-                &self.servers.said,
-            ),
-        );
-        // One that never started had no documents: they go to it now, once it is ready.
-        self.open_documents_of(index);
-    }
-
-    /// `lsp-shutdown`.
-    fn lsp_shutdown(&mut self, id: BufferId) {
-        let Some((root, _, entry)) = self.server_of(id) else {
-            self.editor
-                .message("No language server follows this buffer");
-            return;
-        };
-        let Some(index) = self.servers.find(&root, &entry.name) else {
-            self.editor
-                .message("No language server follows this buffer");
-            return;
-        };
-        let running = &mut self.servers.running[index];
-        running.server.shut_down();
-        running.stopping = true;
-        self.servers
-            .shut_down
-            .insert((root.clone(), entry.name.clone()));
-        self.editor
-            .message(format!("{} stops for {}", entry.name, root.display()));
     }
 
     /// What the servers' threads reported: their states, `*LSP*`'s lines, their messages and
@@ -412,7 +240,8 @@ impl App {
                     open.closed = closed;
                     changed = true;
                     if closed.is_some() {
-                        diagnosed |= diagnostics::clear(&mut self.editor, *buffer);
+                        diagnosed |=
+                            diagnostics::clear(&mut self.editor, *buffer, &running.entry.name);
                     }
                 }
             }
@@ -465,15 +294,16 @@ impl App {
             let mut running = self.servers.running.remove(index);
             self.freer.free(std::mem::take(&mut running.files));
             again.extend(running.start_again);
-            self.unfollow(running.documents.into_keys());
+            let documents = running.documents.into_keys();
+            self.unfollow(&running.entry.name, documents);
         }
         for id in again {
             self.start_server_for(id);
         }
     }
 
-    /// Sets each buffer's modeline mark from the server that has its document, open and not
-    /// kept from it (step 4's Q3): a buffer held for the person shows `waits: server` instead.
+    /// Sets each buffer's modeline mark from the servers that have its document, open and not
+    /// kept from them (step 4's Q3), the worse of two (ADR 0347, step 6): a buffer held for the person shows `waits: server` instead.
     pub(super) fn mark_servers(&mut self) {
         let running = &self.servers.running;
         let marks: Vec<(BufferId, Option<ServerMark>)> = self
@@ -482,13 +312,15 @@ impl App {
             .filter_map(|(id, buffer)| {
                 let mark = running
                     .iter()
-                    .find(|running| {
+                    .filter(|running| {
                         running
                             .documents
                             .get(&id)
                             .is_some_and(|open| open.closed.is_none())
                     })
-                    .and_then(|running| mark(running.state));
+                    .filter_map(|running| mark(running.state))
+                    // Of two as bad, the first's.
+                    .min_by_key(|mark| rank(*mark));
                 (buffer.server() != mark).then_some((id, mark))
             })
             .collect();
@@ -559,18 +391,7 @@ impl App {
             }
         }
         for index in again {
-            self.servers.next += 1;
-            let number = self.servers.next;
-            let running = &self.servers.running[index];
-            running.server.restart(
-                start_of(&running.root, &running.entry, number),
-                gate(
-                    &running.trust,
-                    &running.entry,
-                    (&running.root, &running.near),
-                    &self.servers.said,
-                ),
-            );
+            self.restart(index);
             self.open_documents_of(index);
         }
     }
@@ -580,6 +401,16 @@ impl App {
         for running in &self.servers.running {
             running.server.quit();
         }
+    }
+}
+
+/// How bad `mark` is, the worst first: of a buffer's two servers the modeline shows the worse.
+fn rank(mark: ServerMark) -> u8 {
+    match mark {
+        ServerMark::Stopped => 0,
+        ServerMark::Starting => 1,
+        ServerMark::Working(_) => 2,
+        ServerMark::Ready => 3,
     }
 }
 
@@ -593,5 +424,30 @@ fn mark(state: State) -> Option<ServerMark> {
         // Said once that it is not installed, or could not start: the modeline says nothing of
         // it (step 5's Q2).
         State::Ended | State::NotStarted => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn of_two_servers_the_modeline_shows_the_worse() {
+        // One that is not installed marks nothing, so the other's shows.
+        let shown = |states: [State; 2]| {
+            let marks = states.into_iter().filter_map(mark);
+            marks.min_by_key(|mark| rank(*mark))
+        };
+        let working = State::Working(Some(40));
+        for (states, expected) in [
+            ([State::Ready, State::Ready], Some(ServerMark::Ready)),
+            ([State::Ready, State::Stopped], Some(ServerMark::Stopped)),
+            ([State::Starting, State::Ready], Some(ServerMark::Starting)),
+            ([State::Ready, working], Some(ServerMark::Working(Some(40)))),
+            ([State::Ready, State::NotStarted], Some(ServerMark::Ready)),
+            ([State::NotStarted, State::NotStarted], None),
+        ] {
+            assert_eq!(shown(states), expected, "{states:?}");
+        }
     }
 }
