@@ -31,10 +31,7 @@ impl App {
         if self.hosting.natives.map.contains_key(&key) {
             return;
         }
-        if !matches!(
-            state,
-            Tracked::Idle | Tracked::Done | Tracked::ReadyForReview
-        ) {
+        if !state.settled() {
             return;
         }
         if !self.hosting.natives.waking.interrupted.remove(&key) {
@@ -73,10 +70,7 @@ impl App {
     /// person, its box holds text, a line oso typed into it waits, or a restart goes.
     pub(super) fn tui_wake_holds(&self, key: SessionKey) -> Holds {
         let state = self.judged_state(key);
-        let ended = matches!(
-            state,
-            Some(Tracked::Idle | Tracked::Done | Tracked::ReadyForReview)
-        );
+        let ended = state.is_some_and(Tracked::settled);
         let empty = (self.paste_target(key))
             .is_ok_and(|buffer| self.input_box_of(buffer) == InputBox::Empty);
         Holds {

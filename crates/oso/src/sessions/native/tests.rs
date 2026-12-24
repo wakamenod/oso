@@ -23,6 +23,7 @@ use crate::sessions::state::Target;
 
 mod answered;
 mod background;
+mod failed;
 mod look;
 mod pictures;
 mod sending;
@@ -228,10 +229,6 @@ fn an_interrupted_turn_ends_it_and_says_so() {
     let mut rows = Rows::new(PathBuf::from("/w"));
     read(&mut rows, line);
     assert_eq!(shown(&rows).trim_start_matches(' '), "✗ interrupted\n\n");
-    let failed = "{\"type\":\"result\",\"is_error\":true,\"subtype\":\"x\\ny\",\"terminal_reason\":\"\\u001b\"}";
-    let mut rows = Rows::new(PathBuf::from("/w"));
-    read(&mut rows, failed);
-    assert_eq!(shown(&rows).trim_start_matches(' '), "✗ x y ( )\n\n");
 }
 
 #[test]

@@ -80,7 +80,7 @@ pub fn archivable(session: Archivable) -> Result<Archive, &'static str> {
         Runs::Starting => Err("that session is still starting"),
         Runs::Stopping => Err("that session is stopping; try again once it has stopped"),
         Runs::Yes { settled: false, .. } => Err(
-            "that session is not idle, done or ready for review: it may still work; only the person stops it",
+            "that session is not idle, done, ready for review or with its turn failed: it may still work; only the person stops it",
         ),
         Runs::Yes {
             pid: None,

@@ -10,8 +10,8 @@
 //!   again. A wake the person dropped waits no more.
 //! - A restart's state carries the wakes that wait: as it is exported, the last end goes named
 //!   to the host too. A restart that stays takes that back.
-//! - The blob says too when the turn ended, and whether its session is still done or to review
-//!   with nobody having seen it: that mark is in no line.
+//! - The blob says too when the turn ended, whether it failed, and whether its session is still
+//!   done, failed or to review with nobody having seen it: that mark is in no line.
 
 use std::time::SystemTime;
 
@@ -22,7 +22,8 @@ use crate::carry::host_blob::ToldEnd;
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::turn::TurnEnded;
 use crate::sessions::native::status::Clock;
-use crate::sessions::state::State;
+use crate::sessions::native::turns;
+use crate::sessions::state::{State, Target};
 use crate::sessions::stream::Stream;
 use crate::sessions::worker::SessionKey;
 
@@ -40,13 +41,14 @@ pub(super) struct Told {
 }
 
 impl Told {
-    /// Its turn ended now, by `result`.
-    pub(super) fn ended(&mut self, result: &TurnEnded) {
+    /// Its turn ended now, by `result`, `failed` if that is what its tracker is told.
+    pub(super) fn ended(&mut self, result: &TurnEnded, failed: bool) {
         if let Some(uuid) = &result.uuid {
             self.owed = Some(ToldEnd {
                 result: uuid.clone(),
                 at: SystemTime::now(),
                 unseen: true,
+                failed,
             });
         }
     }
@@ -106,7 +108,8 @@ pub(super) fn watch(
     match (told, event) {
         (Retold::No, event) => {
             if let Event::TurnEnded { turn, .. } = event {
-                native.told.ended(turn);
+                let failed = turns::target(event) == Some(Target::TurnFailed);
+                native.told.ended(turn, failed);
             }
             recap::recap_event(native, event, seen);
         }
@@ -132,7 +135,7 @@ impl App {
         let end = native.told.end(self.hosting.natives.going.holds(key))?;
         let unseen = match self.watch.state(key) {
             // Its turn's end is told its tracker, and not said by it yet.
-            Some(State::Working | State::Done | State::ReadyForReview) => true,
+            Some(State::Working | State::Done | State::TurnFailed | State::ReadyForReview) => true,
             Some(State::Idle | State::NeedsInput(_)) => false,
             // It is being taken over.
             Some(State::Stopped | State::Failed) | None => end.unseen,

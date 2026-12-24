@@ -223,7 +223,7 @@ pub(super) fn busy(entry: &Entry) -> bool {
 /// Whether `entry`, busy, asks for the person: it waits for an answer, or failed. Its space opens
 /// by itself for it.
 pub(super) fn asks(entry: &Entry) -> bool {
-    busy(entry) && matches!(entry.state, State::NeedsInput(_) | State::Failed)
+    busy(entry) && entry.state.calls()
 }
 
 /// The column of the marks of what is under a heading at `depth`.
@@ -415,7 +415,7 @@ impl<'l> Page<'l> {
         let word = match (entry.state, &entry.doing) {
             _ if entry.stale_screen => "may be old",
             (State::Working, Some(doing)) => return at_work(doing, ago),
-            (State::Failed, _) if self.in_space => "failed",
+            (State::Failed | State::TurnFailed, _) if self.in_space => "failed",
             (State::Done, _) if self.in_space => "done",
             (State::ReadyForReview, _) if self.in_space => "to review",
             (State::Stopped, _) if self.in_space => "stopped",

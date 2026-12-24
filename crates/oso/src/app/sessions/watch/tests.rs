@@ -44,9 +44,11 @@ fn the_marks_count_what_waits_on_the_person_archived_ones_aside() {
         entry(6, State::Working, false),
         entry(7, State::Failed, false),
         entry(8, State::Done, true),
+        // Its process runs: the end of its turn waits for a look, as one done.
+        entry(9, State::TurnFailed, false),
     ];
     let shown = marks(&entries, false);
-    assert_eq!((shown.needs_input, shown.done, shown.dark), (2, 2, false));
+    assert_eq!((shown.needs_input, shown.done, shown.dark), (2, 3, false));
     assert!(marks(&entries, true).dark);
     assert_eq!(marks(&[], false), Default::default());
 }

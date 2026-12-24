@@ -237,7 +237,7 @@ impl Switches {
         } else {
             match at.state {
                 None => Some(Refusal::Unknown),
-                Some(State::Idle | State::Done | State::ReadyForReview) => None,
+                Some(state) if state.settled() => None,
                 Some(state) => Some(Refusal::Busy(state)),
             }
         };

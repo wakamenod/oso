@@ -58,7 +58,7 @@ use super::rows::{Kind, Row, Tool};
 use super::shown::{LineStart, Style};
 use super::when::When;
 use crate::sessions::driver::event::call;
-use crate::sessions::driver::event::turn::How;
+use crate::sessions::driver::event::turn::{Fault, How};
 
 /// What stands in the first two columns of a nested row, a subagent's or an open row's call.
 pub(super) const GUIDE: &str = "│ ";
@@ -299,9 +299,8 @@ fn end_row(ended: &Ended) -> String {
         How::Done => {}
         How::Interrupted => parts.push("✗ interrupted".to_owned()),
         How::Failed { kind, why } => {
-            let kind = if kind.is_empty() { "error" } else { kind };
             let why = (why.as_deref()).map_or(String::new(), |why| format!(" ({})", one_line(why)));
-            parts.push(format!("✗ {}{why}", one_line(kind)));
+            parts.push(format!("✗ failed{}{why}", fault(kind)));
         }
     }
     if ended.says_time {
@@ -312,6 +311,20 @@ fn end_row(ended: &Ended) -> String {
         parts.push(format!("{} denied", result.denials));
     }
     parts.join(" · ")
+}
+
+/// What follows `failed` for a turn's `kind`, in oso's words where it has some.
+fn fault(kind: &Fault) -> String {
+    let words = match kind {
+        Fault::Error => return String::new(),
+        Fault::TurnLimit => "turn limit reached",
+        Fault::BudgetLimit => "budget limit reached",
+        Fault::TokenLimit => "token limit reached",
+        Fault::BadOutput => "no valid structured output",
+        Fault::Refused => "the model refused",
+        Fault::Other(words) => return format!(": {}", one_line(words)),
+    };
+    format!(": {words}")
 }
 
 /// What a call works on, on one line: a path relative to `directory`, a command, a pattern.

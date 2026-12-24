@@ -140,7 +140,7 @@ impl Composing {
         key: SessionKey,
         target: &Target,
     ) {
-        let busy = !matches!(target, Target::Idle { .. });
+        let busy = !matches!(target, Target::Idle { .. } | Target::TurnFailed);
         self.note_turn(key, busy, "the stream says");
     }
 }

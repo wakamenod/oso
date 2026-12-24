@@ -6,7 +6,7 @@
 //!
 //! - JSON, at most [`MAX_BLOB`] bytes: `{"v": 1, "oso": PID, "session": {"id", "name", "mode",
 //!   "model", "effort", "remote"}, "bridge": {"pid", "started"}, "turn": {"started"},
-//!   "ended": {"result", "at", "unseen"}}`, the session as a restart's resume says it
+//!   "ended": {"result", "at", "unseen", "failed"}}`, the session as a restart's resume says it
 //!   (`natives`), the bridge as a carried one's (`terminals`), the last turn's end told already
 //!   by its `result`'s uuid, times in microseconds since the Unix epoch.
 //! - The session's `driver` names what it runs on (ADR 0341); this oso writes none, as each is
@@ -44,6 +44,8 @@ pub struct ToldEnd {
     pub at: SystemTime,
     /// The person has not seen it: the session is done, or to review.
     pub unseen: bool,
+    /// The turn ended with an error: unseen, the session is failed, not done.
+    pub failed: bool,
 }
 
 /// What a blob says; each part `None` where it does not say, or did not read.
@@ -87,6 +89,9 @@ pub fn write(blob: &HostBlob) -> Option<Vec<u8>> {
         && let Some(at) = micros(end.at)
     {
         value["ended"] = json!({ "result": end.result, "at": at, "unseen": end.unseen });
+        if end.failed {
+            value["ended"]["failed"] = json!(true);
+        }
     }
     let bytes = serde_json::to_vec(&value).ok()?;
     (bytes.len() <= MAX_BLOB).then_some(bytes)
@@ -148,6 +153,8 @@ fn ended(ended: &Map<String, Value>) -> Option<ToldEnd> {
         result: fits(result).then(|| result.to_owned())?,
         at: time(ended.get("at")?.as_u64()?)?,
         unseen: ended.get("unseen")?.as_bool()?,
+        // An oso before this key says it of no turn.
+        failed: ended.get("failed").and_then(Value::as_bool) == Some(true),
     })
 }
 

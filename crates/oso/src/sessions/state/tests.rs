@@ -322,6 +322,82 @@ fn a_process_taken_over_done_is_done_since_its_turn_ended() {
     assert_eq!(change.since, now);
 }
 
+/// A failed turn's end is a turn's end; the session runs on, and the failure goes once seen, or as
+/// the next turn starts (ADR 0165, "A failed turn, as amended").
+#[test]
+fn a_failed_turn_is_failed_until_seen_or_the_next_turn() {
+    let start = Instant::now();
+    let failed = |over: Target| {
+        let mut tracker = Tracker::stream(start);
+        tracker.verdict(Target::Working, start).unwrap();
+        tracker.verdict(over, start + ms(1));
+        let change = tracker.verdict(Target::TurnFailed, start + ms(10)).unwrap();
+        assert_eq!(change.state, State::TurnFailed);
+        (tracker, change.turn_ended)
+    };
+    let (mut tracker, ended) = failed(Target::Working);
+    assert!(ended);
+    assert!(tracker.state().settled() && !tracker.state().ended());
+    assert_eq!(tracker.verdict(SIGN, start + ms(15)), None, "failed still");
+    assert_eq!(state(tracker.seen(start + ms(20))), Some(State::Idle));
+    let (mut tracker, _) = failed(Target::Working);
+    assert_eq!(
+        state(tracker.verdict(Target::Working, start + ms(20))),
+        Some(State::Working)
+    );
+    // Under a dialog too, whose answer would leave the session idle. The turn ended with the
+    // dialog already.
+    let (mut tracker, ended) = failed(PERMISSION);
+    assert!(!ended);
+    assert_eq!(
+        state(tracker.exited(Exit::Failed, start + ms(20))),
+        Some(State::Failed)
+    );
+    assert_eq!(tracker.verdict(Target::TurnFailed, start + ms(30)), None);
+}
+
+/// What a failed turn left to review waits for the look at the failure, unless it was reviewed or
+/// merged before.
+#[test]
+fn a_failed_turns_changes_wait_until_the_failure_was_seen() {
+    let start = Instant::now();
+    let failed = || {
+        let mut tracker = Tracker::stream(start);
+        tracker.verdict(Target::Working, start).unwrap();
+        tracker.verdict(Target::TurnFailed, start + ms(10)).unwrap();
+        assert_eq!(tracker.changes(true, start + ms(20)), None);
+        tracker
+    };
+    let seen = |mut tracker: Tracker| state(tracker.seen(start + ms(50)));
+    assert_eq!(seen(failed()), Some(State::ReadyForReview));
+    let mut reviewed = failed();
+    assert_eq!(reviewed.review_opened(start + ms(30)), None);
+    assert_eq!(seen(reviewed), Some(State::Idle));
+    let mut merged = failed();
+    assert_eq!(merged.work_merged(start + ms(30), start + ms(40)), None);
+    assert_eq!(seen(merged), Some(State::Idle));
+    let mut none = failed();
+    assert_eq!(none.changes(false, start + ms(30)), None);
+    assert_eq!(seen(none), Some(State::Idle));
+    // The next turn's failure says nothing of the last one's changes.
+    let mut next = failed();
+    next.verdict(Target::Working, start + ms(30)).unwrap();
+    next.verdict(Target::TurnFailed, start + ms(40)).unwrap();
+    assert_eq!(seen(next), Some(State::Idle));
+}
+
+#[test]
+fn a_process_taken_over_with_its_turn_failed_is_failed_since_then() {
+    let now = Instant::now() + ms(10_000);
+    let mut tracker = Tracker::stream(now);
+    let begun = Begun::TurnFailed(now - ms(4_000));
+    let change = tracker.begun_as(begun, now).unwrap();
+    assert_eq!(
+        (change.state, change.since, change.turn_ended),
+        (State::TurnFailed, now - ms(4_000), false)
+    );
+}
+
 const STARTUP: State = State::NeedsInput(Reason::Startup);
 
 #[test]

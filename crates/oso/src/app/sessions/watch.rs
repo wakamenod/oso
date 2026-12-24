@@ -191,7 +191,7 @@ impl App {
             self.look_for_changes(key);
             // A TUI worker's end wakes its orchestrator (ADR 0302, step 4).
             self.wake_on_tui_turn(key, change.state);
-        } else if change.state == State::Done {
+        } else if matches!(change.state, State::Done | State::TurnFailed) {
             // Taken over from its host done: whether it has changes to review is in no line.
             self.look_for_changes(key);
         }
@@ -487,9 +487,7 @@ impl App {
         let ended = !session.runs();
         let known = self.watch.known.get(&session.key);
         match known {
-            Some(known) if ended == matches!(known.state, State::Stopped | State::Failed) => {
-                (known.state, known.since)
-            }
+            Some(known) if ended == known.state.ended() => (known.state, known.since),
             _ => {
                 let since = since_ms(session.changed, now);
                 let state = match session.run {
@@ -517,7 +515,7 @@ impl App {
             };
             // A stopped or failed session's modeline says how to go on already; an
             // orchestrator's says what holds its wake (ADR 0302, step 4).
-            let note = if matches!(entry.state, State::Stopped | State::Failed) {
+            let note = if entry.state.ended() {
                 String::new()
             } else {
                 let age = crate::sessions::list::age(entry.since, now);
@@ -567,8 +565,16 @@ fn since_ms(changed: u64, now: Instant) -> Instant {
         .unwrap_or(now)
 }
 
-/// The modeline's marks of `entries`: those that need input, and those done or ready for
-/// review, archived ones aside.
+/// Whether a turn's end waits for the person's look: done, failed or to review.
+fn unseen_end(state: State) -> bool {
+    matches!(
+        state,
+        State::Done | State::TurnFailed | State::ReadyForReview
+    )
+}
+
+/// The modeline's marks of `entries`: those that need input, and those whose turn's end waits
+/// for a look, archived ones aside.
 fn marks(entries: &[Entry], dark: bool) -> SessionMarks {
     let count = |wanted: fn(State) -> bool| {
         let n = entries
@@ -579,7 +585,7 @@ fn marks(entries: &[Entry], dark: bool) -> SessionMarks {
     };
     SessionMarks {
         needs_input: count(|state| matches!(state, State::NeedsInput(_))),
-        done: count(|state| matches!(state, State::Done | State::ReadyForReview)),
+        done: count(unseen_end),
         dark,
     }
 }

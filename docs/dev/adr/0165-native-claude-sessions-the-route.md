@@ -1,6 +1,6 @@
 # 0165. Native Claude sessions: the route
 
-- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182, 0186, 0239, 0281, 0302, 0303, 0304, 0307, 0308, 0309, 0327, 0340, 0341 and 0351 ("The look: styles": emphasis's and bullets' colours, and which views have styles); "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29); step 1's "States": a start with no message is idle (2026-11-29); part 1b-2b's `RET` and "nothing opens a link here" by 0198 (2026-11-29); "The rows' look, as built" and part 1b-2b's `TAB` and `]`/`[`: a finished turn folds to one line, by 0200 (2026-11-29); a message from another session's row, live and read, and step 5's attachments of one, by 0200's "A message from another session, as amended" (2026-11-30); part 4d-2's `C-c C-t` in a TUI session's terminal is copy mode's, by 0203 (2026-11-30); part F's link look for the paths and addresses a reply writes, by 0207 (2026-11-30); the port table's usage float and part 3a's `get_usage`, asked at `claude-usage` too, by 0208 (2026-12-01); part 5a's earlier turns drawn in slices, not in one change, and what "The look: Markdown" and "The look: tables" say of them, by 0207's "Resumed turns drawn in slices, as amended" (2026-12-05); the port table's `/btw` row and step 5's `/btw`: tier 2's `side_question` only, with no tier 1 fork, by 0239 (2026-12-06); part 3e's to-do item in progress in a working session's green, not amber, by 0131's "Each state its own colour, as amended" (2026-12-07); part 3a's window: its share in `*usage*`'s looks and its reset said, by "The window's looks and reset, as amended" (2026-12-12); "Across an oso restart or update (Q8)" and Q8 (a): a running native session is carried over `oso-restart` with its pipes, not ended; part 4b: a turn and a card no longer hold a restart that carries the sessions; part 4c: ending and resuming is the fallback only, by 0281 (2026-12-13); part 2a's "A restart" and part 4c's Q4-4 for a composer's draft: the draft is carried, by "Drafts across `oso-restart`, as amended" (2026-12-15); step 2's "Pausing": a send while a session's host is being attached, or while a restart takes it over with its pipes or resumes it, waits unpaused, by 0312's "A send while a session is being attached, as amended" (2026-12-15); part 4b: a session whose host the new oso cannot attach is waited for, asked about and ended alone, by 0312's "The hosts looked at before a restart, as amended" (2026-12-19); step 2's queue: its heading names the keys that work where point is, and its rows are cut to the window (2026-12-21); "The rows' look, as built"'s Thinking row, "What Claude writes cannot pass for oso's" and "What is blocked": a folded thought shows its first line, and every native start asks for thoughts' summaries, by 0327's "A folded thought's first line, as amended" (2026-12-21)
+- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182, 0186, 0239, 0281, 0302, 0303, 0304, 0307, 0308, 0309, 0327, 0340, 0341 and 0351 ("The look: styles": emphasis's and bullets' colours, and which views have styles); "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29); step 1's "States": a start with no message is idle (2026-11-29); part 1b-2b's `RET` and "nothing opens a link here" by 0198 (2026-11-29); "The rows' look, as built" and part 1b-2b's `TAB` and `]`/`[`: a finished turn folds to one line, by 0200 (2026-11-29); a message from another session's row, live and read, and step 5's attachments of one, by 0200's "A message from another session, as amended" (2026-11-30); part 4d-2's `C-c C-t` in a TUI session's terminal is copy mode's, by 0203 (2026-11-30); part F's link look for the paths and addresses a reply writes, by 0207 (2026-11-30); the port table's usage float and part 3a's `get_usage`, asked at `claude-usage` too, by 0208 (2026-12-01); part 5a's earlier turns drawn in slices, not in one change, and what "The look: Markdown" and "The look: tables" say of them, by 0207's "Resumed turns drawn in slices, as amended" (2026-12-05); the port table's `/btw` row and step 5's `/btw`: tier 2's `side_question` only, with no tier 1 fork, by 0239 (2026-12-06); part 3e's to-do item in progress in a working session's green, not amber, by 0131's "Each state its own colour, as amended" (2026-12-07); part 3a's window: its share in `*usage*`'s looks and its reset said, by "The window's looks and reset, as amended" (2026-12-12); "Across an oso restart or update (Q8)" and Q8 (a): a running native session is carried over `oso-restart` with its pipes, not ended; part 4b: a turn and a card no longer hold a restart that carries the sessions; part 4c: ending and resuming is the fallback only, by 0281 (2026-12-13); part 2a's "A restart" and part 4c's Q4-4 for a composer's draft: the draft is carried, by "Drafts across `oso-restart`, as amended" (2026-12-15); step 2's "Pausing": a send while a session's host is being attached, or while a restart takes it over with its pipes or resumes it, waits unpaused, by 0312's "A send while a session is being attached, as amended" (2026-12-15); part 4b: a session whose host the new oso cannot attach is waited for, asked about and ended alone, by 0312's "The hosts looked at before a restart, as amended" (2026-12-19); step 2's queue: its heading names the keys that work where point is, and its rows are cut to the window (2026-12-21); "The rows' look, as built"'s Thinking row, "What Claude writes cannot pass for oso's" and "What is blocked": a folded thought shows its first line, and every native start asks for thoughts' summaries, by 0327's "A folded thought's first line, as amended" (2026-12-21); step 1's "States": a failed turn, by "A failed turn, as amended" (2026-12-24)
 - Date: 2026-11-21
 
 ## Context
@@ -410,7 +410,8 @@ reviews' findings:
   64 KiB (8 KiB since "The rows' look, as built"), walking only what it shows; a diff keeps at most 1 MiB; a folded row that shows
   nothing new reports no change.
 - **States:** a replayed message or a request is `Working`, a turn's `result` is idle; an
-  error result shows in its row, and `failed` stays the exit's. ADR 0121's tracker holds a new
+  error result shows in its row, and `failed` stays the exit's (a failed turn's session is
+  shown as failed too since "A failed turn, as amended"). ADR 0121's tracker holds a new
   session's screen back for a grace period and debounces idleness; part 1b adds an entry for a
   stream, which needs neither, so the tracker is reused with that entry, not unchanged.
   - Amended 2026-11-29 (as built): a process that runs with no message under way waits at its
@@ -3261,6 +3262,35 @@ still refuses it (part 3d).
   text, the record read before or after the import), as the app has no harness of its own beside
   the end-to-end flows.
 - **New public items:** none.
+
+## A failed turn, as amended
+
+Amended on 2026-12-24, the author's decision, through the orchestrator. A turn whose `result` was an
+error left its session `done` in `*Spaces*`, while the row above the composer said `failed` in red
+(ADR 0304) and the orchestrator's wake said that it failed (ADR 0302).
+
+What holds now:
+
+- **A state of its own, `turn failed`,** in ADR 0121's taxonomy beside `failed`, which stays the
+  exit's. Its process runs and takes the next message, so nothing that asks whether a session ended
+  counts it: it is not resumed, and it can be written to, mentioned, archived, and stopped with its
+  space or its worktree as one that is done.
+- **Not a failed turn:** one the person interrupted, and a command the CLI ran itself, such as
+  `/model`, as ADR 0302 has it for wakes.
+- **It is shown as `failed` is:** `✗` in red with the word `failed` in `*Spaces*`, under the same
+  heading, first after what needs input, with its notice, its blink and its toggle. The modeline's
+  `●` and `session-next-done` count it, as they counted it when it was done. The agents' tools, the
+  session's modeline and the switches say `turn failed`, as `failed` there means a session to resume.
+- **It goes as `done` goes:** once the person has had the session in front of them for 2 s, or as the
+  next turn starts. One that ends while a dialog is open is failed too, where one that ends well is
+  idle: the dialog was seen, the failure was not.
+- **What the turn changed** makes the session ready for review once the failure was seen, not
+  before, as that would hide it.
+- **Over a restart** the host's blob says that the last turn's end `failed` (ADR 0312), a key that an
+  older oso passes over: there the session is done.
+- **Its row says why in plain words:** `✗ failed`, or `✗ failed: turn limit reached`, `budget limit
+  reached`, `token limit reached`, `no valid structured output` or `the model refused`. Each driver
+  reads its backend's word for it (ADR 0341); one it does not know is shown as it came.
 
 ## Changes to accepted ADRs
 

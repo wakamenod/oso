@@ -19,13 +19,14 @@ impl App {
     }
 
     /// How native session `key` begins in this oso, whose process ran in another: its `turn`
-    /// goes on, or it is done since the end the oso before told, if nobody saw it (ADR 0312).
+    /// goes on, or it is done, or failed, since the end the oso before told, if nobody saw it
+    /// (ADR 0312).
     pub(super) fn begun_before(&self, key: SessionKey, turn: &Turn) -> Begun {
         if turn.running {
             return Begun::Working(Duration::from_millis(turn.ran_ms.unwrap_or(0)));
         }
-        let done = self.hosting.natives.resuming.attaching.done_since(key);
-        done.map_or(Begun::Idle, Begun::Done)
+        let ended = self.hosting.natives.resuming.attaching.ended_before(key);
+        ended.unwrap_or(Begun::Idle)
     }
 
     /// Gives the sessions worker `target` for native session `key`, as its stream says it.

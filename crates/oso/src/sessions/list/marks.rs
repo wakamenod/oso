@@ -15,7 +15,7 @@ use crate::sessions::state::State;
 pub fn mark(state: State) -> char {
     match state {
         State::NeedsInput(_) => '⚠',
-        State::Failed => '✗',
+        State::Failed | State::TurnFailed => '✗',
         State::Working => '▶',
         State::ReadyForReview => '◆',
         State::Done => '●',
@@ -62,7 +62,7 @@ pub(super) fn loud(state: State) -> Option<Highlight> {
 pub(super) fn rolled(state: State) -> Option<Highlight> {
     match state {
         State::NeedsInput(_) => Some(Highlight::SessionAlert),
-        State::Failed => Some(Highlight::SessionFailed),
+        State::Failed | State::TurnFailed => Some(Highlight::SessionFailed),
         State::Working => Some(Highlight::SessionWorking),
         State::ReadyForReview | State::Done => None,
         State::Idle | State::Stopped => Some(Highlight::SessionQuiet),

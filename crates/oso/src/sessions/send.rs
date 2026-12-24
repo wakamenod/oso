@@ -188,7 +188,7 @@ pub struct Standing {
 /// view holds, where a paste could go to a picker or a setting. No state allows more than a
 /// paste the person reads before pressing Enter.
 pub fn refusal(name: &str, standing: Standing) -> Option<String> {
-    if !standing.running || matches!(standing.state, Some(State::Stopped | State::Failed)) {
+    if !standing.running || standing.state.is_some_and(State::ended) {
         return Some(format!("{name} is not running: session-resume first"));
     }
     if standing.echo_off {

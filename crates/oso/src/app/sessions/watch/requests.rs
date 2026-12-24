@@ -82,10 +82,7 @@ impl App {
             SessionRequest::Tidy { days } => {
                 self.sessions_tidy(days.unwrap_or(crate::sessions::tidy::DAYS));
             }
-            SessionRequest::NextDone => self.show_oldest(
-                |state| matches!(state, State::Done | State::ReadyForReview),
-                "is done",
-            ),
+            SessionRequest::NextDone => self.show_oldest(super::unseen_end, "is done"),
             // Its orchestrator, else its first session, as its row's `RET` (ADR 0254).
             SessionRequest::Space(name) => match self.watch.spaces.named(&name) {
                 Some(at) => self.jump_to_space(at),

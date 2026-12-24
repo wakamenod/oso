@@ -44,7 +44,26 @@ fn told(result: &str) -> ToldEnd {
         result: result.to_owned(),
         at: at(1_700_000_001_500_000),
         unseen: true,
+        failed: false,
     }
+}
+
+/// A failed turn's end says so with a key of its own, which an oso before it passes over; what is
+/// no word of it is none.
+#[test]
+fn an_end_told_says_that_its_turn_failed() {
+    let mut blob = whole();
+    blob.ended = Some(ToldEnd {
+        failed: true,
+        ..told(RESULT)
+    });
+    let bytes = write(&blob).unwrap();
+    assert_eq!(read(&bytes), blob);
+    let mut value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(value["ended"]["failed"], true);
+    value["ended"]["failed"] = json!("yes");
+    let read = read(&serde_json::to_vec(&value).unwrap());
+    assert_eq!(read.ended, Some(told(RESULT)));
 }
 
 #[test]

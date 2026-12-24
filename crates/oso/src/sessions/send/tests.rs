@@ -175,6 +175,7 @@ fn a_session_that_works_or_waits_at_its_prompt_takes_a_paste() {
     for state in [
         State::Working,
         State::ReadyForReview,
+        State::TurnFailed,
         State::Done,
         State::Idle,
     ] {

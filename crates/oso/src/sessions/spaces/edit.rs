@@ -572,7 +572,7 @@ fn names_of(stored: &Stored) -> Vec<(String, PathBuf)> {
 }
 
 /// Which of a space's running sessions closing it stops, as `(key, name, state)`: all of
-/// them when each is idle, done or ready for review; else the name of the first that works or
+/// them when each is settled ([`State::settled`]); else the name of the first that works or
 /// needs input, and none is stopped.
 ///
 /// # Errors
@@ -582,7 +582,7 @@ pub fn sessions_to_stop<K>(sessions: Vec<(K, String, State)>) -> Result<Vec<K>, 
     let mut idle = Vec::with_capacity(sessions.len());
     for (key, name, state) in sessions {
         match state {
-            State::Idle | State::Done | State::ReadyForReview => idle.push(key),
+            state if state.settled() => idle.push(key),
             _ => return Err(name),
         }
     }

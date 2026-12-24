@@ -217,3 +217,23 @@ fn the_mark_is_held_while_oso_is_not_focused_and_blinks_as_it_is() {
     assert!(!b.dark(t + ms(7100)), "and losing it stops it");
     assert_eq!(b.due(), None);
 }
+
+/// A failed turn is told, and blinks, as a session that failed, under the same toggle.
+#[test]
+fn a_failed_turn_is_told_as_a_failed_session() {
+    let t = Instant::now();
+    let mut a = Attention::new(Toggles::default());
+    a.changed(1, "a", State::TurnFailed, false, false, t);
+    assert!(a.dark(t), "it blinks");
+    let notice = a.tick(t + DELAY, still(State::TurnFailed)).unwrap();
+    assert_eq!(
+        (notice.kind, notice.text.as_str()),
+        (Kind::Failed, "a failed")
+    );
+    let mut off = Attention::new(Toggles {
+        failed: false,
+        ..Toggles::default()
+    });
+    off.changed(1, "a", State::TurnFailed, false, false, t);
+    assert_eq!(off.tick(t + DELAY, still(State::TurnFailed)), None);
+}

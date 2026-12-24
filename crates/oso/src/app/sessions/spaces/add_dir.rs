@@ -292,10 +292,7 @@ impl App {
     /// question's Enter waits on it.
     fn takes_add_dir(&self, key: SessionKey, now: Instant) -> Option<BufferId> {
         let buffer = self.paste_target(key).ok()?;
-        let ended = matches!(
-            self.judged_state(key),
-            Some(State::Idle | State::Done | State::ReadyForReview)
-        );
+        let ended = self.judged_state(key).is_some_and(State::settled);
         let paused = (self.agent_person_typed()).is_none_or(|at| now >= at + TYPING_PAUSE);
         let empty = self.input_box_of(buffer) == InputBox::Empty;
         (ended && paused && empty && !self.review_enter_waits(key)).then_some(buffer)

@@ -189,7 +189,7 @@ fn a_turn_is_interrupted_only_where_oso_sent_a_cancel() {
     let cancelled = json!({ "result": { "stopReason": "cancelled" } });
     let error = json!({ "error": { "code": -32800, "message": "no" } });
     let failed = How::Failed {
-        kind: "-32800".to_owned(),
+        kind: Fault::Other("-32800".to_owned()),
         why: Some("no".to_owned()),
     };
     let nothing = |_: &mut Reader| {};

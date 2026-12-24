@@ -61,6 +61,9 @@ pub enum State {
     NeedsInput(Reason),
     /// The process ended with a non-zero status or a signal oso did not send.
     Failed,
+    /// The turn ended with an error, and the person has not seen the session since. Its process
+    /// runs and takes the next message: nothing that asks whether a session ended counts it.
+    TurnFailed,
     /// A turn is under way.
     Working,
     /// The turn ended, and the directory has changes since the session's baseline that no
@@ -79,12 +82,34 @@ impl fmt::Display for State {
         match self {
             Self::NeedsInput(reason) => write!(f, "needs input ({})", reason.name()),
             Self::Failed => f.write_str("failed"),
+            // Not `failed` alone, which a session that ended is.
+            Self::TurnFailed => f.write_str("turn failed"),
             Self::Working => f.write_str("working"),
             Self::ReadyForReview => f.write_str("ready for review"),
             Self::Done => f.write_str("done"),
             Self::Idle => f.write_str("idle"),
             Self::Stopped => f.write_str("stopped"),
         }
+    }
+}
+
+impl State {
+    /// Whether the session's process ended.
+    pub fn ended(self) -> bool {
+        matches!(self, Self::Stopped | Self::Failed)
+    }
+
+    /// Whether it asks for the person at once: it waits for an answer, or it or its turn failed.
+    pub fn calls(self) -> bool {
+        matches!(self, Self::NeedsInput(_) | Self::Failed | Self::TurnFailed)
+    }
+
+    /// Whether the session runs and waits for its next message, its turn over, well or not.
+    pub fn settled(self) -> bool {
+        matches!(
+            self,
+            Self::Idle | Self::Done | Self::ReadyForReview | Self::TurnFailed
+        )
     }
 }
 
@@ -110,6 +135,8 @@ pub enum Target {
     Idle {
         visible: bool,
     },
+    /// A turn ended with an error, as a native session's stream says; no rule does.
+    TurnFailed,
     /// Keep the last state: a full-screen view of the TUI is open, or echo is off.
     Hold,
 }
@@ -128,7 +155,7 @@ pub enum Exit {
 pub struct Change {
     pub state: State,
     pub since: Instant,
-    /// A turn ended: working became needs input, done or idle (ADR 0121, the seam to ADR 0122).
+    /// A turn ended: working became needs input, done, failed or idle (ADR 0121, the seam to ADR 0122).
     pub turn_ended: bool,
 }
 
@@ -179,6 +206,8 @@ pub struct Tracker {
     /// A fresh spawn that no rule has recognised a screen of yet: past [`STARTUP_WAIT`], a
     /// screen no rule knows needs input (startup). Any verdict but a hold disarms it for good.
     armed: bool,
+    /// The failed turn left changes to review, which it says once the failure was seen.
+    unmerged: bool,
 }
 
 /// How a native session's process begins, as a tracker tells it at once.
@@ -191,6 +220,8 @@ pub enum Begun {
     /// It came from its host done since then, its turn's end told by the oso before and not seen
     /// (ADR 0312, "An end already told, as amended").
     Done(Instant),
+    /// As done, its turn having ended with an error.
+    TurnFailed(Instant),
 }
 
 impl Tracker {
@@ -206,6 +237,7 @@ impl Tracker {
             told: false,
             stream: false,
             armed: false,
+            unmerged: false,
         }
     }
 
@@ -247,6 +279,9 @@ impl Tracker {
                 self.verdict(Target::Working, since)
             }
             Begun::Done(since) if self.stream => self.become_(State::Done, since.min(now)),
+            Begun::TurnFailed(since) if self.stream => {
+                self.become_(State::TurnFailed, since.min(now))
+            }
             _ => self.begun(),
         }
     }
@@ -282,7 +317,7 @@ impl Tracker {
     /// A look at `now` that no rule knew: idle, as [`Tracker::verdict`] has it, or, for an
     /// armed start past [`STARTUP_WAIT`], needs input (startup).
     pub fn unknown(&mut self, now: Instant) -> Option<Change> {
-        if matches!(self.state, State::Failed | State::Stopped) {
+        if self.state.ended() {
             return None;
         }
         if self.armed && now >= self.started + STARTUP_WAIT {
@@ -303,7 +338,7 @@ impl Tracker {
     }
 
     fn judge(&mut self, target: Target, now: Instant) -> Option<Change> {
-        if matches!(self.state, State::Failed | State::Stopped) {
+        if self.state.ended() {
             return None;
         }
         let in_grace = !self.stream && now < self.started + GRACE;
@@ -327,6 +362,12 @@ impl Tracker {
                 self.become_(State::Working, now)
             }
             Target::Idle { visible } => self.idle(visible, now),
+            // Over a dialog too: that was seen, but not how the turn ended.
+            Target::TurnFailed if matches!(self.state, State::Working | State::NeedsInput(_)) => {
+                self.pending = None;
+                self.become_(State::TurnFailed, now)
+            }
+            Target::TurnFailed => self.idle(true, now),
         }
     }
 
@@ -378,24 +419,28 @@ impl Tracker {
     /// The person has seen the session: shown in the selected window of a focused oso window
     /// for 2 s. Reading it through a tool does not count.
     pub fn seen(&mut self, now: Instant) -> Option<Change> {
-        if self.state == State::Done {
-            return self.become_(State::Idle, now);
+        match self.state {
+            State::Done => self.become_(State::Idle, now),
+            State::TurnFailed if self.unmerged => self.become_(State::ReadyForReview, now),
+            State::TurnFailed => self.become_(State::Idle, now),
+            _ => None,
         }
-        None
     }
 
     /// What `git diff` found after a turn ended: `unmerged` if the directory changed since the
     /// session's baseline (ADR 0121, Q5) and those changes are not merged. Only a session the
-    /// turn left done or idle takes it.
+    /// turn left done or idle takes it at once; one whose turn failed, once that was seen.
     pub fn changes(&mut self, unmerged: bool, now: Instant) -> Option<Change> {
         if unmerged && matches!(self.state, State::Done | State::Idle) {
             return self.become_(State::ReadyForReview, now);
         }
+        self.unmerged = unmerged && self.state == State::TurnFailed;
         None
     }
 
     /// A review of the session was opened, which shows its changes.
     pub fn review_opened(&mut self, now: Instant) -> Option<Change> {
+        self.unmerged = false;
         if self.state == State::ReadyForReview {
             return self.become_(State::Idle, now);
         }
@@ -418,8 +463,12 @@ impl Tracker {
             return None;
         }
         self.told = true;
+        self.unmerged = false;
         let turn_ended = self.state == State::Working
-            && matches!(next, State::NeedsInput(_) | State::Done | State::Idle);
+            && matches!(
+                next,
+                State::NeedsInput(_) | State::Done | State::TurnFailed | State::Idle
+            );
         self.state = next;
         self.since = now;
         Some(Change {
