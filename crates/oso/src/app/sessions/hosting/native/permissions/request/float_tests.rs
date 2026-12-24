@@ -545,3 +545,29 @@ fn another_width_leaves_the_mark_on_its_option() {
         }
     }
 }
+
+/// In a window of any height, what the mark is on is out of view once the view was scrolled off its
+/// first row, and in view again once the mark's row is shown: so a key takes nothing unseen, and the
+/// next one takes it (ADR 0353).
+#[test]
+fn what_a_key_would_take_is_out_of_view_until_its_row_is_shown() {
+    let mut left = 0;
+    for rows in 6..24 {
+        let mut held = Held::open(wrapping(), rows);
+        for spot in held.picks.spots() {
+            held.picks.mark(spot);
+            held.write(true);
+            let out = |held: &Held| held.floated.out_of_view(&held.editor, spot);
+            assert!(!out(&held), "{spot:?} in {rows}");
+            for by in [100, -100] {
+                held.editor.scroll_buffer_float(by);
+                held.write(false);
+                assert_eq!(out(&held), !held.mark_in_view(), "{spot:?} in {rows}");
+                left += usize::from(out(&held));
+                held.write(true);
+                assert!(!out(&held), "{spot:?} back in {rows}");
+            }
+        }
+    }
+    assert!(left > 0, "a view left the mark");
+}

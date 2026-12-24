@@ -80,7 +80,7 @@ waits, and its last row the keys that answer. Questions stay the float of ADR 03
 - **Its title and keys are its first and last rows,** no longer on its edge, and stay in view while the questions
   between them scroll. The bar is its left edge.
 - **The selected option** is in a list's selected colour, its description too, with `›` before it. A blank row
-  parts two questions.
+  parts two questions. As amended below, it is an arrow, and there is no text cursor.
 - **As built (step 4):** the title has the words the request's own title starts with, on the row of padding above the
   float's text, and is no part of that text: it is never counted as read or unread. That row and
   the keys' stay as the text between them scrolls. Only in a window where fewer than 3 rows of text would be left
@@ -150,6 +150,7 @@ The orchestrator settled that a refusal shows on the keys' row, and how a subage
   in the float, the header does not say the mode and the model, and the float's edge is not in the accent with point
   on the row.
 - **ADR 0310** and **ADR 0315,** "Content": this float's title and keys are rows inside it, not on its edges.
+- **ADR 0310,** "Keys": a key takes nothing that is out of view ("The questions' float, as amended" below).
 - **ADR 0326,** "The roles": the bar is one more use of attention's amber.
 - **ADR 0327,** "While a turn runs": while a request waits, the row above the composer holds its keys.
 - **ADR 0341:** what the card leaves out for a driver, above.
@@ -230,3 +231,23 @@ Built on 2026-12-25.
   under the line and the composer.
 - **Its tool's row** says `a plan of 60 lines · waiting for you`, and then `approved`.
 - **Not built:** a fence's code has no colours of its language.
+
+## The questions' float, as amended
+
+The author, 2026-12-25.
+
+- **The key that sends is on a chip** once every question was read and has an answer: `C-c C-c`, as a request's first
+  key is. Until then no key is.
+- **`1 of 2 answered`** is at the right of the keys' row, with two questions or more. Where the keys leave no room for
+  it, it is not there. The `Send` row says it too, but may be out of view.
+- **An arrow stands at the chosen row,** in the accent, in place of `›`, and the float has no text cursor. It is oso's
+  own shape (`crates/oso-render/src/sprite/oso/`), drawn as an image as the boxes are (ADR 0231), into the blank
+  after its cell, with a little room before the box. No column moves. The text keeps `›`, and only the one oso put
+  there is drawn so. With `[ui] marks = "text"` the text cursor stays, as a thin `›` is all there is then.
+- **`RET` takes nothing that is out of view.** The first press brings it back into view, the mark on it, and the echo
+  area says `Not taken: it was out of view`; the next one takes it. It is in view once its first row is, which has
+  its number and its label. `C-v` and the wheel can scroll the mark out of view.
+- **`SPC` and a digit are covered too,** and so are `Other…` and `Send` as the mark is on them. The author was asked
+  about `RET` alone; the orchestrator settled the rest by the same rule, as `SPC` does what `RET` does, and a digit may
+  name an option that is out of view while the mark is not. `C-c C-c` sends what was picked, wherever the view is.
+  The gate does not change: a digit in the first half second, or from a macro, picks nothing as before.

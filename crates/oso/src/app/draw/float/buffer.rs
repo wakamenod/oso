@@ -68,7 +68,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
     };
     // While it shows, its window is the selected one.
     let (window, buffer) = editor.current();
-    let listed = matches!(buffer.mode(), Mode::PageList | Mode::SpacePulls);
+    let listed = is_list(buffer.mode());
     let bar = (listed && !no_row)
         .then(|| point_bar(window, buffer, screen, &regions))
         .flatten();
@@ -98,11 +98,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         revision: buffer.revision(),
         screen,
         cursor,
-        cursor_style: if listed {
-            CursorStyle::None
-        } else {
-            CursorStyle::Box
-        },
+        cursor_style: cursor_style(buffer.mode(), boxes),
         others: &[],
         preedit: None,
         fills,
@@ -148,8 +144,9 @@ fn content_pane(region: CellRect, content: PaneContent<'_>) -> Pane<'_> {
     }
 }
 
-/// The boxes of an agent's questions the buffer float draws as images, into `boxes`, while it
-/// shows them and marks are not drawn `as_text` (ADR 0310, as amended).
+/// The boxes of an agent's questions the buffer float draws as images, and the arrow before the
+/// chosen one, into `boxes`, while it shows them and marks are not drawn `as_text` (ADR 0310, as
+/// amended; ADR 0353).
 pub(in crate::app::draw) fn question_boxes(
     editor: &Editor,
     natives: Option<&NativeSessions>,
@@ -171,7 +168,7 @@ fn panel_pane<'a>(
     editor: &Editor,
     (regions, asked): (&oso_core::frame::FloatRegions, bool),
     bar: Option<CellRect>,
-    (chips, edge): EdgeFrame<'a>,
+    (chips, edge, keys): EdgeFrame<'a>,
 ) -> Pane<'a> {
     Pane {
         id: PaneId(BUFFER_FLOAT_PANES),
@@ -183,7 +180,7 @@ fn panel_pane<'a>(
             cells: regions.outer,
             field: None,
             field_room: regions.outer,
-            keys: &[],
+            keys,
             selected: bar,
             marked: None,
             // Its rows are a buffer's, on the text's background (ADR 0299).
@@ -233,6 +230,21 @@ fn icon_pane<'a>(
     });
 }
 
+/// Whether a buffer in `mode` is a list whose bar marks its point's row.
+fn is_list(mode: Mode) -> bool {
+    matches!(mode, Mode::PageList | Mode::SpacePulls)
+}
+
+/// The text cursor of a float in `mode`: none in a list, nor in a call's questions while `boxes`, its
+/// boxes and its arrow, are drawn as images. As text the arrow is a thin `›`, which needs the cursor
+/// (ADR 0353).
+fn cursor_style(mode: Mode, boxes: &[usize]) -> CursorStyle {
+    match is_list(mode) || (mode == Mode::Questions && !boxes.is_empty()) {
+        true => CursorStyle::None,
+        false => CursorStyle::Box,
+    }
+}
+
 /// The bar on the row of the float's point, as a completion's chosen candidate's, across the
 /// panel: a list whose point marks its row draws it so, and no cursor, as the open web pages'
 /// (ADR 0206). None while that row is out of view.
@@ -271,9 +283,9 @@ mod tests {
     use oso_core::editor::Editor;
     use oso_core::frame::{CellRect, FloatFamily, FloatPlace, FrameSize, Way};
     use oso_core::window::Screen;
-    use oso_render::{Face, FloatFill, Layer, PaneContent, PaneImage};
+    use oso_render::{CursorStyle, Face, FloatFill, Layer, PaneContent, PaneImage};
 
-    use super::rows_bar;
+    use super::{cursor_style, rows_bar};
     use crate::app::draw::{Cells, with_panes};
 
     /// An editor whose buffer float shows three lines in `mode`.
@@ -421,6 +433,16 @@ mod tests {
         };
         assert_eq!(panel(&editor), (Some(Face::RequestTitle), Some(first - 1)));
         assert_eq!(panel(&float_in(Mode::Fundamental).0), (None, None));
+    }
+
+    /// A call's questions have no text cursor where their arrow is drawn as an image, and keep it
+    /// where marks are text, as a thin `›` is all there is then; another float keeps it (ADR 0353).
+    #[test]
+    fn a_calls_questions_have_a_text_cursor_only_where_marks_are_text() {
+        assert_eq!(cursor_style(Mode::Questions, &[0]), CursorStyle::None);
+        assert_eq!(cursor_style(Mode::Questions, &[]), CursorStyle::Box);
+        assert_eq!(cursor_style(Mode::Fundamental, &[]), CursorStyle::Box);
+        assert_eq!(cursor_style(Mode::PageList, &[]), CursorStyle::None);
     }
 
     /// The panel's pane, which its shadow is cut to, is the anchor the float was placed in: the

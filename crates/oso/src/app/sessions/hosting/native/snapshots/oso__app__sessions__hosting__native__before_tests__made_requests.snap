@@ -305,7 +305,7 @@ questions
   |  Colour  Which colour?
   ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
   | › ○  1 Red   The first
-  ^ 0-11 CommentPerson, 17-26 SessionQuiet
+  ^ 0-4 RequestKey, 4-11 CommentPerson, 17-26 SessionQuiet
   |   ○  2 Blue  The other
   ^ 0-9 CommentPerson, 15-24 SessionQuiet
   |   ✎    Other…

@@ -3,6 +3,7 @@
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
+use std::fmt::Write as _;
 use std::ops::Range;
 
 use oso_core::editor::Editor;
@@ -33,8 +34,8 @@ pub(super) struct Beneath {
     /// The pictures of its lines, from its first, which the host gives: the open web pages'
     /// icons (ADR 0206). Empty for a float with none.
     pub(super) icons: Vec<Option<PaneImage>>,
-    /// The bytes of the option boxes it draws as images, while it shows an agent's questions
-    /// (ADR 0310, as amended).
+    /// The bytes of the option boxes and of the arrow before the chosen one it draws as images,
+    /// while it shows an agent's questions (ADR 0310, as amended; ADR 0353).
     pub(super) boxes: Vec<usize>,
     /// What it draws beside its text while it shows a call's questions (ADR 0353).
     pub(super) asked: Asked,
@@ -49,19 +50,27 @@ pub(super) struct Asked {
     pub(super) title: String,
     /// The rows of its text the mark's spot takes, behind which is a list's selected colour.
     pub(super) marked: Range<usize>,
+    /// What the right of its keys' row says, `1 of 2 answered`; empty for one question.
+    pub(super) count: String,
+    /// Every question was read and has an answer: the key that sends them is on a chip.
+    pub(super) ready: bool,
 }
 
 impl Asked {
     /// Takes in what the buffer float says of a call's questions, if it shows some of `natives`'.
     pub(super) fn fill(&mut self, editor: &Editor, natives: Option<&NativeSessions>) {
         self.title.clear();
-        self.marked = 0..0;
+        self.count.clear();
+        (self.marked, self.ready) = (0..0, false);
         let look = natives
             .filter(|_| editor.buffer_float_layout().is_some())
             .and_then(|natives| natives.questions_look(editor.window().buffer()));
-        if let Some((title, marked)) = look {
+        if let Some((title, marked, (answered, asked, ready))) = look {
             self.title.push_str(title);
-            self.marked = marked;
+            (self.marked, self.ready) = (marked, ready);
+            if asked > 1 {
+                let _ = write!(self.count, "{answered} of {asked} answered");
+            }
         }
     }
 }

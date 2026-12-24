@@ -928,7 +928,8 @@ pub(crate) mod tests {
                 (Face::CompletionSelected, LABEL),
             ],
             // On its chip, and a request's on its ground (ADR 0353).
-            Face::Key => &[(Face::Key, LABEL), (Face::Card, LABEL)],
+            // The arrow of a questions' float is in it too, on the chosen row (ADR 0353).
+            Face::Key => &[(Face::Key, LABEL), (Face::Card, LABEL), (LIST[1], MARK)],
             Face::CompletionAnnotation | Face::CompletionBinding | Face::MenuNote => {
                 &[(LIST[0], LABEL), (LIST[1], LABEL)]
             }

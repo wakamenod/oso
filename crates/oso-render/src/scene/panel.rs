@@ -140,10 +140,14 @@ pub(super) fn boxes(
     let field = panel
         .field
         .and_then(|field| field_box(field, panel.field_room, &grid, pt, theme, clip));
-    let keys = panel
-        .keys
-        .iter()
-        .filter_map(move |&(key, face)| key_chip(key, face, (&grid, metrics), theme, clip));
+    // A chip on the keys' row is as far below its cells as that row's words are.
+    let by = move |row| {
+        let on = panel.inside.keys.filter(|(keys, _)| *keys == row);
+        on.map_or(0.0, |(_, part)| (part.points() * pt).round())
+    };
+    let keys = panel.keys.iter().filter_map(move |&(key, face)| {
+        key_chip(key, face, (&grid.moved(by(key.row)), metrics), theme, clip)
+    });
     let selected = panel.selected.and_then(|row| {
         // Below a list's input row the rows are lower than their cells.
         let lower = panel.inside.line.is_some_and(|line| row.row > line);
