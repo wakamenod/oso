@@ -142,7 +142,7 @@ pub enum Highlight {
     /// A repository's name in `*Spaces*` (ADR 0140).
     SessionRepository,
     /// What the person said in a native session (ADR 0165, "The rows' colours"). Only the
-    /// host's transcripts give these and the 22 below; no parser does.
+    /// host's transcripts give these and the 23 below; no parser does.
     SessionPrompt,
     /// What a line of the person's starts with, such as `〉`, which its bar is drawn by (ADR 0327).
     SessionPromptMark,
@@ -152,6 +152,8 @@ pub enum Highlight {
     SessionBriefMark,
     /// A tool's name on its row, which no reply's text is in.
     SessionTool,
+    /// What is looked up on a row of the host's and not read, such as how long a turn took (ADR 0354).
+    SessionFaint,
     /// Inline code in a reply, and a fence's in no language oso reads.
     SessionCode,
     /// What stands for a bullet, a list's number, a quote or a rule in a reply.

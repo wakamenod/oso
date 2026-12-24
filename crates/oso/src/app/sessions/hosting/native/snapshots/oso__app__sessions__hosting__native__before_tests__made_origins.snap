@@ -208,7 +208,7 @@ state: Working
 row 19 changed
   |
   | ▸ ≡ Read     1 line     a.txt
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-33 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 17-23 SessionFaint, 28-33 SessionQuiet
   fitted
 row 20 added
   |
@@ -249,7 +249,7 @@ row 18 changed
   ^ 0-17 SessionQuiet, 17-23 SessionBriefMark, 23-43 SessionQuiet
   |
   | ▸ Worked 1.0 s · 08:00 · 1 tool (Read 1)
-  ^ 0-44 SessionQuiet
+  ^ 0-44 SessionFaint
   fitted
 row 19 changed: nothing
 row 20 changed: nothing
@@ -316,7 +316,7 @@ unseen: true
   ^ 0-17 SessionQuiet, 17-23 SessionBriefMark, 23-43 SessionQuiet
   |
   | ▸ Worked 1.0 s · 08:00 · 1 tool (Read 1)
-  ^ 0-44 SessionQuiet
+  ^ 0-44 SessionFaint
   |
   | ▸ Message from helper · Sent, and another session says the same
   ^ 0-17 SessionQuiet, 17-23 SessionBriefMark, 23-66 SessionQuiet
@@ -332,12 +332,12 @@ row 18
   ^ 0-2 SessionBriefMark, 2-19 SessionBrief
   |
   | ▾ Worked 1.0 s · 08:00 · 1 tool (Read 1)
-  ^ 0-44 SessionQuiet
+  ^ 0-44 SessionFaint
   fitted
 row 19
   |
   | ▾ ≡ Read     1 line     a.txt
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 28-33 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 17-23 SessionFaint, 28-33 SessionQuiet
   |     1	a
   ^ 0-7 SessionQuiet
   fitted
@@ -363,12 +363,12 @@ row 18
   ^ 0-2 SessionBriefMark, 2-19 SessionBrief
   |
   | ▾ Worked 1.0 s · 08:00 · 1 tool
-  ^ 0-35 SessionQuiet
+  ^ 0-35 SessionFaint
   fitted
 row 19
   |
   | ▾ ≡ Read  1 line  a.txt
-  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 22-27 SessionQuiet
+  ^ 0-4 SessionQuiet, 4-8 SessionIconRead, 8-12 SessionTool, 14-20 SessionFaint, 22-27 SessionQuiet
   |     1	a
   ^ 0-7 SessionQuiet
   fitted

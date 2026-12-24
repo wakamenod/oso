@@ -110,7 +110,7 @@ row 0 changed
   ^ 0-3 SessionPromptMark, 3-23 SessionPrompt
   |
   | ▸ Worked 2.0 s · 08:00
-  ^ 0-25 SessionQuiet
+  ^ 0-25 SessionFaint
 row 1 changed: nothing
 row 3 added
   |
@@ -208,7 +208,7 @@ row 4 changed
   ^ 0-3 SessionPromptMark, 3-24 SessionPrompt
   |
   | ▸ Worked 3.0 s · 08:00 · 1 tool (Task 1)
-  ^ 0-44 SessionQuiet
+  ^ 0-44 SessionFaint
   fitted
 row 5 changed: nothing
 row 6 changed: nothing
@@ -227,7 +227,7 @@ unseen: true
   ^ 0-3 SessionPromptMark, 3-23 SessionPrompt
   |
   | ▸ Worked 2.0 s · 08:00
-  ^ 0-25 SessionQuiet
+  ^ 0-25 SessionFaint
   |
   |   Colours
   ^ 0-2 SessionQuiet, 2-9 SessionHeading
@@ -260,7 +260,7 @@ unseen: true
   ^ 0-3 SessionPromptMark, 3-24 SessionPrompt
   |
   | ▸ Worked 3.0 s · 08:00 · 1 tool (Task 1)
-  ^ 0-44 SessionQuiet
+  ^ 0-44 SessionFaint
   |
   |   Another text
   ^ 0-2 SessionQuiet
@@ -277,7 +277,7 @@ row 0
   ^ 0-3 SessionPromptMark, 3-23 SessionPrompt
   |
   | ▾ Worked 2.0 s · 08:00
-  ^ 0-25 SessionQuiet
+  ^ 0-25 SessionFaint
 row 1
   |
   | ▾   Thinking  420 ms
@@ -292,7 +292,7 @@ row 4
   ^ 0-3 SessionPromptMark, 3-24 SessionPrompt
   |
   | ▾ Worked 3.0 s · 08:00 · 1 tool (Task 1)
-  ^ 0-44 SessionQuiet
+  ^ 0-44 SessionFaint
   fitted
 row 5
   |
@@ -351,7 +351,7 @@ row 4
   ^ 0-3 SessionPromptMark, 3-24 SessionPrompt
   |
   | ▾ Worked 3.0 s · 08:00 · 1 tool
-  ^ 0-35 SessionQuiet
+  ^ 0-35 SessionFaint
   fitted
 row 5
   |

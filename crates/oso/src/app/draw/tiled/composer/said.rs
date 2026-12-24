@@ -81,25 +81,25 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
     let side = if band.side { SIDE } else { "" };
     let between = |before: bool, after: &str| {
         let shown = before && !after.is_empty();
-        dim(if shown { BETWEEN } else { "" })
+        faint(if shown { BETWEEN } else { "" })
     };
     let left = [
-        dim(INDENT),
+        faint(INDENT),
         Span {
             text: parts.mode,
             face: footer::face(parts.tone),
         },
-        dim(parts.strayed),
-        dim(parts.then),
+        faint(parts.strayed),
+        faint(parts.then),
         between(!parts.mode.is_empty(), side),
         Span {
             text: side,
             face: Face::DiagnosticInfo,
         },
         between(!parts.mode.is_empty() || band.side, parts.model),
-        dim(parts.model),
+        faint(parts.model),
     ];
-    let mut right: [Span<'a>; RIGHT] = std::array::from_fn(|_| dim(""));
+    let mut right: [Span<'a>; RIGHT] = std::array::from_fn(|_| faint(""));
     let mut room = right.iter_mut();
     let mut say = |said: Span<'a>| {
         if let Some(span) = room.next() {
@@ -111,7 +111,7 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
         Sends::Parts(shown) => {
             for (index, part) in says.parts.iter().take(shown).enumerate() {
                 if index > 0 {
-                    say(dim(BETWEEN));
+                    say(faint(BETWEEN));
                 }
                 part.iter().for_each(|piece| say(span(piece)));
             }
@@ -255,17 +255,17 @@ fn mark_spans(says: &Says) -> [Span<'static>; 2] {
     ]
 }
 
-fn dim(text: &str) -> Span<'_> {
+fn faint(text: &str) -> Span<'_> {
     Span {
         text,
-        face: Face::Prompt,
+        face: Face::SessionFaint,
     }
 }
 
 fn span(piece: &Piece) -> Span<'_> {
     let face = match piece {
         Piece::Key(_) => Face::Key,
-        Piece::Words(_) => Face::Prompt,
+        Piece::Words(_) => Face::SessionFaint,
         Piece::Warning(_) => Face::Warning,
     };
     Span {

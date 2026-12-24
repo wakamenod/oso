@@ -214,6 +214,8 @@ fn only_oso_is_in_its_faces(row: &Row, rendered: &Rendered) -> bool {
         Face::Tool | Face::Added | Face::Removed | Face::Waiting => {
             matches!(row.kind, Kind::Tools(_))
         }
+        // What came of a call, and a finished turn's line.
+        Face::Faint => matches!(row.kind, Kind::Tools(_)) || row.worked.is_some(),
         Face::Icon(_) => {
             let line = (rendered.text[..range.start].rfind('\n')).map_or(0, |at| at + 1);
             let before = rendered.text[line..range.start].trim_start_matches(GUIDE);

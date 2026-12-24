@@ -1107,6 +1107,8 @@ pub(crate) mod tests {
             Face::SessionTool | Face::SessionRunning => {
                 &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)]
             }
+            // On a transcript's rows, and under a composer's text, whose float has the text's background.
+            Face::SessionFaint => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
             Face::SessionBullet => &[
                 (Face::Text, LABEL),
                 (Face::CurrentLine, LABEL),
@@ -1937,6 +1939,31 @@ pub(crate) mod tests {
         }
     }
 
+    /// What a session does, above its composer (ADR 0327), is read there: on the text's background and on
+    /// the current line's band, in the shadow of the composer's float at its strongest, at the float's edge.
+    #[test]
+    fn what_a_session_does_is_read_in_its_composers_shadow() {
+        for theme in &themes() {
+            let (name, panel) = (theme.name(), theme.panel());
+            // The shadow's edge is `shadow_down` below the float's, and fades as a normal distribution.
+            let x = f64::from(panel.shadow_down / panel.shadow_sigma);
+            let steps = 4000;
+            let density = |x: f64| (-x * x / 2.0).exp() / (2.0 * std::f64::consts::PI).sqrt();
+            let step = x / f64::from(steps);
+            let within: f64 = (0..steps)
+                .map(|at| density((f64::from(at) + 0.5) * step) * step)
+                .sum();
+            #[expect(clippy::cast_possible_truncation, reason = "a share of one")]
+            let share = (0.5 - within) as f32;
+            let [r, g, b, a] = panel.shadow;
+            for behind in [Face::Text, Face::CurrentLine] {
+                let paper = over([r, g, b, a * share], theme.background(behind));
+                let ratio = contrast(theme.foreground(Face::Prompt), paper);
+                assert!(ratio >= 4.5, "{name}: on {behind:?} {ratio:.2}");
+            }
+        }
+    }
+
     /// The three strengths of text (ADR 0354): the faint one is read where it is drawn, and each is
     /// told from the next.
     #[test]
@@ -1944,7 +1971,9 @@ pub(crate) mod tests {
         for theme in &themes() {
             let name = theme.name();
             let faint = theme.foreground(Face::GitHash);
-            assert_eq!(theme.foreground(Face::HeaderFaint), faint, "{name}");
+            for face in [Face::HeaderFaint, Face::SessionFaint] {
+                assert_eq!(theme.foreground(face), faint, "{name}: {face:?}");
+            }
             for behind in [Face::Text, Face::CurrentLine, Face::Float, Face::Card] {
                 let ratio = contrast(faint, theme.background(behind));
                 assert!(ratio >= 4.5, "{name}: faint on {behind:?} {ratio:.2}");
@@ -2263,8 +2292,8 @@ pub(crate) mod tests {
         }
     }
 
-    /// What only a native session's rows are drawn in (ADR 0165), a tool's name, a prompt's mark
-    /// and a running mark, is in no colour a reply's text has: not its Markdown's, nor a fence's
+    /// What only a native session's rows are drawn in (ADR 0165), an agent's mark and a running mark,
+    /// is in no colour a reply's text has: not its Markdown's, nor a fence's
     /// code's. And its bands are told apart from a change's.
     /// Each of a session's seven states is told from the others by its mark's colour alone
     /// (ADR 0131, as amended), in every theme. `pairs` holds each to a label's contrast on the
@@ -2306,11 +2335,7 @@ pub(crate) mod tests {
                 Face::SessionEmphasis,
                 Face::SessionLink,
             ];
-            for row in [
-                Face::SessionTool,
-                Face::SessionBriefMark,
-                Face::SessionRunning,
-            ] {
+            for row in [Face::SessionBriefMark, Face::SessionRunning] {
                 for reply in SYNTAX.into_iter().chain(replys) {
                     let apart = distance(ink(row), ink(reply));
                     assert!(apart >= 0.05, "{name}: {row:?} and {reply:?} {apart:.3}");
@@ -2334,8 +2359,8 @@ pub(crate) mod tests {
                     "{name}: a table's rules and {row:?} {apart:.3}"
                 );
             }
-            let apart = distance(ink(Face::SessionTool), ink(Face::SessionCode));
-            assert!(apart >= 0.09, "{name}: a tool's name and code {apart:.3}");
+            // A tool's name is told from a reply by its place, its badge and its class (ADR 0354).
+            assert_eq!(ink(Face::SessionTool), ink(Face::Text), "{name}");
             // Who said it is never in doubt: the person's bar is in the text's colour (ADR 0327).
             let bars = [Face::SessionPromptMark, Face::SessionBriefMark];
             let [said, brief] = bars.map(ink);

@@ -76,8 +76,8 @@ fn said(panes: &[Shown]) -> Vec<(String, Face)> {
     panes.iter().flat_map(|pane| pane.2.clone()).collect()
 }
 
-fn dim(text: &str) -> (String, Face) {
-    (text.to_owned(), Face::Prompt)
+fn faint(text: &str) -> (String, Face) {
+    (text.to_owned(), Face::SessionFaint)
 }
 
 #[test]
@@ -87,8 +87,8 @@ fn the_mode_is_at_the_left_in_its_face_and_the_model_at_the_right() {
         let window = editor.window().id();
         let panes = shown(&editor, window, (host, auto()));
         let mode = ("▶▶ auto mode on".to_owned(), Face::Warning);
-        let key = dim(" (S-TAB to cycle)");
-        assert_eq!(said(&panes), [dim("  "), mode, key, dim("Opus 5.5")]);
+        let key = faint(" (S-TAB to cycle)");
+        assert_eq!(said(&panes), [faint("  "), mode, key, faint("Opus 5.5")]);
         // Side by side, over the whole row under the docks, the model a column from the edge.
         let row = editor.frame().footer(window).unwrap();
         let [left, right] = [panes[0].1, panes[1].1];
@@ -132,8 +132,8 @@ fn each_kind_of_mode_has_a_face_of_its_own() {
         let footer = footer(mode, true, "auto mode on");
         let said = said(&shown(&editor, editor.window().id(), (host, footer)));
         let (mode, others) = (&said[1], [&said[..1], &said[2..]].concat());
-        assert_ne!(mode.1, Face::Prompt);
-        assert!(others.iter().all(|(_, face)| *face == Face::Prompt));
+        assert_ne!(mode.1, Face::SessionFaint);
+        assert!(others.iter().all(|(_, face)| *face == Face::SessionFaint));
     }
 }
 
@@ -146,11 +146,11 @@ fn in_the_lines_place_it_names_no_key() {
     editor.set_dock(host, DockSlot::Card, Some(line));
     let window = editor.window().id();
     let with = said(&shown(&editor, window, (host, auto())));
-    assert!(with.contains(&dim(" (S-TAB to cycle)")), "above a draft");
+    assert!(with.contains(&faint(" (S-TAB to cycle)")), "above a draft");
     editor.set_dock(host, DockSlot::Composer, None);
     let without = said(&shown(&editor, window, (host, auto())));
     assert_eq!(without.len(), with.len() - 1);
-    assert!(!without.contains(&dim(" (S-TAB to cycle)")));
+    assert!(!without.contains(&faint(" (S-TAB to cycle)")));
 }
 
 /// Of a session in two windows, the one that carries its docks has it; a short one has none.
@@ -213,5 +213,5 @@ fn another_buffer_in_the_composers_place_names_no_key() {
     let docked = editor.dock_window(host, DockSlot::Composer).unwrap();
     assert_eq!(editor.window_by_id(docked).unwrap().buffer(), other);
     let said = said(&shown(&editor, editor.window().id(), (host, auto())));
-    assert!(!said.contains(&dim(" (S-TAB to cycle)")), "{said:?}");
+    assert!(!said.contains(&faint(" (S-TAB to cycle)")), "{said:?}");
 }

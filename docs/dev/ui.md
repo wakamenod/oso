@@ -2346,7 +2346,8 @@ a switch made with its command stands until that setting changes in the file
   trusted project runs `claude -p` and shows its conversation in `*claude: NAME*` as oso's own rows instead of a terminal: the
   person's messages beside a bar, drawn in the place of their `〉`, on a neutral band as wide as the text (ADR 0327), replies two columns in with their Markdown's marks hidden, in bold, italic and underlines, and their tables in boxes for the window's width, thinking as `▸   Thinking  N s` in the tool rows' columns, folded with the first line of its summary after it (`·` with no text to open, ADR 0200, as amended; ADR 0327, as amended), each tool
   call as one line in columns, its name, what came of it and what it works on (`▸ ≡ Read     48 lines   a.rs`,
-  two cells apart in a window under 60 cells, ADR 0327), with its badge on a chip, a change as a numbered diff, open, with a blank line between them (ADR 0165, "The rows' look, as built").
+  two cells apart in a window under 60 cells, ADR 0327), the name in the text's colour and what came of it faint, as is
+  a finished turn's line ([ADR 0354](adr/0354-strength-weight-and-size-of-osos-own-text.md)), with its badge on a chip, a change as a numbered diff, open, with a blank line between them (ADR 0165, "The rows' look, as built").
   A finished turn is `▸ Worked 42 s · 18:15 · 7 tools (…)`, its day before the time where that changes;
   under its last reply stands only what no other place says, such as `✗ interrupted`, `1 denied`, and,
   from the next message on, `42 s · 18:15` of an answer without tools (ADR 0327). A plan that
@@ -2547,7 +2548,7 @@ a switch made with its command stands until that setting changes in the file
   window drops them from the right. A window that shows the session's footer leaves the model and the
   mode to it: a row under the composer's text, inside its float, or under the docks while the float is
   hidden (ADR 0165, "The footer, as built"; ADR 0308), `▶▶ accept edits on
-  (S-TAB to cycle)` in the mode's colour, dim after it, and the model. It says
+  (S-TAB to cycle)` in the mode's colour, faint after it, as a quiet mode is (ADR 0354), and the model. It says
   what the running `claude` said: no mode before, `⚠ mode not shown` of one it cannot show, `(changing…)` from `S-TAB` until it says
   the new one, `set by no key here` of one from elsewhere. It is drawn, no window and no buffer, and
   a short window gives it up first. `S-TAB` in the transcript or the composer switches the

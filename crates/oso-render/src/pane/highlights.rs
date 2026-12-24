@@ -121,6 +121,7 @@ impl Face {
             Highlight::SessionBrief => Self::SessionBrief,
             Highlight::SessionBriefMark => Self::SessionBriefMark,
             Highlight::SessionTool => Self::SessionTool,
+            Highlight::SessionFaint => Self::SessionFaint,
             Highlight::SessionCode => Self::SessionCode,
             Highlight::SessionBullet => Self::SessionBullet,
             Highlight::SessionTable => Self::SessionTable,

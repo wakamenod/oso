@@ -74,7 +74,7 @@ row 0 changed
   ^ 0-3 SessionPromptMark, 3-9 SessionPrompt
   |
   | ▸ Worked 1.5 s · 08:00 · 1 tool (SendMessage 1)
-  ^ 0-51 SessionQuiet
+  ^ 0-51 SessionFaint
   fitted
 row 1 changed: nothing
 row 3 added
@@ -126,7 +126,7 @@ row 4 changed
   ^ 0-3 SessionPromptMark, 3-11 SessionPrompt
   |
   | ▸ Worked 700 ms · 08:00 · 1 tool (Bash 1)
-  ^ 0-45 SessionQuiet
+  ^ 0-45 SessionFaint
   fitted
 row 5 changed: nothing
 row 6 added
@@ -251,7 +251,7 @@ ended: "done" Quiet, " 100 ms" Quiet, " · $0.00" Quiet
   ^ 0-3 SessionPromptMark, 3-9 SessionPrompt
   |
   | ▸ Worked 1.5 s · 08:00 · 1 tool (SendMessage 1)
-  ^ 0-51 SessionQuiet
+  ^ 0-51 SessionFaint
   |
   |   Done.
   ^ 0-2 SessionQuiet
@@ -262,7 +262,7 @@ ended: "done" Quiet, " 100 ms" Quiet, " · $0.00" Quiet
   ^ 0-3 SessionPromptMark, 3-11 SessionPrompt
   |
   | ▸ Worked 700 ms · 08:00 · 1 tool (Bash 1)
-  ^ 0-45 SessionQuiet
+  ^ 0-45 SessionFaint
   |   ✗ interrupted
   ^ 0-18 SessionQuiet
   |
@@ -298,7 +298,7 @@ row 0
   ^ 0-3 SessionPromptMark, 3-9 SessionPrompt
   |
   | ▾ Worked 1.5 s · 08:00 · 1 tool (SendMessage 1)
-  ^ 0-51 SessionQuiet
+  ^ 0-51 SessionFaint
   fitted
 row 1
   |
@@ -314,12 +314,12 @@ row 4
   ^ 0-3 SessionPromptMark, 3-11 SessionPrompt
   |
   | ▾ Worked 700 ms · 08:00 · 1 tool (Bash 1)
-  ^ 0-45 SessionQuiet
+  ^ 0-45 SessionFaint
   fitted
 row 5
   |
   | · $ Bash     unfinished  sleep 60
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 26-34 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 14-24 SessionFaint, 26-34 SessionQuiet
   fitted
 == open, in a narrow window
 row 0
@@ -327,7 +327,7 @@ row 0
   ^ 0-3 SessionPromptMark, 3-9 SessionPrompt
   |
   | ▾ Worked 1.5 s · 08:00 · 1 tool
-  ^ 0-35 SessionQuiet
+  ^ 0-35 SessionFaint
   fitted
 row 1
   |
@@ -343,10 +343,10 @@ row 4
   ^ 0-3 SessionPromptMark, 3-11 SessionPrompt
   |
   | ▾ Worked 700 ms · 08:00 · 1 tool
-  ^ 0-36 SessionQuiet
+  ^ 0-36 SessionFaint
   fitted
 row 5
   |
   | · $ Bash  unfinished  sleep 60
-  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 23-31 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconShell, 5-9 SessionTool, 11-21 SessionFaint, 23-31 SessionQuiet
   fitted

@@ -106,7 +106,7 @@ row 4 changed
   ^ 0-3 SessionPromptMark, 3-17 SessionPrompt
   |
   | ▸ Worked 1.0 s · 08:00 · 1 tool (Agent 1)
-  ^ 0-45 SessionQuiet
+  ^ 0-45 SessionFaint
   fitted
 row 5 changed: nothing
 row 6 changed: nothing
@@ -427,7 +427,7 @@ row 36 changed
   ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
   |
   | ▸ Worked 1.0 s · 08:00 · 3 tools (Agent 3)
-  ^ 0-46 SessionQuiet
+  ^ 0-46 SessionFaint
   fitted
 row 37 changed: nothing
 row 38 changed: nothing
@@ -475,7 +475,7 @@ status: "haiku-5-5 high · default · ctx 125% · $0.12", beside "ctx 125% · $0
   ^ 0-3 SessionPromptMark, 3-17 SessionPrompt
   |
   | ▸ Worked 1.0 s · 08:00 · 1 tool (Agent 1)
-  ^ 0-45 SessionQuiet
+  ^ 0-45 SessionFaint
   |
   |   No usage.
   ^ 0-2 SessionQuiet
@@ -539,7 +539,7 @@ status: "haiku-5-5 high · default · ctx 125% · $0.12", beside "ctx 125% · $0
   ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
   |
   | ▸ Worked 1.0 s · 08:00 · 3 tools (Agent 3)
-  ^ 0-46 SessionQuiet
+  ^ 0-46 SessionFaint
   |
   |   Claude Code moved this conversation to a new session id, which oso does not follow: a resume would reach the conversation before, so it does not resume.
   ^ 0-154 SessionQuiet
@@ -549,7 +549,7 @@ row 4
   ^ 0-3 SessionPromptMark, 3-17 SessionPrompt
   |
   | ▾ Worked 1.0 s · 08:00 · 1 tool (Agent 1)
-  ^ 0-45 SessionQuiet
+  ^ 0-45 SessionFaint
   fitted
 row 5
   |
@@ -567,7 +567,7 @@ row 36
   ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
   |
   | ▾ Worked 1.0 s · 08:00 · 3 tools (Agent 3)
-  ^ 0-46 SessionQuiet
+  ^ 0-46 SessionFaint
   fitted
 row 37
   |
@@ -584,7 +584,7 @@ row 38
   fitted
 row 39
   | · @ Agent    unfinished  general-purpose · Three
-  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 26-50 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 14-24 SessionFaint, 26-50 SessionQuiet
   fitted
 == open, in a narrow window
 row 4
@@ -592,7 +592,7 @@ row 4
   ^ 0-3 SessionPromptMark, 3-17 SessionPrompt
   |
   | ▾ Worked 1.0 s · 08:00 · 1 tool
-  ^ 0-35 SessionQuiet
+  ^ 0-35 SessionFaint
   fitted
 row 5
   |
@@ -606,7 +606,7 @@ row 36
   ^ 0-3 SessionPromptMark, 3-15 SessionPrompt
   |
   | ▾ Worked 1.0 s · 08:00 · 3 tools
-  ^ 0-36 SessionQuiet
+  ^ 0-36 SessionFaint
   fitted
 row 37
   |
@@ -623,5 +623,5 @@ row 38
   fitted
 row 39
   | · @ Agent  unfinished  general-purpose · Three
-  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 24-48 SessionQuiet
+  ^ 0-3 SessionQuiet, 3-5 SessionIconAgent, 5-10 SessionTool, 12-22 SessionFaint, 24-48 SessionQuiet
   fitted
