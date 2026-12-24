@@ -472,3 +472,15 @@ In two pull requests: Makefiles and Dockerfiles, then Justfiles.
   column 0. After a statement that goes on with a `\`, the new line is one level in.
 - **`TAB` on any other line** of a Justfile changes nothing, where it went to the next tab stop.
 - **`RET` between `()`, `[]` or `{}`** opens an indented line and puts the closer on its own.
+
+### Step 7: `just-lsp`, and running a recipe
+
+In two pull requests. The first makes the refusal below. The second will add the entry for `just-lsp`, the
+question and the run: until then no recipe runs from oso.
+
+- **No server is sent `just-lsp.run_recipe`,** a person's own entry for it too. The session refuses it as the
+  last step before the command would be written to the server, so no mistake in the app can send it. Picking
+  such an action says so in the echo area and runs nothing.
+- **Which recipe it names** is read by `protocol::Recipe` (`oso-lsp`, public) for the second pull request:
+  exactly a name, a file's URI and whether a parameter must be given, as `just-lsp` 0.13.1 writes them. A
+  name that `just` does not allow is refused, so none can read as an option.

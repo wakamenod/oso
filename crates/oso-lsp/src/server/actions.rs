@@ -6,10 +6,12 @@
 //! between the UI and the session thread.
 //!
 //! - A command an action runs is named; its arguments stay with the action the session keeps as
-//!   the server gave it, which the UI names by its answer's serial and its place (13b).
+//!   the server gave it, which the UI names by its answer's serial and its place (13b). Only the
+//!   recipe that just-lsp's names crosses, as no server is sent that command (ADR 0349).
 //! - `Debug` gives counts and titles only: an edit's text may quote what the server read.
 
 use super::ServerEdit;
+use crate::protocol::Recipe;
 
 /// The code actions of an answer, in its order, at most
 /// [`CODE_ACTIONS_MAX`](crate::limits::CODE_ACTIONS_MAX).
@@ -20,7 +22,9 @@ pub struct CodeActions {
 
 /// One code action: its title and kind, cut, as a list shows them; whether the server prefers
 /// it; why it cannot be applied, if the server says; its edit, or why it cannot be applied;
-/// the command it runs, by name, if any (13b); and whether a resolve gives it its edit.
+/// the command it runs, by name, if any (13b); the recipe that command runs, or why it cannot be
+/// told, if it is just-lsp's, which the session never sends; and whether a resolve gives it its
+/// edit.
 #[derive(Clone, PartialEq, Eq)]
 pub struct CodeAction {
     pub title: String,
@@ -29,6 +33,7 @@ pub struct CodeAction {
     pub disabled: Option<String>,
     pub edit: Option<Result<ServerEdit, String>>,
     pub command: Option<String>,
+    pub recipe: Option<Result<Recipe, &'static str>>,
     pub resolves: bool,
 }
 
@@ -41,6 +46,7 @@ impl std::fmt::Debug for CodeAction {
             .field("disabled", &self.disabled.is_some())
             .field("edit", &self.edit)
             .field("command", &self.command)
+            .field("recipe", &self.recipe.is_some())
             .field("resolves", &self.resolves)
             .finish()
     }
@@ -48,13 +54,14 @@ impl std::fmt::Debug for CodeAction {
 
 /// What a code action's `codeAction/resolve` gave: the action, by its answer's serial and its
 /// place in it, its edit, if it has one, or why it cannot be applied, and the command it runs,
-/// by name, if any.
+/// by name, if any, with its recipe as a [`CodeAction`]'s.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActionResolved {
     pub answer: u64,
     pub index: usize,
     pub edit: Option<Result<ServerEdit, String>>,
     pub command: Option<String>,
+    pub recipe: Option<Result<Recipe, &'static str>>,
 }
 
 /// A server's `workspace/applyEdit` that came while one of its commands waited (13b): its token,

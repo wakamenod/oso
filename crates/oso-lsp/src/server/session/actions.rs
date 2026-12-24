@@ -13,6 +13,8 @@
 //!   picked one's resolve and a command's arguments, a resolved one as its resolve gave it; a
 //!   newer answer replaces them.
 //! - A command runs only if the server declared it (13b, Q5), with its arguments as given.
+//!   just-lsp's that runs a recipe is never sent, whoever asks and whichever server declared it
+//!   (ADR 0349).
 
 use oso_core::rope::Rope;
 use serde_json::Value;
@@ -99,6 +101,7 @@ impl Session {
                 preferred: offered.preferred,
                 disabled: offered.disabled,
                 command: offered.command,
+                recipe: offered.recipe,
             })
             .collect();
         self.reporter.log(format!(
@@ -164,12 +167,14 @@ impl Session {
                 index,
                 edit,
                 command: resolved.command,
+                recipe: resolved.recipe,
             })),
         });
     }
 
     /// `workspace/executeCommand`'s parameters for the action at `index` of the answer `answer`
-    /// about `document`, as the server gave it, if it runs a command the server declared.
+    /// about `document`, as the server gave it, if it runs a command the server declared, and
+    /// not the one that runs a recipe.
     pub(super) fn command_params(
         &self,
         run: &Run,
@@ -182,6 +187,9 @@ impl Session {
             .ok_or("its code actions are gone")?;
         let (name, params) =
             protocol::execute_command_params(action).ok_or("it runs no command")?;
+        if name == protocol::RUN_RECIPE {
+            return Err("oso never has a server run a recipe".to_owned());
+        }
         // Only one the server declared it runs (Q5).
         if !run.actions.acting.commands.contains(&name) {
             return Err(format!(
