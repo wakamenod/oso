@@ -5,6 +5,16 @@
 
 use super::*;
 
+/// The absolute path of a made-up program `name` on this system: `C:` starts one on Windows,
+/// where a path from `/` alone is refused.
+fn at_opt(name: &str) -> String {
+    if cfg!(windows) {
+        format!("C:/opt/{name}.exe")
+    } else {
+        format!("/opt/{name}")
+    }
+}
+
 /// ADR 0346, step 3: sourcekit-lsp with no flag, the toolchain's variables, and its own question
 /// of trust answered by a setting the person can change.
 #[test]
@@ -60,9 +70,13 @@ fn ty_comes_from_the_project_s_environment_first() {
     assert_eq!(lsp.servers.iter().filter(|e| e.main_venv).count(), 1);
 
     // A command of the person's is run as it says, with a worktree's environment still.
-    let (lsp, said) = parsed("[lsp.servers.ty]\ncommand = [\"/opt/ty\", \"server\"]\n");
-    assert!(said.is_empty());
+    let program = at_opt("ty");
+    let (lsp, said) = parsed(&format!(
+        "[lsp.servers.ty]\ncommand = [\"{program}\", \"server\"]\n"
+    ));
+    assert_eq!(said, Vec::<String>::new());
     let ty = lsp.for_mode(Mode::Python).unwrap();
+    assert_eq!(ty.command, [program.as_str(), "server"]);
     assert!(ty.in_project.is_empty() && ty.main_venv);
     assert_eq!(ty.also_in, super::super::lsp::AlsoIn::Nowhere);
 
