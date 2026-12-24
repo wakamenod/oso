@@ -69,13 +69,16 @@ What oso does today:
 - **Right-aligned:** position and cursors, the language server and its counts, a session's
   usage, a page's site, and the encoding and line endings. Frame-wide marks (`Agent`, `● REC`,
   the space) stay in the selected window's header only (ADR 0112).
+  - As amended by [ADR 0354](0354-strength-weight-and-size-of-osos-own-text.md): the state is quiet, and the position and
+    where the window belongs are faint. Warnings and counts keep their colours.
 - **When the row is narrow,** segments drop in this order: encoding, space, project, a page's
   path and title, the mode, the server's state (its counts stay), position. Warnings, the
   modified mark and the name never drop. The name is then cut in the middle, keeping its
   extension (`very-lo…name.rs`).
 - **The pill** is a rounded box (ADR 0075's pipeline) over the name's cells, the whole row
   high, reaching 6 pt past them across, radius 5 pt.
-  - Active: `BgMode`, with the name in `Face::Modeline`.
+  - Active: `BgMode`, with the name in `Face::Modeline`. As amended by ADR 0354, the name is bold, in
+    `Face::HeaderName`; the mark before it is not.
   - Inactive: `BgFloat`, with the name in `Face::ModelineInactive`.
   - The rest of the row has no fill. The row reads as part of the card, not as a bar.
 - **A secret buffer's header** says `secret` where the position goes, as its modeline did.

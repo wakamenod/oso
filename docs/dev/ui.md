@@ -1346,13 +1346,14 @@ plan.txt        2 days ago  exit      420 B  not open         /home/me/notes/pla
   [ADR 0314](adr/0314-what-the-pane-header-shows-beyond-0300.md)):
   - At the left, the warnings, then a rounded pill: the modified mark (`●`, or `%` while
     read-only, drawn as a lock where marks are images), the name and the mode, dimmed. The
-    selected window's pill is in `Face::Modeline` on `BgMode`; another's is on `BgFloat`, its
+    selected window's pill is in `Face::Modeline` on `BgMode`, its name bold (ADR 0354); another's is on `BgFloat`, its
     words quiet, in `Face::Prompt` (ADR 0326).
   - At the right, the frame's marks, then groups two blanks apart, ` · ` between the parts of one
     (ADR 0326): the state (the server's and its counts, a terminal's or a session's note, what
-    waits, how far an update of oso's is); the position and the region's size; where the window belongs, dim (the project,
+    waits, how far an update of oso's is); the position and the region's size; where the window belongs (the project,
     `restricted` and the space, a project and a space of one name said once); the encoding unless
-    it is `UTF-8 LF`; and `Def`. A hairline, the cards' edge face or the divider's, runs between
+    it is `UTF-8 LF`; and `Def`. The state is quiet. A language server that starts,
+    the position and where the window belongs are faint (ADR 0354). A hairline, the cards' edge face or the divider's, runs between
     the left and the right.
   - A narrow row drops an update's bar, the encoding, what waits, the space, the project, the
     note (cut at its end first), the mode, the server's state, the region's size, the position and

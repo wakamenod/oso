@@ -88,7 +88,7 @@ fn what_runs_is_green_and_what_may_wait_for_the_person_is_a_warning() {
     let come = UpdateShown::downloads("dist-31", 420, 1000);
     assert_eq!(face(&come, "━━━━━"), Some(Face::SessionWorking));
     assert_eq!(face(&come, "─────── "), Some(Face::Prompt));
-    assert_eq!(face(&come, "42%"), Some(Face::Text));
+    assert_eq!(face(&come, "42%"), Some(Face::Prompt));
     let goes = UpdateShown::goes('⠹', "dist-31 verifying 3/4");
     assert_eq!(face(&goes, "⠹"), Some(Face::SessionWorking));
     assert_eq!(face(&goes, " dist-31 verifying 3/4"), Some(Face::Prompt));

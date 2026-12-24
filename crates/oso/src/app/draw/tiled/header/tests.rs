@@ -4,7 +4,7 @@
 //! Must not depend on: the window or the renderer; a status's layout and a frame's panes are read.
 
 use oso_core::buffer::{Buffer, Mode, Replacement};
-use oso_core::editor::{Editor, Status};
+use oso_core::editor::{Editor, ServerFace, Status};
 use oso_core::frame::{FrameSize, Way, WindowLine};
 use oso_core::project::{Found, RootIdentity};
 use oso_core::selection::{MarkActive, Selection, SelectionSet};
@@ -92,9 +92,9 @@ fn the_pill_is_at_the_left_the_rest_at_the_right_and_a_hairline_between() {
     assert_eq!(
         faces(&laid),
         [
-            ("main.txt", Face::Modeline),
+            ("main.txt", Face::HeaderName),
             ("Fundamental", Face::Prompt),
-            ("1:0", Face::Text),
+            ("1:0", Face::HeaderFaint),
         ]
     );
 }
@@ -128,6 +128,14 @@ fn a_modified_buffer_has_its_mark_in_the_pill() {
         text(&laid)
     );
     assert_eq!(laid.pill, (1, "● main.txt  Fundamental".chars().count()));
+    // Only the name is bold (ADR 0354), cut in its middle too.
+    assert_eq!(laid.spans[AT_MARK].face, Face::Modeline);
+    let cut = header(&status, 12);
+    let bold: String = (cut.spans.iter())
+        .filter(|span| span.face == Face::HeaderName)
+        .map(|span| span.text)
+        .collect();
+    assert_eq!(bold, "ma….txt", "{:?}", text(&cut));
 }
 
 /// A page's text has the page's site in its name, which the pill shows whole or not at all, as a
@@ -247,6 +255,7 @@ fn the_right_group_is_in_groups_and_says_one_name_once() {
     let editor = editor(Buffer::from_text("main.txt", "text\n"), 120);
     let mut status = status_of(&editor);
     status.lsp = "rust-analyzer  ".to_owned();
+    status.lsp_face = ServerFace::Plain;
     status.waits = "waits: server  ".to_owned();
     status.project = "oso  ".to_owned();
     status.restricted = "restricted  ";
@@ -258,6 +267,23 @@ fn the_right_group_is_in_groups_and_says_one_name_once() {
     );
     status.space = "oso  ".to_owned();
     let once = text(&header(&status, 120));
+    // The state is quiet; what is looked up, and the dot in it, faint (ADR 0354).
+    let laid = header(&status, 120);
+    let right = (faces(&laid).into_iter())
+        .skip_while(|(text, _)| *text != "rust-analyzer")
+        .collect::<Vec<_>>();
+    assert_eq!(
+        right,
+        [
+            ("rust-analyzer", Face::Prompt),
+            (" \u{b7} ", Face::Prompt),
+            ("waits: server", Face::Prompt),
+            ("1:0", Face::HeaderFaint),
+            ("oso", Face::HeaderFaint),
+            (" \u{b7} ", Face::HeaderFaint),
+            ("restricted", Face::HeaderFaint),
+        ]
+    );
     assert!(once.ends_with("  1:0  oso · restricted "), "{once:?}");
     assert_eq!(once.chars().count(), 120);
     // The state of a narrow row drops as before, and what parted it goes with it.
@@ -343,7 +369,7 @@ fn the_spaces_pane_s_pill_is_its_note_s_first_part() {
         laid("Spaces · q back · TAB fold · ? keys", true),
         (
             vec![
-                pill("Spaces", Face::Modeline),
+                pill("Spaces", Face::HeaderName),
                 pill("q back · TAB fold · ? keys", Face::Prompt)
             ],
             Face::Modeline

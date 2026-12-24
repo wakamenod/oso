@@ -110,6 +110,9 @@ the right group, cut at its end before the mode drops. A native session's transc
 ADR 0304: its note and usage are the right group, the usage in its severity's face. The
 floating terminal keeps 0300's name pill on its top edge.
 
+As amended by [ADR 0354](0354-strength-weight-and-size-of-osos-own-text.md): the selected window's name is bold, a page's
+site too, and a note is quiet.
+
 ### 4. No fill beyond the pill
 
 The row has no band. ADR 0298's focused edge already marks the card in use, and a tinted band

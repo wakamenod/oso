@@ -24,6 +24,12 @@ pub enum Face {
     Modeline,
     /// The modeline of a window that is not selected, and its text, dimmer (ADR 0112).
     ModelineInactive,
+    /// The selected window's name in its header's pill, on [`Self::Modeline`]'s fill, in bold
+    /// (ADR 0354).
+    HeaderName,
+    /// What is looked up in a window's header: the position and where the window belongs, faint
+    /// (ADR 0354).
+    HeaderFaint,
     /// The line between side by side windows, down the middle of its column (ADR 0112).
     Divider,
     /// A warning that must be seen, on whatever is behind it.

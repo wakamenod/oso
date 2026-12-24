@@ -101,6 +101,8 @@ on its pill at the default dim. Its text does not change.
 - **Unchanged:** the marks before the group, the order in which a narrow row drops its parts, and a
   session's running cost, which no other place shows without being asked. `Status`, `get-state`
   and the agent channel say what they said: only the drawing is put in order.
+- **As amended by [ADR 0354](0354-strength-weight-and-size-of-osos-own-text.md):** the state and an encoding are quiet.
+  The position and where the window belongs are faint, and so are the dots in them.
 
 ### A review's current hunk
 

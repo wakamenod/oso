@@ -888,7 +888,9 @@ pub(crate) mod tests {
         match face {
             Face::Text => &TEXT,
             Face::Cursor => &[(Face::Cursor, READ)],
-            Face::Modeline => &[(Face::Modeline, READ)],
+            Face::Modeline | Face::HeaderName => &[(Face::Modeline, READ)],
+            // What is looked up in a header, on the text's background (ADR 0354).
+            Face::HeaderFaint => &[(Face::Text, LABEL)],
             Face::ModelineInactive => &[(Face::ModelineInactive, LABEL)],
             // A line to notice on the text's background (ADR 0112).
             Face::Divider => &[(Face::Text, MARK)],
@@ -1268,8 +1270,8 @@ pub(crate) mod tests {
 
     /// Of every face, only a session's own six (ADR 0165), Org's five (ADR 0228), Markdown's
     /// bold headings (ADR 0246), the space in front's name (ADR 0140), the key list's keys and
-    /// groups' names (ADR 0326) and a git status's headings and branch (ADR 0354) have a font style
-    /// or a line.
+    /// groups' names (ADR 0326), a git status's headings and branch and a header's name (ADR 0354)
+    /// have a font style or a line.
     #[test]
     fn only_a_replys_classes_orgs_markdowns_the_key_lists_and_titles_have_a_look() {
         use crate::pane::Look;
@@ -1300,6 +1302,7 @@ pub(crate) mod tests {
                 (Face::KeyListKey, Bold, false, false),
                 (Face::KeyListGroup, Bold, false, false),
                 (Face::GitBranchHead, Bold, false, false),
+                (Face::HeaderName, Bold, false, false),
             ]
         );
     }
@@ -1938,6 +1941,7 @@ pub(crate) mod tests {
         for theme in &themes() {
             let name = theme.name();
             let faint = theme.foreground(Face::GitHash);
+            assert_eq!(theme.foreground(Face::HeaderFaint), faint, "{name}");
             for behind in [Face::Text, Face::CurrentLine, Face::Float, Face::Card] {
                 let ratio = contrast(faint, theme.background(behind));
                 assert!(ratio >= 4.5, "{name}: faint on {behind:?} {ratio:.2}");

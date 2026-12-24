@@ -19,7 +19,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::Boxed => (Escape, BgEscape),
         // The glyphs on the cursor take the background's colour, on a box of the text's.
         Face::Cursor => (BgMain, FgMain),
-        Face::Modeline => (FgMode, BgMode),
+        Face::Modeline | Face::HeaderName => (FgMode, BgMode),
         Face::Warning => (Warning, BgMain),
         Face::Preedit => (FgMain, FgMain),
         Face::Float => (FgMain, BgFloat),
@@ -48,6 +48,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::LineNumberCurrent => (FgLineNumberCurrent, BgMain),
         Face::WrapMark => (FgWrapMark, BgMain),
         Face::ModelineInactive => (FgModeInactive, BgModeInactive),
+        Face::HeaderFaint => (FgFaint, BgMain),
         // A line, drawn as a fill.
         Face::Divider => (Divider, Divider),
         // A foreground only: the text's background is behind it (ADR 0111).
