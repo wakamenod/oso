@@ -37,7 +37,7 @@ fn of_text(text: &str, group_writes: bool) -> LaunchOnly {
                 "agent-channel" => {
                     read.agent_channel_start = settings::agent_channel(value, &mut found);
                 }
-                "sessions" => read.sessions = settings::sessions(value, &mut found),
+                "sessions" => read.sessions = super::sessions::sessions(value, &mut found),
                 "browser" => read.browser = super::browser::browser(value, &mut found),
                 _ => {}
             }
@@ -61,14 +61,14 @@ impl Default for AgentStarts {
     fn default() -> Self {
         Self {
             on: false,
-            limit: StartLimit::Most(settings::AGENTS_START_LIMIT),
+            limit: StartLimit::Most(super::sessions::AGENTS_START_LIMIT),
         }
     }
 }
 
 impl AgentStarts {
     /// What `sessions` asks for.
-    pub(super) fn of(sessions: &settings::Sessions) -> Self {
+    pub(super) fn of(sessions: &super::sessions::Sessions) -> Self {
         Self {
             on: sessions.agents_start_without_asking,
             limit: sessions.agents_start_limit(),
