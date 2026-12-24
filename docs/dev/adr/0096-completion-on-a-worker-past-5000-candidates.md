@@ -170,3 +170,29 @@ The author decided this on 2026-11-09, through the coordinator.
   single worker already takes off the UI thread.
 - **Ordering only the rows shown (a partial sort):** `C-n` can walk the whole list, so the full order
   is needed anyway, and the build's other steps would still cost the UI thread.
+
+## A path whose directory is not listed yet, as amended
+
+*Amended 2026-12-24, the author.* In a prompt that reads a path, the rows shown stay while the
+directory typed is being listed, so they are another directory's. `RET` compared the last name
+typed with them and could open, write or copy to a file of the directory before, and `TAB` could
+put its path in.
+
+- **The core gives and puts in no such row,** whoever sends the key, from the moment the
+  directories typed change until their list is in: while it is listed, while a long list is built,
+  and after a build that failed, which the next command starts again. `RET` then gives what is
+  typed, as `M-RET` does, and `TAB` says `Not listed yet`. A row moved to meanwhile is refused
+  with the same words, and the prompt stays.
+- **A person's `RET` and `TAB` are held until the listing comes,** as for a worker's result, and
+  dropped by any other key. `RET` is not held where what is typed is selected, as for a directory
+  typed with its `/`: no row decides that. `M-RET` is not held.
+- **A listing that never comes,** as of a dead network directory, keeps the key held and the count
+  at `…`, until `M-RET` gives what is typed, `C-g` drops the key, or another key does. A directory
+  that is not there answers at once, and `RET` then gives the path typed.
+- **The dev socket:** a key is still never held, but "it runs on the rows shown", here and in
+  [ADR 0114](0114-projects-trust-finding-files-and-searching-a-project.md), no longer holds for
+  such rows. `run-command` of `RET`'s or `TAB`'s command is refused until the listing comes.
+
+The rows stay drawn while they wait, as before: taking them away would blink at each `/` typed.
+Not taken: giving what is typed at once without holding, as `src/ma` typed fast would make a new
+file `ma` where `main.rs` was meant.

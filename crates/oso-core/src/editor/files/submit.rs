@@ -10,6 +10,9 @@ use crate::complete::path;
 use crate::editor::Editor;
 use crate::minibuffer::{Prompt, PromptError};
 
+/// What a prompt says of a key that takes a row while none shown is of the path typed.
+pub(in crate::editor) const NOT_LISTED: &str = "Not listed yet";
+
 /// A name typed whole after the last `/` (ADR 0252).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Whole {
@@ -27,6 +30,10 @@ impl Editor {
     /// directory, which `C-x C-f` then lists (ADR 0141). A name typed whole, with no row moved to
     /// since, gives its row, or for a directory, `.` or `..` the directory with `/` at its end,
     /// as Emacs's `read-file-name` gives what is typed (ADR 0252).
+    ///
+    /// While the rows shown are of the path before, none of them is given: what is typed is, and
+    /// a row moved to is refused. The host holds a person's `RET` until the listing comes
+    /// ([`Editor::rows_awaited`]).
     pub(in crate::editor) fn submit_path(
         &mut self,
         typed: bool,
@@ -40,6 +47,10 @@ impl Editor {
         // A path typed with `/` at its end names a directory, which `C-x C-w` writes into.
         let slash = self.typed_text().is_some_and(|text| text.ends_with('/'));
         let wants_directory = self.file_list.wants_directory;
+        if self.outdated_row_chosen() && !typed {
+            self.prompt_says(NOT_LISTED);
+            return Some(Err(PromptError::Invalid));
+        }
         // What is typed is given, not the selected row: `M-RET`, the input selected, or a
         // directory typed for a prompt that wants one.
         let as_typed = typed || on_input || (wants_directory && slash);
@@ -51,7 +62,7 @@ impl Editor {
         let row = match whole {
             Some(Whole::Dot) => return self.give_typed(true),
             Some(Whole::Row(index)) => self.file_list.found.get(index),
-            None if as_typed => None,
+            None if as_typed || self.file_list.outdated => None,
             None => self.selected_found(),
         };
         if let Some(found) = row {
@@ -81,6 +92,27 @@ impl Editor {
             return Some(self.give_answer(path.display().to_string()));
         }
         self.give_typed(slash)
+    }
+
+    /// Whether the rows shown are of the path before the one typed, in a prompt that reads one.
+    pub(in crate::editor) fn path_rows_outdated(&self) -> bool {
+        self.reads_path() && self.file_list.outdated
+    }
+
+    /// Whether a row was moved to that is of the path before the one typed.
+    fn outdated_row_chosen(&self) -> bool {
+        self.file_list.outdated
+            && (self.prompt().and_then(Prompt::candidates))
+                .is_some_and(|candidates| candidates.chosen() && !candidates.on_input())
+    }
+
+    /// Whether the innermost prompt reads a path and waits for the listing its rows come from,
+    /// with no row moved to meanwhile, which would be of the path before.
+    pub(in crate::editor) fn path_rows_awaited(&self) -> bool {
+        self.reads_path()
+            && self.file_list.outdated
+            && !self.file_list.waiting.is_empty()
+            && !self.outdated_row_chosen()
     }
 
     /// Gives the path what is typed names as it is, with `/` at its end if `slash`.
@@ -117,6 +149,8 @@ impl Editor {
         let last = match plan.last.as_str() {
             "" => return None,
             "." | ".." => return Some(Whole::Dot),
+            // The rows are another directory's.
+            _ if self.file_list.outdated => return None,
             last => last,
         };
         let candidates = self.prompt()?.candidates()?;

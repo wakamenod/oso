@@ -225,6 +225,13 @@ impl Editor {
             self.stop_completion_job();
             self.merge_failed();
         } else if self.completion_pending() {
+            // A path's list that was not built is built again with the next command, rather
+            // than leave the rows of the path before for good.
+            if self.building_completion()
+                && let Some(id) = self.prompts.last().map(|prompt| prompt.id)
+            {
+                self.forget_file_plan(id);
+            }
             self.stop_completion_job();
             self.prompt_says("Could not match; edit the input to try again");
         }

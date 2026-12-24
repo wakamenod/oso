@@ -154,7 +154,10 @@ fn preview_completion(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 }
 
 fn insert_completion(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    // A row of the path before is refused, and the prompt says why.
+    let said = |ctx: &Ctx<'_>| Some(ctx.editor.prompt()?.message()?.to_owned());
     in_list(ctx, oso_core::editor::Editor::insert_completion)
+        .map_err(|error| said(ctx).map_or(error, CommandError::new))
 }
 
 /// Runs `step` on the editor's list of candidates, and draws what it changed. With nothing

@@ -239,7 +239,7 @@ impl Editor {
     }
 
     /// The innermost prompt's candidates, if it completes.
-    fn completion_mut(&mut self) -> Option<&mut (Candidates, u64)> {
+    pub(super) fn completion_mut(&mut self) -> Option<&mut (Candidates, u64)> {
         self.prompts.last_mut()?.completion.as_mut()
     }
 
@@ -342,6 +342,11 @@ impl Editor {
         // the first candidate in from the prompt (ADR 0141).
         if self.reads_path() {
             self.match_completion();
+            // No row shown is of the path typed yet.
+            if self.path_rows_outdated() {
+                self.prompt_says(super::files::NOT_LISTED);
+                return Err(PromptError::Invalid);
+            }
             if let Some((candidates, _)) = self.completion_mut()
                 && candidates.on_input()
                 && !candidates.is_empty()

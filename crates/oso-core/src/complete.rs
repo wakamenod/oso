@@ -435,12 +435,7 @@ impl Candidates {
         self.selected = 0;
         self.top = 0;
         self.chosen = false;
-        // What is typed names a directory when nothing follows its last `/` (ADR 0141).
-        self.on_input = (self.selects_directory
-            && self.takes_input
-            && self.last_segment
-            && self.input.as_deref() == Some(""))
-            || self.typed_first();
+        self.on_input = self.directory_typed() || self.typed_first();
         if let Some(place) = kept.and_then(|index| self.place_of(index)) {
             self.select(place);
         }

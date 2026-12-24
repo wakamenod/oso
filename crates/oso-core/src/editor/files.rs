@@ -64,6 +64,8 @@ pub(super) struct FileList {
     listing_cut: bool,
     /// The candidates shown, in the order of their items.
     found: Vec<Found>,
+    /// The candidates shown are of the path before, as the list of the one typed is not in yet.
+    outdated: bool,
     /// What a look found of each path, for its row's annotation and its size (ADR 0087).
     looks: HashMap<PathBuf, Looked>,
     /// The paths asked to be looked at and not answered yet.
@@ -258,10 +260,14 @@ impl Editor {
         );
         let hidden = plan.last.starts_with('.');
         self.file_list.plan = Some(plan);
+        self.file_list.outdated = true;
         match reach {
             Reach::Need(directories) => {
                 // A list built for the path before is not this one's.
                 self.stop_completion_job();
+                if let Some((candidates, _)) = self.completion_mut() {
+                    candidates.forget_row();
+                }
                 let list = &mut self.file_list;
                 list.waiting.clone_from(&directories);
                 for directory in directories {
@@ -345,6 +351,7 @@ impl Editor {
             candidates.select(place);
         }
         let found = std::mem::replace(&mut self.file_list.found, built.found);
+        self.file_list.outdated = false;
         // The list before is dropped on the worker when it is long (ADR 0096).
         if before.total() > WORKER_PAST {
             self.free_on_the_worker(Box::new((before, found)));
@@ -571,6 +578,8 @@ fn row(found: &Found, looked: &Looked) -> Candidate {
 
 mod directory;
 mod submit;
+
+pub(super) use submit::NOT_LISTED;
 
 #[cfg(test)]
 mod tests;

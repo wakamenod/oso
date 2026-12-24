@@ -14,6 +14,22 @@ pub(crate) struct Choice {
 }
 
 impl Candidates {
+    /// Whether what is typed names a directory, as nothing follows its last `/` (ADR 0141).
+    pub(super) fn directory_typed(&self) -> bool {
+        self.selects_directory
+            && self.takes_input
+            && self.last_segment
+            && self.input.as_deref() == Some("")
+    }
+
+    /// Selects what the input alone does, as a row moved to is of another path's list.
+    pub(crate) fn forget_row(&mut self) {
+        self.chosen = false;
+        self.selected = 0;
+        self.top = 0;
+        self.on_input = self.directory_typed() || self.typed_first();
+    }
+
     /// What is selected, to select it again in a newer list ([`Self::keep`]): what was moved to,
     /// or the first row while nothing is typed. `None` where the input alone selects, as its
     /// best match in the newer list is then the one meant.

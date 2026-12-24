@@ -10,6 +10,7 @@ use crate::complete::path::{Name, NameKind};
 use crate::editor::Editor;
 use crate::minibuffer::Outcome;
 
+mod pending;
 mod rows;
 
 pub(super) fn names(entries: &[(&str, NameKind)]) -> Option<Arc<[Name]>> {
