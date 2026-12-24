@@ -240,6 +240,7 @@ fn completion_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
                 fill: FloatFill::Surface,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: crate::pane::Inside::NONE,
             }),
             ..lines(3, cells(0, 0, TEXT_ROWS, COLUMNS), Layer::FLOAT, &[])
         },
@@ -316,6 +317,7 @@ fn question_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
                 fill: FloatFill::Prompt,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: crate::pane::Inside::NONE,
             }),
             bands: Bands::NONE,
             rules: crate::pane::Rules::NONE,

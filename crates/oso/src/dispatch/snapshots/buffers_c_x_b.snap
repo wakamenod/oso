@@ -28,7 +28,8 @@ keys: C-x b
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 2: 4 x 96
+float at row 1, column 2: 6 x 96
+│                                                                                                │
 │ 1/2 Switch to buffer:                                                                          │
 :                       ^                                                                        :
 │>*Messages*  log                                                                                │
@@ -61,7 +62,8 @@ keys: t e
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 2: 3 x 96
+float at row 1, column 2: 5 x 96
+│                                                                                                │
 │ 1/1 Switch to buffer: te                                                                       │
 :                         ^                                                                      :
 │>test  no file                                                                                  │
@@ -94,7 +96,8 @@ keys: C-p
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 2: 3 x 96
+float at row 1, column 2: 5 x 96
+│                                                                                                │
 │ 0/1 Switch to buffer: te                                                                       │
 :                         ^                                                                      :
 │ test  no file                                                                                  │

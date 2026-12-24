@@ -3,7 +3,8 @@
 - Status: Accepted (the author, 2026-12-13, through the orchestrator); amended the same day:
   a window not in use keeps one contrast tier under each floor (see the amendment); amended by
   0313 (a page dims by `D` too, Q6), 0326 (the focused edge's width and colour) and 0328 (a page
-  is not dimmed)
+  is not dimmed). Amended 2026-12-24 (the author, from pictures): 8 points inside an edge at the
+  left and right, in ["The room at a card's sides, as amended"](#the-room-at-a-cards-sides-as-amended)
 - Date: 2026-12-13
 
 ## Context
@@ -89,7 +90,7 @@ What oso does today:
 | | Value | Retina 2x at 13 pt |
 |---|---|---|
 | `G`, gap and frame margin | 6 pt | about 12 px |
-| `P`, padding inside the edge | 4 pt | about 8 px |
+| `P`, padding inside the edge | 4 pt (8 at the sides since 2026-12-24) | about 8 px |
 | `R`, radius | 6 pt | about 12 px |
 | edge width | 1 device px | 1 px |
 | `D`, inactive dim | 0.12 | |
@@ -191,6 +192,15 @@ How PR 1 builds it:
   `1 - (1 - D)(1 - u)`. A colour glyph carries its dim in its instance's `kind`, above the 8th
   bit, for the shader: instances stay 56 bytes. A picture and a mark over it take the dim in
   their own fields.
+
+### The room at a card's sides, as amended
+
+Amended on 2026-12-24 by the author, from pictures of both. The text stood 4 points from the edge
+at the left, closer than a line of text is high, so it read as touching it.
+
+- **`P` is 8 points at the left and right**, and stays 4 above and below, where a row's own height
+  already keeps the text from the edge. `Cards` has `sides` beside `padding`. It is no setting.
+- **The cost:** a card is 8 points narrower inside, one column at 13 pt. No row is lost.
 
 ## Changes to accepted ADRs
 

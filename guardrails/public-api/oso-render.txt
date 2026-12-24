@@ -355,6 +355,20 @@ impl core::fmt::Debug for oso_render::GridCursorShape
 pub fn oso_render::GridCursorShape::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_render::GridCursorShape
 impl core::marker::StructuralPartialEq for oso_render::GridCursorShape
+pub enum oso_render::InFloat
+pub oso_render::InFloat::Answers
+pub oso_render::InFloat::Keys
+pub oso_render::InFloat::List
+pub oso_render::InFloat::ViewKeys
+impl core::clone::Clone for oso_render::InFloat
+pub fn oso_render::InFloat::clone(&self) -> oso_render::InFloat
+impl core::cmp::Eq for oso_render::InFloat
+impl core::cmp::PartialEq for oso_render::InFloat
+pub fn oso_render::InFloat::eq(&self, &oso_render::InFloat) -> bool
+impl core::fmt::Debug for oso_render::InFloat
+pub fn oso_render::InFloat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_render::InFloat
+impl core::marker::StructuralPartialEq for oso_render::InFloat
 pub enum oso_render::PaneContent<'a>
 pub oso_render::PaneContent::Divider
 pub oso_render::PaneContent::Edge(oso_render::Face)
@@ -373,6 +387,7 @@ pub oso_render::PaneContent::Signs(&'a [core::option::Option<oso_render::Face>])
 pub oso_render::PaneContent::Text(oso_render::TextView<'a>)
 pub enum oso_render::PaneRows<'a>
 pub oso_render::PaneRows::Grid
+pub oso_render::PaneRows::InFloat(oso_render::InFloat)
 pub oso_render::PaneRows::Lowered
 pub oso_render::PaneRows::OnEdge(oso_render::Edge)
 pub oso_render::PaneRows::Screen(&'a oso_core::window::screen::Screen)
@@ -631,6 +646,24 @@ pub oso_render::ImageView::image: &'a oso_render::PaneImage
 pub oso_render::ImageView::marks: &'a [oso_render::ImageMark]
 pub oso_render::ImageView::placement: oso_render::Placement
 pub oso_render::ImageView::recolour: core::option::Option<oso_core::editor::images::Recolour>
+pub struct oso_render::Inside
+pub oso_render::Inside::first: core::option::Option<usize>
+pub oso_render::Inside::keys: core::option::Option<(usize, oso_render::InFloat)>
+pub oso_render::Inside::line: core::option::Option<usize>
+pub oso_render::Inside::sides: usize
+impl oso_render::Inside
+pub const oso_render::Inside::NONE: Self
+impl core::clone::Clone for oso_render::Inside
+pub fn oso_render::Inside::clone(&self) -> oso_render::Inside
+impl core::cmp::Eq for oso_render::Inside
+impl core::cmp::PartialEq for oso_render::Inside
+pub fn oso_render::Inside::eq(&self, &oso_render::Inside) -> bool
+impl core::default::Default for oso_render::Inside
+pub fn oso_render::Inside::default() -> oso_render::Inside
+impl core::fmt::Debug for oso_render::Inside
+pub fn oso_render::Inside::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_render::Inside
+impl core::marker::StructuralPartialEq for oso_render::Inside
 pub struct oso_render::Layer(pub u8)
 impl oso_render::Layer
 pub const oso_render::Layer::EDGE: Self
@@ -703,6 +736,7 @@ pub oso_render::Panel::edge: oso_render::Face
 pub oso_render::Panel::field: core::option::Option<oso_core::frame::CellRect>
 pub oso_render::Panel::field_room: oso_core::frame::CellRect
 pub oso_render::Panel::fill: oso_render::FloatFill
+pub oso_render::Panel::inside: oso_render::Inside
 pub oso_render::Panel::keys: &'a [(oso_core::frame::CellRect, oso_render::Face)]
 pub oso_render::Panel::marked: core::option::Option<oso_core::frame::CellRect>
 pub oso_render::Panel::selected: core::option::Option<oso_core::frame::CellRect>

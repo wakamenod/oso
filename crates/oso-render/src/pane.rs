@@ -16,12 +16,15 @@ use crate::sprite::Sprites;
 
 pub use face::Face;
 pub(crate) use look::Look;
-pub use panel::{Edge, EdgeChip, FloatFill, Panel};
+pub(crate) use panel::{ABOVE, BESIDE};
+pub use panel::{Edge, EdgeChip, FloatFill, InFloat, Inside, Panel};
+pub use rows::PaneRows;
 
 mod face;
 mod highlights;
 mod look;
 mod panel;
+mod rows;
 
 /// Names a pane across frames, so that it keeps its own shaped rows. Each pane
 /// in a list needs its own. A pane missing from a frame's list loses them.
@@ -545,51 +548,6 @@ pub struct Pane<'a> {
     /// that is not in use (ADR 0298). Each face goes no further than keeps it at its contrast
     /// tier on its background, and an unfocused frame's dim (ADR 0260) adds to it.
     pub dim: f32,
-}
-
-/// Where a pane's rows are in pixels (ADR 0246).
-#[derive(Clone, Copy, Debug, Default)]
-pub enum PaneRows<'a> {
-    /// On the frame's grid: each row in its cells.
-    #[default]
-    Grid,
-    /// All of the pane, its panel, its clip and its content, this many physical pixels below its
-    /// cells, above if negative: a float at point whose row is off the grid
-    /// ([`FloatRegions::shift`](oso_core::frame::FloatRegions::shift)).
-    Shifted(i32),
-    /// Its one row centred on its cells' top or bottom edge, half a row up or down, as the words
-    /// on a float's edge are (ADR 0315). On the frame's top row, where a float hangs from the
-    /// surface's edge, it stays on its cells.
-    OnEdge(Edge),
-    /// Its rows a fifth of a row below their cells, apart from the text above them, as the row
-    /// under a composer's text is (ADR 0308, as amended).
-    Lowered,
-    /// Each row at the top and the height of this screen's row of the same index, as a
-    /// window's text is drawn: its gutter's numbers and signs ([`PaneContent::Lines`] and
-    /// [`PaneContent::Signs`]). A row past the screen's is a row of text's height below it.
-    Screen(&'a Screen),
-}
-
-impl<'a> PaneRows<'a> {
-    /// The screen that places its rows, if one does.
-    pub(crate) fn screen(self) -> Option<&'a Screen> {
-        match self {
-            Self::Screen(screen) => Some(screen),
-            Self::Grid | Self::Shifted(_) | Self::OnEdge(_) | Self::Lowered => None,
-        }
-    }
-
-    /// How far below its cells, the first on `row`, it is drawn, in physical pixels, for cells
-    /// `cell_height` pixels high.
-    pub(crate) fn down(self, row: usize, cell_height: f32) -> f32 {
-        match self {
-            Self::Shifted(down) => down as f32,
-            Self::OnEdge(Edge::Top) if row > 0 => -(cell_height / 2.0).round(),
-            Self::OnEdge(Edge::Bottom) => (cell_height / 2.0).round(),
-            Self::Lowered => (cell_height / 5.0).round(),
-            Self::OnEdge(_) | Self::Grid | Self::Screen(_) => 0.0,
-        }
-    }
 }
 
 #[cfg(test)]

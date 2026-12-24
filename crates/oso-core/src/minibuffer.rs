@@ -436,7 +436,7 @@ fn place_label(area: CellRect, body: &str, kind: Kind, place: (usize, bool)) -> 
     } else {
         rows_of(body, width, most)
     };
-    let regions = float_regions_for(area, rows.len(), place);
+    let regions = float_regions_for(area, rows.len(), place, !kind.is_question());
     let inner = regions.inner;
     let shown = if one_row {
         inner.rows

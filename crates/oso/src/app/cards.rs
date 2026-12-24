@@ -10,8 +10,10 @@ use oso_core::window::WindowId;
 
 use super::App;
 
-/// The padding inside a card's edge, in points (ADR 0298): not a setting.
+/// The padding inside a card's edge above and below its cells, and at their sides, in points
+/// (ADR 0298, as amended): not a setting.
 const PADDING: f64 = 4.0;
+const SIDES: f64 = 8.0;
 
 impl App {
     /// Gives the editor and the renderer the cards in force, and the editor the surface's size
@@ -88,6 +90,7 @@ fn cards_at(gap: u8, scale: f64) -> Cards {
     Cards {
         gap: pixels(f64::from(gap)),
         padding: pixels(PADDING),
+        sides: pixels(SIDES),
     }
 }
 
@@ -101,10 +104,18 @@ mod tests {
             cards_at(6, 2.0),
             Cards {
                 gap: 12,
-                padding: 8
+                padding: 8,
+                sides: 16,
             }
         );
-        assert_eq!(cards_at(5, 1.5), Cards { gap: 8, padding: 6 });
+        assert_eq!(
+            cards_at(5, 1.5),
+            Cards {
+                gap: 8,
+                padding: 6,
+                sides: 12
+            }
+        );
         assert_eq!(cards_at(0, 1.0).gap, 0);
         assert_eq!(cards_at(6, f64::NAN), Cards::default());
     }

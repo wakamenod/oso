@@ -125,6 +125,7 @@ fn questions_past_a_window(way: Way) -> Editor {
     editor.set_cards(Some(Cards {
         gap: 12,
         padding: 8,
+        sides: 8,
     }));
     editor.set_surface(1600, 1200);
     editor.split_window(way, false).unwrap();

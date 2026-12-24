@@ -448,6 +448,12 @@ impl Scene {
     }
 }
 
+/// How far below its cells `pane` is drawn, in pixels.
+fn down(pane: &Pane<'_>, metrics: CellMetrics) -> f32 {
+    let cells = (metrics.height, metrics.point());
+    pane.rows.down(pane.region.row, cells)
+}
+
 /// Draws `pane` in the base cells `metrics`, a window's scaled lines in `scaled` (ADR 0246),
 /// with its `rows`, which let go of a buffer's rows to `store` if it shows something else now.
 fn draw_pane<G: GlyphSource>(
@@ -464,7 +470,7 @@ fn draw_pane<G: GlyphSource>(
     // A float at point off the grid, its panel and content with it (ADR 0246).
     let unscrolled = Layout::new(metrics, pane.region, ViewTop::default())
         .at(draws.placing.origin())
-        .moved(pane.rows.down(pane.region.row, metrics.height));
+        .moved(down(pane, metrics));
     // A text pane's cursor box is filled last, over its background and boxes, and
     // none of them can take its place.
     let cursor = pane_cursor(pane);
@@ -559,8 +565,7 @@ fn draw_behind(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: Cel
 fn draw_panel(draws: &mut Draws, pane: &Pane<'_>, metrics: CellMetrics) {
     if let Some(panel) = &pane.panel {
         let room = MAX_ROUNDED.saturating_sub(draws.rounded.len());
-        let down = pane.rows.down(pane.region.row, metrics.height);
-        let at = (pane.region, down, draws.placing.origin());
+        let at = (pane.region, down(pane, metrics), draws.placing.origin());
         let boxes = panel::boxes(panel, at, metrics, &draws.theme);
         draws.rounded.extend(boxes.take(room));
     }
@@ -1049,6 +1054,7 @@ mod tests {
                 fill: FloatFill::Prompt,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: crate::pane::Inside::NONE,
             }),
             ..pane(0, rect(0, 0, 6, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1103,6 +1109,7 @@ mod tests {
                 fill: FloatFill::Prompt,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: crate::pane::Inside::NONE,
             }),
             ..pane(0, rect(0, 0, 12, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1134,6 +1141,7 @@ mod tests {
                 fill: FloatFill::Prompt,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: crate::pane::Inside::NONE,
             }),
             ..pane(0, rect(0, 0, 2, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1161,6 +1169,7 @@ mod tests {
                 fill: FloatFill::Prompt,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: crate::pane::Inside::NONE,
             }),
             ..pane(0, rect(0, 0, 8, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1194,6 +1203,7 @@ mod tests {
                 fill: FloatFill::Surface,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: crate::pane::Inside::NONE,
             }),
             ..pane(0, rect(0, 0, 8, 40), 16, PaneContent::Lines(&[]))
         }];
@@ -1232,6 +1242,7 @@ mod tests {
                     fill,
                     edge: Face::FloatEdge,
                     chips: &[],
+                    inside: crate::pane::Inside::NONE,
                 }),
                 ..pane(0, rect(0, 0, 8, 12), 16, PaneContent::Lines(&[]))
             }];
@@ -1270,6 +1281,7 @@ mod tests {
                 fill: FloatFill::Surface,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: crate::pane::Inside::NONE,
             }),
             ..pane(0, rect(0, 0, 8, 12), 16, PaneContent::Lines(&[]))
         }];
@@ -1301,6 +1313,7 @@ mod tests {
                 fill: FloatFill::Prompt,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: crate::pane::Inside::NONE,
             }),
             ..pane(0, rect(0, 0, 3, 12), 16, PaneContent::Lines(&[]))
         }];

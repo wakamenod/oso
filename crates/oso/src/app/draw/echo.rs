@@ -254,6 +254,7 @@ fn card_panel(line: CellRect, origin: Option<[u32; 2]>, list: &mut Vec<Pane<'_>>
             fill: FloatFill::Surface,
             edge: Face::FloatEdge,
             chips: &[],
+            inside: oso_render::Inside::NONE,
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,

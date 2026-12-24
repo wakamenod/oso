@@ -10,6 +10,8 @@
   author's choice, through the orchestrator) `⚠ Agent asks` blinks, in "The waiting question's
   mark blinks, as amended", below; amended by 0323 (under `[ui] messages = "toast"`, a selected
   page's one-row asks and messages are chips over the live page, and 0301's B2 goes ahead);
+  amended 2026-12-24 (the author, from pictures): the keys are on a float's last row, inside its
+  frame, not on its bottom edge (step 5);
   amended by 0325 (the picture viewer leaves the Spaces pane free) and 0328 (a selected page has a
   header; its messages and asks go where they went).
   Amended 2026-12-19 (the author's choice, from pictures): completion on a window too narrow for
@@ -287,7 +289,8 @@ family's place, content rules and keys; its own ADR says only what differs.
 - **Default.** An ask with a default shows it at the field's right, dim, with `↵`, while the field
   is empty; an empty `RET` takes it; `M-n` still inserts it. A list's selected row and a menu's
   marked head are their defaults, as today. A question has no default (0072).
-- **Keys.** Every ask, view and request says its keys on its bottom edge, in the words of 0305:
+- **Keys.** Every ask, view and request says its keys on its bottom edge (on its last row, inside
+  its frame, since 2026-12-24), in the words of 0305:
   `RET open · TAB insert · C-g leave`. A question keeps its chips in its own row. Tells and cards
   say no keys, but a notice says the one key that goes to its request.
 - **Withheld text** follows today's rules unchanged: a float shows what its family shows, and a
@@ -390,6 +393,12 @@ Each step is one pull request and changes what the person sees in one way.
 5. **Edges:** a view's title, a request's source chip, the keys on the bottom edge (Q8, Q9).
    Amended 2026-12-14: the words sit on a row of padding along the edge, so completion grows
    to 20 rows, the date prompt by 1, and buffer floats and the floating terminal grow by 2.
+   Amended 2026-12-24 (the author, from pictures): on the edge, the keys hung half a row past the
+   float and cut the text behind it. They are on the float's last row now, inside its frame and in
+   line with its text, on no tab. A question's are at the left of its answers' row, which costs no
+   row. A completion's float keeps 2 rows more and a prompt's 1, for the room around what they show
+   ([ADR 0299](0299-one-float-style-with-motion.md), "The room inside a float, as amended"). The
+   title and the source stay on the top edge.
 6. **Defaults shown** (Q4). As built: an offered default shows dim and an empty `RET` takes
    it; a prompt that opens filled holds a value to edit; query-replace's pair is shown only,
    its empty answer reusing the pair as before. The date prompt's day, the floating

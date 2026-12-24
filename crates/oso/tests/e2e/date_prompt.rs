@@ -33,11 +33,11 @@ fn a_date_prompt_shows_a_calendar_its_keys_move_and_ret_gives_the_date() {
     let today = date(&state)["today"].as_str().unwrap().to_owned();
     assert_eq!(date(&state)["default"], today.as_str(), "today, by default");
     assert_eq!(date(&state)["selected"], today.as_str());
-    // At the center, with the calendar's eight rows under the answer's, and a row of padding
-    // below them that its keys sit on (ADR 0315).
+    // At the center, with the calendar's eight rows under the answer's, its keys' row below them
+    // (ADR 0315), and two rows for the room around them (ADR 0299).
     let region = &prompt["region"];
     assert!(region["row"].as_u64().unwrap() > 0, "not on the top edge");
-    assert_eq!(region["rows"], 10);
+    assert_eq!(region["rows"], 12);
     assert_eq!(state["buffer"]["name"], "lines.txt", "the window beneath");
     let shown = app.screenshot();
     let height = shown.height;

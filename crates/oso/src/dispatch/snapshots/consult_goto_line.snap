@@ -16,7 +16,7 @@ keys: M-g M-g
 │  9 ┆line 9                                                  │
 │ 10 ┆line 10                                                 │
 "                                                            "
-float at row 1, column 8: 4 x 44
+float at row 1, column 8: 5 x 44
 │  Go to line:                               │
 │                                            │
 │ [                                        ] │
@@ -37,7 +37,7 @@ keys: 3
 │  9 ┆line 9                                                  │
 │ 10 ┆line 10                                                 │
 "                                                            "
-float at row 1, column 8: 4 x 44
+float at row 1, column 8: 5 x 44
 │  Go to line:                               │
 │                                            │
 │ [3                                       ] │
@@ -58,7 +58,7 @@ keys: 0
 │ 33 ┆line 33                                                 │
 │ 34 ┆line 34                                                 │
 "                                                            "
-float at row 1, column 8: 4 x 44
+float at row 1, column 8: 5 x 44
 │  Go to line:                               │
 │                                            │
 │ [30                                      ] │
@@ -79,7 +79,7 @@ keys: : 4
 │ 33 ┆line 33                                                 │
 │ 34 ┆line 34                                                 │
 "                                                            "
-float at row 1, column 8: 4 x 44
+float at row 1, column 8: 5 x 44
 │  Go to line:                               │
 │                                            │
 │ [30:4                                    ] │
@@ -100,7 +100,7 @@ keys: x
 │  9 ┆line 9                                                  │
 │ 10 ┆line 10                                                 │
 "                                                            "
-float at row 1, column 8: 4 x 44
+float at row 1, column 8: 5 x 44
 │  Go to line:                               │
 │                                            │
 │ [30:4x                  [Enter a number.]] │

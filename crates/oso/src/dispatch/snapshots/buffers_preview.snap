@@ -28,7 +28,8 @@ keys: C-x b
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 2: 6 x 96
+float at row 1, column 2: 8 x 96
+│                                                                                                │
 │ 1/4 Switch to buffer:                                                                          │
 :                       ^                                                                        :
 │>.env        /tmp · may hold secrets                                                            │
@@ -63,7 +64,8 @@ keys: C-n
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 2: 6 x 96
+float at row 1, column 2: 8 x 96
+│                                                                                                │
 │ 2/4 Switch to buffer:                                                                          │
 :                       ^                                                                        :
 │ .env        /tmp                                                                               │

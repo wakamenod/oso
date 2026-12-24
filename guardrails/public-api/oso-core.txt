@@ -6871,6 +6871,7 @@ impl core::marker::StructuralPartialEq for oso_core::frame::Bound
 pub struct oso_core::frame::Cards
 pub oso_core::frame::Cards::gap: u32
 pub oso_core::frame::Cards::padding: u32
+pub oso_core::frame::Cards::sides: u32
 impl core::clone::Clone for oso_core::frame::Cards
 pub fn oso_core::frame::Cards::clone(&self) -> oso_core::frame::Cards
 impl core::cmp::Eq for oso_core::frame::Cards
@@ -6911,6 +6912,7 @@ pub oso_core::frame::FloatRegions::preview: oso_core::frame::CellRect
 pub oso_core::frame::FloatRegions::shift: i32
 impl oso_core::frame::FloatRegions
 pub fn oso_core::frame::FloatRegions::candidates_padded(&self) -> bool
+pub fn oso_core::frame::FloatRegions::keys_row(&self) -> core::option::Option<usize>
 pub fn oso_core::frame::FloatRegions::padded_below(&self) -> bool
 impl core::clone::Clone for oso_core::frame::FloatRegions
 pub fn oso_core::frame::FloatRegions::clone(&self) -> oso_core::frame::FloatRegions
@@ -7051,6 +7053,7 @@ pub fn oso_core::frame::WindowRegions::hash<__H: core::hash::Hasher>(&self, &mut
 impl core::marker::Copy for oso_core::frame::WindowRegions
 impl core::marker::StructuralPartialEq for oso_core::frame::WindowRegions
 pub const oso_core::frame::MIN_LIST_COLUMNS: usize
+pub const oso_core::frame::ROOM_ROWS: usize
 pub fn oso_core::frame::cursor_rect(oso_core::frame::CellRect, &oso_core::window::Screen, oso_core::display_map::DisplayPoint, usize) -> core::option::Option<oso_core::frame::CellRect>
 pub fn oso_core::frame::fitting_gutter(oso_core::frame::FrameSize, usize) -> usize
 pub fn oso_core::frame::float_regions(oso_core::frame::CellRect, usize) -> oso_core::frame::FloatRegions

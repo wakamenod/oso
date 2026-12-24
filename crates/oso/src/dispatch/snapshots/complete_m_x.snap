@@ -34,7 +34,8 @@ keys: M-x
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 5, column 2: 20 x 96
+float at row 4, column 2: 22 x 96
+│                                                                                                │
 │ 1/28  M-x                                                                                      │
 :           ^                                                                                    :
 │>undo (C-z)             Undo the last N changes to the buffer (redo them if N is negative).     │
@@ -89,7 +90,8 @@ keys: f o r w
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 5, column 2: 5 x 96
+float at row 4, column 2: 7 x 96
+│                                                                                                │
 │ 1/3   M-x forw                                                                                 │
 :               ^                                                                                :
 │>forward-char (C-f)     Move point N characters forward (backward if N is negative).            │
@@ -132,7 +134,8 @@ keys: C-n
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 5, column 2: 5 x 96
+float at row 4, column 2: 7 x 96
+│                                                                                                │
 │ 2/3   M-x forw                                                                                 │
 :               ^                                                                                :
 │ forward-char (C-f)     Move point N characters forward (backward if N is negative).            │
@@ -175,7 +178,8 @@ keys: SPC , w
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 5, column 2: 3 x 96
+float at row 4, column 2: 5 x 96
+│                                                                                                │
 │ 1/1   M-x forw ,w                                                                              │
 :                  ^                                                                             :
 │>forward-word (M-f)  Move point to the end of the next word, N times (backward if N is negativ… │
@@ -214,7 +218,8 @@ keys: C-a C-SPC C-e
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 5, column 2: 3 x 96
+float at row 4, column 2: 5 x 96
+│                                                                                                │
 │ 1/1   M-x forw ,w                                                                              │
 :                  ^                                                                             :
 +           *******                                                                              +

@@ -247,6 +247,7 @@ pub(in crate::app::draw) fn panes<'a>(
                 fill: FloatFill::Surface,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: oso_render::Inside::NONE,
             }),
             bands: Bands::NONE,
             rules: Rules::NONE,

@@ -87,6 +87,7 @@ mod tests {
         editor.set_cards(Some(Cards {
             gap: 12,
             padding: 8,
+            sides: 8,
         }));
         let left = editor.window().id();
         let right = editor.split_window(Way::Across, false).unwrap();
@@ -115,6 +116,7 @@ mod tests {
         editor.set_cards(Some(Cards {
             gap: 12,
             padding: 8,
+            sides: 8,
         }));
         let left = editor.window().id();
         editor.split_window(Way::Across, false).unwrap();

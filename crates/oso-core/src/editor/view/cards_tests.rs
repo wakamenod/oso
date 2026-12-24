@@ -14,6 +14,7 @@ use crate::window::DockSlot;
 const CARDS: Cards = Cards {
     gap: 12,
     padding: 8,
+    sides: 8,
 };
 
 fn editor() -> Editor {

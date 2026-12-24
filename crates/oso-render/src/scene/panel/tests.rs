@@ -23,6 +23,7 @@ fn panel(cells: CellRect, keys: &[(CellRect, Face)]) -> Panel<'_> {
         fill: FloatFill::Surface,
         edge: Face::FloatEdge,
         chips: &[],
+        inside: crate::pane::Inside::NONE,
     }
 }
 
@@ -95,6 +96,76 @@ fn a_keys_cap_holds_its_letters_tails_and_caps_in_rows_one_under_the_other_stay_
         }
     }
 }
+
+/// A list's panel starts and ends a few points from what it shows, reaches out to the room beside
+/// its text, has a line of one pixel under its input row, and its selected row where its rows are
+/// (ADR 0299, as amended); and it stays in the cells kept for it, at every size.
+#[test]
+fn a_list_s_panel_keeps_its_room_inside_the_rows_kept_for_it() {
+    use crate::pane::{ABOVE, InFloat, Inside};
+    let mut metrics: Vec<_> = (fonts().map(|(what, system)| (what, system.metrics()))).collect();
+    metrics.push(("a fake".to_owned(), FAKE));
+    for (what, metrics) in metrics {
+        // Rows 1 to 7: a row of room, the input, three candidates, the keys and a row of room.
+        let cells = rect(1, 2, 7, 20);
+        let list = Panel {
+            selected: Some(rect(3, 3, 1, 18)),
+            inside: Inside {
+                sides: 1,
+                first: Some(2),
+                line: Some(2),
+                keys: Some((6, InFloat::Keys)),
+            },
+            ..panel(cells, &[])
+        };
+        let pt = metrics.point();
+        let room = |points: f32| (points * pt).round();
+        let row = |row: usize| 8.0 + row as f32 * metrics.height;
+        let boxes = drawn(&list, rect(0, 0, 12, 30), metrics);
+        let [x, y, width, height] = boxes[0].rect;
+        assert_eq!(y, row(2) - room(ABOVE), "{what}");
+        assert_eq!(y + height, row(7) + room(12.0) + room(4.0), "{what}");
+        assert!(y >= row(1) && y + height <= row(8) + 1.0, "{what}");
+        let text = 8.0 + 3.0 * metrics.width;
+        assert!(text - x >= room(10.0) - 0.5, "{what}: {x}");
+        assert!((x + width / 2.0 - (8.0 + 12.0 * metrics.width)).abs() < 0.01);
+        let line = (boxes.iter().find(|one| one.rect[3] == EDGE)).expect("a line");
+        assert_eq!(line.rect, [x, row(3) + room(ABOVE), width, EDGE], "{what}");
+        assert_eq!(line.fill, theme().foreground(Face::FloatEdge));
+        let selected = theme().background(Face::CompletionSelected);
+        let band = (boxes.iter().find(|one| one.fill == selected)).expect("a band");
+        assert!(band.rect[1] >= line.rect[1] + EDGE, "{what}: over the line");
+        assert!(band.rect[1] >= row(3) + room(10.0), "{what}");
+    }
+}
+
+/// A question's panel has as much room below its answers as above its label.
+#[test]
+fn a_question_s_panel_has_the_same_room_above_and_below() {
+    use crate::pane::{InFloat, Inside};
+    let question = Panel {
+        inside: Inside {
+            sides: 2,
+            first: Some(2),
+            keys: Some((4, InFloat::Answers)),
+            ..Inside::NONE
+        },
+        ..panel(rect(1, 2, 5, 20), &[])
+    };
+    let [_, y, _, height] = drawn(&question, rect(0, 0, 12, 30), FAKE)[0].rect;
+    let (label, end) = (8.0 + 2.0 * 20.0, 8.0 + 5.0 * 20.0);
+    assert_eq!(label - y, y + height - end);
+    assert!(label > y);
+}
+
+const FAKE: CellMetrics = CellMetrics {
+    width: 10.0,
+    height: 20.0,
+    ascent: 16.0,
+    descent: 4.0,
+    above: 0.0,
+    below: 0.0,
+};
 
 /// Whether `panel`'s edge, `line` pixels just outside its box, is inside what is drawn of it at the
 /// left, the top, the right and the bottom.

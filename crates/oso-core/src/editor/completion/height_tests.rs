@@ -66,7 +66,12 @@ fn the_float_is_as_tall_as_what_matches_and_neither_its_top_nor_the_answer_moves
         .open_completion("M-x", "command", commands())
         .unwrap();
     let (full, inner, shown) = float(&editor);
-    assert_eq!((shown, full.rows), (ROWS, ROWS + 2), "the keys' row below");
+    let around = 1 + crate::frame::ROOM_ROWS;
+    assert_eq!(
+        (shown, full.rows),
+        (ROWS, ROWS + around),
+        "the keys' row and the room"
+    );
     for (text, want) in [
         ("^b-", 3),
         ("^c", 1),
@@ -76,7 +81,7 @@ fn the_float_is_as_tall_as_what_matches_and_neither_its_top_nor_the_answer_moves
     ] {
         answer(&mut editor, text);
         let (outer, answer, shown) = float(&editor);
-        assert_eq!((shown, outer.rows), (want, want + 2), "{text:?}");
+        assert_eq!((shown, outer.rows), (want, want + around), "{text:?}");
         assert_eq!(answer, inner, "{text:?}: the answer stays");
         assert_eq!(
             CellRect { rows: 0, ..outer },

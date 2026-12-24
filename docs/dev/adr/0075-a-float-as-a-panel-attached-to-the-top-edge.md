@@ -1,6 +1,6 @@
 # 0075. A float as a panel attached to the top edge
 
-- Status: Accepted, amended by 0076, 0089, 0112, 0241, 0299 and 0315 (the anchor, and no float over the top row's headers)
+- Status: Accepted, amended by 0076, 0089, 0112, 0241, 0299 (6 points above the label and a row for the keys below the field, 2026-12-24) and 0315 (the anchor, and no float over the top row's headers)
 - Date: 2026-11-08
 
 ## Context

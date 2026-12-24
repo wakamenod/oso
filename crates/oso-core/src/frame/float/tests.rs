@@ -326,3 +326,44 @@ proptest::proptest! {
         proptest::prop_assert!(px.is_none_or(|float| float.shift == 0));
     }
 }
+
+/// An area of `rows` rows, wide enough for any float.
+fn area(rows: usize) -> CellRect {
+    CellRect {
+        row: 2,
+        column: 0,
+        rows,
+        columns: 100,
+    }
+}
+
+/// A list's float gives up its room first, then its keys' row, then its candidates (ADR 0299, as
+/// amended).
+#[test]
+fn a_short_area_takes_a_list_s_room_then_its_keys_row_then_its_candidates() {
+    let full = |rows| completion_rows(area(rows), 18);
+    assert_eq!(full(40), (2 + 9, 18, Ends::Room));
+    assert_eq!(full(22), (2, 18, Ends::Room));
+    assert_eq!(full(21), (2, 18, Ends::Keys));
+    assert_eq!(full(20), (2, 18, Ends::Keys));
+    assert_eq!(full(19), (2, 18, Ends::None));
+    assert_eq!(full(10), (2, 9, Ends::None));
+    assert_eq!(full(1), (2, 0, Ends::None));
+}
+
+/// A prompt with keys has a row more below its answer than one without, where the area has it,
+/// and its label and its answer stay where they are.
+#[test]
+fn a_prompt_s_keys_take_a_row_below_its_answer_where_there_is_one() {
+    for rows in 0..60 {
+        let without = float_regions_for(area(rows), 1, (0, false), false);
+        let with = float_regions_for(area(rows), 1, (0, false), true);
+        let more = usize::from(rows >= 5);
+        assert_eq!(with.outer.rows, without.outer.rows + more, "{rows}");
+        assert_eq!(with.inner, without.inner, "{rows}");
+        assert!(with.outer.row + with.outer.rows <= 2 + rows, "{rows}");
+        let keys = with.keys_row();
+        assert_eq!(keys.is_some(), rows >= 4, "{rows}");
+        assert!(keys.is_none_or(|row| row == with.inner.row + with.inner.rows));
+    }
+}

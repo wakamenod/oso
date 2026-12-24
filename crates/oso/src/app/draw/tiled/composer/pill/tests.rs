@@ -201,6 +201,7 @@ fn under_cards_the_pill_is_on_its_transcripts_window_grid() {
     editor.set_cards(Some(oso_core::frame::Cards {
         gap: 12,
         padding: 8,
+        sides: 8,
     }));
     editor.set_surface(1600, 800);
     editor

@@ -58,9 +58,11 @@ impl Placing {
         self.current
     }
 
-    /// How far a card's edge is outside its cells, in pixels: its padding, none without cards.
-    pub(super) fn padding(&self) -> f32 {
-        self.cards.map_or(0.0, |cards| cards.padding as f32)
+    /// How far a card's edge is outside its cells, in pixels, across and down: its padding, none
+    /// without cards.
+    pub(super) fn padding(&self) -> [f32; 2] {
+        self.cards
+            .map_or([0.0; 2], |cards| [cards.sides as f32, cards.padding as f32])
     }
 }
 
@@ -105,6 +107,7 @@ mod tests {
     const CARDS: Cards = Cards {
         gap: 12,
         padding: 8,
+        sides: 16,
     };
 
     /// Two windows side by side and the echo area under them, each on a grid of its own.
@@ -135,7 +138,7 @@ mod tests {
             Some([12, 12]),
             "in no window: the frame's gap"
         );
-        assert_eq!(placing.padding(), 8.0);
+        assert_eq!(placing.padding(), [16.0, 8.0]);
     }
 
     #[test]
@@ -156,6 +159,6 @@ mod tests {
             placing.enter(origin, cells(0, 20, 1, 1));
             assert_eq!(placing.origin(), None);
         }
-        assert_eq!(placing.padding(), 0.0);
+        assert_eq!(placing.padding(), [0.0; 2]);
     }
 }

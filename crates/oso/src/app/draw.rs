@@ -1880,6 +1880,7 @@ mod tests {
         editor.set_cards(Some(frame::Cards {
             gap: 12,
             padding: 8,
+            sides: 8,
         }));
         editor.set_surface(1000, 800);
         editor.split_window(frame::Way::Across, false).unwrap();

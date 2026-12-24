@@ -1,6 +1,6 @@
 # 0076. Completion and `M-x`
 
-- Status: Accepted, amended by 0089, 0096, 0112, 0114, 0116, 0143, 0299, 0315 (placed in the anchor), 0326 (a binding in the accent), 0330 (rows that pick a file or a buffer), 0332 (a session's repository in a column of its own) and 0333 (`TAB` marks a row in `claude`'s float).
+- Status: Accepted, amended by 0089, 0096, 0112, 0114, 0116, 0143, 0299 (room around the input row and a line under it, 2026-12-24), 0315 (placed in the anchor), 0326 (a binding in the accent), 0330 (rows that pick a file or a buffer), 0332 (a session's repository in a column of its own) and 0333 (`TAB` marks a row in `claude`'s float).
   Amended 2026-12-19 (the author's choice, from pictures): the float is as tall as its rows and at
   least 96 columns wide, in ["The float's height and width, as amended"](#the-floats-height-and-width-as-amended)
 - Date: 2026-11-08
@@ -403,7 +403,8 @@ text. Its least width, 40 columns and 64 since ADR 0315, cut most of `M-x`'s sum
 What holds now:
 
 - **As tall as what it holds.** The float has the answer's row, a row for each candidate that
-  matches and each group's title, up to 18, and the row of padding that holds its keys (ADR 0315).
+  matches and each group's title, up to 18, and the row of padding that holds its keys (ADR 0315);
+  since 2026-12-24 two rows more, for the room around them (ADR 0299).
   With nothing that matches it is the answer's row and the keys' row. It follows each key, both ways.
 - **Its top never moves.** The top is where a float of 18 rows has it, so the answer's row stays in
   its place, and so do the prompts placed by it (ADR 0241). Only the bottom edge moves.

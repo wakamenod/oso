@@ -102,6 +102,17 @@ impl FloatRegions {
             && self.outer.row + self.outer.rows > self.candidates.row + self.candidates.rows
     }
 
+    /// The row its keys are said on (ADR 0315, as amended): the first of the padding below what it
+    /// shows, if there is any.
+    pub fn keys_row(&self) -> Option<usize> {
+        let end = if self.candidates.rows > 0 {
+            self.candidates.row + self.candidates.rows
+        } else {
+            self.inner.row + self.inner.rows
+        };
+        (self.outer.row + self.outer.rows > end).then_some(end)
+    }
+
     /// The cells a field on the last row of the inner cells may reach into: the padding at
     /// its sides, and the rows of padding above and below it where they are (ADR 0075).
     pub(crate) fn field_room(&self) -> CellRect {
@@ -137,19 +148,21 @@ const FLOAT_SIDE: usize = 2;
 /// with one row of text left, the label and the answer share it. It is never taller than the
 /// anchor, so the bottom modelines and the echo area stay in view.
 pub fn float_regions(area: CellRect, rows: usize) -> FloatRegions {
-    answer_regions(area, rows, (0, false))
+    answer_regions(area, rows, (0, false), false)
 }
 
 /// [`float_regions`] for a float whose answer will take `extra` rows more than one, as a review
 /// draft's does (ADR 0122): placed as high as that height needs, which the caller then grows
 /// into. With `low`, its bottom is a row above the anchor's instead, its top padded, for a
-/// prompt whose owner asked for it (ADR 0241, as amended).
+/// prompt whose owner asked for it (ADR 0241, as amended). With `keys`, a row more below holds its
+/// keys (ADR 0315, as amended).
 pub(crate) fn float_regions_for(
     area: CellRect,
     rows: usize,
     (extra, low): (usize, bool),
+    keys: bool,
 ) -> FloatRegions {
-    answer_regions(area, rows, (extra, low))
+    answer_regions(area, rows, (extra, low), keys)
 }
 
 /// The share of the frame's columns a completion's float takes, in hundredths.
@@ -184,12 +197,16 @@ fn fitted_regions(
 ) -> FloatRegions {
     let columns = float_columns(text.columns, (COMPLETION_HUNDREDTHS, 100), least);
     let side = usize::from(columns >= 5);
-    let (row, full, padded) = completion_rows(text, most);
-    let room = full.saturating_sub(1 + usize::from(padded));
+    let (row, room, ends) = completion_rows(text, most);
     let shown = wanted.min(room);
     // A shorter list leaves room for the keys' row where the full one had none.
-    let padded = padded || shown < room;
-    let rows = (1 + shown + usize::from(padded)).min(text.rows);
+    let ends = if ends == Ends::None && shown < room {
+        Ends::Keys
+    } else {
+        ends
+    };
+    let rows = (1 + shown + ends.rows()).min(text.rows);
+    let above = usize::from(ends == Ends::Room);
     let outer = CellRect {
         row,
         column: text.column + (text.columns - columns) / 2,
@@ -197,10 +214,10 @@ fn fitted_regions(
         columns,
     };
     let inner = CellRect {
+        row: outer.row + above,
         rows: usize::from(rows > 0),
         column: outer.column + side,
         columns: columns - 2 * side,
-        ..outer
     };
     let mut candidates = CellRect {
         row: inner.row + 1,
@@ -232,15 +249,44 @@ fn fitted_regions(
     }
 }
 
+/// The rows a completion's float keeps besides its answer's and its candidates' (ADR 0299, as
+/// amended).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ends {
+    None,
+    /// Its keys' row alone, below them.
+    Keys,
+    /// Its keys' row, and a row above and one below, which hold the few points of room around what
+    /// it shows.
+    Room,
+}
+
+impl Ends {
+    fn rows(self) -> usize {
+        match self {
+            Self::None => 0,
+            Self::Keys => 1,
+            Self::Room => ROOM_ROWS,
+        }
+    }
+}
+
+/// The rows a completion's float with room takes besides its answer's and its candidates'.
+pub const ROOM_ROWS: usize = 3;
+
 /// The row a completion's float with `candidates` rows below its answer starts on in the tiled
-/// area `text`, its rows, and whether a row of padding below them holds the keys on its bottom
-/// edge (ADR 0315): centered, the padding given up first where the area is short, then the
-/// candidates.
-fn completion_rows(text: CellRect, candidates: usize) -> (usize, usize, bool) {
+/// area `text`, the candidates' rows it has, and what it keeps around them (ADR 0315): centered,
+/// the room given up first where the area is short, then the keys' row, then the candidates.
+fn completion_rows(text: CellRect, candidates: usize) -> (usize, usize, Ends) {
     let shown = candidates.min(text.rows.saturating_sub(1));
-    let padded = shown > 0 && text.rows > 1 + shown;
-    let rows = (1 + shown + usize::from(padded)).min(text.rows);
-    (text.row + (text.rows - rows) / 2, rows, padded)
+    let ends = match text.rows.saturating_sub(1 + shown) {
+        _ if shown == 0 => Ends::None,
+        0 => Ends::None,
+        1 | 2 => Ends::Keys,
+        _ => Ends::Room,
+    };
+    let rows = (1 + shown + ends.rows()).min(text.rows);
+    (text.row + (text.rows - rows) / 2, shown, ends)
 }
 
 /// A share of a float's anchor, in hundredths: at most 100 (ADR 0193).
@@ -476,12 +522,17 @@ fn float_side(columns: usize) -> usize {
 
 /// [`float_regions`]: the label's rows, the gap, the answer and its padding, for an answer of
 /// `extra` rows more than one.
-fn answer_regions(area: CellRect, rows: usize, (extra, low): (usize, bool)) -> FloatRegions {
+fn answer_regions(
+    area: CellRect,
+    rows: usize,
+    (extra, low): (usize, bool),
+    keys: bool,
+) -> FloatRegions {
     let text = area;
     let columns = float_columns(text.columns, (FLOAT_TENTHS, 10), PROMPT_COLUMNS);
     let side = float_side(columns);
     let rows = rows.max(1);
-    let below = text.rows >= rows + 3;
+    let below = usize::from(text.rows >= rows + 3) + usize::from(keys && text.rows >= rows + 4);
     let gap = text.rows >= rows + 2;
     // With one row, or none, the label and the answer share what there is.
     let content = if text.rows <= 1 {
@@ -489,7 +540,7 @@ fn answer_regions(area: CellRect, rows: usize, (extra, low): (usize, bool)) -> F
     } else {
         (rows + usize::from(gap) + 1).min(text.rows)
     };
-    let height = content + usize::from(below);
+    let height = content + below;
     // Its top on a completion's float's, with a row of padding above the label, or higher
     // where the rows below would not hold it, its answer grown included (ADR 0241). On the top
     // row it hangs from the edge, and the margin above pads it (ADR 0075).

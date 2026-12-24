@@ -379,6 +379,7 @@ mod tests {
                 fill: FloatFill::Prompt,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: oso_render::Inside::NONE,
             }),
             ..pane(PaneId(1), frame.tiled(), Layer::FLOAT)
         };

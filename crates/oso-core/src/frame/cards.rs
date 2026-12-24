@@ -14,11 +14,23 @@ use crate::window::WindowId;
 
 /// The pixels a frame keeps around its tiled windows while they are cards (ADR 0298), in whole
 /// physical pixels: `gap` between two cards and at the frame's edges, and `padding` inside a
-/// card's edge, around its cells.
+/// card's edge, above and below its cells, and `sides` at its left and right (ADR 0298, as
+/// amended).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Cards {
     pub gap: u32,
     pub padding: u32,
+    pub sides: u32,
+}
+
+impl Cards {
+    /// The pixels inside a card's edge at each end along `way`.
+    pub(super) fn inside(self, way: Way) -> u32 {
+        match way {
+            Way::Across => self.sides,
+            Way::Down => self.padding,
+        }
+    }
 }
 
 /// A box of whole physical pixels on the surface.
@@ -86,7 +98,7 @@ pub(super) fn lay_out(
         cell: [frame.cell_width, frame.cell_height],
     };
     let [cell_w, cell_h] = px.cell;
-    let (gap, pad) = (cards.gap, cards.padding);
+    let (gap, pad) = (cards.gap, cards.sides);
     let inner = [
         frame.surface[0].saturating_sub(2 * gap),
         frame.surface[1].saturating_sub(2 * gap),
@@ -164,7 +176,7 @@ fn side_card(
         frame.windows.push((side.window, WindowRegions::EMPTY));
         return 0;
     }
-    let w = px_of(taken, px.cell[0]) + 2 * px.cards.padding;
+    let w = px_of(taken, px.cell[0]) + 2 * px.cards.sides;
     let card = PxBox { w, ..*tree };
     let regions = window_in((card, [usize::MAX; 2]), [0, 0], px, gutter(side.window));
     frame.windows.push((side.window, regions));
@@ -179,7 +191,7 @@ fn right_edge(windows: &[(WindowId, WindowRegions)], px: Px) -> Option<u32> {
         .filter(|(_, regions)| regions.has_cells())
         .map(|(_, regions)| {
             let x = regions.origin[0] + px_of(regions.outer.column, px.cell[0]);
-            x + px_of(regions.outer.columns, px.cell[0]) + px.cards.padding
+            x + px_of(regions.outer.columns, px.cell[0]) + px.cards.sides
         })
         .max()
 }
@@ -334,11 +346,11 @@ impl FrameLayout {
         };
         let card = (self.windows.iter())
             .filter(|(_, regions)| regions.has_cells())
-            .find(|(_, regions)| self.card_box(regions, cards.padding).contains(x, y));
+            .find(|(_, regions)| self.card_box(regions, cards).contains(x, y));
         let (outer, origin) = match card {
             Some((_, regions)) => (regions.outer, regions.origin),
             None if self
-                .card_box_of(self.echo, self.echo_origin, 0)
+                .card_box_of(self.echo, self.echo_origin, Cards::default())
                 .contains(x, y) =>
             {
                 (self.echo, self.echo_origin)
@@ -371,7 +383,7 @@ impl FrameLayout {
         }
         let tiled = (self.windows.iter())
             .filter(|(id, regions)| regions.has_cells() && !self.is_docked(*id))
-            .map(|(id, regions)| (*id, self.card_box(regions, cards.padding)));
+            .map(|(id, regions)| (*id, self.card_box(regions, cards)));
         let before = |(_, card): &(WindowId, PxBox), across: bool| {
             let (x0, y0) = (f64::from(card.x), f64::from(card.y));
             let (x1, y1) = (x0 + f64::from(card.w), y0 + f64::from(card.h));
@@ -426,7 +438,7 @@ impl FrameLayout {
         let Some(cards) = self.cards() else {
             return (way == Way::Across).then_some(grid.rect(regions.divider?));
         };
-        let card = self.card_box(regions, cards.padding);
+        let card = self.card_box(regions, cards);
         let (x, y, w, h) = match way {
             Way::Across => (card.x + card.w, card.y, cards.gap, card.h),
             Way::Down => (card.x, card.y + card.h, card.w, cards.gap),
@@ -449,18 +461,18 @@ impl FrameLayout {
     }
 
     /// The pixels of the card around `regions`: its cells and its padding.
-    fn card_box(&self, regions: &WindowRegions, padding: u32) -> PxBox {
-        self.card_box_of(regions.outer, regions.origin, padding)
+    fn card_box(&self, regions: &WindowRegions, cards: Cards) -> PxBox {
+        self.card_box_of(regions.outer, regions.origin, cards)
     }
 
-    /// The pixels of `cells` on the grid of `origin`, and `padding` around them.
-    fn card_box_of(&self, cells: CellRect, origin: [u32; 2], padding: u32) -> PxBox {
+    /// The pixels of `cells` on the grid of `origin`, and `cards`' room inside an edge around them.
+    fn card_box_of(&self, cells: CellRect, origin: [u32; 2], cards: Cards) -> PxBox {
         let [cell_w, cell_h] = [self.cell_width, self.cell_height];
         PxBox {
-            x: (origin[0] + px_of(cells.column, cell_w)).saturating_sub(padding),
-            y: (origin[1] + px_of(cells.row, cell_h)).saturating_sub(padding),
-            w: px_of(cells.columns, cell_w) + 2 * padding,
-            h: px_of(cells.rows, cell_h) + 2 * padding,
+            x: (origin[0] + px_of(cells.column, cell_w)).saturating_sub(cards.sides),
+            y: (origin[1] + px_of(cells.row, cell_h)).saturating_sub(cards.padding),
+            w: px_of(cells.columns, cell_w) + 2 * cards.sides,
+            h: px_of(cells.rows, cell_h) + 2 * cards.padding,
         }
     }
 }

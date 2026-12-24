@@ -393,6 +393,7 @@ pub(super) fn panes<'a>(
                 Face::FloatEdge
             },
             chips: &[],
+            inside: oso_render::Inside::NONE,
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,
