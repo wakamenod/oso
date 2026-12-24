@@ -1,7 +1,7 @@
 # 0341. Agent drivers: a backend chosen per native session
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
-  run the same day. Built so far: steps 1a, 2a to 5, and 6.2. Amended by 0353 (what a card leaves
+  run the same day. Built so far: steps 1a, 2a to 5, 6.2 and 6.5. Amended by 0353 (what a card leaves
   out for a driver).
 - Date: 2026-12-22
 
@@ -312,6 +312,9 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
   the person's and the project's files; only managed settings outrank it. Policies are
   the exception: there the person's and the project's outrank oso's (section 5). Nothing is written
   to opencode's files.
+  - **One more thing outranks it:** a login profile that exports `OPENCODE_CONFIG_CONTENT` itself, as
+    the shell reads it after oso set the variable. oso's plugin is then missing, so no message is
+    sent. The words that 6.6 shows then are to name this cause.
 - **The handshake:** `initialize`, then `session/new`, or `session/resume` or `session/load` for one
   that ran before. oso offers forms, compaction and child updates; it offers **no** file system and
   no terminal, so opencode does its own work and oso serves it nothing.
@@ -333,7 +336,9 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
 - **What asks.** Every action, but for reading, searching, the agent's questions and starting a
   subagent, whose own requests are judged in turn. Reading `.env` files asks. `[sessions]
   opencode_permissions = "own"` leaves the person's configuration as it is; the session's footer
-  then says so.
+  then says so. As it widens what an agent may do, it applies from oso's next start only, never
+  from a file that a group can change, and an agent's restart question names it (the author,
+  2026-12-24).
 - **How it is laid over every agent** (Q12): by the plugin's hook and by the policies, together.
   Both judge each request as it comes, whatever agent it is from, so oso needs no list of agents and
   reads no configuration of opencode's. Neither turns a denial into an ask. The policy stands while
@@ -805,6 +810,25 @@ nothing changes for any session yet.
 - **A command the agent runs can stand where the bridge does,** as when its shell replaces itself with
   `oso mcp`. That is so for Claude too. The bridge claims its slots first, as MCP's `initialize`
   comes, and they stay its own.
+
+## As built, step 6.5 (2026-12-24)
+
+oso can find opencode and make its line, its environment and its configuration. Nothing starts it
+yet: 6.6 does.
+
+- **The settings** are `[sessions] driver` (`"claude"` or `"opencode"`), `opencode` (an absolute path)
+  and `opencode_permissions` (`"ask"` or `"own"`). A wrong value is said, and Claude, or `"ask"`,
+  holds. **Only a dev build reads them until 6.9;** to a release they are unknown keys (the author,
+  2026-12-24).
+- **`opencode` is found as `claude` is,** by the same script: not in the session's directory or its
+  project.
+- **The line** is `opencode acp`. Its environment is a native session's, with
+  `OPENCODE_CONFIG_CONTENT` and `OPENCODE_DISABLE_AUTOUPDATE`, and without `CLAUDE_CONFIG_DIR` unless
+  `[sessions] env` names it. oso's two values hold even when `[sessions] env` names them.
+- **npm's launcher is not refused here.** Version managers start programs by scripts too, so the file
+  does not tell. 6.4 sees it by the plugin's depth.
+- **Reading `.env` is asked by the hook alone,** as the policies allow every read. A project that
+  comes to deny plugins while a session runs has that too in section 5's first gap.
 
 ## Changes to accepted ADRs
 

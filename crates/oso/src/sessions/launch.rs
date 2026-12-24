@@ -1,6 +1,7 @@
 //! How a hosted session's `claude` starts (ADR 0121, Q22), and a space's naming run (ADR 0159):
 //! as the person's login shell would run it, so that their `PATH`, version managers and
-//! proxies apply; which `claude`; and which variables it takes.
+//! proxies apply; which `claude`; and which variables it takes. `opencode` is found and started
+//! by the same rules (ADR 0341), with `[sessions] opencode`.
 //!
 //! Must not depend on: `app` or the UI thread; finding the program ([`launch()`]) may look on
 //! `PATH`, which stats files, so it runs on the session's start thread, or the naming run's.
@@ -42,11 +43,15 @@ while [ -n "$p" ]; do
   if [ -n "$top" ]; then case $r in "$top"|"$top"/*) continue ;; esac; fi
   if [ -f "$r/$c" ] && [ -x "$r/$c" ]; then exec "$r/$c" "$@"; fi
 done
-printf 'oso: no %s on an absolute PATH entry outside this directory and its project; set [sessions] claude\n' "$c" >&2
+printf 'oso: no %s on an absolute PATH entry outside this directory and its project; set [sessions] %s\n' "$c" "$c" >&2
 exit 127"#;
 
-/// The program's name when the login shell finds it on its own `PATH`.
+/// The program's name when the login shell finds it on its own `PATH`, which is also the name of
+/// its setting in `[sessions]`.
 const CLAUDE: &str = "claude";
+
+/// opencode's, as [`CLAUDE`].
+const OPENCODE: &str = "opencode";
 
 /// Where oso's sockets are on Linux (`oso-platform::control`): a session's `oso mcp` needs it
 /// to find the channel, and a terminal does not pass it on.
@@ -58,12 +63,29 @@ const CONTROL_VARIABLE: &str = "XDG_RUNTIME_DIR";
 ///
 /// It names no executable file.
 pub fn configured(claude: Option<&Path>) -> Result<Option<Executable>, String> {
-    claude
-        .map(|path| {
-            Executable::absolute(path)
-                .map_err(|_| "[sessions] claude is not an executable file".to_owned())
-        })
-        .transpose()
+    configured_as(CLAUDE, claude)
+}
+
+/// `[sessions] opencode`, as [`configured`] reads `claude`.
+///
+/// # Errors
+///
+/// It names no executable file.
+#[cfg_attr(
+    not(all(test, unix)),
+    expect(dead_code, reason = "opencode's sessions start in ADR 0341's step 6.6")
+)]
+pub fn configured_opencode(opencode: Option<&Path>) -> Result<Option<Executable>, String> {
+    configured_as(OPENCODE, opencode)
+}
+
+/// `[sessions] NAME`, if set, as the executable it names.
+fn configured_as(name: &str, path: Option<&Path>) -> Result<Option<Executable>, String> {
+    path.map(|path| {
+        Executable::absolute(path)
+            .map_err(|_| format!("[sessions] {name} is not an executable file"))
+    })
+    .transpose()
 }
 
 /// The names a run of `claude` takes from oso's environment: a terminal's, `[sessions] env`'s,
@@ -89,6 +111,21 @@ pub fn inherit(terminal: &[String], sessions: &[String]) -> Vec<String> {
     names
 }
 
+/// The names an `opencode acp` takes from oso's environment (ADR 0341): a session's, but for
+/// Claude Code's directory, and for `set`, the names oso gives values of its own.
+#[cfg_attr(
+    not(all(test, unix)),
+    expect(dead_code, reason = "opencode's sessions start in ADR 0341's step 6.6")
+)]
+pub fn opencode_inherit(terminal: &[String], sessions: &[String], set: &[&str]) -> Vec<String> {
+    let mut names = inherit(terminal, sessions);
+    names.retain(|name| {
+        let claude = name == super::registry::CONFIG_VARIABLE && !sessions.contains(name);
+        !claude && !set.contains(&name.as_str())
+    });
+    names
+}
+
 /// What starts a session: a program and its arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Launch {
@@ -99,16 +136,17 @@ pub struct Launch {
 /// Why a session cannot start.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LaunchError {
-    /// The shell is not one that runs [`SCRIPT`], and `claude` is neither configured nor on
-    /// oso's `PATH`.
-    NotFound,
+    /// The shell is not one that runs [`SCRIPT`], and the program of this name is neither
+    /// configured nor on oso's `PATH`.
+    NotFound(&'static str),
 }
 
 impl std::fmt::Display for LaunchError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NotFound => f.write_str(
-                "claude is not on oso's PATH; set [sessions] claude to its absolute path",
+            Self::NotFound(name) => write!(
+                f,
+                "{name} is not on oso's PATH; set [sessions] {name} to its absolute path"
             ),
         }
     }
@@ -130,8 +168,33 @@ pub fn launch(
     args: Vec<OsString>,
     project: Option<&Path>,
 ) -> Result<Launch, LaunchError> {
+    launch_as(CLAUDE, shell, claude, args, project)
+}
+
+/// What starts `opencode` with `args`, as [`launch()`] does `claude`.
+#[cfg_attr(
+    not(all(test, unix)),
+    expect(dead_code, reason = "opencode's sessions start in ADR 0341's step 6.6")
+)]
+pub fn launch_opencode(
+    shell: &Executable,
+    opencode: Option<&Executable>,
+    args: Vec<OsString>,
+    project: Option<&Path>,
+) -> Result<Launch, LaunchError> {
+    launch_as(OPENCODE, shell, opencode, args, project)
+}
+
+/// [`launch()`] of the program `name`: `configured`, if set, else the one of that name found.
+fn launch_as(
+    name: &'static str,
+    shell: &Executable,
+    configured: Option<&Executable>,
+    args: Vec<OsString>,
+    project: Option<&Path>,
+) -> Result<Launch, LaunchError> {
     if is_posix(shell.path()) {
-        let program = claude.map_or_else(|| OsString::from(CLAUDE), |c| c.path().into());
+        let program = configured.map_or_else(|| OsString::from(name), |c| c.path().into());
         // Not absolute, so the script leaves out no project.
         let project = project.map_or_else(|| OsString::from("-"), |p| p.into());
         let mut wrapped: Vec<OsString> =
@@ -142,9 +205,9 @@ pub fn launch(
             args: wrapped,
         });
     }
-    let program = match claude {
-        Some(claude) => claude.clone(),
-        None => Executable::from_path(CLAUDE, project).map_err(|_| LaunchError::NotFound)?,
+    let program = match configured {
+        Some(configured) => configured.clone(),
+        None => Executable::from_path(name, project).map_err(|_| LaunchError::NotFound(name))?,
     };
     Ok(Launch { program, args })
 }
@@ -158,7 +221,10 @@ mod tests {
 
     use oso_platform::process::{self, Executable, Sink, Source, Spawn};
 
-    use super::{SCRIPT, is_posix, launch};
+    use super::{
+        LaunchError, SCRIPT, configured_opencode, is_posix, launch, launch_opencode,
+        opencode_inherit,
+    };
 
     struct Scratch(PathBuf);
 
@@ -421,5 +487,61 @@ mod tests {
             Ok(launch) => assert!(!launch.program.path().starts_with(&project)),
             Err(e) => assert!(e.to_string().contains("[sessions] claude")),
         }
+    }
+
+    /// `opencode` is found by the rules `claude` is, and what is said names it (ADR 0341).
+    #[test]
+    fn opencode_is_found_outside_the_project_and_named_when_it_is_not() {
+        let elsewhere = Scratch::new("opencode-elsewhere");
+        let real = elsewhere.0.join("opencode");
+        std::fs::copy(fake_claude(&elsewhere.0).path(), &real).unwrap();
+        let project = Scratch::new("opencode-project");
+        let bin = project.0.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(
+            bin.join("opencode"),
+            "#!/bin/sh\n/usr/bin/touch \"$OUT.pwned\"\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(bin.join("opencode"), std::fs::Permissions::from_mode(0o755))
+            .unwrap();
+        let sh = Executable::absolute("/bin/sh").unwrap();
+        let args = vec![OsString::from("acp")];
+        let launch = launch_opencode(&sh, None, args.clone(), Some(&project.0)).unwrap();
+        let home = project.0.join("home");
+        let path = format!("{}:{}", bin.display(), elsewhere.0.display());
+        profile(&home, &path);
+        assert_eq!(run(&launch, &project), args);
+        // With no other, nothing runs.
+        profile(&home, &bin.display().to_string());
+        assert!(!status(&launch, &project));
+        assert!(!project.0.join("out.pwned").exists());
+
+        assert_eq!(
+            LaunchError::NotFound("opencode").to_string(),
+            "opencode is not on oso's PATH; set [sessions] opencode to its absolute path"
+        );
+        assert_eq!(
+            configured_opencode(Some(&project.0.join("none"))),
+            Err("[sessions] opencode is not an executable file".to_owned())
+        );
+        let named = configured_opencode(Some(&real)).unwrap();
+        let launch = launch_opencode(&sh, named.as_ref(), args, None).unwrap();
+        assert_eq!(launch.args[4], real.as_os_str());
+    }
+
+    #[test]
+    fn opencode_takes_a_session_s_names_but_claude_s_directory_and_those_oso_sets() {
+        let sessions = ["HTTPS_PROXY", "OPENCODE_CONFIG_CONTENT"].map(str::to_owned);
+        let set = crate::sessions::driver::opencode::config::SET;
+        assert_eq!(
+            opencode_inherit(&["LANG".to_owned()], &sessions, &set),
+            ["SSH_AUTH_SOCK", "LANG", "HTTPS_PROXY", "XDG_RUNTIME_DIR"]
+        );
+        let listed = ["CLAUDE_CONFIG_DIR".to_owned()];
+        assert!(
+            opencode_inherit(&[], &listed, &set).contains(&listed[0]),
+            "the person asked for it"
+        );
     }
 }

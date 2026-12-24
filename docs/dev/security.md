@@ -2065,7 +2065,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   forked terminal's line. Through the login shell, its arguments are
   positional parameters of a fixed script, never script text, and `claude` is found on the
   shell's `PATH` as in any terminal the person opens, outside the session's directory and its
-  project, unless `[sessions] claude` names it by absolute path. `[sessions] env` cannot pass `PATH` or the loader's variables. Starting,
+  project, unless `[sessions] claude` names it by absolute path. `[sessions] env` cannot pass `PATH` or the loader's variables.
+  `opencode` ([ADR 0341](adr/0341-agent-drivers-per-session.md)) is found by the same rules, with
+  `[sessions] opencode`; nothing starts it yet, and only a dev build reads its settings.
+  `opencode_permissions = "own"`, which lets opencode's own configuration decide what asks, applies
+  from oso's next start only, never from a file a group can change, and an agent's restart
+  question names it. Starting,
   resuming, forking and `session-switch-mode` are `Person`. oso's start brings sessions back
   stopped, and runs nothing.
   - `session-switch-mode` keeps one writer of a conversation (ADR 0165, part 4d-1): the CLI lets

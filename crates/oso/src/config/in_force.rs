@@ -14,7 +14,7 @@ use oso_core::indent;
 use oso_core::jump::Keys;
 
 use super::Settings;
-use super::launch_only::{AgentStarts, spelled};
+use super::launch_only::{AgentStarts, launch_switch, launch_value, permissions, spelled};
 
 /// How long a jump reads its string after the last key where `[jump] timeout` says nothing,
 /// as avy's `avy-timeout-seconds`.
@@ -64,6 +64,12 @@ pub struct Changes {
     /// What to say of `[sessions] orchestrators_remove_worktrees_without_asking`: not applied,
     /// or applying from the next start.
     pub agent_removals_later: Option<String>,
+    /// Whether the person's own configuration of opencode decides what its sessions ask, from
+    /// the launch's look only (ADR 0341).
+    pub opencode_own: Option<bool>,
+    /// What to say of `[sessions] opencode_permissions`: not applied, or applying from the next
+    /// start.
+    pub opencode_own_later: Option<String>,
     /// Whether oso starts with spaces off, from the launch's look only (ADR 0194).
     pub spaces_off: bool,
     /// What to say of a changed `[spaces] enabled`, which applies from the next start.
@@ -435,6 +441,7 @@ impl InForce {
             look,
             name,
         );
+        let (opencode_own, opencode_own_later) = self.opencode_own(before, look, name);
         let (read_sites, read_sites_refused) = self.read_sites(before, look, name);
         // The state at oso's start; a later change never switches the frame under the person,
         // and a restart's state carries its own (ADR 0194).
@@ -460,11 +467,30 @@ impl InForce {
             agent_restarts_later,
             agent_removals,
             agent_removals_later,
+            opencode_own,
+            opencode_own_later,
             spaces_off,
             spaces_later,
             read_sites,
             read_sites_refused,
         }
+    }
+
+    /// `[sessions] opencode_permissions` on this look, by [`launch_switch`]'s rules (ADR 0341).
+    fn opencode_own(
+        &self,
+        before: &Self,
+        look: Look,
+        name: &str,
+    ) -> (Option<bool>, Option<String>) {
+        let own = |in_force: &Self| in_force.sessions.drivers.own_permissions;
+        launch_value(
+            "[sessions] opencode_permissions",
+            (own(self), own(before)),
+            permissions,
+            look,
+            name,
+        )
     }
 
     /// `[browser] agent_read_sites` on this look (ADR 0293): the launch's, none from a file a
@@ -541,28 +567,6 @@ impl InForce {
             line_numbers: pick(now.line_numbers, then.line_numbers, current.line_numbers),
         }
     }
-}
-
-/// A switch that widens what agents may do, `key` as `config.toml` spells it, `now` and `then`
-/// before: decided at the launch's look only and never from a file a group can change, as
-/// [`InForce::agent_starts`] decides starts; a later change says it applies from the next start
-/// (ADR 0230, ADR 0331). `name` is the file's.
-fn launch_switch(
-    key: &str,
-    (now, then): (bool, bool),
-    look: Look,
-    name: &str,
-) -> (Option<bool>, Option<String>) {
-    if look.launch {
-        if now && look.group_writes {
-            let refused =
-                format!("{name}: {key} not applied: other users in a group can change it");
-            return (Some(false), Some(refused));
-        }
-        return (Some(now), None);
-    }
-    let later = (now != then).then(|| format!("{name}: {key} = {now} applies from the next start"));
-    (None, later)
 }
 
 #[cfg(test)]
@@ -815,6 +819,8 @@ mod tests {
             agent_restarts_later: None,
             agent_removals: None,
             agent_removals_later: None,
+            opencode_own: None,
+            opencode_own_later: None,
             spaces_off: false,
             spaces_later: None,
             read_sites: None,
@@ -831,6 +837,7 @@ mod tests {
                 agent_starts: off,
                 agent_restarts: Some(false),
                 agent_removals: Some(false),
+                opencode_own: Some(false),
                 read_sites: Some(Vec::new()),
                 ..none
             }
@@ -1016,6 +1023,39 @@ mod tests {
                 "config.toml: [sessions] orchestrators_remove_worktrees_without_asking not \
                  applied: other users in a group can change it"
             )
+        );
+    }
+
+    #[test]
+    fn opencode_s_own_permissions_apply_only_from_the_launch_and_never_from_a_group_s_file() {
+        let ask = InForce::compiled(THEMES);
+        let mut own = ask.clone();
+        own.sessions.drivers.own_permissions = true;
+        let of = |now: &InForce, before: &InForce, look| {
+            let changes = changes(now, before, look);
+            (changes.opencode_own, changes.opencode_own_later)
+        };
+        assert_eq!(of(&own, &ask, LAUNCH), (Some(true), None));
+        assert_eq!(of(&ask, &ask, LAUNCH), (Some(false), None));
+        let later = |to: &str| {
+            let key = "config.toml: [sessions] opencode_permissions";
+            (
+                None,
+                Some(format!("{key} = \"{to}\" applies from the next start")),
+            )
+        };
+        assert_eq!(of(&own, &ask, LATER), later("own"));
+        assert_eq!(of(&ask, &own, LATER), later("ask"));
+        assert_eq!(of(&own, &own, LATER), (None, None));
+        let group = Look {
+            group_writes: true,
+            ..LAUNCH
+        };
+        let refused = "config.toml: [sessions] opencode_permissions not applied: other users in \
+                       a group can change it";
+        assert_eq!(
+            of(&own, &ask, group),
+            (Some(false), Some(refused.to_owned()))
         );
     }
 
