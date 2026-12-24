@@ -4,7 +4,8 @@
   every choice as recommended. "The person's band, as amended" (the author, 2026-12-20), below. What
   shows scrolled up amended by ADR 0308's "The mark is an arrow alone, as amended" (2026-12-20). "A
   folded thought's first line, as amended" (the author, 2026-12-21), below. "The text's place, as
-  amended" (the author, 2026-12-21), below
+  amended" (the author, 2026-12-21), below. Amended by 0353 (2026-12-24): while a request waits, the row
+  above the composer holds its keys
 - Date: 2026-12-20
 
 ## Context

@@ -2,7 +2,7 @@
 
 - Status: Accepted (the author, 2026-12-20, from pictures of a draft, through the orchestrator):
   every choice as recommended; the name of the space in front takes the accent (the author,
-  2026-12-20)
+  2026-12-20). Amended by 0353 (the bar beside what waits for the person takes attention's amber)
 - Date: 2026-12-20
 
 ## Context

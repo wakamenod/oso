@@ -23,7 +23,8 @@
   as amended", below.
   Amended 2026-12-22 (the author, 2026-12-22): what the person's own command asks is placed on the
   editing area, whichever window is selected, in "Asks on the editing area, as amended", below,
-  which replaces two amendments of 2026-12-19 for these floats
+  which replaces two amendments of 2026-12-19 for these floats. Amended by 0353 (2026-12-24): the
+  questions' float has its title and keys inside it
 - Date: 2026-12-13
 
 ## Context

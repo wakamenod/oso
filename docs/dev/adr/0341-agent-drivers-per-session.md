@@ -2,7 +2,7 @@
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
   run the same day. Built so far: steps 1a, 2a to 2e, 3, 4
-  but for the removal of a worktree, 5, and 6.2.
+  but for the removal of a worktree, 5, and 6.2. Amended by 0353 (what a card leaves out for a driver).
 - Date: 2026-12-22
 
 ## Context

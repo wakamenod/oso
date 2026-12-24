@@ -15,7 +15,8 @@
   what the row above it and the mark of the rows below say). "A mark of the rows below the view, as
   amended" amended by "The mark is an arrow alone, as amended" (2026-12-20), below. `C-x o`, and what
   `C-v` and `C-M-v` scroll from the composer, by "Between the composer and the conversation, as amended"
-  (2026-12-19), below.
+  (2026-12-19), below. "A request in the row, as amended" amended by 0353 (2026-12-24): the line is the row
+  above the float, and the footer stays in it.
 - Date: 2026-12-13
 
 ## Context

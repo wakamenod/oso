@@ -7,7 +7,8 @@
   words beside a multi question's picks, as amended" (2026-12-15); "The boxes drawn as images,
   as amended" (2026-12-15). The transcript's block by ADR 0308's "A request in the row, as
   amended" (2026-12-19): its title alone. "Read" holds for a request's other fields
-  (2026-12-24).
+  (2026-12-24). Amended by 0353 (2026-12-24): the float's title and keys are its first and last rows,
+  and its look.
 - Date: 2026-12-13
 
 ## Context
