@@ -56,15 +56,16 @@ pub enum Highlight {
     Property,
     /// A macro or an attribute.
     Macro,
-    /// A heading in Markdown.
+    /// A heading in Markdown, drawn bold (ADR 0351).
     Heading,
-    /// A heading in Markdown drawn bold: levels 1, 5 and 6, as the author's Emacs draws
-    /// them (ADR 0246, PR 7).
-    StrongHeading,
+    /// Emphasis in Markdown that a font can slant: drawn in italic, in the text's colour. One with
+    /// a Chinese, Japanese or Korean letter, which no font slants, is [`Highlight::Emphasis`]
+    /// (ADR 0351).
+    PlainEmphasis,
     /// A link or a reference in Markdown.
     Link,
-    /// Emphasis and strong text in Markdown, and its markers: of headings, lists and quotes,
-    /// and thematic breaks.
+    /// The marks of Markdown, drawn faint (ADR 0351): of headings, emphasis, code, fences, lists,
+    /// quotes, links and tables, and thematic breaks.
     Markup,
     /// A line a review's diff puts in, with its `+` (ADR 0122), or a git status's hunk (ADR
     /// 0127). Only the host's review view and status give these and the review faces below; no
@@ -292,9 +293,9 @@ pub enum Highlight {
     Verbatim,
     /// Org's `~code~` text.
     Code,
-    /// Org's `*strong*` text, drawn in bold.
+    /// Org's `*strong*` text and Markdown's `**strong**`, drawn in bold.
     Strong,
-    /// Org's `/emphasis/`, drawn in italic.
+    /// Org's `/emphasis/`, drawn in italic, in a colour that tells it where a script has none.
     Emphasis,
     /// Org's `_underlined_` text.
     Underline,
@@ -314,7 +315,8 @@ pub enum Highlight {
     Date,
     /// A list item's checkbox in Org, `[ ]`, `[X]` or `[-]`.
     Checkbox,
-    /// Org markup inside one or more spans of emphasis, such as the `/b/` of `+a /b/ c+`: in
+    /// Org or Markdown markup inside one or more spans of emphasis or a Markdown heading, such as
+    /// the `/b/` of `+a /b/ c+`: in
     /// `class`'s colour, with its own look and the looks of the spans `around` it, as Emacs
     /// combines nested faces (ADR 0228, step 13).
     OrgNested {
@@ -325,8 +327,8 @@ pub enum Highlight {
     },
 }
 
-/// What Org markup inside a span of emphasis is ([`Highlight::OrgNested`]): a span of emphasis
-/// itself, verbatim text, code, a link, a timestamp, or a marker.
+/// What Org or Markdown markup inside a span of emphasis is ([`Highlight::OrgNested`]): a span
+/// of emphasis itself, verbatim text, code, a link, a timestamp, or a marker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum OrgClass {
     /// As [`Highlight::Strong`].
@@ -347,6 +349,10 @@ pub enum OrgClass {
     Meta,
     /// As [`Highlight::Date`].
     Date,
+    /// As [`Highlight::PlainEmphasis`].
+    PlainEmphasis,
+    /// As [`Highlight::String`], which Markdown's inline code is.
+    InlineCode,
 }
 
 impl OrgClass {
@@ -362,6 +368,8 @@ impl OrgClass {
             Self::Link => Highlight::Link,
             Self::Meta => Highlight::OrgMeta,
             Self::Date => Highlight::Date,
+            Self::PlainEmphasis => Highlight::PlainEmphasis,
+            Self::InlineCode => Highlight::String,
         }
     }
 }
@@ -373,7 +381,7 @@ impl OrgClass {
     reason = "four looks that add up independently, as Emacs's face attributes"
 )]
 pub struct OrgLooks {
-    /// Inside `*strong*`: bold.
+    /// Inside `*strong*`, or a Markdown heading: bold.
     pub strong: bool,
     /// Inside `/emphasis/`: italic.
     pub emphasis: bool,

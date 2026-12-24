@@ -1,6 +1,7 @@
 # 0228. Org mode: showing .org files and tangling
 
-- Status: Accepted, amended by 0240, 0246 and 0348 (a src block in SQL, which has no grammar)
+- Status: Accepted, amended by 0240, 0246, 0348 (a src block in SQL, which has no grammar) and 0351
+  (the colours of emphasis, bullets, markers and code, and level 2's size)
 - Date: 2026-12-05
 
 ## Context

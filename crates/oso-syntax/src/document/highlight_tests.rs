@@ -5,8 +5,7 @@
 
 use oso_core::rope::Rope;
 use oso_core::syntax::Highlight::{
-    self, Comment, Constant, Function, Heading, Keyword, Link, Macro, Markup, Property, String,
-    StrongHeading, Type,
+    self, Comment, Constant, Function, Keyword, Macro, PlainEmphasis, Property, String, Type,
 };
 use oso_core::syntax::Splice;
 
@@ -69,7 +68,7 @@ pub(super) fn assert_plain(runs: &[(std::string::String, Highlight)], part: &str
 }
 
 #[track_caller]
-fn assert_has(language: Language, text: &str, expected: &[(&str, Highlight)]) {
+pub(super) fn assert_has(language: Language, text: &str, expected: &[(&str, Highlight)]) {
     assert_runs(&runs(&highlighted(language, text)), expected);
 }
 
@@ -109,49 +108,6 @@ fn of_two_rust_patterns_on_one_name_the_first_wins() {
     // `ALL_CAPS` matches both the constant and the constructor convention.
     let runs = runs(&highlighted(Language::Rust, "fn f() { g(ALL_CAPS); }\n"));
     assert!(has(&runs, "ALL_CAPS", Constant), "{runs:?}");
-}
-
-#[test]
-fn markdown_captures() {
-    let text = "# Title *here*\n\n- item with `code` and **bold**\n\n\
-                > a quote\n> [link](https://example.com)\n\n| a | *b* |\n|---|---|\n";
-    assert_has(
-        Language::Markdown,
-        text,
-        &[
-            ("#", Markup),
-            ("Title ", StrongHeading),
-            ("*here*", Markup),
-            ("- ", Markup),
-            ("`code`", String),
-            ("**bold**", Markup),
-            ("> ", Markup),
-            ("link", Link),
-            ("https://example.com", Link),
-            ("*b*", Markup),
-        ],
-    );
-}
-
-#[test]
-fn markdown_headings_of_levels_one_five_and_six_are_strong() {
-    let text = "# One\n\n## Two\n\n### Three\n\n#### Four\n\n##### Five\n\n###### Six\n\n\
-                Over\n===\n\nUnder\n---\n";
-    assert_has(
-        Language::Markdown,
-        text,
-        &[
-            ("One", StrongHeading),
-            ("Two", Heading),
-            ("Three", Heading),
-            ("Four", Heading),
-            ("Five", StrongHeading),
-            ("Six", StrongHeading),
-            ("Over", StrongHeading),
-            ("===", Markup),
-            ("Under", Heading),
-        ],
-    );
 }
 
 #[test]
@@ -469,11 +425,11 @@ fn an_inline_node_past_the_cap_stays_plain() {
     let under = unit.repeat(MAX_INLINE_BYTES / unit.len() - 1);
     let over = unit.repeat(MAX_INLINE_BYTES / unit.len() + 1);
     let runs_under = runs(&highlighted(Language::Markdown, &format!("{under}\n")));
-    assert!(has(&runs_under, "*a*", Markup));
+    assert!(has(&runs_under, "a", PlainEmphasis));
     let document = highlighted(Language::Markdown, &format!("{over}\n\n*b*\n"));
     let runs_over = runs(&document);
-    assert!(!has(&runs_over, "*a*", Markup), "past the cap");
-    assert!(has(&runs_over, "*b*", Markup), "the next paragraph");
+    assert!(!has(&runs_over, "a", PlainEmphasis), "past the cap");
+    assert!(has(&runs_over, "b", PlainEmphasis), "the next paragraph");
 }
 
 #[test]

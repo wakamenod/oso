@@ -97,13 +97,13 @@ pub enum Face {
     SyntaxProperty,
     /// A macro or an attribute.
     SyntaxMacro,
-    /// A heading in Markdown.
+    /// A heading in Markdown, in the text's colour, drawn bold (ADR 0351).
     SyntaxHeading,
-    /// A heading in Markdown drawn bold: levels 1, 5 and 6 (ADR 0246, PR 7).
-    SyntaxStrongHeading,
+    /// Emphasis in Markdown, in the text's colour, drawn in italic (ADR 0351).
+    SyntaxEmphasis,
     /// A link or a reference in Markdown.
     SyntaxLink,
-    /// Emphasis, strong text and the markers of Markdown.
+    /// The marks of Markdown, fainter than any text that is read (ADR 0351).
     SyntaxMarkup,
     /// The first key of a jump's label (ADR 0116): a strong fill no other face uses, with its
     /// text at 7:1, so a label is never taken for an escape, a match or text.

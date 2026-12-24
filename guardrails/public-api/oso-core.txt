@@ -9676,6 +9676,7 @@ pub oso_core::syntax::Highlight::OrgNested::class: oso_core::syntax::OrgClass
 pub oso_core::syntax::Highlight::OrgProperty
 pub oso_core::syntax::Highlight::OrgTitle
 pub oso_core::syntax::Highlight::Outdated
+pub oso_core::syntax::Highlight::PlainEmphasis
 pub oso_core::syntax::Highlight::Property
 pub oso_core::syntax::Highlight::RequestBody
 pub oso_core::syntax::Highlight::Sent
@@ -9716,7 +9717,6 @@ pub oso_core::syntax::Highlight::SessionWorking
 pub oso_core::syntax::Highlight::Strike
 pub oso_core::syntax::Highlight::String
 pub oso_core::syntax::Highlight::Strong
-pub oso_core::syntax::Highlight::StrongHeading
 pub oso_core::syntax::Highlight::Table
 pub oso_core::syntax::Highlight::Tag
 pub oso_core::syntax::Highlight::Terminal(u8)
@@ -9742,8 +9742,10 @@ pub enum oso_core::syntax::OrgClass
 pub oso_core::syntax::OrgClass::Code
 pub oso_core::syntax::OrgClass::Date
 pub oso_core::syntax::OrgClass::Emphasis
+pub oso_core::syntax::OrgClass::InlineCode
 pub oso_core::syntax::OrgClass::Link
 pub oso_core::syntax::OrgClass::Meta
+pub oso_core::syntax::OrgClass::PlainEmphasis
 pub oso_core::syntax::OrgClass::Strike
 pub oso_core::syntax::OrgClass::Strong
 pub oso_core::syntax::OrgClass::Underline

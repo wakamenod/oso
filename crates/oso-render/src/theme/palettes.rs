@@ -101,7 +101,11 @@ pub(super) enum Name {
     SynMacro,
     SynHeading,
     SynLink,
+    /// Emphasis in Org and in a reply, and in Markdown where no font slants it.
     SynMarkup,
+    /// Markdown's marks (ADR 0351): faint beside the text, at 4.5:1 where text is written and 3:1
+    /// on a review's bands.
+    FgMark,
     /// A jump's label (ADR 0116): its first key, and the keys after it. Each a strong fill of a
     /// hue no other fill takes, its text at 7:1 on it.
     FgJump,
@@ -269,6 +273,7 @@ pub(super) fn dark(name: Name) -> Color {
         SynHeading => rgb(0xe69292),
         SynLink => rgb(0x0bbcb9),
         SynMarkup => rgb(0xbbaa0c),
+        FgMark => rgb(0x7d8399),
         // A bright magenta and a bright cyan, far from the escape's orange and the matches' fills.
         FgJump => rgb(0x0d0e12),
         BgJump => rgb(0xff6ad5),
@@ -382,6 +387,7 @@ pub(super) fn light(name: Name) -> Color {
         SynHeading => rgb(0x76273f),
         SynLink => rgb(0x06525e),
         SynMarkup => rgb(0x504f2e),
+        FgMark => rgb(0x6f6d60),
         // A deep magenta and a deep teal, white on them.
         FgJump => rgb(0xffffff),
         BgJump => rgb(0x9c1a80),
@@ -496,6 +502,7 @@ pub(super) fn dusk(name: Name) -> Color {
         SynHeading => rgb(0xf3f3f6),
         SynLink => rgb(0x76fffb),
         SynMarkup => rgb(0xe2fb68),
+        FgMark => rgb(0xb7b9c9),
         // As `dark`'s, a little lighter on the grey.
         FgJump => rgb(0x1a1a22),
         BgJump => rgb(0xff7ae0),

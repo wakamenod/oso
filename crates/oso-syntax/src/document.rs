@@ -555,6 +555,8 @@ mod highlight_tests;
 #[cfg(test)]
 mod lisp_lua_tests;
 #[cfg(test)]
+mod markdown_tests;
+#[cfg(test)]
 mod properties;
 #[cfg(test)]
 mod python_tests;
